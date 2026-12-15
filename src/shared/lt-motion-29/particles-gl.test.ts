@@ -218,29 +218,164 @@ describe('particles-gl (Depth current)', () => {
     expect(motion.frame('out', 0, reduced).nodes?.every((n) => n.opacity === 0)).toBe(true);
   });
 
-  it('gpu: the axis as one swept rail with verbatim phase keyframes; points stay flat', () => {
+  it('gpu (D5-B): the axis as a swept rail, the two seeded layers as point fields on their twin tracks', () => {
+    const r6 = (n: number) => Math.round(n * 1e6) / 1e6;
+    const r4 = (n: number) => {
+      const r = Math.round(n * 1e4) / 1e4;
+      return Object.is(r, -0) ? 0 : r;
+    };
     expect(motion.gpu).toBe(PARTICLES_GL_GPU_29);
-    expect(PARTICLES_GL_GPU_29).toHaveLength(1);
+    expect(PARTICLES_GL_GPU_29).toHaveLength(3);
     const v = PARTICLES_GL_GPU_29[0];
+    expect(v?.id).toBe('volume-p2');
     expect(v?.sourceNode).toBe('p2');
     expect(v?.geometry).toBe('swept-profile');
+    // On the twin's axis (0.754 of the band), end to end: the sample band is 11 units across, 2.08 units high.
+    expect(v?.position).toEqual([0, r4((0.5 - 0.754) * 2.08), 0]);
+    expect(v?.path).toEqual([
+      [-5.5, 0, 0],
+      [5.5, 0, 0],
+    ]);
     expect(v?.assembly).toEqual([
       { p: 0, z: 0, opacity: 0 },
-      { p: r3(260 / 700), z: 0, opacity: 0 },
-      { p: r3(500 / 700), z: 0, opacity: 1 },
+      { p: r6(260 / 700), z: 0, opacity: 0 },
+      { p: r6(500 / 700), z: 0, opacity: 1 },
       { p: 1, z: 0, opacity: 1 },
     ]);
     expect(v?.exit).toEqual([
       { p: 0, z: 0, opacity: 1 },
-      { p: r3(160 / 420), z: 0, opacity: 1 },
+      { p: r6(160 / 420), z: 0, opacity: 1 },
       { p: 1, z: 0, opacity: 0 },
     ]);
+    // The current holds: the axis stays at this band's place through the takeover (morph 1).
     expect(v?.takeover.keyframes).toEqual([
-      { p: 0, z: 0, opacity: 0 },
-      { p: r3(100 / 600), z: 0, opacity: 0 },
-      { p: r3(360 / 600), z: 0, opacity: 1 },
-      { p: 1, z: 0, opacity: 1 },
+      { p: 0, z: 0, opacity: 0, morph: 1 },
+      { p: r6(100 / 600), z: 0, opacity: 0, morph: 1 },
+      { p: r6(360 / 600), z: 0, opacity: 1, morph: 1 },
+      { p: 1, z: 0, opacity: 1, morph: 1 },
     ]);
     expect(v?.liveLoop.keyframes.length).toBeGreaterThan(1);
+    expect(v?.liveLoop.keyframes).toEqual([
+      { p: 0, z: 0, opacity: 1 },
+      { p: 1, z: 0, opacity: 1 },
+    ]);
+    expect(v?.liveLoop.activePartOnly).toBe(false);
+
+    // The two layers: back (p1) behind the axis, front (p0) before it, each point on its twin dot's track.
+    const [, back, front] = PARTICLES_GL_GPU_29;
+    const takeover = [
+      { p: 0, z: 0, opacity: 1, morph: 0 },
+      { p: r6(400 / 600), z: 0, opacity: 1, morph: 1 },
+      { p: 1, z: 0, opacity: 1, morph: 1 },
+    ];
+    const loop = {
+      periodMs: 12000,
+      activeFraction: 1,
+      activePartOnly: true,
+      wordsAffected: false,
+      keyframes: [
+        { p: 0, z: 0, opacity: 0.1, points: 0 },
+        { p: 0.5, z: 0, opacity: 0.18, points: 1 },
+        { p: 1, z: 0, opacity: 0.1, points: 0 },
+      ],
+    };
+    const layers = [
+      {
+        field: back,
+        id: 'volume-p1',
+        count: PARTICLES_GL_BACK_COUNT_29,
+        part: { y: 0.52, height: 0.38 },
+        z: -0.12,
+        bead: 0.03,
+        share: PARTICLES_GL_BACK_OPACITY_29,
+        assembly: [
+          { p: 0, z: 0, opacity: 1, points: 0 },
+          { p: r6(60 / 700), z: 0, opacity: 1, points: 0 },
+          { p: r6(500 / 700), z: 0, opacity: 1, points: 1 },
+          { p: 1, z: 0, opacity: 1, points: 1 },
+        ],
+        exit: [
+          { p: 0, z: 0, opacity: 1, points: 0 },
+          { p: r6(60 / 420), z: 0, opacity: 1, points: 0 },
+          { p: 1, z: 0, opacity: 1, points: 1 },
+        ],
+        landed: layer(motion.frame('in', 700, ctx), 'p1-'),
+        drainedY: 0.52 * H,
+        drainZ: -0.48,
+        drainSize: 0.4,
+      },
+      {
+        field: front,
+        id: 'volume-p0',
+        count: PARTICLES_GL_FRONT_COUNT_29,
+        part: { y: 0.56, height: 0.34 },
+        z: 0.12,
+        bead: 0.048,
+        share: 1,
+        assembly: [
+          { p: 0, z: 0, opacity: 1, points: 0 },
+          { p: r6(460 / 700), z: 0, opacity: 1, points: 1 },
+          { p: 1, z: 0, opacity: 1, points: 1 },
+        ],
+        exit: [
+          { p: 0, z: 0, opacity: 1, points: 0 },
+          { p: r6(340 / 420), z: 0, opacity: 1, points: 1 },
+          { p: 1, z: 0, opacity: 1, points: 1 },
+        ],
+        landed: layer(motion.frame('in', 700, ctx), 'p0-'),
+        drainedY: 0.9 * H,
+        drainZ: 0.48,
+        drainSize: 1.8,
+      },
+    ];
+    for (const L of layers) {
+      const f = L.field;
+      const centreY = r4((0.5 - (L.part.y + L.part.height / 2)) * 2.08);
+      expect([f?.id, f?.geometry, f?.profile, f?.material.colourRole]).toEqual([
+        L.id,
+        'point-field',
+        'rounded-rail',
+        'accent',
+      ]);
+      expect(f?.position).toEqual([0, centreY, L.z]);
+      expect(f?.depth).toBe(L.bead);
+      expect(f?.segmentsMax).toBe(L.count);
+      expect(f?.points?.drawPoints).toBe(true);
+      expect(f?.points?.trail).toBeUndefined();
+      expect(f?.points?.emitter).toBeUndefined();
+      expect(f?.assembly).toEqual(L.assembly);
+      expect(f?.exit).toEqual(L.exit);
+      expect(f?.takeover.keyframes).toEqual(takeover);
+      expect(f?.liveLoop).toEqual(loop);
+      const points = f?.points?.points ?? [];
+      expect(points).toHaveLength(L.count);
+      expect(L.landed).toHaveLength(L.count);
+      // A twin place (band px) relative to the layer's anchor, in units.
+      const unitX = (cx: number) => (cx / W - 0.5) * 11;
+      const unitY = (cy: number) => (0.5 - cy / H) * 2.08 - centreY;
+      points.forEach((point, j) => {
+        const dot = L.landed[j];
+        const rest = [r4(unitX(dot?.cx ?? NaN)), r4(unitY(dot?.cy ?? NaN)), 0, 1, r4(dot?.opacity ?? NaN)];
+        // Landed: the twin's dot, at the loop's first maxOpacity times the layer's share.
+        point.rest.forEach((value, axis) => expect(Math.abs(value - (rest[axis] ?? NaN))).toBeLessThan(2e-4));
+        expect(point.rest[4]).toBe(r4(0.1 * L.share));
+        // Gather: 17 states, ending landed; drain: 2 states, to the layer's depth edge, the drain's size and z.
+        expect(point.assembly).toHaveLength(17);
+        expect(point.assembly?.[16]).toEqual(point.rest);
+        expect(point.exit).toEqual([
+          point.rest,
+          [point.rest[0], r4(unitY(L.drainedY)), L.drainZ, L.drainSize, 0],
+        ]);
+        expect(point.takeover).toBeUndefined();
+        // The current: 17 states from the landed place, drifting along it (front 48 px, back 24 px at phase 1).
+        expect(point.liveLoop).toHaveLength(17);
+        expect(point.liveLoop?.[0]).toEqual([point.rest[0], point.rest[1], 0, 1, L.share]);
+        expect(point.liveLoop?.[16]?.[0]).toBeCloseTo(
+          point.rest[0] + (L.id === 'volume-p0' ? 0.48 : 0.24),
+          3,
+        );
+        expect(point.liveLoop?.[16]?.[1]).toBeCloseTo(point.rest[1], 3);
+      });
+    }
   });
 });
