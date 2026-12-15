@@ -264,6 +264,13 @@ declare module 'three' {
     setSize(width: number, height: number, updateStyle: boolean): void;
     setClearColor(colour: number, alpha: number): void;
     render(scene: Scene, camera: Camera): void;
+    /**
+     * Prepares the programs of `scene`'s objects as `targetScene` (its lights) would draw them; compileAsync resolves
+     * once every one is ready (r158 on; without waiting where the GPU has KHR_parallel_shader_compile). Optional: a
+     * renderer double may have neither.
+     */
+    compile?: (scene: Object3D, camera: Camera, targetScene?: Scene | null) => Set<Material>;
+    compileAsync?: (scene: Object3D, camera: Camera, targetScene?: Scene | null) => Promise<Object3D>;
     getContext(): WebGL2RenderingContext;
     dispose(): void;
     forceContextLoss(): void;
