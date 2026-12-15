@@ -608,3 +608,148 @@ test('without a graphics chip the 7 GL transitions take the Fade and the 15 othe
     await app.close();
   }
 });
+
+/**
+ * The page's own visibility signal, as a browser source's page gets it when it is hidden and shown again. The app's own
+ * screen windows never report hidden (backgroundThrottling off; schedule-go-check.ts), so the signal is given here.
+ */
+const pageHidden = (page: Page, hidden: boolean) =>
+  page.evaluate((hidden) => {
+    if (hidden) {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    } else {
+      Reflect.deleteProperty(document, 'hidden');
+      Reflect.deleteProperty(document, 'visibilityState');
+    }
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+
+test('a GL transition draws its shader again when sought back or shown again, and a real context loss takes the Fade', async ({
+  browserName: _browserName,
+}, info) => {
+  test.setTimeout(300_000);
+  const data = info.outputPath('retained-again-user-data');
+  const pictures = info.outputPath('generated-pictures');
+  mkdirSync(data, { recursive: true });
+  mkdirSync(pictures, { recursive: true });
+  const { app } = await launchApp(
+    {
+      DRASHTI_TEST_APPEARANCE: 'white',
+      DRASHTI_TEST_CLOCK_HOLD: '1',
+      DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
+    },
+    data,
+  );
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
+    const { id, logo } = await richSlides(win, pictures);
+    await setUpScreen(win);
+    const audience = await outputPage(app);
+    await outputReady(audience);
+    await setMovement(app, 'bold');
+    await audience.emulateMedia({ reducedMotion: 'no-preference' });
+    const glOf = (kind: TransitionKind) => {
+      const item = GL.find((row) => row.kind === kind);
+      if (!item || !('shader' in item)) throw new Error(`${kind} is not a GL transition`);
+      return item;
+    };
+    const shaderDisplay = async () => (await sample(audience)).shader?.display ?? 'none';
+    /** The audience's words and ornaments drawn by the shader now. */
+    const drawing = async (kind: TransitionKind, shader: string, label: string) => {
+      await expect(root(audience), label).toHaveAttribute('data-transition', kind);
+      await expect
+        .poll(async () => (await sample(audience)).shader, { message: label })
+        .toEqual({ name: shader, display: '' });
+      expect((await sample(audience)).motion.words.in?.opacity, label).toBe('0');
+    };
+    /** Its last frame, end and hold: the incoming words and logo clear, as in the frame-by-frame case. */
+    const ends = async (at: number, ms: number, label: string) => {
+      await holdClock(app, at + ms - 1);
+      await expect.poll(shaderDisplay, { message: `${label} last frame` }).toBe('none');
+      await expectClear(audience, 'incoming', logo, `${label} last frame`);
+      await holdClock(app, at + ms);
+      await expectSettled(audience, logo, `${label} end`);
+      await holdClock(app, at + ms + 1500);
+      await expectSettled(audience, logo, `${label} hold`);
+    };
+
+    // Sought back once its words settled: gl-particles' 600 ms word clock settles before half way (1300 ms), and
+    // at settle the binding gives its context back. Sought back, it draws again, and plays on.
+    const particles = glOf('gl-particles');
+    let at = await begin(app, win, id, particles.kind, particles.durationMs, [audience]);
+    await holdClock(app, at + particles.durationMs * 0.1);
+    await drawing(particles.kind, particles.shader, 'particles at 0.1');
+    const before = await signature(audience);
+    await holdClock(app, at + particles.durationMs * 0.5);
+    await expect.poll(shaderDisplay, { message: 'particles settled at 0.5' }).toBe('none');
+    await holdClock(app, at + particles.durationMs * 0.1);
+    await drawing(particles.kind, particles.shader, 'particles sought back to 0.1');
+    await expect
+      .poll(async () => difference(await signature(audience), before), {
+        message: 'particles draws the same moment again',
+      })
+      .toBeLessThan(2);
+    await holdClock(app, at + particles.durationMs * 0.3);
+    await drawing(particles.kind, particles.shader, 'particles played on to 0.3');
+    await expect
+      .poll(async () => difference(await signature(audience), before), { message: 'particles moves on' })
+      .toBeGreaterThan(0.5);
+    await ends(at, particles.durationMs, 'particles sought back');
+
+    // Hidden and shown again mid-run, on the same screen (its GPU kept): it draws again, and plays on.
+    const ripple = glOf('gl-ripple');
+    at = await begin(app, win, id, ripple.kind, ripple.durationMs, [audience]);
+    await holdClock(app, at + ripple.durationMs * 0.1);
+    await drawing(ripple.kind, ripple.shader, 'ripple at 0.1');
+    const shown = await signature(audience);
+    await pageHidden(audience, true);
+    await expect.poll(shaderDisplay, { message: 'ripple hidden: context given back' }).toBe('none');
+    await pageHidden(audience, false);
+    await drawing(ripple.kind, ripple.shader, 'ripple shown again');
+    await expect
+      .poll(async () => difference(await signature(audience), shown), {
+        message: 'ripple draws the same moment again',
+      })
+      .toBeLessThan(2);
+    await holdClock(app, at + ripple.durationMs * 0.3);
+    await drawing(ripple.kind, ripple.shader, 'ripple played on to 0.3');
+    await ends(at, ripple.durationMs, 'ripple shown again');
+
+    // A real context loss mid-run: the Fade at once, the slide still ends clear, and this screen's next GL
+    // transition is the Fade too (its GPU is marked failed, as before).
+    const noise = glOf('gl-noise');
+    at = await begin(app, win, id, noise.kind, noise.durationMs, [audience]);
+    await holdClock(app, at + noise.durationMs * 0.1);
+    await drawing(noise.kind, noise.shader, 'noise at 0.1');
+    expect(
+      await audience.evaluate(() => {
+        const canvas = document.querySelector<HTMLCanvasElement>(
+          '[data-layer="slide"] canvas[data-transition-shader]',
+        );
+        const lose = canvas?.getContext('webgl2')?.getExtension('WEBGL_lose_context');
+        lose?.loseContext();
+        return lose !== undefined && lose !== null;
+      }),
+    ).toBe(true);
+    await expect(audience.locator('canvas[data-transition-shader]'), 'lost: no shader').toHaveCount(0);
+    await expect(root(audience), 'lost: the Fade').toHaveAttribute('data-transition', 'dissolve');
+    await expect(root(audience)).toHaveAttribute('data-transition-requested', noise.kind);
+    await holdClock(app, at + FADE_MS);
+    await expectSettled(audience, logo, 'noise lost: end');
+    await holdClock(app, at + noise.durationMs + 1500);
+    await expectSettled(audience, logo, 'noise lost: hold');
+    const curtain = glOf('gl-curtain');
+    at = await begin(app, win, id, curtain.kind, curtain.durationMs, [audience]);
+    await holdClock(app, at + 250);
+    await expect(root(audience), 'after a loss').toHaveAttribute('data-transition', 'dissolve');
+    await expect(root(audience)).toHaveAttribute('data-transition-requested', curtain.kind);
+    await expect(audience.locator('canvas[data-transition-shader]')).toHaveCount(0);
+    await holdClock(app, at + FADE_MS);
+    await expectSettled(audience, logo, 'after a loss: the Fade');
+  } finally {
+    await app.close();
+  }
+});
