@@ -3,15 +3,19 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { answerAgain, stopAnswering } from './access';
 import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { settle, topBar, topBarFaults as faults, type TopBar } from './top-bar-fold';
 import { sizeOperatorWindow } from './window-size';
 
 /*
  * The top bar's live status is always drawn whole (the lead's ruling of 16 Dec 2026, after the 1280 px More fold left
- * "Nothing live" cut short in 36 of the BASICS probe's 80 cells, and the access line took it away at 1024): what is
- * live, its badge and the on-air states beside it. The tools give it the room, folding into More from the last one, and
- * no more of them than that needs: one fewer folded would not fit (with top-bar-fold.ts's margin, so a live line a few
- * pixels longer or shorter never folds and unfolds a chip at each slide). One tool alone is never folded, as More would
- * take its place and free nothing.
+ * "Nothing live" cut short in 36 of the BASICS probe's 80 cells, and the access line took it away at 1024): "Nothing
+ * live", its badge and the on-air states beside it. As the bar narrows it gives way in one order (the lead's second
+ * ruling that day): the group's words become icons, then a long live line (a deck's name · slide) shortens, its full
+ * words in its title, to the room "Nothing live" takes, and only then do tools fold into More, from the last one, no
+ * more of them than that floor needs: one fewer folded would not fit (with top-bar-fold.ts's margin, so the bar never
+ * folds and unfolds a chip, or its words, again and again). One tool alone is never folded, as More would take its place
+ * and free nothing. So going live never folds a tool, and at 1440 px, where દૃષ્ટિ joins, a slide live keeps as many
+ * tools in view as at 1410.
  */
 
 const ARRANGEMENTS = [
@@ -40,111 +44,33 @@ const SIZES = [
   { width: 1024, height: 645 },
   { width: 1280, height: 720 },
   { width: 1410, height: 900 },
+  { width: 1440, height: 900 },
   { width: 1512, height: 982 },
   { width: 1920, height: 1080 },
 ] as const;
-/** The tools in the top bar's toolbar, in their order (live-tools.tsx; Picture in Picture is the top bar's own). */
-const ORDER = [
-  'audio',
-  'stage',
-  'messages',
-  'chat',
-  'timers',
-  'lower-thirds',
-  'video-inputs',
-  'qr-code',
-  'midi',
-  'osc',
-].map((id) => `tool-rail-${id}`);
-/** top-bar-fold.ts UNFOLD_MARGIN, and its pixel against a cut sub-pixel, and one of rounding. */
-const MARGIN = 16 + 2;
-
-interface TopBar {
-  placement: string | null;
-  chips: string[];
-  folded: string[];
-  /** How many pixels of the live status are cut: its words' ellipsis, or its box past one that clips it. */
-  cut: number;
-  /** Room the live status has to spare in its place, past its last part. */
-  spare: number;
-  /** A chip's width (More's, where every tool is folded). */
-  chip: number;
-  words: string;
+/** A deck of three slides named `title`, its first slide live, once the top bar is measured for it. */
+async function goLive(win: Page, title: string) {
+  const made = await win.evaluate(
+    ([name, text]) => (globalThis as PageGlobals).drashti.library.newFromWords(name, text),
+    [title, 'One\n\nTwo\n\nThree'] as const,
+  );
+  if (!made.ok) throw new Error(made.message);
+  await win.evaluate(
+    (presentationId) =>
+      (globalThis as PageGlobals).drashti.engine.dispatch({
+        type: 'goLive',
+        presentationId,
+        slideIndex: 0,
+      }),
+    made.id,
+  );
+  await expect(win.getByTestId('live-text')).toContainText(`${title} · slide 1 of 3`);
+  await settle(win);
+  return topBar(win);
 }
 
-/** Runs in the operator page. Self-contained: Playwright sends its source. */
-function readTopBar(): TopBar {
-  const header = document.querySelector('header[data-header]');
-  const status = header?.querySelector<HTMLElement>('[data-header-states] [data-testid="live-status"]');
-  const words = status?.querySelector<HTMLElement>('[data-testid="live-text"]');
-  const place = status?.parentElement;
-  if (!header || !status || !words || !place) throw new Error('No live status in the top bar');
-  const own = status.getBoundingClientRect();
-  let left = own.right;
-  let right = own.left;
-  for (const part of status.children) {
-    const box = part.getBoundingClientRect();
-    if (box.width === 0) continue;
-    left = Math.min(left, box.left);
-    right = Math.max(right, box.right);
-  }
-  let cut = Math.max(0, words.scrollWidth - words.clientWidth);
-  for (let at: HTMLElement | null = place; at && at !== document.body; at = at.parentElement) {
-    if (!/hidden|clip|auto|scroll/u.test(getComputedStyle(at).overflowX)) continue;
-    const box = at.getBoundingClientRect();
-    cut = Math.max(cut, right - box.right, box.left - left);
-  }
-  if (own.width === 0 || words.getBoundingClientRect().width === 0) cut = Math.max(cut, 1);
-  const tools = header.querySelector('[data-tool-placement]');
-  const ids = (root: Element | null | undefined) =>
-    [...(root?.querySelectorAll('[data-testid^="tool-rail-"]') ?? [])].map(
-      (node) => node.getAttribute('data-testid') ?? '',
-    );
-  const bar = tools?.querySelector('[role="toolbar"]');
-  const menu = document.querySelector('[data-testid="tool-more-menu"]');
-  const chip =
-    bar?.querySelector('.placed-tool-trigger, .placed-tool-more')?.getBoundingClientRect().width ?? 0;
-  return {
-    placement: tools?.getAttribute('data-tool-placement') ?? null,
-    chips: ids(bar).filter((id) => id !== 'tool-rail-scroll'),
-    folded: ids(menu),
-    cut,
-    spare: place.getBoundingClientRect().right - right,
-    chip,
-    words: words.textContent,
-  };
-}
-
-const topBar = (win: Page) => win.evaluate(readTopBar);
-
-/** Two frames after the fonts: the top bar measured and folded for what it now holds. */
-async function settle(win: Page) {
-  await win.evaluate(async () => {
-    await document.fonts.ready;
-    await new Promise<void>((done) => {
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          done();
-        });
-      });
-    });
-  });
-}
-
-/** What is wrong with the top bar `bar` by the ruling, as lines (none when it is right). */
-function faults(bar: TopBar): string[] {
-  const out: string[] = [];
-  if (bar.cut > 0) out.push(`"${bar.words}" cut ${String(bar.cut)} px`);
-  if (bar.placement !== 'topbar') return out;
-  if (JSON.stringify([...bar.chips, ...bar.folded]) !== JSON.stringify(ORDER))
-    out.push(`tools out of order: ${[...bar.chips, '|', ...bar.folded].join(' ')}`);
-  if (bar.folded.length === 1) out.push(`one tool alone folded (${bar.folded.join('')})`);
-  if (bar.folded.length > 0 && bar.spare >= bar.chip + MARGIN)
-    out.push(
-      `${String(bar.folded.length)} folded with ${String(bar.spare)} px to spare (a chip is ${String(bar.chip)})`,
-    );
-  return out;
-}
+/** A deck name long enough to be shortened at every width the top bar is tried at here. */
+const LONG = 'Morning sabha · Shri Harililamrut, the long verses of the evening katha, sung twice';
 
 test('the top bar’s live status is whole in every Layout from 1024 to 1920 px, the fewest tools folded into More for it', async () => {
   test.setTimeout(5 * 60_000);
@@ -182,7 +108,7 @@ test('the top bar’s live status is whole in every Layout from 1024 to 1920 px,
   expect(wrong, `${String(wrong.length)} top-bar fault(s)`).toEqual([]);
 });
 
-test('a long live line folds more tools at 1280 × 720, whole, and a short one brings them back', async () => {
+test('a long live line at 1280 × 720 shortens, its full words in its title, and folds no tool; a shorter one shortens less', async () => {
   const { app } = await launchApp();
   try {
     const win = await operatorPage(app);
@@ -191,34 +117,42 @@ test('a long live line folds more tools at 1280 × 720, whole, and a short one b
     await settle(win);
     const idle = await topBar(win);
     expect(idle.words).toBe('Nothing live');
+    expect(idle.short).toBe(0);
     expect(faults(idle)).toEqual([]);
-    /** A deck of three slides named `title`, its first slide live, once the top bar is measured for it. */
-    const goLive = async (title: string) => {
-      const made = await win.evaluate(
-        ([name, text]) => (globalThis as PageGlobals).drashti.library.newFromWords(name, text),
-        [title, 'One\n\nTwo\n\nThree'] as const,
-      );
-      if (!made.ok) throw new Error(made.message);
-      await win.evaluate(
-        (presentationId) =>
-          (globalThis as PageGlobals).drashti.engine.dispatch({
-            type: 'goLive',
-            presentationId,
-            slideIndex: 0,
-          }),
-        made.id,
-      );
-      await expect(win.getByTestId('live-text')).toContainText(`${title} · slide 1 of 3`);
-      await settle(win);
-      return topBar(win);
-    };
-    const long = await goLive('Morning sabha · long verses');
+    const long = await goLive(win, LONG);
     expect(faults(long)).toEqual([]);
-    expect(long.folded.length).toBeGreaterThan(idle.folded.length);
-    // The tools come back as far as the room allows (a tool back only with the margin to spare).
-    const short = await goLive('Om');
+    expect(long.short, 'the long line shortened').toBeGreaterThan(0);
+    expect(long.title).toBe(`Live: ${LONG} · slide 1 of 3`);
+    expect(long.folded, 'no tool folded for a live line').toEqual(idle.folded);
+    // A shorter one ("Live: Om · slide 1 of 3", still wider than "Nothing live") is shortened less, and folds none.
+    const short = await goLive(win, 'Om');
     expect(faults(short)).toEqual([]);
-    expect(short.folded.length).toBeLessThan(long.folded.length);
+    expect(short.short, 'a shorter line shortened less').toBeLessThan(long.short);
+    expect(short.folded).toEqual(idle.folded);
+  } finally {
+    await app.close();
+  }
+});
+
+test('at 1440 × 900 with a slide live no fewer tools are in view than at 1410; the line shortens first, the words stay icons', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await sizeOperatorWindow(app, win, { width: 1410, height: 900 });
+    await settle(win);
+    const at1410 = await goLive(win, LONG);
+    await sizeOperatorWindow(app, win, { width: 1440, height: 900 });
+    await settle(win);
+    const at1440 = await topBar(win);
+    for (const bar of [at1410, at1440]) {
+      expect(bar.placement).toBe('topbar');
+      expect(faults(bar)).toEqual([]);
+      expect(bar.short, `the long line shortened (${bar.words})`).toBeGreaterThan(0);
+      expect(bar.shownWords).toBe(false);
+    }
+    expect(at1440.chips.length, 'tools in view at 1440').toBeGreaterThanOrEqual(at1410.chips.length);
+    expect(at1440.folded).toEqual([]);
   } finally {
     await app.close();
   }

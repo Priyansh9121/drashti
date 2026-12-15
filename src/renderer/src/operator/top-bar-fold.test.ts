@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TOP_BAR_CHIP, UNFOLD_MARGIN, topBarFolds } from './top-bar-fold';
+import { TOP_BAR_CHIP, UNFOLD_MARGIN, topBarFolds, topBarRoom, type TopBarMeasure } from './top-bar-fold';
 import { toolRailPartition } from './tool-rail-layout';
 import type { ToolId } from './tool-dock-state';
 
@@ -78,5 +78,49 @@ describe('toolRailPartition with a measured fold', () => {
   it('keeps the fixed fold until measured, and outside the top bar', () => {
     expect(toolRailPartition(TEN, 'topbar', true).overflow).toEqual(['qr-code', 'midi', 'osc']);
     expect(toolRailPartition(TEN, 'grid', true, 4)).toEqual({ visible: TEN, overflow: [] });
+  });
+});
+
+describe('topBarRoom: the order the top bar gives way in (the lead’s ruling of 16 Dec 2026)', () => {
+  /** Ten tools, none folded, the group as icons, 200 px of states; a 120 px line shortens to a 90 px floor. */
+  const bar = (over: Partial<TopBarMeasure>): TopBarMeasure => ({
+    count: 10,
+    folded: 0,
+    words: false,
+    chip: TOP_BAR_CHIP,
+    has: 200,
+    full: 200,
+    floor: 170,
+    wordsRoom: 500,
+    ...over,
+  });
+
+  it('1. the group’s words go first: shown only where every tool and the whole line fit beside them', () => {
+    expect(topBarRoom(bar({ has: 700 + UNFOLD_MARGIN }))).toEqual({ folds: 0, words: true });
+    expect(topBarRoom(bar({ has: 700 + UNFOLD_MARGIN - 1 }))).toEqual({ folds: 0, words: false });
+    // Shown, they stay to the last pixel; one short, they go, and no tool folds for them.
+    expect(topBarRoom(bar({ words: true, has: 700 }))).toEqual({ folds: 0, words: true });
+    expect(topBarRoom(bar({ words: true, has: 699 }))).toEqual({ folds: 0, words: false });
+  });
+
+  it('2. a long line shortens next, down to the floor, before any tool folds', () => {
+    expect(topBarRoom(bar({ has: 171, full: 400 }))).toEqual({ folds: 0, words: false });
+    expect(topBarRoom(bar({ has: 170, full: 400 }))).toEqual({ folds: 0, words: false });
+  });
+
+  it('3. only then do tools fold, by the floor alone, never by the line’s whole length', () => {
+    expect(topBarRoom(bar({ has: 169, full: 400 }))).toEqual({ folds: 2, words: false });
+    expect(topBarRoom(bar({ has: 169, full: 9999 }))).toEqual({ folds: 2, words: false });
+    // With tools folded the words stay icons, however wide the folded room would be.
+    expect(topBarRoom(bar({ folded: 2, has: 100 }))).toEqual({ folds: 4, words: false });
+    expect(topBarRoom(bar({ folded: 4, has: 100 + 3 * TOP_BAR_CHIP, floor: 400 })).words).toBe(false);
+  });
+
+  it('shows no words where the bar has none to show (below 1440 px, or the rail and grid)', () => {
+    expect(topBarRoom(bar({ has: 5000, wordsRoom: 0 }))).toEqual({ folds: 0, words: false });
+  });
+
+  it('the line going live or off moves no chip while the floor fits', () => {
+    for (const full of [120, 400, 2000]) expect(topBarRoom(bar({ has: 180, full })).folds).toBe(0);
   });
 });
