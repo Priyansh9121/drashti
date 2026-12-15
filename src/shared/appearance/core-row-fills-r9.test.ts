@@ -63,15 +63,25 @@ describe('conditionally authorised O row fills: needed by the unchanged row-mark
 
   it('versions the additive field policy without changing twenty inventories, rule floors or the combined r8 policies', () => {
     const current = JSON.parse(serializeCombinationManifests()) as typeof previous & {
-      metadata: { coreRowFills: unknown; coreStConsumerBindings: unknown };
-      source: { coreRowFillRuling: unknown; coreStConsumerBindingRuling: unknown };
+      metadata: { coreRowFills: unknown; coreStConsumerBindings: unknown; coreQrConsumerBindings: unknown };
+      source: {
+        coreRowFillRuling: unknown;
+        coreStConsumerBindingRuling: unknown;
+        coreQrConsumerBindingRuling: unknown;
+      };
     };
-    expect(current.revision).toBe(10);
+    expect(current.revision).toBe(11);
     expect(current.metadata.coreRowFills).toMatchObject({ revision: 1 });
-    const { coreRowFills: _addedPolicy, coreStConsumerBindings: _stPolicy, ...metadata } = current.metadata;
+    const {
+      coreRowFills: _addedPolicy,
+      coreStConsumerBindings: _stPolicy,
+      coreQrConsumerBindings: _qrPolicy,
+      ...metadata
+    } = current.metadata;
     const {
       coreRowFillRuling: _newRuling,
       coreStConsumerBindingRuling: _stRuling,
+      coreQrConsumerBindingRuling: _qrRuling,
       ...source
     } = current.source;
     expect(metadata).toEqual(previous.metadata);

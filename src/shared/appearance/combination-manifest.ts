@@ -2,6 +2,7 @@ import type { ReferenceArrangementId } from './arrangements';
 import jklConsumerPolicy from './core-consumer-bindings.v1.json';
 import mopConsumerPolicy from './mop-core-consumer-bindings.v1.json';
 import rowFillPolicy from './core-row-fills.v1.json';
+import qrConsumerPolicy from './qr-core-consumer-bindings.v1.json';
 import stConsumerPolicy from './st-core-consumer-bindings.v1.json';
 import {
   APPROVED_ARRANGEMENT_IDS,
@@ -36,7 +37,7 @@ import { COMBINATION_ID_PATTERN, OPAQUE_HEX_PATTERN } from './layout-token-gener
 /** All twenty approved grids; unrelated to the preserved type/density Layout setting. */
 export const DRAFT_ARRANGEMENTS = APPROVED_ARRANGEMENT_IDS;
 export type DraftArrangement = ApprovedArrangementId;
-export const COMBINATION_MANIFEST_REVISION = 10;
+export const COMBINATION_MANIFEST_REVISION = 11;
 export const ROLE_INVENTORY_REVISION = 5;
 export const CORE_DISPLAY_GROUP = 'Default';
 
@@ -492,6 +493,8 @@ export function serializeCombinationManifests(): string {
           '14 Dec direct lead conditional authority satisfied: five NEW unsupplied O LIVE-row fills needed for the existing actual middle-surface R1 3:1 mark rule; no provided ground, bar divider, label or floor changes',
         coreStConsumerBindingRuling:
           '14 Dec direct lead approval: S/T13 same-core ground bindings,7 minimum one-ground tints and2 existing Wallpaper outline shade selections; preserve original donor maps/marks/glyphs and add only3 required omitted T count words from own original glyph anchors; rules/roles unchanged',
+        coreQrConsumerBindingRuling:
+          '15 Dec owner approve-all: Q/R 12 same-core ground bindings, 3 minimum local tints (Q Black side, Q Slate left, R White top/middle/side hue tints at the same lightness) and 4 canonical Q Wallpaper outline shade selections; rules/roles unchanged',
         displayGroupRuling: '14 Dec: Default is a display group, never a family or an R8 waiver',
         approvedExpansion: {
           source: 'layouts-2/ARRANGEMENTS-I-P.json',
@@ -550,6 +553,11 @@ export function serializeCombinationManifests(): string {
           revision: 1,
           producerCommit: 'a75a9271191c3a04f70c17420893639a65ab1999',
           policy: stConsumerPolicy,
+        },
+        coreQrConsumerBindings: {
+          revision: 1,
+          producerCommit: '04c224bf01c69ab39e1f793d99c9869ffc4cb2ed',
+          policy: qrConsumerPolicy,
         },
         familyCountCaseInsensitive: true,
         familyReservedDisplayGroups: [CORE_DISPLAY_GROUP],

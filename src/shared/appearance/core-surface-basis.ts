@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { applyQrCoreConsumerBindings } from './qr-core-consumer-bindings';
 import { applyStCoreConsumerBindings } from './st-core-consumer-bindings';
 import type { ReferenceArrangementId } from './arrangements';
 import { CORE_COMBINATIONS, combinationManifest, type DraftArrangement } from './combination-manifest';
@@ -133,6 +134,7 @@ export function coreSurfaceBasis(layout: DraftArrangement, id: CoreCombinationId
     }
   }
   Object.assign(tokens, applyStCoreConsumerBindings(layout, id, tokens));
+  Object.assign(tokens, applyQrCoreConsumerBindings(layout, id, tokens));
   const manifest = combinationManifest(layout);
   if (Object.keys(tokens).some((role) => !manifest.roles.includes(role)))
     throw new Error('The published basis contains an unsupported role; no alias is substituted.');

@@ -27,17 +27,17 @@ class ManifestRevision6Tests(unittest.TestCase):
                          'The actual pinned source must publish all20 approved IDs.')
         return manifest
 
-    def test_current_revision10_pin_preserves_all_eight_historical_numeric_contracts(self):
+    def test_current_revision11_pin_preserves_all_eight_historical_numeric_contracts(self):
         current = self.manifest()
-        self.assertEqual((current['version'], current['revision']), (3, 10))
-        self.assertEqual(subject.MANIFEST_SHA256, '759169aa3696f66ed8f9c2b2b21f7965de9d3adcc299e4ab2585db807e7af942')
+        self.assertEqual((current['version'], current['revision']), (3, 11))
+        self.assertEqual(subject.MANIFEST_SHA256, '454e0914ae9fc96a9de68686b2d6117e07b52046914d354f2e5ed8d8815311b6')
         previous = json.loads((SOURCE / 'combination-manifest.v3-r5.json').read_text())
         self.assertEqual(current['sharedPalette'], previous['sharedPalette'])
         self.assertEqual(current['metadata']['core']['entries'], previous['metadata']['core']['entries'])
         self.assertEqual(current['metadata']['promotion'], previous['metadata']['promotion'])
         for arrangement, old in previous['arrangements'].items():
             config = current['arrangements'][arrangement]
-            self.assertEqual((config['revision'], config['roleInventoryRevision']), (10, 5))
+            self.assertEqual((config['revision'], config['roleInventoryRevision']), (11, 5))
             self.assertEqual({key: value for key, value in config.items() if key not in ('revision', 'roleInventoryRevision')},
                              {key: value for key, value in old.items() if key not in ('revision', 'roleInventoryRevision')})
         self.assertEqual(hashlib.sha256((SOURCE / 'combination-manifest.v3-r5.json').read_bytes()).hexdigest(),

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import approved from './fixtures/st-authorised-r10.fixture.json';
+import qrApproved from './fixtures/qr-authorised-r11.fixture.json';
 import oldR8 from './fixtures/core-basis-r8-before-row-fills.json';
 import previous from './combination-manifest.v3-r9.json';
 import { coreSurfaceBasis, type CoreCombinationId } from './core-surface-basis';
@@ -36,14 +37,18 @@ describe('authorised S/T revision10 source adoption, independent proposed-DATA o
     for (const old of oldR8) {
       if (old.layout === 'broadcast-bridge' || old.layout === 'paired-bays') continue;
       const row = old.layout === 'stage-cues' ? rows[old.id] : undefined;
+      // Q/R cores take their later authorised r11 corrections (fixtures/qr-authorised-r11.fixture.json).
+      const qr = qrApproved.find((entry) => entry.layout === old.layout && entry.id === old.id);
       const expected =
-        row === undefined
-          ? old
-          : {
-              ...old,
-              tokens: { ...old.tokens, '--zone-middle-live-row': row },
-              missingRoles: old.missingRoles.filter((role) => role !== '--zone-middle-live-row'),
-            };
+        qr !== undefined
+          ? qr
+          : row === undefined
+            ? old
+            : {
+                ...old,
+                tokens: { ...old.tokens, '--zone-middle-live-row': row },
+                missingRoles: old.missingRoles.filter((role) => role !== '--zone-middle-live-row'),
+              };
       expect(coreSurfaceBasis(old.layout as DraftArrangement, old.id as CoreCombinationId)).toEqual(expected);
       count++;
     }
@@ -83,18 +88,22 @@ describe('authorised S/T revision10 source adoption, independent proposed-DATA o
     },
   );
 
-  it('publishes revision10 while preserving every prior rule, role, context, default and JKL/MOP/O policy', () => {
+  it('publishes the current revision while preserving every prior rule, role, context, default and JKL/MOP/O policy', () => {
     const data = JSON.parse(serializeCombinationManifests()) as typeof previous & {
       source: { coreStConsumerBindingRuling: unknown };
       metadata: { coreStConsumerBindings: unknown };
     };
-    expect(data.revision).toBe(10);
+    expect(data.revision).toBe(11);
     expect(data.metadata.coreStConsumerBindings).toMatchObject({
       revision: 1,
       producerCommit: 'a75a9271191c3a04f70c17420893639a65ab1999',
     });
-    const { coreStConsumerBindings: _added, ...metadata } = data.metadata;
-    const { coreStConsumerBindingRuling: _ruling, ...source } = data.source;
+    const { coreStConsumerBindings: _added, coreQrConsumerBindings: _qr, ...metadata } = data.metadata;
+    const {
+      coreStConsumerBindingRuling: _ruling,
+      coreQrConsumerBindingRuling: _qrRuling,
+      ...source
+    } = data.source;
     expect(metadata).toEqual(previous.metadata);
     expect(source).toEqual(previous.source);
     expect(data.sharedPalette).toEqual(previous.sharedPalette);

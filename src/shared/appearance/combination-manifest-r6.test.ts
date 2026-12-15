@@ -112,7 +112,7 @@ describe('canonical sixteen-ID manifest from approved I-P physical consumers', (
     expect(Object.keys(data['arrangements'] as object)).toEqual(APPROVED_ARRANGEMENT_IDS);
     expect(data).toMatchObject({
       version: 3,
-      revision: 10,
+      revision: 11,
       metadata: { catalogueVersion: 3, roleInventoryRevision: 5, promotion: previous.metadata.promotion },
     });
   });

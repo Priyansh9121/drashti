@@ -133,7 +133,7 @@ describe('approved Q-T canonical twenty-ID colour contract', () => {
     expect(Object.keys(data['arrangements'] as object)).toEqual(ids);
     expect(data).toMatchObject({
       version: 3,
-      revision: 10,
+      revision: 11,
       metadata: { catalogueVersion: 3, roleInventoryRevision: 5, promotion: previous.metadata.promotion },
     });
   });

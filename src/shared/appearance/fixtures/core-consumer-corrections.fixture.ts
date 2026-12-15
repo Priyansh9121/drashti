@@ -1,3 +1,4 @@
+import qrApproved from './qr-authorised-r11.fixture.json';
 import stApproved from './st-authorised-r10.fixture.json';
 import before from './core-basis-r7-before-consumer-bindings.json';
 import type { DraftArrangement } from '../combination-manifest';
@@ -71,6 +72,15 @@ export function baseline(arrangement: string, id: string) {
   return { ...record, tokens };
 }
 export function expected(arrangement: DraftArrangement, id: CoreCombinationId) {
+  const qr = qrApproved.find((entry) => entry.layout === arrangement && entry.id === id);
+  if (qr) {
+    const tokens: Record<string, string> = {};
+    for (const [role, value] of Object.entries(qr.tokens)) {
+      if (typeof value !== 'string') throw new Error('Approved Q/R fixture values must be strings.');
+      tokens[role] = value;
+    }
+    return { ...qr, tokens };
+  }
   const st = stApproved.find((entry) => entry.layout === arrangement && entry.id === id);
   if (st) {
     const tokens: Record<string, string> = {};

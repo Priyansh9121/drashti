@@ -51,21 +51,28 @@ describe('authorised r8 canonical same-core consumer corrections', () => {
     expect(count).toBe(11);
   });
 
-  it('publishes revision10 with all20 roles, actual grounds, rules, defaults and core identities unchanged', () => {
+  it('publishes the current revision with all20 roles, actual grounds, rules, defaults and core identities unchanged', () => {
     const data = JSON.parse(serializeCombinationManifests()) as typeof previous & {
-      metadata: { coreConsumerBindings: unknown; coreRowFills: unknown; coreStConsumerBindings: unknown };
+      metadata: {
+        coreConsumerBindings: unknown;
+        coreRowFills: unknown;
+        coreStConsumerBindings: unknown;
+        coreQrConsumerBindings: unknown;
+      };
       source: {
         coreConsumerBindingRuling: unknown;
         coreRowFillRuling: unknown;
         coreStConsumerBindingRuling: unknown;
+        coreQrConsumerBindingRuling: unknown;
       };
     };
-    expect(data.revision).toBe(10);
+    expect(data.revision).toBe(11);
     expect(data.metadata.coreConsumerBindings).toMatchObject({ revision: 1 });
     const {
       coreConsumerBindings: _policies,
       coreRowFills: _rowFills,
       coreStConsumerBindings: _st,
+      coreQrConsumerBindings: _qr,
       ...metadata
     } = data.metadata;
     expect(metadata).toEqual(previous.metadata);
@@ -73,6 +80,7 @@ describe('authorised r8 canonical same-core consumer corrections', () => {
       coreConsumerBindingRuling: _ruling,
       coreRowFillRuling: _rowRuling,
       coreStConsumerBindingRuling: _stRuling,
+      coreQrConsumerBindingRuling: _qrRuling,
       ...source
     } = data.source;
     expect(source).toEqual(previous.source);
