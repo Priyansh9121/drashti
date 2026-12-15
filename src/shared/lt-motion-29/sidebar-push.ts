@@ -102,6 +102,8 @@ interface State {
   p2Op: number;
   sheenProgress: number;
   sheenOp: number;
+  /** Takeover only: the outgoing look's share of the fixed edge's colour (it morphs from the outgoing edge). */
+  p0FromInk?: number;
 }
 
 const planePoints = (ctx: LtMotionContext29, s: State): string => {
@@ -139,6 +141,7 @@ function nodes(ctx: LtMotionContext29, s: State): LtNodeFrame29[] {
       opacity: ornamentOp(ctx, s.p0Op),
       transform: `scale(1, ${String(s.p0ScaleY)})`,
       origin: SIDEBAR_PUSH_EDGE_ORIGIN,
+      ...(s.p0FromInk !== undefined && { fromInk: s.p0FromInk }),
     },
     {
       id: 'p0-sheen',
@@ -180,13 +183,11 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
     const t = phaseMs(ctx, ms, SIDEBAR_PUSH_TAKEOVER_MS, LT_CALM_TAKEOVER_MS_29);
     const K = SIDEBAR_PUSH_KEYS.takeover;
     s.p1Deg = ltSample29(K.toP1RotateYdeg, t);
-    // The fixed edge hands over: it morphs from the outgoing edge to this one (absent: it is already here).
-    if (ctx.from)
-      s.p0Rect = lerpRect(
-        partRect(SIDEBAR_PUSH_PARTS.p0, ctx.from),
-        s.p0Rect,
-        ltSample29(K.edgeBoundsMorph, t),
-      );
+    // The fixed edge hands over: it morphs from the outgoing edge to this one (absent: it is already here), its colour
+    // from the outgoing look's with it.
+    const edge = ltSample29(K.edgeBoundsMorph, t);
+    s.p0FromInk = Math.min(1, Math.max(0, 1 - edge));
+    if (ctx.from) s.p0Rect = lerpRect(partRect(SIDEBAR_PUSH_PARTS.p0, ctx.from), s.p0Rect, edge);
     const w = ltSample29(K.toWords, t);
     return { native: words(w, w), nodes: nodes(ctx, s), fromWords: ltSample29(K.fromWords, t) };
   }
