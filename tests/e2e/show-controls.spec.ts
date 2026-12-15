@@ -14,6 +14,26 @@ interface Seen {
   running: number;
 }
 
+/**
+ * The colour a combination's colour variable gives in the bottom strip (alpha.29: each clear's own edge,
+ * `--clear-<slug>-edge`, 6d606bdb4 "Give tools and slide groups semantic colour identities"), as a computed value.
+ */
+const barVariableColour = (win: Page, variable: string, property: 'backgroundColor' | 'borderTopColor') =>
+  win.evaluate(
+    ({ variable, property }) => {
+      const bar = document.querySelector('[data-testid="layer-bar"]');
+      if (!bar) throw new Error('there is no layer bar');
+      const probe = document.createElement('div');
+      probe.style.border = `1px solid var(${variable})`;
+      probe.style.background = `var(${variable})`;
+      bar.append(probe);
+      const colour = getComputedStyle(probe)[property];
+      probe.remove();
+      return colour;
+    },
+    { variable, property },
+  );
+
 /** Watch `selector`'s `property` from its next class change: the colour then, and what was running. */
 async function watch(
   win: Page,
@@ -62,14 +82,18 @@ async function changesAtOnce(
   win: Page,
   selector: string,
   property: 'backgroundColor' | 'borderTopColor',
-  token: string,
+  token: string | { variable: string },
   act: () => Promise<void>,
   paintedChild?: string,
 ): Promise<void> {
   await watch(win, selector, property, paintedChild);
   await act();
   await expect.poll(() => seen(win)).not.toBeNull();
-  expect(await seen(win)).toEqual({ colour: await tokenColour(win, token, property), running: 0 });
+  const colour =
+    typeof token === 'string'
+      ? await tokenColour(win, token, property)
+      : await barVariableColour(win, token.variable, property);
+  expect(await seen(win)).toEqual({ colour, running: 0 });
 }
 
 test('Black-out, the slide clear and the live border change in the same frame, in both modes', async () => {
@@ -101,11 +125,15 @@ test('Black-out, the slide clear and the live border change in the same frame, i
   });
   const slideClear = win.getByRole('button', { name: 'Clear slide (on screen)' });
   await expect(slideClear).toBeVisible();
+  // alpha.29: the bottom strip's Slide clear wears its own 1 px edge, `--clear-slide-edge`, lit or dimmed
+  // (design-zones/BUILD-SPEC.md §1: "Slide · Background · Audio · Messages · Lower Thirds: each has a 1 px
+  // `--clear-<slug>-edge` and a dot"; 6d606bdb4, ui/identity-colours.css `[data-clear-identity]`), where alpha.28's
+  // dimmed clear took the divider's `border-layer-edge`.
   await changesAtOnce(
     win,
     '[data-testid="layer-bar"] [data-lit]',
     'borderTopColor',
-    'border border-layer-edge',
+    { variable: '--clear-slide-edge' },
     () => win.keyboard.press('F2'),
   );
 
