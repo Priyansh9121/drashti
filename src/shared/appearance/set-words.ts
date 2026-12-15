@@ -32,28 +32,26 @@ export function oklabMix(a: string, share: number, b: string): string {
   return oklchToHex({ l, c, h: c < 1e-6 ? 0 : ((Math.atan2(B, A) * 180) / Math.PI + 360) % 360 });
 }
 
-/** Black or white, whichever reads better on a ground. */
-const farthest = (ground: string) =>
-  contrastRatio('#000000', ground) > contrastRatio('#ffffff', ground) ? '#000000' : '#ffffff';
-
 /**
- * A colour taken toward black or white (the one farther from the first ground), in OKLab, by as little as reaches
- * 4.5:1 on every ground: the colour itself when it already does. The grounds may depend on the paint (a zone's fills
- * are mixed from its own words).
+ * A colour taken toward black or white (whichever reads better on the worst of its grounds: on a mid-tone surface that
+ * can be the one nearer the surface), in OKLab, by as little as reaches 4.5:1 on every ground: the colour itself when
+ * it already does. The grounds may depend on the paint (a zone's fills are mixed from its own words).
  */
 export function readableOn(
   colour: string,
   grounds: readonly string[] | ((paint: string) => readonly string[]),
 ): string {
   const on = typeof grounds === 'function' ? grounds : () => grounds;
-  const toward = farthest(on(colour.toLowerCase())[0] ?? '#000000');
-  // A ground not even black or white reaches 4.5:1 on (a fill a light base lifts toward a dark zone's white words)
-  // is left out: nothing can, so the colour is worked out on the rest.
+  const own = on(colour.toLowerCase());
+  const worst = (end: string) => Math.min(...own.map((ground) => contrastRatio(end, ground)));
+  const toward = worst('#000000') > worst('#ffffff') ? '#000000' : '#ffffff';
+  // A ground not even that end reaches 4.5:1 on (a fill a light base lifts toward a dark zone's white words) is left
+  // out: nothing can, so the colour is worked out on the rest. Where the end only just reaches it, so must the colour.
   const reads = (paint: string, least: number) =>
-    on(paint).every(
-      (ground) =>
-        contrastRatio(paint, ground) >= least || contrastRatio(toward, ground) < WORDS_CONTRAST_MIN + 0.05,
-    );
+    on(paint).every((ground) => {
+      const end = contrastRatio(toward, ground);
+      return end < WORDS_CONTRAST_MIN || contrastRatio(paint, ground) >= Math.min(least, end);
+    });
   if (reads(colour.toLowerCase(), WORDS_CONTRAST_MIN)) return colour.toLowerCase();
   // A mix is kept a little clear of the line, so a ground worked out a hair differently (a browser's own mix) still holds.
   for (let share = 99; share > 0; share -= 1) {
