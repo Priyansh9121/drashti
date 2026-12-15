@@ -211,3 +211,31 @@
     justify-self: center;
   }
 }
+/* LIVE's lower rows at a squeeze (the lead's split and B, 16 Dec: live-tool-split.ts, use-live-tool-split.ts, which set
+   each one's share as its max-height and mark the live slot): the playing bar's room over Go and Cancel and the rows after
+   them under, each scrolling in its share and showing that it does. Where a share is under a row, a shadow at each edge
+   with more past it is the cue (the lead's condition 1); the zone's own ground, scrolled with the rows, covers each
+   shadow where nothing is past that edge. The rows draw no ground of their own, so the cue is never hidden under one. */
+[data-live-lower-scrolls='true'] .arrangement-live [data-live-lower] {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 1px;
+  background-color: var(--zone-right-surface);
+  background-image:
+    linear-gradient(var(--zone-right-surface) 30%, transparent),
+    linear-gradient(transparent, var(--zone-right-surface) 70%),
+    linear-gradient(var(--zone-right-edge), transparent), linear-gradient(transparent, var(--zone-right-edge));
+  background-position:
+    center top,
+    center bottom,
+    center top,
+    center bottom;
+  background-size:
+    100% 12px,
+    100% 12px,
+    100% 5px,
+    100% 5px;
+  background-repeat: no-repeat;
+  background-attachment: local, local, scroll, scroll;
+}
