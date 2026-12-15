@@ -50,6 +50,12 @@ export const TAB_FLIP_TAB_WIDTH_PX = 34;
 export const TAB_FLIP_PERSPECTIVE_PX = 900;
 /** NOT IN THE JSON: radius (1080p px) of the hinge point that stays visible. */
 export const TAB_FLIP_HINGE_DOT_PX = 4;
+/**
+ * NOT IN THE JSON: the takeover value at which the turning face becomes the incoming tab (its outgoing look's accent
+ * gives way to this one's). The JSON shows the new face from 0.5; the full turn's first edge-on moment (theta pi/2)
+ * is the last one before it where the exchange cannot be seen.
+ */
+export const TAB_FLIP_FACE_EXCHANGE = 0.25;
 
 interface TabGeometry {
   readonly x: number;
@@ -144,7 +150,13 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
       },
       fromWords: ltSample29(LCC_WORDS_FROM, t),
       nodes: [
-        { id: 'p0', points: turnedTab(tab, 2 * Math.PI * value, perspective), opacity: done ? 0 : 1 },
+        {
+          id: 'p0',
+          points: turnedTab(tab, 2 * Math.PI * value, perspective),
+          opacity: done ? 0 : 1,
+          // The turning face is the outgoing tab, in the outgoing look's accent, until it is first edge-on.
+          fromInk: value < TAB_FLIP_FACE_EXCHANGE ? 1 : 0,
+        },
         { id: 'p1', opacity: done ? 0 : 1 },
         {
           id: 'p2',
