@@ -110,10 +110,13 @@ export function ArrangementLiveTools({
                 </>
               ),
               tool: (
-                <div className="arrangement-tool-stack">
+                // The open tool's place is the Live column's, as the tools under LIVE were before the grid (a region
+                // named Live; the one Live complementary stays ArrangementLive's): its drawer, "No tool open" with
+                // none, and every control in it are in a landmark (a11y-keyboard.spec.ts).
+                <section className="arrangement-tool-stack" aria-label="Live">
                   {body}
                   {notices}
-                </div>
+                </section>
               ),
               desk: (
                 <SoundDeskConnected
