@@ -2,6 +2,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { answerAgain, stopAnswering } from './access';
+import { NETWORK_ENV, networkOn } from './devices';
+import { fitFaults } from './fit';
 import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
 import { settle, topBar, topBarFaults as faults, type TopBar } from './top-bar-fold';
 import { sizeOperatorWindow } from './window-size';
@@ -11,7 +13,8 @@ import { sizeOperatorWindow } from './window-size';
  * "Nothing live" cut short in 36 of the BASICS probe's 80 cells, and the access line took it away at 1024): "Nothing
  * live", its badge and the on-air states beside it. As the bar narrows it gives way in one order (the lead's second
  * ruling that day): the group's words become icons, then a long live line (a deck's name · slide) shortens, its full
- * words in its title, to the room "Nothing live" takes, and only then do tools fold into More, from the last one, no
+ * words in its title, to the room "Nothing live" takes, then the network's badge (Phones on) becomes its icon and count
+ * (the lead's third ruling, after operator-fit:276), and only then do tools fold into More, from the last one, no
  * more of them than that floor needs: one fewer folded would not fit (with top-bar-fold.ts's margin, so the bar never
  * folds and unfolds a chip, or its words, again and again). One tool alone is never folded, as More would take its place
  * and free nothing. So going live never folds a tool, and at 1440 px, where દૃષ્ટિ joins, a slide live keeps as many
@@ -188,6 +191,53 @@ test('the access line at 1024 × 645 folds tools for itself; the live status sta
     const after = await topBar(win);
     expect(faults(after)).toEqual([]);
     expect(after.folded.length).toBeLessThan(crowded.folded.length);
+  } finally {
+    await app.close();
+  }
+});
+
+test('with Phones on the network badge gives up its words for its icon and count before any tool folds, its words in its tooltip, and lies over no chip, 1024 to 1920 px', async () => {
+  test.setTimeout(150_000);
+  const { app } = await launchApp(NETWORK_ENV);
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await networkOn(win);
+    const badge = win.getByTestId('network-badge');
+    await expect(badge).toBeVisible();
+    const bars: Record<number, TopBar> = {};
+    for (const size of [
+      { width: 1024, height: 645 },
+      { width: 1280, height: 720 },
+      { width: 1410, height: 900 },
+      { width: 1440, height: 900 },
+      { width: 1920, height: 1080 },
+    ]) {
+      await sizeOperatorWindow(app, win, size);
+      await settle(win);
+      const where = `${String(size.width)} × ${String(size.height)}`;
+      const bar = await topBar(win);
+      bars[size.width] = bar;
+      expect(bar.placement, where).toBe('topbar');
+      expect(faults(bar), where).toEqual([]);
+      // Nothing in the top bar over another (operator-fit:276 at 1280: "devices" over the Audio chip).
+      expect(
+        (await fitFaults(win, [])).filter((line) => line.startsWith('the header')),
+        `${where}: nothing in the top bar over another`,
+      ).toEqual([]);
+      // Its words are always its name for screen readers.
+      await expect(badge, where).toContainText('Network on');
+    }
+    // At 1280 the bar needs tools folded even without the badge, so the badge is its icon and count first, its words
+    // in its tooltip.
+    const at1280 = bars[1280];
+    expect(at1280?.badgeIcon, 'the badge its icon and count at 1280').toBe(true);
+    expect(at1280?.badgeWords).toBe(0);
+    await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
+    await settle(win);
+    await badge.hover();
+    // The window's own tooltip, aria-hidden as the words are its name already (NetworkBadge.tsx: describes={false}).
+    await expect(win.locator('[role="tooltip"]')).toContainText('Network on');
   } finally {
     await app.close();
   }

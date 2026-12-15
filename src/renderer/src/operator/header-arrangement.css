@@ -113,6 +113,24 @@
     display: none;
   }
 }
+/*
+ * With the tools in the top bar, the network's badge (Phones on) gives up its words for its icon and count where the
+ * bar measures no room for them beside the shortest live line, before any tool folds into More (top-bar-fold.ts sets
+ * data-header-network-icon; the lead's ruling of 16 Dec 2026, after operator-fit:276 found its words over the Audio
+ * chip at 1280 px). Its words stay its name for screen readers and its tooltip's, as below 1280 px (top-bar.ts
+ * WORDS_IF_NARROWER).
+ */
+[data-header-arranged][data-header-tools='topbar'][data-header-network-icon] [data-network-words] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
 [data-header-arranged] [data-top-group] {
   border: 0;
   padding: 0;
