@@ -40,6 +40,8 @@ const slidesUp = (win: Page) =>
 
 /** One width's reading: [width, card height, Go height, faults, the name's shown width, name shortened]. */
 type Reading = [number | 'real', number, number, string, number, boolean];
+/** A reading at a set width. */
+type Swept = [number, number, number, string, number, boolean];
 
 /** The card at its real width, then with its own box (the cue container) set to each width from 240 to 480 px. */
 const sweep = (win: Page) =>
@@ -116,7 +118,7 @@ const ringClips = (win: Page) =>
   win.evaluate(() => {
     const el = document.activeElement;
     if (!(el instanceof HTMLElement)) return 'nothing focused';
-    if (!el.matches(':focus-visible')) return `${el.textContent ?? ''} focused without its ring`;
+    if (!el.matches(':focus-visible')) return `${el.textContent} focused without its ring`;
     const style = getComputedStyle(el);
     const reach = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
     const b = el.getBoundingClientRect();
@@ -147,7 +149,7 @@ const ringClips = (win: Page) =>
       ).filter(([, d]) => d > 0.5);
       if (by.length)
         cut.push(
-          `${a.getAttribute('data-testid') ?? a.className.toString().slice(0, 40)}: ${by.map(([e, d]) => `${e} ${d.toFixed(1)}`).join(', ')}`,
+          `${a.getAttribute('data-testid') ?? a.className.slice(0, 40)}: ${by.map(([e, d]) => `${e} ${d.toFixed(1)}`).join(', ')}`,
         );
     }
     return `${el.getAttribute('aria-label') ?? ''} ring ${String(reach)} px${cut.length ? `, clipped by ${cut.join(' | ')}` : ', whole'}`;
@@ -280,7 +282,7 @@ test('CUE-CARD-ROWS: the cued video card at every width from LIVE’s 300 px up'
     const { natural, readings } = value as { natural: number; readings: Reading[] };
     const from = Math.floor(natural - 11);
     const real = readings[0];
-    const swept = readings.filter((r): r is Reading & [number] => typeof r[0] === 'number' && r[0] >= from);
+    const swept = readings.filter((r): r is Swept => typeof r[0] === 'number' && r[0] >= from);
     // Below 28 rem: alpha.29's narrow card. From it: alpha.28's wide card (two lines beside a 40 px first frame).
     const narrow = swept.filter((r) => r[0] < 448);
     const wide = [...new Set(swept.filter((r) => r[0] >= 448).map((r) => r[1]))].join('/');
