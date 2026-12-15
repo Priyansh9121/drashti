@@ -27,7 +27,8 @@ import { sizeOperatorWindow } from './window-size';
  * PANIM_CATEGORIES (more trace categories, comma list: for example invalidation tracking), PANIM_SHOW=1 (the
  * placeholder show's playlist open before tracing, so slide rows with group colours are on screen),
  * PANIM_FINGERPRINT=1 (no tracing: each scenario once, then every open surface's computed animation and transition, and
- * a few made-up surfaces with and without a show control, written down so two builds can be compared for sameness).
+ * a few made-up surfaces with and without a show control, and what the group-has utilities set on their elements as a
+ * card, its trash or a row has the mouse or the keyboard's focus, written down so two builds can be compared for sameness).
  */
 
 const OUT = process.env['PANIM_OUT'] ?? join(tmpdir(), 'sc-panim');
@@ -156,6 +157,55 @@ const madeUp = (win: Page) =>
     host.remove();
     return out;
   });
+
+/** Every element a group-has utility styles, with what those utilities set, in one state of the window. */
+const groupHasLook = (win: Page, state: string) =>
+  win.evaluate(
+    (state) =>
+      [...document.querySelectorAll('[class*="group-has-"]')].map((el, i) => {
+        const st = getComputedStyle(el);
+        const near = el.closest('[data-testid]')?.getAttribute('data-testid') ?? '';
+        return `${state} ${String(i)} ${el.localName} in ${near}: ${st.visibility} ${st.opacity} ${st.display} mr ${st.marginRight} w ${st.width} ${st.overflowX} pr ${st.paddingRight}`;
+      }),
+    state,
+  );
+
+/**
+ * The states the group-has utilities answer (round 2, where the build writes their selectors with the class last): a
+ * deck's card and its trash under the mouse, the keyboard's focus in the chosen playlist's row and after it, and those
+ * in a contrast theme (forced colours).
+ */
+const groupHasStates = async (win: Page) => {
+  const out = await groupHasLook(win, 'rest');
+  const cards = win.getByTestId('playlist-item');
+  const n = Math.min(3, await cards.count());
+  for (let i = 0; i < n; i++) {
+    await cards.nth(i).hover();
+    out.push(...(await groupHasLook(win, `card ${String(i)}`)));
+  }
+  const trash = await win
+    .getByRole('button', { name: /^Remove “/u })
+    .first()
+    .boundingBox();
+  if (trash) {
+    await win.mouse.move(trash.x + trash.width / 2, trash.y + trash.height / 2, { steps: 4 });
+    out.push(...(await groupHasLook(win, 'trash')));
+  }
+  await win.mouse.move(PARK.x, PARK.y);
+  const row = win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).first();
+  await row.focus();
+  await win.keyboard.press('Tab');
+  out.push(...(await groupHasLook(win, 'focus after row')));
+  await win.keyboard.press('Shift+Tab');
+  out.push(...(await groupHasLook(win, 'focus on row')));
+  await win.emulateMedia({ forcedColors: 'active' });
+  out.push(...(await groupHasLook(win, 'forced focus on row')));
+  await row.hover();
+  out.push(...(await groupHasLook(win, 'forced hover row')));
+  await win.emulateMedia({ forcedColors: 'none' });
+  await win.mouse.move(PARK.x, PARK.y);
+  return out;
+};
 
 type Scenario = (win: Page) => Promise<void>;
 const centre = async (win: Page, testId: string) => {
@@ -358,6 +408,7 @@ else
             await scenario.after?.(win);
             await letTimePass(win, 250, 'a quiet gap between scenarios');
           }
+          seen['group-has'] = await groupHasStates(win);
           writeFileSync(
             join(OUT, `${LABEL}--${condition.name}--fingerprint.json`),
             `${JSON.stringify(seen, null, 1)}\n`,
