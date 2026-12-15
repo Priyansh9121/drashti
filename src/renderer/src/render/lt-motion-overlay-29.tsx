@@ -1,4 +1,5 @@
 import { createElement, type CSSProperties, type ReactElement } from 'react';
+import { joinConjuncts } from '../../../shared/lower-third-animations';
 import type {
   LtBox29,
   LtInk29,
@@ -11,6 +12,8 @@ import type {
   LtNodePaint29,
   LtRect29,
 } from '../../../shared/lt-motion-29/contract';
+import type { ArrivalFilter } from './font-arrivals';
+import { facesChange, familiesIn, fontFamilyFor } from './fonts';
 
 /*
  * The view side of the alpha.29 lower-third motions (shared/lt-motion-29/contract.ts), used by LowerThirdView:
@@ -209,10 +212,15 @@ interface Segment {
 }
 function segmentsOf(text: string, granularity: 'word' | 'grapheme', locale?: string): Segment[] {
   if (typeof Intl.Segmenter !== 'function') return [];
-  return Array.from(new Intl.Segmenter(locale === '' ? undefined : locale, { granularity }).segment(text));
+  const all = new Intl.Segmenter(locale === '' ? undefined : locale, { granularity }).segment(text);
+  // Conjuncts whole on an engine before Unicode 15.1 too, as the view's letter units (cutIntoUnits).
+  return granularity === 'grapheme' ? joinConjuncts(all) : Array.from(all);
 }
 
-/** One line's box, whole words and whole grapheme clusters (Gujarati clusters stay whole), in band pixels. */
+/**
+ * One line's box, whole words and whole grapheme clusters (Gujarati clusters stay whole), in band pixels. A space is
+ * no letter: grapheme n is the view's letter unit n (cutIntoUnits), with no cell or dash in a word gap.
+ */
 function measureLine(line: HTMLElement, local: (rect: DOMRectReadOnly) => LtRect29): LtLineBox29 {
   const document = line.ownerDocument;
   const texts: { node: Text; start: number }[] = [];
@@ -245,7 +253,7 @@ function measureLine(line: HTMLElement, local: (rect: DOMRectReadOnly) => LtRect
   return {
     rect: local(line.getBoundingClientRect()),
     words: rects(segmentsOf(text, 'word', line.lang).filter((s) => s.isWordLike === true)),
-    graphemes: rects(segmentsOf(text, 'grapheme', line.lang)),
+    graphemes: rects(segmentsOf(text, 'grapheme', line.lang).filter((s) => s.segment.trim() !== '')),
   };
 }
 
@@ -286,6 +294,17 @@ export function measureLtBox29(band: HTMLElement, px: number): LtBox29 {
       element.style.transform = kept[i] ?? '';
     });
   }
+}
+
+/**
+ * R03 (render/font-arrivals.ts) for the band's measure: the arrivals that can move its words, a face of the look's font
+ * (fontFamilyFor's list with no language's, which has every bundled font it ends in) or one that names no face. A
+ * studio face that lands after the commit moves the words, and a band across the slide or words that keep their wrap
+ * resize nothing the ResizeObserver sees: the scene would stay built on the fallback's rects.
+ */
+export function ltFontArrivals29(font: string | null): ArrivalFilter {
+  const families = familiesIn([fontFamilyFor(font, null)]);
+  return (faces) => facesChange(families, faces);
 }
 
 /** Two measurements alike (a resize that changed nothing redraws nothing). */

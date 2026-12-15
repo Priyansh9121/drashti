@@ -95,6 +95,41 @@ export function phase2TransitionPace(kind: Phase2TransitionKind, speed: keyof ty
   return Math.min(1500, Math.max(300, Math.round((item?.durationMs ?? 600) * PHASE2_SPEEDS[speed])));
 }
 
+/** The three paces every alpha.29 transition offers (DIRECTION §5), quickest first. */
+export const PHASE2_PACES = [
+  'quick',
+  'steady',
+  'slow',
+] as const satisfies readonly (keyof typeof PHASE2_SPEEDS)[];
+export type Phase2Pace = (typeof PHASE2_PACES)[number];
+
+/** By then a transition's words are readable, at every pace (the owner's rule). */
+export const PHASE2_WORDS_READABLE_MS = 600;
+
+/**
+ * The pace a transition's length is: one of its kind's three presets, or null for a length of its own, Cut and the
+ * 27 kept from alpha.28 (they keep a length only). A pace is a preset over the length, not a field of its own: the
+ * length it gives is what is saved, so a deck, a presentation or a Repeat playlist keeps its pace wherever its
+ * transition is kept, and reads it back from that length.
+ */
+export function phase2PaceOf(
+  transition: { kind: string; durationMs: number } | null | undefined,
+): Phase2Pace | null {
+  if (!transition || !isPhase2Transition(transition.kind)) return null;
+  const { kind, durationMs } = transition;
+  return PHASE2_PACES.find((pace) => phase2TransitionPace(kind, pace) === durationMs) ?? null;
+}
+
+/** A transition at a pace: the same kind (and everything else), at that pace's length; unchanged without paces. */
+export function withPhase2Pace<T extends { kind: string; durationMs: number }>(
+  transition: T,
+  pace: Phase2Pace,
+): T {
+  return isPhase2Transition(transition.kind)
+    ? { ...transition, durationMs: phase2TransitionPace(transition.kind, pace) }
+    : transition;
+}
+
 /** A new approved selection starts at its reviewed pace; reselecting/loading a saved kind keeps its length. */
 export function phase2DurationOnSelection(
   kind: string,

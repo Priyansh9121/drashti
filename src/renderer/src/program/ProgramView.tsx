@@ -144,7 +144,8 @@ export function ProgramView({
         takeover={state.lowerThirdTakeover ?? null}
         canvas={canvas}
         place="stream"
-        // On the stream group's Movement, as the hall's lower third is on its own (Scene.tsx): Calm's 250 ms handover.
+        // The stream group's Movement, as the Slides layout's Scene gives its own (owner, 15 Dec 2026: the screens
+        // follow the room's Calm); left out, the view drew Bold in a Calm room.
         movement={movement}
       />
       {picture.messages && (
