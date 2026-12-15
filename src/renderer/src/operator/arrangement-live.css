@@ -11,12 +11,13 @@
 .arrangement-program {
   min-width: 0;
 }
+/* No border colour on the frame itself: its line is drawn above the picture by the corners' box (GA28b, the owner's
+   approved look; live-corners.css), and its own 2 px border under the picture paints nothing, here as in every
+   layout. Coloured here with the zone's edge (rgb(200, 204, 211) in White and Black), it showed under the picture's
+   rounded clip, whose antialiased inner curve covers it one way in one frame and another in the next
+   (a28-sig4.spec.ts :267). Forced colours keep the frame's own border, as before. */
 .arrangement-live [data-testid='live-preview'] {
-  border-color: var(--zone-right-edge);
   box-shadow: none;
-}
-.arrangement-live [data-testid='live-preview'].border-live-edge {
-  border-color: var(--zone-right-live-edge);
 }
 .arrangement-live #live-preview-title {
   color: var(--zone-right-text);
