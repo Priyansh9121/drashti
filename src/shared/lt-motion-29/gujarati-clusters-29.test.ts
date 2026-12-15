@@ -72,7 +72,7 @@ const motionOf = (id: string): LtMotion29 => {
   return m;
 };
 
-/** The band as the contract describes it: graphemes without the spaces (the view measures them; see the report). */
+/** The band as the contract describes it and the view now measures it (SC-GUJ2 P1): graphemes without the spaces. */
 const withoutSpaces = (band: GujaratiBand29): LtBox29 => ({
   ...band.box,
   lines: band.box.lines.map((line, l) => ({
@@ -328,19 +328,10 @@ type Check = 'finite' | 'units' | 'whole' | 'edges' | 'grounds' | 'marks';
 /**
  * Gaps found here whose fix would change geometry an item's existing test pins on the sample band (expectation
  * changes are the owner's; see SC-GUJ-REPORT.md for the measured gap and the proposed patch). Each runs as it.fails:
- * it turns red the day the gap closes, and its entry comes out with the fix.
+ * it turns red the day the gap closes, and its entry comes out with the fix. None is open: SC-GUJ2 closed the three
+ * SC-GUJ found (word-cascade-fade grounds and edges, letter-rise marks) on the lead's ruling of 15 Dec.
  */
-const KNOWN_GAPS: Partial<Record<`${Id} ${Check}`, string>> = {
-  'word-cascade-fade grounds':
-    'its word cells take y/height from the authored band (0.05H, 0.46H; pinned in word-cascade-fade.test.ts), ' +
-    "so they stop 0.18 to 0.63 em short of the words' feet and leave the tails of ુ, ૃ, ્ર off the ground",
-  'word-cascade-fade edges':
-    "its 0.35em side padding is not capped at half the gap to the next word (pinned), so a word's cell ends " +
-    "inside the next word's first cluster (and the previous word's last), e.g. inside 'શ્રી'",
-  'letter-rise marks':
-    'its dashes sit inside the foot of the line box (y = line bottom - 1.5 px; pinned in letter-rise.test.ts), ' +
-    "so a below-base sign's tail ('દ્રુ' in the role) runs 2.4 px into the 3 px dash",
-};
+const KNOWN_GAPS: Partial<Record<`${Id} ${Check}`, string>> = {};
 
 describe.each(IN_SCOPE)('%s with Gujarati names', (id) => {
   const m = motionOf(id);

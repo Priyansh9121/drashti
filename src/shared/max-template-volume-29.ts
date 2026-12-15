@@ -67,6 +67,8 @@ export function maxVolumeSpec29(
   const [cx, cy] = [reference.width / 2, reference.height / 2];
   const nodes: OrnamentNode[] = [];
   for (const volume of volumes) {
+    // A point field has no kernel node yet: the whole item stays on its Pro flat twin.
+    if (volume.geometry === 'point-field') return null;
     const profile = ORNAMENT_VOLUME_PROFILES.find((name) => name === volume.profile);
     if (!profile) return null;
     const [x, y] = volume.position;

@@ -245,6 +245,9 @@ function PlacedToolRail({
   const menuId = useId();
   const [place, setPlace] = useState({ top: 0, left: 0 });
   const hasMore = overflow.length > 0;
+  // More gone (the window grew wide enough for every tool) shuts its menu, so the menu never opens by itself when More
+  // comes back (compact, then wide, then compact again; SC-SCOPE row 4).
+  if (open && !hasMore) setOpen(false);
   const expanded = open && hasMore;
   const focusedOverflow = overflow.includes(roving) ? roving : (overflow[0] ?? roving);
   const foldedFocus = overflow.includes(roving) || (visible.length === 0 && hasMore);
@@ -254,6 +257,12 @@ function PlacedToolRail({
   const close = (focus: boolean) => {
     if (focus) more.current?.focus({ preventScroll: true });
     setOpen(false);
+  };
+  /** Open the menu, the keyboard on its first or last tool when the arrows opened it (else on the one it was on). */
+  const openMenu = (at: 'first' | 'last' | null) => {
+    const id = at === 'first' ? overflow[0] : at === 'last' ? overflow.at(-1) : undefined;
+    if (id) onFocusTool(id);
+    setOpen(true);
   };
   useLayoutEffect(() => {
     if (!expanded) return;
@@ -292,6 +301,14 @@ function PlacedToolRail({
   const toolbarKeys = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing)
       return;
+    // More is a menu button in a toolbar laid along the top bar: Down opens its menu at the first folded tool and Up at
+    // the last (WAI-ARIA's menu button; SC-SCOPE row 5); Left and Right still go along the toolbar.
+    if (hasMore && event.target === more.current && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+      event.preventDefault();
+      event.stopPropagation();
+      openMenu(event.key === 'ArrowDown' ? 'first' : 'last');
+      return;
+    }
     const key = toolRailKey(event.key);
     if (!key) return;
     const items: (ToolId | 'more')[] = hasMore ? [...visible, 'more'] : visible;
@@ -460,7 +477,7 @@ function PlacedToolRail({
             }}
             onClick={() => {
               if (expanded) close(true);
-              else setOpen(true);
+              else openMenu(null);
             }}
           >
             <ChevronDown size={22} aria-hidden="true" />

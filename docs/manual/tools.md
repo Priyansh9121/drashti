@@ -32,18 +32,20 @@ The tools a sabha needs now and then each have a button in the right column, aft
 
 A lower third keeps clear of a message across the bottom of the hall's screens: it moves up out of the message's way, and back down when the message goes.
 
+Since alpha.29 every lower third is **Standard**, **Pro** or **Max**. A **Standard** one is a still design that fades in and out. A **Pro** or **Max** one comes in and goes out in its own way, keeps a light moving gently while it is up (its words stay still and can be read within a moment), and turns into the next lower third when one replaces another. **Max** adds depth, light and particles on a computer with a graphics chip, and plays its **Pro** version on one without. A screen that moves Calm (as the hall's screens do, unless their Look says Bold) fades every lower third in and out, a **Pro** or **Max** one keeping a faint light moving while it is up; with the computer set to reduce motion, it simply appears and goes.
+
 ![The Lower Thirds panel with one up: its button says Hide](../screenshots/lower-thirds.png)
 
 ## The Lower Thirds studio
 
-**What it is.** A window of its own for making lower thirds, with a live preview and five tabs: **Words**, **Style**, **Animation**, **Background** and **Timing**. **Templates** offers ready-made ones to start from.
+**What it is.** A window of its own for making lower thirds, with a live preview and five tabs: **Words**, **Style**, **Animation**, **Background** and **Timing**. **Templates** opens **Lower third templates**: since alpha.29, 308 ready-made ones to start from (alpha.28's 108 and 200 new ones), under **Best 20** (where it opens), **All templates**, **Standard**, **Pro**, **Max**, **Favourites** and **Recently used**. **Find a template** finds one by a word of its name, its tier or its feel. A template's own animation and style come first in **Animation** (under **This template’s own**) and **Style** while it is chosen. Lower thirds saved before alpha.29 open with their look and words; the still ones are **Standard** now, and the moving ones **Pro** or **Max**.
 
 **When you would use it.** Before the sabha, to make the night's lower thirds.
 
 **How:**
 
 1. Press **Studio** (or **New…**) under **Lower Thirds**.
-2. Press **Templates** and click one to start from it.
+2. Press **Templates**: it opens at **Best 20**. Choose **All templates**, **Standard**, **Pro** or **Max** to see more, and click one to start from it.
 3. In **Words**, type up to three lines (placeholder: "Placeholder Speaker", "Placeholder Title").
 4. Set the **Style**, **Animation**, **Background** and **Timing**.
 5. To see how it looks on the screens, choose **Behind the preview**: **Wallpaper** shows the hall's wallpaper, **Live** shows what the screens show now (**Dark** and **Light** are plain).
