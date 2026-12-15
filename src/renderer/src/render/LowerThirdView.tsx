@@ -144,13 +144,16 @@ function runFor(
   return { layer: null, phase: 'gone', start: 0 };
 }
 
+/** What an in or out's length is worked out from: the saved look, animation and out. */
+type SavedTiming29 = Pick<LowerThirdLayer, 'look' | 'animation' | 'outAnimation'>;
+
 /**
  * The reviewed item's alpha.29 motion (shared/lt-motion-29) for this layer, where the tier policy draws motion: never
  * for an alpha28 drawing or a Standard tier (those keep exactly their native drawing), nor for an alpha.29 template's
- * style (it draws its own authored scene, never the overlay, so it keeps the animation's own lengths too).
+ * style (it draws its own authored scene, never the overlay, at its own plan's lengths: liveLength29).
  */
 function layerMotion29(
-  layer: LowerThirdLayer | null | undefined,
+  layer: SavedTiming29 | null | undefined,
   tier: LowerThirdLiveOptions['tier'],
   drawing: LowerThirdLiveOptions['drawing'],
 ): LtMotion29 | null {
@@ -161,7 +164,7 @@ function layerMotion29(
 }
 
 /** Whether the item draws this phase. A lower third saved with an out of its own keeps that out. */
-function motionOwns29(motion: LtMotion29, layer: LowerThirdLayer, phase: 'in' | 'out'): boolean {
+function motionOwns29(motion: LtMotion29, layer: SavedTiming29, phase: 'in' | 'out'): boolean {
   if (phase === 'out' && layer.outAnimation !== undefined && layer.outAnimation !== layer.animation)
     return false;
   return motion.owns.includes(phase);
@@ -169,10 +172,11 @@ function motionOwns29(motion: LtMotion29, layer: LowerThirdLayer, phase: 'in' | 
 
 /**
  * An in or out's length: the item's own in Bold where it draws it; Calm keeps 250/180, Reduced none. An alpha.29
- * template's are its own plan's, whatever it is saved with: its scene runs that plan (finding 9).
+ * template's are its own plan's, whatever it is saved with: its scene runs that plan (finding 9). The studio's preview
+ * times its rounds by this same length (StudioPreview.previewPhaseLength, D145).
  */
-function liveLength29(
-  layer: LowerThirdLayer,
+export function liveLength29(
+  layer: SavedTiming29,
   animation: LowerThirdAnimation,
   phase: 'in' | 'out',
   units: number,
