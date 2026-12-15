@@ -77,10 +77,10 @@ declare module 'three' {
   export class LineCurve3 extends Curve<Vector3> {
     constructor(start: Vector3, end: Vector3);
   }
-  export class Path {
+  export class Path extends CurvePath<Vector2> {
     constructor(points?: Vector2[]);
   }
-  export class Shape {
+  export class Shape extends Path {
     constructor(points?: Vector2[]);
     holes: Path[];
     moveTo(x: number, y: number): this;
@@ -114,11 +114,11 @@ declare module 'three' {
       },
     );
   }
-  export class ShapeUtils {
-    static area(contour: Vector2[]): number;
-    static isClockWise(points: Vector2[]): boolean;
-    static triangulateShape(contour: Vector2[], holes: Vector2[][]): number[][];
-  }
+  export const ShapeUtils: {
+    area(contour: Vector2[]): number;
+    isClockWise(points: Vector2[]): boolean;
+    triangulateShape(contour: Vector2[], holes: Vector2[][]): number[][];
+  };
   export class TubeGeometry extends BufferGeometry {
     constructor(
       path: Curve<Vector3>,

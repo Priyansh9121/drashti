@@ -155,7 +155,7 @@ function sweptVolume(node: VolumeNode, path: readonly V3[], size: number): Buffe
 function chamferedVolume(node: VolumeNode, path: readonly V3[], size: number): BufferGeometry {
   let corners = path.map(([x, y]) => [x, y] as const);
   const [head, tail] = [corners[0], corners[corners.length - 1]];
-  if (corners.length > 2 && head && tail && head[0] === tail[0] && head[1] === tail[1])
+  if (corners.length > 2 && head?.[0] === tail?.[0] && head?.[1] === tail?.[1])
     corners = corners.slice(0, -1);
   const area = (list: readonly (readonly [number, number])[]) =>
     ShapeUtils.area(list.map(([x, y]) => new Vector2(x, y)));

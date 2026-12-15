@@ -68,7 +68,7 @@ export function maxVolumeSpec29(
   const nodes: OrnamentNode[] = [];
   for (const volume of volumes) {
     const profile = ORNAMENT_VOLUME_PROFILES.find((name) => name === volume.profile);
-    if (!profile || volume.material.colourRole !== 'accent') return null;
+    if (!profile) return null;
     const [x, y] = volume.position;
     nodes.push({
       id: volume.id,
@@ -193,11 +193,12 @@ export function maxVolumeFrame29(
   const unit = ornamentUnit(spec.bounds) * MAX_VOLUME_PX_PER_UNIT_29;
   const alpha = clamp(at.alpha ?? 1, 0, 1);
   const turn = (degrees: number) => clamp((degrees * Math.PI) / 180, -Math.PI, Math.PI);
-  const remap = at.phase === 'takeover' && !at.reduced && at.previous && at.previous.length > 0;
-  const stay = remap ? 1 - ltEase29(clamp(at.p, 0, 1)) : 0;
+  const previous =
+    at.phase === 'takeover' && !at.reduced && (at.previous?.length ?? 0) > 0 ? at.previous : undefined;
+  const stay = previous ? 1 - ltEase29(clamp(at.p, 0, 1)) : 0;
   const nodes = volumes.map((volume, i): OrnamentPose => {
     const pose = volumePose29(volume, at);
-    const from = remap && stay > 0 ? at.previous?.[i % (at.previous.length || 1)] : undefined;
+    const from = previous && stay > 0 ? previous[i % previous.length] : undefined;
     // Continuous anchor remap: each incoming volume starts at the previous volume's anchor and travels to its own.
     const dx = from ? (from.position[0] - volume.position[0]) * unit * stay : 0;
     const dy = from ? (from.position[1] - volume.position[1]) * unit * stay : 0;
@@ -237,23 +238,29 @@ export interface MaxVolumeRoute29 {
 
 /** The parts of a template's GPU contract the kernel and this layer rely on (anything else: the Pro version). */
 export function maxVolumeContractHolds29(gpu: TemplateGpu29): boolean {
+  // Read from the data itself: its declared type is not a check.
+  const data = gpu as unknown as Readonly<Record<string, unknown>>;
+  const is = (key: keyof TemplateGpu29, expected: unknown) => data[key] === expected;
+  const count = (key: keyof TemplateGpu29) => (typeof data[key] === 'number' ? data[key] : Number.NaN);
+  const textures = data['textures'];
   return (
-    gpu.library === 'three' &&
-    gpu.fallback === 'automatic-pro-version' &&
-    gpu.fallbackTier === 'pro' &&
-    gpu.fallbackChangesWords === false &&
-    gpu.textInGpu === false &&
-    gpu.drawBehindAllReadingGrounds === true &&
-    gpu.wordsProtectedByOpaque2DFloors === true &&
-    gpu.sharedRendererOnly === true &&
-    gpu.activeOperatorPreviewsMax === 1 &&
-    gpu.disposeOnClose === true &&
-    gpu.textures.length === 0 &&
-    gpu.bakedSymbols === false &&
-    gpu.lightsMax >= MAX_VOLUME_KERNEL_LIGHTS_29 &&
-    Number.isInteger(gpu.fixedSeed) &&
-    gpu.fixedSeed >= 0 &&
-    gpu.triangleBudget > 0
+    is('library', 'three') &&
+    is('fallback', 'automatic-pro-version') &&
+    is('fallbackTier', 'pro') &&
+    is('fallbackChangesWords', false) &&
+    is('textInGpu', false) &&
+    is('drawBehindAllReadingGrounds', true) &&
+    is('wordsProtectedByOpaque2DFloors', true) &&
+    is('sharedRendererOnly', true) &&
+    is('activeOperatorPreviewsMax', 1) &&
+    is('disposeOnClose', true) &&
+    is('bakedSymbols', false) &&
+    Array.isArray(textures) &&
+    textures.length === 0 &&
+    count('lightsMax') >= MAX_VOLUME_KERNEL_LIGHTS_29 &&
+    Number.isInteger(count('fixedSeed')) &&
+    count('fixedSeed') >= 0 &&
+    count('triangleBudget') > 0
   );
 }
 

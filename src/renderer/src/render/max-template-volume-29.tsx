@@ -23,6 +23,7 @@ import {
 } from './output-effect-session';
 import { TemplateVectorPlane29 } from './template-vector-29';
 import { useReviewedEnvironment } from './lower-third-29-environment';
+import { drawsWithoutChip } from './chipless';
 
 export type MaxVolumeFactory29 = (
   canvas: HTMLCanvasElement,
@@ -148,18 +149,23 @@ export function MaxTemplateVolumeLayer29({
         : null,
     [design, gpu, accent],
   );
+  // The screens' own word on a graphics chip (render/chipless.ts, as the output-effect transitions read it).
+  const chip = !drawsWithoutChip();
   const route: MaxVolumeRoute29 = maxVolumeRoute29({
     gpu,
     tier: options.tier,
     movement: options.movement,
     reduced: options.reduced === true || environment.frozen,
-    chip: environment.gpu,
+    chip,
     scope: environment.scope,
     visible: environment.visible,
     failed: failed || (gpu !== null && spec === null),
   });
   const now = useRef({ phase, frame, reduced: options.reduced === true, canvas });
-  now.current = { phase, frame, reduced: options.reduced === true, canvas };
+  // Kept for the next frame loop paint; a child's layout effect runs before its parent's paint call.
+  useLayoutEffect(() => {
+    now.current = { phase, frame, reduced: options.reduced === true, canvas };
+  });
   const show = useCallback(
     (mode: 'max' | 'pro') => {
       const root = wrap.current;
@@ -204,7 +210,7 @@ export function MaxTemplateVolumeLayer29({
       spec,
       scope: environment.scope,
       visible: environment.visible,
-      gpu: environment.gpu,
+      gpu: chip,
       onPro() {
         if (!live) return;
         show('pro');
@@ -230,7 +236,7 @@ export function MaxTemplateVolumeLayer29({
       host.dispose();
       element.remove();
     };
-  }, [route.mode, spec, gpu, environment.scope, environment.visible, environment.gpu, register, show]);
+  }, [route.mode, spec, gpu, environment.scope, environment.visible, chip, register, show]);
   return (
     <div
       ref={wrap}
@@ -262,6 +268,8 @@ export function createLtMotionVolumeHost29(
     reduced: boolean;
     seed?: number;
     triangleBudget?: number;
+    /** Takeover: the outgoing item's volumes, whose anchors these remap from. */
+    previous?: readonly TemplateVolume29[];
     onPro?: () => void;
   },
   factory: MaxVolumeFactory29 = createMaxOrnamentBackend,
@@ -298,6 +306,7 @@ export function createLtMotionVolumeHost29(
           ? { phase: 'hold', p: 1, loopMs: ms }
           : {
               phase,
+              ...(phase === 'takeover' && options.previous ? { previous: options.previous } : {}),
               p: progress(
                 ms,
                 phase === 'in' ? lengths.inMs : phase === 'out' ? lengths.outMs : lengths.takeoverMs,
