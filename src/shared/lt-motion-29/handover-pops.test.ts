@@ -877,7 +877,6 @@ const k = (id: string, target: string, at: string, why: PopClass29, note: string
 });
 // prettier-ignore
 const KNOWN_POPS: readonly KnownPop29[] = [
-  k('split-cross', 'p2', 'a', 'pinned', 'joint at SPLIT_CROSS_JOINT_REST_OPACITY 1 (not in the JSON) after an in that never shows it; split-cross.test.ts:26'),
   k('split-cross', 'native.panel', 'e', 'json', 'out holds base.panel (LCC report); the JSON out never clears the plate'),
   k('letter-spread', 'p*-*-l', 'a', 'pinned', 'guides appear at GUIDE_OPACITY 0.1 at landing; letter-spread.test.ts:100,115'),
   k('letter-spread', 'p*-*-r', 'a', 'pinned', 'guides appear at GUIDE_OPACITY 0.1 at landing; letter-spread.test.ts:100,115'),
