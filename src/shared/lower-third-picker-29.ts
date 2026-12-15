@@ -106,11 +106,14 @@ export function findReviewedPicks29(query: string): readonly ReviewedPick29[] {
 
 /** What decides what the Studio's preview can show of one (render/lower-third-29-environment.ts reads the same). */
 export interface PreviewFacts29 {
-  /** Interface motion: 'calm', 'lively' or 'off'. */
+  /**
+   * Motion in the Appearance window, as kept: 'lively' (Bold), 'calm' (Calm) or 'off' (Reduced). The notes name it
+   * by the window's words, so an operator finds the choice there.
+   */
   motion: string | undefined;
   /** Whether Chromium draws with a graphics chip ('yes'). */
   chip: string | undefined;
-  /** The computer asks for reduced motion. */
+  /** The computer is set to reduce motion. */
   reduced: boolean;
 }
 
@@ -127,11 +130,11 @@ export function reviewedPickNote29(id: string, facts: PreviewFacts29): readonly 
       : 'Pro: it plays its own way in, its own life while up, and its own way out.';
   const preview =
     facts.motion === 'off'
-      ? 'This preview holds it still: Interface motion is Off.'
+      ? 'This preview holds it still: Motion is Reduced in Appearance.'
       : facts.reduced
-        ? 'This preview holds it still: this computer asks for reduced motion.'
+        ? 'This preview holds it still: this computer is set to reduce motion.'
         : facts.motion !== 'lively'
-          ? 'This preview shows only its calm fade: Interface motion is Calm. Choose Lively in Appearance to see it play.'
+          ? 'This preview shows only its calm fade: Motion is Calm. Choose Bold in Appearance to see it play.'
           : facts.chip !== 'yes'
             ? 'This preview shows only its calm fade: this computer draws without a graphics chip.'
             : null;
