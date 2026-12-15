@@ -137,11 +137,14 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29) {
       plane('p0', v('to.p0', 'scaleX'), CORNER_CLOSE_PLANE_OPACITY_29),
       plane('p1', v('to.p1', 'scaleX'), CORNER_CLOSE_PLANE_OPACITY_29),
     ];
+    const morph = v('shared.contour', 'pathMorph');
+    // The contour starts as the outgoing one: its colour goes from the outgoing look's accent with it.
     contour = {
       id: 'p2',
-      d: pathMorph29(from, to, v('shared.contour', 'pathMorph')),
+      d: pathMorph29(from, to, morph),
       opacity: cap(1),
       ...rwDraw29(1),
+      fromInk: Math.min(1, Math.max(0, 1 - morph)),
     };
   } else {
     planes = [plane('p0', 0, 0), plane('p1', 0, 0)];
