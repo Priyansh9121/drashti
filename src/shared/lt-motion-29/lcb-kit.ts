@@ -6,7 +6,7 @@
  */
 import type { ReviewedPose, ReviewedPoseFrame } from '../lower-third-29';
 import { reviewedLowerThird } from '../lower-third-29';
-import type { LifecycleTrack } from '../lower-third-lifecycle-core-29';
+import { WORD_CROSSFADE_29, type LifecycleTrack } from '../lower-third-lifecycle-core-29';
 import {
   ltLoopMs29,
   ltSample29,
@@ -48,8 +48,11 @@ export const LCB_GROUND_PAD_EM = 0.35;
 
 /** NOT AUTHORED: the outgoing words fade over the out's first key (189 ms); the JSON only says "opacity changes". */
 export const LCB_OUT_WORD_FADE_MS = 189;
-/** NOT AUTHORED: peak opacity of the bold on-air loop highlight (calm uses the authored 0.1). */
-export const LCB_LOOP_PEAK_BOLD = 0.3;
+/**
+ * NOT AUTHORED: peak opacity of the bold on-air loop highlight. Decision D1 (lead, under the owner's delegation,
+ * 15 Dec): every lifecycle's bold loop peaks at the JSON's loopOpacityMax (0.1), the one shared core constant.
+ */
+export const LCB_LOOP_PEAK_BOLD = WORD_CROSSFADE_29.loopOpacityMax;
 /** NOT AUTHORED: width of a loop highlight stroke in authored 1080p px. */
 export const LCB_TRACE_PX = 3;
 
@@ -155,12 +158,21 @@ function native(rest: ReviewedPoseFrame, geom: LcbGeom, nameOp: number, roleOp: 
   };
 }
 
-const idCache = new WeakMap<LtBox29, readonly string[]>();
+/**
+ * Scene ids per item, then per measured band. Per item first: the four items share this kit, and the view keeps
+ * one band object while its measure is unchanged, so a band alone would hand one item another item's ids.
+ */
+const idCache = new WeakMap<LcbDef, WeakMap<LtBox29, readonly string[]>>();
 function nodeFrames(def: LcbDef, ctx: LtMotionContext29, shown: readonly LtNodeFrame29[]): LtNodeFrame29[] {
-  let ids = idCache.get(ctx.box);
+  let byBox = idCache.get(def);
+  if (!byBox) {
+    byBox = new WeakMap();
+    idCache.set(def, byBox);
+  }
+  let ids = byBox.get(ctx.box);
   if (!ids || ids.length === 0) {
     ids = def.scene(ctx).map((n) => n.id);
-    idCache.set(ctx.box, ids);
+    byBox.set(ctx.box, ids);
   }
   const have = new Set(shown.map((n) => n.id));
   return [...shown, ...ids.filter((id) => !have.has(id)).map((id) => ({ id, opacity: 0 }))];

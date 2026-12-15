@@ -52,17 +52,33 @@ interface Cell {
   readonly height: number;
 }
 
-/** One cell per measured word of the name line (whole words), padded for the matras. */
+/**
+ * One cell per measured word of the name line (whole words):
+ * - in x, padded for the matras, but never past half the gap to the next word, so a cell never ends inside the next
+ *   word's first cluster (or starts inside the previous word's last);
+ * - in y, the authored P0 band grown to cover the measured name line and the word itself (the font's full height,
+ *   where the tails of 'ુ', 'ૃ' and '્ર' hang), but never into the role line's box.
+ */
 function cellsOf(box: LtBox29): readonly Cell[] {
   const line = box.lines[0];
   if (!line) return [];
+  const role = box.lines[1]?.rect;
   const pad = WORD_CASCADE_FADE_MATRA_PADDING_EM * line.rect.height * WORD_CASCADE_FADE_EM_PER_LINE_HEIGHT;
-  return line.words.map((w) => ({
-    x: w.x - pad,
-    y: P0.y * box.height,
-    width: w.width + 2 * pad,
-    height: P0.height * box.height,
-  }));
+  const lineFoot = line.rect.y + line.rect.height;
+  const words = line.words;
+  return words.map((w, i) => {
+    const prev = words[i - 1];
+    const next = words[i + 1];
+    const left = prev ? Math.max(0, Math.min(pad, (w.x - (prev.x + prev.width)) / 2)) : pad;
+    const right = next ? Math.max(0, Math.min(pad, (next.x - (w.x + w.width)) / 2)) : pad;
+    const foot = Math.min(
+      Math.max(lineFoot, w.y + w.height),
+      role ? Math.max(lineFoot, role.y) : Number.POSITIVE_INFINITY,
+    );
+    const top = Math.min(P0.y * box.height, line.rect.y, w.y);
+    const bottom = Math.max((P0.y + P0.height) * box.height, foot);
+    return { x: w.x - left, y: top, width: w.width + left + right, height: bottom - top };
+  });
 }
 /** Word boundaries (x): each cell's left then right edge, as in the rw2 scene. */
 const boundariesOf = (cells: readonly Cell[]): number[] => cells.flatMap((c) => [c.x, c.x + c.width]);

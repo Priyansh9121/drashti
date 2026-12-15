@@ -54,6 +54,8 @@ export interface OperatorPort {
   cancelFrame: (id: number) => void;
   now?: () => number;
 }
+/** How often the LIVE aura, playing alone, is checked (it is the compositor's to draw meanwhile). */
+export const AMBIENT_CHECK_MS = 250;
 export function createOperatorRuntime(port: OperatorPort) {
   interface Lease {
     request: OperatorRequest;
@@ -67,6 +69,11 @@ export function createOperatorRuntime(port: OperatorPort) {
   const counts = { factoryStarts: 0, timerStarts: 0, frameStarts: 0, peakTransient: 0, peakAmbient: 0 };
   let disposed = false;
   let frame: number | null = null;
+  // The LIVE aura alone (the one ambient effect) is the compositor's to play: it is checked on this slow timer, not on
+  // every frame. Off, Reduced, a show change, a key, a scroll and a hidden window still end it at once (they call
+  // sync or cancelAll); only a box moving out of view waits for the next check (alpha.29 sc-panim: the per-frame check
+  // kept a 4x-slow main thread ~12% busy for as long as a show was live in Lively).
+  let check: number | null = null;
   const modeNow = (): Exclude<OperatorMode, 'off'> | null => {
     const f = port.facts();
     if (disposed || f.mode === 'off' || f.reduced || !f.opened || !f.visible || !(f.sinceShow > 800))
@@ -103,6 +110,10 @@ export function createOperatorRuntime(port: OperatorPort) {
       port.cancelFrame(frame);
       frame = null;
     }
+    if (active.size === 0 && check !== null) {
+      port.clearTimer(check);
+      check = null;
+    }
   };
   const sync = () => {
     const mode = modeNow();
@@ -112,6 +123,20 @@ export function createOperatorRuntime(port: OperatorPort) {
   };
   const watch = () => {
     if (frame !== null || active.size === 0) return;
+    if ([...active.values()].every((lease) => lease.request.ambient)) {
+      if (check !== null) return;
+      counts.frameStarts++;
+      check = port.timer(() => {
+        check = null;
+        sync();
+        watch();
+      }, AMBIENT_CHECK_MS);
+      return;
+    }
+    if (check !== null) {
+      port.clearTimer(check);
+      check = null;
+    }
     counts.frameStarts++;
     frame = port.frame(() => {
       frame = null;
@@ -189,7 +214,7 @@ export function createOperatorRuntime(port: OperatorPort) {
     observation: () => ({
       ...counts,
       ...totals(),
-      activeFrames: frame === null ? 0 : 1,
+      activeFrames: frame === null && check === null ? 0 : 1,
       activeTimers: [...active.values()].filter((lease) => lease.timer !== undefined).length,
     }),
   };

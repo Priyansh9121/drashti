@@ -156,4 +156,30 @@ describe('operator paint preserves the existing control geometry, words and sour
     s.doc.defaultView.document.hidden = true;
     expect(operatorTargetVisible(s.element(s.host))).toBe(false);
   });
+
+  it('reads a box only for the target and its clipping ancestors, as it runs every frame (sc-panim)', () => {
+    const s = scene();
+    const clip = new s.Node();
+    clip.clip = true;
+    clip.rect = { left: 0, top: 0, right: 200, bottom: 200, width: 200, height: 200 };
+    clip.clientWidth = 200;
+    clip.clientHeight = 200;
+    const plain = new s.Node();
+    clip.append(plain);
+    plain.append(s.host);
+    const read = new Map<unknown, number>();
+    for (const node of [clip, plain, s.host]) {
+      const box = node.getBoundingClientRect.bind(node);
+      node.getBoundingClientRect = () => {
+        read.set(node, (read.get(node) ?? 0) + 1);
+        return box();
+      };
+    }
+    expect(operatorTargetVisible(s.element(s.host))).toBe(true);
+    expect([read.get(s.host), read.get(plain), read.get(clip)]).toEqual([1, undefined, 1]);
+    clip.rect = { left: 0, top: 0, right: 10, bottom: 10, width: 10, height: 10 };
+    clip.clientWidth = 10;
+    clip.clientHeight = 10;
+    expect(operatorTargetVisible(s.element(s.host))).toBe(false);
+  });
 });

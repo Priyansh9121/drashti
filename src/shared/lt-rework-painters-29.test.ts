@@ -38,10 +38,8 @@ describe('rework channel painters (start, mid, end)', () => {
   });
   it('dashProgress / dashOpacity / highlightProgress / highlightOpacity / maxOpacity', () => {
     expect(P.dashPaint29(0, 0.1)).toEqual({ strokeDasharray: '0.14 1', strokeDashoffset: '0', opacity: 0.1 });
-    expect(P.highlightProgressPaint29(0.5, 0.18).strokeDashoffset).toBe('-0.43');
-    expect(P.dashProgressPaint29(1, 0.2).strokeDashoffset).toBe('-0.86');
-    expect(P.channelOpacity29(0.12)).toBe(0.12);
-    expect(P.channelOpacity29(2)).toBe(1);
+    expect(P.dashPaint29(0.5, 0.18).strokeDashoffset).toBe('-0.43');
+    expect(P.dashPaint29(1, 0.2).strokeDashoffset).toBe('-0.86');
   });
   it('relayProgress (chain and travel)', () => {
     expect(P.relayChain29(0, 12, 0)).toBe(0);

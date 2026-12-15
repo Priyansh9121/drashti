@@ -113,6 +113,7 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29) {
   let columnScale = 1;
   let drain = 0;
   let dotFromInk: number | undefined;
+  let columnOpacity = 1;
   let ruleOpacity = 1;
   let ruleScale = 1;
 
@@ -126,6 +127,8 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29) {
     dotOpacity = () => o;
     drain = v('p1[*12]', 'drainToBottom');
     ruleOpacity = v('p2', 'opacity');
+    // Drained columns are the rule's ink: they fade with the rule instead of outliving it.
+    columnOpacity = ruleOpacity;
   } else if (clock.phase === 'takeover') {
     const from = ctx.from ? glintEdgeBoundaries29(ctx.from) : to;
     const spacing = v('shared.points', 'spacingMorph');
@@ -146,7 +149,7 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29) {
       return {
         id: `p1-${k}`,
         ...r,
-        opacity: cap(1),
+        opacity: cap(columnOpacity),
         transform: `scaleY(${String(columnScale)})`,
         origin: GLINT_EDGE_COLUMN_ORIGIN_29,
       };

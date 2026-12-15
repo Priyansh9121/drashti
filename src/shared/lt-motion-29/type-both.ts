@@ -82,11 +82,27 @@ interface Geo {
   p1: LtRect29;
   p2: LtRect29;
 }
-/** The two grounds take their y and height from the measured line they sit behind; x/width stay authored. */
+/**
+ * The two grounds take their y and height from the measured line they sit behind, grown to its measured graphemes
+ * (the font's full height: the tops and tails of Gujarati vowel signs reach past the line box) but never into the
+ * other line's box, so the name and role grounds still meet at one edge; x/width stay authored.
+ */
 const onLine = (box: LtBox29, p: (typeof PART)['p0'], index: number): LtRect29 => {
   const r = rectOf(box, p);
   const line = box.lines[index];
-  return line ? { ...r, y: line.rect.y, height: line.rect.height } : r;
+  if (!line) return r;
+  const above = box.lines[index - 1]?.rect;
+  const below = box.lines[index + 1]?.rect;
+  const lineFoot = line.rect.y + line.rect.height;
+  const top = Math.max(
+    Math.min(line.rect.y, ...line.graphemes.map((g) => g.y)),
+    above ? Math.min(line.rect.y, above.y + above.height) : Number.NEGATIVE_INFINITY,
+  );
+  const bottom = Math.min(
+    Math.max(lineFoot, ...line.graphemes.map((g) => g.y + g.height)),
+    below ? Math.max(lineFoot, below.y) : Number.POSITIVE_INFINITY,
+  );
+  return { ...r, y: top, height: bottom - top };
 };
 const geo = (box: LtBox29): Geo => ({
   px: box.px,

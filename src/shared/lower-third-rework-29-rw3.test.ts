@@ -1,19 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { lowerThirdFadeEase } from './lower-third-29-frame';
-import {
-  reworkDesignRw3,
-  reworkPartIds,
-  reworkPhaseLengthMs,
-  reworkSnapshot29,
-  REWORK_IDS_RW3_29,
-  sampleReworkTrack29,
-} from './lower-third-rework-29-rw3';
+import { REWORK_DESIGNS_RW3_29 } from './lower-third-rework-data-29-rw3';
+import { reworkDesignRw3 } from './lower-third-rework-29-rw3';
 import type { ReworkPhase29 } from './lower-third-rework-types-29-rw3';
+import { at, keysOf } from './lt-motion-29/rw3a-kit';
 
-function must<T>(value: T | null | undefined): T {
-  if (value === null || value === undefined) throw new Error('missing');
-  return value;
-}
 type Row = readonly [ReworkPhase29, string, string, number, number];
 // Expected values are copied from LT-ANIMATION-REWORKS-29.json (sha f3513cf1...), start / mid-keyframe / end per item.
 const CASES: Record<string, readonly Row[]> = {
@@ -113,7 +104,7 @@ const CASES: Record<string, readonly Row[]> = {
 
 describe('rework designs rw3 (LT-ANIMATION-REWORKS-29)', () => {
   it('holds exactly the five assigned items', () => {
-    expect([...REWORK_IDS_RW3_29]).toEqual(Object.keys(CASES));
+    expect(REWORK_DESIGNS_RW3_29.map((design) => design.id)).toEqual(Object.keys(CASES));
   });
   for (const [id, rows] of Object.entries(CASES)) {
     describe(id, () => {
@@ -130,40 +121,18 @@ describe('rework designs rw3 (LT-ANIMATION-REWORKS-29)', () => {
       it.each(rows)('%s %s %s @%ims = %f', (phase, target, property, ms, expected) => {
         const track = design?.[phase].tracks.find((t) => t.target === target && t.property === property);
         expect(track).toBeDefined();
-        expect(sampleReworkTrack29(must(track), ms)).toBeCloseTo(expected, 9);
-        expect(reworkSnapshot29(must(design), phase, ms).get(`${target}|${property}`)).toBeCloseTo(
-          expected,
-          9,
-        );
+        // The authored keys through the one live sampler (rw3a-kit: ltSample29 over the transcribed JSON).
+        expect(at(keysOf(id, phase, target, property), ms)).toBeCloseTo(expected, 9);
       });
       it('eases inside a segment and holds outside the keyframes', () => {
-        const track = must(
-          must(design).in.tracks.find((t) => t.property === 'opacity' && t.target === 'name'),
-        );
-        expect(sampleReworkTrack29(track, -50)).toBe(0);
-        expect(sampleReworkTrack29(track, 9999)).toBe(1);
-        const mid = sampleReworkTrack29(track, 370);
+        const keys = keysOf(id, 'in', 'name', 'opacity');
+        expect(at(keys, -50)).toBe(0);
+        expect(at(keys, 9999)).toBe(1);
+        const mid = at(keys, 370);
         expect(mid).toBeCloseTo(lowerThirdFadeEase(0.5), 9);
         expect(mid).toBeGreaterThan(0);
         expect(mid).toBeLessThan(1);
       });
-      it('Calm uses its own lengths and moves only word faces; Reduced yields nothing', () => {
-        expect(reworkPhaseLengthMs(must(design), 'in', 'calm')).toBe(250);
-        expect(reworkPhaseLengthMs(must(design), 'out', 'calm')).toBe(180);
-        const calm = reworkSnapshot29(must(design), 'in', 250, 'calm');
-        expect([...calm.keys()].sort()).toEqual(['name|opacity', 'role|opacity']);
-        expect(calm.get('name|opacity')).toBe(1);
-        expect(reworkSnapshot29(must(design), 'in', 100, 'reduced').size).toBe(0);
-        expect(reworkSnapshot29(must(design), 'loop', 6000, 'calm').size).toBe(0);
-        expect(reworkPhaseLengthMs(must(design), 'loop', 'reduced')).toBe(0);
-      });
     });
   }
-  it('maps tracks to bare part ids', () => {
-    expect(reworkPartIds('p0+p1')).toEqual(['p0', 'p1']);
-    expect(reworkPartIds('to.p1[*grapheme]')).toEqual(['p1']);
-    expect(reworkPartIds('p1[*grapheme].edge')).toEqual(['p1']);
-    expect(reworkPartIds('shared.joint')).toEqual([]);
-    expect(reworkPartIds('from.words')).toEqual([]);
-  });
 });

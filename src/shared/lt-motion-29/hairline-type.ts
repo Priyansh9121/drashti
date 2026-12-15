@@ -12,7 +12,6 @@ import {
   type LtRect29,
 } from './contract';
 import {
-  RW1A_SHA256,
   clamp01,
   lerp,
   lerpRect,
@@ -37,9 +36,24 @@ export const HAIRLINE_CELL_STROKE_PX = 1;
 /** Not in the JSON: 'out' has no p2 track, so the shuttle fades with the baseline's own dashErase (opacity = 1 - dashErase). */
 
 const graphemes = (box: LtBox29): readonly LtRect29[] => box.lines[0]?.graphemes ?? [];
+/**
+ * A cell: the grapheme's own x and width; in y the authored p1 band, grown to cover the measured name line and the
+ * grapheme itself (the font's full height, where the tops and tails of Gujarati vowel signs reach: 'ે', 'ુ', 'ૃ'),
+ * but never into the role line's box. The authored band alone is the review's placeholder layout and can stop short
+ * of the real line (a one-line band most of all).
+ */
 const cellRect = (g: LtRect29, box: LtBox29): LtRect29 => {
   const part = partRect(rw1aPart(ID, 'p1'), box);
-  return { x: g.x, y: part.y, width: g.width, height: part.height };
+  const line = box.lines[0]?.rect ?? g;
+  const role = box.lines[1]?.rect;
+  const lineFoot = line.y + line.height;
+  const foot = Math.min(
+    Math.max(lineFoot, g.y + g.height),
+    role ? Math.max(lineFoot, role.y) : Number.POSITIVE_INFINITY,
+  );
+  const top = Math.min(part.y, line.y, g.y);
+  const bottom = Math.max(part.y + part.height, foot);
+  return { x: g.x, y: top, width: g.width, height: bottom - top };
 };
 const shuttleRect = (box: LtBox29): LtRect29 => partRect(rw1aPart(ID, 'p2'), box);
 
@@ -172,7 +186,8 @@ function paint(phase: Rw1aPhase | 'landed', t: Rw1aTime, ctx: LtMotionContext29)
 export const hairlineType29: LtMotion29 = {
   id: ID,
   kind: 'rework',
-  sha256: RW1A_SHA256,
+  // The item's own sha256 from the pinned JSON (rw1 data carries it as sourceSha256), not the whole file's.
+  sha256: rw1aItem(ID).sourceSha256,
   owns: ['in', 'out', 'still', 'takeover'],
   ...rw1aLengths(ID),
   scene,
