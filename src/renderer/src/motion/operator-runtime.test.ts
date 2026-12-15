@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AMBIENT_CHECK_MS,
   createOperatorRuntime,
   type OperatorFacts,
   type OperatorPort,
@@ -123,6 +124,43 @@ describe('the approved operator layer owns paint without delaying existing state
     asked.forEach((step, i) => {
       if (step === 'visible') expect(asked[i - 1]).toBe('safe');
     });
+  });
+
+  it('checks the LIVE aura alone on a slow timer, and every frame again while a transient plays (sc-panim)', () => {
+    const h = harness();
+    const fire = <T>(map: Map<number, T>, run: (entry: T) => void) => {
+      for (const [key, entry] of [...map]) {
+        map.delete(key);
+        run(entry);
+      }
+    };
+    expect(h.runtime.play(h.request({ item: 'M1-11', ambient: true, durationMs: 2600 }))).toBe(true);
+    expect(h.frames.size).toBe(0);
+    expect([...h.timers.values()].map((t) => t.ms)).toEqual([AMBIENT_CHECK_MS]);
+    expect(h.runtime.observation()).toMatchObject({ activeAmbient: 1, activeFrames: 1, activeTimers: 0 });
+    fire(h.timers, (t) => t.callback());
+    expect([...h.timers.values()].map((t) => t.ms)).toEqual([AMBIENT_CHECK_MS]);
+    expect(required(h.effects[0]).cancelled).toBe(0);
+    // A transient brings the frame loop back, and the slow check goes; once it ends, the aura is on the timer again.
+    expect(h.runtime.play(h.request())).toBe(true);
+    expect(h.frames.size).toBe(1);
+    expect([...h.timers.values()].map((t) => t.ms)).toEqual([180]);
+    required(h.effects[1]).done();
+    fire(h.frames, (frame) => frame());
+    expect(h.frames.size).toBe(0);
+    expect([...h.timers.values()].map((t) => t.ms)).toEqual([AMBIENT_CHECK_MS]);
+    // The check still ends it once it may not play; a gate's own sync ends it at once.
+    h.facts.sinceShow = 0;
+    fire(h.timers, (t) => t.callback());
+    expect(required(h.effects[0]).cancelled).toBe(1);
+    expect(h.frames.size + h.timers.size).toBe(0);
+    h.facts.sinceShow = 900;
+    expect(h.runtime.play(h.request({ item: 'M1-11', ambient: true, durationMs: 2600 }))).toBe(true);
+    h.facts.mode = 'off';
+    h.runtime.sync();
+    expect(required(h.effects[2]).cancelled).toBe(1);
+    expect(h.frames.size + h.timers.size).toBe(0);
+    expect(h.runtime.observation()).toMatchObject({ activeFrames: 0, activeTimers: 0 });
   });
 
   it('keeps keyboard, protected show subtrees and coarse-pointer decoration inert', () => {
