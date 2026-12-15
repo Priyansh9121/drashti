@@ -1,5 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import consoleCatalogue from '../../src/shared/appearance/catalogues/console.json';
+import { parseDraftCatalogue } from '../../src/shared/appearance/draft-combination-schema';
 import { CHAT_API } from '../../src/shared/chat';
 import { contrastRatio } from '../../src/shared/contrast';
 import { chatSection } from './chat-people';
@@ -25,6 +27,13 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
  * Layout §9).
  */
 const section = (win: Page) => chatSection(win);
+
+/** One of a Console catalogue colour set's own tokens, as supplied (console.json as promoted in 1d450e89c). */
+const catalogueToken = (id: string, name: string): string => {
+  const value = parseDraftCatalogue(consoleCatalogue).combinations.find((set) => set.id === id)?.tokens[name];
+  if (value === undefined) throw new Error(`${id} has no ${name} in the Console catalogue`);
+  return value.toLowerCase();
+};
 
 const hex = (rgb: string) => {
   const [r, g, b] = (rgb.match(/\d+(\.\d+)?/gu) ?? []).map(Number);
@@ -124,12 +133,19 @@ test('a chat message’s Delete is always there, faint, at 3:1 in Black, White a
     await win.mouse.move(1, 1);
     await chooseMenuItem(app, 'appearance-white');
     await expect(win.locator('html')).toHaveAttribute('data-appearance', 'white');
+    // alpha.29 (lead-approved, 16 Dec: stale after the colour sets' contrast fixes, fad93211e9): the Delete is in the
+    // tool slot, drawn in that slot's zone (the right one in the Console), and the Console catalogue's White draws that
+    // zone exactly as its Black does (console.json: both --zone-right-surface #000000 and --zone-right-muted #c8ccd3;
+    // 1d450e89c), so White's faint there is no colour of its own, Black's being the same. Faint again: exactly White's
+    // own faint for the zone it is drawn in (app.css: a zone's --color-faint is its --zone-<zone>-muted), the Delete in it.
+    const zone = await remove.evaluate((b) => b.closest('[data-zone]')?.getAttribute('data-zone') ?? 'none');
+    const whiteFaint = catalogueToken('white', `--zone-${zone}-muted`);
     await expect
       .poll(async () => {
         const white = await drawn(remove);
-        return white.color === white.faint && white.faint !== rest.faint;
-      }, 'White: its own faint colour')
-      .toBe(true);
+        return [white.color, white.faint];
+      }, `White: its ${zone} zone's own faint colour`)
+      .toEqual([whiteFaint, whiteFaint]);
     expect((await drawn(remove)).contrast, 'White, at rest').toBeGreaterThanOrEqual(3);
 
     // A contrast theme (forced colours): the system's colours draw it whole, at 3:1 or more.
