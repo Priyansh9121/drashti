@@ -1,18 +1,12 @@
 /**
  * Shared pure helpers for the two maxc Max items (beam-gl, gold-thread): flat-twin projection, SVG attribute
- * formatting, the Calm crossfade, and the GPU volume units and keys. No DOM, clock or randomness.
+ * formatting, the Calm crossfade, and their GPU volumes' keys (built per band in gpu.ts's ONE unit space by each
+ * item's gpuFor). No DOM, clock or randomness.
  */
 import type { VolumeKeyframe29 } from '../lower-third-template-types-29';
-import { ltSample29, type LtBox29, type LtKey29 } from './contract';
+import { ltSample29, type LtKey29 } from './contract';
 import { LT_GPU_REST_29, type LtGpuChannel29 } from './gpu';
 
-/**
- * The GPU volumes are band-relative, but `LtMotion29.gpu` is static. It is computed for this nominal 1080p band
- * (authored px); each item also exports a `(box) => TemplateVolume29[]` builder for the measured band.
- */
-export const LT_MAXC_NOMINAL_BOX_29: LtBox29 = { width: 1100, height: 208, px: 1, lines: [] };
-/** Template-source convention: one scene unit is 100 authored px, origin at the band centre, y up. */
-export const LT_MAXC_UNITS_PER_PX_29 = 0.01;
 /** Same material numbers as the template-source Max volumes. */
 export const LT_MAXC_MATERIAL_29 = { roughness: 0.42, metalness: 0.35, colourRole: 'accent' } as const;
 export const LT_MAXC_SEGMENTS_MAX_29 = 24;
@@ -58,36 +52,6 @@ export function ltDepthK29(focal: number, depth: number): number {
 /** Calm crossfade over the item's Calm length, from the JSON's own numbers: 0 at 0 ms, 1 at `lengthMs`. */
 export function ltCalmFade29(ms: number, lengthMs: number): number {
   return ltSample29(ltKeys29([0, 0], [lengthMs, 1]), ms);
-}
-
-/** A phase position for a VolumeKeyframe29 (`p` is a fraction of the phase), rounded so it reads in data. */
-export function ltPhaseP29(atMs: number, lengthMs: number): number {
-  return Math.round((atMs / lengthMs) * 1e6) / 1e6;
-}
-
-type Channel = Exclude<keyof VolumeKeyframe29, 'p'>;
-/**
- * Per-channel reading of a volume track. A channel absent at a key is not keyed there (each JSON track keeps its own
- * key times, verbatim); it holds before its first key and after its last, and eases with ltEase29 between its keys.
- */
-export function ltVolumeChannel29(
-  keys: readonly VolumeKeyframe29[],
-  channel: Channel,
-  p: number,
-  fallback = channel === 'opacity' || channel.startsWith('scale') ? 1 : 0,
-): number {
-  const own: LtKey29[] = [];
-  for (const key of keys) {
-    const value = key[channel];
-    if (typeof value === 'number') own.push({ atMs: key.p, value });
-  }
-  return own.length > 0 ? ltSample29(own, p) : fallback;
-}
-
-/** Band px -> GPU scene units (origin at the band centre, y up). */
-export function ltUnits29(box: LtBox29, x: number, y: number): readonly [number, number] {
-  const k = LT_MAXC_UNITS_PER_PX_29 / box.px;
-  return [(x - box.width / 2) * k, (box.height / 2 - y) * k];
 }
 
 /** One channel of a phase for ltGpuKeys29: JSON keys ([atMs, value], ltKeys29), or one value held through the phase. */
