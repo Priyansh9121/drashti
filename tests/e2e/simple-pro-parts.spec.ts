@@ -588,7 +588,10 @@ test('Simple Mode’s bar: Slide, Background and Audio beside Clear all, as Pro 
   };
   await upAll();
   // In the order of their keys, beside Clear all, before the Wallpaper and Black-out; lit, with their keys. Help's
-  // switch just before the Wallpaper since alpha.28.1 (the status bar's until then), as in Pro Mode's strip.
+  // switch in the bar since alpha.28.1 (the status bar's until then), as in Pro Mode's strip; since alpha.29 in the
+  // bar's end cell between the Wallpaper and Black-out, beside Black-out (c9ec06fb0 "Keep Help beside Black-out in the
+  // bottom end cell", its arrangement-bottom.test.tsx case { simple: true }: Wallpaper, then Help, then Black-out;
+  // design-zones/PARITY-PHOTOS.md item 6, "Bottom strip, far end, before Black-out, in one cell with it").
   const names = await bar
     .locator('button')
     .evaluateAll((els) => els.map((el) => el.getAttribute('data-testid') ?? ''));
@@ -597,8 +600,8 @@ test('Simple Mode’s bar: Slide, Background and Audio beside Clear all, as Pro 
     'simple-clear-slide',
     'simple-clear-background',
     'simple-clear-audio',
-    'help-toggle',
     'simple-wallpaper',
+    'help-toggle',
     'simple-blackout',
   ]);
   for (const [layer, key] of [

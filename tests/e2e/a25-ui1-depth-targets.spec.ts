@@ -265,7 +265,36 @@ function geometry(win: Page, simple: boolean) {
         const before = (pair ? columns[pair[0]] : s.previousElementSibling)?.getBoundingClientRect();
         const after = (pair ? columns[pair[1]] : s.nextElementSibling)?.getBoundingClientRect();
         const line = simple ? { room: 1, over: 0 } : { room: 0, over: 1 };
-        if (
+        if (!simple && name === playlists) {
+          // Lead-approved re-pin (16 Dec 2026): Pro Mode's playlists column keeps 8 px either side (the approved mock's
+          // value), so this target straddles its line, 8 px of the list, the line, then the next column's. It is at
+          // least 24 px (above), one unbroken target (every pixel across it hit-tests to it, below), holds the 1 px line
+          // (the divider's own 1 px layer at the columns' boundary, ArrangementGrid.tsx `.arrangement-divider`), and
+          // covers no control nor scrollbar (below); the two columns touch.
+          const host = s.closest('[data-arrangement-divider]')?.getBoundingClientRect();
+          if (
+            !before ||
+            !after ||
+            !host ||
+            Math.abs(host.width - 1) > 0.5 ||
+            host.left < before.right - 1.5 ||
+            host.right > after.left + 1.5 ||
+            r.left > host.left + 0.5 ||
+            r.right < host.right - 0.5 ||
+            Math.abs(after.left - before.right - line.room) > 0.5
+          )
+            faults.add(
+              `${name}: target must be one 24 px target holding its 1 px line at the columns' boundary`,
+            );
+          for (let y = r.top + 4; y <= r.bottom - 4; y += 8)
+            for (let x = Math.ceil(r.left) + 0.5; x < r.right; x += 1) {
+              const hit = document.elementFromPoint(x, y);
+              if (!hit || !(hit === s || s.contains(hit)))
+                faults.add(
+                  `${name}: target broken at ${x.toFixed(1)},${y.toFixed(1)}: lands on ${hit ? named(hit) : 'nothing'}`,
+                );
+            }
+        } else if (
           !before ||
           !after ||
           Math.abs(r.left - (before.right - 24)) > 0.5 ||
