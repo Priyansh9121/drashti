@@ -1,17 +1,26 @@
 import {
   AmbientLight,
   BufferGeometry,
+  CircleGeometry,
   CurvePath,
+  DynamicDrawUsage,
+  Euler,
   ExtrudeGeometry,
   Float32BufferAttribute,
   Group,
+  IcosahedronGeometry,
+  InstancedBufferAttribute,
+  InstancedMesh,
   LineCurve3,
+  Matrix4,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   OrthographicCamera,
   Path,
   PerspectiveCamera,
   PointLight,
+  Quaternion,
   Scene,
   Shape,
   ShapeUtils,
@@ -24,10 +33,14 @@ import {
   ornamentUnit,
   readMaxOrnament,
   type MaxOrnamentSpec,
+  type OrnamentBeadProfile,
   type OrnamentFrame,
   type OrnamentNode,
+  type OrnamentPose,
+  type OrnamentView,
   type OrnamentVolumeProfile,
 } from '../../../shared/max-ornament';
+import { createLiveSolid, createLiveSweep, type LivePlace } from './max-ornament-live';
 
 type VolumeNode = Extract<OrnamentNode, { kind: 'volume' }>;
 /*
@@ -40,6 +53,34 @@ export const VOLUME_CHANNEL_WALL = 0.2;
 export const VOLUME_RAIL_SIDES = 12;
 /** A chamfered solid's bevel, as a share of its thickness (owner's look). */
 export const VOLUME_CHAMFER = 0.18;
+/** A round bead is an icosphere of this detail (80 triangles); a flat bead a disc of this many sides (owner's look). */
+export const VOLUME_BEAD_DETAIL = 1;
+export const VOLUME_DISC_SIDES = 12;
+/** The instanced attribute that carries each bead's own opacity. */
+export const BEAD_OPACITY = 'beadOpacity';
+
+/** One bead's mesh, 1 across: a round bead, or a disc facing the viewer (+z). */
+function beadGeometry(bead: OrnamentBeadProfile): BufferGeometry {
+  return bead === 'rounded-rail'
+    ? new IcosahedronGeometry(0.5, VOLUME_BEAD_DETAIL)
+    : new CircleGeometry(0.5, VOLUME_DISC_SIDES);
+}
+
+/**
+ * The standard material, with each bead's own opacity (BEAD_OPACITY) multiplied into its alpha: three.js's own shader
+ * chunks, no texture. Used as the bead material's onBeforeCompile.
+ */
+export function beadOpacityShader(shader: { vertexShader: string; fragmentShader: string }): void {
+  shader.vertexShader = shader.vertexShader
+    .replace(
+      '#include <common>',
+      `#include <common>\nattribute float ${BEAD_OPACITY};\nvarying float vBeadOpacity;`,
+    )
+    .replace('#include <begin_vertex>', `#include <begin_vertex>\nvBeadOpacity = ${BEAD_OPACITY};`);
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying float vBeadOpacity;')
+    .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= vBeadOpacity;');
+}
 
 type V3 = readonly [number, number, number];
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -55,7 +96,12 @@ const norm = (a: V3): V3 => {
   return l > 0 ? [a[0] / l, a[1] / l, a[2] / l] : [0, 0, 0];
 };
 
-function profileOutline(profile: OrnamentVolumeProfile, size: number): (readonly [number, number])[] {
+/** A profile's corners across its path; `thickness` (world units), when given, is a ribbon's or channel's depth. */
+function profileOutline(
+  profile: OrnamentVolumeProfile,
+  size: number,
+  thickness?: number,
+): (readonly [number, number])[] {
   const w = size / 2;
   if (profile === 'rounded-rail')
     return Array.from({ length: VOLUME_RAIL_SIDES }, (_, i) => {
@@ -63,7 +109,7 @@ function profileOutline(profile: OrnamentVolumeProfile, size: number): (readonly
       return [Math.cos(a) * w, Math.sin(a) * w] as const;
     });
   if (profile === 'flat-ribbon') {
-    const t = (size * VOLUME_RIBBON_THICKNESS) / 2;
+    const t = (thickness ?? size * VOLUME_RIBBON_THICKNESS) / 2;
     return [
       [-w, -t],
       [w, -t],
@@ -71,7 +117,7 @@ function profileOutline(profile: OrnamentVolumeProfile, size: number): (readonly
       [-w, t],
     ];
   }
-  const h = (size * VOLUME_CHANNEL_DEPTH) / 2,
+  const h = (thickness ?? size * VOLUME_CHANNEL_DEPTH) / 2,
     k = size * VOLUME_CHANNEL_WALL;
   return [
     [-w, -h],
@@ -104,9 +150,20 @@ function sweepPoints(path: readonly V3[], segments: number): V3[] {
 }
 
 /** The profile swept along the XYZ path, its broad side towards the viewer, mitred at each authored corner. */
-function sweptVolume(node: VolumeNode, path: readonly V3[], size: number): BufferGeometry {
-  const outline = profileOutline(node.profile, size);
-  const rings = sweepPoints(path, node.segments);
+function sweptVolume(
+  node: VolumeNode,
+  path: readonly V3[],
+  size: number,
+  thickness?: number,
+): BufferGeometry {
+  const outline = profileOutline(node.profile, size, thickness);
+  // A point repeating the one before has no direction of its own: it would flare its ring by the widest mitre, collapse
+  // a first ring to a line, or turn a last ring to world x. The validated path keeps at least two distinct points.
+  const distinct = path.filter((point, i) => {
+    const before = path[i - 1];
+    return !before || point.some((value, axis) => value !== before[axis]);
+  });
+  const rings = sweepPoints(distinct, node.segments);
   const positions: number[] = [];
   const index: number[] = [];
   const directions = rings.slice(1).map((point, i) => norm(sub(point, rings[i] ?? point)));
@@ -164,13 +221,15 @@ function chamferedVolume(node: VolumeNode, path: readonly V3[], size: number): B
     const a = corners[0] ?? [0, 0],
       b = corners[corners.length - 1] ?? a;
     const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
-    const l = Math.hypot(dx, dy) || 1;
-    const [px, py] = [(-dy / l) * (size / 2), (dx / l) * (size / 2)];
+    const l = Math.hypot(dx, dy);
+    // A path that travels only in z is one point on the page: a post of the section's size there, never no mesh.
+    const [px, py] = l > 0 ? [(-dy / l) * (size / 2), (dx / l) * (size / 2)] : [0, size / 2];
+    const ex = l > 0 ? 0 : size / 2;
     corners = [
-      [a[0] + px, a[1] + py],
-      [b[0] + px, b[1] + py],
-      [b[0] - px, b[1] - py],
-      [a[0] - px, a[1] - py],
+      [a[0] - ex + px, a[1] + py],
+      [b[0] + ex + px, b[1] + py],
+      [b[0] + ex - px, b[1] - py],
+      [a[0] - ex - px, a[1] - py],
     ];
   }
   if (area(corners) < 0) corners = [...corners].reverse();
@@ -235,7 +294,67 @@ export interface MaxOrnamentGraph {
 interface Volume {
   group: Group;
   centre: readonly [number, number];
+  /** The anchor's own z (world units): the group rests there, plus the pose's z. */
+  lift: number;
   materials: Material[];
+  /**
+   * A live node (a point field, or a volume rebuilt or moved per vertex): its group only moves; this places its parts
+   * every frame from the pose, through `place`.
+   */
+  live?: (pose: OrnamentPose, place: LivePlace) => void;
+  /** Its view in world units about the bounds' centre. */
+  view?: WorldView;
+}
+type WorldView =
+  | { kind: 'perspective'; focal: number; vanish: readonly [number, number] }
+  | { kind: 'oblique'; perZ: readonly [number, number] };
+
+/**
+ * Where a live node's local point (world units about its anchor, y up) draws, relative to its group at `origin`: the
+ * pose's skew, then scale (scale x sx, sy, sz) and turns (XYZ) about the anchor, as a static node's group would place
+ * it; then the view, on the point's place in the frame (z itself is kept, for depth order and light). The fourth value
+ * is the view's size factor at that point.
+ */
+function placement(
+  pose: OrnamentPose,
+  origin: readonly [number, number, number],
+  view?: WorldView,
+): LivePlace {
+  const e = new Matrix4().compose(
+    new Vector3(0, 0, 0),
+    new Quaternion().setFromEuler(new Euler(pose.rx, pose.ry, pose.rz)),
+    new Vector3(pose.scale * (pose.sx ?? 1), pose.scale * (pose.sy ?? 1), pose.scale * (pose.sz ?? 1)),
+  ).elements;
+  const [a = 1, b = 0, c = 0, , d = 0, f = 1, g = 0, , h = 0, i = 0, j = 1] = e;
+  const [kx, ky] = [pose.skewX ?? 0, pose.skewY ?? 0];
+  const [ox, oy, oz] = origin;
+  return (x0, y0, z) => {
+    const x = x0 + kx * y0,
+      y = y0 + ky * x0;
+    const rx = a * x + d * y + h * z,
+      ry = b * x + f * y + i * z,
+      rz = c * x + g * y + j * z;
+    if (!view) return [rx, ry, rz, 1];
+    const [wx, wy, wz] = [ox + rx, oy + ry, oz + rz];
+    if (view.kind === 'oblique') return [rx + view.perZ[0] * wz, ry + view.perZ[1] * wz, rz, 1];
+    // Never through the eye: the contract keeps z under the focal; this only guards the division.
+    const k = view.focal / Math.max(view.focal * 0.05, view.focal - wz);
+    const [vx, vy] = view.vanish;
+    return [vx + (wx - vx) * k - ox, vy + (wy - vy) * k - oy, rz, k];
+  };
+}
+
+/** How far a node's own geometry reaches toward or away from the viewer at rest, in source px. */
+function nodeReach(node: OrnamentNode): number {
+  if (node.kind === 'volume')
+    return (
+      Math.abs(node.lift ?? 0) +
+      Math.max(...node.path.map(([, , z]) => Math.abs(z))) +
+      Math.max(node.section, node.thickness ?? 0) / 2
+    );
+  if (node.kind === 'points')
+    return Math.abs(node.lift ?? 0) + Math.max(...node.box.map(([, , z]) => Math.abs(z))) + node.section / 2;
+  return 0;
 }
 
 /** CPU scene construction is separate from the explicitly gated WebGL renderer. No texture, font or network asset. */
@@ -248,18 +367,35 @@ export function buildMaxOrnamentGraph(input: MaxOrnamentSpec): MaxOrnamentGraph 
   const unit = ornamentUnit(spec.bounds);
   const fixed = spec.camera === 'fixed-orthographic';
   const half = [(spec.bounds.width * unit) / 2, (spec.bounds.height * unit) / 2] as const;
+  // How deep the fixed camera draws either way (world units): what a pose may add, plus the deepest node's own depth.
+  const reach = ((spec.zReach ?? 0) + Math.max(0, ...spec.nodes.map(nodeReach))) * unit;
+  // It stands in front of all of it (never nearer than its old 4) and sees as far behind.
+  const stand = Math.max(4, reach + 1);
   const camera = fixed
-    ? new OrthographicCamera(-half[0], half[0], half[1], -half[1], 0.1, 100)
+    ? new OrthographicCamera(-half[0], half[0], half[1], -half[1], 0.1, Math.max(100, stand + reach + 1))
     : new PerspectiveCamera(35, 1, 0.1, 100);
-  camera.position.set(0, 0, 4);
+  camera.position.set(0, 0, fixed ? stand : 4);
   const ambient = new AmbientLight(0xffffff, 1.5);
   const key = new PointLight(0xffffff, 18, 20, 2);
   key.position.set(1.4, 1.8, 3);
   scene.add(ambient, key);
   const geometries = new Set<BufferGeometry>();
   const materials = new Set<Material>();
+  const instanced = new Set<InstancedMesh>();
+  // Triangles drawn beyond each geometry's own once (a point field draws its bead `count` times).
+  let repeated = 0;
   const volumes = new Map<string, Volume>();
   const origin = [spec.bounds.x + spec.bounds.width / 2, spec.bounds.y + spec.bounds.height / 2] as const;
+  const worldView = (view: OrnamentView | undefined): WorldView | undefined =>
+    view?.kind === 'perspective'
+      ? {
+          kind: 'perspective',
+          focal: view.focal * unit,
+          vanish: [(view.vanish[0] - origin[0]) * unit, -(view.vanish[1] - origin[1]) * unit],
+        }
+      : view?.kind === 'oblique'
+        ? { kind: 'oblique', perZ: [view.perZ[0], -view.perZ[1]] }
+        : undefined;
   const materialDepth = { metal: 0.12, paper: 0.035, ceramic: 0.1, glass: 0.19 }[spec.material];
   const finish = { metal: [0.5, 0.32], paper: [0, 0.88], ceramic: [0.06, 0.38], glass: [0.18, 0.16] }[
     spec.material
@@ -269,6 +405,8 @@ export function buildMaxOrnamentGraph(input: MaxOrnamentSpec): MaxOrnamentGraph 
   const dispose = () => {
     if (disposed) return;
     disposed = true;
+    for (const mesh of instanced) mesh.dispose();
+    instanced.clear();
     for (const geometry of geometries) geometry.dispose();
     for (const material of materials) material.dispose();
     geometries.clear();
@@ -276,7 +414,7 @@ export function buildMaxOrnamentGraph(input: MaxOrnamentSpec): MaxOrnamentGraph 
     volumes.clear();
     scene.remove(root, ambient, key);
   };
-  const material = (colour: string, target: Volume, own?: VolumeNode) => {
+  const material = (colour: string, target: Volume, own?: { metalness: number; roughness: number }) => {
     const made = new MeshStandardMaterial({
       color: colour,
       metalness: own ? own.metalness : (finish[0] ?? 0),
@@ -294,7 +432,7 @@ export function buildMaxOrnamentGraph(input: MaxOrnamentSpec): MaxOrnamentGraph 
     target.group.add(new Mesh(geometry, material(colour, target, own)));
   };
   const centreOf = (node: OrnamentNode): readonly [number, number] => {
-    if (node.kind === 'volume') return node.anchor;
+    if (node.kind === 'volume' || node.kind === 'points') return node.anchor;
     if (node.kind === 'ellipse') return [node.cx, node.cy];
     if (node.kind === 'rect') return [node.x + node.width / 2, node.y + node.height / 2];
     return [
@@ -309,21 +447,116 @@ export function buildMaxOrnamentGraph(input: MaxOrnamentSpec): MaxOrnamentGraph 
       const volume: Volume = {
         group: new Group(),
         centre: [(centre[0] - origin[0]) * unit, -(centre[1] - origin[1]) * unit],
+        lift: (node.kind === 'volume' || node.kind === 'points' ? (node.lift ?? 0) : 0) * unit,
         materials: [],
       };
       volume.group.name = node.id;
       volume.group.position.set(volume.centre[0], volume.centre[1], 0);
+      const view = node.kind === 'volume' || node.kind === 'points' ? worldView(node.view) : undefined;
+      if (view) volume.view = view;
+      if (node.kind === 'points') {
+        const bead = beadGeometry(node.bead);
+        geometries.add(bead);
+        const alpha = new InstancedBufferAttribute(new Float32Array(node.count), 1);
+        alpha.setUsage(DynamicDrawUsage);
+        bead.setAttribute(BEAD_OPACITY, alpha);
+        const made = material(node.fill, volume, node);
+        // Beads overlap their own trail and particles: blended, never cutting each other out of the depth buffer.
+        made.depthWrite = false;
+        made.onBeforeCompile = beadOpacityShader;
+        made.customProgramCacheKey = () => 'max-ornament-bead';
+        const mesh = new InstancedMesh(bead, made, node.count);
+        mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+        mesh.count = 0;
+        // Its places change every frame; the field's box is inside the bounds the camera frames.
+        mesh.frustumCulled = false;
+        instanced.add(mesh);
+        volume.group.add(mesh);
+        repeated += triangles(bead) * (node.count - 1);
+        const matrix = new Matrix4();
+        volume.live = (pose, place) => {
+          const beads = (pose.beads ?? []).slice(0, node.count);
+          // A bead keeps facing the viewer: the pose turns its place, and scales its size by its own x and y.
+          const size = pose.scale * Math.sqrt(Math.max(0, (pose.sx ?? 1) * (pose.sy ?? 1)));
+          beads.forEach(([x, y, z, diameter, opacity], i) => {
+            const [px, py, pz, k] = place(x, y, z);
+            const across = Math.max(0, diameter * size * k);
+            mesh.setMatrixAt(i, matrix.makeScale(across, across, across).setPosition(px, py, pz));
+            alpha.setX(i, Math.min(1, Math.max(0, opacity)));
+          });
+          mesh.count = beads.length;
+          mesh.instanceMatrix.needsUpdate = true;
+          alpha.needsUpdate = true;
+        };
+        volumes.set(node.id, volume);
+        root.add(volume.group);
+        continue;
+      }
       if (node.kind === 'volume') {
         const path = node.path.map(([x, y, z]) => [x * unit, -y * unit, z * unit] as const);
         const size = node.section * unit;
-        add(
+        const thickness = node.thickness === undefined ? undefined : node.thickness * unit;
+        const live =
+          node.live === true ||
+          node.contour !== undefined ||
+          node.light !== undefined ||
+          node.fold !== undefined ||
+          node.view !== undefined;
+        if (live && node.geometry === 'swept-profile') {
+          // Rebuilt every frame from its pose: sweep, gap, twist, fold, light and path, then skew, turns and view.
+          const glow = node.light
+            ? new MeshBasicMaterial({ color: node.light.colour, transparent: true, opacity: 1 })
+            : undefined;
+          if (glow) {
+            materials.add(glow);
+            volume.materials.push(glow);
+          }
+          const sweep = createLiveSweep(
+            {
+              outline: profileOutline(node.profile, size, thickness),
+              smooth: node.profile === 'rounded-rail',
+              path: path.filter((point, i) => {
+                const before = path[i - 1];
+                return !before || point.some((value, axis) => value !== before[axis]);
+              }),
+              segments: node.segments,
+              contour: node.contour?.span ?? [0, 1],
+              closed: node.contour?.closed ?? false,
+              ...(node.fold ? { fold: node.fold } : {}),
+              ...(node.light
+                ? {
+                    light: {
+                      edge: node.light.edge,
+                      ...(node.light.facing === undefined ? {} : { facing: node.light.facing }),
+                    },
+                  }
+                : {}),
+            },
+            material(node.fill, volume, node),
+            glow,
+          );
+          // Its buffers are made at their most, so the budget counts all they can hold.
+          for (const geometry of sweep.geometries) geometries.add(geometry);
+          volume.group.add(...sweep.meshes);
+          volume.live = (pose, place) => {
+            sweep.update(pose, place);
+          };
+          volumes.set(node.id, volume);
+          root.add(volume.group);
+          continue;
+        }
+        const geometry =
           node.geometry === 'swept-profile'
-            ? sweptVolume(node, path, size)
-            : chamferedVolume(node, path, size),
-          node.fill,
-          volume,
-          node,
-        );
+            ? sweptVolume(node, path, size, thickness)
+            : chamferedVolume(node, path, size);
+        add(geometry, node.fill, volume, node);
+        if (live) {
+          // A solid with skew or a view: its resting vertices are placed every frame.
+          const solid = createLiveSolid(geometry);
+          volume.live = (_pose, place) => {
+            solid.update(place);
+          };
+        }
         volumes.set(node.id, volume);
         root.add(volume.group);
         continue;
@@ -402,7 +635,7 @@ export function buildMaxOrnamentGraph(input: MaxOrnamentSpec): MaxOrnamentGraph 
     dispose();
     throw error;
   }
-  let count = 0;
+  let count = repeated;
   for (const geometry of geometries) count += triangles(geometry);
   if (spec.triangleBudget !== undefined && count > spec.triangleBudget) {
     dispose();
@@ -418,7 +651,17 @@ export function buildMaxOrnamentGraph(input: MaxOrnamentSpec): MaxOrnamentGraph 
       for (const pose of frame.nodes) {
         const volume = volumes.get(pose.id);
         if (!volume) continue;
-        volume.group.position.set(volume.centre[0] + pose.x, volume.centre[1] + pose.y, pose.z);
+        if (volume.live) {
+          const at = [volume.centre[0] + pose.x, volume.centre[1] + pose.y, volume.lift + pose.z] as const;
+          volume.group.position.set(...at);
+          volume.group.rotation.set(0, 0, 0);
+          volume.group.scale.set(1, 1, 1);
+          volume.group.visible = pose.opacity > 0;
+          for (const material of volume.materials) material.opacity = pose.opacity;
+          volume.live(pose, placement(pose, at, volume.view));
+          continue;
+        }
+        volume.group.position.set(volume.centre[0] + pose.x, volume.centre[1] + pose.y, volume.lift + pose.z);
         volume.group.rotation.set(pose.rx, pose.ry, pose.rz);
         volume.group.scale.set(
           pose.scale * (pose.sx ?? 1),
@@ -429,10 +672,12 @@ export function buildMaxOrnamentGraph(input: MaxOrnamentSpec): MaxOrnamentGraph 
         for (const material of volume.materials) material.opacity = pose.opacity;
       }
       // A fixed orthographic camera keeps the volumes in register with the 2D layout: it never moves.
-      if (fixed) camera.position.set(0, 0, 4);
+      if (fixed) camera.position.set(0, 0, stand);
       else camera.position.set(frame.camera[0], frame.camera[1], frame.camera[2] * distance);
       camera.lookAt(0, 0, 0);
-      key.position.set(frame.light[0], frame.light[1], frame.light[2]);
+      // The key light stays in front of everything the fixed camera draws (moved only when something reaches past it).
+      const front = fixed && reach >= frame.light[2] ? reach + 1 : frame.light[2];
+      key.position.set(frame.light[0], frame.light[1], front);
       key.intensity = frame.light[3] * 8;
     },
     resize(width, height) {

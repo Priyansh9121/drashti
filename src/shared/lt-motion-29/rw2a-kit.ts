@@ -4,6 +4,7 @@
  * native pose every item writes. Pure: no DOM, no clock, no randomness.
  */
 import type { ReviewedPoseFrame } from '../lower-third-29';
+import { ltDashNum29 } from '../lt-dash-29';
 import type { ReworkDesign29, ReworkTrack29 } from '../lt-rework-tracks-29';
 import { ltLoopMs29, ltSample29, type LtMotionContext29, type LtMotionPhase29 } from './contract';
 
@@ -112,10 +113,10 @@ export function rwPathText29(points: readonly (readonly [number, number])[]): st
 /** pathLength=1 stroke visible from 0 to p. */
 export function rwDraw29(p: number): { dashArray: string; dashOffset: number } {
   const v = Math.min(1, Math.max(0, p));
-  return { dashArray: `${num(v)} 1`, dashOffset: 0 };
+  return { dashArray: `${ltDashNum29(v)} 1`, dashOffset: 0 };
 }
 /** pathLength=1 stroke visible from e to 1 (drains from the start). */
 export function rwErase29(e: number): { dashArray: string; dashOffset: number } {
   const v = Math.min(1, Math.max(0, e));
-  return { dashArray: `0 ${num(v)} ${num(1 - v)} 1`, dashOffset: 0 };
+  return { dashArray: `0 ${ltDashNum29(v)} ${ltDashNum29(1 - v)} 1`, dashOffset: 0 };
 }

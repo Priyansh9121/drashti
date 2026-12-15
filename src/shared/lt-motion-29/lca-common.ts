@@ -4,6 +4,7 @@
  * tracks and the node bookkeeping. Pure: no DOM, clock or Math.random.
  */
 import { reviewedLowerThird, type ReviewedPose, type ReviewedPoseFrame } from '../lower-third-29';
+import { WORD_CROSSFADE_29 } from '../lower-third-lifecycle-core-29';
 import {
   ltLoopMs29,
   ltSample29,
@@ -29,10 +30,26 @@ export const LCA_CALM_TAKEOVER_MS = 250;
 export const LCA_CALM_LOOP_MS = 24000;
 /** The JSON's calm.loopOpacityMax. */
 export const LCA_CALM_LOOP_OPACITY = 0.1;
-/** NOT IN THE JSON: bold loop highlights are "dim" only; the owner decides this peak opacity. */
-export const LCA_BOLD_LOOP_OPACITY = 0.35;
-/** NOT IN THE JSON: out has no word track; the words fade 1 -> 0 across the authored out duration. */
+/**
+ * NOT IN THE JSON: bold loop highlights are "dim" only. Decision D1 (lead, under the owner's delegation, 15 Dec):
+ * every lifecycle's bold loop peaks at the JSON's loopOpacityMax (0.1), the one shared core constant.
+ */
+export const LCA_BOLD_LOOP_OPACITY = WORD_CROSSFADE_29.loopOpacityMax;
+/**
+ * NOT IN THE JSON: out has no word track. Decision D2 (lead, under the owner's delegation, 15 Dec): the bold words
+ * fade 1 -> 0 over the out track's first key (189 ms in all four items), as in every other lifecycle kit, so the
+ * words clear first and the ornament finishes the exit alone.
+ */
+export const LCA_OUT_WORD_FADE_MS = 189;
 export const LCA_OUT_WORD_KEYS: readonly LtKey29[] = [
+  { atMs: 0, value: 1 },
+  { atMs: LCA_OUT_WORD_FADE_MS, value: 0 },
+];
+/**
+ * NOT IN THE JSON: calm (the bold out squeezed into 180 ms) and reduced keep the whole-out fade as built, so calm words
+ * clear across the whole 180 ms like every other lifecycle's calm out, and reduced fades words and grounds together.
+ */
+export const LCA_OUT_FADE_KEYS: readonly LtKey29[] = [
   { atMs: 0, value: 1 },
   { atMs: LCA_OUT_MS, value: 0 },
 ];
@@ -200,7 +217,7 @@ export function makeLcaMotion(item: LcaItem, sha256: string): LtMotion29 {
       const landed = lcaLanded(item.id);
       if (phase === 'out') {
         const t = calm ? (ms * LCA_OUT_MS) / LCA_CALM_OUT_MS : ms;
-        const wo = ltSample29(LCA_OUT_WORD_KEYS, t);
+        const wo = ltSample29(calm || ctx.reduced ? LCA_OUT_FADE_KEYS : LCA_OUT_WORD_KEYS, t);
         if (ctx.reduced) {
           // Reduced: landed frame, then the words and grounds simply fade; no geometry.
           const faded = (op: number): ReviewedPose => ({ op: op * wo });

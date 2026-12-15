@@ -345,6 +345,9 @@ const DEFINITIONS = {
     liveArea: 'studio',
   },
   'big-live': {
+    // Its strip takes N's approved fixed 123×69 cards (BASICS points 4 and 10): the labelled strip had no card box of
+    // its own, so its 208×193.75 grid cards scrolled up and down in a 118 px strip under its scrollbar.
+    filmstripLabels: 'compact',
     playlistLayout: 'grid',
     name: 'Big LIVE',
     letter: 'G',

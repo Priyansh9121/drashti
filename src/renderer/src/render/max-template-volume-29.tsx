@@ -22,7 +22,7 @@ import {
 } from './output-effect-session';
 import { TemplateVectorPlane29 } from './template-vector-29';
 import { useReviewedEnvironment } from './lower-third-29-environment';
-import { drawsWithoutChip } from './chipless';
+import { effectsChip } from './capability';
 import { loadThreeBackends, threeBackendsNow, type ThreeBackends } from './three-effects';
 
 export type MaxVolumeFactory29 = (
@@ -117,6 +117,25 @@ export function templateVolumeAt29(
   };
 }
 
+/** The backend's largest drawing buffer side (max-ornament-backend.ts refuses a larger frame). */
+const MOST_PX = 8192;
+
+/**
+ * The drawing buffer for a template's volume canvas. The canvas covers the template's reference box, which the scene
+ * stretches to the output canvas (unevenly on a 4:3 output, a 1024 x 768 preset). The kernel's fixed orthographic
+ * camera fills a buffer of the bounds' own aspect exactly, so a buffer of the reference's aspect keeps every volume on
+ * its flat source node and the reading floors; the output's own size would letterbox the volumes off them. At least
+ * the output's resolution along both axes (16:9 is unchanged), at most the backend's limit.
+ */
+export function templateVolumeDrawSize29(canvas: Size, reference: Size): Size {
+  const scale = Math.min(
+    Math.max(canvas.width / reference.width, canvas.height / reference.height),
+    MOST_PX / reference.width,
+    MOST_PX / reference.height,
+  );
+  return { width: Math.round(reference.width * scale), height: Math.round(reference.height * scale) };
+}
+
 const SOURCE = 'data-lt29-max-source';
 
 /**
@@ -162,8 +181,9 @@ export function MaxTemplateVolumeLayer29({
         : null,
     [design, gpu, accent],
   );
-  // The screens' own word on a graphics chip (render/chipless.ts, as the output-effect transitions read it).
-  const chip = !drawsWithoutChip();
+  // The screens' own word on a graphics chip (render/chipless.ts, as the output-effect transitions read it), and a
+  // capable computer (render/capability.ts): a weak one plays the Pro version, its reason 'no-gpu' as without a chip.
+  const chip = effectsChip();
   const route: MaxVolumeRoute29 = maxVolumeRoute29({
     gpu,
     tier: options.tier,
@@ -174,10 +194,11 @@ export function MaxTemplateVolumeLayer29({
     visible: environment.visible,
     failed: failed || (gpu !== null && spec === null),
   });
-  const now = useRef({ phase, frame, reduced: options.reduced === true, canvas });
+  const size = templateVolumeDrawSize29(canvas, design.scene);
+  const now = useRef({ phase, frame, reduced: options.reduced === true, size });
   // Kept for the next frame loop paint; a child's layout effect runs before its parent's paint call.
   useLayoutEffect(() => {
-    now.current = { phase, frame, reduced: options.reduced === true, canvas };
+    now.current = { phase, frame, reduced: options.reduced === true, size };
   });
   const show = useCallback(
     (mode: 'max' | 'pro') => {
@@ -252,7 +273,7 @@ export function MaxTemplateVolumeLayer29({
       const at = now.current;
       const mode = host.paint(
         maxVolumeFrame29(spec, gpu.sceneGraph, templateVolumeAt29(at.phase, next, at.reduced)),
-        at.canvas,
+        at.size,
       );
       element.dataset['lt29MaxDrawn'] = String(host.drawn);
       if (mode !== shown) show(mode);
@@ -294,11 +315,14 @@ export function createLtMotionVolumeHost29(
     volumes: readonly TemplateVolume29[];
     reference: MaxVolumeFrameOf29;
     accent: string;
+    /** The text and ground roles' colours (#rrggbb), for volumes and lights of those roles (else the Pro twin). */
+    text?: string;
+    ground?: string;
     movement: LowerThirdLiveOptions['movement'];
     reduced: boolean;
     seed?: number;
     triangleBudget?: number;
-    /** Takeover: the outgoing item's volumes, whose anchors these remap from. */
+    /** Takeover: the outgoing item's volumes, in this item's frame (ltGpuShift29), which these remap from. */
     previous?: readonly TemplateVolume29[];
     onPro?: () => void;
   },
@@ -310,6 +334,8 @@ export function createLtMotionVolumeHost29(
     lengths: { inMs: number; outMs: number; takeoverMs: number },
     size: Size,
   ): 'max' | 'pro';
+  /** Frames actually drawn (an unchanged frame is not drawn again). */
+  readonly drawn: number;
   dispose(): void;
 } | null {
   if (
@@ -323,6 +349,12 @@ export function createLtMotionVolumeHost29(
   const spec = maxVolumeSpec29(options.id, options.volumes, {
     reference: options.reference,
     accent: options.accent,
+    colours: {
+      ...(options.text === undefined ? {} : { text: options.text }),
+      ...(options.ground === undefined ? {} : { ground: options.ground }),
+    },
+    // An item's anchors rest at their own z (the templates' layer keeps its reviewed look without it).
+    anchorDepth: true,
     seed: options.seed ?? 29,
     triangleBudget: options.triangleBudget ?? 18000,
   });
@@ -331,18 +363,21 @@ export function createLtMotionVolumeHost29(
   const progress = (ms: number, length: number) => (length > 0 ? Math.min(1, Math.max(0, ms / length)) : 1);
   return {
     paint(phase, ms, lengths, size) {
+      const lengthMs = phase === 'in' ? lengths.inMs : phase === 'out' ? lengths.outMs : lengths.takeoverMs;
       const at: MaxVolumeAt29 =
         phase === 'still'
           ? { phase: 'hold', p: 1, loopMs: ms }
           : {
               phase,
               ...(phase === 'takeover' && options.previous ? { previous: options.previous } : {}),
-              p: progress(
-                ms,
-                phase === 'in' ? lengths.inMs : phase === 'out' ? lengths.outMs : lengths.takeoverMs,
-              ),
+              p: progress(ms, lengthMs),
+              ms: Math.min(Math.max(0, ms), Math.max(0, lengthMs)),
+              lengthMs,
             };
       return host.paint(maxVolumeFrame29(spec, options.volumes, at), size);
+    },
+    get drawn() {
+      return host.drawn;
     },
     dispose() {
       host.dispose();

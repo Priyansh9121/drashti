@@ -19,8 +19,10 @@ const rect = (x: number, y: number, width: number, height: number): LtRect29 => 
 const SPACE_ADVANCE = 0.4;
 
 /**
- * One line measured from its text, as the view measures it (measureLtBox29): whole grapheme clusters, the spaces
- * included, and the word-like words, at a fixed advance per cluster (a space takes SPACE_ADVANCE of one).
+ * One line measured from its text, as the view measures it (measureLtBox29): whole grapheme clusters and the
+ * word-like words, at a fixed advance per cluster (a space takes SPACE_ADVANCE of one). The spaces stay in as
+ * graphemes here, the harder band: the view leaves them out (SC-GUJ2 P1), and every item must also take a band
+ * measured before that.
  */
 export function ltLineBox29(
   text: string,
@@ -70,6 +72,11 @@ function fitted(lines: readonly LtLineBox29[], height: number, minWidth = 0): Lt
 export function nameOnlyLtBox29(): LtBox29 {
   const sample = sampleLtBox29();
   return { ...sample, height: ONE_LINE_H, lines: sample.lines.slice(0, 1) };
+}
+
+/** No lines at all: the sample band with nothing measured in it (no [data-lt-line] found). */
+export function noLinesLtBox29(): LtBox29 {
+  return { ...sampleLtBox29(), lines: [] };
 }
 
 /** One short word ('સભા', two clusters) in a band fitted to it; with role, one short role word under it too. */
@@ -144,6 +151,7 @@ export interface LtEdgeCase29 {
 export function ltEdgeCases29(): readonly LtEdgeCase29[] {
   return [
     { name: 'name only', box: nameOnlyLtBox29() },
+    { name: 'no lines', box: noLinesLtBox29() },
     { name: 'one short word', box: oneWordLtBox29() },
     { name: 'one short word on each line', box: oneWordLtBox29(true) },
     { name: 'long ten-word Gujarati name', box: longGujaratiLtBox29() },

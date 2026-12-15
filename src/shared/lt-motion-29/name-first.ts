@@ -6,6 +6,7 @@
  * independent ground.
  */
 import { reviewedLowerThird, type ReviewedPose, type ReviewedPoseFrame } from '../lower-third-29';
+import { ltDashNum29 } from '../lt-dash-29';
 import {
   ltSample29,
   registerLtMotion29,
@@ -30,13 +31,13 @@ import {
   lerpRect,
   loopTrackMs,
   nameRect,
-  num,
   outgoing,
   rect,
   rectPath,
   roleRect,
   wordGround,
 } from './lifecycle-lnd-29';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 const ID = 'name-first';
 const reviewed = reviewedLowerThird(ID);
@@ -225,7 +226,7 @@ function out(ms: number, ctx: LtMotionContext29): LtMotionFrame29 {
         id: 'contour',
         opacity: contract,
         d: rectPath(ground),
-        dashArray: `${num(1 - release)} 1`,
+        dashArray: `${ltDashNum29(1 - release)} 1`,
       },
     }),
   };
@@ -280,7 +281,7 @@ function still(ms: number, ctx: LtMotionContext29): LtMotionFrame29 {
   };
 }
 
-export const nameFirst29: LtMotion29 = {
+export const nameFirst29: LtMotion29 = ltOutFromLoop29({
   id: ID,
   kind: 'lifecycle',
   sha256: NAME_FIRST_SHA256,
@@ -296,5 +297,5 @@ export const nameFirst29: LtMotion29 = {
     if (phase === 'still') return still(ms, ctx);
     return { nodes: paint(ctx) };
   },
-};
+});
 registerLtMotion29(nameFirst29);

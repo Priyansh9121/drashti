@@ -11,13 +11,13 @@ import {
   type LtRect29,
 } from './contract';
 import {
-  RW1A_SHA256,
   lerpRect,
   lineGeometry,
   partRect,
   rectPaint,
   rw1aCap,
   rw1aFrame,
+  rw1aItem,
   rw1aLengths,
   rw1aPart,
   rw1aValue,
@@ -25,6 +25,7 @@ import {
   type Rw1aPhase,
   type Rw1aTime,
 } from './rw1a-shared';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 const ID = 'tab-stack';
 /** Not in the JSON: the strip's edge outline (band px = this x box.px) so the ground-ink plane reads above the native ground. */
@@ -116,14 +117,15 @@ function paint(phase: Rw1aPhase | 'landed', t: Rw1aTime, ctx: LtMotionContext29)
   ];
 }
 
-export const tabStack29: LtMotion29 = {
+export const tabStack29: LtMotion29 = ltOutFromLoop29({
   id: ID,
   kind: 'rework',
-  sha256: RW1A_SHA256,
+  // The item's own sha256 from the pinned JSON (rw1 data carries it as sourceSha256), not the whole file's.
+  sha256: rw1aItem(ID).sourceSha256,
   owns: ['in', 'out', 'still', 'takeover'],
   ...rw1aLengths(ID),
   scene,
   frame: (phase, ms, ctx) => rw1aFrame(ID, phase, ms, ctx, paint),
-};
+});
 
 registerLtMotion29(tabStack29);

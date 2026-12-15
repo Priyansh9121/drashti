@@ -220,10 +220,15 @@ test('a paused video in the owner’s narrowest live column (1410 × 900, both c
       const time = row?.querySelector(`[data-testid="${id}"]`);
       if (time instanceof HTMLElement && time.scrollWidth > time.clientWidth + 0.5) out.push(`${id} is cut`);
     }
-    const levels = column.querySelector('[data-testid="sound-levels"]');
+    // Pro Mode (alpha.29): the levels are in the Sound desk's own slot under LIVE (CHANGES-29.md Layout §6;
+    // ArrangementLive.tsx "the grid keeps the tool and fixed Sound desk in their own slots", 2d2aa5976), and the LIVE
+    // block is the whole arranged LIVE in its slot, this aside (alpha.28: both in the live column's `live-still`).
+    const levels = document.querySelector('[data-arrangement-slot="desk"] [data-testid="sound-levels"]');
     const under = levels?.getBoundingClientRect();
     if (!levels || !under) return [...out, 'no levels'];
-    for (const el of column.querySelectorAll('[data-testid="live-still"] *')) {
+    if (column.closest('[data-arrangement-slot="live"]') === null)
+      out.push('the LIVE block is not in its slot');
+    for (const el of column.querySelectorAll('*')) {
       if (el === levels || levels.contains(el) || el.contains(levels)) continue;
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) continue;

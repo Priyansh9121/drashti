@@ -26,6 +26,7 @@ import { DisplayNumber } from './SetupCards';
 import { reportRenderError } from '../ui/render-errors';
 import { HOLD_WARM_UP, NO_GPU_ENDS_HOLD, SKIP_WARM_UP } from '../render/warm-up-mode';
 import { setDrawsWithoutChip } from '../render/chipless';
+import { capabilityChipChanged, followCapability } from '../render/capability';
 import { ClockStyleContext } from '../render/clock-style';
 import { LiveHere, StagePreviewPage } from '../render/live-here';
 import { useStopFade } from '../render/StopFade';
@@ -36,6 +37,7 @@ import { BlendRamps } from './BlendRamps';
 import { GeometryGrid } from './GeometryGrid';
 import { PictureFrame } from './PictureFrame';
 import { DECK_CLIP_SELECTOR, deckClipWaiting, reportedDeckClips, reportedVideos } from './report-videos';
+import { hearFrameAsks, lateFrameCounter } from './frame-demand';
 
 function IdentifyOverlay() {
   const identify = useOutput((s) => s.identify);
@@ -140,12 +142,20 @@ const deckClipReady = (e: Event) => {
 document.addEventListener('loadeddata', deckClipReady, true);
 document.addEventListener('canplay', deckClipReady, true);
 const late: number[] = [];
+/** Wake the late-frame count (useFrameReports): set while it runs. */
+let wakeLateCount: () => void = () => undefined;
+// Every ask for a frame on this page is heard first (sc-pout, output/frame-demand.ts): the late-frame count looks only
+// while frames are wanted, and the page asks for none while its picture is still.
+const frameAsks = hearFrameAsks(window, () => {
+  wakeLateCount();
+});
 
 /**
  * Count frames that come more than one and a half frame times after the
  * one before, and tell the main process every few seconds (the screens
  * dashboard shows them). A window nobody can see draws few frames: those
  * are not counted (a gap over a second is not a dropped frame), nor are the GPU's warm-up's (WarmUp).
+ * Counted only while frames are wanted (sc-pout): a still picture asks for none (output/frame-demand.ts).
  */
 function useFrameReports(refreshHz: number, drawing: boolean) {
   // The report goes every 2 s from the start, warming up or not (Session 27): it is the heartbeat the main
@@ -194,22 +204,35 @@ function useFrameReports(refreshHz: number, drawing: boolean) {
   useEffect(() => {
     if (!drawing) return;
     const frameMs = 1000 / (refreshHz > 0 ? refreshHz : 60);
-    // Counting late frames for the screens dashboard: lengths of time on this computer, drawing nothing.
-    // eslint-disable-next-line no-restricted-properties -- a frame reporter's own clock: it draws nothing
-    let last = performance.now();
-    let raf = 0;
-    const tick = (t: number) => {
-      const gap = t - last;
-      last = t;
-      if (gap > frameMs * 1.5 && gap < 1000) {
+    // Counting late frames for the screens dashboard while frames are wanted (output/frame-demand.ts): lengths of time
+    // on this computer, drawing nothing.
+    const counter = lateFrameCounter(
+      {
+        request: frameAsks.own,
+        cancel: (id) => {
+          cancelAnimationFrame(id);
+        },
+        // eslint-disable-next-line no-restricted-properties -- a frame reporter's own clock: it draws nothing
+        now: () => performance.now(),
+      },
+      frameMs,
+      (t) => {
         late.push(t);
         window.drashtiLateFrames = (window.drashtiLateFrames ?? 0) + 1;
-      }
-      raf = requestAnimationFrame(tick);
+      },
+    );
+    wakeLateCount = () => {
+      counter.wake();
     };
-    raf = requestAnimationFrame(tick);
+    // A new revision wakes it as it comes, before it is drawn: a change that took long to draw is counted.
+    const offRev = useEngine.subscribe((s, was) => {
+      if (s.rev !== was.rev) counter.wake();
+    });
+    counter.wake();
     return () => {
-      cancelAnimationFrame(raf);
+      wakeLateCount = () => undefined;
+      offRev();
+      counter.stop();
     };
   }, [refreshHz, drawing]);
 }
@@ -250,6 +273,8 @@ function Output() {
   const chipless = context?.noGpu === true;
   useEffect(() => {
     setDrawsWithoutChip(chipless);
+    // This screen's capability profile follows its chip (render/capability.ts, sc-plow).
+    capabilityChipChanged();
   }, [chipless]);
   const [testThrow, setTestThrow] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -446,6 +471,8 @@ function Output() {
 
 // Tests only (a test switch's, never an installed Drashti's): the motion probe's record of this screen's frames.
 startMotionProbeIfAsked(AUDIENCE_TRACKS);
+// How much this computer's screens can draw, read once it is idle (render/capability.ts, sc-plow).
+followCapability();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root');

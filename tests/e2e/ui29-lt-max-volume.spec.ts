@@ -1,8 +1,11 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { TEMPLATE_DESIGNS_29 } from '../../src/shared/lower-third-template-data-29';
-import { lowerThirdInputSchema } from '../../src/shared/lower-thirds';
+import { DEFAULT_LOWER_THIRD_LOOK, lowerThirdInputSchema } from '../../src/shared/lower-thirds';
 import { resolveLowerThirdTier } from '../../src/shared/lower-third-tier-29';
+import { ltBandVolumes29, ltVolumeReplacedNodes29 } from '../../src/shared/lt-max-volumes-29';
+import { ltMotion29 } from '../../src/shared/lt-motion-29';
+import { sampleLtContext29 } from '../../src/shared/lt-motion-29/conformance';
 import type { PageGlobals } from './helpers';
 import { launchApp, operatorPage, operatorReady, outputPage, setUpScreen } from './helpers';
 import { setMovement } from './placeholder-slides';
@@ -162,4 +165,194 @@ test('a Max template draws its GPU volumes behind the reading floors, and its Pr
   // The fallback never changes the words (fallbackChangesWords false).
   expect(words[0]).toBe(words[1]);
   expect(words[0]).toContain('Placeholder name');
+});
+
+/*
+ * The reviewed-48 Max items (an LtMotion29 with GPU volumes: gold-sparks, particles-gl, ribbon-gl, ribbon-wave, beam-gl,
+ * gold-thread) on a real screen: their volumes placed on the measured band, drawn on the shared output-effect session
+ * from the screens' one frame loop behind every reading ground, the flat-twin nodes they stand in for hidden (dots and
+ * lights keep drawing), and the old reviewed shader and vector ornament never built; their Pro flat twin, with the
+ * same words, without a chip.
+ */
+const REVIEWED_MAX = [
+  'gold-sparks',
+  'particles-gl',
+  'ribbon-gl',
+  'ribbon-wave',
+  'beam-gl',
+  'gold-thread',
+] as const;
+
+const reviewedInput = (id: string, n: number) => ({
+  ...lowerThirdInputSchema.parse({
+    lines: ['Placeholder name', 'Placeholder role'],
+    look: DEFAULT_LOWER_THIRD_LOOK,
+    where: 'hall',
+    animation: id,
+  }),
+  id: `lt-max-${String(n)}`,
+});
+
+interface Readback {
+  best: number;
+  frames: number;
+}
+/**
+ * Reads the Max canvas back every frame from before an item is shown until the returned stop is called. A readback
+ * sees only a frame drawn that same frame (preserveDrawingBuffer is false), and an item whose volumes settle early
+ * (gold-sparks' rail is drawn by 460 ms) draws nothing more: watching from before the show misses none of its frames,
+ * however late a busy page answers.
+ */
+const watchMax = async (out: Page): Promise<() => Promise<Readback>> => {
+  await out.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;pointer-events:none;opacity:0';
+    document.body.appendChild(probe);
+    const copy = document.createElement('canvas');
+    copy.width = 320;
+    copy.height = 180;
+    const ctx = copy.getContext('2d', { willReadFrequently: true });
+    const seen: Readback = { best: 0, frames: 0 };
+    const observer = new ResizeObserver(() => {
+      const canvas = document.querySelector<HTMLCanvasElement>('[data-lt29-max-canvas]');
+      if (!ctx || !canvas || canvas.width === 0 || canvas.height === 0) return;
+      seen.frames++;
+      ctx.clearRect(0, 0, copy.width, copy.height);
+      ctx.drawImage(canvas, 0, 0, copy.width, copy.height);
+      const data = ctx.getImageData(0, 0, copy.width, copy.height).data;
+      let count = 0;
+      for (let i = 3; i < data.length; i += 4) if ((data[i] ?? 0) > 0) count++;
+      seen.best = Math.max(seen.best, count);
+    });
+    observer.observe(probe);
+    let on = true;
+    const tick = () => {
+      if (!on) return;
+      probe.style.width = probe.style.width === '1px' ? '2px' : '1px';
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    (window as unknown as { lt29MaxWatch?: () => Readback }).lt29MaxWatch = () => {
+      on = false;
+      observer.disconnect();
+      probe.remove();
+      return seen;
+    };
+  });
+  return () =>
+    out.evaluate(() => {
+      const holder = window as unknown as { lt29MaxWatch?: () => Readback };
+      const stop = holder.lt29MaxWatch;
+      delete holder.lt29MaxWatch;
+      return stop ? stop() : { best: 0, frames: 0 };
+    });
+};
+
+/** The volume layer on the reviewed path, its place in the band, the hidden nodes and the old ornaments. */
+const reviewedLook = (out: Page) =>
+  out.evaluate(() => {
+    const root = document.querySelector<HTMLElement>('[data-testid="lower-third-layer"]');
+    const band = root?.querySelector<HTMLElement>('[data-lt-band]') ?? null;
+    const layer = band?.querySelector<HTMLElement>(':scope > [data-lt29-max-volume]') ?? null;
+    const canvas = layer?.querySelector<HTMLCanvasElement>('[data-lt29-max-canvas]') ?? null;
+    const svg = band?.querySelector('svg[data-lt-motion29]') ?? null;
+    const grounds = [
+      ...(band?.querySelectorAll('[data-lt-design-panel], [data-lt-design-line]') ?? []),
+      ...(svg ? [svg] : []),
+      ...(band?.querySelectorAll('[data-lt-line]') ?? []),
+    ];
+    const after = (a: Element, b: Element) =>
+      (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    const nodes = [...(svg?.querySelectorAll('[data-lt29-node]') ?? [])];
+    const old = band?.querySelector<HTMLCanvasElement>('[data-lt-reviewed-canvas]') ?? null;
+    return {
+      mode: layer?.dataset['lt29MaxVolume'] ?? null,
+      reason: layer?.dataset['lt29MaxReason'] ?? null,
+      canvas: canvas
+        ? { width: canvas.width, height: canvas.height, drawn: Number(canvas.dataset['lt29MaxDrawn'] ?? 0) }
+        : null,
+      behind: layer !== null && grounds.length > 1 && grounds.every((ground) => after(layer, ground)),
+      hidden: nodes
+        .filter((n) => n.getAttribute('visibility') === 'hidden')
+        .map((n) => n.getAttribute('data-lt29-node') ?? ''),
+      dotsHidden: nodes.filter((n) => n.tagName === 'circle' && n.getAttribute('visibility') === 'hidden')
+        .length,
+      vector: band?.querySelectorAll('[data-lt-native-vector]').length ?? 0,
+      // The old reviewed shader's canvas (kept, inert): never sized by a renderer, never shown.
+      oldShader: old ? `${String(old.width)}x${String(old.height)} ${old.style.opacity}` : null,
+      words: [...(band?.querySelectorAll('[data-lt-line]') ?? [])].map((e) => e.textContent).join('|'),
+    };
+  });
+
+test('the six reviewed Max items draw their GPU volumes behind the reading grounds, and their Pro flat twin without a chip', async () => {
+  test.setTimeout(300_000);
+  const motions = REVIEWED_MAX.map((id) => {
+    const motion = ltMotion29(id);
+    if (!motion?.gpu) throw new Error(`${id}: no Max LtMotion29`);
+    return motion;
+  });
+  const words = new Map<string, string[]>();
+  let n = 0;
+  for (const chip of ['enabled', 'disabled_software'] as const) {
+    const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_GPU_COMPOSITING: chip });
+    try {
+      const win = await operatorPage(app);
+      await operatorReady(win);
+      await setUpScreen(win);
+      const out = await outputPage(app);
+      await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', {
+        timeout: 20_000,
+      });
+      await setMovement(app, 'bold');
+      await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', 'bold');
+      for (const motion of motions) {
+        const what = (part: string) => `${motion.id} (${chip}): ${part}`;
+        const band = ltBandVolumes29(motion, sampleLtContext29().box);
+        const expected = band ? ltVolumeReplacedNodes29(motion.scene(sampleLtContext29()), band.volumes) : [];
+        // Its volumes assemble frame by frame as it comes in: read back from before it is shown.
+        const stopWatch = await watchMax(out);
+        await dispatch(win, { type: 'showLowerThird', lowerThird: reviewedInput(motion.id, n++) });
+        const shown = out.getByTestId('lower-third-layer');
+        await expect(shown, what('settles')).toHaveAttribute('data-lt-phase', 'still', { timeout: 10_000 });
+        const assembly = await stopWatch();
+        await expect(shown).toContainText('Placeholder name');
+        const seen = await reviewedLook(out);
+        const report = JSON.stringify({ seen, assembly });
+        expect(seen.behind, what(`the volume layer is behind every reading ground ${report}`)).toBe(true);
+        expect(seen.vector, what('the old vector ornament is off')).toBe(0);
+        if (seen.oldShader !== null)
+          expect(seen.oldShader, what('the old shader is never built')).toBe('300x150 0');
+        expect(seen.dotsHidden, what('dots keep drawing')).toBe(0);
+        if (chip === 'enabled') {
+          expect(seen.mode, what(report)).toBe('max');
+          expect(seen.reason, what(report)).toBe('drawn');
+          expect(seen.canvas, what(report)).not.toBeNull();
+          expect(seen.canvas?.drawn ?? 0, what(report)).toBeGreaterThan(0);
+          expect(seen.canvas?.width ?? 0, what(report)).toBeGreaterThan(300);
+          expect(seen.hidden, what('the flat-twin nodes its volumes stand in for are hidden')).toEqual(
+            expected,
+          );
+          expect(assembly.frames, what(report)).toBeGreaterThan(5);
+          expect(assembly.best, what(`a frame of the canvas has volume pixels ${report}`)).toBeGreaterThan(0);
+        } else {
+          expect(seen.mode, what(report)).toBe('pro');
+          expect(seen.reason, what(report)).toBe('no-gpu');
+          expect(seen.canvas, what('no GPU canvas without a chip')).toBeNull();
+          expect(assembly.frames, what(report)).toBe(0);
+          expect(seen.hidden, what('the Pro version keeps every flat node')).toEqual([]);
+        }
+        words.set(motion.id, [...(words.get(motion.id) ?? []), seen.words]);
+        await dispatch(win, { type: 'hideLowerThird' });
+        await expect(out.getByTestId('lower-third-layer'), what('goes')).toHaveCount(0, { timeout: 10_000 });
+      }
+    } finally {
+      await app.close();
+    }
+  }
+  // The fallback never changes the words.
+  for (const [id, both] of words) {
+    expect(both, id).toHaveLength(2);
+    expect(both[0], id).toBe(both[1]);
+    expect(both[0], id).toContain('Placeholder name');
+  }
 });

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import type { ReactNode } from 'react';
 import { phase2DurationOnSelection } from '../../../shared/phase2-transition-registry';
+import { PaceField } from './TransitionPace';
 import {
   BOLD_ONLY_KINDS,
   CUT,
@@ -175,7 +176,7 @@ function TransitionField({
         </p>
       )}
       {value && value.kind !== 'cut' && (
-        <div className="pl-2">
+        <div className="space-y-2 pl-2">
           <Seconds
             label="Taking"
             ms={value.durationMs}
@@ -186,6 +187,7 @@ function TransitionField({
               onChange({ kind: value.kind, durationMs });
             }}
           />
+          <PaceField transition={value} testId={`${testId}-pace`} onChange={onChange} />
         </div>
       )}
     </div>

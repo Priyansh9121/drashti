@@ -16,7 +16,6 @@ import { LIGHT_CLIPS, MAX_LIGHT_CLIPS, paintLight } from './max-light';
 import {
   type Css,
   DEFAULT_ACCENT,
-  hexAlpha,
   type LowerThirdMotion,
   motionAt,
   motionIsFill,
@@ -25,6 +24,7 @@ import {
   styleDrawing,
 } from '../../../shared/lower-third-styles';
 import { type LowerThirdLook, shownLines, showsOn } from '../../../shared/lower-thirds';
+import { lookFill29 } from '../../../shared/lower-third-band-floor-29';
 import { mediaUrl } from '../../../shared/media';
 import { useMediaAttempt } from './media-attempts';
 import { PreviewPicture, usePreviewsOnly } from './previews';
@@ -47,6 +47,7 @@ import {
 } from './lower-third-29-paint';
 import { createReviewedOrnamentHost, type ReviewedOrnamentHost } from './lower-third-29-ornament';
 import { clockHeld, engineNow, onClockJump } from './clock';
+import { onFontArrival } from './font-arrivals';
 import { fontFamilyFor } from './fonts';
 import { paintLowerThirdPose } from './lower-third-paint';
 import { liftGlideOffset, liftGlideTransform, useBandGlide, useLiftGlide } from './lift-glide';
@@ -58,11 +59,17 @@ import { resolveLowerThirdTier } from '../../../shared/lower-third-tier-29';
 import { mergeReviewedNative29 } from '../../../shared/lower-third-29-frame';
 // Registers every alpha.29 lower-third motion (the view's one import of the registry).
 import { ltMotion29 } from '../../../shared/lt-motion-29';
-import type { LtBox29, LtMotion29, LtMotionContext29 } from '../../../shared/lt-motion-29/contract';
+import {
+  ltOutContext29,
+  type LtBox29,
+  type LtMotion29,
+  type LtMotionContext29,
+} from '../../../shared/lt-motion-29/contract';
 import {
   LtMotionOverlay29,
   createLtTakeoverShare29,
   ltBandOrigin29,
+  ltFontArrivals29,
   ltMotionAt29,
   ltTakeoverContext29,
   ltTakeoverFromWords29,
@@ -73,6 +80,8 @@ import {
   type LtMotionTargets29,
   type LtTakeoverShare29,
 } from './lt-motion-overlay-29';
+import { ltReplacesReviewedOrnament29 } from '../../../shared/lt-max-volumes-29';
+import { useLtMotionVolume29, type LtVolumeLayer29 } from './lt-motion-volume-29';
 
 /*
  * A lower third from the Lower Thirds panel (Session 44, shared/lower-thirds.ts), on the picture it is for: the
@@ -134,14 +143,16 @@ function runFor(
 
 /**
  * The reviewed item's alpha.29 motion (shared/lt-motion-29) for this layer, where the tier policy draws motion: never
- * for an alpha28 drawing or a Standard tier (those keep exactly their native drawing).
+ * for an alpha28 drawing or a Standard tier (those keep exactly their native drawing), nor for an alpha.29 template's
+ * style (it draws its own authored scene, never the overlay, so it keeps the animation's own lengths too).
  */
 function layerMotion29(
   layer: LowerThirdLayer | null | undefined,
   tier: LowerThirdLiveOptions['tier'],
   drawing: LowerThirdLiveOptions['drawing'],
 ): LtMotion29 | null {
-  if (!layer || drawing === 'alpha28' || tier === 'standard') return null;
+  if (!layer || drawing === 'alpha28' || tier === 'standard' || isTemplateStyle29(layer.look.style))
+    return null;
   const id = animationById(layer.animation).reviewed?.id;
   return id ? (ltMotion29(id) ?? null) : null;
 }
@@ -184,6 +195,8 @@ function takeoverLength29(
 interface Live29 {
   motion: LtMotion29;
   ctx: LtMotionContext29;
+  /** A Max item's GPU volumes (lt-motion-volume-29.tsx), painted with its overlay. */
+  volume: { readonly current: LtVolumeLayer29 | null };
 }
 
 /** How a lower third is drawn: what it is doing, its animation, how many units its words have, and its length. */
@@ -400,7 +413,8 @@ function paintBandParts(
     reduced || (drawing !== 'alpha28' && (tier === 'standard' || movement === 'calm')) ? 0 : now - shownAt,
   );
   const options = { movement, tier, reduced, drawing };
-  const into = phase === 'still' ? now - shownAt - liveLength29(layer, animation, 'in', units, options) : t;
+  const landedAt = shownAt + liveLength29(layer, animation, 'in', units, options);
+  const into = phase === 'still' ? now - landedAt : t;
   // An alpha.29 motion (shared/lt-motion-29): the item's own frame for the phases it draws, this same frame loop.
   const own = live29.current;
   const takingAt = replacement?.role === 'to' && replacement.share29 ? replacement.at : undefined;
@@ -425,7 +439,10 @@ function paintBandParts(
           owned.ms,
           owned.phase === 'takeover' && replacement?.share29
             ? (ltTakeoverContext29(replacement.share29) ?? own.ctx)
-            : own.ctx,
+            : owned.phase === 'out'
+              ? // The still ms its out began at (t is the out's own ms): the out starts from that loop pose.
+                ltOutContext29(own.ctx, now - t - landedAt)
+              : own.ctx,
         )
       : null;
   const base = ownFrame ? mergeReviewedNative29(live.frame, ownFrame.native) : live.frame;
@@ -489,6 +506,13 @@ function paintBandParts(
     if (faces && offset) overlay.svg.style.transform = offset;
     else if (overlay.svg.style.transform !== '') overlay.svg.style.transform = '';
   }
+  // A Max item's GPU volumes: this same moment, going with the overlay (its plate's alpha and move).
+  own?.volume.current?.paint({
+    owned: ownFrame ? owned : null,
+    overlay,
+    alpha: ownFrame ? (faces?.plate ?? 1) : 0,
+    transform: faces && offset ? offset : '',
+  });
   if (!faces && !animation.composition && targets.accent) paintLowerThirdPose(targets.accent.style, REST);
   for (const word of targets.wordFaces) {
     word.style.opacity = faces ? String(faces.words) : '';
@@ -623,6 +647,7 @@ function LowerThirdPicture({
   played = false,
   reduced = false,
   replacement,
+  covered = false,
 }: {
   layer: LowerThirdLayer | null;
   /** The one just hidden, and when (state.lowerThirdOff): its out plays from then. */
@@ -656,6 +681,8 @@ function LowerThirdPicture({
   /** Explicit output comfort only. The operator's MotionChoice is not a producer for this flag. */
   reduced?: boolean;
   replacement?: Replacement | undefined;
+  /** Under Black-out's opaque cover on this screen (Scene): a still one's frame loop waits (sc-pout). */
+  covered?: boolean;
 }) {
   const candidate = layer ?? off?.layer;
   const candidateAnimation = candidate
@@ -744,9 +771,22 @@ function LowerThirdPicture({
   const ctx29: LtMotionContext29 | null =
     motion29 && box29 ? { box: box29, movement, reduced: reduced29 } : null;
   const scene29 = motion29 && ctx29 ? motion29.scene(ctx29) : null;
+  // A Max item's GPU volumes on the band (its flat twin is the Pro version), painted by the frame loop below.
+  const volume29 = useLtMotionVolume29({
+    motion: motion29,
+    tier,
+    box: box29,
+    scene: scene29,
+    scope: environment.scope,
+    visible: environment.visible,
+    chip: environment.gpu,
+    movement,
+    reduced: reduced29 || frozenAt !== undefined,
+    accent: shown?.look.accent ?? DEFAULT_ACCENT,
+  });
   const live29 = useRef<Live29 | null>(null);
   useLayoutEffect(() => {
-    live29.current = motion29 && ctx29 ? { motion: motion29, ctx: ctx29 } : null;
+    live29.current = motion29 && ctx29 ? { motion: motion29, ctx: ctx29, volume: volume29.layer } : null;
     if (replacement?.role === 'to' && share29) share29.setCtx(ctx29);
   });
   const px29 = canvas.height / 1080;
@@ -755,6 +795,7 @@ function LowerThirdPicture({
   const logo29 = shown?.logo?.media;
   const role29 = replacement?.role;
   const gone29 = phase === 'gone';
+  // Measured again when a lift moves the band with no change of size: a takeover's two origins follow it.
   useLayoutEffect(() => {
     const band = bandRef.current;
     if (!measures29 || !band) return;
@@ -765,13 +806,16 @@ function LowerThirdPicture({
       setBox29((previous) => (sameLtBox29(previous, next) ? previous : next));
     };
     measure();
-    if (typeof ResizeObserver !== 'function') return;
+    // Measured again when a face of its words' font arrives, which may move them without resizing the band (R03).
+    const unheard = onFontArrival(ltFontArrivals29(look29?.font ?? null), measure);
+    if (typeof ResizeObserver !== 'function') return unheard;
     const observer = new ResizeObserver(measure);
     observer.observe(band);
     return () => {
+      unheard();
       observer.disconnect();
     };
-  }, [measures29, px29, words29, look29, logo29, canvas.width, gone29, share29, role29, motion29]);
+  }, [measures29, px29, words29, look29, logo29, canvas.width, gone29, share29, role29, motion29, lift]);
   const motion: LowerThirdMotion = reviewed && movement === 'calm' ? 'none' : (shown?.look.motion ?? 'none');
   const shownAt = shown?.shownAt ?? 0;
   // Clear of the standard band: laid out at its place at once, moved up to it as the band comes in (alpha.27).
@@ -782,6 +826,8 @@ function LowerThirdPicture({
   const glide = useBandGlide({ shown: shown !== null, own, bottom, shownAt, bandSince, bandOff });
   useLiftGlide(rootRef, environment.frozen || reduced || replacing ? null : glide);
   const ornamentActive = !held && phase !== 'gone' && replacement?.role !== 'from';
+  // A Max item draws its volumes and flat twin in place of its reviewed item's own shader and vector ornament.
+  const replaces29 = ltReplacesReviewedOrnament29(motion29, reviewed?.id);
   useLayoutEffect(() => {
     const videos = Array.from(
       bandRef.current?.querySelectorAll<HTMLVideoElement>('video[data-lt-light-clip]') ?? [],
@@ -813,6 +859,7 @@ function LowerThirdPicture({
       size.width <= 0 ||
       size.height <= 0 ||
       !reviewed?.gl ||
+      replaces29 ||
       !ornamentActive ||
       movement !== 'bold' ||
       !environment.visible ||
@@ -858,6 +905,10 @@ function LowerThirdPicture({
       phase === 'still' &&
       (drawing === 'alpha28' ? animation.choreography?.idle !== undefined : tier !== 'standard');
     if (!moving && !idle && !replacing && (phase === 'gone' || motion === 'none')) return;
+    // Under Black-out nobody sees a still one's loop: no frame is asked for (sc-pout). Each frame is the engine's time's,
+    // and every drawing paints its moment before it is shown (below), so uncovered it is where it would have been. An
+    // in, an out or a takeover runs on (each ends on time), and so does one with light clips (videos keep their time).
+    if (covered && !moving && !replacing && !animation.choreography?.light) return;
     const draw: Drawing = {
       phase,
       animation,
@@ -932,6 +983,7 @@ function LowerThirdPicture({
     templateStyle,
     shown,
     takeoverMs,
+    covered,
   ]);
   // After every drawing, before it is shown: as at the moment it was worked out for.
   useLayoutEffect(() => {
@@ -1033,10 +1085,11 @@ function LowerThirdPicture({
               '--lt29-accent': look.accent ?? DEFAULT_ACCENT,
             } as CSSProperties)
           : {}),
-        // An alpha.29 motion's inks (lt-motion-overlay-29.tsx): the reading ground's colour and the words' colour.
+        // An alpha.29 motion's inks (lt-motion-overlay-29.tsx): the reading ground's colour (as solid as the slider
+        // says, never under the floor its words read at over any picture) and the words' colour.
         ...(motion29
           ? ({
-              '--lt29-ground': hexAlpha(look.band, look.bandOpacity),
+              '--lt29-ground': lookFill29(look.band, look.bandOpacity, look.text),
               '--lt29-text': look.text,
             } as CSSProperties)
           : {}),
@@ -1070,6 +1123,8 @@ function LowerThirdPicture({
           ...(logo ? { display: 'flex', alignItems: 'center', gap: size * 0.45 } : {}),
         }}
       >
+        {/* A Max item's GPU volumes: behind every reading ground (the panel, line grounds, overlay and words). */}
+        {volume29.element}
         {style.fill !== 'lines' &&
           (designed ? (
             <div data-lt-design-panel="" style={{ position: 'absolute', inset: 0 }}>
@@ -1132,7 +1187,7 @@ function LowerThirdPicture({
             />
           </div>
         )}
-        {reviewed?.lottie && movement !== 'calm' && !reduced && !environment.frozen && (
+        {reviewed?.lottie && !replaces29 && movement !== 'calm' && !reduced && !environment.frozen && (
           <NativeVectorOrnament29 kind={reviewed.lottie} />
         )}
         {reviewed?.gl && !reduced && !environment.frozen && (
@@ -1295,6 +1350,9 @@ function LowerThirdPicture({
                                 inset: '10% 0',
                                 pointerEvents: 'none',
                                 opacity: 0,
+                                // Behind the letters it types, as the role bar (BASICS point 12: words above every
+                                // ornament); this box is their own stacking context, so it stays above the panel.
+                                zIndex: -1,
                               }}
                             >
                               <span

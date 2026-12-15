@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import type { PageGlobals } from './helpers';
 import { launchApp, operatorPage, operatorReady } from './helpers';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
@@ -11,6 +12,10 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
  * Test switches keep the warm-up drawn (DRASHTI_TEST_HOLD_WARM_UP) and say Chromium draws with a graphics chip
  * (DRASHTI_TEST_GPU_COMPOSITING, as warm-up.spec.ts's WITH_A_CHIP), so the tile is drawn on every system. Notices at
  * the column's foot take its room, so the column scrolls as a whole. Placeholder notices only.
+ * alpha.29: the live column and its live-scroll are Simple Mode's alone (SimpleApp.tsx's LiveColumn, with the same
+ * LivePreview and its warm-up; CHANGES-29.md Layout §9, Simple Mode is the alpha.28 layout). Pro Mode's LIVE stands in
+ * the Console arrangement's own slot, which nothing scrolls (ArrangementLive.tsx, d10581c36; arrangement-grid.css
+ * `.arrangement-slot` overflow hidden), so the wheel cannot move its LIVE box; the test runs in Simple Mode.
  */
 
 const HELD_WITH_A_CHIP = { DRASHTI_TEST_HOLD_WARM_UP: '1', DRASHTI_TEST_GPU_COMPOSITING: 'enabled' };
@@ -98,13 +103,16 @@ const placeSettled = (win: Page) =>
       }),
   );
 
-test('the warm-up’s window tile follows the LIVE box when the live column is scrolled with the wheel (T18)', async () => {
+test('the warm-up’s window tile follows the LIVE box when Simple Mode’s live column is scrolled with the wheel (T18)', async () => {
   // Its bounds together pass the 90 s default (the warm-up's turns alone 30 s at most).
   test.setTimeout(180_000);
   const { app } = await launchApp(HELD_WITH_A_CHIP);
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
+    // The live column's home in alpha.29 (above).
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+    await expect(win.getByTestId('simple-mode')).toBeVisible();
     await sizeOperatorWindow(app, win, CI_WINDOW);
     await expect(win.locator('html')).toHaveAttribute('data-chip', 'yes');
     await expect(win.locator('[data-warm-structure]')).toHaveCount(1, { timeout: 30_000 });

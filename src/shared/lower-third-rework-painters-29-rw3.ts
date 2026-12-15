@@ -3,6 +3,8 @@
  * Each takes the authored track value (clamped to its own range) plus the part's native geometry and returns plain
  * paint output: CSS transform/clip strings or SVG numbers. No DOM, no clock.
  */
+import { ltDashNum29 } from './lt-dash-29';
+
 export interface Rect29 {
   readonly x: number;
   readonly y: number;
@@ -23,22 +25,9 @@ const clamp = (v: number) => Math.min(1, Math.max(0, v));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const fmt = (n: number) => String(Math.round(n * 1000) / 1000);
 
-/** rotateXdeg on a blank flap plane only (never words). The flap is invisible edge-on. */
-export function paintRotateX29(deg: number, perspectivePx = 900) {
-  return {
-    transform: `perspective(${fmt(perspectivePx)}px) rotateX(${fmt(deg)}deg)`,
-    transformOrigin: '50% 50%',
-    opacity: Math.abs(deg) >= 90 ? 0 : 1,
-  };
-}
-
 /** Whole-length progress draws a line along pathLength=1 (as the template does). */
 export function paintDraw29(v: number) {
   return { strokeDasharray: '1 1', strokeDashoffset: 1 - clamp(v), opacity: 1 };
-}
-/** Erase runs the same stroke off from its start: offset goes negative. */
-export function paintErase29(v: number) {
-  return { strokeDasharray: '1 1', strokeDashoffset: -clamp(v), opacity: clamp(v) >= 1 ? 0 : 1 };
 }
 
 /** Connector breaks into `count` short dashes that separate and drop a few px. */
@@ -48,7 +37,7 @@ export function paintDashDetach29(v: number, count = 5, dropPx = 6) {
     dash = cell * (1 - 0.6 * p),
     gap = cell - dash;
   return {
-    strokeDasharray: `${fmt(dash)} ${fmt(gap)}`,
+    strokeDasharray: `${ltDashNum29(dash)} ${ltDashNum29(gap)}`,
     strokeDashoffset: 0,
     transform: `translate(0px, ${fmt(dropPx * p)}px)`,
   };

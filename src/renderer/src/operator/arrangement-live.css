@@ -30,22 +30,38 @@
 .arrangement-live [data-testid='live-corners'][data-lit='true'] [data-corner] {
   border-color: var(--zone-right-live-edge);
 }
-.arrangement-live[data-live-presentation='compact'] .arrangement-program {
+/* BASICS point 10: the 16:9 picture's height is whole pixels, rounded down from its frame's own width (as the review
+   mock's picture is), so the frame and everything under it in the column rest on whole pixels. Before this, 490 px of
+   width gave 275.625 px of picture, and Back, Next, the slide strip and its cards all sat 0.13-0.75 px off a pixel. */
+.arrangement-live [data-testid='live-preview'] {
+  container-type: inline-size;
+}
+/* The picture box is the frame's child in practice, and its grandchild in the show: under the zoom's own box
+   (live-zoomable while a zoomable picture is up, a plain box at rest, operator/LiveZoom.tsx). */
+.arrangement-live [data-testid='live-preview'] > .aspect-video,
+.arrangement-live [data-testid='live-preview'] > * > .aspect-video {
+  aspect-ratio: auto;
+  height: round(down, calc(100cqw * 9 / 16), 1px);
+}
+/* Each layout's approved preview cap (arrangement-grid.ts's preview, the grid's --arrangement-preview-max: the frame's
+   width, from 1024 to 1280 px of window), drawn as the review mock draws it (mock.css's .program, min(width, --pmax)):
+   the program keeps LIVE's 12 px sides round the frame and stands centred in its slot. Before this only L took its
+   cap; Q's LIVE was 436 px against 216, S's 250 against 176, and a compact LIVE up to 250 whatever its cap. A layout
+   with no cap (A-D, F, H) has none there, which leaves this max-width invalid at computed-value time and so none
+   (CSS Variables, section 3.1): its picture keeps its slot's whole width, as before. */
+.arrangement-program {
   width: 100%;
-  max-width: 274px;
+  max-width: calc(var(--arrangement-preview-max) + 24px);
   justify-self: center;
 }
 .arrangement-live[data-live-presentation='studio'] .arrangement-monitors {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
-.arrangement-live[data-live-presentation='big'] .arrangement-program {
-  width: 100%;
-  max-width: clamp(494px, calc(50.78125vw - 26px), 624px);
-  justify-self: center;
-}
 .arrangement-next {
   min-width: 0;
   padding: 12px 0 0 12px;
+  /* The NEXT picture's whole-pixel height is measured from this column's width (BASICS point 10). */
+  container-type: inline-size;
 }
 .arrangement-next h2 {
   display: flex;
@@ -58,7 +74,7 @@
 }
 .arrangement-next [data-testid='arrangement-next-preview'] {
   position: relative;
-  aspect-ratio: 16 / 9;
+  height: round(down, calc(100cqw * 9 / 16), 1px);
   overflow: hidden;
   border: 2px dashed var(--zone-right-next-edge);
   border-radius: var(--radius-md);
@@ -109,14 +125,16 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto;
   gap: 6px;
-  padding: 6px 12px 8px;
+  /* 4 px over the 32 px buttons, so the row stays 44 px and nothing under it moves (L's LIVE has no room to spare). */
+  padding: 4px 12px 8px;
 }
 [data-live-presentation='compact'] .arrangement-live-actions {
   grid-template-columns: auto minmax(0, 1fr) auto;
 }
 .arrangement-live-actions > button {
   min-width: 0;
-  height: 30px;
+  /* BASICS point 7: Back, Next and Oops on the 32 px control token (the review mock's), never 30. */
+  height: 32px;
   gap: 3px;
   padding: 0 6px;
   border-color: var(--zone-right-edge);

@@ -100,7 +100,12 @@ test('an empty playlist list: no lamp, its own icon and words, as the Wallpapers
     expect([box?.width, box?.height]).toEqual([20, 20]);
     expect(await icon.evaluate((el) => getComputedStyle(el).marginTop)).toBe('0px');
     expect(await empty.evaluate((el) => el.firstElementChild?.hasAttribute('data-empty-tile'))).toBe(true);
-    const wallpapers = win.getByTestId('wallpapers-empty');
+    // alpha.29 (781956238 and 36ee821ea; ui29 design-zones/BUILD-SPEC.md §1b): the Wallpapers are chosen in a picker
+    // opened from the Wallpaper row's ▾, which keeps alpha.28's empty place ("No wallpapers yet") and its icon.
+    await win.getByTestId('wallpaper-choose').click();
+    const picker = win.getByTestId('wallpaper-picker');
+    await expect(picker).toBeVisible();
+    const wallpapers = picker.getByTestId('wallpapers-empty');
     await expect(wallpapers.locator('svg')).toHaveCount(1);
     expect((await wallpapers.locator('svg').boundingBox())?.width).toBe(20);
   } finally {

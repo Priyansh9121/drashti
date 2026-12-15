@@ -1,8 +1,5 @@
 import type { AnimationFrame, LowerThirdAnimation, Pose } from './lower-third-animations';
 import type { Movement } from './looks';
-import { reworkProvider29 } from './lower-third-rework-29';
-import './lower-third-rework-lt4-provider-29';
-import { ltMotion29 } from './lt-motion-29/contract';
 import {
   reviewedLowerThird,
   type ReviewedLowerThird,
@@ -62,18 +59,14 @@ export const lowerThirdFadeEase = (x: number) => {
 };
 
 export function reviewedFrame(
-  authored: ReviewedLowerThird,
+  item: ReviewedLowerThird,
   phase: 'in' | 'out' | 'still',
   t: number,
   units: number,
   movement: Movement,
 ): AnimationFrame {
   const calm = movement === 'calm';
-  // rw4's interim rework hook: a registered rework supplies its own lengths and pose; calm keeps the existing path.
-  // An id with an LtMotion29 (lt-motion-29/contract.ts) never takes it: the view draws that item, over this item's
-  // own reviewed pose (mergeReviewedNative29). The registry is filled only where lt-motion-29/index.ts is imported.
-  const rework = calm || ltMotion29(authored.id) ? undefined : reworkProvider29(authored.id);
-  const item = rework ? { ...authored, inMs: rework.inMs, outMs: rework.outMs } : authored;
+  // An item's alpha.29 motion (lt-motion-29) is drawn by the view over this reviewed pose (mergeReviewedNative29).
   const length = phase === 'still' ? 1 : reviewedLength(item, phase, movement);
   const elapsed = clamp(t / length);
   const p = phase === 'still' || calm ? 1 : phase === 'in' ? elapsed : 1 - elapsed;
@@ -81,7 +74,7 @@ export function reviewedFrame(
     !calm && phase === 'still' && item.idle
       ? { turn: (Math.max(0, t) % item.idle.periodMs) / item.idle.periodMs }
       : null;
-  const raw = rework ? rework.pose(phase, t) : item.pose(p, idle);
+  const raw = item.pose(p, idle);
   const parts: ReviewedPoseFrame = calm
     ? { ...raw, lottie: undefined, gl: undefined, caret: undefined }
     : raw;
@@ -120,6 +113,7 @@ const STRUCTURE = ['kind', 'bar', 'clipBox'] as const;
  * An LtMotion29 frame's native slots over a reviewed frame (contract.ts). A present slot replaces the reviewed
  * item's own pose for that face, keeping only its structure (kind, bar, clipBox) where the slot names none; an absent
  * slot keeps the reviewed item's own. Words, logo (with the name), panel, line grounds, accent, flare and units follow.
+ * A given lottie or gl replaces the reviewed item's own progress for its vector ornament or shader.
  */
 export function mergeReviewedNative29(
   frame: AnimationFrame,
@@ -149,6 +143,9 @@ export function mergeReviewedNative29(
   if (native.nu) parts.nu = native.nu;
   if (native.ru) parts.ru = native.ru;
   if (native.caret) parts.caret = native.caret;
+  // The reviewed item's own vector ornament and shader, where the item says (0 and { p: 0 } draw nothing).
+  if (native.lottie !== undefined) parts.lottie = native.lottie;
+  if (native.gl !== undefined) parts.gl = native.gl;
   const panel = panelSet ? reviewedPose(parts.panel, HIDDEN) : frame.panel;
   const flare = parts.flare?.kind?.startsWith('glint') ? { ...parts.flare, xp: 0, yp: 0 } : parts.flare;
   const words = (line: number): Pose =>

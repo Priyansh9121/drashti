@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import { APPEARANCE_FAMILIES, BUILT_IN, familyOf } from '../../src/shared/appearance/appearances';
+import { familyOf } from '../../src/shared/appearance/appearances';
+import consoleCatalogue from '../../src/shared/appearance/catalogues/console.json';
+import { combinationAppearance } from '../../src/shared/appearance/combination-appearance';
+import { parseDraftCatalogue } from '../../src/shared/appearance/draft-combination-schema';
 import { contrastRatio, over } from '../../src/shared/contrast';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { chooseMenuItem, launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
@@ -202,8 +205,19 @@ for (const size of [
   });
 }
 
+/*
+ * alpha.29 (CHANGES-29 Colour §1–2: the old appearances are gone; each layout has its own colour sets, the same ten
+ * defaults among them): the appearances are the colour sets the menu lists in Console, the arrangement Pro opens in
+ * (68105b6ba), as the app presents them (appearance-service.ts listFor: combinations.list(arrangement)
+ * .map(combinationAppearance); bc490edcf, 0a52754d5), in their families as the menu heads them (familyOf: the ten
+ * defaults under Default, then the catalogue's own families in its order). Each one's header ends are its catalogue's
+ * top surface (combination-appearance.ts), the colour the arranged header paints (header-arrangement.css).
+ */
+const CATALOGUE = parseDraftCatalogue(consoleCatalogue).combinations.map(combinationAppearance);
+const CATALOGUE_FAMILIES = [...new Set(CATALOGUE.map(familyOf))];
+
 // The lit PiP opener has its own translucent fill: check its actual hover surface as well as the token rules.
-for (const family of APPEARANCE_FAMILIES) {
+for (const family of CATALOGUE_FAMILIES) {
   test(`alpha.28 lit PiP opener contrast, including hover (${family})`, async () => {
     const { app } = await launchApp();
     try {
@@ -214,7 +228,7 @@ for (const family of APPEARANCE_FAMILIES) {
         (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'showPip', source: { kind: 'slides' } }),
       );
       expect(result.ok).toBe(true);
-      for (const appearance of BUILT_IN.filter((a) => familyOf(a) === family)) {
+      for (const appearance of CATALOGUE.filter((a) => familyOf(a) === family)) {
         await chooseMenuItem(app, `appearance-${appearance.id}`);
         await expect(win.locator('html')).toHaveAttribute('data-appearance', appearance.id);
         const opener = win.getByTestId('open-pip');
