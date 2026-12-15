@@ -43,6 +43,7 @@ import { plural } from '../ui/text';
 import { BoxOverlay, boxChoice, ChosenBar, isSelectAll, rowsTouching, useBoxSelect } from '../ui/select-many';
 import { SteadyRoom, useSteadyRoom } from '../ui/steady-room';
 import { droppedPaths, hasFiles } from './drag';
+import './playlist-empty.css';
 import { libraryRowsDropped, libraryRowsOver } from './DropNewDialog';
 import { startRepeat, stopRepeat } from './repeat-actions';
 import { PlaylistsUnread } from './PlaylistsUnread';
@@ -327,13 +328,13 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
             // Its focus ring inside its own edge (alpha.27, ui-top11's pass 2): the window's ring 2 px out lost 4 px
             // to the column round it where the note scrolls (1024 × 645, Help off), as the Wallpapers' does.
             className={cx(
-              'flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-2 focus-visible:-outline-offset-2',
+              'playlist-empty flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-2 focus-visible:-outline-offset-2',
               listOver && DROP_AREA,
             )}
             // The library's rows dropped here with no playlist open: a new playlist or folder (Session 60, x36).
             {...listDrop}
           >
-            <div className="my-auto">
+            <div className="playlist-empty-note my-auto">
               {/* Three beats (welcome audit E1, left audit E2): what is empty, what a playlist is, and New playlist,
                   New's own first entry, here; what each kind is, behind "What’s the difference?". */}
               <EmptyState
