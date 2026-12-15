@@ -5,6 +5,9 @@ import {
   LOWER_ROW_PX,
   TOOL_LEAST_PX,
   UNDER_LEAST_PX,
+  liveSplitCount,
+  movesLive,
+  oncePerMicrotask,
   shareLowerRows,
   splitLiveTool,
   squeezeLive,
@@ -243,5 +246,48 @@ describe('Go never moves while a cue is up: the bar’s room over it is the colu
               );
           }
       }
+  });
+});
+
+describe('the split is asked for once per microtask, and never by a text ticking (the lead’s condition, 16 Dec)', () => {
+  it('many asks in one microtask make one split; a later ask makes another', () => {
+    const tasks: (() => void)[] = [];
+    let splits = 0;
+    const ask = oncePerMicrotask(
+      () => (splits += 1),
+      (task) => tasks.push(task),
+    );
+    for (let i = 0; i < 60; i++) ask();
+    expect(tasks).toHaveLength(1);
+    tasks.shift()?.();
+    expect(splits).toBe(1);
+    ask();
+    ask();
+    expect(tasks).toHaveLength(1);
+    tasks.shift()?.();
+    expect(splits).toBe(2);
+  });
+
+  it('a time ticking (text only) moves nothing; an element coming or going, or a class or hidden change, does', () => {
+    const text = { nodeType: 3 };
+    const element = { nodeType: 1 };
+    const childList = (added: { nodeType: number }[], removed: { nodeType: number }[] = []) => ({
+      type: 'childList',
+      addedNodes: added,
+      removedNodes: removed,
+    });
+    expect(movesLive([childList([text], [text]), childList([text])])).toBe(false);
+    expect(movesLive([])).toBe(false);
+    expect(movesLive([childList([text]), childList([element])])).toBe(true);
+    expect(movesLive([childList([], [element])])).toBe(true);
+    expect(movesLive([{ type: 'attributes', addedNodes: [], removedNodes: [] }])).toBe(true);
+  });
+
+  it('counts are kept only while a test sets them', () => {
+    const global = globalThis as { drashtiLiveSplitCount?: unknown };
+    expect(liveSplitCount()).toBeUndefined();
+    global.drashtiLiveSplitCount = { callbacks: 0, splits: 0, ms: 0 };
+    expect(liveSplitCount()).toEqual({ callbacks: 0, splits: 0, ms: 0 });
+    delete global.drashtiLiveSplitCount;
   });
 });

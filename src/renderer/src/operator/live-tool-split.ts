@@ -191,3 +191,59 @@ export function squeezeLive({
     scrolls: shares.some((s, i) => s < (own[i] ?? 0)),
   };
 }
+
+/** One call of `run` per microtask, however many times it is asked for in it (the lead's: no split per frame). */
+export function oncePerMicrotask(
+  run: () => void,
+  queue: (task: () => void) => void = queueMicrotask,
+): () => void {
+  let asked = false;
+  return () => {
+    if (asked) return;
+    asked = true;
+    queue(() => {
+      asked = false;
+      run();
+    });
+  };
+}
+
+/** What of a mutation record moves LIVE's boxes (structurally a MutationRecord's). */
+export interface LiveChange {
+  readonly type: string;
+  readonly addedNodes: ArrayLike<{ readonly nodeType: number }>;
+  readonly removedNodes: ArrayLike<{ readonly nodeType: number }>;
+}
+
+/** An element's node type (Node.ELEMENT_NODE). */
+const ELEMENT_NODE = 1;
+
+/**
+ * Whether LIVE's changes can move its boxes: an element coming or going, or an attribute heard (`class`, `hidden`).
+ * A text's own change (a time ticking, a timer counting down) cannot, and asks for no split.
+ */
+export function movesLive(records: readonly LiveChange[]): boolean {
+  const element = (nodes: ArrayLike<{ readonly nodeType: number }>) =>
+    Array.from(nodes).some((node) => node.nodeType === ELEMENT_NODE);
+  return records.some(
+    (record) => record.type === 'attributes' || element(record.addedNodes) || element(record.removedNodes),
+  );
+}
+
+/**
+ * Opt-in counts of the split's work, for a test of its cost while a show runs (live-tool-split-quiet.spec.ts): kept
+ * only while a test sets `globalThis.drashtiLiveSplitCount`; never otherwise.
+ */
+export interface LiveSplitCount {
+  /** The observers' callbacks (resize and mutation). */
+  callbacks: number;
+  /** The splits made (each measures LIVE). */
+  splits: number;
+  /** Their time, all told (ms). */
+  ms: number;
+}
+
+/** The test's counts, where a test has set them. */
+export function liveSplitCount(): LiveSplitCount | undefined {
+  return (globalThis as { drashtiLiveSplitCount?: LiveSplitCount }).drashtiLiveSplitCount;
+}
