@@ -182,7 +182,7 @@ test('the top bar’s live status is whole in every Layout from 1024 to 1920 px,
   expect(wrong, `${String(wrong.length)} top-bar fault(s)`).toEqual([]);
 });
 
-test('a live line folds more tools at 1280 × 720, whole, and they come back when nothing is live', async () => {
+test('a long live line folds more tools at 1280 × 720, whole, and a short one brings them back', async () => {
   const { app } = await launchApp();
   try {
     const win = await operatorPage(app);
@@ -192,33 +192,33 @@ test('a live line folds more tools at 1280 × 720, whole, and they come back whe
     const idle = await topBar(win);
     expect(idle.words).toBe('Nothing live');
     expect(faults(idle)).toEqual([]);
-    const made = await win.evaluate(
-      ([title, text]) => (globalThis as PageGlobals).drashti.library.newFromWords(title, text),
-      ['Morning sabha · long verses', 'One\n\nTwo\n\nThree'] as const,
-    );
-    if (!made.ok) throw new Error(made.message);
-    await win.evaluate(
-      (presentationId) =>
-        (globalThis as PageGlobals).drashti.engine.dispatch({
-          type: 'goLive',
-          presentationId,
-          slideIndex: 0,
-        }),
-      made.id,
-    );
-    await expect(win.getByTestId('live-text')).toContainText('slide 1 of 3');
-    await settle(win);
-    const live = await topBar(win);
-    expect(faults(live)).toEqual([]);
-    expect(live.folded.length).toBeGreaterThan(idle.folded.length);
-    await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'clearAll' }));
-    await expect(win.getByTestId('live-text')).toHaveText('Nothing live');
-    await settle(win);
-    // The tools come back as far as the room allows (a tool back only with the margin to spare, so as few as before
-    // or, where the room before was within the margin, one more).
-    const after = await topBar(win);
-    expect(faults(after)).toEqual([]);
-    expect(after.folded.length).toBeLessThan(live.folded.length);
+    /** A deck of three slides named `title`, its first slide live, once the top bar is measured for it. */
+    const goLive = async (title: string) => {
+      const made = await win.evaluate(
+        ([name, text]) => (globalThis as PageGlobals).drashti.library.newFromWords(name, text),
+        [title, 'One\n\nTwo\n\nThree'] as const,
+      );
+      if (!made.ok) throw new Error(made.message);
+      await win.evaluate(
+        (presentationId) =>
+          (globalThis as PageGlobals).drashti.engine.dispatch({
+            type: 'goLive',
+            presentationId,
+            slideIndex: 0,
+          }),
+        made.id,
+      );
+      await expect(win.getByTestId('live-text')).toContainText(`${title} · slide 1 of 3`);
+      await settle(win);
+      return topBar(win);
+    };
+    const long = await goLive('Morning sabha · long verses');
+    expect(faults(long)).toEqual([]);
+    expect(long.folded.length).toBeGreaterThan(idle.folded.length);
+    // The tools come back as far as the room allows (a tool back only with the margin to spare).
+    const short = await goLive('Om');
+    expect(faults(short)).toEqual([]);
+    expect(short.folded.length).toBeLessThan(long.folded.length);
   } finally {
     await app.close();
   }
