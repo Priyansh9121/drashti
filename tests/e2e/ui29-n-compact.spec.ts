@@ -270,110 +270,162 @@ async function proveStrip(win: Page, host: Locator, name: string, nativeGutter: 
   await win.screenshot({ path: test.info().outputPath(`${name}-current-next.png`) });
 }
 
+/**
+ * The gutter this platform's own native scrollbar takes beside a sideways scroller, measured live: a probe that every
+ * element's style reaches as it reaches the strip (app.css `*`: thin), scrolling sideways as the strip does, read as
+ * the strip and the app read their gutter (offsetHeight − clientHeight). Never a number taken from one runner.
+ */
+async function measuredNativeGutter(win: Page): Promise<number> {
+  return win.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.style.cssText =
+      'position:fixed;top:0;left:0;width:100px;height:40px;overflow-x:scroll;overflow-y:hidden;visibility:hidden;border:0;padding:0';
+    const wide = document.createElement('div');
+    wide.style.cssText = 'width:400px;height:1px';
+    probe.append(wide);
+    document.body.append(probe);
+    const gutter = probe.offsetHeight - probe.clientHeight;
+    probe.remove();
+    return gutter;
+  });
+}
+
+type ElectronApp = Awaited<ReturnType<typeof electron.launch>>;
+
+/**
+ * N's native cards, in the presentation and the playlist and in each Layout, at `viewport`. `args` go to the app
+ * after its path; `nativeGutter` says (and checks) the native scrollbar gutter this run must measure on the strip.
+ */
+async function proveNativeCards(
+  viewport: { width: number; height: number },
+  name: string,
+  args: readonly string[],
+  nativeGutter: (app: ElectronApp, win: Page) => Promise<number>,
+) {
+  const profiles = test.info().outputPath('profiles');
+  mkdirSync(profiles, { recursive: true });
+  const userData = mkdtempSync(join(profiles, 'profile-'));
+  const access = await letInBeforeStart(userData);
+  const app = await electron.launch({
+    args: [process.env['DRASHTI_E2E_APP_DIR'] ?? '.', ...args],
+    env: appEnv({
+      ...access.env,
+      DRASHTI_USER_DATA_DIR: userData,
+      DRASHTI_NO_QUIT_CONFIRM: '1',
+      DRASHTI_TEST_NO_WIZARD: '1',
+      DRASHTI_ROLE: 'main',
+      DRASHTI_TEST_QUIET: '1',
+      DRASHTI_TEST_KEEP_SCREENS: '0',
+      DRASHTI_TEST_AUTO_SCREENS: '0',
+      DRASHTI_TEST_SEED_PLACEHOLDERS: '1',
+      DRASHTI_TEST_MOTION_AT_START: 'off',
+    }),
+  });
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await sizeOperatorWindow(app, win, viewport);
+    const gutter = await nativeGutter(app, win);
+    expect(
+      await win.evaluate(() =>
+        (globalThis as PageGlobals).drashti.appearance.choose('arrangement:video-watch'),
+      ),
+    ).toEqual({ ok: true });
+    expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.choose('black'))).toEqual({
+      ok: true,
+    });
+    await expect(win.getByTestId('arrangement-grid')).toHaveAttribute('data-arrangement', 'video-watch');
+    const made = await win.evaluate(async (name) => {
+      const d = (globalThis as PageGlobals).drashti;
+      const deck = await d.library.newFromWords(
+        name,
+        Array.from({ length: 16 }, (_, i) => `જય સ્વામિનારાયણ ${i + 1} · Native slide ${i + 1}`).join('\n\n'),
+      );
+      if (!deck.ok) throw new Error(deck.message);
+      const list = await d.playlists.create('પરીક્ષણ compact playlist', null, false);
+      if (!list.ok || !list.ids[0]) throw new Error('Native playlist not created');
+      const added = await d.playlists.addItems(list.ids[0], null, [
+        { kind: 'presentation', presentationId: deck.id },
+      ]);
+      if (!added.ok) throw new Error(added.message);
+      return { presentationId: deck.id, playlistId: list.ids[0] };
+    }, title);
+    const library = await openLibrary(win);
+    await library.getByTestId('presentation-row').filter({ hasText: title }).click();
+    await closeLibrary(win);
+    for (const layout of ['saral', 'ek', 'rekha'] as const) {
+      expect(
+        await win.evaluate(
+          (value) => (globalThis as PageGlobals).drashti.appearance.setLayout(value),
+          layout,
+        ),
+      ).toEqual({ ok: true });
+      const host = win.getByTestId('slide-grid');
+      await expect(host).toHaveAttribute('data-playlist-filmstrip', 'compact');
+      expect((await host.boundingBox())?.height).toBe(116);
+      await proveStrip(win, host, `${name}-${viewport.width}-presentation-${layout}`, gutter);
+    }
+    await win.locator(`[data-testid="playlist-node"][data-node-id="${made.playlistId}"]`).click();
+    const playlist = win.getByTestId('open-playlist');
+    await chooseView(playlist, 'grid');
+    for (const layout of ['saral', 'ek', 'rekha'] as const) {
+      expect(
+        await win.evaluate(
+          (value) => (globalThis as PageGlobals).drashti.appearance.setLayout(value),
+          layout,
+        ),
+      ).toEqual({ ok: true });
+      await proveStrip(win, playlist, `${name}-${viewport.width}-playlist-${layout}`, gutter);
+    }
+    // Retain the own-colour gate, while recording native geometry if that later provider is absent.
+    await assertOwnNColours(win);
+  } finally {
+    await app.close();
+  }
+}
+
+const VIEWPORTS = [
+  { width: 1024, height: 645 },
+  { width: 1280, height: 720 },
+] as const;
+
+// macOS: both of its scrollbar modes, asked for by its own setting (-AppleShowScrollBars, which only macOS reads).
 for (const scrollbar of [
   { name: 'classic', preference: 'Always', gutter: 11 },
   { name: 'overlay', preference: 'WhenScrolling', gutter: 0 },
 ])
-  for (const viewport of [
-    { width: 1024, height: 645 },
-    { width: 1280, height: 720 },
-  ]) {
+  for (const viewport of VIEWPORTS) {
     test(`N116 fixed123x69 native cards clear ${scrollbar.name} scrollbar at ${viewport.width}x${viewport.height}`, async () => {
-      const profiles = test.info().outputPath('profiles');
-      mkdirSync(profiles, { recursive: true });
-      const userData = mkdtempSync(join(profiles, 'profile-'));
-      const access = await letInBeforeStart(userData);
+      test.skip(
+        process.platform !== 'darwin',
+        "-AppleShowScrollBars is macOS's setting; Windows has its own case",
+      );
       // Put the app path first; the native NSArgumentDomain receives the exact two macOS arguments.
-      const app = await electron.launch({
-        args: [process.env['DRASHTI_E2E_APP_DIR'] ?? '.', '-AppleShowScrollBars', scrollbar.preference],
-        env: appEnv({
-          ...access.env,
-          DRASHTI_USER_DATA_DIR: userData,
-          DRASHTI_NO_QUIT_CONFIRM: '1',
-          DRASHTI_TEST_NO_WIZARD: '1',
-          DRASHTI_ROLE: 'main',
-          DRASHTI_TEST_QUIET: '1',
-          DRASHTI_TEST_KEEP_SCREENS: '0',
-          DRASHTI_TEST_AUTO_SCREENS: '0',
-          DRASHTI_TEST_SEED_PLACEHOLDERS: '1',
-          DRASHTI_TEST_MOTION_AT_START: 'off',
-        }),
-      });
-      try {
-        const win = await operatorPage(app);
-        await operatorReady(win);
-        await sizeOperatorWindow(app, win, viewport);
-        const argv = await app.evaluate(() => process.argv);
-        expect(
-          argv.slice(argv.indexOf('-AppleShowScrollBars'), argv.indexOf('-AppleShowScrollBars') + 2),
-        ).toEqual(['-AppleShowScrollBars', scrollbar.preference]);
-        expect(
-          await win.evaluate(() =>
-            (globalThis as PageGlobals).drashti.appearance.choose('arrangement:video-watch'),
-          ),
-        ).toEqual({ ok: true });
-        expect(
-          await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.choose('black')),
-        ).toEqual({ ok: true });
-        await expect(win.getByTestId('arrangement-grid')).toHaveAttribute('data-arrangement', 'video-watch');
-        const made = await win.evaluate(async (name) => {
-          const d = (globalThis as PageGlobals).drashti;
-          const deck = await d.library.newFromWords(
-            name,
-            Array.from({ length: 16 }, (_, i) => `જય સ્વામિનારાયણ ${i + 1} · Native slide ${i + 1}`).join(
-              '\n\n',
-            ),
-          );
-          if (!deck.ok) throw new Error(deck.message);
-          const list = await d.playlists.create('પરીક્ષણ compact playlist', null, false);
-          if (!list.ok || !list.ids[0]) throw new Error('Native playlist not created');
-          const added = await d.playlists.addItems(list.ids[0], null, [
-            { kind: 'presentation', presentationId: deck.id },
-          ]);
-          if (!added.ok) throw new Error(added.message);
-          return { presentationId: deck.id, playlistId: list.ids[0] };
-        }, title);
-        const library = await openLibrary(win);
-        await library.getByTestId('presentation-row').filter({ hasText: title }).click();
-        await closeLibrary(win);
-        for (const layout of ['saral', 'ek', 'rekha'] as const) {
+      await proveNativeCards(
+        viewport,
+        scrollbar.name,
+        ['-AppleShowScrollBars', scrollbar.preference],
+        async (app) => {
+          const argv = await app.evaluate(() => process.argv);
           expect(
-            await win.evaluate(
-              (value) => (globalThis as PageGlobals).drashti.appearance.setLayout(value),
-              layout,
-            ),
-          ).toEqual({ ok: true });
-          const host = win.getByTestId('slide-grid');
-          await expect(host).toHaveAttribute('data-playlist-filmstrip', 'compact');
-          expect((await host.boundingBox())?.height).toBe(116);
-          await proveStrip(
-            win,
-            host,
-            `${scrollbar.name}-${viewport.width}-presentation-${layout}`,
-            scrollbar.gutter,
-          );
-        }
-        await win.locator(`[data-testid="playlist-node"][data-node-id="${made.playlistId}"]`).click();
-        const playlist = win.getByTestId('open-playlist');
-        await chooseView(playlist, 'grid');
-        for (const layout of ['saral', 'ek', 'rekha'] as const) {
-          expect(
-            await win.evaluate(
-              (value) => (globalThis as PageGlobals).drashti.appearance.setLayout(value),
-              layout,
-            ),
-          ).toEqual({ ok: true });
-          await proveStrip(
-            win,
-            playlist,
-            `${scrollbar.name}-${viewport.width}-playlist-${layout}`,
-            scrollbar.gutter,
-          );
-        }
-        // Retain the own-colour gate, while recording native geometry if that later provider is absent.
-        await assertOwnNColours(win);
-      } finally {
-        await app.close();
-      }
+            argv.slice(argv.indexOf('-AppleShowScrollBars'), argv.indexOf('-AppleShowScrollBars') + 2),
+          ).toEqual(['-AppleShowScrollBars', scrollbar.preference]);
+          return scrollbar.gutter;
+        },
+      );
     });
   }
+
+// Windows: its scrollbars are always classic, with no setting to ask; the strip must take the gutter Windows' own
+// scrollbar takes, measured live, and keep the same 11 px reservation with every card clear of it.
+for (const viewport of VIEWPORTS)
+  test(`N116 fixed123x69 native cards clear Windows' own classic scrollbar at ${viewport.width}x${viewport.height}`, async () => {
+    test.skip(process.platform !== 'win32', "Windows' own classic scrollbar");
+    await proveNativeCards(viewport, 'windows', [], async (_app, win) => {
+      const gutter = await measuredNativeGutter(win);
+      expect(gutter, "Windows' own classic scrollbar takes room beside a sideways scroller").toBeGreaterThan(
+        0,
+      );
+      return gutter;
+    });
+  });
