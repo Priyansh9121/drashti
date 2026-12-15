@@ -1,3 +1,4 @@
+import { ribbonUnfoldSnapshot } from './lower-third-lifecycle-ribbon-unfold-29';
 import { ribbonLeftSnapshot } from './lower-third-lifecycle-ribbon-left-29';
 import { describe, expect, it } from 'vitest';
 import { WORD_CROSSFADE_29, sampleKeys, wordCrossfade } from './lower-third-lifecycle-core-29';
@@ -284,5 +285,35 @@ describe('ribbon-left', () => {
     expect(at(6000).metrics['at']).toBeCloseTo(0.95, 10);
     expect(at(12000).metrics['at']).toBeCloseTo(0.05, 10);
     expect(at(3000).dashes[0]?.opacity).toBeLessThanOrEqual(0.1);
+  });
+});
+
+describe('ribbon-unfold', () => {
+  it('out foldToLeadingEdge folds to the leading edge, a low-opacity line that fades', () => {
+    const at = (t: number) => ribbonUnfoldSnapshot('out', t);
+    expect(at(0).op).toBe('foldToLeadingEdge');
+    expect(at(0).parts.panel).toMatchObject({ sx: 1, op: 1 });
+    expect(at(189).value).toBeCloseTo(0.76, 10);
+    expect(at(189).parts.panel?.sx).toBeCloseTo(0.06, 10);
+    expect(at(189).parts.panel?.org).toBe('0% 50%');
+    expect(at(189).parts.panel?.op).toBeCloseTo(0.3, 10);
+    expect(at(304.5).parts.panel?.op).toBeCloseTo(0.15, 10);
+    expect(at(420).parts.panel?.op).toBe(0);
+  });
+  it('takeover edgeUnfold keeps the edge and unfolds the new plane', () => {
+    const at = (t: number) => ribbonUnfoldSnapshot('takeover', t);
+    expect(at(0).parts.toPanel?.sx).toBeCloseTo(0.06, 10);
+    expect(at(270).parts.toPanel?.sx).toBeCloseTo(0.06 + 0.94 * 0.8, 10);
+    expect(at(600).parts.toPanel?.sx).toBe(1);
+    expect(at(270).parts.accent).toMatchObject({ op: 1, kind: 'bar' });
+    expect(at(270).parts.accent?.sx).toBeUndefined();
+  });
+  it('loop thicknessHighlight runs up the thickness edge only', () => {
+    const at = (t: number) => ribbonUnfoldSnapshot('loop', t);
+    expect(at(0).metrics['at']).toBeCloseTo(0.06, 10);
+    expect(at(6000).metrics['at']).toBeCloseTo(0.94, 10);
+    expect(at(12000).metrics['at']).toBeCloseTo(0.06, 10);
+    expect(at(3000).dashes[0]?.part).toBe('accent.thickness');
+    expect(at(3000).parts.panel).toBeUndefined();
   });
 });
