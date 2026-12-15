@@ -111,13 +111,14 @@ async function measured(
   process.env['DRASHTI_E2E_APP_DIR'] = build.dir;
   const profiling = profileDir !== undefined && round === 0;
   const tag = `${build.name}-${condition}-${kind}`;
-  // Chromium's startup trace as JSON (with V8's samples, for each renderer's own JavaScript), and V8's tick log for each
-  // process that may write one (the main process: its renderers are sandboxed), named by process. Playwright clears
-  // NODE_OPTIONS, so --cpu-prof never reaches Electron; Node's own --prof-process reads the log once its code states
-  // "o+" and the like are written without their "o" (sed -E 's/,o([+*^~]?)$/,\1/').
+  // Chromium's startup trace as JSON, and V8's tick log for each process that may write one (the main process: its
+  // renderers are sandboxed), named by process. Playwright clears NODE_OPTIONS, so --cpu-prof never reaches Electron;
+  // Node's own --prof-process reads the log once its code states "o+" and the like are written without their "o"
+  // (sed -E 's/,o([+*^~]?)$/,\1/'). V8's samples in the trace (disabled-by-default-v8.cpu_profiler) are left out:
+  // with them this Electron ended before Playwright could connect.
   const traceArgs = profiling
     ? [
-        '--trace-startup=devtools.timeline,v8,v8.execute,blink,loading,toplevel,disabled-by-default-devtools.timeline,disabled-by-default-v8.compile,disabled-by-default-v8.cpu_profiler',
+        '--trace-startup=devtools.timeline,v8,v8.execute,blink,loading,toplevel,disabled-by-default-devtools.timeline,disabled-by-default-v8.compile',
         `--trace-startup-file=${join(profileDir, `${tag}.trace.json`)}`,
         '--trace-startup-format=json',
         '--trace-startup-duration=15',
