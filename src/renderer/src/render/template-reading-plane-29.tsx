@@ -1,7 +1,8 @@
 import type { ReactElement, ReactNode } from 'react';
-import type { TemplateInput29 } from '../../../shared/lower-third-template-types-29';
+import type { SceneWords29, TemplateInput29 } from '../../../shared/lower-third-template-types-29';
 import type { TemplateReadingLayout29 } from '../../../shared/lower-third-template-reading-29';
 import type { Size } from '../../../shared/scaling';
+import { templateBandAlpha29, templateBandFill29 } from '../../../shared/lower-third-band-floor-29';
 import { detectLang } from '../../../shared/text-runs';
 import { fontFamilyFor } from './fonts';
 import { textLang } from './lang';
@@ -36,29 +37,40 @@ export function TemplateReadingPlane29({
   const logoSize = userLogo && first ? Math.min(first.source.height, first.source.width / 3) * sy : 0;
   const logoGap = logoSize ? (first ? first.source.fontSize * 0.45 * sy : 0) : 0;
   const pixel = (value: number) => Math.round(value);
+  const ink = (words: SceneWords29) => (look.text === originalLook.text ? words.fill : look.text);
   return (
     <>
-      {layout.grounds.map(({ source, follows }) => (
-        <div
-          key={source.id}
-          aria-hidden="true"
-          data-lt29-target={source.id}
-          data-lt29-role="ground"
-          data-lt29-follows={follows ?? undefined}
-          style={{
-            position: 'absolute',
-            left: pixel(source.x * sx),
-            top: pixel(source.y * sy + shift),
-            width: pixel(source.width * sx),
-            height: pixel(source.height * sy),
-            borderRadius: pixel((source.radius ?? 0) * sy),
-            background: look.band === originalLook.band ? source.fill : look.band,
-            opacity: source.opacity,
-            zIndex: 2,
-            pointerEvents: 'none',
-          }}
-        />
-      ))}
+      {layout.grounds.map(({ source, follows }) => {
+        const colour = look.band === originalLook.band ? source.fill : look.band;
+        // How solid the band is (the Studio's slider), never under the floor its words read at over anything.
+        const solid = templateBandAlpha29(
+          look.bandOpacity,
+          layout.words.filter((word) => word.source.ground === source.id).map((word) => ink(word.source)),
+          colour,
+        );
+        return (
+          <div
+            key={source.id}
+            aria-hidden="true"
+            data-lt29-target={source.id}
+            data-lt29-role="ground"
+            data-lt29-follows={follows ?? undefined}
+            data-lt29-solid={solid < 1 ? String(solid) : undefined}
+            style={{
+              position: 'absolute',
+              left: pixel(source.x * sx),
+              top: pixel(source.y * sy + shift),
+              width: pixel(source.width * sx),
+              height: pixel(source.height * sy),
+              borderRadius: pixel((source.radius ?? 0) * sy),
+              background: templateBandFill29(colour, solid),
+              opacity: source.opacity,
+              zIndex: 2,
+              pointerEvents: 'none',
+            }}
+          />
+        );
+      })}
       {layout.words.map(({ source, text, follows }) => {
         const leading = source.id === first?.source.id ? logoSize + logoGap : 0;
         const font = look.font === originalLook.font ? source.font : look.font;
@@ -84,7 +96,7 @@ export function TemplateReadingPlane29({
               fontWeight: weight,
               fontSize: source.fontSize * size,
               lineHeight: `${String(source.lineHeight * size)}px`,
-              color: look.text === originalLook.text ? source.fill : look.text,
+              color: ink(source),
               textAlign: align === 'centre' ? 'center' : align,
               whiteSpace: 'pre-wrap',
               overflowWrap: 'anywhere',
