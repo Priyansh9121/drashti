@@ -11,7 +11,7 @@ import {
 import {
   COMBINATION_ID_PATTERN,
   OPAQUE_HEX_PATTERN,
-  generateTokenCatalogue,
+  checkTokenCombination,
   type TokenRoleManifest,
 } from './layout-token-generator';
 
@@ -64,9 +64,12 @@ const entrySchema = z
         message: 'A core combination needs its exact approved base.',
       });
     try {
-      generateTokenCatalogue(entryManifest(entry.arrangement), [
-        { layout: entry.arrangement, id: entry.id, tokens: entry.tokens },
-      ]);
+      // generateTokenCatalogue's own refusals for this one entry, without making its catalogue (sc-pstart).
+      checkTokenCombination(entryManifest(entry.arrangement), {
+        layout: entry.arrangement,
+        id: entry.id,
+        tokens: entry.tokens,
+      });
     } catch (error) {
       ctx.addIssue({
         code: 'custom',
