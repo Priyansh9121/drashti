@@ -187,8 +187,10 @@ function takeover(ms: number, ctx: LtMotionContext29): LtMotionFrame29 {
   const band = tickerBandMorph(ctx.box, ctx.from, value);
   return {
     native: { ...NATIVE, panel: { op: 1 }, name: { op: words.to }, role: { ...NATIVE.role, op: words.to } },
-    // The overlay band stays opaque under both word runs (the native band fades with the incoming role face).
-    nodes: [{ id: 'p0', ...band, opacity: hasRole(ctx.box) ? 1 : 0 }, HIDE_DOTS],
+    // The overlay band stays opaque under both word runs (the native band fades with the incoming role face). It
+    // starts as the outgoing role's band: its colour goes from the outgoing look's with the contour (Calm and
+    // Reduced cut to this item's own, colour too).
+    nodes: [{ id: 'p0', ...band, opacity: hasRole(ctx.box) ? 1 : 0, fromInk: 1 - value }, HIDE_DOTS],
     fromWords: words.from,
   };
 }
