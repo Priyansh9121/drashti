@@ -32,6 +32,12 @@ import { makeTestVideo } from './test-media';
  */
 
 const WINDOW_MS = 6000;
+/** DRASHTI_POUT_STATES: only these states measured (their letters, a comma list); left out, all. */
+const ONLY = (process.env['DRASHTI_POUT_STATES'] ?? '')
+  .split(',')
+  .map((x) => x.trim())
+  .filter(Boolean);
+const wanted = (state: string) => ONLY.length === 0 || ONLY.some((x) => state.startsWith(x));
 const SETTLE_MS = 2500;
 const FADE_MS = 4000;
 const THROTTLE = 4;
@@ -384,6 +390,10 @@ test('sc-pout: the audience output, per state, at 4x CPU throttling without a gr
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE });
 
     const measure = async (state: string, during?: () => Promise<void>, wallMs = WINDOW_MS) => {
+      if (!wanted(state)) {
+        if (during) await during();
+        return;
+      }
       const file = join(out, `${label}-${state}.trace.json`);
       await startTrace(app);
       const painted = () =>
@@ -422,23 +432,25 @@ test('sc-pout: the audience output, per state, at 4x CPU throttling without a gr
     await letTimePass(win, SETTLE_MS, 'the slide settles (its entrance and the late frame reports) first');
     await measure('a-idle-slide');
 
-    // (b) A lower third on air with its loop running (plate-breath: a 12 s on-air loop), over the still slide.
-    const lowerThird = {
-      ...lowerThirdInputSchema.parse({
-        lines: ['Placeholder name', 'Placeholder role'],
-        look: DEFAULT_LOWER_THIRD_LOOK,
-        where: 'hall',
-        animation: 'plate-breath',
-      }),
-      id: 'pout-lt',
-    };
-    expect((await dispatch(win, { type: 'showLowerThird', lowerThird })).ok).toBe(true);
-    await expect(screen.getByTestId('lower-third-layer')).toHaveCount(1);
-    await letTimePass(win, SETTLE_MS, 'the lower third comes in and lands before its loop is measured');
-    await measure('b-lower-third-loop');
-    expect((await dispatch(win, { type: 'hideLowerThird' })).ok).toBe(true);
-    await expect(screen.getByTestId('lower-third-layer')).toHaveCount(0, { timeout: 10_000 });
-    await letTimePass(win, SETTLE_MS, 'the lower third has gone');
+    if (wanted('b')) {
+      // (b) A lower third on air with its loop running (plate-breath: a 12 s on-air loop), over the still slide.
+      const lowerThird = {
+        ...lowerThirdInputSchema.parse({
+          lines: ['Placeholder name', 'Placeholder role'],
+          look: DEFAULT_LOWER_THIRD_LOOK,
+          where: 'hall',
+          animation: 'plate-breath',
+        }),
+        id: 'pout-lt',
+      };
+      expect((await dispatch(win, { type: 'showLowerThird', lowerThird })).ok).toBe(true);
+      await expect(screen.getByTestId('lower-third-layer')).toHaveCount(1);
+      await letTimePass(win, SETTLE_MS, 'the lower third comes in and lands before its loop is measured');
+      await measure('b-lower-third-loop');
+      expect((await dispatch(win, { type: 'hideLowerThird' })).ok).toBe(true);
+      await expect(screen.getByTestId('lower-third-layer')).toHaveCount(0, { timeout: 10_000 });
+      await letTimePass(win, SETTLE_MS, 'the lower third has gone');
+    }
 
     // (c) A slide transition: the 4 s dissolve to the second slide, measured over its length.
     await measure(
@@ -450,27 +462,29 @@ test('sc-pout: the audience output, per state, at 4x CPU throttling without a gr
     );
     await letTimePass(win, SETTLE_MS, 'the transition ends');
 
-    // (d) A 1080p H.264 background video playing, under the slide.
-    expect(
-      (
-        await dispatch(win, {
-          type: 'setBackground',
-          background: { kind: 'media', mediaId: videoId, media: 'video', fit: 'fill', loop: true },
-        })
-      ).ok,
-    ).toBe(true);
-    await expect
-      .poll(
-        () =>
-          screen.evaluate(() => {
-            const v = document.querySelector<HTMLVideoElement>('[data-layer="background"] video');
-            return !!v && v.readyState >= 2 && !v.paused && v.currentTime > 0.2;
-          }),
-        { timeout: 30_000 },
-      )
-      .toBe(true);
-    await letTimePass(win, SETTLE_MS, 'the video plays a moment before it is measured');
-    await measure('d-video');
+    if (wanted('d')) {
+      // (d) A 1080p H.264 background video playing, under the slide.
+      expect(
+        (
+          await dispatch(win, {
+            type: 'setBackground',
+            background: { kind: 'media', mediaId: videoId, media: 'video', fit: 'fill', loop: true },
+          })
+        ).ok,
+      ).toBe(true);
+      await expect
+        .poll(
+          () =>
+            screen.evaluate(() => {
+              const v = document.querySelector<HTMLVideoElement>('[data-layer="background"] video');
+              return !!v && v.readyState >= 2 && !v.paused && v.currentTime > 0.2;
+            }),
+          { timeout: 30_000 },
+        )
+        .toBe(true);
+      await letTimePass(win, SETTLE_MS, 'the video plays a moment before it is measured');
+      await measure('d-video');
+    }
 
     // (e) Nothing up: the chosen wallpaper, between its fades.
     expect((await dispatch(win, { type: 'clearAll' })).ok).toBe(true);
