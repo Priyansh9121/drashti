@@ -73,6 +73,25 @@ export function describeRun(run: {
   return parts.length > 0 ? parts.join(' · ') : 'Nothing to import';
 }
 
+/**
+ * A failed import's or save's icon and words on the warning's own wash, as the other warning cards draw theirs
+ * (NodeWarnings, CaptionsWarning, BackupWarning). A warning's words (warning-fg) are made for that wash: in a colour set
+ * they are the window's words and the wash is the window's surface. The cards stand in LIVE's column since alpha.29,
+ * and drawn straight on its surface they fell under 4.5:1 in 974 of the 2,000 sets (White's #14171c on its #000000 LIVE
+ * column, 1.16:1: operator-ui.spec.ts:175 on Windows). The card's buttons stay on the card, in its own words.
+ */
+function WarningWords({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <span
+      data-warning-words=""
+      className="flex min-w-0 items-center gap-1.5 rounded-sm bg-warning-bg px-1.5 py-0.5 text-warning-fg"
+    >
+      <AlertTriangle size={13} aria-label={label} className="shrink-0" />
+      {children}
+    </span>
+  );
+}
+
 /** An import under way with Cancel, or a brief summary of the latest import. */
 function ImportStatus() {
   const runs = useImports((s) => s.runs);
@@ -98,12 +117,14 @@ function ImportStatus() {
   }
   if (finished)
     return (
-      <div
-        data-testid="import-result"
-        className={`flex min-w-0 items-center gap-1.5${finished.totals.failed > 0 ? ' text-warning-fg' : ''}`}
-      >
-        {finished.totals.failed > 0 && <AlertTriangle size={13} aria-label="Problems" className="shrink-0" />}
-        <Truncate text={describeRun(finished)} />
+      <div data-testid="import-result" className="flex min-w-0 items-center gap-1.5">
+        {finished.totals.failed > 0 ? (
+          <WarningWords label="Problems">
+            <Truncate text={describeRun(finished)} />
+          </WarningWords>
+        ) : (
+          <Truncate text={describeRun(finished)} />
+        )}
         <Button variant="ghost" size="sm" className="h-6!" onClick={dismissFinished}>
           Dismiss
         </Button>
@@ -148,22 +169,20 @@ function SaveStatus({ platform }: { platform: string }) {
     dismissed.add(last.id);
     useSaves.setState({ jobs: [...jobs] });
   };
+  const words = (
+    <Truncate
+      text={
+        last.state === 'done'
+          ? `Saved “${last.name}”${last.added ? ', and added to the library' : ''}`
+          : last.state === 'stopped'
+            ? `Stopped saving “${last.name}”: nothing was kept`
+            : `Could not save “${last.name}”: ${last.message ?? ''}`
+      }
+    />
+  );
   return (
-    <div
-      data-testid="save-result"
-      data-state={last.state}
-      className={cx('flex min-w-0 items-center gap-1.5', last.state === 'failed' && 'text-warning-fg')}
-    >
-      {last.state === 'failed' && <AlertTriangle size={13} aria-label="Problem" className="shrink-0" />}
-      <Truncate
-        text={
-          last.state === 'done'
-            ? `Saved “${last.name}”${last.added ? ', and added to the library' : ''}`
-            : last.state === 'stopped'
-              ? `Stopped saving “${last.name}”: nothing was kept`
-              : `Could not save “${last.name}”: ${last.message ?? ''}`
-        }
-      />
+    <div data-testid="save-result" data-state={last.state} className="flex min-w-0 items-center gap-1.5">
+      {last.state === 'failed' ? <WarningWords label="Problem">{words}</WarningWords> : words}
       {last.state === 'done' && (
         <Button variant="secondary" size="sm" className="h-6!" onClick={() => void showSave(last.id)}>
           {platform === 'darwin' ? 'Show in Finder' : 'Show in Explorer'}
