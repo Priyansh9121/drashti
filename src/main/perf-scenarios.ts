@@ -6,7 +6,7 @@ import type { TextStyle, TransitionKind } from '../shared/model';
 import type { Db } from './db/database';
 import { PresentationRepo } from './db/presentations';
 import { FIRST_BOLD_MARK } from '../shared/perf-marks';
-import { lowerThirdsScenario } from './lower-thirds/perf-lower-thirds';
+import { lowerThirdsScenario, rowRange } from './lower-thirds/perf-lower-thirds';
 import { animationsScenario, transitions29Scenario } from './perf-animations';
 import { makePicture, makeVideo, type Video } from './perf-fixtures';
 import type { PerfCheck } from './perftest';
@@ -59,7 +59,9 @@ import { sw } from './switches';
  * Any of them with DRASHTI_PERF_CPU_THROTTLE=<rate> (2 to 20; the alpha.29 scope audit's local runs used 4): every
  * page that draws the show and the operator window are slowed that many times over from when the measured part begins
  * (Chromium's own CPU throttling, as DevTools gives it), to stand in for a slower computer's processor; the summary
- * says so. Never set by the Performance workflow.
+ * says so. Never set by the Performance workflow. A lower-thirds scenario with DRASHTI_PERF_ROWS=<first>-<last> plays
+ * only that run of its rows (counted from 1; its summary says which), for a shorter local run; never set by the
+ * workflow either.
  *
  * The videos are FFmpeg's test pattern with a tone, made by the bundled
  * FFmpeg in the check's throwaway library. Besides the usual checks, each
@@ -465,7 +467,7 @@ export function startScenario(name: PerfScenario, deps: ScenarioDeps): ScenarioR
     case 'lower-thirds-29-more':
     case 'lower-thirds-29-pro':
     case 'lower-thirds-29-max':
-      return lowerThirdsScenario(deps, name);
+      return lowerThirdsScenario(deps, name, rowRange(sw('DRASHTI_PERF_ROWS')));
     case 'transitions-29':
       return transitions29Scenario(deps);
     case 'animations':
