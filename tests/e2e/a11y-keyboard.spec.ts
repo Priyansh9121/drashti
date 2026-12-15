@@ -551,8 +551,25 @@ test('the arrows a control uses itself never also move the slide on the screens'
   await win.keyboard.press('ArrowRight');
   await win.keyboard.press('ArrowLeft');
   expect(await slideOn(win), 'the arrows on a divider moved the show').toBe(live);
-  // And away from the controls the arrows still move the show.
-  await win.locator('body').click({ position: { x: 640, y: 6 } });
+  // And away from the controls the arrows still move the show: a click on the window's top edge, then the arrow.
+  // alpha.29 (eb8aa9072 puts the tools in the top bar's middle; ui29 design-zones/BUILD-SPEC.md §2, A `console`, the
+  // arrangement Drashti opens in: the tools in the top bar) made x 640 there the Messages tool, whose arrows are its own;
+  // the top edge's start, in the bar's 12 px padding before Drashti's name (header-arrangement.css), has no control.
+  const away = { x: 6, y: 6 };
+  expect(
+    await win.evaluate(
+      ({ x, y }) =>
+        document
+          .elementFromPoint(x, y)
+          ?.closest(
+            'button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"]), [role="toolbar"], [role="separator"]',
+          )
+          ?.outerHTML.slice(0, 120) ?? null,
+      away,
+    ),
+    'no control where the top edge is clicked',
+  ).toBeNull();
+  await win.locator('body').click({ position: away });
   await win.keyboard.press('ArrowRight');
   await expect.poll(() => slideOn(win)).not.toBe(live);
   await app.close();

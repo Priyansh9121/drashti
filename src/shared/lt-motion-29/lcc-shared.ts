@@ -2,9 +2,8 @@
  * Shared helpers for the four lifecycle items tab-flip, split-cross, corner-fill and underline-sweep
  * (pinned LT-ANIMATION-LIFECYCLES-29.json sha256 4814054aa40c917c...). Pure: no DOM, clock or randomness.
  *
- * The rw5 ops (lower-third-lifecycle-<id>-29.ts) sample their tracks linearly and keep their ops private, so the
- * four items reimplement the same named geometry here from rw5's exported constants, with every track going
- * through ltSample29 (the shared ease-out).
+ * The four items draw their named geometry here from rw5's exported specs and constants
+ * (lower-third-lifecycle-<id>-29.ts), with every track going through ltSample29 (the shared ease-out).
  */
 import { reviewedLowerThird, type ReviewedPose, type ReviewedPoseFrame } from '../lower-third-29';
 import { WORD_CROSSFADE_29, dashOpacity } from '../lower-third-lifecycle-core-29';
