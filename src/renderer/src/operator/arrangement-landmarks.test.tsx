@@ -58,7 +58,7 @@ function elementAt(html: string, at: number): string {
   let depth = 0;
   for (const mark of marks) {
     depth += mark[0].startsWith('</') ? -1 : 1;
-    if (depth === 0) return rest.slice(0, (mark.index ?? 0) + mark[0].length);
+    if (depth === 0) return rest.slice(0, mark.index + mark[0].length);
   }
   return rest;
 }
