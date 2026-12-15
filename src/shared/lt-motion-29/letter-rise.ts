@@ -59,7 +59,11 @@ export const LETTER_RISE_TAKEOVER_KEYS: readonly LtKey29[] = [
 
 /** Not in the JSON: the share of its grapheme cell's width a short cell baseline spans (centred). */
 export const BASELINE_FILL = 0.6;
-/** Not in the JSON: the baseline stroke (authored px); it sits inside the foot of the measured line box. */
+/**
+ * Not in the JSON: the baseline stroke (authored px). It sits just below its cluster's feet: under the measured line
+ * box and the cluster's own rect (the font's full height, where the tails of 'ુ', 'ૃ' and '્ર' hang), so a
+ * below-base sign never runs into it.
+ */
 export const BASELINE_STROKE_PX1080 = 3;
 /** Not in the JSON: the cell baselines' opacity while they show (out and takeover). */
 export const BASELINE_OPACITY = 0.6;
@@ -83,7 +87,7 @@ export interface CellBaseline {
 const baselineOf = (cell: LtRect29, line: LtRect29, box: LtBox29) => ({
   cx: cell.x + cell.width / 2,
   halfWidth: (cell.width * BASELINE_FILL) / 2,
-  y: line.y + line.height - (BASELINE_STROKE_PX1080 * box.px) / 2,
+  y: Math.max(line.y + line.height, cell.y + cell.height) + (BASELINE_STROKE_PX1080 * box.px) / 2,
 });
 /** Which measured word of the line holds the cell (its centre inside the word, else the nearest word). */
 function wordOf(cell: LtRect29, words: readonly LtRect29[]): number {

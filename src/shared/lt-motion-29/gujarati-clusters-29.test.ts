@@ -328,13 +328,10 @@ type Check = 'finite' | 'units' | 'whole' | 'edges' | 'grounds' | 'marks';
 /**
  * Gaps found here whose fix would change geometry an item's existing test pins on the sample band (expectation
  * changes are the owner's; see SC-GUJ-REPORT.md for the measured gap and the proposed patch). Each runs as it.fails:
- * it turns red the day the gap closes, and its entry comes out with the fix.
+ * it turns red the day the gap closes, and its entry comes out with the fix. None is open: SC-GUJ2 closed the three
+ * SC-GUJ found (word-cascade-fade grounds and edges, letter-rise marks) on the lead's ruling of 15 Dec.
  */
-const KNOWN_GAPS: Partial<Record<`${Id} ${Check}`, string>> = {
-  'letter-rise marks':
-    'its dashes sit inside the foot of the line box (y = line bottom - 1.5 px; pinned in letter-rise.test.ts), ' +
-    "so a below-base sign's tail ('દ્રુ' in the role) runs 2.4 px into the 3 px dash",
-};
+const KNOWN_GAPS: Partial<Record<`${Id} ${Check}`, string>> = {};
 
 describe.each(IN_SCOPE)('%s with Gujarati names', (id) => {
   const m = motionOf(id);
