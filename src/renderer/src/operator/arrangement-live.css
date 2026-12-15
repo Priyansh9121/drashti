@@ -11,12 +11,13 @@
 .arrangement-program {
   min-width: 0;
 }
+/* No border colour on the frame itself: its line is drawn above the picture by the corners' box (GA28b, the owner's
+   approved look; live-corners.css), and its own 2 px border under the picture paints nothing, here as in every
+   layout. Coloured here with the zone's edge (rgb(200, 204, 211) in White and Black), it showed under the picture's
+   rounded clip, whose antialiased inner curve covers it one way in one frame and another in the next
+   (a28-sig4.spec.ts :267). Forced colours keep the frame's own border, as before. */
 .arrangement-live [data-testid='live-preview'] {
-  border-color: var(--zone-right-edge);
   box-shadow: none;
-}
-.arrangement-live [data-testid='live-preview'].border-live-edge {
-  border-color: var(--zone-right-live-edge);
 }
 .arrangement-live #live-preview-title {
   color: var(--zone-right-text);
@@ -150,9 +151,10 @@
   background: var(--color-primary);
   color: var(--color-on-primary);
 }
-.arrangement-live-actions [data-next-flame] {
-  display: none;
-}
+/* Next keeps its flame (alpha.28 P12, Signature 3; ui/signature.ts, NextBack.tsx): 3 px of bhagwa along its foot,
+   inside it where a bhagwa reads on the primary's fill, else in the row's 8 px under it, taking no room, while
+   something goes next. The arranged row first hid it, with the keys, for the review mock's plain buttons; RC9 gave
+   the keys back (below) and no ruling takes the flame out (a28-sig4.spec.ts :267). */
 /*
  * Back's ←, Next's Space and Oops's F9 (RC9, SC-RUN1/SC-SPECS2 class (a)): not `display: none`, which took each key out
  * of its button's name ("Back", not "Back ←") and left Help on or Alt held nothing to show. The alpha.24 contract
