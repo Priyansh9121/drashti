@@ -42,6 +42,19 @@ import {
 } from '../../../shared/max-ornament';
 import { createLiveSolid, createLiveSweep, type LivePlace } from './max-ornament-live';
 
+/*
+ * The Max kernel (trans-b): a validated ornament spec (shared/max-ornament.ts) built as a three.js scene, CPU only
+ * until a backend draws it. Its fixed orthographic camera follows each frame's depth, so nothing an accepted frame
+ * draws is clipped (B157). Its limits beyond the contract (B143), none of which the six reviewed Max items or the Max
+ * templates reach where it would show (max-ornament-limits.test.ts):
+ * - Triangles. A round bead is an 80-triangle icosphere and a flat bead a 12-triangle disc, each drawn as many times as
+ *   the field holds beads, beside the meshes. Under an item's 18,000-triangle budget a field holds about 200 round
+ *   beads; a scene over its budget is refused, and the item shows its Pro version.
+ * - Repeated path points. A swept profile drops a point equal to the one before it, so a morph path for it (a
+ *   takeover's, as long as the old path) is not used: only its anchor moves.
+ * - Lit faces. A light's `facing` weight follows the twist's turn only, not a fold panel's tilt (as ribbon-gl's flat
+ *   twin weights its quads).
+ */
 type VolumeNode = Extract<OrnamentNode, { kind: 'volume' }>;
 /*
  * A profile's shape inside its square section (side 1). Not given by the template data (owner's look): a flat ribbon
@@ -306,9 +319,14 @@ interface Volume {
   inked: string;
   /**
    * A live node (a point field, or a volume rebuilt or moved per vertex): its group only moves; this places its parts
-   * every frame from the pose, through `place`.
+   * every frame from the pose, through `place`, and returns how far its drawing reaches past any placed point (a
+   * bead's radius; 0 for a mesh, whose vertices are the placed points).
    */
-  live?: (pose: OrnamentPose, place: LivePlace) => void;
+  live?: (pose: OrnamentPose, place: LivePlace) => number;
+  /** A static node: the farthest vertex from its group's origin (world units, before its pose's scale and turns). */
+  radius: number;
+  /** The world z it draws between, as last placed (undefined: nothing drawn). */
+  depth?: readonly [number, number];
   /** Its view in world units about the bounds' centre. */
   view?: WorldView;
 }
@@ -351,6 +369,18 @@ function placement(
   };
 }
 
+/** The farthest vertex of a group's meshes from the group's origin (world units, before the group's own pose). */
+function radiusOf(group: Group): number {
+  let most = 0;
+  for (const child of group.children) {
+    if (!(child instanceof Mesh)) continue;
+    const p = child.geometry.getAttribute('position').array;
+    for (let i = 0; i + 2 < p.length; i += 3)
+      most = Math.max(most, Math.hypot(p[i] ?? 0, p[i + 1] ?? 0, p[i + 2] ?? 0));
+  }
+  return most;
+}
+
 /** How far a node's own geometry reaches toward or away from the viewer at rest, in source px. */
 function nodeReach(node: OrnamentNode): number {
   if (node.kind === 'volume')
@@ -378,8 +408,9 @@ export function buildMaxOrnamentGraph(input: MaxOrnamentSpec): MaxOrnamentGraph 
   const reach = ((spec.zReach ?? 0) + Math.max(0, ...spec.nodes.map(nodeReach))) * unit;
   // It stands in front of all of it (never nearer than its old 4) and sees as far behind.
   const stand = Math.max(4, reach + 1);
+  const far = Math.max(100, stand + reach + 1);
   const camera = fixed
-    ? new OrthographicCamera(-half[0], half[0], half[1], -half[1], 0.1, Math.max(100, stand + reach + 1))
+    ? new OrthographicCamera(-half[0], half[0], half[1], -half[1], 0.1, far)
     : new PerspectiveCamera(35, 1, 0.1, 100);
   camera.position.set(0, 0, fixed ? stand : 4);
   const ambient = new AmbientLight(0xffffff, 1.5);
@@ -466,6 +497,7 @@ export function buildMaxOrnamentGraph(input: MaxOrnamentSpec): MaxOrnamentGraph 
         group: new Group(),
         centre: [(centre[0] - origin[0]) * unit, -(centre[1] - origin[1]) * unit],
         lift: (node.kind === 'volume' || node.kind === 'points' ? (node.lift ?? 0) : 0) * unit,
+        radius: 0,
         materials: [],
         surfaces: [],
         fill: node.fill,
@@ -500,15 +532,19 @@ export function buildMaxOrnamentGraph(input: MaxOrnamentSpec): MaxOrnamentGraph 
           const beads = (pose.beads ?? []).slice(0, node.count);
           // A bead keeps facing the viewer: the pose turns its place, and scales its size by its own x and y.
           const size = pose.scale * Math.sqrt(Math.max(0, (pose.sx ?? 1) * (pose.sy ?? 1)));
+          let widest = 0;
           beads.forEach(([x, y, z, diameter, opacity], i) => {
             const [px, py, pz, k] = place(x, y, z);
             const across = Math.max(0, diameter * size * k);
+            widest = Math.max(widest, across);
             mesh.setMatrixAt(i, matrix.makeScale(across, across, across).setPosition(px, py, pz));
             alpha.setX(i, Math.min(1, Math.max(0, opacity)));
           });
           mesh.count = beads.length;
           mesh.instanceMatrix.needsUpdate = true;
           alpha.needsUpdate = true;
+          // A bead's geometry spans one unit across at scale 1 (beadGeometry).
+          return widest / 2;
         };
         volumes.set(node.id, volume);
         root.add(volume.group);
@@ -563,6 +599,7 @@ export function buildMaxOrnamentGraph(input: MaxOrnamentSpec): MaxOrnamentGraph 
           volume.group.add(...sweep.meshes);
           volume.live = (pose, place) => {
             sweep.update(pose, place);
+            return 0;
           };
           volumes.set(node.id, volume);
           root.add(volume.group);
@@ -578,6 +615,7 @@ export function buildMaxOrnamentGraph(input: MaxOrnamentSpec): MaxOrnamentGraph 
           const solid = createLiveSolid(geometry);
           volume.live = (_pose, place) => {
             solid.update(place);
+            return 0;
           };
         }
         volumes.set(node.id, volume);
@@ -658,6 +696,12 @@ export function buildMaxOrnamentGraph(input: MaxOrnamentSpec): MaxOrnamentGraph 
     dispose();
     throw error;
   }
+  // A static node's reach about its anchor, and where it draws until its first pose (its group at z 0).
+  for (const volume of volumes.values())
+    if (!volume.live) {
+      volume.radius = radiusOf(volume.group);
+      volume.depth = [-volume.radius, volume.radius];
+    }
   let count = repeated;
   for (const geometry of geometries) count += triangles(geometry);
   if (spec.triangleBudget !== undefined && count > spec.triangleBudget) {
@@ -682,9 +726,23 @@ export function buildMaxOrnamentGraph(input: MaxOrnamentSpec): MaxOrnamentGraph 
           volume.group.visible = pose.opacity > 0;
           for (const material of volume.materials) material.opacity = pose.opacity;
           ink(volume, pose);
-          volume.live(pose, placement(pose, at, volume.view));
+          // Every point it draws is placed here: their z, plus a bead's radius, is exactly how deep it draws.
+          const placed = placement(pose, at, volume.view);
+          let [low, high] = [Infinity, -Infinity];
+          const margin = volume.live(pose, (x, y, z) => {
+            const out = placed(x, y, z);
+            low = Math.min(low, out[2]);
+            high = Math.max(high, out[2]);
+            return out;
+          });
+          volume.depth =
+            pose.opacity > 0 && low <= high ? [at[2] + low - margin, at[2] + high + margin] : undefined;
           continue;
         }
+        // Turned any way, a static node reaches no farther from its anchor than its radius times its largest scale.
+        const most = pose.scale * Math.max(pose.sx ?? 1, pose.sy ?? 1, pose.sz ?? 1) * volume.radius;
+        const z = volume.lift + pose.z;
+        volume.depth = pose.opacity > 0 ? [z - most, z + most] : undefined;
         volume.group.position.set(volume.centre[0] + pose.x, volume.centre[1] + pose.y, volume.lift + pose.z);
         volume.group.rotation.set(pose.rx, pose.ry, pose.rz);
         volume.group.scale.set(
@@ -696,11 +754,27 @@ export function buildMaxOrnamentGraph(input: MaxOrnamentSpec): MaxOrnamentGraph 
         for (const material of volume.materials) material.opacity = pose.opacity;
         ink(volume, pose);
       }
-      // A fixed orthographic camera keeps the volumes in register with the 2D layout: it never moves.
-      if (fixed) camera.position.set(0, 0, stand);
-      else camera.position.set(frame.camera[0], frame.camera[1], frame.camera[2] * distance);
+      if (camera instanceof OrthographicCamera) {
+        // A fixed orthographic camera keeps the volumes in register with the 2D layout: it never moves across, and its
+        // distance changes nothing it shows. So it stands in front of all this frame draws and sees past all of it
+        // (never nearer than its resting stand): whatever a frame the kernel accepts turns, scales, skews, morphs or
+        // lifts toward the viewer is drawn whole.
+        let [low, high] = [Infinity, -Infinity];
+        for (const { depth } of volumes.values())
+          if (depth && Number.isFinite(depth[0]) && Number.isFinite(depth[1])) {
+            low = Math.min(low, depth[0]);
+            high = Math.max(high, depth[1]);
+          }
+        const standing = low <= high ? Math.max(stand, high + 1) : stand;
+        const seeing = low <= high ? Math.max(far, standing - low + 1) : far;
+        camera.position.set(0, 0, standing);
+        if (camera.far !== seeing) {
+          camera.far = seeing;
+          camera.updateProjectionMatrix();
+        }
+      } else camera.position.set(frame.camera[0], frame.camera[1], frame.camera[2] * distance);
       camera.lookAt(0, 0, 0);
-      // The key light stays in front of everything the fixed camera draws (moved only when something reaches past it).
+      // The key light stays in front of all a node rests at and a pose may add (moved only when that reaches past it).
       const front = fixed && reach >= frame.light[2] ? reach + 1 : frame.light[2];
       key.position.set(frame.light[0], frame.light[1], front);
       key.intensity = frame.light[3] * 8;

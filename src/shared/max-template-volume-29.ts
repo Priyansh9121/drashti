@@ -58,8 +58,8 @@ export interface MaxVolumeSpecOptions29 {
    */
   readonly colours?: { readonly text?: string; readonly ground?: string };
   /**
-   * Draw each volume's anchor z (position[2]) as its resting depth: an LtMotion29 item's volumes. Off for the 80
-   * templates, whose anchor z the reviewed template layer never drew (it keeps their look exactly).
+   * Draw each volume's anchor z (position[2]) as its resting depth: an LtMotion29 item's volumes and the Max templates'
+   * layer both do (its templateVolumeSpec29). Off: every anchor at z 0, as the template layer drew before B143.
    */
   readonly anchorDepth?: boolean;
   readonly seed: number;
@@ -271,7 +271,10 @@ export interface MaxVolumeAt29 {
   readonly p: number;
   /** Hold: ms since landing, so each volume seeks its own loop period. */
   readonly loopMs?: number;
-  /** The whole layer's opacity (the clock's alpha). Default 1. */
+  /**
+   * The whole layer's opacity (the clock's alpha), multiplied into each volume's. Default 1. The templates' layer
+   * leaves it at 1: its scene root's CSS opacity already fades the canvas (templateVolumeFrame29).
+   */
   readonly alpha?: number;
   /** Reduced motion: the landed frame (gone for out), no loop, takeover a cut. */
   readonly reduced?: boolean;
