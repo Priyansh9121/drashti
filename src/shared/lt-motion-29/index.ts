@@ -5,3 +5,5 @@
 import './sidebar-glint';
 import './sidebar-push';
 export { ltMotion29, ltMotionIds29 } from './contract';
+import './glint-twice';
+import './word-cascade-fade';
