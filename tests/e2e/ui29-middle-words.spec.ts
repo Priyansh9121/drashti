@@ -131,13 +131,16 @@ test('the middle’s words reach 4.5:1 in the worst colour sets, and the tool ra
   // The kirtan's rows in the middle: its first slide LIVE, its second NEXT, each with its group chip.
   await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).first().click();
   await expect(win.getByTestId('playlist-items')).toBeVisible();
-  // The middle's own row: the arranged list column shows the playlist's items too.
-  await win
+  // The middle's own row (the arranged list column shows the playlist's items too), shown with Enter as
+  // a11y-keyboard's sabha does: a click marks it, Enter shows its slides.
+  const kirtan = win
     .getByTestId('column-middle')
     .getByTestId('playlist-item')
     .filter({ hasText: KIRTAN })
-    .first()
-    .click();
+    .first();
+  await kirtan.click();
+  await expect(kirtan).toBeFocused();
+  await win.keyboard.press('Enter');
   await expect(
     win.getByTestId('column-middle').getByRole('list', { name: `Slides of ${KIRTAN}` }),
   ).toBeVisible();
