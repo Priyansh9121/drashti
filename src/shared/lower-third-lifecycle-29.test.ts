@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { WORD_CROSSFADE_29, sampleKeys, wordCrossfade } from './lower-third-lifecycle-core-29';
 import { hairlineCentreSnapshot } from './lower-third-lifecycle-hairline-centre-29';
+import { splitMeetSnapshot } from './lower-third-lifecycle-split-meet-29';
 import { tabPopSlideSnapshot } from './lower-third-lifecycle-tab-pop-slide-29';
 import { doubleHairlineSnapshot } from './lower-third-lifecycle-double-hairline-29';
 
@@ -136,5 +137,41 @@ describe('tab-pop-slide', () => {
     expect(at(6000).dashes[0]?.part).toBe('accent.left');
     expect(at(12000).dashes[0]?.part).toBe('accent.top');
     expect(at(750).dashes[0]?.opacity).toBeLessThanOrEqual(0.1);
+  });
+});
+
+describe('split-meet', () => {
+  const g = { groundHeight: 60, from: { nameW: 400, roleW: 200 }, to: { nameW: 300, roleW: 500 } };
+  it('out thinToParallelRules thins the grounds into an upper and a lower rule', () => {
+    const at = (t: number) => splitMeetSnapshot('out', t, g);
+    expect(at(0).op).toBe('thinToParallelRules');
+    expect(at(0).parts.nameGround?.sy).toBe(1);
+    expect(at(189).value).toBeCloseTo(0.7, 10);
+    expect(at(189).parts.nameGround?.sy).toBeCloseTo(3 / 60, 10);
+    expect(at(189).metrics['groundThickness']).toBeCloseTo(3, 10);
+    expect(at(189).parts.nameGround?.org).toBe('50% 0%');
+    expect(at(189).parts.roleGround?.org).toBe('50% 100%');
+    expect(at(94.5).parts.roleGround?.sy).toBeCloseTo((1 + 3 / 60) / 2, 10);
+    expect(at(189).parts.roleGround?.op).toBeCloseTo(1, 10);
+    expect(at(420).parts.roleGround?.op).toBe(0);
+  });
+  it('takeover pairedGroundMorph resizes both grounds around a shared junction', () => {
+    const at = (t: number) => splitMeetSnapshot('takeover', t, g);
+    expect(at(0).metrics).toMatchObject({ nameW: 400, roleW: 200, junctionX: 400 });
+    expect(at(270).metrics['nameW']).toBeCloseTo(400 - 100 * 0.8, 10);
+    expect(at(270).metrics['roleW']).toBeCloseTo(200 + 300 * 0.8, 10);
+    expect(at(600).metrics).toMatchObject({ nameW: 300, roleW: 500, junctionX: 300, total: 800 });
+    expect(at(600).parts.nameGround?.sx).toBe(1);
+    expect(at(600).parts.roleGround?.x).toBe(0);
+    expect(at(270).parts.roleGround?.x).toBeCloseTo(320 - 300, 10);
+  });
+  it('loop pairedEdgeDashes sends one dash along each outer edge in opposite directions', () => {
+    const at = (t: number) => splitMeetSnapshot('loop', t, g);
+    expect(at(0).metrics['nameAt']).toBeCloseTo(0.04, 10);
+    expect(at(0).metrics['roleAt']).toBeCloseTo(0.96, 10);
+    expect(at(6000).metrics['nameAt']).toBeCloseTo(0.96, 10);
+    expect(at(6000).metrics['roleAt']).toBeCloseTo(0.04, 10);
+    expect(at(3000).dashes.map((d) => d.part)).toEqual(['nameGround.outerEdge', 'roleGround.outerEdge']);
+    expect(at(12000).metrics['nameAt']).toBeCloseTo(0.04, 10);
   });
 });

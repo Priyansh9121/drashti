@@ -52,7 +52,14 @@ export interface LifecycleSnapshot {
   op: string;
   /** The authored track value at this time. */
   value: number;
-  parts: { panel?: ReviewedPose; accent?: ReviewedPose; flare?: ReviewedPose; toPanel?: ReviewedPose };
+  parts: {
+    panel?: ReviewedPose;
+    accent?: ReviewedPose;
+    flare?: ReviewedPose;
+    toPanel?: ReviewedPose;
+    nameGround?: ReviewedPose;
+    roleGround?: ReviewedPose;
+  };
   /** Word faces: opacity only. `from`/`to` are the outgoing and incoming runs. */
   words: { from: number; to: number };
   dashes: readonly LifecycleDash[];
@@ -95,9 +102,9 @@ export type LifecycleOp<C> = (
 
 type Geometry = Pick<LifecycleSnapshot, 'parts' | 'dashes' | 'metrics'>;
 export interface LifecycleOps<C> {
-  out(value: number, tMs: number): Geometry;
+  out(value: number, tMs: number, context: C): Geometry;
   takeover(value: number, context: C): Geometry;
-  loop(value: number): Geometry;
+  loop(value: number, context: C): Geometry;
 }
 /** Samples the item's own authored track for the phase and hands the value to its named geometry op. */
 export function buildLifecycleSnapshot<C>(
@@ -112,10 +119,10 @@ export function buildLifecycleSnapshot<C>(
   const value = sampleKeys(track.keys, time);
   const geometry =
     phase === 'out'
-      ? ops.out(value, time)
+      ? ops.out(value, time, context)
       : phase === 'takeover'
         ? ops.takeover(value, context)
-        : ops.loop(value);
+        : ops.loop(value, context);
   const words =
     phase === 'out'
       ? { from: outWordOpacity(time, spec.outMs), to: 0 }
