@@ -33,11 +33,16 @@ export function TransitionShaderEffects({
   const canvas = useRef<HTMLCanvasElement>(null);
   const { width, height } = size;
   useLayoutEffect(() => {
-    if (!host.current || !canvas.current) return;
+    // The effects host is this canvas's parent. Mounted with it in one commit, its ref is not attached yet when this
+    // runs (React runs a child's layout effects first), and this effect would never run again: no shader drew and every
+    // GL transition was a plain Fade on screens. Its element is already in the page as the canvas's parent.
+    const hostElement =
+      host.current ?? (canvas.current?.parentElement as HTMLDivElement | null | undefined) ?? null;
+    if (!hostElement || !canvas.current) return;
     const roots = (refs: RefObject<HTMLDivElement | null>[]) =>
       refs.map((ref) => ref.current).filter((node): node is HTMLDivElement => node !== null);
     const binding = bindTransitionShader({
-      host: host.current,
+      host: hostElement,
       canvas: canvas.current,
       kind,
       shader,
