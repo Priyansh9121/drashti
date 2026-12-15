@@ -333,6 +333,12 @@ export function createLtMotionVolumeHost29(
     ms: number,
     lengths: { inMs: number; outMs: number; takeoverMs: number },
     size: Size,
+    frame?: {
+      /** This frame's takeover remap, where it is known only once the outgoing band is measured (else options'). */
+      readonly previous?: readonly TemplateVolume29[] | undefined;
+      /** This frame's colours (#rrggbb) by volume id, for its surface and its light (absent: its own). */
+      readonly inks?: ReadonlyMap<string, { readonly fill?: string; readonly glow?: string }> | undefined;
+    },
   ): 'max' | 'pro';
   /** Frames actually drawn (an unchanged frame is not drawn again). */
   readonly drawn: number;
@@ -362,19 +368,33 @@ export function createLtMotionVolumeHost29(
   const host = createMaxVolumeHost29({ ...options, spec }, factory);
   const progress = (ms: number, length: number) => (length > 0 ? Math.min(1, Math.max(0, ms / length)) : 1);
   return {
-    paint(phase, ms, lengths, size) {
+    paint(phase, ms, lengths, size, frame) {
       const lengthMs = phase === 'in' ? lengths.inMs : phase === 'out' ? lengths.outMs : lengths.takeoverMs;
+      const from = frame?.previous ?? options.previous;
       const at: MaxVolumeAt29 =
         phase === 'still'
           ? { phase: 'hold', p: 1, loopMs: ms }
           : {
               phase,
-              ...(phase === 'takeover' && options.previous ? { previous: options.previous } : {}),
+              ...(phase === 'takeover' && from ? { previous: from } : {}),
               p: progress(ms, lengthMs),
               ms: Math.min(Math.max(0, ms), Math.max(0, lengthMs)),
               lengthMs,
             };
-      return host.paint(maxVolumeFrame29(spec, options.volumes, at), size);
+      const drawn = maxVolumeFrame29(spec, options.volumes, at);
+      const inks = frame?.inks;
+      return host.paint(
+        inks && inks.size > 0
+          ? {
+              ...drawn,
+              nodes: drawn.nodes.map((pose) => {
+                const own = inks.get(pose.id);
+                return own ? { ...pose, ...own } : pose;
+              }),
+            }
+          : drawn,
+        size,
+      );
     },
     get drawn() {
       return host.drawn;

@@ -165,6 +165,12 @@ export interface OrnamentPose {
   lightWidth?: number;
   /** A live swept volume's path now (a takeover's morph): world units about its anchor, y up, as many points. */
   path?: readonly OrnamentPoint3[];
+  /**
+   * This frame's colour (#rrggbb) for the node's surface, and for a volume's light: a takeover's parts that start in
+   * the outgoing look and fade to their own. Absent: the node's own fill and light colour.
+   */
+  fill?: string;
+  glow?: string;
 }
 /** The pose's numeric live channels (each finite when present). */
 export const ORNAMENT_LIVE_CHANNELS = [
@@ -634,6 +640,8 @@ export function isOrnamentFrame(spec: MaxOrnamentSpec, raw: unknown): raw is Orn
       )
         return false;
     }
+    for (const key of ['fill', 'glow'] as const)
+      if (pose[key] !== undefined && (!colour(pose[key]) || pose[key] === 'none')) return false;
     const beads = pose['beads'];
     if (beads !== undefined) {
       const node = spec.nodes.find((each) => each.id === pose['id']);

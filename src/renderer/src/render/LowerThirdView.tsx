@@ -517,6 +517,7 @@ function paintBandParts(
     overlay,
     alpha: ownFrame ? (faces?.plate ?? 1) : 0,
     transform: faces && offset ? offset : '',
+    nodes: ownFrame?.nodes,
   });
   if (!faces && !animation.composition && targets.accent) paintLowerThirdPose(targets.accent.style, REST);
   for (const word of targets.wordFaces) {
@@ -856,6 +857,8 @@ function LowerThirdPicture({
     movement,
     reduced: reduced29 || frozenAt !== undefined,
     accent: shown?.look.accent ?? DEFAULT_ACCENT,
+    look: shown?.look ?? null,
+    takeover: replacement && share29 ? { role: replacement.role, share: share29 } : null,
   });
   const live29 = useRef<Live29 | null>(null);
   useLayoutEffect(() => {

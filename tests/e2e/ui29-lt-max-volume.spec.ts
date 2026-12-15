@@ -170,9 +170,10 @@ test('a Max template draws its GPU volumes behind the reading floors, and its Pr
 /*
  * The reviewed-48 Max items (an LtMotion29 with GPU volumes: gold-sparks, particles-gl, ribbon-gl, ribbon-wave, beam-gl,
  * gold-thread) on a real screen: their volumes placed on the measured band, drawn on the shared output-effect session
- * from the screens' one frame loop behind every reading ground, the flat-twin nodes they stand in for hidden (dots and
- * lights keep drawing), and the old reviewed shader and vector ornament never built; their Pro flat twin, with the
- * same words, without a chip.
+ * from the screens' one frame loop behind every reading ground, the flat-twin nodes they stand in for hidden (a part's
+ * dots only where its volume is a point field, its lights only where its volume has a light block: those keep drawing
+ * otherwise), and the old reviewed shader and vector ornament never built; their Pro flat twin, with the same words,
+ * without a chip.
  */
 const REVIEWED_MAX = [
   'gold-sparks',
@@ -315,6 +316,7 @@ const reviewedLook = (out: Page) =>
     return {
       mode: layer?.dataset['lt29MaxVolume'] ?? null,
       reason: layer?.dataset['lt29MaxReason'] ?? null,
+      volumes: Number(layer?.dataset['lt29MaxVolumes'] ?? -1),
       canvas: canvas
         ? { width: canvas.width, height: canvas.height, drawn: Number(canvas.dataset['lt29MaxDrawn'] ?? 0) }
         : null,
@@ -386,6 +388,10 @@ test('the six reviewed Max items draw their GPU volumes behind the reading groun
           expect(seen.hidden, what('the flat-twin nodes its volumes stand in for are hidden')).toEqual(
             expected,
           );
+          // Its own volumes for this band: gpuFor(box) where it has one (as many as on the sample band).
+          expect(seen.volumes, what(report)).toBe(band?.volumes.length ?? 0);
+          if (motion.gpuFor)
+            expect(seen.volumes, what(report)).toBe(motion.gpuFor(sampleLtContext29().box).length);
           expect(assembly.frames, what(report)).toBeGreaterThan(5);
           expect(assembly.best, what(`a frame of the canvas has volume pixels ${report}`)).toBeGreaterThan(0);
           // A hidden dot never means a blank: in the frames the host drew, its pixels are where the dots were.

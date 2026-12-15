@@ -1,14 +1,29 @@
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from 'react';
 import type { LowerThirdTier } from '../../../shared/lower-third-choreographies';
 import type { Movement } from '../../../shared/looks';
+import type { TemplateVolume29 } from '../../../shared/lower-third-template-types-29';
 import {
   ltBandVolumes29,
+  ltFromInkColours29,
+  ltHasVolumes29,
+  ltPreviousVolumes29,
+  ltVolumeColours29,
+  ltVolumeInks29,
+  ltVolumeInkSources29,
   ltVolumeReplacedNodes29,
   ltVolumeRoute29,
   type LtBandVolumes29,
+  type LtVolumeColours29,
+  type LtVolumeInkSource29,
 } from '../../../shared/lt-max-volumes-29';
-import type { LtBox29, LtMotion29, LtMotionPhase29, LtNode29 } from '../../../shared/lt-motion-29/contract';
-import type { LtMotionTargets29 } from './lt-motion-overlay-29';
+import type {
+  LtBox29,
+  LtMotion29,
+  LtMotionPhase29,
+  LtNode29,
+  LtNodeFrame29,
+} from '../../../shared/lt-motion-29/contract';
+import { ltTakeoverContext29, type LtMotionTargets29, type LtTakeoverShare29 } from './lt-motion-overlay-29';
 import { maxEffectsAllowed } from './capability';
 import { createLtMotionVolumeHost29, type MaxVolumeFactory29 } from './max-template-volume-29';
 import type { OutputEffectOptions } from './output-effect-session';
@@ -19,9 +34,11 @@ import { loadThreeBackends, threeBackendsNow, type ThreeBackends } from './three
  * (max-template-volume-29.tsx) on the ONE shared output-effect session and trans-b's kernel, its volumes placed on the
  * measured band (shared/lt-max-volumes-29.ts). Drawn behind every reading ground (the contract's rule for `gpu`), so
  * under the panel and the item's overlay; painted only from the view's existing frame loop (no scheduler of its own).
- * While the volumes draw, the flat-twin nodes they stand in for are hidden (their dots and lights keep drawing); the
- * Pro flat twin, with the same words, is everything else: no chip, a failure, reduced or held, Calm, the operator
- * window, a hidden window.
+ * While the volumes draw, the flat-twin nodes they stand in for are hidden (a part's dots and lights too where its
+ * volume draws them: a point field, a light block); the Pro flat twin, with the same words, is everything else: no
+ * chip, a failure, reduced or held, Calm, the operator window, a hidden window. The item's volumes are its own
+ * gpuFor(box) (or its placed static gpu), in the look's accent, text and ground colours; a takeover remaps them from
+ * the outgoing item's, moved into this band.
  */
 
 export interface LtVolumePaint29 {
@@ -32,6 +49,8 @@ export interface LtVolumePaint29 {
   /** The overlay's own opacity and move (a takeover's plate): the volumes go with them. */
   readonly alpha: number;
   readonly transform: string;
+  /** The item's node paint this frame (its frame's nodes): a takeover's outgoing-look shares (fromInk) are read here. */
+  readonly nodes?: readonly LtNodeFrame29[] | null | undefined;
 }
 
 export interface LtVolumeLayer29 {
@@ -45,6 +64,40 @@ export interface LtVolumeLayer29 {
 
 /** What hides a flat-twin node while its volume draws (an attribute: the frame loop writes only paint). */
 export const LT_VOLUME_SOURCE_29 = 'data-lt29-max-source';
+
+/**
+ * Each takeover's outgoing item, said by the outgoing picture (role 'from'), which knows it; the incoming picture's
+ * layer reads it at its takeover's first frame, with the outgoing band the share has measured by then.
+ */
+const OUTGOING = new WeakMap<
+  LtTakeoverShare29,
+  { readonly motion: LtMotion29 | null; readonly colours: LtVolumeColours29 }
+>();
+
+/** A takeover's previous volumes: the outgoing item's on the outgoing band, moved into the incoming band (or null). */
+export function ltTakeoverPrevious29(share: LtTakeoverShare29): readonly TemplateVolume29[] | null {
+  const outgoing = OUTGOING.get(share)?.motion;
+  const ctx = ltTakeoverContext29(share);
+  return outgoing && ctx?.from ? ltPreviousVolumes29(outgoing, ctx.from, ctx.box) : null;
+}
+
+/**
+ * A takeover's outgoing look's colours (accent, text, ground): the share's own (sc-ltv2's fromInks, the outgoing look
+ * the view made the takeover with), the same the flat twin's outgoing parts fade from; else, for a share made without
+ * one, what the outgoing picture said; null before either.
+ */
+export function ltTakeoverColours29(share: LtTakeoverShare29): LtVolumeColours29 | null {
+  return ltFromInkColours29(share.fromInks) ?? OUTGOING.get(share)?.colours ?? null;
+}
+
+/** Says what a takeover's outgoing picture draws: its item (any) and its look's colours (the 'from' picture). */
+export function ltSayTakeoverOutgoing29(
+  share: LtTakeoverShare29,
+  motion: LtMotion29 | null,
+  colours: LtVolumeColours29,
+): void {
+  OUTGOING.set(share, { motion, colours });
+}
 
 interface Hideable {
   getAttribute(name: string): string | null;
@@ -67,8 +120,15 @@ export function createLtVolumeLayer29(
     /** The flat-twin node ids the volumes stand in for (ltVolumeReplacedNodes29). */
     replaced: readonly string[];
     accent: string;
+    /** The text and ground roles' colours (#rrggbb): a volume or light of a role without one keeps the Pro twin. */
+    colours?: LtVolumeColours29;
     movement: Movement;
     reduced: boolean;
+    /** A takeover's previous volumes (ltTakeoverPrevious29), asked for at its frames until it has them. */
+    previous?: () => readonly TemplateVolume29[] | null;
+    /** A takeover's outgoing look's colours (ltTakeoverColours29), and where each volume's share of them is read. */
+    outgoing?: () => LtVolumeColours29 | null;
+    inks?: { readonly sources: readonly LtVolumeInkSource29[]; readonly outgoing: ReadonlySet<string> };
     onPro?: () => void;
   },
   factory?: MaxVolumeFactory29,
@@ -84,6 +144,8 @@ export function createLtVolumeLayer29(
       volumes: band.volumes,
       reference: band.reference,
       accent: options.accent,
+      ...(options.colours?.text === undefined ? {} : { text: options.colours.text }),
+      ...(options.colours?.ground === undefined ? {} : { ground: options.colours.ground }),
       movement: options.movement,
       reduced: options.reduced,
       ...(options.onPro ? { onPro: options.onPro } : {}),
@@ -94,6 +156,25 @@ export function createLtVolumeLayer29(
   const lengths = { inMs: motion.inMs, outMs: motion.outMs, takeoverMs: motion.takeoverMs };
   let mode: 'max' | 'pro' = 'max';
   let seen: LtMotionTargets29 | null = null;
+  // Asked for at the takeover's frames until known (the outgoing band is measured by its own picture's commit).
+  let previous: readonly TemplateVolume29[] | null = null;
+  // The takeover's outgoing look, and each twin node's last said share of it (an absent node keeps its last paint).
+  let outgoing: LtVolumeColours29 | null = null;
+  const shares = new Map<string, number>();
+  const own: LtVolumeColours29 = { accent: options.accent, ...options.colours };
+  const inks = (nodes: readonly LtNodeFrame29[] | null | undefined) => {
+    const sources = options.inks;
+    outgoing ??= options.outgoing?.() ?? null;
+    if (!sources || !outgoing) return undefined;
+    for (const node of nodes ?? []) if (node.fromInk !== undefined) shares.set(node.id, node.fromInk);
+    const from = outgoing;
+    return ltVolumeInks29(
+      sources.sources,
+      (id) => shares.get(id) ?? (sources.outgoing.has(id) ? 1 : 0),
+      own,
+      from,
+    );
+  };
   const show = (overlay: LtMotionTargets29 | null, hide: boolean) => {
     if (!overlay) return;
     for (const id of options.replaced) {
@@ -113,12 +194,19 @@ export function createLtVolumeLayer29(
     if (canvas.style.transform !== transform) canvas.style.transform = transform;
   };
   return {
-    paint({ owned, overlay, alpha, transform }) {
+    paint({ owned, overlay, alpha, transform, nodes }) {
       if (overlay !== seen) {
         show(seen, false);
         seen = overlay;
       }
-      if (owned && mode === 'max') mode = host.paint(owned.phase, owned.ms, lengths, options.size);
+      const taking = owned?.phase === 'takeover';
+      if (taking && !previous) previous = options.previous?.() ?? null;
+      if (!taking) shares.clear();
+      if (owned && mode === 'max')
+        mode = host.paint(owned.phase, owned.ms, lengths, options.size, {
+          previous: previous ?? undefined,
+          inks: taking ? inks(nodes) : undefined,
+        });
       const drawing = mode === 'max' && owned !== null;
       style(drawing ? (alpha >= 1 ? '' : String(Math.max(0, alpha))) : '0', drawing ? transform : '');
       // Hidden only while the volumes stand in for them: before the first owned frame, and after a failure, they show.
@@ -162,8 +250,12 @@ export function useLtMotionVolume29(input: {
   /** Reduced motion, a held preview, or a thumbnail: a still, so the flat twin. */
   reduced: boolean;
   accent: string;
+  /** The shown look, for its text and ground colours (the accent above is its accent or the default). */
+  look?: { readonly accent?: string | undefined; readonly text: string; readonly band: string } | null;
+  /** In a takeover: this picture's role and the takeover's share. */
+  takeover?: { readonly role: 'from' | 'to'; readonly share: LtTakeoverShare29 } | null;
 }): { element: ReactElement | null; layer: { readonly current: LtVolumeLayer29 | null } } {
-  const { motion, tier, box, scene, scope, visible, chip, movement, reduced, accent } = input;
+  const { motion, tier, box, scene, scope, visible, chip, movement, reduced, accent, look, takeover } = input;
   const layer = useRef<LtVolumeLayer29 | null>(null);
   const stage = useRef<HTMLDivElement>(null);
   // A kernel failure (construction, shader, a lost context) keeps this item on its flat twin for this picture.
@@ -172,10 +264,31 @@ export function useLtMotionVolume29(input: {
   // flat twin shows, as before the first host; a failed load is a kernel failure.
   const [three, setThree] = useState<ThreeBackends | null>(threeBackendsNow);
   const band = useMemo(() => (motion && box ? ltBandVolumes29(motion, box) : null), [motion, box]);
+  // By content, like the nodes below: the look is a new object whenever the layer is.
+  const colours = look ? ltVolumeColours29(look, accent) : {};
+  const ink = colours.accent ?? accent;
+  const text = colours.text ?? '';
+  const ground = colours.ground ?? '';
+  const share = takeover?.share ?? null;
+  const role = takeover?.role ?? null;
+  // The outgoing picture says what it draws, for the incoming one's takeover remap.
+  useLayoutEffect(() => {
+    if (share && role === 'from')
+      ltSayTakeoverOutgoing29(share, motion, {
+        accent: ink,
+        ...(text === '' ? {} : { text }),
+        ...(ground === '' ? {} : { ground }),
+      });
+  }, [share, role, motion, ink, text, ground]);
   // By content: the view draws its scene again each render, and a new list must not make a new host.
   const replaced = band && scene ? ltVolumeReplacedNodes29(scene, band.volumes).join(' ') : '';
+  // The latest scene, for a takeover's ink sources when the host is made (its node ids are `replaced`'s, by content).
+  const latestScene = useRef(scene);
+  useLayoutEffect(() => {
+    latestScene.current = scene;
+  });
   const route = ltVolumeRoute29({
-    volumes: (motion?.gpu?.length ?? 0) > 0,
+    volumes: ltHasVolumes29(motion),
     tier,
     movement,
     reduced,
@@ -223,9 +336,20 @@ export function useLtMotionVolume29(input: {
       band,
       size: { width, height },
       replaced: replaced === '' ? [] : replaced.split(' '),
-      accent,
+      accent: ink,
+      colours: {
+        ...(text === '' ? {} : { text }),
+        ...(ground === '' ? {} : { ground }),
+      },
       movement,
       reduced,
+      ...(share && role === 'to'
+        ? {
+            previous: () => ltTakeoverPrevious29(share),
+            outgoing: () => ltTakeoverColours29(share),
+            ...(latestScene.current ? { inks: ltVolumeInkSources29(latestScene.current, band.volumes) } : {}),
+          }
+        : {}),
       onPro() {
         if (live) setFailedFor(id);
       },
@@ -265,12 +389,16 @@ export function useLtMotionVolume29(input: {
     scope,
     visible,
     chip,
-    accent,
+    ink,
+    text,
+    ground,
+    share,
+    role,
     movement,
     reduced,
     three,
   ]);
-  if (!motion?.gpu || motion.gpu.length === 0 || tier !== 'max') return { element: null, layer };
+  if (!ltHasVolumes29(motion) || tier !== 'max') return { element: null, layer };
   const reason = route.mode === 'max' && !band ? 'no-volumes' : route.reason;
   return {
     element: (
@@ -278,6 +406,7 @@ export function useLtMotionVolume29(input: {
         aria-hidden="true"
         data-lt29-max-volume={drawable ? 'max' : 'pro'}
         data-lt29-max-reason={reason}
+        data-lt29-max-volumes={band?.volumes.length ?? 0}
         style={FILL}
       >
         {drawable ? <div ref={stage} style={FILL} /> : null}

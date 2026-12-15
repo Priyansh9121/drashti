@@ -22,7 +22,7 @@ import { beamGlGpu29 } from './lt-motion-29/beam-gl';
 import { ltSample29, type LtBox29, type LtMotion29, type LtNode29 } from './lt-motion-29/contract';
 import { goldSparksGpuFor29 } from './lt-motion-29/gold-sparks';
 import { goldThreadGpu29 } from './lt-motion-29/gold-thread';
-import { ltGpuSpace29 } from './lt-motion-29/gpu';
+import { ltGpuShift29, ltGpuSpace29 } from './lt-motion-29/gpu';
 import { particlesGlGpuFor29 } from './lt-motion-29/particles-gl';
 import { ORNAMENT_VOLUME_PROFILES, type OrnamentVolumeProfile } from './max-ornament';
 
@@ -259,6 +259,82 @@ export function ltVolumeReplacedNodes29(
 }
 
 /**
+ * A takeover's previous volumes for the kernel's remap: the outgoing item's own volumes on the outgoing band
+ * (ctx.from, in the incoming band's px), moved into the incoming band's unit space (ltGpuShift29). Null where the
+ * outgoing item has none.
+ */
+export function ltPreviousVolumes29(
+  outgoing: LtMotion29,
+  from: LtBox29,
+  box: LtBox29,
+): readonly TemplateVolume29[] | null {
+  const band = ltBandVolumes29(outgoing, from);
+  if (!band) return null;
+  const [dx, dy] = ltGpuShift29(ltGpuSpace29(from), ltGpuSpace29(box));
+  if (dx === 0 && dy === 0) return band.volumes;
+  return band.volumes.map((volume) => ({
+    ...volume,
+    position: [volume.position[0] + dx, volume.position[1] + dy, volume.position[2]] as const,
+  }));
+}
+
+/** A colour as the kernel takes it (#rrggbb, lower case), from #rgb or #rrggbb; undefined for anything else. */
+export function ltKernelColour29(value: string | null | undefined): string | undefined {
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/iu.exec(value?.trim() ?? '')?.[1]?.toLowerCase();
+  if (!hex) return undefined;
+  return hex.length === 3 ? `#${hex.replace(/./gu, (digit) => digit + digit)}` : `#${hex}`;
+}
+
+/** A look's colour roles in the kernel's words: its accent, text and reading ground (the band, without its alpha). */
+export interface LtVolumeColours29 {
+  readonly accent?: string;
+  readonly text?: string;
+  readonly ground?: string;
+}
+export function ltVolumeColours29(
+  look: {
+    readonly accent?: string | undefined;
+    readonly text: string;
+    readonly band: string;
+  },
+  accent: string,
+): LtVolumeColours29 {
+  const [own, text, ground] = [
+    ltKernelColour29(look.accent ?? accent),
+    ltKernelColour29(look.text),
+    ltKernelColour29(look.band),
+  ];
+  return {
+    ...(own === undefined ? {} : { accent: own }),
+    ...(text === undefined ? {} : { text }),
+    ...(ground === undefined ? {} : { ground }),
+  };
+}
+
+/**
+ * A takeover's outgoing look's inks (sc-ltv2's LtTakeoverShare29.fromInks, ltLookInks29: its ground with its alpha,
+ * accent and text) in the kernel's words: the ground without its alpha, as a look's own (ltVolumeColours29). The
+ * same outgoing colours the flat twin's fromGround, fromAccent and fromText fade from. Null: not known.
+ */
+export function ltFromInkColours29(
+  inks: { readonly ground: string; readonly accent: string; readonly text: string } | null | undefined,
+): LtVolumeColours29 | null {
+  if (!inks) return null;
+  // hexAlpha's "#rrggbbaa" (or a short band's "#rgbaa"): its colour, without how solid it is.
+  const opaque = /^\s*#([0-9a-f]{3}|[0-9a-f]{6})(?:[0-9a-f]{2})?\s*$/iu.exec(inks.ground)?.[1];
+  const [accent, text, ground] = [
+    ltKernelColour29(inks.accent),
+    ltKernelColour29(inks.text),
+    ltKernelColour29(opaque === undefined ? undefined : `#${opaque}`),
+  ];
+  return {
+    ...(accent === undefined ? {} : { accent }),
+    ...(text === undefined ? {} : { text }),
+    ...(ground === undefined ? {} : { ground }),
+  };
+}
+
+/**
  * Whether an item replaces its reviewed item's own GPU shader (gl) and vector ornament (lottie) outright: a Max item
  * (it has volumes, drawn by the shared kernel, with its flat twin as the Pro version) drawing the reviewed item's own
  * id in, out and still. Its frames set gl { p: 0 } and lottie 0 throughout (a test pins it), so the old paths are
@@ -275,6 +351,81 @@ export function ltReplacesReviewedOrnament29(
     ltHasVolumes29(motion) &&
     (['in', 'out', 'still'] as const).every((phase) => motion.owns.includes(phase))
   );
+}
+
+/** color-mix(in srgb, from <share>, own): each sRGB channel from x share + own x (1 - share), as #rrggbb. */
+export function ltMixColour29(from: string, own: string, share: number): string {
+  const s = Math.min(1, Math.max(0, Number.isFinite(share) ? share : 0));
+  const channel = (hex: string, i: number) => parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16);
+  const mixed = [0, 1, 2].map((i) => Math.round(channel(from, i) * s + channel(own, i) * (1 - s)));
+  return `#${mixed.map((value) => value.toString(16).padStart(2, '0')).join('')}`;
+}
+
+type Role29 = TemplateVolume29['material']['colourRole'];
+
+/**
+ * Where a volume's colours come from in a takeover that starts in the outgoing look: the flat-twin nodes of its own
+ * part, whose outgoing-look share (the frame's fromInk) the twin fades, its surface following the part's nodes and its
+ * light the part's light nodes (none: the light is the incoming item's own). A node a scene paints in an outgoing ink
+ * (fromGround, fromAccent, fromText) is wholly the outgoing look's.
+ */
+export interface LtVolumeInkSource29 {
+  readonly id: string;
+  readonly role: Role29;
+  readonly light?: Role29;
+  readonly surface: readonly string[];
+  readonly lights: readonly string[];
+}
+const OUTGOING_INK = /^from(?:Ground|Accent|Text)$/u;
+export function ltVolumeInkSources29(
+  nodes: readonly LtNode29[],
+  volumes: readonly TemplateVolume29[],
+): { readonly sources: readonly LtVolumeInkSource29[]; readonly outgoing: ReadonlySet<string> } {
+  const sources = volumes.map((volume) => {
+    const own = nodes.filter((node) => node.part === volume.sourceNode);
+    return {
+      id: volume.id,
+      role: volume.material.colourRole,
+      ...(volume.light ? { light: volume.light.colourRole } : {}),
+      surface: own.filter((node) => !LIGHT_NODE.test(node.id)).map((node) => node.id),
+      lights: own.filter((node) => LIGHT_NODE.test(node.id)).map((node) => node.id),
+    };
+  });
+  const outgoing = new Set(
+    nodes
+      .filter((node) => OUTGOING_INK.test(node.fill ?? '') || OUTGOING_INK.test(node.stroke ?? ''))
+      .map((node) => node.id),
+  );
+  return { sources, outgoing };
+}
+
+/**
+ * Each volume's colours this takeover frame, where its part starts in the outgoing look: its role's outgoing colour
+ * mixed into its own by the part's share (the largest of its nodes'), as the twin mixes them. A volume whose share is
+ * 0, or whose role has no colour in either look, keeps its own (absent from the map).
+ */
+export function ltVolumeInks29(
+  sources: readonly LtVolumeInkSource29[],
+  share: (node: string) => number,
+  own: LtVolumeColours29,
+  from: LtVolumeColours29,
+): Map<string, { fill?: string; glow?: string }> {
+  const inks = new Map<string, { fill?: string; glow?: string }>();
+  const most = (ids: readonly string[]) => ids.reduce((top, id) => Math.max(top, share(id)), 0);
+  const mix = (role: Role29, s: number) => {
+    const [a, b] = [from[role], own[role]];
+    return s > 0 && a !== undefined && b !== undefined && a !== b ? ltMixColour29(a, b, s) : undefined;
+  };
+  for (const source of sources) {
+    const fill = mix(source.role, most(source.surface));
+    const glow = source.light ? mix(source.light, most(source.lights)) : undefined;
+    if (fill === undefined && glow === undefined) continue;
+    inks.set(source.id, {
+      ...(fill === undefined ? {} : { fill }),
+      ...(glow === undefined ? {} : { glow }),
+    });
+  }
+  return inks;
 }
 
 export type LtVolumeReason29 =
