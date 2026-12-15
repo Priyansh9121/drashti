@@ -245,6 +245,9 @@ function PlacedToolRail({
   const menuId = useId();
   const [place, setPlace] = useState({ top: 0, left: 0 });
   const hasMore = overflow.length > 0;
+  // More gone (the window grew wide enough for every tool) shuts its menu, so the menu never opens by itself when More
+  // comes back (compact, then wide, then compact again; SC-SCOPE row 4).
+  if (open && !hasMore) setOpen(false);
   const expanded = open && hasMore;
   const focusedOverflow = overflow.includes(roving) ? roving : (overflow[0] ?? roving);
   const foldedFocus = overflow.includes(roving) || (visible.length === 0 && hasMore);
