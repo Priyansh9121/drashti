@@ -1,4 +1,5 @@
 import type { Size } from '../../../shared/scaling';
+import { maxEffectsAllowed } from './capability';
 
 export interface OutputEffectFrame {
   progress: number;
@@ -28,7 +29,11 @@ export interface OutputEffectSession<F extends OutputEffectFrame = OutputEffectF
 type StopReason = 'closed' | 'superseded' | 'failed';
 const previews = new WeakMap<Document, { stop: (reason: StopReason) => void }>();
 
-/** No backend is constructed until a permitted, visible effect is actually playing. */
+/**
+ * No backend is constructed until a permitted, visible effect is actually playing. Every one of them is a Max effect,
+ * so none is made on a computer that is not capable (render/capability.ts, sc-plow): its caller shows the Pro version
+ * or the Fade, as it does without a graphics chip.
+ */
 export function createOutputEffectSession<F extends OutputEffectFrame = OutputEffectFrame>(
   options: OutputEffectOptions,
   factory: (canvas: HTMLCanvasElement) => OutputEffectBackend<F>,
@@ -38,7 +43,8 @@ export function createOutputEffectSession<F extends OutputEffectFrame = OutputEf
     !options.active ||
     !options.visible ||
     !options.gpu ||
-    (options.scope === 'preview' && options.reducedPreview)
+    (options.scope === 'preview' && options.reducedPreview) ||
+    !maxEffectsAllowed()
   )
     return null;
   const doc = options.canvas.ownerDocument;

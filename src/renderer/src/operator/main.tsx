@@ -22,6 +22,7 @@ import { OPERATOR_TRACKS, startMotionProbeIfAsked } from '../render/motion-probe
 import { connectSlowVideoNotice } from './slow-video-notice';
 import { watchMediaReady } from '../render/media-attempts';
 import { installOperatorMotion } from '../motion/operator-bindings';
+import { followCapability } from '../render/capability';
 
 // Verified file repairs also reach the page's still cache while its thumbnails are unmounted.
 watchMediaReady();
@@ -60,6 +61,8 @@ installUndoLineTestIfAsked();
 installPutBackTestIfAsked();
 // Tests only (a test switch's, never an installed Drashti's): slide rows drawn as today's or alpha.25's, to time both.
 installRowPathTestIfAsked();
+// How much this computer can draw, read once it is idle: its previews' Max effects follow it (render/capability.ts).
+followCapability();
 createRoot(root, {
   onUncaughtError: reportRenderError('operator window', 'uncaught', sendError),
   onCaughtError: caught,
