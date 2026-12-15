@@ -1212,13 +1212,27 @@ interface Ghost {
   surfaceBox: number[] | null;
   /** Its own animations running in the first frame after it was made. */
   runningAtFirstFrame: number | null;
+  /** The leaving surface as drawn at the pointer's press, with the window's own colours then. */
+  surfaceDrawn: SurfaceDrawn | null;
+  /** What the ghost painted in its first frame: its own box, and its face (the paint inside it). */
+  painted: { ghost: Drawn & { text: string }; face: Drawn } | null;
   /** Where interface motion was switched Off in that frame: when, and the page one frame later. */
   offAt?: number;
   afterOff?: { connected: boolean; activeTransient: number; paintNodes: number };
 }
+/** A box's colours as the page computed them: its fill, each edge's colour (top, right, bottom, left) and width. */
+interface Drawn {
+  fill: string;
+  edge: string[];
+  edgeWidth: string[];
+  radius: string;
+}
+/** The surface as drawn, with the colour set the window wore and the window's own fill and text colour. */
+type SurfaceDrawn = Drawn & { appearance: string | null; windowFill: string; windowText: string };
 interface GhostWatch {
   ghosts: Ghost[];
   pressBox: number[] | null;
+  pressDrawn: SurfaceDrawn | null;
   stop: () => void;
 }
 type GhostWindow = typeof globalThis & { opmoGhosts?: GhostWatch };
@@ -1240,13 +1254,40 @@ async function watchGhosts(page: Page, surface: string, offAtFirstFrame = false)
           ? (fn as () => { activeTransient: number; paintNodes: number })()
           : null;
       };
-      const state: GhostWatch = { ghosts: [], pressBox: null, stop: () => undefined };
+      const state: GhostWatch = { ghosts: [], pressBox: null, pressDrawn: null, stop: () => undefined };
+      const drawn = (node: Element): Drawn => {
+        const seen = getComputedStyle(node);
+        return {
+          fill: seen.backgroundColor,
+          edge: [seen.borderTopColor, seen.borderRightColor, seen.borderBottomColor, seen.borderLeftColor],
+          edgeWidth: [
+            seen.borderTopWidth,
+            seen.borderRightWidth,
+            seen.borderBottomWidth,
+            seen.borderLeftWidth,
+          ],
+          radius: seen.borderRadius,
+        };
+      };
       const press = () => {
-        // The surface on screen (a closed menu elsewhere in the page has no box).
-        const box = [...document.querySelectorAll(selector)]
-          .map((node) => node.getBoundingClientRect())
-          .find((rect) => rect.width > 0 && rect.height > 0);
+        // The surface on screen (a closed menu elsewhere in the page has no box), as drawn before it closes.
+        const surface = [...document.querySelectorAll(selector)].find((node) => {
+          const rect = node.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0;
+        });
+        const box = surface?.getBoundingClientRect();
         state.pressBox = box ? [box.left, box.top, box.width, box.height].map(Math.round) : null;
+        const page = getComputedStyle(document.body);
+        state.pressDrawn = surface
+          ? {
+              ...drawn(surface),
+              appearance: document.documentElement.dataset['appearance'] ?? null,
+              windowFill: /^rgba\(.*,\s*0\)$|^transparent$/u.test(page.backgroundColor)
+                ? getComputedStyle(document.documentElement).backgroundColor
+                : page.backgroundColor,
+              windowText: page.color,
+            }
+          : null;
       };
       const made = new MutationObserver((records) => {
         for (const record of records)
@@ -1267,12 +1308,20 @@ async function watchGhosts(page: Page, surface: string, offAtFirstFrame = false)
               ),
               surfaceBox: state.pressBox,
               runningAtFirstFrame: null,
+              surfaceDrawn: state.pressDrawn,
+              painted: null,
             };
             state.ghosts.push(ghost);
             requestAnimationFrame(() => {
               ghost.runningAtFirstFrame = node
                 .getAnimations({ subtree: true })
                 .filter((a) => a.playState === 'running').length;
+              const face = node.querySelector('[data-operator-motion-paint]');
+              if (node.isConnected && face)
+                ghost.painted = {
+                  ghost: { ...drawn(node), text: getComputedStyle(node).color },
+                  face: drawn(face),
+                };
               if (!off || !node.isConnected || ghost.runningAtFirstFrame === 0) return;
               document.documentElement.dataset['interfaceMotion'] = 'off';
               ghost.offAt = performance.timeOrigin + performance.now();
@@ -1325,6 +1374,73 @@ function wordlessGhostAtItsSurface(ghost: Ghost | undefined): void {
   expect(ghost.surfaceBox, 'the leaving surface was read at the press').not.toBeNull();
   expect(ghost.box, 'the ghost stands at the surface’s box').toEqual(ghost.surfaceBox);
   expect(ghost.runningAtFirstFrame, 'the ghost runs in its first frame').toBeGreaterThan(0);
+}
+/** A colour that paints nothing: transparent, or with no alpha. */
+const clear = (colour: string) =>
+  colour === 'transparent' || /^rgba\(.*,\s*0\)$/u.test(colour) || /\/\s*0\)$/u.test(colour);
+/**
+ * The ghost paints the leaving surface's own fill and edge, as the surface was drawn just before it left: the ghost's
+ * own box in the surface's fill and corners, its face in the same fill with the surface's edge colour all round.
+ * Never a bare ghost's colours (an unset fill is clear, an unset edge is the text colour it inherits from the window)
+ * and never a clear box where the surface was coloured. The colours are compared as the page computed them, exactly.
+ */
+function paintsItsSurface(ghost: Ghost | undefined): void {
+  const surface = ghost?.surfaceDrawn;
+  const painted = ghost?.painted;
+  expect(surface, 'the surface was read as drawn at the press').toBeTruthy();
+  expect(painted, 'the ghost was read as painted in its first frame').toBeTruthy();
+  if (!surface || !painted) return;
+  expect(clear(surface.fill), 'the surface is coloured').toBe(false);
+  expect(new Set(surface.edge).size, 'the surface has one edge colour').toBe(1);
+  expect(
+    surface.edgeWidth.every((w) => Number.parseFloat(w) > 0),
+    'the surface has an edge',
+  ).toBe(true);
+  // The check can tell the surface's edge from the colour a bare ghost inherits (a menu's fill may be the window's
+  // own, as in Black: the ghost paints it as the surface did; the window's fill is kept in the evidence).
+  expect(surface.edge[0], 'the surface’s edge is its own, not the text colour').not.toBe(surface.windowText);
+  expect(painted.ghost.fill, 'the ghost’s fill is the surface’s').toBe(surface.fill);
+  expect(painted.ghost.radius, 'the ghost’s corners are the surface’s').toBe(surface.radius);
+  expect(painted.face.fill, 'the ghost’s face fill is the surface’s').toBe(surface.fill);
+  expect(painted.face.edge, 'the ghost’s face edge is the surface’s').toEqual(surface.edge);
+  expect(clear(painted.ghost.fill) || clear(painted.face.fill), 'no clear box over a coloured one').toBe(
+    false,
+  );
+}
+/**
+ * Wears a built-in colour set of this base (Black or White where the Layout lists them) and checks that the window
+ * is dark or light in it: its fill's relative lightness, as a canvas paints it, under 0.4 or over 0.6.
+ */
+async function wearColourSet(win: Page, base: 'dark' | 'light'): Promise<{ id: string; lightness: number }> {
+  const view = await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.view());
+  const named = base === 'dark' ? 'black' : 'white';
+  const pick =
+    view.list.find((a) => a.id === named) ??
+    view.list.find((a) => a.base === base && !a.id.startsWith('own-'));
+  if (!pick) throw new Error(`no ${base} colour set is listed`);
+  expect(pick.base).toBe(base);
+  expect(
+    await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.choose(id), pick.id),
+  ).toEqual({ ok: true });
+  await expect(win.locator('html')).toHaveAttribute('data-appearance', pick.id);
+  const lightness = await win.evaluate(() => {
+    const body = getComputedStyle(document.body).backgroundColor;
+    const fill = /^rgba\(.*,\s*0\)$|^transparent$/u.test(body)
+      ? getComputedStyle(document.documentElement).backgroundColor
+      : body;
+    const canvas = document.createElement('canvas');
+    canvas.width = 1;
+    canvas.height = 1;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return Number.NaN;
+    ctx.fillStyle = fill;
+    ctx.fillRect(0, 0, 1, 1);
+    const [r = 0, g = 0, b = 0] = ctx.getImageData(0, 0, 1, 1).data;
+    return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  });
+  if (base === 'dark') expect(lightness, 'a dark colour set').toBeLessThan(0.4);
+  else expect(lightness, 'a light colour set').toBeGreaterThan(0.6);
+  return { id: pick.id, lightness };
 }
 /** A surface standing still: no CSS animation or transition of its own, and nothing running in it. */
 const stillness = (el: Locator) =>
@@ -1479,14 +1595,20 @@ test('M1-07: a menu’s pointer close leaves a ghost that goes within a frame of
       await expect(menu).toHaveCount(0);
     };
     const menuClose = { item: 'M1-07' as const, surface: '[role="menu"]', watch: [row] };
+    // The four runs in a dark colour set; Bold again in a light one, for the ghost's colours.
+    const dark = await wearColourSet(win, 'dark');
+    let darkGhost: Ghost | undefined;
     for (const run of MOTION_RUNS) {
       await applyRun(win, run);
       await open();
-      const r = await closeRun(win, run, run.label, { ...menuClose, act: pressOutside });
+      const r = await closeRun(win, run, `${run.label} (${dark.id})`, { ...menuClose, act: pressOutside });
       const mode = ownerMode(run);
       if (mode === 'lively') {
         expect(r.ghosts).toHaveLength(1);
         wordlessGhostAtItsSurface(r.ghosts[0]);
+        paintsItsSurface(r.ghosts[0]);
+        expect(r.ghosts[0]?.surfaceDrawn?.appearance).toBe(dark.id);
+        darkGhost = r.ghosts[0];
         expect(r.own.map((call) => call.properties.join('+'))).toEqual(['opacity']);
         expect(
           r.own.map((call) => call.status),
@@ -1500,9 +1622,23 @@ test('M1-07: a menu’s pointer close leaves a ghost that goes within a frame of
         expect(r.own).toEqual([]);
       } else startsNothing(r);
     }
+    const light = await wearColourSet(win, 'light');
+    await applyRun(win, BOLD);
+    await open();
+    const lit = await closeRun(win, BOLD, `Bold (${light.id})`, { ...menuClose, act: pressOutside });
+    expect(lit.ghosts).toHaveLength(1);
+    wordlessGhostAtItsSurface(lit.ghosts[0]);
+    paintsItsSurface(lit.ghosts[0]);
+    expect(lit.ghosts[0]?.surfaceDrawn?.appearance).toBe(light.id);
+    expect(
+      lit.own.map((call) => call.status),
+      'the ghost plays to its end',
+    ).toEqual(['finished']);
+    expect(lit.ghosts[0]?.painted?.ghost.fill, 'the light set paints its own fill').not.toBe(
+      darkGhost?.painted?.ghost.fill,
+    );
 
     // Off while the ghost runs: in the next frame nothing of it is left.
-    await applyRun(win, BOLD);
     await open();
     const cut = await closeRun(win, BOLD, 'Bold, Off as the ghost runs', {
       ...menuClose,
@@ -1567,12 +1703,11 @@ test('M1-09: a phone’s chat leaves by the pointer as a wordless ghost at its c
     const chat = win.getByTestId('chat-pop');
     const blackout = win.getByTestId('blackout-button');
     const tip = win.locator('[role="tooltip"].motionui-tooltip');
-    for (const run of MOTION_RUNS) {
-      await applyRun(win, run);
+    const chatClose = async (run: MotionRun, label: string) => {
       const mode = ownerMode(run);
       await blackout.focus();
       const box = await blackout.boundingBox();
-      const r = await closeRun(win, run, run.label, {
+      return closeRun(win, run, label, {
         item: 'M1-09',
         surface: '[data-testid="chat-pop"]',
         watch: [blackout],
@@ -1607,9 +1742,20 @@ test('M1-09: a phone’s chat leaves by the pointer as a wordless ghost at its c
           }
         },
       });
+    };
+    // The four runs in a dark colour set; Bold again in a light one, for the ghost's colours.
+    const dark = await wearColourSet(win, 'dark');
+    let darkGhost: Ghost | undefined;
+    for (const run of MOTION_RUNS) {
+      await applyRun(win, run);
+      const mode = ownerMode(run);
+      const r = await chatClose(run, `${run.label} (${dark.id})`);
       if (mode === 'lively') {
         expect(r.ghosts).toHaveLength(1);
         wordlessGhostAtItsSurface(r.ghosts[0]);
+        paintsItsSurface(r.ghosts[0]);
+        expect(r.ghosts[0]?.surfaceDrawn?.appearance).toBe(dark.id);
+        darkGhost = r.ghosts[0];
         expect(r.own.map((call) => call.properties.join('+'))).toEqual(['opacity']);
         expect(
           r.own.map((call) => call.status),
@@ -1622,6 +1768,20 @@ test('M1-09: a phone’s chat leaves by the pointer as a wordless ghost at its c
         expect(r.own).toEqual([]);
       } else startsNothing(r);
     }
+    const light = await wearColourSet(win, 'light');
+    await applyRun(win, BOLD);
+    const lit = await chatClose(BOLD, `Bold (${light.id})`);
+    expect(lit.ghosts).toHaveLength(1);
+    wordlessGhostAtItsSurface(lit.ghosts[0]);
+    paintsItsSurface(lit.ghosts[0]);
+    expect(lit.ghosts[0]?.surfaceDrawn?.appearance).toBe(light.id);
+    expect(
+      lit.own.map((call) => call.status),
+      'the ghost plays to its end',
+    ).toEqual(['finished']);
+    expect(lit.ghosts[0]?.painted?.ghost.fill, 'the light set paints its own fill').not.toBe(
+      darkGhost?.painted?.ghost.fill,
+    );
   } finally {
     await app.close();
   }
