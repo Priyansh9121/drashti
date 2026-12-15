@@ -62,10 +62,6 @@ export function dashPaint29(progress: number, opacity: number): DashPaint29 {
   const p = clamp(progress);
   return { strokeDasharray: '0.14 1', strokeDashoffset: num(-p * 0.86), opacity: clamp(opacity) };
 }
-export const dashProgressPaint29 = dashPaint29;
-export const highlightProgressPaint29 = dashPaint29;
-/** dashOpacity / highlightOpacity / maxOpacity: a plain clamped opacity (the ceiling for a loop's lit parts). */
-export const channelOpacity29 = clamp;
 
 /** relayProgress (construct): dot i of n switches on in sequence; opacity ramps 0..1 as the relay passes it. */
 export function relayChain29(index: number, count: number, progress: number): number {

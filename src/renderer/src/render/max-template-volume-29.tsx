@@ -107,6 +107,25 @@ export function templateVolumeAt29(
   };
 }
 
+/** The backend's largest drawing buffer side (max-ornament-backend.ts refuses a larger frame). */
+const MOST_PX = 8192;
+
+/**
+ * The drawing buffer for a template's volume canvas. The canvas covers the template's reference box, which the scene
+ * stretches to the output canvas (unevenly on a 4:3 output, a 1024 x 768 preset). The kernel's fixed orthographic
+ * camera fills a buffer of the bounds' own aspect exactly, so a buffer of the reference's aspect keeps every volume on
+ * its flat source node and the reading floors; the output's own size would letterbox the volumes off them. At least
+ * the output's resolution along both axes (16:9 is unchanged), at most the backend's limit.
+ */
+export function templateVolumeDrawSize29(canvas: Size, reference: Size): Size {
+  const scale = Math.min(
+    Math.max(canvas.width / reference.width, canvas.height / reference.height),
+    MOST_PX / reference.width,
+    MOST_PX / reference.height,
+  );
+  return { width: Math.round(reference.width * scale), height: Math.round(reference.height * scale) };
+}
+
 const SOURCE = 'data-lt29-max-source';
 
 /**
@@ -161,10 +180,11 @@ export function MaxTemplateVolumeLayer29({
     visible: environment.visible,
     failed: failed || (gpu !== null && spec === null),
   });
-  const now = useRef({ phase, frame, reduced: options.reduced === true, canvas });
+  const size = templateVolumeDrawSize29(canvas, design.scene);
+  const now = useRef({ phase, frame, reduced: options.reduced === true, size });
   // Kept for the next frame loop paint; a child's layout effect runs before its parent's paint call.
   useLayoutEffect(() => {
-    now.current = { phase, frame, reduced: options.reduced === true, canvas };
+    now.current = { phase, frame, reduced: options.reduced === true, size };
   });
   const show = useCallback(
     (mode: 'max' | 'pro') => {
@@ -222,7 +242,7 @@ export function MaxTemplateVolumeLayer29({
       const at = now.current;
       const mode = host.paint(
         maxVolumeFrame29(spec, gpu.sceneGraph, templateVolumeAt29(at.phase, next, at.reduced)),
-        at.canvas,
+        at.size,
       );
       element.dataset['lt29MaxDrawn'] = String(host.drawn);
       if (mode !== shown) show(mode);

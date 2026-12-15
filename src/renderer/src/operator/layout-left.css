@@ -41,8 +41,13 @@
    * rule names [data-window-look] (always set: shared/appearance/draw.ts) so it outranks Depth's own column parts
    * (its ::before { content: none } and its dividers' line), whatever order the sheets load in (ruling 16:0x).
    */
+  /* The window's ground is said once, where it is drawn (--ek-window-ground), and inherited from there: Ek's
+     --d-ground is said again in every zone from that zone's ink (styles/layouts.css), and alpha.29's arrangement grid
+     draws each divider in a zone of its own (ArrangementGrid.tsx), so the zone's ground was another colour from the
+     window's and drew a line (a28-ui-frame.spec.ts's Ek test). */
   :root[data-layout='ek'] [data-window-width] {
-    background-color: var(--d-ground, var(--color-ink));
+    --ek-window-ground: var(--d-ground, var(--color-ink));
+    background-color: var(--ek-window-ground);
   }
   :root[data-layout='ek'][data-window-look]
     :is([data-zone='left'], [data-zone='middle'], [data-zone='right']) {
@@ -77,7 +82,7 @@
   :root[data-layout='ek'][data-window-look]
     .splitter-column-target:not(:hover, :focus-visible, :active)
     > span {
-    background-color: var(--d-ground, var(--color-ink));
+    background-color: var(--ek-window-ground, var(--d-ground, var(--color-ink)));
   }
 
   /*

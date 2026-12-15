@@ -1,9 +1,7 @@
 /*
  * Reworked lower-third animation designs (alpha.29, LT-ANIMATION-REWORKS-29.json): the authored numeric tracks, held
- * as pure data, and the one evaluator that reads them. Pure: no DOM, no clock, no randomness. Keyframes are in ms of
- * the phase, interpolated linearly (the authored JSON names no easing) and held before the first and after the last.
- * Properties here (drawProgress, relayProgress, arcProgress, ...) are the authored names; mapping them onto a painter
- * is the job of the template pipeline (see the report), never guessed here.
+ * as pure data. Pure: no DOM, no clock, no randomness. Keyframes are in ms of the phase. LtMotion29 samples them
+ * (lt-motion-29/rw2a-kit.ts, rw2b-common.ts) with the one shared sampler, ltSample29.
  */
 export interface ReworkKey29 {
   readonly atMs: number;
@@ -45,39 +43,4 @@ export interface ReworkDesign29 {
     readonly loopPeriodMs: 24000;
   };
   readonly reduced: { readonly construct: false; readonly loop: false; readonly handover: 'cut' };
-}
-export type ReworkPhaseName29 = 'in' | 'out' | 'takeover' | 'loop';
-
-/** One track's value at ms; undefined for an empty track. */
-export function reworkTrackValue29(keys: readonly ReworkKey29[], ms: number): number | undefined {
-  const first = keys[0],
-    last = keys[keys.length - 1];
-  if (!first || !last) return undefined;
-  if (!(ms > first.atMs)) return first.value;
-  if (ms >= last.atMs) return last.value;
-  for (let i = 1; i < keys.length; i++) {
-    const a = keys[i - 1],
-      b = keys[i];
-    if (a && b && ms <= b.atMs) {
-      const span = b.atMs - a.atMs;
-      return span <= 0 ? b.value : a.value + ((b.value - a.value) * (ms - a.atMs)) / span;
-    }
-  }
-  return last.value;
-}
-
-/** Every track of a phase at ms, keyed `target.property`. The loop wraps at its period; other phases clamp. */
-export function reworkPoseAt29(
-  design: ReworkDesign29,
-  phase: ReworkPhaseName29,
-  ms: number,
-): ReadonlyMap<string, number> {
-  const plan = design[phase];
-  const t = phase === 'loop' ? ((ms % plan.durationMs) + plan.durationMs) % plan.durationMs : ms;
-  const pose = new Map<string, number>();
-  for (const track of plan.tracks) {
-    const value = reworkTrackValue29(track.keys, t);
-    if (value !== undefined) pose.set(`${track.target}.${track.property}`, value);
-  }
-  return pose;
 }

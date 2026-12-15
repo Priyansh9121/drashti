@@ -150,8 +150,10 @@ const def: LcbDef = {
       ],
     };
   },
-  loopDashes(value) {
+  loopDashes(value, ctx) {
     // ribbonEdgeHighlight: a short highlight advances along the unrolled ribbon's edge and returns unseen.
+    // The scene draws edgeLight under the name line only, so a band without one has no highlight to paint.
+    if (!ctx.box.lines[0]) return [];
     const half = RIBBON_DASH_LENGTH / 2;
     const at = lerp(half, 1 - half, value);
     return [{ id: 'edgeLight', from: at - half, to: at + half }];

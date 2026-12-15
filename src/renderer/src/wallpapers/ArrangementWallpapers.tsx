@@ -17,7 +17,7 @@ export function ArrangementWallpapers({
   platform: string;
   run: (action: OperatorAction) => void;
 }) {
-  const root = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLElement>(null);
   const [open, setOpen] = useState(false);
   const [box, setBox] = useState<WallpaperPickerBox | null>(null);
   const [zone, setZone] = useState<'left' | 'right'>('left');
@@ -68,8 +68,11 @@ export function ArrangementWallpapers({
   }, [open]);
 
   return (
-    <div
+    // A region of its own, the Wallpaper (its row and its chooser): the grid's wallpaper slot lies under the column
+    // beside it, in no landmark of theirs, so its stops were in none (a11y-keyboard.spec.ts).
+    <section
       ref={root}
+      aria-label="Wallpaper"
       className="arrangement-wallpaper-control"
       onDragOver={(event) => {
         if (!takes(event)) return;
@@ -94,6 +97,6 @@ export function ArrangementWallpapers({
       {open && box && (
         <WallpaperPicker box={box} zone={zone} onClose={close} returnFocus={returnFocus} opener={opener} />
       )}
-    </div>
+    </section>
   );
 }

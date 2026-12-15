@@ -110,10 +110,13 @@ export function ArrangementLiveTools({
                 </>
               ),
               tool: (
-                <div className="arrangement-tool-stack">
+                // The open tool's place is the Live column's, as the tools under LIVE were before the grid (a region
+                // named Live; the one Live complementary stays ArrangementLive's): its drawer, "No tool open" with
+                // none, and every control in it are in a landmark (a11y-keyboard.spec.ts).
+                <section className="arrangement-tool-stack" aria-label="Live">
                   {body}
                   {notices}
-                </div>
+                </section>
               ),
               desk: (
                 <SoundDeskConnected
@@ -132,7 +135,9 @@ export function ArrangementLiveTools({
 
 /** Subscribe only at the label-density boundary; the grid still owns every physical column width. */
 function useCompactTools(placement: ToolRailPlacement): boolean {
-  const boundary = placement === 'topbar' ? 1440 : placement === 'grid' ? 1100 : 0;
+  // The top bar folds QR code, MIDI and OSC into More only below 1280 px: BUILD-SPEC §2 folds them at 1024, and
+  // colours/e RENDER-PLAN keeps all eleven chips at the 1280 target (the lead's More-tools ruling, 15 Dec 2026).
+  const boundary = placement === 'topbar' ? 1280 : placement === 'grid' ? 1100 : 0;
   const source = useMemo(
     () => ({
       read: () => boundary > 0 && (typeof window === 'undefined' ? 1024 : window.innerWidth) < boundary,

@@ -125,6 +125,34 @@ export function installOperatorMotion(doc: Document): () => void {
         });
         doc.body.append(host);
       }
+      // Every channel's frames, curve and time are read before the paint is made: read after it, each read made the
+      // page work out its styles again for the new node (alpha.29 sc-panim). They read only the host's own tokens and
+      // box, which the paint does not change.
+      const inputs = plan.channels.map((channel) => {
+        const frames = plan.frames
+          ? [...plan.frames(channel)]
+          : channel.keyframes.map((key) => {
+              const value =
+                typeof key.value === 'string'
+                  ? key.value.replace(/var\((--[\w-]+)\)/gu, (_, token: string) =>
+                      win.getComputedStyle(plan.host).getPropertyValue(token).trim(),
+                    )
+                  : key.value;
+              return value;
+            });
+        if (plan.previous) frames[0] = plan.previous[channel.property];
+        const rawEase = win.getComputedStyle(plan.host).getPropertyValue(channel.easingToken).trim();
+        const curve = /^cubic-bezier\(([^)]+)\)$/u.exec(rawEase);
+        const numbers = curve?.[1]?.split(',').map(Number);
+        const spring = channel.easingToken === 'spring-snappy';
+        const ease = spring
+          ? operatorSpringProgress
+          : numbers?.length === 4
+            ? ([...(numbers as [number, number, number, number])] as [number, number, number, number])
+            : ([0.23, 1, 0.32, 1] as [number, number, number, number]);
+        const duration = spring ? OPERATOR_SPRING_DURATION_MS : ms(channel.durationToken, plan.host);
+        return { channel, frames, ease, duration };
+      });
       const paint = plan.existingPaint
         ? ownToggleKnob(plan.existingPaint)
         : createOperatorPaint(host, plan.kind);
@@ -141,30 +169,8 @@ export function installOperatorMotion(doc: Document): () => void {
         if (plan.detached) host.remove();
       };
       try {
-        for (const channel of plan.channels) {
-          const frames = plan.frames
-            ? [...plan.frames(channel)]
-            : channel.keyframes.map((key) => {
-                const value =
-                  typeof key.value === 'string'
-                    ? key.value.replace(/var\((--[\w-]+)\)/gu, (_, token: string) =>
-                        win.getComputedStyle(plan.host).getPropertyValue(token).trim(),
-                      )
-                    : key.value;
-                return value;
-              });
-          if (plan.previous) frames[0] = plan.previous[channel.property];
+        for (const { channel, frames, ease, duration } of inputs) {
           paint.node.style.transformOrigin = plan.origin ?? channel.transformOrigin;
-          const rawEase = win.getComputedStyle(plan.host).getPropertyValue(channel.easingToken).trim();
-          const curve = /^cubic-bezier\(([^)]+)\)$/u.exec(rawEase);
-          const numbers = curve?.[1]?.split(',').map(Number);
-          const spring = channel.easingToken === 'spring-snappy';
-          const ease = spring
-            ? operatorSpringProgress
-            : numbers?.length === 4
-              ? ([...(numbers as [number, number, number, number])] as [number, number, number, number])
-              : ([0.23, 1, 0.32, 1] as [number, number, number, number]);
-          const duration = spring ? OPERATOR_SPRING_DURATION_MS : ms(channel.durationToken, plan.host);
           animationFactoryStarts++;
           if (request.item === 'D-01') knobAnimationStarts++;
           const controls = animate(
@@ -190,7 +196,10 @@ export function installOperatorMotion(doc: Document): () => void {
         finish: () => {
           for (const animation of animations) animation.complete();
         },
-        visible: () => paint.node.isConnected && operatorTargetVisible(host),
+        // The runtime asks this only straight after allowed(), whose safe() has just walked plan.host's visibility
+        // (every plan but a leaving ghost, which is its own host): walking it again on every frame doubled the cost
+        // (alpha.29 sc-panim). The ghost's own box is still walked here.
+        visible: () => paint.node.isConnected && (!plan.exitBox || operatorTargetVisible(host)),
         tick: (elapsed) => {
           if (!cancelled && activeMode === 'lively') plan.frame?.(paint.node, elapsed);
         },
@@ -574,9 +583,19 @@ export function installOperatorMotion(doc: Document): () => void {
   const observer = new win.MutationObserver((records) => {
     sync();
     const addedRows = new Set<HTMLElement>();
+    // A commit's records mostly share a few targets (a list's rows under one parent): each target's ancestors are
+    // looked up once per batch, not once per record (alpha.29 sc-panim: this callback ran 10-26 ms a commit at 4x CPU).
+    const owned = new Map<HTMLElement, boolean>();
+    const elapsedOf = new Map<HTMLElement, HTMLElement | null>();
     for (const record of records) {
       const target = record.target instanceof win.HTMLElement ? record.target : record.target.parentElement;
-      if (!target || target.closest('[data-operator-motion-paint]')) continue;
+      if (!target) continue;
+      let paintOwned = owned.get(target);
+      if (paintOwned === undefined) {
+        paintOwned = target.closest('[data-operator-motion-paint]') !== null;
+        owned.set(target, paintOwned);
+      }
+      if (paintOwned) continue;
       if (record.type === 'attributes') {
         if (record.attributeName === 'data-band-sweep' || record.attributeName === 'data-arrangement')
           sweep();
@@ -621,16 +640,22 @@ export function installOperatorMotion(doc: Document): () => void {
           if (row.matches('[data-testid="presentation-row"], [data-testid="playlist-node"]'))
             addedRows.add(row);
       }
-      const elapsed = target.closest<HTMLElement>('[data-testid$="-elapsed"]');
+      let elapsed = elapsedOf.get(target);
+      if (elapsed === undefined) {
+        elapsed = target.closest<HTMLElement>('[data-testid$="-elapsed"]');
+        elapsedOf.set(target, elapsed);
+      }
       if (elapsed) roll(elapsed);
     }
-    if (cause() === 'pointer') {
-      const rows = [...addedRows]
-        .filter((row) => operatorTargetSafe(row) && operatorTargetVisible(row))
-        .slice(0, 6);
-      rows
-        .slice(0, 3)
-        .forEach((row, i) => play('M1-03', row, 'play', 'face', { target: `row-face-${String(i)}` }));
+    // The cascade's first three rows that are safe and seen, in the order they came; no row past them (an opened
+    // Library brings every row at once) is measured, and nothing is measured with motion Off.
+    if (cause() === 'pointer' && mode() !== 'off') {
+      const rows: HTMLElement[] = [];
+      for (const row of addedRows) {
+        if (rows.length === 3) break;
+        if (operatorTargetSafe(row) && operatorTargetVisible(row)) rows.push(row);
+      }
+      rows.forEach((row, i) => play('M1-03', row, 'play', 'face', { target: `row-face-${String(i)}` }));
     }
     // Mutations made by our own paint are consumed here; no virtual-row/observer replay.
     observer.takeRecords();

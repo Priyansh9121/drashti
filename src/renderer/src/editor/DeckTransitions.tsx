@@ -15,6 +15,7 @@ import {
 } from '../../../shared/model';
 import { Field, NumberInput, Select } from '../ui/Field';
 import { phase2DurationOnSelection } from '../../../shared/phase2-transition-registry';
+import { PaceField } from './TransitionPace';
 
 /*
  * A deck's slide's transitions in the slide editor (Session 54, C2): more than PowerPoint, Drashti's own transition,
@@ -163,6 +164,13 @@ function OwnTransition({
             testId={`${testId}-seconds`}
             onChange={(durationMs) => {
               onChange({ ...value, transition: { kind: t.kind, durationMs } });
+            }}
+          />
+          <PaceField
+            transition={t}
+            testId={`${testId}-pace`}
+            onChange={(transition) => {
+              onChange({ ...value, transition });
             }}
           />
           {picture && (BOLD_ONLY_KINDS.includes(t.kind) || t.kind === 'lines' || t.kind === 'words') && (

@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { OFFLINE_SHORT_ROOM, OFFLINE_SHORT_TEXT } from '../../../shared/access';
 import type { NetworkStatus } from '../../../shared/network';
 import { GUJARATI_NAME } from '../../../shared/appearance/wordmark';
 import { endWindow, freshWindow } from '../help/fresh-window';
@@ -114,6 +115,14 @@ const PX = {
   wordmark: 43,
   /** The gap between the group's parts. */
   gap: 2,
+  /**
+   * The access list not answering (AccessOfflineNotice.tsx), last of the states since the status bar went (alpha.28.1,
+   * the owner's "also remove this line from bottom"): its warning sign (13 px), a 4 px gap, "No access list · 59 minutes",
+   * the widest of its time left (OFFLINE_SHORT_ROOM), at 14 px in Noto Sans 400 with its digits tabular (172.3 px from
+   * the bundled font's advance widths), and its 4 px sides: 197.3 px, rounded up with a pixel to spare. The states' gap
+   * before it is apart (16 px, or CROWDED_STATES_GAP's 10 with Phones on).
+   */
+  access: 199,
   /** The group's edge and the room inside it. */
   edge: 2 + 4,
 };
@@ -253,6 +262,28 @@ describe('the top bar’s words', () => {
     for (const { crowded, words } of MODES)
       for (let width = 1024; width <= 1920; width++)
         expect(need(width, crowded), `${words} at ${String(width)} px`).toBeLessThanOrEqual(width);
+  });
+
+  it('with the access list not answering, its line fits whole last of the states beside 48 px of what is live, from 1024 to 1920 px, Phones off and on, while the stream is off air (alpha.29 docs pass, scope row 8)', () => {
+    // The words the room above was measured for.
+    expect([OFFLINE_SHORT_TEXT, ...OFFLINE_SHORT_ROOM]).toEqual([
+      'No access list',
+      '15 days',
+      '23 hours',
+      '59 minutes',
+    ]);
+    for (const { crowded, words } of MODES)
+      for (let width = 1024; width <= 1920; width++) {
+        const access = PX.access + (crowded ? 10 : 16);
+        expect(
+          need(width, crowded) - PX.onAir + access,
+          `${words} at ${String(width)} px`,
+        ).toBeLessThanOrEqual(width);
+      }
+    // On air at its longest ("On air · reconnecting" and REC, as a stream is while the internet is gone) the line does
+    // not fit this bar below 1523 px (Phones off) and 1701 px (Phones on) beside 48 px of what is live, 206 px over at
+    // 1024 with Phones off; with what is live given up to 0 px, still not below 1475 and 1653 px (158 px over at 1024).
+    // That is left for the lead's ruling (SC-DOCS-REPORT.md, row 8), not promised here.
   });
 
   it('the Gujarati name (alpha.28, Signature 3) is shown at 1280 px and wider, Phones off and on, and the bar fits with it there; it may give way only below 1280 (the lead’s ruling of 12 Dec: before it, it gave way before any button gave up its words)', () => {

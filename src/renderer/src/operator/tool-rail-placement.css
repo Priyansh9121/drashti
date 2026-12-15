@@ -121,9 +121,11 @@
   justify-content: space-between;
   padding: 4px;
 }
+/* BASICS points 3 and 7: an icon-only tool is square, on the 28 px token (10 of them fill C's 292 px and J's 280 px
+   row at 1024); it was 26 × 30. The 26 px icon is unchanged. */
 .placed-tools[data-tool-placement='grid'][data-tool-compact='true'] .placed-tool-trigger {
-  width: 26px;
-  height: 30px;
-  min-height: 30px;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
   padding: 0;
 }

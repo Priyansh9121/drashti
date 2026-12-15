@@ -47,6 +47,7 @@ import {
 } from './lower-third-29-paint';
 import { createReviewedOrnamentHost, type ReviewedOrnamentHost } from './lower-third-29-ornament';
 import { clockHeld, engineNow, onClockJump } from './clock';
+import { onFontArrival } from './font-arrivals';
 import { fontFamilyFor } from './fonts';
 import { paintLowerThirdPose } from './lower-third-paint';
 import { liftGlideOffset, liftGlideTransform, useBandGlide, useLiftGlide } from './lift-glide';
@@ -63,6 +64,7 @@ import {
   LtMotionOverlay29,
   createLtTakeoverShare29,
   ltBandOrigin29,
+  ltFontArrivals29,
   ltMotionAt29,
   ltTakeoverContext29,
   ltTakeoverFromWords29,
@@ -136,14 +138,16 @@ function runFor(
 
 /**
  * The reviewed item's alpha.29 motion (shared/lt-motion-29) for this layer, where the tier policy draws motion: never
- * for an alpha28 drawing or a Standard tier (those keep exactly their native drawing).
+ * for an alpha28 drawing or a Standard tier (those keep exactly their native drawing), nor for an alpha.29 template's
+ * style (it draws its own authored scene, never the overlay, so it keeps the animation's own lengths too).
  */
 function layerMotion29(
   layer: LowerThirdLayer | null | undefined,
   tier: LowerThirdLiveOptions['tier'],
   drawing: LowerThirdLiveOptions['drawing'],
 ): LtMotion29 | null {
-  if (!layer || drawing === 'alpha28' || tier === 'standard') return null;
+  if (!layer || drawing === 'alpha28' || tier === 'standard' || isTemplateStyle29(layer.look.style))
+    return null;
   const id = animationById(layer.animation).reviewed?.id;
   return id ? (ltMotion29(id) ?? null) : null;
 }
@@ -789,10 +793,13 @@ function LowerThirdPicture({
       setBox29((previous) => (sameLtBox29(previous, next) ? previous : next));
     };
     measure();
-    if (typeof ResizeObserver !== 'function') return;
+    // Measured again when a face of its words' font arrives, which may move them without resizing the band (R03).
+    const unheard = onFontArrival(ltFontArrivals29(look29?.font ?? null), measure);
+    if (typeof ResizeObserver !== 'function') return unheard;
     const observer = new ResizeObserver(measure);
     observer.observe(band);
     return () => {
+      unheard();
       observer.disconnect();
     };
   }, [measures29, px29, words29, look29, logo29, canvas.width, gone29, share29, role29, motion29]);
@@ -1324,6 +1331,9 @@ function LowerThirdPicture({
                                 inset: '10% 0',
                                 pointerEvents: 'none',
                                 opacity: 0,
+                                // Behind the letters it types, as the role bar (BASICS point 12: words above every
+                                // ornament); this box is their own stacking context, so it stays above the panel.
+                                zIndex: -1,
                               }}
                             >
                               <span

@@ -3,6 +3,7 @@
  * Pure helpers only (no test runner import), so item tests and the seam's tests share one definition.
  */
 import type { LtBox29, LtMotion29, LtMotionContext29, LtMotionPhase29 } from './contract';
+import { ltGpuProblems29 } from './gpu';
 
 const rect = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
 
@@ -58,6 +59,13 @@ function nonFinite(value: unknown, path: string, out: string[]): void {
       if (typeof v !== 'function') nonFinite(v, `${path}.${k}`, out);
 }
 
+/** The finiteness rule ltMotionProblems29 holds every value to, for any value (edge-boxes.ts shares it). */
+export function ltValueProblems29(value: unknown, path: string): string[] {
+  const out: string[] = [];
+  nonFinite(value, path, out);
+  return out;
+}
+
 /** Every contract rule a test can check without a DOM. Empty = conforms. */
 export function ltMotionProblems29(
   motion: LtMotion29,
@@ -90,6 +98,14 @@ export function ltMotionProblems29(
     const name = motion.frame('in', at, ctx).native?.name;
     if (name?.op !== undefined && name.op < 0.95)
       out.push(`name not readable by ${String(at)} ms (op ${String(name.op)})`);
+  }
+  if (motion.gpuFor) {
+    // The band's volumes: pure, inside the GPU contract, and `gpu` (when given) is the sample band's snapshot.
+    const volumes = motion.gpuFor(ctx.box);
+    if (JSON.stringify(motion.gpuFor(ctx.box)) !== JSON.stringify(volumes)) out.push('gpuFor() is not pure');
+    out.push(...ltGpuProblems29(volumes).map((problem) => `gpu: ${problem}`));
+    if (motion.gpu && JSON.stringify(motion.gpu) !== JSON.stringify(motion.gpuFor(sampleLtBox29())))
+      out.push('gpu is not gpuFor(sampleLtBox29())');
   }
   if (motion.owns.includes('still')) {
     const reduced = { ...ctx, reduced: true };

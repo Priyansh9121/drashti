@@ -106,6 +106,7 @@ export function typeCaretOutGeometry(box: LtBox29, value: number) {
   const width = lerp(TYPE_CARET_EDGE_PX, TYPE_CARET_EDGE_COLLECTED_PX, cross) * box.px;
   const height = box.height * form;
   const x = lerp(0, box.width - width, cross);
+  const dissolve = 1 - stage(cross, TYPE_CARET_EDGE_DISSOLVE_FROM, 1);
   return {
     form,
     cross,
@@ -114,11 +115,12 @@ export function typeCaretOutGeometry(box: LtBox29, value: number) {
       y: (box.height - height) / 2,
       width,
       height,
-      opacity: form * (1 - stage(cross, TYPE_CARET_EDGE_DISSOLVE_FROM, 1)),
+      opacity: form * dissolve,
     },
     /** The ground left of the edge is gone (collected into it). */
     clip: `inset(0 0 0 ${pct(x / Math.max(1, box.width))})`,
-    panelOpacity: cross >= 1 ? 0 : 1,
+    /** The collected ground under the edge dissolves with it: no strip of ground outlives the edge. */
+    panelOpacity: dissolve,
   };
 }
 
