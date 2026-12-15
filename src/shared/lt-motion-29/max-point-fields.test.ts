@@ -62,13 +62,16 @@ const BANDS: readonly LtBox29[] = [
 
 /** TemplateGpu29.triangleBudget, the one every Max design draws under. */
 const TRIANGLE_BUDGET = 18000;
-/** The kernel's rail: 12 sides, two triangles a side per segment (max-ornament-three.ts VOLUME_RAIL_SIDES). */
+/** The kernel's rail sides (max-ornament-three.ts VOLUME_RAIL_SIDES). */
 const RAIL_SIDES = 12;
+/** A round bead: an icosphere of detail 1 (max-ornament-three.ts VOLUME_BEAD_DETAIL), 80 triangles. */
+const BEAD_TRIANGLES = 80;
 /**
- * A bead's triangles at most: a sphere of the rail's 12 sides by 6 rings (the kernel's bead is step 2's; a rounder
- * one than this would have to be budgeted again here).
+ * A rail that keys sweep or morph is a live mesh, rebuilt every frame in fixed buffers: sc-maxgpu's estimate of its
+ * cost (the kernel graph's own count is max-point-fields-graph.test.ts).
  */
-const BEAD_TRIANGLES = RAIL_SIDES * (RAIL_SIDES / 2) * 2;
+const liveRailTriangles = (rail: TemplateVolume29) =>
+  (rail.segmentsMax + 2 * rail.path.length + 16) * 2 * RAIL_SIDES;
 
 const volumeOf = (volumes: readonly TemplateVolume29[], id: string): TemplateVolume29 => {
   const volume = volumes.find((v) => v.id === id);
@@ -232,7 +235,7 @@ describe('gold-sparks and particles-gl: the whole Max design as volumes (D5)', (
               ((field.drawPoints ? 1 : 0) + (field.trail?.points.length ?? 0) + (field.emitter?.count ?? 0));
             expect(volume.segmentsMax, `${motion.id} ${volume.id}`).toBe(beads);
             triangles += volume.segmentsMax * BEAD_TRIANGLES;
-          } else triangles += volume.segmentsMax * RAIL_SIDES * 2;
+          } else triangles += liveRailTriangles(volume);
         }
         expect(triangles, motion.id).toBeLessThanOrEqual(TRIANGLE_BUDGET);
       }

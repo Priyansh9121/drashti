@@ -1,7 +1,7 @@
 /**
- * gold-sparks and particles-gl point fields built by the kernel (max-ornament-three.ts): its counted triangles are
- * the beads it allocates, an 80-triangle icosphere each, inside the scene's budget with the rail's live mesh
- * (sc-maxgpu's estimate: (segmentsMax + 2 x path points + 16) x 2 x 12 sides) on every band.
+ * gold-sparks and particles-gl built whole by the kernel (max-ornament-three.ts): the graph's counted triangles are
+ * its live rail's and exactly the beads it allocates, an 80-triangle icosphere each, inside the scene's budget on
+ * every band.
  */
 import { describe, expect, it } from 'vitest';
 import type { TemplateVolume29 } from '../../../shared/lower-third-template-types-29';
@@ -20,33 +20,36 @@ const BANDS: readonly LtBox29[] = [
 ];
 const TRIANGLE_BUDGET = 18000;
 const ICOSPHERE_TRIANGLES = 80;
-const railMesh = (rail: TemplateVolume29) => (rail.segmentsMax + 2 * rail.path.length + 16) * 2 * 12;
 
-describe('gold-sparks and particles-gl point fields: the kernel graph', () => {
-  it('allocates exactly their beads, an icosphere each, within the triangle budget with the rail', () => {
+const trianglesOf = (id: string, box: LtBox29, volumes: readonly TemplateVolume29[]) => {
+  const space = ltGpuSpace29(box);
+  const spec = maxVolumeSpec29(id, volumes, {
+    reference: { width: space.width, height: space.height },
+    accent: '#c9a227',
+    seed: 29,
+    triangleBudget: TRIANGLE_BUDGET,
+  });
+  if (!spec) throw new Error(`the kernel refused ${id} on ${String(box.width)}`);
+  const graph = buildMaxOrnamentGraph(spec);
+  if (!graph) throw new Error(`no graph for ${id} on ${String(box.width)}`);
+  const { triangles } = graph;
+  graph.dispose();
+  return triangles;
+};
+
+describe('gold-sparks and particles-gl: the kernel graph', () => {
+  it('builds the live rail and exactly the beads, an icosphere each, within the triangle budget', () => {
     for (const [id, gpuFor] of [
       ['gold-sparks', goldSparksGpuFor29],
       ['particles-gl', particlesGlGpuFor29],
     ] as const)
       for (const box of BANDS) {
         const volumes = gpuFor(box);
-        const fields = volumes.filter((v) => v.geometry === 'point-field');
-        const rail = volumes.find((v) => v.id === 'volume-p2');
-        if (!rail) throw new Error(`no rail in ${id}`);
-        const space = ltGpuSpace29(box);
-        const spec = maxVolumeSpec29(id, fields, {
-          reference: { width: space.width, height: space.height },
-          accent: '#c9a227',
-          seed: 29,
-          triangleBudget: TRIANGLE_BUDGET,
-        });
-        if (!spec) throw new Error(`the kernel refused ${id} on ${String(box.width)}`);
-        const graph = buildMaxOrnamentGraph(spec);
-        if (!graph) throw new Error(`no graph for ${id} on ${String(box.width)}`);
-        const beads = fields.reduce((sum, v) => sum + v.segmentsMax, 0);
-        expect(graph.triangles).toBe(beads * ICOSPHERE_TRIANGLES);
-        expect(graph.triangles + railMesh(rail)).toBeLessThanOrEqual(TRIANGLE_BUDGET);
-        graph.dispose();
+        const rail = volumes.filter((v) => v.geometry !== 'point-field');
+        const beads = volumes.reduce((sum, v) => sum + (v.geometry === 'point-field' ? v.segmentsMax : 0), 0);
+        const whole = trianglesOf(id, box, volumes);
+        expect(whole - trianglesOf(id, box, rail)).toBe(beads * ICOSPHERE_TRIANGLES);
+        expect(whole).toBeLessThanOrEqual(TRIANGLE_BUDGET);
       }
   });
 });
