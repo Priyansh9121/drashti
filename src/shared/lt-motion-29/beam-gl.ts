@@ -35,6 +35,7 @@ import {
   ltUnits29,
   type LtPoint29,
 } from './maxc-shared';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 export const BEAM_GL_ID_29 = 'beam-gl';
 export const BEAM_GL_SHA256_29 = '09c6591c3551edb4128f6744ed0f929f2c22db535e7ff6bc3b9ed5777b6279cb';
@@ -453,7 +454,7 @@ export function beamGlGpu29(box: LtBox29): TemplateVolume29[] {
   ];
 }
 
-export const beamGl29: LtMotion29 = {
+export const beamGl29: LtMotion29 = ltOutFromLoop29({
   id: BEAM_GL_ID_29,
   kind: 'rework',
   sha256: BEAM_GL_SHA256_29,
@@ -465,6 +466,6 @@ export const beamGl29: LtMotion29 = {
   gpu: beamGlGpu29(LT_MAXC_NOMINAL_BOX_29),
   scene,
   frame,
-};
+});
 
 registerLtMotion29(beamGl29);

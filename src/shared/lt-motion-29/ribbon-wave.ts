@@ -49,6 +49,7 @@ import {
   tri29,
   volumeKeys29,
 } from './maxb-ribbon-kit';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 /** The authored item, verbatim (normalised band space; times in ms). */
 export const RIBBON_WAVE_29 = {
@@ -589,7 +590,7 @@ export const RIBBON_WAVE_GPU_29: readonly TemplateVolume29[] = [
   },
 ];
 
-export const ribbonWave29: LtMotion29 = {
+export const ribbonWave29: LtMotion29 = ltOutFromLoop29({
   id: A.id,
   kind: 'rework',
   sha256: A.sha256,
@@ -601,6 +602,6 @@ export const ribbonWave29: LtMotion29 = {
   gpu: RIBBON_WAVE_GPU_29,
   scene,
   frame,
-};
+});
 
 registerLtMotion29(ribbonWave29);

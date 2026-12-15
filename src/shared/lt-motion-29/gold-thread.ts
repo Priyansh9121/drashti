@@ -188,8 +188,30 @@ const LANDED = {
   role: 1,
 } as const satisfies GoldThreadState29;
 
-/** The track values for a phase at ms, honouring Calm and Reduced (pure). */
+/**
+ * The track values for a phase at ms, honouring Calm and Reduced (pure). An out taken mid-loop (the contract's
+ * loopMsAtOut) starts from the live loop: the light stays where the loop had it (the out never moves it; its rails, or
+ * Calm's fade, take it away) and its opacity fades from the loop's to the out's own. Its path cannot carry as numbers
+ * (it gains a segment where it turns a corner), so the item carries the highlight itself, not ltOutFromLoop29.
+ */
 export function goldThreadState29(
+  phase: LtMotionPhase29,
+  ms: number,
+  ctx: Pick<LtMotionContext29, 'movement' | 'reduced' | 'loopMsAtOut'>,
+): GoldThreadState29 {
+  const own = ownState(phase, ms, ctx);
+  if (phase !== 'out' || ctx.reduced || ctx.loopMsAtOut === undefined) return own;
+  const loop = ownState('still', ctx.loopMsAtOut, ctx);
+  const length = ctx.movement === 'calm' ? GOLD_THREAD_CALM_29.outMs : GOLD_THREAD_TRACKS_29.out.ms;
+  const w = 1 - clamp01(ms / length);
+  return {
+    ...own,
+    highlight: loop.highlight,
+    lightOpacity: own.lightOpacity + (loop.lightOpacity - own.lightOpacity) * w,
+  };
+}
+
+function ownState(
   phase: LtMotionPhase29,
   ms: number,
   ctx: Pick<LtMotionContext29, 'movement' | 'reduced'>,

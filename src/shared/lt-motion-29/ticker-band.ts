@@ -36,6 +36,7 @@ import {
   stage,
   takeoverWords,
 } from './lnb-kit';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 export const TICKER_BAND_ID = 'ticker-band';
 export const TICKER_BAND_SHA256 = 'ca8c44122aa6407393008fc45eb79fa60880920dbdce67677fbbdd93024995fa';
@@ -206,7 +207,7 @@ function still(ms: number, ctx: LtMotionContext29): LtMotionFrame29 {
   };
 }
 
-export const TICKER_BAND_MOTION: LtMotion29 = {
+export const TICKER_BAND_MOTION: LtMotion29 = ltOutFromLoop29({
   id: TICKER_BAND_ID,
   kind: 'lifecycle',
   sha256: TICKER_BAND_SHA256,
@@ -222,5 +223,5 @@ export const TICKER_BAND_MOTION: LtMotion29 = {
     if (phase === 'still') return still(ms, ctx);
     return {};
   },
-};
+});
 registerLtMotion29(TICKER_BAND_MOTION);

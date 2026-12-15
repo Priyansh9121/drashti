@@ -9,6 +9,7 @@
  * - loop, inkContourHighlight: one short low-opacity highlight slides along the open ink path by arc length.
  */
 import { reviewedLowerThird } from '../lower-third-29';
+import { ltDashNum29 } from '../lt-dash-29';
 import {
   ltSample29,
   registerLtMotion29,
@@ -35,6 +36,7 @@ import {
   LNA_TAKEOVER_MS,
   num,
 } from './lifecycle-kit-lna';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 export const UNDERLINE_INK_ID = 'underline-ink';
 export const UNDERLINE_INK_SHA256 = '3c4c91220349019c92f72ace975837a67f1df21f026d78f7ac67b9099832130d';
@@ -118,8 +120,8 @@ export function openSegmentFade(v: number): { dashArray: string; dashOffset: num
   const dash = period - gap;
   // Each dash is centred in its period, so the gaps open around the period boundaries.
   return {
-    dashArray: `${num(dash)} ${num(gap)}`,
-    dashOffset: Number(num(dash + gap / 2)),
+    dashArray: `${ltDashNum29(dash)} ${ltDashNum29(gap)}`,
+    dashOffset: Number(ltDashNum29(dash + gap / 2)),
     opacity: 1 - clamp01((v - INK_BROKEN_AT) / (1 - INK_BROKEN_AT)),
   };
 }
@@ -129,7 +131,7 @@ export function inkContourHighlight(v: number): { at: number; dashOffset: number
   const taper = Math.min(1, v * INK_HIGHLIGHT_TAPER, (1 - v) * INK_HIGHLIGHT_TAPER);
   return {
     at,
-    dashOffset: Number(num(INK_HIGHLIGHT_LENGTH / 2 - at)),
+    dashOffset: Number(ltDashNum29(INK_HIGHLIGHT_LENGTH / 2 - at)),
     opacity: LNA_LOOP_OPACITY_MAX * clamp01(taper),
   };
 }
@@ -216,7 +218,7 @@ function scene(ctx: LtMotionContext29): readonly LtNode29[] {
   ];
 }
 
-export const underlineInkMotion: LtMotion29 = {
+export const underlineInkMotion: LtMotion29 = ltOutFromLoop29({
   id: UNDERLINE_INK_ID,
   kind: 'lifecycle',
   sha256: UNDERLINE_INK_SHA256,
@@ -227,5 +229,5 @@ export const underlineInkMotion: LtMotion29 = {
   loopMs: LNA_LOOP_MS,
   scene,
   frame,
-};
+});
 registerLtMotion29(underlineInkMotion);

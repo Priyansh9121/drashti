@@ -59,7 +59,12 @@ import { resolveLowerThirdTier } from '../../../shared/lower-third-tier-29';
 import { mergeReviewedNative29 } from '../../../shared/lower-third-29-frame';
 // Registers every alpha.29 lower-third motion (the view's one import of the registry).
 import { ltMotion29 } from '../../../shared/lt-motion-29';
-import type { LtBox29, LtMotion29, LtMotionContext29 } from '../../../shared/lt-motion-29/contract';
+import {
+  ltOutContext29,
+  type LtBox29,
+  type LtMotion29,
+  type LtMotionContext29,
+} from '../../../shared/lt-motion-29/contract';
 import {
   LtMotionOverlay29,
   createLtTakeoverShare29,
@@ -408,7 +413,8 @@ function paintBandParts(
     reduced || (drawing !== 'alpha28' && (tier === 'standard' || movement === 'calm')) ? 0 : now - shownAt,
   );
   const options = { movement, tier, reduced, drawing };
-  const into = phase === 'still' ? now - shownAt - liveLength29(layer, animation, 'in', units, options) : t;
+  const landedAt = shownAt + liveLength29(layer, animation, 'in', units, options);
+  const into = phase === 'still' ? now - landedAt : t;
   // An alpha.29 motion (shared/lt-motion-29): the item's own frame for the phases it draws, this same frame loop.
   const own = live29.current;
   const takingAt = replacement?.role === 'to' && replacement.share29 ? replacement.at : undefined;
@@ -433,7 +439,10 @@ function paintBandParts(
           owned.ms,
           owned.phase === 'takeover' && replacement?.share29
             ? (ltTakeoverContext29(replacement.share29) ?? own.ctx)
-            : own.ctx,
+            : owned.phase === 'out'
+              ? // The still ms its out began at (t is the out's own ms): the out starts from that loop pose.
+                ltOutContext29(own.ctx, now - t - landedAt)
+              : own.ctx,
         )
       : null;
   const base = ownFrame ? mergeReviewedNative29(live.frame, ownFrame.native) : live.frame;

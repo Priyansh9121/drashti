@@ -36,6 +36,7 @@ import {
   lccTakeoverValue,
   lccTime,
 } from './lcc-shared';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 const ID = 'tab-flip';
 const OUT = lccKeys(TAB_FLIP_LIFECYCLE.out.keys);
@@ -183,7 +184,7 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
   };
 }
 
-export const tabFlipMotion: LtMotion29 = {
+export const tabFlipMotion: LtMotion29 = ltOutFromLoop29({
   id: ID,
   kind: 'lifecycle',
   sha256: '22bd91703293cc855271d971593097bbfddbfa9872003fda7c39620dd1b53036',
@@ -194,5 +195,5 @@ export const tabFlipMotion: LtMotion29 = {
   loopMs: LCC_BOLD_LOOP_MS,
   scene,
   frame,
-};
+});
 registerLtMotion29(tabFlipMotion);
