@@ -31,8 +31,11 @@ import { makeTestVideo } from './test-media';
  * thread split by kind (script, style and layout, paint, GC), its frame callbacks, its main-thread frames and the
  * frames its compositor drew. Then, for two seconds, who asks for frames (each requestAnimationFrame's caller).
  * Figures only: it asserts nothing about them. Placeholder words, generated pictures and a generated video only.
- * DRASHTI_POUT_OUT: the folder for the figures; DRASHTI_POUT_LABEL: the build; DRASHTI_POUT_LT: b's and f's lower-third
- * motion (plate-breath when left out; particles-gl moves the most overlay nodes).
+ * DRASHTI_POUT_OUT: the folder for the figures; DRASHTI_POUT_LABEL: the build; DRASHTI_POUT_LT: b's, f's and g's
+ * lower-third motion (plate-breath when left out; particles-gl moves the most overlay nodes). Later states (sc-pout's
+ * second round): (g) b's lower third under the Wallpaper, (h) a message with a stopped timer in it, (i) that timer
+ * running. DRASHTI_POUT_CHIP=1: Chromium and Drashti draw with this computer's graphics chip instead (a Max lower
+ * third's GPU volumes draw then; which version drew is written with the figures).
  */
 
 const WINDOW_MS = 6000;
@@ -52,6 +55,8 @@ const FADE_MS = 4000;
 const THROTTLE = 4;
 /** DRASHTI_POUT_LT: the lower third's motion in states b and f. */
 const LT_MOTION = process.env['DRASHTI_POUT_LT'] ?? 'plate-breath';
+/** DRASHTI_POUT_CHIP=1: drawn with the graphics chip (no stand-in for a computer without one). */
+const CHIP = process.env['DRASHTI_POUT_CHIP'] === '1';
 
 const dispatch = (win: Page, command: unknown) =>
   win.evaluate((c) => (globalThis as PageGlobals).drashti.engine.dispatch(c as never), command);
@@ -371,12 +376,16 @@ test('sc-pout: the audience output, per state, at 4x CPU throttling without a gr
   const media = mkdtempSync(join(tmpdir(), 'drashti-pout-media-'));
   // Chromium itself composites and rasters in software (--disable-gpu-compositing), and Drashti takes its own paths
   // for a computer without a chip (the test switch only says how Chromium draws; it changes nothing in Chromium).
-  const { app } = await launchApp(
-    { DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_GPU_COMPOSITING: 'disabled_software' },
-    undefined,
-    {},
-    ['--disable-gpu-compositing'],
-  );
+  const { app } = CHIP
+    ? await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' })
+    : await launchApp(
+        { DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_GPU_COMPOSITING: 'disabled_software' },
+        undefined,
+        {},
+        ['--disable-gpu-compositing'],
+      );
+  /** What was seen beside the figures (which version of a Max lower third drew). */
+  const notes: Record<string, string | null> = {};
   const figures: StateFigures[] = [];
   let cdp: CDPSession | null = null;
   try {
@@ -517,7 +526,7 @@ test('sc-pout: the audience output, per state, at 4x CPU throttling without a gr
     await letTimePass(win, SETTLE_MS, 'the slide settles (its entrance and the late frame reports) first');
     await measure('a-idle-slide');
 
-    if (wanted('b') || wanted('f')) {
+    if (wanted('b') || wanted('f') || wanted('g')) {
       // (b) A lower third on air with its loop running (plate-breath: a 12 s on-air loop), over the still slide.
       const lowerThird = {
         ...lowerThirdInputSchema.parse({
@@ -531,6 +540,12 @@ test('sc-pout: the audience output, per state, at 4x CPU throttling without a gr
       expect((await dispatch(win, { type: 'showLowerThird', lowerThird })).ok).toBe(true);
       await expect(screen.getByTestId('lower-third-layer')).toHaveCount(1);
       await letTimePass(win, SETTLE_MS, 'the lower third comes in and lands before its loop is measured');
+      notes['volume'] = await screen
+        .locator('[data-lt29-max-volume]')
+        .first()
+        .getAttribute('data-lt29-max-volume', { timeout: 1000 })
+        .catch(() => null);
+      console.log(`POUT ${label} lower third ${LT_MOTION}: Max volume ${String(notes['volume'])}`);
       await measure('b-lower-third-loop');
       if (wanted('f')) {
         // (f) The same lower third, still on air, under Black-out: nobody sees it.
@@ -540,6 +555,15 @@ test('sc-pout: the audience output, per state, at 4x CPU throttling without a gr
         await measure('f-lower-third-under-blackout');
         expect((await dispatch(win, { type: 'setBlackout', on: false })).ok).toBe(true);
         await expect(screen.getByTestId('blackout')).toHaveCount(0);
+      }
+      if (wanted('g')) {
+        // (g) The same lower third, still on air, under the Wallpaper: nobody sees it either.
+        expect((await dispatch(win, { type: 'setWallpaper', on: true })).ok).toBe(true);
+        await expect(screen.getByTestId('wallpaper')).toHaveCount(1);
+        await letTimePass(win, SETTLE_MS, 'the Wallpaper is up before it is measured');
+        await measure('g-lower-third-under-wallpaper');
+        expect((await dispatch(win, { type: 'setWallpaper', on: false })).ok).toBe(true);
+        await expect(screen.getByTestId('wallpaper')).toHaveCount(0);
       }
       expect((await dispatch(win, { type: 'hideLowerThird' })).ok).toBe(true);
       await expect(screen.getByTestId('lower-third-layer')).toHaveCount(0, { timeout: 10_000 });
@@ -556,6 +580,42 @@ test('sc-pout: the audience output, per state, at 4x CPU throttling without a gr
       FADE_MS,
     );
     await letTimePass(win, SETTLE_MS, 'the transition ends');
+
+    if (wanted('h') || wanted('i')) {
+      // (h) A message with a countdown in it, stopped: what it shows never changes by itself. (i) The same, running.
+      const timerId = await win.evaluate(async () => {
+        const made = await (globalThis as PageGlobals).drashti.timers.create({
+          name: 'Placeholder pout timer',
+          kind: 'countdown',
+          durationMs: 300_000,
+          targetTime: null,
+          allowsOverrun: false,
+        });
+        if (!made.ok) throw new Error(made.message);
+        return made.id;
+      });
+      const message = {
+        id: 'pout-timer-message',
+        text: 'Placeholder starts in [timer]',
+        parts: [
+          { kind: 'text', text: 'Placeholder starts in ' },
+          { kind: 'timer', timerId },
+        ],
+      };
+      expect((await dispatch(win, { type: 'showMessage', message })).ok).toBe(true);
+      await expect(screen.locator(`[data-timer="${timerId}"]`).first()).toHaveText('5:00');
+      await letTimePass(win, SETTLE_MS, 'the message comes in before it is measured');
+      await measure('h-message-stopped-timer');
+      if (wanted('i')) {
+        expect((await dispatch(win, { type: 'startTimer', timerId })).ok).toBe(true);
+        await expect(screen.locator(`[data-timer="${timerId}"]`).first()).not.toHaveText('5:00', {
+          timeout: 5000,
+        });
+        await measure('i-message-running-timer');
+      }
+      expect((await dispatch(win, { type: 'hideMessage', messageId: message.id })).ok).toBe(true);
+      await letTimePass(win, SETTLE_MS, 'the message has gone');
+    }
 
     if (wanted('d')) {
       // (d) A 1080p H.264 background video playing, under the slide.
@@ -591,7 +651,7 @@ test('sc-pout: the audience output, per state, at 4x CPU throttling without a gr
     await measure('e-wallpaper');
     writeFileSync(
       join(out, `${label}.json`),
-      JSON.stringify({ label, throttle: THROTTLE, gpu, figures }, null, 1),
+      JSON.stringify({ label, throttle: THROTTLE, gpu, chip: CHIP, notes, figures }, null, 1),
     );
   } finally {
     await cdp?.detach().catch(() => undefined);
