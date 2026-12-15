@@ -35,8 +35,17 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
 const OWNERS_WINDOW = { width: 1410, height: 900 } as const;
 const FILLERS = 24;
-// alpha.28 UI: 242, so 218 px of content beside the column divider's empty 24 px (operator/Layout.tsx).
+// alpha.28 UI: 242, so 218 px of content beside the column divider's empty 24 px (operator/Layout.tsx). Simple Mode keeps
+// it in alpha.29 (ui29 design-zones/BUILD-SPEC.md §1b: Simple Mode stays as it is, alpha.28's own layout).
 const PLAYLISTS_LEAST = 242;
+// alpha.29, Pro Mode (the arrangements, 6883eeb92 and 96a5ae10b; BUILD-SPEC.md §2, A `console`, the arrangement Drashti
+// opens in: the list column 224 px at 1024 and 258 px at 1280): the list column's least is its 1024 px width, at every
+// window width (arrangement-columns.ts). alpha.28's was 242, as Simple Mode's above.
+const PRO_PLAYLISTS_LEAST = 224;
+// alpha.29, Pro Mode: as the playlists open in a window 1280 px wide or wider (the same notes: "Columns are given at
+// 1024 px and 1280 px; between those, interpolate linearly", and 6883eeb92's arrangement-grid.test.ts keeps the approved
+// endpoints outside that range). alpha.28's was 316.
+const PRO_PLAYLISTS_WIDE = 258;
 
 type Key = 'repeat' | 'repeatIn' | 'inside' | 'ordinary' | 'folder';
 type Ids = Record<Key | 'filler', string>;
@@ -137,14 +146,15 @@ async function layout(
   app: ElectronApplication,
   win: Page,
   size: { width: number; height: number },
-  least: boolean,
+  /** The playlists' least, to press Home to and find there; null keeps them as they are. */
+  least: number | null,
 ): Promise<void> {
   await sizeOperatorWindow(app, win, size);
   const splitter = playlistsSplitter(win);
-  if (least) {
+  if (least !== null) {
     await splitter.focus();
     await splitter.press('Home');
-    await expect(splitter).toHaveAttribute('aria-valuenow', String(PLAYLISTS_LEAST));
+    await expect(splitter).toHaveAttribute('aria-valuenow', String(least));
   }
   await pointerAway(win);
 }
@@ -322,9 +332,9 @@ test('Pro Mode, narrow playlists (1024 × 645 as it opens, and the playlists at 
     await operatorReady(win);
     const ids = await makeRows(win);
     for (const { size, least, where } of [
-      { size: CI_WINDOW, least: false, where: '1024 × 645, the playlists as they open' },
-      { size: CI_WINDOW, least: true, where: '1024 × 645, the playlists at their least' },
-      { size: OWNERS_WINDOW, least: true, where: '1410 × 900, the playlists at their least' },
+      { size: CI_WINDOW, least: null, where: '1024 × 645, the playlists as they open' },
+      { size: CI_WINDOW, least: PRO_PLAYLISTS_LEAST, where: '1024 × 645, the playlists at their least' },
+      { size: OWNERS_WINDOW, least: PRO_PLAYLISTS_LEAST, where: '1410 × 900, the playlists at their least' },
     ]) {
       await layout(app, win, size, least);
       const widths = await everyRow(win, ids, where, true);
@@ -346,7 +356,7 @@ test('Simple Mode, the playlists at their least in 1024 × 645, with a scrollbar
     const ids = await makeRows(win);
     await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
     await expect(win.getByTestId('simple-mode')).toBeVisible();
-    await layout(app, win, CI_WINDOW, true);
+    await layout(app, win, CI_WINDOW, PLAYLISTS_LEAST);
     const where = 'Simple Mode, 1024 × 645, the playlists at their least';
     const widths = await everyRow(win, ids, where, false);
     test
@@ -364,8 +374,8 @@ test('a wide column (1410 × 900, the playlists as they open): every kind of row
     const win = await operatorPage(app);
     await operatorReady(win);
     const ids = await makeRows(win);
-    await layout(app, win, OWNERS_WINDOW, false);
-    await expect(playlistsSplitter(win)).toHaveAttribute('aria-valuenow', '316');
+    await layout(app, win, OWNERS_WINDOW, null);
+    await expect(playlistsSplitter(win)).toHaveAttribute('aria-valuenow', String(PRO_PLAYLISTS_WIDE));
     await folderOpen(win, ids);
     for (const kind of ROWS) {
       const row = rowOf(win, ids[kind.key]);
