@@ -432,7 +432,8 @@ function paintBandParts(
   const generic = lowerThirdTakeoverLength({ ...options, tier: replacement?.tier ?? tier });
   const transfer = replacement
     ? lowerThirdTakeoverFrame(
-        takeoverMs > 0 && generic > 0
+        // The general faces over an item's own (other) takeover length; otherwise exactly as before.
+        takeoverMs > 0 && generic > 0 && takeoverMs !== generic
           ? ((now - replacement.at) * generic) / takeoverMs
           : now - replacement.at,
         { ...options, tier: replacement.tier },

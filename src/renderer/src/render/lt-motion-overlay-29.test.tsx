@@ -14,6 +14,7 @@ import {
 } from '../../../shared/lt-motion-29/contract';
 import { plateShutter29 } from '../../../shared/lt-motion-29/plate-shutter';
 import { LowerThirdView } from './LowerThirdView';
+import { WARM_LT_MOTION_29, warmScenes } from './WarmUp';
 import {
   LtMotionOverlay29,
   createLtTakeoverShare29,
@@ -205,6 +206,16 @@ describe('the alpha.29 motion overlay (LowerThirdView)', () => {
       unregisterLtMotion29('hairline-type');
     }
     expect(draw('hairline-type', 300)).not.toContain('data-lt-motion29');
+  });
+
+  it('the warm-up draws one motion part-way through its own in, in a Bold room', () => {
+    const scene = warmScenes().find((s) => s.key === `lower-third-motion29/${WARM_LT_MOTION_29}`);
+    if (!scene) throw new Error('no warm motion scene');
+    expect(scene.look.movement).toBe('bold');
+    const lowerThird = scene.state(true, 10_000).layers.lowerThird;
+    expect(lowerThird?.animation).toBe(WARM_LT_MOTION_29);
+    expect(lowerThird?.shownAt).toBe(10_000 - plateShutter29.inMs * 0.4);
+    expect(scene.state(false, 10_000).layers.lowerThird).toBeNull();
   });
 
   it('the outgoing words follow the incoming item fromWords, with the outgoing band as ctx.from', () => {
