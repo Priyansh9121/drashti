@@ -109,7 +109,7 @@ function flatVersion(container: SVGGElement, spec: MaxOrnamentSpec): FlatVersion
   root.setAttribute('overflow', 'hidden');
   const nodes: FlatVersion['nodes'] = new Map();
   const centre = (node: OrnamentNode): readonly [number, number] =>
-    node.kind === 'volume'
+    node.kind === 'volume' || node.kind === 'points'
       ? node.anchor
       : node.kind === 'ellipse'
         ? [node.cx, node.cy]
@@ -121,6 +121,12 @@ function flatVersion(container: SVGGElement, spec: MaxOrnamentSpec): FlatVersion
             ];
   for (const node of spec.nodes) {
     const face = doc.createElementNS(SVG, 'g');
+    if (node.kind === 'points') {
+      // A point field's beads are placed per frame on the GPU only: its flat twin is the item's own (an empty face).
+      root.appendChild(face);
+      nodes.set(node.id, { face, centre: centre(node) });
+      continue;
+    }
     const volume = node.kind === 'volume';
     const shape = doc.createElementNS(SVG, volume ? 'polyline' : node.kind);
     shape.setAttribute('fill', volume ? 'none' : node.fill);

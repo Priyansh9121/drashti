@@ -2,6 +2,7 @@ import type { Size } from '../../../shared/scaling';
 import {
   isPhase2Transition,
   PHASE2_TRANSITIONS,
+  PHASE2_WORDS_READABLE_MS,
   type TransitionShader,
 } from '../../../shared/phase2-transition-registry';
 import { cubicBezier, EASE, lerp } from './easing';
@@ -84,6 +85,23 @@ function clockClip(p: number): string {
   return `polygon(${points.join(', ')})`;
 }
 
+/**
+ * A plain (neither WebGL nor reworked) alpha.29 transition's word clock: its words settle by 60 % of its length, and
+ * never later than 600 ms (the owner's "words readable by 600 ms"), at every pace and any length, as the WebGL and
+ * reworked kinds' clocks are. Without a length it runs at the kind's reviewed (Steady) one, as the WebGL clock does.
+ * Only a length over 1000 ms stretches it: at Steady, Letters rise, Typewriter and Verse by verse (lead's ruling,
+ * 16 Dec; they settled at 660–720 ms), and any kind at Slow.
+ */
+export function phase2PlainWordClock(kind: string, progress: number, durationMs?: number): number {
+  const p = clamp(progress);
+  const reviewed = PHASE2_TRANSITIONS.find((item) => item.kind === kind)?.durationMs;
+  if (reviewed === undefined) return clamp(p / 0.6);
+  const length = durationMs !== undefined && Number.isFinite(durationMs) ? durationMs : reviewed;
+  if (0.6 * length <= PHASE2_WORDS_READABLE_MS) return clamp(p / 0.6);
+  // Rounded as the WebGL clock is: the stretched clock must reach 1 at 600 ms, not one ULP short.
+  return clamp(Number(((p * length) / PHASE2_WORDS_READABLE_MS).toFixed(12)));
+}
+
 /** Seekable output only: picture/background boxes retain their complementary dissolve. */
 export function transitionPhase2Frame(
   kind: string,
@@ -99,7 +117,7 @@ export function transitionPhase2Frame(
   const q =
     metadata && 'shader' in metadata
       ? clamp(Number(Math.max(p / 0.6, p * ((durationMs ?? metadata.durationMs) / 600)).toFixed(12)))
-      : clamp(p / 0.6);
+      : phase2PlainWordClock(kind, p, durationMs);
   let outgoing: Pose = { op: 1 - io(q) };
   let incoming: Pose = { op: io(q) };
   let light: (Pose & { background: string }) | undefined;
@@ -213,9 +231,11 @@ export function phase2UnitFrame(
   index: number,
   count: number,
   size: Size,
+  /** The transition's length: its units keep the same word clock as the frame's (`phase2PlainWordClock`). */
+  durationMs?: number,
 ): Phase2PartFrame {
   if (isTransitionRework(kind)) return part(side === 'out' && clamp(progress) >= 1 ? 0 : 1);
-  const q = clamp(clamp(progress) / 0.6);
+  const q = phase2PlainWordClock(kind, progress, durationMs);
   if (q >= 1) return part(side === 'in' ? 1 : 0);
   const n = Math.max(1, Math.floor(Number.isFinite(count) ? count : 1));
   const i = Math.max(0, Math.min(n - 1, Number.isFinite(index) ? index : 0));

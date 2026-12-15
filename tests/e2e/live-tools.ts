@@ -61,8 +61,32 @@ export async function selectLiveTool(page: Page, id: ExpectedLiveTool): Promise<
   const tool = [...EXPECTED_LIVE_TOOLS, ...SIMPLE_ONLY_LIVE_TOOLS].find((item) => item.id === id);
   if (!tool) throw new Error(`Unknown tool: ${id}`);
   const trigger = page.getByTestId(`tool-rail-${id}`);
-  await expect(trigger).toBeVisible();
-  if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
+  // alpha.29: below 1280 px the top bar folds QR code, MIDI and OSC into its More menu, each its own `tool-rail-<id>`
+  // as a menuitem there (ToolRail.tsx; ArrangementLiveTools.tsx useCompactTools, 0f80bde1a "fold only below the notes'
+  // width"; BUILD-SPEC.md §2: "At 1024 px, QR, MIDI and OSC fold into More", the lead's ruling of 16 Dec that the fold
+  // at 1024 is by design). Such a tool is reached as the operator reaches it, More first, and only where the design
+  // folds it: in the top bar, below 1280 px. Every other trigger is a visible chip or rail button, as before.
+  if ((await trigger.getAttribute('role')) === 'menuitem') {
+    await expect(page.getByTestId('tool-rail-scroll').locator('..')).toHaveAttribute(
+      'data-tool-placement',
+      'topbar',
+    );
+    expect(await page.evaluate(() => innerWidth), `${id} folded into More only below 1280 px`).toBeLessThan(
+      1280,
+    );
+    if ((await trigger.getAttribute('aria-expanded')) !== 'true') {
+      const more = page.getByTestId('tool-more');
+      await expect(more).toBeVisible();
+      // Opened unless the caller has already opened it (a second press would shut it).
+      if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click();
+      await expect(page.getByTestId('tool-more-menu')).toBeVisible();
+      await expect(trigger).toBeVisible();
+      await trigger.click();
+    }
+  } else {
+    await expect(trigger).toBeVisible();
+    if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
+  }
   await expect(trigger).toHaveAttribute('aria-expanded', 'true');
   const slot = page.getByTestId(`tool-slot-${id}`);
   await expect(slot).toBeVisible();

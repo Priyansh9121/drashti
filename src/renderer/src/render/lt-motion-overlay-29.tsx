@@ -1,4 +1,5 @@
 import { createElement, type CSSProperties, type ReactElement } from 'react';
+import { joinConjuncts } from '../../../shared/lower-third-animations';
 import type {
   LtBox29,
   LtInk29,
@@ -11,6 +12,8 @@ import type {
   LtNodePaint29,
   LtRect29,
 } from '../../../shared/lt-motion-29/contract';
+import type { ArrivalFilter } from './font-arrivals';
+import { facesChange, familiesIn, fontFamilyFor } from './fonts';
 
 /*
  * The view side of the alpha.29 lower-third motions (shared/lt-motion-29/contract.ts), used by LowerThirdView:
@@ -156,27 +159,53 @@ const STYLE: readonly (readonly [keyof LtNodePaint29, keyof LtPaintStyle29])[] =
   ['clipPath', 'clipPath'],
 ];
 
+/**
+ * What a node was last painted with, field by field (sc-pout): a frame compares with it instead of reading the page's
+ * attributes and styles back (a read of each field, every frame: particles-gl writes 229 a frame). Only a field never
+ * written yet is read back once. Kept per set of targets: every drawing of the view reads new ones, and so starts anew
+ * after anything React itself drew on the nodes.
+ */
+type LtWritten29 = Map<string, string | number>;
+const writtenBy = new WeakMap<LtMotionTargets29, Map<LtPaintable29, LtWritten29>>();
+
 /** Write one node's paint: only the fields the frame gives; the rest keep their last paint. */
-export function paintLtNode29(element: LtPaintable29, paint: LtNodePaint29): void {
+export function paintLtNode29(element: LtPaintable29, paint: LtNodePaint29, written?: LtWritten29): void {
   for (const key of GEOMETRY) {
     const value = paint[key];
     if (value === undefined) continue;
+    const was = written?.get(key);
+    if (was === value) continue;
     const text = String(value);
-    if (element.getAttribute(key) !== text) element.setAttribute(key, text);
+    if (was !== undefined || element.getAttribute(key) !== text) element.setAttribute(key, text);
+    written?.set(key, value);
   }
   for (const [key, property] of STYLE) {
     const value = paint[key];
     if (value === undefined) continue;
+    const was = written?.get(property);
+    if (was === value) continue;
     const text = String(value);
-    if (element.style[property] !== text) element.style[property] = text;
+    if (was !== undefined || element.style[property] !== text) element.style[property] = text;
+    written?.set(property, value);
   }
 }
 
 /** Write one frame() to the retained nodes. An absent node keeps its last paint. */
 export function paintLtFrame29(targets: LtMotionTargets29, frame: LtMotionFrame29): void {
+  let written = writtenBy.get(targets);
+  if (!written) {
+    written = new Map();
+    writtenBy.set(targets, written);
+  }
   for (const node of frame.nodes ?? []) {
     const element = targets.nodes.get(node.id);
-    if (element) paintLtNode29(element, node);
+    if (!element) continue;
+    let mine = written.get(element);
+    if (!mine) {
+      mine = new Map();
+      written.set(element, mine);
+    }
+    paintLtNode29(element, node, mine);
   }
 }
 
@@ -209,10 +238,15 @@ interface Segment {
 }
 function segmentsOf(text: string, granularity: 'word' | 'grapheme', locale?: string): Segment[] {
   if (typeof Intl.Segmenter !== 'function') return [];
-  return Array.from(new Intl.Segmenter(locale === '' ? undefined : locale, { granularity }).segment(text));
+  const all = new Intl.Segmenter(locale === '' ? undefined : locale, { granularity }).segment(text);
+  // Conjuncts whole on an engine before Unicode 15.1 too, as the view's letter units (cutIntoUnits).
+  return granularity === 'grapheme' ? joinConjuncts(all) : Array.from(all);
 }
 
-/** One line's box, whole words and whole grapheme clusters (Gujarati clusters stay whole), in band pixels. */
+/**
+ * One line's box, whole words and whole grapheme clusters (Gujarati clusters stay whole), in band pixels. A space is
+ * no letter: grapheme n is the view's letter unit n (cutIntoUnits), with no cell or dash in a word gap.
+ */
 function measureLine(line: HTMLElement, local: (rect: DOMRectReadOnly) => LtRect29): LtLineBox29 {
   const document = line.ownerDocument;
   const texts: { node: Text; start: number }[] = [];
@@ -245,7 +279,7 @@ function measureLine(line: HTMLElement, local: (rect: DOMRectReadOnly) => LtRect
   return {
     rect: local(line.getBoundingClientRect()),
     words: rects(segmentsOf(text, 'word', line.lang).filter((s) => s.isWordLike === true)),
-    graphemes: rects(segmentsOf(text, 'grapheme', line.lang)),
+    graphemes: rects(segmentsOf(text, 'grapheme', line.lang).filter((s) => s.segment.trim() !== '')),
   };
 }
 
@@ -286,6 +320,17 @@ export function measureLtBox29(band: HTMLElement, px: number): LtBox29 {
       element.style.transform = kept[i] ?? '';
     });
   }
+}
+
+/**
+ * R03 (render/font-arrivals.ts) for the band's measure: the arrivals that can move its words, a face of the look's font
+ * (fontFamilyFor's list with no language's, which has every bundled font it ends in) or one that names no face. A
+ * studio face that lands after the commit moves the words, and a band across the slide or words that keep their wrap
+ * resize nothing the ResizeObserver sees: the scene would stay built on the fallback's rects.
+ */
+export function ltFontArrivals29(font: string | null): ArrivalFilter {
+  const families = familiesIn([fontFamilyFor(font, null)]);
+  return (faces) => facesChange(families, faces);
 }
 
 /** Two measurements alike (a resize that changed nothing redraws nothing). */

@@ -37,6 +37,7 @@ import {
   stage,
   takeoverWords,
 } from './lnb-kit';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 export const TYPE_CARET_ID = 'type-caret';
 export const TYPE_CARET_SHA256 = '830a5f7fc58bcd15b9e90814883a1793dc5ee747e7a78305cadc083ede2df5b5';
@@ -106,6 +107,7 @@ export function typeCaretOutGeometry(box: LtBox29, value: number) {
   const width = lerp(TYPE_CARET_EDGE_PX, TYPE_CARET_EDGE_COLLECTED_PX, cross) * box.px;
   const height = box.height * form;
   const x = lerp(0, box.width - width, cross);
+  const dissolve = 1 - stage(cross, TYPE_CARET_EDGE_DISSOLVE_FROM, 1);
   return {
     form,
     cross,
@@ -114,11 +116,12 @@ export function typeCaretOutGeometry(box: LtBox29, value: number) {
       y: (box.height - height) / 2,
       width,
       height,
-      opacity: form * (1 - stage(cross, TYPE_CARET_EDGE_DISSOLVE_FROM, 1)),
+      opacity: form * dissolve,
     },
     /** The ground left of the edge is gone (collected into it). */
     clip: `inset(0 0 0 ${pct(x / Math.max(1, box.width))})`,
-    panelOpacity: cross >= 1 ? 0 : 1,
+    /** The collected ground under the edge dissolves with it: no strip of ground outlives the edge. */
+    panelOpacity: dissolve,
   };
 }
 
@@ -241,7 +244,7 @@ function still(ms: number, ctx: LtMotionContext29): LtMotionFrame29 {
   };
 }
 
-export const TYPE_CARET_MOTION: LtMotion29 = {
+export const TYPE_CARET_MOTION: LtMotion29 = ltOutFromLoop29({
   id: TYPE_CARET_ID,
   kind: 'lifecycle',
   sha256: TYPE_CARET_SHA256,
@@ -257,5 +260,5 @@ export const TYPE_CARET_MOTION: LtMotion29 = {
     if (phase === 'still') return still(ms, ctx);
     return {};
   },
-};
+});
 registerLtMotion29(TYPE_CARET_MOTION);

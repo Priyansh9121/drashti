@@ -93,14 +93,31 @@ async function look(app: ElectronApplication, win: Page, id: string, source: 'li
   );
 }
 
-async function sizeColumns(app: ElectronApplication, win: Page, size: { width: number; height: number }) {
+/*
+ * The columns' least widths and the room between them, by mode. Simple Mode keeps alpha.28's Layout.tsx (ui29
+ * CHANGES-29.md Layout §9): two 1 px divider lines of room, the playlists at least 242. Pro Mode is the console
+ * arrangement (alpha.29: 6883eeb92 grid, 96a5ae10b sizing; design-zones/BUILD-SPEC.md §2: 224 · 1fr · 300 at 1024,
+ * 258 · 1fr · 340 at 1280, linear between, the 1280 endpoints held above): the playlists at least 224 (the 1024 width,
+ * arrangement-columns.ts), and the splitters lie over the columns in their own layer, with no room of their own
+ * (arrangement-grid.css `.arrangement-divider`; arrangement-columns.test.tsx "keeps every approved divider out of the
+ * grid tracks").
+ */
+const leastPlaylists = (simple: boolean) => (simple ? 242 : 224);
+const dividerRoom = (simple: boolean) => (simple ? 2 : 0);
+
+async function sizeColumns(
+  app: ElectronApplication,
+  win: Page,
+  size: { width: number; height: number },
+  simple: boolean,
+) {
   await sizeOperatorWindow(app, win, size);
   await laidOut(win);
   // As in live-column-widths: a late native resize must not leave React judging the emulated viewport's old width.
   await win.evaluate(() => window.dispatchEvent(new Event('resize')));
   await expect(win.getByRole('separator', { name: LABELS[1], exact: true })).toHaveAttribute(
     'aria-valuemax',
-    String(Math.min(620, size.width - 2 - 400 - 242)),
+    String(Math.min(620, size.width - dividerRoom(simple) - 400 - leastPlaylists(simple))),
   );
   await laidOut(win);
 }
@@ -128,9 +145,9 @@ async function scrollEnds(win: Page, end: boolean) {
   await laidOut(win);
 }
 
-function geometry(win: Page) {
+function geometry(win: Page, simple: boolean) {
   return win.evaluate(
-    ({ controls, lists }) => {
+    ({ controls, lists, simple, least, playlists }) => {
       interface Box {
         left: number;
         top: number;
@@ -180,7 +197,7 @@ function geometry(win: Page) {
         document.querySelector<HTMLElement>(`[data-testid="${id}"]`),
       );
       const widths = columns.map((el) => el?.getBoundingClientRect().width ?? 0);
-      for (const [i, min] of [242, 400, 300].entries())
+      for (const [i, min] of [least, 400, 300].entries())
         if ((widths[i] ?? 0) < min - 0.5)
           faults.add(`column ${String(i)} is below its ${String(min)} px minimum`);
       const separators = [
@@ -236,14 +253,24 @@ function geometry(win: Page) {
         const r = s.getBoundingClientRect();
         if (r.width < 24 || r.height < 24)
           faults.add(`${name}: target ${r.width.toFixed(1)} x ${r.height.toFixed(1)} is below 24 x 24`);
-        const before = s.previousElementSibling?.getBoundingClientRect();
-        const after = s.nextElementSibling?.getBoundingClientRect();
+        // Simple Mode (alpha.28's Layout): the columns either side are its own neighbours, 1 px apart, the line's room,
+        // and its target ends where the next column starts. Pro Mode (the arrangement grid): it lies over the two
+        // columns it divides (the playlists | the middle, the middle | LIVE), which touch, and its 1 px line is the next
+        // column's first pixel (ArrangementGrid.tsx: its 1 px layer at the columns' boundary, arrangement-grid.css).
+        const pair: readonly [number, number] | null = simple
+          ? null
+          : s.getAttribute('aria-label') === playlists
+            ? [0, 1]
+            : [1, 2];
+        const before = (pair ? columns[pair[0]] : s.previousElementSibling)?.getBoundingClientRect();
+        const after = (pair ? columns[pair[1]] : s.nextElementSibling)?.getBoundingClientRect();
+        const line = simple ? { room: 1, over: 0 } : { room: 0, over: 1 };
         if (
           !before ||
           !after ||
           Math.abs(r.left - (before.right - 24)) > 0.5 ||
-          Math.abs(r.right - after.left) > 0.5 ||
-          Math.abs(after.left - before.right - 1) > 0.5
+          Math.abs(r.right - (after.left + line.over)) > 0.5 ||
+          Math.abs(after.left - before.right - line.room) > 0.5
         )
           faults.add(`${name}: target must take its 1 px line plus the preceding protected 24 px`);
         for (let y = r.top + 4; y <= r.bottom - 4; y += 8)
@@ -271,13 +298,16 @@ function geometry(win: Page) {
           parseFloat(getComputedStyle(el).marginRight),
         0,
       );
-      if (Math.abs(widths.reduce((sum, width) => sum + width, 0) + netGaps - innerWidth) > 1)
+      // Simple Mode: the columns and the splitters' own room (their 1 px lines) fill the window. Pro Mode: the columns
+      // alone do, the splitters lying over them in their own layer.
+      const room = simple ? netGaps : 0;
+      if (Math.abs(widths.reduce((sum, width) => sum + width, 0) + room - innerWidth) > 1)
         faults.add('columns and splitter lines do not fill the window');
       for (const el of columns)
         if (el && el.scrollWidth > el.clientWidth + 1) faults.add(`${named(el)} scrolls sideways`);
       return { faults: [...faults], fixture, bars, measured: separators.length, widths, netGaps };
     },
-    { controls: CONTROLS, lists: LISTS },
+    { controls: CONTROLS, lists: LISTS, simple, least: leastPlaylists(simple), playlists: LABELS[0] },
   );
 }
 
@@ -491,13 +521,16 @@ for (const simple of [false, true]) {
         await operatorReady(win);
         await overflowing(win);
         const measurements: unknown[] = [];
+        // alpha.29's colour sets (ui29 CHANGES-29.md Colour §1–2: the old appearances are gone; the console catalogue's
+        // ten defaults, combination-manifest.ts CORE_COMBINATIONS): Follow both ways, Black, White, and in alpha.28's
+        // dark Dhaja's and light Tiranga's places a dark and a light set of the catalogue's own, Plum and Saffron.
         for (const [id, source] of [
           ['follow', 'light'],
           ['follow', 'dark'],
           ['black', null],
           ['white', null],
-          ['dhaja', null],
-          ['tiranga', null],
+          ['plum', null],
+          ['saffron', null],
         ] as const) {
           await look(app, win, id, source);
           if (simple) {
@@ -511,7 +544,7 @@ for (const simple of [false, true]) {
           }
           await selectLiveTool(win, tool.id);
           for (const size of SIZES) {
-            await sizeColumns(app, win, size);
+            await sizeColumns(app, win, size, simple);
             for (const preference of ['normal', 'reduced-off', 'forced'] as const) {
               await win.emulateMedia({
                 forcedColors: preference === 'forced' ? 'active' : 'none',
@@ -523,7 +556,7 @@ for (const simple of [false, true]) {
               );
               for (const end of [false, true]) {
                 await scrollEnds(win, end);
-                const got = await geometry(win);
+                const got = await geometry(win, simple);
                 const where = `${id}/${source ?? 'named'} ${String(size.width)}x${String(size.height)} ${preference} ${end ? 'end' : 'top'}`;
                 measurements.push({ where, ...got });
                 expect(got.fixture, `${where}: exactly two fixture lists`).toHaveLength(2);
@@ -575,15 +608,22 @@ test('both column splitters retain edge drag, arrows, Shift, Home/End and Enter/
     const win = await operatorPage(app);
     await operatorReady(win);
     for (const size of SIZES) {
-      await sizeColumns(app, win, size);
-      // Direction A (alpha.28 UI P1, P3, P3b): 1 px lines between the columns, the playlists 316 and at least 242, the
-      // live column's default 420 from 1400 px wide and 380 below (Layout.tsx's LEFT and RIGHT).
-      const defaultLive = size.width >= 1400 ? 420 : 380;
+      await sizeColumns(app, win, size, false);
+      // alpha.29, Pro Mode's console arrangement (6883eeb92, 96a5ae10b; ui29 design-zones/BUILD-SPEC.md §2: 224 · 1fr ·
+      // 300 at 1024, 258 · 1fr · 340 at 1280, linear between, the 1280 endpoints held above; arrangement-grid.ts
+      // DEFINITIONS.console): the splitters lie over the columns with no room of their own, the playlists' default 224
+      // at 1024 and 258 from 1280 and at least 224 (the 1024 width), the live column's default 300 at 1024 and 340 from
+      // 1280 (arrangement-columns.ts). alpha.28 (Direction A, P1, P3, P3b): 1 px lines between the columns, the
+      // playlists 316 and at least 242, the live column 420 from 1400 px wide and 380 below (Layout.tsx).
+      const [defaultList, defaultLive] = size.width >= 1280 ? [258, 340] : [224, 300];
       for (const [index, name] of LABELS.entries()) {
         const splitter = win.getByRole('separator', { name, exact: true });
         await least(win);
         const min = Number(await splitter.getAttribute('aria-valuemin'));
-        const max = Math.min(index === 0 ? 520 : 620, size.width - 2 - 400 - (index === 0 ? 300 : 242));
+        const max = Math.min(
+          index === 0 ? 520 : 620,
+          size.width - dividerRoom(false) - 400 - (index === 0 ? 300 : leastPlaylists(false)),
+        );
         await expect(splitter).toHaveAttribute('aria-valuemax', String(max));
         const more = index === 0 ? 'ArrowRight' : 'ArrowLeft';
         await splitter.press(more);
@@ -595,7 +635,7 @@ test('both column splitters retain edge drag, arrows, Shift, Home/End and Enter/
         await splitter.press('Enter');
         await expect(splitter).toHaveAttribute(
           'aria-valuenow',
-          String(Math.min(max, index === 0 ? 316 : defaultLive)),
+          String(Math.min(max, index === 0 ? defaultList : defaultLive)),
         );
         for (const edge of [0.5, 23.5]) {
           await least(win);
@@ -614,7 +654,7 @@ test('both column splitters retain edge drag, arrows, Shift, Home/End and Enter/
         await splitter.dblclick();
         await expect(splitter).toHaveAttribute(
           'aria-valuenow',
-          String(Math.min(max, index === 0 ? 316 : defaultLive)),
+          String(Math.min(max, index === 0 ? defaultList : defaultLive)),
         );
       }
       if (size.width >= 1280)

@@ -20,6 +20,7 @@ import {
   type LtNodeFrame29,
 } from './contract';
 import { rwCap29, rwClock29, rwNative29, rwValue29, rwWords29 } from './rw2a-kit';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 /** The chain length (JSON target p0[*12], p1[*12]). */
 export const GLINT_EDGE_COUNT_29 = 12;
@@ -112,6 +113,7 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29) {
   let dotOpacity: (i: number) => number = () => 1;
   let columnScale = 1;
   let drain = 0;
+  let columnOpacity = 1;
   let ruleOpacity = 1;
   let ruleScale = 1;
 
@@ -125,6 +127,8 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29) {
     dotOpacity = () => o;
     drain = v('p1[*12]', 'drainToBottom');
     ruleOpacity = v('p2', 'opacity');
+    // Drained columns are the rule's ink: they fade with the rule instead of outliving it.
+    columnOpacity = ruleOpacity;
   } else if (clock.phase === 'takeover') {
     const from = ctx.from ? glintEdgeBoundaries29(ctx.from) : to;
     boundaries = spacingMorph29(from, to, v('shared.points', 'spacingMorph')) ?? to;
@@ -142,7 +146,7 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29) {
       return {
         id: `p1-${k}`,
         ...r,
-        opacity: cap(1),
+        opacity: cap(columnOpacity),
         transform: `scaleY(${String(columnScale)})`,
         origin: GLINT_EDGE_COLUMN_ORIGIN_29,
       };
@@ -162,7 +166,7 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29) {
   };
 }
 
-export const GLINT_EDGE_MOTION_29: LtMotion29 = {
+export const GLINT_EDGE_MOTION_29: LtMotion29 = ltOutFromLoop29({
   id: design.id,
   kind: 'rework',
   sha256: design.sha256,
@@ -173,5 +177,5 @@ export const GLINT_EDGE_MOTION_29: LtMotion29 = {
   loopMs: design.loop.durationMs,
   scene,
   frame,
-};
+});
 registerLtMotion29(GLINT_EDGE_MOTION_29);

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { generateTokenCatalogue, layoutTokenVars, serializeTokenCatalogue } from './layout-token-generator';
+import {
+  checkTokenCombination,
+  generateTokenCatalogue,
+  layoutTokenVars,
+  serializeTokenCatalogue,
+} from './layout-token-generator';
 
 describe('layout colour-combination generator plumbing', () => {
   it('transports the selected combination’s supplied context and card-frame roles without an old-ground mapping', () => {
@@ -93,5 +98,103 @@ describe('layout colour-combination generator plumbing', () => {
       ],
     };
     expect(serializeTokenCatalogue(manifest, [consoleProbe])).toBe(`${JSON.stringify(expected, null, 2)}\n`);
+  });
+});
+
+describe('checkTokenCombination: the one-entry catalogue’s refusals, without the catalogue (sc-pstart)', () => {
+  /** The error's message a call throws, or null. */
+  const refusal = (run: () => unknown): string | null => {
+    try {
+      run();
+      return null;
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+  };
+  const roles = ['--frame-next-on-card', '--frame-live-on-card', '--tool-audio-chrome'];
+  const good = {
+    '--frame-next-on-card': '#f29a3a',
+    '--frame-live-on-card': '#ff5c5c',
+    '--tool-audio-chrome': '#123456',
+  };
+  const entry = (tokens: Record<string, string>, id = 'probe', layout = 'console') => ({
+    layout,
+    id,
+    tokens,
+  });
+  const cases: [string, { version: number; roles: readonly string[] }, ReturnType<typeof entry>, boolean][] =
+    [
+      ['every role, each opaque', { version: 2, roles }, entry(good), false],
+      [
+        'a role missing',
+        { version: 2, roles },
+        entry({ '--frame-live-on-card': '#ff5c5c', '--tool-audio-chrome': '#123456' }),
+        true,
+      ],
+      ['a role extra', { version: 2, roles }, entry({ ...good, '--zone-top-fg': '#ffffff' }), true],
+      [
+        'as many roles, one of them another',
+        { version: 2, roles },
+        entry({
+          '--frame-next-on-card': '#f29a3a',
+          '--frame-live-on-card': '#ff5c5c',
+          '--zone-top-fg': '#ffffff',
+        }),
+        true,
+      ],
+      [
+        'two values wrong, the first in sorted order named',
+        { version: 2, roles },
+        entry({
+          '--tool-audio-chrome': '#fff',
+          '--frame-next-on-card': 'transparent',
+          '--frame-live-on-card': '#ff5c5c',
+        }),
+        true,
+      ],
+      [
+        'a value with alpha',
+        { version: 2, roles },
+        entry({ ...good, '--frame-live-on-card': '#ff5c5c80' }),
+        true,
+      ],
+      ['a combination id that is not kebab-case', { version: 2, roles }, entry(good, 'Not Kebab'), true],
+      ['a combination id over 80 characters', { version: 2, roles }, entry(good, 'a'.repeat(81)), true],
+      [
+        'an arrangement id that is not kebab-case',
+        { version: 2, roles },
+        entry(good, 'probe', 'Console'),
+        true,
+      ],
+      ['a manifest version of 0', { version: 0, roles }, entry(good), true],
+      [
+        'a manifest with a duplicate role',
+        { version: 2, roles: [...roles, roles[0] ?? ''] },
+        entry(good),
+        true,
+      ],
+      ['a manifest with no roles', { version: 2, roles: [] }, entry({}), true],
+    ];
+
+  it.each(cases)('%s: the same answer as generateTokenCatalogue', (_name, made, combination, refused) => {
+    for (const manifest of [made, Object.freeze({ ...made, roles: Object.freeze([...made.roles]) })]) {
+      // Twice each: a frozen manifest's roles are kept after a first check that passed, and never after one that failed.
+      for (let i = 0; i < 2; i++) {
+        const expected = refusal(() => generateTokenCatalogue(manifest, [combination]));
+        expect(expected !== null).toBe(refused);
+        expect(refusal(() => checkTokenCombination(manifest, combination))).toBe(expected);
+      }
+    }
+  });
+
+  it('names the first wrong role in sorted order, as the catalogue’s own copy does', () => {
+    const tokens = {
+      '--tool-audio-chrome': '#fff',
+      '--frame-next-on-card': 'transparent',
+      '--frame-live-on-card': '#ff5c5c',
+    };
+    expect(refusal(() => checkTokenCombination({ version: 2, roles }, entry(tokens)))).toBe(
+      'Colour role --frame-next-on-card needs an opaque six-digit hex value.',
+    );
   });
 });

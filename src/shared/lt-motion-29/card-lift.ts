@@ -33,6 +33,7 @@ import {
   roleRect,
   wordGround,
 } from './lifecycle-lnd-29';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 const ID = 'card-lift';
 const reviewed = reviewedLowerThird(ID);
@@ -308,7 +309,7 @@ function still(ms: number, ctx: LtMotionContext29): LtMotionFrame29 {
   };
 }
 
-export const cardLift29: LtMotion29 = {
+export const cardLift29: LtMotion29 = ltOutFromLoop29({
   id: ID,
   kind: 'lifecycle',
   sha256: CARD_LIFT_SHA256,
@@ -324,5 +325,5 @@ export const cardLift29: LtMotion29 = {
     if (phase === 'still') return still(ms, ctx);
     return { nodes: paint(ctx) };
   },
-};
+});
 registerLtMotion29(cardLift29);

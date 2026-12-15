@@ -38,14 +38,22 @@ const covers = (win: Page, ids: readonly string[]) =>
       const own = button.getBoundingClientRect();
       const style = getComputedStyle(button);
       const key = button.querySelector('kbd');
+      // A clear's identity dot (alpha.29, 6d606bdb4 "Give tools and slide groups semantic colour identities";
+      // BUILD-SPEC.md §1: each clear "has a 1 px --clear-<slug>-edge and a dot"): its first child, a 4 px mark out of
+      // the flow at the start of its padding (ui/identity-colours.css), as the lit corner dot is at its end. It is
+      // not its icon or words, so they are measured after it, as before it came.
+      const first = button.firstChild;
+      const dot = first instanceof Element && first.matches('[data-clear-identity-dot]') ? first : null;
       // The icon (from 1280 px) and the word: everything before the key.
       const seen = document.createRange();
-      seen.setStartBefore(button.firstChild ?? button);
+      if (dot) seen.setStartAfter(dot);
+      else seen.setStartBefore(first ?? button);
       if (key) seen.setEndBefore(key);
       else seen.setEndAfter(button.lastChild ?? button);
       const words = [...seen.getClientRects()].filter((r) => r.width > 0);
       const left = Math.min(...words.map((r) => r.left));
       const right = Math.max(...words.map((r) => r.right));
+      const d = dot?.getBoundingClientRect();
       const k = key?.getBoundingClientRect();
       const shownKey = k !== undefined && key !== null && getComputedStyle(key).position !== 'absolute';
       const inner =
@@ -55,6 +63,11 @@ const covers = (win: Page, ids: readonly string[]) =>
         dimmed: button.dataset['dimmed'] === 'true',
         box: [round(own.x), round(own.width)],
         off: round((left + right) / 2 - (own.left + own.width / 2)),
+        // The identity dot: out of the flow (so it moves nothing), and how far it keeps clear of the words.
+        dot:
+          dot && d
+            ? { out: getComputedStyle(dot).position === 'absolute', clear: round(left - d.right) }
+            : null,
         key: k
           ? {
               gap: round(k.left - right),
@@ -211,6 +224,13 @@ for (const simple of [false, true])
  * A lit clear (the lead's ruling (b), 9 Dec): its words in the middle at rest, its hidden key out of the flow
  * (help.css); with Help on its key back beside the words, inside the padding, the button's box the same, its key
  * said (aria-keyshortcuts) and in the button all the while. A placeholder slide goes up, nothing else.
+ *
+ * alpha.29: the clear carries its identity dot (6d606bdb4), out of the flow at its padding's start, so its words are
+ * measured without it (covers above) and the dot is checked to stay out of the flow and clear of them. In Pro Mode's
+ * arranged strip (6d21cc92d "Arrange the bottom strip while preserving show actions") a button's words and key are
+ * 3 px apart at every width (arrangement-bottom.css: `[data-arrangement-bottom='true'] button { gap: 3px }`), where
+ * alpha.28's bar, Simple Mode's still, has at least 4 px (LayerBar.tsx BAR_BUTTON: gap-1, gap-1.5 from 1280 px); the
+ * key is held to the least gap less half a pixel in both, as before.
  */
 for (const simple of [false, true])
   test(`${simple ? 'Simple' : 'Pro'} Mode: a lit clear has its words centred at rest, its key beside them with Help on, its box the same`, async () => {
@@ -237,6 +257,8 @@ for (const simple of [false, true])
       await expect(win.locator(lit)).toHaveAttribute('data-lit', 'true');
       await expect(win.locator(lit)).toHaveAccessibleName(/^Clear slide \(on screen\)/u);
       const soft = expect.configure({ soft: true });
+      // The least words-to-key gap less half a pixel: 3 px in Pro's arranged strip, 4 px in Simple Mode's bar (above).
+      const keyGap = simple ? 3.5 : 2.5;
       const records = [];
       for (const width of WIDTHS) {
         await win.setViewportSize({ width, height: 720 });
@@ -251,10 +273,22 @@ for (const simple of [false, true])
           Math.abs(rest?.off ?? 99),
           `${at}: words ${String(rest?.off)} px from the middle at rest`,
         ).toBeLessThanOrEqual(0.5);
+        // Its identity dot (BUILD-SPEC.md §1: each clear in the strip has one): out of the flow, clear of the words,
+        // at rest and with Help on.
+        if (!simple) soft(rest?.dot, `${at}: its identity dot`).not.toBeNull();
+        for (const [when, look] of [
+          ['at rest', rest],
+          ['with Help on', shown],
+        ] as const) {
+          if (look?.dot) {
+            soft(look.dot.out, `${at}: its dot out of the flow ${when}`).toBe(true);
+            soft(look.dot.clear, `${at}: its dot clear of the words ${when}`).toBeGreaterThanOrEqual(0);
+          }
+        }
         soft(shown?.box, `${at}: its box the same with Help on`).toEqual(rest?.box);
         soft(shown?.key, `${at}: its key shown with Help on`).not.toBeNull();
         if (shown?.key) {
-          soft(shown.key.gap, `${at}: the key clear of the words`).toBeGreaterThanOrEqual(3.5);
+          soft(shown.key.gap, `${at}: the key clear of the words`).toBeGreaterThanOrEqual(keyGap);
           soft(shown.key.end, `${at}: the key inside the padding`).toBeGreaterThanOrEqual(-0.5);
           soft(Math.abs(shown.key.mid), `${at}: the key centred up and down`).toBeLessThanOrEqual(0.5);
         }

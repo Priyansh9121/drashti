@@ -34,12 +34,14 @@ const LOOP_OP = K([0, 0.1], [6000, 0.2], [12000, 0.1]);
 const box = sampleLtBox29();
 const ctx = sampleLtContext29();
 const pad = PAD_EM * 92 * EM;
-const cells = [box.lines[0]?.words[0], box.lines[0]?.words[1]].map((w) => ({
-  x: (w?.x ?? 0) - pad,
-  y: 0.05 * box.height,
-  width: (w?.width ?? 0) + 2 * pad,
-  height: 0.46 * box.height,
-}));
+// The sample name words run 48..298 and 326..468: between them each cell takes half the 28 px gap, not its pad.
+const inner = (326 - 298) / 2;
+// From the authored top (0.05H) down to the name words' foot (24 + 92), above the role line (128).
+const cellY = { y: 0.05 * box.height, height: 24 + 92 - 0.05 * box.height };
+const cells = [
+  { x: 48 - pad, width: 250 + pad + inner, ...cellY },
+  { x: 326 - inner, width: 142 + inner + pad, ...cellY },
+];
 const xs = cells.flatMap((c) => [c.x, c.x + c.width]);
 const dotY = 0.54 * box.height + (0.012 * box.width) / 2;
 const pathY = 0.6 * box.height;

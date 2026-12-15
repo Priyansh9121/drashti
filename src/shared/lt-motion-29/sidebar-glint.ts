@@ -26,6 +26,7 @@ import {
   phaseMs,
   type Part29,
 } from './rw1b-geometry';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 export const SIDEBAR_GLINT_ID = 'sidebar-glint';
 export const SIDEBAR_GLINT_SHA256 = '2aab59251f899c1df63204ae9d3fbbd318d36fffc76befe65bee23830b42e269';
@@ -103,8 +104,13 @@ interface State {
   point: { cx: number; cy: number; op: number };
 }
 
-/** The contour the point travels (three segments in authored order, p0 bottom->top, p2 left->right, p1 left->right),
- *  by arc length; the loop's 0..1..0 progress makes it travel and reflect back. */
+/**
+ * The contour the point travels, by arc length; the loop's 0..1..0 progress makes it travel and reflect back. Its
+ * three segments in the port's order: p0 bottom->top, p2 left->right, then p1 right->left (NOT IN THE JSON: it names
+ * no order or direction). The cap is detached, so the point glides straight across each gap to the next segment's
+ * start (the gaps count in the arc length): it never leaps. Running the cap left->right instead made it leap the
+ * cap's whole span plus the join's (231 px on the 1100 px sample band) twice a pass.
+ */
 export function sidebarGlintContourAt(
   box: LtMotionContext29['box'],
   progress: number,
@@ -112,20 +118,30 @@ export function sidebarGlintContourAt(
   const stem = partRect(SIDEBAR_GLINT_PARTS.p0, box);
   const join = partRect(SIDEBAR_GLINT_PARTS.p2, box);
   const cap = partRect(SIDEBAR_GLINT_PARTS.p1, box);
-  const segs = [
-    { ax: stem.x + stem.width / 2, ay: stem.y + stem.height, bx: stem.x + stem.width / 2, by: stem.y },
-    { ax: join.x, ay: join.y + join.height / 2, bx: join.x + join.width, by: join.y + join.height / 2 },
-    { ax: cap.x, ay: cap.y + cap.height / 2, bx: cap.x + cap.width, by: cap.y + cap.height / 2 },
+  const stemX = stem.x + stem.width / 2;
+  const joinY = join.y + join.height / 2;
+  const capY = cap.y + cap.height / 2;
+  const path = [
+    { x: stemX, y: stem.y + stem.height },
+    { x: stemX, y: stem.y },
+    { x: join.x, y: joinY },
+    { x: join.x + join.width, y: joinY },
+    { x: cap.x + cap.width, y: capY },
+    { x: cap.x, y: capY },
   ];
-  const lens = segs.map((s) => Math.hypot(s.bx - s.ax, s.by - s.ay));
+  const lens = path.slice(1).map((b, i) => {
+    const a = path[i] ?? b;
+    return Math.hypot(b.x - a.x, b.y - a.y);
+  });
   let d = Math.min(1, Math.max(0, progress)) * lens.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < segs.length; i++) {
-    const seg = segs[i];
+  for (let i = 0; i < lens.length; i++) {
+    const a = path[i];
+    const b = path[i + 1];
     const len = lens[i] ?? 0;
-    if (!seg) continue;
-    if (d <= len || i === segs.length - 1) {
+    if (!a || !b) continue;
+    if (d <= len || i === lens.length - 1) {
       const u = len > 0 ? Math.min(1, d / len) : 0;
-      return { cx: lerp(seg.ax, seg.bx, u), cy: lerp(seg.ay, seg.by, u) };
+      return { cx: lerp(a.x, b.x, u), cy: lerp(a.y, b.y, u) };
     }
     d -= len;
   }
@@ -261,7 +277,7 @@ function scene(ctx: LtMotionContext29): readonly LtNode29[] {
   ];
 }
 
-export const sidebarGlint: LtMotion29 = {
+export const sidebarGlint: LtMotion29 = ltOutFromLoop29({
   id: SIDEBAR_GLINT_ID,
   kind: 'rework',
   sha256: SIDEBAR_GLINT_SHA256,
@@ -272,6 +288,6 @@ export const sidebarGlint: LtMotion29 = {
   loopMs: SIDEBAR_GLINT_LOOP_MS,
   scene,
   frame,
-};
+});
 
 registerLtMotion29(sidebarGlint);

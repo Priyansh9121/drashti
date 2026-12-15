@@ -68,6 +68,13 @@ export interface LtMotionContext29 {
   readonly reduced: boolean;
   /** Takeover only: the outgoing lower third's measured band. Absent: morph from this item's own geometry. */
   readonly from?: LtBox29;
+  /**
+   * Out only: the 'still' ms the out began at (ltOutContext29), when it began during the on-air loop. An item whose
+   * loop moves its ornaments starts its out from frame('still', loopMsAtOut) there, not from its landed pose, so an
+   * out taken mid-loop does not snap the loop's lights back. Absent (an out from the in, a test, reduced motion):
+   * the out starts from the landed pose, as before.
+   */
+  readonly loopMsAtOut?: number;
 }
 
 /** Colours come from the look, never from an item: accent, the reading ground, the text colour, or nothing. */
@@ -147,8 +154,15 @@ export interface LtMotion29 {
   /**
    * Max only: the 3D scene graph, drawn by the ONE shared three kernel (trans-b's max-ornament) BEHIND all reading
    * grounds. Absent, or no GPU: scene()/frame() are the automatic Pro flat twin, which every Max item must have.
+   * With gpuFor, this is gpuFor(sampleLtBox29()): a snapshot for tests and docs, never what a screen draws.
    */
   readonly gpu?: readonly TemplateVolume29[];
+  /**
+   * Max only: the scene graph built for a measured band, in that band's ONE unit space (ltGpuSpace29(box), gpu.ts:
+   * 100 authored px a unit, origin at the band's centre, y up). Pure, like scene(). The view builds it once at commit
+   * from ctx.box and hands it to the kernel; a takeover's previous volumes are the outgoing item's gpuFor(ctx.from).
+   */
+  gpuFor?(box: LtBox29): readonly TemplateVolume29[];
   scene(ctx: LtMotionContext29): readonly LtNode29[];
   frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMotionFrame29;
 }
@@ -194,6 +208,14 @@ export function ltSample29(
     }
   }
   return keys[keys.length - 1]?.value ?? first.value;
+}
+
+/**
+ * The context for an out that began `stillMs` after landing (the 'still' ms its last still frame drew): ctx with
+ * loopMsAtOut, or ctx itself when the out began before landing (during the in) or the time is unknown.
+ */
+export function ltOutContext29(ctx: LtMotionContext29, stillMs: number): LtMotionContext29 {
+  return Number.isFinite(stillMs) && stillMs >= 0 ? { ...ctx, loopMsAtOut: stillMs } : ctx;
 }
 
 /** ms since landing -> ms into the loop. */

@@ -52,7 +52,7 @@ describe('tab-pop-slide lifecycle', () => {
     expect(at(12000)?.opacity).toBe(0);
     const mid = at(750);
     expect(mid?.opacity).toBeGreaterThan(0);
-    expect(mid?.opacity).toBeLessThanOrEqual(0.35);
+    expect(mid?.opacity).toBeLessThanOrEqual(0.1);
     expect(JSON.stringify(motion.frame('still', 12750, ctx))).toBe(
       JSON.stringify(motion.frame('still', 750, ctx)),
     );

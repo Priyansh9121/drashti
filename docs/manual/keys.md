@@ -4,7 +4,7 @@ Every show action has a key, so the show can be run from the keyboard alone. The
 
 ## The keys sheet
 
-**What it is.** **Help › Keyboard Shortcuts…** lists the keys that work in this mode, as your computer writes them. Simple Mode has its own sheet. **Seeing the keys** names the key to hold: **Alt** (**⌥** on a Mac). With **Help** off, hold it to see the buttons’ keys; let go of it, then press the key. With **Help** on in the status bar, the keys stay in sight.
+**What it is.** **Help › Keyboard Shortcuts…** lists the keys that work in this mode, as your computer writes them. Simple Mode has its own sheet. **Seeing the keys** names the key to hold: **Alt** (**⌥** on a Mac). With **Help** off, hold it to see the buttons’ keys; let go of it, then press the key. With **Help** on (at the end of the bar along the bottom), the keys stay in sight.
 
 **When you would use it.** When you forget a key, or to learn them.
 

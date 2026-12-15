@@ -1,12 +1,15 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { BLACK, builtIn, WHITE } from '../../src/shared/appearance/appearances';
+import type { Appearance } from '../../src/shared/appearance/appearances';
+import { builtIn } from '../../src/shared/appearance/appearances';
+import consoleCatalogue from '../../src/shared/appearance/catalogues/console.json';
+import { combinationAppearance } from '../../src/shared/appearance/combination-appearance';
+import { parseDraftCatalogue } from '../../src/shared/appearance/draft-combination-schema';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { chooseMenuItem, launchApp, openLibrary, operatorPage, operatorReady, slidesOf } from './helpers';
 import { helpOn } from './help';
 import { pEvidenceWanted } from './p-evidence';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
-import { saralSide } from './saral-sides';
 
 /*
  * More colourful appearances (Session 42): Dhaja and Tiranga draw their header and their band in their own
@@ -23,6 +26,29 @@ const rgb = (hex: string) =>
 
 const style = (l: Locator, prop: string) =>
   l.evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop);
+
+/*
+ * alpha.29 (CHANGES-29 Colour §1–2: the old appearances are gone, Black and White's among them; each layout has its own
+ * colour sets, the same ten defaults among them): the colour sets the menu lists in Console, the arrangement Pro opens
+ * in (68105b6ba), as the app presents them (appearance-service.ts listFor: combinations.list(arrangement)
+ * .map(combinationAppearance); bc490edcf, 0a52754d5). What a set draws is read from its own catalogue tokens, as the
+ * app maps them (combination-appearance.ts) or as it paints them by name (token below).
+ */
+const CATALOGUE = parseDraftCatalogue(consoleCatalogue).combinations.map(combinationAppearance);
+
+/** A colour set of the Console catalogue, by id. */
+function colourSet(id: string): Appearance {
+  const a = CATALOGUE.find((one) => one.id === id);
+  if (!a) throw new Error(`${id} is not in the Console catalogue`);
+  return a;
+}
+
+/** One of a set's own catalogue tokens ("--zone-left-surface", "--clear-slide-edge", …), as supplied. */
+function token(a: Appearance, name: string): string {
+  const value = a.combination?.tokens[name];
+  if (value === undefined) throw new Error(`${a.id} has no ${name}`);
+  return value;
+}
 
 /** A show open, so there are tabs, a chosen row and headings to see (the tabs in the library's sheet, Session 44). */
 async function inAShow(win: Page) {
@@ -195,55 +221,38 @@ for (const id of ['dhaja', 'tiranga']) {
  * operator/layout-topbar.css) in place of the look's line. Read on this Mac at s60-a28-ui-p1-topbar rebased on
  * db1b76980 (gate 7, 12 Dec), Black and White alike.
  */
-const AT_9ED5D00: Record<string, unknown> = {
-  // alpha.28: Black's neutrals are Signature 3's maroon-black (the owner, 11 Dec ~16:1x, after the before/after pictures:
-  // "Yes, take them"; Q60-36's grey-black before): its top bar #190f12, words #f7eeee, line #3b272d, muted #dccbcd and
-  // pressed #311e24, exactly as drawn on the joined alpha.28 head (checks6, 094496e0f). The accent, its 70% edge on the
-  // chosen row and every place are as they were.
-  black: {
-    header: [
-      'rgb(25, 15, 18)',
-      'rgb(247, 238, 238)',
-      'oklab(0.75005 0.0841047 0.145295 / 0.6)',
-      [0, 0, 1280, 48],
-    ],
-    name: ['rgb(247, 238, 238)', [16, 12, 63, 24]],
-    stream: ['rgb(220, 203, 205)', 'rgba(0, 0, 0, 0)', [711, 8, 83, 32]],
-    screens: ['rgb(220, 203, 205)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', [1051, 8, 86, 32]],
-    live: ['rgb(247, 238, 238)', [137, 13, 555, 22]],
-    underline: ['rgb(138, 180, 248)'],
-    row: ['oklab(0.76608 -0.0191589 -0.106575 / 0.7)', 'rgb(49, 30, 36)'],
-    heading: ['rgb(220, 203, 205)'],
-    // alpha.24 (the owner's QA24-ACCESS-STRIP A, 27 Nov 2026): the access line is said in the status bar, in place of
-    // the version, and its strip under the top bar went, so the column is 24 px higher and taller again, 603 px.
-    // alpha.25 (UI1): the left column keeps its last 4 px (pr-1) for the splitter's 24 px target, so its first section
-    // is 296 px wide in the column's 300. alpha.28 (Design A) moved it on purpose, in Depth as chosen here: P1
-    // (2999e6865) took Depth's 4 px inset away (full-bleed columns, --depth-gap 0), and P3 (814c4c690) made the
-    // playlists 316 wide with their last 24 px empty (pr-6) for the divider's target, so the section is 292 px wide
-    // from the window's edge, right under the top bar, 603 px tall. alpha.28 (owner-left, the owner's "the space on the
-    // left side is uneven", 11 Dec; kept in his A2, 12 Dec: "Yes, A2") starts the column's content 24 px in, as wide as
-    // the divider's reach at its end, so the section is 268 px wide from 24.
-    under: [24, 48, 268, 603],
-    headingText: 'Stage screen',
-  },
-  // White's colours as at 9ed5d00, kept for the record only: its test reads White's own colours (WHITE.colours, the
-  // light cream #f3eee3 since alpha.28), so they are exact; only its places come from here.
-  white: {
-    header: ['rgb(248, 248, 250)', 'rgb(17, 18, 22)', 'rgb(212, 214, 220)', [0, 0, 1280, 48]],
-    name: ['rgb(17, 18, 22)', [16, 12, 63, 24]],
-    stream: ['rgb(67, 70, 78)', 'rgba(0, 0, 0, 0)', [711, 8, 83, 32]],
-    screens: ['rgb(67, 70, 78)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', [1051, 8, 86, 32]],
-    live: ['rgb(17, 18, 22)', [137, 13, 555, 22]],
-    underline: ['rgb(29, 78, 216)'],
-    row: ['oklab(0.488178 -0.0212675 -0.21611 / 0.7)', 'rgb(223, 225, 230)'],
-    heading: ['rgb(67, 70, 78)'],
-    // alpha.24: no access line's strip under the top bar (the owner's QA24-ACCESS-STRIP A), as in Black; alpha.25
-    // (UI1): 296 px wide, the column's last 4 px kept for the splitter's target, as in Black; alpha.28 (P1, P3): 292 px
-    // from the window's edge, no inset, as in Black; alpha.28 (owner-left, A2): 268 px from 24, as in Black.
-    under: [24, 48, 268, 603],
-    headingText: 'Stage screen',
-  },
-};
+/*
+ * alpha.29 (CHANGES-29 Colour §1: the old appearances are gone, Signature 3's maroon-black Black and the paper White
+ * among them; §2: Black and White are now two of each layout's ten default colour sets) draws Black and White in the
+ * Console catalogue's sets, so their colours are read from those sets' own tokens (drawnFor below), and nothing of the
+ * old values above stands. Where everything sits moved on purpose with the arranged header and grid (4dd45994e,
+ * badcdf7ba; BUILD-SPEC.md §2 A, and its lead ruling of 14 Dec 12:4x, "the later approved 54 px single-row top bar
+ * applies in every arrangement"), at 1280 × 720 as before:
+ * - header: 54 px tall (header-arrangement.css `height: 54px`; arrangement-grid.ts topHeight 54), the window's width.
+ * - name: 12 px in (the header's `padding-inline: 12px`), its 24 px line centred in the 54 (15), 63 wide as before.
+ * - stream and screens (with the switches' room added back, as before): 32 px controls centred in the 54 (11); Stream
+ *   its icon alone, 32 wide (header-arrangement.css: below 1440 a control with words shows its icon, 32 px); Stream
+ *   from 1071 and Screens from 1171, 60 wide, read on this Mac at b94824101 (sc-run3 b3.log:96 and :225), Black and
+ *   White alike.
+ * - live: LIVE's line from 213 (read as above), its 22 px centred in the 54 (16), and its end 8 px before the header's
+ *   tools (the header's grid `gap: 8px`; HeaderStates' padding and margin cancel, as they did when it ended 19 px before
+ *   Stream). Its length is the room the tools leave, so it is held by that end, not as a width: at 1280 the tools fold
+ *   QR, MIDI and OSC into More (below 1440, eb8aa9072), which is still the owner's question (SC-SPECS-REPORT.md, needs
+ *   owner a11y-keyboard:179), so no width here says whether 1280 folds.
+ * - under: the left column's section right under the header (54), from the window's edge (0), its list column 258 wide
+ *   at 1280 (arrangement-columns.ts; 6883eeb92, 96a5ae10b) with its last 24 px kept for the divider's target
+ *   (arrangement-grid.css `padding-inline-end: 24px`), so 234; 588 tall, the window's 720 less the header's 54, the
+ *   wall row's 36 and the bottom strip's 42 (arrangement-grid.ts rows 54 · 1fr · 36 · 42).
+ */
+const PLACES = {
+  header: [0, 0, 1280, 54],
+  name: [12, 15, 63, 24],
+  stream: [1071, 11, 32, 32],
+  screens: [1171, 11, 60, 32],
+  live: [213, 16, 22],
+  liveEnd: 8,
+  under: [0, 54, 234, 588],
+} as const;
 
 /*
  * Depth for every appearance (alpha.25, livelooks): Black and White chosen by name are drawn in Depth. Until alpha.28
@@ -263,7 +272,8 @@ async function fingerprint(win: Page) {
     const header = document.querySelector('[data-testid="app-header"]');
     // Session 50 put Audience and Stage beside Screens on purpose: the header's parts before them sit further left
     // by the switches' width and the gap between the header's buttons, and LIVE's line is as much shorter. That is
-    // added back here, so everything else is still compared exactly as drawn at 9ed5d00.
+    // added back here, so everything else is still compared exactly as drawn at 9ed5d00. (alpha.29: LIVE's line is
+    // held by where it ends before the header's tools, PLACES, so it needs nothing added back.)
     const switches = header?.querySelector('[data-testid="screen-switches"]') ?? null;
     const between = switches?.parentElement
       ? parseFloat(getComputedStyle(switches.parentElement).columnGap)
@@ -287,6 +297,10 @@ async function fingerprint(win: Page) {
     const screens =
       [...(header?.querySelectorAll('button') ?? [])].find((b) => b.textContent === 'Screens') ?? null;
     const live = document.querySelector('[data-testid="live-status"]');
+    const liveBox = box(live);
+    const liveRect = live?.getBoundingClientRect();
+    // alpha.29: the arranged header's tools (Header.tsx), whose start LIVE's line runs up to (PLACES).
+    const tools = header?.querySelector('.arrangement-header-tools') ?? null;
     const underline = document.querySelector('[role="tab"][aria-selected="true"] [data-glide]');
     // The chosen playlist's row: the element that draws its edge.
     let row: Element | null = document.querySelector('[data-testid="playlist-node"][aria-current="true"]');
@@ -307,7 +321,12 @@ async function fingerprint(win: Page) {
         css(screens, 'background-color'),
         box(screens, { x: moved }),
       ],
-      live: [css(live, 'color'), box(live, { width: moved })],
+      // LIVE's line: its colour; where it starts and how tall it is; and how far before the tools it ends (PLACES).
+      live: [
+        css(live, 'color'),
+        liveBox ? [liveBox[0], liveBox[1], liveBox[3]] : null,
+        liveRect && tools ? Math.round(tools.getBoundingClientRect().x - liveRect.right) : null,
+      ],
       underline: [css(underline, 'background-color')],
       row: [css(row, 'border-top-color'), css(row, 'background-color')],
       heading: [css(heading, 'color')],
@@ -321,29 +340,6 @@ async function fingerprint(win: Page) {
     };
   }, panelHeading);
 }
-
-test('Black draws exactly as at 9ed5d00, in Signature 3’s maroon-black since alpha.28: header, chosen tab and row, headings, and where everything sits', async () => {
-  const { app } = await launchApp();
-  const win = await operatorPage(app);
-  await operatorReady(win);
-  await helpOn(win);
-  await chooseMenuItem(app, `appearance-${BLACK.id}`);
-  await expect(win.locator('html')).toHaveAttribute('data-appearance', BLACK.id);
-  await inAShow(win);
-  await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
-  const now = await fingerprint(win);
-  console.info(`Black: ${JSON.stringify(now)}`);
-  const black = AT_9ED5D00['black'] as Record<string, unknown>;
-  // The right column's first panel heading is Audio's since alpha.28, in the same colour (P5: FIRST_PANEL_HEADING).
-  expect(now).toEqual({ ...black, headingText: FIRST_PANEL_HEADING });
-  // The Sabha flow's heading draws exactly as the library's does (both spaces of their own, alpha.27 flowspace27), in
-  // the measured heading colour (alpha.23).
-  const spaces = await spaceHeadings(win);
-  expect(spaces.library).not.toBeNull();
-  expect(spaces.flow).toEqual(spaces.library);
-  expect(spaces.flow?.[0]).toBe((AT_9ED5D00['black'] as { heading: string[] }).heading[0]);
-  await app.close();
-});
 
 /** A token's colour as the page draws it, from an element with these classes (the chosen row's edge's own). */
 const drawnAs = (win: Page, className: string) =>
@@ -367,48 +363,90 @@ const filledAs = (win: Page, fill: string) =>
     return colour;
   }, fill);
 
-test('White, softened to paper (Session 60, Q60-36 Q2 A), draws its new colours where White always drew everything', async () => {
+/**
+ * What a Console colour set draws where Black and White always drew everything (alpha.29), from its own tokens: the
+ * arranged header in its top zone's surface and words (header-arrangement.css: `background: var(--zone-top-surface)`,
+ * `color: var(--zone-top-text)`), its controls' words in on-header-muted (app.css, the header's ghosts), its edge
+ * Saral's warm lit line (layouts.css: --d-lit, the look's next colour at 60 %; layout-topbar.css), LIVE and its states
+ * in the window's words (HeaderStates' text-fg), the chosen tab in the accent, the chosen row's edge in the second
+ * colour at 70 % and its fill the depth look's chosen fill (look-depth.css: a dark base's panel-3, a light base's
+ * panel-3 with 10 % of its words), and a panel's heading in the heading colour; each in its place (PLACES).
+ */
+async function drawnFor(win: Page, a: Appearance) {
+  const c = a.colours;
+  const d = a.decoration;
+  // The page's own second colour is the set's (its selected edge), so the chosen row's edge below is the set's.
+  expect(await drawnAs(win, 'border border-second')).toBe(rgb(d.second));
+  return {
+    header: [
+      rgb(token(a, '--zone-top-surface')),
+      rgb(token(a, '--zone-top-text')),
+      await filledAs(win, `color-mix(in oklab, ${c.next} 60%, transparent)`),
+      PLACES.header,
+    ],
+    name: [rgb(token(a, '--zone-top-text')), PLACES.name],
+    stream: [rgb(d['on-header-muted']), 'rgba(0, 0, 0, 0)', PLACES.stream],
+    // A ghost in the top bar's group since alpha.24 (uitop): Stream's colours.
+    screens: [rgb(d['on-header-muted']), 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', PLACES.screens],
+    live: [rgb(c.fg), PLACES.live, PLACES.liveEnd],
+    underline: [rgb(c.accent)],
+    row: [
+      await drawnAs(win, 'border border-second/70'),
+      a.base === 'dark'
+        ? rgb(c['panel-3'])
+        : await filledAs(win, `color-mix(in srgb, ${c.fg} 10%, ${c['panel-3']})`),
+    ],
+    heading: [rgb(d.heading)],
+    under: PLACES.under,
+    // The right column's first panel heading is Audio's since alpha.28, in the same colour (P5: FIRST_PANEL_HEADING).
+    headingText: FIRST_PANEL_HEADING,
+  };
+}
+
+test('Black, the Console catalogue’s since alpha.29, draws its own colours where Black always drew them: header, chosen tab and row, headings, and where everything sits', async () => {
+  const black = colourSet('black');
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
   await helpOn(win);
-  await chooseMenuItem(app, `appearance-${WHITE.id}`);
-  await expect(win.locator('html')).toHaveAttribute('data-appearance', WHITE.id);
+  await chooseMenuItem(app, `appearance-${black.id}`);
+  await expect(win.locator('html')).toHaveAttribute('data-appearance', black.id);
   await inAShow(win);
   await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
   const now = await fingerprint(win);
-  console.info(`White: ${JSON.stringify(now)}`);
-  const c = WHITE.colours;
-  const was = AT_9ED5D00['white'] as Record<string, unknown[]>;
-  // Where everything sits: as at 9ed5d00 (the last item of each, or the whole of `under`).
-  const at = (key: string) => (was[key] ?? []).at(-1);
-  expect(now).toEqual({
-    // Its edge Saral's warm lit line, the default Layout's (alpha.28 UI pass, P1 on P0), in place of White's line.
-    header: [rgb(c.panel), rgb(c.fg), await filledAs(win, 'var(--d-lit)'), at('header')],
-    name: [rgb(c.fg), at('name')],
-    stream: [rgb(c.muted), 'rgba(0, 0, 0, 0)', at('stream')],
-    // A ghost in the top bar's group since alpha.24 (uitop): Stream's colours.
-    screens: [rgb(c.muted), 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', at('screens')],
-    live: [rgb(c.fg), at('live')],
-    underline: [rgb(c.accent)],
-    // The chosen row on White's chosen fill, its state colour (alpha.28 UI pass, P3, audit middle M1): panel-3 is
-    // White's panel, so a chosen row filled with it did not show.
-    row: [
-      await drawnAs(win, 'border border-second/70'),
-      await filledAs(win, 'color-mix(in srgb, var(--color-fg) 10%, var(--color-panel-3))'),
-    ],
-    heading: [rgb(c.muted)],
-    under: was['under'],
-    // The right column's first panel heading is Audio's since alpha.28, in the same colour (P5: FIRST_PANEL_HEADING).
-    headingText: FIRST_PANEL_HEADING,
-  });
+  console.info(`Black: ${JSON.stringify(now)}`);
+  expect(now).toEqual(await drawnFor(win, black));
   // The Sabha flow's heading draws exactly as the library's does (both spaces of their own, alpha.27 flowspace27), in
   // the measured heading colour (alpha.23).
   const spaces = await spaceHeadings(win);
   expect(spaces.library).not.toBeNull();
   expect(spaces.flow).toEqual(spaces.library);
-  expect(spaces.flow?.[0]).toBe(rgb(c.muted));
-  // Soft paper, not near-white (Q60-30 (b)): its panel at about 80 % of white's light.
+  expect(spaces.flow?.[0]).toBe(rgb(black.decoration.heading));
+  await app.close();
+});
+
+test('White, the Console catalogue’s since alpha.29 (the paper White gone with the old appearances), draws its new colours where White always drew everything', async () => {
+  const white = colourSet('white');
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  await helpOn(win);
+  await chooseMenuItem(app, `appearance-${white.id}`);
+  await expect(win.locator('html')).toHaveAttribute('data-appearance', white.id);
+  await inAShow(win);
+  await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
+  const now = await fingerprint(win);
+  console.info(`White: ${JSON.stringify(now)}`);
+  const c = white.colours;
+  expect(now).toEqual(await drawnFor(win, white));
+  // The Sabha flow's heading draws exactly as the library's does (both spaces of their own, alpha.27 flowspace27), in
+  // the measured heading colour (alpha.23).
+  const spaces = await spaceHeadings(win);
+  expect(spaces.library).not.toBeNull();
+  expect(spaces.flow).toEqual(spaces.library);
+  expect(spaces.flow?.[0]).toBe(rgb(white.decoration.heading));
+  // Not alpha.27's near-white #f8f8fa (Q60-30 (b)). The paper White itself went with the old appearances (CHANGES-29
+  // Colour §1, "White beige"); its panel is now the catalogue's own.
   expect(c.panel).not.toBe('#f8f8fa');
   await app.close();
 });
@@ -417,6 +455,13 @@ test('White, softened to paper (Session 60, Q60-36 Q2 A), draws its new colours 
  * Real colour (Session 44): each zone in its own colours (the left column, the middle, the right column, the layer
  * bar), the header and the panels' title strips in their gradients, and the layer buttons in theirs, lit with LIVE's
  * edge; Black and White draw them all as before. Read from the page as it draws them.
+ *
+ * alpha.29: the Console catalogue's sets (CATALOGUE above), each zone painted in its own catalogue surface on the
+ * arranged grid's slots (arrangement-grid.css: `.arrangement-slot[data-zone=…] { background: var(--zone-…-surface) }`;
+ * the right column is a frame round its slots, so its colour is read on its first, LIVE's), the bottom strip in the bar's
+ * (arrangement-bottom.css). Each clear in the bottom strip has its own 1 px edge, `--clear-<slug>-edge`, and LIVE's
+ * dot when lit (BUILD-SPEC.md §1, the bottom rule: "each has a 1 px `--clear-<slug>-edge` and a dot"; 6d606bdb4,
+ * 6d21cc92d), on no fill of its own (arrangement-bottom.css: the clears transparent on the strip).
  */
 async function zonesDrawn(win: Page) {
   return win.evaluate(() => {
@@ -431,20 +476,25 @@ async function zonesDrawn(win: Page) {
     return {
       left: css('[data-testid="column-left"]', 'background-color'),
       middle: css('[data-testid="column-middle"]', 'background-color'),
-      right: css('[data-testid="column-right"]', 'background-color'),
+      right: css('[data-testid="column-right"] > [data-arrangement-slot="live"]', 'background-color'),
       bar: css('[data-testid="layer-bar"]', 'background-color'),
       header: css('[data-testid="app-header"]', 'background-image'),
       strip: css('[data-testid="open-playlist"] [data-strip]', 'background-image'),
       lit: [css(lit, 'background-color'), css(lit, 'border-top-color')],
+      // The lit clear's LIVE dot, in its corner (LayerBar.tsx ClearButton: its last mark).
+      litMark: css(`${lit} > span[aria-hidden="true"]:last-child`, 'background-color'),
       unlit: css(unlit, 'border-top-color'),
     };
   });
 }
 
-for (const id of ['saffron', 'holi', 'black', 'white']) {
+/*
+ * Saffron (Mandir, one of the ten defaults), Holi's namesake in the catalogue (Festival's Holi Register: alpha.28's holi
+ * is a legacy id now, legacy-appearance-ids.v1.json), Black and White (CHANGES-29 Colour §2).
+ */
+for (const id of ['saffron', 'console-festival-holi-register', 'black', 'white']) {
   test(`${id}: each zone, the header, the title strips and the layer buttons in its colours (Session 44)`, async () => {
-    const a = builtIn(id);
-    if (!a) throw new Error(`${id} is not a built-in appearance`);
+    const a = colourSet(id);
     const { app } = await launchApp();
     const win = await operatorPage(app);
     await operatorReady(win);
@@ -458,28 +508,39 @@ for (const id of ['saffron', 'holi', 'black', 'white']) {
     const d = a.decoration;
     const gradient = (from: string, to: string) => `linear-gradient(90deg, ${rgb(from)}, ${rgb(to)})`;
     const plain = id === 'black' || id === 'white';
-    // In Depth (every appearance since alpha.25): the side columns one surface up, the middle its zone's panel
-    // (styles/look-depth.css, the surfaces; look-depth.spec.ts's depthOf draws the same).
+    // In Depth (every appearance since alpha.25).
     await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
-    // Re-pinned 12 Dec 2026 (alpha.28 UI P2, with P0's Layouts: Saral, the default, warms the side columns 5 % toward
-    // the look's next colour; was each its zone's panel-2 as it is). White's stay its panel-2 exactly (13 Dec, GA28b).
+    // Re-pinned for alpha.29: each zone its catalogue surface exactly (the arranged slots paint it; Saral's 5 % warmth of
+    // the side columns, alpha.28 UI P2, is not on them), the header flat (its two ends one colour: vars.ts headerImage),
+    // the title strips in the left zone's band (vars.ts stripImage: drawn where the band is not the panel).
     expect(await zonesDrawn(win)).toEqual({
-      left: await saralSide(win, a.id, a.zones.left['panel-2'], a.colours.next),
+      left: rgb(a.zones.left.panel),
       middle: rgb(a.zones.middle.panel),
-      right: await saralSide(win, a.id, a.zones.right['panel-2'], a.colours.next),
+      right: rgb(a.zones.right.panel),
       bar: rgb(a.zones.bar.panel),
-      header: plain ? 'none' : gradient(d.header, d['header-2']),
-      strip: plain ? 'none' : gradient(d.strip, d['strip-2']),
-      // A lit layer button's edge in LIVE's frame colour (Session 60: lighter on the comfortable dark appearances).
-      lit: [rgb(d.layer), rgb(a.colours['live-edge'])],
-      unlit: rgb(d['layer-edge']),
+      header: d.header === d['header-2'] ? 'none' : gradient(d.header, d['header-2']),
+      strip:
+        d.strip !== a.colours.panel || d['strip-2'] !== a.colours.panel
+          ? gradient(d.strip, d['strip-2'])
+          : 'none',
+      // A lit layer button: its own edge, no fill, and LIVE's frame colour on its dot.
+      lit: ['rgba(0, 0, 0, 0)', rgb(token(a, '--clear-slide-edge'))],
+      litMark: rgb(token(a, '--zone-right-live-edge')),
+      // The first dimmed clear is Background's (layer-clears.ts: Slide, Background, Audio, Messages), in its own edge.
+      unlit: rgb(token(a, '--clear-background-edge')),
     });
+    // The zones are the catalogue's surfaces as supplied (combination-appearance.ts: "Compatibility names use only the
+    // selected entry's supplied paints"), never worked out.
+    expect([a.zones.left.panel, a.zones.middle.panel, a.zones.right.panel, a.zones.bar.panel]).toEqual(
+      ['left', 'middle', 'right', 'bar'].map((zone) => token(a, `--zone-${zone}-surface`)),
+    );
     if (plain) {
-      // As before: the columns and the bar in the panel, the middle the window's own, nothing else drawn.
-      expect(a.zones.left.panel).toBe(a.colours.panel);
-      expect(a.zones.middle.ink).toBe(a.colours.ink);
-      expect(d.layer).toBe(a.colours['panel-2']);
-      expect(d['layer-edge']).toBe(a.colours.line);
+      // Black and White were one ground until alpha.28 (the columns and the bar in the panel, nothing else drawn). The
+      // alpha.29 sets are zoned on purpose (BUILD-SPEC.md §8.7's table: Black top #000000, left #333333, middle
+      // #555655, right #000000, …; White's beside it), so their touching zones are apart as every set's are: Console's
+      // main pairs, left and middle, middle and right (BUILD-SPEC.md §8.4, A).
+      expect(new Set([a.zones.left.panel, a.zones.middle.panel]).size).toBe(2);
+      expect(new Set([a.zones.middle.panel, a.zones.right.panel]).size).toBe(2);
     } else {
       // Four zones, four colours.
       expect(

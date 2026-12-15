@@ -37,6 +37,7 @@ import {
 } from '../../shared/appearance/combination-provider';
 import { combinationAppearance } from '../../shared/appearance/combination-appearance';
 import { ownCombinationVars } from '../../shared/appearance/own-combination-vars';
+import { combinationProviderFromTexts, type CatalogueTexts } from './catalogue-texts';
 import type { ArrangementId } from '../../shared/appearance/arrangements';
 import { sendToPage } from '../windows/send';
 import {
@@ -98,6 +99,19 @@ export interface AppearanceDeps {
 export function createMountedAppearanceService(deps: AppearanceDeps, catalogues: unknown): AppearanceService {
   const combinations = createCombinationProvider(catalogues);
   return new AppearanceService({ ...deps, combinations });
+}
+
+/**
+ * The same mount from the bundled catalogues' own texts, as Main starts (sc-pstart, alpha.29): the texts the build
+ * checked go in as checked, and any others through createMountedAppearanceService's full check, with its refusals
+ * (catalogue-texts.ts).
+ */
+export function createBundledAppearanceService(
+  deps: AppearanceDeps,
+  texts: CatalogueTexts,
+  checked: string | null,
+): AppearanceService {
+  return new AppearanceService({ ...deps, combinations: combinationProviderFromTexts(texts, checked) });
 }
 
 const DEPTH_WORDS = [

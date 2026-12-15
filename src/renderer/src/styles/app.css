@@ -737,6 +737,39 @@ body.web {
   --color-line: var(--zone-middle-line);
   --color-line-strong: var(--zone-middle-line-strong);
   --color-field: var(--zone-middle-field);
+  /* Its words and its title strips' band: a colour set's middle's own, or with no set the window's (below). */
+  --color-fg: var(--middle-words);
+  --color-muted: var(--middle-words-muted);
+  --color-faint: var(--middle-words-faint);
+  --strip-image: var(--middle-strip-image, var(--window-strip-image));
+  color: var(--color-fg);
+}
+/*
+ * A colour set's words in the middle (alpha.29). A set gives every zone its own words (--zone-middle-text and
+ * --zone-middle-muted), but the window's words are its left zone's (combination-appearance.ts), so the middle drew the
+ * left's words on its own surface: under 4.5:1 in 1,016 of the 2,000 sets, and 1.00:1 where a light middle meets a
+ * dark list. So in a set the middle's words are its own. They reach 4.5:1 on its surface in all 2,000 sets. Its title
+ * strips were the left's band too (a set's --strip-image), which the middle's words fall short on in 1,024, so the strips
+ * are its own band; the words drawn straight on that band are the band's own (playlists/layout-middle.css, with its
+ * rows' fills; src/main/middle-words-contrast.test.ts measures each). These are said here on the root, where the
+ * appearance writes its colours, because a zone cannot name the value it inherits. With no set drawn, the set's roles
+ * are reset (combination-provider.ts): the middle keeps the window's words and strips, as every look measured them
+ * (the strip's gradient has no colour then, so it falls back). The window's words are named too, for what the middle
+ * draws on the window's own washes.
+ */
+:root {
+  --middle-words: var(--zone-middle-text, var(--color-fg));
+  --middle-words-muted: var(--zone-middle-muted, var(--color-muted));
+  --middle-words-faint: var(--zone-middle-muted, var(--color-faint));
+  --middle-words-on-fill: var(--zone-middle-text, var(--color-muted));
+  --middle-words-faint-on-fill: var(--zone-middle-text, var(--color-faint));
+  --middle-words-on-band: var(--zone-middle-on-band, var(--color-fg));
+  --middle-words-on-band-muted: var(--zone-middle-on-band, var(--color-muted));
+  --middle-strip-image: linear-gradient(90deg, var(--zone-middle-band), var(--zone-middle-band));
+  --window-strip-image: var(--strip-image);
+  --window-words: var(--color-fg);
+  --window-words-muted: var(--color-muted);
+  --window-words-faint: var(--color-faint);
 }
 [data-zone='right'] {
   --color-ink: var(--zone-right-ink);

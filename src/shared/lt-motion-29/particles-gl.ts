@@ -29,6 +29,7 @@ import {
   type LtNode29,
   type LtNodeFrame29,
 } from './contract';
+import { ltOutFromLoop29 } from './out-from-loop';
 
 export const PARTICLES_GL_ID_29 = 'particles-gl';
 export const PARTICLES_GL_SHA256_29 = 'c620e690c36891d93a59e8d2868905d12c32b6e45d5c03d914c31bb7a9630303';
@@ -502,7 +503,7 @@ export const PARTICLES_GL_GPU_29: readonly TemplateVolume29[] = [
   },
 ];
 
-export const PARTICLES_GL_MOTION_29: LtMotion29 = {
+export const PARTICLES_GL_MOTION_29: LtMotion29 = ltOutFromLoop29({
   id: PARTICLES_GL_ID_29,
   kind: 'rework',
   sha256: PARTICLES_GL_SHA256_29,
@@ -514,6 +515,6 @@ export const PARTICLES_GL_MOTION_29: LtMotion29 = {
   gpu: PARTICLES_GL_GPU_29,
   scene: particlesGlScene29,
   frame: particlesGlFrame29,
-};
+});
 
 registerLtMotion29(PARTICLES_GL_MOTION_29);
