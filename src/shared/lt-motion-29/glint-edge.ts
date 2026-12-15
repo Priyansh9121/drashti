@@ -112,6 +112,7 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29) {
   let dotOpacity: (i: number) => number = () => 1;
   let columnScale = 1;
   let drain = 0;
+  let dotFromInk: number | undefined;
   let ruleOpacity = 1;
   let ruleScale = 1;
 
@@ -127,7 +128,10 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29) {
     ruleOpacity = v('p2', 'opacity');
   } else if (clock.phase === 'takeover') {
     const from = ctx.from ? glintEdgeBoundaries29(ctx.from) : to;
-    boundaries = spacingMorph29(from, to, v('shared.points', 'spacingMorph')) ?? to;
+    const spacing = v('shared.points', 'spacingMorph');
+    boundaries = spacingMorph29(from, to, spacing) ?? to;
+    // The points start at the outgoing spacing: their colour goes from the outgoing look's accent with them.
+    dotFromInk = Math.min(1, Math.max(0, 1 - spacing));
     columnScale = v('to.p1[*12]', 'scaleY');
   } else if (!clock.noLoop) {
     const progress = rwValue29(design, 'loop', 'p0[*12]', 'relayProgress', clock.at);
@@ -153,7 +157,12 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29) {
       transform: `scaleX(${String(ruleScale)})`,
       origin: 'left center',
     },
-    ...ids.map((k, i): LtNodeFrame29 => ({ id: `p0-${k}`, cx: xs[i] ?? 0, opacity: cap(dotOpacity(i)) })),
+    ...ids.map((k, i): LtNodeFrame29 => ({
+      id: `p0-${k}`,
+      cx: xs[i] ?? 0,
+      opacity: cap(dotOpacity(i)),
+      ...(dotFromInk !== undefined && { fromInk: dotFromInk }),
+    })),
   ];
   return {
     native: rwNative29(words),
