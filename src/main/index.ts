@@ -404,7 +404,8 @@ import { capturedPixelOrder } from './library/pixel-order';
 import { PdfEditor } from './library/pdf-editor';
 import { createPdfCopyWindow } from './library/pdf-copy-window';
 import { openGalleryWindow } from './windows/gallery-window';
-import { AppearanceService } from './appearance/appearance-service';
+import { createMountedAppearanceService } from './appearance/appearance-service';
+import { BUNDLED_CATALOGUES } from './appearance/bundled-catalogues';
 import { isNewInstall, ownSchema } from './appearance/appearance-file';
 import { familyOf, FOLLOW } from '../shared/appearance/appearances';
 import { createOperatorWindow } from './windows/operator-window';
@@ -1052,28 +1053,33 @@ const ownFieldsSchema = ownSchema.omit({ id: true }).extend({
     .regex(/^#[0-9a-f]{6}$/u)
     .optional(),
 });
-const appearance = new AppearanceService({
-  userData: app.getPath('userData'),
-  // Whether Chromium draws with a graphics chip, once its GPU process has said (Session 60: a live look waits for it).
-  chip: () => (warmUps.hasSaid ? (warmUps.drawsWithoutChip() ? 'no' : 'yes') : 'unknown'),
-  startIn: sw('DRASHTI_TEST_APPEARANCE'),
-  // The fit specs once per Layout (alpha.28 UI pass, tests/e2e/layouts.ts): tests only, never packaged (switches.ts).
-  layoutIn: sw('DRASHTI_E2E_LAYOUT'),
-  // A new install starts in Lively and keeps it (alpha.24, appearance-file.ts); never a self-test (the Performance
-  // check measures what it always has), and the e2e tests start as every start did before unless a spec asks
-  // (DRASHTI_TEST_MOTION_AT_START=calm, tests/e2e/helpers.ts).
-  newInstall:
-    sw('DRASHTI_SELFTEST') === undefined &&
-    !(!packaged() && sw('DRASHTI_TEST_MOTION_AT_START') === 'calm') &&
-    isNewInstall(app.getPath('userData')),
-  // Tests only (never a packaged Drashti): how many logical cores this computer has, for the moving looks' pause.
-  ...(!packaged() && /^[0-9]{1,3}$/u.test(sw('DRASHTI_TEST_CORES') ?? '')
-    ? { cores: Number(sw('DRASHTI_TEST_CORES')) }
-    : {}),
-  say: (line) => {
-    log.info(line);
+// alpha.29: each arrangement's own colours come from its bundled catalogue (all twenty, at least 100 each, checked
+// strictly before any saved choice is read; bundled-catalogues.ts).
+const appearance = createMountedAppearanceService(
+  {
+    userData: app.getPath('userData'),
+    // Whether Chromium draws with a graphics chip, once its GPU process has said (Session 60: a live look waits for it).
+    chip: () => (warmUps.hasSaid ? (warmUps.drawsWithoutChip() ? 'no' : 'yes') : 'unknown'),
+    startIn: sw('DRASHTI_TEST_APPEARANCE'),
+    // The fit specs once per Layout (alpha.28 UI pass, tests/e2e/layouts.ts): tests only, never packaged (switches.ts).
+    layoutIn: sw('DRASHTI_E2E_LAYOUT'),
+    // A new install starts in Lively and keeps it (alpha.24, appearance-file.ts); never a self-test (the Performance
+    // check measures what it always has), and the e2e tests start as every start did before unless a spec asks
+    // (DRASHTI_TEST_MOTION_AT_START=calm, tests/e2e/helpers.ts).
+    newInstall:
+      sw('DRASHTI_SELFTEST') === undefined &&
+      !(!packaged() && sw('DRASHTI_TEST_MOTION_AT_START') === 'calm') &&
+      isNewInstall(app.getPath('userData')),
+    // Tests only (never a packaged Drashti): how many logical cores this computer has, for the moving looks' pause.
+    ...(!packaged() && /^[0-9]{1,3}$/u.test(sw('DRASHTI_TEST_CORES') ?? '')
+      ? { cores: Number(sw('DRASHTI_TEST_CORES')) }
+      : {}),
+    say: (line) => {
+      log.info(line);
+    },
   },
-});
+  BUNDLED_CATALOGUES,
+);
 handleSync(IPC.appearance.now, (event) => appearance.nowFor(BrowserWindow.fromWebContents(event.sender)));
 /** File > Run Ahead of Other Programs (Windows; a choice for this computer, kept and applied at once). */
 const priorityItem = (after: (text: string) => void) =>
