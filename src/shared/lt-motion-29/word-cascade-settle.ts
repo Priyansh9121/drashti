@@ -252,15 +252,20 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29) {
     if (mode === 'calm') return { native, nodes: paint(g, LANDED, calmMul), fromWords };
     const fromCentres = (ctx.from?.lines[0]?.words ?? []).map(centreX);
     const own = g.centres;
+    const toMorph = at(K.toMorph, t);
+    // The connectors start at the outgoing word centres: their colour goes from the outgoing look's with them.
+    const fromInk = Math.min(1, Math.max(0, 1 - toMorph));
     const morph = morphPoints29(
-      at(K.toMorph, t),
+      toMorph,
       (fromCentres.length ? fromCentres : own).map((x) => ({ x, y: 0 })),
       own.map((x) => ({ x, y: 0 })),
     ).map((p) => p.x);
     return {
       native,
       fromWords,
-      nodes: paint(g, { ...LANDED, connX: morph, cellOp: at(K.toCell, t) }, 1),
+      nodes: paint(g, { ...LANDED, connX: morph, cellOp: at(K.toCell, t) }, 1).map((node) =>
+        /^p1-\d+$/u.test(node.id) ? { ...node, fromInk } : node,
+      ),
     };
   }
 
