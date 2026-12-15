@@ -14,9 +14,11 @@ import {
 } from '../../../shared/max-template-volume-29';
 import type { MaxOrnamentGPUFrame } from './max-ornament-surface';
 import { buildMaxOrnamentGraph } from './max-ornament-three';
+import { GPU_RELEASE_AFTER_MS } from './gpu-release';
 import {
   createLtMotionVolumeHost29,
   createMaxVolumeHost29,
+  endMaxVolume29,
   MaxTemplateVolumeLayer29,
   templateVolumeAt29,
 } from './max-template-volume-29';
@@ -160,6 +162,34 @@ describe('the Max volume host: the ONE shared output-effect session, with the au
       alpha: inFrame.clock.alpha,
     });
     expect(templateVolumeAt29('hold', hold, false).p).toBe(hold.clock.loopProgress);
+  });
+});
+
+describe('a Max volume layer lets its GPU context go only after its canvas has left the page (sc-orn12)', () => {
+  it('removes the canvas at once, and disposes the host (so the backend loses its context) only 250 ms later', () => {
+    vi.useFakeTimers();
+    try {
+      const made = backend();
+      const host = createMaxVolumeHost29(
+        { canvas: canvas(), spec: specOf(first), scope: 'output', visible: true, gpu: true },
+        () => made,
+      );
+      const frame = maxVolumeFrame29(specOf(first), first.gpu.sceneGraph, { phase: 'hold', p: 1 });
+      expect(host.paint(frame, { width: 1920, height: 1080 })).toBe('max');
+      const element = { remove: vi.fn() };
+      endMaxVolume29(element, host);
+      expect(element.remove).toHaveBeenCalledTimes(1);
+      expect(made.dispose).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(GPU_RELEASE_AFTER_MS - 1);
+      expect(made.dispose).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(made.dispose).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(element.remove).mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(made.dispose).mock.invocationCallOrder[0] ?? 0,
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
