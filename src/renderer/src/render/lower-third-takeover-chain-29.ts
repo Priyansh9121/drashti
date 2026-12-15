@@ -26,17 +26,25 @@ export function drawnTakeover29(
   for (let i = takeovers.length - 1; i >= 0; i--) {
     const take = takeovers[i];
     const to = i === 0 ? into : takeovers[i - 1]?.from;
-    // Not a joined list (never sent so): read from here on.
+    // Not joined here (the wall clock stepped back and the engine let a Take in the middle go): read from here on.
     if (take?.toId !== to?.id || !take || !to) {
       drawn = null;
       continue;
     }
-    // `drawn` is the handover into this Take's outgoing one: still running here when this Take came?
+    // `drawn` is the handover into this Take's outgoing one: still running here when this Take came? One of no
+    // length, or of no finite length, never is; a Take before it began (the wall clock stepped back) finds it at its
+    // start. Carried on at the same share: never a time that is not a number or is infinite.
     const ran: number = drawn ? take.at - drawn.at : Infinity;
     const length = lengthOf(take.from);
+    const share = length > 0 && Number.isFinite(length) && ran < length ? Math.max(0, ran) / length : null;
+    const next = lengthOf(to);
+    const carried: number | null =
+      drawn && share !== null && handsOver(drawn.from, to)
+        ? take.at - share * (Number.isFinite(next) && next > 0 ? next : 0)
+        : null;
     drawn =
-      drawn && ran < length && handsOver(drawn.from, to)
-        ? { from: drawn.from, at: take.at - (Math.max(0, ran) / length) * lengthOf(to) }
+      drawn && carried !== null && Number.isFinite(carried)
+        ? { from: drawn.from, at: carried }
         : handsOver(take.from, to)
           ? { from: take.from, at: take.at }
           : null;
