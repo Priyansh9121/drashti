@@ -191,7 +191,7 @@ function measure(): ProbeResult {
       c.querySelector('img, canvas, video, [data-slide-preview]')
     )
       return 'picture';
-    if (/column/u.test(s.flexDirection) || s.display === 'grid') return 'stacked';
+    if (s.flexDirection.includes('column') || s.display === 'grid') return 'stacked';
     const tr = textRects(c);
     if (tr.length === 0) return c.querySelector('svg') ? 'icon-only' : 'empty';
     if (new Set(tr.map((r) => Math.round(r.t))).size > 1) return 'multi-line';
@@ -359,7 +359,8 @@ function measure(): ProbeResult {
     const s0 = getComputedStyle(el);
     if (
       s0.position === 'absolute' &&
-      (s0.clip !== 'auto' || ((el as HTMLElement).offsetWidth <= 1 && (el as HTMLElement).offsetHeight <= 1))
+      (s0.getPropertyValue('clip') !== 'auto' ||
+        ((el as HTMLElement).offsetWidth <= 1 && (el as HTMLElement).offsetHeight <= 1))
     )
       continue; // visually hidden words for screen readers
     const rs = textRects(el, true);
