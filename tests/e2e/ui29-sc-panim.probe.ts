@@ -2,14 +2,23 @@ import { expect, test, type CDPSession, type ElectronApplication, type Page } fr
 import { createWriteStream, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { launchApp, openLibrary, operatorPage, operatorReady, type PageGlobals, slidesOf } from './helpers';
+import {
+  launchApp,
+  letTimePass,
+  openLibrary,
+  operatorPage,
+  operatorReady,
+  type PageGlobals,
+  slidesOf,
+} from './helpers';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 import { sizeOperatorWindow } from './window-size';
 
 /*
  * sc-panim (alpha.29): the operator window's own motion traced in the built app, as a slow computer would draw it.
  * Opt-in only (tests/ui29-sc-panim.playwright.config.ts); never part of the default run, and it asserts nothing about
- * timing: it writes Chromium traces (CDP Tracing on the operator window) for tools/perf/panim-trace.mjs to read.
+ * timing: it writes Chromium traces (CDP Tracing on the operator window); the reading scripts are kept with the report
+ * (s59-notes reports/ui29/build/sc-panim/scripts, panim-trace.mjs first).
  * Each scenario is bracketed by performance.mark('panim:<scenario>:<rep>:start' / ':end') so one trace holds them all.
  * Conditions: a graphics chip with Lively or Calm, and software compositing (Chromium's own switch, with the test's
  * status so the app knows), each with the operator window's main thread slowed 4x (CPU throttling).
@@ -98,7 +107,7 @@ async function settled(win: Page, motion: Condition['motion']): Promise<void> {
   ).toEqual({ ok: true });
   await expect(win.locator('html')).toHaveAttribute('data-interface-motion', motion);
   await expect(win.locator('html')).toHaveAttribute('data-opened', '');
-  await win.waitForTimeout(1500);
+  await letTimePass(win, 1500, 'the motion setting settles before anything is traced');
 }
 
 type Scenario = (win: Page) => Promise<void>;
@@ -110,7 +119,7 @@ const centre = async (win: Page, testId: string) => {
 const press = async (win: Page, at: { x: number; y: number }) => {
   await win.mouse.move(at.x, at.y, { steps: 4 });
   await win.mouse.down();
-  await win.waitForTimeout(90);
+  await letTimePass(win, 90, 'a press is held as a hand holds it');
   await win.mouse.up();
 };
 const PARK = { x: 720, y: 880 };
@@ -120,7 +129,7 @@ const SCENARIOS: Record<string, { run: Scenario; after?: Scenario }> = {
     run: async (win) => {
       await press(win, await centre(win, 'library-button'));
       await expect(win.getByTestId('library-sheet')).toBeVisible();
-      await win.waitForTimeout(700);
+      await letTimePass(win, 700, "the Library's arrival and its row cascade play out in the trace");
     },
   },
   'row-hover': {
@@ -133,7 +142,7 @@ const SCENARIOS: Record<string, { run: Scenario; after?: Scenario }> = {
         const right = box ? { x: box.x + box.width * 0.7, y: box.y + box.height / 2 } : null;
         if (right) await win.mouse.move(right.x, right.y, { steps: 6 });
       }
-      await win.waitForTimeout(500);
+      await letTimePass(win, 500, "the last row's hover plays out");
     },
     after: async (win) => {
       await win.mouse.move(PARK.x, PARK.y);
@@ -147,7 +156,7 @@ const SCENARIOS: Record<string, { run: Scenario; after?: Scenario }> = {
       await win.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
       await win.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: 'right' });
       await expect(win.getByRole('menu')).toBeVisible();
-      await win.waitForTimeout(600);
+      await letTimePass(win, 600, "the menu's arrival plays out");
     },
     after: async (win) => {
       await win.keyboard.press('Escape');
@@ -159,7 +168,7 @@ const SCENARIOS: Record<string, { run: Scenario; after?: Scenario }> = {
     run: async (win) => {
       await press(win, await centre(win, 'library-close'));
       await expect(win.getByTestId('library-sheet')).toHaveCount(0);
-      await win.waitForTimeout(600);
+      await letTimePass(win, 600, "the Library's leaving plays out");
     },
     after: async (win) => {
       await win.mouse.move(PARK.x, PARK.y);
@@ -172,7 +181,7 @@ const SCENARIOS: Record<string, { run: Scenario; after?: Scenario }> = {
       if (!box) throw new Error('No Screens button');
       await win.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 6 });
       await expect(win.locator('[role="tooltip"]').first()).toBeVisible();
-      await win.waitForTimeout(500);
+      await letTimePass(win, 500, "the tooltip's arrival plays out");
     },
     after: async (win) => {
       await win.mouse.move(PARK.x, PARK.y);
@@ -186,20 +195,20 @@ const SCENARIOS: Record<string, { run: Scenario; after?: Scenario }> = {
       if (!box) throw new Error('No Screens button');
       await press(win, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
       await expect(win.locator('[data-motion="sheet"], [role="dialog"]').first()).toBeVisible();
-      await win.waitForTimeout(700);
+      await letTimePass(win, 700, "the Screens sheet's arrival plays out");
     },
     after: async (win) => {
       await win.keyboard.press('Escape');
       await win.mouse.move(PARK.x, PARK.y);
-      await win.waitForTimeout(400);
+      await letTimePass(win, 400, "the sheet's leaving ends before the next scenario");
     },
   },
   drawer: {
     run: async (win) => {
       await press(win, await centre(win, 'tool-rail-chat'));
-      await win.waitForTimeout(700);
+      await letTimePass(win, 700, 'the chat drawer opens fully');
       await press(win, await centre(win, 'tool-rail-chat'));
-      await win.waitForTimeout(600);
+      await letTimePass(win, 600, 'the chat drawer closes fully');
     },
     after: async (win) => {
       await win.mouse.move(PARK.x, PARK.y);
@@ -207,7 +216,7 @@ const SCENARIOS: Record<string, { run: Scenario; after?: Scenario }> = {
   },
   idle: {
     run: async (win) => {
-      await win.waitForTimeout(1500);
+      await letTimePass(win, 1500, 'nothing is done, so the trace shows what idling costs');
     },
   },
 };
@@ -234,7 +243,7 @@ if (process.env['PANIM_STARTUP'] === '1')
           await mark(win, `panim:startup:${String(rep)}:start`);
           await operatorReady(win);
           await expect(win.locator('html')).toHaveAttribute('data-opened', '', { timeout: 60_000 });
-          await win.waitForTimeout(5000);
+          await letTimePass(win, 5000, 'the five seconds after the window opens are traced');
           await mark(win, `panim:startup:${String(rep)}:end`);
           await stopTrace(cdp, join(OUT, `${LABEL}--${condition.name}--startup--${String(rep)}.json`));
         } finally {
@@ -261,11 +270,11 @@ else
         await openLibrary(win);
         await win.getByTestId('library-close').click();
         await win.mouse.move(PARK.x, PARK.y);
-        await win.waitForTimeout(800);
+        await letTimePass(win, 800, 'the untraced Library visit settles');
         const cdp = await slow(app, win);
         for (let rep = 0; rep < REPS; rep++) {
           await startTrace(cdp);
-          await win.waitForTimeout(300);
+          await letTimePass(win, 300, 'the trace starts quiet');
           for (const name of ORDER) {
             const scenario = SCENARIOS[name];
             if (!scenario) throw new Error(`Unknown scenario ${name}`);
@@ -273,10 +282,10 @@ else
             await scenario.run(win);
             await mark(win, `panim:${name}:${String(rep)}:end`);
             await scenario.after?.(win);
-            await win.waitForTimeout(250);
+            await letTimePass(win, 250, 'a quiet gap between scenarios');
           }
           await stopTrace(cdp, join(OUT, `${LABEL}--${condition.name}--interactions--${String(rep)}.json`));
-          await win.waitForTimeout(500);
+          await letTimePass(win, 500, 'the trace is written before the next rep');
         }
         if (process.env['PANIM_LIVE'] !== '0') {
           // A show live, then nothing touched: in Lively the LIVE aura breathes (M1-11) for as long as it is lit.
@@ -288,7 +297,7 @@ else
           if (!box) throw new Error('No slide to put up');
           await press(win, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
           await expect(slide).toHaveAttribute('aria-current', 'true');
-          await win.waitForTimeout(1500);
+          await letTimePass(win, 1500, 'the LIVE aura starts once the show is live');
           const ambient = await win.evaluate(() => {
             const read: unknown = Reflect.get(
               document.documentElement,
@@ -303,7 +312,7 @@ else
           for (let rep = 0; rep < REPS; rep++) {
             await startTrace(cdp);
             await mark(win, `panim:live-idle:${String(rep)}:start`);
-            await win.waitForTimeout(3000);
+            await letTimePass(win, 3000, 'a live show is left alone for three seconds');
             await mark(win, `panim:live-idle:${String(rep)}:end`);
             await stopTrace(cdp, join(OUT, `${LABEL}--${condition.name}--live--${String(rep)}.json`));
           }
