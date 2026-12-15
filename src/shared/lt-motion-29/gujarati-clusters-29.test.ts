@@ -72,7 +72,7 @@ const motionOf = (id: string): LtMotion29 => {
   return m;
 };
 
-/** The band as the contract describes it: graphemes without the spaces (the view measures them; see the report). */
+/** The band as the contract describes it and the view now measures it (SC-GUJ2 P1): graphemes without the spaces. */
 const withoutSpaces = (band: GujaratiBand29): LtBox29 => ({
   ...band.box,
   lines: band.box.lines.map((line, l) => ({

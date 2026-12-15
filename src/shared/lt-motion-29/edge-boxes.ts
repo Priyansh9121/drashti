@@ -19,8 +19,10 @@ const rect = (x: number, y: number, width: number, height: number): LtRect29 => 
 const SPACE_ADVANCE = 0.4;
 
 /**
- * One line measured from its text, as the view measures it (measureLtBox29): whole grapheme clusters, the spaces
- * included, and the word-like words, at a fixed advance per cluster (a space takes SPACE_ADVANCE of one).
+ * One line measured from its text, as the view measures it (measureLtBox29): whole grapheme clusters and the
+ * word-like words, at a fixed advance per cluster (a space takes SPACE_ADVANCE of one). The spaces stay in as
+ * graphemes here, the harder band: the view leaves them out (SC-GUJ2 P1), and every item must also take a band
+ * measured before that.
  */
 export function ltLineBox29(
   text: string,

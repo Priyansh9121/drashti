@@ -212,7 +212,10 @@ function segmentsOf(text: string, granularity: 'word' | 'grapheme', locale?: str
   return Array.from(new Intl.Segmenter(locale === '' ? undefined : locale, { granularity }).segment(text));
 }
 
-/** One line's box, whole words and whole grapheme clusters (Gujarati clusters stay whole), in band pixels. */
+/**
+ * One line's box, whole words and whole grapheme clusters (Gujarati clusters stay whole), in band pixels. A space is
+ * no letter: grapheme n is the view's letter unit n (cutIntoUnits), with no cell or dash in a word gap.
+ */
 function measureLine(line: HTMLElement, local: (rect: DOMRectReadOnly) => LtRect29): LtLineBox29 {
   const document = line.ownerDocument;
   const texts: { node: Text; start: number }[] = [];
@@ -245,7 +248,7 @@ function measureLine(line: HTMLElement, local: (rect: DOMRectReadOnly) => LtRect
   return {
     rect: local(line.getBoundingClientRect()),
     words: rects(segmentsOf(text, 'word', line.lang).filter((s) => s.isWordLike === true)),
-    graphemes: rects(segmentsOf(text, 'grapheme', line.lang)),
+    graphemes: rects(segmentsOf(text, 'grapheme', line.lang).filter((s) => s.segment.trim() !== '')),
   };
 }
 
