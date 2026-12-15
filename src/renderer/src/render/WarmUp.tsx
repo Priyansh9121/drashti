@@ -33,6 +33,9 @@ import {
 import { CHOREOGRAPHIES, type ChoreographyId } from '../../../shared/lower-third-choreographies';
 import { ALPHA28_DESIGNS } from '../../../shared/lower-third-designs-28';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../../shared/lower-thirds';
+import { NEW_LOWER_THIRD_TEMPLATES_29, type TemplateStyleId29 } from '../../../shared/lower-third-designs-29';
+import { lowerThirdLiveLength } from '../../../shared/lower-third-live';
+import { resolveLowerThirdTier } from '../../../shared/lower-third-tier-29';
 import { ltMotion29, ltMotionIds29 } from '../../../shared/lt-motion-29';
 import {
   makeStructurePicture,
@@ -59,6 +62,7 @@ import { WARM_UP_FAILS } from './warm-up-mode';
 import { WarmUpBoundary } from './WarmUpBoundary';
 import { LiveAppearanceWarmUp } from './LiveAppearanceWarmUp';
 import { TransitionSweep } from './transition-effects';
+import { loadTemplateDesigns29 } from './template-designs-29';
 
 /*
  * Warming the GPU, unseen (Session 27). A GPU makes each new kind of drawing (a "pipeline") the first time
@@ -312,6 +316,25 @@ export const WARM_LOWER_THIRDS = [
 
 /** The alpha.29 lower-third motion the warm-up draws (any registered one when it is not). */
 export const WARM_LT_MOTION_29 = 'plate-shutter';
+
+/**
+ * The alpha.29 templates the warm-up draws (SC-SCOPE row 1): a Pro one and a Max one, in Noto Sans, the screens' own
+ * font (a studio font is never asked for while a page starts, Session 55). Between them they have every kind of part
+ * the 200 have (rectangles, stroked polylines and ellipses, words) and move them every way a template's in does; the
+ * Max one has each kind of GPU volume (both geometries, all three profiles; one material and light for all), so its
+ * kernel's programs are the ones any Max template asks for (render/warm-up-templates-29.test.ts checks all of it).
+ */
+export const WARM_TEMPLATE_29: TemplateStyleId29 = 'lt29-nested-offset-cut';
+export const WARM_MAX_TEMPLATE_29: TemplateStyleId29 = 'lt29-three-plane-perforation';
+
+/**
+ * Loads the alpha.29 templates' designs (their own chunk, once a page, render/template-designs-29.ts) before the
+ * warm-up draws, so its template scenes draw from its first frame, and the first template on air draws at once. A
+ * chunk that cannot load leaves those scenes empty; the warm-up goes on.
+ */
+export async function warmTemplateDesigns29(): Promise<void> {
+  await loadTemplateDesigns29().catch(() => undefined);
+}
 
 /**
  * The native Cover's shaded AA/analytic-clip pipeline, drawn with a canvas resource (X12 wide, traced). An image
@@ -794,6 +817,55 @@ export function warmScenes(): WarmScene[] {
         },
       }),
     });
+  // An alpha.29 template (HANDOVER-FINAL-alpha29 §10b) part-way through its own in: its authored scene (SVG parts that
+  // fade, move, turn, scale, open and draw their strokes, its grounds and words), a Pro one in both Movements (Calm's
+  // whole fade) and a Max one in Bold, whose GPU volumes (trans-b's kernel, on the one output-effect session) draw
+  // where the screen's own would and nowhere else: its route (max-template-volume-29.tsx) draws its Pro version on the
+  // LIVE picture (an operator's page), without a graphics chip, hidden, or where the session refuses one. Their designs
+  // are loaded before it draws (warmTemplateDesigns29).
+  const templateScene = (style: TemplateStyleId29, movement: Movement, key: string): WarmScene[] => {
+    const template = NEW_LOWER_THIRD_TEMPLATES_29.find((t) => t.input.look.style === style);
+    if (!template) return [];
+    const { input } = template;
+    const lines = ['Placeholder name', 'Placeholder role'];
+    const animation = animationById(input.animation);
+    const { tier, drawing } = resolveLowerThirdTier(input);
+    const length = lowerThirdLiveLength(animation, 'in', cutIntoUnits(lines, animation).units, {
+      movement,
+      tier,
+      reduced: false,
+      drawing,
+    });
+    return [
+      {
+        key,
+        look: look(movement),
+        state: (during, at) => ({
+          ...base,
+          layers: {
+            ...base.layers,
+            lowerThird: during
+              ? {
+                  id: `${W}-${key}`,
+                  lines,
+                  look: { ...input.look, style },
+                  where: 'both',
+                  animation: input.animation,
+                  shownAt: at - length * PART,
+                }
+              : null,
+          },
+        }),
+      },
+    ];
+  };
+  for (const movement of MOVEMENTS)
+    list.push(
+      ...templateScene(WARM_TEMPLATE_29, movement, `lower-third-template29/${WARM_TEMPLATE_29}/${movement}`),
+    );
+  list.push(
+    ...templateScene(WARM_MAX_TEMPLATE_29, 'bold', `lower-third-template29-max/${WARM_MAX_TEMPLATE_29}/bold`),
+  );
   // Every moving background of the Lower Thirds studio (Session 58, Q58-18): one scene of small lower thirds, each
   // background at the moments of its loop where every piece shows, from the registry, so one added there is warmed
   // too. The hall's screens and the stream's page draw it; the LIVE picture does not (the operator's own, and the
@@ -1426,7 +1498,8 @@ export function WarmUp({
   // The LIVE structural warm-up's picture, made here before the warm-up is marked, never read back inside it (alpha.27
   // warmread): a canvas read back there waits for every GPU job queued before it. Not decoded first: drawn as before.
   const structurePicture = useMemo(() => (page === 'live' ? makeStructurePicture() : ''), [page]);
-  // The placeholder pictures decoded first, so every frame below draws them.
+  // The placeholder pictures decoded first, so every frame below draws them; and the alpha.29 templates' designs loaded
+  // (warmTemplateDesigns29), so their scenes draw from the first frame.
   useEffect(() => {
     let live = true;
     const images = Object.values(pictures).map((src) => {
@@ -1434,7 +1507,10 @@ export function WarmUp({
       img.src = src;
       return img;
     });
-    void Promise.all(images.map((img) => img.decode().catch(() => undefined))).then(() => {
+    void Promise.all([
+      ...images.map((img) => img.decode().catch(() => undefined)),
+      warmTemplateDesigns29(),
+    ]).then(() => {
       if (!live || finished.current) return;
       // For a trace (the Performance check's): what the GPU made while it warmed up.
       performance.mark(mark);
