@@ -4,6 +4,7 @@ import type { Movement } from '../../../shared/looks';
 import type { TemplateVolume29 } from '../../../shared/lower-third-template-types-29';
 import {
   ltBandVolumes29,
+  ltFromInkColours29,
   ltHasVolumes29,
   ltPreviousVolumes29,
   ltVolumeColours29,
@@ -80,9 +81,13 @@ export function ltTakeoverPrevious29(share: LtTakeoverShare29): readonly Templat
   return outgoing && ctx?.from ? ltPreviousVolumes29(outgoing, ctx.from, ctx.box) : null;
 }
 
-/** A takeover's outgoing look's colours (accent, text, ground), once its picture has said them. */
+/**
+ * A takeover's outgoing look's colours (accent, text, ground): the share's own (sc-ltv2's fromInks, the outgoing look
+ * the view made the takeover with), the same the flat twin's outgoing parts fade from; else, for a share made without
+ * one, what the outgoing picture said; null before either.
+ */
 export function ltTakeoverColours29(share: LtTakeoverShare29): LtVolumeColours29 | null {
-  return OUTGOING.get(share)?.colours ?? null;
+  return ltFromInkColours29(share.fromInks) ?? OUTGOING.get(share)?.colours ?? null;
 }
 
 /** Says what a takeover's outgoing picture draws: its item (any) and its look's colours (the 'from' picture). */
@@ -161,10 +166,7 @@ export function createLtVolumeLayer29(
     const sources = options.inks;
     outgoing ??= options.outgoing?.() ?? null;
     if (!sources || !outgoing) return undefined;
-    for (const node of nodes ?? []) {
-      const said = (node as { readonly fromInk?: unknown }).fromInk;
-      if (typeof said === 'number') shares.set(node.id, said);
-    }
+    for (const node of nodes ?? []) if (node.fromInk !== undefined) shares.set(node.id, node.fromInk);
     const from = outgoing;
     return ltVolumeInks29(
       sources.sources,

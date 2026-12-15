@@ -13,7 +13,13 @@ import { sampleLtContext29 } from '../../../shared/lt-motion-29/conformance';
 import type { LtMotion29, LtNodeFrame29 } from '../../../shared/lt-motion-29/contract';
 import { isOrnamentFrame, type MaxOrnamentSpec, type OrnamentFrame } from '../../../shared/max-ornament';
 import { maxVolumeFrame29, maxVolumeSpec29 } from '../../../shared/max-template-volume-29';
-import { createLtTakeoverShare29, ltTakeoverContext29, type LtMotionTargets29 } from './lt-motion-overlay-29';
+import { DEFAULT_LOWER_THIRD_LOOK } from '../../../shared/lower-thirds';
+import {
+  createLtTakeoverShare29,
+  ltLookInks29,
+  ltTakeoverContext29,
+  type LtMotionTargets29,
+} from './lt-motion-overlay-29';
 import {
   createLtVolumeLayer29,
   ltSayTakeoverOutgoing29,
@@ -306,5 +312,36 @@ describe('5. a takeover’s volumes fade from the outgoing look, as the flat twi
       nodes: said([{ id: 'p0-top', fromInk: 1 }]),
     });
     expect(unknown.rec.frames.at(-1)?.nodes.every((pose) => pose.fill === undefined)).toBe(true);
+  });
+
+  it('fades from the share’s own outgoing look (sc-ltv2’s fromInks), the colours the flat twin fades from', () => {
+    const look = {
+      ...DEFAULT_LOWER_THIRD_LOOK,
+      accent: '#2050e0',
+      text: '#000000',
+      band: '#f0f0f0',
+      bandOpacity: 0.8,
+    };
+    const share = createLtTakeoverShare29(motionOf('beam-gl'), look);
+    expect(share.fromInks).toEqual(ltLookInks29(look));
+    // What the outgoing picture says is only for a share made without a look: the share's own wins.
+    ltSayTakeoverOutgoing29(share, motionOf('gold-thread'), OWN);
+    const from = { accent: '#2050e0', text: '#000000', ground: '#f0f0f0' } as const;
+    expect(ltTakeoverColours29(share)).toEqual(from);
+    const { layer, rec, overlay, band } = layerOf('beam-gl', {
+      outgoing: () => ltTakeoverColours29(share),
+      inks: ltVolumeInkSources29(motionOf('beam-gl').scene(ctx), bandOf('beam-gl').volumes),
+    });
+    const p0 = band.volumes.find((volume) => volume.id === 'beam-gl-p0');
+    if (!p0) throw new Error('p0');
+    const role = p0.material.colourRole;
+    layer?.paint({
+      owned: { phase: 'takeover', ms: 40 },
+      overlay,
+      alpha: 1,
+      transform: '',
+      nodes: said([{ id: 'p0-top', fromInk: 0.25 }]),
+    });
+    expect(poseOf(rec.frames.at(-1), 'beam-gl-p0')?.fill).toBe(ltMixColour29(from[role], OWN[role], 0.25));
   });
 });

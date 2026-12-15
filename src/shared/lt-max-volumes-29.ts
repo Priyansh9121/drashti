@@ -312,6 +312,29 @@ export function ltVolumeColours29(
 }
 
 /**
+ * A takeover's outgoing look's inks (sc-ltv2's LtTakeoverShare29.fromInks, ltLookInks29: its ground with its alpha,
+ * accent and text) in the kernel's words: the ground without its alpha, as a look's own (ltVolumeColours29). The
+ * same outgoing colours the flat twin's fromGround, fromAccent and fromText fade from. Null: not known.
+ */
+export function ltFromInkColours29(
+  inks: { readonly ground: string; readonly accent: string; readonly text: string } | null | undefined,
+): LtVolumeColours29 | null {
+  if (!inks) return null;
+  // hexAlpha's "#rrggbbaa" (or a short band's "#rgbaa"): its colour, without how solid it is.
+  const opaque = /^\s*#([0-9a-f]{3}|[0-9a-f]{6})(?:[0-9a-f]{2})?\s*$/iu.exec(inks.ground)?.[1];
+  const [accent, text, ground] = [
+    ltKernelColour29(inks.accent),
+    ltKernelColour29(inks.text),
+    ltKernelColour29(opaque === undefined ? undefined : `#${opaque}`),
+  ];
+  return {
+    ...(accent === undefined ? {} : { accent }),
+    ...(text === undefined ? {} : { text }),
+    ...(ground === undefined ? {} : { ground }),
+  };
+}
+
+/**
  * Whether an item replaces its reviewed item's own GPU shader (gl) and vector ornament (lottie) outright: a Max item
  * (it has volumes, drawn by the shared kernel, with its flat twin as the Pro version) drawing the reviewed item's own
  * id in, out and still. Its frames set gl { p: 0 } and lottie 0 throughout (a test pins it), so the old paths are

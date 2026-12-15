@@ -3,6 +3,7 @@ import type { TemplateVolume29 } from './lower-third-template-types-29';
 import { DEFAULT_LOWER_THIRD_LOOK } from './lower-thirds';
 import {
   ltBandVolumes29,
+  ltFromInkColours29,
   ltHasVolumes29,
   ltKernelColour29,
   ltMixColour29,
@@ -224,5 +225,28 @@ describe('5. a takeover’s volumes start in the outgoing look and fade to their
       [],
     );
     expect([...outgoing]).toEqual(['from-ground', 'accent']);
+  });
+
+  it('the outgoing look’s inks (sc-ltv2’s fromInks, ltLookInks29) in the kernel’s words: its ground without alpha', () => {
+    // ltLookInks29's ground is hexAlpha(band, bandOpacity): "#rrggbbaa", or "#rgbaa" for a short band.
+    expect(ltFromInkColours29({ ground: '#101828cc', accent: '#C8A24A', text: '#fff' })).toEqual({
+      accent: '#c8a24a',
+      text: '#ffffff',
+      ground: '#101828',
+    });
+    expect(ltFromInkColours29({ ground: '#123ff', accent: '#2050e0', text: '#000000' })).toEqual({
+      accent: '#2050e0',
+      text: '#000000',
+      ground: '#112233',
+    });
+    expect(ltFromInkColours29({ ground: '#101828', accent: 'red', text: 'rgb(0, 0, 0)' })).toEqual({
+      ground: '#101828',
+    });
+    expect(ltFromInkColours29({ ground: '#1018', accent: '#2050e0', text: '#000000' })).toEqual({
+      accent: '#2050e0',
+      text: '#000000',
+    });
+    expect(ltFromInkColours29(null)).toBeNull();
+    expect(ltFromInkColours29(undefined)).toBeNull();
   });
 });
