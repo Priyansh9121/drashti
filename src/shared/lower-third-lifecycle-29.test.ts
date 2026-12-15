@@ -1,3 +1,4 @@
+import { underlineSweepSnapshot } from './lower-third-lifecycle-underline-sweep-29';
 import { cornerFillSnapshot } from './lower-third-lifecycle-corner-fill-29';
 import { splitCrossSnapshot } from './lower-third-lifecycle-split-cross-29';
 import { tabFlipSnapshot } from './lower-third-lifecycle-tab-flip-29';
@@ -424,5 +425,41 @@ describe('corner-fill', () => {
     expect(at(6000).metrics['at']).toBeCloseTo(0.95, 10);
     expect(at(12000).metrics['at']).toBeCloseTo(0.05, 10);
     expect(at(3000).dashes[0]?.part).toBe('panel.edge');
+  });
+});
+
+describe('underline-sweep', () => {
+  it('out underlineToDash shortens the underline to one dim dash, then fades it', () => {
+    const at = (t: number) => underlineSweepSnapshot('out', t);
+    expect(at(0).op).toBe('underlineToDash');
+    expect(at(0).parts.accent).toMatchObject({ sx: 1, op: 1, kind: 'under' });
+    expect(at(189).value).toBeCloseTo(0.72, 10);
+    expect(at(189).parts.accent?.sx).toBeCloseTo(0.08, 10);
+    expect(at(189).parts.accent?.op).toBeCloseTo(0.1, 10);
+    expect(at(189).parts.accent?.org).toBe('50% 50%');
+    expect(at(304.5).parts.accent?.op).toBeCloseTo(0.05, 10);
+    expect(at(420).parts.accent?.op).toBe(0);
+    expect(at(94.5).parts.flare?.op).toBe(0);
+    expect(at(210).words.from).toBeCloseTo(0.5, 10);
+  });
+  it('takeover baselineAnchorMorph keeps one continuous line and changes its length', () => {
+    const a = { from: { length: 200 }, to: { length: 500 } };
+    const at = (t: number) => underlineSweepSnapshot('takeover', t, a);
+    expect(at(0).metrics['length']).toBe(200);
+    expect(at(270).metrics['length']).toBeCloseTo(200 + 300 * 0.76, 10);
+    expect(at(600).metrics['length']).toBe(500);
+    expect(at(600).parts.accent?.sx).toBe(1);
+    expect(at(0).parts.accent?.sx).toBeCloseTo(0.4, 10);
+    expect(at(270).parts.accent?.org).toBe('0% 50%');
+    for (const t of [0, 270, 600]) expect(at(t).parts.accent?.op).toBe(1);
+    expect(at(450).words.from).toBeCloseTo(0.5, 10);
+  });
+  it('loop underlineDashTravel moves a dash along a static baseline', () => {
+    const at = (t: number) => underlineSweepSnapshot('loop', t);
+    expect(at(0).metrics['at']).toBeCloseTo(0.05, 10);
+    expect(at(3000).metrics['at']).toBeCloseTo(0.5, 10);
+    expect(at(6000).metrics['at']).toBeCloseTo(0.95, 10);
+    expect(at(12000).metrics['at']).toBeCloseTo(0.05, 10);
+    for (const t of [0, 3000, 6000]) expect(at(t).parts.accent).toMatchObject({ sx: 1, op: 1 });
   });
 });
