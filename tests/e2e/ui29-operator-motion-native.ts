@@ -169,8 +169,11 @@ export interface NativeEvidence {
   persistentWillChanges: number;
   lingeringAnimations: number;
   hostStylesRestored: boolean;
-  /** The owner's observation in the frame the evidence ended (null without an owner's key). */
+  /** Each watched native target whose own style is not as it was, its style before and after (for the report). */
+  styleEnds: { target: string; before: string; after: string }[];
+  /** The owner's observation in the frame the evidence ended (null without an owner's key), and when, on the calls' clock. */
   ownerAtEnd: OwnerObservation | null;
+  endedAt: number;
 }
 
 interface Collector {
@@ -205,16 +208,33 @@ export async function beginEvidence(
   pressTypes: readonly string[],
   own: string,
   key = OPERATOR_OWNER,
-): Promise<void> {
+): Promise<OwnerObservation | null> {
   await watchTargets(page, watch);
-  await page.evaluate(
-    ({ symbol, types, ownSelector }) => {
+  return page.evaluate(
+    async ({ symbol, types, ownSelector }) => {
       const w = globalThis as typeof globalThis & { opmoEvidence?: Collector; opmoWatch?: Element[] };
       if (w.opmoEvidence) throw new Error('sc-opmo evidence already running');
       const read = () => {
         const fn: unknown = Reflect.get(document.documentElement, Symbol.for(symbol));
         return typeof fn === 'function' ? (fn as () => OwnerObservation)() : null;
       };
+      // It begins in a frame where the owner is idle, as it ends, so a motion that comes round again by itself
+      // (M1-10's next second) never holds a native target as its style and box are first read; after 3 s it begins
+      // anyway, and the idle checks say so.
+      const until = performance.now() + 3000;
+      await new Promise<void>((done) => {
+        const check = () => {
+          const o = read();
+          const idle =
+            o !== null &&
+            [o.activeTransient, o.activeAmbient, o.activeTimers, o.activeFrames, o.paintNodes].every(
+              (n) => n === 0,
+            );
+          if (idle || performance.now() > until) done();
+          else requestAnimationFrame(check);
+        };
+        check();
+      });
       const epoch = (t: number) => performance.timeOrigin + t;
       const hostKeys = new WeakMap<Element, number>();
       let hosts = 0;
@@ -418,6 +438,12 @@ export async function beginEvidence(
               !(a.effect instanceof KeyframeEffect && a.effect.target !== null && isPaint(a.effect.target)),
           );
         if (nativeMoving) c.rebase = true;
+        // With no operator paint in the page and none of its animations running, nothing of the operator's is there
+        // to move a box: a move then is the app's own (a rule set through the CSSOM, which no observer sees).
+        const operatorPresent =
+          document.querySelector('[data-operator-motion-paint]') !== null ||
+          c.animations.some(({ animation }) => animation.playState === 'running');
+        if (!operatorPresent) c.rebase = true;
         if (c.rebase) {
           c.rebase = false;
           for (const item of [...c.watched, ...c.protectedBoxes])
@@ -459,12 +485,14 @@ export async function beginEvidence(
       const moved = () => {
         c.rebase = true;
       };
-      // A picture arriving lays its box out again.
+      // A picture arriving lays its box out again, and so does a font.
       for (const type of ['scroll', 'resize', 'load']) window.addEventListener(type, moved, true);
+      document.fonts.addEventListener('loadingdone', moved);
       c.raf = requestAnimationFrame(tick);
       c.restore = () => {
         layout.disconnect();
         for (const type of ['scroll', 'resize', 'load']) window.removeEventListener(type, moved, true);
+        document.fonts.removeEventListener('loadingdone', moved);
         if (c.raf !== null) cancelAnimationFrame(c.raf);
         for (const type of types) window.removeEventListener(type, press, true);
         Element.prototype.animate = nativeAnimate;
@@ -474,6 +502,7 @@ export async function beginEvidence(
           value: nativeContext,
         });
       };
+      return read();
     },
     { symbol: key, types: [...pressTypes], ownSelector: own },
   );
@@ -490,7 +519,6 @@ export async function watchTargets(page: Page, targets: Locator[]): Promise<void
     });
 }
 
-/** Stop the collector (its hooks restored) and read what it saw. */
 /**
  * Ends the evidence. With an owner's key, it ends in the same frame the page sees that owner idle (no transient,
  * ambient, timer, frame loop or paint), so a motion that comes round again by itself (M1-10's next second) is not
@@ -558,7 +586,15 @@ export async function endEvidence(page: Page, key?: string): Promise<NativeEvide
       persistentWillChanges: persistent,
       lingeringAnimations: lingering,
       hostStylesRestored: restored,
+      styleEnds: c.watched
+        .filter((item) => item.node instanceof HTMLElement && item.node.style.cssText !== item.style)
+        .map((item) => ({
+          target: item.node.getAttribute('data-testid') ?? item.node.tagName,
+          before: item.style,
+          after: (item.node as HTMLElement).style.cssText,
+        })),
       ownerAtEnd: observe(),
+      endedAt: performance.timeOrigin + performance.now(),
     };
   }, key ?? null);
 }

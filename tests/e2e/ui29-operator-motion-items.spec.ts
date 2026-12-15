@@ -32,6 +32,7 @@ import {
   ownerMode,
   validOwner,
   type MotionRun,
+  type NativeCall,
   type NativeEvidence,
   type OwnerObservation,
 } from './ui29-operator-motion-native';
@@ -91,7 +92,22 @@ interface ItemCase {
   silentIn?: readonly ('lively' | 'calm')[];
   /** The trigger itself is the app changing the watched words (a clock's next second, a playlist's count). */
   nativeWords?: boolean;
+  /**
+   * The motion comes round by itself (M1-10's next second). The evidence may hold more than one round, each judged
+   * on its own channels. A run whose own motion was cut, with a show change after it started (by design the runtime
+   * releases it), is recorded and played again with fresh evidence, at most twice.
+   */
+  againWhenCutByShow?: boolean;
 }
+
+/** Whether a run's own motion was cut, each host's last call cancelled, with a show change after it started. */
+const cutByShow = (evidence: NativeEvidence, own: NativeCall[]) => {
+  const show = evidence.ownerAtEnd?.sinceShow;
+  if (own.length === 0 || show === undefined || !Number.isFinite(show)) return false;
+  const lastPerHost = new Map(own.map((call) => [`${call.hostKey}:${call.paintKind ?? ''}`, call]));
+  const cut = [...lastPerHost.values()].every((call) => call.status === 'cancelled');
+  return cut && evidence.endedAt - show >= Math.min(...own.map((call) => call.startedAt));
+};
 
 /**
  * The frame verdict's timing faults (late, uneven) judge the machine as much as the motion: on a computer shared by
@@ -488,15 +504,37 @@ const CASES: ItemCase[] = [
     trigger: async ({ win }, run) => {
       // The clip plays on by itself: its elapsed time changes at its next whole second.
       const elapsed = liveRow(win, 'background').getByTestId('time-bar-elapsed');
+      // What the owner knew as it judged each second: this observer, made after the owner's own, runs just after it
+      // in the same moment, so its show clock and start count are the ones the owner's roll was judged on.
+      await elapsed.evaluate((node, key) => {
+        const read = Reflect.get(document.documentElement, Symbol.for(key)) as () => {
+          sinceShow?: number;
+          factoryStarts: number;
+        };
+        const ticks: { sinceShow: number; factoryStarts: number }[] = [];
+        (Reflect.get(globalThis, 'opmoTickWatch') as MutationObserver | undefined)?.disconnect();
+        const watch = new MutationObserver(() => {
+          const o = read();
+          ticks.push({ sinceShow: o.sinceShow ?? Number.NaN, factoryStarts: o.factoryStarts });
+        });
+        watch.observe(node, { characterData: true, childList: true, subtree: true });
+        Reflect.set(globalThis, 'opmoTickWatch', watch);
+        Reflect.set(globalThis, 'opmoTicks', ticks);
+      }, OPERATOR_OWNER);
+      let starts = (await owner(win)).factoryStarts;
       for (let tick = 0; tick < 4; tick++) {
         const now = await elapsed.textContent();
-        const starts = (await owner(win)).factoryStarts;
         await expect(elapsed).not.toHaveText(now ?? '', { timeout: 5_000 });
         if (isReduced(run)) return;
+        const seen = await win.evaluate(() =>
+          (Reflect.get(globalThis, 'opmoTicks') as { sinceShow: number; factoryStarts: number }[]).at(-1),
+        );
         // By design nothing starts within 800 ms of a show change (any engine patch): when one landed with this
         // second, the ticker stood down, and the next second is the one to watch. Any other refusal fails below.
-        const seen = await owner(win);
-        if (seen.factoryStarts > starts || (seen.sinceShow ?? 0) > 800) return;
+        // A second its observer missed (the words node made anew) is not judged: the next one is.
+        if (!seen) continue;
+        if (seen.factoryStarts > starts || seen.sinceShow > 800) return;
+        starts = seen.factoryStarts;
       }
     },
     settled: async ({ win }) => {
@@ -505,6 +543,7 @@ const CASES: ItemCase[] = [
     declared: table('M1-10', ['play']),
     setMs: longest,
     nativeWords: true,
+    againWhenCutByShow: true,
   },
   {
     item: 'M1-11',
@@ -706,15 +745,23 @@ const CASES: ItemCase[] = [
 async function playOnce(c: ItemCase, ctx: Ctx, run: MotionRun) {
   const { page, key, win } = ctx;
   const mode = ownerMode(run);
+  // The operator is at this window: in front and shown (a covered window is hidden to Chromium, and by design the
+  // owner starts nothing in a hidden window).
+  await page.bringToFront();
+  await expect
+    .poll(() =>
+      page.evaluate(() => document.hidden || document.documentElement.dataset['windowVisible'] === 'no'),
+    )
+    .toBe(false);
   const watch = await c.arm(ctx, run);
   if (key === OPERATOR_OWNER)
     await expect.poll(async () => (await owner(win)).sinceShow ?? 0).toBeGreaterThan(800);
   await ownerIdle(page, key);
-  const before = await owner(page, key);
+  const pressTypes = c.pressType === 'state' ? [] : [c.pressType];
+  // The owner as the evidence began, in the same frame.
+  const before = validOwner(await beginEvidence(page, watch, pressTypes, c.own, key), key);
   if (key === OPERATOR_OWNER) expect(before).toMatchObject({ mode, systemReduced: run.systemReduced });
   else expect(before).toMatchObject({ systemReduced: run.systemReduced });
-  const pressTypes = c.pressType === 'state' ? [] : [c.pressType];
-  await beginEvidence(page, watch, pressTypes, c.own, key);
   let evidence: NativeEvidence;
   let during: OwnerObservation | null = null;
   try {
@@ -751,10 +798,22 @@ for (const c of CASES)
       for (const run of MOTION_RUNS) {
         await applyRun(win, run);
         const mode = ownerMode(run);
-        const { before, after, during, evidence } = await playOnce(c, ctx, run);
-        const own = evidence.calls.filter(
-          (call) => call.own && (!c.kinds || (call.paintKind !== null && c.kinds.includes(call.paintKind))),
-        );
+        const ownOf = (e: NativeEvidence) =>
+          e.calls.filter(
+            (call) => call.own && (!c.kinds || (call.paintKind !== null && c.kinds.includes(call.paintKind))),
+          );
+        let played = await playOnce(c, ctx, run);
+        const cutAndPlayedAgain: unknown[] = [];
+        while (
+          c.againWhenCutByShow &&
+          cutAndPlayedAgain.length < 2 &&
+          cutByShow(played.evidence, ownOf(played.evidence))
+        ) {
+          cutAndPlayedAgain.push(played.evidence.calls.map((call) => [call.paintKind, call.status]));
+          played = await playOnce(c, ctx, run);
+        }
+        const { before, after, during, evidence } = played;
+        const own = ownOf(evidence);
         const silent = mode === 'off' || c.silentIn?.includes(mode);
         const declared = mode === 'off' ? [] : await c.declared(ctx, mode);
         const feed = {
@@ -781,7 +840,7 @@ for (const c of CASES)
           });
         const faults = guardFaults(feed);
         report.push({ run: run.label, before, after, during, evidence, faults });
-        await keep(`${c.item}-${run.label}`, { before, after, during, evidence, faults });
+        await keep(`${c.item}-${run.label}`, { before, after, during, evidence, faults, cutAndPlayedAgain });
         console.log(
           'OPMO',
           JSON.stringify({
@@ -794,6 +853,7 @@ for (const c of CASES)
               call.status,
             ]),
             frames: evidence.frames.length,
+            cutAndPlayedAgain: cutAndPlayedAgain.length,
             changes: evidence.changes.length,
             faults,
           }),
@@ -828,13 +888,25 @@ for (const c of CASES)
           expect(own.length, `${c.item} plays on its native trigger`).toBeGreaterThan(0);
           expect(after.factoryStarts).toBeGreaterThan(before.factoryStarts);
           const want = declared.map((d) => d.property).sort();
-          const got = own
-            .map((call) => call.properties)
-            .flat()
-            .sort();
-          if (c.match === 'subset')
-            for (const p of got) expect(want, `${c.item} ${mode} property`).toContain(p);
-          else expect(got, `${c.item} ${mode} plays exactly its approved channels`).toEqual(want);
+          // A motion that comes round by itself may show more than one round: each round (its calls starting
+          // together, within 100 ms) is judged on its own.
+          const rounds: NativeCall[][] = [];
+          for (const call of own) {
+            const round = rounds.at(-1);
+            if (c.againWhenCutByShow && round?.[0] && call.startedAt - round[0].startedAt <= 100)
+              round.push(call);
+            else if (c.againWhenCutByShow || !round) rounds.push([call]);
+            else round.push(call);
+          }
+          for (const round of rounds) {
+            const got = round
+              .map((call) => call.properties)
+              .flat()
+              .sort();
+            if (c.match === 'subset')
+              for (const p of got) expect(want, `${c.item} ${mode} property`).toContain(p);
+            else expect(got, `${c.item} ${mode} plays exactly its approved channels`).toEqual(want);
+          }
           if (c.ambient) {
             expect(during).toMatchObject({ activeAmbient: 1 });
             expect(
@@ -993,7 +1065,10 @@ test('D-01: the slide editor’s Inspector knob glides, ends and respects Calm a
           });
           watch.observe(button, { attributes: true, attributeFilter: ['aria-checked'] });
         });
-        await beginEvidence(ed, [toggle], ['pointerdown'], 'button[role="switch"]', EDITOR_OWNER);
+        before = validOwner(
+          await beginEvidence(ed, [toggle], ['pointerdown'], 'button[role="switch"]', EDITOR_OWNER),
+          EDITOR_OWNER,
+        );
         try {
           await toggle.click();
           await expect(toggle).toHaveAttribute('aria-checked', checked === 'true' ? 'false' : 'true');
