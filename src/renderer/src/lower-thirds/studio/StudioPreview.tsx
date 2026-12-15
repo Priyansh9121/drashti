@@ -2,11 +2,12 @@ import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
 import type { LowerThirdLayer } from '../../../../shared/engine/state';
 import { animationById } from '../../../../shared/lower-third-animations';
 import { lowerThirdLiveLength } from '../../../../shared/lower-third-live';
+import { lowerThirdLengthAnimation29 } from '../../../../shared/lower-third-template-length-29';
 import { resolveLowerThirdTier } from '../../../../shared/lower-third-tier-29';
 import type { Movement } from '../../../../shared/looks';
 import type { LowerThirdInput } from '../../../../shared/lower-thirds';
 import { engineNow } from '../../render/clock';
-import { LowerThirdView, outAnimationOf, unitCount } from '../../render/LowerThirdView';
+import { LowerThirdView, unitCount } from '../../render/LowerThirdView';
 import { useReviewedEnvironment } from '../../render/lower-third-29-environment';
 import { ScreenPictures } from '../../render/picture-looks';
 import { useElementSize } from '../../render/useElementSize';
@@ -34,9 +35,12 @@ const SAMPLE = ['Placeholder name', 'Placeholder title', 'Placeholder place'];
 
 const FULL: CSSProperties = { position: 'absolute', inset: 0 };
 
-/** The preview's phase deadlines are the output's, including retiered saved inputs and Standard's plain fade. */
+/**
+ * The preview's phase deadlines are the output's, including retiered saved inputs, Standard's plain fade and an alpha.29
+ * template's own plan, whatever it is saved with (finding 9).
+ */
 export function previewPhaseLength(input: LowerThirdInput, phase: 'in' | 'out', movement: Movement): number {
-  const animation = phase === 'in' ? animationById(input.animation) : outAnimationOf(input);
+  const animation = lowerThirdLengthAnimation29(input, phase);
   return lowerThirdLiveLength(animation, phase, unitCount(input.lines, animation), {
     ...resolveLowerThirdTier(input),
     movement,
