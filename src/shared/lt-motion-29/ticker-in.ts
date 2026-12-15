@@ -278,7 +278,11 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
       seam: S(K.takeover.seams, ms),
     };
     const to = S(K.takeover.to, ms);
-    return paint(ctx, st, to, to, { fromWords: S(K.takeover.from, ms) });
+    const painted = paint(ctx, st, to, to, { fromWords: S(K.takeover.from, ms) });
+    // The flaps start on the outgoing role's cells: their colour goes from the outgoing look's accent with them.
+    const fromInk = Math.min(1, Math.max(0, 1 - st.seam));
+    const flap = /^p[01]-\d+$/u;
+    return { ...painted, nodes: (painted.nodes ?? []).map((n) => (flap.test(n.id) ? { ...n, fromInk } : n)) };
   }
   // still: ornament loop only; Reduced and Calm-less-than-loop hold the landed frame.
   if (ctx.reduced) return landed(ctx);

@@ -1,4 +1,12 @@
-import { blendFloor29, flooredHexAlpha29, layersFloor29, lookFill29 } from './lower-third-band-floor-29';
+import {
+  type BandLayer29,
+  blendFloor29,
+  cappedHexAlpha29,
+  flooredHexAlpha29,
+  inkCap29,
+  layersFloor29,
+  lookFill29,
+} from './lower-third-band-floor-29';
 import { TEMPLATE_REGISTRATIONS_29, type TemplateStyleId29 } from './lower-third-template-registration-29';
 import {
   accentOf,
@@ -268,6 +276,35 @@ export function styleDrawing(look: LowerThirdLook, size: number): StyleDrawing {
   return base;
 }
 
+/** A fill as drawn ("#rrggbbaa"): its colour, and how solid. */
+const drawnLayer = (fill: string): BandLayer29 => {
+  const [, colour = '', alpha = 'ff'] = /^(#[\da-f]{6})([\da-f]{2})$/iu.exec(fill) ?? [];
+  return { colour, alpha: parseInt(alpha, 16) / 255 };
+};
+
+/**
+ * The fills under line `line`'s words, bottom first, as drawn (a moving background's pieces go over them): the band's,
+ * glass's under its light, or for two colours the line's own; null for words alone, with nothing under them.
+ */
+export function groundUnder(look: LowerThirdLook, line = 0): BandLayer29[] | null {
+  switch (look.style ?? 'box') {
+    case 'words':
+      return null;
+    case 'glass':
+      return [drawnLayer(glassFill(look)), { colour: '#ffffff', alpha: GLASS_LIGHT }];
+    case 'split':
+      return [drawnLayer(lookFill29(line === 0 ? look.band : accentOf(look), look.bandOpacity, look.text))];
+    default:
+      return [drawnLayer(lookFill29(look.band, look.bandOpacity, look.text))];
+  }
+}
+
+/** Every fill a lower third's words may sit on (for two colours, the first line's and the others'). */
+const groundsOf = (look: LowerThirdLook): BandLayer29[][] =>
+  (look.style === 'split' ? [groundUnder(look, 0), groundUnder(look, 1)] : [groundUnder(look)]).filter(
+    (g): g is BandLayer29[] => g !== null,
+  );
+
 // ---- moving backgrounds --------------------------------------------------------------------------------------
 
 const at = { position: 'absolute' } as const;
@@ -515,6 +552,9 @@ const STREAKS: readonly { top: number; speed: number; phase: number }[] = [
   { top: 88, speed: 1, phase: 0.55 },
 ];
 
+/** "Colours changing gently": how far at most the second colour comes over the band (its piece's opacity). */
+const TINT_PEAK = 0.5;
+
 /** How many lights chase along the bottom. */
 const CHASERS = 12;
 
@@ -688,18 +728,35 @@ const TWELVE = {
     name: 'Colours changing gently',
     periodMs: 10_000,
     feel: 'calm',
-    // The second colour comes over the band from its start, slowly, at most halfway, and goes again.
-    pieces: (look) => [
-      {
-        ...at,
-        top: 0,
-        right: 0,
-        bottom: 0,
-        left: 0,
-        background: `linear-gradient(90deg, ${hexAlpha(accentOf(look), look.bandOpacity)} 0%, ${hexAlpha(accentOf(look), look.bandOpacity * 0.3)} 100%)`,
-      },
-    ],
-    at: (turn, count) => each(count, () => ({ transform: '', opacity: 0.5 * swell(turn) })),
+    // The second colour comes over the band from its start, slowly, at most halfway, and goes again: as solid as the
+    // band at its start and 30% of that at its end, never so far that the words stop reading over the band and it
+    // mixed (lower-third-band-floor-29.ts, inkCap29). Where the cap does not bind, exactly as before.
+    pieces: (look) => {
+      const accent = accentOf(look);
+      const most = TINT_PEAK * look.bandOpacity;
+      const cap = Math.min(
+        most,
+        ...groundsOf(look).map((ground) => inkCap29(look.text, ground, [accent], most)),
+      );
+      const [start, end] =
+        cap < most
+          ? [
+              cappedHexAlpha29(accent, look.bandOpacity, cap / TINT_PEAK),
+              cappedHexAlpha29(accent, look.bandOpacity * 0.3, (cap * 0.3) / TINT_PEAK),
+            ]
+          : [hexAlpha(accent, look.bandOpacity), hexAlpha(accent, look.bandOpacity * 0.3)];
+      return [
+        {
+          ...at,
+          top: 0,
+          right: 0,
+          bottom: 0,
+          left: 0,
+          background: `linear-gradient(90deg, ${start} 0%, ${end} 100%)`,
+        },
+      ];
+    },
+    at: (turn, count) => each(count, () => ({ transform: '', opacity: TINT_PEAK * swell(turn) })),
   },
   confetti: {
     name: 'Confetti falling',
@@ -877,6 +934,42 @@ export const motionIsFill = (motion: LowerThirdMotion): boolean => definition(mo
 /** A background's pieces, as each is drawn whatever the time (where it is, its size and its colour). */
 export function motionPieces(motion: LowerThirdMotion, look: LowerThirdLook): Css[] {
   return definition(motion)?.pieces(look) ?? [];
+}
+
+const hex2 = (n: string): string => Number(n).toString(16).padStart(2, '0');
+
+/** Each ink a piece is drawn in (light, the second colour) and how solid it is there, read from its CSS. */
+function inksOf(piece: Css): { colour: string; alpha: number }[] {
+  const css = Object.values(piece)
+    .filter((v): v is string => typeof v === 'string')
+    .join(' ');
+  const inks: { colour: string; alpha: number }[] = [];
+  for (const [, r = '', g = '', b = '', a = ''] of css.matchAll(/rgba\((\d+), (\d+), (\d+), ([\d.]+)\)/gu))
+    inks.push({ colour: `#${hex2(r)}${hex2(g)}${hex2(b)}`, alpha: Number(a) });
+  for (const [, colour = '', a] of css.matchAll(/(#[\da-f]{6})([\da-f]{2})?(?![\da-f])/giu))
+    inks.push({ colour: colour.toLowerCase(), alpha: a === undefined ? 1 : parseInt(a, 16) / 255 });
+  return inks;
+}
+
+/**
+ * How much of their strength a moving background's pieces keep behind line `line`'s words, 0–1 (outside the words'
+ * box they keep it all; render/LowerThirdView.tsx masks them): light or the second colour passing behind the words
+ * keeps as much as leaves them reading over any picture at every moment (lower-third-band-floor-29.ts, inkCap29),
+ * however the pieces meet, rounded down to a 255th of paint. 1, all of it, where nothing need give way; for None, the
+ * colours sweeping and the colours changing (the band's own colour, floored and capped above); for words alone, with
+ * nothing under them; and where the band alone cannot hold the words (glass at its 100% look, a colour too near the
+ * words'): there the background is drawn as designed.
+ */
+export function motionWordsShare(motion: LowerThirdMotion, look: LowerThirdLook, line = 0): number {
+  if (motion === 'tint' || motionIsFill(motion)) return 1;
+  const ground = groundUnder(look, line);
+  const pieces = motionPieces(motion, look).map(inksOf);
+  if (!ground || pieces.length === 0) return 1;
+  // As solid as the pieces may get at one place together: every one of them there, at its strongest.
+  const most = 1 - pieces.reduce((clear, inks) => clear * (1 - Math.max(0, ...inks.map((i) => i.alpha))), 1);
+  const inks = [...new Set(pieces.flat().map((i) => i.colour))];
+  const cap = inkCap29(look.text, ground, inks, most);
+  return cap >= most ? 1 : Math.floor((cap / most) * 255 + 1e-9) / 255;
 }
 
 /**

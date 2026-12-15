@@ -12,6 +12,7 @@ import {
   type ReviewedDrawing,
   type ReviewedUnitContext,
 } from './lower-third-29-frame';
+import { joinConjuncts } from './text';
 
 /*
  * The lower thirds' animations (Session 44): a library made from a few moves (fade, slide, wipe, reveal,
@@ -753,30 +754,8 @@ function segmenter(granularity: 'word' | 'grapheme'): Intl.Segmenter {
   return s;
 }
 
-/** A virama (Devanagari, Gujarati), with or without a ZWJ after it, at the end of a cluster... */
-const VIRAMA_END = /[\u094d\u0acd]\u200d?$/u;
-/** ...and a consonant (Devanagari, Gujarati) at the start of the next one. */
-const CONSONANT_START = /^[\u0915-\u0939\u0958-\u095f\u0978-\u097f\u0a95-\u0ab9\u0af9]/u;
-
-/**
- * Grapheme segments with every conjunct whole. An engine before Unicode 15.1 (GB9c; ICU 74 and older: an older
- * Safari or Android WebView on a phone or tablet showing the stage display) splits a conjunct after its virama
- * (શ્|રી, ક્|ષે); this joins a cluster that ends in a virama (or virama + ZWJ) to the consonant cluster after it.
- * A ZWNJ after a virama asks for the explicit virama, so that pair stays apart; a virama before a space stays on its
- * own cluster. On an engine that keeps conjuncts (Electron 152) it changes nothing.
- */
-export function joinConjuncts<S extends { readonly index: number; readonly segment: string }>(
-  segments: Iterable<S>,
-): S[] {
-  const out: S[] = [];
-  for (const s of segments) {
-    const last = out[out.length - 1];
-    if (last && VIRAMA_END.test(last.segment) && CONSONANT_START.test(s.segment))
-      out[out.length - 1] = { ...last, segment: last.segment + s.segment };
-    else out.push(s);
-  }
-  return out;
-}
+// joinConjuncts lives with the other letter cuts (text.ts); the views take it from here as before.
+export { joinConjuncts };
 
 /** Part of a line: what moves (a unit, numbered in reading order) or what stays (spaces, marks). */
 export interface LinePiece {

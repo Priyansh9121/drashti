@@ -84,6 +84,7 @@ function paint(phase: Rw1aPhase | 'landed', t: Rw1aTime, ctx: LtMotionContext29)
   let jointOp = 1;
   let lightProg = 0;
   let lightOp = 0;
+  let jointFromInk: number | undefined;
   if (phase === 'in') {
     sy0 = rw1aValue(ID, 'in', 'p0', 'scaleY', t.ms);
     sy1 = rw1aValue(ID, 'in', 'p1', 'scaleY', t.ms);
@@ -96,6 +97,8 @@ function paint(phase: Rw1aPhase | 'landed', t: Rw1aTime, ctx: LtMotionContext29)
   } else if (phase === 'takeover') {
     const edge = rw1aValue(ID, 'takeover', 'shared.overlap', 'edgeProgress', t.ms);
     jointRect = lerpRect(partRect(rw1aPart(ID, 'p2'), ctx.from ?? box), joint, edge);
+    // The joint starts as the outgoing one: its colour goes from the outgoing look's accent with it.
+    jointFromInk = Math.min(1, Math.max(0, 1 - edge));
     sy0 = rw1aValue(ID, 'takeover', 'to.p0', 'scaleY', t.ms);
     sy1 = rw1aValue(ID, 'takeover', 'to.p1', 'scaleY', t.ms);
   } else if (phase === 'loop') {
@@ -108,7 +111,12 @@ function paint(phase: Rw1aPhase | 'landed', t: Rw1aTime, ctx: LtMotionContext29)
   return [
     { id: 'p0', ...rectPaint(scaleYRect(p0, sy0, 0.5)), opacity: cap(op0) },
     { id: 'p1', ...rectPaint(scaleYRect(p1, sy1, 0.5)), opacity: cap(op1) },
-    { id: 'p2', ...rectPaint(jointRect), opacity: cap(jointOp) },
+    {
+      id: 'p2',
+      ...rectPaint(jointRect),
+      opacity: cap(jointOp),
+      ...(jointFromInk !== undefined && { fromInk: jointFromInk }),
+    },
     { id: 'p2-light', x1: lx, y1: ly, x2: lx + len, y2: ly, opacity: cap(lightOp) },
   ];
 }

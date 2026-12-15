@@ -85,6 +85,7 @@ function paint(phase: Rw1aPhase | 'landed', t: Rw1aTime, ctx: LtMotionContext29)
   let stopOp = 1;
   let edgeProg = 0;
   let edgeOp = 0;
+  let slotFromInk: number | undefined;
   if (phase === 'in') {
     slotOp = rw1aValue(ID, 'in', 'p0', 'opacity', t.ms);
     strip_ = scaleYRect(s, rw1aValue(ID, 'in', 'p1', 'scaleY', t.ms), 0);
@@ -102,6 +103,8 @@ function paint(phase: Rw1aPhase | 'landed', t: Rw1aTime, ctx: LtMotionContext29)
     const morph = rw1aValue(ID, 'takeover', 'shared.slot', 'boundsMorph', t.ms);
     const outgoing = ctx.from ?? box;
     slotRect = lerpRect(partRect(rw1aPart(ID, 'p0'), outgoing), own, morph);
+    // The slot starts as the outgoing one: its colour goes from the outgoing look's accent with it.
+    slotFromInk = Math.min(1, Math.max(0, 1 - morph));
     strip_ = scaleYRect(s, rw1aValue(ID, 'takeover', 'to.p1', 'scaleY', t.ms), 0);
   } else if (phase === 'loop') {
     edgeProg = rw1aValue(ID, 'loop', 'p1.edge', 'highlightProgress', t.ms);
@@ -110,7 +113,12 @@ function paint(phase: Rw1aPhase | 'landed', t: Rw1aTime, ctx: LtMotionContext29)
   const seg = s.height * TAB_STACK_HIGHLIGHT_LENGTH;
   const y1 = s.y + edgeProg * (s.height - seg);
   return [
-    { id: 'p0', ...rectPaint(slotRect), opacity: cap(slotOp) },
+    {
+      id: 'p0',
+      ...rectPaint(slotRect),
+      opacity: cap(slotOp),
+      ...(slotFromInk !== undefined && { fromInk: slotFromInk }),
+    },
     { id: 'p1', ...rectPaint(strip_), opacity: cap(1) },
     { id: 'p1-edge', x1: s.x, y1, x2: s.x, y2: y1 + seg, opacity: cap(edgeOp) },
     { id: 'p2', x1: stop.x1, y1: stop.y, x2: stopX2, y2: stop.y, opacity: cap(stopOp) },

@@ -63,6 +63,22 @@ export function maxcTwinPrint29(motion: LtMotion29): string {
 }
 
 /**
+ * The item with every frame node's fromInk left out (sc-ltv2, D4: a takeover's share of the outgoing look's colour,
+ * a lead-approved addition to the flat twin): the twin as it was before it, for pinning that nothing else changed.
+ */
+export function maxcWithoutFromInk29(motion: LtMotion29): LtMotion29 {
+  return {
+    ...motion,
+    frame: (phase, ms, ctx) => {
+      const frame = motion.frame(phase, ms, ctx);
+      return frame.nodes
+        ? { ...frame, nodes: frame.nodes.map(({ fromInk: _fromInk, ...node }) => node) }
+        : frame;
+    },
+  };
+}
+
+/**
  * Where the kernel draws a point given in a volume's own units (relative to its anchor), by the contract
  * (lower-third-template-types-29.ts): skewX (x += skewX * y) and scaleZ act about the anchor, then the anchor is
  * added, then the view projects it (one-point perspective: vanish + (xy - vanish) * focal / (focal - z)).

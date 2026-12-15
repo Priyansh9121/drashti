@@ -151,6 +151,52 @@
   display: flex;
 }
 
+/* alpha.28's missing and convert marks and its notice with Find… (QA24-WALLBLACK-1, bughunt S1-1; BUILD-SPEC 1b: "A
+   wallpaper whose pictures are missing keeps alpha.28's mark and Find…"), the panel's own parts in the picker's look:
+   - pictures all gone or still to convert: the tile's picture holds the warning words on the warning ground, edged in
+     the warning colour (the chosen one keeps its 2 px chosen frame);
+   - some gone: the mark sits in the picture's top right corner with its number, as the "In use" badge in the top left,
+     and the count keeps the bottom right (in the panel's row the mark took the count's corner, which the picker shows);
+   - the chosen one's notice is a strip under the head, the tiles' corners and the hint's type. */
+.wallpaper-picker :is([data-missing='all'], [data-missing='none']) [data-wallpaper-picture] {
+  border-color: var(--color-warning);
+}
+
+.wallpaper-picker [data-testid='wallpaper-missing'] {
+  padding: 4px 6px;
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.wallpaper-picker [data-testid='wallpaper-some-missing'] {
+  top: 3px;
+  right: 3px;
+  bottom: auto;
+  gap: 2px;
+  padding: 1px 3px;
+  border-radius: 3px;
+  font-size: 10px;
+  line-height: 14px;
+  font-weight: 700;
+}
+
+.wallpaper-picker [data-testid='wallpaper-some-missing'] > span {
+  display: inline;
+}
+
+.wallpaper-picker [data-testid='wallpaper-missing-notice'] {
+  margin: 8px 8px 0;
+  gap: 6px;
+  padding: 5px 6px 5px 8px;
+  border-radius: 5px;
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.wallpaper-picker [data-testid='wallpaper-missing-notice'] > svg {
+  margin-top: 1px;
+}
+
 .wallpaper-picker-hint {
   display: flex;
   min-height: 28px;
@@ -168,9 +214,19 @@
   flex-shrink: 0;
 }
 
-.wallpaper-picker-hint > span {
+/* The line's room goes to its words alone. `> span` gave it to the ?'s room and to the Tooltip's span round the ? as
+   much as to the words, so they had half the line beside an empty box: three rows at 1024 × 645 and two at 1410 × 900
+   for one, which made the picker 31 and 15 px taller, its heading higher, as Help came on (middle-help.spec.ts:152). */
+.wallpaper-picker-hint-words {
   min-width: 0;
   flex: 1;
+}
+
+/* The ? at the hint line's end, and its room while Help is off (WallpapersPanel.tsx keepRoom), each 24 px wide: its
+   24 px target reaches 3 px into the line's 5 px padding above and below, so the line stays 28 px for one row of words,
+   and Help on or off makes it no taller. */
+.wallpaper-picker-hint :is([data-what-is-this], [data-what-is-this-room]) {
+  margin-block: -3px;
 }
 
 @media (forced-colors: none) {

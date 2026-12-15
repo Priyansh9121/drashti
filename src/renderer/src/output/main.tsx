@@ -11,6 +11,7 @@ import { connectEngine, useEngine } from '../engine/engine-store';
 import { engineNow, holdClock } from '../render/clock';
 import { preloadFonts } from '../render/fonts';
 import { preloadStudioFontsOnceDrawn } from '../render/studio-fonts';
+import { preloadTemplateDesignsOnceDrawn29 } from '../render/template-designs-29';
 import { PlacedInParent } from '../render/Placed';
 import { SceneBoundary } from '../render/SceneBoundary';
 import { StageScreen } from '../render/StageScreen';
@@ -297,6 +298,12 @@ function Output() {
   useEffect(() => {
     if (!ready) return;
     return preloadStudioFontsOnceDrawn();
+  }, [ready]);
+  // The alpha.29 templates' designs too, at an idle moment then (template-designs-29.ts): the first template on this
+  // screen never loads them during its own entrance, and never with this screen's own start.
+  useEffect(() => {
+    if (!ready) return;
+    return preloadTemplateDesignsOnceDrawn29();
   }, [ready]);
   useEffect(() => {
     connectOutput();

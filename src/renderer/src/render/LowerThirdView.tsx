@@ -20,6 +20,7 @@ import {
   motionAt,
   motionIsFill,
   motionPieces,
+  motionWordsShare,
   type StyleDrawing,
   styleDrawing,
 } from '../../../shared/lower-third-styles';
@@ -371,7 +372,11 @@ function paintBand(targets: PaintTargets, drawing: Drawing, t: number, now: numb
         shownAt -
         lowerThirdLiveLength(animation, 'in', units, { movement, tier, reduced, drawing: policyDrawing })
       : t;
-  const showing = light ? paintLight(targets.light, light, clip, Math.max(0, ms), shownAt, held) : false;
+  // Landed by a takeover before its in's length (alpha.29): its loop clip waits at its first frame, never seeked back
+  // to it each frame as it plays (a cold decoder stalled the screen for most of a second).
+  const showing = light
+    ? paintLight(targets.light, light, clip, Math.max(0, ms), shownAt, held || ms < 0)
+    : false;
   if (!light)
     for (const video of targets.light) {
       video.style.opacity = '0';
@@ -438,7 +443,7 @@ function paintBandParts(
           owned.phase,
           owned.ms,
           owned.phase === 'takeover' && replacement?.share29
-            ? (ltTakeoverContext29(replacement.share29) ?? own.ctx)
+            ? (ltTakeoverContext29(replacement.share29, now) ?? own.ctx)
             : owned.phase === 'out'
               ? // The still ms its out began at (t is the out's own ms): the out starts from that loop pose.
                 ltOutContext29(own.ctx, now - t - landedAt)
@@ -460,7 +465,7 @@ function paintBandParts(
   // The incoming item draws its own takeover (its words, plate and parts); the outgoing words follow its fromWords.
   const fromWords =
     replacement?.role === 'from' && replacement.share29
-      ? ltTakeoverFromWords29(replacement.share29, now - replacement.at)
+      ? ltTakeoverFromWords29(replacement.share29, now - replacement.at, now)
       : undefined;
   const faces = !generalFaces
     ? null
@@ -540,32 +545,100 @@ function paintBandParts(
     targets.liveRay.style.transform = `translateX(${String(-100 + 600 * (live.ornament?.progress ?? 0))}%)`;
 }
 
-/** A shape of colour (the band's, or a line's), with the moving background's pieces inside it (and a flare). */
+/** A box's edges in pixels: top, right, bottom, left. */
+type Edges = readonly [number, number, number, number];
+
+/** How much of their strength the pieces keep over the words' box (under 1), and where the box is in the shape. */
+interface WordsCap {
+  readonly share: number;
+  readonly inset: Edges;
+}
+
+/** The edges a CSS padding gives (px lengths, or 0), as `padding` spreads one to four of them round a box. */
+function pxEdges(padding: unknown): Edges {
+  const given =
+    typeof padding === 'number'
+      ? [padding]
+      : typeof padding === 'string'
+        ? padding
+            .trim()
+            .split(/\s+/u)
+            .map((v) => parseFloat(v))
+        : [];
+  const [top = 0, right = top, bottom = top, left = right] = given.map((v) => (Number.isFinite(v) ? v : 0));
+  return [top, right, bottom, left];
+}
+
+/**
+ * The words' box in a shape that covers what they are set in (the band, or a line), inside that one's `padding`: the
+ * pieces lie inside the shape's own border, so the box is that much nearer their edges. Null where the pieces keep all
+ * their strength (`share` 1): then nothing is added, and the shape draws exactly as before.
+ */
+function wordsCap(share: number, padding: Edges, border: unknown): WordsCap | null {
+  if (!(share < 1)) return null;
+  const edge = typeof border === 'string' ? parseFloat(border) || 0 : 0;
+  const [top, right, bottom, left] = padding.map((p) => Math.max(0, p - edge));
+  return { share, inset: [top ?? 0, right ?? 0, bottom ?? 0, left ?? 0] };
+}
+
+const px = (n: number): string => `${String(Math.round(n * 100) / 100)}px`;
+
+/**
+ * The pieces' own layer, every piece at its full strength outside the words' box and `share` of it over the box: a whole
+ * mask, less `1 - share` of it over the box. The layer is masked as one, so pieces meeting there never add up past it.
+ */
+function wordsCapCss({ share, inset: [top, right, bottom, left] }: WordsCap): CSSProperties {
+  const veil = `rgba(0, 0, 0, ${String(Math.round((1 - share) * 10000) / 10000)})`;
+  return {
+    position: 'absolute',
+    inset: 0,
+    pointerEvents: 'none',
+    maskImage: `linear-gradient(#000, #000), linear-gradient(${veil}, ${veil})`,
+    maskSize: `100% 100%, max(0px, calc(100% - ${px(left + right)})) max(0px, calc(100% - ${px(top + bottom)}))`,
+    maskPosition: `0 0, ${px(left)} ${px(top)}`,
+    maskRepeat: 'no-repeat',
+    maskComposite: 'subtract, add',
+  };
+}
+
+/**
+ * A shape of colour (the band's, or a line's), with the moving background's pieces inside it (and a flare). Light or
+ * the second colour passing behind the words keeps only `words.share` of its strength over their box (alpha.29).
+ */
 function Shape({
   css,
   pieces,
   index,
+  words,
   children,
 }: {
   css: Css;
   pieces: Css[];
   index: number;
+  words?: WordsCap | null;
   children?: ReactNode;
 }) {
+  const drawn = pieces.map((piece, i) => (
+    <div
+      key={i}
+      data-lt-piece={i}
+      data-lt-panel={index}
+      style={{ ...(piece as CSSProperties), pointerEvents: 'none' }}
+    />
+  ));
   return (
     <div
       aria-hidden="true"
       data-lt-shape=""
       style={{ position: 'absolute', inset: 0, overflow: 'hidden', ...(css as CSSProperties) }}
     >
-      {pieces.map((piece, i) => (
-        <div
-          key={i}
-          data-lt-piece={i}
-          data-lt-panel={index}
-          style={{ ...(piece as CSSProperties), pointerEvents: 'none' }}
-        />
-      ))}
+      {words && drawn.length > 0 ? (
+        <div data-lt-words-cap={String(words.share)} style={wordsCapCss(words)}>
+          {drawn}
+        </div>
+      ) : (
+        drawn
+      )}
       {children}
     </div>
   );
@@ -824,6 +897,10 @@ function LowerThirdPicture({
   // Where it was drawn when the band went: it moves back down from there, from part way up if the band went before it
   // was up (the A wave). Kept from the drawing before: where it was laid out and how it was moving (useBandGlide).
   const glide = useBandGlide({ shown: shown !== null, own, bottom, shownAt, bandSince, bandOff });
+  // A takeover's ctx.from carries both bands' lift glides (lt-motion-overlay-29.tsx).
+  useLayoutEffect(() => {
+    if (share29 && role29) share29.setGlide(role29, glide);
+  });
   useLiftGlide(rootRef, environment.frozen || reduced || replacing ? null : glide);
   const ornamentActive = !held && phase !== 'gone' && replacement?.role !== 'from';
   // A Max item draws its volumes and flat twin in place of its reviewed item's own shader and vector ornament.
@@ -1062,6 +1139,16 @@ function LowerThirdPicture({
   // The sweep is the colour itself: under it, its panel has none of its own.
   const panelCss = (css: Css): Css => (motionIsFill(motion) ? { ...css, background: 'transparent' } : css);
   const side = canvas.width * 0.05;
+  // Light or the second colour passing behind the words keeps only as much over their box as leaves them reading
+  // (motionWordsShare): the band's words are set inside its padding (an edge-to-edge band's, below), each line's
+  // inside its own.
+  const bandWords = wordsCap(
+    motionWordsShare(motion, look),
+    style.fullWidth
+      ? [size * 0.3, side + size * 0.6, size * 0.3, side + size * 0.6]
+      : pxEdges(style.band['padding']),
+    style.shape['border'],
+  );
   // The logo's square: as tall as the words (the name, then each line 70% of it, 1.25 lines high), at the band's start.
   const logo = shown.logo;
   const slot = size * 1.25 * (1 + 0.7 * Math.max(0, pieces.length - 1));
@@ -1105,6 +1192,9 @@ function LowerThirdPicture({
         justifyContent: justify,
         padding: style.fullWidth ? 0 : `0 ${String(side)}px`,
         pointerEvents: 'none',
+        // Its own stacking, kept to itself: the words and logo it raises above its ornaments are never raised above
+        // what the screen draws after it (messages, the Wallpaper, black-out).
+        isolation: 'isolate',
       }}
     >
       <div
@@ -1128,17 +1218,23 @@ function LowerThirdPicture({
         {style.fill !== 'lines' &&
           (designed ? (
             <div data-lt-design-panel="" style={{ position: 'absolute', inset: 0 }}>
-              <Shape css={panelCss(style.shape)} pieces={motionPiecesCss} index={0}>
+              <Shape css={panelCss(style.shape)} pieces={motionPiecesCss} index={0} words={bandWords}>
                 {flareKind && !reviewed && (
                   <div aria-hidden="true" data-lt-flare="" style={flareCss(flareKind, look)} />
                 )}
               </Shape>
             </div>
           ) : (
-            <Shape css={panelCss(style.shape)} pieces={motionPiecesCss} index={0} />
+            <Shape css={panelCss(style.shape)} pieces={motionPiecesCss} index={0} words={bandWords} />
           ))}
         {/* Above the reading grounds, below the words and the logo (they stack over it, below). */}
-        {motion29 && <LtMotionOverlay29 id={motion29.id} nodes={scene29} />}
+        {motion29 && (
+          <LtMotionOverlay29
+            id={motion29.id}
+            nodes={scene29}
+            from={replacing && replacement.role === 'to' ? replacement.share29?.fromInks : undefined}
+          />
+        )}
         {light && lightClips && (
           <div
             aria-hidden="true"
@@ -1239,7 +1335,9 @@ function LowerThirdPicture({
               flex: 'none',
               width: slot,
               height: slot,
-              zIndex: replacing ? 3 : motion29 ? 2 : undefined,
+              // Above every ornament: a motion's overlay (1), and a design's line grounds, which move with their
+              // lines and would otherwise pass over it, being drawn after it (BASICS point 12).
+              zIndex: replacing ? 3 : motion29 ? 2 : 1,
             }}
           >
             <LogoPicture media={logo.media} />
@@ -1250,6 +1348,11 @@ function LowerThirdPicture({
             const text = line.map((p) => p.text).join('');
             const lang = detectLang(text);
             const own = style.line(i);
+            // A line on its own block of colour: its words are set inside the block's padding.
+            const lineWords =
+              style.fill === 'lines'
+                ? wordsCap(motionWordsShare(motion, look, i), pxEdges(own['padding']), 0)
+                : null;
             const words = line.map((p, j): ReactNode =>
               p.unit === null ? (
                 <span key={j}>{p.text}</span>
@@ -1298,6 +1401,7 @@ function LowerThirdPicture({
                           })}
                           pieces={motionPiecesCss}
                           index={i}
+                          words={lineWords}
                         />
                       </div>
                     )}
@@ -1306,7 +1410,8 @@ function LowerThirdPicture({
                       data-lt-word-face=""
                       style={{
                         position: 'relative',
-                        zIndex: replacing ? 3 : motion29 ? 2 : undefined,
+                        // Above every ornament, the next line's ground included (drawn after these words).
+                        zIndex: replacing ? 3 : motion29 ? 2 : 1,
                         overflow: 'hidden',
                         // Room past the words, taken back by the margin so nothing moves: their line box is the
                         // Latin font's, and the tops and tails of Gujarati and Hindi vowel signs, and the words
@@ -1381,6 +1486,7 @@ function LowerThirdPicture({
                       css={{ borderRadius: own['borderRadius'] ?? 0 }}
                       pieces={motionPiecesCss}
                       index={i}
+                      words={lineWords}
                     />
                     <div style={{ position: 'relative' }}>{words}</div>
                   </>
@@ -1429,6 +1535,9 @@ export function LowerThirdView(props: LowerThirdViewProps) {
     state.toId === to.id &&
     state.from.id !== to.id &&
     resolveLowerThirdTier(state.from).drawing !== 'alpha28' &&
+    // A template draws its own authored scene: A goes at once and B plays its in (HANDOVER §10b), either way round.
+    !isTemplateStyle29(state.from.look.style) &&
+    !isTemplateStyle29(to.look.style) &&
     tier !== 'standard' &&
     !props.reduced &&
     showsOn(to.where, props.place) &&
@@ -1442,7 +1551,10 @@ export function LowerThirdView(props: LowerThirdViewProps) {
   );
   const incoming29 = eligible ? layerMotion29(to, tier, toDrawing) : null;
   const share29 = useMemo<LtTakeoverShare29 | undefined>(
-    () => (incoming29?.owns.includes('takeover') && state ? createLtTakeoverShare29(incoming29) : undefined),
+    () =>
+      incoming29?.owns.includes('takeover') && state
+        ? createLtTakeoverShare29(incoming29, state.from.look)
+        : undefined,
     [incoming29, state],
   );
   const active = eligible && !environment.frozen && (props.frozenAt ?? engineNow()) - state.at < takeoverMs;

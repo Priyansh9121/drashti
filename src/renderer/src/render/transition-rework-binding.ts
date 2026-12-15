@@ -170,7 +170,10 @@ export function bindTransitionRework(
       if (failed) return 'fallback';
       if (!surface || doc.hidden || !options.visible || !intersecting) return 'inactive';
       try {
-        if (surface.paint(frame, progress, size, measure(size))) return 'painted';
+        const painted = surface.paint(frame, progress, size, measure(size));
+        // A surface still loading its GPU backend (sc-pstart) draws nothing yet, as before there was one.
+        if (painted === 'pending') return 'inactive';
+        if (painted) return 'painted';
       } catch {
         /* Native Fade survives a paint or browser-resource failure. */
       }

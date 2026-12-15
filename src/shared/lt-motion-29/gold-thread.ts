@@ -490,8 +490,14 @@ function scene(ctx: LtMotionContext29): LtNode29[] {
   ];
 }
 
+/** The rail frame, its hairline and the depth plane: the takeover remaps them from the outgoing band's contour. */
+const GOLD_THREAD_RETAINED = new Set(['p2', 'p0-depth', 'p0-front', 'p1']);
+
 function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMotionFrame29 {
   const state = goldThreadState29(phase, ms, ctx);
+  const nodes = paint(state, ctx);
+  // Takeover: the contour starts as the outgoing one, so its colour goes from the outgoing look's with the remap.
+  const fromInk = 1 - clamp01(state.morph);
   return {
     native: {
       name: { op: state.name },
@@ -499,7 +505,10 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
       // The rail frame replaces the reviewed 'thread' vector: progress 0 draws nothing.
       lottie: 0,
     },
-    nodes: paint(state, ctx),
+    nodes:
+      phase === 'takeover'
+        ? nodes.map((node) => (GOLD_THREAD_RETAINED.has(node.id) ? { ...node, fromInk } : node))
+        : nodes,
     ...(phase === 'takeover' && state.fromWords !== undefined ? { fromWords: state.fromWords } : {}),
   };
 }

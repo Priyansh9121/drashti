@@ -206,7 +206,8 @@ test('Audio’s and Video’s levels and mutes, live: each sound plays at its le
     .toBe(true);
   const hallFrom = await hallVideo.evaluate((v: HTMLVideoElement) => v.currentTime);
 
-  // Above Audio, under LIVE: two lines, each with its level and its switch, green Sound on.
+  // Under LIVE (alpha.29 Pro: in the Sound desk; alpha.28: above Audio): two lines, each with its level and its switch,
+  // green Sound on.
   const block = win.getByTestId('sound-levels');
   await expect(block).toHaveCount(1);
   await block.scrollIntoViewIfNeeded();
@@ -285,13 +286,18 @@ test('Audio’s and Video’s levels and mutes, live: each sound plays at its le
   expect(await hallVideo.evaluate((v: HTMLVideoElement) => !v.paused)).toBe(true);
   expect(await hallVideo.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(hallFrom + 3);
 
-  // It fits CI's operator window, and passes axe (with Audio muted, its red and its status line too).
+  // It fits CI's operator window, and passes axe (with Audio muted, its red and its status line too). alpha.29 (Pro):
+  // the levels are in the Sound desk, its own slot at the foot of LIVE's column (`[data-arrangement-slot="desk"]`,
+  // ArrangementLiveTools.tsx, SoundDesk.tsx; CHANGES-29.md Layout §6, BUILD-SPEC.md §5; 2d2aa5976f, 9c3ed8796f), no
+  // longer in the Live aside, so they fit that slot.
+  const DESK_SLOT = '[data-arrangement-slot="desk"]';
+  await expect(win.locator(`${DESK_SLOT} [data-testid="sound-levels"]`)).toHaveCount(1);
   const fits = () =>
-    block.evaluate((el) => {
-      const column = el.closest('aside')?.getBoundingClientRect();
+    block.evaluate((el, slot) => {
+      const column = el.closest(slot)?.getBoundingClientRect();
       const box = el.getBoundingClientRect();
       return el.scrollWidth <= el.clientWidth + 1 && column !== undefined && box.right <= column.right + 1;
-    });
+    }, DESK_SLOT);
   expect(await fits()).toBe(true);
   await expectNoSeriousA11yIssues(win, 'the sound’s levels, sound on', '[data-testid="sound-levels"]');
   await a.mute.click();

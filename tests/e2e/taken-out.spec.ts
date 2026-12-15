@@ -60,6 +60,22 @@ async function outputFor(app: ElectronApplication, screenId: string): Promise<Pa
 /** The words of what was taken out, as the window, a menu or the phone would say them. */
 const GONE = /\b(Props?|Looks?|Masks?|Idle rotation|Themes?|Logo)\b/u;
 
+/**
+ * LIVE and its open tool. alpha.28's live column (the complementary "Live") held both; alpha.29's Pro grid keeps LIVE
+ * (`arrangement-live`, still the complementary "Live": ArrangementLive.tsx) and the open tool's panel in the grid's own
+ * `tool` slot under it (ArrangementLive.tsx: "the grid keeps the tool and fixed Sound desk in their own slots";
+ * 2d2aa5976 "Build live monitor and canonical arranged tool host", d10581c36; BUILD-SPEC.md §2 A: "right: LIVE, open
+ * tool, Sound desk"), so both are read.
+ */
+async function expectLiveAndToolWithoutGone(win: Page, toolName: string): Promise<void> {
+  const live = win.getByRole('complementary', { name: 'Live' });
+  await expect(live, `${toolName}: LIVE is the grid's`).toHaveAttribute('data-testid', 'arrangement-live');
+  await expect(live, `${toolName}: forbidden words absent from LIVE`).not.toContainText(GONE);
+  const tool = win.getByTestId('arrangement-grid').locator('[data-arrangement-slot="tool"]');
+  await expect(tool.locator('[data-tool-body]'), `${toolName}: its panel under LIVE`).toHaveCount(1);
+  await expect(tool, `${toolName}: forbidden words absent from its panel`).not.toContainText(GONE);
+}
+
 test('Props, Looks, Masks, the Idle rotation, Themes and the Logo are gone from the window, the menus and the keys; F12 puts the wallpaper up and takes it off', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp();
@@ -78,10 +94,7 @@ test('Props, Looks, Masks, the Idle rotation, Themes and the Logo are gone from 
         await expect(page.getByTestId(id), `${tool.name}: ${id} absent`).toHaveCount(0);
       if (page !== win) await expect(page.getByRole('main')).not.toContainText(GONE);
     }
-    await expect(
-      win.getByRole('complementary', { name: 'Live' }),
-      `${tool.name}: forbidden words absent`,
-    ).not.toContainText(GONE);
+    await expectLiveAndToolWithoutGone(win, tool.name);
   });
   // The bottom bar: no clear for props or masks.
   await expect(win.getByTestId('layer-bar')).not.toContainText(GONE);
@@ -278,10 +291,7 @@ test('a library holding props, a logo, masks, Looks, the idle rotation and a the
         await expect(page.getByTestId(id), `${tool.name}: ${id} absent`).toHaveCount(0);
       if (page !== win) await expect(page.getByRole('main')).not.toContainText(GONE);
     }
-    await expect(
-      win.getByRole('complementary', { name: 'Live' }),
-      `${tool.name}: forbidden words absent`,
-    ).not.toContainText(GONE);
+    await expectLiveAndToolWithoutGone(win, tool.name);
   });
   // New words start in the library's default look, its own theme's orange, though Themes are gone.
   const color = await win.evaluate(async () => {

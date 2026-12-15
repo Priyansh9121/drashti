@@ -527,13 +527,17 @@ body.web {
   }
 
   /* LIVE can have no room beyond its scroller's edge. Keep the whole ring inside the control there, even at the
-     end of the scroll, without moving its box or a show control. */
-  [data-testid='live-scroll'] :focus-visible {
+     end of the scroll, without moving its box or a show control. alpha.29's arranged tool slot the same
+     (.arrangement-tool-body, ToolDock.tsx's tool-drawer-scroll in Pro Mode): the open tool left LIVE's scroller for it,
+     and its first controls (Create playlist, New message, Calendar, New timer…) stand at its top edge, where a ring
+     drawn 2 px out was cut by 2 px (focus-keeper.spec.ts, SC-SPECS2 class (a)). */
+  :is([data-testid='live-scroll'], .arrangement-tool-body) :focus-visible {
     outline-offset: -2px;
   }
 
   /* Inside a primary/live fill, its word colour stays legible where the surface's accent ring may not. */
-  [data-testid='live-scroll'] :is([data-variant='primary'], [data-variant='live']):focus-visible {
+  :is([data-testid='live-scroll'], .arrangement-tool-body)
+    :is([data-variant='primary'], [data-variant='live']):focus-visible {
     outline-color: currentColor;
   }
 
@@ -788,6 +792,198 @@ body.web {
   --color-line: var(--zone-bar-line);
   --color-line-strong: var(--zone-bar-line-strong);
   --color-field: var(--zone-bar-field);
+}
+/*
+ * Every other zone's words in a colour set (the lead's batch 3, as the middle's above). The window's words are the left
+ * zone's, and on the other zones' surfaces they fell under 4.5:1 too: the right column's in 974 of the 2,000 sets, the
+ * desk's in 900, the top's in 817, the bar's in 376, the side's in 363. So in a set each zone draws its own words,
+ * secondary words and headings, its own title strips, and danger's red readable on its grounds (--danger-words-<zone>,
+ * shared/appearance/set-words.ts). The top, the desk and the side take their own surfaces, lines and edges too (the
+ * left, middle, right and bar have theirs from the appearance's zones). On a control or row in a state (pointed at,
+ * pressed, chosen, current, open) the secondary words are the zone's words: a zone's secondary words read on its
+ * surface but not on every fill. Whatever is drawn on one of the window's washes (NEXT's, a warning's, a danger's, a
+ * success's: the left zone's surface) keeps the window's words, as the middle's NEXT row does.
+ * src/main/zone-words-contrast.test.ts measures each in all 2,000 sets. With no set, each falls back to the window's
+ * own (named below, since a zone cannot name the value it inherits).
+ */
+:root {
+  --window-heading: var(--color-heading);
+  --window-danger: var(--color-danger);
+  --window-ink: var(--color-ink);
+  --window-panel: var(--color-panel);
+  --window-panel-2: var(--color-panel-2);
+  --window-panel-3: var(--color-panel-3);
+  --window-line: var(--color-line);
+  --window-line-strong: var(--color-line-strong);
+  --window-field: var(--color-field);
+}
+[data-zone='left'] {
+  --zone-words-now: var(--zone-left-text);
+  --color-heading: var(--zone-left-text, var(--window-heading));
+  --color-danger: var(--danger-words-left, var(--window-danger));
+}
+[data-zone='middle'] {
+  --zone-words-now: var(--zone-middle-text);
+  --color-heading: var(--zone-middle-text, var(--window-heading));
+  --color-danger: var(--danger-words-middle, var(--window-danger));
+}
+[data-zone='right'] {
+  --zone-words-now: var(--zone-right-text);
+  --zone-muted-now: var(--zone-right-muted);
+  --zone-on-band-now: var(--zone-right-on-band);
+  --zone-strip-now: linear-gradient(90deg, var(--zone-right-band), var(--zone-right-band));
+  --color-danger: var(--danger-words-right, var(--window-danger));
+}
+[data-zone='bar'] {
+  --zone-words-now: var(--zone-bar-text);
+  --zone-muted-now: var(--zone-bar-muted);
+  --zone-on-band-now: var(--zone-bar-on-band);
+  --zone-strip-now: linear-gradient(90deg, var(--zone-bar-band), var(--zone-bar-band));
+  --color-danger: var(--danger-words-bar, var(--window-danger));
+}
+[data-zone='top'] {
+  --zone-words-now: var(--zone-top-text);
+  --zone-muted-now: var(--zone-top-muted);
+  --zone-on-band-now: var(--zone-top-on-band);
+  --zone-strip-now: linear-gradient(90deg, var(--zone-top-band), var(--zone-top-band));
+  --zone-surface-now: var(--zone-top-surface);
+  --zone-line-now: var(--zone-top-line);
+  --zone-edge-now: var(--zone-top-edge);
+  --color-danger: var(--danger-words-top, var(--window-danger));
+}
+[data-zone='desk'] {
+  --zone-words-now: var(--zone-desk-text);
+  --zone-muted-now: var(--zone-desk-muted);
+  --zone-on-band-now: var(--zone-desk-on-band);
+  --zone-strip-now: linear-gradient(90deg, var(--zone-desk-band), var(--zone-desk-band));
+  --zone-surface-now: var(--zone-desk-surface);
+  --zone-line-now: var(--zone-desk-line);
+  --zone-edge-now: var(--zone-desk-edge);
+  --color-danger: var(--danger-words-desk, var(--window-danger));
+}
+[data-zone='side'] {
+  --zone-words-now: var(--zone-side-text);
+  --zone-muted-now: var(--zone-side-muted);
+  --zone-on-band-now: var(--zone-side-on-band);
+  --zone-strip-now: linear-gradient(90deg, var(--zone-side-band), var(--zone-side-band));
+  --zone-surface-now: var(--zone-side-surface);
+  --zone-line-now: var(--zone-side-line);
+  --zone-edge-now: var(--zone-side-edge);
+  --color-danger: var(--danger-words-side, var(--window-danger));
+}
+:is([data-zone='right'], [data-zone='bar'], [data-zone='top'], [data-zone='desk'], [data-zone='side']) {
+  --color-fg: var(--zone-words-now, var(--window-words));
+  --color-muted: var(--zone-muted-now, var(--window-words-muted));
+  --color-faint: var(--zone-muted-now, var(--window-words-faint));
+  --color-heading: var(--zone-words-now, var(--window-heading));
+  --strip-image: var(--zone-strip-now, var(--window-strip-image));
+  color: var(--color-fg);
+}
+:is([data-zone='top'], [data-zone='desk'], [data-zone='side']) {
+  --color-ink: var(--zone-surface-now, var(--window-ink));
+  --color-panel: var(--zone-surface-now, var(--window-panel));
+  --color-panel-2: var(--zone-surface-now, var(--window-panel-2));
+  --color-panel-3: var(--zone-surface-now, var(--window-panel-3));
+  --color-line: var(--zone-line-now, var(--window-line));
+  --color-line-strong: var(--zone-edge-now, var(--window-line-strong));
+  --color-field: var(--zone-edge-now, var(--window-field));
+}
+/* Words straight on a title strip: the band's own (the middle's are said in playlists/layout-middle.css). */
+:is([data-zone='right'], [data-zone='bar'], [data-zone='top'], [data-zone='desk'], [data-zone='side'])
+  [data-strip] {
+  --color-muted: var(--zone-on-band-now, var(--window-words-muted));
+  --color-heading: var(--zone-on-band-now, var(--window-heading));
+  color: var(--zone-on-band-now, var(--window-words));
+}
+[data-zone='left'] [data-strip] {
+  --color-heading: var(--zone-left-on-band, var(--window-heading));
+}
+[data-zone='middle'] [data-strip] {
+  --color-heading: var(--zone-middle-on-band, var(--window-heading));
+}
+/* The wallpaper picker draws in a zone's colours of its own (wallpapers/wallpaper-picker.css), wherever it sits. */
+[data-zone] .wallpaper-picker {
+  --zone-words-now: var(--wallpaper-text);
+  --color-danger: var(--danger-words-left, var(--window-danger));
+}
+[data-zone] .wallpaper-picker[data-wallpaper-zone='right'] {
+  --color-danger: var(--danger-words-right, var(--window-danger));
+}
+[data-zone] .wallpaper-picker [data-strip] {
+  --color-muted: var(--wallpaper-on-band);
+  --color-heading: var(--wallpaper-on-band);
+  color: var(--wallpaper-on-band);
+}
+/*
+ * Words on LIVE's fill (the top bar's LIVE badge, a lit control): a set's own words for it, as the bar's lit Black-out
+ * has (operator/arrangement-bottom.css). White fell under 4.5:1 on a set's LIVE fill in 1,330 of the 2,000 sets
+ * (2.77:1 in companion-desk-resting-needle's top bar); the set's word colour reaches it in every one. White elsewhere.
+ */
+.bg-live.text-white {
+  color: var(--zone-right-on-live-label, #fff);
+}
+/* A control or row in a state: on its fill, its secondary words are the zone's words. */
+[data-zone]
+  :is(
+    button,
+    a[href],
+    summary,
+    [role='button'],
+    [role='link'],
+    [role='option'],
+    [role='menuitem'],
+    [role='menuitemradio'],
+    [role='menuitemcheckbox'],
+    [role='tab'],
+    [role='treeitem'],
+    [role='row'],
+    [role='switch'],
+    [role='radio'],
+    [role='checkbox'],
+    .list-row-selected,
+    .list-row-marked,
+    .list-row-drop
+  ):is(
+    :hover,
+    :active,
+    :focus-visible,
+    [aria-pressed='true'],
+    [aria-selected='true'],
+    [aria-checked='true'],
+    [aria-current]:not([aria-current='false']),
+    [aria-expanded='true'],
+    [data-found],
+    [data-live],
+    .list-row-selected,
+    .list-row-marked,
+    .list-row-drop
+  ):not(
+    [data-next='true'],
+    [data-last-seconds],
+    .bg-next-wash,
+    .bg-warning-bg,
+    .bg-danger-bg,
+    .bg-success-bg
+  ) {
+  --color-muted: var(--zone-words-now, var(--window-words-muted));
+  --color-faint: var(--zone-words-now, var(--window-words-faint));
+}
+/* On one of the window's washes (the left zone's surface): the window's words, wherever it is drawn. */
+:is(
+    [data-zone='middle'],
+    [data-zone='right'],
+    [data-zone='bar'],
+    [data-zone='top'],
+    [data-zone='desk'],
+    [data-zone='side']
+  )
+  :is(.bg-next-wash, .bg-warning-bg, .bg-danger-bg, .bg-success-bg, .bg-warning-bg\!) {
+  --color-fg: var(--window-words);
+  --color-muted: var(--window-words-muted);
+  --color-faint: var(--window-words-faint);
+  --color-heading: var(--window-heading);
+  --color-danger: var(--window-danger);
+  --zone-words-now: var(--window-words);
 }
 
 /*

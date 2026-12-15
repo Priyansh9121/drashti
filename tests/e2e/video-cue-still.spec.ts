@@ -25,6 +25,13 @@ import { EXPECTED_LIVE_TOOLS, selectLiveTool } from './live-tools';
  * alpha.28 UI P5 (the owner's "B, picture below"): Oops is beside the LIVE word, above the picture, and Up next's line
  * under Next and Back, so the card's Go and Cancel are the keyboard's next stops after Next (Up next's line has no stop
  * of its own with Help off and no picture up; the bars' own first while something plays).
+ *
+ * alpha.29, Pro Mode (the arranged LIVE in its own grid slot, 2d2aa5976 "Build live monitor and canonical arranged tool
+ * host", d10581c36): LIVE is the program, Up next, LIVE's warning lines, then Back · Next · Oops in one row
+ * (BUILD-SPEC.md §1); the time bars and the cued video's card under them; the open tool in its own slot under LIVE, and
+ * the Sound desk with the levels fixed at the column's foot (CHANGES-29 Layout §6, BUILD-SPEC.md §5). So the card's Go
+ * and Cancel are the keyboard's next stops after Next and Oops, and the levels come after the time bars at every height.
+ * Simple Mode keeps alpha.28's LIVE column (CHANGES-29 Layout §9).
  */
 
 interface StillWatch {
@@ -195,6 +202,10 @@ const geometry = (win: Page, step: string) =>
         : null,
       rest: rest ? { client: rest.clientHeight, top: rest.scrollTop } : null,
       block: box('[data-testid="live-still"]'),
+      // Pro Mode since alpha.29: the grid's live slot, the open tool's slot and the Sound desk's.
+      liveSlot: box('[data-arrangement-slot="live"]'),
+      toolSlot: box('[data-arrangement-slot="tool"]'),
+      desk: box('[data-arrangement-slot="desk"]'),
       preview: box('[data-testid="live-preview"]'),
       nextBack: box('[role="group"][aria-label="Next and Back"]'),
       oops: box('[data-testid="show-oops"]'),
@@ -220,6 +231,20 @@ async function attachGeometry(rows: Geometry[]): Promise<void> {
 const goButton = (win: Page) => win.getByRole('button', { name: 'Go cued video', exact: true });
 const cancelButton = (win: Page) => win.getByRole('button', { name: 'Cancel video cue', exact: true });
 const liveColumn = (win: Page) => win.getByRole('complementary', { name: 'Live', exact: true });
+
+/** Pro Mode's LIVE since alpha.29: the grid's live slot (ArrangementGrid.tsx), the arranged LIVE in it. */
+const liveSlot = (win: Page) => win.locator('[data-arrangement-slot="live"]');
+
+/**
+ * Pro Mode's LIVE from its top (alpha.29), as liveColumnToTop (window-size.ts) brings alpha.28's live column and the
+ * scrollers in it back up: the live slot and the arranged LIVE in it (2d2aa5976, d10581c36).
+ */
+async function liveSlotToTop(win: Page): Promise<void> {
+  await liveSlot(win).evaluate((slot) => {
+    for (const part of [slot, ...slot.querySelectorAll('[data-testid="arrangement-live"]')])
+      part.scrollTop = 0;
+  });
+}
 
 /** The background's file as the engine has it. */
 const backgroundId = async (win: Page) => {
@@ -386,23 +411,14 @@ const focusedName = (win: Page) =>
   });
 
 /**
- * The sound's levels, the keyboard's stops between Next and the time bars or the cued video's card in a window 700 px
- * tall or more since a28-live-steady (the LIVE column audit's L1: right under Up next there, so nothing that comes and
- * goes moves them); below 700 px tall they are the LIVE block's last, after Go and Cancel, as before (App.tsx,
- * useCompactWindow). The Sound mark first, at the head of the Audio row since alpha.28.1 (the status bar's until then),
- * pressable in Pro Mode, where it opens Screens and sound.
+ * The keyboard's stops between Next and the time bars or the cued video's card in Pro Mode since alpha.29: Oops, the
+ * last of the arranged LIVE's Back · Next · Oops row (BUILD-SPEC.md §1; ArrangementTransport.tsx, 2d2aa5976), named by
+ * its words and its key, F9 (keymap.ts; the key's text is hidden in the arranged row, arrangement-live.css, but is still
+ * the button's text). Until alpha.29 the sound's levels were these stops in a window 700 px tall or more
+ * (a28-live-steady, the LIVE column audit's L1); they are the Sound desk's now, at the column's foot after the open tool
+ * (CHANGES-29 Layout §6; BUILD-SPEC.md §1, §5), so at every height they come after Go and Cancel, and the tool's slot.
  */
-const LEVEL_STOPS = [
-  'sound-status',
-  'sound-level-audio-slider',
-  'sound-mute-audio',
-  'sound-level-video-slider',
-  'sound-mute-video',
-] as const;
-
-/** The levels' stops between Next and Go in `win` as it is now: LEVEL_STOPS from 700 px tall, none below. */
-const levelStopsFirst = async (win: Page): Promise<readonly string[]> =>
-  (await win.evaluate(() => matchMedia('(max-height: 699px)').matches)) ? [] : LEVEL_STOPS;
+const STOPS_AFTER_NEXT = ['OopsF9'] as const;
 
 /** Whether the focused control is one of the time bars' (their Play or Pause, bar, captions or More). */
 const focusInBars = (win: Page) =>
@@ -411,9 +427,10 @@ const focusInBars = (win: Page) =>
 /**
  * Tab from Next until Cancel (at most 13 presses: 12 until alpha.28.1, when the Sound mark became one more of the
  * levels' stops): each stop's name, and whether every stop before Go after the first
- * `skip` (the levels', levelStopsFirst) was one of the time bars' (the card comes under them, so while something plays
- * they are the stops between Next, or the levels, and Go). From Oops until alpha.28 (UI P5: Oops is beside the LIVE word
- * now, above the picture); the levels between Next and the bars from 700 px tall since a28-live-steady.
+ * `skip` (STOPS_AFTER_NEXT's) was one of the time bars' (the card comes under them, so while something plays
+ * they are the stops between Next, or Oops, and Go). From Oops until alpha.28 (UI P5: Oops is beside the LIVE word
+ * there, above the picture); the levels between Next and the bars from 700 px tall in a28-live-steady; Oops again, the
+ * row's last, since alpha.29.
  */
 async function tabFromNext(win: Page, skip: number): Promise<{ stops: string[]; onlyBarsBeforeGo: boolean }> {
   await win.getByTestId('show-next').focus();
@@ -431,7 +448,7 @@ async function tabFromNext(win: Page, skip: number): Promise<{ stops: string[]; 
   return { stops, onlyBarsBeforeGo };
 }
 
-test('Pro Mode: the cued video’s Go and Cancel are the keyboard’s next stops after Next and the sound’s levels, and Enter on each does what it says', async () => {
+test('Pro Mode: the cued video’s Go and Cancel are the keyboard’s next stops after Next and Oops, and Enter on each does what it says', async () => {
   test.setTimeout(180_000);
   const { app, win, ids } = await setupVideoCue();
   try {
@@ -440,9 +457,9 @@ test('Pro Mode: the cued video’s Go and Cancel are the keyboard’s next stops
     await slidesUp(win);
     const oops = win.getByTestId('show-oops');
     await expect(oops).toBeEnabled();
-    // Go: nothing playing, so Next, the levels' four stops where the window is 700 px tall or more (a28-live-steady:
-    // right under Up next there), then Go and Cancel.
-    const levels = await levelStopsFirst(win);
+    // Go: nothing playing, so Next, Oops (the row's last since alpha.29), then Go and Cancel; the levels are the Sound
+    // desk's, after them.
+    const afterNext = STOPS_AFTER_NEXT;
     expect((await dispatch(win, { type: 'cueVideo', mediaId: first })).ok).toBe(true);
     await cueReady(win);
     await expect(goButton(win)).toBeEnabled();
@@ -450,7 +467,7 @@ test('Pro Mode: the cued video’s Go and Cancel are the keyboard’s next stops
     await next.focus();
     await expect(next).toBeFocused();
     const order: string[] = [];
-    for (let i = 0; i < levels.length + 2; i++) {
+    for (let i = 0; i < afterNext.length + 2; i++) {
       await win.keyboard.press('Tab');
       order.push(await focusedName(win));
     }
@@ -458,15 +475,15 @@ test('Pro Mode: the cued video’s Go and Cancel are the keyboard’s next stops
       body: Buffer.from(JSON.stringify(order)),
       contentType: 'application/json',
     });
-    expect(order, 'the stops after Next').toEqual([...levels, 'Go cued video', 'Cancel video cue']);
+    expect(order, 'the stops after Next').toEqual([...afterNext, 'Go cued video', 'Cancel video cue']);
     await win.keyboard.press('Shift+Tab');
     await expect(goButton(win)).toBeFocused();
     await win.keyboard.press('Enter');
     await expect(win.getByTestId('video-cue')).toHaveCount(0);
     await expect.poll(() => backgroundId(win)).toBe(first);
-    // Cancel: cued again while that video plays: from Next, the levels (700 px tall or more), the time bar's own stops,
-    // then Go, then Cancel; Enter on it: the cue gone, the screens as they were. The video put up again going round, so
-    // its end never changes the bar.
+    // Cancel: cued again while that video plays: from Next, Oops, the time bar's own stops, then Go, then Cancel; Enter
+    // on it: the cue gone, the screens as they were. The video put up again going round, so its end never changes the
+    // bar.
     const looping = await dispatch(win, {
       type: 'setBackground',
       background: { kind: 'media', mediaId: first, media: 'video', fit: 'fill', loop: true },
@@ -488,7 +505,7 @@ test('Pro Mode: the cued video’s Go and Cancel are the keyboard’s next stops
     expect((await dispatch(win, { type: 'cueVideo', mediaId: second })).ok).toBe(true);
     await cueReady(win);
     await expect(oops).toBeEnabled();
-    const walk = await tabFromNext(win, levels.length);
+    const walk = await tabFromNext(win, afterNext.length);
     await test.info().attach('cuestill-tab-order-playing.json', {
       body: Buffer.from(JSON.stringify(walk)),
       contentType: 'application/json',
@@ -497,10 +514,12 @@ test('Pro Mode: the cued video’s Go and Cancel are the keyboard’s next stops
       'Go cued video',
       'Cancel video cue',
     ]);
-    expect(walk.stops.slice(0, levels.length), 'the first stops of the walk from Next').toEqual([...levels]);
+    expect(walk.stops.slice(0, afterNext.length), 'the first stops of the walk from Next').toEqual([
+      ...afterNext,
+    ]);
     expect(
       walk.onlyBarsBeforeGo,
-      `nothing but the levels, then the time bars, between Next and Go: ${walk.stops.join(' | ')}`,
+      `nothing but Oops, then the time bars, between Next and Go: ${walk.stops.join(' | ')}`,
     ).toBe(true);
     await expect(cancelButton(win)).toBeFocused();
     await win.keyboard.press('Enter');
@@ -530,27 +549,29 @@ for (const tool of EXPECTED_LIVE_TOOLS)
       ).toBe(true);
       await expect(win.locator('[data-testid="time-bar-row"][data-playing="background"]')).toBeVisible();
       await selectLiveTool(win, tool.id);
-      const live = liveColumn(win);
-      await liveColumnToTop(live);
+      // alpha.29: LIVE is the arranged LIVE in the grid's live slot (overflow hidden, arrangement-grid.css), the open
+      // tool in its own slot under it (2d2aa5976, d10581c36; BUILD-SPEC.md §1), so the live slot and the arranged LIVE in
+      // it are what alpha.28's live column and its live-scroll were.
+      await liveSlotToTop(win);
       rows.push(await geometry(win, `Pro Mode at 1024 × 645, ${tool.name} selected, a video playing`));
       expect((await dispatch(win, { type: 'cueVideo', mediaId: ids[1] ?? '' })).ok).toBe(true);
       await cueReady(win);
       await expect(goButton(win)).toBeEnabled();
       rows.push(await geometry(win, 'the same, a video cued'));
       await expect(goButton(win)).toBeInViewport({ ratio: 1 });
-      const seen = await live.evaluate((column) => {
-        const scroll = column.querySelector('[data-testid="live-scroll"]');
-        const go = column.querySelector('button[aria-label="Go cued video"]');
-        if (!scroll || !go) return 'no live-scroll or no Go';
-        const s = scroll.getBoundingClientRect();
+      const seen = await liveSlot(win).evaluate((slot) => {
+        const live = slot.querySelector('[data-testid="arrangement-live"]');
+        const go = live?.querySelector('button[aria-label="Go cued video"]');
+        if (!live || !go) return 'no arranged LIVE or no Go in the live slot';
+        const s = slot.getBoundingClientRect();
         const g = go.getBoundingClientRect();
         const out: string[] = [];
         if (g.top < s.top - 0.5 || g.bottom > s.bottom + 0.5)
           out.push(
-            `Go ${g.top.toFixed(1)}-${g.bottom.toFixed(1)} outside live-scroll ${s.top.toFixed(1)}-${s.bottom.toFixed(1)}`,
+            `Go ${g.top.toFixed(1)}-${g.bottom.toFixed(1)} outside the live slot ${s.top.toFixed(1)}-${s.bottom.toFixed(1)}`,
           );
-        if (scroll.scrollTop !== 0) out.push(`live-scroll scrolled ${String(scroll.scrollTop)}`);
-        if (column.scrollTop !== 0) out.push(`the column scrolled ${String(column.scrollTop)}`);
+        if (slot.scrollTop !== 0) out.push(`the live slot scrolled ${String(slot.scrollTop)}`);
+        if (live.scrollTop !== 0) out.push(`the arranged LIVE scrolled ${String(live.scrollTop)}`);
         return out.join('; ');
       });
       expect(seen, 'Go in sight without scrolling').toBe('');
@@ -1401,7 +1422,7 @@ for (const mode of ['pro', 'simple'] as const)
       }
       await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
       await settledStill(win, stillOf(mode), `${mode} short preview frame`);
-      const faults = await win.evaluate(() => {
+      const faults = await win.evaluate((mode) => {
         const box = (id: string) => {
           const el = document.querySelector(`[data-testid="${id}"]`);
           if (!el) throw new Error(`no ${id}`);
@@ -1411,6 +1432,19 @@ for (const mode of ['pro', 'simple'] as const)
         const out: string[] = [];
         if (picture.width < 280) out.push(`preview width ${String(picture.width)} < 280`);
         if (Math.abs(picture.left - box('show-back').left) > 0.5) out.push('preview left misses Back');
+        if (mode === 'pro') {
+          // alpha.29, Pro Mode's arranged LIVE (2d2aa5976, ArrangementTransport.tsx; BUILD-SPEC.md §1): "program, Up
+          // next, LIVE's warning lines, Back · Next · Oops", Back, Next and Oops in one `1fr 1.6fr auto` row, so the
+          // row's last control, Oops, ends at the frame's right edge (the row's 12 px sides, arrangement-live.css, as
+          // the picture's px-3); Up next's line, its picture first at the preview's left edge, between the picture and
+          // that row.
+          if (Math.abs(picture.right - box('show-oops').right) > 0.5) out.push('preview right misses Oops');
+          const up = box('next-up');
+          if (Math.abs(up.left - picture.left) > 0.5) out.push('Next up misses the preview left');
+          if (up.top < picture.bottom - 0.5) out.push('Next up is not under the preview');
+          if (up.bottom > box('show-back').top + 0.5) out.push('Next up is not above Back, Next and Oops');
+          return out;
+        }
         if (Math.abs(picture.right - box('show-next').right) > 0.5) out.push('preview right misses Next');
         // Next up first on the line under Back and Next, at the preview's left edge (alpha.28 UI P5, the owner's "B,
         // picture below"; in the row's middle, between Back and Next, from alpha.27, the owner's review of 8 Dec, item 2).
@@ -1418,7 +1452,7 @@ for (const mode of ['pro', 'simple'] as const)
         if (Math.abs(up.left - picture.left) > 0.5) out.push('Next up misses the preview left');
         if (up.top < box('show-back').bottom - 0.5) out.push('Next up is not under Back and Next');
         return out;
-      });
+      }, mode);
       const splitter = win.getByRole('separator', { name: 'Resize the live column', exact: true });
       await splitter.focus();
       await splitter.press('Home');
@@ -1466,6 +1500,11 @@ for (const mode of ['pro', 'simple'] as const)
  * and a pointer left on the Audio slider was then over the video's time bar. From 700 px tall (the lead's option 1, 12
  * Dec): below it they stay under the bars, as before, or the cued video's Go would be under a notice at CI's 1024 × 645
  * (the Go-in-sight tests above); their jump there is left to the UI pass's live column (P4).
+ *
+ * alpha.29, Pro Mode: the levels and their mutes are the Sound desk's (CHANGES-29 Layout §6; 9c3ed8796 "Restore native
+ * audio controls in the Sound desk"), fixed at the foot of LIVE's column under the open tool, never scrolling and never
+ * moving (BUILD-SPEC.md §1, §5), so under the time bars at every height; the input's button is the arranged LIVE's,
+ * above the time bars (ArrangementLiveTools.tsx, its liveAccessory before PlayingBars; 2d2aa5976).
  */
 const LEVELS = [
   '[data-testid="sound-levels"]',
@@ -1480,11 +1519,12 @@ const LEVELS = [
  * A window where LIVE's block, with nothing playing, leaves the rest just over LiveColumn's LIVE_REST_MIN_PX, so a video's
  * bar and LIVE's rows coming under the levels leave it short by less than its empty spacing gives (GIVE_SLOTS): until
  * P4's fix of 13 Dec the block then gave that spacing, all of it over the levels, which went up 20 px and came back as the
- * rows went (rehearsal 2's CI met it at 1410 × 900, both tries on the Mac and Windows; this Mac from 820 to 880).
+ * rows went (rehearsal 2's CI met it at 1410 × 900, both tries on the Mac and Windows; this Mac from 820 to 880). Kept in
+ * alpha.29, where Pro Mode's LIVE is its own grid slot over the open tool's and the Sound desk's.
  */
 const GIVING_WINDOW = { width: 1410, height: 860 } as const;
 
-/** Whether the sound's levels come after the time bars in the LIVE block (the bars up). */
+/** Whether the sound's levels come after the time bars in the page (the bars up). */
 const levelsUnderBars = (win: Page) =>
   win.evaluate(() => {
     const bars = document.querySelector('[data-testid="time-bars"]');
@@ -1493,7 +1533,18 @@ const levelsUnderBars = (win: Page) =>
     return (bars.compareDocumentPosition(levels) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
   });
 
-test('Pro Mode at 1410 × 900 and 1410 × 860: a video goes live (its time bar comes), LIVE’s rows come, and all go: the levels, their mutes and the video input’s button never move, at any frame; below 700 px tall (1024 × 645) they are under the time bars, as before', async () => {
+/** The grid slots the time bars and the sound's levels are in (Pro Mode since alpha.29; the bars up). */
+const barsAndLevelsSlots = (win: Page) =>
+  win.evaluate(() => {
+    const bars = document.querySelector('[data-testid="time-bars"]');
+    const levels = document.querySelector('[data-testid="sound-levels"]');
+    if (!bars || !levels) throw new Error('no time bars or no levels');
+    const slot = (el: Element) =>
+      el.closest('[data-arrangement-slot]')?.getAttribute('data-arrangement-slot') ?? null;
+    return { bars: slot(bars), levels: slot(levels) };
+  });
+
+test('Pro Mode at 1410 × 900 and 1410 × 860: a video goes live (its time bar comes), LIVE’s rows come, and all go: the levels, their mutes and the video input’s button never move, at any frame; the levels are the Sound desk’s, under the time bars, there and at 1024 × 645', async () => {
   test.setTimeout(180_000);
   const { app, win, ids } = await setupVideoCue();
   const rows: Geometry[] = [];
@@ -1514,7 +1565,7 @@ test('Pro Mode at 1410 × 900 and 1410 × 860: a video goes live (its time bar c
     for (const size of [OWNERS_WINDOW, GIVING_WINDOW]) {
       const where = `Pro Mode at ${sizeName(size)}`;
       await sizeOperatorWindow(app, win, size);
-      await liveColumnToTop(liveColumn(win));
+      await liveSlotToTop(win);
       const before = await settledStill(win, LEVELS, where);
       expect(before.length, `${where}: the levels, their sliders and mutes, and the input's button`).toBe(6);
       rows.push(await geometry(win, `${where}: before the video`));
@@ -1530,7 +1581,13 @@ test('Pro Mode at 1410 × 900 and 1410 × 860: a video goes live (its time bar c
       await expect(win.locator('[data-testid="time-bar-row"][data-playing="background"]')).toBeVisible();
       await sampleFrames(win, `${where}: the video live`);
       rows.push(await geometry(win, `${where}: the video live`));
-      expect(await levelsUnderBars(win), `${where}: the levels above the time bars`).toBe(false);
+      // alpha.29: the levels under the time bars, in the Sound desk, the bars in LIVE's slot (until then above them
+      // from 700 px tall, a28-live-steady).
+      expect(await levelsUnderBars(win), `${where}: the levels under the time bars`).toBe(true);
+      expect(
+        await barsAndLevelsSlots(win),
+        `${where}: the time bars in LIVE's slot, the levels in the desk's`,
+      ).toEqual({ bars: 'live', levels: 'desk' });
       await rowsUp(win, timerId);
       await sampleFrames(win, `${where}: LIVE’s rows up`);
       rows.push(await geometry(win, `${where}: LIVE's rows up`));
@@ -1543,7 +1600,8 @@ test('Pro Mode at 1410 × 900 and 1410 × 860: a video goes live (its time bar c
       expect(watched.moved, `${where}: what moved as the video and LIVE’s rows came and went`).toEqual([]);
       expect(await stillParts(win, LEVELS), `${where}: all gone`).toEqual(before);
     }
-    // Below 700 px tall, the old order: the levels under the time bars (and the cued video's card), the block's last.
+    // Below 700 px tall, the same order since alpha.29 (alpha.28's there too): the levels under the time bars (and the
+    // cued video's card), in the Sound desk at the column's foot.
     await sizeOperatorWindow(app, win, CI_WINDOW);
     expect(
       (
@@ -1559,6 +1617,10 @@ test('Pro Mode at 1410 × 900 and 1410 × 860: a video goes live (its time bar c
       await levelsUnderBars(win),
       `Pro Mode at ${sizeName(CI_WINDOW)}: the levels under the time bars`,
     ).toBe(true);
+    expect(
+      await barsAndLevelsSlots(win),
+      `Pro Mode at ${sizeName(CI_WINDOW)}: the time bars in LIVE's slot, the levels in the desk's`,
+    ).toEqual({ bars: 'live', levels: 'desk' });
   } finally {
     await attachGeometry(rows);
     await app.close();
