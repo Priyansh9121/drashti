@@ -148,3 +148,16 @@ export const COMPACT_HEADER_GAP = 'max-[1280px]:gap-3';
  * into each, leaving the focus ring's 4 px of room at 12. 10 px leaves more than the ring's room between the states.
  */
 export const CROWDED_STATES_GAP = '[&_[data-header-states]]:gap-2.5';
+
+/**
+ * The arranged top bar (alpha.29) with the tools in it (A, D, E, G and H; ToolRail's 'topbar' placement): from which
+ * window width the group's words and Picture in Picture's words and ↗ come back, with Phones off (`quiet`) and on
+ * (`crowded`); દૃષ્ટિ keeps PARITY-PHOTOS' 1440 px (the owner's 1512 px window shows it: a28-owner-left.spec.ts). PARITY-PHOTOS gave them back at 1440 px in every arrangement, but its fit check ran at 1024 and 1280
+ * only, before the top bar held its ten tool chips and Picture in Picture whole from 1280 (the lead's More-tools ruling,
+ * 15 Dec). With every word the bar then wants about 1720 px before any state (1706 measured), so from 1440 px its centred tool row
+ * spilled over the Calendar and under Stream, and the states had no room at all (SC-RUN1 RC8: Picture in Picture under
+ * Stream, the OSC badge under the tools). These are the first 16 px steps where the bar fits as top-bar.ts's "fits"
+ * says, with the arranged bar's own parts beside them (header-arrangement-words.test.ts works them out); below them it
+ * keeps the icons alone it shows below 1440. With the tools on the rail or in the grid (B, C, F) 1440 stands.
+ */
+export const ARRANGED_TOPBAR_WORDS_FROM = { quiet: 2064, crowded: 2256 } as const;
