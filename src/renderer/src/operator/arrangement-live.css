@@ -30,6 +30,17 @@
 .arrangement-live [data-testid='live-corners'][data-lit='true'] [data-corner] {
   border-color: var(--zone-right-live-edge);
 }
+/* BASICS point 10: the 16:9 picture's height is whole pixels, rounded down from its frame's own width (as the review
+   mock's picture is), so the frame and everything under it in the column rest on whole pixels. Before this, 490 px of
+   width gave 275.625 px of picture, and Back, Next, the slide strip and its cards all sat 0.13-0.75 px off a pixel. */
+.arrangement-live [data-testid='live-preview'] {
+  container-type: inline-size;
+}
+.arrangement-live [data-testid='live-preview'] > .aspect-video,
+.arrangement-live [data-testid='live-zoomable'] > .aspect-video {
+  aspect-ratio: auto;
+  height: round(down, calc(100cqw * 9 / 16), 1px);
+}
 .arrangement-live[data-live-presentation='compact'] .arrangement-program {
   width: 100%;
   max-width: 274px;
@@ -46,6 +57,8 @@
 .arrangement-next {
   min-width: 0;
   padding: 12px 0 0 12px;
+  /* The NEXT picture's whole-pixel height is measured from this column's width (BASICS point 10). */
+  container-type: inline-size;
 }
 .arrangement-next h2 {
   display: flex;
@@ -58,7 +71,7 @@
 }
 .arrangement-next [data-testid='arrangement-next-preview'] {
   position: relative;
-  aspect-ratio: 16 / 9;
+  height: round(down, calc(100cqw * 9 / 16), 1px);
   overflow: hidden;
   border: 2px dashed var(--zone-right-next-edge);
   border-radius: var(--radius-md);
