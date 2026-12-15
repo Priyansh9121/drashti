@@ -398,8 +398,8 @@ function paintBand(targets: PaintTargets, drawing: Drawing, t: number, now: numb
  * box the measured band has).
  */
 function lineClipped(frame: AnimationFrame, box: LtBox29): AnimationFrame {
-  const line = frame.line;
-  if (!line) return frame;
+  if (!frame.line) return frame;
+  const line = (i: number) => frame.line?.(i) ?? REST;
   return {
     ...frame,
     line: (i: number) => {
