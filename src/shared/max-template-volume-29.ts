@@ -13,7 +13,9 @@
 import type { LowerThirdTier } from './lower-third-choreographies';
 import type { Movement } from './looks';
 import { ltEase29 } from './lt-motion-29/contract';
+import { ltGpuChannel29, ltGpuProblems29 } from './lt-motion-29/gpu';
 import {
+  ORNAMENT_BEADS,
   ORNAMENT_VOLUME_PROFILES,
   ornamentUnit,
   readMaxOrnament,
@@ -24,6 +26,7 @@ import {
   type OrnamentPose,
 } from './max-ornament';
 import type { TemplateGpu29, TemplateVolume29, VolumeKeyframe29 } from './lower-third-template-types-29';
+import { volumeBeads29 } from './max-volume-points-29';
 
 /** Source px per TemplateVolume29 unit (the data's own scale: a volume's path x 100 is its source node's box). */
 export const MAX_VOLUME_PX_PER_UNIT_29 = 100;
@@ -49,29 +52,103 @@ export interface MaxVolumeSpecOptions29 {
   readonly reference: MaxVolumeFrameOf29;
   /** The colour of the accent role (the layer's own accent), #rrggbb. */
   readonly accent: string;
+  /**
+   * The colours of the text and ground roles, #rrggbb. A volume (or its light) whose role has no colour here is not
+   * drawn: the spec is null and the item shows its Pro flat twin.
+   */
+  readonly colours?: { readonly text?: string; readonly ground?: string };
   readonly seed: number;
   readonly triangleBudget?: number;
 }
 
 const finite = (...values: number[]) => values.every(Number.isFinite);
+
+/**
+ * The contract's blocks and channels the kernel does not draw yet. A volume that uses one would draw something else,
+ * so the spec is null and the item shows its Pro flat twin. (A morph moves a solid's anchor and a point field's points;
+ * a swept profile's path is not drawn yet.)
+ */
+const NOT_YET: readonly string[] = [
+  'thickness',
+  'contour',
+  'light',
+  'fold',
+  'view',
+  'sweep',
+  'skewX',
+  'skewY',
+  'twist',
+  'twistAt',
+  'twistWidth',
+  'foldPhase',
+  'foldFlatten',
+  'foldStack',
+  'gapAt',
+  'gapLength',
+  'lightOpacity',
+  'lightAt',
+  'lightWidth',
+];
+const notYetDrawn = (volume: TemplateVolume29) => {
+  const used = (record: object) =>
+    NOT_YET.some((name) => (record as Readonly<Record<string, unknown>>)[name] !== undefined) ||
+    (volume.geometry === 'swept-profile' && 'morph' in record);
+  return (
+    used(volume) ||
+    [volume.assembly, volume.exit, volume.takeover.keyframes, volume.liveLoop.keyframes].some((keys) =>
+      keys.some(used),
+    )
+  );
+};
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
-/** TemplateVolume29[] -> the kernel's own spec, validated by the kernel; null when it would not accept it. */
+/**
+ * TemplateVolume29[] -> the kernel's own spec, validated by the GPU contract (ltGpuProblems29) and the kernel; null
+ * when either would refuse it. A point field becomes the kernel's 'points' node: its profile the bead, its depth the
+ * bead's diameter, its path the box its beads stay in and its segmentsMax the most beads.
+ */
 export function maxVolumeSpec29(
   id: string,
   volumes: readonly TemplateVolume29[],
-  { reference, accent, seed, triangleBudget }: MaxVolumeSpecOptions29,
+  { reference, accent, colours, seed, triangleBudget }: MaxVolumeSpecOptions29,
 ): MaxOrnamentSpec | null {
   if (volumes.length === 0 || !finite(reference.width, reference.height)) return null;
+  if (ltGpuProblems29(volumes).length > 0 || volumes.some(notYetDrawn)) return null;
   const k = MAX_VOLUME_PX_PER_UNIT_29;
   const [cx, cy] = [reference.width / 2, reference.height / 2];
+  const role = (name: TemplateVolume29['material']['colourRole']) =>
+    name === 'accent' ? accent : colours?.[name];
   const nodes: OrnamentNode[] = [];
   for (const volume of volumes) {
-    // A point field has no kernel node yet: the whole item stays on its Pro flat twin.
-    if (volume.geometry === 'point-field') return null;
+    const [x, y] = volume.position;
+    const fill = role(volume.material.colourRole);
+    if (fill === undefined) return null;
+    if (volume.geometry === 'point-field') {
+      const bead = ORNAMENT_BEADS.find((name) => name === volume.profile);
+      const [low, high] = volume.path;
+      if (!bead || !low || !high) return null;
+      nodes.push({
+        id: volume.id,
+        kind: 'points',
+        bead,
+        anchor: [cx + x * k, cy - y * k],
+        box: [
+          [low[0] * k, -low[1] * k, low[2] * k],
+          [high[0] * k, -high[1] * k, high[2] * k],
+        ],
+        section: volume.depth * k,
+        count: volume.segmentsMax,
+        roughness: volume.material.roughness,
+        metalness: volume.material.metalness,
+        fill,
+        stroke: 'none',
+        strokeWidth: 0,
+        opacity: 1,
+      });
+      continue;
+    }
     const profile = ORNAMENT_VOLUME_PROFILES.find((name) => name === volume.profile);
     if (!profile) return null;
-    const [x, y] = volume.position;
     nodes.push({
       id: volume.id,
       kind: 'volume',
@@ -83,7 +160,7 @@ export function maxVolumeSpec29(
       segments: volume.segmentsMax,
       roughness: volume.material.roughness,
       metalness: volume.material.metalness,
-      fill: accent,
+      fill,
       stroke: 'none',
       strokeWidth: 0,
       opacity: 1,
@@ -160,8 +237,16 @@ export interface MaxVolumeAt29 {
   readonly alpha?: number;
   /** Reduced motion: the landed frame (gone for out), no loop, takeover a cut. */
   readonly reduced?: boolean;
-  /** Takeover: the outgoing volumes, whose anchors the incoming ones remap from. */
+  /**
+   * Takeover: the outgoing volumes, whose anchors the incoming ones remap from, in this frame's units (an item's
+   * previous volumes are moved into its band's space first: ltGpuShift29). Paired by index (i mod n); with `morph`
+   * keys, by the same id first.
+   */
   readonly previous?: readonly TemplateVolume29[];
+  /** in, out, takeover: ms into the phase, for a point field's trail and particles. Default p x lengthMs. */
+  readonly ms?: number;
+  /** in, out, takeover: the phase's length in ms. Without it a point field's trail sits on its points. */
+  readonly lengthMs?: number;
 }
 
 /** The authored keyframe pose of one volume at this moment (before the kernel's unit conversion). */
@@ -197,13 +282,34 @@ export function maxVolumeFrame29(
   const turn = (degrees: number) => clamp((degrees * Math.PI) / 180, -Math.PI, Math.PI);
   const previous =
     at.phase === 'takeover' && !at.reduced && (at.previous?.length ?? 0) > 0 ? at.previous : undefined;
-  const stay = previous ? 1 - ltEase29(clamp(at.p, 0, 1)) : 0;
+  const p = clamp(at.p, 0, 1);
   const nodes = volumes.map((volume, i): OrnamentPose => {
     const pose = volumePose29(volume, at);
-    const from = previous && stay > 0 ? previous[i % previous.length] : undefined;
+    // With `morph` keys the takeover blends by them, from the outgoing volume of the same id; else the template's.
+    const morph = previous ? ltGpuChannel29(volume.takeover.keyframes, 'morph', p) : undefined;
+    const pair = previous
+      ? ((morph === undefined ? undefined : previous.find((other) => other.id === volume.id)) ??
+        previous[i % previous.length])
+      : undefined;
+    const stay = pair ? 1 - (morph === undefined ? ltEase29(p) : clamp(morph, 0, 1)) : 0;
+    const from = stay > 0 ? pair : undefined;
     // Continuous anchor remap: each incoming volume starts at the previous volume's anchor and travels to its own.
     const dx = from ? (from.position[0] - volume.position[0]) * unit * stay : 0;
     const dy = from ? (from.position[1] - volume.position[1]) * unit * stay : 0;
+    const beads =
+      volume.geometry === 'point-field'
+        ? {
+            beads: volumeBeads29(volume, {
+              phase: at.phase,
+              ms: at.phase === 'hold' ? (at.loopMs ?? 0) : (at.ms ?? p * (at.lengthMs ?? 0)),
+              lengthMs: at.lengthMs ?? 0,
+              ...(at.reduced ? { reduced: true } : {}),
+              ...(pair && morph !== undefined ? { previous: pair } : {}),
+            }).map(
+              ([x, y, z, size, opacity]) => [x * unit, y * unit, z * unit, size * unit, opacity] as const,
+            ),
+          }
+        : {};
     return {
       id: volume.id,
       x: clamp(dx, -1, 1),
@@ -217,6 +323,7 @@ export function maxVolumeFrame29(
       sy: clamp(pose.scaleY, 0, 2),
       sz: clamp(pose.scaleZ, 0, 2),
       opacity: clamp(pose.opacity * alpha, 0, 1),
+      ...beads,
     };
   });
   return { nodes, camera: [0, 0, 4], light: [...MAX_VOLUME_LIGHT_29] };
