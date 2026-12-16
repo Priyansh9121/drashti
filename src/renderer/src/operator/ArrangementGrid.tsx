@@ -293,7 +293,12 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
             style={{
               // Ek's legacy zone-card rule is relative; this overlay must stay outside the grid's tracks.
               position: 'absolute',
-              left: divider.position - (lineBack(divider) ? 1 : 0),
+              // On its column's line in every frame, as the grid draws it (sc-a11y-2, a11y-display:72 on reh1's Mac):
+              // its own grid line starts it, never a width in pixels from the window's last resize event, which a
+              // busy page gets a frame or more late, while the grid's lines move at once. The LIVE divider's target
+              // stayed where the line had been, over Oops (F9) and the levels' Sound on, as the window was zoomed.
+              gridColumnStart: divider.boundaryIndex + 1,
+              left: lineBack(divider) ? -1 : 0,
               ...(divider.rowStart === 2 && !hasAlerts && !hasQuickBar
                 ? {
                     top: grid.topHeight,

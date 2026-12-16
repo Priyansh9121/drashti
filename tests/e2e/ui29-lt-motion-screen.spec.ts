@@ -2,6 +2,8 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { DEFAULT_LOWER_THIRD_LOOK, lowerThirdInputSchema } from '../../src/shared/lower-thirds';
 import { ltMotion29, ltMotionIds29 } from '../../src/shared/lt-motion-29';
+import { BEAM_GL_ID_29 } from '../../src/shared/lt-motion-29/beam-gl';
+import { GOLD_THREAD_ID_29 } from '../../src/shared/lt-motion-29/gold-thread';
 import { sampleLtContext29 } from '../../src/shared/lt-motion-29/conformance';
 import type { LtMotion29 } from '../../src/shared/lt-motion-29/contract';
 import type { PageGlobals } from './helpers';
@@ -32,6 +34,10 @@ interface Seen {
   panel: string;
   /** The layer's words. */
   words: string;
+  /** When it was painted, on the wall clock (Date.now(), the test's own clock too). */
+  wall: number;
+  /** Whether the layer draws on WebGL: a reviewed GL face, or a Max item's GPU volume. */
+  gpu: boolean;
 }
 
 /** What the screen paints each frame for this long. */
@@ -45,7 +51,17 @@ const watch = (out: Page, ms: number): Promise<Seen[]> =>
       const root = document.querySelector<HTMLElement>('[data-testid="lower-third-layer"]');
       const svg = root?.querySelector<SVGSVGElement>('svg[data-lt-motion29]');
       if (!root) {
-        seen.push({ phase: 'none', shown: '', nodes: '', native: '', accent: '', panel: '', words: '' });
+        seen.push({
+          phase: 'none',
+          shown: '',
+          nodes: '',
+          native: '',
+          accent: '',
+          panel: '',
+          words: '',
+          wall: Date.now(),
+          gpu: false,
+        });
         continue;
       }
       const nodes = svg
@@ -74,6 +90,8 @@ const watch = (out: Page, ms: number): Promise<Seen[]> =>
         accent: styles('[data-lt-reviewed-accent]'),
         panel: styles('[data-lt-design-panel], [data-lt-design-line]'),
         words: root.textContent,
+        wall: Date.now(),
+        gpu: root.querySelector('[data-lt-gpu-face], [data-lt29-max-volume="max"]') !== null,
       });
     }
     return seen;
@@ -201,35 +219,67 @@ test('every alpha.29 lower-third motion comes in, settles, loops on air and goes
     const out = await outputPage(app);
     await outputReady(out);
     let n = 0;
+    // One untimed Take of each kind of GL item first, each then cleared (the lead's rulings of 16 Dec 2026,
+    // motion-screen:188 on j3m's Mac): beam-gl, the first reviewed GL face, and gold-thread, the first Max volume (its own
+    // programs). Each Take that puts a GL item on air makes its own WebGL context and links its programs in the Take's
+    // own task; the first of a page, on a cold GPU program cache, held CI's Mac for 0.74-1.1 s, past beam-gl's 700 ms in,
+    // so it drew no frame of it. Known on alpha.29, gated by ui29-lt-gl-first-draw.spec.ts:321 (test.fail); its fix,
+    // renderers kept warm per page, is alpha.30's. Nothing here is judged: every motion is still judged as before.
+    for (const id of [BEAM_GL_ID_29, GOLD_THREAD_ID_29]) {
+      if (!ltMotion29(id)) continue;
+      await setMovement(app, 'bold');
+      await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', 'bold');
+      const warmAt = Date.now();
+      await dispatch(win, { type: 'showLowerThird', lowerThird: inputOf(id, n++) });
+      await expect(out.getByTestId('lower-third-layer')).toHaveAttribute('data-lt-phase', 'still', {
+        timeout: 15_000,
+      });
+      console.info(`LT-MOTION-WARM ${JSON.stringify({ id, stillAfterMs: Date.now() - warmAt })}`);
+      await dispatch(win, { type: 'hideLowerThird' });
+      await expect(out.getByTestId('lower-third-layer')).toHaveCount(0, { timeout: 15_000 });
+    }
     const run = async (motion: LtMotion29, movement: 'bold' | 'calm') => {
       const what = (phase: string) => `${motion.id} (${movement}), ${phase}`;
       await setMovement(app, movement);
       await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', movement);
       const inMs = movement === 'calm' ? 250 : motion.owns.includes('in') ? motion.inMs : 1200;
       const outMs = movement === 'calm' ? 180 : motion.owns.includes('out') ? motion.outMs : 1200;
+      const takenAt = Date.now();
       await dispatch(win, { type: 'showLowerThird', lowerThird: inputOf(motion.id, n++) });
       const coming = await watch(out, inMs + 900);
       const ins = coming.filter((f) => f.phase === 'in');
       const overlay = coming.filter((f) => f.nodes !== 'no-overlay' && f.nodes !== '');
       expect(overlay.length, what('the overlay svg[data-lt-motion29] is drawn')).toBeGreaterThan(0);
+      // When the screen drew its first frame after the Take, on the wall clock (a page held by the Take's own work
+      // cannot even start to watch). Held 100 ms or more (gl-first-draw's bar), each check of the in says so, and why
+      // where the item draws on WebGL: the Take's own GL work, known on alpha.29.
+      const firstMs = Math.round((coming[0]?.wall ?? takenAt) - takenAt);
+      const gpu = coming.some((f) => f.gpu);
+      console.info(
+        `LT-MOTION-IN ${JSON.stringify({ id: motion.id, movement, firstMs, inMs, ins: ins.length, gpu })}`,
+      );
+      const held =
+        firstMs < 100
+          ? ''
+          : `; first frame ${String(firstMs)} ms after the Take, ${firstMs >= inMs ? 'after' : 'into'} its ${String(inMs)} ms in${gpu ? ": the Take's own GL work (its context made, its programs linked), known on alpha.29 (ui29-lt-gl-first-draw.spec.ts:321, alpha.30's fix)" : ''}`;
       expect(
         ins.length,
         what(
           `in frames (${coming
             .slice(0, 3)
             .map((f) => f.phase)
-            .join(' / ')})`,
+            .join(' / ')}${held})`,
         ),
       ).toBeGreaterThan(2);
       if (movement === 'bold') {
         if (motion.owns.includes('in'))
-          expect(distinct(ins, 'nodes'), what('in: the nodes move as it comes in')).toBeGreaterThan(2);
+          expect(distinct(ins, 'nodes'), what(`in: the nodes move as it comes in${held}`)).toBeGreaterThan(2);
         else
           expect(
             distinct(ins, 'native'),
-            what('in (native): the reviewed faces move as it comes in'),
+            what(`in (native): the reviewed faces move as it comes in${held}`),
           ).toBeGreaterThan(2);
-      } else expect(distinct(ins, 'native'), what('in: it fades in')).toBeGreaterThan(1);
+      } else expect(distinct(ins, 'native'), what(`in: it fades in${held}`)).toBeGreaterThan(1);
       const last = coming.at(-1);
       expect(last?.phase, what(`settles to hold (last ${last?.phase ?? ''})`)).toBe('still');
       expect(last?.words ?? '', what('the words are on screen')).toContain('Placeholder name');
@@ -255,8 +305,15 @@ test('every alpha.29 lower-third motion comes in, settles, loops on air and goes
         }
       }
 
+      const hiddenAt = Date.now();
       await dispatch(win, { type: 'hideLowerThird' });
       const going = await watch(out, outMs + 900);
+      // As the in's: when the screen drew its first frame after the hide, if held 100 ms or more.
+      const outFirstMs = Math.round((going[0]?.wall ?? hiddenAt) - hiddenAt);
+      const outHeld =
+        outFirstMs < 100
+          ? ''
+          : `; first frame ${String(outFirstMs)} ms after the hide, ${outFirstMs >= outMs ? 'after' : 'into'} its ${String(outMs)} ms out`;
       const outs = going.filter((f) => f.phase === 'out');
       expect(
         outs.length,
@@ -264,7 +321,7 @@ test('every alpha.29 lower-third motion comes in, settles, loops on air and goes
           `out frames (${going
             .slice(0, 3)
             .map((f) => f.phase)
-            .join(' / ')})`,
+            .join(' / ')}${outHeld})`,
         ),
       ).toBeGreaterThan(1);
       // An owned out may move overlay nodes or only the native faces (tab-pop-slide contracts panel + accent).

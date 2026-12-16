@@ -134,7 +134,10 @@ describe('the playlists’ column keeps no divider room of its own', () => {
             return (before === 'left' && next === 'rail') || (before !== 'left' && next === 'left');
           });
           expect(back, `${divider.column} one back`).toBe(ONE_BACK.includes(`${id} ${divider.column}`));
-          expect(tag, divider.column).toContain(`left:${String(divider.position - (back ? 1 : 0))}px`);
+          // On its own grid line, after its boundary's tracks, one pixel back where it stands back: placed by the grid,
+          // never by a width in pixels from the window's last resize event (sc-a11y-2, a11y-display:72 on reh1's Mac).
+          expect(tag, divider.column).toContain(`grid-column-start:${String(divider.boundaryIndex + 1)}`);
+          expect(tag, divider.column).toMatch(back ? /left:-1px/u : /left:0(?:px)?[;"]/u);
           if (back) expect(tag, divider.column).toContain('data-arrangement-line-back=""');
           else expect(tag, divider.column).not.toContain('data-arrangement-line-back');
         }
