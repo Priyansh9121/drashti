@@ -105,7 +105,8 @@ const strip = (win: Page) =>
  * The scrollbars a run draws: the Mac's overlay ones (no room), its classic ones (AppKit's, 11 px here), and Windows'
  * 17 px ones, drawn on the Mac by giving LIVE's scroller a 17 px bar of its own (a styled scrollbar takes its room in
  * every mode; the window's thin, coloured bars, app.css, give way to it there alone), so the room Windows leaves is
- * measured here too.
+ * measured here too. AppKit's argument asks nothing elsewhere: on Windows every case draws Windows' own bars (10 px on
+ * GitHub's runner), so each case says what took room by measuring it (`bars`), never by its name.
  */
 const BARS = [
   { name: 'overlay', preference: 'WhenScrolling', width: null },
@@ -164,12 +165,12 @@ for (const bars of BARS)
               for (const v of video.parts)
                 if (a.l < v.r - 0.5 && v.l < a.r - 0.5 && a.t < v.b - 0.5 && v.t < a.b - 0.5)
                   found.push(`${where}: Audio's ${a.name} lies over Video's ${v.name}`);
-            // One row (the owner's "Compact LIVE block") wherever the Mac's own bars leave it, and at the column's most
-            // (Windows' own width included) whatever the bars; where the two go one under the other, their sliders
-            // start on one line, as above 700 px tall.
+            // One row (the owner's "Compact LIVE block") wherever no scrollbar takes room (the Mac's overlay bars), and
+            // at the column's most (Windows' own width included) whatever the bars; where the two go one under the
+            // other, their sliders start on one line, as above 700 px tall.
             const oneRow = Math.abs(audio.t - video.t) <= 0.5;
-            if (!oneRow && bars.name === 'overlay')
-              found.push(`${where}: Audio and Video are not in one row`);
+            if (!oneRow && got.bars.every((width) => width === 0))
+              found.push(`${where}: Audio and Video are not in one row, with no scrollbar taking room`);
             if (!oneRow && key === 'End')
               found.push(`${where}: Audio and Video are not in one row at the column's most`);
             const sliders = [audio, video].map(

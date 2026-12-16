@@ -14,7 +14,7 @@ import { preloadStudioFontsOnceDrawn } from '../render/studio-fonts';
 import { preloadTemplateDesignsOnceDrawn29 } from '../render/template-designs-29';
 import { PlacedInParent } from '../render/Placed';
 import { SceneBoundary } from '../render/SceneBoundary';
-import { WarmUp } from '../render/WarmUp';
+import { WarmUp } from '../render/LazyWarmUp';
 import { Preloader } from '../output/Preloader';
 import { programInitialPictures } from '../output/initial-picture-preload';
 import { applyCameraChoice, listDevices } from './camera';

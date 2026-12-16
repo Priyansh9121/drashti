@@ -33,7 +33,7 @@ export function SoundPictureDialog() {
   return <SoundPictureWindow key={file.id} id={file.id} name={file.name} video={file.kind === 'video'} />;
 }
 
-function SoundPictureWindow({ id, name, video }: { id: string; name: string; video: boolean }) {
+export function SoundPictureWindow({ id, name, video }: { id: string; name: string; video: boolean }) {
   const [settings, setSettings] = useState<PlaybackSettings | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [keeping] = useState(() =>

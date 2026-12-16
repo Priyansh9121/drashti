@@ -104,7 +104,7 @@ export function VideoInputDialog({ platform }: { platform: string }) {
   return <InputChooser key={dialog.editing?.id ?? 'new'} editing={dialog.editing} platform={platform} />;
 }
 
-function InputChooser({ editing, platform }: { editing: VideoInput | null; platform: string }) {
+export function InputChooser({ editing, platform }: { editing: VideoInput | null; platform: string }) {
   const [wireless, setWireless] = useState(
     () => editing !== null && wirelessCameraId(editing.device) !== null,
   );
