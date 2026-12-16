@@ -425,11 +425,12 @@ const pointerRecordSince = (line: Locator, from: number) =>
  * cursor is as windows change: then, and only then, the page's own record shows the pointer off the line by no move of
  * this test's, and the test rests it there again (access-stop:544, A3 W1, Simple Mode at 1024 after the window shrank
  * from 1410). Off the line is a move to outside its box, or the pointer leaving it (a pointerout from the line to
- * elsewhere or out of the page, with no move: the system's mouse leaving the window, which wv1's Simple Mode at 1024
- * showed as a pointer "resting" with no tooltip). Each such move is said in the output, and a failure prints the record
- * (numbers only) as well as attaching it, so CI's log has it, with whether the line is still the element rested on (a
- * line drawn anew under a resting pointer is the app's fault, not the system's) and whether the page was hidden or
- * without the focus.
+ * elsewhere or out of the page, with no move: the system's mouse leaving the window). Each such move is said in the
+ * output, and a failure prints the record (numbers only) as well as attaching it, so CI's log has it, with whether the
+ * line is still the element rested on (a line drawn anew under a resting pointer is the app's fault, not the system's)
+ * and whether the page was hidden or without the focus. Windows' "resting" at Simple Mode 1024 (wv1, reh1, more13w)
+ * was neither: the record showed the pointer come onto the line, and React never said its enter, as Pro Mode's top bar
+ * under the resting pointer had gone (the app's fault, Tooltip.tsx).
  */
 async function wholeLineInItsTooltip(win: Page, line: Locator, what: string): Promise<void> {
   // Hidden from screen readers (its words are the line's own already: describes={false}), so found by its role attribute.
