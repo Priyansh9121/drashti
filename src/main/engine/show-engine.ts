@@ -6,6 +6,8 @@ import {
   type CuedVideo,
   type VideoCue,
   CROSSFADE_GO_LEAD_MS,
+  CROSSFADE_HOLD_MS,
+  crossfadeCutNotice,
   VIDEO_GO_LEAD_MS,
   videoCueReady,
   videoFadeProgress,
@@ -306,6 +308,12 @@ export interface EngineOptions {
   videoCueParticipants?: () => string[];
   /** The stream page's frame grid (S5, a21-s5), told while a cue waits: a manual Go is placed on its frames. */
   videoGoFrames?: () => FrameGrid | null;
+  /**
+   * A playlist's next row cut in because its automatic crossfade's cue was still not ready CROSSFADE_HOLD_MS after the
+   * outgoing video's end (K24c, alpha.30): the words for the operator, and, for the log, the pages it still waited for
+   * and a page's failure, when one said its first frame failed.
+   */
+  crossfadeCut?: (said: { text: string; waiting: string[]; error: string | null }) => void;
 
   /** Logical library identity of an immutable prepared video. */
   sourceMediaId?: (mediaId: string) => string;
@@ -557,6 +565,11 @@ export class ShowEngine {
   private cueStamp = 0;
   private canceledAutoFrom: string | null = null;
   private endWait: { key: string; cancel: () => void } | null = null;
+  /**
+   * The background video ended with its automatic crossfade's cue not ready (K24c): its end's key, when the hall began
+   * holding its last frame for the cue, and how to cancel the wait for the hold's end.
+   */
+  private crossfadeHold: { key: string; since: number; cancel: () => void } | null = null;
   /** The time of the change being made, read once (null between changes). */
   private at: number | null = null;
   /** The change being made only adds what is known about it (a file's length): not a change to the show. */
@@ -4213,6 +4226,11 @@ export class ShowEngine {
   /** Wait for the background video to end (again when that changed), when something is to happen then. */
   private scheduleVideoEnd(): void {
     const found = this.videoEndFor(this.state);
+    // A hold for the crossfade (K24c) of a showing no longer waited to end is over: it crossfaded, or something else.
+    if (this.crossfadeHold && this.crossfadeHold.key !== found?.key) {
+      this.crossfadeHold.cancel();
+      this.crossfadeHold = null;
+    }
     if ((found?.key ?? null) === (this.endWait?.key ?? null)) return;
     this.endWait?.cancel();
     this.endWait = null;
@@ -4228,6 +4246,12 @@ export class ShowEngine {
    * The background video has ended (Session 55, Part 6): the next row goes up, as Next would bring it, when its row
    * says Next item and there is one; else, with a wallpaper chosen, the video goes, so nothing is up and the wallpaper
    * shows (no change of the operator's: Back, Put it back and Oops are as they were). With none chosen it holds.
+   *
+   * With the playlist's automatic crossfade into the next row still to go, its cue not ready, the hall holds the last
+   * frame for it, at most CROSSFADE_HOLD_MS from the end (K24c, alpha.30): a ready said in that time crossfades at once
+   * (scheduleVideoCue). Past it, a cue ready on the pages there now still crossfades; else the next row cuts in, as
+   * with no crossfade, and the operator is told. Before, a page that never said ready, or whose first frame failed and
+   * never came back, held the hall until the operator cancelled the cue and pressed Next.
    */
   private videoEnded(key: string): void {
     this.atOnce(() => {
@@ -4238,11 +4262,22 @@ export class ShowEngine {
         this.scheduleVideoEnd();
         return;
       }
-      if (found.then === 'next' && this.state.videoCue?.automatic) return;
+      const cue = this.state.videoCue;
+      let notReady: VideoCue | null = null;
+      if (found.then === 'next' && cue?.automatic) {
+        if (this.holdForCrossfade(found.key)) return;
+        const shown = this.goVideoCue(cue.id, true);
+        if (shown.ok) {
+          this.apply(shown.actions);
+          return;
+        }
+        notReady = cue;
+      }
       if (found.then === 'next') {
         const moved = this.step(1);
         if (moved.ok && moved.actions.length > 0) {
           this.apply(moved.actions);
+          if (notReady) this.tellCrossfadeCut(notReady);
           return;
         }
       }
@@ -4253,6 +4288,39 @@ export class ShowEngine {
       } finally {
         this.bookkeeping = false;
       }
+    });
+  }
+
+  /**
+   * The hall holds the ended video's last frame for its crossfade (K24c): true while it is held, the wait for the hold's
+   * end armed again (a timer a moment early comes back here); false once CROSSFADE_HOLD_MS has passed since the end
+   * first found its cue not ready.
+   */
+  private holdForCrossfade(key: string): boolean {
+    if (this.crossfadeHold?.key !== key) {
+      this.crossfadeHold?.cancel();
+      this.crossfadeHold = { key, since: this.now(), cancel: () => undefined };
+    }
+    const hold = this.crossfadeHold;
+    hold.cancel();
+    const left = hold.since + CROSSFADE_HOLD_MS - this.now();
+    if (left <= 0) {
+      hold.cancel = () => undefined;
+      return false;
+    }
+    hold.cancel = this.wait(left, () => {
+      this.videoEnded(key);
+    });
+    return true;
+  }
+
+  /** The next row cut in, its crossfade's cue not ready in time (K24c): the operator is told, and Main logs it. */
+  private tellCrossfadeCut(cue: VideoCue): void {
+    const required = [...new Set(this.options.videoCueParticipants?.() ?? cue.required)];
+    this.options.crossfadeCut?.({
+      text: crossfadeCutNotice(cue.label),
+      waiting: required.filter((page) => !cue.ready.includes(page)),
+      error: cue.error ?? null,
     });
   }
 
@@ -4325,6 +4393,8 @@ export class ShowEngine {
     this.zeroWait = null;
     this.endWait?.cancel();
     this.endWait = null;
+    this.crossfadeHold?.cancel();
+    this.crossfadeHold = null;
     this.timedWait?.cancel();
     this.timedWait = null;
     this.cancelScheduled?.();

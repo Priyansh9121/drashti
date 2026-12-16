@@ -1,0 +1,355 @@
+import { describe, expect, it } from 'vitest';
+import type { EngineState } from '../../shared/engine/state';
+import { ShowEngine } from './show-engine';
+import { MemoryPlaylistSource } from './playlist-source';
+import { makeSource, RecordingTransport } from './testing';
+
+/*
+ * K24c (alpha.30, the lead's word, 17 Dec): a playlist's automatic crossfade whose cue a page never readies (a page that
+ * never answers, or answers that its first frame failed and never comes back) held the hall on the outgoing video's
+ * last frame past its end with no limit: no crossfade, no cut, no step, until the operator cancelled and pressed Next.
+ * Now the hall holds for the crossfade at most 2 s past the end. A ready said in that time still crossfades, at once;
+ * past it the next row cuts in, as with no crossfade, and the operator is told why.
+ *
+ * Two videos in a playlist: a (goes on to the next) and b (holds its end). a plays from 10,000 on the engine's clock,
+ * its trimmed 7.5 s ending at 17,500; with a 2 s crossfade the playlist's own crossfade into b is at 15,500. The cue
+ * waits for two pages, the hall's and the sound's.
+ */
+
+/** How long past the outgoing video's end the hall holds for its crossfade's cue (the fix's bound, K24c). */
+const HOLD = 2000;
+const END = 17_500;
+
+function setup(crossfadeMs = 2000) {
+  let now = 10_000;
+  let participants = ['hall', 'audio'];
+  const fadeMs = { v: crossfadeMs };
+  const waits: { at: number; run: () => void; canceled: boolean }[] = [];
+  const lists = new MemoryPlaylistSource();
+  lists.set('pl', [
+    {
+      id: 'a',
+      kind: 'media',
+      mediaId: 'first',
+      media: 'video',
+      label: 'Placeholder first',
+      whenEnds: 'next',
+    },
+    {
+      id: 'b',
+      kind: 'media',
+      mediaId: 'second',
+      media: 'video',
+      label: 'Placeholder second',
+      whenEnds: 'freeze',
+    },
+  ]);
+  const cuts: { text: string; waiting: string[]; error: string | null }[] = [];
+  const engine = new ShowEngine(
+    makeSource(),
+    new RecordingTransport(),
+    () => now,
+    {
+      items: (id) => lists.items(id),
+      repeatAll: (id) => lists.repeatAll(id),
+      crossfadeMs: () => fadeMs.v,
+    },
+    {
+      mediaKind: () => 'video',
+      mediaLength: () => 10_000,
+      mediaMarkers: () => ({ startMs: 500, endMs: 8000, markers: [] }),
+      videoCueParticipants: () => participants,
+      crossfadeCut: (said) => cuts.push(said),
+      schedule: (ms, run) => {
+        const job = { at: now + ms, run, canceled: false };
+        waits.push(job);
+        return () => {
+          job.canceled = true;
+        };
+      },
+    },
+  );
+  const seen: EngineState[] = [];
+  engine.onChange((state) => seen.push(state));
+  const advance = (to: number) => {
+    for (let n = 0; n < 200; n++) {
+      const job = waits.filter((j) => !j.canceled && j.at <= to).sort((a, b) => a.at - b.at)[0];
+      if (!job) {
+        now = to;
+        return;
+      }
+      job.canceled = true;
+      now = Math.max(now, job.at);
+      job.run();
+    }
+    throw new Error('The engine repeatedly scheduled an already due transition');
+  };
+  engine.dispatch({ type: 'playItem', playlistId: 'pl', itemId: 'a' });
+  const cue = engine.current.videoCue;
+  if (!cue?.automatic) throw new Error('No automatic crossfade cue for b');
+  expect(cue.automatic).toMatchObject({ at: 15_500, durationMs: 2000 });
+  const say = (page: string, ready: boolean) => engine.reportVideoCue(cue.id, page, ready);
+  const background = () => {
+    const bg = engine.current.layers.background;
+    return bg?.kind === 'media' ? bg.mediaId : null;
+  };
+  /** Every crossfade the engine made, by its id, in order. */
+  const fades = () => [...new Set(seen.flatMap((s) => (s.videoCrossfade ? [s.videoCrossfade.id] : [])))];
+  /** Every video put on the background, in order. */
+  const shown = () =>
+    seen
+      .map((s) => (s.layers.background?.kind === 'media' ? s.layers.background.mediaId : null))
+      .filter((id, i, all) => id !== null && id !== all[i - 1]);
+  const live = () => engine.current.live.playlist?.itemId;
+  /** The states sent in which the screens would show black: no video up as the background, or the blackout. */
+  const black = () =>
+    seen.filter(
+      (s) => s.blackout || s.layers.background?.kind !== 'media' || s.layers.background.media !== 'video',
+    );
+  const setPages = (pages: string[]) => {
+    participants = pages;
+  };
+  return {
+    engine,
+    advance,
+    say,
+    background,
+    fades,
+    shown,
+    live,
+    black,
+    cuts,
+    fadeMs,
+    setPages,
+    now: () => now,
+  };
+}
+
+/** The hall holds a's last frame for the crossfade, the cue still waiting. */
+function holding(x: ReturnType<typeof setup>, why: string) {
+  expect(x.live(), `${why}: still a`).toBe('a');
+  expect(x.background(), `${why}: a's last frame`).toBe('first');
+  expect(x.engine.current.videoCue?.automatic, `${why}: the crossfade's cue still waits`).toBeTruthy();
+  expect(x.engine.current.videoCrossfade, `${why}: no crossfade`).toBeFalsy();
+  expect(x.cuts, `${why}: nothing told yet`).toEqual([]);
+  expect(x.black(), `${why}: never black`).toEqual([]);
+}
+
+/** b cut in, as with no crossfade: no crossfade made, its cue gone, the operator told once. */
+function cutIn(x: ReturnType<typeof setup>, waiting: string[], error: boolean) {
+  expect(x.live(), 'b is the live row').toBe('b');
+  expect(x.background(), 'b is up').toBe('second');
+  expect(x.engine.current.videoCrossfade, 'a cut, no crossfade').toBeFalsy();
+  expect(x.engine.current.videoCue, 'the crossfade’s cue is gone').toBeFalsy();
+  const bg = x.engine.current.layers.background;
+  expect(bg?.kind === 'media' ? bg.startedAt : null, 'b starts from the cut').toBe(END + HOLD);
+  expect(x.cuts, 'the operator is told once').toHaveLength(1);
+  expect(x.cuts[0]?.text).toContain('“Placeholder second”');
+  expect(x.cuts[0]?.text).toMatch(/crossfade/u);
+  expect(x.cuts[0]?.waiting, 'the pages it still waited for, for the log').toEqual(waiting);
+  expect(x.cuts[0]?.error !== null, 'whether a page said its first frame failed').toBe(error);
+  x.advance(60_000);
+  expect(x.live(), 'and stays on b').toBe('b');
+  expect(x.fades(), 'no crossfade ever').toEqual([]);
+  expect(x.shown(), 'a, then b').toEqual(['first', 'second']);
+  expect(x.cuts, 'told once only').toHaveLength(1);
+  expect(x.black(), 'never black, before or after the cut').toEqual([]);
+}
+
+describe('an automatic crossfade whose cue a page never readies holds the hall at most 2 s past the end (K24c)', () => {
+  it('a page that never answers: the hall holds a’s end 2 s for it, then b cuts in and the operator is told', () => {
+    const x = setup();
+    x.say('audio', true);
+    x.advance(END - 1);
+    expect(x.live(), 'a plays on to its end').toBe('a');
+    x.advance(END + HOLD - 1);
+    holding(x, '2 s past the end, less a millisecond');
+    x.advance(END + HOLD);
+    cutIn(x, ['hall'], false);
+  });
+
+  it('a page whose first frame failed before the end, and never comes: the same hold, then the cut (N1 had no limit)', () => {
+    const x = setup();
+    x.say('audio', true);
+    x.say('hall', false);
+    expect(x.engine.current.videoCue?.error, 'the failure is said').toBeTruthy();
+    x.advance(END + HOLD - 1);
+    holding(x, 'failed, 2 s past the end less a millisecond');
+    x.advance(END + HOLD);
+    cutIn(x, ['hall'], true);
+  });
+
+  it('a page whose first frame failed after the end: the hold still counts from the end', () => {
+    const x = setup();
+    x.say('audio', true);
+    x.advance(END + 500);
+    holding(x, 'half a second past the end');
+    x.say('hall', false);
+    x.advance(END + HOLD - 1);
+    holding(x, 'failed after the end, 2 s past it less a millisecond');
+    x.advance(END + HOLD);
+    cutIn(x, ['hall'], true);
+  });
+
+  it('no page answers at all: the same hold, then the cut', () => {
+    const x = setup();
+    x.advance(END + HOLD - 1);
+    holding(x, 'no page answered');
+    x.advance(END + HOLD);
+    cutIn(x, ['hall', 'audio'], false);
+  });
+
+  it('a ready said inside the hold still crossfades, at once, and nothing is told', () => {
+    const x = setup();
+    x.say('audio', true);
+    x.advance(END + 1500);
+    holding(x, '1.5 s past the end');
+    x.say('hall', true);
+    x.advance(END + 1500);
+    expect(x.engine.current.videoCrossfade, 'the crossfade goes at once').toMatchObject({
+      at: END + 1500 + 120,
+      durationMs: 2000,
+    });
+    expect(x.live()).toBe('b');
+    x.advance(60_000);
+    expect(x.live()).toBe('b');
+    expect(x.fades(), 'one crossfade').toHaveLength(1);
+    expect(x.shown(), 'a, then b').toEqual(['first', 'second']);
+    expect(x.cuts, 'nothing told').toEqual([]);
+  });
+
+  it('a failed page that comes back inside the hold (N1’s retry): the crossfade goes, nothing told', () => {
+    const x = setup();
+    x.say('audio', true);
+    x.say('hall', false);
+    x.advance(END + 1000);
+    holding(x, 'failed, 1 s past the end');
+    x.say('hall', true);
+    expect(x.engine.current.videoCue?.error, 'over once every page said ready').toBeUndefined();
+    x.advance(END + 1000);
+    expect(x.engine.current.videoCrossfade).toMatchObject({ at: END + 1000 + 120, durationMs: 2000 });
+    x.advance(60_000);
+    expect(x.live()).toBe('b');
+    expect(x.fades()).toHaveLength(1);
+    expect(x.cuts).toEqual([]);
+  });
+
+  it('a page gone inside the hold, the pages left ready: it crossfades on them, nothing told', () => {
+    const x = setup();
+    x.say('audio', true);
+    x.advance(END + 1000);
+    holding(x, '1 s past the end');
+    x.setPages(['audio']);
+    x.engine.videoCuePageJoined('');
+    x.advance(END + 1000);
+    expect(x.engine.current.videoCrossfade).toMatchObject({ at: END + 1000 + 120, durationMs: 2000 });
+    x.advance(60_000);
+    expect(x.live()).toBe('b');
+    expect(x.fades()).toHaveLength(1);
+    expect(x.cuts).toEqual([]);
+  });
+
+  it('a page gone without Main working the cue’s pages out again: at the hold’s end the pages left still crossfade', () => {
+    const x = setup();
+    x.say('audio', true);
+    x.advance(END + 1000);
+    x.setPages(['audio']);
+    x.advance(END + HOLD - 1);
+    holding(x, 'the cue still lists the gone page');
+    x.advance(END + HOLD);
+    expect(x.engine.current.videoCrossfade, 'the pages there now are all ready: a crossfade').toMatchObject({
+      at: END + HOLD + 120,
+      durationMs: 2000,
+    });
+    x.advance(60_000);
+    expect(x.live()).toBe('b');
+    expect(x.fades()).toHaveLength(1);
+    expect(x.cuts).toEqual([]);
+  });
+
+  it('the crossfade turned off after the end still cuts at once, with nothing told (as before K24c)', () => {
+    const x = setup();
+    x.say('audio', true);
+    x.advance(END + 500);
+    holding(x, 'half a second past the end');
+    x.fadeMs.v = 0;
+    x.engine.refreshEnds();
+    x.advance(END + 500);
+    expect(x.live(), 'b at once').toBe('b');
+    const bg = x.engine.current.layers.background;
+    expect(bg?.kind === 'media' ? bg.startedAt : null).toBe(END + 500);
+    x.advance(60_000);
+    expect(x.fades()).toEqual([]);
+    expect(x.cuts).toEqual([]);
+  });
+
+  it('Cancel on the crossfade’s cue: the end does nothing by itself, as before (the operator’s own choice)', () => {
+    const x = setup();
+    x.say('audio', true);
+    x.advance(END - 3000);
+    expect(x.engine.dispatch({ type: 'cancelVideoCue' }).ok).toBe(true);
+    x.advance(60_000);
+    expect(x.live()).toBe('a');
+    expect(x.cuts).toEqual([]);
+    expect(x.engine.dispatch({ type: 'next' }).ok, 'Next goes on').toBe(true);
+    expect(x.live()).toBe('b');
+  });
+
+  it('a ready at 1,999 ms past the end still crossfades, at once, and nothing is told', () => {
+    const x = setup();
+    x.say('audio', true);
+    x.advance(END + HOLD - 1);
+    holding(x, '1,999 ms past the end');
+    x.say('hall', true);
+    x.advance(END + HOLD - 1);
+    expect(x.engine.current.videoCrossfade, 'the crossfade goes at once').toMatchObject({
+      at: END + HOLD - 1 + 120,
+      durationMs: 2000,
+    });
+    expect(x.live()).toBe('b');
+    x.advance(60_000);
+    expect(x.live()).toBe('b');
+    expect(x.fades(), 'one crossfade').toHaveLength(1);
+    expect(x.shown(), 'a, then b').toEqual(['first', 'second']);
+    expect(x.cuts, 'nothing told').toEqual([]);
+    expect(x.black(), 'never black').toEqual([]);
+  });
+
+  it('Cancel inside the hold: the end then does nothing by itself, for good, and nothing is told (as before K24c)', () => {
+    const x = setup();
+    x.say('audio', true);
+    x.advance(END + 1000);
+    holding(x, '1 s past the end');
+    expect(x.engine.dispatch({ type: 'cancelVideoCue' }).ok).toBe(true);
+    x.advance(60_000);
+    expect(x.live(), 'the hall holds a for good').toBe('a');
+    expect(x.background()).toBe('first');
+    expect(x.cuts, 'nothing told').toEqual([]);
+    expect(x.black(), 'never black').toEqual([]);
+    expect(x.engine.dispatch({ type: 'next' }).ok, 'Next goes on').toBe(true);
+    expect(x.live()).toBe('b');
+  });
+
+  it('many changes while it holds (pages answering, taking a ready back, listed again): told exactly once, at the cut', () => {
+    const x = setup();
+    const id = x.engine.current.videoCue?.id ?? '';
+    x.say('audio', true);
+    x.advance(END + 200);
+    x.say('hall', false);
+    x.advance(END + 600);
+    x.engine.withdrawVideoCue(id, 'audio');
+    x.advance(END + 900);
+    x.say('audio', true);
+    x.advance(END + 1300);
+    x.engine.videoCuePageJoined('hall');
+    x.advance(END + 1700);
+    x.say('hall', false);
+    x.advance(END + HOLD - 1);
+    holding(x, 'after many changes, 2 s past the end less a millisecond');
+    x.advance(END + HOLD);
+    expect(x.cuts, 'told once, at the cut').toHaveLength(1);
+    x.engine.refreshEnds();
+    x.advance(END + HOLD + 500);
+    cutIn(x, ['hall'], true);
+  });
+});
