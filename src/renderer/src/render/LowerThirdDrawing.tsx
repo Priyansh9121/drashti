@@ -1949,27 +1949,32 @@ export function LowerThirdView(props: LowerThirdViewProps) {
         ...(pairOut && { opacity: Math.min(1, Math.max(0, 1 - (now - pairOutAt) / PAIR_OUT_MS)) }),
       }}
     >
-      {active && (
+      {/* One keyed list, bottom first: a picture keeps its instance as it goes from up to held under the next, or to a
+          handover's "from" (React matches keys within one list only). Drawn anew, its ornament's canvas and its logo
+          would start blank, a blink at the Take (sc-trproof's review of 2967c73d3f). */}
+      {[
+        ...(active
+          ? [
+              <LowerThirdPicture
+                key={drawn.from.id}
+                {...props}
+                layer={drawn.from}
+                off={null}
+                replacement={{ role: 'from', at: drawn.at, tier, ms: takeoverMs, share29 }}
+              />,
+            ]
+          : held.map((h) => <LowerThirdPicture key={h.layer.id} {...props} layer={h.layer} off={null} />)),
         <LowerThirdPicture
-          key={drawn.from.id}
+          key={into?.id}
           {...props}
-          layer={drawn.from}
-          off={null}
-          replacement={{ role: 'from', at: drawn.at, tier, ms: takeoverMs, share29 }}
-        />
-      )}
-      {!active &&
-        held.map((h) => <LowerThirdPicture key={h.layer.id} {...props} layer={h.layer} off={null} />)}
-      <LowerThirdPicture
-        key={into?.id}
-        {...props}
-        {...(pairOut && { layer: leaving?.layer ?? null, off: null })}
-        replacement={
-          (eligible || pairOut) && drawn
-            ? { role: 'to', at: drawn.at, tier, onEnd: redraw, ms: takeoverMs, share29 }
-            : undefined
-        }
-      />
+          {...(pairOut && { layer: leaving?.layer ?? null, off: null })}
+          replacement={
+            (eligible || pairOut) && drawn
+              ? { role: 'to', at: drawn.at, tier, onEnd: redraw, ms: takeoverMs, share29 }
+              : undefined
+          }
+        />,
+      ]}
     </div>
   );
 }
