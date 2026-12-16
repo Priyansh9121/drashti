@@ -27,7 +27,7 @@ import { hallView } from '../render/audience-picture';
 import { DisplayNumber } from './SetupCards';
 import { reportRenderError } from '../ui/render-errors';
 import { HOLD_WARM_UP, NO_GPU_ENDS_HOLD, SKIP_WARM_UP } from '../render/warm-up-mode';
-import { cueSaidWhileWarming } from '../render/warming-cue';
+import { cueSaidWhileWarming, keyedCovered } from '../render/warming-cue';
 import { reportVideoCue } from '../render/video-cue-report';
 import { setDrawsWithoutChip } from '../render/chipless';
 import { capabilityChipChanged, followCapability } from '../render/capability';
@@ -331,7 +331,15 @@ function Output() {
   // (bh-cue-main F2, alpha.29; as the stream's page since audm): it is black until then and joins the show where the
   // engine's clock is, so a screen opened mid-show never holds Go or a crossfade for its warm-up
   // (render/warming-cue.ts). Warm already, loaded again (LOADED_AGAIN) or a Stage screen: its first frame says it.
-  const cueWhileWarming = cueSaidWhileWarming(state?.videoCue, Boolean(context && fontsReady && !ready));
+  // So is one a key and fill group's screen draws none of under Blackout or the Wallpaper (K27, alpha.29: K19's hall
+  // twin): render/Scene.tsx draws nothing of the show there (`off`), so its first frame never came and Go was refused
+  // until Cancel. Such a pair draws no background (looks.ts roleLook), so never the video; one whose Look draws it joins
+  // where the engine's clock is once Go takes the cover off. Only that role, and only under a cover: otherwise its own
+  // first frame says it, as before (render/warming-cue.ts keyedCovered).
+  const cueWhileWarming = cueSaidWhileWarming(
+    state?.videoCue,
+    Boolean(context && fontsReady && (!ready || keyedCovered(context.role, state))),
+  );
   useEffect(() => {
     if (cueWhileWarming) reportVideoCue(cueWhileWarming, 'picture', true);
   }, [cueWhileWarming]);
