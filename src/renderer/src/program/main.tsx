@@ -30,6 +30,7 @@ import {
 } from './capture';
 import { useProgram } from './program-store';
 import { ProgramView } from './ProgramView';
+import { cueSaidWhileWarming } from './warming-cue';
 import { reportRenderError } from '../ui/render-errors';
 import { HOLD_WARM_UP, NO_GPU_ENDS_HOLD, SKIP_WARM_UP } from '../render/warm-up-mode';
 import { setDrawsWithoutChip } from '../render/chipless';
@@ -37,6 +38,7 @@ import { capabilityChipChanged, followCapability } from '../render/capability';
 import { ClockStyleContext } from '../render/clock-style';
 import { useStopFade } from '../render/StopFade';
 import { framesOnTime } from '../render/frames-on-time';
+import { reportVideoCue } from '../render/video-cue-report';
 import { watchFrameGrid } from './frame-grid';
 
 /*
@@ -147,6 +149,14 @@ function Program() {
   }, [chipless]);
   const ready = fontsReady && (warmed || (toldNoGpu && (!began || stopped)));
   if (context?.picture && fontsReady && !ready && !began) setBegan(true);
+  // A cue that comes while this page draws its warm-up in place of the show is said ready at once (audm, alpha.29): the
+  // page is black until then and joins the show where the engine's clock is, so the hall's Go never waits for it
+  // (./warming-cue.ts). With a hall screen warmed up here there is no warm-up of its own: its first frame says it.
+  const warming = Boolean(context?.picture && fontsReady && !ready);
+  const cueWhileWarming = cueSaidWhileWarming(state?.videoCue, warming);
+  useEffect(() => {
+    if (cueWhileWarming) reportVideoCue(cueWhileWarming, 'picture', true);
+  }, [cueWhileWarming]);
   // Its warm-up over: an encoder that came meanwhile waits for the show from now (capture.ts warmUpOver; sc-warm,
   // stream-pictures.spec.ts:346: a recording begun as this page comes up gives it its encoder before its warm-up begins).
   useEffect(() => {
