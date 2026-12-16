@@ -417,7 +417,10 @@ function runShares(cap: LtWordsCap29 | null | undefined, index: number): number[
 
 /**
  * A run's mask: whole, less `1 - share` of it over each line's ink, as one layer (its pieces never add up there). With
- * `cut` (a run under the logo) all of it is taken inside the logo's cut, a mask on its content: one mask is both.
+ * `cut` (a run under the logo: the id of the logo cut's square) that square is drawn over the layer, black, as the
+ * logo is posed this frame (a `<use>` of it, so it takes the same opacity, transform and clip): one mask is both. Over
+ * a layer of luminance s, a square at opacity o leaves s × (1 - o), the two masks multiplied. Not a mask on the
+ * layer's group: Chromium draws a `<mask>`'s content without the masks set on it, which lost the cut (sweep B109).
  */
 function WordsCapMask({
   id,
@@ -431,8 +434,8 @@ function WordsCapMask({
   cut?: string | undefined;
 }) {
   const far = LT_LOGO_CUT_REACH_29;
-  const layer = (
-    <>
+  return (
+    <mask id={id} maskUnits="userSpaceOnUse" x={-far} y={-far} width={2 * far} height={2 * far}>
       <rect x={-far} y={-far} width={2 * far} height={2 * far} fill="#fff" />
       {lines.map((line, i) => {
         const share = shares[i] ?? 1;
@@ -448,11 +451,7 @@ function WordsCapMask({
           />
         ) : null;
       })}
-    </>
-  );
-  return (
-    <mask id={id} maskUnits="userSpaceOnUse" x={-far} y={-far} width={2 * far} height={2 * far}>
-      {cut ? <g mask={`url(#${cut})`}>{layer}</g> : layer}
+      {cut && <use href={`#${cut}`} />}
     </mask>
   );
 }
@@ -463,8 +462,9 @@ function WordsCapMask({
  * so a logo or ink measured later never remounts a node.
  * The cut is a mask (sweep B109): everything white, the logo's square black, and that square takes the logo's own
  * pose each frame (paintLtLogoHole29), so the cut moves, turns, wipes and fades with the logo, never a fixed square.
- * A run under both keeps one group, its mask the run's words' mask taken inside the cut (WordsCapMask's `cut`): the
- * two multiply, and a logo or ink measured later changes only the group's mask, never the markup's shape.
+ * A run under both keeps one group, its mask the run's words' mask with the cut's square drawn into it (WordsCapMask's
+ * `cut`; the square then has an id): the two multiply, and a logo or ink measured later changes only the group's mask,
+ * never the markup's shape.
  */
 export function LtMotionOverlayView29({
   id,
@@ -488,6 +488,8 @@ export function LtMotionOverlayView29({
   const masks = new Map<string, number[]>();
   // Run masks taken inside the logo's cut (a run under a logo); an outlined ground's never is.
   const cutMasks = new Set<string>();
+  // The cut's square, drawn into those masks too (WordsCapMask); id'd only then, so a logo alone is marked up as before.
+  const holeId = `${cutId}-hole`;
   let run: LtNode29[] = [];
   let runIndex = 0;
   const flush = () => {
@@ -565,6 +567,7 @@ export function LtMotionOverlayView29({
               height={logo.height}
               fill="black"
               style={HOLE}
+              id={cutMasks.size > 0 ? holeId : undefined}
             />
           </mask>
         </defs>
@@ -577,7 +580,7 @@ export function LtMotionOverlayView29({
               id={maskId}
               lines={cap.lines}
               shares={shares}
-              cut={cutMasks.has(maskId) ? cutId : undefined}
+              cut={cutMasks.has(maskId) ? holeId : undefined}
             />
           ))}
         </defs>

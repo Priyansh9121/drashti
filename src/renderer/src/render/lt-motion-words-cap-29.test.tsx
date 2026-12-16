@@ -225,9 +225,10 @@ describe('an alpha.29 motion’s ornaments over the words’ ink (D159)', () => 
       /<g data-lt29-logo-cut="" mask="url\(#cut-words-[\d-]+-cut\)" data-lt29-words-cap="/u,
     );
     expect(html).toMatch(
-      /<mask id="cut-words-[\d-]+-cut" [^>]*><g mask="url\(#cut\)"><rect [^>]*fill="#fff"><\/rect>(?:<rect [^>]*fill="#000"[^>]*><\/rect>)+<\/g><\/mask>/u,
+      /<mask id="cut-words-[\d-]+-cut" [^>]*><rect [^>]*fill="#fff"><\/rect>(?:<rect [^>]*fill="#000"[^>]*><\/rect>)+<use href="#cut-hole"><\/use><\/mask>/u,
     );
     expect(html).toContain('<mask id="cut"');
+    expect(html).toMatch(/<rect data-lt29-logo-hole="" [^>]*id="cut-hole"><\/rect>/u);
   });
 });
 

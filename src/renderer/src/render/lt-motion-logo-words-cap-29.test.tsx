@@ -109,11 +109,21 @@ describe('a logo and the words’ cap on one run (B109, D159)', () => {
       for (const attributes of runs) {
         const mask = /mask="url\(#([^)]+)\)"/u.exec(attributes)?.[1];
         expect(mask, `${id}: ${attributes}`).toMatch(/^cut-words-[\d-]+-cut$/u);
-        // That mask: all of it under the cut, the cut's own mask unchanged.
+        // That mask: its words' layer with the cut's square drawn over it (a mask on a mask's content is not drawn
+        // in Chromium), the cut's own mask unchanged.
         expect(html, id).toContain(`<mask id="${mask ?? ''}" maskUnits="userSpaceOnUse"`);
-        expect(html, id).toMatch(new RegExp(`<mask id="${mask ?? ''}" [^>]*><g mask="url\\(#cut\\)">`, 'u'));
+        expect(html, id).toMatch(
+          new RegExp(
+            `<mask id="${mask ?? ''}" [^>]*><rect [^>]*fill="#fff"></rect>(?:<rect [^>]*fill="#000"[^>]*></rect>)*` +
+              '<use href="#cut-hole"></use></mask>',
+            'u',
+          ),
+        );
       }
       expect(html, id).toContain('<mask id="cut" maskUnits="userSpaceOnUse"');
+      expect(html, id).toMatch(/<rect data-lt29-logo-hole="" [^>]*id="cut-hole"><\/rect>/u);
+      // No mask's content carries a mask of its own.
+      expect(html, id).not.toMatch(/<mask [^>]*><g mask=/u);
       // No run is a group inside another.
       expect(html, id).not.toMatch(/<g data-lt29-logo-cut=""[^>]*><g /u);
     }
