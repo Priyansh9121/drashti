@@ -507,19 +507,8 @@ function paintBandParts(
     : base;
   paintFrame(targets, animation, frame, faces !== null);
   const overlay = targets.motion29;
-  // A Max item's GPU volumes: this same moment, going with the overlay (its plate's alpha and move). Painted first, so
-  // the flat-twin nodes they draw instead, hidden while they do, are not painted unseen (sc-pout, A183); a node shown
-  // again (a failure, a phase the volumes do not own) is painted in full in this same frame.
-  const volume = own?.volume.current;
-  volume?.paint({
-    owned: ownFrame ? owned : null,
-    overlay,
-    alpha: ownFrame ? (faces?.plate ?? 1) : 0,
-    transform: faces && offset ? offset : '',
-    nodes: ownFrame?.nodes,
-  });
   if (overlay) {
-    if (ownFrame) paintLtFrame29(overlay, ownFrame, volume?.hiding);
+    if (ownFrame) paintLtFrame29(overlay, ownFrame);
     // Drawn only in the phases the item owns (its scene stands for the reviewed item's own parts there); an outgoing
     // one's overlay goes with its ground.
     const alpha = ownFrame ? (faces?.plate ?? 1) : 0;
@@ -528,6 +517,14 @@ function paintBandParts(
     if (faces && offset) overlay.svg.style.transform = offset;
     else if (overlay.svg.style.transform !== '') overlay.svg.style.transform = '';
   }
+  // A Max item's GPU volumes: this same moment, going with the overlay (its plate's alpha and move).
+  own?.volume.current?.paint({
+    owned: ownFrame ? owned : null,
+    overlay,
+    alpha: ownFrame ? (faces?.plate ?? 1) : 0,
+    transform: faces && offset ? offset : '',
+    nodes: ownFrame?.nodes,
+  });
   if (!faces && !animation.composition && targets.accent) paintLowerThirdPose(targets.accent.style, REST);
   // Only what changed is written (sc-pout, A228): most frames change none of these.
   const wordOpacity = faces ? String(faces.words) : '';

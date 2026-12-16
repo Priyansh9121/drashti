@@ -96,35 +96,6 @@ describe('painting an alpha.29 frame from what was last painted', () => {
     expect(node.writes).toEqual(['x=10']);
   });
 
-  it('nodes a Max item’s volumes draw instead (hidden) are not painted; shown again, they get the frame in full (A183)', () => {
-    const node = counted();
-    const other = counted();
-    const targets = targetsOf(
-      new Map([
-        ['p0', node],
-        ['p1', other],
-      ]),
-    );
-    const both = (x: number): LtMotionFrame29 => ({
-      nodes: [
-        { id: 'p0', x, opacity: 1 },
-        { id: 'p1', x, opacity: 1 },
-      ],
-    });
-    paintLtFrame29(targets, both(10));
-    node.writes.length = 0;
-    other.writes.length = 0;
-    // While the volumes draw p0: only p1 is painted, frame after frame.
-    paintLtFrame29(targets, both(11), new Set(['p0']));
-    paintLtFrame29(targets, both(12), new Set(['p0']));
-    expect(node.writes).toEqual([]);
-    expect(other.writes).toEqual(['x=11', 'x=12']);
-    // Shown again: p0 at this frame's pose at once.
-    paintLtFrame29(targets, both(13));
-    expect(node.writes).toEqual(['x=13']);
-    expect(node.attributes.get('x')).toBe('13');
-  });
-
   it('a node the frame leaves out keeps its last paint, and one the targets do not hold is skipped', () => {
     const node = counted();
     const targets = targetsOf(new Map([['p0', node]]));
