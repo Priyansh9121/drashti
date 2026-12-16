@@ -10,6 +10,7 @@ import {
   workerLagLine,
   workerPriorityLine,
 } from '../../src/main/testing/worker-lag';
+import { WARMING_STALE_MS } from '../../src/main/outputs/heartbeat';
 import type { DrashtiBridge } from '../../src/shared/bridge';
 import type { AccessStandIn } from '../access-standin';
 import { type AccessOptions, letInBeforeStart, sayIfFirstCheckMissed } from './access';
@@ -630,10 +631,14 @@ export function outputPages(app: ElectronApplication): Page[] {
 
 /**
  * An output ready to draw the show: its fonts in and its GPU warmed up, unseen (Session 27). A window that
- * draws no frames (under another, on a CI computer) takes the warm-up's longest, 8 s; a slow one longer.
+ * draws no frames (under another, on a CI computer) takes the warm-up's longest, 8 s; a slow one longer, and
+ * a cold start on CI's Mac longer still (flash-29-bright: past 20 s). Waited as long as Main lets a page say
+ * it is warming up before it counts it stuck (WARMING_STALE_MS), so a page that never becomes ready still fails.
  */
 export async function outputReady(page: Page): Promise<void> {
-  await expect(page.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+  await expect(page.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', {
+    timeout: WARMING_STALE_MS,
+  });
 }
 
 /**

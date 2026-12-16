@@ -485,6 +485,39 @@ function groundOnce(
   });
 }
 
+/** A reviewed item's WebGL face's stacking in its band: over its own grounds. */
+const GPU_FACE_Z = 1;
+
+/**
+ * An outgoing band's own ornaments while an item draws its own takeover over it (`under`, A178): stacked with its
+ * ground, under the incoming band's (the pair shares one stacking then, the outgoing band first). Its accent and flare
+ * where its panel does not carry them, and its WebGL face, drawn at 1 over its own grounds: left there, an outgoing
+ * ribbon-gl or beam-gl (Max, Bold) drew over the incoming plate until it faded (sc-rvmaxk-2's review of the LT merge,
+ * F1). Its overlay takes the same stacking where it is painted.
+ *
+ * The face's stacking is written every frame, as the overlay's is: a Take back to this item while it is replaced keeps
+ * this same element (one keyed list), and a face left at 0 drew under its own overlay for the rest of its time up
+ * (sc-review-2, F1-a).
+ */
+export function stackOutgoingOrnaments29(
+  targets: {
+    accent: HTMLElement | null;
+    flare: HTMLElement | null;
+    gpuFace: HTMLElement | null;
+    panel: HTMLElement | null;
+  },
+  under: string,
+): void {
+  const face = targets.gpuFace;
+  const z = under || String(GPU_FACE_Z);
+  if (face && !targets.panel?.contains(face) && face.style.zIndex !== z) face.style.zIndex = z;
+  if (!under) return;
+  for (const part of [targets.accent, targets.flare]) {
+    if (!part || targets.panel?.contains(part)) continue;
+    if (part.style.zIndex !== under) part.style.zIndex = under;
+  }
+}
+
 /** The outgoing plate's cut under the incoming band's grounds at `ms` into the takeover (ground-once.ts). */
 function fromPlateCut(
   share: LtTakeoverShare29,
@@ -598,9 +631,9 @@ function paintBandParts(
       : fromWords !== undefined
         ? lowerThirdTakeoverFromFaces(generalFaces, fromWords)
         : generalFaces;
-  // The outgoing band's ornaments (its overlay, accent and flare), while an item draws its own takeover over it: with
-  // its ground, under the incoming one (the pair shares one stacking then; its words stay above). An outgoing band is
-  // drawn only while it is replaced, so this is never taken back.
+  // The outgoing band's ornaments (its overlay, accent, flare and WebGL face), while an item draws its own takeover over
+  // it: with its ground, under the incoming one (the pair shares one stacking then; its words stay above). The overlay's
+  // and the WebGL face's stacking are written every frame (stackOutgoingOrnaments29).
   const under = faces && replacement?.role === 'from' && replacement.share29 ? '0' : '';
   const shift = faces ? liftGlideOffset(glide, now) : 0;
   const offset = liftGlideTransform(shift);
@@ -721,8 +754,8 @@ function paintBandParts(
   for (const part of [targets.accent, targets.flare]) {
     if (!part || targets.panel?.contains(part)) continue;
     if (faces && offset) part.style.transform = [part.style.transform, offset].filter(Boolean).join(' ');
-    if (under && part.style.zIndex !== under) part.style.zIndex = under;
   }
+  stackOutgoingOrnaments29(targets, under);
   if (targets.gpuFace) {
     const opacity = faces ? String(faces.ornament) : '';
     if (targets.gpuFace.style.opacity !== opacity) targets.gpuFace.style.opacity = opacity;
@@ -1687,7 +1720,7 @@ function LowerThirdPicture({
           <div
             aria-hidden="true"
             data-lt-gpu-face=""
-            style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 1, ...gpuMask }}
+            style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: GPU_FACE_Z, ...gpuMask }}
           >
             <canvas
               key={canvasGeneration}
@@ -1987,6 +2020,12 @@ export function LowerThirdView(props: LowerThirdViewProps) {
     toDrawing,
   );
   const now = props.frozenAt ?? engineNow();
+  // The Movement at the newest Take, kept for its holds: a switch part-way through neither drops one held (Calm to
+  // Bold, a template and a tiered one) nor brings back one already gone (sc-trproof's review of 2967c73d3f, finding 3).
+  const newestTake = chain?.[0]?.at ?? null;
+  const [latched, latch] = useState({ at: newestTake, movement: environment.movement });
+  if (latched.at !== newestTake) latch({ at: newestTake, movement: environment.movement });
+  const holdMovement = latched.at === newestTake ? latched.movement : environment.movement;
   // Where a template takes over or is taken over (no handover: HANDOVER §10b), each one taken stays whole and still
   // under the one that took it until that one's in is over, then goes at once (heldUnder29). Going at once at the Take
   // let the picture behind show through: a flash over a bright one. Calm, either way round: flash-29-calm,
@@ -1998,7 +2037,7 @@ export function LowerThirdView(props: LowerThirdViewProps) {
     !environment.frozen &&
     !props.reduced &&
     outgoing.id !== incoming.id &&
-    (environment.movement === 'calm'
+    (holdMovement === 'calm'
       ? isTemplateStyle29(outgoing.look.style) || isTemplateStyle29(incoming.look.style)
       : isTemplateStyle29(outgoing.look.style) && isTemplateStyle29(incoming.look.style)) &&
     resolveLowerThirdTier(outgoing).drawing !== 'alpha28' &&
@@ -2007,7 +2046,7 @@ export function LowerThirdView(props: LowerThirdViewProps) {
     showsOn(incoming.where, props.place);
   const inLength = (incoming: LowerThirdLayer) =>
     liveLength29(incoming, animationById(incoming.animation), 'in', 0, {
-      movement: environment.movement,
+      movement: holdMovement,
       tier: lowerThirdLiveTier(incoming),
       drawing: resolveLowerThirdTier(incoming).drawing,
     });
@@ -2143,27 +2182,32 @@ export function LowerThirdView(props: LowerThirdViewProps) {
         ...(pairOut && { opacity: Math.min(1, Math.max(0, 1 - (now - pairOutAt) / PAIR_OUT_MS)) }),
       }}
     >
-      {active && (
+      {/* One keyed list, bottom first: a picture keeps its instance as it goes from up to held under the next, or to a
+          handover's "from" (React matches keys within one list only). Drawn anew, its ornament's canvas and its logo
+          would start blank, a blink at the Take (sc-trproof's review of 2967c73d3f). */}
+      {[
+        ...(active
+          ? [
+              <LowerThirdPicture
+                key={drawn.from.id}
+                {...props}
+                layer={drawn.from}
+                off={null}
+                replacement={{ role: 'from', at: drawn.at, tier, ms: takeoverMs, share29 }}
+              />,
+            ]
+          : held.map((h) => <LowerThirdPicture key={h.layer.id} {...props} layer={h.layer} off={null} />)),
         <LowerThirdPicture
-          key={drawn.from.id}
+          key={into?.id}
           {...props}
-          layer={drawn.from}
-          off={null}
-          replacement={{ role: 'from', at: drawn.at, tier, ms: takeoverMs, share29 }}
-        />
-      )}
-      {!active &&
-        held.map((h) => <LowerThirdPicture key={h.layer.id} {...props} layer={h.layer} off={null} />)}
-      <LowerThirdPicture
-        key={into?.id}
-        {...props}
-        {...(pairOut && { layer: leaving?.layer ?? null, off: null })}
-        replacement={
-          (eligible || pairOut) && drawn
-            ? { role: 'to', at: drawn.at, tier, onEnd: redraw, ms: takeoverMs, share29 }
-            : undefined
-        }
-      />
+          {...(pairOut && { layer: leaving?.layer ?? null, off: null })}
+          replacement={
+            (eligible || pairOut) && drawn
+              ? { role: 'to', at: drawn.at, tier, onEnd: redraw, ms: takeoverMs, share29 }
+              : undefined
+          }
+        />,
+      ]}
     </div>
   );
 }

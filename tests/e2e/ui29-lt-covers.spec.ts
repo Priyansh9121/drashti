@@ -12,6 +12,7 @@ import {
   operatorPage,
   operatorReady,
   outputPage,
+  outputReady,
   setUpScreen,
 } from './helpers';
 import { drawPicture, halves } from './placeholder-slides';
@@ -122,7 +123,7 @@ test('Black-out, the Wallpaper and messages cover a lower third of each kind and
     await operatorReady(win);
     await setUpScreen(win);
     const hall = await outputPage(app);
-    await expect(hall.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+    await outputReady(hall);
     await win.getByTestId('open-stream').click();
     const stream = await streamPage(app);
     await expect(stream.getByTestId('program-root')).toHaveAttribute('data-fonts', 'ready', {

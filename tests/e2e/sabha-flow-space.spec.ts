@@ -23,15 +23,23 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 /** Whether the keyboard is in this element. */
 const hasKeyboard = (el: Locator) => el.evaluate((e) => e.contains(document.activeElement));
 
-/** The space's box less the box it lies over (all 0: exactly over it), and whether what it covers is inert. */
+/**
+ * The space's box less the box it lies over (all 0: exactly over it), and whether what it covers is inert. The room
+ * takes in the space's own reach back, read from it: where the list stands before the playlists' divider, the sheets
+ * over the list reach back over the body's 8 px end to the line (75cd460cf4, option 2: inset-inline-end -8px, and its
+ * padding-inline-end keeps what is on it in the room); elsewhere it is 0.
+ */
 const overThePlaylists = (space: Locator) =>
   space.evaluate((el) => {
     const room = el.parentElement?.getBoundingClientRect();
     const own = el.getBoundingClientRect();
     const under = el.parentElement?.firstElementChild ?? null;
+    const reach = Math.max(0, -(Number.parseFloat(getComputedStyle(el).insetInlineEnd) || 0));
     return {
       off: room
-        ? [own.x - room.x, own.y - room.y, own.width - room.width, own.height - room.height].map(Math.round)
+        ? [own.x - room.x, own.y - room.y, own.width - (room.width + reach), own.height - room.height].map(
+            Math.round,
+          )
         : null,
       inert: under !== el && under?.hasAttribute('inert') === true,
     };

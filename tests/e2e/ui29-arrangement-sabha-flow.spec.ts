@@ -39,10 +39,14 @@ async function overlay(panel: Locator) {
     await panel.evaluate((node) => {
       const room = node.parentElement?.getBoundingClientRect(),
         own = node.getBoundingClientRect(),
-        under = node.parentElement?.firstElementChild;
+        under = node.parentElement?.firstElementChild,
+        // Its own reach back over the list body's 8 px end, before the playlists' divider (75cd460cf4); else 0.
+        reach = Math.max(0, -(Number.parseFloat(getComputedStyle(node).insetInlineEnd) || 0));
       return {
         off: room
-          ? [own.x - room.x, own.y - room.y, own.width - room.width, own.height - room.height].map(Math.round)
+          ? [own.x - room.x, own.y - room.y, own.width - (room.width + reach), own.height - room.height].map(
+              Math.round,
+            )
           : null,
         inert: under !== node && under?.hasAttribute('inert') === true,
       };

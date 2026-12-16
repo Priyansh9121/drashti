@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { LowerThirdLayer, LowerThirdTakeover } from '../../../shared/engine/state';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../../shared/lower-thirds';
+import { stackOutgoingOrnaments29 } from './LowerThirdDrawing';
 import { LowerThirdView } from './LowerThirdView';
 import { ltLookInks29 } from './lt-motion-overlay-29';
 
@@ -35,7 +36,7 @@ const layer = (animation: string): LowerThirdLayer => ({
   shownAt: 2000,
 });
 const takeover: LowerThirdTakeover = { from, at: 2000, toId: 'new' };
-const draw = (animation: string, at = 2300): string =>
+const draw = (animation: string, at = 2300, previous: LowerThirdTakeover = takeover): string =>
   renderToStaticMarkup(
     createElement(LowerThirdView, {
       layer: layer(animation),
@@ -45,7 +46,7 @@ const draw = (animation: string, at = 2300): string =>
       frozenAt: at,
       movement: 'bold',
       reduced: false,
-      takeover,
+      takeover: previous,
     }),
   );
 /** The style of the element whose opening tag carries `marker`. */
@@ -88,5 +89,70 @@ describe("the incoming band's native faces can draw in the outgoing look (B107)"
     expect(styleOf(draw('ribbon-left', 5000), 'data-testid="lower-third-layer"')).not.toContain(
       '--lt29-from-ground',
     );
+  });
+});
+
+describe("the outgoing band's WebGL face goes under the incoming band with its other ornaments (F1, A178)", () => {
+  // sc-rvmaxk-2's review of the LT merge, F1: an outgoing ribbon-gl or beam-gl (Max, Bold, a GPU) taken over by an item
+  // that draws its own takeover. Its WebGL face is drawn at 1 over its own grounds, and in the pair's one stacking that
+  // is over the incoming band's plate (0) too: it drew over it until it faded. Lowered with its accent and flare, it is
+  // under the incoming band, which comes after it.
+  /** A Max item with a WebGL face (its ribbon), outgoing. */
+  const GL_ANIMATION = 'ribbon-gl';
+  const glTakeover: LowerThirdTakeover = {
+    from: { ...from, animation: GL_ANIMATION },
+    at: 2000,
+    toId: 'new',
+  };
+
+  it('in the pair, the outgoing band comes first and its WebGL face is drawn at 1 in the stacking they share', () => {
+    const html = draw('ribbon-left', 2100, glTakeover);
+    const outgoing = html.slice(
+      html.indexOf('data-lt-replacement-role="from"'),
+      html.indexOf('data-lt-replacement-role="to"'),
+    );
+    expect(outgoing).not.toBe('');
+    // Its WebGL face: beside its panel (not carried by its stacking), at 1.
+    expect(styleOf(outgoing, 'data-lt-gpu-face')).toContain('z-index:1');
+    // Neither its root nor its band keeps a stacking of its own then: the face is stacked with the incoming band's parts.
+    expect(styleOf(html, 'data-lt-replacement-role="from"')).not.toMatch(/isolation|z-index/u);
+    expect(styleOf(outgoing, 'data-lt-band')).not.toMatch(/isolation|z-index/u);
+  });
+
+  /** A drawn part, as the frame loop writes its style. */
+  const part = (zIndex: string) => ({ style: { zIndex } }) as unknown as HTMLElement;
+  const inPanel = part('');
+  const panel = { contains: (node: unknown) => node === inPanel } as unknown as HTMLElement;
+
+  it('while an item draws its own takeover over it: its WebGL face at 0, with its accent and flare', () => {
+    const targets = { accent: part(''), flare: part(''), gpuFace: part('1'), panel };
+    stackOutgoingOrnaments29(targets, '0');
+    expect(targets.gpuFace.style.zIndex).toBe('0');
+    expect(targets.accent.style.zIndex).toBe('0');
+    expect(targets.flare.style.zIndex).toBe('0');
+  });
+
+  it('otherwise each keeps its own stacking; a part inside the panel goes with the panel', () => {
+    const targets = { accent: part(''), flare: part(''), gpuFace: part('1'), panel };
+    stackOutgoingOrnaments29(targets, '');
+    expect([targets.accent, targets.flare, targets.gpuFace].map((p) => p.style.zIndex)).toEqual([
+      '',
+      '',
+      '1',
+    ]);
+    const carried = { accent: inPanel, flare: null, gpuFace: part('1'), panel };
+    stackOutgoingOrnaments29(carried, '0');
+    expect(inPanel.style.zIndex).toBe('');
+    expect(carried.gpuFace.style.zIndex).toBe('0');
+  });
+
+  it('taken back to while it is replaced (the same element in the one keyed list): its WebGL face back at 1 (F1-a)', () => {
+    // sc-review-2's F1-a: a quick Take back to the outgoing Max GL item keeps its element, so a face lowered while it
+    // was replaced stayed at 0, under its own overlay (1), for the rest of its time up.
+    const targets = { accent: part(''), flare: part(''), gpuFace: part('1'), panel };
+    stackOutgoingOrnaments29(targets, '0');
+    expect(targets.gpuFace.style.zIndex).toBe('0');
+    stackOutgoingOrnaments29(targets, '');
+    expect(targets.gpuFace.style.zIndex).toBe('1');
   });
 });

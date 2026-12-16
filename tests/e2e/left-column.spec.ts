@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { settled } from './a11y';
 import type { PageGlobals } from './helpers';
 import { launchApp, operatorPage, operatorReady } from './helpers';
+import { columnsLaidOutFor } from './window-size';
 
 /*
  * The left column keeps to itself (Session 44, step 1). In alpha.8, with an empty library and the
@@ -133,6 +134,10 @@ test('nothing in the left column draws outside it or over the layer bar, with an
   const found: Record<string, string[]> = {};
   for (const size of [{ width: 1280, height: 720 }, await smallestWindow(app, win)]) {
     await win.setViewportSize(size);
+    // The operator's columns laid out for this size before the column is read (window-size.ts, columnsLaidOutFor): they
+    // take the width from the resize event, which a slow Mac brings late, and a read before it is of the last size's
+    // column (the a27-bar-centre family: :85 on GitHub's Mac, job 153118595923).
+    await columnsLaidOutFor(win, size.width);
     await settled(win);
     found[`${String(size.width)} × ${String(size.height)}`] = await strays(win);
   }

@@ -361,6 +361,38 @@ describe('a template keeps its own drawing when taken over or taking over (A goe
     expect(text(html)).not.toContain('Placeholder first');
   });
 
+  // A weave (A, B, A, B, 250 ms apart): a layer taken more than once keeps the hold of its newest Take, drawn as it
+  // was then. Its oldest hold ended part-way through the newest in: A went 0.1 s into it (sc-trproof's review of
+  // 2967c73d3f, finding 1: the flash itself, in lt29-orthogonal-weave's pattern).
+  it('Bold, a weave: a layer taken again keeps the hold of its newest Take, drawn as it was then', () => {
+    const t1 = AT,
+      t2 = AT + 250,
+      t3 = AT + 500;
+    const a1 = template(moving, 'a', AT - 10_000, 'Placeholder old a');
+    const b1 = template(moving, 'b', t1, 'Placeholder old b');
+    const a2 = template(moving, 'a', t2, 'Placeholder new a');
+    const b2 = template(moving, 'b', t3, 'Placeholder new b');
+    const newest: LowerThirdTakeover = { from: a2, at: t3, toId: 'b' };
+    const state: EngineState = {
+      ...stateWith(b2, newest),
+      lowerThirdTakeovers: [newest, { from: b1, at: t2, toId: 'a' }, { from: a1, at: t1, toId: 'b' }],
+    };
+    const length = inOf(moving);
+    for (const at of [t3 + 100, t1 + length + 10, t3 + length - 1]) {
+      holdClock(at);
+      const html = hall(state);
+      expect(phaseOf(html, 'a'), `at ${String(at - t3)} ms into the newest in`).toBeDefined();
+      expect(phaseOf(html, 'b'), `at ${String(at - t3)} ms`).toBe('in');
+      expect(text(html)).toContain('Placeholder new a');
+      expect(text(html)).not.toContain('Placeholder old a');
+      expect(pictures(html)).toBe(2);
+    }
+    holdClock(t3 + length);
+    const done = hall(state);
+    expect(phaseOf(done, 'a')).toBeUndefined();
+    expect(pictures(done)).toBe(1);
+  });
+
   it('Bold: a Take while the old one is held keeps each under the one that took it until that one is in', () => {
     const again = AT + 200;
     const into: LowerThirdTakeover = { from: held.b(), at: again, toId: 'c' };
