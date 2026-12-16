@@ -20,6 +20,7 @@ import {
   type LtNodeFrame29,
   type LtRect29,
 } from './contract';
+import { ltGroundCut29 } from './ground-handover';
 import {
   LND_CALM_OUT_KEYS,
   LND_LOOP_OPACITY_MAX,
@@ -119,6 +120,15 @@ function groundPose(box: LtBox29, r: LtRect29): ReviewedPose {
     sy: r.height / box.height,
     org: '0% 0%',
   };
+}
+/**
+ * The role's own ground, cut away where the native ground (posed onto `on`) already grounds it at full opacity: one
+ * reading ground, never laid twice (sweep A108). Written on every frame that shows it, so no cut outlasts its frame.
+ */
+function roleCut(box: LtBox29, on: LtRect29, op: number): { clipPath?: string } {
+  const role = roleRect(box);
+  if (!role) return {};
+  return { clipPath: op >= 1 ? ltGroundCut29(wordGround(role, box), [on]) : '' };
 }
 /** The margin path: midway between the union of both word rectangles and the band edge. */
 function marginRect(box: LtBox29): LtRect29 {
@@ -221,7 +231,7 @@ function out(ms: number, ctx: LtMotionContext29): LtMotionFrame29 {
   return {
     native: native({ panel: name, accent: name, name, role }, { panel: groundPose(box, ground) }),
     nodes: paint(ctx, {
-      'ground-role': { id: 'ground-role', opacity: role },
+      'ground-role': { id: 'ground-role', opacity: role, ...roleCut(box, ground, name) },
       contour: {
         id: 'contour',
         opacity: contract,
@@ -263,7 +273,8 @@ function takeover(ms: number, ctx: LtMotionContext29): LtMotionFrame29 {
   return {
     native: native({ accent: settled ? 1 : 0, name: words, role: words }, { panel: groundPose(box, ground) }),
     nodes: paint(ctx, {
-      'ground-role': { id: 'ground-role', opacity: words },
+      // The native ground is whole all through (op 1): the role's ground shows only where it is not under it yet.
+      'ground-role': { id: 'ground-role', opacity: words, ...roleCut(box, ground, 1) },
       // The contour starts on the outgoing name: its colour goes from the outgoing look's accent as it remaps.
       contour: {
         id: 'contour',
