@@ -43,7 +43,7 @@ import {
   gpuKeys29,
   keys29,
   lerp29,
-  points29,
+  num29,
   project29,
   pulseCentre29,
   rad29,
@@ -285,17 +285,19 @@ export function ribbonGlStrip29(g: RibbonGlGeometry29, pose: StripPose, paint: S
   }
   const nodes: LtNodeFrame29[] = [];
   const light = rad29(RIBBON_GL_LIGHT_DEG);
+  // Each edge point written once (points29's text, exactly): a segment shares its ends with its neighbours. An out
+  // taken mid-loop asks for 33 frames at once (out-from-loop.ts), so this is most of its first frame's cost (A059).
+  const written = (list: readonly (readonly [number, number])[]) =>
+    list.map(([x, y]) => `${num29(x)},${num29(y)}`);
+  const top = written(tops);
+  const bottom = written(bottoms);
   for (let i = 0; i < N; i++) {
-    const a = tops[i] ?? [0, 0];
-    const b = tops[i + 1] ?? a;
-    const c = bottoms[i + 1] ?? b;
-    const d = bottoms[i] ?? c;
     const turn = ((turns[i] ?? 0) + (turns[i + 1] ?? 0)) / 2;
     const facing = Math.cos(turn);
     const shade = RIBBON_GL_AMBIENT + (1 - RIBBON_GL_AMBIENT) * Math.abs(facing);
     const face = RIBBON_GL_STRIP_OPACITY * (facing >= 0 ? 1 : RIBBON_GL_BACK_FACE) * shade;
     const lit = facing > 0 ? (paint.light * Math.max(0, Math.cos(turn - light))) / Math.cos(light) : 0;
-    const pts = points29([a, b, c, d]);
+    const pts = `${top[i] ?? '0,0'} ${top[i + 1] ?? '0,0'} ${bottom[i + 1] ?? '0,0'} ${bottom[i] ?? '0,0'}`;
     nodes.push({ id: `p0-${String(i)}`, points: pts, opacity: round3(Math.min(paint.cap, face)) });
     nodes.push({ id: `p0-light-${String(i)}`, points: pts, opacity: round3(Math.min(paint.cap, lit)) });
   }
