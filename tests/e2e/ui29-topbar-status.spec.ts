@@ -228,6 +228,25 @@ test('with Phones on the network badge gives up its words for its icon and count
       // Its words are always its name for screen readers.
       await expect(badge, where).toContainText('Network on');
     }
+    // How many tools fold with Phones on, for the docs (C091 in A29-OPEN-ITEMS-SWEEP.md): recorded, not pinned, as the
+    // measured rule decides them (faults() above checks it folds no more than the floor needs).
+    const folds = Object.fromEntries(
+      Object.entries(bars).map(([width, bar]) => [
+        width,
+        { folded: bar.folded.length, badgeIcon: bar.badgeIcon },
+      ]),
+    );
+    test.info().annotations.push({
+      type: 'folded with Phones on',
+      description: [1024, 1280, 1440]
+        .map((w) => `${String(w)}: ${String(bars[w]?.folded.length)}`)
+        .join(', '),
+    });
+    const out = process.env['UI29_TOPBAR_OUT'];
+    if (out) {
+      mkdirSync(out, { recursive: true });
+      writeFileSync(join(out, 'phones-on-folds.json'), JSON.stringify(folds, null, 1));
+    }
     // At 1280 the bar needs tools folded even without the badge, so the badge is its icon and count first, its words
     // in its tooltip.
     const at1280 = bars[1280];

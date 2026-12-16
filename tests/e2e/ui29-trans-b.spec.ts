@@ -230,6 +230,7 @@ for (const appearance of ['white', 'black']) {
       {
         DRASHTI_TEST_APPEARANCE: appearance,
         DRASHTI_TEST_CLOCK_HOLD: '1',
+        DRASHTI_WINDOWED_OUTPUTS: '1',
         DRASHTI_EXTRA_DISPLAYS: '1',
       },
       userData,

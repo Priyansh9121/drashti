@@ -11,11 +11,25 @@
  */
 
 let without = false;
+const listeners = new Set<() => void>();
 
 /** Whether this page draws the show without a graphics chip, as it was last told. */
 export const drawsWithoutChip = (): boolean => without;
 
-/** What the page was told: true without a graphics chip; false with one (or not told). */
+/** What the page was told: true without a graphics chip; false with one (or not told). Subscribers hear a change. */
 export function setDrawsWithoutChip(on: boolean): void {
+  if (on === without) return;
   without = on;
+  for (const listener of [...listeners]) listener();
+}
+
+/**
+ * Hear each time the page is told otherwise (useSyncExternalStore's subscribe): a GPU layer already up when its page
+ * is told it has no chip takes its fallback at once, not at its next render. Returns the unsubscribe.
+ */
+export function subscribeDrawsWithoutChip(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }

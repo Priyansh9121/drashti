@@ -39,10 +39,12 @@ import { ScreensSaidNotice } from '../screens/ScreensSaid';
 
 /*
  * What the status bar at the window's foot said until alpha.28.1, each in a home of its own (the owner, 14 Dec 2026:
- * "also remove this line from bottom"): the screens' summary and Help in the top bar, the sound on LIVE's Audio row,
- * the calendar beside the left column's space buttons and in the Sabha flow's heading, the access line in the top
- * bar's states, the version in About, and what comes and goes (the screens' news, Audience or Stage off, warnings, an
- * import, a save, a backup) in cards with the notices (NoticeArea), so the bottom tool strip is the window's last line.
+ * "also remove this line from bottom"): the screens' summary in the top bar (Screens), Help in the bottom strip
+ * (LayerBar.tsx: Pro's ?, Help and Black-out; Simple's Wallpaper, Help and Black-out), the sound on LIVE's Audio row,
+ * the calendar as the top bar's date in Pro Mode (HeaderCalendar.tsx) and in Simple Mode's header, the library's and
+ * the Sabha flow's headings, the access line in the top bar's states, the version in Help › About Drashti, and what
+ * comes and goes (the screens' news, Audience or Stage off, warnings, an import, a save, a backup) in cards with the
+ * notices (NoticeArea), so the bottom strip is the window's last line.
  */
 
 export function describeRun(run: {
@@ -211,9 +213,11 @@ function TaskStatus() {
 }
 
 /**
- * Today's date and festivals (alpha.28.1: the status bar went): a calendar button at the end of the left column's
- * space buttons and in the Sabha flow's heading (sabha-flow/), its icon alone, in the warning colour on a festival;
- * its words are its name and tooltip. In Pro Mode it opens the Calendar; in Simple Mode it only says the day.
+ * Today's date and festivals (alpha.28.1: the status bar went): in Pro Mode the top bar's date (HeaderCalendar.tsx,
+ * `label`: the day beside its icon, the icon alone below 1100 px, header-arrangement.css), and elsewhere its icon
+ * alone: Simple Mode's header, the library's and the Sabha flow's headings (sabha-flow/), and the end of the space
+ * buttons' row where that row shows it (LibrarySheet.tsx). In the warning colour on a festival; its words are its name
+ * and tooltip. In Pro Mode it opens the Calendar; in Simple Mode it only says the day.
  */
 export function TodayCalendar({ label }: { label?: ReactNode } = {}) {
   const day = useEngine((s) => s.state?.calendar ?? null);
@@ -297,8 +301,8 @@ function NodeWarnings() {
  * screens' and nodes' news, Audience or Stage off with Turn on, the backup's and the update's warnings, a download,
  * what is muted, the captions' warning, then an import, a save, a conversion or a long task under way. Each is its own
  * card over the bottom of the window with the notices (NoticeArea), in the order the bar had them; a card with nothing
- * to say draws nothing. The screens' summary, Help and the calendar went to the top bar and the left column, the sound
- * to LIVE's Audio row, the access line to the top bar's states and the version to About.
+ * to say draws nothing. The screens' summary and the calendar went to the top bar, Help to the bottom strip, the sound
+ * to LIVE's Audio row, the access line to the top bar's states and the version to Help › About Drashti.
  */
 function StatusCards({
   platform,
@@ -402,11 +406,13 @@ function LinkConversionStatus() {
  * Things to tell the operator (a restore, saved diagnostics, a command that failed, a file played at the even
  * loudness): small and see-through, in the window's bottom-right corner, just above the bars at its foot (the owner,
  * 11 Nov 2026; until then a card in the window's flow, Sessions 31–36, A9). Nothing moves as one comes and goes, and
- * it is never in the way: since alpha.21 it stands at the live column's foot (LiveColumn), taking its room from what
+ * it is never in the way: it stands in a place of its own under LIVE (notice-place.ts), taking its room from what
  * scrolls under the LIVE block, so no control is ever under it (floating over the column, a long one had covered the
- * levels' Sound on and Audio's buttons); a click on its card reaches what is under it, only its buttons take one. With
- * no live column (the practice show), it floats in the corner over the window as before, a control the keyboard is on
- * staying in sight through it (WCAG 2.4.11).
+ * levels' Sound on and Audio's buttons): Pro Mode's arranged LIVE column below its fixed LIVE, outside the tools'
+ * scroller (ArrangementNotices.tsx, since alpha.29), Simple Mode's live column at its foot (LiveColumn.tsx, since
+ * alpha.21). A click on its card reaches what is under it, only its buttons take one. With no place (the practice
+ * show), it floats in the corner over the window as before, a control the keyboard is on staying in sight through it
+ * (WCAG 2.4.11).
  */
 /**
  * The area's 8 px under its last card in the live column's foot, only while a card shows: with none it takes no height,
@@ -428,9 +434,10 @@ export function NoticeArea({
   const place = useNoticePlace((s) => s.place);
   const shown = imports.slice(0, 4);
   const more = imports.length - shown.length;
-  // The status cards last, at the place's end, which it keeps in sight as it scrolls (LiveColumn.tsx): what they say
-  // was always in sight in the status bar, and a long notice over them (a backup's folder) never hides a warning's OK
-  // (scheduled-backups :210); as a notice comes and goes over them, they stay where they are.
+  // The status cards last, at the place's end, which it keeps in sight as it scrolls (LiveColumn.tsx, and
+  // ArrangementNotices.tsx's reversed column): what they say was always in sight in the status bar, and a long notice
+  // over them (a backup's folder) never hides a warning's OK (scheduled-backups :210); as a notice comes and goes over
+  // them, they stay where they are.
   const cards = (
     <>
       {shown.length > 0 && (

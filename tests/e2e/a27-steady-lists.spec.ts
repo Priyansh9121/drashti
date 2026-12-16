@@ -164,10 +164,22 @@ test('an open playlist’s items: a box held over them never moves the list unde
       const drawn = el.querySelector('[data-testid="select-box"]');
       return `items ${items.join('; ')}; box ${drawn ? at(drawn.getBoundingClientRect()) : 'none'}`;
     });
-  // From the list's own left and top room (as select-many :52's box) across its whole width to below its last item.
+  // From the list's own top room (as select-many :52's box) across its whole width to below its last item. Its left
+  // room is the playlists' divider's, whose target reaches 16 px past its line (option 2, the lead's ruling of 16 Dec:
+  // arrangement-grid.css), so the box starts 5 px past that target.
   const x = listBox.x + listBox.width - 24;
   const y = last.y + last.height + 12;
-  await win.mouse.move(listBox.x + 5, listBox.y + 6);
+  const [divider, first] = await Promise.all([
+    win.getByRole('separator', { name: 'Resize the playlists', exact: true }).boundingBox(),
+    rows.first().boundingBox(),
+  ]);
+  if (!divider || !first) throw new Error('the playlists’ divider or the first item is not drawn');
+  // The trade, pinned: the divider's target takes only the list's empty left room, never an item.
+  expect(
+    divider.x + divider.width,
+    'the playlists’ divider’s target ends at or before the first item',
+  ).toBeLessThanOrEqual(first.x + 0.5);
+  await win.mouse.move(Math.max(listBox.x, divider.x + divider.width) + 5, listBox.y + 6);
   await win.mouse.down();
   await win.mouse.move(x, y, { steps: 10 });
   await expect(win.getByTestId('select-box')).toHaveCount(1);

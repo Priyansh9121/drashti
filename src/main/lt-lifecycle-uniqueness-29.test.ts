@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ltMotion29, ltMotionIds29 } from '../shared/lt-motion-29';
+import { sampleLtContext29 } from '../shared/lt-motion-29/conformance';
 
 /** [id, out op, takeover op, loop op, item sha256], in the JSON's order. */
 // prettier-ignore
@@ -69,9 +70,21 @@ describe('lifecycle lower thirds (alpha.29): unique operations', () => {
       const motion = ltMotion29(id);
       expect(byId.has(id), id).toBe(true);
       expect(motion?.sha256, id).toBe(byId.get(id)?.[4]);
-      expect([...(motion?.owns ?? [])].sort(), id).toEqual(['out', 'still', 'takeover']);
+      // Lead-approved (A024): split-cross alone also owns its in, only to fade its joint in; its in-frames give no
+      // native slot (below), so it keeps the native entry as every other lifecycle does.
+      expect([...(motion?.owns ?? [])].sort(), id).toEqual(
+        id === 'split-cross' ? ['in', 'out', 'still', 'takeover'] : ['out', 'still', 'takeover'],
+      );
       expect([motion?.outMs, motion?.takeoverMs, motion?.loopMs], id).toEqual([420, 600, 12000]);
     }
+    const splitCross = ltMotion29('split-cross');
+    if (!splitCross) throw new Error('split-cross');
+    for (const movement of ['bold', 'calm'] as const)
+      for (const share of [0, 0.25, 0.5, 0.75, 1]) {
+        const at = share * splitCross.inMs;
+        const native = splitCross.frame('in', at, sampleLtContext29({ movement })).native;
+        expect(native, `split-cross ${movement} in@${String(at)}: no native slot`).toBeUndefined();
+      }
   });
 
   it.skipIf(!jsonPath)('matches LT-ANIMATION-LIFECYCLES-29.json itself (read only)', () => {
