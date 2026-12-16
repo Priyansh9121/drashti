@@ -919,6 +919,9 @@ test('the operator’s audience thumbnail (ScreenCards) draws the same handover:
         'still',
         { timeout: 10_000 },
       );
+    // The LIVE picture's GPU warm-up in this same window (LivePreview, LazyWarmUp: its chunk, the drawing and the
+    // designs, once the window has drawn and is idle, then a lower third of every kind): warming while it is there.
+    const liveWarming = () => win.locator('[data-testid="live-preview"] [data-warm-up]').count();
     for (const movement of ['bold', 'calm'] as const) {
       await setMovement(app, movement);
       await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', movement);
@@ -926,19 +929,22 @@ test('the operator’s audience thumbnail (ScreenCards) draws the same handover:
       const ms = movement === 'bold' ? 600 : 250;
       await dispatch(win, { type: 'hideLowerThird' });
       await expect(card.getByTestId('lower-third-layer')).toHaveCount(0, { timeout: 5_000 });
+      const warmingAtA = await liveWarming();
       await dispatch(win, {
         type: 'showLowerThird',
         lowerThird: inputOf(`card-${movement}-a`, a, 'Placeholder one'),
       });
       await landed(`card-${movement}-a`);
+      const warmingAtB = await liveWarming();
       await dispatch(win, {
         type: 'showLowerThird',
         lowerThird: inputOf(`card-${movement}-b`, b, 'Placeholder two'),
       });
       const frames = await watch(win, ms + 900, '[data-testid="projector-preview"]');
       const at = await shownAt();
+      const liveWarmUp = { atA: warmingAtA, atB: warmingAtB, after: await liveWarming() };
       console.info(
-        `TAKEOVER-CARD ${JSON.stringify({ what, ...summary(frames, `card-${movement}-a`, `card-${movement}-b`, 0, at) })}`,
+        `TAKEOVER-CARD ${JSON.stringify({ what, ...summary(frames, `card-${movement}-a`, `card-${movement}-b`, 0, at), liveWarmUp })}`,
       );
       expectHandover(frames, `card-${movement}-a`, `card-${movement}-b`, what, ms, at);
     }
