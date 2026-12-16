@@ -1852,6 +1852,53 @@ function runsItsWholeClose(ghost: Ghost | undefined, own: NativeCall[], frames?:
     `the ghost stands for the whole close${frames ? ' from the frame it was made in' : ''}: ${times}`,
   ).toBeGreaterThanOrEqual(full - 1);
 }
+/** How many times, at most, a close is played again when its runner drew too few frames to judge its ghost. */
+const UNDRAWN_REPLAYS = 2;
+/**
+ * The runner's own frames (the evidence's record, never the ghost's own count) from the ghost's making through the
+ * close's set length. Under two, the runner drew too little to see the ghost run (job j3w, Windows: frames 68 and
+ * 106 ms after the press around a 90 ms ghost; reh1 mac-R12: none through it), so nothing about its frames can be judged.
+ * Where there is no ghost or no close, there is nothing to count: the run is judged as it stands.
+ */
+function framesUnderTheGhost(r: CloseRun): number {
+  const ghost = r.ghosts[0];
+  const call = r.own[0];
+  if (!ghost || !call) return Number.POSITIVE_INFINITY;
+  const full = call.durationMs ?? 0;
+  return r.evidence.frames.filter((frame) => frame >= ghost.madeAt && frame <= ghost.madeAt + full).length;
+}
+/**
+ * A close whose runner drew under two frames through its ghost (one, where Off cuts the ghost in its first frame) is
+ * played again with fresh evidence, the surface opened again first, at most UNDRAWN_REPLAYS times (as
+ * againWhenCutByShow does for a show's cut): the last record is judged as it stands, with every bar unchanged. Each
+ * replay is printed (OPMO_REPLAY) and noted on the test (its annotations) with the frames it saw, from the ghost's
+ * making (the lead's ruling, 16 Dec 19:28).
+ */
+async function drawnClose(
+  reopen: () => Promise<void>,
+  close: (again: string) => Promise<CloseRun>,
+  need = 2,
+): Promise<CloseRun> {
+  let r = await close('');
+  let replays = 0;
+  for (let replay = 1; replay <= UNDRAWN_REPLAYS && framesUnderTheGhost(r) < need; replay++) {
+    const ghost = r.ghosts[0];
+    const note = JSON.stringify({
+      run: r.name,
+      replay,
+      madeAt: ghost?.madeAt,
+      durationMs: r.own[0]?.durationMs,
+      framesUnderTheGhost: framesUnderTheGhost(r),
+      frames: r.evidence.frames.map((frame) => Math.round((frame - (ghost?.madeAt ?? 0)) * 10) / 10),
+    });
+    console.log('OPMO_REPLAY', note);
+    test.info().annotations.push({ type: 'OPMO_REPLAY', description: note });
+    await reopen();
+    r = await close(`, again ${replay}`);
+    replays = replay;
+  }
+  return { ...r, replays };
+}
 /** A surface standing still: no CSS animation or transition of its own, and nothing running in it. */
 const stillness = (el: Locator) =>
   el.evaluate((node) => {
@@ -1883,12 +1930,16 @@ const quietPoint = (area: Locator) =>
   });
 
 interface CloseRun {
+  /** The run's name, as its evidence file and OPMO line give it. */
+  name: string;
   before: OwnerObservation;
   after: OwnerObservation;
   evidence: NativeEvidence;
   ghosts: Ghost[];
   own: NativeCall[];
   faults: ReturnType<typeof guardFaults>;
+  /** How many times it was played again because its runner drew too few frames through its ghost (drawnClose). */
+  replays?: number;
 }
 /**
  * One close on its native route: the operator's window in front and shown, the show quiet and the owner idle, the
@@ -1973,7 +2024,7 @@ async function closeRun(
   await expect(win.locator('[data-leaving-host]'), 'no alpha.28 leaving copy').toHaveCount(0);
   expect(faults.motion, 'operatorMotionFaults').toEqual([]);
   expect(faults.budget, 'operatorBudgetFaults').toEqual([]);
-  return { before, after, evidence, ghosts, own, faults };
+  return { name, before, after, evidence, ghosts, own, faults };
 }
 /** Reduced starts nothing: no animation of any kind, and no factory, timer or frame loop. */
 function startsNothing(r: CloseRun): void {
@@ -2011,7 +2062,9 @@ test('M1-07: a menu’s pointer close leaves a ghost that goes within a frame of
     for (const run of MOTION_RUNS) {
       await applyRun(win, run);
       await open();
-      const r = await closeRun(win, run, `${run.label} (${dark.id})`, { ...menuClose, act: pressOutside });
+      const r = await drawnClose(open, (again) =>
+        closeRun(win, run, `${run.label} (${dark.id})${again}`, { ...menuClose, act: pressOutside }),
+      );
       const mode = ownerMode(run);
       if (mode === 'lively') {
         expect(r.ghosts).toHaveLength(1);
@@ -2037,7 +2090,9 @@ test('M1-07: a menu’s pointer close leaves a ghost that goes within a frame of
     const light = await wearColourSet(win, 'light');
     await applyRun(win, BOLD);
     await open();
-    const lit = await closeRun(win, BOLD, `Bold (${light.id})`, { ...menuClose, act: pressOutside });
+    const lit = await drawnClose(open, (again) =>
+      closeRun(win, BOLD, `Bold (${light.id})${again}`, { ...menuClose, act: pressOutside }),
+    );
     expect(lit.ghosts).toHaveLength(1);
     wordlessGhostAtItsSurface(lit.ghosts[0]);
     paintsItsSurface(lit.ghosts[0]);
@@ -2053,12 +2108,28 @@ test('M1-07: a menu’s pointer close leaves a ghost that goes within a frame of
     );
 
     // Off while the ghost runs: in the next frame nothing of it is left.
+    const backToBold = async () => {
+      // The app's own setting says Off too; then back to Bold.
+      expect(
+        await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('off')),
+      ).toEqual({ ok: true });
+      await expect(win.locator('html')).toHaveAttribute('data-interface-motion', 'off');
+      await applyRun(win, BOLD);
+    };
     await open();
-    const cut = await closeRun(win, BOLD, 'Bold, Off as the ghost runs', {
-      ...menuClose,
-      offAtFirstFrame: true,
-      act: pressOutside,
-    });
+    const cut = await drawnClose(
+      async () => {
+        await backToBold();
+        await open();
+      },
+      (again) =>
+        closeRun(win, BOLD, `Bold, Off as the ghost runs${again}`, {
+          ...menuClose,
+          offAtFirstFrame: true,
+          act: pressOutside,
+        }),
+      1,
+    );
     expect(cut.ghosts).toHaveLength(1);
     wordlessGhostAtItsSurface(cut.ghosts[0]);
     expect(cut.ghosts[0]?.offAt, 'Off came while the ghost ran').toBeDefined();
@@ -2071,12 +2142,7 @@ test('M1-07: a menu’s pointer close leaves a ghost that goes within a frame of
       cut.own.map((call) => call.status),
       'Off ended the ghost',
     ).toEqual(['cancelled']);
-    // The app's own setting says Off too; then back to Bold.
-    expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('off'))).toEqual(
-      { ok: true },
-    );
-    await expect(win.locator('html')).toHaveAttribute('data-interface-motion', 'off');
-    await applyRun(win, BOLD);
+    await backToBold();
 
     // Escape, with the hand just moved over the menu (the owner counts a pointer for 500 ms): a key makes no ghost.
     await open();
@@ -2157,13 +2223,17 @@ test('M1-09: a phone’s chat leaves by the pointer as a wordless ghost at its c
         },
       });
     };
+    // Each close sends its chat anew (chatClose), so a close played again has nothing to open first.
+    const chatComesWithTheClose = () => Promise.resolve();
     // The four runs in a dark colour set; Bold again in a light one, for the ghost's colours.
     const dark = await wearColourSet(win, 'dark');
     let darkGhost: Ghost | undefined;
     for (const run of MOTION_RUNS) {
       await applyRun(win, run);
       const mode = ownerMode(run);
-      const r = await chatClose(run, `${run.label} (${dark.id})`);
+      const r = await drawnClose(chatComesWithTheClose, (again) =>
+        chatClose(run, `${run.label} (${dark.id})${again}`),
+      );
       if (mode === 'lively') {
         expect(r.ghosts).toHaveLength(1);
         wordlessGhostAtItsSurface(r.ghosts[0]);
@@ -2186,7 +2256,9 @@ test('M1-09: a phone’s chat leaves by the pointer as a wordless ghost at its c
     }
     const light = await wearColourSet(win, 'light');
     await applyRun(win, BOLD);
-    const lit = await chatClose(BOLD, `Bold (${light.id})`);
+    const lit = await drawnClose(chatComesWithTheClose, (again) =>
+      chatClose(BOLD, `Bold (${light.id})${again}`),
+    );
     expect(lit.ghosts).toHaveLength(1);
     wordlessGhostAtItsSurface(lit.ghosts[0]);
     paintsItsSurface(lit.ghosts[0]);
@@ -2246,7 +2318,9 @@ test('M1-08: a dialog’s pointer close leaves a wordless ghost drawn as its pan
     for (const run of MOTION_RUNS) {
       await applyRun(win, run);
       await open();
-      const r = await closeRun(win, run, `${run.label} (${dark.id})`, dialogClose);
+      const r = await drawnClose(open, (again) =>
+        closeRun(win, run, `${run.label} (${dark.id})${again}`, dialogClose),
+      );
       const mode = ownerMode(run);
       if (mode === 'lively') {
         bold(r, dark.id);
@@ -2261,7 +2335,9 @@ test('M1-08: a dialog’s pointer close leaves a wordless ghost drawn as its pan
     const light = await wearColourSet(win, 'light');
     await applyRun(win, BOLD);
     await open();
-    const lit = await closeRun(win, BOLD, `Bold (${light.id})`, dialogClose);
+    const lit = await drawnClose(open, (again) =>
+      closeRun(win, BOLD, `Bold (${light.id})${again}`, dialogClose),
+    );
     bold(lit, light.id);
     expect(lit.ghosts[0]?.painted?.ghost.fill, 'the light set paints its own fill').not.toBe(
       darkGhost?.painted?.ghost.fill,
@@ -2463,6 +2539,59 @@ test('M1-07: a runner that draws one frame in 1.6 s from the press is waited for
     expect(faults.frames, 'the case window is judged on its frames, never missing').not.toContain(
       'missing or invalid case window',
     );
+  } finally {
+    await app.close();
+  }
+});
+
+/*
+ * A close whose runner draws no frame through its ghost is played again (the lead, 16 Dec night). reh1 mac-R12's runner
+ * drew none through M1-07's 90 ms close, and Windows (job j3w) drew one; nothing about the ghost's frames can be judged
+ * on such a record. Here the page draws none for 200 ms from the first close's press, then draws as usual: the first
+ * record is played again, and the replay is judged with every bar unchanged.
+ */
+test('M1-07: a close whose runner draws no frame through its ghost is played again, and the replay is judged', async () => {
+  test.setTimeout(120_000);
+  const { app, win } = await launchMotionApp();
+  try {
+    await openLibrary(win);
+    const sheet = win.getByTestId('library-sheet');
+    const row = sheet.getByTestId('presentation-row').first();
+    const menu = win.getByRole('menu');
+    const open = async () => {
+      await row.click({ button: 'right' });
+      await expect(menu).toBeVisible();
+    };
+    const pressOutside = async () => {
+      const point = await quietPoint(sheet);
+      expect(point, 'a quiet spot in the Library sheet').not.toBeNull();
+      if (!point) return;
+      await win.mouse.click(point.x, point.y);
+      await expect(menu).toHaveCount(0);
+    };
+    await applyRun(win, BOLD);
+    await open();
+    let stalled = false;
+    const r = await drawnClose(open, async (again) => {
+      // Armed once, before the first close's press only: the replays are drawn as the runner draws.
+      if (!stalled) await stallFrames(win, 200, 0);
+      stalled = true;
+      return closeRun(win, BOLD, `Bold, no frame through the ghost${again}`, {
+        item: 'M1-07',
+        surface: '[role="menu"]',
+        watch: [row],
+        act: pressOutside,
+      });
+    });
+    expect(r.replays, 'the record with no frame through its ghost is played again').toBeGreaterThanOrEqual(1);
+    expect(
+      test.info().annotations.filter((note) => note.type === 'OPMO_REPLAY'),
+      'each replay is noted on the test',
+    ).toHaveLength(r.replays ?? 0);
+    expect(r.ghosts).toHaveLength(1);
+    wordlessGhostAtItsSurface(r.ghosts[0]);
+    runsItsWholeClose(r.ghosts[0], r.own);
+    expect(frameVerdict(r.faults.frames), 'operatorFrameFaults').toEqual([]);
   } finally {
     await app.close();
   }
