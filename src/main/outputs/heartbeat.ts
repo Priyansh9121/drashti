@@ -71,6 +71,10 @@
  * behind a change made while it warmed beside two others, was restarted): BEHIND_MS from that report, not from the
  * change, and its "s after the change" counts from there. A page that then does not paint it is restarted at its next
  * report BEHIND_MS or more past it, as before; a change made after it warmed up is judged as before.
+ *
+ * A page is judged as warming up, so never behind, at most WARMING_LONGEST_MS from its load, whatever it says (sc-secrev
+ * W1: a page waits for its fonts without a limit, and says it warms until it draws, so one whose fonts never came was
+ * never judged behind). Its silence is judged as before.
  */
 
 import { REPORTED_VIDEOS_MAX, type ReportedVideo } from '../../shared/screens';
@@ -84,6 +88,14 @@ export const REPORT_STALE_MS = 6000;
  * nothing says it is busy (alpha.22's Release run on CI's Mac VM: an output silent past its 15 s grace twice).
  */
 export const WARMING_STALE_MS = 30_000;
+/**
+ * A page is judged as warming up, so never behind its show, at most this long from its load, whatever it says (sc-secrev
+ * W1): a page reports that it is warming until it draws, and waits for its fonts without a limit, so one whose fonts
+ * never came was never judged behind. From then it is judged as any page, a change made before then from then. Its
+ * silence is judged as before (WARMING_STALE_MS while it says it warms). Over eight times a slow computer's longest
+ * warm-up (its cap, 8 s, and its settle, 6 s), and past every warm-up the tests keep longer.
+ */
+export const WARMING_LONGEST_MS = 120_000;
 /** A report this long after a change, and it still has not painted it: stuck. */
 export const BEHIND_MS = 3000;
 /**
@@ -132,6 +144,8 @@ export const TEST_GRACES = { openMs: 3000, maxMs: 6000 } as const;
 interface Seen {
   /** When it opened (or reloaded, or was last judged stuck). */
   since: number;
+  /** When its page loaded (sc-secrev W1): as `since`, but kept through a stall of the main process. */
+  loadedAt: number;
   reportAt: number | null;
   paintedRev: number;
   /** Still warming up its GPU, unseen (Session 27): it runs, and draws the show only once done. */
@@ -311,6 +325,7 @@ export class OutputHeartbeat {
   private fresh(screenId: string): void {
     this.seen.set(screenId, {
       since: this.deps.now(),
+      loadedAt: this.deps.now(),
       reportAt: null,
       paintedRev: -1,
       // Warming as Main or the node decided it would, until a page of it first reports (sc-warm).
@@ -408,6 +423,7 @@ export class OutputHeartbeat {
     const now = this.deps.now();
     const s = this.seen.get(screenId) ?? {
       since: now,
+      loadedAt: now,
       reportAt: null,
       paintedRev: -1,
       warming: false,
@@ -434,7 +450,9 @@ export class OutputHeartbeat {
     // A page reports -1 until its first frame (review R2-S1): that is not drawing. why() and lateBy() are untouched, so no
     // judgement changes.
     const late = this.lateBy(s);
-    const drawing = !warming && paintedRev >= 0 && (late === null || late < BEHIND_MS);
+    // Warming up as it says, WARMING_LONGEST_MS from its load at most (sc-secrev W1).
+    const warm = this.warmingNow(s, now);
+    const drawing = !warm && paintedRev >= 0 && (late === null || late < BEHIND_MS);
     if (!drawing || (gap !== null && gap > this.staleLimit(s))) s.drewAt = null;
     if (drawing) {
       s.drewAt ??= now;
@@ -442,7 +460,7 @@ export class OutputHeartbeat {
     }
     // Measuring only (a-heartlog): found behind as why() would judge it (a change unpainted BEHIND_MS or more), and
     // said once as it draws again; a restart, a reload or its window closing says it otherwise. Nothing is judged here.
-    if (s.behind === null && !warming && late !== null && late >= BEHIND_MS)
+    if (s.behind === null && !warm && late !== null && late >= BEHIND_MS)
       s.behind = {
         changedAt: now - late,
         foundAt: now,
@@ -478,6 +496,7 @@ export class OutputHeartbeat {
           s.videos = was.videos;
           s.behind = was.behind;
           s.warmedAt = was.warmedAt;
+          s.loadedAt = was.loadedAt;
         }
       }
       return;
@@ -541,14 +560,31 @@ export class OutputHeartbeat {
    * was never judged behind. A page that paints is never judged by a caption it has not painted yet: only the show's
    * changes are recorded, each judged BEHIND_MS after it came, as before.
    *
-   * One made while the page warmed up is judged from its first report that it no longer warms (sc-warm, see above).
+   * One made while the page warmed up is judged from its first report that it no longer warms, or from
+   * WARMING_LONGEST_MS after its load if that came first (sc-warm, sc-secrev W1: see above).
    */
   private lateBy(s: Seen): number | null {
     if (s.reportAt === null || s.paintedRev < 0 || s.paintedRev >= this.deps.engineRev()) return null;
     let first: { rev: number; at: number } | null = null;
     for (const [rev, at] of this.revAt)
       if (rev > s.paintedRev && (first === null || rev < first.rev)) first = { rev, at };
-    return first === null ? null : s.reportAt - Math.max(first.at, s.warmedAt ?? first.at);
+    if (first === null) return null;
+    return s.reportAt - Math.max(first.at, this.warmedFrom(s) ?? first.at);
+  }
+
+  /** Judged as warming up (never behind): as its page says, WARMING_LONGEST_MS from its load at most (sc-secrev W1). */
+  private warmingNow(s: Seen, now: number): boolean {
+    return s.warming && now - s.loadedAt < WARMING_LONGEST_MS;
+  }
+
+  /**
+   * When it was no longer judged as warming up (sc-warm, sc-secrev W1): its first report that it no longer warms, or
+   * WARMING_LONGEST_MS from its load, whichever came first; null for a page that never warmed up.
+   */
+  private warmedFrom(s: Seen): number | null {
+    const longest = s.loadedAt + WARMING_LONGEST_MS;
+    if (s.warmedAt !== null) return Math.min(s.warmedAt, longest);
+    return s.warming ? longest : null;
   }
 
   /**
@@ -586,7 +622,7 @@ export class OutputHeartbeat {
   private why(s: Seen, now: number, behindMs: number): string | null {
     const heardAt = s.reportAt ?? s.since;
     if (now - heardAt > this.staleLimit(s)) return `no report for ${Math.round((now - heardAt) / 1000)} s`;
-    if (s.warming) return null;
+    if (this.warmingNow(s, now)) return null;
     // The first change it has not painted, and how long before its last report that came.
     const behind = this.lateBy(s);
     return behind !== null && behind >= behindMs

@@ -12,6 +12,7 @@ import {
   RESTARTS_FORGET_MS,
   RESTARTS_TOLD,
   STARTING_HEARD_MS,
+  WARMING_LONGEST_MS,
   WARMING_STALE_MS,
   graceAfter,
   hearReport,
@@ -1486,5 +1487,55 @@ describe('a change made while a page warmed up is judged from its first report t
     const changed = now;
     expect(untilStuck(20_000, { hall: () => frozen }) - changed).toBe(4000);
     expect(stuck.map((s) => s.reason)).toEqual(['painted revision 0 of 1, 4 s after the change']);
+  });
+});
+
+describe('a page is judged as warming up, never behind, at most WARMING_LONGEST_MS from its load, whatever it says (sc-secrev W1)', () => {
+  /*
+   * A page reports `warming: !drawing`, and waits for its fonts without a limit: one whose fonts never came would say it
+   * is warming for good, and was never judged behind (on Main since Session 27; on a node too since cdf97beb2c). From
+   * WARMING_LONGEST_MS after its page loaded it is judged behind as any page: a change made before then from then.
+   * Its silence is judged as before (30 s while it says it is warming): a silent page was never hidden.
+   */
+  /** Time passes, reports every 2 s saying it is still warming up, painting nothing, until it is stuck (at most `ms`). */
+  function warmingUntilStuck(ms: number): number {
+    const before = stuck.length;
+    for (let t = 0; t < ms && stuck.length === before; t += CHECK_EVERY_MS)
+      run(CHECK_EVERY_MS, { hall: () => 0 }, true);
+    return now;
+  }
+
+  it('saying it warms up for good, a change made at 10 s is judged from WARMING_LONGEST_MS: restarted 4 s after', () => {
+    run(10_000, { hall: () => 0 }, true);
+    rev++;
+    beat.changed(rev);
+    expect(warmingUntilStuck(4 * WARMING_LONGEST_MS)).toBe(WARMING_LONGEST_MS + 4000);
+    expect(stuck.map((s) => s.reason)).toEqual(['painted revision 0 of 1, 4 s after the change']);
+  });
+
+  it('within WARMING_LONGEST_MS of its load a page that says it warms up is never judged behind, as before', () => {
+    for (let i = 0; i < 110; i++) {
+      rev++;
+      beat.changed(rev);
+      run(1000, { hall: () => 0 }, true);
+    }
+    expect(now).toBeLessThan(WARMING_LONGEST_MS);
+    expect(stuck).toEqual([]);
+  });
+
+  it('its silence is judged as before: saying it warms up, silent past 30 s, it is stuck, before and after that time', () => {
+    run(WARMING_LONGEST_MS + 10_000, { hall: () => 0 }, true);
+    const last = now;
+    expect(stuck).toEqual([]);
+    expect(untilStuck() - last).toBe(WARMING_STALE_MS + 1000);
+  });
+
+  it('loaded again, its time starts afresh from its load', () => {
+    run(50_000, { hall: () => 0 }, true);
+    beat.opened('hall');
+    const loaded = now;
+    rev++;
+    beat.changed(rev);
+    expect(warmingUntilStuck(4 * WARMING_LONGEST_MS) - loaded).toBe(WARMING_LONGEST_MS + 4000);
   });
 });
