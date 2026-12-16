@@ -1,0 +1,173 @@
+[data-header-arranged] {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  height: 54px;
+  min-height: 54px;
+  gap: 8px;
+  padding-inline: 12px;
+  overflow: visible;
+  background: var(--zone-top-surface);
+  color: var(--zone-top-text);
+}
+.arrangement-header-brand {
+  display: flex;
+  align-items: center;
+  justify-content: start;
+  column-gap: 6px;
+  min-width: 0;
+}
+.arrangement-header-day {
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--zone-top-muted);
+  white-space: nowrap;
+}
+.arrangement-header-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  justify-self: center;
+}
+@media (width < 1100px) {
+  .arrangement-header-calendar {
+    width: 24px;
+  }
+  .arrangement-header-day {
+    display: none;
+  }
+}
+@media (width < 1440px) {
+  [data-header-arranged] [data-wordmark] {
+    display: none;
+  }
+  [data-header-arranged] [data-header-words] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border-width: 0;
+  }
+  [data-header-arranged] button:has(> [data-header-words]) {
+    width: 32px !important;
+    min-width: 32px;
+    padding-inline: 0 !important;
+  }
+  [data-header-arranged] [data-top-pip] [data-opens-window] {
+    display: none;
+  }
+}
+@media (width >= 1440px) {
+  [data-header-arranged] [data-header-words],
+  [data-header-arranged] [data-top-pip] [data-opens-window] {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    white-space: nowrap;
+  }
+  [data-header-arranged] button:has(> [data-header-words]) {
+    width: auto !important;
+    padding-inline: 8px !important;
+  }
+  [data-header-arranged] [data-top-pip] [data-opens-window] {
+    width: 14px;
+    height: 14px;
+  }
+}
+/*
+ * With the tools in the top bar (A, D, E, G and H), the group's words and Picture in Picture's words and ↗ show only
+ * where the bar has measured room for them: every tool in the bar and what is live whole beside them (top-bar-fold.ts
+ * sets data-header-words-fit). They are the first to give way as the bar narrows, before a long live line shortens and
+ * before any tool folds into More (the lead's ruling of 16 Dec 2026, one measured rule in place of SC-RUN1 RC8's 2064
+ * and 2256 px). Until then they keep the icons alone they have below 1440 px. દૃષ્ટિ keeps 1440 (the owner's 1512 px
+ * window shows it: a28-owner-left.spec.ts); the rail and grid arrangements keep their 1440 px words.
+ */
+@media (width >= 1440px) {
+  [data-header-arranged][data-header-tools='topbar']:not([data-header-words-fit]) [data-header-words] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border-width: 0;
+  }
+  [data-header-arranged][data-header-tools='topbar']:not([data-header-words-fit])
+    button:has(> [data-header-words]) {
+    width: 32px !important;
+    min-width: 32px;
+    padding-inline: 0 !important;
+  }
+  [data-header-arranged][data-header-tools='topbar']:not([data-header-words-fit])
+    [data-top-pip]
+    [data-opens-window] {
+    display: none;
+  }
+}
+/*
+ * With the tools in the top bar, the network's badge (Phones on) gives up its words for its icon and count where the
+ * bar measures no room for them beside the shortest live line, before any tool folds into More (top-bar-fold.ts sets
+ * data-header-network-icon; the lead's ruling of 16 Dec 2026, after operator-fit:276 found its words over the Audio
+ * chip at 1280 px). Its words stay its name for screen readers and its tooltip's, as below 1280 px (top-bar.ts
+ * WORDS_IF_NARROWER).
+ */
+[data-header-arranged][data-header-tools='topbar'][data-header-network-icon] [data-network-words] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+/*
+ * With the tools in the top bar, the sound's part beside the live line (♪ and the sound's name) gives way wholly where
+ * the bar measures no room for it beside the floor, before any tool folds into More (top-bar-fold.ts sets
+ * data-header-sound-hidden; the lead's ruling of 16 Dec 2026, after top-bar-still:60 found the audio going live folding
+ * two tools at 1024 px). Its name is then in the line's own tooltip, and still read with the line by screen readers.
+ */
+[data-header-arranged][data-header-tools='topbar'][data-header-sound-hidden] [data-top-sound] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+[data-header-arranged] [data-top-group] {
+  border: 0;
+  padding: 0;
+  gap: 2px;
+}
+
+.arrangement-header-status {
+  min-width: 0;
+}
+.arrangement-header-band {
+  position: relative;
+  height: 0;
+  min-height: 0;
+}
+.arrangement-header-band > * {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+}
+[data-arrangement-tools='rail'] {
+  height: 100%;
+  min-height: 0;
+}

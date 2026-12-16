@@ -13,8 +13,8 @@ import {
   operatorReady,
   relaunchApp,
 } from './helpers';
-import { CI_WINDOW, liveColumnToTop } from './window-size';
-import { EXPECTED_LIVE_TOOLS, expectProToolInventory, selectLiveTool } from './live-tools';
+import { CI_WINDOW, columnsLaidOutFor, liveColumnToTop } from './window-size';
+import { EXPECTED_LIVE_TOOLS, selectLiveTool } from './live-tools';
 
 /*
  * Help on demand (alpha.24, the owner's "we also want a really innovative and non-congusted UI"): the status bar's Help
@@ -115,9 +115,10 @@ const clearAllOff = (now: ClearAllFirst, rest: ClearAllFirst, shown: boolean): n
 };
 
 /**
- * The window laid out at `size` after a resize, then what keyedButtons reads, once every box has held still for half a
- * second (the columns take their widths from the window's after its resize event, a frame or more later: the Mac's
- * CI read them mid-way once). It waits for that, then measures; it changes nothing that is compared.
+ * The window laid out at `size` after a resize, then what keyedButtons reads, once the columns are laid out for it and
+ * every box has held still for half a second (the columns take their widths from the window's after its resize event,
+ * a frame or more later: the Mac's CI read them mid-way once). It waits for that, then measures; it changes nothing
+ * that is compared.
  */
 async function settledButtons(win: Page, size: { width: number; height: number }): Promise<string[]> {
   await expect
@@ -125,6 +126,11 @@ async function settledButtons(win: Page, size: { width: number; height: number }
       message: `the page at ${String(size.width)} × ${String(size.height)}`,
     })
     .toEqual([size.width, size.height]);
+  // The columns laid out for that width first, as :531 waits (window-size.ts, columnsLaidOutFor): they take it from the
+  // resize event, which a slow Mac can bring late, and until it comes every box holds still at the old width's layout,
+  // so stillness alone can read that. GitHub's Mac, job 153159333900: "Pro Mode at 1440 × 820: Alt held, every one
+  // where it was", the one step that crosses LIVE's 1400 px (380 to 420 px) and the grid's widths.
+  await columnsLaidOutFor(win, size.width);
   return stillFor(() => keyedButtons(win), `at ${String(size.width)} × ${String(size.height)}`);
 }
 
@@ -238,8 +244,10 @@ test('Pro Mode: Help off at a first start: no ?, the keys hidden but read out, A
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
   await operatorReady(win);
+  // In the show controls' strip since alpha.28.1 (the status bar's until then: the owner, "also remove this line from
+  // bottom").
   const help = win
-    .getByRole('contentinfo', { name: 'Status' })
+    .getByRole('region', { name: 'Show controls' })
     .getByRole('button', { name: 'Help', exact: true });
   await expect(help).toHaveAttribute('data-testid', 'help-toggle');
   await expect(help).toHaveAttribute('aria-pressed', 'false');
@@ -269,12 +277,12 @@ test('Pro Mode: Help off at a first start: no ?, the keys hidden but read out, A
   await help.click();
   await expect(help).toHaveAttribute('aria-pressed', 'true');
   await expect(win.getByTestId('what-is-this-live')).toBeVisible();
-  await expect(win.getByTestId('what-is-this-statusbar')).toBeVisible();
+  // No status bar, so no ? of its own (alpha.28.1); the strip's ?, just before Help there, as before.
+  await expect(win.getByTestId('what-is-this-statusbar')).toHaveCount(0);
   await expect(win.getByTestId('what-is-this-controls')).toBeVisible();
-  // In CI's 1024 × 645 the switch is its round ? alone, in the ?'s own 24 px, and the bar's own ? goes (as the
-  // header's did below 1280 px until alpha.27), so the bar holds no more than before: nothing runs past the window.
+  // In CI's 1024 × 645 the switch is its round ? alone, in the ?'s own 24 px, so the strip it is in holds no more than
+  // it can: nothing runs past the window, and the strip does not scroll sideways.
   await win.setViewportSize({ width: 1024, height: 645 });
-  await expect(win.getByTestId('what-is-this-statusbar')).toBeHidden();
   await expect.poll(async () => (await help.boundingBox())?.width).toBe(24);
   await expect(help).toHaveAccessibleName('Help');
   await expect
@@ -282,8 +290,17 @@ test('Pro Mode: Help off at a first start: no ?, the keys hidden but read out, A
       message: 'the page does not scroll sideways at 1024 × 645',
     })
     .toBe(true);
+  await expect
+    .poll(
+      () =>
+        win
+          .getByRole('region', { name: 'Show controls' })
+          .evaluate((strip) => strip.scrollWidth <= strip.clientWidth),
+      { message: 'the strip of show controls does not scroll sideways at 1024 × 645, Help on' },
+    )
+    .toBe(true);
   await win.setViewportSize({ width: 1280, height: 720 });
-  await expect(win.getByTestId('what-is-this-statusbar')).toBeVisible();
+  await expect(win.getByTestId('what-is-this-controls')).toBeVisible();
   await expect.poll(() => seen(nextKey)).toBe(true);
   await expect.poll(() => seen(clearAllKey)).toBe(true);
   await expect(next).toHaveAccessibleName(/^Next\s*Space$/u);
@@ -333,7 +350,7 @@ test('Simple Mode: the keys hidden at rest, Alt held shows them, Help on shows t
   await chooseMenuItem(app, 'switch-mode');
   await expect(win.getByTestId('simple-mode')).toBeVisible();
   const help = win
-    .getByRole('contentinfo', { name: 'Status' })
+    .getByRole('region', { name: 'Show controls' })
     .getByRole('button', { name: 'Help', exact: true });
   await expect(help).toHaveAttribute('aria-pressed', 'false');
   const blackout = win.getByTestId('simple-blackout');
@@ -469,14 +486,51 @@ test('in forced colours (a contrast theme), Help pressed and not pressed look di
   await help.dispatchEvent('click');
   await expect(help).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(ground, { message: 'Help on draws a ground of its own' }).not.toBe(off);
-  // And one that is not the status bar's own (the system paints both its Canvas without help.css's highlight: the
-  // release lead's re-review, SHOULD-R1, as a see-through Canvas and an opaque one already differ).
+  // And one that is not the bar's own it stands on (the system paints both its Canvas without help.css's highlight:
+  // the release lead's re-review, SHOULD-R1, as a see-through Canvas and an opaque one already differ): the show
+  // controls' strip since alpha.28.1, the status bar's until then.
   const bar = () =>
-    win.locator('footer[aria-label="Status"]').evaluate((f) => getComputedStyle(f).backgroundColor);
-  expect(await ground(), 'Help on, against the status bar’s ground').not.toBe(await bar());
+    win.getByRole('region', { name: 'Show controls' }).evaluate((f) => getComputedStyle(f).backgroundColor);
+  expect(await ground(), 'Help on, against the show controls’ ground').not.toBe(await bar());
   await win.emulateMedia({ forcedColors: 'none' });
   await app.close();
 });
+
+/*
+ * alpha.29, Pro Mode: Pro opens in the Console arrangement (68105b6ba), whose tools are chips in the top bar's one
+ * horizontal toolbar (ToolRail.tsx PlacedToolRail, placement 'topbar', `tool-rail-scroll`; 2d2aa5976, eb8aa9072,
+ * 4dd45994e; ui29 CHANGES-29.md Layout §4), and below 1280 px QR code, MIDI and OSC are folded into its More
+ * (`tool-more`, its menu `tool-more-menu`; ArrangementLiveTools.tsx useCompactTools, 0f80bde1a; BUILD-SPEC.md §2: "At
+ * 1024 px, QR, MIDI and OSC fold into More"). The open tool's panel lies in the grid's own `tool` slot under LIVE
+ * (`tool-drawer-scroll` in it; ArrangementLive.tsx: "the grid keeps the tool and fixed Sound desk in their own slots"),
+ * not in LIVE's complementary as in alpha.28's live column, which Simple Mode keeps (CHANGES-29.md Layout §9).
+ * live-tools.ts's expectProToolInventory reads the same toolbar where the arrangement places it (5b1240a0c4) and the top
+ * bar's measured fold (top-bar-fold.ts); these local equals read the top bar as well.
+ */
+
+/** The place a node lies in the arranged grid. */
+const placeOf = (node: Locator) =>
+  node.evaluate((el) => el.closest('[data-arrangement-slot]')?.getAttribute('data-arrangement-slot') ?? null);
+
+/**
+ * Pro Mode's tools: exactly the ten EXPECTED_LIVE_TOOLS names, in order, the top bar's chips and then More's items
+ * where it folds some (whether it does at the window's size is not read here), along one horizontal toolbar in the top
+ * slot, one Tab stop in it.
+ */
+async function expectTopBarTools(win: Page): Promise<void> {
+  const bar = win.getByRole('toolbar', { name: 'Tools', exact: true });
+  await expect(bar).toBeVisible();
+  await expect(bar).toHaveAttribute('aria-orientation', 'horizontal');
+  expect(await placeOf(bar), 'the tools in the top bar').toBe('top');
+  const ids = (scope: Locator) =>
+    scope
+      .locator('[data-testid^="tool-rail-"]')
+      .evaluateAll((all) => all.map((el) => el.getAttribute('data-testid')));
+  await expect
+    .poll(async () => [...(await ids(bar)), ...(await ids(win.getByTestId('tool-more-menu')))])
+    .toEqual(EXPECTED_LIVE_TOOLS.map((tool) => `tool-rail-${tool.id}`));
+  await expect(bar.locator('button[tabindex="0"]')).toHaveCount(1);
+}
 
 for (const mode of ['pro', 'simple'] as const)
   for (const tool of mode === 'pro' ? EXPECTED_LIVE_TOOLS : [EXPECTED_LIVE_TOOLS[0]])
@@ -499,23 +553,37 @@ for (const mode of ['pro', 'simple'] as const)
         await chooseMenuItem(app, 'switch-mode');
         await expect(win.getByTestId('simple-mode')).toBeVisible();
       }
-      // Pro Mode's rail holds exactly the tools EXPECTED_LIVE_TOOLS names, in order, so neither Show a Window nor Show a
-      // Stream Link, which went after alpha.25 (37eb236f7): s60-helpcount's sections by name, as the rail draws them.
-      if (mode === 'pro') await expectProToolInventory(win);
+      // Pro Mode's tools are exactly the ones EXPECTED_LIVE_TOOLS names, in order, so neither Show a Window nor Show a
+      // Stream Link, which went after alpha.25 (37eb236f7): s60-helpcount's sections by name, as the top bar draws them
+      // (alpha.29; alpha.28's rail beside LIVE until then).
+      if (mode === 'pro') await expectTopBarTools(win);
+      // A tool the top bar folds into More is chosen through More, as the operator does (live-tools.ts selectLiveTool).
       await selectLiveTool(win, tool.id);
       // Timers is on the side again (alpha.28 UI P11): its Show is under LIVE as before alpha.27, and holds still too.
       await expect(win.getByTestId('timers').getByTestId('timer-show')).toHaveCount(
         tool.id === 'timers' ? 1 : 0,
       );
       const help = win.getByTestId('help-toggle');
-      const live = win.getByRole('complementary', { name: 'Live' });
+      // Under LIVE, where each mode keeps the open tool: Pro Mode's grid `tool` slot (alpha.29), Simple Mode's live
+      // column, its complementary "Live" (alpha.28).
+      const live =
+        mode === 'pro'
+          ? win.getByTestId('arrangement-grid').locator('[data-arrangement-slot="tool"]')
+          : win.getByRole('complementary', { name: 'Live' });
       for (const size of [CI_WINDOW, { width: 1410, height: 900 }]) {
         const where = `${mode} Mode, ${tool.name}, at ${String(size.width)} × ${String(size.height)}`;
         await win.setViewportSize(size);
         await expect
           .poll(() => win.evaluate(() => [window.innerWidth, window.innerHeight]))
           .toEqual([size.width, size.height]);
-        // The open tool's reveals at this size done (drawn), then LIVE's column put back at its top, and that drawn.
+        if (mode === 'pro') {
+          // The arranged grid takes its columns from the window's resize event (a frame or more later), then the open
+          // tool's panel in the `tool` slot under LIVE.
+          await columnsLaidOutFor(win, size.width);
+          expect(await placeOf(win.getByTestId(`tool-slot-${tool.id}`)), `${where}: its panel`).toBe('tool');
+        }
+        // The open tool's reveals at this size done (drawn), then LIVE's column (Pro Mode: the open tool's place under
+        // LIVE) put back at its top, and that drawn.
         await drawn(win);
         await liveColumnToTop(live);
         await drawn(win);

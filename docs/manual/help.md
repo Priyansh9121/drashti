@@ -4,7 +4,7 @@
 
 ## The Help menu
 
-**What it is.** **Drashti Manual…** (this manual), **Guides…** (the operator's, the presenter's, the admin's and the setup day's guides), **Show Help** (the status bar's **Help**, below, ticked while it is on), **Keyboard Shortcuts…**, **Report a Problem…**, on the access-list owner's computer **Automatic Error Reports…** (the admin's guide, section 30), **Save Diagnostics** (the log of today, yesterday, the last 7 days or one day), **Caption and Translation Models…** (the admin's offline models for captions and translation, Pro Mode) and **Check for Updates…**
+**What it is.** **Drashti Manual…** (this manual), **Guides…** (the operator's, the presenter's, the admin's and the setup day's guides), **Show Help** (the **Help** switch at the end of the bar along the bottom, below, ticked while it is on), **Keyboard Shortcuts…**, **Report a Problem…**, on the access-list owner's computer **Automatic Error Reports…** (the admin's guide, section 30), **Save Diagnostics** (the log of today, yesterday, the last 7 days or one day), **Caption and Translation Models…** (the admin's offline models for captions and translation, Pro Mode) and **Check for Updates…**
 
 **When you would use it.** Whenever you need help, or after a problem.
 
@@ -18,7 +18,7 @@
 
 ## What is this?
 
-**What it is.** **Help**, in the status bar along the bottom, shows the small **?** on each panel's heading (the **Stream** and **Phones and tablets** panels' too, where one click opens this manual at their passage; and beside **Next** and **Back**, the show controls and the status bar) and the keys on the buttons. Drashti starts with it off, so the window is calm, and remembers it on this computer. A **?** says in two or three sentences what the panel is for, in a card over the window beside it (in the middle, so nothing moves and **LIVE** and the show controls stay in sight); **Open the manual** opens this manual at that panel's chapter. Without Help, hold **Alt** (**Option ⌥** on a Mac) to see the keys while you hold it; let go of it, then press the key (a key pressed with it still held does nothing).
+**What it is.** **Help**, at the end of the bar along the bottom (before **Black-out**), shows the small **?** on each panel's heading (the **Stream** and **Phones and tablets** panels' too, where one click opens this manual at their passage; and beside **Next** and **Back** and the show controls) and the keys on the buttons. Drashti starts with it off, so the window is calm, and remembers it on this computer. A **?** says in two or three sentences what the panel is for, in a card over the window beside it (in the middle, so nothing moves and **LIVE** and the show controls stay in sight); **Open the manual** opens this manual at that panel's chapter. Without Help, hold **Alt** (**Option ⌥** on a Mac) to see the keys while you hold it; let go of it, then press the key (a key pressed with it still held does nothing).
 
 Help and a look at the keys with Alt (Option on a Mac) keep each bottom show control in the same place; a clear’s tooltip and spoken shortcut remain available when its key is hidden.
 
@@ -26,7 +26,7 @@ Help and a look at the keys with Alt (Option on a Mac) keep each bottom show con
 
 **How:**
 
-1. Press **Help** in the status bar (in a narrow window, its round **?**), or choose **Help**, then **Show Help** in the menu bar. It stays pressed, and **Show Help** ticked, while it is on.
+1. Press **Help** at the end of the bar along the bottom (in a narrow window, its round **?** alone), or choose **Help**, then **Show Help** in the menu bar. It stays pressed, and **Show Help** ticked, while it is on.
 2. Press the **?** on the panel's heading and read its card. Opening another **?**, with the mouse or keyboard, closes the previous card. Its two buttons follow its **?** once in either Tab direction.
 3. Press **Open the manual** to read more, or **Got it** to close them (**Esc**, the **?** again or a click anywhere else in the window closes them too).
 4. Press **Help** again (or choose **Show Help** again) to put every **?** and key away.
@@ -132,10 +132,10 @@ On a Mac with one display, if a screen's picture covers the controls as Drashti 
 
 **How:**
 
-1. Open the screens dashboard (click the screens' line in the status bar).
+1. Open the screens dashboard: click the number of screens showing, before **Screens** in the top bar.
 2. Press **Reload** on that screen.
 3. Or press **Try again** on the red notice. Drashti also tries a stopped screen after 2 minutes, then every 10 minutes.
-4. If the status bar says **Audience off**, press **Turn on**.
+4. If a status card says **Audience off**, press **Turn on** on it.
 
 A picture that repeatedly fails to draw stops that screen the same way; it comes back as soon as it draws again. If a notice names a video taken off after repeated failures, see **LIVE, Back and Next › When a video cannot play**.
 
@@ -151,7 +151,7 @@ Two screens with one name (two TVs of one model take their display's name) are t
 
 **How:**
 
-1. Read the status bar: it says where the sound goes, and **Audio muted** or **Video muted** if one is.
+1. Rest the mouse on the **Sound** button beside the levels: it says where the sound goes. A status card says **Audio muted** or **Video muted** if one is.
 2. Press the red **Muted** switch above **Audio** to have the sound back.
 3. In **Screens**, check **Sound output** is the mixer's.
 4. Check the mixer's channel for this computer.

@@ -56,31 +56,43 @@ function presentationIn(dir: string, name: string, uuid: string, fonts: string[]
 }
 
 /**
- * The import notices in the window's bottom-right corner, just above the bars at its foot, as every notice is (the
- * owner, 11 Nov 2026), each line's words letting a click through to what is under them.
+ * What the notices stand just above: in Simple Mode the bars at the window's foot (alpha.28); in Pro Mode the Sound desk,
+ * fixed at the LIVE column's foot, 116 px tall (alpha.29: ui29 BUILD-SPEC.md §1 `desk`, §5; arrangement-grid.css), the
+ * notices' place just above it in the right column's tool slot (2d2aa5976, ArrangementNotices; eb8aa9072, the tool
+ * slot's `{body}{notices}`), the LIVE column's foot where the notice cards stay (ui29 design-zones/PARITY-PHOTOS.md).
  */
-async function expectInTheCorner(
-  win: Page,
-  bars: 'layer-bar' | 'simple-buttons',
-  lines: number,
-): Promise<void> {
+const FOOT = {
+  'sound-desk': '[data-arrangement-slot="desk"]',
+  'simple-buttons': '[data-testid="simple-buttons"]',
+} as const;
+
+/**
+ * The import notices in the window's bottom-right corner, just above the bars at its foot, as every notice is (the
+ * owner, 11 Nov 2026), each line's words letting a click through to what is under them. In Pro Mode (alpha.29) the
+ * corner is the right column's, just above its Sound desk, over none of the desk's controls.
+ */
+async function expectInTheCorner(win: Page, under: keyof typeof FOOT, lines: number): Promise<void> {
   const stack = win.getByTestId('import-notice-stack');
   await expect(stack.getByTestId('import-notice')).toHaveCount(lines);
-  // The corner the notices stand in (the stack, and under it any other notice) and the bars, read together.
+  if (under === 'sound-desk') {
+    const tool = win.locator('[data-arrangement-slot="tool"]');
+    await expect(tool.getByTestId('import-notice-stack')).toHaveCount(1);
+  }
+  // The corner the notices stand in (the stack, and under it any other notice) and its foot, read together.
   await expect
     .poll(() =>
-      win.evaluate((id) => {
+      win.evaluate((selector) => {
         const corner = document
           .querySelector('[data-testid="import-notice-stack"]')
           ?.parentElement?.getBoundingClientRect();
-        const foot = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
+        const foot = document.querySelector(selector)?.getBoundingClientRect();
         if (!corner || !foot) return 'not drawn';
         const right = document.documentElement.clientWidth - corner.right;
         const above = foot.top - corner.bottom;
         return right <= 24 && above >= 0 && above <= 16
           ? 'in the corner'
-          : `${String(right)} px from the right, ${String(above)} px above the bars`;
-      }, bars),
+          : `${String(right)} px from the right, ${String(above)} px above its foot`;
+      }, FOOT[under]),
     )
     .toBe('in the corner');
   const through = await stack.evaluate((element) =>
@@ -148,9 +160,9 @@ test('an import names its old fonts in one notice, drawn whole, bottom right in 
   await expect(fonts).toHaveCount(1);
   await expect(notices).toHaveCount(2);
 
-  // Pro Mode: bottom right, never in the way.
+  // Pro Mode: bottom right (the right column's, just above its Sound desk), never in the way.
   await closeLibrary(win);
-  await expectInTheCorner(win, 'layer-bar', 2);
+  await expectInTheCorner(win, 'sound-desk', 2);
   await expectNoSeriousA11yIssues(win, 'the old-font notice', '[data-testid="import-notice-stack"]');
 
   // Simple Mode: the same lines in its own bottom-right corner, the old fonts' still with nothing to try again.

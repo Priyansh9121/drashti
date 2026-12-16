@@ -190,38 +190,18 @@ test('the first wide and 4:3 native Covers make no new shaded GPU pipelines afte
     );
     if (process.platform === 'darwin')
       expect(madeAtStart.length, 'pipelines made at the start').toBeGreaterThan(0);
-    // Select the first live appearance after warm-up, rather than pre-creating its drawing in the start trace.
-    // The new surface light and the existing header touch must reuse pipelines already made at the start.
-    const lightTrace = join(test.info().outputDir, 'first-live-appearance-pipelines.json');
+    // alpha.28 chose its first live appearance (Dusk Slate) here, after warm-up, and required its surface light and
+    // header touch to make no GPU pipeline (ca14f3ec2, LiveAppearanceWarmUp). Retired, a lead-approved supersede
+    // (16 Dec): alpha.29 has no live appearance (CHANGES-29.md Colour §1, §4; cf6f14bd1 "Start Main with the twenty
+    // bundled colour catalogues", bc490edcf "Prepare strict catalogue service mount": combinationAppearance has no
+    // `moving`; 59c653fd4 "Persist arrangement choices": Dusk Slate is read as Follow the computer), so
+    // choose('dusk-slate') answers "That appearance is no longer here" and nothing live draws. The native appearance
+    // warm-up, still mounted (render/WarmUp.tsx), still retires before the Covers are traced.
     await expect(
       win.locator('[data-live-appearance-native-warm-up]'),
       'native appearance warm-up must retire before first use',
     ).toHaveCount(0);
-    await startTrace(app);
-    recording = true;
-    await win.evaluate(async () => {
-      const chosen = await (globalThis as PageGlobals).drashti.appearance.choose('dusk-slate');
-      if (!chosen.ok) throw new Error(chosen.message);
-    });
-    await expect(win.locator('html')).toHaveAttribute('data-appearance', 'dusk-slate');
     const chip = await win.locator('html').getAttribute('data-chip');
-    if (chip === 'yes') await expect(win.locator('html')).toHaveAttribute('data-live-surfaces', 'moving');
-    await letTimePass(win, 1500, 'the first live appearance and its moving surfaces draw in the trace');
-    await stopTrace(app, lightTrace);
-    recording = false;
-    const firstLivePipelines = pipelines(lightTrace);
-    console.log(
-      'DEPTH_PIPELINES',
-      JSON.stringify({
-        phase: 'first-live',
-        platform: process.platform,
-        chip,
-        repeat: test.info().repeatEachIndex,
-        retry: test.info().retry,
-        descriptors: firstLivePipelines,
-      }),
-    );
-    expect(firstLivePipelines, 'the first live appearance made a GPU pipeline after warm-up').toEqual([]);
     for (const { width, id } of decks) {
       await win.evaluate(
         (id) =>

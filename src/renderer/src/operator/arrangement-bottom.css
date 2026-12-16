@@ -1,0 +1,138 @@
+/* The grid owns column widths. Existing state rooms keep their boxes when a layer changes. */
+:root [data-testid='layer-bar'][data-zone='bar'][data-arrangement-bottom='true'] {
+  box-sizing: border-box;
+  width: 100%;
+  height: 42px;
+  min-height: 42px;
+  /* A focus ring's 4 px at the start, the normal 12 px at the end (alpha.28 P4h's Depth bar; the owner's "Yes, 12 px",
+     11 Dec 2026; the lead's ruling, 16 Dec, over 6d21cc92d's 6 px at both ends; a27-bar-centre.spec.ts). */
+  padding: 4px 12px 4px 4px;
+  gap: 4px;
+  border-top-width: 2px;
+}
+
+[data-arrangement-bottom='true'] > [data-bar-room='clear-all'] {
+  /* Under the first column, but it gives way before the bar would scroll sideways (BASICS point 4: J's 384 px first
+     column left the bar 1038 px of content in 1024 at 1024 × 645). */
+  /* The first column less the bar's two paddings (4 px + 12 px), so the room stands under the Wallpaper row by them
+     (ui29-bottom.ts). */
+  flex: 0 1 calc(var(--arrangement-first-column) - 16px);
+  min-width: 0;
+}
+
+[data-arrangement-bottom='true'] > [role='group'] {
+  flex: none;
+  gap: 4px;
+}
+
+[data-arrangement-bottom='true'] button,
+[data-arrangement-bottom='true'] [data-bar-room] > [aria-hidden='true'],
+[data-arrangement-bottom='true'] [data-clear-room] > [aria-hidden='true'] {
+  font-size: 12px;
+  line-height: 16px;
+  gap: 3px;
+}
+
+[data-arrangement-bottom='true'] [data-clear-room] > :is(button, span) {
+  padding-inline: 8px;
+}
+
+/* The inherited dot is the layer mark in the compact strip; its complete word stays visible. */
+[data-arrangement-bottom='true'] [data-clear-room] svg {
+  display: none;
+}
+
+[data-arrangement-bottom='true'] [data-clear-room] > button[data-lit] > span[aria-hidden='true']:last-child {
+  top: 2px;
+  right: 2px;
+  width: 4px;
+  height: 4px;
+}
+
+/* Help still reveals the real key in the same fixed room, and never changes the button's box. */
+:root[data-keys-hidden] [data-arrangement-bottom='true'] [data-clear-room] > button[data-lit] {
+  padding-inline: 8px;
+}
+
+[data-arrangement-bottom='true'] kbd {
+  min-width: 16px;
+  padding-inline: 1px;
+  font-size: 10px;
+  line-height: 14px;
+}
+
+[data-arrangement-bottom='true'] [data-bar-divider] {
+  margin-inline: 2px;
+}
+
+[data-arrangement-bottom='true'] [data-testid='bar-lower-thirds'] {
+  padding-inline: 8px;
+}
+
+[data-arrangement-bottom='true'] [data-bar-help] {
+  flex: none;
+}
+
+@media not (forced-colors: active) {
+  :root [data-testid='layer-bar'][data-zone='bar'][data-arrangement-bottom='true'] {
+    background: var(--zone-bar-surface);
+    color: var(--zone-bar-text);
+    border-color: var(--zone-bar-line);
+  }
+
+  [data-arrangement-bottom='true'] [data-clear-room] > button,
+  [data-arrangement-bottom='true'] [data-testid='bar-lower-thirds'] {
+    background: transparent;
+    color: var(--zone-bar-text);
+  }
+
+  [data-arrangement-bottom='true'] [data-clear-room] > button[data-dimmed] {
+    color: var(--zone-bar-muted);
+  }
+
+  [data-arrangement-bottom='true'] [data-bar-room='clear-all'] > button:not([data-variant='warning']) {
+    border: 2px solid var(--zone-bar-text);
+    background: transparent;
+    color: var(--zone-bar-text);
+    font-weight: 700;
+  }
+
+  [data-arrangement-bottom='true'] [data-bar-room='clear-all'] > button[data-dimmed] {
+    color: var(--zone-bar-muted);
+  }
+
+  [data-arrangement-bottom='true']
+    [data-clear-room]
+    > button[data-lit]
+    > span[aria-hidden='true']:last-child {
+    background: var(--zone-right-live-edge);
+  }
+
+  [data-arrangement-bottom='true'] [data-bar-divider] {
+    background: var(--zone-bar-edge);
+  }
+
+  [data-arrangement-bottom='true'] [data-testid='blackout-button'] {
+    border-color: var(--zone-bar-edge);
+    background: var(--zone-bar-blackout);
+    color: var(--zone-bar-on-blackout);
+  }
+
+  [data-arrangement-bottom='true'] [data-testid='blackout-button'][data-lit] {
+    /* LIVE's edge as a set gives it to the bar, at 3:1 on it (shared/appearance/set-words.ts: Cobalt Niche's own was
+       under 3:1 on the bar, as in 49 of the 2,000 sets); the set's own with none. */
+    border-color: var(--set-live-edge-bar, var(--zone-right-live-edge));
+    background: var(--zone-right-live-label);
+    color: var(--zone-right-on-live-label);
+  }
+
+  [data-arrangement-bottom='true'] [data-testid='help-toggle'] {
+    color: var(--zone-bar-text);
+  }
+
+  [data-arrangement-bottom='true'] [data-testid='help-toggle'][aria-pressed='true'] {
+    border-color: var(--zone-bar-edge);
+    background: var(--zone-bar-band);
+    color: var(--zone-bar-on-band);
+  }
+}

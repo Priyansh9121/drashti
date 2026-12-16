@@ -1,4 +1,4 @@
-import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { nativeDeckMotion } from '../../../shared/deck';
@@ -9,6 +9,8 @@ import { languageView } from '../../../shared/language-view';
 import type { Movement, SlideStyle } from '../../../shared/looks';
 import type { Lang, RenderSlide, SlideElement, TransitionKind } from '../../../shared/model';
 import { SLOW_ZOOM_SCALE } from '../../../shared/model';
+import { isAddedTransition } from '../../../shared/transition-registry';
+import { isPhase2Transition, type Phase2TransitionKind } from '../../../shared/phase2-transition-registry';
 import { hasPicture, lowerThird } from '../../../shared/program';
 import { placeContent, type Size } from '../../../shared/scaling';
 import type { ScalingMode } from '../../../shared/screens';
@@ -19,13 +21,25 @@ import { CanvasClip, OwnLayers } from './canvas-clip';
 import { type Reveal, type SlideText, SlideView } from './SlideView';
 import type { TimerState } from '../../../shared/timers';
 import { clockHeld, engineNow, onClockJump } from './clock';
+import { WarmDrawing } from './warm-drawing';
 import { SlideMovementContext, SlideTimersContext } from './slide-timers';
 import { linesReveal, type UnitFrame, wordsReveal } from './reveal';
 import { deckSlideAt, nativeStepTiming, stepTiming } from '../../../shared/deck-show';
 import { DECK_FIRST_FRAME } from './DeckStep';
 import { NativeDeckMotion } from './NativeDeckElement';
 import { drawsWithoutChip } from './chipless';
+import { useDrawsWithoutChip, useEffectsChip } from './capability';
 import { ScreenPictures } from './picture-looks';
+import { drawnSlideTransition } from './catalogue-motion';
+import { catalogueFrame, paintCatalogueLayers } from './catalogue-paint';
+import { sharedRefrainLines } from './slide-parts';
+import { TransitionSweep } from './transition-effects';
+import { TransitionReworkEffects } from './TransitionReworkEffects';
+import { TransitionShaderEffects } from './TransitionShaderEffects';
+import { reworkRevealMode } from './transition-rework-word-entry';
+import { transitionEffectPageScope } from './transition-rework-binding';
+import { TRANSITION_REWORKS, type TransitionReworkKind } from '../../../shared/transition-reworks-29';
+import { systemPrefersReducedMotion } from '../motion/policy';
 import { type SlideBacking, slideBacking } from './slide-backing';
 import {
   deckSlideClip,
@@ -208,6 +222,9 @@ export interface Layers {
   shadeOut?: HTMLDivElement | null;
   /** A deck's own Morph's paired shapes' copies, above both slides (alpha.28). */
   pairs?: HTMLDivElement | null;
+  ornamentsIn?: HTMLDivElement | null;
+  ornamentsOut?: HTMLDivElement | null;
+  effects?: HTMLDivElement | null;
 }
 
 /**
@@ -219,6 +236,8 @@ export interface Paint {
   native: DeckNativeTransition | undefined;
   movement: Movement;
   move: WordsMove | null;
+  catalogue?: TransitionKind;
+  catalogueDurationMs?: number;
   width: number;
   height: number;
   scaleIn: number;
@@ -238,6 +257,11 @@ export interface Paint {
    */
   backingIn?: string;
   backingOut?: string;
+  /**
+   * Whether the page draws without a graphics chip, as its layer has it (subscribed, B159), so a frame's paint agrees
+   * with the devicePerCanvas and backings its layer read with it. Left out: the page's word now (render/chipless.ts).
+   */
+  chipless?: boolean;
   /** A deck's own Morph's paired shapes, each as the going slide and the coming one draw it (alpha.28). */
   morphPairs?: readonly { from: SlideElement; to: SlideElement }[];
 }
@@ -250,9 +274,12 @@ function paintUnits(els: Layers, how: Paint, p: number): void {
           (line) => line.dataset['revealEmpty'] === undefined,
         )
       : [];
+  // Only what changed is written (sc-pout, E197): at any frame most lines and words are not yet moving, or are done.
   const place = (el: HTMLElement, f: UnitFrame, scale: number) => {
-    el.style.opacity = String(f.opacity);
-    el.style.top = f.rise === 0 ? '' : `${String(f.rise * scale)}px`;
+    const opacity = String(f.opacity);
+    const top = f.rise === 0 ? '' : `${String(f.rise * scale)}px`;
+    if (el.style.opacity !== opacity) el.style.opacity = opacity;
+    if (el.style.top !== top) el.style.top = top;
   };
   const fresh = lines(els.wordsIn);
   if (how.move === 'lines') {
@@ -278,7 +305,10 @@ function paintUnits(els: Layers, how: Paint, p: number): void {
       place(w, r.in(li, wi, t), how.scaleIn);
     });
   });
-  if (els.wordsOut) els.wordsOut.style.opacity = String(r.out(t));
+  if (els.wordsOut) {
+    const opacity = String(r.out(t));
+    if (els.wordsOut.style.opacity !== opacity) els.wordsOut.style.opacity = opacity;
+  }
 }
 
 /**
@@ -308,13 +338,14 @@ export function paintLayers(els: Layers, how: Paint, p: number): void {
     : kind === null
       ? null
       : transitionFrame(kind, p, movement);
+  // Only what changed is written (sc-pout, E197): across a dissolve, only the opacities change.
   const set = (el: HTMLDivElement | null, opacity: string, transform: string, clip = '') => {
     if (!el) return;
-    el.style.opacity = opacity;
-    el.style.transform = transform;
-    el.style.clipPath = clip;
+    if (el.style.opacity !== opacity) el.style.opacity = opacity;
+    if (el.style.transform !== transform) el.style.transform = transform;
+    if (el.style.clipPath !== clip) el.style.clipPath = clip;
   };
-  const chipless = drawsWithoutChip();
+  const chipless = how.chipless ?? drawsWithoutChip();
   // Without a graphics chip, a deck's own Push, Cover or Uncover alone (X11): each slide it moves is a layer of its own
   // while it moves, by a 3D translation in whole device pixels, so nothing is painted or rastered again as it crosses
   // (drawn again each frame, a moving slide cost the hall's screen, the stream's page and LIVE most of two cores while
@@ -388,8 +419,14 @@ export function paintLayers(els: Layers, how: Paint, p: number): void {
     out: new Set(pairs.map((pair) => pair.from.id)),
   });
   paintMorphPairs(els.pairs ?? null, pairs, morph ? morphMove(p) : null);
-  if (els.out) els.out.style.zIndex = native?.deckEffect === 'uncover' || morph?.above === 'out' ? '1' : '';
-  if (els.black) els.black.style.opacity = frame ? String(frame.black) : '0';
+  const outAbove = native?.deckEffect === 'uncover' || morph?.above === 'out' ? '1' : '';
+  if (els.out && els.out.style.zIndex !== outAbove) els.out.style.zIndex = outAbove;
+  const blackOpacity = frame ? String(frame.black) : '0';
+  if (els.black && els.black.style.opacity !== blackOpacity) els.black.style.opacity = blackOpacity;
+  if (kind !== null && how.catalogue && !native) {
+    paintCatalogueLayers(els, how.catalogue, p, how, how.catalogueDurationMs);
+    return;
+  }
   const move = kind === null ? null : how.move;
   if (move && (els.wordsIn || els.wordsOut)) {
     const words = wordsFrame(move, p, how);
@@ -624,14 +661,45 @@ export function slideMediaReady(
  * by the engine's clock (Session 26d). The browser runs it (a transform, off the page's own work), kept at
  * the engine's time; anything else is drawn as it is.
  */
-function Zoomed({ layer, children }: { layer: SlideLayer; children: ReactNode }) {
+function Zoomed({
+  layer,
+  children,
+  still = false,
+}: {
+  layer: SlideLayer;
+  children: ReactNode;
+  still?: boolean;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const t = layer.transition;
-  const span = t?.kind === 'zoom' ? zoomSpan(t) : 0;
+  const span = !still && t?.kind === 'zoom' ? zoomSpan(t) : 0;
   const shownAt = layer.shownAt;
+  const warm = useContext(WarmDrawing);
   useLayoutEffect(() => {
     const el = ref.current;
-    if (span <= 0 || !el || typeof el.animate !== 'function') return;
+    if (span <= 0 || !el) return;
+    if (warm) {
+      // A warm-up's drawing (render/warm-drawing.ts): the zoom where it is at the clock's moment, as the animation below
+      // draws it there (linear), and again at every moment the clock is paused at; no animation, for no slide was shown.
+      // A layer of its own, as a screen's running zoom is, so the GPU makes what a zoom's frames ask for (sc-run1's
+      // review of 3d340dbcfb: painted, it warmed the slide's raster at a scale instead). Let go, the clock moves nothing:
+      // the warm-up's last frames are what it drew (no repaint as it ends).
+      el.style.willChange = 'transform';
+      const draw = () => {
+        const at = Math.min(span, Math.max(0, engineNow() - shownAt));
+        el.style.transform = `scale(${String(1 + ((SLOW_ZOOM_SCALE - 1) * at) / span)})`;
+      };
+      draw();
+      const off = onClockJump(() => {
+        if (clockHeld()) draw();
+      });
+      return () => {
+        off();
+        el.style.transform = '';
+        el.style.willChange = '';
+      };
+    }
+    if (typeof el.animate !== 'function') return;
     // eslint-disable-next-line no-restricted-syntax -- seeked to the engine's time below and at every clock jump (keep), paused when held
     const zoom = el.animate([{ transform: 'scale(1)' }, { transform: `scale(${String(SLOW_ZOOM_SCALE)})` }], {
       duration: span,
@@ -653,7 +721,7 @@ function Zoomed({ layer, children }: { layer: SlideLayer; children: ReactNode })
       off();
       zoom.cancel();
     };
-  }, [span, shownAt]);
+  }, [span, shownAt, warm]);
   if (span <= 0) return <>{children}</>;
   return (
     <div ref={ref} data-zoom="" style={{ position: 'absolute', inset: 0, transformOrigin: '50% 50%' }}>
@@ -758,6 +826,7 @@ export function SlideLayerView({
   leaving = null,
   timers,
   picturesFirst = false,
+  effectScope,
 }: {
   layer: SlideLayer | null;
   canvas: Size;
@@ -777,10 +846,53 @@ export function SlideLayerView({
    * draws too; a slide cut in waits for them, keeping what is on screen.
    */
   picturesFirst?: boolean;
+  /** Explicit active preview opt-in. Ordinary operator scenes never construct an effect surface or GPU context. */
+  effectScope?: 'output' | 'preview' | 'operator';
 }) {
   // A screen that comes along later shows the slide as it is (no fade): the stream's page once its pictures can be drawn.
   const [showing, setShowing] = useState<Showing>(() => firstShowing(layer, engineNow(), picturesFirst));
   const [seen, setSeen] = useState(layer);
+  const [effectFailures, setEffectFailures] = useState<{
+    gpu: boolean;
+    kinds: readonly Phase2TransitionKind[];
+  }>({ gpu: false, kinds: [] });
+  const effectFailure = useCallback(
+    (kind: TransitionReworkKind) =>
+      setEffectFailures((old) => {
+        if (old.kinds.includes(kind)) return old;
+        const metadata = TRANSITION_REWORKS.find((item) => item.kind === kind);
+        return {
+          gpu: old.gpu || (metadata !== undefined && 'scene' in metadata),
+          kinds: [...old.kinds, kind],
+        };
+      }),
+    [],
+  );
+  const shaderFailure = useCallback(
+    (kind: Phase2TransitionKind, gpu: boolean) =>
+      setEffectFailures((old) => ({
+        gpu: old.gpu || gpu,
+        kinds: old.kinds.includes(kind) ? old.kinds : [...old.kinds, kind],
+      })),
+    [],
+  );
+  // A static render (renderToStaticMarkup: the Scene's unit tests) has no document: the operator's scope, which draws
+  // no GPU effect. Every window of the app has its document, so this is its page's scope there, as before.
+  const surfaceScope =
+    effectScope ?? (typeof document === 'undefined' ? 'operator' : transitionEffectPageScope(document));
+  // Each output reads its own comfort preference; the operator's InterfaceMotion is never consulted here.
+  const [reduced, setReduced] = useState(systemPrefersReducedMotion);
+  useEffect(() => {
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const changed = () => setReduced(query.matches);
+    changed();
+    query.addEventListener('change', changed);
+    return () => query.removeEventListener('change', changed);
+  }, []);
+  // The page's word on a graphics chip, subscribed (B159): told otherwise while this layer is up, it renders again at
+  // once, its transitions' GPU effects and its moves without a chip (X11) following, not only at its next render.
+  const chipless = useDrawsWithoutChip();
+  const chip = useEffectsChip();
   if (seen !== layer) {
     setSeen(layer);
     setShowing((prev) => nextShowing(prev, layer, engineNow(), leaving, picturesFirst));
@@ -800,12 +912,12 @@ export function SlideLayerView({
   // Its slides as layers of their own, rastered once (x27): a screen warped out of square with a graphics chip.
   const ownLayers = useContext(OwnLayers);
   const backings = useMemo(() => {
-    const backed = drawsWithoutChip() && slides === 'designed';
+    const backed = chipless && slides === 'designed';
     return {
       in: on && backed ? slideBacking(on.slide, screen) : null,
       out: off && backed ? slideBacking(off.slide, screen) : null,
     };
-  }, [on, off, slides, screen]);
+  }, [on, off, slides, screen, chipless]);
 
   // Start the fade once the new slide's pictures and videos can be drawn: at shownAt if they
   // already could (every screen at the same point), else when they can.
@@ -854,12 +966,37 @@ export function SlideLayerView({
 
   // Run the transition, frame by frame, from the clock every screen shares.
   const start = fade?.start ?? null;
-  const ms = fade?.ms ?? 0;
-  const kind = fade?.kind ?? 'cut';
+  const requestedMs = fade?.ms ?? 0;
+  const requestedKind = fade?.kind ?? 'cut';
+  const commonRefrain = useMemo(
+    () =>
+      sharedRefrainLines(
+        off ? languageView(off.slide, languages) : null,
+        on ? languageView(on.slide, languages) : null,
+      ),
+    [on, off, languages],
+  );
+  // What it draws, and for how long: the fade below runs for `ms`, and the layer shows it (data-transition-ms).
+  const { kind, ms } = drawnSlideTransition({
+    fading: fade !== null,
+    requested: requestedKind,
+    requestedMs,
+    native: native !== undefined,
+    kirtan: on?.slide.kirtan,
+    policy: {
+      movement,
+      prefersReducedMotion: reduced,
+      sharedRefrain: commonRefrain.length > 0,
+      gpuAvailable: surfaceScope !== 'operator' && chip && !effectFailures.gpu,
+      failedKinds: effectFailures.kinds,
+    },
+  });
+  const catalogueKind =
+    fade !== null && !native && slides === 'designed' && isAddedTransition(kind) ? kind : undefined;
   // How its words move while it runs (Session 27): never word by word on a kirtan's slide; slides as designed
   // only (a lower third has its own way).
   const moveNow =
-    fade !== null && !native && on !== null && slides === 'designed'
+    fade !== null && !native && on !== null && slides === 'designed' && !reduced
       ? wordsMove(kind, movement, on.slide.kirtan === true)
       : null;
   const { width, height } = canvas;
@@ -881,6 +1018,9 @@ export function SlideLayerView({
   // The two slides' words, while a Bold move draws them apart (Session 27).
   const wordsInRef = useRef<HTMLDivElement>(null);
   const wordsOutRef = useRef<HTMLDivElement>(null);
+  const ornamentsInRef = useRef<HTMLDivElement>(null);
+  const ornamentsOutRef = useRef<HTMLDivElement>(null);
+  const effectsRef = useRef<HTMLDivElement>(null);
   // A deck's own Morph's paired shapes (alpha.28): each pair's two shapes, as the going slide (at its step) and the
   // coming one draw them, and their copies, drawn on a layer above both slides while it runs.
   const pairsRef = useRef<HTMLDivElement>(null);
@@ -905,12 +1045,14 @@ export function SlideLayerView({
     // Without a graphics chip, where a deck's own move lands on whole device pixels (X11), and each slide's backing (a
     // picture's once it is drawn): read once as it starts.
     const k =
-      drawsWithoutChip() && native !== undefined && !native.over
-        ? devicePerCanvas(rootRef.current, width)
-        : undefined;
+      chipless && native !== undefined && !native.over ? devicePerCanvas(rootRef.current, width) : undefined;
     const backingIn = k === undefined ? undefined : drawnBacking(backings.in, inRef.current);
     const backingOut = k === undefined ? undefined : drawnBacking(backings.out, outRef.current);
+    // Its last frame drawn: nothing more to draw, whatever the clock does after.
+    let over = false;
     const tick = () => {
+      cancelAnimationFrame(frame);
+      if (over) return;
       const now = engineNow();
       const p = fadeAt({ ms, start }, now);
       paintLayers(
@@ -920,6 +1062,9 @@ export function SlideLayerView({
           black: blackRef.current,
           wordsIn: wordsInRef.current,
           wordsOut: wordsOutRef.current,
+          ornamentsIn: ornamentsInRef.current,
+          ornamentsOut: ornamentsOutRef.current,
+          effects: effectsRef.current,
           shadeIn: inShadeRef.current,
           shadeOut: outShadeRef.current,
           pairs: pairsRef.current,
@@ -929,6 +1074,8 @@ export function SlideLayerView({
           native,
           movement,
           move: moveNow,
+          catalogue: catalogueKind,
+          catalogueDurationMs: ms,
           width,
           height,
           scaleIn,
@@ -939,11 +1086,13 @@ export function SlideLayerView({
           ...(backingIn === undefined ? {} : { backingIn }),
           ...(backingOut === undefined ? {} : { backingOut }),
           ...(morphing ? { morphPairs: morphing.shapes } : {}),
+          chipless,
         },
         p,
       );
       rootRef.current?.setAttribute('data-fade', p.toFixed(3));
       if (p >= 1) {
+        over = true;
         setShowing((s) => {
           if (s.fade?.start !== start) return s;
           const done = { on: s.on, off: null, fade: null };
@@ -951,10 +1100,15 @@ export function SlideLayerView({
         });
         return;
       }
+      // The clock held or paused (a test; the GPU's warm-up, which draws every transition part-way at once: sc-warm
+      // E188): every frame would draw this one again, so none is asked for until the clock moves.
+      if (clockHeld()) return;
       frame = requestAnimationFrame(tick);
     };
     tick();
+    const off = onClockJump(tick);
     return () => {
+      off();
       cancelAnimationFrame(frame);
     };
   }, [
@@ -966,6 +1120,7 @@ export function SlideLayerView({
     backings,
     movement,
     moveNow,
+    catalogueKind,
     width,
     height,
     scaleIn,
@@ -978,6 +1133,7 @@ export function SlideLayerView({
     outY,
     outWidth,
     outHeight,
+    chipless,
   ]);
 
   // After every render, before it is painted: where the transition is now (the frames between renders set
@@ -993,7 +1149,7 @@ export function SlideLayerView({
       return;
     }
     const k =
-      fading && drawsWithoutChip() && native !== undefined && !native.over
+      fading && chipless && native !== undefined && !native.over
         ? devicePerCanvas(rootRef.current, width)
         : undefined;
     const backingIn = k === undefined ? undefined : drawnBacking(backings.in, inRef.current);
@@ -1005,6 +1161,9 @@ export function SlideLayerView({
         black: blackRef.current,
         wordsIn: wordsInRef.current,
         wordsOut: wordsOutRef.current,
+        ornamentsIn: ornamentsInRef.current,
+        ornamentsOut: ornamentsOutRef.current,
+        effects: effectsRef.current,
         shadeIn: inShadeRef.current,
         shadeOut: outShadeRef.current,
         pairs: pairsRef.current,
@@ -1014,6 +1173,8 @@ export function SlideLayerView({
         native,
         movement,
         move: moveNow,
+        catalogue: catalogueKind,
+        catalogueDurationMs: ms,
         width,
         height,
         scaleIn,
@@ -1024,6 +1185,7 @@ export function SlideLayerView({
         ...(backingIn === undefined ? {} : { backingIn }),
         ...(backingOut === undefined ? {} : { backingOut }),
         ...(morphing ? { morphPairs: morphing.shapes } : {}),
+        chipless,
       },
       start !== null ? fadeAt({ ms, start }, engineNow()) : 0,
     );
@@ -1056,6 +1218,37 @@ export function SlideLayerView({
   // A Bold move (Session 27): the words drawn apart, above both slides' pictures, shapes and colour, which
   // only dissolve. Slides as designed only (a lower third has its own); none for a cut or a Calm dissolve.
   const move = fading ? moveNow : null;
+  const partsAtMiddle = catalogueKind ? catalogueFrame(catalogueKind, 0.5, canvas) : null;
+  const reveal: Reveal | undefined = partsAtMiddle?.rework
+    ? reworkRevealMode(on?.slide.kirtan ?? off?.slide.kirtan ?? false)
+    : partsAtMiddle?.unit === 'grapheme'
+      ? 'phase2-graphemes'
+      : partsAtMiddle?.unit === 'word'
+        ? 'phase2-words'
+        : partsAtMiddle?.unit === 'line'
+          ? 'phase2-lines'
+          : kind === 'line-cascade'
+            ? 'lines'
+            : kind === 'word-rise' || kind === 'refrain-hold'
+              ? 'words'
+              : move === 'lines' || move === 'words'
+                ? move
+                : undefined;
+  const drawPart = (drawn: SlideLayer, text: SlideText, units?: Reveal) => (
+    <DrawnSlide
+      picturesFirst={picturesFirst}
+      layer={drawn}
+      canvas={canvas}
+      scaling={scaling}
+      languages={languages}
+      slides={slides}
+      text={text}
+      reveal={units}
+      settled={drawn !== on && on !== null && (catalogueKind !== undefined || keyOf(drawn) === keyOf(on))}
+      movement={movement}
+      timers={timers}
+    />
+  );
   // Two independently moving edges can expose a corner of the canvas. Keep the outgoing still under both.
   const underlay =
     fading &&
@@ -1072,6 +1265,9 @@ export function SlideLayerView({
       data-fading={fading ? 'true' : undefined}
       data-fade-start={fade?.start ?? undefined}
       data-transition={fading ? kind : undefined}
+      data-transition-requested={fading ? requestedKind : undefined}
+      // How long it runs as drawn (alpha.29's policy may lengthen or clamp what was asked): flash-pixels times by it.
+      data-transition-ms={fading ? ms : undefined}
       // A deck's own transition (Session 57): which of PowerPoint's it draws (X15's EF-5: the warm-up's tests name it).
       data-deck-effect={fading && native ? native.deckEffect : undefined}
       // The two slides blend with each other only, then go over the background as one; a slide coming
@@ -1082,7 +1278,11 @@ export function SlideLayerView({
         isolation: fading ? 'isolate' : undefined,
         // A screen warped out of square has none (x27: render/canvas-clip.ts); its page's black frame covers instead.
         overflow:
-          canvasClip && fading && (kind === 'slide' || native?.over?.kind === 'slide') ? 'hidden' : undefined,
+          canvasClip &&
+          fading &&
+          (kind === 'slide' || catalogueKind !== undefined || native?.over?.kind === 'slide')
+            ? 'hidden'
+            : undefined,
         // A deck's own Push, Cover or Uncover moves its slides inside the slide, as PowerPoint does: the screen past it
         // (a 4:3 deck's bars) stays as it is (Session 58, Q58-16).
         clipPath:
@@ -1136,7 +1336,7 @@ export function SlideLayerView({
                 draws the slide anew. */}
             <div ref={incoming ? inShadeRef : outShadeRef} data-wipe-band="" style={SLIDE_BOX}>
               <div data-wipe-band-slide="" style={SLIDE_BOX}>
-                <Zoomed layer={l}>
+                <Zoomed layer={l} still={reduced}>
                   <DrawnSlide
                     picturesFirst={picturesFirst}
                     layer={l}
@@ -1144,7 +1344,7 @@ export function SlideLayerView({
                     scaling={scaling}
                     languages={languages}
                     slides={slides}
-                    text={move ? 'hidden' : 'shown'}
+                    text={catalogueKind ? 'pictures' : move ? 'hidden' : 'shown'}
                     settled={settled}
                     movement={movement}
                     timers={timers}
@@ -1181,14 +1381,56 @@ export function SlideLayerView({
       {/* The words, while a Bold move runs: one layer above both slides' pictures, the new words added
           light for light over the old (an unchanged word never dips). Gone when the move is over, and the
           slide is drawn as designed again. */}
-      {move && (
-        <div data-words-apart={move} style={{ position: 'absolute', inset: 0, isolation: 'isolate' }}>
-          {shown.map((l) => {
-            const incoming = l === on;
-            const settled = !incoming && on !== null && keyOf(l) === keyOf(on);
+      {(move ?? catalogueKind) && (
+        <div
+          ref={catalogueKind ? effectsRef : undefined}
+          data-words-apart={catalogueKind ?? move}
+          data-transition-parts={catalogueKind}
+          style={{ position: 'absolute', inset: 0, isolation: 'isolate' }}
+        >
+          {catalogueKind &&
+            off &&
+            partsAtMiddle?.outgoingCopies?.map((_copy, index) => (
+              <div
+                key={index}
+                data-transition-door={index}
+                aria-hidden="true"
+                style={{ position: 'absolute', inset: 0 }}
+              >
+                {drawPart(off, 'only')}
+                {drawPart(off, 'ornaments')}
+              </div>
+            ))}
+          {catalogueKind &&
+            shown.map((drawn) => {
+              const incoming = drawn === on;
+              return (
+                <div
+                  key={`ornament:${keyOf(drawn)}`}
+                  ref={incoming ? ornamentsInRef : ornamentsOutRef}
+                  data-ornaments-in={incoming ? '' : undefined}
+                  data-ornaments-out={incoming ? undefined : ''}
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    transformOrigin: '50% 50%',
+                    mixBlendMode:
+                      incoming && off !== null && kind !== 'speed-line-wipe' && !isPhase2Transition(kind)
+                        ? 'plus-lighter'
+                        : undefined,
+                  }}
+                >
+                  {drawPart(drawn, 'ornaments')}
+                </div>
+              );
+            })}
+          {shown.map((drawn) => {
+            const incoming = drawn === on;
+            const settled = !incoming && on !== null && keyOf(drawn) === keyOf(on);
+            const wordsKey = catalogueKind ? `${keyOf(drawn)}:${catalogueKind}` : keyOf(drawn);
             return (
               <div
-                key={settled ? `${keyOf(l)}:settled` : keyOf(l)}
+                key={settled ? `${wordsKey}:settled` : wordsKey}
                 ref={incoming ? wordsInRef : wordsOutRef}
                 data-words-in={incoming ? '' : undefined}
                 data-words-out={incoming ? undefined : ''}
@@ -1196,25 +1438,87 @@ export function SlideLayerView({
                   position: 'absolute',
                   inset: 0,
                   transformOrigin: '50% 50%',
-                  mixBlendMode: incoming && off !== null ? 'plus-lighter' : undefined,
+                  mixBlendMode:
+                    incoming && off !== null && kind !== 'speed-line-wipe' && !isPhase2Transition(kind)
+                      ? 'plus-lighter'
+                      : undefined,
                 }}
               >
-                <DrawnSlide
-                  picturesFirst={picturesFirst}
-                  layer={l}
-                  canvas={canvas}
-                  scaling={scaling}
-                  languages={languages}
-                  slides={slides}
-                  text="only"
-                  settled={settled}
-                  reveal={move === 'lines' || move === 'words' ? move : undefined}
-                  movement={movement}
-                  timers={timers}
-                />
+                {drawPart(drawn, 'only', reveal)}
               </div>
             );
           })}
+          {partsAtMiddle?.lines.map((line) => (
+            <i
+              key={line.id}
+              data-transition-line={line.id}
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                left: 0,
+                top: line.y,
+                width: line.width,
+                height: line.height,
+                background: 'var(--color-fg, white)',
+                opacity: 0,
+                zIndex: 3,
+                pointerEvents: 'none',
+              }}
+            />
+          ))}
+          {partsAtMiddle?.sweep && <TransitionSweep width={canvas.width} />}
+          {partsAtMiddle?.rework && (
+            <TransitionReworkEffects
+              key={`${onKey ?? ''}:${off ? keyOf(off) : ''}:${partsAtMiddle.rework.kind}`}
+              kind={partsAtMiddle.rework.kind}
+              host={effectsRef}
+              incoming={wordsInRef}
+              outgoing={wordsOutRef}
+              size={canvas}
+              scope={surfaceScope}
+              gpu={chip && !effectFailures.gpu}
+              reducedPreview={reduced}
+              onFailure={effectFailure}
+            />
+          )}
+          {partsAtMiddle?.gpu && catalogueKind && isPhase2Transition(catalogueKind) && (
+            <TransitionShaderEffects
+              key={`${onKey ?? ''}:${off ? keyOf(off) : ''}:${catalogueKind}`}
+              kind={catalogueKind}
+              shader={partsAtMiddle.gpu}
+              host={effectsRef}
+              incoming={wordsInRef}
+              outgoing={wordsOutRef}
+              incomingOrnaments={ornamentsInRef}
+              outgoingOrnaments={ornamentsOutRef}
+              size={canvas}
+              scope={surfaceScope}
+              gpu={chip && !effectFailures.gpu}
+              reducedPreview={reduced}
+              onFailure={shaderFailure}
+            />
+          )}
+          {partsAtMiddle?.light && (
+            <div
+              data-transition-light=""
+              aria-hidden="true"
+              style={{ position: 'absolute', inset: 0, opacity: 0, zIndex: 0, pointerEvents: 'none' }}
+            />
+          )}
+          {catalogueKind && (
+            <div
+              data-transition-flash=""
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                inset: 0,
+                background: 'var(--slide-transition-light, white)',
+                opacity: 0,
+                zIndex: 4,
+                pointerEvents: 'none',
+              }}
+            />
+          )}
         </div>
       )}
       {/* A fade through black: black over both, whole half-way. */}

@@ -226,12 +226,15 @@ describe('AppearanceService', () => {
     expect(kept(dir)).toMatchObject({ own: [], seconds: {} });
   });
 
-  it('reads a file an earlier Drashti wrote (alpha.7: no second colours), so an updated computer keeps what it showed', () => {
+  it('reads the independent alpha.7 fixture, migrates retired colour choices and retains custom recipes and motion', () => {
     for (const [choice, shown] of [
       ['follow', 'black'],
       ['white', 'white'],
-      ['saffron', 'saffron'],
+      ['saffron', 'black'],
+      // One's own, still in the file's own list, stays chosen; an own id no longer there follows the computer (lead
+      // ruling 22:04, bh-upgrade BH-UP-1).
       ['own-a1b2c3d4e5f6', 'own-a1b2c3d4e5f6'],
+      ['own-gone999', 'black'],
     ] as const) {
       const dir = fresh();
       writeFileSync(
@@ -247,8 +250,9 @@ describe('AppearanceService', () => {
       const service = new AppearanceService({ userData: dir, say: (l) => said.push(l) });
       service.start(new Computer(true));
       expect(said, choice).toEqual([]);
-      expect(service.choice).toBe(choice);
+      expect(service.choice).toBe(choice === 'white' || choice === 'own-a1b2c3d4e5f6' ? choice : 'follow');
       expect(service.shown().id).toBe(shown);
+      expect(service.view().arrangement).toBe('console');
       expect(service.now().motion).toBe('lively');
       expect(service.own()).toEqual([
         { id: 'own-a1b2c3d4e5f6', name: 'Placeholder kept', base: 'light', accent: '#0b5c7a' },
@@ -393,7 +397,7 @@ describe('AppearanceService', () => {
     expect(new AppearanceService({ userData: dir, say: () => undefined }).now().moving).toBe(false);
   });
 
-  it('a file from before Session 60 reads as Moving On with no favourites, keeping what it chose', () => {
+  it('a pre-Session60 file retains Moving On and no favourites while its retired colour follows the system', () => {
     const dir = fresh();
     writeFileSync(
       join(dir, APPEARANCE_FILE),
@@ -401,7 +405,8 @@ describe('AppearanceService', () => {
     );
     const service = new AppearanceService({ userData: dir, say: () => undefined });
     service.start(new Computer(true));
-    expect(service.choice).toBe('diwali');
+    expect(service.choice).toBe('follow');
+    expect(service.shown().id).toBe('black');
     expect(service.now().moving).toBe(true);
     expect(service.view().favourites).toEqual([]);
   });

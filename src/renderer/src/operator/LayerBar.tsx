@@ -26,8 +26,18 @@ import {
   Type,
   Wallpaper,
 } from '../ui/icons';
+import { HelpSwitch } from '../help/HelpSwitch';
 import { Kbd } from '../ui/Kbd';
 import { Tooltip } from '../ui/Tooltip';
+import { clearIdentityProps } from '../ui/identity-colours';
+import '../ui/identity-colours.css';
+import './arrangement-bottom.css';
+
+/*
+ * UI29's arranged Pro bar uses the same actions and state rooms. Its host supplies
+ * --arrangement-first-column and the separate 36 px Wallpaper row before opting in.
+ * Legacy and Simple Mode retain their existing bar, including the in-strip Wallpaper.
+ */
 
 /*
  * Along the bottom (Session 55, Part 13: smaller, one row): Clear all F1, a clear for each layer in the order of
@@ -126,15 +136,25 @@ const BAR_BUTTON =
  * says what is up, so it answers the pointer with nothing (a lit Black-out or Wallpaper had brightened, a lit clear,
  * Clear all and Put it back had taken another fill or edge). The clears' tooltips still answer it.
  */
+/**
+ * A dimmed button's words: the bar's own faint words, taken where the bar says them (BAR_FAINT, on its section), never
+ * the button's own --color-faint, which a control pointed at, pressed or focused takes up to its zone's words
+ * (styles/app.css, "A control or row in a state"). So the Wallpaper and Black-out off, and a clear or Clear all with
+ * nothing up, keep their words pointed at (bar-looks.spec.ts, a25 item 28: Simple Mode's went from the faint words to
+ * the zone's). Pro Mode's arranged bar says its dimmed words itself (arrangement-bottom.css).
+ */
+const DIMMED_WORDS = 'text-(--bar-faint)';
+/** The bar's faint words, said once on its section for its dimmed buttons (DIMMED_WORDS). */
+const BAR_FAINT = '[--bar-faint:var(--color-faint)]';
 /** Nothing of it up: dimmed (Session 55), its edge the appearance's own (Session 44: Black and White's divider). */
-const DIMMED = 'border-layer-edge bg-transparent text-faint';
+const DIMMED = `border-layer-edge bg-transparent ${DIMMED_WORDS}`;
 /**
  * The Wallpaper or Black-out off (alpha.24, the a25 list's item 33): dimmed too, but pressable, with no fill, so its
  * edge is all that marks it out from the bar: the controls' edge (field: 3:1 against every surface rules.ts measures;
  * in Depth 5.4:1 dark, 3.1:1 light on the ground), not the divider (1.17-1.49:1). A dimmed clear or Clear all, which
  * cannot be pressed, keeps the divider's.
  */
-const COVER_OFF = 'border-field bg-transparent text-faint';
+const COVER_OFF = `border-field bg-transparent ${DIMMED_WORDS}`;
 /** Its layer up: lit, as LIVE's edge. */
 const LIT = 'border-live-edge bg-layer text-fg';
 /** A cover on (the Wallpaper, Black-out): LIVE's red fill and its contrasting edge against the bar. */
@@ -216,6 +236,7 @@ function LayerClear({
           disabled={!simple && !on}
           aria-disabled={simple && !on ? true : undefined}
           data-testid={simple ? `simple-clear-${layer}` : undefined}
+          {...clearIdentityProps(layer)}
           data-lit={on ? 'true' : undefined}
           data-dimmed={on ? undefined : 'true'}
           data-show-control
@@ -228,6 +249,7 @@ function LayerClear({
           // the whole room's (forced colours draw it there too).
           className={cx(BAR_BUTTON, ROOM_FILL, on ? cx('pr-3.5', LIT) : cx(DIMMED, 'cursor-not-allowed'))}
         >
+          <span aria-hidden="true" data-clear-identity-dot="" />
           {on ? (
             <>
               <WordsAndKey words={label} keyText={keyText} />
@@ -391,18 +413,26 @@ const OPENER_PLAIN = 'border-transparent bg-transparent text-muted';
  * Lower Thirds (alpha.27, item 12): their studio, the one window they are made, shown and hidden in. Marked as an
  * opener (alpha.28 P7): plain, with ↗ after its words at every width (the top bar's mark for a window of its own).
  */
-function LowerThirdsOpener() {
+function LowerThirdsOpener({ arranged = false }: { arranged?: boolean }) {
   return (
     <Tooltip content="Lower Thirds: make, show and hide them in their studio" describes={false}>
       <button
         type="button"
         data-testid="bar-lower-thirds"
         data-opener=""
+        {...(arranged ? clearIdentityProps('lower-thirds') : {})}
         aria-label="Lower Thirds"
         onClick={() => void openStudio(null)}
         className={cx(OPENER, OPENER_PLAIN)}
       >
-        <OpenerLook icon={Captions} lines={LOWER_THIRDS_LINES} short={LOWER_THIRDS_SHORT} />
+        {arranged ? (
+          <>
+            <span aria-hidden="true" data-clear-identity-dot="" />
+            <span>Lower Thirds</span>
+          </>
+        ) : (
+          <OpenerLook icon={Captions} lines={LOWER_THIRDS_LINES} short={LOWER_THIRDS_SHORT} />
+        )}
         <ArrowUpRight size={14} aria-hidden="true" data-opens-window="" className="shrink-0" />
       </button>
     </Tooltip>
@@ -436,12 +466,16 @@ export function LayerBar({
   platform,
   run,
   simple = false,
+  arranged = false,
 }: {
   platform: string;
   run: (action: OperatorAction) => void;
   /** Simple Mode's: Clear all, Slide, Background and Audio, the Wallpaper and Black-out, with its own test ids. */
   simple?: boolean;
+  /** Pro grid only: the host supplies the first-column width and the external Wallpaper row. */
+  arranged?: boolean;
 }) {
+  const inArrangement = arranged && !simple;
   // The show, or the practice show while it is on (Session 26g).
   const state = useShowState();
   // The keys on its buttons, as they act now: none for Black-out while B, . and ? are off; the Wallpaper keeps F12.
@@ -471,7 +505,7 @@ export function LayerBar({
       (layers.timer ?? null) !== null
     : false;
   // What is this? Its ? stays in the bar; the card is portalled over the window without moving the controls.
-  const help = useWhatIsThis('controls');
+  const help = useWhatIsThis('controls', { keepRoom: true });
   const clearAll: ReactNode = canPutBack ? (
     // Put it back takes Clear all's place while it is offered: right after Clear all, with nothing left to clear.
     <button
@@ -509,6 +543,7 @@ export function LayerBar({
       data-show-control
       data-variant="strong"
       data-testid={simple ? 'simple-clear-all' : undefined}
+      {...clearIdentityProps('all')}
       aria-keyshortcuts={otherKeys('clearAll')}
       // Simple Mode's stays a Tab stop, dimmed (Part 13's answer); Pro Mode's is not pressable.
       disabled={!simple && !anything}
@@ -531,9 +566,13 @@ export function LayerBar({
       {/* It scrolls sideways only in a window narrower than Drashti allows (larger text): a last guard. */}
       <section
         aria-label="Show controls"
-        className="flex shrink-0 items-center gap-1 overflow-x-auto border-t border-line bg-panel py-1 pr-3 pl-1.5 min-[1280px]:gap-1.5"
+        className={cx(
+          'flex shrink-0 items-center gap-1 overflow-x-auto border-t border-line bg-panel py-1 pr-3 pl-1.5 min-[1280px]:gap-1.5',
+          BAR_FAINT,
+        )}
         data-testid={simple ? 'simple-buttons' : 'layer-bar'}
         data-zone="bar"
+        data-arrangement-bottom={inArrangement ? 'true' : undefined}
       >
         {/* Clear all and Put it back share one room: the wider of Clear all as it can be pressed (bolder) and
             Put it back, so neither moves what follows it (clearroom). */}
@@ -571,35 +610,44 @@ export function LayerBar({
         {!simple && (
           <>
             <span aria-hidden="true" data-bar-divider="" className="mx-1 h-5.5 w-px shrink-0 bg-line" />
-            <LowerThirdsOpener />
+            <LowerThirdsOpener arranged={inArrangement} />
           </>
         )}
-        {/* The ? and the two covers at the far end. */}
-        <span className="ml-auto flex">{help.button}</span>
-        <CoverButton
-          on={wallpaper}
-          words="Wallpaper"
-          onWords="Wallpaper is on"
-          keyText={key('toggleWallpaper')}
-          keys={otherKeys('toggleWallpaper')}
-          icon={Wallpaper}
-          testId={simple ? 'simple-wallpaper' : 'wallpaper-button'}
-          onClick={() => {
-            run('toggleWallpaper');
-          }}
-        />
-        <CoverButton
-          on={blackout}
-          words="Black-out"
-          onWords="Black-out is on"
-          keyText={key('toggleBlackout')}
-          keys={otherKeys('toggleBlackout')}
-          icon={BlackOut}
-          testId={simple ? 'simple-blackout' : 'blackout-button'}
-          onClick={() => {
-            run('toggleBlackout');
-          }}
-        />
+        {/* BUILD-SPEC 0a / PARITY-PHOTOS: ?, Help, then Black-out in the end cell. Legacy and Simple retain
+            Wallpaper before Help. The existing keepRoom API holds Pro's ? space while Help is off, so these
+            steady controls keep their boxes as it comes and goes (status-bar-still.spec.ts). */}
+        <span className="ml-auto flex items-center gap-1" data-bar-end="">
+          {!inArrangement && (
+            <CoverButton
+              on={wallpaper}
+              words="Wallpaper"
+              onWords="Wallpaper is on"
+              keyText={key('toggleWallpaper')}
+              keys={otherKeys('toggleWallpaper')}
+              icon={Wallpaper}
+              testId={simple ? 'simple-wallpaper' : 'wallpaper-button'}
+              onClick={() => {
+                run('toggleWallpaper');
+              }}
+            />
+          )}
+          <span className="flex items-center gap-1" data-bar-help="">
+            {help.button}
+            <HelpSwitch platform={platform} className="h-8" />
+          </span>
+          <CoverButton
+            on={blackout}
+            words="Black-out"
+            onWords="Black-out is on"
+            keyText={key('toggleBlackout')}
+            keys={otherKeys('toggleBlackout')}
+            icon={BlackOut}
+            testId={simple ? 'simple-blackout' : 'blackout-button'}
+            onClick={() => {
+              run('toggleBlackout');
+            }}
+          />
+        </span>
       </section>
     </>
   );

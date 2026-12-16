@@ -1,0 +1,1609 @@
+{
+  "dataPins": {
+    "LT-TEMPLATES-29.json": "fbc25f078b10645a8535495a9f85d78fa838bc98c63e2eb05c73cc1aaaf461b9",
+    "LT-TEMPLATES-29-MORE.json": "a950174de2a16c32cec84e18e82a6463aa4ffa682b31548dc5865c52862fdda9"
+  },
+  "method": "SHA256 of recursively key-sorted JSON; arrays retain source order",
+  "templates": [
+    {
+      "id": "lt29-open-interval",
+      "template": "f2648a9a244b948c9201f5b3f121e9b41c0346251ebcf4f6a70326df4c643d53",
+      "scene": "1e74b60100fcd81feda3d9846eaeb3627cbcd0ac3f222857cbf5f0a79ffbbfeb",
+      "motion": "f23af0defd1e12ac2e966e55434b48f3b12d29431ae00db875d5785089300483",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "1fbed56ae4be520eaedb977fdeee3843d7191ee62401e92bc8037a40b4cf30c1"
+    },
+    {
+      "id": "lt29-brass-corner",
+      "template": "537e6c07791539f6533e482a4c43e8c1ced51800849f3785a7b2be4b5eab6e6f",
+      "scene": "6977417cd85a58cf411ba5489a9d82a82997ca7c71955f69f5736e2d7af9e9d2",
+      "motion": "f23af0defd1e12ac2e966e55434b48f3b12d29431ae00db875d5785089300483",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "6103693d83d35373c1911eb715575d869e57f910d69e3549d3e60bc0b0b36934"
+    },
+    {
+      "id": "lt29-broken-canopy",
+      "template": "21bacce32472b8bfa3e1007ee0eae6aacee4b7596d30f6e4ad9356e01f4f4202",
+      "scene": "3f68117c698e1c94900309ba612d21c7cd5974d5fddb038829883b7c5149539b",
+      "motion": "f23af0defd1e12ac2e966e55434b48f3b12d29431ae00db875d5785089300483",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "b1c853adb17c9a931a55e9d9dd83b2a92abf6aae2b98a5753b2a345bccfd05c7"
+    },
+    {
+      "id": "lt29-three-axis-fields",
+      "template": "800fa3542bdb1e41deb6c827ffb91f0738245c5b7173d902b05a0dde1ac15336",
+      "scene": "2efc1299264e99446bbff6a4dd7ad5061e4f29dbc36f8148e7b5df2acc8b6a7d",
+      "motion": "f23af0defd1e12ac2e966e55434b48f3b12d29431ae00db875d5785089300483",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "950d71a571d02c6c5968313f9d5f65cd9211b4d239dfa24dd4a675d3bfcd5998"
+    },
+    {
+      "id": "lt29-overlapping-planes",
+      "template": "d141ae2d0081cd67193310e03098ea0f29c912c18f2f5ee9bcdb048828a3681b",
+      "scene": "db14442de4b7d74eb71e9e6609d044bb9fb827dff3332f21e7720b45f2588cb7",
+      "motion": "f23af0defd1e12ac2e966e55434b48f3b12d29431ae00db875d5785089300483",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "132a4890131f73f8f620a374984251ebb35acf2e57658e780501b25d2d977adf"
+    },
+    {
+      "id": "lt29-offset-load",
+      "template": "99bc876004a81131361c3f4112fef10c6fdf3c554333507922358cac47eb3820",
+      "scene": "6afdac8bd9f7a2365772198291a9bd6fb3ce19e4e77edebacabdf1d54841137e",
+      "motion": "f23af0defd1e12ac2e966e55434b48f3b12d29431ae00db875d5785089300483",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "8a0f99e2d10fbf0e52090e55813a14f732d7b80cd47f6ca32da46e59f86e0e57"
+    },
+    {
+      "id": "lt29-perforated-seam",
+      "template": "3c64fc0531dfc4073202dc63d8a6fd9886f8fa867a4998ff20c923c90bd9baa7",
+      "scene": "39f7eafda41effed2f0fb94fe8010f433ace4b73d9de73aa422f325fb9d67430",
+      "motion": "f23af0defd1e12ac2e966e55434b48f3b12d29431ae00db875d5785089300483",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "71df8b45792aabebc966b3986477f3ce0e4d6fb838c1cc275dec05c4a56bce17"
+    },
+    {
+      "id": "lt29-descending-platforms",
+      "template": "815220b44dc3745476f1f965ca56dc01c935b852de1ddfe76ebad7505a612c32",
+      "scene": "38c4e49650d6f86f95eb8d353fcdef708b930214a197629cb2d94a3c8e448c42",
+      "motion": "f23af0defd1e12ac2e966e55434b48f3b12d29431ae00db875d5785089300483",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "16185d20cffdb71c0aabfe09dbdffca9d2c65817f5081d91c295445a90f1e268"
+    },
+    {
+      "id": "lt29-twin-compression",
+      "template": "842e9b264a7634102cca36c8537aefc18148a42edced953bbbe3cf737f1b6563",
+      "scene": "8f79b8ee0da11df98649257fe54663bf0b5aa41953b269dc87dfd78f65b37edf",
+      "motion": "f23af0defd1e12ac2e966e55434b48f3b12d29431ae00db875d5785089300483",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "e6aa63f8bee14f71f05ef516c946bf7f0a55bacac02289490bdc6596e5958db1"
+    },
+    {
+      "id": "lt29-suspended-lintel",
+      "template": "e2e8220fb930f3da2bc83bf9625aa2b78d84a245bd4a26408621843f44ea7a32",
+      "scene": "1cd0c218d5e34ac22b094306b6b7c9138824fd50df7c9220f36bcce97dcc4020",
+      "motion": "f23af0defd1e12ac2e966e55434b48f3b12d29431ae00db875d5785089300483",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "a4194350b3b67825abbcb03e826efc9cfe482221cc07da3b1a577934d2a63f98"
+    },
+    {
+      "id": "lt29-woven-label",
+      "template": "8a4ca648bfddd5ec26c2e6ccc83694638df7de75ce4712272cf1cab75627a969",
+      "scene": "642f076d198260338f10e61eaa76213fe648e3453d3522370019f94da72be69e",
+      "motion": "f23af0defd1e12ac2e966e55434b48f3b12d29431ae00db875d5785089300483",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "0bea47843f51541f5b10565e648419a5222c86ef6320fd04c65ebe2ff4edc463"
+    },
+    {
+      "id": "lt29-open-annulus",
+      "template": "3bc8a3f67e5d8d22cc1332dd87e0e4ecbb7287ba0d549b0e83802fe3b96b99e7",
+      "scene": "f85c522d49457a94ef272a62ad002415e24262dc9ff3452855bf87a976e20656",
+      "motion": "f23af0defd1e12ac2e966e55434b48f3b12d29431ae00db875d5785089300483",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "1ea4db653c93c824f7511cecffd5bb363a097bafa9bd471089106180626a1bc2"
+    },
+    {
+      "id": "lt29-path-marker",
+      "template": "1eb3c9c8b9709e4171294950a3d76f5cd9fe95d47709704a8df1fd9f2edb2b82",
+      "scene": "ffc98973edc44bdbdb672be15668911e2a005009247a81e05989d1cce9ba8aeb",
+      "motion": "f23af0defd1e12ac2e966e55434b48f3b12d29431ae00db875d5785089300483",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "37d382afce289b8febd020ce5d444e6def318bbed9036d097ceb92f5fbbc149c"
+    },
+    {
+      "id": "lt29-chapter-block",
+      "template": "cff9988edc8018922cec4b1bc0bb69d0e41c2575c688f2c364c6494b90542b3b",
+      "scene": "1f36e5f448c768b5bb748f1e6a850a7e950d52a3cddf320b31a7273db6481f81",
+      "motion": "f23af0defd1e12ac2e966e55434b48f3b12d29431ae00db875d5785089300483",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "cc395873af988a4ddad0ec2ca5650e82fc20a368246f5a7f7a71c3cd9a7621b2"
+    },
+    {
+      "id": "lt29-railway-signal",
+      "template": "bea1e59640ced2820ccc53eecf510720fa4c5ef8ec416103c499e9db126bbf60",
+      "scene": "fcc56e4f9574246cfa7c01ece37455143d3b1d4d4cbebf8b64703a1ca3f6ed1f",
+      "motion": "f23af0defd1e12ac2e966e55434b48f3b12d29431ae00db875d5785089300483",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "504f0307ebd3ecb32224cb8d43d477b36709a5f3f66e2c9652e49bacfecec278"
+    },
+    {
+      "id": "lt29-courtyard",
+      "template": "4c291b79cc003cfa955b914a8c49852ce0262a3cadd1e26db25401862caf61b1",
+      "scene": "a9df07be5cfdbbf6d1c7c87b03421ee46efc9f424ca9e74c5cf6807fae8417f7",
+      "motion": "f23af0defd1e12ac2e966e55434b48f3b12d29431ae00db875d5785089300483",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "bfb86d4e06bff4f13892b2c3105b97e077e32c94111c12f6939ea5d08bc26b25"
+    },
+    {
+      "id": "lt29-binding-axis",
+      "template": "c629d539760f280b63114a1a6daf44b990d6e884ea70f7c9a7233a76e9f78c8f",
+      "scene": "df809d955d1a18911d8efe9aef24790fb969d6d91e2036a2946ad03f9ec2379c",
+      "motion": "f23af0defd1e12ac2e966e55434b48f3b12d29431ae00db875d5785089300483",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "b519956b62072d0a462ff2d555b513fc1d6ba8dcbb2cc569fe510a8c507b3f89"
+    },
+    {
+      "id": "lt29-compression-joint",
+      "template": "0c6d56eb914f081572fa2711deaaa43fee275e37f5202902ceb67d44cf26d708",
+      "scene": "1fd1ad3ed506eafc7dc33be29d3ad57f40ad92a644cdc02c3c06c6c845331c8a",
+      "motion": "f23af0defd1e12ac2e966e55434b48f3b12d29431ae00db875d5785089300483",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "06d0658fa9c973f94a91fddd4440fbe3f77d248ce294ebaa9043f9ff92dbbb45"
+    },
+    {
+      "id": "lt29-arch-caption",
+      "template": "6511846c2f7aabd18a3183b15e41bb862aea8c8dcae7ff64c489467604173cd0",
+      "scene": "d241c78b48871e53c72321cec4a4840e501b42e831ade40e34cfc7762c82cb66",
+      "motion": "f23af0defd1e12ac2e966e55434b48f3b12d29431ae00db875d5785089300483",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "bc98475f85618469ab6c1d47f1fe14830f9aa5251ddbec965bc7289fa4b27710"
+    },
+    {
+      "id": "lt29-bridge-name",
+      "template": "09b63c03ae485ab1254ddbb1ebbcc105ca44d73238eaa5bf4568dc564c96d903",
+      "scene": "24f6b7ce100eed5caa47912911212365fe218d807ea5b6e75badfc17443afdbe",
+      "motion": "f23af0defd1e12ac2e966e55434b48f3b12d29431ae00db875d5785089300483",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "dd88e3af505e9ce6baf3886db65228d1a2fc6e362c79f475a75e0ea5eb5f5f43"
+    },
+    {
+      "id": "lt29-two-step-callout",
+      "template": "afa2b65a5ca2701fde6575f7c9b7c2cf2737f4bc9847a86fae11e9f6059b2f06",
+      "scene": "9cefbfd4ea5e69a35758220e95cb97d7988810dcd84d586e04d40d122a00077e",
+      "motion": "f23af0defd1e12ac2e966e55434b48f3b12d29431ae00db875d5785089300483",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "00ec3efc3657cd925e508189741fce34db41280389284a4c20be90c5c983974d"
+    },
+    {
+      "id": "lt29-newspaper-credit",
+      "template": "b59ac2a8baf934129c8702381056833d1aed8223f07d80e519522981b28befb0",
+      "scene": "1bab999a08b9e1bd75bc05a4737afacfe476540de4123c3806708753b05f55d4",
+      "motion": "f23af0defd1e12ac2e966e55434b48f3b12d29431ae00db875d5785089300483",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "938e46f68a0b73426bcb53142b80b316bc41a11bc124a2f93e6ef405aae134ee"
+    },
+    {
+      "id": "lt29-mountain-base",
+      "template": "c4e0add664855fb33332744346e92cc7d63e6842ea14d397bbba4971e94dd86e",
+      "scene": "7af539c1768726e92bf6708f7bd064679151fb1f93c814bd597b211c4cd35db5",
+      "motion": "f23af0defd1e12ac2e966e55434b48f3b12d29431ae00db875d5785089300483",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "c94ef041351c930037162acc8db4fd248cdb6521dbafad5e6c974411ed266857"
+    },
+    {
+      "id": "lt29-parallel-ligature",
+      "template": "41333d0bf86aff43a4d07447ab4ab82f4673d687fee1630979beb277bf94c0c6",
+      "scene": "c726345158358dd89ef5a46db69d2695a6f4554b6e88a233b4a2648a25968eb9",
+      "motion": "f23af0defd1e12ac2e966e55434b48f3b12d29431ae00db875d5785089300483",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "e8861503264e55b05108198d64ba63d38a7e4a3589152b724619ac6b311fed13"
+    },
+    {
+      "id": "lt29-corner-rivet",
+      "template": "c92946ce8be1567ea39847a11647ddf8e45a964fe79adb2626ff4f362320d100",
+      "scene": "fbf9912175978dd3be21d26722b754f455fbc6f552eaa3120e49d1b471d682a7",
+      "motion": "f23af0defd1e12ac2e966e55434b48f3b12d29431ae00db875d5785089300483",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "e371959dc28476d8136c82242b9aa00f609479546b15eecdbbab287571afff3c"
+    },
+    {
+      "id": "lt29-point-ruler",
+      "template": "bbd36e07fa08cca932f342b249bdabd3c74539be50ea95606e8b6dd1f38279ae",
+      "scene": "97c168b9d8346eb51e9823ed3c928db2bc069def084b07aee6cf209939cfeb52",
+      "motion": "f23af0defd1e12ac2e966e55434b48f3b12d29431ae00db875d5785089300483",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "6618ec229753c15c21f8e81201a40ad0fae5cd3801b993322192b29225d45e0d"
+    },
+    {
+      "id": "lt29-open-bracket",
+      "template": "5b8c729f14d4b81683672ce950f756421703a04f963e34ffe8226ea7b9b9a269",
+      "scene": "58c9d65427adcbf6b4474731dcf2ce1a6f6ba34fb8a8105883a5545f7586c8a2",
+      "motion": "f23af0defd1e12ac2e966e55434b48f3b12d29431ae00db875d5785089300483",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "6452710d84d0a4dc2d35e01079bba010b8e6d6824d59507cb78f4f94ab4989c5"
+    },
+    {
+      "id": "lt29-quarter-field",
+      "template": "976e5840362a4673b61040576947e9bff9f07137e12d73a85be91e441a7b51ce",
+      "scene": "a09f0c7b8d5dda0d3ad8708996b520b3cff28ea1e87b49890a3a120ba7ceb94e",
+      "motion": "f23af0defd1e12ac2e966e55434b48f3b12d29431ae00db875d5785089300483",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "b9c96bed839699a5cbbafcfd2047362e55cd5e7296d45d3dbe994b17b3f8d033"
+    },
+    {
+      "id": "lt29-stanza-stack",
+      "template": "776da50a0359d10ea8f1858eaef4ffa105ac485526c30b73a848dea052a6d11f",
+      "scene": "05a7ea042617e65443d2d625c8c6bb51febc7a240e6d722ea96ae31d8a9c90ce",
+      "motion": "f23af0defd1e12ac2e966e55434b48f3b12d29431ae00db875d5785089300483",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "2d669855dbeb9305ec7ffdc06ed50753887d09fa589837105474db78f304d0f2"
+    },
+    {
+      "id": "lt29-paper-tab",
+      "template": "5152d1c399e27f6c4e609b7a680a0aab61e165c7a378bff377534edeb2cdfed8",
+      "scene": "292c2e7f73682f3d25ed923c1bafebecf52c15fde195ed786f8999725a5b461f",
+      "motion": "f23af0defd1e12ac2e966e55434b48f3b12d29431ae00db875d5785089300483",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "06fb6564148abd4363ea59002c3a2b38032fb01a5e0e6d7814b9d738e48b05e5"
+    },
+    {
+      "id": "lt29-orthogonal-weave",
+      "template": "d59d4229f0beb252ba7b9b4f9c904ea9bd5ea960ff2dda3dfa278aa99585f9af",
+      "scene": "949cf0171cf8e2ab8b47e5b815d556d673117c8a8dda170423ef3008eaff67a5",
+      "motion": "5e8db870f7bc59acf4e5879ec7f0ad8f47c6549fb324342660e1c4479bc1007c",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "d6e091194d49573559f2b287312e712f794739a2e9a4db7e2a27539c89d8a0b5"
+    },
+    {
+      "id": "lt29-eccentric-bracket-field",
+      "template": "c30d6cd85092757e098e04cd08128d1f7abf6055b3fcfe6b253c44e1593f6077",
+      "scene": "24c8afcf4600a4307192654275990f68f98521ef39305e06a2773f31f4032aac",
+      "motion": "f0de701fdf6714646d82e7270a5ea883e25cc2d73ad9e8d0f3154d145a0d8bab",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "c80d0c16257f14b1e4809bf9a46357f0d1b7da826c3b35435d7043336bdd007e"
+    },
+    {
+      "id": "lt29-unequal-impressions",
+      "template": "65fb1ef7bccbec4b80d222fa83a48bfecc5467b0d615a3fac23c66c35705784b",
+      "scene": "733e382ab7d967eb00b7d44a890527c0d5289d85d441b9bea1d16744c7239289",
+      "motion": "2de6c344c18275e9888806f6e353554d4c3d3cb062cd24b10a31a9274c49ecdc",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "d753a11d170f71d32dac9659ecb6f359f192a7848fcd4cfe8772be926a5b99d4"
+    },
+    {
+      "id": "lt29-interrupted-edge",
+      "template": "343382641e6e5526e67cc36f05030bb3c4892db143961f784a40007c085d1dcd",
+      "scene": "5ed525ca09074c8f9f82290acd37223dac65cabc8ccc2e3e8010fdb354ef8e93",
+      "motion": "6bf0d2c4e44589e485b4ada9e928a6a910ebbccec106b0d3c6a3ec79c8db03cf",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "8ac5612f5265a58f61ddba5a598b880bac8bac6bceb13406b826f407cecc8851"
+    },
+    {
+      "id": "lt29-irregular-backplane",
+      "template": "0c73f3bbd0e8a0731af64d09ec58f4c0adb9ff15b2ba5f5b3d056c03eb7c0f51",
+      "scene": "69edc607575fea6a2da9c8e222c5876762ba8c799abd733b7477b9d333925fc6",
+      "motion": "5f250c68b4cc318d022d961cd3d08030befbf5fa634624130c6ca08c27e4f819",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "25fbc2162d06e1d29d25fa53bb9dcb277d60328fe0033345e59a252f162cf181"
+    },
+    {
+      "id": "lt29-brush-underline",
+      "template": "c232d31a9e88fb9ada971f7671b0cd44ebbe3a836083ab7a9c20d60b936aea0c",
+      "scene": "79bb88f647b8863659c5f85b695bb31632fcc3c3522b357c918a2f57ed33dac1",
+      "motion": "cc8380ee45543d230088407904fa5a283d34b8b6205c3bdfe1b3e9ad35ce77d1",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "cc6d5bfc34fcd1241e350345c24b74d262321a1c9039d8594535a3d96e0b7995"
+    },
+    {
+      "id": "lt29-silk-sash",
+      "template": "610875679febc74554213f8c8f0aa3b8a3f945af7af099b80c79dc9550cd38a1",
+      "scene": "c737a1055d17a1e1ac873df427f9d01c654748d22fddda82027a4389b6410b3a",
+      "motion": "06a39cfb5671fc3293265e97061a36a62aac3008d1e1d73fd9a3349c244e08d3",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "0b8147cf46faedc79e841048af1bd594f67771f101fa852ffd5cd4c8465c60bc"
+    },
+    {
+      "id": "lt29-brass-inlay",
+      "template": "b52ced3ac83b1b3b5237ef7ca77159d08c421ca1f1acadb96c455684655c8a08",
+      "scene": "71cd93c974858cc4e5e05abcfa11e0f6b8180e470a4594350c2273af8bcf3614",
+      "motion": "027dd7d1ecf187feafff0f2a852c0fdc65b6782252049197ac3b4e42886901a0",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "6e1403179aace82d9508e3d54fc0cfdcda443d0fe4e6243714d125eaa45b0ff1"
+    },
+    {
+      "id": "lt29-asymmetric-shutters",
+      "template": "532e84711a1cbe52584d0d95d0e97f34e12c8c42463b4357d8ece0565854f3e8",
+      "scene": "4772e63618d8f4bf8ae5490c2b305f79beeb0b49766cbd808fd4ec12ef5d1997",
+      "motion": "087da59cdf7c6c120d2a358abeacab07cad7547f04953af600e88c2dc62fbb67",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "c97522b8e61e365db88c67362eb7b485f8997fdf3ed7d4ed4b13ac5c35c481cb"
+    },
+    {
+      "id": "lt29-woven-grid",
+      "template": "347ea72edc192e0bde6a1a4c6ba534ac3bba96133d4f281f7627efc5fcb911d9",
+      "scene": "9754e87ff858ea679b0588d59829cb5fe0d29ac8f73ea0426a73e110f91ed72b",
+      "motion": "e47ed8b175c1141bd2417c7e614d16020e2970f407b614a576d37d3eed977f83",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "1d9c5e51b0434bf84d90d6fc73bd4c52d7d936b358a8a90a3524372fe28414af"
+    },
+    {
+      "id": "lt29-nested-offset-cut",
+      "template": "eec66bc6ef9cd1715b360fa7e3a5336628ae165de7226c3917fe7ed886909771",
+      "scene": "25e0282deba377f21a924786bd423c02456dc6b30eec5d5d9111d65a4cabfcab",
+      "motion": "c4eb6c6d5468c2452d3836b1abfa1d341ed929c3114c6f077d03cc0ded184782",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "cdef32f5680b88565d9c5051f5c1d278750365577362577a6bce14bac853a3ac"
+    },
+    {
+      "id": "lt29-cantilever-cradle",
+      "template": "009045658cfa4badda477f6a8f40da2c17c0c8a884b3e16154e9bcbc642ba580",
+      "scene": "3d3d9de6ae2d29cfa223b32291e0f837f6415b92f13b759c85b300784441a40b",
+      "motion": "6c9dc4b507d458a79b671ea7388870589510f9e9cc59030c83ad4f39544513a2",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "d0e8ab3f0eb860f47373c8051996afa474ca7c6d7159bde322103ca63c42a170"
+    },
+    {
+      "id": "lt29-stepped-capture",
+      "template": "343be158cadccd1c9c64b53130c3bf7a9eb34f8f8b8867e9ea8de4894273c47e",
+      "scene": "84c9dc52501430ddd4af6fecbecaea877aa56873588a584f24121bc9ad733468",
+      "motion": "975df242d88a9df09ce0bef9e34090d153a67a3db4f80f248faafbe1ed8f94c4",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "8a59d15775982d316c3cc9217f21a14b3c41159707aff607df4ad8c6400063e5"
+    },
+    {
+      "id": "lt29-spiral-rectangular-route",
+      "template": "4509e083051db3b152ce1a567c15c6862a4abf6d7be7a729dcd6d1e4e72bdd22",
+      "scene": "9a413dfe3461c0f9b394011fb505dac4983441ef885d39c5f2299eefe46d4567",
+      "motion": "3f4a5f659d4e8280ab7ad01ef913111e558b197db34918f2c65fcc0b2a798eeb",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "a5ecb8a6d487e58e1cfa4969159e9e7d83422fb97366d5527f8c76025376b094"
+    },
+    {
+      "id": "lt29-archway-panel",
+      "template": "ad6563eb8017a205911e9f04e21424e742d3c99631aecc0767d971debc0a328c",
+      "scene": "6a16f478855e55a9d6a52e6a4c91f2cb6a37b13fb53ccb5088efa825bb266b3f",
+      "motion": "70fd286d0329283e55895d85610da13b729ad6fc6f916b1eb3d529403265f73a",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "7d0220e74dc85d4015ae3ae2d3775bdacbe2d581a07ab80a760d309c56c42690"
+    },
+    {
+      "id": "lt29-river-ripple",
+      "template": "cd462844480bda46eaff3ba181f2c1f582514f9435665379c9d9c29b7f505440",
+      "scene": "c274131d6eee14bdacd7df9637e62799afe25f77b048ad6435af82b1d4abace2",
+      "motion": "ea48d1f6404381002f7c1c5af12238e47dd45bd9442bb1f4bbb91ddb086b3903",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "f4aed734a31a49dffea31b202ef2b3b976cd4952efd4ec18d0f0cfeea1d55f84"
+    },
+    {
+      "id": "lt29-interrupted-point-rail",
+      "template": "84cfde3a34b98a11254f65f1f096430b0db6ea7e4b638c046e800abf40f6d3d6",
+      "scene": "020f502ae0fd0e6b3e2f710d502474496bdb37d5583eb7a498e2260e96334681",
+      "motion": "237f036b52c03b372884a0b0514a630109341257f6ecd23f375d408c6779e15f",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "b24ed8aa0871b0df900da8b87450fc1b4afceea095f3e259d668d042f39e57db"
+    },
+    {
+      "id": "lt29-unequal-sectors",
+      "template": "73340626022f6124c0884b9b411b4549da41467e54dfb3621bcd5dd19a6d361f",
+      "scene": "0f0a1c75d34bbacb7461769e76fc689a50b9a50899338da5e5587e6caa73993c",
+      "motion": "a458d821bd8bc8c4b2507becead4eeadba64847dadc04bc5a5d14510e51045d9",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "f5f062d620faaa036c999a6c1ea84904915cf72eafd9bfda7411a6a139caf4bd"
+    },
+    {
+      "id": "lt29-mosaic-step",
+      "template": "23c9fec1ad7ac6f1b3455c7f3dd8308e665314e9b4737029c7d5902825987008",
+      "scene": "dda4d8d9c10d6c38bf268e6a5580604e9c86a0f787d7c8e5458cfc91266ac03a",
+      "motion": "a06aafaf329c875f27819f8db7be8f765cdf8bf70ed89cf06bb2cbe9e787b37a",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "eda8003938554977749aa46c3f8ec8e0dc33a5620618acc3e325fd2efa4001d0"
+    },
+    {
+      "id": "lt29-sandalwood-grain",
+      "template": "56ad6e9f839b934ae0f04ae9e38ed3f75f9a57717e45e59676180237170eb14b",
+      "scene": "d752092bc7c19767e094b414ef8e2d6ed9a9269bc856dd46207881ba791a1bf8",
+      "motion": "2712817f5c285e8aeeeff139df5bafb50e286e6015fbe673aed7c7c83564605e",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "11398a6aaddf9de79e5e2fa918cd9afa99e13cb07f00cc08acec082758e4f046"
+    },
+    {
+      "id": "lt29-faceted-name",
+      "template": "6aedf3a4737a58a7e246c0596516989699013914565adc013f15a6572a5ca1e8",
+      "scene": "1db1c87a8ce2b62f22c7d8334ab9e2b412ade35109df392d3d13ea0066629add",
+      "motion": "3adf287c08bf368bcc9330b213c765e8a06fb8ebb3d5f58d71a34a6dec27a794",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "071ace7b29037f6ce8770822c36d9c03c05f8da5d7488d6746d8e013f47690d9"
+    },
+    {
+      "id": "lt29-top-right-fields",
+      "template": "ee397227e1dce0ad181793efa40f6c532e85c5f79f02706225890476969a68d9",
+      "scene": "f58de31174b8f8a0bb6e21f7eb6dddb7388aba662937f8112759736812bdb4df",
+      "motion": "4f1a4bdfa34b97e6665450ef394badb6e8c27eda583c1d907d226db81bbbd11e",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "c767cdd70b442ea8d49bcd0718d75d0c126dde55bab582ad1cb48cc3f98ca34c"
+    },
+    {
+      "id": "lt29-interlock-bars",
+      "template": "9817b729f4b7f70bf32a7d013ec7c90b1006c536ad91f01bb5a4e4dd9c75c2a1",
+      "scene": "92f6a11ec1588717da7c8aa412152d768f47a605e00d57acd31dd96564de9d8c",
+      "motion": "946dab5d50946524457959e351aa855d6ee0ab8b68f7c2b600a485551a79c216",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "b6bed730a223a171c320e95ebf127e3bb2ce3c80e1f59613e7fdedb54e8a86f9"
+    },
+    {
+      "id": "lt29-counterpoint-dots",
+      "template": "2ae233b469a6ad16d17375fb42fd1cb2384d118a510139af3e3f9f0446ebbbab",
+      "scene": "46134b6f7945ef0429cf0f3d238f30545897b9fdb86b4a4c6efb35e25b3a5f0b",
+      "motion": "e505df28d3ae366064e7e647383d016d609b2665c9c21b3dc1682e15be03b41d",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "16057db2defb1efa56bc216bc37ed896194e123cfd4a8dd3667698b17011c2ca"
+    },
+    {
+      "id": "lt29-binding-thread",
+      "template": "1c83d70d15f7e5c71074ca1105226cbd4774c4b15f62433b3d93f87170fe7a68",
+      "scene": "5d1f324d6886565373b2debe8e7e223eaa01171bd396be2ab0cbb6aec8d2cf2c",
+      "motion": "0710b626d669466bd33c26fa17cfbfdf3d9b64699c8238b52d574289bda6ec9f",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "c54b409f03d6d6f933c5298861a20817c96a3f6e390cd56b83685f0aad500984"
+    },
+    {
+      "id": "lt29-orbit-notch",
+      "template": "ac222dffdb62a50aac87db7bc5115f4e23ea7ecaaa47a29f1a2c3672ca85bcec",
+      "scene": "47e3b45f2a2cd6a520914fda20c1e47203a182b41c59f5f09e7ee9d25306264f",
+      "motion": "8b0cbc37711fe291c202c6939e12b95447d85646c3463e9a1a0b4cade11ad610",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "2e2b632530976936a746914ab4d778a16d65cab6f32f21349f3ebd995c1d4b55"
+    },
+    {
+      "id": "lt29-light-gap",
+      "template": "1493a1b8fcffa5061539f7b9221c40c9f6344ac4094c9f900b9399b2284170c2",
+      "scene": "347c9dba27b71d8241af4eb3bfae9faf4297ebabae948326f97e0ed3be7bb286",
+      "motion": "e4fb19173fd2f1fd279455236fb352ba492ffb4a2dbc8ae35c625ae2a602df46",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "2f217ed0cff64a3b08d88381b0990ee0b3efe898d120a74de48d1fe4027bf3ca"
+    },
+    {
+      "id": "lt29-hinge-fold",
+      "template": "91de05e1b7fc92fe6130e69b7ab7d69f2e9a2730448305c18440edad8ea1cd58",
+      "scene": "95741568562b8e92f701fe7b56bdfbdd035653b63765c23c3c3ebcbecfea00ab",
+      "motion": "26a66f1f87fb9d942a8ce784f7d3a964effdf3b00b964a5b9d63256749507011",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "968b88837e142e4952a75f79f973cfef9c4b5dd3b7b85bb8da0e1e0be9ee8050"
+    },
+    {
+      "id": "lt29-carved-frame",
+      "template": "3a49fd93840bb9e67342d985f691d659b5500e39a7efe5fc898ad696e5d8fc29",
+      "scene": "7d950cf478aff6e2d5583de942a1b64c66e00a7d6f2df031907a14859d03f485",
+      "motion": "859f9aea05660f42aa8cc448dcad111f4cf6f8608202a8b3bd733ddb08ae8208",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "628c748a81e6cc98b3b6718b0b910a40e220dccd534d2a602fd62df5d0833f1f"
+    },
+    {
+      "id": "lt29-looped-ribbon",
+      "template": "48dfc4a2e04f307a071f74a0c39e47ebb8d6bd95ae64b7701df4945027e4a0a1",
+      "scene": "5316bcd81594f1850ee241473724b2201cc659756754de1e3a0b3a5dac95c3e7",
+      "motion": "9c45b154857bf7286b5ed97d4bc0b12606062a6c3f6184cad05072957f8cb023",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "a47ca5b51d911e333b37b5116a274e82d9ed9c24315eef24ba453fb03d74e829"
+    },
+    {
+      "id": "lt29-cut-paper-window",
+      "template": "7342b7e328bb1b089da8c983d5a9f9fe7f92cadf08adcc7206f7a167ed2fda1c",
+      "scene": "ea0aed6ef755fe01a0e527d5a09f072645170f54ef2edb3229507b061268fe14",
+      "motion": "7e18f2924b1e628e576f610f4f5f599d973805525376fa16cc7b5ffda0e2aaba",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "bf08b86f28f1c703c97284ddd7fd91018b54a00ceca9e8184514135055d353a7"
+    },
+    {
+      "id": "lt29-stepped-reservoir",
+      "template": "a7e811ba2f700907ad7bf6f1afc3580199d8a335f531955aac41b1ead0f785d0",
+      "scene": "43e6dd9dbc7bbc4c7c16303156695444241630e31ab465aa24840a7af1e985cf",
+      "motion": "efcf167d12f0f4051994163e231480b793c29f259fcbf9dac2d7913d0ed246d0",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "3267885227257de0f59c55e68e1d909ee3094a77b65e10b59d544c6d3cce8d9c"
+    },
+    {
+      "id": "lt29-pressed-field",
+      "template": "29080cf605c6470aae0309f97ed21095b5519de94b55e00afaa30d0774424a3f",
+      "scene": "46ad2606e7a2a77994bd719d7256bd3bc6b8b45bfa9ec47310a62307d8ec3a1a",
+      "motion": "7d64a5dbaa4c39e4fbf760e5b11a8865c1107169a844a530292a291b15de9a3b",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "4263a465fbcad84a78e8437298c57a4cfc053fa94a88b023579954a01b4b5ac2"
+    },
+    {
+      "id": "lt29-score-bracket",
+      "template": "0eb6166eb777f593d623380f5f9d1459ffcbb3798317dabef8fb797641e30315",
+      "scene": "be0a7a83498290043d21da46e78728e7c8c0999c14a7e1f25e124cd086865346",
+      "motion": "b4ac681c5deb027684df5b5a96206dca7a2b3e8c2ca8fed01312d65a23e7cc01",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "58076b25cd6222bfba8e52c041b063fb86fd46cf356b910f5d319f5558944a03"
+    },
+    {
+      "id": "lt29-horizon-stack",
+      "template": "df796ba85cddf70882640e8349fce1513b15d4389ea45ab63bd855ee7f7aa88c",
+      "scene": "3f31a9b70636c8cd0c257e73da4ffe79e77db75cd2c01dca101b5ecf608f806c",
+      "motion": "09e3978a1ba0418a2ba3daa51e994e3d6f5ab2ebaf1d9558ac7eedb5fbfd7d84",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "6fc87d1164af2908cf8d87c4f90d2e2e52938a89afcc3d8d39c6f657acc84539"
+    },
+    {
+      "id": "lt29-prism-rail",
+      "template": "034028caeb53354f90a48dbf3f4b5e70e7bd8b77d6fe695c12cc0685726a1847",
+      "scene": "bcfdf2b673481efbc2fd3bf86ee458acfd8ac26c63e89d65019a1b85a4991eac",
+      "motion": "d6c1b05413e17391cbe6739895aa556643accfe9575496756d636f1dc06b391b",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "7cca3904fb5aef8792ea3b1dba8b9bb318b99cb1d39998c115ebc7b7f6e99236"
+    },
+    {
+      "id": "lt29-tile-turn",
+      "template": "ba002b86f525db25ef9cb701075c87d6326a63bdbcf0bb1a84b176b46280f810",
+      "scene": "04b1eefdda5134f096ac6751a38158c58402ff9ca00ab35a08e38fb3baa003bc",
+      "motion": "df26a7918e454edaf5479e17e1944f12fa6db4b629429cf9ce06ba5b7add5e53",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "38bd1793bfe92c1a2a8f54b4080d46f16179a3ee74c0b905ba859f95c0e9d964"
+    },
+    {
+      "id": "lt29-woven-corner",
+      "template": "9d6f0369c5434848a1542e6d847d95a9cac8155fba5ae4e00f1a6ddc1bafc934",
+      "scene": "c05a7cf0171503ad1fdba4ae2f366ec881f12349fac4500c90dff3fa0f237caf",
+      "motion": "55b18baf35f3919268946476f00504297a8a7a4bfaa6af92ba8173e82e392724",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "fb25fdf1177144b7af7ef4450ba6281640857267831fd24a2dfdec65c5cc4f39"
+    },
+    {
+      "id": "lt29-spoke-fan",
+      "template": "5e36d6e598646aa8d36d29f4bb26e2856216a66712f854ce919026943021eeff",
+      "scene": "ec98cd1fcb944254bc33b9529278dff4d3cc3d23ff167d252354bef35f91ace7",
+      "motion": "50ba4323e781c93dd914e6c31e1050d8ed00f7cfa6015d39b8b5673240ccde40",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "34a1bc7d52680534b8fe20cf0c5d7abcc39cbba3ea931873473cbab414c3f856"
+    },
+    {
+      "id": "lt29-contour-paper",
+      "template": "ecab978c1c0703ec983b56f3efd787832b5123e182af0e0233b6dda2b7990bdc",
+      "scene": "398c47f93023dcf2c287bd2a1b21b8974b12ec196a3b2ebd7df957bc9a220f52",
+      "motion": "fade9826d8cf85494efb2ed5855a6ebd2b8049789faeb7298e00341ef0efa66f",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "a406e7592e78b8a74e126ccfb3bbdb0642f735d3874933aa1dd2296b18a217d9"
+    },
+    {
+      "id": "lt29-brass-sculpture",
+      "template": "822ca769d0bf40894701b2da65e41bc360a0cf00f0705a111b20776a7334257d",
+      "scene": "1a9a71095299e2c8a0d8f5e83f8e8e6525856a25b8162801115fe1bc709552d7",
+      "motion": "4b9f70475b65dae3d64191c7c44d8245df23ae458f72a1ac2ad47c28bf87c43b",
+      "gpu": "732e269c0520e38fe99b9e6e47c05c538a3d8c65186f65fed3cbebf4dd78e29c",
+      "proposalSha256": "124214aac3857951b1b1a25a5d88638dd619be4b2fed684d5eaa9d8736a3a478"
+    },
+    {
+      "id": "lt29-glass-prism",
+      "template": "416d9b0ae12c66f1350d53853baeb11d52fbb4c0bbf867df9e8b9f1b0c8e4cd0",
+      "scene": "15cb0ec20a02b296cf686a5ae23923bb5f793abd341947242468aae481598ac2",
+      "motion": "492eebaa4f4260c7ba74a986fb14ce6ff226f7e98667873fd3da8e24b731804d",
+      "gpu": "2a2deb977a48111522577af10cd4beeb7b783c654e8f59149d178e48d4405e94",
+      "proposalSha256": "2c6caa77af13d8e265cdbd628d81c24c55e426c1271ec937bd61b5158632dd4a"
+    },
+    {
+      "id": "lt29-folded-monolith",
+      "template": "907791f8c4aa983ae263b4f44891782ebd1b7bbca55e173956a0827b9141087a",
+      "scene": "8d6861771fee6a8799ea747ff01252ed3b30dd7f83939aa2e5d4ebeafc6fd2d4",
+      "motion": "f01b3cec54a797a5358b33766e5916122d5b8f1e28aab6f3a1dbfedd8431c4ec",
+      "gpu": "4ad2b9f941a29bdc9af6386ad737fbd1368d6c947082ba6b413008aa1eb5340e",
+      "proposalSha256": "bda43879d583ec1119e4cacd9f640410e0fe287075e67c879d73f469468fa68b"
+    },
+    {
+      "id": "lt29-captured-offset-arcs",
+      "template": "fcdf011f803b989dfb7237e61326cb2f5886f2401105defbdd279d476d820d1d",
+      "scene": "d81ccb5d1cacd8d034bc39a3cfb35dcae581a9f94e79fa57a0ed76b1459fd2b6",
+      "motion": "f15dfadc37564f0bd272ad9c5690ebe5b395b0ade8c72758c8ec8ab27ffa5556",
+      "gpu": "4ab2f25f5c2cfc6ac55e21a4f47c10385db7e927e356ffc19153cddca881e659",
+      "proposalSha256": "a7407dc41ba4a77168c0293a1cc83a0d3ac058de0b75db1ed6c66cdd3d968266"
+    },
+    {
+      "id": "lt29-converging-filament-field",
+      "template": "3e0ec75f4d86ab2be76123c0498666cc97a86c2e8fed609fba870e6a96a295c4",
+      "scene": "a99fa7f250e36314e3576af2c6224e765dce88213879648fb3e921fb183f8cda",
+      "motion": "ba760cdc59acecf6d9d5f0ea18219a129edbee118eb616ad5e40f4db70b69299",
+      "gpu": "1a10cce9455463994f0e522eb2bbbafef8219dc3e763209348191228ed77c2a3",
+      "proposalSha256": "f1483abb2414e21f4dd7aae863df293eff69517c7362d4f8dcc86708698459e4"
+    },
+    {
+      "id": "lt29-silk-canopy",
+      "template": "7899893fec4314387617e86fa285619514aa49fcafc7ddc83815485ada0b45e8",
+      "scene": "276b6a5c6fd9236ab2e471472980d29b17e2bcc54e901f813256b1703cb53232",
+      "motion": "dbae9adc26f96ba927a38b474100a160f0a5a8f66fbdb77160805c7b1c08379a",
+      "gpu": "7e27e20960640dce3214cd8958c4c1150c57622b3745a32f3d16f76bde134f65",
+      "proposalSha256": "63e9cdb67d30ceac73642f5593567a36f0033cbc58e506e2857cc871b045d3fe"
+    },
+    {
+      "id": "lt29-three-plane-perforation",
+      "template": "d3fea5c1cf923d1721a2f4893e180ca3e6ddba4bbf6e9378308df358d59cfc33",
+      "scene": "dcafc1c1c0513f9849bcd62a25df645e69ce15867d9303c9b3b793bbcafffa61",
+      "motion": "47f165a848f68bc5b9697adce496154c61815ea1a12f16c0071660a5d4957f39",
+      "gpu": "d1a27472f7734447ba6a08f9a251700ca18bf7fd739e769e8da0d5e055c99fb2",
+      "proposalSha256": "576adf33d96774fcd9112433660bbe40beb051b164d015d160b131e1d80358d1"
+    },
+    {
+      "id": "lt29-twisted-vane-aperture",
+      "template": "73f1c8bc0df94cfd9b90577f761b00df340c9da7598fb9ed41df86bcc10bd294",
+      "scene": "620ff92e2f64fdea76418023c727953ba1efb97c19a2bd2578866ac45e44f5dd",
+      "motion": "7da5c6209c76a8eb2f3d3c319b63ead0559a9f6594e8c13d6fda61021ef85158",
+      "gpu": "3251e3b6a552c28489a977ff3605632a1c4950d1b1d9d8e2e61f5b58605a3323",
+      "proposalSha256": "441cae8a902c1da07cba905c5e686bb3c88eca867028b5dd1529c96070bf4589"
+    },
+    {
+      "id": "lt29-stepped-laminae",
+      "template": "839d0139d445eec4f2319107b46a35dba139835c0813eed352a77412ffc8e5d5",
+      "scene": "215bee2a176580fdc343ef714b3444f15b149f8fffe944f2220da9f7f9b595af",
+      "motion": "be88bd5301d8cd4a22161eaca6e9cb8e4dea02eaffb2b9f4728d414699a085c4",
+      "gpu": "304e9d4ab11f201ef4c608f80f7ea77b16d7310fdb5b0b45074e673b573660de",
+      "proposalSha256": "0f2636c9d94c87f46e4898cf52c7c5ebd6b03114fffa471848f39d3707b9c4aa"
+    },
+    {
+      "id": "lt29-crystal-plinth",
+      "template": "a4099b03d795b61117d1280868c35762be82027688ebfd259c96477c000363bb",
+      "scene": "436c83edeb97ab1a22edcf8c06712a1936f53f5f4a8e75903814b3476cbd57b6",
+      "motion": "636d1fe91d2229ea93a1ff4fd9190cdee4a99a9b4b1e64d0c3507b782b3c92aa",
+      "gpu": "26c0965eba16d570a4af957dd92fba43d24c66628837fd5fc5b9a17e638f62c1",
+      "proposalSha256": "540759c390e7e5ab97e22ad221ae4b83d387bdfcea99fe32b915f44756b040bf"
+    },
+    {
+      "id": "lt29-paper-sculpture",
+      "template": "8b5b6151b9dcb1921fe1fb323616f15bea0e1944a112b204fe7651a79bcf8487",
+      "scene": "4950e6a6ea7d6944b5d61229ab6dcfb1141c2becb38495f263cfa72561e7c08c",
+      "motion": "7dc499a57ceba383a1bc8336801ec3f04cd399f66c253c5ddc02cd0c723d768e",
+      "gpu": "e5a8969fad5dd40d1f8823eb6f9a1d08b21af0ba727b9884876cc68c8ec19ec0",
+      "proposalSha256": "779515613da48babe96e4673e727df2a2bf3df1c193783599b8e881ca8748500"
+    },
+    {
+      "id": "lt29-sand-etch",
+      "template": "bab697f1596b43bebb1021c159564f953f6375293ff017096a1669af8a2e1e49",
+      "scene": "a9b29824a887f3db8c15571c6c6f3fa0d4667cc55ccfd0ab53af08da998ca94f",
+      "motion": "fbe246b3c512c31577c7ea892746939863f7890cd5fd6a62142b667085eed84c",
+      "gpu": "900dbd427cb26e08e50a0e9a34e0ded2a7f872fb7135e0d0dd2281044d56780a",
+      "proposalSha256": "8be5ee2cc566eb2efc9d18b749599550a0cfcb042041db174eb047abd1b00e11"
+    },
+    {
+      "id": "lt29-water-caustic",
+      "template": "550b3aff5770a073593613c985688dd2776df64ec51e518d65d97e981a744f38",
+      "scene": "e8568e31214dc0b2b71a6d98e901c537c3952fda8e79fbe695e2a6c49c077d41",
+      "motion": "41c95ab7a9b1418a9d37123330c66cca132416425f75ef600bc7cef1e375a8d7",
+      "gpu": "726db3b6583e9479a669323b85186bf4143bf893b1aed942ded3a5dde9363c6e",
+      "proposalSha256": "2a96a19d168c35cc45ae0f28b2417c533a62f38cbd94e13297095024f20f1387"
+    },
+    {
+      "id": "lt29-ribbon-helix",
+      "template": "37b6dcb9fefddc9ddf1a0f552d6dd4eb4497fb9f60be09ecddd93f60505f6f8d",
+      "scene": "ded20703f6f72665c628ac9108d5ea06f04a979c332f79b822dd8fa2ebe3f5bf",
+      "motion": "d1814b7693270a604951bc63860c38d904a6b9ad3d661a22c2a01e0146e4a1e7",
+      "gpu": "a7a8427d1736d35547175953d1274014f790f40b7d334175ad778441843a3671",
+      "proposalSha256": "b96d4f8619b7bcd0b5aac30a7feef7893743c3aeb28a056e8dc484b3b4fc53db"
+    },
+    {
+      "id": "lt29-bead-lattice",
+      "template": "d46c7fb7cb606ff0d91f746eb1344f9db8babe1391c5cc8e8d7967d06e6dada5",
+      "scene": "645f749885fc1771abf7986de704641acce391cc3a7d381a74f53c1b6bc9b2d1",
+      "motion": "9d071ebb8cac4a2dcae4b15a47be619449a67c464b2c636f3804638b72f60588",
+      "gpu": "5c491538e2fd254e9076bb821c756dbd51a603dcc45da140c2121e6ee6ee0f7d",
+      "proposalSha256": "12449964a0ad78ff50ec56a5e7dcd8a6d7ad3f5b3b3eb64fd9fe534b0fb54f4a"
+    },
+    {
+      "id": "lt29-stepped-offset-frames",
+      "template": "c169f527ebcd4ef97fa052e5ced591622b2c2498729b8553972d19d320d24c44",
+      "scene": "38cff14fda56583266ae9b71f88d28ab062a5674e9fe241059277664e2eba863",
+      "motion": "554c1a4f1a11982a14a4db6c5664bc0de65563f63a087bc3820ea6907b0de3ba",
+      "gpu": "06427252533f761dee53d9ed1ce3608b68ec26edf0857c97aa43ef0b04b9becd",
+      "proposalSha256": "7549d9b2030bb384996a1a9821a3f8751109c9dcca9ac0d57803df49345f3685"
+    },
+    {
+      "id": "lt29-ceramic-wave",
+      "template": "ed966fb60eef5d540322ff9723797e7982360212419f28e5e5b65cb2045057ac",
+      "scene": "d3ac350b551202e4c2e519f1193717a2a8922b2c7c35eacdac15cf558bbb2c2d",
+      "motion": "6d3d5173fd7c8808a0ace32a51a210c3bf52b71927073969120f773ba4808325",
+      "gpu": "e2e3599dbe3d86bf79198f83f71c3bb41bf8adce254e77991e515a1da822125a",
+      "proposalSha256": "3de0c0a12be04fabf4bd9cc921eaef05cc5e90657e4a0516a297996263f0c87e"
+    },
+    {
+      "id": "lt29-suspended-cut-planes",
+      "template": "1544b0868fd6f91b249060f9aadee16e52615fc08a9f273998d7135de7c1015f",
+      "scene": "4df3b8bc7e5a4ebb90766a1a1c044fb1ee391ce1015bef92e0a97accce96ce06",
+      "motion": "20d8c56e7b5b98cac9cf6dc6289109468128b8e453b81aea0c64a8ca8f61f2f8",
+      "gpu": "8c0f0aa5e5288e06528e122ac263a6be97d748b8ffd5c10492b36dd89c2f974a",
+      "proposalSha256": "49a55cded93452d23432c4bbf1a27910e69d8cc4e368d3cf199c0fcc458e3c43"
+    },
+    {
+      "id": "lt29-copper-wire",
+      "template": "b48ee7d3106c0754e763617ab71cae8d5069aa1dc11f87d663da574434f36e7c",
+      "scene": "3ff3d73feebef6a6c9a1740ac3b52e6cc9af7a835b20c72a10342aed1fed102b",
+      "motion": "0b1748b9e298386e96e1dc6125f314fd4add66362a1b87ae1556765dd18b6738",
+      "gpu": "0332b5100976d572ab638ccd5a3ab70856d265cd9475ae16161021ac5863df52",
+      "proposalSha256": "5647bbb106c41bb26b94531f442c274951393b01d152dcf56fa3bb485a6f94b0"
+    },
+    {
+      "id": "lt29-arch-extrusion",
+      "template": "8e1ce14aa8991de1c67db8d5d0e0697247b9c40defb472f2d72e340b84e33dec",
+      "scene": "fc3dedb0bd15b39554621fa120da9059670bed4283df44d1ff5476bd2e157683",
+      "motion": "50dcc80c34399c38775c74b2eeabdf2585febcbfd5ea331de36ce6ebb1481179",
+      "gpu": "2b08566f7ed367b31ddf4c4e5a471f4420c49bcac97ca72036cada6af8632596",
+      "proposalSha256": "9fac942ea6b41bd44c6ae830aae3878ed8242edcd919e97bfeb08ec6360d6660"
+    },
+    {
+      "id": "lt29-triangular-void-bridge",
+      "template": "45bc8b56dad4b49ffd005d81d7f43acb955a1244c9f647399083cfdc213198d7",
+      "scene": "3083694d468ef49564bb6f7e07c4e9b442102118d159c255abab56b45d937f9c",
+      "motion": "63c7247c998fdfb2ab970c14abb80a9eb6ecca053403fbe9eaad96f35e62984f",
+      "gpu": "94c7bc9c979cab14cbb1b1a7662ea564b0200281fef37e995ac91a6f4ec8ca89",
+      "proposalSha256": "f78e22b2523f8317a16ae4405d98d4036bf5339f2f74e3e1755190a16c987479"
+    },
+    {
+      "id": "lt29-opal-cut",
+      "template": "adb33476985e58afa3f31796e62300ab3537d53d7e492d7421a29f1defc85dab",
+      "scene": "1e362e29aa85d4d02adc2d3e6155da94dce24f208770139c69a4cad7bd12f833",
+      "motion": "0322bd4b34da59f02971bec769d2012f50d5226ba76a68fae123e85dd4539685",
+      "gpu": "6f7c09f76022b3a7aad61479cb383db570976c26c149cf9234d19aa749e662f4",
+      "proposalSha256": "ba1bb05c7f8460244105b12232a6a21c0b61191fce58cfb06a5af75792295348"
+    },
+    {
+      "id": "lt29-volumetric-page",
+      "template": "45a5c3d15e249750dcb951de4addcecf06ef7946db71e4f4fdfdb97c90a59e45",
+      "scene": "f421979368431019bb131609582043239daa6572f84aac2c64a90de529aad0f8",
+      "motion": "5bfce368da909c3dc6801ac931a59f7de5039853837f112df4137b0000c888e8",
+      "gpu": "0d36e7e4864c61a5563bcd14dd33b4914ce97d7d4a6bf9421fb18619b8d26c4e",
+      "proposalSha256": "89702c6a46ca9e5071d4396387c220ba30c51352d20723e61defaf1ba582221a"
+    },
+    {
+      "id": "lt29-prism-interlock",
+      "template": "a57ab6ef3a1b9fad30e00b721930c8cc145558c0ef2aecc1b385e47aed557c39",
+      "scene": "da2157fc45ebdcab25db5756d04711288c38fcb25d33cf46748fdf711729fb3f",
+      "motion": "5b0f5c58defce200e9090bef2ca57c312aba14f45f3f643a4826378739678fd1",
+      "gpu": "7fa01c1508fbc19708443603d54fc9cc728fc5f7d7d68ac2da9b1866423c3a72",
+      "proposalSha256": "85519e61fad5b9aefc1527cf80724ecc7d1cb1f84b4f7f34080836f3af9de3af"
+    },
+    {
+      "id": "lt29-embossed-clasp",
+      "template": "76add7e620992186c2ac0410f6084bcfab0831db13ae335cd9d9bcac0f6e8338",
+      "scene": "8d0b5b36b30cb0bfd0b2a39be767e8a8f70ebda2ff7488fd2f0309efa3df3cf5",
+      "motion": "1af7f28c63e7ee2cc91266326a990e1cce3dbaf0db1ac49b2427d17d21ab1cf3",
+      "gpu": "0cf366a7c0585eaaaa0e2ca78a8bf0a4010440ddbc5f4391dbb103bcc173d06e",
+      "proposalSha256": "8779c57364ac9916d3bb61b0863d84b8658ca3d30a82e66cbeccee947d89df7b"
+    },
+    {
+      "id": "lt29-tension-filament-route",
+      "template": "871e1afb0fedc32113264d230c8f76ee47d14424205de9f5f26650aa914a1dc0",
+      "scene": "354a349ae2ec50fbca7eb3853595db269e4ae5711f581612be263021ea091ed6",
+      "motion": "49c927a8ce3bf162795ffd6632c6f3d382b86167b4da6b6bf147ffab9efa00c3",
+      "gpu": "5e04ad19d37a456c80494ab27f546a8dad2b004f3f080a50e3abb9ff82d45a58",
+      "proposalSha256": "e7b1ece4f2b37317fb5268cfd3e7953032dca8740909f538dca1ae26034f58ef"
+    },
+    {
+      "id": "lt29-terraced-cut-volume",
+      "template": "fc9d5c9ff5531411bb91f01ff45062388b7dbf0195089483e537e33826f1d99d",
+      "scene": "e9f0f7db7d5cda80d1589bb59a367bf0ec4c22f04032e465f8f9d08be3ea94ca",
+      "motion": "310f65deaa365a9394bdc94daf744235ec3fc306583def31f62877ca6c73b6eb",
+      "gpu": "7c240a305a47c808b16096707039d0ca2e2b1eb88449c10e4921faa307e3a5de",
+      "proposalSha256": "7805bb1ff3ee273212ba3e316293cdf64b34cea24efdd167f52792ae0dee4dd8"
+    },
+    {
+      "id": "lt29-bronze-orbit",
+      "template": "56fcdbbb002994a5385360166abfb6dab5a15af1074bf4cbbfcc0d6ea3f45677",
+      "scene": "b67116d1162be5fcf9684a16f015768a79ca97943bab9c26ea5b8cf5a67f92f2",
+      "motion": "dff6ba45530f9104db7689e93f25e99c27275f817beddf1b71728e02504793c3",
+      "gpu": "983f4f59979efe019998abfd792e74957d94018a1c58c34509793aeabacb1339",
+      "proposalSha256": "17d694ef8f28df4d691bb72effc847ebb57c76dafec132f12c9f89b6d6087aaf"
+    },
+    {
+      "id": "lt29-offset-suspended-volume",
+      "template": "af11a7b4dd7c6614b29ecae4d0a5c3984224f831e839dc6a3e2a391514ed3577",
+      "scene": "a3d7fe43ded0264783dbdf6f9659b63a3567b7473b7804d35aaf0a5763b8534b",
+      "motion": "cf7dc27b7cd79b4d1c42a979e9ff611947ae1b6aefe172f32697eb1eb1433b82",
+      "gpu": "0bfd595bc05505270954c892ce97f5157ddae420f119baaaf0aae421fbcf53a1",
+      "proposalSha256": "446c5fddf8a617ef744a09ed9bbecc1132cb851fa68097f5378cd774f3f54ce7"
+    },
+    {
+      "id": "lt29-pleated-open-planes",
+      "template": "2096c1b866c36bb9fe71f822fbd97da0bd78abde0dd0832fa17e20f860f4b60e",
+      "scene": "f3042c0f5276d2816edaef6ab4a6753d0c30c5e8fdfa038415a87cf63dba4cd5",
+      "motion": "6fa032980944e1432440897f70d21d8d5317e04a26c05d4d8ed6b7bf6c985c58",
+      "gpu": "485a8850668ff2adf0542dc09f3388bb453eb1b00df5a1bcf440ffebbd7cb312",
+      "proposalSha256": "326ec86a1af9d1f4630c42696ae14c65c6e31b05eb740cacc8f46335f6fcb64d"
+    },
+    {
+      "id": "lt29-p-continuous-floor",
+      "template": "fa8f3ff43e543af5170ff0650f6f29c5cea07217286d9b4a7d387364da9a5959",
+      "scene": "44c2751bcbc734e1eb1908130e61dc421e4194926838bf121cecd0ef49f25d8d",
+      "motion": "487362d44a454d07f58df0bc449efd52b13af95b824bf41b49ac6c24b81b3a8f",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "db2af037b5a3bbd2b8a21a32ca210068c02419593eb58d145e3f2b8dd88404e8"
+    },
+    {
+      "id": "lt29-p-bottom-caption",
+      "template": "1d4bd6a5f18596b8da4065421016b10f476fed4d367a7e473b3a4e8f0425e2a8",
+      "scene": "bb108267714a8c23d7495cd7c528b62220ef95abcd4dc6d33bfd1793195cd8e6",
+      "motion": "db310faaaa1cc06936b022c5fb8ed0e841223253a8848d985a8fca3d6c71f8e1",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "7ffc87a20cf4e820ce60b3038703d4b2f351fb97438fe4e63f973d882c40a2fb"
+    },
+    {
+      "id": "lt29-p-dogleg-join",
+      "template": "22972e97b186f988c8bad1b797be442030500e3fcdde94f77f57548f5bb533d1",
+      "scene": "3548dad35e9dcd1a0854b6797fb03b7cca032736a66f7a658e462e03075111c6",
+      "motion": "3d5b440d12be60a15701455b10347ba0bbd8b9c4a6a85b852b36d0c54b66f39f",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "a59e5a69ad569d73d508a620646e60f77c15552bf80f3db63acb543289477509"
+    },
+    {
+      "id": "lt29-p-wide-kicker",
+      "template": "dbf86347b722232d97e2ce4f4847a20aba95ea0fe102dca94a466ed6b9d9d707",
+      "scene": "0a4ac569ce825227a4685602cddde8954c9ce5f5c5b74c78aa51733126846818",
+      "motion": "6deec581b87990371b21102ba80bc575e3d93ebe4a72287c4e28dac33ab46d68",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "9f0ce568a2a3a42cfc1d34ea5ed6339b3af37dc87605570e46dcaebc8339bd77"
+    },
+    {
+      "id": "lt29-p-central-pier",
+      "template": "11905971d1f6415ccb4397b601e2f17db3a22d7eb24484c3713aedda3ec05aee",
+      "scene": "e4234abbaf898829637401cf1464fed409d5d344aea768ac9fa88b82f64268e0",
+      "motion": "df3c0aaf74b8d257d658ffcedde4448cd0548e317859d32910eca1905be43a5c",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "15e996383d215f1466d1d8a1c058f4a09b8f2eaf3cba47c77f6c23c09514960f"
+    },
+    {
+      "id": "lt29-p-returning-baseline",
+      "template": "8f71d6143fea750c3a9f1054b4c20186a125989872ed90ac38f8eba32095dbed",
+      "scene": "5ce113f93b890cbcf04e056e262bceac8e75e755f5f14c687a8e86b152fd7888",
+      "motion": "bd1314fa133f83d1bd8fe54f99890a150e4eed2c1a36a5407c3fd829f3f29b20",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "df7688215ab31064d857c994ce6f30a2874db301f3be27e804c3b33895adee12"
+    },
+    {
+      "id": "lt29-p-open-centre",
+      "template": "dc4a6c38fa959c0ec0b06424897616bb7129c7800f770c2f71f7e3b5027e5bb3",
+      "scene": "eb7aaca6d464c3bb513fc2d5f45d8661237f7f3971e7ef1caf2a97dafe62dd0d",
+      "motion": "8978eef6d8a396f99e47adc4f15a80eb872472859b7ac742df0570e078a61564",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "14a47d4d421fc84656aee9278d63fa5174ec0cdb4531935f7750fdc016f658a9"
+    },
+    {
+      "id": "lt29-p-two-height-floor",
+      "template": "72a9b938fd5169d456740ec48b11b2d22547e4b4e1e68c7866283a555f787426",
+      "scene": "434c70561952d24b421755360ac9f9887cdf70edb04f2b21ed9c29b43dc709e0",
+      "motion": "a7eedf4e1616f8353736770a1ad52aeb0f4b573925724246a57c479e0485d428",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "a3fe731a19b2d887fe38a1126ce4b66d156bf7b47d1524c5d4ed12ca235b4719"
+    },
+    {
+      "id": "lt29-p-corner-caption",
+      "template": "e6156b6b8661001621991277efdc5dcae130eecfd788f9371ef240ddfd7c1be8",
+      "scene": "9f8bf4c8c25bbc6947425b528360132b76bba284cab15bb577f524b21cbff691",
+      "motion": "1b2df6fd1016cf987d77b5dfdfd6b8c4e0a57364e2e3d17380449219a4ee76ee",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "04ceaedd14931368619cff4952e2752f517fc265d317e9a16720dd2baa807574"
+    },
+    {
+      "id": "lt29-p-centred-subscript",
+      "template": "c694bb0dbb2bbc4add9fe38960d35d6fee5630aefe48b5696e718be551e94895",
+      "scene": "ff2f3ab76502fe9395a657f10b215a435beebf409497b7ad6b77757481a7d084",
+      "motion": "86bf4808c031edab719c3df38e366ca4a3bfdbe20767e42b990018e44ec3c0d1",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "ee3939dc46d8ef0fbc100c0865e8f9b1ad0d98be33f4a6928a5778e2145c0af3"
+    },
+    {
+      "id": "lt29-p-horizontal-slot",
+      "template": "0ba1dda4ec3b1488435077682accfb697d9e30ce5a7b6990e373d7237626e20a",
+      "scene": "27822d8a6871689557722a1fc144fcc592ef1a1f0104a2592b2b0fa8fc49bd8b",
+      "motion": "b2f7a5d9c596686f374b1863a8f9383d2636702d4ff1f4a6c4849486dd352ca0",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "a6f44d32fffd814b1827c73fb287b4aab5bf267e8d7d15a7324f77080ea731ea"
+    },
+    {
+      "id": "lt29-p-interior-bridge",
+      "template": "4454d853b1c07d979938b2f80d96f964d714c1ccc6e6400832b2af6f690333fb",
+      "scene": "318f4c785e97b50f9ef48577f0fbb71f7d14fb00d7b968fccd4d57bf975616fb",
+      "motion": "b771e2cde1a5bfdf582b43a811e71df06f231d2e5b04bf876abfd7b6fdfc22e2",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "f267bae9056d1cb4dbe5ef7830c831af5adb3a8cc6e8a09810ab97dbccc96eae"
+    },
+    {
+      "id": "lt29-p-counterweight-column",
+      "template": "47c9030a9b0329cabb51ee2e97758b3a7dc1acbe02a796deda9d0ca909f2a199",
+      "scene": "4cb60c6b1044f22224a22aac3d35c9d9cd342c16a93fcc7eb2928566806a3afa",
+      "motion": "c26b0cfd9f9fc217008d8f69094e14c14c8fc61a3f4f52cfddf6e221a3f1baeb",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "dcbfcddd346ab02e2f8cfe1e8c8999f745694653ccff4eb131f40e4e7912d8cf"
+    },
+    {
+      "id": "lt29-p-suspended-tag",
+      "template": "76b8faefbfe6426c348d97b35493b02bce28ca73a9b04b0558a114ec781c6301",
+      "scene": "4a78e16550ee45497f6405f2763bd6ec84dbdbc7060e2e60990df5513d6af8d9",
+      "motion": "ee9eb4b16869cc6adc3523eadcbdb0de430e81f1455797d0e5dab3490366b34e",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "fd4cd2b92afe94a9ab08b789bfdfb8b0cdf0505e1ccf2cc3f81222b4ebed1b29"
+    },
+    {
+      "id": "lt29-p-triple-intersection",
+      "template": "7b7c0442c37fbf97e8051df3afb031876b26fbb07b1891d6e6c2807fcefab493",
+      "scene": "025c53cb5a0dd7b670beb8bfafb836fb737becdb6d39cccea5ef428d0a1604fe",
+      "motion": "665bc46da3fc177d5a2426d7d1806adb5946da9d1ace3e603f9a105c426fdde8",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "da5710d3de8794030017082fb692f4606fe81b70157e2bfd186213e6dbfa1d2b"
+    },
+    {
+      "id": "lt29-p-folded-baseline",
+      "template": "43db2ed9f0f17ff6e8715f149cbe06c743641af882e97e691e122e45ac5b9c14",
+      "scene": "e3463b81394452914c6729fb56252d2def924dc4e0c41ca1b3f2fdf11d38b9ff",
+      "motion": "8a5cc9b9ed6d8a80dc37a9b522eb8e6357557259977380468db1942d017ade67",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "c8a0faf170cda936a8c9a50ffcb06c8d519f8e5bf7a909c122355427e3500a64"
+    },
+    {
+      "id": "lt29-p-offset-fullwidth",
+      "template": "d008a6e9a04c4b6f93d7b7454b228ea2ce274923c3022cfe399a259bf35768ba",
+      "scene": "b625780ecd622be985f406741a9923efa74aa8fd65ec156357ebeb935a37b0f1",
+      "motion": "d6357b254d517e5b4702706c3359c5759fea33b7dcb2af37a2eaf70205295134",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "97a2ea0c3fec82e8403eb5dd41b8013edaca9d04e4b083651bdbd77aa9de722f"
+    },
+    {
+      "id": "lt29-p-tall-inset",
+      "template": "f19e9f42b5c0316dce7711c7b7c0d1a591d9d193848c88e74363de35afc1f5ca",
+      "scene": "d252bdaca6077522d2aa570d85fa0f8f1f563ca3e00c5739e8eb74adbea4fb0a",
+      "motion": "458e77e37f2ff91b23f8a3e78a1dd0f5f44d6fdec05e8628928a0dd12da509f9",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "8e39881fb13fb745aeafb5a79bb56bd075021530df94ff3043425ae2f851af68"
+    },
+    {
+      "id": "lt29-p-lower-crossing",
+      "template": "92b94525043315a2d9bab1072a248b48fe7f2e3e76f440bbc3f9372c0f846135",
+      "scene": "7a4cc7012f137d7badf37ce38c8b82586f0c9b9afcfdc8585b92cdc3f0a1cfbf",
+      "motion": "b8b6ec762ee8c79c3913bdce908cde2e5118744f7c5642724db45fd007d2a062",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "fda4392af2ad50842115794f1ffff3a82a74a3472a0ca160345309ab86a3ce36"
+    },
+    {
+      "id": "lt29-p-top-caption-lane",
+      "template": "849a05e3ed9b095e508f46b5377f7ba2e5e14a24f63917fcb5f5e60ec428ef47",
+      "scene": "bc3f73bdeaf95e59e4957a9034080ed8b0dc3fbc917cbcf9e601e804d533f6d0",
+      "motion": "4c6e4c74b2f2a593bf2efbd9973e84739faea9330ab1369e9e23dcb7d8488d6b",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "ef8656418136fab16ae43f3099b2c2c59f6f7a842a0bac40a66a34944a9c7a97"
+    },
+    {
+      "id": "lt29-p-depthless-fold",
+      "template": "a3c6e1c8a35fbbe78b479bfda37873c87ecddf0517a697456e4ccc8acf7f8d8e",
+      "scene": "56263af47bd273642b1a54a1ad745ae92aba98b7deba09b13588c61750ebfc3a",
+      "motion": "13adefb39d4e110af2ea5587da6380b311b25ff8a5e4e4b0a898f275984b01f6",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "89ae538a50d52a2f05f7cbabbec6ca863e1df7ab5f4f4046a0b46dbb5abc421a"
+    },
+    {
+      "id": "lt29-p-long-short-long",
+      "template": "3491082b7ce0f24c8d74b17f910e67010dd81e1ee29a9206348767a2e10a4bd5",
+      "scene": "c35e3bac0cbbf6f925216baa30542e06330c89b793998aab00ee3c5c002c1ff3",
+      "motion": "fec6266c6ea9dbff772353c02fe2c75675c6a86236170ce724676b24ff7c64d1",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "92d2c9ab4b5d1792d75b5e42aa4373387ab7d9408238ada7996a012a4fa26d2b"
+    },
+    {
+      "id": "lt29-p-low-central-notch",
+      "template": "f008f3d2cae053c0ad512fcff12b8cc493308d68d6de89d65149e2835dc5cf73",
+      "scene": "1b8a1d8dfc6834e811bb52606502fce518a08094a48a7fcf192bf917cbc7bc43",
+      "motion": "7df9f2594f516fe371bd7f3fb18e7a4d21aadf4a330a528ecf6e1a1913ead776",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "125d3098a0d9754a1dc5a145e97c2c4087d1708f0477352aa7834a415f89f453"
+    },
+    {
+      "id": "lt29-p-sidecar-above",
+      "template": "0e111f3943866c7352945f0c411d9b90c1deb681554e276e44b14b849b12af4a",
+      "scene": "81171ec68d83c0bb6a860d4b2dbdad53459a137e9e1dbb2d629250af52daa14b",
+      "motion": "2a2dffff80300acc09a03dc40be23aa461e3bb348c002e844f5e04be5bc90568",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "4f26291604cd4b3813b673080ad11f635ff8765cf962c24409b2d30dfdb4682f"
+    },
+    {
+      "id": "lt29-p-cross-field-rule",
+      "template": "2423841b721655e782b911c2ee36a03f0f0fa74791363d44cba64c2d0d0d9bcc",
+      "scene": "0c3aec819f3d40b92341c38ae62eeecaae18096035ee2a69f274f325148a26f5",
+      "motion": "a8ca7c7c456743238a02941b295f9540c0b9fcc238f20c97f4ab1fb4262b56fd",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "d516db9268f9a8ea0bd78e70f7d41ddbc463f7ee3d5d12c2876d58a2242a9ee9"
+    },
+    {
+      "id": "lt29-p-recessed-foot",
+      "template": "287c41bacf23e4a679c0a106c99ff85bf93bb5a1b94e5ab3599186f0fc63a7fe",
+      "scene": "7ba97e3de1cf047f544c18411a06952ade867f2c568e5f7bfd0af3dbf7dd3540",
+      "motion": "830c2e93d2f58e1ac59453dc317f47e70f2afc638f765fb767baf0493b2aa602",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "32a6e2e96f9f597b5acab1abbcfc5e971efdd5526eee612fd62e175fb06b379b"
+    },
+    {
+      "id": "lt29-p-offset-overpass",
+      "template": "c8e192ea80a103368bb9c5f0bda0c30276d699108cc91760e975b6a3a08cd765",
+      "scene": "f652c471683a208beddc208325925ac17649de43260b8a4c67f471f63dc4c779",
+      "motion": "8a8d748f8b4af4a88755c55b919fe3ef505f845e8ee0156a7b88f585fd87501c",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "9b75b4741f60db3b747ef72e334cfa6eed63fda9399c51e5c2a904ea95302646"
+    },
+    {
+      "id": "lt29-p-separated-capitals",
+      "template": "a42139a2b12aac5a6d084618809e7ee8b587a2f02d9a506be760c58a492bf32c",
+      "scene": "180cb33b3231a64392134ab2dc2039523f531f4b568e90e17de63ae63635c028",
+      "motion": "2c5cc754c49bc146075be35bcb332cecb211be12c9b5c41dbae58c4df67d2970",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "2eb1dbaf78040452ce8e0b183a18c90224aae9a80dd79f763f16d00aab98d9e0"
+    },
+    {
+      "id": "lt29-p-three-corner-route",
+      "template": "81073185fecda26e9d108ec8aa6e6c96b31e1637f6f669415b455a2b5b1c1f8f",
+      "scene": "f47fea04e416c42f805c9e3352a1f2b3f8b91db8c223db9f1374aaa7e2808678",
+      "motion": "6126c4fe84de173d92c26e67c28d990c4e4ae3f02e4f12bd3ae1ed45b8f4d2a3",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "3e1199d60d564178e46a0a5f45f13d4594efa4b13eff49b2c061e7a3dd28b2db"
+    },
+    {
+      "id": "lt29-p-split-wide-footer",
+      "template": "f3ce8024e20ecdb07e1fa5db498ce8c88be07ffe72f599f485648e8fc68db90c",
+      "scene": "49bb31efc5d41e1f356116fb307112cdd9c732b6b5545a4647c6c4a14b1b7209",
+      "motion": "b3a8946d0eefdcbfeabfa0bd9de35d19509b3fc7980edc78c9caf2204df87425",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "57942375b84ab045b066c0b6d70d65716018175aac4c948604331b69e71f6c00"
+    },
+    {
+      "id": "lt29-p-lateral-window",
+      "template": "9edcdbed0680b72f0dfca9b58901df745bba5001802bd0fe40459111dbfb2fdb",
+      "scene": "54206536b8098ffae6294212777789c8e998dcdc5f0a1fb17163db87ac0e9cab",
+      "motion": "d185358ef361e6b20b0349e2b0c187eba0fea31285cb70a3fff2345c02250a3f",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "d02632b17f2f58af2049061d81d84f4eaef2a79188923cd0a06e05d88d44bfd1"
+    },
+    {
+      "id": "lt29-p-midline-caption",
+      "template": "91f9a87c7e2e43ded33a706d3ed71e0f36ebfbf562b8fb9848d63241cc50d69c",
+      "scene": "0c8d4923bd9e3b1b7cddfb997bbd7fded20b85ddb9a4fda22bf71ced4f6f8382",
+      "motion": "75e993ccc4a8fd180a4229bec9ac9c91c90c076d359b5633f20c8b273db6469f",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "d70dc58b959590aea03b759f4710a28d494332552d9bfbc6e1e1593bee550843"
+    },
+    {
+      "id": "lt29-p-offset-twin-tower",
+      "template": "80fa86d154651790765cc39f70e6166783ab45a1d140eab5c6fccdfb662799d4",
+      "scene": "d96296b540b32e4888025d08df6d4162fd5226ba84203cfe0049a20f83f358a1",
+      "motion": "16ef831e1a3a0c222c9a5efac1f3c5a06096ed6c2f411bc923524203a817d42d",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "b9bfb60bb3368986b8440509d1ca7d5e03ae554fae320d4c4927cfa4739660da"
+    },
+    {
+      "id": "lt29-p-long-spine",
+      "template": "1abb45e572b9fd38dcc1176292dc2636fdccb426b789a1a22cbf35436a0e31d3",
+      "scene": "de73849dfe4728dcebdffbb295db602b988647386e8aa9e69a3273c8485e1c3b",
+      "motion": "afac11ee0ca76764ccf7dda0a10bc620de12596db25035afadcb1e146914e4dc",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "46efefaaa859a3cb8e956edd5482028fdf2d7ae899555077019b381538e9fe7e"
+    },
+    {
+      "id": "lt29-p-cantilever-caption",
+      "template": "6164f556a4c1079aa58f942931d6a1213e6cec295d019db84405557e6db6bff4",
+      "scene": "aee7e01b36a202a8b11e4ffee8e7cfed6e5a1c9b1fbc1d022d9f5f1420063161",
+      "motion": "267592216305a904794cc77b95d3f7c75dee211005b7bb816266b3262797ae09",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "c93a4bd4391299d297d32e2b9638f93dfc8c2c84f54541dd1de49337fda4097d"
+    },
+    {
+      "id": "lt29-p-vertical-return",
+      "template": "9146d3d07b4f1ee3faef1bac9050bc27983365d21aa93b9e58f404f9a0e8cf23",
+      "scene": "0918443edbdda869de5189ccc0541ad1d324c352f0671ca9a6b7471bc994bbd2",
+      "motion": "6020fef9a9f22f56d381c30e68f7bd2518e2ef26024d3fce47d3d07a0ad93a6d",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "eae21eeac9137b5d7c23cde7e7edeac573e8e83958cca740e6e40a88e8f8abc8"
+    },
+    {
+      "id": "lt29-p-seamed-footer",
+      "template": "7f7a4ca4366d10c8db9b5a145f43f7b919d566b59ff04eb53e655891c034c1b3",
+      "scene": "97b96bacd652864ea0c6d75bdf6df2c19018cd25331183af70b216a5ec7f1158",
+      "motion": "cf3136c0fd452a2d3200fb498c56bc0304be5c38ed3c127d5e1c67d1f3e784f6",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "4e175753a078e5a9ca77ddf12724d077999c4fb7c9194dae3e9a8be14b716002"
+    },
+    {
+      "id": "lt29-p-two-sided-inset",
+      "template": "8a197a436e27c0ce1c66ea658021a032e8f65ffd63fa6303059fb83f83b01300",
+      "scene": "b3b280d464d2c422cbf736c77ffeb58bb7ce073fec0e3b360fe13925cf38348c",
+      "motion": "aae64329c285988eb7d5ff7c072424f00f29b822d48cb9f1cbaf64660a1044f6",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "6914690ff29d0bc2fe9c6ed2a304f4a06bb5f99c4804a0916e76c4cba8fbf7ef"
+    },
+    {
+      "id": "lt29-p-top-heavy-divider",
+      "template": "b9109de62089232c97956b4a8b009d8072384b020a3d6736f359f25b0e79d985",
+      "scene": "73c120c765d772c77801f68aff7791bfcecfa066636cbf62aea17a5d62f28da5",
+      "motion": "f30123ac27adfddcb2e440c39c8dc305bc5656b2f0f1622a3b17730f12e23575",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "389972cd8939282bc690bb0ff7bdf3c82379a4b03165a5498f170d78f5f26b52"
+    },
+    {
+      "id": "lt29-p-low-overhang",
+      "template": "d833da43714fe97d79947cc566b5e7d9de8303f299070d7cf4244a499d474769",
+      "scene": "966223e9700cd855a4be7e5a6f4083c8d7a2606333a818d62f1cc9ec8dd45bfc",
+      "motion": "69f52535a763e98670b8b6279f488ce88a582585c389e7a5904400e77624a406",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "63f602f5a05b736f754f4f85c72706a891745dd2237585ef6d9c32537a08594a"
+    },
+    {
+      "id": "lt29-p-double-recess",
+      "template": "c4cedc9055aebe67420b8043ffabf4be6eeb9594b0260bafa2a29c4f87faa347",
+      "scene": "9505f66b461c571f2e9c1f00cd3c45563d7d0bb1b0320453847b2ff93ece3b69",
+      "motion": "6c75712421fd8dce61a58884f7532bb06b763aaf7667b2eb9f891fd3731c1996",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "bb6257fb995bc29070c666eaa13f54adacf0d0bd3cc8fe18199a7aeb62154e93"
+    },
+    {
+      "id": "lt29-p-headline-and-tail",
+      "template": "a9f7345f3e16c1312296fd6ffd9fdc3a057caf50b986f061196626f2ee7c690e",
+      "scene": "0ea712a4ce9c47982504cfafcb5add2f2970c626ece407554400912b46bb0894",
+      "motion": "da3701f54f703f7a7e7fe45e2ef68e2287e5dde9ba5834ee4cf4bf2bbc3868d0",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "13b09150a7bc44e8e2b3b655ec6d16d886239fc6d50d5d87df1a1ddfd4350796"
+    },
+    {
+      "id": "lt29-p-open-rectangle-trail",
+      "template": "26467e411a3bd072345a817bb433d459f4c12ac006c44b7090983c1ca2aa9443",
+      "scene": "db614ecce2e559041d510520d194241e7a5f8598eda6bb2342e080d0e68c43dd",
+      "motion": "71dee9847ec22d8c1270a863808731df84347f0a7df9fe5c6bc4be04a0a6e666",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "cd32e4520cb61c53ba2d329dd1e676a3b279bb91b81b43f58520a1d0c193c139"
+    },
+    {
+      "id": "lt29-p-divided-platform",
+      "template": "16e5462511a6fbdad4306db1600d1dcbc248be78e1663fbd77ae7d2406650eff",
+      "scene": "d1003320a62b10ec74008b546916758431b9e6371210e17715f0613f696b9168",
+      "motion": "279f590f5eae77b933e446b177b2e30eb4bf9b33f21c690308b7f6142169d122",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "c93b5a4f6987e45f023e6110e31be9dd86ae9580f15056111dca319afa03ffc8"
+    },
+    {
+      "id": "lt29-p-receding-margin",
+      "template": "9af7f2d0ee38923b462edba4231bacd3aaf6e8c0921892b8e83e9c7f330bb553",
+      "scene": "3acdb776cf9c87a60695628051566f121a5f4d05af4095b90004e8d0d911ef3c",
+      "motion": "f4979ee57a5bd955d3d1b5af9425108f1acebda68915d0ecc7aabb534c4efbdb",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "f3a140ccfee8318ac0404e0b59d258ff554350682b36e5cd1d32d5fa3e5305e3"
+    },
+    {
+      "id": "lt29-p-isolated-lower-left",
+      "template": "b89e8cbda9c2d2f9f5aa03e967cff2349b78eb4450fe1a4f65d3be0045b87d3c",
+      "scene": "14e2dd4039a8daba2914fe3d11e698fe2e7a435ba355accfcfebbb57f10f1914",
+      "motion": "8277354bc65b7f78c1d2ccf9d9bc8d8ac778efb18987a6ea7c07afe79ea60c3f",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "8f46e774971d518cbd37ee87f051b27710572cac9392a1d4e05e8d7bfdae47f0"
+    },
+    {
+      "id": "lt29-p-horizontal-recess",
+      "template": "a0841fe70fd2e0e224a48356d2e7c19f21db9a1e59931a59f73a82b028aa6309",
+      "scene": "ca2829b1d653898d042122339a1914ee68fe0310179108e5000dfb1c0012d0ba",
+      "motion": "4ba5c72ecd1ea3c108974fd4f931fe3ddd086ce4b3a73d4b366cedda5e80a44c",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "eb08ea97d4cab3296d22c5f4897316c2e7e453d520bab053658eec289f6dbcbb"
+    },
+    {
+      "id": "lt29-p-central-stack-crossbar",
+      "template": "d9a73632106a96f222d6d84509d0fc7fe0f4e1329757be47a34c3089d2a1aeda",
+      "scene": "a1e8ae6dc8dff1e6cd40fb1704bee886c76b0b5a40b2c7566f5ee81d00d6b5f0",
+      "motion": "022f4c1fc17ebe47ecba5bb4351af3b58ded85d04e9fe678163e88b0322b144a",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "14d73e45783dc30dc8caae375a49c2911e2a5cd416ed99276a4737dc6e26c9f1"
+    },
+    {
+      "id": "lt29-p-high-low-wide",
+      "template": "ba2d576482363b073145a970c9ef0028c6fa3c259fc7285b87cc41efcd8509b1",
+      "scene": "bb1fb723aadaa6ef901ca54287f5a751649a18b14ef0b93a537e48d03735b692",
+      "motion": "d0af469fd5b05aa45029cedffb1703f6c040278bf1431e1da1c35785d4f1c772",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "688c3b6eadaf1744fe5391f7fae89467999aaf44fad5f21cad0ef1f03cd44a74"
+    },
+    {
+      "id": "lt29-p-asymmetric-sleeve",
+      "template": "c542ff1e30df1eb64b0ed86b6a14ed20d0b29edd480921b77b8ae2ea29201e33",
+      "scene": "688923d73745690841b3cd705b95f0be92b278edd562ab82e2d8dbbcfeb88a52",
+      "motion": "c807f1132a4fa645264880436a8fee27395b1670e4607fbe89289023276d59d4",
+      "gpu": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "proposalSha256": "be8ae23a251fd950a9fa40e4ad1fff6720da80da621a4e72c8bda79ef9099aa4"
+    },
+    {
+      "id": "lt29-m-tension-saddle",
+      "template": "9418ffe84f383b0d7e24cce9c58b4269df00de192637470b4fecbf5b917fdc26",
+      "scene": "2c06131e81cfe8bab096ab4edc2728cc98bad5c3b9eb921a31ecede32120cf65",
+      "motion": "2be3947b783c5a0fa1d8b8dc37aba070e38e99d4d561189d72aa2fd604c22a77",
+      "gpu": "1cf720c0e5d1bf4c251b0779bad1faf797149966ae1c247b6a9e96f4adea92c0",
+      "proposalSha256": "355c066c18e69f0a45e68791ff6408d4737ae86dd56d21d6111cf7926dc9a0a9"
+    },
+    {
+      "id": "lt29-m-interrupted-torus",
+      "template": "d35af4666116156dcb2d9c677d8351e7b9887d50fe3f161587f659725e02f3b1",
+      "scene": "223e17829a1fa227bb6e773c9fe4c6604c5ac537220cad5963e5ea21f53f9b24",
+      "motion": "2373807cb8234803442eee3fb0ef66823e510cbfcb1cc2ec995af169458132c9",
+      "gpu": "2868eb70e138f5a386c2eee23b9ccf461c6071e3c91e8688f8782ad952f227a8",
+      "proposalSha256": "39d07adba5a57edf9ecc6946b12cd12841aeaae084abeac9eee20b5c7a0e5fdd"
+    },
+    {
+      "id": "lt29-m-hyperbolic-ribs",
+      "template": "52d12caf57a3c842065bfb36be0614ce385d12d1c50ca01ee336c82289c58e1e",
+      "scene": "a6f3fe0914b94f7c6e356f13816b3f789c074e839682aeafd803d41dcdd85f14",
+      "motion": "08831bae43e85e3fd356b5dd8cf78a2dfd258c34d68048d4f2990016242eb389",
+      "gpu": "63c4fa8fe26999c6f37b1564d97525c071e9f92a37d560279c4bafade7ca0bf3",
+      "proposalSha256": "b5d2666e9b1f0523e0acb37c286ec7fbb9f41a47b56855cae0f3ae45730b4519"
+    },
+    {
+      "id": "lt29-m-folded-triangle-channel",
+      "template": "1a9b1d23ac64f34824c9dc76d1021f2ee6916e938f66f10fe32a886968a83902",
+      "scene": "49498e01d36ccb0cfb1af97aeb737e51653d4902cdc068f4783841bf9a5dd130",
+      "motion": "c66ba896df41e7ca88dfd8a1fd5de4a48f6bc6980030624c425d4502b4b96304",
+      "gpu": "edbb350d5ffbd671dcd0468c7e1529483c00783d000e92e7bdeaf46720dd38ff",
+      "proposalSha256": "487c5439d99992d21a73d19ee9b6a83f378942ab3958000308305097d72c97ce"
+    },
+    {
+      "id": "lt29-m-orthogonal-cavity",
+      "template": "1ce9324cd03eb7695d2405f507ccf0bee5df925cf2c0b7ba9388a7c5b76a73b8",
+      "scene": "d4630ea396ef0ad2532972bf68fef7aa3444acbdad6bfe9f0eb2a925757e6b93",
+      "motion": "d2e2431cc338fd83497dfaf52c40cd87af35bc2847277f64b81d00ed4752634e",
+      "gpu": "757268d99c163a8aebe30fb831e39d5f9e6109fb9b941c645ca39e51b358207c",
+      "proposalSha256": "58e25444c577d552516ec8a1d7a133327ba7b2613b8f7c1fcb3f2eb4b49f7238"
+    },
+    {
+      "id": "lt29-m-suspended-laminar-fan",
+      "template": "ae5d53b9341e4866f1ebe4f2ca1460956bfc10a403c50a033718b917fd5e36bf",
+      "scene": "636f459cc2fa67bc628e53fca6602fa18a1e2d3d44a602faec6e1ccbb1984fb6",
+      "motion": "5574c4a7567b2597461b03471f26696329ba8607c9fcefa3d787bf48cf49c3c9",
+      "gpu": "1d020a0db4bbd33290494d8a7dca765fc72269ee3a4e02408f763899230e192f",
+      "proposalSha256": "04ad4b81942600c031b3346b1d12a879d5dea823cd3db8a59aa924d5fc1a62f1"
+    },
+    {
+      "id": "lt29-m-braided-channel",
+      "template": "9af67d9505c6e2fa6d7a8390a4d2cba50fc39afb484aa879ed6cccf5b22926fb",
+      "scene": "63a61473a3c9ff4958e061960e858829fec939a58ea3cf19c6b0b451bf59bb03",
+      "motion": "6ceff362394d709e2f886636b6806360ade1163cc3e63bdc9c10c558fd570f02",
+      "gpu": "df024f4a93153b3cee17d6ce705467cfbb81f21885ab50c06078d714478b2577",
+      "proposalSha256": "7633af247f5d0ccc72647a96e29753b534d411e6a30c286f8a3a2b86d25730f8"
+    },
+    {
+      "id": "lt29-m-telescopic-offset",
+      "template": "ac0cb211c9a9f1b76ad1b5e8442f76b08b0a98f75788d599dd0ef8dc3e190617",
+      "scene": "8ba36f147a33c9666896f78a0b638c30b07acc3ae1976314a1d3c59be8aa6107",
+      "motion": "7ac116f04fdce71493019edc2eb0f314a84ec16299c6810a42dc76b1f0df9170",
+      "gpu": "8e2038cb180ed569a52cec5c3c8f81dc5b584934de98b312fc3a0797d17c2e9a",
+      "proposalSha256": "28f0fa2fa52d7e1da61fd8b5b24acb7d8363e9c3e3cffba753741d2502eb0fee"
+    },
+    {
+      "id": "lt29-m-warped-grid",
+      "template": "d414b8f0b8a999f00aeacc1ee9cb4b15ff50c114a8231b685a8b32c2db5fb22b",
+      "scene": "68efc360abe8077c786ff4529526bbd2bb5edb9b2ebe2100a4d246a857d435de",
+      "motion": "b63b8b051e4660d69c2977d53b6f7984225613d93eaf6a37a6a5776885dd953c",
+      "gpu": "82dc84a997031839bf3d794f24a90c12f5e4e0f76ae206c43927363d772b138e",
+      "proposalSha256": "52bb160f53dab14ad2daadd0af0f6d1c53692ec9746761b907636e2ed7749ead"
+    },
+    {
+      "id": "lt29-m-two-depth-cantilever",
+      "template": "2998ca522c450bbf6307b69ca415d5b7e52c3106bdc046fad73a8d3a72b4d4ad",
+      "scene": "f9494f3978e46f148837eb5072e8c9eaf3e0a14b3cc782dd1f8fc1a1295504c9",
+      "motion": "5fbe1e96e8083d1d25384398c969485899a3e8bb622514c4efae2c52b027081f",
+      "gpu": "b85d518ddcdd106d67917a2602734b828f6eaabc59e101f3ce4b80b2269bf2c2",
+      "proposalSha256": "43adbd895a37220a21ac648ad313a881f170e34ef68c54b8bead6afffdf5f775"
+    },
+    {
+      "id": "lt29-m-twisted-box-beam",
+      "template": "80f50b62e0895d2fbba866227b827bacbce563683e7822f88e1197455ee54733",
+      "scene": "e4d7c28a97a1c1c572c1015205826d02c21f995fff9a5ccc61e0f6b2296fd732",
+      "motion": "e6d72f080a8432f6e9c9df24481b53487ded78a3fa4c1e8ad4c04877d4193abf",
+      "gpu": "19255700dae9579263f762bd0d66adfa132f6ab049f4139229b8b80f4ae2538c",
+      "proposalSha256": "7a84612a6c17f3c841707995031fd30d644636347035a77a9b25a4953e2ceff7"
+    },
+    {
+      "id": "lt29-m-shear-plate-stack",
+      "template": "58f701554edb97370483a677125f1696f3fe10b82fea2f65b15ddd40f9483861",
+      "scene": "bc7ff942893f7281c829cab59179c914a430dea396e5beabafc6408cf55e5645",
+      "motion": "03ff46a514cfe650dac28bb258531cc6ebe73018b154e5bd5808056b239eadd7",
+      "gpu": "346bde5bfc70f13344d5f35a5fa83d280f39c0220be5ced83b2050899471720f",
+      "proposalSha256": "965460c2a51152eb5db837fbb46a1d46993b3617c132c5b59c98cd802ac739ef"
+    },
+    {
+      "id": "lt29-m-captured-ribbon-socket",
+      "template": "9033082e3995cccdf4eeacc84d0ede2073d03b7b4bc8b03b869067dc8ae472e6",
+      "scene": "28e180750170d91d3ee948a6447efd05bd5e5ee714077b66c2418c19d91f05ad",
+      "motion": "3b59aaaf25c8248c15653ab7ccc45b7a852d41ff09d32fad16ee6976d597ca1f",
+      "gpu": "cf45af51305129186109814cb081b3434b68eb9a410de6a0901b81d4a0e71c88",
+      "proposalSha256": "1bb807084348e6cf4b75281e4113badac9fa2dd28c15bc56d00b056a397acecb"
+    },
+    {
+      "id": "lt29-m-negative-space-shell",
+      "template": "108732ffb92e663a834adca9ff4a345f44b4484ae925fe7ccd5c076a7cb36720",
+      "scene": "79d8b3fee961df14119adcd2a855c6305212d0db38d66df6713cb97f52a4f262",
+      "motion": "8cad05feed9e5810dc479626187fed35edbf177dc8ababd44a0945b05b263dfb",
+      "gpu": "0833b98728d663772e5266dacde99476748e81f677dc96e71a7b4d9ed2b9d4e4",
+      "proposalSha256": "263ec1a19472f83881d0fc6c7cd43c56e7fe89e0e8fcb3a8c0021c6aca1d859d"
+    },
+    {
+      "id": "lt29-m-depth-shifted-cells",
+      "template": "a2f94902f93af762d07fee19e69b6c428736e88200e85c3f5d6926350a5786ab",
+      "scene": "04a9add008a6e1ce733c5e89cb083e143dffc02b49cc43988d2295833dbc01a2",
+      "motion": "646e84388108ba826c645c19d11fc613eb936bd493070f1049e064ac53ff0e3f",
+      "gpu": "6bec18c31f017480d74f870aadb9f1c8015d86664a45618da29dcec3026efd39",
+      "proposalSha256": "7b2163e53492c73429dfe7c47a9a143d170db06889ceb426d44205029813aa43"
+    },
+    {
+      "id": "lt29-m-swept-angle-frame",
+      "template": "cbd84350d398b45991340fa77fcae8470a739deddd1fc9aea74fe6782849128d",
+      "scene": "7ddaf8ac73ceef77e898c9a600b8cfac33de69cab1db711a62629057d5c8759e",
+      "motion": "03034e15a8478cbd40a187762f0a2df94e3f9499e3fd3f66caca2b73a6dfc98a",
+      "gpu": "678d995d8c75ba0f4c81086af99cd1b34fd20cb1df664ef5780d0317f049d536",
+      "proposalSha256": "ed5b531437855d0afd31619d017817e5a3db024004bf57f589b9e5dbfb6c4389"
+    },
+    {
+      "id": "lt29-m-cut-hypercube",
+      "template": "16e1b9953be7009c9d5502aa2e0262a262c66914821c2e5f3b8da8976dbd586b",
+      "scene": "9e8dcb9bb03f6865234a5b2d8a020523edf53cfd65b04deba9a01045b74d68f8",
+      "motion": "5dc5e34b33e39d39e4a734fd828aa5a056aa7354356ea21117e579652fce2ce6",
+      "gpu": "510e41f370ca608a51e2fd0d8d0a81f60f5af279c7a9fad170e1749ec2b03820",
+      "proposalSha256": "86acec0b208dd7c63b7189a0fce91f2cb5a39bdd34e897b8a90dbcebd3c16ab9"
+    },
+    {
+      "id": "lt29-m-compressed-layer-volume",
+      "template": "42391fc15a26e39c74e230d920fbb81bf8d634a1ccf5bc35fe21ca3d5ad39d58",
+      "scene": "744f9264b813d83c43855803483206c342a8571ccaae79dbc9857e93c4e9ec41",
+      "motion": "2eb902332ebab1903088bc4f67fb3db0466b21f08e3989c074750249cf375b65",
+      "gpu": "8ea9592fe944bc1c7d0da0ad1a36be450f014bcf7eceff5512030710d6f9d3b2",
+      "proposalSha256": "e2e6b57ee600261496ae6b06b4ced4b239f5ca7392b6cd556d58a6a6a5147980"
+    },
+    {
+      "id": "lt29-m-open-helicoid",
+      "template": "4af93586325a9375173de49fdb6eefaa5a8955a64e2865814d38681495cd95ce",
+      "scene": "f712d82795851bbc42e0916f242f3b14cf2c4b7a90122534b8597d81f31e92bc",
+      "motion": "ded8367d65fd4a3479e1d796b7cbc28eb6332e7f98ded7660b880635d304e3ac",
+      "gpu": "a761b90b2a55873b7210cbcf8169f6676f50a5b89ac3c6ff6bac7155685a704c",
+      "proposalSha256": "e19fc118a9bcf41abac17a20d334a62b786d75580391ba0ba6804b1f8c2cd030"
+    },
+    {
+      "id": "lt29-m-faceted-through-tunnel",
+      "template": "dd0b33de0be9256e9f6cfabee78ba572c5bedbe29164c109390eeb97eab7f9bc",
+      "scene": "838340e6a2bc4435e668e85fccc38cd4c1e4ae4473b4011f9e128307ff554087",
+      "motion": "4dbc3dfac55da9370181ccb37f8c3961f390c6df038fc597772d3337678a080f",
+      "gpu": "c613b1743d33267e11024c3334c1cfe08f60cace00e491a2eb604c3fbc5ad13f",
+      "proposalSha256": "c69b7a293043b0e569489f23609e972e8b84768f22e9d9e0b4d6df8b722b70d7"
+    },
+    {
+      "id": "lt29-m-floating-plate-suspension",
+      "template": "556fe7090ea3a3b85d43fc5375fcaeed54d11fd083bbadab2f888e0662bf2d41",
+      "scene": "9e73e1d50469f44eea0de1d935db1e6c890b27d15b09a4c83a978485c6ce0aec",
+      "motion": "e5bfea778b22e151e8f6a1533c3ede8800bf63151a43aaf04aba8e101b5c2f56",
+      "gpu": "50f1798c1e3e42ad8c4fc9eb192fa892d25a53754cc694e35604142203ade93f",
+      "proposalSha256": "9468b5512f0af07be6193a6febeb3392a438e319089c31b11fe73cb7c2e48709"
+    },
+    {
+      "id": "lt29-m-split-elliptic-shell",
+      "template": "bc614591ae7b122c2ca73ebe778f9d17ed9d019d38ad4c1d44a9d73452663262",
+      "scene": "5c6409cb77a530787bcde61d13c61dbfedc8206b52ecfc48a86db781f1d9fa21",
+      "motion": "cd565d7673c6a58edf15a8ca69ee77e58825ee81470d47916ccf731ca47d5b52",
+      "gpu": "4cafafe2353bba84e70edc05684fbd32712a5b5c6447aa3ccae4663776a26f05",
+      "proposalSha256": "9cbcd25f425e38e4141f15d31c27855143a344efb5d18ae1762d9889cd0d2663"
+    },
+    {
+      "id": "lt29-m-routed-glass-volume",
+      "template": "1b490d23796f59bb947e1e5f1937c5121b74e10885d9ec1a3a87069c4310bc50",
+      "scene": "626583aa1fb545739a93ce90ca42785fbfb88844972e25c96c1b5f5c7bc5472d",
+      "motion": "ee8f4114cb6f1a220411b08e4211b160b72f3b11b25e3f5b5fda5bbba2d112e8",
+      "gpu": "dd0207fb448bbe01dfdcae76c2f2cbc43b37669231a26a99c5de8e30c70a44fd",
+      "proposalSha256": "35cb7eec7a13600f00617665952ad6321f3dbbb0266b046e471ccd46c1428ea2"
+    },
+    {
+      "id": "lt29-m-interrupted-louver",
+      "template": "3026e13d79e298f3e2f508d2eeeb4d205818839f7a22b52e76ce64181938dcde",
+      "scene": "2311b23166f7ae447add04f3a4bc616c06f5ceee8235f0bdf0f0b8329f9d45d4",
+      "motion": "5dd54e6f20fd067097086dc71237cd8c6f269217229612dec9daad1d2b7dfd6a",
+      "gpu": "d2bca56ffed948f84a768ef1b5e062275e5073d6014eb0250c7b875fba39e20e",
+      "proposalSha256": "8becafaf334ecb04535fe60082aae0efe4ffe553cc5b5d0ea5a4dd5c4486073b"
+    },
+    {
+      "id": "lt29-m-two-chamber-plinth",
+      "template": "123653b2552518402cbe6d7bf169facd4cb021d6d4767bd2e3b5b1bcd71843a3",
+      "scene": "da1903e6164b10967c7077c14807671c67b56f026173293e2d5921559ca5af91",
+      "motion": "135e1d9c06cf3942c8bcfc744f7d01a6dd86a9829931f8ad96e87ae5c31cdd56",
+      "gpu": "32ac3cf9ee9264a556fc30a85cce24d95864266a455e4d478f54c29952286fa3",
+      "proposalSha256": "264f3f7c3dbe93a39332b46068dcd29bfdceba1e6b5f8c8f33fb150020a1a56c"
+    },
+    {
+      "id": "lt29-m-oblique-strut-network",
+      "template": "0371c701cfb4a13c0e73fce5c1f06eacdfcd52ce5bba7f68c8f120a609c3e29c",
+      "scene": "5e7b2a0d32b17c6a7e731dfbc84451e9f34ef26259ba7b73905b781440a52150",
+      "motion": "9f422b959ba0a6a020eb08f060467191a10e5538fdd55c87da263fcfa039df99",
+      "gpu": "5aefc71b8b048abf06cf4f3d736be93bff9e1e0969e0186af0a423c6e8bbd10d",
+      "proposalSha256": "6cc5fa89f129c54493a2dae326e5541510cc9a2662b3d911f65d0ce44ef87580"
+    },
+    {
+      "id": "lt29-m-ruled-light-curtain",
+      "template": "2bc045c67b3cfad5f35ac1de79790bbc5f2b2d32cd0c6c4c0bb8e5aa566b1f07",
+      "scene": "fc44627c46d1acdd5e22d2b8ef5bd35b4561d0cb1edf538732f45a358f9a962b",
+      "motion": "e4f0ef693b828796bcde78b3f16d5490d76eabd6cd920973e63649bf60f90df9",
+      "gpu": "ab1ec77e1035ef7dbbd6cbfa3923f942520072c96cbb93247219870a3aeeedca",
+      "proposalSha256": "943622ff10aa4b068a3f9835c575ae4453af773795a667ba276c8df1bf9c6899"
+    },
+    {
+      "id": "lt29-m-nonconcentric-arches",
+      "template": "d67e849a4eabea3b4cd3d6de092a27d7de053611b947667f7220b739a7dba0f5",
+      "scene": "ab2c8e442b667c8220a9ff75bb8b1b56fe9c283e011fae7ef643a4c4d545651f",
+      "motion": "56ae1e688f9476165404651f6dd387573048c31fff6ecf7008796dbedc93d711",
+      "gpu": "02e3682754d99ffb11e31d1bad77bf6512f8f74d894806d037617f072909f022",
+      "proposalSha256": "ae958ec23fe04ed6f631a530eed480fc29e74503ebd7f3978d31d152f5fc0008"
+    },
+    {
+      "id": "lt29-m-crossed-surface-gaps",
+      "template": "dfc57c95a062ae2a8d0a4448cd58b4a5532a9bc268720cdef7d3b6c493902b06",
+      "scene": "adc2971f31f186f4670a31f5ac182f47944d75cb4454a69cb10b51a066aa162a",
+      "motion": "bd0d5399a6345d2b96e2bfdbb9be35737431508c72e337d5fc72fa00733a7911",
+      "gpu": "17d385ee9381e3eaa875c0e3bb8700c534a249515f5da2cb59e3fd77aad79d78",
+      "proposalSha256": "98e3586eedb6eb0c6488cd624e8dddea295cf5ccc90a492b8df6ec90792f8c5b"
+    },
+    {
+      "id": "lt29-m-offset-crease-field",
+      "template": "3a3c98f50331115fba27398ab5b9ef52d0befcb62b9c263e59b5f4380e34a94b",
+      "scene": "448f018c2f605c50add8d0dbc61bdd3941a6d947892d3a01f04090e1fe006f5a",
+      "motion": "4fc0edbed3d6db64df44ed33428ebe7e8e4b4a8e8c7f45ec31ded193bff309b6",
+      "gpu": "f944986e8f11405e4c84ce21600f7f657c45750b811a256019fbb4cc8bae4a3f",
+      "proposalSha256": "ae3b5a02625ca840c58be248164fa900a2e25bc5dc0d66740d30b5ed81d8f591"
+    },
+    {
+      "id": "lt29-m-captured-prismatic-rail",
+      "template": "11f788a06aa3ee01a9561ff7e26c43c0b17cb9694d22e378ee3be5ac6d9d9481",
+      "scene": "e15f49f00eb9483618d68aac82aa669ed318cd755bf78e104b119b1467734df0",
+      "motion": "ca71584d08b010ecb0897246b2e0ac6841dc332ca1e0d15ecc35e621f7167dff",
+      "gpu": "8e982bc0a53fd510bd0b9dc621e817825d06199a5adbb44b77f754d641730ed6",
+      "proposalSha256": "03c4678716f9f52c73887d5f75e2295c9b692c17ed07244922c7fe5e21841502"
+    },
+    {
+      "id": "lt29-m-broken-volume-stair",
+      "template": "9e41861118530bc44cc7ab3f9e44cdadf7c3e61a44e218aa5d232b783036d225",
+      "scene": "3b303c30659b61e23e3b1b5ecd74897026afae460c2384c686b4e38d71fef139",
+      "motion": "0c532c2c03ff8ba650c2857d88ce6019357bae205a9f2fef2b1d59232cdf35f9",
+      "gpu": "73e7068dccbc8a058fedb413cf42ce9fc7b93fdfc9ca0ad7521bbd377c8315d1",
+      "proposalSha256": "3508f8ef290344cdbe0a3744e89ae741ef948cc67c68b101d82969da73de2d88"
+    },
+    {
+      "id": "lt29-m-elastic-slit-volume",
+      "template": "9a5ce01142f692bd39350648afaff4beed57c96651e53a4bc4bf9ed724bd954a",
+      "scene": "aa4640be0fc675fc0b5f5d6d7fce8cfadd70d6be8005662cc4d7fcf1e49e3da2",
+      "motion": "4e0bf44ca83c8aaef0ca10d29eb6eb101db147f0f522a2f143c8b848b1427b61",
+      "gpu": "b373dc2fc0a9273d9682fd5abf1c736b976980b37bafd7ad49ddf261c017993e",
+      "proposalSha256": "b2e8eeef281b39193880c5a3917b2cfbf2eb5726fd39cc52df43da7080e346dc"
+    },
+    {
+      "id": "lt29-m-double-catenary",
+      "template": "b53b997f2c57be6e49b717cdc8dea5b6554969607c4f578585f662ed13b2ebd1",
+      "scene": "6712ebd3a9c45b095390ba9b04ddf3c8602dba861b3f96a9b8a8adb07cdbf465",
+      "motion": "ee156009401be72322b9acbf971493a98f5641f2093cc5f57782445d1d47b8c2",
+      "gpu": "f6a212158ba3a94b0cb8dd065ae19f0f6a29625dc65f5c4b745e4704c0593277",
+      "proposalSha256": "d58e96e733bda1b62d218a1339b15a2b979f6e025fb3f121a6f5fd38fbda370c"
+    },
+    {
+      "id": "lt29-m-sheared-hollow-pillar",
+      "template": "8a900f0b2609de0f27f7f4f3cd9e87fae6b0bdb44874fa9e4ea4df378c2b58db",
+      "scene": "36762d89e270e05fb929fc625bfca73ad9d4da9cac78d64a88e59c3ca62c6c4b",
+      "motion": "127788318394da977f6d1128d565405aa25b28a5da250b07cee75102660da717",
+      "gpu": "67103a3d4799c72a458bf5deb7b18b713e158a1083473fe373dbbf17a7a34d76",
+      "proposalSha256": "c78ce6fe0a32c47b16a5080fbc25d4ab7c4dd4e9d6caa3b81f740287338f8363"
+    },
+    {
+      "id": "lt29-m-offset-bridge-pins",
+      "template": "a27e1cbc97744b6c1fecb3e82ad40fb9aae16c01fa057c5458260fa3dcf5f76a",
+      "scene": "492c7bae2585d4ce8527400a6a775a0b258e0b2f0e1202b148efc98f499768d2",
+      "motion": "6eb95600ab80156f2ff182289238a2f8333bd9d48fb8ff8335d982e74f067074",
+      "gpu": "97a3777e352e7d5a37003e26c40123f2f2889a5ad6a46e8469dfd58a010ea189",
+      "proposalSha256": "85ce31aca6027ecaa74de22c3f111ff480a9e0b9c8348681582a7f288cb6bbca"
+    },
+    {
+      "id": "lt29-m-displaced-cellular-shell",
+      "template": "3d4563027f40494595f3865d6304b70eb22c5d786c1ad625d0ce990f4c10a3b2",
+      "scene": "db82fce8616952ce1c9d6956111fea5b971abd7489224936301f0c05d60bd486",
+      "motion": "b2208963caa8a0988bd9d8da686d097d12f37f559b48049d018b6dfc503a3f10",
+      "gpu": "2049434ea1b41c904bad9116a60c4a1d1f554fa78de01a08501a6c43b43f94ae",
+      "proposalSha256": "979fc4d3bc9cd2b6d06ea80ffe2cd7abf714353e686324c2b8feeb6dafb09018"
+    },
+    {
+      "id": "lt29-m-angled-light-well",
+      "template": "6d3ee6fbda52afb60ac77c58eca3f34eb9ff05332579a1546d77262e7bbd442a",
+      "scene": "7ce50f47ea2d8f1e3b04470e50879822094db32d2049d0aad2d57341878eb790",
+      "motion": "47cd4bcf48e3b268288dd0b524166056947bb6341a6994a187fabf8d54b4f615",
+      "gpu": "c2f9e6c399ebfbacd1cf0ab76854be54c0f1a1c5bc490d07b7f863fe1b14411a",
+      "proposalSha256": "ccc6e5bf3361a098f04095a52e65822309a5164532bb59e8c9d296df7ade4ef0"
+    },
+    {
+      "id": "lt29-m-rotated-section-beam",
+      "template": "464ec3536db0ce516e3bda8f56c5e35b2080dc9a771f592176fd3a797568e8be",
+      "scene": "6f67faec818a8cf05dec8b3ffc304f28915fa54cdf911c6fa104fc248867d39d",
+      "motion": "4bb0d2db104bf2b0c7c7a8adad42ec4b965d223632c06721d90ac89441a32ee9",
+      "gpu": "6f7bfb5a1d9f5ceed43b0bd7f36cb3a6f0ff87e11ec8fb1c94879bad81fe48b7",
+      "proposalSha256": "baa206daef910f1397541cf5d1e3889085f8a0864aac53721e48ff3e4f346bd6"
+    },
+    {
+      "id": "lt29-m-unbalanced-wire-fold",
+      "template": "42221d2258e972d214ca875b3485ee7738139ae95b3c27e4f786c91bc5ac8a2e",
+      "scene": "150d9e32faa943c3a0eb5307143be915fae59d868e6e58b828d9c5f011136bc5",
+      "motion": "967fd2ef9faf8ad22a454cb8c359d5f0d99c8b949fb6463ae0e451fd74b0c8ac",
+      "gpu": "6a48994efa0ae56290b5bde4a40aee3135cfd805ec1cb7f79d9f8cab9f60cab7",
+      "proposalSha256": "9c2e996f240b453304f3fc7ea623c7e9405a688b2f44aa55373878b220c421c0"
+    },
+    {
+      "id": "lt29-m-hollow-terrace-interlock",
+      "template": "ec48a0120be9a7f8b375ca42242ff4e441ea8f9785097e21f7eaf7da26ced012",
+      "scene": "ba6f3ea66fd796258000eb6dc94b568a7a606f79d40f1684c7c6234bbda759aa",
+      "motion": "e9fa35921edff63ec090e84cf879a2bf9f84aa8fc6b7a926c0b9d756f0c720bb",
+      "gpu": "422c8004d465c130dad98c3c7d61d9cc97ff7b320e98035cb4d031aa2d9c5698",
+      "proposalSha256": "93da7de5e34ebbb9d5098829f0208fb6e70d2f46d6e37f9d810db511f8a3c71b"
+    },
+    {
+      "id": "lt29-m-multilevel-membrane",
+      "template": "f30bdb7db2f2fe8484f18b88542a5601369eb0e231176bcd0952ec02ebb3f958",
+      "scene": "2553b8305013b03cbf7d98f2cc8840c8b7e5cef78fd1282189eac3c4be2bee50",
+      "motion": "8dfa9c58a76b6268090e2757ebf4e6d97c2b6f28f23c4f4c337c27c900bf044f",
+      "gpu": "eebb55a667eca81ad02fcc3318da04925624aca70efc2b892c8276eaa0cdfdac",
+      "proposalSha256": "d439f4bd9303b9a3c5eacd7a705c969e523b0f478fd36011f1961fa3ade35662"
+    },
+    {
+      "id": "lt29-m-clipped-depth-rings",
+      "template": "c48572d144c51355bf66d8b0026768ebb9f05c9b8040c16dd8efe3b0cfb2555e",
+      "scene": "57de3638681edd493560256a9f65ebde9d887e34b0c73d64cc166a6b3fe99120",
+      "motion": "d998551c82672d0d6e301c4c0132cc87e25f48e404209413a3e150a7d58f4395",
+      "gpu": "b590e584c3fdc7bf44e83e0fdf126afe44d294c16596f53164229b3af7025d07",
+      "proposalSha256": "9679724890a992c4352553f8dee497c1f1b93e94ef93c625e7b55c096fccf9d1"
+    },
+    {
+      "id": "lt29-m-depth-scissor",
+      "template": "e1b8ace9cbacc0022f31bcbeb57651266ccf5a83446c75be08310a6a55a54b9c",
+      "scene": "7a4c92488c25bc85ddf44a40d189441176f29654310ec176ed0adb62ae832908",
+      "motion": "d52a0f4796cc38295e4fe45bc587c98468adda5e3b26a32ebe24453462388d5d",
+      "gpu": "af564d072974053aed993cb6b0e66113d33bf520b09552c82e28119478c12083",
+      "proposalSha256": "986822fa98968899e0ce64c5dc625e59e824ad14542504ae7142d86c0b89eefb"
+    },
+    {
+      "id": "lt29-m-offset-spline-bundle",
+      "template": "632d9c4324a1564495bae1cd10a92bc4f57c129c36499b102bf2fd444ce83f87",
+      "scene": "e3d681a0a783efe6fd415dae046364d8144d72b9b74cf14fe1a1f5e80c9e77dd",
+      "motion": "c76d610dd85786b7319c397fcb98d919ef9333159e171803cba06ae40ffa103b",
+      "gpu": "8c709da2f2fe586ad42e2d65ae04b905a4bf0f34cb3832041ef8c859dca93691",
+      "proposalSha256": "d1e02f8d7f0160804a89a941cb76ae49fd9e59cb3bf6cec90d02d5175868e68e"
+    },
+    {
+      "id": "lt29-m-hinged-hollow-volume",
+      "template": "725dd1a54513ae83e4ff9ab7caa9f6a683746e2e479107b1f8a743242b4e025c",
+      "scene": "9c119df0dfd439a2c1777ad7d4a051cebf59a9d9dfe877d34741ed33d79324cd",
+      "motion": "c47d0c9cef0537b7b36e19773587ab7486add499c708bbfdf95ba4e339575da8",
+      "gpu": "5fea43e1c9490bbc0b0c9d0f6e1da8ad90f00b693aa44bc27f323cebd37eed9b",
+      "proposalSha256": "f7f893cd111ff20dd0fdc3aa1b6a24aa5c60da652eac79b0f8d491bf1405294e"
+    },
+    {
+      "id": "lt29-m-partitioned-cutaway",
+      "template": "bcd1c9569b1d82d3c3528a72f37a0ff3cd7301e3563ea02ef45a1290cc9a387e",
+      "scene": "79542dd9f78ab6e977a149d5314fe8c7af5fd16714300c25f5b8d7fa2a5f77eb",
+      "motion": "b98b111debaf05a7fb1606c9f36e0a8dab34b3014243d72cce33b210d11e0f8b",
+      "gpu": "bb5ece711cbd51808334cfd97d2c80b5119415a599a8476d5368de278c64e6b9",
+      "proposalSha256": "7e1d3a807d92d66414f47441c343f3f556da177324252dc09c2d3c0bdffdc716"
+    },
+    {
+      "id": "lt29-m-chamfered-loop-channel",
+      "template": "f775ccc8191fdd4fdc0272e23dc17812b76502c47444ebb1eb34f02c9f89ba61",
+      "scene": "2e3ae096f5b0a8e990d661d994000327ce11b3514555ca8077ddbb75a2fe4fec",
+      "motion": "071bd89448d0b8916163f7465fe710239e283392288241ea5747df2402de6d67",
+      "gpu": "a4ebaf45fa18f59f52e5a20be7aa992794e5504ff5cf99532e97538cfd8c3097",
+      "proposalSha256": "40f81a08de8c3fed9ac0b90dfe95f0621a6ab35e5f7c086396e881f2392d8505"
+    },
+    {
+      "id": "lt29-m-coupled-skew-sheets",
+      "template": "3a8e269bc55ebce35358091090d1cfee0dc10a43b41c0741a8e14c047b156dba",
+      "scene": "21500188243f7e09f0b7985c822d1f7054ba9bac5cec457ca0236ea8b13d5cd2",
+      "motion": "c817fef84194899d6e55f8f2897572fa77a4bce5f33f479794f7ce0f7dbff94d",
+      "gpu": "8e15c53c7b4f0f7ad326f022a33287adeccb949f581c9afec9360a71b9230a34",
+      "proposalSha256": "b1c514dda08ab9372c49d59257ba3617ca22f7f5d837c29b1be2a4f498128a28"
+    },
+    {
+      "id": "lt29-m-last-offset-volume",
+      "template": "d953314baddf4e730f62c0d585307a8edcc2cbfdc8ad6c2222ed10735be6b7fb",
+      "scene": "72a17b72bb7f7074ceaa10704887faf196ec6490183ce506b435bbda9a8037a6",
+      "motion": "a3410d6e03e4934413d9dea4e25ce20213dd0196fba287ed7259a86fcd29b247",
+      "gpu": "b74f7b03129537a88270010f8465aa781d293a409eb03c591ce5e7c55211839d",
+      "proposalSha256": "0239bd60b800f4161e1ec4995743b84fd431a1d18c3c5be61d2243d60d6a377f"
+    }
+  ]
+}

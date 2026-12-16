@@ -85,6 +85,9 @@ export default defineConfig(
     // The bundled programs (FFmpeg, yt-dlp, Deno), fetched, never ours to lint.
     'vendor/**',
     'node_modules/**',
+    // The colour core producers' inactive proposals, kept for review only: the adopted code is
+    // src/shared/appearance (linted there), and these copies are in no tsconfig.
+    'scripts/ui29/colour-validator/source-candidates/**',
   ]),
   js.configs.recommended,
   {
@@ -230,7 +233,7 @@ export default defineConfig(
           patterns: [
             ...RENDERER_IMPORT_PATTERNS,
             {
-              regex: `^(\\.\\./)+(${OPERATOR_FOLDERS.join('|')})(/|$)`,
+              regex: `^(\\.\\./)+(?!motion/policy(?:\\.ts)?$)(${OPERATOR_FOLDERS.join('|')})(/|$)`,
               message:
                 "The audience screens' drawing imports no operator window code: only render/, output/, engine/, ui/, styles/ and src/shared.",
             },

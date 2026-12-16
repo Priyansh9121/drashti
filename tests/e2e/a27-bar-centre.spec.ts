@@ -28,6 +28,51 @@ async function help(win: Page, on: boolean): Promise<void> {
   else await expect(win.locator('html')).toHaveAttribute('data-keys-hidden', '');
 }
 
+/**
+ * The window at `width`, and the operator's columns laid out for it, before anything is read (lead-approved, 16 Dec).
+ * Pro Mode's arranged grid takes its width from the window's resize event (ArrangementGrid.tsx: useSyncExternalStore on
+ * innerWidth), which comes a frame after the window is resized, and lays its columns out from it. GitHub's Mac read
+ * the bar in that frame (run 49657544787, 26e20bbe4c): at 1280 Clear all's room was 212 px, 1024's first column less
+ * 12, then 246 with the box up, 1280's. So: the window's width the one asked, the grid's own width
+ * (`data-window-width`) the same, the first column's box what the grid gives it for that width
+ * (`--arrangement-first-column`), then two frames for the bar. It read :85's Pro bar in that frame too (job
+ * 153118595923, 616294a05e): at 1920 Clear all was 208 px with Help off, a first column of 224 (1024's) less 16, and
+ * 242 with Help on, whose re-render laid the grid out again. Simple Mode's columns (Layout.tsx Columns) take the width
+ * from that event alone and say the width they are laid out for the same way (`data-window-width`, as window-size.ts's
+ * columnsLaidOutFor reads it): its bar is read once they say this one.
+ */
+async function sizedAndLaidOut(win: Page, width: number, simple = false): Promise<void> {
+  await win.setViewportSize({ width, height: 720 });
+  await expect
+    .poll(
+      () =>
+        win.evaluate((simple) => {
+          if (simple)
+            return {
+              window: window.innerWidth,
+              columns: [...document.querySelectorAll('[data-window-width]')].map((el) =>
+                Number(el.getAttribute('data-window-width')),
+              ),
+            };
+          const grid = document.querySelector<HTMLElement>('[data-testid="arrangement-grid"]');
+          const first = document.querySelector('[data-testid="column-left"]')?.getBoundingClientRect().width;
+          const given = Number.parseFloat(grid?.style.getPropertyValue('--arrangement-first-column') ?? '');
+          return {
+            window: window.innerWidth,
+            grid: Number(grid?.dataset['windowWidth']),
+            firstColumn: first !== undefined && Math.abs(first - given) <= 0.5,
+          };
+        }, simple),
+      `${String(width)}: the ${simple ? 'columns' : 'grid'} laid out for the window`,
+    )
+    .toEqual(
+      simple ? { window: width, columns: [width] } : { window: width, grid: width, firstColumn: true },
+    );
+  await win.evaluate(
+    () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+  );
+}
+
 /** Each cover off, and Clear all: its box, its seen icon and words' middle against the box's, and its key's place. */
 const covers = (win: Page, ids: readonly string[]) =>
   win.evaluate((ids) => {
@@ -38,14 +83,22 @@ const covers = (win: Page, ids: readonly string[]) =>
       const own = button.getBoundingClientRect();
       const style = getComputedStyle(button);
       const key = button.querySelector('kbd');
+      // A clear's identity dot (alpha.29, 6d606bdb4 "Give tools and slide groups semantic colour identities";
+      // BUILD-SPEC.md §1: each clear "has a 1 px --clear-<slug>-edge and a dot"): its first child, a 4 px mark out of
+      // the flow at the start of its padding (ui/identity-colours.css), as the lit corner dot is at its end. It is
+      // not its icon or words, so they are measured after it, as before it came.
+      const first = button.firstChild;
+      const dot = first instanceof Element && first.matches('[data-clear-identity-dot]') ? first : null;
       // The icon (from 1280 px) and the word: everything before the key.
       const seen = document.createRange();
-      seen.setStartBefore(button.firstChild ?? button);
+      if (dot) seen.setStartAfter(dot);
+      else seen.setStartBefore(first ?? button);
       if (key) seen.setEndBefore(key);
       else seen.setEndAfter(button.lastChild ?? button);
       const words = [...seen.getClientRects()].filter((r) => r.width > 0);
       const left = Math.min(...words.map((r) => r.left));
       const right = Math.max(...words.map((r) => r.right));
+      const d = dot?.getBoundingClientRect();
       const k = key?.getBoundingClientRect();
       const shownKey = k !== undefined && key !== null && getComputedStyle(key).position !== 'absolute';
       const inner =
@@ -55,6 +108,11 @@ const covers = (win: Page, ids: readonly string[]) =>
         dimmed: button.dataset['dimmed'] === 'true',
         box: [round(own.x), round(own.width)],
         off: round((left + right) / 2 - (own.left + own.width / 2)),
+        // The identity dot: out of the flow (so it moves nothing), and how far it keeps clear of the words.
+        dot:
+          dot && d
+            ? { out: getComputedStyle(dot).position === 'absolute', clear: round(left - d.right) }
+            : null,
         key: k
           ? {
               gap: round(k.left - right),
@@ -84,13 +142,30 @@ for (const simple of [false, true])
       }
       await win.evaluate(() => document.fonts.ready.then(() => undefined));
       const clearAll = simple ? '[data-testid="simple-clear-all"]' : '[data-bar-room="clear-all"] > button';
-      const ids = (simple ? ['simple-wallpaper', 'simple-blackout'] : ['wallpaper-button', 'blackout-button'])
+      // alpha.29 (lead-approved, 16 Dec): Pro Mode's arranged bar has no Wallpaper cover by design (design-zones/
+      // BUILD-SPEC.md 0a: "?, Help, then Black-out in the end cell. Legacy and Simple retain Wallpaper"; LayerBar.tsx
+      // draws it outside the arrangement only). Its Wallpaper is the left column's Wallpaper row (WallpaperRow.tsx), no
+      // cover, so Pro's centred covers are Black-out and Clear all, and the bar holding none is pinned at every width.
+      const ids = (simple ? ['simple-wallpaper', 'simple-blackout'] : ['blackout-button'])
         .map((id) => `[data-testid="${id}"]`)
         .concat([clearAll]);
+      // Clear all's key beside its words: the least gap less half a pixel. In Pro Mode's arranged strip a button's
+      // words and key are 3 px apart (arrangement-bottom.css, 6d21cc92d), as :236 reads it (82c9d286f); Simple's 4.
+      const keyGap = simple ? 3.5 : 2.5;
       const soft = expect.configure({ soft: true });
       const records = [];
       for (const width of WIDTHS) {
-        await win.setViewportSize({ width, height: 720 });
+        await sizedAndLaidOut(win, width, simple);
+        if (!simple) {
+          await expect(
+            win.getByTestId('layer-bar').locator('[data-testid="wallpaper-button"]'),
+            `${String(width)}: no Wallpaper cover in Pro Mode's arranged bar`,
+          ).toHaveCount(0);
+          await expect(
+            win.locator('[data-zone="left"] [data-testid="wallpaper-button"]'),
+            `${String(width)}: the one Wallpaper, the left column's row`,
+          ).toHaveCount(1);
+        }
         await help(win, false);
         const off = await covers(win, ids);
         await help(win, true);
@@ -113,7 +188,7 @@ for (const simple of [false, true])
             soft(
               shown?.key?.gap ?? 0,
               `${String(width)} ${c.id}: the key clear of the words`,
-            ).toBeGreaterThanOrEqual(3.5);
+            ).toBeGreaterThanOrEqual(keyGap);
             soft(
               Math.abs(shown?.key?.whole ?? 99),
               `${String(width)} ${c.id}: icon, words and key centred together`,
@@ -154,15 +229,24 @@ for (const simple of [false, true])
       await help(win, true);
       const spares: { width: number; spare: number }[] = [];
       for (const width of WIDTHS) {
-        await win.setViewportSize({ width, height: 720 });
+        await sizedAndLaidOut(win, width, simple);
         const bar = win.getByTestId(simple ? 'simple-buttons' : 'layer-bar');
         expect(
           await bar.evaluate((b) => b.scrollWidth - b.clientWidth),
           `${String(width)}: no sideways scroll`,
         ).toBe(0);
-        const ends = await bar.evaluate((b) => {
+        const ends = await bar.evaluate((b, simple) => {
           const seen = (el: Element) => el.getBoundingClientRect().width > 0;
-          const panels = [...document.querySelectorAll('[data-depth-column-content]')]
+          // The panels above the bar: Depth's inner viewports in Simple Mode (Layout.tsx); in Pro Mode the Console
+          // grid's three columns (ArrangementGrid.tsx, 6883eeb92), which Depth's viewport is not in (as
+          // appearance-professional reads them; lead-approved, 16 Dec).
+          const panels = [
+            ...document.querySelectorAll(
+              simple
+                ? '[data-depth-column-content]'
+                : ['left', 'middle', 'right'].map((zone) => `[data-testid="column-${zone}"]`).join(', '),
+            ),
+          ]
             .filter(seen)
             .map((el) => el.getBoundingClientRect());
           // The columns' own left edge: the left column's box, not what it holds, which starts 24 px in from it where
@@ -183,7 +267,7 @@ for (const simple of [false, true])
             last: Math.max(...panels.map((r) => r.right)) - Math.max(...parts.map((r) => r.right)),
             padding: [style.paddingLeft, style.paddingRight],
           };
-        });
+        }, simple);
         expect(ends.panels, `${String(width)}: the panels above the bar`).toBeGreaterThan(0);
         // alpha.28 UI (Direction A): the columns are full-bleed, so the bar's start sits its 4 px in from theirs, and
         // its end its 12 px.
@@ -211,6 +295,13 @@ for (const simple of [false, true])
  * A lit clear (the lead's ruling (b), 9 Dec): its words in the middle at rest, its hidden key out of the flow
  * (help.css); with Help on its key back beside the words, inside the padding, the button's box the same, its key
  * said (aria-keyshortcuts) and in the button all the while. A placeholder slide goes up, nothing else.
+ *
+ * alpha.29: the clear carries its identity dot (6d606bdb4), out of the flow at its padding's start, so its words are
+ * measured without it (covers above) and the dot is checked to stay out of the flow and clear of them. In Pro Mode's
+ * arranged strip (6d21cc92d "Arrange the bottom strip while preserving show actions") a button's words and key are
+ * 3 px apart at every width (arrangement-bottom.css: `[data-arrangement-bottom='true'] button { gap: 3px }`), where
+ * alpha.28's bar, Simple Mode's still, has at least 4 px (LayerBar.tsx BAR_BUTTON: gap-1, gap-1.5 from 1280 px); the
+ * key is held to the least gap less half a pixel in both, as before.
  */
 for (const simple of [false, true])
   test(`${simple ? 'Simple' : 'Pro'} Mode: a lit clear has its words centred at rest, its key beside them with Help on, its box the same`, async () => {
@@ -237,9 +328,11 @@ for (const simple of [false, true])
       await expect(win.locator(lit)).toHaveAttribute('data-lit', 'true');
       await expect(win.locator(lit)).toHaveAccessibleName(/^Clear slide \(on screen\)/u);
       const soft = expect.configure({ soft: true });
+      // The least words-to-key gap less half a pixel: 3 px in Pro's arranged strip, 4 px in Simple Mode's bar (above).
+      const keyGap = simple ? 3.5 : 2.5;
       const records = [];
       for (const width of WIDTHS) {
-        await win.setViewportSize({ width, height: 720 });
+        await sizedAndLaidOut(win, width, simple);
         await help(win, false);
         const [rest] = await covers(win, [lit]);
         await help(win, true);
@@ -251,10 +344,22 @@ for (const simple of [false, true])
           Math.abs(rest?.off ?? 99),
           `${at}: words ${String(rest?.off)} px from the middle at rest`,
         ).toBeLessThanOrEqual(0.5);
+        // Its identity dot (BUILD-SPEC.md §1: each clear in the strip has one): out of the flow, clear of the words,
+        // at rest and with Help on.
+        if (!simple) soft(rest?.dot, `${at}: its identity dot`).not.toBeNull();
+        for (const [when, look] of [
+          ['at rest', rest],
+          ['with Help on', shown],
+        ] as const) {
+          if (look?.dot) {
+            soft(look.dot.out, `${at}: its dot out of the flow ${when}`).toBe(true);
+            soft(look.dot.clear, `${at}: its dot clear of the words ${when}`).toBeGreaterThanOrEqual(0);
+          }
+        }
         soft(shown?.box, `${at}: its box the same with Help on`).toEqual(rest?.box);
         soft(shown?.key, `${at}: its key shown with Help on`).not.toBeNull();
         if (shown?.key) {
-          soft(shown.key.gap, `${at}: the key clear of the words`).toBeGreaterThanOrEqual(3.5);
+          soft(shown.key.gap, `${at}: the key clear of the words`).toBeGreaterThanOrEqual(keyGap);
           soft(shown.key.end, `${at}: the key inside the padding`).toBeGreaterThanOrEqual(-0.5);
           soft(Math.abs(shown.key.mid), `${at}: the key centred up and down`).toBeLessThanOrEqual(0.5);
         }
@@ -269,7 +374,7 @@ for (const simple of [false, true])
         contentType: 'application/json',
       });
       for (const width of WIDTHS) {
-        await win.setViewportSize({ width, height: 720 });
+        await sizedAndLaidOut(win, width, simple);
         const bar = win.getByTestId(simple ? 'simple-buttons' : 'layer-bar');
         expect(
           await bar.evaluate((b) => b.scrollWidth - b.clientWidth),
@@ -315,7 +420,7 @@ test('Pro Mode: the box going up moves no button of the bar at any width, and li
     const soft = expect.configure({ soft: true });
     const before = new Map<number, Awaited<ReturnType<typeof look>>>();
     for (const width of WIDTHS) {
-      await win.setViewportSize({ width, height: 720 });
+      await sizedAndLaidOut(win, width);
       const now = await look();
       expect(
         now.map((b) => b.name).join(' | '),
@@ -342,7 +447,7 @@ test('Pro Mode: the box going up moves no button of the bar at any width, and li
       .toBe(true);
     const records = [];
     for (const width of WIDTHS) {
-      await win.setViewportSize({ width, height: 720 });
+      await sizedAndLaidOut(win, width);
       const up = await look();
       records.push({ width, up });
       soft(up, `${String(width)}: the bar with the box up as without`).toEqual(before.get(width));

@@ -271,6 +271,14 @@ export interface OutputContext {
    */
   noGpu?: true;
   /**
+   * A hall screen on this computer has drawn its warm-up whole since the GPU process last started (bh-outputs, the
+   * lead's ruling of 16 Dec: X21 extended to the outputs, main/outputs/outputs-warm.ts): what the page draws with is
+   * made, so it draws the show at once, with no warm-up of its own (a projector turned on again, a screen moved, a Stage
+   * screen given the Audience job: 3-7 s of black before). Read as its warm-up would begin: one begun goes on. Left out:
+   * it warms up as before.
+   */
+  warmedHere?: true;
+  /**
    * Its picture's geometry (x27, shared/screen-geometry.ts), on its whole picture: a key and fill pair's key draws its
    * fill's, so the two stay pixel-aligned. Null or left out: nothing set, drawn exactly as before.
    */
@@ -376,12 +384,15 @@ export function slowVideoIn(raw: unknown): SlowVideoReport | null {
  * How an output's warm-up ended (render/WarmUp.tsx): drew everything, stopped at its longest, its window hidden, a
  * scene that failed as it drew, or cut short (`why`: it was told it draws without a graphics chip, or it became a stage
  * screen); how long it took (ms), and when it ended (the page's clock, ms since the epoch: one page's end, said once).
+ * `atOnce`: at its longest with scenes still to draw, it drew the rest at once, then its frames once each (its cap
+ * never ends it unpainted: sc-warm); with 'cap' only.
  */
 export interface OutputWarmUpEnd {
   how: 'drawn' | 'cap' | 'unseen' | 'error' | 'cut';
   ms: number;
   at: number;
   why?: 'no-gpu' | 'stage' | 'other';
+  atOnce?: true;
 }
 
 /** A report's missing fonts as checked: names only, a few, each short (a page is never trusted). */

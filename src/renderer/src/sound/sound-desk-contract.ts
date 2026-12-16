@@ -1,0 +1,35 @@
+import type { PlaybackMarker } from '../../../shared/markers';
+import type { ReactNode } from 'react';
+
+/** Border-box room reserved by the LIVE/side-column shell, in every arrangement. */
+export const SOUND_DESK_HEIGHT_PX = 116;
+export const SOUND_DESK_MIN_WIDTH_PX = 250;
+
+export interface SoundDeskTrack {
+  key: string;
+  title: string;
+  paused: boolean;
+  ended: boolean;
+  atMs: number;
+  durationMs: number | null;
+  startMs: number;
+  endMs: number | null;
+  markers: readonly PlaybackMarker[];
+  /** Existing A-B repeat status, retained when the legacy audio row is moved. */
+  repeating?: boolean;
+}
+
+export interface SoundDeskModel {
+  playlistName: string | null;
+  track: SoundDeskTrack | null;
+  /** The operator's configured Audio level, 0..1, retained while muted. */
+  volume: number;
+  muted: boolean;
+}
+
+/** Layout-only integration: pass the canonical alpha.28 audio row, never a replacement transport. */
+export interface SoundDeskProps {
+  playback: ReactNode;
+  /** Existing Screens opener; null preserves the original mode restriction. */
+  onOpenSound: (() => void) | null;
+}

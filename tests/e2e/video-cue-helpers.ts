@@ -31,12 +31,18 @@ export const COST_BANDS = [
   { lo: 6900, hi: 11_300 },
 ] as const;
 
-export async function setupVideoCue(software = false, sweeps = false) {
+// chromiumArgs: a pixel spec's own switches after these (video-cue-primed pins sRGB; C066).
+export async function setupVideoCue(software = false, sweeps = false, chromiumArgs: readonly string[] = []) {
   const { app } = await launchApp(
     { DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_FAKE_DEVICES: '1' },
     undefined,
     {},
-    software ? ['--disable-gpu', '--disable-gpu-compositing', '--disable-accelerated-video-decode'] : [],
+    [
+      ...(software
+        ? ['--disable-gpu', '--disable-gpu-compositing', '--disable-accelerated-video-decode']
+        : []),
+      ...chromiumArgs,
+    ],
   );
   try {
     const win = await operatorPage(app);
@@ -215,6 +221,7 @@ export async function cueReady(
         start: read.state ? read.state.videoStart !== null : null,
         crossfade: read.state ? read.state.videoCrossfade !== null : null,
       });
+      await printCuePages(win);
     }
     await test.info().attach('s5-cue-readiness.json', {
       body: Buffer.from(JSON.stringify(last)),
@@ -223,6 +230,110 @@ export async function cueReady(
     throw error;
   }
   return overtaken;
+}
+
+/** How long each page's own look at its frames waits for one (ms), and the longest its whole answer may take. */
+const CUE_PAGE_FRAME_MS = 2000;
+const CUE_PAGE_MS = 4000;
+
+/**
+ * P_EVIDENCE_V1 (P1, sc-run2 16 Dec: on CI's Mac a cue's `picture:7`, the stream's offscreen page, never said its
+ * first frame was in, and the other four pages had): each of the app's pages as the wait was given up, a line each.
+ * Whether it still makes frames at all (a requestAnimationFrame within CUE_PAGE_FRAME_MS), each video's state and the
+ * frame its decoder holds (`d`, a VideoFrame's timestamp: what cue-presentation.ts compares), and whether a frame is
+ * presented when asked: a held (paused) video is seeked by cue-presentation's RESEEK_STEP_S, into the same trimmed
+ * frame, and the frame then presented (`frame`: `m` its mediaTime, `n` presentedFrames; or 'none') and decoded (`d2`)
+ * are read, so a page that presents nothing tells from one that presented another frame and only needed asking again.
+ * The test has failed by then: the ask changes nothing it reads. A page whose own timers do not run answers 'late'.
+ */
+export async function printCuePages(win: Page): Promise<void> {
+  try {
+    await Promise.all(
+      win
+        .context()
+        .pages()
+        .map(async (page) => {
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          const said: unknown = await Promise.race([
+            page
+              .evaluate(async (waitMs) => {
+                const within = <T>(start: (done: (value: T) => void) => void, none: T): Promise<T> =>
+                  new Promise<T>((resolve) => {
+                    const t = setTimeout(() => {
+                      resolve(none);
+                    }, waitMs);
+                    start((value) => {
+                      clearTimeout(t);
+                      resolve(value);
+                    });
+                  });
+                const decoded = (v: HTMLVideoElement): number | string => {
+                  try {
+                    const frame = new VideoFrame(v);
+                    try {
+                      return frame.timestamp;
+                    } finally {
+                      frame.close();
+                    }
+                  } catch (error) {
+                    return error instanceof DOMException ? error.name : 'error';
+                  }
+                };
+                const videos = [...document.querySelectorAll('video')].slice(0, 6);
+                // Each video as it was, before anything is asked of it.
+                const before = videos.map((v) => ({
+                  key: (v.dataset['key'] ?? v.dataset['bgSlot'] ?? '').slice(0, 24),
+                  media: (v.dataset['mediaId'] ?? '').slice(0, 12),
+                  p: v.paused,
+                  r: v.readyState,
+                  s: v.seeking,
+                  t: Math.round(v.currentTime * 1e6),
+                  o: getComputedStyle(v).opacity,
+                  d: decoded(v),
+                }));
+                const [raf, frames] = await Promise.all([
+                  within<string>((done) => requestAnimationFrame(() => done('came')), 'none'),
+                  Promise.all(
+                    videos.map((v) =>
+                      within<unknown>((done) => {
+                        v.requestVideoFrameCallback((_now, m) => {
+                          done({ m: Math.round(m.mediaTime * 1e6), n: m.presentedFrames });
+                        });
+                        // Asked as cue-presentation asks (RESEEK_STEP_S on, the same trimmed frame): a paused video
+                        // presents nothing new unasked.
+                        if (v.paused && !v.seeking) v.currentTime += 0.000_002;
+                      }, 'none'),
+                    ),
+                  ),
+                ]);
+                return {
+                  visibility: document.visibilityState,
+                  raf,
+                  videos: before.map((v, i) => {
+                    const video = videos[i];
+                    return { ...v, frame: frames[i], d2: video ? decoded(video) : null };
+                  }),
+                };
+              }, CUE_PAGE_FRAME_MS)
+              .catch((error: unknown) => ({ failed: String(error).slice(0, 80) })),
+            new Promise<{ late: true }>((resolve) => {
+              timer = setTimeout(() => {
+                resolve({ late: true });
+              }, CUE_PAGE_MS);
+            }),
+          ]);
+          clearTimeout(timer);
+          const url = page.url();
+          pEvidencePrint('P1', {
+            kind: 'cue-page',
+            page: url.slice(url.lastIndexOf('/') + 1, url.lastIndexOf('/') + 41),
+            ...(typeof said === 'object' && said !== null ? said : { said }),
+          });
+        }),
+    );
+  } catch {
+    // Evidence only: nothing reaches the test.
+  }
 }
 
 /**

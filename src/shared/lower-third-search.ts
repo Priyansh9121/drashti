@@ -1,7 +1,7 @@
 import { animationById } from './lower-third-animations';
 import { familyOf, OFFERED_LIST, outName } from './lower-third-studio';
 import { MOTION_NAMES, STYLE_NAMES } from './lower-third-styles';
-import { LOWER_THIRD_TEMPLATES, type LowerThirdTemplate } from './lower-third-templates';
+import type { LowerThirdTemplate } from './lower-third-templates';
 
 /*
  * Finding a lower third's animation or template by plain words (Session 58, the owner: "make finding an animation
@@ -151,6 +151,7 @@ function templateWords(t: LowerThirdTemplate): readonly string[] {
   const { style, motion, font } = t.input.look;
   return [
     ...searchWords(t.name),
+    ...(t.searchAliases ?? []).flatMap(searchWords),
     ...searchWords(animationById(t.input.animation).name).filter((w) => !DIRECTION_SET.has(w)),
     ...(style ? [style, ...searchWords(STYLE_NAMES[style])] : []),
     ...(motion && motion !== 'none' ? [motion, ...searchWords(MOTION_NAMES[motion])] : []),
@@ -200,12 +201,15 @@ export const ANIMATION_QUICK_WORDS: readonly QuickWord[] = [
   ...quick('speed', 'Quick', 'Slow'),
 ].filter((q) => findAnimations(q.word, 'in').length > 0);
 
-/** Under the templates' box, where its four filters were: each only if it finds a template. */
+/**
+ * Under the templates' box, where its four filters were. The gallery shows each only if it finds a template
+ * (studio/TemplatePicker.tsx): the templates' list is its own to load, never this module's (sc-pstart).
+ */
 export const TEMPLATE_QUICK_WORDS: readonly QuickWord[] = [
   ...quick('kind', 'Slide', 'Wipe', 'Reveal', 'Pop', 'Letters'),
   ...quick('feel', 'Calm', 'Elegant', 'Bold'),
   ...quick('speed', 'Quick', 'Slow'),
-].filter((q) => findTemplates(LOWER_THIRD_TEMPLATES, q.word).length > 0);
+];
 
 const typed = (query: string): string[] => query.split(/\s+/u).filter((w) => w !== '');
 

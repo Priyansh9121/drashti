@@ -263,14 +263,139 @@ async function openChat(win: Page): Promise<void> {
   await expect(chatPart(win)).toBeVisible();
 }
 
+/*
+ * LIVE standing in Pro Mode since alpha.29. Pro mounts no LiveColumn, so there is no `live-column` and no `data-still`
+ * verdict there (d10581c36 "Mount native arrangement composition in operator App": LiveColumn is Simple Mode's alone,
+ * SimpleApp.tsx): LIVE is the arranged monitor (`arrangement-live`) in its own grid slot, the open tool in its own
+ * `tool` slot under it, scrolling in `tool-drawer-scroll`, and the Sound desk in its slot at the column's foot
+ * (2d2aa5976 "Build live monitor and canonical arranged tool host"; BUILD-SPEC.md:359-372, §5: the desk is fixed there,
+ * "never scrolls and never moves"). The equal of "LIVE stands", lead-approved, 16 Dec (SC-SPECS2B-REPORT.md "Needs
+ * owner", pip-panel): the live slot whole (scrollHeight <= clientHeight) and unscrolled (scrollTop 0), `live-preview`
+ * in the viewport at ratio 1, and the boxes of `arrangement-live`, `live-preview`, `show-back`, `show-next` and the desk
+ * slot equal before and after (a tool opening, a box going up, a message coming). "LIVE gives way" (the whole column
+ * scrolling, data-still false) has no Pro state: its precondition becomes the open tool's content overflowing its
+ * drawer, with no scroll event on the live slot or on `arrangement-live`. Simple Mode keeps LiveColumn (unchanged here).
+ */
+const LIVE_SLOT = '[data-arrangement-slot="live"]';
+const TOOL_SLOT = '[data-arrangement-slot="tool"]';
+const DESK_SLOT = '[data-arrangement-slot="desk"]';
+const LIVE_PICTURE = `${LIVE_SLOT} [data-testid="live-preview"]`;
+/** The boxes that stay where they are while LIVE stands: arranged LIVE, its picture, Back, Next, and the Sound desk. */
+const LIVE_BOXES = {
+  live: `${LIVE_SLOT} [data-testid="arrangement-live"]`,
+  picture: LIVE_PICTURE,
+  back: `${LIVE_SLOT} [data-testid="show-back"]`,
+  next: `${LIVE_SLOT} [data-testid="show-next"]`,
+  desk: DESK_SLOT,
+} as const;
+type LivePart = keyof typeof LIVE_BOXES;
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+type LiveBoxes = Partial<Record<LivePart, Box>>;
+const ALL_LIVE_PARTS = Object.keys(LIVE_BOXES) as LivePart[];
+
+/** Where each of `parts` is now (all of LIVE_BOXES by default); each must be drawn. */
+async function liveBoxes(win: Page, parts: readonly LivePart[] = ALL_LIVE_PARTS): Promise<LiveBoxes> {
+  const { boxes, missing } = await win.evaluate(
+    (wanted) => {
+      const boxes: Record<string, { x: number; y: number; width: number; height: number }> = {};
+      const missing: string[] = [];
+      for (const [name, selector] of wanted) {
+        const r = document.querySelector(selector)?.getBoundingClientRect();
+        if (r) boxes[name] = { x: r.x, y: r.y, width: r.width, height: r.height };
+        else missing.push(name);
+      }
+      return { boxes, missing };
+    },
+    parts.map((part): [string, string] => [part, LIVE_BOXES[part]]),
+  );
+  if (missing.length > 0) throw new Error(`LIVE's parts not drawn: ${missing.join(', ')}`);
+  return boxes;
+}
+
+/**
+ * LIVE stands in Pro Mode (the lead-approved equal above): its place whole and unscrolled, its whole picture in the
+ * window, and, given `before`, those boxes where they were.
+ */
+async function liveStands(win: Page, where: string, before?: LiveBoxes): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        win
+          .locator(LIVE_SLOT)
+          .evaluate((slot) => ({ whole: slot.scrollHeight <= slot.clientHeight, scrollTop: slot.scrollTop })),
+      { message: `${where}: LIVE stands, its place whole and unscrolled` },
+    )
+    .toEqual({ whole: true, scrollTop: 0 });
+  await expect(win.locator(LIVE_PICTURE), `${where}: LIVE’s whole picture in sight`).toBeInViewport({
+    ratio: 1,
+  });
+  if (before)
+    expect(
+      await liveBoxes(win, Object.keys(before) as LivePart[]),
+      `${where}: LIVE, its picture, Back and Next, and the Sound desk where they were`,
+    ).toEqual(before);
+}
+
+/** The scroll events on the live slot and on `arrangement-live`, as LiveScrollWatch keeps them in the page. */
+interface LiveScrollWatch {
+  pipPanelLiveScrolls?: { count: number; drawn: boolean; stop: AbortController };
+}
+
+/**
+ * Counts the scroll events on the live slot and on `arrangement-live` from now on (Pro's equal of LIVE never giving
+ * way, lead-approved, 16 Dec); the function returned stops and gives the count, two frames on (a scroll event is fired
+ * with the next frame), or -1 if either was not drawn.
+ */
+async function watchLiveScrolls(win: Page): Promise<() => Promise<number>> {
+  await win.evaluate((live) => {
+    const g = globalThis as typeof globalThis & LiveScrollWatch;
+    g.pipPanelLiveScrolls?.stop.abort();
+    const stop = new AbortController();
+    const parts = [
+      document.querySelector(live),
+      document.querySelector(`${live} [data-testid="arrangement-live"]`),
+    ];
+    const watch = { count: 0, drawn: parts.every((part) => part !== null), stop };
+    for (const part of parts)
+      part?.addEventListener(
+        'scroll',
+        () => {
+          watch.count += 1;
+        },
+        { signal: stop.signal },
+      );
+    g.pipPanelLiveScrolls = watch;
+  }, LIVE_SLOT);
+  return () =>
+    win.evaluate(
+      () =>
+        new Promise<number>((done) => {
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => {
+              const watch = (globalThis as typeof globalThis & LiveScrollWatch).pipPanelLiveScrolls;
+              watch?.stop.abort();
+              done(watch?.drawn ? watch.count : -1);
+            }),
+          );
+        }),
+    );
+}
+
 /**
  * Chat opened in a short window under a standing LIVE brings its newest messages into sight itself, as Picture in
  * Picture's panel brought its first part (the lead, 12 Dec 2026 ~00:2x, with the owner's rule that a tool's panel opens
  * under its button and is scrolled into view): the tools' box alone scrolls, so LIVE stands as it did and the column
  * itself never scrolls (a28-ui-live-size.spec.ts), and the keyboard stays where the opening put it, on Chat's button.
- * The test scrolls nothing.
+ * The test scrolls nothing. alpha.29 (Pro Mode, lead-approved, 16 Dec): LIVE stands as liveStands has it (LiveColumn's
+ * data-still before, d10581c36), its boxes where they were before Chat opened when `before` is given, and the column
+ * that never scrolls is LIVE's own place, the live slot (LiveColumn's live-scroll before).
  */
-async function cameIntoSight(win: Page, where: string): Promise<void> {
+async function cameIntoSight(win: Page, where: string, before?: LiveBoxes): Promise<void> {
   console.log(
     'FOCUS',
     where,
@@ -280,9 +405,9 @@ async function cameIntoSight(win: Page, where: string): Promise<void> {
     }),
   );
   await seenWhole(chatPart(win), `${where}: Chat’s newest messages, in sight on opening`);
-  await expect(win.getByTestId('live-column'), `${where}: LIVE stands`).toHaveAttribute('data-still', 'true');
+  await liveStands(win, `${where}: LIVE stands`, before);
   expect(
-    await win.getByTestId('live-scroll').evaluate((el) => el.scrollTop),
+    await win.locator(LIVE_SLOT).evaluate((el) => el.scrollTop),
     `${where}: the column itself never scrolls`,
   ).toBe(0);
   await expect(chatButton(win), `${where}: the keyboard where the opening put it`).toBeFocused();
@@ -1268,54 +1393,83 @@ test('one width whether LIVE stands or the whole column scrolls, so the column n
   // Bars that take room are drawn on a Mac too (classicBars): GA28b's CI Mac VM, which draws them, found Chat 11 px
   // narrower while LIVE stood than while the column scrolled (310 px), once LIVE's room kept a bar's room as well as
   // the drawer (GA28 rehearsal 2, a25-rail-drawer :330), and a Mac with a trackpad had never drawn one here.
+  // alpha.29 (Pro Mode; lead-approved, 16 Dec, SC-SPECS2B-REPORT.md "Needs owner", pip-panel): Pro mounts no LiveColumn
+  // (d10581c36), so LIVE never gives way and no column scrolls whole; LIVE stands in its own slot and the open tool
+  // scrolls in its drawer in the `tool` slot under it (2d2aa5976), where the notices also are (ArrangementNotices.tsx).
+  // So the long notice that made the whole column scroll now takes its room from that slot, Chat's content overflowing
+  // its drawer, with nothing of LIVE scrolled or moved; the column's inner width is the open tool's place's
+  // (`[data-arrangement-slot="tool"]` clientWidth); and LIVE's verdict holding (data-still never flipping) is the drawer
+  // and LIVE's place never changing size while nothing is done.
   test.setTimeout(180_000);
   const { app } = await launchApp(CAMERA, undefined, {}, classicBars());
   const win = await operatorPage(app);
   await operatorReady(win);
   await wordsUp(win);
   await addCamera(win);
-  const live = win.getByTestId('live-column');
-  /** The measured part's width (Chat’s messages), the column's inner width, and whether the drawer scrolls now. */
+  /**
+   * The measured part's width (Chat’s messages), the open tool's place's inner width, and whether the drawer scrolls
+   * now.
+   */
   const widths = () =>
-    win.evaluate((selector) => {
-      const part = document.querySelector<HTMLElement>(selector);
-      const column = document.querySelector<HTMLElement>('[data-testid="live-scroll"]');
-      const drawer = document.querySelector<HTMLElement>('[data-testid="tool-drawer-scroll"]');
-      return {
-        part: part?.getBoundingClientRect().width ?? -1,
-        column: column?.clientWidth ?? -1,
-        drawerScrolls: drawer !== null && drawer.scrollHeight > drawer.clientHeight + 1,
-      };
-    }, CHAT_PART);
-  /** How many times LIVE's verdict (data-still) changes in `ms`, nothing done meanwhile. */
-  const flips = (ms: number) =>
     win.evaluate(
-      (wait) =>
+      ({ part: selector, tool }) => {
+        const part = document.querySelector<HTMLElement>(selector);
+        const slot = document.querySelector<HTMLElement>(tool);
+        const drawer = document.querySelector<HTMLElement>('[data-testid="tool-drawer-scroll"]');
+        return {
+          part: part?.getBoundingClientRect().width ?? -1,
+          column: slot?.clientWidth ?? -1,
+          drawerScrolls: drawer !== null && drawer.scrollHeight > drawer.clientHeight + 1,
+        };
+      },
+      { part: CHAT_PART, tool: TOOL_SLOT },
+    );
+  /**
+   * How many times the drawer or LIVE's place changes size in `ms`, nothing done meanwhile (-1 if either is not drawn):
+   * Pro's equal of LIVE's verdict flipping (lead-approved, 16 Dec). Each one's first report is its size then, not a
+   * change.
+   */
+  const resizes = (ms: number) =>
+    win.evaluate(
+      ({ wait, live }) =>
         new Promise<number>((done) => {
+          const parts = [
+            document.querySelector('[data-testid="tool-drawer-scroll"]'),
+            document.querySelector(live),
+          ];
+          const last = new Map<Element, string>();
           let count = 0;
-          const seen = new MutationObserver((records) => {
-            count += records.length;
+          const seen = new ResizeObserver((entries) => {
+            for (const entry of entries) {
+              const size = `${String(entry.contentRect.width)} × ${String(entry.contentRect.height)}`;
+              const was = last.get(entry.target);
+              if (was !== undefined && was !== size) count += 1;
+              last.set(entry.target, size);
+            }
           });
-          const column = document.querySelector('[data-testid="live-column"]');
-          if (column) seen.observe(column, { attributes: true, attributeFilter: ['data-still'] });
+          for (const part of parts) if (part) seen.observe(part);
           setTimeout(() => {
             seen.disconnect();
-            done(count);
+            done(parts.every((part) => part !== null) ? count : -1);
           }, wait);
         }),
-      ms,
+      { wait: ms, live: LIVE_SLOT },
     );
 
-  // The whole column scrolls: 1024 × 720 with a long notice taking the room under LIVE (LiveColumn.tsx
+  // The whole column scrolled (alpha.28): 1024 × 720 with a long notice taking the room under LIVE (LiveColumn.tsx
   // noticesMaxHeight). LIVE stands over an open panel in every short window, the panel scrolling in its own room (ui29
   // P4e below 700 px; the owner's "Yes, up to 740", 11 Dec 2026; live-stand.ts OWN_ROOM_WINDOW), so there the column
-  // scrolls whole only when the room under LIVE is taken, as here. 720 px, not 700: from 700 px up the video input
-  // chosen here has a row of its own in LIVE's block (36 px, an icon on the levels' row only below 700), which leaves
-  // under the 140 px LIVE's rest needs until about 706 px with nothing open at all (LiveColumn.tsx LIVE_REST_MIN_PX).
+  // scrolled whole only when the room under LIVE was taken, as here. 720 px, not 700: from 700 px up the video input
+  // chosen here had a row of its own in LIVE's block (36 px, an icon on the levels' row only below 700), which left
+  // under the 140 px LIVE's rest needed until about 706 px with nothing open at all (LiveColumn.tsx LIVE_REST_MIN_PX).
+  // alpha.29 (Pro): LIVE stands as Chat opens, its boxes where they were (lead-approved, 16 Dec).
   await sizeOperatorWindow(app, win, { width: 1024, height: 720 });
   await closeChat(win);
+  const shut = await liveBoxes(win);
   await openChat(win);
-  await expect(live, '1024 × 720, Chat open: LIVE stands over it').toHaveAttribute('data-still', 'true');
+  await liveStands(win, '1024 × 720, Chat open: LIVE stands over it', shut);
+  const standing = await liveBoxes(win);
+  const scrolls = await watchLiveScrolls(win);
   await app.evaluate(({ BrowserWindow }) => {
     const w = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL().includes('index.html'));
     w?.webContents.send('app:notice', {
@@ -1324,56 +1478,62 @@ test('one width whether LIVE stands or the whole column scrolls, so the column n
   });
   const notice = win.getByTestId('operator-notice');
   await expect(notice).toBeVisible();
-  await expect(live, '1024 × 720, a long notice: the whole column scrolls').toHaveAttribute(
-    'data-still',
-    'false',
-  );
+  // Was: "1024 × 720, a long notice: the whole column scrolls" (data-still false) and "the drawer does not scroll the
+  // panel". Pro has no such state (lead-approved, 16 Dec): the notice takes its room in the open tool's place, Chat's
+  // content overflows its drawer, which scrolls it, and LIVE stands where it was, nothing of it scrolled.
+  await liveStands(win, '1024 × 720, a long notice: LIVE stands as the notice comes', standing);
+  expect(await scrolls(), '1024 × 720, a long notice: no scroll on LIVE’s place or LIVE').toBe(0);
   const scrolling = await widths();
-  expect(scrolling.drawerScrolls, '1024 × 720: the drawer does not scroll the panel').toBe(false);
+  expect(scrolling.drawerScrolls, '1024 × 720, a long notice: Chat’s content overflows its drawer').toBe(
+    true,
+  );
 
-  // The notice put away: LIVE stands again in the same short window, the drawer scrolling the panel, one width.
+  // The notice put away: LIVE stands in the same short window, the drawer scrolling the panel, one width.
   await notice.getByRole('button', { name: 'Dismiss' }).click();
   await expect(notice).toHaveCount(0);
-  await expect(live, '1024 × 720, the notice gone: LIVE stands').toHaveAttribute('data-still', 'true');
+  await liveStands(win, '1024 × 720, the notice gone: LIVE stands', standing);
   await expect
     .poll(async () => (await widths()).drawerScrolls, { message: '1024 × 720: the drawer scrolls the panel' })
     .toBe(true);
-  expect((await widths()).column, '1024 × 720: the column is as wide either way').toBe(scrolling.column);
+  expect((await widths()).column, '1024 × 720: the open tool’s place is as wide either way').toBe(
+    scrolling.column,
+  );
   expect(
     Math.abs((await widths()).part - scrolling.part),
-    `1024 × 720: Chat’s messages are as wide whether LIVE stands or the column scrolls (scrolling: ${String(scrolling.part)} px)`,
+    `1024 × 720: Chat’s messages are as wide without the long notice as with it (with it: ${String(scrolling.part)} px)`,
   ).toBeLessThanOrEqual(0.5);
 
   // LIVE stands: 1024 × 900, not a short window (live-stand.ts SHORT_WINDOW); the drawer scrolls the panel.
   await sizeOperatorWindow(app, win, { width: 1024, height: 900 });
-  await expect(live, '1024 × 900: LIVE stands').toHaveAttribute('data-still', 'true');
+  await liveStands(win, '1024 × 900: LIVE stands');
   await expect
     .poll(async () => (await widths()).drawerScrolls, { message: '1024 × 900: the drawer scrolls the panel' })
     .toBe(true);
   await expect
-    .poll(async () => (await widths()).column, { message: 'the column is as wide either way' })
+    .poll(async () => (await widths()).column, { message: 'the open tool’s place is as wide either way' })
     .toBe(scrolling.column);
   await expect
     .poll(async () => Math.abs((await widths()).part - scrolling.part), {
-      message: `Chat’s messages are as wide whether LIVE stands or the column scrolls (scrolling: ${String(scrolling.part)} px)`,
+      message: `Chat’s messages are as wide as with the long notice at 1024 × 720 (${String(scrolling.part)} px)`,
     })
     .toBeLessThanOrEqual(0.5);
 
   // Short windows from CI's height up to the last short one, Chat open, then with a box up (its line in LIVE's block):
-  // LIVE's verdict, once settled, holds.
+  // LIVE's verdict, once settled, holds: alpha.29 (Pro, lead-approved, 16 Dec), neither Chat's drawer nor LIVE's place
+  // changes size over a second (LiveColumn's data-still never flipping before).
   const heights = [660, 680, 700, 720, 740];
   for (const height of heights) {
     await sizeOperatorWindow(app, win, { width: 1024, height });
-    await flips(400);
-    expect(await flips(1000), `1024 × ${String(height)}, Chat open: LIVE's verdict holds`).toBe(0);
+    await resizes(400);
+    expect(await resizes(1000), `1024 × ${String(height)}, Chat open: LIVE's verdict holds`).toBe(0);
   }
   const pip = windowParts(await openWindow(app, win));
   await pip.goLive.click();
   await expect.poll(async () => (await pipNow(win)) !== null).toBe(true);
   for (const height of heights) {
     await sizeOperatorWindow(app, win, { width: 1024, height });
-    await flips(400);
-    expect(await flips(1000), `1024 × ${String(height)}, a box up: LIVE's verdict holds`).toBe(0);
+    await resizes(400);
+    expect(await resizes(1000), `1024 × ${String(height)}, a box up: LIVE's verdict holds`).toBe(0);
   }
   await pip.goOff.click();
   await expect.poll(() => pipNow(win)).toBeNull();
@@ -1388,13 +1548,17 @@ test('in a tall window where LIVE gives way for another reason (long notices), t
   // where LIVE gives way there for another reason, here a long notice taking the room under it, such a room would only be
   // empty. Checked with Chat, the tallest panel under LIVE since Picture in Picture left Pro Mode's tools (the owner, 11
   // Dec 2026: "only keep on top"; the lead, 11 Dec ~20:2x).
+  // alpha.29 (Pro Mode; lead-approved, 16 Dec, SC-SPECS2B-REPORT.md "Needs owner", pip-panel): Pro mounts no LiveColumn
+  // (d10581c36), so "LIVE gives way" under a long notice has no Pro state: LIVE stands in its own slot and the notice
+  // takes its room in the open tool's place under it (2d2aa5976, ArrangementNotices.tsx). The precondition is now Chat's
+  // content overflowing its drawer under the notice, with nothing of LIVE scrolled or moved; the room at Chat's right
+  // with the notice is still no more than without it.
   test.setTimeout(150_000);
   const { app } = await launchApp(CAMERA);
   const win = await operatorPage(app);
   await operatorReady(win);
   await wordsUp(win);
   await addCamera(win);
-  const live = win.getByTestId('live-column');
   /** From the measured part's right edge (Chat’s messages) to the drawer's own right edge, inside its scrollbar if any. */
   const room = () =>
     win.evaluate((selector) => {
@@ -1404,17 +1568,25 @@ test('in a tall window where LIVE gives way for another reason (long notices), t
       const box = drawer.getBoundingClientRect();
       return box.left + drawer.clientLeft + drawer.clientWidth - part.getBoundingClientRect().right;
     }, CHAT_PART);
+  /** Whether Chat's content overflows its drawer now (the drawer scrolls it). */
+  const overflows = () =>
+    win.evaluate(() => {
+      const drawer = document.querySelector<HTMLElement>('[data-testid="tool-drawer-scroll"]');
+      return drawer !== null && drawer.scrollHeight > drawer.clientHeight;
+    });
 
-  // 1024 × 900, not a short window: LIVE stands (as in the test above).
+  // 1024 × 900, not a short window: LIVE stands (as in the test above), as Chat opens.
   await sizeOperatorWindow(app, win, { width: 1024, height: 900 });
   await closeChat(win);
+  const shut = await liveBoxes(win);
   await openChat(win);
-  await expect(live, '1024 × 900: LIVE stands').toHaveAttribute('data-still', 'true');
+  await liveStands(win, '1024 × 900: LIVE stands', shut);
   const standing = await room();
   expect(standing, 'Chat is in the drawer').toBeGreaterThanOrEqual(0);
 
-  // A notice long enough to take all the room under LIVE (LiveColumn.tsx noticesMaxHeight): LIVE gives way, in a
-  // window still not short, and the whole column scrolls.
+  // A notice long enough to take all the room under LIVE (LiveColumn.tsx noticesMaxHeight): in alpha.28 LIVE gave way,
+  // in a window still not short, and the whole column scrolled.
+  const scrolls = await watchLiveScrolls(win);
   await app.evaluate(({ BrowserWindow }) => {
     const w = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL().includes('index.html'));
     w?.webContents.send('app:notice', {
@@ -1422,10 +1594,16 @@ test('in a tall window where LIVE gives way for another reason (long notices), t
     });
   });
   await expect(win.getByTestId('operator-notice')).toBeVisible();
-  await expect(live, '1024 × 900, a long notice: LIVE gives way').toHaveAttribute('data-still', 'false');
+  // Was: "1024 × 900, a long notice: LIVE gives way" (data-still false). Pro (lead-approved, 16 Dec): Chat's content
+  // overflows its drawer under the notice, and LIVE stands where it was, nothing of it scrolled.
+  await expect
+    .poll(overflows, { message: '1024 × 900, a long notice: Chat’s content overflows its drawer' })
+    .toBe(true);
+  await liveStands(win, '1024 × 900, a long notice: LIVE stands as the notice comes', shut);
+  expect(await scrolls(), '1024 × 900, a long notice: no scroll on LIVE’s place or LIVE').toBe(0);
   await expect
     .poll(room, {
-      message: `1024 × 900, LIVE given way to a notice: the same room at Chat’s right as while LIVE stands (${String(standing)} px)`,
+      message: `1024 × 900, a long notice: the same room at Chat’s right as without it (${String(standing)} px)`,
     })
     .toBeLessThanOrEqual(standing + 0.5);
   await app.close();
@@ -1446,17 +1624,34 @@ test('in a short window the tallest open panel, Chat, never makes LIVE give way,
   // an icon on the levels' row, P4e), which leaves the rest under its 140 px at the range's foot (LiveColumn.tsx
   // LIVE_REST_MIN_PX): LIVE gives way there with nothing open at all. So where LIVE first stands with Chat open is found
   // by halving too, and a pixel lower it is checked to give way with Chat closed as well: the 140 px rule, never Chat.
+  // alpha.29 (Pro Mode; lead-approved, 16 Dec, SC-SPECS2B-REPORT.md "Needs owner", pip-panel): Pro mounts no LiveColumn
+  // (d10581c36), so no verdict and no 140 px rest: LIVE is its own slot over the open tool's (2d2aa5976), the Sound desk
+  // fixed at the column's foot (BUILD-SPEC.md:359-372). "Chat never makes LIVE give way" is LIVE standing (liveStands)
+  // and unchanged as Chat opens at every height from 645 to 740; with no rest to give way, LIVE stands at each range's
+  // foot too, so the halving on Chat's messages fitting `tool-drawer-scroll` starts there; at the tightest fit, the same
+  // 8 px bound, the messages seen whole on opening and the keyboard on Chat's button.
   test.setTimeout(240_000);
   const { app } = await launchApp(CAMERA);
   const win = await operatorPage(app);
   await operatorReady(win);
   await wordsUp(win);
   await addCamera(win);
-  const live = win.getByTestId('live-column');
   const width = 1280;
   await sizeOperatorWindow(app, win, { width, height: 740 });
   await closeChat(win);
   await openChat(win);
+
+  // Every height of the short range: Chat opened, LIVE stands, its boxes where they were with Chat closed.
+  for (let height = 645; height <= 740; height += 1) {
+    const where = `${String(width)} × ${String(height)}`;
+    await sizeOperatorWindow(app, win, { width, height });
+    await closeChat(win);
+    const shut = await liveBoxes(win);
+    await chatButton(win).click();
+    await expect(chatButton(win), `${where}: Chat opens`).toHaveAttribute('aria-expanded', 'true');
+    await expect(chatPart(win), `${where}: Chat’s messages drawn`).toBeVisible();
+    await liveStands(win, `${where}, Chat opened: LIVE stands`, shut);
+  }
 
   /** LIVE's verdict at `height` and the drawer's room less the part's height, once settled: the same twice. */
   const at = async (height: number): Promise<{ stands: boolean; spare: number }> => {
@@ -1466,16 +1661,28 @@ test('in a short window the tallest open panel, Chat, never makes LIVE give way,
       .poll(
         async () => {
           const now = JSON.stringify(
-            await win.evaluate((selector) => {
-              const part = document.querySelector<HTMLElement>(selector);
-              const drawer = document.querySelector<HTMLElement>('[data-testid="tool-drawer-scroll"]');
-              return {
-                stands:
-                  document.querySelector('[data-testid="live-column"]')?.getAttribute('data-still') ===
-                  'true',
-                spare: part && drawer ? drawer.clientHeight - part.offsetHeight : -1,
-              };
-            }, CHAT_PART),
+            await win.evaluate(
+              ({ part: selector, live }) => {
+                const part = document.querySelector<HTMLElement>(selector);
+                const drawer = document.querySelector<HTMLElement>('[data-testid="tool-drawer-scroll"]');
+                const slot = document.querySelector<HTMLElement>(live);
+                const picture = slot?.querySelector('[data-testid="live-preview"]')?.getBoundingClientRect();
+                return {
+                  // LIVE stands (Pro, lead-approved): its place whole and unscrolled, its whole picture in the window.
+                  stands:
+                    !!slot &&
+                    !!picture &&
+                    slot.scrollHeight <= slot.clientHeight &&
+                    slot.scrollTop === 0 &&
+                    picture.top >= 0 &&
+                    picture.left >= 0 &&
+                    picture.bottom <= innerHeight &&
+                    picture.right <= innerWidth,
+                  spare: part && drawer ? drawer.clientHeight - part.offsetHeight : -1,
+                };
+              },
+              { part: CHAT_PART, live: LIVE_SLOT },
+            ),
           );
           const same = now === was;
           was = now;
@@ -1490,62 +1697,25 @@ test('in a short window the tallest open panel, Chat, never makes LIVE give way,
   const tightest = async (height: number, where: string) => {
     await sizeOperatorWindow(app, win, { width, height });
     await closeChat(win);
+    const shut = await liveBoxes(win);
     await openChat(win);
-    await expect(live, `${where}: LIVE stands with Chat open`).toHaveAttribute('data-still', 'true');
+    await liveStands(win, `${where}: LIVE stands with Chat open`, shut);
     const { spare } = await at(height);
     expect(spare, `${where}: Chat’s messages fit the drawer`).toBeGreaterThanOrEqual(0);
     expect(spare, `${where}: with less than 8 px to spare`).toBeLessThan(8);
-    await cameIntoSight(win, where);
+    await cameIntoSight(win, where, shut);
   };
 
-  /** LIVE's verdict at `height` with Chat closed, nothing open (the 140 px rule alone), once settled; reopened. */
-  const standsClosed = async (height: number): Promise<boolean> => {
-    await sizeOperatorWindow(app, win, { width, height });
-    await closeChat(win);
-    let was: string | null = '';
-    await expect
-      .poll(
-        async () => {
-          const now = await live.getAttribute('data-still');
-          const same = now === was;
-          was = now;
-          return same;
-        },
-        {
-          intervals: [300],
-          message: `${String(width)} × ${String(height)}, Chat closed: LIVE's verdict settles`,
-        },
-      )
-      .toBe(true);
-    const stands = (await live.getAttribute('data-still')) === 'true';
-    await openChat(win);
-    return stands;
-  };
-
-  // Each range: LIVE stands at the range's top; where it first stands with Chat open, a pixel lower it gives way with
-  // Chat closed too; from there up it stands at every height tried; the messages fit the drawer from some height on
-  // (there or higher), found by halving.
+  // Each range: LIVE stands at the range's top and at its foot (alpha.28 halved for where it first stood, and checked
+  // that a pixel lower it gave way with Chat closed too, its 140 px rest; Pro has none, lead-approved, 16 Dec); from
+  // there up it stands at every height tried; the messages fit the drawer from some height on, found by halving.
   for (const [from, to] of [
     [700, 740],
     [645, 699],
   ] as const) {
     expect((await at(to)).stands, `${String(width)} × ${String(to)}: LIVE stands, Chat open`).toBe(true);
-    let first: number = from;
-    if (!(await at(from)).stands) {
-      let gives: number = from;
-      let stands: number = to;
-      while (stands - gives > 1) {
-        const mid = Math.floor((gives + stands) / 2);
-        if ((await at(mid)).stands) stands = mid;
-        else gives = mid;
-      }
-      first = stands;
-      expect(
-        await standsClosed(gives),
-        `${String(width)} × ${String(gives)}: LIVE gives way with Chat closed too (its 140 px rest, never Chat)`,
-      ).toBe(false);
-    }
-    let low = first;
+    expect((await at(from)).stands, `${String(width)} × ${String(from)}: LIVE stands, Chat open`).toBe(true);
+    let low: number = from;
     let high: number = to;
     expect(
       (await at(high)).spare,
@@ -1574,24 +1744,27 @@ test('in a laptop’s short window, 1280 × 680, with a camera chosen and nothin
   // Pro Mode's tools (the owner, 11 Dec 2026: "only keep on top"); Chat, the tallest panel under LIVE since, is checked
   // at the same size (the lead, 11 Dec ~20:2x): LIVE stands as it opens, and its messages, no taller than the tools' box
   // in a short window (ChatSection.tsx), are seen whole there as it opens, LIVE unmoved.
+  // alpha.29 (Pro Mode; lead-approved, 16 Dec, SC-SPECS2B-REPORT.md "Needs owner", pip-panel): Pro mounts no LiveColumn
+  // (d10581c36); LIVE stands in its own slot over the open tool's (2d2aa5976) as liveStands has it, its boxes (and the
+  // Sound desk's, BUILD-SPEC.md:359-372) where they were with Chat closed.
   test.setTimeout(150_000);
   const { app } = await launchApp(CAMERA);
   const win = await operatorPage(app);
   await operatorReady(win);
   await wordsUp(win);
   await addCamera(win);
-  const live = win.getByTestId('live-column');
   const where = '1280 × 680, a camera chosen, nothing up';
   await sizeOperatorWindow(app, win, { width: 1280, height: 680 });
   await closeChat(win);
+  const shut = await liveBoxes(win);
   await openChat(win);
-  await expect(live, `${where}: LIVE stands`).toHaveAttribute('data-still', 'true');
-  await cameIntoSight(win, where);
+  await liveStands(win, `${where}: LIVE stands`, shut);
+  await cameIntoSight(win, where, shut);
   // Opened afresh, the same: LIVE stands from the start.
   await closeChat(win);
   await openChat(win);
-  await expect(live, `${where}, opened again: LIVE stands`).toHaveAttribute('data-still', 'true');
-  await cameIntoSight(win, `${where}, opened again`);
+  await liveStands(win, `${where}, opened again: LIVE stands`, shut);
+  await cameIntoSight(win, `${where}, opened again`, shut);
   await app.close();
 });
 
@@ -1607,13 +1780,25 @@ test('with a box up (its line in LIVE’s block), LIVE stands over the tallest o
   // a short window (to 740 px) Chat's messages are no taller than the tools' box (ChatSection.tsx), so at 740 they fit it
   // and are seen whole there as it opens; above 740 they are their own height and the box scrolls them, as every
   // panel taller than its room (HANDOVER-owner-pipgaps.md §5).
+  // alpha.29 (Pro Mode; lead-approved, 16 Dec, SC-SPECS2B-REPORT.md "Needs owner", pip-panel): Pro mounts no LiveColumn
+  // (d10581c36), so no verdict and no p4i give; LIVE is its own slot, the open tool's slot under it (2d2aa5976), the
+  // Sound desk fixed at the column's foot (BUILD-SPEC.md:359-372: it "never scrolls and never moves"). With the box up,
+  // LIVE stands: its slot whole and unscrolled with the box's line (`live-pip`) inside it, its whole picture in the
+  // window, the open tool's place starting at its foot (within 1 px), and the Sound desk's box as it was before the box
+  // went up; at 740 Chat's messages are no taller than the drawer's clientHeight. Then the same at 750 to 800.
   test.setTimeout(240_000);
   const { app } = await launchApp(CAMERA);
   const win = await operatorPage(app);
   await operatorReady(win);
   await wordsUp(win);
   await addCamera(win);
-  const live = win.getByTestId('live-column');
+  // The Sound desk's box at each height tried, before any box goes up.
+  const heights = [740, 750, 760, 770, 780, 790, 800];
+  const desks = new Map<number, Box | undefined>();
+  for (const height of heights) {
+    await sizeOperatorWindow(app, win, { width: 1280, height });
+    desks.set(height, (await liveBoxes(win, ['desk'])).desk);
+  }
   await sizeOperatorWindow(app, win, { width: 1280, height: 740 });
   const pip = windowParts(await openWindow(app, win));
   await pip.goLive.click();
@@ -1621,24 +1806,51 @@ test('with a box up (its line in LIVE’s block), LIVE stands over the tallest o
   await closeChat(win);
   await openChat(win);
 
-  /** At `height`: LIVE stands and Chat's messages fit the drawer, once settled (the same twice, 300 ms apart). */
-  const fitsAt = async (height: number): Promise<{ stands: boolean; fits: boolean }> => {
+  /**
+   * At `height`, once settled (the same twice, 300 ms apart): LIVE stands (its place whole and unscrolled, the box's line
+   * in it, its whole picture in the window, the open tool's place at its foot), the Sound desk's box, and whether Chat's
+   * messages fit the drawer.
+   */
+  const fitsAt = async (height: number): Promise<{ stands: boolean; desk: Box | null; fits: boolean }> => {
     await sizeOperatorWindow(app, win, { width: 1280, height });
     let was = '';
     await expect
       .poll(
         async () => {
           const now = JSON.stringify(
-            await win.evaluate((selector) => {
-              const part = document.querySelector<HTMLElement>(selector);
-              const drawer = document.querySelector<HTMLElement>('[data-testid="tool-drawer-scroll"]');
-              const stands =
-                document.querySelector('[data-testid="live-column"]')?.getAttribute('data-still') === 'true';
-              return {
-                stands,
-                fits: stands && !!part && !!drawer && drawer.clientHeight >= part.offsetHeight,
-              };
-            }, CHAT_PART),
+            await win.evaluate(
+              ({ part: selector, live, tool, desk }) => {
+                const part = document.querySelector<HTMLElement>(selector);
+                const drawer = document.querySelector<HTMLElement>('[data-testid="tool-drawer-scroll"]');
+                const slot = document.querySelector<HTMLElement>(live);
+                const room = slot?.getBoundingClientRect();
+                const line = slot?.querySelector('[data-testid="live-pip"]')?.getBoundingClientRect();
+                const picture = slot?.querySelector('[data-testid="live-preview"]')?.getBoundingClientRect();
+                const under = document.querySelector(tool)?.getBoundingClientRect();
+                const sound = document.querySelector(desk)?.getBoundingClientRect();
+                const stands =
+                  !!slot &&
+                  !!room &&
+                  !!line &&
+                  !!picture &&
+                  !!under &&
+                  slot.scrollHeight <= slot.clientHeight &&
+                  slot.scrollTop === 0 &&
+                  line.top >= room.top &&
+                  line.bottom <= room.bottom &&
+                  picture.top >= 0 &&
+                  picture.left >= 0 &&
+                  picture.bottom <= innerHeight &&
+                  picture.right <= innerWidth &&
+                  Math.abs(under.top - room.bottom) <= 1;
+                return {
+                  stands,
+                  desk: sound ? { x: sound.x, y: sound.y, width: sound.width, height: sound.height } : null,
+                  fits: stands && !!part && !!drawer && drawer.clientHeight >= part.offsetHeight,
+                };
+              },
+              { part: CHAT_PART, live: LIVE_SLOT, tool: TOOL_SLOT, desk: DESK_SLOT },
+            ),
           );
           const same = now === was;
           was = now;
@@ -1647,22 +1859,34 @@ test('with a box up (its line in LIVE’s block), LIVE stands over the tallest o
         { intervals: [300], message: `1280 × ${String(height)}, a box up: LIVE's verdict settles` },
       )
       .toBe(true);
-    return JSON.parse(was) as { stands: boolean; fits: boolean };
+    return JSON.parse(was) as { stands: boolean; desk: Box | null; fits: boolean };
   };
   const foot = await fitsAt(740);
-  expect(foot.stands, '1280 × 740, a box up: LIVE stands, its block giving the 6 px short (p4i)').toBe(true);
+  expect(
+    foot.stands,
+    '1280 × 740, a box up: LIVE stands, the box’s line in its place, the open tool’s place at its foot (was: its block giving the 6 px short, p4i)',
+  ).toBe(true);
+  expect(foot.desk, '1280 × 740, a box up: the Sound desk where it was').toEqual(desks.get(740));
   expect(foot.fits, '1280 × 740, a box up: Chat’s messages fit their room under LIVE').toBe(true);
-  for (let height = 750; height <= 800; height += 10)
-    expect((await fitsAt(height)).stands, `1280 × ${String(height)}, a box up: LIVE stands, Chat open`).toBe(
-      true,
+  for (let height = 750; height <= 800; height += 10) {
+    const now = await fitsAt(height);
+    expect(now.stands, `1280 × ${String(height)}, a box up: LIVE stands, Chat open`).toBe(true);
+    expect(now.desk, `1280 × ${String(height)}, a box up: the Sound desk where it was`).toEqual(
+      desks.get(height),
     );
+  }
   const where = '1280 × 740, a box up';
   await sizeOperatorWindow(app, win, { width: 1280, height: 740 });
   // Opened afresh there, as an operator does.
   await closeChat(win);
+  const shut = await liveBoxes(win);
   await openChat(win);
-  await expect(live, `${where}: LIVE stands`).toHaveAttribute('data-still', 'true');
-  await cameIntoSight(win, where);
+  await liveStands(win, `${where}: LIVE stands`, shut);
+  await expect(
+    win.locator(LIVE_SLOT).getByTestId('live-pip'),
+    `${where}: the box’s line in LIVE’s place`,
+  ).toBeVisible();
+  await cameIntoSight(win, where, shut);
   await pip.goOff.click();
   await expect.poll(() => pipNow(win)).toBeNull();
   await app.close();
@@ -1674,20 +1898,58 @@ test('with Chat open at 1280 × 740, a box going up alone (no resize, no tool op
   // gives while anything is under its levels, so live content never moves it (video-cue-still's never-move test, a box
   // going up there with a video's bar), and judges it afresh as the operator's own line, the box's, comes there alone
   // (LiveColumn.tsx, comingHeight).
+  // alpha.29 (Pro Mode; lead-approved, 16 Dec, SC-SPECS2B-REPORT.md "Needs owner", pip-panel): Pro mounts no LiveColumn
+  // (d10581c36), so no verdict and no p4i give. LIVE stands as in the test above: its slot whole and unscrolled (with
+  // the box's line, `live-pip`, inside it while a box is up), its whole picture in the window, the open tool's slot at
+  // its foot within 1 px (2d2aa5976), and Chat's messages no taller than the drawer's clientHeight; as Chat opens, LIVE's
+  // boxes and the Sound desk's stay where they were; as the box goes up and comes off, LIVE's picture, Back, Next and the
+  // Sound desk (BUILD-SPEC.md:359-372: it "never moves") stay where they were (LIVE's own box grows by the box's line
+  // under Back and Next while it is up), and with the box off every box is as before it went up.
   test.setTimeout(150_000);
   const { app } = await launchApp(CAMERA);
   const win = await operatorPage(app);
   await operatorReady(win);
   await wordsUp(win);
   await addCamera(win);
-  const live = win.getByTestId('live-column');
+  interface Verdict {
+    whole: boolean;
+    seen: boolean;
+    atFoot: boolean;
+    pip: boolean;
+    fits: boolean;
+  }
   /** LIVE's verdict once settled (the same twice, 300 ms apart). */
-  const settled = async (where: string): Promise<string | null> => {
-    let was: string | null | undefined;
+  const settled = async (where: string): Promise<Verdict> => {
+    let was = '';
     await expect
       .poll(
         async () => {
-          const now = await live.getAttribute('data-still');
+          const now = JSON.stringify(
+            await win.evaluate(
+              ({ part: selector, live, tool }) => {
+                const part = document.querySelector<HTMLElement>(selector);
+                const drawer = document.querySelector<HTMLElement>('[data-testid="tool-drawer-scroll"]');
+                const slot = document.querySelector<HTMLElement>(live);
+                const room = slot?.getBoundingClientRect();
+                const line = slot?.querySelector('[data-testid="live-pip"]')?.getBoundingClientRect();
+                const picture = slot?.querySelector('[data-testid="live-preview"]')?.getBoundingClientRect();
+                const under = document.querySelector(tool)?.getBoundingClientRect();
+                return {
+                  whole: !!slot && slot.scrollHeight <= slot.clientHeight && slot.scrollTop === 0,
+                  seen:
+                    !!picture &&
+                    picture.top >= 0 &&
+                    picture.left >= 0 &&
+                    picture.bottom <= innerHeight &&
+                    picture.right <= innerWidth,
+                  atFoot: !!room && !!under && Math.abs(under.top - room.bottom) <= 1,
+                  pip: !!room && !!line && line.top >= room.top && line.bottom <= room.bottom,
+                  fits: !!part && !!drawer && drawer.clientHeight >= part.offsetHeight,
+                };
+              },
+              { part: CHAT_PART, live: LIVE_SLOT, tool: TOOL_SLOT },
+            ),
+          );
           const same = now === was;
           was = now;
           return same;
@@ -1695,24 +1957,43 @@ test('with Chat open at 1280 × 740, a box going up alone (no resize, no tool op
         { intervals: [300], message: `${where}: LIVE's verdict settles` },
       )
       .toBe(true);
-    return was ?? null;
+    return JSON.parse(was) as Verdict;
   };
+  const stands: Verdict = { whole: true, seen: true, atFoot: true, pip: false, fits: true };
   await sizeOperatorWindow(app, win, { width: 1280, height: 740 });
   await closeChat(win);
+  const shut = await liveBoxes(win);
   await openChat(win);
-  expect(await settled('1280 × 740, Chat open'), '1280 × 740, Chat open: LIVE stands').toBe('true');
+  expect(await settled('1280 × 740, Chat open'), '1280 × 740, Chat open: LIVE stands').toEqual(stands);
+  const rest = await liveBoxes(win);
+  expect(
+    rest,
+    '1280 × 740, Chat opened: LIVE, its picture, Back and Next, and the Sound desk where they were',
+  ).toEqual(shut);
   const pip = windowParts(await openWindow(app, win));
   await pip.goLive.click();
   await expect.poll(async () => (await pipNow(win)) !== null).toBe(true);
-  await expect(win.getByTestId('live-pip')).toBeVisible();
+  await expect(win.locator(LIVE_SLOT).getByTestId('live-pip')).toBeVisible();
   const where = '1280 × 740, Chat open, a box gone up alone';
-  expect(await settled(where), `${where}: LIVE stands, its block giving the 6 px short`).toBe('true');
+  expect(
+    await settled(where),
+    `${where}: LIVE stands, the box’s line in its place (was: its block giving the 6 px short)`,
+  ).toEqual({ ...stands, pip: true });
+  expect(
+    await liveBoxes(win, ['picture', 'back', 'next', 'desk']),
+    `${where}: LIVE’s picture, Back and Next, and the Sound desk where they were`,
+  ).toEqual({ picture: rest.picture, back: rest.back, next: rest.next, desk: rest.desk });
   await pip.goOff.click();
   await expect.poll(() => pipNow(win)).toBeNull();
   await expect(win.getByTestId('live-pip')).toHaveCount(0);
-  expect(await settled('1280 × 740, the box taken off'), '1280 × 740, the box taken off: LIVE stands').toBe(
-    'true',
-  );
+  expect(
+    await settled('1280 × 740, the box taken off'),
+    '1280 × 740, the box taken off: LIVE stands',
+  ).toEqual(stands);
+  expect(
+    await liveBoxes(win),
+    '1280 × 740, the box taken off: LIVE, its picture, Back and Next, and the Sound desk where they were',
+  ).toEqual(rest);
   await app.close();
 });
 
@@ -1720,14 +2001,20 @@ test('with a video input chosen (the mandir’s mixer), below 700 px tall its bu
   // The chosen input's "… on the audience" was a row of its own in LIVE's block (36 px): at 1024 × 645 it left 113 px
   // under the whole picture, under the 140 LIVE needs, so the whole column scrolled with nothing open. Below 700 px it
   // joins the levels' row as its icon (the owner's "Yes, both", 11 Dec ~13:1x, via the lead), as Simple Mode's Record.
+  // alpha.29 (Pro Mode; lead-approved, 16 Dec, SC-SPECS2B-REPORT.md "Needs owner", pip-panel): the levels and mutes are
+  // the Sound desk's, its own slot at the foot of LIVE's column (CHANGES-29.md Layout §6; BUILD-SPEC.md:359-372;
+  // 9c3ed8796 "Restore native audio controls in the Sound desk"), so Video's switch is inside that slot, as Audio's
+  // level is. The input's button stays in LIVE's own block, among its lines under Back and Next (App.tsx liveAccessory,
+  // ArrangementLiveTools.tsx: `arrangement-live-details` in the live slot; 2d2aa5976), below 700 px its icon alone
+  // (InputOnAudience.tsx COMPACT_BUTTON). Pro mounts no LiveColumn (d10581c36): LIVE stands as liveStands has it, and
+  // with Picture in Picture's window open its boxes, and the Sound desk's, stay where they were.
   test.setTimeout(180_000);
   const { app } = await launchApp(CAMERA);
   const win = await operatorPage(app);
   await operatorReady(win);
   await addCamera(win);
-  const live = win.getByTestId('live-column');
   const input = win.getByTestId('input-on-audience');
-  const picture = win.getByTestId('live-preview');
+  const picture = win.locator(LIVE_PICTURE);
   for (const size of [
     { width: 1024, height: 645 },
     { width: 1008, height: 681 },
@@ -1737,34 +2024,43 @@ test('with a video input chosen (the mandir’s mixer), below 700 px tall its bu
     await expect(input, `${where}: the input's button`).toBeVisible();
     await expect(input).toHaveAccessibleName('Placeholder camera on the audience');
     await expect(input).toHaveAttribute('title', 'Placeholder camera on the audience');
-    const row = await win.evaluate(() => {
-      const box = (id: string) =>
-        document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect() ?? null;
-      const [button, audio, video, col] = [
-        'input-on-audience',
-        'sound-level-audio',
-        'sound-mute-video',
-        'live-column',
-      ].map(box);
-      return button && audio && video && col
-        ? {
-            middles: Math.abs(button.top + button.height / 2 - (audio.top + audio.height / 2)),
-            before: audio.left - button.right,
-            width: button.width,
-            height: button.height,
-            inside: video.right <= col.right + 0.5,
-          }
-        : null;
-    });
+    const row = await win.evaluate(
+      ({ live, desk }) => {
+        const button = document.querySelector('[data-testid="input-on-audience"]');
+        const audio = document.querySelector('[data-testid="sound-level-audio"]');
+        const video = document.querySelector('[data-testid="sound-mute-video"]');
+        // LIVE's own lines under Back and Next (ArrangementLive.tsx), where App.tsx's liveAccessory is.
+        const lines = document.querySelector(`${live} [data-testid="arrangement-live-details"]`);
+        const sound = document.querySelector(desk);
+        if (!button || !audio || !video || !lines || !sound) return null;
+        const own = button.getBoundingClientRect();
+        const room = lines.getBoundingClientRect();
+        return {
+          inLive:
+            lines.contains(button) &&
+            own.left >= room.left &&
+            own.right <= room.right &&
+            own.top >= room.top &&
+            own.bottom <= room.bottom,
+          width: own.width,
+          height: own.height,
+          inDesk: sound.contains(audio) && sound.contains(video),
+          inside: video.getBoundingClientRect().right <= sound.getBoundingClientRect().right + 0.5,
+        };
+      },
+      { live: LIVE_SLOT, desk: DESK_SLOT },
+    );
     expect(row, `${where}: the input's button, Audio and Video drawn`).not.toBeNull();
-    expect(row?.middles ?? 99, `${where}: on the levels' row`).toBeLessThanOrEqual(2);
-    expect(row?.before ?? -1, `${where}: before Audio`).toBeGreaterThanOrEqual(0);
+    // Was: on the levels' row (its middle within 2 px of Audio's) and before Audio. alpha.29: the levels are the Sound
+    // desk's; the button is in LIVE's own lines.
+    expect(row?.inLive, `${where}: in LIVE's own lines, under Back and Next`).toBe(true);
     expect(row?.width ?? 99, `${where}: its icon alone`).toBeLessThanOrEqual(36);
     expect(Math.min(row?.width ?? 0, row?.height ?? 0), `${where}: a 24 px target`).toBeGreaterThanOrEqual(
       24,
     );
+    expect(row?.inDesk, `${where}: Audio's level and Video's switch in the Sound desk`).toBe(true);
     expect(row?.inside, `${where}: Video's switch inside the column`).toBe(true);
-    await expect(live, `${where}: LIVE stands`).toHaveAttribute('data-still', 'true');
+    await liveStands(win, `${where}: LIVE stands`);
     await expect(picture, `${where}: LIVE's whole picture in sight`).toBeInViewport({ ratio: 1 });
     // Pressed, the input is on the audience; pressed again, it comes off.
     await input.click();
@@ -1774,11 +2070,9 @@ test('with a video input chosen (the mandir’s mixer), below 700 px tall its bu
     // Picture in Picture open (its window, from the top bar, since the owner's "only keep on top"): LIVE stands and
     // does not move.
     const before = await picture.boundingBox();
+    const still = await liveBoxes(win);
     await openWindow(app, win);
-    await expect(live, `${where}, Picture in Picture open: LIVE stands`).toHaveAttribute(
-      'data-still',
-      'true',
-    );
+    await liveStands(win, `${where}, Picture in Picture open: LIVE stands`, still);
     expect(await picture.boundingBox(), `${where}, Picture in Picture open: LIVE did not move`).toEqual(
       before,
     );

@@ -1,6 +1,18 @@
+import { isTemplateAnimation29 } from './lower-third-template-registration-29';
+import { templateAnimation29 } from './lower-third-template-animation-29';
 import { type Choreography, choreographyOf, isChoreography } from './lower-third-choreographies';
 import { DESIGN_MOTIONS, type DesignMotionId, isDesignMotion } from './lower-third-design-motions';
 import { STUDIO_BOX_MOVES, studioUnitMoves } from './lower-third-moves';
+import type { Movement } from './looks';
+import { reviewedLowerThird, type ReviewedLowerThird } from './lower-third-29';
+import {
+  reviewedAnimation,
+  reviewedFrame,
+  reviewedLength,
+  type ReviewedDrawing,
+  type ReviewedUnitContext,
+} from './lower-third-29-frame';
+import { joinConjuncts } from './text';
 
 /*
  * The lower thirds' animations (Session 44): a library made from a few moves (fade, slide, wipe, reveal,
@@ -44,7 +56,9 @@ export const REST: Pose = { opacity: 1, transform: '', clip: '', origin: '' };
 /** A lower third part-way: its box, and each of its units (lines, words or letters). */
 export interface AnimationFrame {
   box: Pose;
-  unit(i: number): Pose;
+  unit(i: number, context?: ReviewedUnitContext): Pose;
+  /** alpha29's approved parts, absent from every existing animation. */
+  reviewed?: ReviewedDrawing;
   /** A template's background and accent move independently of its words. */
   panel?: Pose;
   accent?: Pose;
@@ -74,6 +88,10 @@ export interface LowerThirdAnimation {
   composition?: { accentMs: number; accent(p: number): Pose };
   /** An alpha.28 choreography: its own in, its own out and its idle, frame by frame (lower-third-choreographies.ts). */
   choreography?: Choreography;
+  /** The48 approved alpha29 poses, independent of the existing native registry. */
+  reviewed?: ReviewedLowerThird;
+  /** An alpha.29 template's own plan lengths (ms), in and out (lower-third-template-animation-29.ts). */
+  template?: { inMs: number; outMs: number };
 }
 
 interface Timing {
@@ -599,6 +617,10 @@ const FALLBACK = ((): LowerThirdAnimation => {
 export function animationById(id: string): LowerThirdAnimation {
   const standard = BY_ID.get(id);
   if (standard) return standard;
+  const reviewed = reviewedAnimation(id);
+  if (reviewed) return reviewed;
+  const template = templateAnimation29(id);
+  if (template) return template;
   const choreography = choreographyOf(id);
   if (choreography) {
     const made = CHOREOGRAPHED.get(id);
@@ -617,11 +639,22 @@ export function animationById(id: string): LowerThirdAnimation {
 
 export const isAnimation = (id: string): boolean => BY_ID.has(id);
 export const isLowerThirdAnimation = (id: string): boolean =>
-  isAnimation(id) || isDesignMotion(id) || isChoreography(id);
+  isAnimation(id) ||
+  isDesignMotion(id) ||
+  isChoreography(id) ||
+  reviewedLowerThird(id) !== null ||
+  isTemplateAnimation29(id);
 
 /** How long a phase takes (ms), for a lower third with so many units of its kind (lines, words or letters). */
-export function animationLength(a: LowerThirdAnimation, phase: 'in' | 'out', units: number): number {
+export function animationLength(
+  a: LowerThirdAnimation,
+  phase: 'in' | 'out',
+  units: number,
+  movement: Movement = 'bold',
+): number {
+  if (a.reviewed) return reviewedLength(a.reviewed, phase, movement);
   if (a.choreography) return phase === 'in' ? a.choreography.inMs : a.choreography.outMs;
+  if (a.template) return phase === 'in' ? a.template.inMs : a.template.outMs;
   const t = a.timing;
   const inMs =
     a.unit === 'box'
@@ -639,7 +672,9 @@ export function animationFrame(
   phase: 'in' | 'out',
   t: number,
   units: number,
+  movement: Movement = 'bold',
 ): AnimationFrame {
+  if (a.reviewed) return reviewedFrame(a.reviewed, phase, t, units, movement);
   // A choreography goes out its own way, not its in played backwards.
   const c = a.choreography;
   if (c) return c[phase](clamp01(t / (phase === 'in' ? c.inMs : c.outMs)), units);
@@ -671,7 +706,13 @@ export function animationFrame(
  * A choreography's frame while it is up, `since` ms after its in ended: where its in ended, or its idle that far
  * round. Null for every other animation (it rests).
  */
-export function heldFrame(a: LowerThirdAnimation, since: number, units: number): AnimationFrame | null {
+export function heldFrame(
+  a: LowerThirdAnimation,
+  since: number,
+  units: number,
+  movement: Movement = 'bold',
+): AnimationFrame | null {
+  if (a.reviewed) return reviewedFrame(a.reviewed, 'still', since, units, movement);
   const c = a.choreography;
   if (!c) return null;
   if (!c.idle) return c.in(1, units);
@@ -713,6 +754,9 @@ function segmenter(granularity: 'word' | 'grapheme'): Intl.Segmenter {
   return s;
 }
 
+// joinConjuncts lives with the other letter cuts (text.ts); the views take it from here as before.
+export { joinConjuncts };
+
 /** Part of a line: what moves (a unit, numbered in reading order) or what stays (spaces, marks). */
 export interface LinePiece {
   text: string;
@@ -736,7 +780,7 @@ export function cutIntoUnits(
         text: s.segment,
         unit: s.isWordLike === true ? units++ : null,
       }));
-    return [...segmenter('grapheme').segment(line)].map((s) => ({
+    return joinConjuncts(segmenter('grapheme').segment(line)).map((s) => ({
       text: s.segment,
       unit: s.segment.trim() === '' ? null : units++,
     }));

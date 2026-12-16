@@ -41,7 +41,7 @@ export function EditVideoDialog() {
   return file ? <LoadEditor key={file.id} mediaId={file.id} name={file.name} /> : null;
 }
 
-function LoadEditor({ mediaId, name }: { mediaId: string; name: string }) {
+export function LoadEditor({ mediaId, name }: { mediaId: string; name: string }) {
   const [edit, setEdit] = useState<VideoEditSnapshot | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);

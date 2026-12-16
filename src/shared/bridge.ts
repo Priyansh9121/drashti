@@ -592,8 +592,11 @@ export interface DrashtiBridge {
     pathFor(file: File): string;
   };
   engine: {
-    /** A matching first decoded cue frame or sound, reported by a trusted participant. */
-    videoCueReady(cueId: string, kind: 'picture' | 'sound', ready: boolean): Promise<null>;
+    /**
+     * A matching first decoded cue frame or sound, reported by a trusted participant; or `'withdrawn'`: a ready said
+     * before this page drew the cue (the stream's page during its warm-up) taken back, not ready and no failure (U4).
+     */
+    videoCueReady(cueId: string, kind: 'picture' | 'sound', ready: boolean | 'withdrawn'): Promise<null>;
     /**
      * Listen for engine messages (snapshots and patches). Register before
      * calling subscribe() so nothing is missed. Returns an unsubscribe function.
@@ -1117,6 +1120,8 @@ export interface DrashtiBridge {
       reportInputs(inputs: ProgramInputs): Promise<null>;
       /** While a cue waits: when its frames begin and how far apart (a manual Go is placed on them). */
       reportFrames(grid: FrameGrid): Promise<null>;
+      /** Its warm-up drawn whole (K15): a hall screen opened from then draws the show at once. */
+      reportWarmUp(word: 'whole'): Promise<null>;
       /** Tests only (alpha.23, the stream-clock seam): the clip to play in place of the sound input, else null. */
       testSound(): Promise<StreamTestSound | null>;
     };

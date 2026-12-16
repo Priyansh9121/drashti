@@ -1,0 +1,121 @@
+.sound-desk {
+  box-sizing: border-box;
+  display: grid;
+  flex: 0 0 116px;
+  grid-template-rows: 68px minmax(0, 1fr);
+  min-height: 116px;
+  max-height: 116px;
+  min-width: 250px;
+  border-top: 3px solid var(--tool-audio-desk);
+  background: var(--zone-desk-surface);
+  color: var(--zone-desk-text);
+}
+
+.sound-desk__playback {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 32px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.sound-desk__row {
+  min-width: 0;
+  min-height: 0;
+}
+
+.sound-desk__output {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: start;
+  height: 28px;
+  margin-top: 4px;
+}
+
+/* Keep the native fixed row's 68px room, aligning its existing head and seek row to the approved 4px grid. */
+.sound-desk__row [data-testid='time-bar-row'] {
+  gap: 4px;
+  padding-top: 4px;
+}
+
+.sound-desk__row div:has(> [data-testid='time-bar']) {
+  gap: 4px;
+}
+
+/* The original compact alpha.28 controls, arranged alike at both required window heights. */
+.sound-desk [data-testid='sound-levels'] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 8px;
+  padding: 4px 8px;
+}
+
+.sound-desk [data-testid='sound-levels'] > * {
+  min-width: 0;
+  margin: 0;
+  gap: 4px;
+}
+
+.sound-desk [data-testid='sound-levels'] [id$='-name'] {
+  color: var(--zone-desk-text);
+}
+
+.sound-desk .live-level {
+  min-width: 24px;
+  --live-level-fill: var(--tool-audio-desk);
+}
+
+.sound-desk [data-testid^='sound-level-']:has([data-muted='true']) .live-level {
+  --live-level-fill: var(--zone-desk-muted);
+}
+
+.sound-desk [data-testid='sound-levels'] output,
+.sound-desk [data-testid^='sound-mute-'] > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.sound-desk [data-testid^='sound-mute-'] {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+}
+
+.sound-desk [data-testid='time-bar-row'] {
+  color: var(--zone-desk-text);
+}
+
+.sound-desk [data-testid='time-bar-row'] > span {
+  color: var(--zone-desk-muted);
+}
+
+@media not (forced-colors: active) {
+  .sound-desk .live-level::-webkit-slider-runnable-track {
+    background:
+      linear-gradient(var(--live-level-fill), var(--live-level-fill)) 0 0 /
+        calc(7px + (100% - 14px) * var(--live-level, 0)) 100% no-repeat,
+      var(--zone-desk-edge);
+  }
+
+  .sound-desk .live-level::-webkit-slider-thumb {
+    border-color: var(--zone-desk-edge);
+    background: var(--zone-desk-text);
+  }
+}
+
+.sound-desk [data-bar-answer='quiet'] {
+  color: var(--zone-desk-text);
+}
+
+.sound-desk button:focus-visible,
+.sound-desk input:focus-visible,
+.sound-desk [role='slider']:focus-visible {
+  outline: 2px solid var(--zone-desk-text);
+  outline-offset: 1px;
+}

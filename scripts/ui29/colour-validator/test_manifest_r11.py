@@ -1,0 +1,43 @@
+"""Latest canonical source pin (r11): the approved Q/R core consumer bindings on top of r10, nothing else."""
+import hashlib
+import importlib.util
+import json
+from pathlib import Path
+import unittest
+
+HERE = Path(__file__).resolve().parent
+SOURCE = HERE.parents[2] / 'src/shared/appearance'
+spec = importlib.util.spec_from_file_location('ui29_r11_validator', HERE / 'validator.py')
+subject = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(subject)
+PIN = '731e15474d31180c050d6c08c8fd44656abcbc26efbe6e31a41aededcb797054'
+
+
+class ManifestRevision11Tests(unittest.TestCase):
+    def test_latest_pin_adds_only_the_qr_consumer_bindings_to_revision10(self):
+        current = subject.load_manifest()
+        self.assertEqual((current['version'], current['revision']), (3, 11))
+        self.assertEqual(subject.MANIFEST_SHA256, PIN)
+        self.assertEqual(subject.CHECKER_VERSION, '3.0.11')
+        self.assertEqual(hashlib.sha256((SOURCE / 'combination-manifest.v3-r11.json').read_bytes()).hexdigest(), PIN)
+        previous = json.loads((SOURCE / 'combination-manifest.v3-r10.json').read_text())
+        self.assertEqual(tuple(current['arrangements']), tuple(previous['arrangements']))
+        self.assertEqual(len(current['arrangements']), 20)
+        self.assertEqual(current['sharedPalette'], previous['sharedPalette'])
+        self.assertEqual({k: v for k, v in current['metadata'].items() if k != 'coreQrConsumerBindings'},
+                         previous['metadata'])
+        self.assertEqual({k: v for k, v in current['source'].items() if k != 'coreQrConsumerBindingRuling'},
+                         previous['source'])
+        for arrangement, old in previous['arrangements'].items():
+            config = current['arrangements'][arrangement]
+            self.assertEqual((config['revision'], config['roleInventoryRevision']), (11, 5))
+            self.assertEqual({k: v for k, v in config.items() if k != 'revision'},
+                             {k: v for k, v in old.items() if k != 'revision'})
+        self.assertEqual(hashlib.sha256((SOURCE / 'qr-core-consumer-bindings.v1.json').read_bytes()).hexdigest(),
+                         '69830df0d469513ca4a92f1346e9d275f911b34ab37d198f90f938fe31712107')
+        with self.assertRaises(ValueError):
+            subject.load_manifest(SOURCE / 'combination-manifest.v3-r10.json')
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)

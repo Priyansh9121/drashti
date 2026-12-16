@@ -30,7 +30,7 @@ Files come into Drashti by **Import…**, **Add files…**, a drop, **From a Lin
 3. Check or change **Name** and **Save in**. Press **Choose…** to choose the folder before the download starts.
 4. For YouTube, choose **Format** and **Quality**. From **Audio**, choose only **Quality**. MP4 offers each available height, with about how big its file will be, and begins at the best up to 1080p.
 5. MP3 offers **Best**, **192 kbps** or **128 kbps**. MP3 is compressed audio; Best uses the highest encoding quality.
-6. Press **Download** (Enter). The status bar shows how it goes and the quality, with **Stop**.
+6. Press **Download** (Enter). A status card shows how it goes and the quality, with **Stop**.
 
 MP3 uses the ordinary playlist that was open when **Download** was pressed; with no ordinary playlist open, Drashti makes one named after the download. From **Audio**, YouTube uses MP3 and the sound goes into its Audio playlist. Dropbox keeps the shared file’s original type, and an Audio import keeps its Audio destination.
 

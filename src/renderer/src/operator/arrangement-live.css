@@ -1,0 +1,243 @@
+.arrangement-live {
+  min-width: 0;
+  flex: none;
+  background: var(--zone-right-surface);
+  color: var(--zone-right-text);
+}
+.arrangement-monitors {
+  display: grid;
+  min-width: 0;
+}
+.arrangement-program {
+  min-width: 0;
+}
+/* No border colour on the frame itself: its line is drawn above the picture by the corners' box (GA28b, the owner's
+   approved look; live-corners.css), and its own 2 px border under the picture paints nothing, here as in every
+   layout. Coloured here with the zone's edge (rgb(200, 204, 211) in White and Black), it showed under the picture's
+   rounded clip, whose antialiased inner curve covers it one way in one frame and another in the next
+   (a28-sig4.spec.ts :267). Forced colours keep the frame's own border, as before. */
+.arrangement-live [data-testid='live-preview'] {
+  box-shadow: none;
+}
+.arrangement-live #live-preview-title {
+  color: var(--zone-right-text);
+}
+.arrangement-live [data-testid='live-dot'] {
+  background: var(--zone-right-edge);
+}
+.arrangement-live #live-preview-title[data-lit='true'] [data-testid='live-dot'] {
+  background: var(--zone-right-live-edge);
+}
+.arrangement-live [data-testid='live-corners'][data-lit='true'] [data-corner] {
+  border-color: var(--zone-right-live-edge);
+}
+/* BASICS point 10: the 16:9 picture's height is whole pixels, rounded down from its frame's own width (as the review
+   mock's picture is), so the frame and everything under it in the column rest on whole pixels. Before this, 490 px of
+   width gave 275.625 px of picture, and Back, Next, the slide strip and its cards all sat 0.13-0.75 px off a pixel. */
+.arrangement-live [data-testid='live-preview'] {
+  container-type: inline-size;
+}
+/* The picture box is the frame's child in practice, and its grandchild in the show: under the zoom's own box
+   (live-zoomable while a zoomable picture is up, a plain box at rest, operator/LiveZoom.tsx). */
+.arrangement-live [data-testid='live-preview'] > .aspect-video,
+.arrangement-live [data-testid='live-preview'] > * > .aspect-video {
+  aspect-ratio: auto;
+  height: round(down, calc(100cqw * 9 / 16), 1px);
+}
+/* Each layout's approved preview cap (arrangement-grid.ts's preview, the grid's --arrangement-preview-max: the frame's
+   width, from 1024 to 1280 px of window), drawn as the review mock draws it (mock.css's .program, min(width, --pmax)):
+   the program keeps LIVE's 12 px sides round the frame and stands centred in its slot. Before this only L took its
+   cap; Q's LIVE was 436 px against 216, S's 250 against 176, and a compact LIVE up to 250 whatever its cap. A layout
+   with no cap (A-D, F, H) has none there, which leaves this max-width invalid at computed-value time and so none
+   (CSS Variables, section 3.1): its picture keeps its slot's whole width, as before. */
+.arrangement-program {
+  width: 100%;
+  max-width: calc(var(--arrangement-preview-max) + 24px);
+  justify-self: center;
+}
+.arrangement-live[data-live-presentation='studio'] .arrangement-monitors {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.arrangement-next {
+  min-width: 0;
+  padding: 12px 0 0 12px;
+  /* The NEXT picture's whole-pixel height is measured from this column's width (BASICS point 10). */
+  container-type: inline-size;
+}
+.arrangement-next h2 {
+  display: flex;
+  height: 24px;
+  margin-bottom: 8px;
+  align-items: center;
+  color: var(--zone-right-next-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+.arrangement-next [data-testid='arrangement-next-preview'] {
+  position: relative;
+  height: round(down, calc(100cqw * 9 / 16), 1px);
+  overflow: hidden;
+  border: 2px dashed var(--zone-right-next-edge);
+  border-radius: var(--radius-md);
+  background: black;
+}
+.arrangement-next-label {
+  position: absolute;
+  z-index: 1;
+  top: 6px;
+  left: 6px;
+  padding: 1px 5px;
+  background: var(--zone-right-next-edge);
+  color: var(--zone-right-on-next-label);
+  font-size: 11px;
+  font-weight: 700;
+}
+.arrangement-transport {
+  min-width: 0;
+  flex: none;
+}
+.arrangement-transport [data-testid='up-next'] {
+  height: auto;
+  min-height: 30px;
+}
+.arrangement-transport [data-testid='up-next-words'] {
+  color: var(--zone-right-text);
+}
+.arrangement-transport [data-testid='up-next-words'] > span:last-child {
+  color: var(--zone-right-text);
+}
+.arrangement-transport [data-testid='next-up'] {
+  border-color: var(--zone-right-next-text);
+}
+.arrangement-transport [data-testid='up-next-dot'] {
+  background: var(--zone-right-next-text);
+}
+.arrangement-transport [data-testid='up-next-dot'] + span {
+  color: var(--zone-right-next-text);
+}
+.arrangement-live-warnings {
+  flex: none;
+  min-width: 0;
+}
+.arrangement-live-warnings:empty {
+  display: none;
+}
+.arrangement-live-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto;
+  gap: 6px;
+  /* 4 px over the 32 px buttons, so the row stays 44 px and nothing under it moves (L's LIVE has no room to spare). */
+  padding: 4px 12px 8px;
+}
+[data-live-presentation='compact'] .arrangement-live-actions {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.arrangement-live-actions > button {
+  position: relative;
+  min-width: 0;
+  /* BASICS point 7: Back, Next and Oops on the 32 px control token (the review mock's), never 30. */
+  height: 32px;
+  gap: 3px;
+  padding: 0 6px;
+  border-color: var(--zone-right-edge);
+  background: var(--zone-right-surface);
+  color: var(--zone-right-text);
+  font-size: 12px;
+  box-shadow: none;
+}
+.arrangement-live-actions > button[data-testid='show-next']:not(:disabled) {
+  /* The appearance's own primary pair, as the depth look paints every zone's primary (look-depth.css, higher
+     specificity): the zone tokens' inverse here left black words on Black's #294b62 primary (2.3:1) there. */
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+/* Next keeps its flame (alpha.28 P12, Signature 3; ui/signature.ts, NextBack.tsx): 3 px of bhagwa along its foot,
+   inside it where a bhagwa reads on the primary's fill, else in the row's 8 px under it, taking no room, while
+   something goes next. The arranged row first hid it, with the keys, for the review mock's plain buttons; RC9 gave
+   the keys back (below) and no ruling takes the flame out (a28-sig4.spec.ts :267). */
+/*
+ * Back's ←, Next's Space and Oops's F9 (RC9, SC-RUN1/SC-SPECS2 class (a)): not `display: none`, which took each key out
+ * of its button's name ("Back", not "Back ←") and left Help on or Alt held nothing to show. The alpha.24 contract
+ * (help/help.css): the key is in the name all the while, see-through while the keys are hidden, shown with Help on or
+ * Alt held, and nothing moves as it comes and goes. The arranged row keeps its look: each key is out of the flow, so
+ * the words and icon stay centred in the 6 px padding as before (no room kept for it), and it lies where the button's
+ * icon is (Back's and Oops's at the start, Next's at the end), the icon giving it its place, see-through but its box
+ * kept, while the keys show. Smaller than a key elsewhere (10 px), so it covers no word at LIVE's least, 300 px.
+ */
+.arrangement-live-actions > button > kbd {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 2px;
+  width: auto;
+  min-width: 0;
+  height: 16px;
+  margin-block: auto;
+  padding-inline: 2px;
+  font-size: 10px;
+  line-height: 14px;
+}
+.arrangement-live-actions > button[data-testid='show-next'] > kbd {
+  inset-inline: auto 2px;
+}
+:root:not([data-keys-hidden]) .arrangement-live-actions > button > svg {
+  opacity: 0;
+}
+.arrangement-live-actions > button svg {
+  width: 14px;
+  height: 14px;
+}
+.arrangement-tool-body {
+  min-width: 0;
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scroll-padding-block: 1px;
+}
+/* A size container up to 740 px tall, as the tools' box is outside the arrangement (ToolDock.tsx, live-stand.ts
+   OWN_ROOM_WINDOW, the owner's "Yes, up to 740"): what must be seen whole in it is no taller than it, less its 1 px
+   scroll padding at each end (`calc(100cqh - 2px)`), as Chat's messages box and people list are (ChatSection.tsx
+   WHOLE_IN_ROOM). Without it `100cqh` was the window's height, so the messages box kept its 30vh, 194 px, in the
+   156 px slot at 1024 × 645 (chat-operator.spec.ts, SC-SPECS2 class (a)). Its size is the slot's either way, and the
+   tools in it are contained as they were in alpha.28's short windows. */
+@media (max-height: 740px) {
+  .arrangement-tool-body {
+    container-type: size;
+  }
+}
+
+@media (max-width: 1100px) {
+  [data-arrangement='daylight'] .arrangement-program {
+    width: 100%;
+    max-width: 260px;
+    justify-self: center;
+  }
+}
+/* LIVE's lower rows at a squeeze (the lead's split and B, 16 Dec: live-tool-split.ts, use-live-tool-split.ts, which set
+   each one's share as its max-height and mark the live slot): the playing bar's room over Go and Cancel and the rows after
+   them under, each scrolling in its share and showing that it does. Where a share is under a row, a shadow at each edge
+   with more past it is the cue (the lead's condition 1); the zone's own ground, scrolled with the rows, covers each
+   shadow where nothing is past that edge. The rows draw no ground of their own, so the cue is never hidden under one. */
+[data-live-lower-scrolls='true'] .arrangement-live [data-live-lower] {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 1px;
+  background-color: var(--zone-right-surface);
+  background-image:
+    linear-gradient(var(--zone-right-surface) 30%, transparent),
+    linear-gradient(transparent, var(--zone-right-surface) 70%),
+    linear-gradient(var(--zone-right-edge), transparent), linear-gradient(transparent, var(--zone-right-edge));
+  background-position:
+    center top,
+    center bottom,
+    center top,
+    center bottom;
+  background-size:
+    100% 12px,
+    100% 12px,
+    100% 5px,
+    100% 5px;
+  background-repeat: no-repeat;
+  background-attachment: local, local, scroll, scroll;
+}

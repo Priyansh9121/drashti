@@ -261,6 +261,8 @@ export class StreamService {
   private workerStatus: WorkerStatus | null = null;
   private liveWanted = false;
   private recordWanted = false;
+  /** The latest Record sent to the worker (recordMessage): only a status about it can stop what the operator asked. */
+  private recordAsk = 0;
   /**
    * endtail27: End while a place was on air. The places take what was encoded before End ('ending'), and the worker
    * and the stream's page are kept, until the worker answers End's number (drained) or DRAIN_MS and a second pass.
@@ -1367,7 +1369,10 @@ export class StreamService {
       r.freeBytes !== null && rate !== null && rate > 0
         ? Math.max(0, (r.freeBytes - KEEP_FREE_BYTES) / rate)
         : null;
-    if (this.recordWanted && r.state === 'off' && r.message) {
+    // A status the worker sent before it read the latest Record (bh-review, 16 Dec): about the recording before,
+    // which a full disk stopped. It neither lets go of the new one nor says so again.
+    const before = this.recordWanted && r.ask !== this.recordAsk;
+    if (this.recordWanted && !before && r.state === 'off' && r.message) {
       // The worker stopped the recording (the disk is nearly full): the stream goes on.
       this.recordWanted = false;
       this.deps.notice(r.message);
@@ -1380,7 +1385,7 @@ export class StreamService {
       bytes: r.bytes,
       freeBytes: r.freeBytes,
       secondsLeft: left,
-      message: status.error ?? r.message,
+      message: status.error ?? (before ? null : r.message),
     };
     this.saveState();
     this.changed();
@@ -1595,8 +1600,10 @@ export class StreamService {
 
   /** The worker's next recording: a new file, the space kept free, and how much a part holds. */
   private recordMessage(): ToStreamWorker {
+    this.recordAsk += 1;
     return {
       type: 'record',
+      ask: this.recordAsk,
       file: this.nextFile(),
       keepFreeBytes: KEEP_FREE_BYTES,
       ...(this.deps.recordPartBytes ? { partBytes: this.deps.recordPartBytes } : {}),

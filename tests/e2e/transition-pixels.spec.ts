@@ -4,6 +4,7 @@ import { writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { TransitionKind } from '../../src/shared/model';
+import { isPhase2Transition } from '../../src/shared/phase2-transition-registry';
 import type { PageGlobals } from './helpers';
 import {
   importAndGetIds,
@@ -99,8 +100,30 @@ const dim = (a: readonly number[], f: number) => a.map((c) => c * f);
 
 /** What each transition should show at the left quarter and the right quarter, at `p`. */
 function expected(kind: TransitionKind, p: number): { left: number[]; right: number[] } | null {
+  // The newly approved output parts keep the same strict picture-only dissolve reference.
+  if (isPhase2Transition(kind)) {
+    const e = EASE.smooth(p);
+    return { left: mix(OLD.left, NEW.left, e), right: mix(OLD.right, NEW.right, e) };
+  }
   switch (kind) {
-    // Session 27's kinds move only words: these slides are pictures alone, so on Calm screens they fade.
+    // Catalogue and Session 27 moves apply to words/ornaments only: these picture-only slides dissolve.
+    case 'focus-pull':
+    case 'line-cascade':
+    case 'word-rise':
+    case 'refrain-hold':
+    case 'iris':
+    case 'doors':
+    case 'light-sweep':
+    case 'push-in':
+    case 'pull-out':
+    case 'crane-up':
+    case 'parallax-truck':
+    case 'whip-pan':
+    case 'orbit':
+    case 'dolly-zoom':
+    case 'speed-line-wipe':
+    case 'crash-zoom':
+    case 'impact-cut':
     case 'wipe':
     case 'push':
     case 'zoom-dissolve':
@@ -128,11 +151,20 @@ function expected(kind: TransitionKind, p: number): { left: number[]; right: num
 
 test('each transition is the same on two screens at the same moment, and gives the colours it should', async () => {
   test.setTimeout(300_000);
-  const { app } = await launchApp({
-    DRASHTI_WINDOWED_OUTPUTS: '1',
-    DRASHTI_EXTRA_DISPLAYS: '2',
-    DRASHTI_TEST_CLOCK_HOLD: '1',
-  });
+  // Every screen draws in sRGB, the colour space the expected colours are worked out in, whatever the computer's own
+  // screen is (a Display P3 Mac read the right dissolve back converted to P3); as the master's pixel comparisons do
+  // (9afa575f2 "Keep master pixel comparisons in one colour space"; editor-design-motion.spec.ts).
+  const { app } = await launchApp(
+    {
+      DRASHTI_WINDOWED_OUTPUTS: '1',
+      DRASHTI_EXTRA_DISPLAYS: '2',
+      DRASHTI_TEST_CLOCK_HOLD: '1',
+    },
+    undefined,
+    {},
+    ['--force-color-profile=srgb'],
+  );
+  expect(await app.evaluate(({ app }) => app.commandLine.getSwitchValue('force-color-profile'))).toBe('srgb');
   const win = await operatorPage(app);
   await operatorReady(win);
   const dir = mkdtempSync(join(tmpdir(), 'drashti-transition-pixels-'));

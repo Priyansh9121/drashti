@@ -4,7 +4,7 @@ import { Smartphone } from '../ui/icons';
 import { Tooltip } from '../ui/Tooltip';
 import { openNetwork, useNetwork } from './network-store';
 import { useMode } from '../operator/mode-store';
-import { NetworkPanel } from './NetworkPanel';
+import { NetworkPanel } from './LazyNetworkPanel';
 
 /**
  * While the network is on, the operator window always says so, with how many
@@ -45,9 +45,15 @@ export function NetworkBadge({
         'Network: not listening'
       ) : (
         <span>
-          <span className={words}>Network on · </span>
+          {/* Its words, which the arranged top bar may give up for its icon and count alone before any tool folds
+              (data-header-network-icon; top-bar-fold.ts), as it does below 1280 px. */}
+          <span className={words} data-network-words="">
+            {'Network on · '}
+          </span>
           {String(status.connected)}
-          <span className={words}>{devices}</span>
+          <span className={words} data-network-words="">
+            {devices}
+          </span>
         </span>
       )}
     </span>

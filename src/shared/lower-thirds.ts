@@ -1,3 +1,4 @@
+import { TEMPLATE_STYLE_KEYS_29 } from './lower-third-template-registration-29';
 import { z } from 'zod';
 import { DEFAULT_ANIMATION, isLowerThirdAnimation } from './lower-third-animations';
 import { LOWER_THIRD_FONTS, type LowerThirdFont } from './lower-third-fonts';
@@ -130,7 +131,7 @@ export const lowerThirdLookSchema = z
     size: z.number().min(LOWER_THIRD_SIZE.min).max(LOWER_THIRD_SIZE.max),
     align: z.enum(['left', 'centre', 'right']),
     bottom: z.number().min(LOWER_THIRD_BOTTOM.min).max(LOWER_THIRD_BOTTOM.max),
-    style: z.enum(LOWER_THIRD_STYLES).optional(),
+    style: z.enum([...LOWER_THIRD_STYLES, ...TEMPLATE_STYLE_KEYS_29]).optional(),
     accent: hex.optional(),
     motion: z.enum(LOWER_THIRD_MOTIONS).optional(),
   })

@@ -41,7 +41,11 @@ const listIn = (name: string) => {
 const LOOK_KEYS = listIn('LOOK_KEYS');
 const FRAME_DROPS = listIn('FRAME_DROPS');
 
-/** The interface motion's attributes on <html> (ui/motion.ts, ui/fold.ts, app.css): a copy's host never carries them. */
+/**
+ * The interface motion's attributes on <html> (ui/motion.ts, ui/fold.ts, app.css; alpha.29's operator paint motion and
+ * Inspector toggle motion, motion/operator-bindings.ts and motion/editor-toggle-bindings.ts): a copy's host never
+ * carries them.
+ */
 const MOTION_KEYS = [
   'data-interface-motion',
   'data-chip',
@@ -50,6 +54,8 @@ const MOTION_KEYS = [
   'data-live-surfaces',
   'data-window-visible',
   'data-moving',
+  'data-operator-motion-layer',
+  'data-editor-toggle-motion',
 ];
 
 /** Split at commas outside brackets. */

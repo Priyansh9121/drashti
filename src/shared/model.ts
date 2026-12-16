@@ -6,6 +6,10 @@
 import type { DeckSlide } from './deck';
 import type { TranslationDisplay } from './prepared-translation-view';
 import type { PreparedTranslation } from './prepared-translations';
+import type { TransitionKind } from './transition-registry';
+
+export type { TransitionKind } from './transition-registry';
+export { BOLD_ONLY_KINDS, TRANSITION_KINDS, TRANSITION_NAMES } from './transition-registry';
 
 /**
  * Languages: English, Gujarati, Hindi (Devanagari), Roman transliteration,
@@ -482,47 +486,6 @@ export interface RenderSlide {
  * Bold: elsewhere they fade), and the words line by line or word by word (never word by word on a
  * kirtan's slides). Pictures only ever dissolve.
  */
-export type TransitionKind =
-  | 'cut'
-  | 'dissolve'
-  | 'fade-black'
-  | 'slide'
-  | 'zoom'
-  | 'wipe'
-  | 'push'
-  | 'zoom-dissolve'
-  | 'lines'
-  | 'words';
-export const TRANSITION_KINDS = [
-  'cut',
-  'dissolve',
-  'fade-black',
-  'slide',
-  'zoom',
-  'wipe',
-  'push',
-  'zoom-dissolve',
-  'lines',
-  'words',
-] as const satisfies readonly TransitionKind[];
-
-/** Each transition's name, as the operator reads it. */
-export const TRANSITION_NAMES: Record<TransitionKind, string> = {
-  cut: 'Cut',
-  dissolve: 'Fade',
-  'fade-black': 'Fade through black',
-  slide: 'Slide',
-  zoom: 'Slow zoom',
-  wipe: 'Wipe',
-  push: 'Push',
-  'zoom-dissolve': 'Zoom',
-  lines: 'Line by line',
-  words: 'Word by word',
-};
-
-/** The kinds only a Bold Look draws as themselves (Session 27); screens that move Calm fade instead. */
-export const BOLD_ONLY_KINDS: readonly TransitionKind[] = ['wipe', 'push', 'zoom-dissolve'];
-
 export interface Transition {
   kind: TransitionKind;
   /** How long it takes (0 for a cut). */

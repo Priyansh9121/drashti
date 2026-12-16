@@ -1,4 +1,5 @@
 import type { AppearanceNow } from './appearances';
+import { arrangementOrDefault } from './arrangements';
 
 /*
  * Drawing a page in its appearance (Sessions 39–40): its custom properties on <html>, which app.css's tokens and
@@ -29,4 +30,5 @@ export function drawAppearance(root: AppearanceRoot, now: AppearanceNow): void {
   root.dataset['windowLook'] = now.depth ? 'depth' : 'flat';
   // The Layout (alpha.28 UI pass): Saral, Ek or Rekha, which styles/layouts.css and each area's layout file key on.
   root.dataset['layout'] = now.layout;
+  root.dataset['arrangement'] = arrangementOrDefault(now.arrangement);
 }

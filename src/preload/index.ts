@@ -10,6 +10,8 @@ import { refuseCapturesAsDevices } from './capture-guard';
 import { bridgeFor, pageOf } from './page-groups';
 import { EngineViewStamp } from './engine-seen';
 import { markOpeningStart, type OpeningStartRoot } from './opening-start';
+import { markPerformanceMode } from './performance-mode';
+import { performanceModeFrom } from '../shared/capability-profile';
 
 /** Typed ipcRenderer.invoke over the shared contract. */
 function invoke<C extends InvokeChannel>(channel: C, ...args: InvokeArgs<C>): Promise<InvokeResult<C>> {
@@ -711,6 +713,7 @@ const bridge: DrashtiBridge = {
       onContext: (listener) => on(IPC.stream.context, listener),
       reportInputs: (inputs) => invoke(IPC.stream.pageInputs, inputs),
       reportFrames: (grid) => invoke(IPC.stream.pageFrames, grid),
+      reportWarmUp: (word) => invoke(IPC.stream.pageWarmUp, word),
       testSound: () => invoke(IPC.stream.pageTestSound),
     },
   },
@@ -1067,6 +1070,22 @@ const dom = globalThis as unknown as {
     disconnect(): void;
   };
 };
+// How Main tells this page to draw (alpha.29, sc-plow; performance-mode.ts): every page's <html>, the moment it is made.
+// Nothing at all where Main gave no word (a page it did not make, a test).
+const performanceArgv = typeof process === 'undefined' ? [] : process.argv;
+if (performanceModeFrom(performanceArgv) !== null) {
+  const mark = () => {
+    const root = dom.document.documentElement;
+    if (root) markPerformanceMode(root, performanceArgv);
+    return root !== null;
+  };
+  if (!mark()) {
+    const made = new dom.MutationObserver(() => {
+      if (mark()) made.disconnect();
+    });
+    made.observe(dom.document, { childList: true });
+  }
+}
 // The opening's warm first frame (alpha.28, opening-start.ts): the operator window's <html>, the moment it is made.
 if (pageOf(here) === 'index') {
   // A sandboxed preload's own `process` (its wrapper's), whose argv carries the window's additionalArguments.
@@ -1127,6 +1146,13 @@ if (OWN_WINDOWS.includes(pageOf(here))) {
     });
     drawn = next;
     draw(next);
+    // The band sweep's turn goes with the new look, before the flush below: the page restyles once per change. Written
+    // after it, it restyled the whole operator page a second time (53–58 ms on the dev Mac; the D-02 freeze, 16 Dec).
+    // The loop below leaves the sweep's CSS animations alone: it ends transitions and seeks only live-surface-drift.
+    if (sweep) {
+      const root = dom.document.documentElement;
+      if (root) root.dataset['bandSweep'] = root.dataset['bandSweep'] === 'a' ? 'b' : 'a';
+    }
     // getAnimations flushes styles, not pixels. End CSS transitions in this same task so old word colours never
     // interpolate over a newly drawn palette. Script effects (the live Help '?') and decorative loops stay separate.
     for (const animation of dom.document.getAnimations()) {
@@ -1150,10 +1176,6 @@ if (OWN_WINDOWS.includes(pageOf(here))) {
           // Nothing more to do for that clock.
         }
       }
-    }
-    if (sweep) {
-      const root = dom.document.documentElement;
-      if (root) root.dataset['bandSweep'] = root.dataset['bandSweep'] === 'a' ? 'b' : 'a';
     }
   });
 }

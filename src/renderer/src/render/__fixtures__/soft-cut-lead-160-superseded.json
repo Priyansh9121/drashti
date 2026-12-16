@@ -1,0 +1,12 @@
+{
+  "kind": "soft-cut",
+  "supersededLeadDurationMs": 160,
+  "currentReviewedDurationMs": 900,
+  "status": "historical lead message; superseded by reviewedTXR03",
+  "ownerValue": false,
+  "isAlpha28Legacy": false,
+  "baseline": "d516cc4d0a39c50de81651aee58fbd55379af1d5",
+  "provenance": "The160ms value came from the lead's own20:05 message, not an owner value. ReviewedTXR03/r3 superseded it at900ms; follow-up2 of REVIEW-transition-reworks-e1e949f38.md restores that reviewed default and original Repeat minimum.",
+  "preservedStructure": "Negative-space bridge; current approved TXR-03 rework, never restore the superseded variant.",
+  "retainedAs": "History only; not imported by product or current duration assertions. No historical commit/evidence file is erased."
+}

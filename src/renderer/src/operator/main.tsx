@@ -21,9 +21,16 @@ import { holdClock } from '../render/clock';
 import { OPERATOR_TRACKS, startMotionProbeIfAsked } from '../render/motion-probe';
 import { connectSlowVideoNotice } from './slow-video-notice';
 import { watchMediaReady } from '../render/media-attempts';
+import { installOperatorMotion } from '../motion/operator-bindings';
+import { followCapability } from '../render/capability';
 
 // Verified file repairs also reach the page's still cache while its thumbnails are unmounted.
 watchMediaReady();
+
+// One paint-only owner; native commands/focus and the audience's Look keep their existing routes.
+const stopOperatorMotion = installOperatorMotion(document);
+window.addEventListener('pagehide', stopOperatorMotion, { once: true });
+if (import.meta.hot) import.meta.hot.dispose(stopOperatorMotion);
 
 // Tests only (main sends it only under a test switch): LIVE's clock held at one moment, so its picture can be compared
 // with the screens' at held moments (Session 54, C review).
@@ -54,6 +61,8 @@ installUndoLineTestIfAsked();
 installPutBackTestIfAsked();
 // Tests only (a test switch's, never an installed Drashti's): slide rows drawn as today's or alpha.25's, to time both.
 installRowPathTestIfAsked();
+// How much this computer can draw, read once it is idle: its previews' Max effects follow it (render/capability.ts).
+followCapability();
 createRoot(root, {
   onUncaughtError: reportRenderError('operator window', 'uncaught', sendError),
   onCaughtError: caught,

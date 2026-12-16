@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cuePresentation, RESEEK_STEP_S, STALE_FRAME_MS } from './cue-presentation';
+import { cuePresentation, MAX_RESEEKS, RESEEK_STEP_S, STALE_FRAME_MS } from './cue-presentation';
 
 class Video {
   /** Where the element is (s); a seek sets it through currentTime, recorded in seeks. */
@@ -196,17 +196,24 @@ describe('a private Cue first frame', () => {
     expect(ready).toHaveBeenCalledTimes(1);
     gate.stop();
   });
-  it('seeks once more at most once a cue, and confirms the trimmed frame presented before that seek lands', () => {
+  it('seeks again while nothing replaces the frame from before it, at most MAX_RESEEKS a cue, and confirms the trimmed frame presented before a seek lands', () => {
     vi.useFakeTimers();
     const stuck = new Video(),
       stuckReady = vi.fn();
     const stuckGate = cuePresentation(stuck.element(), stuckReady, vi.fn());
     stuck.present(0);
     stuckGate.decoded();
-    vi.advanceTimersByTime(STALE_FRAME_MS);
-    stuck.land();
+    for (let ask = 0; ask < MAX_RESEEKS + 2; ask++) {
+      vi.advanceTimersByTime(STALE_FRAME_MS);
+      if (stuck.seeking) stuck.land();
+    }
     vi.advanceTimersByTime(60_000);
-    expect(stuck.seeks).toHaveLength(1);
+    // By turns RESEEK_STEP_S on and back at the held place: the same trimmed frame, and never a seek to its own place.
+    expect(stuck.seeks).toEqual(
+      Array.from({ length: MAX_RESEEKS }, (_, ask) => (ask % 2 === 0 ? 1 + RESEEK_STEP_S : 1)),
+    );
+    expect(MAX_RESEEKS).toBeGreaterThan(1);
+    expect(MAX_RESEEKS * STALE_FRAME_MS).toBeLessThanOrEqual(2000);
     expect(stuckReady).not.toHaveBeenCalled();
     stuckGate.stop();
     // Its frame presented while the seek still lands: confirmed as it lands.
@@ -221,6 +228,45 @@ describe('a private Cue first frame', () => {
     early.land();
     expect(earlyReady).toHaveBeenCalledTimes(1);
     earlyGate.stop();
+  });
+  it('confirms the trimmed frame when it is presented only after a later ask, and asks no more', () => {
+    // sc-run2 (alpha.29, CI's Mac): the stream's offscreen page held its cue for 20 s with its frame read and the file's
+    // start still the one presented; one ask was all it had.
+    vi.useFakeTimers();
+    const video = new Video(),
+      ready = vi.fn(),
+      failed = vi.fn();
+    const gate = cuePresentation(video.element(), ready, failed);
+    video.present(0);
+    gate.decoded();
+    vi.advanceTimersByTime(STALE_FRAME_MS);
+    video.land();
+    vi.advanceTimersByTime(STALE_FRAME_MS - 1);
+    expect(video.seeks).toEqual([1 + RESEEK_STEP_S]);
+    vi.advanceTimersByTime(1);
+    expect(video.seeks).toEqual([1 + RESEEK_STEP_S, 1]);
+    video.land();
+    expect(ready).not.toHaveBeenCalled();
+    video.present(1);
+    expect(ready).toHaveBeenCalledTimes(1);
+    expect(failed).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(60_000);
+    expect(video.seeks).toHaveLength(2);
+    gate.stop();
+  });
+  it('asks no more once stopped, between its asks', () => {
+    vi.useFakeTimers();
+    const video = new Video(),
+      ready = vi.fn();
+    const gate = cuePresentation(video.element(), ready, vi.fn());
+    video.present(0);
+    gate.decoded();
+    vi.advanceTimersByTime(STALE_FRAME_MS);
+    video.land();
+    gate.stop();
+    vi.advanceTimersByTime(60_000);
+    expect(video.seeks).toHaveLength(1);
+    expect(ready).not.toHaveBeenCalled();
   });
   it('seeks no video whose trimmed frame comes, whose seek still lands, whose frame was not read, that is in its Go lead or plays on, or whose cue was cancelled', () => {
     vi.useFakeTimers();

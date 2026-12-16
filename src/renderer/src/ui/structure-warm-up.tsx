@@ -9,6 +9,23 @@ import { EMPTY_TILE } from './empty-tile';
 
 const nativePictures = new WeakMap<HTMLCanvasElement, (frame: number) => void>();
 
+// The canvases below draw this same 100-verb ring, but every canvas pass loads its picture. A native
+// layer's first raster also offers the cleared-pass fan and curves used by a large dashed border.
+const nativeEvenOddRing = [232, 220]
+  .map((radius) => {
+    const path = [`M${String(256 + radius)} 256`];
+    for (let step = 1; step <= 48; step++) {
+      const angle = (step * Math.PI) / 24;
+      const middle = ((step - 0.5) * Math.PI) / 24;
+      const arm = radius / Math.cos(Math.PI / 48);
+      path.push(
+        `Q${String(256 + arm * Math.cos(middle))} ${String(256 + arm * Math.sin(middle))} ${String(256 + radius * Math.cos(angle))} ${String(256 + radius * Math.sin(angle))}`,
+      );
+    }
+    return path.join(' ') + 'Z';
+  })
+  .join(' ');
+
 /** Draw clipped stroke and text on both sides of the stencil-backed canvas self-read. */
 export function paintStructuralCurves(
   pen: CanvasRenderingContext2D,
@@ -724,6 +741,22 @@ function StructuralDrawing({
         style={{ position: 'absolute', width: 320, height: 180, transformOrigin: '0 0' }}
       >
         <EarlyStructuralCanvas />
+        <svg
+          data-warm-native-ring=""
+          viewBox="0 0 512 512"
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            left: 8,
+            top: 8,
+            width: 300,
+            height: 300,
+            zIndex: 1,
+            willChange: 'transform',
+          }}
+        >
+          <path d={nativeEvenOddRing} fill="#3c4a5a" fillRule="evenodd" />
+        </svg>
         {/* WARM11 BEGIN border */}
         {/* The selected row's translucent rounded border makes "RP((BGRA8+D24_S8 x4->1).rgba) + CoverBoundsRenderStep
             [InverseCover] + SolidColor SrcOver " at its tile's first raster (traced, warm11). The copy below holds one

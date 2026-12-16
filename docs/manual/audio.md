@@ -12,7 +12,7 @@ The new timing, Find and M3U controls are in Pro Mode.
 
 **How:**
 
-1. Press **Audio** under LIVE, then **+**, then **Create playlist**, or **Import** to bring sounds in.
+1. Press the **Audio** tool button, then **+**, then **Create playlist**, or **Import** to bring sounds in.
 2. Drag sounds onto a list to add them.
 3. Press **Play** to start a list; **Pause** stops it where it is. A list stopped part-way plays on from that track.
 4. Click a track to play from it.
@@ -85,7 +85,7 @@ This does not crop a new copy. For framing and blurred fill saved for the next s
 
 ## Muting
 
-**What it is.** The switch beside each level. Green **Sound on** plays; red **Muted** silences it at once. The status bar says **Audio muted** or **Video muted** while it is.
+**What it is.** The switch beside each level. Green **Sound on** plays; red **Muted** silences it at once. A status card says **Audio muted** or **Video muted** while it is.
 
 **When you would use it.** When a video's own sound should not reach the hall, or the music must stop for a moment without losing its place.
 
@@ -127,7 +127,7 @@ This does not crop a new copy. For framing and blurred fill saved for the next s
 
 ## Where the sound goes
 
-**What it is.** The sound output that goes to the mixer, chosen in **Screens**. If it is not connected, Drashti plays on the computer's own speakers and the status bar warns you.
+**What it is.** The sound output that goes to the mixer, chosen in **Screens**. If it is not connected, Drashti plays on the computer's own speakers, and the **Sound** button beside the levels shows a yellow ⚠.
 
 **When you would use it.** When setting up, or when the hall hears nothing.
 
@@ -136,6 +136,6 @@ This does not crop a new copy. For framing and blurred fill saved for the next s
 1. Press **Screens** in the top bar.
 2. Under **Sound output**, choose the output that goes to the mixer.
 3. Play a sound and check the mixer hears it.
-4. Read the status bar: it always says where the sound goes.
+4. Rest the mouse on the **Sound** button beside the levels: it always says where the sound goes.
 
 ![Screens: the sound output among the settings](../screenshots/screens.png)

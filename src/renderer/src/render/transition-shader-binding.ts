@@ -1,0 +1,276 @@
+import type { Size } from '../../../shared/scaling';
+import type { Phase2TransitionKind, TransitionShader } from '../../../shared/phase2-transition-registry';
+import {
+  createOutputEffectSession,
+  type OutputEffectBackend,
+  type OutputEffectOptions,
+  type OutputEffectSession,
+} from './output-effect-session';
+import { loadThreeBackends, threeBackendsNow } from './three-effects';
+import { nativePartTexture } from './native-part-texture';
+
+export interface ShaderBindingOptions extends OutputEffectOptions {
+  host: HTMLDivElement;
+  kind: Phase2TransitionKind;
+  shader: TransitionShader;
+  size: Size;
+  incoming: () => readonly HTMLElement[];
+  outgoing: () => readonly HTMLElement[];
+  onCaptureFailure?: () => void;
+  /**
+   * Asked to draw again after it gave this canvas's context back (its words settled and it was sought back, or its page
+   * was hidden and shown again mid-run). A released context never draws again, so the caller mounts a fresh canvas and
+   * binds again; until then the Fade. Never a failure: only a real loss or a failed creation is.
+   */
+  onCanvasSpent?: () => void;
+}
+export interface TransitionShaderBinding {
+  paint(
+    progress: number,
+    wordProgress: number,
+    size: Size,
+  ): 'painted' | 'pending' | 'inactive' | 'fallback' | 'settled';
+  dispose(): void;
+}
+const bindings = new WeakMap<HTMLDivElement, TransitionShaderBinding>();
+const withoutPaint = (value: string) =>
+  value
+    .split(';')
+    .map((part) => part.trim())
+    .filter(
+      (part) => part && !/^(?:opacity|transform|transform-origin|clip-path|mask|z-index)\s*:/u.test(part),
+    )
+    .join(';');
+
+/**
+ * A native pair becomes two textures. The existing output clock is the only source of motion time. With no `factory`,
+ * the three.js backend, loaded the first time a binding needs it (three-effects.ts, sc-pstart): until then the binding
+ * is pending, as while its pictures are captured.
+ */
+export function bindTransitionShader(
+  options: ShaderBindingOptions,
+  capture: typeof nativePartTexture = nativePartTexture,
+  factory?: (canvas: HTMLCanvasElement) => OutputEffectBackend,
+): TransitionShaderBinding | null {
+  const doc = options.host.ownerDocument;
+  if (
+    options.scope === 'operator' ||
+    !options.active ||
+    !options.visible ||
+    !options.gpu ||
+    (options.scope === 'preview' && options.reducedPreview)
+  )
+    return null;
+  bindings.get(options.host)?.dispose();
+  let disposed = false,
+    failed = false,
+    superseded = false,
+    dirty = true,
+    spent = false,
+    asked = false;
+  let intersecting = options.scope !== 'preview' || typeof IntersectionObserver === 'undefined';
+  let controller: AbortController | null = null;
+  let generation = 0;
+  let pending = false;
+  let pendingSize: Size | null = null;
+  let images: { incoming: HTMLCanvasElement; outgoing: HTMLCanvasElement; size: Size } | null = null;
+  let session: OutputEffectSession | null = null;
+  let last: { progress: number; wordProgress: number; size: Size } | null = null;
+  const roots = () => [...options.incoming(), ...options.outgoing()];
+  const restore = () => {
+    options.canvas.style.display = 'none';
+    const p = Math.min(1, Math.max(0, last?.progress ?? 0));
+    const alpha = (last?.wordProgress ?? 0) >= 1 ? 1 : p * p * (3 - 2 * p);
+    for (const root of options.incoming()) root.style.opacity = String(alpha);
+    for (const root of options.outgoing()) root.style.opacity = String(1 - alpha);
+  };
+  const release = () => {
+    const previous = session;
+    session = null;
+    if (previous) {
+      previous.dispose();
+      // Its backend's release loses this canvas's context for good (output-effect-three).
+      spent = true;
+    }
+    restore();
+  };
+  const stopCapture = () => {
+    generation++;
+    controller?.abort();
+    controller = null;
+    pending = false;
+    pendingSize = null;
+    images = null;
+  };
+  const failure = (reason: 'capture' | 'gpu' = 'gpu') => {
+    if (disposed || failed || superseded) return;
+    failed = true;
+    stopCapture();
+    release();
+    (reason === 'capture' ? (options.onCaptureFailure ?? options.onFailure) : options.onFailure)?.();
+  };
+  const invalidate = () => {
+    dirty = true;
+  };
+  const visible = () => !doc.hidden && options.visible && intersecting;
+  const visibility = () => {
+    if (!visible()) {
+      stopCapture();
+      release();
+      dirty = true;
+    }
+  };
+  const request = (size: Size) => {
+    stopCapture();
+    pending = true;
+    pendingSize = size;
+    dirty = false;
+    controller = new AbortController();
+    const signal = controller.signal,
+      requested = generation;
+    Promise.all([capture(options.outgoing(), size, signal), capture(options.incoming(), size, signal)]).then(
+      ([outgoing, incoming]) => {
+        if (disposed || signal.aborted || requested !== generation || failed || superseded) return;
+        pending = false;
+        images = { outgoing, incoming, size };
+        // Decode completion may draw the last supplied clock value; it never invents a time or schedules a loop.
+        if (last) binding.paint(last.progress, last.wordProgress, last.size);
+      },
+      () => {
+        if (!signal.aborted && requested === generation) failure('capture');
+      },
+    );
+  };
+  const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(invalidate);
+  resize?.observe(options.host);
+  const mutations =
+    typeof MutationObserver === 'undefined'
+      ? null
+      : new MutationObserver((records) => {
+          if (
+            records.some(
+              (record) =>
+                record.type !== 'attributes' ||
+                record.attributeName !== 'style' ||
+                withoutPaint(record.oldValue ?? '') !==
+                  withoutPaint((record.target as Element).getAttribute('style') ?? ''),
+            )
+          )
+            invalidate();
+        });
+  for (const root of roots())
+    mutations?.observe(root, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+      attributes: true,
+      attributeOldValue: true,
+      attributeFilter: ['style', 'class', 'data-fit'],
+    });
+  const intersection =
+    options.scope === 'preview' && typeof IntersectionObserver !== 'undefined'
+      ? new IntersectionObserver((entries) => {
+          const row = entries.find((entry) => entry.target === options.host);
+          if (row) {
+            intersecting = row.isIntersecting;
+            visibility();
+          }
+        })
+      : null;
+  intersection?.observe(options.host);
+  doc.addEventListener('visibilitychange', visibility);
+  doc.fonts.addEventListener('loadingdone', invalidate);
+  const binding: TransitionShaderBinding = {
+    paint(progress, wordProgress, size) {
+      last = { progress, wordProgress, size };
+      if (disposed || superseded || !visible()) return 'inactive';
+      if (failed) return 'fallback';
+      if (wordProgress >= 1) {
+        if (pending || progress >= 1) stopCapture();
+        release();
+        return 'settled';
+      }
+      if (spent) {
+        if (!asked) {
+          asked = true;
+          options.onCanvasSpent?.();
+        }
+        return 'pending';
+      }
+      if (
+        dirty ||
+        (pending
+          ? pendingSize?.width !== size.width || pendingSize.height !== size.height
+          : images?.size.width !== size.width || images.size.height !== size.height)
+      )
+        request(size);
+      if (!images) return 'pending';
+      const make = factory ?? threeBackendsNow()?.createOutputEffectBackend;
+      if (!make) return 'pending';
+      session ??= createOutputEffectSession(
+        {
+          ...options,
+          visible: true,
+          onFailure: failure,
+          onStop(reason) {
+            if (reason === 'superseded') {
+              superseded = true;
+              stopCapture();
+              restore();
+              options.onStop?.(reason);
+            }
+          },
+        },
+        make,
+      );
+      if (!session) {
+        failure();
+        return 'fallback';
+      }
+      if (
+        !session.draw(options.shader, {
+          progress: wordProgress,
+          size,
+          outgoing: images.outgoing,
+          incoming: images.incoming,
+        })
+      ) {
+        failure();
+        return 'fallback';
+      }
+      options.canvas.style.display = '';
+      for (const root of roots()) root.style.opacity = '0';
+      return 'painted';
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      stopCapture();
+      release();
+      resize?.disconnect();
+      mutations?.disconnect();
+      intersection?.disconnect();
+      doc.removeEventListener('visibilitychange', visibility);
+      doc.fonts.removeEventListener('loadingdone', invalidate);
+      if (bindings.get(options.host) === binding) bindings.delete(options.host);
+    },
+  };
+  bindings.set(options.host, binding);
+  // Its load ending may draw the last supplied clock value, as a capture's does; a failed load fails the effect.
+  if (!factory && !threeBackendsNow())
+    loadThreeBackends().then(
+      () => {
+        if (last && images) binding.paint(last.progress, last.wordProgress, last.size);
+      },
+      () => failure(),
+    );
+  return binding;
+}
+export function paintBoundTransitionShader(
+  host: HTMLDivElement,
+  progress: number,
+  wordProgress: number,
+  size: Size,
+): ReturnType<TransitionShaderBinding['paint']> {
+  return bindings.get(host)?.paint(progress, wordProgress, size) ?? 'inactive';
+}

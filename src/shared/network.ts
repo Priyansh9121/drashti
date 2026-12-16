@@ -152,15 +152,22 @@ export type NetworkResult = { ok: true; status: NetworkStatus } | { ok: false; m
 /** The feed's path; HTTP requests are under /api/v1 too. */
 export const FEED_PATH = '/api/v1/feed';
 
-/** The moving backgrounds the bundled web renderer understands. Alpha.17 pages omit this in hello. */
-export const PHONE_LOWER_THIRD_MOTIONS = 'alpha.18';
+/**
+ * The lower thirds the bundled web renderer understands, said in hello. alpha.29's knows its 200 templates' styles
+ * and animations. alpha.18 to alpha.28 pages say ALPHA18_PHONE_LOWER_THIRD_MOTIONS (they know alpha.18's moving
+ * backgrounds, not the templates); alpha.17 pages say nothing. Each older page is sent what it can draw
+ * (main/network/phone-lower-third-motion.ts).
+ */
+export const PHONE_LOWER_THIRD_MOTIONS = 'alpha.29';
+/** What alpha.18 to alpha.28 pages say in hello. */
+export const ALPHA18_PHONE_LOWER_THIRD_MOTIONS = 'alpha.18';
 
 /** What a device sends on the feed. The first message must be `hello`, within a few seconds. */
 export type FromDevice =
   | {
       type: 'hello';
       token: string;
-      lowerThirdMotions?: typeof PHONE_LOWER_THIRD_MOTIONS;
+      lowerThirdMotions?: typeof PHONE_LOWER_THIRD_MOTIONS | typeof ALPHA18_PHONE_LOWER_THIRD_MOTIONS;
       /** This page follows the chat (alpha.23): it hears each chat event. A chat phone's always does. */
       chat?: true;
     }

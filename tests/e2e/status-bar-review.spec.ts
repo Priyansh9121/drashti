@@ -25,6 +25,11 @@ import { tooltipOf } from './window-tooltip';
 /* The release lead's three statusbar MUSTs (28 Nov): combined warnings must fit without moving Sound/Help,
  * failed screens must not widen the summary, and task buttons must keep their entire 24 px edge and focus ring.
  * IPC fixtures deliver real production payloads to the operator only; no output or show-engine code is replaced.
+ * Since alpha.28.1 there is no status bar (the owner: "also remove this line from bottom"; the file keeps its name):
+ * each MUST holds where the bar's parts went: the screens' count and the access line in the top bar, Sound on LIVE's
+ * Audio row, the calendar last of the left column's space buttons, Help in the strip of show controls, and what came
+ * and went (the switches' Turn on, the screens' line, what is muted, the warnings, the tasks) in the status cards
+ * with the notices, at the LIVE column's foot.
  */
 const WIDE = { width: 1410, height: 900 } as const;
 // 1344 (alpha.28 UI pass, P1: audit topbar S1): the least width with the screens' summary and Sound in their full rooms.
@@ -35,7 +40,6 @@ const QUICK = {
   DRASHTI_TEST_ACCESS_BAR_MS: '12000',
   DRASHTI_TEST_ACCESS_STOP_MS: '600000',
 };
-const bar = (win: Page) => win.locator('footer[aria-label="Status"]');
 
 async function tell<C extends EventChannel>(app: ElectronApplication, channel: C, value: EventContract[C]) {
   await app.evaluate(
@@ -55,7 +59,8 @@ const steady = (win: Page) =>
     const selectors = [
       '[data-testid="screens-summary"]',
       '[data-testid="sound-status"], [data-testid="sound-warning"]',
-      '[data-testid="today-calendar"]',
+      // The calendar's room is held before it comes (alpha.28.1: one 24 px box either way).
+      '[data-testid="today-calendar"], [data-testid="today-calendar-room"]',
       '[data-testid="help-toggle"]',
       '[data-show-control]',
     ];
@@ -101,100 +106,135 @@ async function dismissStoppedNotice(win: Page, before: string[]) {
     .toEqual(before);
 }
 
+/**
+ * Everything that was the status bar's fits in its home (alpha.28.1; until then one 28 px row needing no more than its
+ * width, nothing outside it, no words cut): the top bar needs no more than its width, with the screens' count (32 px
+ * tall as the group's buttons, 24 wide at least, its pill 24 px tall inside it) and the access line inside it; each status card is whole in the LIVE column's width and needs
+ * no more than its own, its controls and its words in sight inside it (a button's words inside the button); Sound is a
+ * 24 px button inside LIVE's Audio row, which needs no more than its width; the calendar is inside the top bar (alpha.29:
+ * 24 px tall, its 24 px box below 1100 px and in Simple Mode); and fit.ts finds nothing wrong in the top bar or the LIVE
+ * column, the live line apart (cut before any button is).
+ */
 async function fits(win: Page, where: string) {
   expect
     .soft(
-      (await fitFaults(win, [])).filter((f) => f.startsWith('the status bar')),
+      // alpha.29's top bar states (PARITY-PHOTOS item 9, the owner's approved photos): "the line is cut before any
+      // button is", whole in its title; at 1024 px a screen's fault in the count leaves the live line less room.
+      (await fitFaults(win, [], [{ selector: '[data-testid="live-text"]', words: 'Nothing live' }])).filter(
+        (f) => f.startsWith('the header') || f.startsWith('the live column'),
+      ),
       where,
     )
     .toEqual([]);
   expect
     .soft(
-      await bar(win).evaluate((root) => {
+      await win.evaluate(() => {
         const faults: string[] = [];
-        const edge = root.getBoundingClientRect();
-        if (edge.height !== 28) faults.push(`footer must remain one 28 px row, got ${edge.height}`);
-        if (root.scrollWidth > root.clientWidth + 1)
-          faults.push(`footer needs ${root.scrollWidth} px of ${root.clientWidth}`);
-        for (const el of root.querySelectorAll('[data-testid], button')) {
-          const r = el.getBoundingClientRect();
-          if (!r.width || !r.height) continue;
-          if (
-            r.left < edge.left - 0.01 ||
-            r.right > edge.right + 0.01 ||
-            r.top < edge.top - 0.01 ||
-            r.bottom > edge.bottom + 0.01
-          )
-            faults.push(`${el.getAttribute('data-testid') ?? el.textContent.trim()}: outside footer`);
-        }
-        for (const el of root.querySelectorAll(
-          '[data-testid="sound-status"] .truncate, [data-testid="sound-warning"] .truncate',
-        )) {
-          const range = document.createRange();
-          range.selectNodeContents(el);
-          const cut = range.getBoundingClientRect().width - el.getBoundingClientRect().width;
-          if (cut > 0.01) faults.push(`Sound words cut ${cut.toFixed(2)} px`);
-        }
-        // Also check the rendered compact words; hidden full wording must remain available to assistive tech.
-        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-          const nodeWords = node.textContent?.trim();
-          if (!nodeWords) continue;
-          const parent = node.parentElement;
-          if (!parent?.getClientRects().length) continue;
-          let hidden = false;
-          for (let at: Element | null = parent; at && at !== root; at = at.parentElement) {
+        if (document.querySelector('footer[aria-label="Status"]')) faults.push('a status bar');
+        const header = document.querySelector<HTMLElement>('[data-header]');
+        const cards = document.querySelector<HTMLElement>('[data-testid="status-cards"]');
+        const place = document.querySelector<HTMLElement>('[data-testid="notice-place"]');
+        const left = document.querySelector<HTMLElement>('[data-testid="column-left"]');
+        if (!header || !cards || !place || !left)
+          return ['the top bar, the cards, their place or the left column missing'];
+        const name = (el: Element) =>
+          el.getAttribute('data-testid') ??
+          el.getAttribute('aria-label') ??
+          el.textContent.trim().slice(0, 40);
+        const outside = (r: DOMRect, box: DOMRect) =>
+          r.left < box.left - 0.01 ||
+          r.right > box.right + 0.01 ||
+          r.top < box.top - 0.01 ||
+          r.bottom > box.bottom + 0.01;
+        const drawn = (el: Element) => {
+          for (let at: Element | null = el; at; at = at.parentElement) {
             const style = getComputedStyle(at);
             const r = at.getBoundingClientRect();
             if (style.display === 'none' || style.visibility === 'hidden' || (r.width <= 1 && r.height <= 1))
-              hidden = true;
+              return false;
           }
-          if (hidden) continue;
-          const range = document.createRange();
-          range.selectNodeContents(node);
-          const r = range.getBoundingClientRect();
-          const button = parent.closest('button');
-          const room = button?.getBoundingClientRect() ?? edge;
-          if (
-            r.left < room.left - 0.01 ||
-            r.right > room.right + 0.01 ||
-            r.top < edge.top - 0.01 ||
-            r.bottom > edge.bottom + 0.01
-          )
-            faults.push(`visible words cut: ${nodeWords}`);
+          return true;
+        };
+        // The top bar.
+        const top = header.getBoundingClientRect();
+        if (header.scrollWidth > header.clientWidth + 1)
+          faults.push(`the top bar needs ${header.scrollWidth} px of ${header.clientWidth}`);
+        for (const id of ['screens-summary', 'access-offline-notice']) {
+          const el = document.querySelector(`[data-testid="${id}"]`);
+          if (el && drawn(el) && (!header.contains(el) || outside(el.getBoundingClientRect(), top)))
+            faults.push(`${id}: outside the top bar`);
         }
-        if (faults.length) {
-          const children = [...root.children].filter((el) => el.getBoundingClientRect().width > 0);
-          const style = getComputedStyle(root);
-          let minimum =
-            Number.parseFloat(style.paddingLeft) +
-            Number.parseFloat(style.paddingRight) +
-            Number.parseFloat(style.columnGap) * (children.length - 1);
-          const sizes: string[] = [];
-          for (const el of children) {
-            const id = el.getAttribute('data-testid');
-            let width = el.getBoundingClientRect().width;
-            if (id === 'screens-summary' || id === 'sound-status' || id === 'sound-warning') width = 24;
-            else if (id === 'today-calendar') {
-              const label = el.querySelector('.truncate');
-              if (label) {
-                const range = document.createRange();
-                range.selectNodeContents(label);
-                const look = getComputedStyle(el);
-                width =
-                  range.getBoundingClientRect().width +
-                  13 +
-                  Number.parseFloat(look.columnGap) +
-                  Number.parseFloat(look.paddingLeft) +
-                  Number.parseFloat(look.paddingRight);
-              }
-            } else if (el.getAttribute('aria-live') === 'polite') width = 0;
-            minimum += width;
-            sizes.push(`${id ?? el.tagName}: ${width.toFixed(2)}`);
+        // The screens' count: as tall as the group's buttons (32 px), 24 wide at least, its pill 24 px tall inside it.
+        const count = header.querySelector('[data-testid="screens-summary"]');
+        const summary = count?.getBoundingClientRect();
+        const pill = count?.querySelector('[aria-hidden="true"]')?.getBoundingClientRect();
+        if (!summary || !pill) faults.push('no screens count in the top bar');
+        else {
+          if (summary.height !== 32 || summary.width < 24)
+            faults.push(`the screens' count ${summary.width.toFixed(2)} × ${summary.height.toFixed(2)}`);
+          if (pill.height !== 24 || pill.width < 24 || outside(pill, summary))
+            faults.push(
+              `the screens' pill ${pill.width.toFixed(2)} × ${pill.height.toFixed(2)}, not whole in its button`,
+            );
+        }
+        // The status cards.
+        const column = place.getBoundingClientRect();
+        for (const card of cards.querySelectorAll('[data-notice-card]')) {
+          if (!drawn(card)) continue;
+          const r = card.getBoundingClientRect();
+          if (r.left < column.left - 0.01 || r.right > column.right + 0.01)
+            faults.push(`${name(card)}: wider than the LIVE column`);
+          if (card.scrollWidth > card.clientWidth + 1)
+            faults.push(`${name(card)} needs ${card.scrollWidth} px of ${card.clientWidth}`);
+          for (const el of card.querySelectorAll('button')) {
+            if (drawn(el) && outside(el.getBoundingClientRect(), r))
+              faults.push(`${name(el)}: outside its card`);
           }
-          faults.push(
-            `minimum width with summary/Sound at their 24 px target minimum (passing news 0): ${minimum.toFixed(2)} / ${root.clientWidth}; ${sizes.join('; ')}`,
-          );
+          const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            const words = node.textContent?.trim();
+            const parent = node.parentElement;
+            if (!words || !parent || !drawn(parent)) continue;
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            const box = range.getBoundingClientRect();
+            const room = parent.closest('button')?.getBoundingClientRect() ?? r;
+            if (
+              box.left < room.left - 0.01 ||
+              box.right > room.right + 0.01 ||
+              box.top < r.top - 0.01 ||
+              box.bottom > r.bottom + 0.01
+            )
+              faults.push(`visible words cut: ${words}`);
+          }
+        }
+        // Sound on LIVE's Audio row.
+        const sound = document.querySelector('[data-testid="sound-status"], [data-testid="sound-warning"]');
+        const row = sound?.parentElement;
+        if (!sound || !row) faults.push('no Sound on the Audio row');
+        else {
+          const r = sound.getBoundingClientRect();
+          if (r.width !== 24 || r.height !== 24)
+            faults.push(`Sound ${r.width.toFixed(2)} × ${r.height.toFixed(2)}`);
+          if (outside(r, row.getBoundingClientRect())) faults.push('Sound: outside its row');
+          if (row.scrollWidth > row.clientWidth + 1)
+            faults.push(`the Audio row needs ${row.scrollWidth} px of ${row.clientWidth}`);
+        }
+        // The calendar, or its held room: in the top bar in both modes, once (alpha.29, PARITY-PHOTOS item 5: Pro Mode's
+        // top bar date is the Calendar button, its icon and "Sabha · date", the icon alone in alpha.28.1's 24 px box
+        // below 1100 px; Simple Mode's its 24 px icon as before).
+        const simple = document.querySelector('[data-testid="simple-mode"]') !== null;
+        const home = header;
+        const held = '[data-testid="today-calendar"], [data-testid="today-calendar-room"]';
+        const today = home.querySelector(held);
+        if (document.querySelectorAll(held).length !== 1) faults.push('not one calendar in the window');
+        if (!today) faults.push('no calendar room in the top bar');
+        else {
+          const r = today.getBoundingClientRect();
+          const iconAlone = simple || innerWidth < 1100;
+          if (r.height !== 24 || (iconAlone ? r.width !== 24 : r.width < 24))
+            faults.push(`the calendar ${r.width.toFixed(2)} × ${r.height.toFixed(2)}`);
+          if (outside(r, home.getBoundingClientRect())) faults.push('the calendar: outside its home');
         }
         return faults;
       }),
@@ -333,13 +373,19 @@ for (const mode of ['pro', 'simple'] as const)
       const calendar = win.getByTestId('today-calendar');
       await expect(calendar).toBeVisible();
       const calendarWords = 'Samvat 1001, Month Half Day';
-      await expect.soft(calendar).toHaveAccessibleName(calendarWords);
+      // alpha.29 (PARITY-PHOTOS item 5; header-calendar.test.tsx): Pro Mode's top bar date is the Calendar button, named
+      // as the Calendar and the date it shows, then the day's own words. The date as the window formats it (HeaderCalendar).
+      const shown = await win.evaluate(() =>
+        new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(
+          new Date(),
+        ),
+      );
+      await expect.soft(calendar).toHaveAccessibleName(`Calendar. Sabha · ${shown} · ${calendarWords}`);
       expect.soft(await tooltipOf(win, calendar)).toContain(calendarWords);
       expect.soft(await calendar.evaluate((el) => el.getBoundingClientRect().width)).toBe(24);
-      // The compact calendar's place exists before its date arrives, so Help and the show controls stay put.
-      expect
-        .soft((await steady(win)).filter((line) => !line.startsWith('[data-testid="today-calendar"]')))
-        .toEqual(beforeCalendar);
+      // The calendar's place exists before its date arrives (since alpha.28.1 the very box it comes in), so it and Help
+      // and the show controls stay put.
+      expect.soft(await steady(win)).toEqual(beforeCalendar);
       await ring(win, calendar, `${mode}: compact calendar edge and keyboard ring`);
       // Its tooltip shows while the keyboard is on it, as every tooltip's does (alpha.28 UI pass, P1: a tooltip in place
       // of its title): the keyboard leaves it, so the screens' summary's own is read alone below.
@@ -375,7 +421,7 @@ for (const mode of ['pro', 'simple'] as const)
           await expect(win.getByTestId('screens-summary')).toContainText(words);
           await expect(win.getByTestId('screens-summary')).toHaveAccessibleName(new RegExp(words));
           expect.soft(await tooltipOf(win, win.getByTestId('screens-summary'))).toMatch(new RegExp(words));
-          // The separate, existing top-of-window stopped-screen notice is outside this footer regression.
+          // The separate, existing top-of-window stopped-screen notice is outside this regression (the status bar's).
           // Close it as an operator may, leaving the stopped state and every position/fit assertion intact.
           if (fault.state === 'stopped') await dismissStoppedNotice(win, before);
           const where = `${mode} ${size.width}, ${words}`;
@@ -514,7 +560,7 @@ for (const mode of ['pro', 'simple'] as const)
     { width: 1536, height: 900 },
     { width: 1600, height: 900 },
   ])
-    test(`MUST-4 ${mode} ${size.width}: calendar loading, removal and changed date/festival words never move Help or following controls; long words use a 24 px fallback`, async () => {
+    test(`MUST-4 ${mode} ${size.width}: calendar loading, removal and changed date/festival words never move the space buttons beside it, Help or the steady controls; 24 px at every width, its words its name and tooltip (alpha.28.1)`, async () => {
       const { app, userData } = await launchApp({
         DRASHTI_TEST_AUTO_SCREENS: 'pretend',
         DRASHTI_TEST_MIRRORED_ONTO: 'PLACEHOLDER PJ',
@@ -537,27 +583,45 @@ for (const mode of ['pro', 'simple'] as const)
         await expect(win.getByTestId('sound-warning')).toBeVisible();
         await expect(win.getByTestId('sound-muted-status')).toHaveText('Audio and Video muted');
         if (mode === 'simple') await statusMode(win, 'simple');
-        const neighbours = async () =>
-          (await steady(win)).filter((line) => !line.startsWith('[data-testid="today-calendar"]'));
-        // Every control from Help on but the calendar itself, which is after Help since alpha.27 (ui-top11, call B)
-        // and is checked on its own (its 24 px, its words); what follows it must not move as it comes and goes.
-        const afterHelp = () =>
-          bar(win)
-            .locator('button')
-            .evaluateAll((buttons) => {
-              const help = buttons.findIndex((b) => b.getAttribute('data-testid') === 'help-toggle');
-              return buttons
-                .slice(help)
-                .filter((b) => b.getAttribute('data-testid') !== 'today-calendar')
-                .map((b) => {
-                  const r = b.getBoundingClientRect();
-                  return `${b.getAttribute('data-testid') ?? b.textContent}: ${r.x.toFixed(2)},${r.y.toFixed(2)} ${r.width.toFixed(2)}×${r.height.toFixed(2)}`;
-                });
-            });
-        const before = (await settledSteady(win)).filter(
-          (line) => !line.startsWith('[data-testid="today-calendar"]'),
+        // The steady controls, the calendar's own box among them: its room is held (alpha.28.1), so it comes and goes,
+        // and its words change, in that same 24 px box.
+        const neighbours = () => steady(win);
+        // What is beside it (it was after Help in the status bar from alpha.27, ui-top11, call B, until alpha.28.1): Pro
+        // Mode's space buttons in the left column, and every button of the top bar (Simple Mode's home for it): none
+        // moves as it comes and goes.
+        const beside = () =>
+          win
+            .locator(
+              '[data-testid="column-left"] [data-testid="library-button"], [data-testid="column-left"] [data-testid="sabha-flow-button"], [data-header] button:not([data-testid="today-calendar"])',
+            )
+            .evaluateAll((buttons) =>
+              buttons.map((b) => {
+                const r = b.getBoundingClientRect();
+                return `${b.getAttribute('data-testid') ?? b.textContent}: ${r.x.toFixed(2)},${r.y.toFixed(2)} ${r.width.toFixed(2)}×${r.height.toFixed(2)}`;
+              }),
+            );
+        const before = await settledSteady(win);
+        const controls = await beside();
+        expect(
+          controls.length,
+          `${mode} ${size.width}: the space buttons beside the calendar`,
+        ).toBeGreaterThan(0);
+        // alpha.29 (badcdf7ba "Place Header controls and Calendar to match parity photos"; design-zones/PARITY-PHOTOS.md
+        // item 5; HeaderCalendar.tsx): Pro Mode's calendar is the top bar's Calendar button, there with or without a
+        // calendar, its icon and "Sabha · <date>" from 1100 px, named as the Calendar and that date, then the day's own
+        // words (as MUST-2 reads it since 0b8f74760); Simple Mode keeps its 24 px icon, its words its name, as before.
+        const pro = mode === 'pro';
+        const shown = await win.evaluate(() =>
+          new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(
+            new Date(),
+          ),
         );
-        const controls = await afterHelp();
+        const box = (el: Element) => {
+          const r = el.getBoundingClientRect();
+          return [r.width, r.height];
+        };
+        // Pro Mode's box before any calendar came: the date's words alone, so a day's words never widen it.
+        const proBox = pro ? await win.getByTestId('today-calendar').evaluate(box) : null;
         for (const [index, day] of [
           statusDay(),
           {
@@ -569,23 +633,21 @@ for (const mode of ['pro', 'simple'] as const)
             })),
           },
         ].entries()) {
-          // Imports are a Pro action; put Simple back before measuring its footer.
+          // Imports are a Pro action; put Simple back before measuring.
           if (mode === 'simple') await statusMode(win, 'pro');
           await loadStatusCalendar(win, userData, day, `wide-${index}`);
           if (mode === 'simple') await statusMode(win, 'simple');
           const words = `${samvatLine(day, 'en')}${festivalsLine(day, 'en') ? ` · ${festivalsLine(day, 'en')}` : ''}`;
           const calendar = win.getByTestId('today-calendar');
-          await expect(calendar).toHaveAccessibleName(words);
+          await expect(calendar).toHaveAccessibleName(pro ? `Calendar. Sabha · ${shown} · ${words}` : words);
           expect.soft(await tooltipOf(win, calendar)).toContain(words);
           await expect.poll(neighbours).toEqual(before);
           expect.soft(await neighbours()).toEqual(before);
-          expect.soft(await afterHelp()).toEqual(controls);
-          if (index === 1 || size.width < 1536)
-            expect.soft(await calendar.evaluate((el) => el.getBoundingClientRect().width)).toBe(24);
-          if (index === 0 && size.width === 1600)
-            expect
-              .soft(await calendar.evaluate((el) => el.getBoundingClientRect().width))
-              .toBeGreaterThan(24);
+          expect.soft(await beside()).toEqual(controls);
+          // 24 px at every width since alpha.28.1 (the status bar drew short words from 1536 px): its words are its name
+          // and its tooltip, checked above. alpha.29's Pro Mode: 24 px tall, as wide as it was before any calendar came.
+          if (proBox) expect.soft(await calendar.evaluate(box)).toEqual([proBox[0], 24]);
+          else expect.soft(await calendar.evaluate((el) => el.getBoundingClientRect().width)).toBe(24);
           await fits(win, `${mode} ${size.width}: calendar ${index}`);
         }
         if (mode === 'simple') await statusMode(win, 'pro');
@@ -596,11 +658,16 @@ for (const mode of ['pro', 'simple'] as const)
             if (!result.ok) throw new Error(result.message);
           }
         });
-        await expect(win.getByTestId('today-calendar')).toHaveCount(0);
-        if (mode === 'simple') await statusMode(win, 'simple');
+        // alpha.29: Pro Mode's Calendar button stays, its name the date's alone (above); Simple Mode's goes, its room held.
+        await expect(win.getByTestId('today-calendar')).toHaveCount(1);
+        await expect(win.getByTestId('today-calendar')).toHaveAccessibleName(`Calendar. Sabha · ${shown}`);
+        if (mode === 'simple') {
+          await statusMode(win, 'simple');
+          await expect(win.getByTestId('today-calendar')).toHaveCount(0);
+        }
         await expect.poll(neighbours).toEqual(before);
         expect.soft(await neighbours()).toEqual(before);
-        expect.soft(await afterHelp()).toEqual(controls);
+        expect.soft(await beside()).toEqual(controls);
         await fits(win, `${mode} ${size.width}: calendar removed`);
       } finally {
         await app.close();

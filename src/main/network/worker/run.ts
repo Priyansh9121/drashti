@@ -1,5 +1,5 @@
 import { NetworkServer } from '../server';
-import { killAllLetGo } from '../../system/let-go';
+import { killAllLetGo, letGo } from '../../system/let-go';
 import type { FromNetworkWorker, ToNetworkWorker, WorkerAnswers, WorkerQuestion } from './protocol';
 
 /*
@@ -23,6 +23,7 @@ export function runNetworkWorker(
   send: (message: FromNetworkWorker) => void,
 ): (message: ToNetworkWorker) => void {
   let nextId = 1;
+  let stopping = false;
   const waiting = new Map<number, (answer: unknown) => void>();
   const ask = <K extends WorkerQuestion['kind']>(
     question: Extract<WorkerQuestion, { kind: K }>,
@@ -43,6 +44,10 @@ export function runNetworkWorker(
     });
 
   const server = new NetworkServer({
+    letGo: (child, termAfterMs) => {
+      if (stopping) child.kill('SIGKILL');
+      else letGo(child, termAfterMs);
+    },
     request: (request) => ask({ kind: 'request', request }),
     pair: (code, address) => ask({ kind: 'pair', code, address }),
     mediaSource: (mediaId) => ask({ kind: 'media', mediaId }),
@@ -73,8 +78,10 @@ export function runNetworkWorker(
         });
         return;
       case 'stop':
-        // Stopped, it kills the children it let go and that have not gone (a preview stuck past its time) before
-        // main ends this process, so none outlives it (robust27 R27-1).
+        // A hung file read can keep stop pending past Main's 2 s cap. Kill children already let go before it waits,
+        // and kill any this worker lets go afterwards at once (robust27 R27-1).
+        stopping = true;
+        killAllLetGo();
         void server.stop(message.reason).then(() => {
           killAllLetGo();
           send({ type: 'stopped' });

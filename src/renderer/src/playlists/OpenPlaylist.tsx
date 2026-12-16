@@ -1,5 +1,6 @@
 import { gridInsertionIndex } from './playlist-layout-geometry';
 import { PlaylistLayoutPicker, usePlaylistLayout } from './PlaylistLayout';
+import { filmstripProps } from './filmstrip';
 import { PlaylistCrossfadeDialog } from './PlaylistCrossfadeDialog';
 import { changePlaylistPlayOption } from './play-options';
 import { PlaylistFind, useRowFind } from './PlaylistFind';
@@ -65,6 +66,8 @@ import {
 } from '../ui/icons';
 import { MenuButton } from '../ui/Menu';
 import { Field, Select } from '../ui/Field';
+import { PlaylistIdentityDot } from '../ui/Identity';
+import { playlistIdentity } from '../ui/identity-colours';
 import { fileMenuProps } from '../files/FileMenu';
 import { playlistRow, slideOutEntry, slideRowTarget } from '../files/targets';
 import { setJumpRows } from '../operator/jump';
@@ -317,6 +320,7 @@ export function ItemBody({
   const name = item.kind === 'presentation' ? (item.presentationName ?? item.label) : item.label;
   const size = sizeWord(item);
   const problem = item.kind === 'media' ? mediaProblem(item, conversion) : null;
+  const identity = playlistIdentity(item);
   const Chevron = fold ? ChevronRight : ChevronDown;
   return (
     <span className="flex items-center gap-2.5" data-item-body>
@@ -329,6 +333,7 @@ export function ItemBody({
         </span>
       )}
       <ItemPicture item={item} />
+      {identity !== null && <PlaylistIdentityDot id={identity} />}
       <span className="min-w-0 flex-1">
         <span
           data-label
@@ -375,7 +380,7 @@ export function ItemBody({
           <span
             className="block truncate text-xs text-warning-fg"
             data-testid="item-input-missing"
-            title={`No video input called “${item.name}” is on this computer, so Next goes past it. Add a Video Input…, in Video inputs under LIVE, can name one so.`}
+            title={`No video input called “${item.name}” is on this computer, so Next goes past it. Add a Video Input…, in the Video inputs tool, can name one so.`}
           >
             Not on this computer
           </span>
@@ -721,13 +726,15 @@ function GroupNote({ row }: { row: Extract<MiddleRow, { kind: 'group' }> }) {
  * Add files…'s and From a Link…'s words in the open playlist's header, wherever its one row has room for them beside a
  * name (alpha.24, hdrwrap): From a Link…'s go first, then Add files…'s; each says its name to a screen reader and its
  * title on hover either way. The row's inside is at least 364 px (the narrowest middle, 400 px in a 1008- or 1024-wide
- * window, less the 24 its divider keeps and the row's own 12 at its start: alpha.28, the owner's "A" below).
+ * window, less the 24 its divider keeps and the row's own 12 at its start: alpha.28, the owner's "A" below), 360 in
+ * Pro's arrangements, whose slot after the playlists keeps 4 px (option 2, 75cd460cf4).
  * Pro Mode: the icon 16, the name at its least 96 (6rem), View 28 (one icon since J1, 8 Dec 2026), Add files… about 95
- * (32 alone), From a Link… 113 (32), Find 28, the ? 24, ⋯ 28, × 28 and eight 6 px gaps: with both words about 504 px
- * (from 35rem), with Add files…'s alone 423 (from 29.5rem), with neither 360; each threshold leaves about a tenth to
- * spare. Simple Mode has no Find, ?, ⋯ or ×: Add files… always says its words, and its day playlist's name (about 166
- * px at its longest, "Sabha, 30 Sept 2026") has 169 beside the icon, View, Add files… and From a Link…'s icon at 364;
- * From a Link… says its words from 29.5rem, where the name still has 196 beside them.
+ * (32 alone), From a Link… 113 (32), Find 28, the ? 20 (its compact room, its target still 24: 16 Dec 2026), ⋯ 28, × 28
+ * and eight 6 px gaps: with both words about 500 px (from 35rem), with Add files…'s alone 419 (from 29.5rem), with
+ * neither 356, 4 to spare at 360 (with the ?'s 24 it had none, playlist-head.spec.ts); each threshold leaves about a
+ * tenth to spare. Simple Mode has no Find, ?, ⋯ or ×: Add files… always says its words, and its day playlist's name
+ * (about 166 px at its longest, "Sabha, 30 Sept 2026") has 169 beside the icon, View, Add files… and From a Link…'s
+ * icon at 364; From a Link… says its words from 29.5rem, where the name still has 196 beside them.
  */
 const addFilesWords = (simple: boolean) => (simple ? undefined : 'hidden @[29.5rem]/playlist-head:inline');
 const fromLinkWords = (simple: boolean) =>
@@ -826,8 +833,10 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
     wantSlides(wanted === '' ? [] : wanted.split(' '));
   }, [wanted]);
   // What is this? (Sessions 31–36): its ? in the playlist's header row, its words under it; its room held while Help is
-  // off (alpha.24, middlehelp), so Help coming or going moves none of the header's buttons.
-  const help = useWhatIsThis('playlist', { keepRoom: true });
+  // off (alpha.24, middlehelp), so Help coming or going moves none of the header's buttons. The compact room, 20 px, its
+  // target still 24 (as the Sabha flow's): in Pro at 1024 × 645 with a side column at its most the row keeps 4 px to
+  // spare, its name the 100 px it had before option 2's 4 px after the playlists (the lead's ruling of 16 Dec 2026).
+  const help = useWhatIsThis('playlist', { keepRoom: true, compact: true });
   const markedSet = new Set(marked);
   // The rows (Session 55): each presentation's slides under its name, read as the playlist shows them; a Repeat Slides
   // playlist's steps from its own slides.
@@ -1124,6 +1133,58 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
   };
 
   const lineAt = spot && 'at' in spot ? spot.at : null;
+  const compactFilmstrip = layout.filmstrip === 'compact';
+  // N keeps its approved116px region: the original details scroll in their original order above the items.
+  const playlistDetails = (
+    <>
+      {!simple && !isTemplate && (
+        <PlaylistTiming playlistId={openId} items={items} playback={node?.playback} />
+      )}
+      {!isTemplate && node?.playback && (node.playback.shuffle || node.playback.repeatAll) && (
+        // Under the playlist's name, as its timing line is (alpha.27, ui-centre11 pass 2): it had begun under the
+        // header's icon, 22 px to the left of both.
+        <p className="shrink-0 py-1 pr-3 pl-8.5 text-xs text-muted" data-testid="playlist-play-options">
+          {[node.playback.shuffle ? 'Shuffled' : '', node.playback.repeatAll ? 'Repeat all' : '']
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
+      )}
+      {byFolder && <FolderCrumbs path={shownFolder} top={node?.name ?? ''} />}
+      {node?.kind === 'smart' && <SmartBar playlistId={openId} simple={simple} />}
+      {node?.kind === 'repeat' && node.repeat && (
+        <RepeatBar playlistId={openId} settings={node.repeat} simple={simple} />
+      )}
+      {isTemplate && (
+        <Notice
+          tone="info"
+          compact
+          className="mx-2 mb-2"
+          data-testid="template-banner"
+          actions={
+            <Button size="sm" icon={ListPlus} onClick={() => void newFromTemplate(openId)}>
+              New playlist from this
+            </Button>
+          }
+        >
+          A template: make a playlist from it to run a sabha. It never goes on the screens itself.
+        </Notice>
+      )}
+      {/* Simple Mode's Delete is in a row's right-click menu (and its Delete key): no bar of chosen items. */}
+      {!simple && (
+        <SteadyRoom roomRef={barRoom} height={barHeight} held={box.box !== null}>
+          <ChosenBar
+            count={marked.length}
+            noun="items"
+            deleteLabel="Remove"
+            onDelete={requestRemoveMarkedItems}
+            onClear={() => {
+              usePlaylists.setState({ marked: [], anchorId: null });
+            }}
+          />
+        </SteadyRoom>
+      )}
+    </>
+  );
   return (
     // Drops land anywhere on it (Session 26a): on an item where it falls, elsewhere (its header, the space
     // below its items) at the end.
@@ -1131,6 +1192,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
       aria-label={`Playlist: ${node?.name ?? ''}`}
       data-testid="open-playlist"
       data-playlist-layout={layout.layout}
+      data-playlist-filmstrip={layout.filmstrip ?? undefined}
       style={layout.style}
       className="flex min-h-0 flex-1 flex-col"
       onDragOver={onDragOver}
@@ -1346,57 +1408,17 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
           />
         )}
       </div>
-      {!simple && !isTemplate && (
-        <PlaylistTiming playlistId={openId} items={items} playback={node?.playback} />
-      )}
-      {!isTemplate && node?.playback && (node.playback.shuffle || node.playback.repeatAll) && (
-        // Under the playlist's name, as its timing line is (alpha.27, ui-centre11 pass 2): it had begun under the
-        // header's icon, 22 px to the left of both.
-        <p className="shrink-0 py-1 pr-3 pl-8.5 text-xs text-muted" data-testid="playlist-play-options">
-          {[node.playback.shuffle ? 'Shuffled' : '', node.playback.repeatAll ? 'Repeat all' : '']
-            .filter(Boolean)
-            .join(' · ')}
-        </p>
-      )}
-      {byFolder && <FolderCrumbs path={shownFolder} top={node?.name ?? ''} />}
-      {node?.kind === 'smart' && <SmartBar playlistId={openId} simple={simple} />}
-      {node?.kind === 'repeat' && node.repeat && (
-        <RepeatBar playlistId={openId} settings={node.repeat} simple={simple} />
-      )}
-      {isTemplate && (
-        <Notice
-          tone="info"
-          compact
-          className="mx-2 mb-2"
-          data-testid="template-banner"
-          actions={
-            <Button size="sm" icon={ListPlus} onClick={() => void newFromTemplate(openId)}>
-              New playlist from this
-            </Button>
-          }
-        >
-          A template: make a playlist from it to run a sabha. It never goes on the screens itself.
-        </Notice>
-      )}
-      {/* Simple Mode's Delete is in a row's right-click menu (and its Delete key): no bar of chosen items. */}
-      {!simple && (
-        <SteadyRoom roomRef={barRoom} height={barHeight} held={box.box !== null}>
-          <ChosenBar
-            count={marked.length}
-            noun="items"
-            deleteLabel="Remove"
-            onDelete={requestRemoveMarkedItems}
-            onClear={() => {
-              usePlaylists.setState({ marked: [], anchorId: null });
-            }}
-          />
-        </SteadyRoom>
-      )}
+      {!compactFilmstrip && playlistDetails}
       <ul
         ref={listRef}
         tabIndex={-1}
-        onPointerDown={box.onPointerDown}
+        onPointerDown={(e) => {
+          if (e.target instanceof Element && e.target.closest('[data-compact-playlist-details]')) return;
+          box.onPointerDown(e);
+        }}
         onKeyDown={(e) => {
+          // The relocated native details retain their original input/global shortcuts, outside item selection.
+          if (e.target instanceof Element && e.target.closest('[data-compact-playlist-details]')) return;
           // Cmd-A (Ctrl-A): every item shown; Delete on the list itself: the chosen ones (rows take their own).
           if (isSelectAll(e, platform)) {
             e.preventDefault();
@@ -1416,6 +1438,11 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
         // whose grab area reaches a few pixels into the list (a drop there would miss the list).
         className="relative min-h-0 flex-1 scroll-py-2 space-y-1 overflow-y-auto px-3 py-2 focus:outline-none"
       >
+        {compactFilmstrip && (
+          <li role="none" data-compact-playlist-details="">
+            {playlistDetails}
+          </li>
+        )}
         <BoxOverlay box={box.box} as="li" />
         {rows.map(({ item, index }, row) => {
           const isMarked = markedSet.has(item.id);
@@ -1496,7 +1523,9 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
               ? ''
               : item.hint === null
                 ? 'border-dashed border-line-strong!'
-                : 'border-dashed border-warning/70! bg-warning-bg/60';
+                : // Its name in the warning's words, on the warning's own wash: at 60% the wash let the middle show
+                  // through, and those words fell under 4.5:1 there in 242 of the 2,000 colour sets (2.94:1).
+                  'border-dashed border-warning/70! bg-warning-bg';
           const move = (step: -1 | 1, on: 'item' | 'up' | 'down') => {
             // Membership uses the new gate. Only this explicit old Up/Down action retains chipless feedback.
             focusFrom.current = { id: item.id, on };
@@ -1665,6 +1694,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
                   // + 8, their pictures start 70 px in, where a deck's reading note starts too (C4).
                   className="space-y-0.5 pt-0.5 pb-1 [--drop-gap:2px] [--slide-indent:15px]"
                   data-testid="slide-rows"
+                  {...filmstripProps(layout.filmstrip)}
                   aria-label={`Slides of ${itemName(item)}`}
                 >
                   {slides.map((r) => {
@@ -1690,6 +1720,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
                     );
                     return (
                       <SlideRow
+                        compact={layout.filmstrip === 'compact'}
                         // Dragged within its deck, or out of it (Session 55, Part 4b): a presentation's, not a
                         // passage's or a Repeat Slides playlist's step.
                         onDragStart={
@@ -1772,11 +1803,11 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
             <PlaylistsUnread what="items" />
           </li>
         )}
-        {/* A folder that holds only folders (Session 44): they are in the bottom left. */}
+        {/* A folder that holds only folders (Session 44): they are listed with the playlists. */}
         {rows.length === 0 && items.length > 0 && byFolder && (
           <li data-testid="folder-only-folders">
             <EmptyState icon={Folder} title="No files of its own here" compact>
-              What this folder holds is in its folders, in the bottom left of the window.
+              What this folder holds is in its folders, listed with the playlists.
             </EmptyState>
           </li>
         )}

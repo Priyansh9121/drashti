@@ -3,7 +3,17 @@ import type { RefObject } from 'react';
 import { animationById } from '../../../../shared/lower-third-animations';
 import { fontChoice, LOWER_THIRD_FONT_CHOICES, nearestWeight } from '../../../../shared/lower-third-fonts';
 import { ANIMATION_QUICK_WORDS, findAnimations } from '../../../../shared/lower-third-search';
-import { OFFERED_MOTIONS, OFFERED_STYLES, outName } from '../../../../shared/lower-third-studio';
+import {
+  findReviewedPicks29,
+  reviewedPickNote29,
+  studioAnimationName,
+} from '../../../../shared/lower-third-picker-29';
+import {
+  OFFERED_MOTIONS,
+  outName,
+  styleChoices,
+  withTemplateOwn,
+} from '../../../../shared/lower-third-studio';
 import { DEFAULT_ACCENT, MOTION_NAMES, STYLE_NAMES } from '../../../../shared/lower-third-styles';
 import type { LowerThirdAlign, LowerThirdFont, LowerThirdWeight } from '../../../../shared/lower-thirds';
 import {
@@ -16,6 +26,7 @@ import {
   WHERE_NAMES,
 } from '../../../../shared/lower-thirds';
 import { mediaUrl } from '../../../../shared/media';
+import { useReviewedEnvironment } from '../../render/lower-third-29-environment';
 import { Button } from '../../ui/Button';
 import { cx } from '../../ui/cx';
 import { ColorInput, Field, NumberInput, Select, Slider, TextInput } from '../../ui/Field';
@@ -75,7 +86,7 @@ export function StyleTab() {
     <div className="space-y-4">
       <Choices
         label="The words sit in"
-        choices={OFFERED_STYLES}
+        choices={styleChoices(look.style)}
         value={look.style ?? 'box'}
         names={STYLE_NAMES}
         testId="lower-third-style"
@@ -369,6 +380,17 @@ function AnimationList({
 }
 
 const ways = (n: number, way: 'in' | 'out') => `${String(n)} way${n === 1 ? '' : 's'} ${way}`;
+const designs = (n: number) => `${String(n)} design${n === 1 ? '' : 's'}`;
+
+/** What the preview can show here (render/lower-third-29-environment.ts decides from the same), for the note. */
+function previewFacts() {
+  const root = typeof document === 'undefined' ? undefined : document.documentElement.dataset;
+  return {
+    motion: root?.['interfaceMotion'] ?? 'calm',
+    chip: root?.['chip'],
+    reduced: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
+  };
+}
 
 /**
  * How it comes in and goes out (Session 58, the owner's simpler search): one box at the top finds the ways in and the
@@ -378,23 +400,37 @@ const ways = (n: number, way: 'in' | 'out') => `${String(n)} way${n === 1 ? '' :
 export function AnimationTab() {
   const draft = useStudio((s) => s.draft);
   const [query, setQuery] = useState('');
-  const ins = useMemo(() => findAnimations(query, 'in'), [query]);
-  const outs = useMemo(() => findAnimations(query, 'out'), [query]);
+  // A picked template's own animation, first, while it is picked (owner ruling 15 Dec 2026).
+  const ins = useMemo(
+    () => withTemplateOwn(findAnimations(query, 'in'), draft.animation),
+    [query, draft.animation],
+  );
+  const outs = useMemo(
+    () => withTemplateOwn(findAnimations(query, 'out'), draft.outAnimation),
+    [query, draft.outAnimation],
+  );
+  // The 48 reviewed alpha.29 designs (the lead, 15 Dec 2026): each its own way in, while up and out, found by the same box.
+  const own = useMemo(() => findReviewedPicks29(query), [query]);
+  // Re-read when Appearance's Motion, the graphics chip or reduced motion change (the preview reads the same).
+  useReviewedEnvironment(true, true, 'bold');
+  const note = reviewedPickNote29(draft.animation, previewFacts());
   const box = useRef<HTMLDivElement>(null);
   const inList = useRef<HTMLUListElement>(null);
   const outList = useRef<HTMLUListElement>(null);
+  const ownList = useRef<HTMLUListElement>(null);
   // What the box found starts at the top of each list.
   useEffect(() => {
     inList.current?.scrollTo({ top: 0 });
     outList.current?.scrollTo({ top: 0 });
+    ownList.current?.scrollTo({ top: 0 });
   }, [query]);
   const toBox = () => {
     box.current?.querySelector('input')?.focus();
   };
-  // An alpha.28 choreography goes out its own way; every other animation as it came in, backwards.
-  const asCameIn = animationById(draft.animation).choreography
-    ? 'Its own way out'
-    : 'As it came in, backwards';
+  // An alpha.28 choreography and an alpha.29 design go out their own way; every other animation as it came in, backwards.
+  const chosen = animationById(draft.animation);
+  const asCameIn = chosen.choreography || chosen.reviewed ? 'Its own way out' : 'As it came in, backwards';
+  const asked = query.trim() !== '';
   return (
     <div className="space-y-3">
       <div ref={box}>
@@ -406,8 +442,8 @@ export function AnimationTab() {
           testId="lower-third-search"
           statusTestId="lower-third-search-status"
           words={ANIMATION_QUICK_WORDS}
-          found={`${ways(ins.length, 'in')}, ${ways(outs.length, 'out')}`}
-          nothing={ins.length === 0 && outs.length === 0}
+          found={`${ways(ins.length, 'in')}, ${ways(outs.length, 'out')}${asked && own.length > 0 ? `, ${designs(own.length)}` : ''}`}
+          nothing={ins.length === 0 && outs.length === 0 && own.length === 0}
           onDown={() => {
             inList.current?.querySelector<HTMLElement>('button[tabindex="0"]')?.focus();
           }}
@@ -417,9 +453,16 @@ export function AnimationTab() {
         <p className="text-xs font-medium text-muted">
           Comes in:{' '}
           <span data-testid="lower-third-animation-chosen" className="text-fg">
-            {animationById(draft.animation).name}
+            {studioAnimationName(draft.animation)}
           </span>
         </p>
+        {note && (
+          <div data-testid="lower-third-design-note" className="space-y-0.5 text-xs text-muted">
+            {note.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </div>
+        )}
         <AnimationList
           items={ins}
           chosen={draft.animation}
@@ -455,6 +498,28 @@ export function AnimationTab() {
           onChoose={(id) => {
             if (id === '') leaveOut('outAnimation');
             else change({ outAnimation: id });
+            playAgain();
+          }}
+        />
+      </section>
+      <section aria-label="Designs with their own way in and out" className="space-y-1.5">
+        <p className="text-xs font-medium text-muted">
+          Designs with their own way in, while up and out (Pro and Max):{' '}
+          <span data-testid="lower-third-designs-count" className="text-fg">
+            {String(own.length)}
+          </span>
+        </p>
+        <AnimationList
+          items={own}
+          chosen={draft.animation}
+          label="Designs with their own way in and out"
+          testId="lower-third-designs"
+          itemTestId="lower-third-design"
+          nameOf={studioAnimationName}
+          onUp={toBox}
+          listRef={ownList}
+          onChoose={(id) => {
+            change({ animation: id });
             playAgain();
           }}
         />

@@ -1,0 +1,54 @@
+{
+  "baseline": "d516cc4d0a39c50de81651aee58fbd55379af1d5",
+  "purpose": "confirmed original symbol-bearing asset bytes, established from actual procedural generators and live renderer imports; NOT exhaustive semantic art clearance",
+  "generators": [
+    {
+      "file": "tools/lt-blender/build_diya_flame.py",
+      "sha256": "80056aa11de533f22d439012125a487a464209409ee4e0531fa9b79159bd8727",
+      "sourceWitness": "recognizable diya bowl and living flame"
+    },
+    {
+      "file": "tools/lt-blender/build_golden_lotus.py",
+      "sha256": "c80949927e94e0b16b1b0ff508d3df1ab91dc791bc36e2822d45251fed2f026b",
+      "sourceWitness": "recognizable lotus petals, base and bloom"
+    }
+  ],
+  "assets": [
+    {
+      "file": "src/renderer/src/render/max/diya-flame/in.webm",
+      "sha256": "8512eb74db911c757f0efc605693013040251d1bd6a03eb4a1513e21e3bfdd69",
+      "generator": "tools/lt-blender/build_diya_flame.py",
+      "symbol": "recognizable diya bowl and living flame"
+    },
+    {
+      "file": "src/renderer/src/render/max/diya-flame/out.webm",
+      "sha256": "c4ceef306cda4429b84d22cb18345ad17c08593eccf53fa4b763f287e7ad3bec",
+      "generator": "tools/lt-blender/build_diya_flame.py",
+      "symbol": "recognizable diya bowl and living flame"
+    },
+    {
+      "file": "src/renderer/src/render/max/diya-flame/loop.webm",
+      "sha256": "96979ed580b2c91873b4ff20b5c803ac1bc4c0579c725125d1cffda6dcf49695",
+      "generator": "tools/lt-blender/build_diya_flame.py",
+      "symbol": "recognizable diya bowl and living flame"
+    },
+    {
+      "file": "src/renderer/src/render/max/golden-lotus/in.webm",
+      "sha256": "cba977db1451e96417371a1300d6115634dc2da87375edd19a8d821bd0cc854a",
+      "generator": "tools/lt-blender/build_golden_lotus.py",
+      "symbol": "recognizable lotus petals, base and bloom"
+    },
+    {
+      "file": "src/renderer/src/render/max/golden-lotus/out.webm",
+      "sha256": "858f032b4373ecac9a07396f7ef8199de8df730ea60fde1f4c41db21e21d3036",
+      "generator": "tools/lt-blender/build_golden_lotus.py",
+      "symbol": "recognizable lotus petals, base and bloom"
+    },
+    {
+      "file": "src/renderer/src/render/max/golden-lotus/loop.webm",
+      "sha256": "9a8766c4ef0f15ebf1536b299e59eda8a947659d2080a8546d25417f014b9220",
+      "generator": "tools/lt-blender/build_golden_lotus.py",
+      "symbol": "recognizable lotus petals, base and bloom"
+    }
+  ]
+}

@@ -414,6 +414,21 @@
     ) {
     padding-inline: calc(var(--spacing) * 3 - var(--depth-gap));
   }
+  /*
+   * Below 700 px tall Simple Mode's Record shares the Sound strip's row, its icon alone, and keeps no room after it
+   * (SimpleApp.tsx, pr-0): the strip's own start is the room between them. The rule above gave it back its 12 px there,
+   * which the strip lost: 244 px for Audio and Video at the LIVE column's least, not the 256 they were sized for, and
+   * under a classic scrollbar Audio's mute lay over "Video" (operator-fit on GitHub Windows, run 49657591120;
+   * ui29-simple-sound-strip.spec.ts).
+   */
+  @media (max-height: 699px) {
+    :root[data-window-look='depth']
+      [data-testid='column-right']
+      [data-testid='live-still']
+      :has(> :is([data-testid='start-recording'], [data-testid='stop-recording'])) {
+      padding-inline-end: 0;
+    }
+  }
   :root[data-window-look='depth'] [data-testid='live-preview'].border-live-edge {
     box-shadow:
       inset 0 1px 0 var(--depth-light),

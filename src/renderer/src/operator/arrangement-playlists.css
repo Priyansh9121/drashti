@@ -1,0 +1,331 @@
+/* The existing View choice gates both presentations; cards and the other views retain their own geometry. */
+:is(.arrangement-grid[data-arrangement='big-live'], .arrangement-grid[data-arrangement='video-watch'])
+  [data-arrangement-slot='middle']
+  [data-playlist-layout='grid']
+  :is([data-testid='slide-list'], [data-testid='slide-rows']) {
+  display: grid;
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--playlist-preview-width);
+  grid-auto-rows: max-content;
+  align-content: start;
+  justify-content: start;
+  gap: 8px;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: auto;
+  /* Keep a whole native overlay scrollbar lane below the cards, outside their focus rings. */
+  padding: 4px 8px 16px;
+  scroll-padding-inline: 8px;
+  scroll-padding-block: 8px;
+  overscroll-behavior-x: contain;
+  --slide-indent: 0px;
+}
+
+/* The authorised N116 fallback: only the redundant visible group chip goes; native aria names/controls stay. */
+.arrangement-grid [data-playlist-filmstrip='compact'] [data-testid='slide-group'] {
+  /* The original slide button's complete aria-label already includes the group name. */
+  display: none;
+}
+
+/* N116 approved fixed boxes:28px native header +88px strip;11px is reserved in BOTH scrollbar modes. */
+.arrangement-grid [data-playlist-filmstrip='compact'] > [data-strip] {
+  box-sizing: border-box;
+  flex: 0 0 28px;
+  height: 28px;
+  min-height: 28px;
+  flex-wrap: nowrap;
+  gap: 4px;
+  padding-block: 0;
+  border-block: 0;
+}
+.arrangement-grid [data-playlist-filmstrip='compact'] > [data-strip] :is(h2, [data-testid='slides-actions']) {
+  min-width: 0;
+  flex-wrap: nowrap;
+  gap: 4px;
+  line-height: 20px;
+}
+.arrangement-grid [data-playlist-filmstrip='compact'] > [data-strip] button {
+  height: 24px;
+  min-height: 24px;
+  padding-block: 0;
+  line-height: 16px;
+}
+.arrangement-grid [data-playlist-filmstrip='compact'] > [data-strip] button[aria-label] {
+  width: 24px;
+  min-width: 24px;
+  padding-inline: 4px;
+}
+.arrangement-grid [data-playlist-filmstrip='compact'] > [data-strip] button[aria-label] > span:not(.sr-only) {
+  display: none;
+}
+/* G's strip (under its big LIVE) is the same fixed strip as N's, so its cards never scroll up and down or sit under
+   its scrollbar (BASICS point 4). */
+.arrangement-grid:is([data-arrangement='video-watch'], [data-arrangement='big-live'])
+  [data-arrangement-slot='middle']
+  [data-playlist-layout='grid'][data-playlist-filmstrip='compact']
+  :is([data-testid='slide-list'], [data-testid='slide-rows']) {
+  flex: 0 0 88px;
+  height: 88px;
+  min-height: 88px;
+  max-height: 88px;
+  grid-auto-columns: 123px;
+  grid-auto-rows: 69px;
+  align-items: start;
+  overflow-x: scroll;
+  overflow-y: hidden;
+  scrollbar-gutter: auto;
+  padding-block: 4px calc(4px + var(--compact-overlay-gutter, 11px));
+}
+.arrangement-grid
+  [data-playlist-filmstrip='compact']
+  :is([data-testid='slide-list'], [data-testid='slide-rows'])
+  > li {
+  min-width: 0;
+  height: 69px;
+  margin: 0;
+}
+.arrangement-grid [data-playlist-filmstrip='compact'] [data-testid='slide-thumb'] {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  width: 123px;
+  height: 69px;
+  min-height: 24px;
+  padding: 0;
+  gap: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+/* The legacy Depth LIVE tint must not turn the compact state frame into a painted ground. */
+.arrangement-grid[data-arrangement='video-watch']
+  [data-playlist-filmstrip='compact']
+  [data-testid='slide-thumb']:is([aria-current='true'], [data-next='true']) {
+  background: none;
+  box-shadow: none;
+}
+/* A state frame is only an inset edge. It never acquires a zone surface or covers the native words. */
+.arrangement-grid [data-playlist-filmstrip='compact'] [data-compact-card]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  box-sizing: border-box;
+  border: 2px solid transparent;
+  background: none;
+  pointer-events: none;
+}
+.arrangement-grid [data-playlist-filmstrip='compact'] [data-compact-card][aria-current='true']::after {
+  border-color: var(--color-live-edge);
+}
+.arrangement-grid [data-playlist-filmstrip='compact'] [data-compact-card][data-next='true']::after {
+  border-style: dashed;
+  border-color: var(--color-next);
+}
+.arrangement-grid
+  [data-playlist-filmstrip='compact']
+  [data-compact-card][data-found='true']:not([aria-current])::after {
+  border-color: var(--color-warning);
+}
+.arrangement-grid [data-playlist-filmstrip='compact'] [data-compact-playlist-details] {
+  min-width: 0;
+}
+.arrangement-grid [data-playlist-filmstrip='compact'] [data-slide-preview] {
+  position: absolute;
+  inset: 0;
+  width: 123px;
+  height: 69px;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 0;
+  object-fit: cover;
+}
+.arrangement-grid
+  [data-playlist-filmstrip='compact']
+  [data-testid='slide-thumb']
+  > [data-testid='group-color'] {
+  display: none;
+}
+/* Keep native cue/missing/preparing/overset marks and their tooltips; the existing reading extract wraps to3 lines. */
+.arrangement-grid [data-playlist-filmstrip='compact'] [data-slide-preview] + span {
+  position: absolute;
+  inset: 4px 8px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+.arrangement-grid [data-playlist-filmstrip='compact'] [data-testid='slide-label'] {
+  display: none;
+}
+/* Three 13 px lines of 11 px words: their glyphs stand 1 px over each line box (a 15 px glyph box), so the box that
+   clips them keeps 1 px of padding at its top and foot to hold the first line's and the last line's ink (D025,
+   ui29-compact-card-ink.spec.ts). Centred in the card, the lines stay where they were. */
+.arrangement-grid [data-playlist-filmstrip='compact'] [data-testid='slide-line'] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  max-height: 41px;
+  padding-block: 1px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  font-size: 11px;
+  line-height: 13px;
+  color: var(--zone-middle-text, var(--color-fg));
+  background-color: var(--zone-middle-surface, var(--color-panel));
+}
+.arrangement-grid
+  [data-playlist-filmstrip='compact']
+  :is([data-testid='thumb-input'], [data-testid='thumb-audio'])
+  > span {
+  display: none;
+}
+.arrangement-grid
+  [data-playlist-filmstrip='compact']
+  :is([data-testid='row-number'], [data-next-tag], [data-live-dot]) {
+  position: absolute;
+  z-index: 3;
+  margin: 0;
+}
+.arrangement-grid [data-playlist-filmstrip='compact'] [data-testid='row-number'] {
+  bottom: 4px;
+  left: 4px;
+  width: 40px;
+  padding-inline: 4px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--zone-middle-text, var(--color-fg));
+  background-color: var(--zone-middle-surface, var(--color-panel));
+}
+.arrangement-grid [data-playlist-filmstrip='compact'] :is([data-next-tag], [data-live-dot]) {
+  right: 4px;
+  bottom: 4px;
+}
+.arrangement-grid [data-playlist-filmstrip='compact'] [data-live-dot] {
+  width: 12px;
+  min-width: 12px;
+  height: 12px;
+}
+.arrangement-grid [data-playlist-filmstrip='compact'] [data-next-tag] {
+  width: 40px;
+  padding-inline: 4px;
+  line-height: 12px;
+  text-align: center;
+  background-color: var(--color-next-wash);
+}
+
+.arrangement-grid
+  [data-playlist-filmstrip]
+  :is([data-testid='slide-thumb'], [data-testid='slide-list'], [data-testid='slide-rows']):focus-visible {
+  outline: 2px solid var(--zone-middle-text, var(--color-fg));
+  outline-offset: -2px;
+}
+
+/* Playlist headings, notes, folding and mixed items stay in their existing order above each deck's strip. */
+:is(.arrangement-grid[data-arrangement='big-live'], .arrangement-grid[data-arrangement='video-watch'])
+  [data-arrangement-slot='middle']
+  [data-playlist-layout='grid']
+  [data-testid='playlist-items'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* A compact cue retains its picture (including missing/overset marks), words, group, media cues and LIVE/NEXT. */
+:is(.arrangement-grid[data-arrangement='cue-list'], .arrangement-grid[data-arrangement='stage-cues'])
+  [data-arrangement-slot='middle']
+  [data-playlist-layout='list']
+  [data-testid='slide-thumb'] {
+  min-height: 32px;
+  gap: 4px;
+  border-radius: 0;
+  padding-block: 4px;
+}
+
+:is(.arrangement-grid[data-arrangement='cue-list'], .arrangement-grid[data-arrangement='stage-cues'])
+  [data-arrangement-slot='middle']
+  [data-playlist-layout='list']
+  [data-testid='row-number'] {
+  width: 24px;
+}
+
+:is(.arrangement-grid[data-arrangement='cue-list'], .arrangement-grid[data-arrangement='stage-cues'])
+  [data-arrangement-slot='middle']
+  [data-playlist-layout='list']
+  [data-testid='group-color'] {
+  width: 4px;
+  height: 20px;
+}
+
+:is(.arrangement-grid[data-arrangement='cue-list'], .arrangement-grid[data-arrangement='stage-cues'])
+  [data-arrangement-slot='middle']
+  [data-playlist-layout='list']
+  [data-slide-preview] {
+  width: 36px;
+  height: 20px;
+  aspect-ratio: auto;
+}
+
+:is(.arrangement-grid[data-arrangement='cue-list'], .arrangement-grid[data-arrangement='stage-cues'])
+  [data-arrangement-slot='middle']
+  [data-playlist-layout='list']
+  [data-slide-preview]
+  + span {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+}
+
+:is(.arrangement-grid[data-arrangement='cue-list'], .arrangement-grid[data-arrangement='stage-cues'])
+  [data-arrangement-slot='middle']
+  [data-playlist-layout='list']
+  [data-slide-preview]
+  + span
+  > :is(:first-child, [data-testid='slide-line']) {
+  min-width: 0;
+  flex: 1;
+}
+
+@media not (forced-colors: active) {
+  :is(.arrangement-grid[data-arrangement='cue-list'], .arrangement-grid[data-arrangement='stage-cues'])
+    [data-arrangement-slot='middle']
+    [data-playlist-layout='list']
+    li:nth-child(even)
+    > [data-testid='slide-thumb']:not([aria-current], [data-next], [data-found], :hover, :active) {
+    background-color: var(--zone-middle-row-alt);
+  }
+
+  :is(.arrangement-grid[data-arrangement='cue-list'], .arrangement-grid[data-arrangement='stage-cues'])
+    [data-arrangement-slot='middle']
+    [data-playlist-layout='list']
+    [data-testid='slide-thumb'][aria-current='true'] {
+    border-inline-start-color: var(--zone-middle-live-row);
+  }
+
+  :is(.arrangement-grid[data-arrangement='cue-list'], .arrangement-grid[data-arrangement='stage-cues'])
+    [data-arrangement-slot='middle']
+    [data-playlist-layout='list']
+    [data-testid='slide-thumb'][data-next='true'] {
+    border-inline-start-color: var(--zone-middle-next-row);
+  }
+}
+
+/* Lyrics desk keeps native words first; saved List/cards still use their original presentation. */
+.arrangement-grid[data-arrangement='lyrics-desk']
+  [data-arrangement-slot='middle']
+  [data-playlist-layout='grid']
+  [data-testid='slide-thumb'] {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.arrangement-grid[data-arrangement='lyrics-desk']
+  [data-arrangement-slot='middle']
+  [data-playlist-layout='grid']
+  [data-slide-preview] {
+  order: 1;
+}

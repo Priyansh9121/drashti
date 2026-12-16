@@ -590,6 +590,11 @@ test('on air, and on air again, with the preview watched and a picture standing 
   // the Program moves, and a capture gives a frame only when the picture changes (Session 18: on CI's
   // Mac a still picture over the camera kept the stream "starting" after the pause between sabhas).
   const page = await streamPage(app);
+  // Its show drawn first: fonts in and its warm-up over (stream-warm.spec.ts reads the same). Until its show is on
+  // screen the page gives an encoder none of its frames (Session 58, h-black2), and a warm-up is unseen, so its black
+  // stands still too: on GitHub's Mac (reh1 mac-R11, 0db3c5ec4a) the stream's page still warmed up 3.6 s after it
+  // opened when this went live, and Main's picture watch, given nothing for 5 s, connected it again (sc-warm-2).
+  await expect(page.getByTestId('program-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 60_000 });
   const frames = () => page.evaluate(() => Number(document.body.dataset['frames'] ?? '0'));
   await expect.poll(frames, { timeout: 20_000 }).toBeGreaterThan(0);
   // The picture stands still: the capture gives no new frame for 2.5 s (once it has settled: a capture

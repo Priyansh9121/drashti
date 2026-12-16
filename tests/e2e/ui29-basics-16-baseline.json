@@ -1,0 +1,26 @@
+{
+  "baseline": "f6632d8f90bdb2a398240a5ba5a1bbe805c2c3c0",
+  "source": "tests/e2e/ui29-basics-contract.ts",
+  "sourceSha256": "11770ac5205692dd8fc1250c6b283d6293104765bddbb933cc5ea46ec7ddd4b4",
+  "arrangements": [
+    "console",
+    "night",
+    "daylight",
+    "mirror",
+    "slides-first",
+    "studio",
+    "big-live",
+    "cue-list",
+    "companion-desk",
+    "reading-desk",
+    "media-workbench",
+    "laptop-deck",
+    "lyrics-desk",
+    "video-watch",
+    "stage-cues",
+    "room-to-read"
+  ],
+  "count": 3840,
+  "keysSha256": "752d544980ceb7f8af7d34ca33683d3ab260a7dd1f89d187e9dfd2d77dbd7a08",
+  "purpose": "Preserve every previously published16-arrangement QA cell while adding the exact approvedQ-T; planned cases, not App/runtime fixtures"
+}

@@ -10,7 +10,7 @@
 
 **How:**
 
-1. Press **Messages** under LIVE, then fill in a saved message's fields in its side panel. **New message** or **Edit** opens its editor.
+1. Press the **Messages** tool button, then fill in a saved message's fields in its side panel. **New message** or **Edit** opens its editor.
 2. Press **Show** (or Enter in the field).
 3. Change the words and press **Update** to put them up.
 4. Press **Take off** to remove it. In the main Drashti window, **F6** removes every message.
@@ -40,7 +40,7 @@
 
 **How:**
 
-1. Press **Timers** under LIVE to open its list on the side, then **Start** on a timer. **Pause** stops it; **Reset** starts it over.
+1. Press the **Timers** tool button to open its list, then **Start** on a timer. **Pause** stops it; **Reset** starts it over.
 2. Press **Edit** to change its kind, length or name.
 3. The default stage view shows running timers. A custom stage layout shows the timers assigned to its boxes.
 4. **Calendar** opens the calendar in the main Drashti window.

@@ -112,7 +112,9 @@ test('the Calendar: each column’s heading stands on its words (Days over its n
     await openLibrary(win);
     await dropFiles(win, win.getByTestId('library-drop'), [file]);
     await expect.poll(() => importItem(win, file)).toMatchObject({ outcome: 'imported' });
-    await win.getByTestId('today-calendar').click();
+    // The Calendar opens from the date: alpha.29's top bar Calendar button (badcdf7ba; ui29 CHANGES-29.md Layout §3,
+    // "The date is the Calendar button"). The open library's heading has its own too, so the window has two.
+    await win.getByTestId('app-header').getByTestId('today-calendar').click();
     const dialog = win.getByTestId('calendar-dialog');
     await expect(dialog.getByTestId('calendar-row')).toHaveCount(1);
     for (const s of SIZES) {
@@ -400,11 +402,17 @@ test('the wallpapers: the first row’s tile, reached by the keyboard, shows its
         if (!added.ok) throw new Error(added.message);
       }
     }, ids);
-    const wallpapers = win.getByTestId('wallpapers');
+    // alpha.29 (781956238, 33ed72189; ui29 CHANGES-29.md Layout §5, design-zones/BUILD-SPEC.md §1b): the wallpapers are
+    // chosen in the picker the Wallpaper row's ▾ opens, alpha.28's panel (its Import… and its tiles) inside it.
+    await win.getByTestId('wallpaper-choose').click();
+    const picker = win.getByTestId('wallpaper-picker');
+    await expect(picker).toBeVisible();
+    const wallpapers = picker.getByTestId('wallpapers');
     const tile = wallpapers.getByTestId('wallpaper-tile').first();
     await expect(wallpapers.getByTestId('wallpaper-tile')).toHaveCount(2);
     for (const s of SIZES) {
       await sizeTo(app, win, s);
+      await expect(picker).toBeVisible();
       // From Import…, by the keyboard.
       await wallpapers.getByTestId('wallpapers-import').focus();
       await tabTo(win, tile);
@@ -505,12 +513,16 @@ test('the Sabha flow: the read list’s rows, the PDF’s title, Add item and th
       const title = (await boxOf(panel.getByTestId('flow-read-list').locator('p').first()))?.left ?? NaN;
       const total = (await boxOf(panel.getByTestId('flow-total')))?.left ?? NaN;
       const at = `at ${String(s.width)}${most ? ', the playlists’ column at its most' : ''}`;
-      const line = got.line.heading;
-      // 6 px in since alpha.28 (12 before): the Sabha flow's edges 30 px beside the left column's even 24 px start and
-      // its divider's 24, the owner's A2 (12 Dec 2026: "Yes, A2"; the playlists keep their 32).
-      expect(Math.abs(line - 6), `the heading's icon ${at}`).toBeLessThanOrEqual(0.5);
-      for (const [name, x] of Object.entries(got.line))
-        expect(Math.abs(x - line), `${name} ${at}`).toBeLessThanOrEqual(0.5);
+      // The heading's icon, on the Sabha flow's strip: 8 px in where the list stands before the playlists' divider, the
+      // strip's own 8 (75cd460cf4, option 2; a29-left-even.spec.ts:161 pins the strip's first part there).
+      expect(Math.abs(got.line.heading - 8), `the heading's icon ${at}`).toBeLessThanOrEqual(0.5);
+      // The space's body on one line 6 px in, as since alpha.28 (12 before): the owner's A2 (12 Dec 2026: "Yes, A2"; the
+      // playlists keep their 32). Option 2 left the body's 6/14, so the strip's 8 and the body's 6 sit 2 px apart: on
+      // the owner's look list for alpha.30 (the lead's ruling of 16 Dec 2026).
+      const line = got.line.file;
+      expect(Math.abs(line - 6), `the space's body line (the file's icon) ${at}`).toBeLessThanOrEqual(0.5);
+      for (const name of ['back', 'tab'] as const)
+        expect(Math.abs(got.line[name] - line), `${name} ${at}`).toBeLessThanOrEqual(0.5);
       expect(got.rows).toHaveLength(5);
       for (const x of got.rows) expect(Math.abs(x - line), `a row's box ${at}`).toBeLessThanOrEqual(0.5);
       expect(Math.abs(title - got.at - line), `the PDF's title ${at}`).toBeLessThanOrEqual(0.5);
@@ -972,20 +984,93 @@ test('the wallpapers at 1024 × 645: each a short row, its whole name beside a s
       const chosen = await d.wallpapers.choose(made[1] ?? '');
       if (!chosen.ok) throw new Error(chosen.message);
     }, ids);
-    const section = win.getByTestId('wallpapers');
+    // alpha.29 (781956238 "Build list columns and the approved wallpaper picker", 33ed72189; CHANGES-29.md Layout §5;
+    // BUILD-SPEC.md §1b; the lead's Wallpaper picker ruling): the Wallpapers panel is drawn in the picker the Wallpaper
+    // row's ▾ opens over the list column's foot, as wide as the column less 12 px (wallpaper-picker.ts), so its own
+    // 15rem rule (WallpapersPanel.tsx) still gives short rows at 1024 and tiles from 1280. It is opened (again, where a
+    // new size shut it) before each read; every check on the tiles is as it was.
+    const picker = win.getByTestId('wallpaper-picker');
+    const openPicker = async () => {
+      if ((await picker.count()) === 0)
+        await win.locator('[data-arrangement-slot="wallpaper"]').getByTestId('wallpaper-choose').click();
+      await expect(picker).toBeVisible();
+    };
+    await openPicker();
+    const section = picker.getByTestId('wallpapers');
     const tiles = section.getByTestId('wallpaper-tile');
     await expect(tiles).toHaveCount(3);
+    // In the picker its count carries its word (781956238, WallpapersPanel.tsx; wallpaper-picker-parity.test.tsx).
     await expect(
       tiles.filter({ hasText: 'Placeholder darshan blue' }).getByTestId('wallpaper-count'),
-    ).toHaveText('2');
+    ).toHaveText('2 pictures');
     await expect(tiles.filter({ hasText: 'Placeholder darshan green' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
 
-    // CI's window: the left column narrower than 15rem. Three tiles to a row there cut each name to about 53 px
-    // ("Placeh…").
+    /*
+     * Each wallpaper a tile, each apart, its picture over its whole name, its tick and count on its picture's corners,
+     * by the picker's own rules (781956238), read from its width (the column's is the lead's to re-measure):
+     * - two tiles to a row, three from a 270 px picker (wallpaper-picker.css);
+     * - the tick is the "In use" badge, 3 px inside the chosen picture's 2 px frame (.wallpaper-picker-badge): 5 px in;
+     * - the count is 1 px inside the picture's 1 px frame, 2 px from a 15rem panel (WallpapersPanel.tsx): 2 or 3 px in.
+     */
+    const expectTiles = async () => {
+      const perRow = (await picker.evaluate((el) => el.clientWidth)) >= 270 ? 3 : 2;
+      const countIn = (await section.evaluate((el) => el.clientWidth)) >= 240 ? 3 : 2;
+      // Each tile on its row's line: the first of a row starts it, the others share its top.
+      await expect
+        .poll(async () => {
+          const tops = (await tiles.evaluateAll(wallpaperParts)).map((t) => Math.round(t.own?.top ?? 0));
+          return tops.map((top, i) =>
+            i % perRow === 0 ? 'row' : top === tops[i - (i % perRow)] ? 'same' : `off ${String(top)}`,
+          );
+        })
+        .toEqual([0, 1, 2].map((i) => (i % perRow === 0 ? 'row' : 'same')));
+      const all = await tiles.evaluateAll(wallpaperParts);
+      for (const [i, t] of all.entries()) {
+        const own = t.own;
+        const picture = t.picture;
+        const words = t.words;
+        if (!own || !picture || !words) throw new Error(`${t.name}'s tile: no picture or name`);
+        expect(words.top, `${t.name}'s tile: its name under its picture`).toBeGreaterThanOrEqual(
+          picture.bottom,
+        );
+        expect(picture.width, `${t.name}'s tile: its picture the tile's width`).toBeGreaterThan(40);
+        if (t.tick) {
+          expect(t.tick.left - picture.left, `${t.name}'s tick on its picture's corner`).toBeCloseTo(5, 0);
+          expect(t.tick.top - picture.top, `${t.name}'s tick on its picture's corner`).toBeCloseTo(5, 0);
+        }
+        if (t.count) {
+          expect(picture.right - t.count.right, `${t.name}'s count on its picture's corner`).toBeCloseTo(
+            countIn,
+            0,
+          );
+          expect(picture.bottom - t.count.bottom, `${t.name}'s count on its picture's corner`).toBeCloseTo(
+            countIn,
+            0,
+          );
+        }
+        if (i % perRow > 0)
+          expect(own.left, `${t.name}'s tile: apart from the one before it`).toBeGreaterThanOrEqual(
+            all[i - 1]?.own?.right ?? 0,
+          );
+        else if (i > 0)
+          expect(own.top, `${t.name}'s tile: a row of its own, under the row before`).toBeGreaterThanOrEqual(
+            Math.max(...all.slice(i - perRow, i).map((before) => before.own?.bottom ?? 0)),
+          );
+      }
+    };
+
+    /*
+     * CI's window. alpha.28's left column was narrower than 15rem here, so the panel drew short rows. The picker over
+     * the column (781956238) draws its own grid of tiles here (ui29-wallpaper-picker-parity.spec reads a tile's corner
+     * marks at 1024 x 645). So the short-row checks (a 32 x 18 picture, the name beside it, one 24 px line) are
+     * retired, naming 781956238. The tile checks hold here as at 1280, with each tile apart in its row and each row
+     * under the one before. No name is cut, as before.
+     */
     await sizeOperatorWindow(app, win, CI_WINDOW);
+    await openPicker();
     await expect
       .poll(async () => (await tiles.evaluateAll(wallpaperParts)).map((t) => t.cut))
       .toEqual([false, false, false]);
@@ -995,77 +1080,23 @@ test('the wallpapers at 1024 × 645: each a short row, its whole name beside a s
       'Placeholder darshan green',
       'Placeholder sunrise.jpg',
     ]);
-    for (const [i, r] of rows.entries()) {
-      const what = `${r.name}'s row`;
-      const own = r.own;
-      const picture = r.picture;
-      const words = r.words;
-      if (!own || !picture || !words) throw new Error(`${what}: no picture or name`);
-      expect(picture.width, `${what}: its small picture`).toBeCloseTo(32, 0);
-      expect(picture.height, `${what}: its small picture`).toBeCloseTo(18, 0);
-      expect(words.left, `${what}: its name beside its picture`).toBeGreaterThanOrEqual(picture.right);
-      expect(own.height, `${what}: one short line`).toBeLessThanOrEqual(24.5);
-      // Its tick and count on its small picture, apart (at the row's end they would take its name's room).
-      for (const mark of [r.tick, r.count])
-        if (mark) {
-          expect(mark.left, `${what}: its mark on its picture`).toBeGreaterThanOrEqual(picture.left);
-          expect(mark.right, `${what}: its mark on its picture`).toBeLessThanOrEqual(picture.right);
-          expect(mark.top, `${what}: its mark on its picture`).toBeGreaterThanOrEqual(picture.top);
-          expect(mark.bottom, `${what}: its mark on its picture`).toBeLessThanOrEqual(picture.bottom);
-        }
-      if (i > 0)
-        expect(own.top, `${what}: a row of its own`).toBeGreaterThanOrEqual(rows[i - 1]?.own?.bottom ?? 0);
-    }
+    await expectTiles();
     expect(rows[0]?.count, 'the blue one’s count').not.toBeNull();
     expect(rows[1]?.tick, 'the green one’s tick').not.toBeNull();
-    const room = await win.evaluate(() => {
-      const h = (id: string) =>
-        document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect().height ?? 0;
-      const list = document.querySelector('[data-testid="wallpapers"] ul');
-      return {
-        playlists: h('playlists'),
-        wallpapers: h('wallpapers'),
-        allInSight: list ? list.scrollHeight <= list.clientHeight + 1 : false,
-      };
+    // Retired, a lead-approved supersede (16 Dec): the playlists' 180 px beside the wallpapers' 141 in the column they
+    // shared (wallpapers.spec:215) has no equivalent, the panel being in the picker over the column, not in it
+    // (781956238). Its own room stays: all three in sight in the picker, none scrolled away, and the panel whole there.
+    const allInSight = await section.evaluate((el) => {
+      const list = el.querySelector('ul');
+      return list ? list.scrollHeight <= list.clientHeight + 1 : false;
     });
-    expect(room.playlists, 'the playlists’ height').toBeGreaterThanOrEqual(180);
-    // CI's Windows leaves the playlists and the wallpapers 321 px together in this window (its menu bar takes the
-    // rest): the playlists keep their 180 (wallpapers.spec:215) only while the wallpapers take at most 141.
-    expect(
-      room.wallpapers,
-      'the wallpapers’ height, within what CI’s Windows leaves them',
-    ).toBeLessThanOrEqual(141);
-    expect(room.allInSight, 'all three in sight, none scrolled away').toBe(true);
-    await expectFits(section, 'the wallpapers, three short rows, in CI’s window');
+    expect(allInSight, 'all three in sight, none scrolled away').toBe(true);
+    await expectFits(section, 'the wallpapers, three tiles two to a row, in CI’s window');
 
-    // Wide: three tiles to a row as before, each picture over its name, the tick and the count on its corners.
+    // Wide: the tiles again, each picture over its name, the tick and the count on its corners.
     await sizeTo(app, win, { width: 1280, height: 720 });
-    await expect
-      .poll(
-        async () =>
-          new Set((await tiles.evaluateAll(wallpaperParts)).map((t) => Math.round(t.own?.top ?? 0))).size,
-      )
-      .toBe(1);
-    for (const t of await tiles.evaluateAll(wallpaperParts)) {
-      const picture = t.picture;
-      const words = t.words;
-      if (!picture || !words) throw new Error(`${t.name}'s tile: no picture or name`);
-      expect(words.top, `${t.name}'s tile: its name under its picture`).toBeGreaterThanOrEqual(
-        picture.bottom,
-      );
-      expect(picture.width, `${t.name}'s tile: its picture the tile's width`).toBeGreaterThan(40);
-      if (t.tick) {
-        expect(t.tick.left - picture.left, `${t.name}'s tick on its picture's corner`).toBeCloseTo(2, 0);
-        expect(t.tick.top - picture.top, `${t.name}'s tick on its picture's corner`).toBeCloseTo(2, 0);
-      }
-      if (t.count) {
-        expect(picture.right - t.count.right, `${t.name}'s count on its picture's corner`).toBeCloseTo(2, 0);
-        expect(picture.bottom - t.count.bottom, `${t.name}'s count on its picture's corner`).toBeCloseTo(
-          2,
-          0,
-        );
-      }
-    }
+    await openPicker();
+    await expectTiles();
   } finally {
     await app.close();
   }

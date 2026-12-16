@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { MusicStepsAside } from '../sound/MusicStepsAside';
 import { LIVE_SECTION, PanelGroup } from '../ui/Panel';
 import { Music } from '../ui/icons';
@@ -12,7 +12,16 @@ import { connectMusic } from './music-store';
  * Its changes go through Simple Mode's guards on Main (main/simple-mode.ts), within their bounds. Pro Mode's is the
  * first of the sections under LIVE (alpha.22), folded at each start as they all are; Simple Mode's opens as before.
  */
-export function AudioGroup({ platform, section = false }: { platform: string; section?: boolean }) {
+export function AudioGroup({
+  platform,
+  section = false,
+}: {
+  platform: string;
+  section?: boolean;
+  presentation?: 'legacy' | 'desk';
+  /** Compatibility only; the original audio row keeps its own More/A-B commands. */
+  secondary?: ReactNode;
+}) {
   // The lists are known while the heading shows, folded or not: its + names a new list past them and imports into the
   // list shown (alpha.22's review: folded at the start, the + acted on no lists at all).
   useEffect(() => {

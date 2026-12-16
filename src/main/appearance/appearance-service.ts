@@ -29,6 +29,16 @@ import { appearanceVars } from '../../shared/appearance/vars';
 import { luminance, over } from '../../shared/contrast';
 import { IPC } from '../../shared/ipc';
 import { cleanRenameName } from '../../shared/rename-name';
+import { parseArrangementChoiceCommand } from '../../shared/appearance/combination-selection';
+import {
+  createCombinationProvider,
+  isCombinationProvider,
+  type CombinationProvider,
+} from '../../shared/appearance/combination-provider';
+import { combinationAppearance } from '../../shared/appearance/combination-appearance';
+import { ownCombinationVars } from '../../shared/appearance/own-combination-vars';
+import { combinationProviderFromTexts, type CatalogueTexts } from './catalogue-texts';
+import type { ArrangementId } from '../../shared/appearance/arrangements';
 import { sendToPage } from '../windows/send';
 import {
   FAVOURITES_MAX,
@@ -63,6 +73,8 @@ export type AppearanceWindow = Pick<
 
 export interface AppearanceDeps {
   userData: string;
+  /** Prepared mount input; the all-twenty factory supplies a complete provider at the final join. */
+  combinations?: CombinationProvider;
   say: (line: string) => void;
   /** Tests only (DRASHTI_TEST_APPEARANCE, never packaged): start in this appearance, kept or not (the guides' pictures in Black). */
   startIn?: string;
@@ -81,6 +93,25 @@ export interface AppearanceDeps {
    * (DRASHTI_TEST_MOTION_AT_START).
    */
   newInstall?: boolean;
+}
+
+/** Product mount boundary; incomplete catalogues must not start or change saved settings. */
+export function createMountedAppearanceService(deps: AppearanceDeps, catalogues: unknown): AppearanceService {
+  const combinations = createCombinationProvider(catalogues);
+  return new AppearanceService({ ...deps, combinations });
+}
+
+/**
+ * The same mount from the bundled catalogues' own texts, as Main starts (sc-pstart, alpha.29): the texts the build
+ * checked go in as checked, and any others through createMountedAppearanceService's full check, with its refusals
+ * (catalogue-texts.ts).
+ */
+export function createBundledAppearanceService(
+  deps: AppearanceDeps,
+  texts: CatalogueTexts,
+  checked: string | null,
+): AppearanceService {
+  return new AppearanceService({ ...deps, combinations: combinationProviderFromTexts(texts, checked) });
 }
 
 const DEPTH_WORDS = [
@@ -326,6 +357,7 @@ export function depthFor(
 
 export class AppearanceService {
   private settings: AppearanceSettings;
+  private readonly combinations: CombinationProvider | undefined;
   private computer: ComputerTheme | null = null;
   private readonly windows = new Set<AppearanceWindow>();
   private readonly listeners = new Set<(now: AppearanceNow) => void>();
@@ -333,14 +365,19 @@ export class AppearanceService {
   private readonly saidFlat = new Set<string>();
 
   constructor(private readonly deps: AppearanceDeps) {
+    if (deps.combinations !== undefined && !isCombinationProvider(deps.combinations))
+      throw new Error('The appearance mount needs a complete twenty-catalogue provider.');
+    this.combinations = deps.combinations;
     this.settings = readAppearance(deps.userData, deps.say);
+    if (this.settings.choice !== FOLLOW && !this.list().some((entry) => entry.id === this.settings.choice))
+      this.settings = { ...this.settings, choice: FOLLOW, colourState: this.withChoice(FOLLOW) };
     if (deps.newInstall === true && this.settings.motion !== NEW_INSTALL_MOTION) {
       this.settings = { ...this.settings, motion: NEW_INSTALL_MOTION };
       this.keep();
       deps.say(`Appearance: a new install, so interface motion ${NEW_INSTALL_MOTION}`);
     }
     if (deps.startIn && (deps.startIn === FOLLOW || this.list().some((a) => a.id === deps.startIn)))
-      this.settings = { ...this.settings, choice: deps.startIn };
+      this.settings = { ...this.settings, choice: deps.startIn, colourState: this.withChoice(deps.startIn) };
     const layoutIn = LAYOUTS.find((layout) => layout === deps.layoutIn);
     if (layoutIn) this.settings = { ...this.settings, layout: layoutIn };
   }
@@ -357,7 +394,14 @@ export class AppearanceService {
 
   /** Every appearance there is to choose, in the menu's order: the built-in ones, then this computer's own. */
   list(): readonly Appearance[] {
-    return [...BUILT_IN, ...this.settings.own.map(deriveAppearance)];
+    return this.listFor(this.settings.arrangement);
+  }
+
+  private listFor(arrangement: ArrangementId): readonly Appearance[] {
+    const choices = this.combinations
+      ? this.combinations.list(arrangement).map(combinationAppearance)
+      : BUILT_IN;
+    return [...choices, ...this.settings.own.map(deriveAppearance)];
   }
 
   /** This computer's own appearances (Session 40), as kept. */
@@ -391,7 +435,12 @@ export class AppearanceService {
       accent: fields.accent,
       ...(fields.second === undefined ? {} : { second: fields.second }),
     };
-    this.settings = { ...this.settings, own: [...this.settings.own, own], choice: own.id };
+    this.settings = {
+      ...this.settings,
+      own: [...this.settings.own, own],
+      choice: own.id,
+      colourState: this.withChoice(own.id),
+    };
     this.keep();
     this.setNative();
     this.tell();
@@ -410,6 +459,7 @@ export class AppearanceService {
       ...this.settings,
       own: this.settings.own.filter((o) => o.id !== id),
       choice: inUse ? FOLLOW : this.settings.choice,
+      colourState: inUse ? this.withChoice(FOLLOW) : this.settings.colourState,
     };
     this.keep();
     this.setNative();
@@ -425,6 +475,17 @@ export class AppearanceService {
 
   /** The appearance shown now. */
   shown(): Appearance {
+    if (this.combinations) {
+      const own = this.settings.own.find((entry) => entry.id === this.settings.choice);
+      if (own) return deriveAppearance(own);
+      return combinationAppearance(
+        this.combinations.resolve(
+          this.settings.arrangement,
+          this.settings.choice === FOLLOW ? { mode: 'system' } : { mode: 'chosen', id: this.settings.choice },
+          this.computer?.shouldUseDarkColors ?? true,
+        ).combination,
+      );
+    }
     const chosen =
       this.settings.choice === FOLLOW ? undefined : this.list().find((a) => a.id === this.settings.choice);
     return chosen ?? followed(this.computer?.shouldUseDarkColors ?? true);
@@ -433,19 +494,33 @@ export class AppearanceService {
   /** What a page draws in now. */
   now(): AppearanceNow {
     const shown = this.shown();
-    const depth = depthFor(shown, (message) => {
-      if (this.saidFlat.has(message)) return;
-      this.saidFlat.add(message);
-      this.deps.say(`Appearance: ${shown.name} draws without Depth; ${message}`);
-    });
+    const catalogue =
+      this.combinations && !this.settings.own.some((entry) => entry.id === shown.id)
+        ? this.combinations.preview(this.settings.arrangement, shown.id)
+        : null;
+    // Curated paints are supplied verbatim. Existing custom/legacy Depth retains its measured derivation.
+    const depth = catalogue
+      ? { depth: true, vars: LEGACY_DEPTH_VARS }
+      : depthFor(shown, (message) => {
+          if (this.saidFlat.has(message)) return;
+          this.saidFlat.add(message);
+          this.deps.say(`Appearance: ${shown.name} draws without Depth; ${message}`);
+        });
     return {
       id: shown.id,
       base: shown.base,
-      vars: { ...appearanceVars(shown), ...depth.vars },
+      vars: {
+        ...this.combinations?.resetVars,
+        ...appearanceVars(shown),
+        ...depth.vars,
+        ...catalogue?.vars,
+        ...(this.combinations && !catalogue ? ownCombinationVars(shown, this.settings.arrangement) : {}),
+      },
       motion: this.settings.motion,
       moving: this.settings.moving,
       look: shown.moving?.kinds ?? [],
       layout: this.settings.layout,
+      arrangement: this.settings.arrangement,
       slow: isSlow(this.deps.cores ?? availableParallelism()),
       chip: this.deps.chip?.() ?? 'unknown',
       // The operator's column structure is shared; every appearance retains its own native palette.
@@ -470,6 +545,7 @@ export class AppearanceService {
       own: this.settings.own,
       motion: this.settings.motion,
       layout: this.settings.layout,
+      arrangement: this.settings.arrangement,
       moving: this.settings.moving,
       // Only the ones there are: one's own deleted, or a built-in one taken out, is simply not starred.
       favourites: this.settings.favourites.filter((id) => this.list().some((a) => a.id === id)),
@@ -524,8 +600,29 @@ export class AppearanceService {
 
   /** Choose FOLLOW or an appearance by its id; false for one there is not. */
   choose(choice: string): boolean {
+    const arrangement = parseArrangementChoiceCommand(choice);
+    if (arrangement !== null) {
+      const saved = this.settings.colourState.selections[arrangement] ?? { mode: 'system' as const };
+      const valid =
+        saved.mode === 'chosen' && this.listFor(arrangement).some((entry) => entry.id === saved.id);
+      const target = valid ? saved : { mode: 'system' as const };
+      this.settings = {
+        ...this.settings,
+        arrangement,
+        choice: target.mode === 'chosen' ? target.id : FOLLOW,
+        colourState: {
+          version: 1,
+          selections: { ...this.settings.colourState.selections, [arrangement]: target },
+        },
+      };
+      this.keep();
+      this.setNative();
+      this.tell();
+      this.deps.say(`Appearance: arrangement ${arrangement}`);
+      return true;
+    }
     if (choice !== FOLLOW && !this.list().some((a) => a.id === choice)) return false;
-    this.settings = { ...this.settings, choice };
+    this.settings = { ...this.settings, choice, colourState: this.withChoice(choice) };
     this.keep();
     this.setNative();
     this.tell();
@@ -589,6 +686,16 @@ export class AppearanceService {
     } catch (error) {
       this.deps.say(`Appearance: the choice could not be kept for the next start (${String(error)})`);
     }
+  }
+
+  private withChoice(choice: string): AppearanceSettings['colourState'] {
+    return {
+      version: 1,
+      selections: {
+        ...this.settings.colourState.selections,
+        [this.settings.arrangement]: choice === FOLLOW ? { mode: 'system' } : { mode: 'chosen', id: choice },
+      },
+    };
   }
 
   /** Menus, dialogs, title bars and scroll bars: the computer's own setting, or the appearance's base. */

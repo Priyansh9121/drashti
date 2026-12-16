@@ -149,7 +149,13 @@ export interface NodeHealth {
 export interface NodeVideoCueReport {
   cueId: string;
   screenId: string;
-  state: 'ready' | 'loading' | 'failed';
+  /**
+   * `withdrawn`: a ready that screen's page said before it drew the cue, taken back (U4): not ready, no failure.
+   * `copying`: this computer is still copying the cue's file, so its screen cannot have the first frame until the whole
+   * file is here; Main does not wait for it (bh-cuemain N2, Q60-44 A: the video plays on everywhere else). Its `loading`
+   * once the file is here has it waited for again.
+   */
+  state: 'ready' | 'loading' | 'failed' | 'withdrawn' | 'copying';
 }
 
 export interface NodeCannotPlayReport {

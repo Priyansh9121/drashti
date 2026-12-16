@@ -3,6 +3,7 @@ import { plainZones } from './zones';
 import { PROFESSIONAL_APPEARANCES } from './professional';
 import { COMBOS } from './combos';
 import { AMBER_FALLBACK, type Recoloured } from './signals';
+import type { ArrangementId } from './arrangements';
 
 /*
  * Drashti's appearances (Sessions 39–40): the look of its own windows, chosen in the app (View › Appearance)
@@ -199,7 +200,14 @@ export interface Appearance {
   /** The window's zones (Session 44, zones.ts): the left column, the middle, the right column, the layer bar. */
   readonly zones: Zones;
   /** A built-in one's family (Session 60); one a person makes has none (it is in "Your own"). */
-  readonly family?: AppearanceFamily;
+  readonly family?: string;
+  /** Curated catalogue cores are displayed first without changing their actual numeric family. */
+  readonly displayGroup?: 'Default';
+  /** Exact curated source for previews; custom/legacy appearances retain their original model. */
+  readonly combination?: {
+    readonly arrangement: ArrangementId;
+    readonly tokens: Readonly<Record<string, string>>;
+  };
   /** A live one's moving touch (Session 60); a still one has none. */
   readonly moving?: LookMoving;
   /**
@@ -210,7 +218,21 @@ export interface Appearance {
 }
 
 /** The family an appearance is shown in. */
-export const familyOf = (a: Appearance): AppearanceFamily | typeof OWN_FAMILY => a.family ?? OWN_FAMILY;
+/**
+ * A catalogue's family in words, as the window's headings, its search and View › Appearance show it (D092): applied
+ * here, where it is shown, so an Appearance keeps its catalogue's own family (combinationAppearance, the slug). Most
+ * catalogues name their families in words ("Deep night"); nine give some as slugs ("deep-night", "mono-accent"),
+ * Night's for its ninety sets, which the window drew as they were. A slug's hyphens become spaces and its first letter
+ * a capital, so it reads as the others do; a family already in words is kept as written. The catalogue's own bytes
+ * (and their checker receipts) are unchanged.
+ */
+export const familyWords = (family: string): string =>
+  /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u.test(family)
+    ? `${family.charAt(0).toUpperCase()}${family.slice(1).replaceAll('-', ' ')}`
+    : family;
+
+export const familyOf = (a: Appearance): string =>
+  a.displayGroup ?? (a.family === undefined ? OWN_FAMILY : familyWords(a.family));
 
 /**
  * Drawn on Black's or White's own ground: Black, White and their colour combos (alpha.28, combos.ts). Their window,
@@ -288,6 +310,8 @@ export interface AppearanceNow {
   depth: boolean;
   /** The Layout (alpha.28 UI pass): Saral, Ek or Rekha, said on <html> as data-layout. */
   layout: Layout;
+  /** Additive own-window grid metadata; the density Layout is unchanged. */
+  arrangement?: ArrangementId;
 }
 
 /** One a person made (Session 40): kept as its name, base and accent; the rest is worked out (derive.ts). */
@@ -317,6 +341,7 @@ export interface AppearanceView {
   motion: InterfaceMotion;
   /** The Layout (alpha.28 UI pass). */
   layout: Layout;
+  arrangement?: ArrangementId;
   /** Moving: On or Off (Session 60). */
   moving: boolean;
   /** The appearances starred on this computer, in the order they were starred (Session 60). */
@@ -324,7 +349,7 @@ export interface AppearanceView {
 }
 
 /** The editor's marks, seen against any slide: the same in every appearance. */
-const EDITOR = { guide: '#ff4fd8', selection: '#2563eb' } as const;
+export const EDITOR = { guide: '#ff4fd8', selection: '#2563eb' } as const;
 
 /** The states on dark surfaces: Drashti's as they always were. */
 export const DARK_STATES = {

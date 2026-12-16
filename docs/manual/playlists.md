@@ -106,9 +106,11 @@ To bring a playlist file in, choose **+ New › Import a Playlist File (M3U)…*
 
 1. Press **+ New**, then **Repeat Slides**.
 2. Put pictures, decks and presentations in it.
-3. Set **Seconds each** and the **Transition** under its name.
+3. Set **Seconds each** and the **Transition** under its name (and its **Pace**, for one of alpha.29's new transitions).
 4. Press **Start**. LIVE says **Repeating**.
 5. Press **Stop (Esc)** to end it: the slide on the screens stays up.
+
+In a narrow list of playlists (alpha.29's, in a window 1280 px wide), a Repeat Slides row puts its buttons on a second line under its name: ▶, which starts it going round, at the line's start, and **Rename**, **Delete** and **⋯** at its end. So a click on the row's name opens it, and never starts it by mistake.
 
 ![Repeat Slides going round: LIVE says so, with Stop (Esc)](../screenshots/repeat-slides-1280x720.png)
 
@@ -177,22 +179,24 @@ Picture in Picture and Lower Thirds work the hall's screens, so they stay off wh
 
 ## Wallpapers
 
-**What it is.** The pictures the hall sees whenever nothing is up, under the playlists. Several pictures dropped on one wallpaper go round, each fading into the next.
+**What it is.** The pictures the hall sees whenever nothing is up. Several pictures dropped on one wallpaper go round, each fading into the next.
 
 **When you would use it.** Before the sabha, and between items.
 
 **How:**
 
-1. Drop pictures on **Wallpapers**, or press **Import…** beside its heading.
+1. Drop pictures on **Wallpapers**, or press **Import…** beside its heading (in Pro Mode, open them first with the arrow beside the **Wallpaper** button).
 2. Click a wallpaper to use it. Click it again to use none (black).
 3. Right-click it for **Edit wallpaper…** (order, **Seconds each**, **Fade**), **Rename…** and **Delete…**
-4. **F12** (or **Wallpaper** along the bottom) puts it over whatever is up.
+4. **F12** (or the **Wallpaper** button) puts it over whatever is up.
 
 After **Delete…**, a line at the foot of the left column says what went, with **Undo**. It goes by itself after 10 seconds, waiting while the mouse is on it or the keyboard is on its **Undo**; **Cmd+Z** (Ctrl+Z on Windows) still brings the change back after it has gone.
 
 If a wallpaper says **Picture missing**, press **Find…** and choose its folder. A file just deleted from **Media** comes back with the playlist rows and music tracks deleted with it; items removed earlier stay removed.
 
 A picture that says **Convert picture**, such as HEIC, needs converting in **Media**. Until then the screens leave it out and the wallpaper's other pictures go round. LIVE explains when the wallpaper makes the screens black, including under **F12**.
+
+In Pro Mode, since alpha.29, the wallpapers are in a picker: the **Wallpaper** button shows the one in use, and the arrow beside it, **Choose the wallpaper**, opens them all, the one in use marked **In use**. A wallpaper with a picture missing or to convert is marked in the picker, with its notice and **Find…** at the top, and on the button's small picture too while the picker is shut (rest the mouse on the button to read why). With **Help** on, the picker has its own **?**, and **Got it** leaves the picker open. A video's **When it ends** choices are there from the start, before the picker is ever opened.
 
 ![The Wallpapers under the playlists: three placeholder wallpapers, the second chosen](../screenshots/wallpapers.png)
 

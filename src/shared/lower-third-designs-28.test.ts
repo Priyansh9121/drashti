@@ -8,10 +8,9 @@ import { LOWER_THIRD_TEMPLATES, templatesOfTier } from './lower-third-templates'
 import { lowerThirdInputSchema, shownLines } from './lower-thirds';
 
 /*
- * alpha.28's templates in three tiers (the owner, 10 Dec 2026): Standard (animated, light on any computer), Pro
- * (richer: masks, layers, kinetic words, idle motion) and Max (Pro's moves with light rendered in Blender, on a
- * computer with a graphics chip; its Pro version elsewhere). Each is a choreography of its own tier with a look of
- * its own, placeholder words only, made of what the studio offers, its words easy to read.
+ * Preserve alpha.28's source designs, choreography definitions and saved looks. The final alpha.29 owner policy
+ * classifies every animated non-GPU template as Pro; source tier descriptors below remain historical metadata.
+ * Only the effective gallery-tier expectations change under that explicit policy.
  */
 
 const PLACEHOLDER = /^(Placeholder|નમૂના|नमूना)/u;
@@ -35,12 +34,19 @@ const PRO = [
   'Ticker flip',
   'Aarti sweep',
 ];
+// The owner adds200 templates after the original108. Preserve every original exact-count/order/tier
+// assertion on its actual public-catalogue prefix; the new gallery606 cases assert the complete308.
+const originalGallery = () => LOWER_THIRD_TEMPLATES.slice(0, 86 + ALPHA28_DESIGNS.length);
+const originalTier = (tier: Parameters<typeof templatesOfTier>[0]) =>
+  templatesOfTier(tier).filter((template) => originalGallery().includes(template));
 const templateOf = (id: string) => LOWER_THIRD_TEMPLATES.find((t) => t.id === id);
 
 describe('alpha.28 templates', () => {
-  it('come last in the gallery, each by its own name, after the 86 before them', () => {
-    expect(LOWER_THIRD_TEMPLATES).toHaveLength(86 + ALPHA28_DESIGNS.length);
-    expect(LOWER_THIRD_TEMPLATES.slice(86).map((t) => t.id)).toEqual(ALPHA28_DESIGNS.map((d) => d.id));
+  it('retain the original gallery prefix and order after the 86 before them', () => {
+    expect(originalGallery()).toHaveLength(86 + ALPHA28_DESIGNS.length);
+    expect(LOWER_THIRD_TEMPLATES.slice(86, 86 + ALPHA28_DESIGNS.length).map((t) => t.id)).toEqual(
+      ALPHA28_DESIGNS.map((d) => d.id),
+    );
     expect(new Set(LOWER_THIRD_TEMPLATES.map((t) => t.name.toLowerCase())).size).toBe(
       LOWER_THIRD_TEMPLATES.length,
     );
@@ -62,12 +68,12 @@ describe('alpha.28 templates', () => {
     expect(moves.some((c) => c.unit === 'word')).toBe(true);
   });
 
-  it('each one’s move is a choreography of its tier, its look one the studio offers, its words placeholders', () => {
+  it('retains each saved choreography and look, with the owner final animated Pro/Max gallery tier', () => {
     for (const d of ALPHA28_DESIGNS) {
       const t = templateOf(d.id);
       expect(t, d.id).toBeDefined();
       if (!t) continue;
-      expect(t.tier, d.id).toBe(d.tier);
+      expect(t.tier, d.id).toBe(d.tier === 'max' ? 'max' : 'pro');
       expect(isChoreography(t.input.animation), d.id).toBe(true);
       if (isChoreography(t.input.animation))
         expect(CHOREOGRAPHIES[t.input.animation].tier, d.id).toBe(d.tier);
@@ -101,14 +107,12 @@ describe('alpha.28 templates', () => {
     }
   });
 
-  it('the gallery’s tiers: Standard holds the 86 before alpha.28 and alpha.28’s Standard ones; Pro and Max theirs', () => {
-    const standard = templatesOfTier('standard');
-    expect(standard.slice(0, 86)).toEqual(LOWER_THIRD_TEMPLATES.slice(0, 86));
-    expect(standard.slice(86).map((t) => t.name)).toEqual(STANDARD);
-    for (const tier of ['pro', 'max'] as const)
-      expect(templatesOfTier(tier).map((t) => t.id)).toEqual(
-        ALPHA28_DESIGNS.filter((d) => d.tier === tier).map((d) => d.id),
-      );
-    expect(LOWER_THIRD_TEMPLATES.slice(0, 86).every((t) => t.tier === 'standard')).toBe(true);
+  it('the original gallery follows actual motion: one still Standard, 101 animated Pro, six GPU Max', () => {
+    expect(originalTier('standard').map((t) => t.id)).toEqual(['glass']);
+    expect(originalTier('pro')).toHaveLength(101);
+    expect(originalTier('max').map((t) => t.id)).toEqual(
+      ALPHA28_DESIGNS.filter((d) => d.tier === 'max').map((d) => d.id),
+    );
+    expect(LOWER_THIRD_TEMPLATES.slice(0, 86).filter((t) => t.tier === 'pro')).toHaveLength(85);
   });
 });

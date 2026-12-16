@@ -1,0 +1,313 @@
+.arrangement-list-column {
+  --color-panel: var(--zone-left-surface);
+  --color-panel-2: var(--zone-left-selected);
+  --color-panel-3: var(--zone-left-selected);
+  --color-fg: var(--zone-left-text);
+  --color-muted: var(--zone-left-muted);
+  --color-heading: var(--zone-left-text);
+  --color-field: var(--zone-left-edge);
+  --color-line: var(--zone-left-line);
+  container: arrangement-list / inline-size;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  background: var(--zone-left-surface);
+  color: var(--zone-left-text);
+}
+
+.arrangement-list-head {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+}
+
+/*
+ * Where the playlists' column ends at its divider's line (Pro: every arrangement but D, R and T), that divider's target
+ * straddles the line, 8 px back over the list (arrangement-grid.css; the lead's ruling of 16 Dec, option 2 in alpha.29).
+ * The list's body ends there, 8 px short of the line, so nothing to press or scroll lies under the target: its
+ * controls, its rows and its scrollers' scrollbars stop short of it. Its parts give up their own 8 px end for the
+ * body's, so they still read 8 px from the line, as the mock's list head; the library's rows, which the list places
+ * itself, likewise (PresentationList.tsx). The banded strips and the sheets over the list reach back over the 8 px,
+ * edge to edge as the mock's bands run: they are not controls, and what is on them stays 8 px in. The Sabha flow's
+ * strip, 6 px in elsewhere, is 8 here, its Close clear of the target; the folders' line runs to the edge, its
+ * splitter's box in the body.
+ */
+[data-arrangement-before-line] .arrangement-list-column > [data-left-column] {
+  padding-inline-end: 8px;
+}
+
+[data-arrangement-before-line]
+  .arrangement-list-column
+  :is(
+    .arrangement-list-head,
+    [data-testid='playlist-tree'],
+    .playlist-empty,
+    [data-testid='playlist-folders'] > ul,
+    [data-testid='library-drop'] > div
+  ),
+[data-arrangement-before-line] .arrangement-list-column .arrangement-playlist-queue li > button {
+  padding-inline-end: 0;
+}
+
+[data-arrangement-before-line] .arrangement-list-column [data-testid='presentation-list'] {
+  --presentation-row-end: 0px;
+}
+
+/* A row there runs to its scroller's end, where the window's ring, 2 px out (app.css), lost its 4 px end side
+   (sc-specs3's C027, 16 Dec). Its ring is drawn inside it instead, whole, as LIVE's and the tool slot's are (app.css):
+   the row's own ground on both its sides, nothing moved (the lead's ruling). */
+[data-arrangement-before-line]
+  .arrangement-list-column
+  :is(
+    [data-testid='playlist-tree'],
+    .playlist-empty,
+    [data-testid='playlist-folders'] > ul,
+    [data-testid='presentation-list']
+  )
+  :focus-visible {
+  outline-offset: -2px;
+}
+
+[data-arrangement-before-line]
+  .arrangement-list-column
+  :is(
+    [data-testid='playlists'],
+    [data-testid='library-sheet'],
+    [data-testid='playlist-folders'],
+    [data-testid='sabha-flow']
+  )
+  > [data-strip],
+[data-arrangement-before-line] .arrangement-list-column .arrangement-list-band {
+  margin-inline-end: -8px;
+}
+
+[data-arrangement-before-line]
+  .arrangement-list-column
+  :is([data-testid='library-sheet'], [data-testid='sabha-flow']) {
+  inset-inline-end: -8px;
+  padding-inline-end: 8px;
+}
+
+[data-arrangement-before-line] .arrangement-list-column [data-testid='sabha-flow'] > header[data-strip] {
+  padding-inline: 8px;
+}
+
+[data-arrangement-before-line]
+  .arrangement-list-column
+  [role='separator'][aria-orientation='horizontal']
+  > span {
+  inset-inline-end: -8px;
+}
+
+.arrangement-list-head > button {
+  min-width: 0;
+  height: 28px;
+  padding-inline: 7px;
+  border-color: var(--zone-left-edge);
+  background: var(--zone-left-surface);
+  color: var(--zone-left-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.arrangement-list-head > [data-testid='library-button'] {
+  flex: 0 0 auto;
+}
+
+.arrangement-list-head > [data-testid='sabha-flow-button'] {
+  flex: 1;
+  justify-content: center;
+}
+
+.arrangement-list-column [data-strip],
+.arrangement-list-band {
+  --color-muted: var(--zone-left-on-band);
+  --color-heading: var(--zone-left-on-band);
+  background: var(--zone-left-band);
+  color: var(--zone-left-on-band);
+}
+
+.arrangement-list-column [data-testid='playlists'] [data-strip],
+.arrangement-list-column [data-testid='playlist-folders'] [data-strip] {
+  height: 28px;
+}
+
+[data-arrangement='night'] .arrangement-list-column [data-strip] {
+  border-inline-start: 3px solid var(--zone-left-library-stripe);
+}
+
+[data-arrangement='night'] .arrangement-list-band {
+  border-inline-start: 3px solid var(--zone-left-playlist-stripe);
+}
+
+.arrangement-list-column [data-testid='sabha-flow'] {
+  min-height: min(100%, var(--flow-min-room));
+}
+
+.arrangement-list-lists {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.arrangement-list-lists[data-queue-open] > [data-testid='playlists'] {
+  min-height: 28px;
+  max-height: 36%;
+  flex: 0 1 auto;
+}
+
+.arrangement-list-column [data-testid='flow-now-next'] {
+  --color-muted: var(--zone-left-text);
+  background: var(--zone-left-selected);
+  border-color: var(--zone-left-selected-edge);
+}
+
+.arrangement-playlist-queue {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.arrangement-list-band {
+  display: flex;
+  height: 28px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 8px;
+  font-size: 12px;
+}
+
+.arrangement-list-band h2 {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.arrangement-list-band > span {
+  flex-shrink: 0;
+  font-size: 11px;
+}
+
+.arrangement-playlist-queue > ul {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding-block: 4px;
+}
+
+/* Its rows run its scroller's whole width in every arrangement, so the window's ring, 2 px out (app.css), lost 4 px at
+   both their ends: Inner spine's, Paired bays' and Mirror's too, where the list keeps its own end (the lead's ruling of
+   16 Dec). Drawn inside the row, whole, as the rows before a straddling line draw theirs (above). */
+.arrangement-playlist-queue :focus-visible {
+  outline-offset: -2px;
+}
+
+/* A chosen row with the keyboard (focus appearance: each side of the ring a 2 px line at 3:1 or more against the row
+   unfocused). The row's own marks are the ring's colour: a set's accent and second colour are both its left zone's
+   selected edge, and the window's own two are one blue. Drawn inside the row, the ring lay on them and changed nothing
+   there: the queue's chosen row its start side on the 3 px edge; the tree's chosen, marked or dropped-on row every side
+   on its 1 px frame, and its start under the rail (.d-row::before, positioned, so painted above the row's own ring and
+   shadow); and the tree's chosen row's backing under Rename and Delete (CHOSEN_SHOWN_ROOM, 1 px in from its top and
+   foot) lay over 60 px of its top and foot. So the ring stands 1 px further in, past the frame; the backing stands
+   clear of it, 4 px in (a pixel to spare, where a row's foot falls mid-pixel), while the row has the keyboard (it is
+   the row's own fill, so nothing else is seen to change); and a 2 px line in the ring's colour lies just inside the
+   start mark (the tree's just past its rail), on the chosen ground (3:1 or more from the edge in all 2,000 colour
+   sets). Nothing moves; the window is never right to left; in forced colours the system draws no shadow and the ring
+   alone marks it. tests/e2e/ui29-chosen-row-ring.spec.ts reads it from the window's pixels. */
+[data-arrangement-before-line]
+  .arrangement-list-column
+  :is([data-testid='playlist-tree'], [data-testid='playlist-folders'] > ul, [data-testid='presentation-list'])
+  .d-row:is(.list-row-selected, .list-row-marked, .list-row-drop):focus-visible {
+  outline-offset: -3px;
+}
+
+[data-arrangement-before-line]
+  .arrangement-list-column
+  :is([data-testid='playlist-tree'], [data-testid='playlist-folders'] > ul, [data-testid='presentation-list'])
+  span:has(> .d-row:focus-visible)
+  + [data-row-backing] {
+  inset-block: 4px;
+}
+
+[data-arrangement-before-line]
+  .arrangement-list-column
+  :is([data-testid='playlist-tree'], [data-testid='playlist-folders'] > ul, [data-testid='presentation-list'])
+  .d-row:is([aria-current='true'], [aria-selected='true'], .list-row-selected, [data-chosen]):focus-visible {
+  box-shadow: inset calc(var(--rail) + 2px) 0 0 var(--color-accent);
+}
+
+.arrangement-playlist-queue li > button:is([aria-current='true'], [aria-pressed='true']):focus-visible {
+  box-shadow: inset 2px 0 0 var(--color-accent);
+}
+
+.arrangement-playlist-queue li > button {
+  display: flex;
+  width: 100%;
+  min-height: 28px;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 8px 4px 5px;
+  border-inline-start: 3px solid transparent;
+  background: var(--zone-left-surface);
+  color: var(--zone-left-text);
+  text-align: start;
+  font-size: 13px;
+}
+
+.arrangement-playlist-queue li > button:is([aria-current='true'], [aria-pressed='true']) {
+  border-inline-start-color: var(--zone-left-selected-edge);
+  background: var(--zone-left-selected);
+}
+
+.arrangement-playlist-queue
+  li
+  > button:is([aria-current='true'], [aria-pressed='true'])
+  .arrangement-queue-duration {
+  color: var(--zone-left-text);
+}
+
+.arrangement-queue-name {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.arrangement-queue-duration {
+  flex-shrink: 0;
+  color: var(--zone-left-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+@container arrangement-list (width < 220px) {
+  .arrangement-list-head > button > svg {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .arrangement-list-head > button,
+  .arrangement-playlist-queue li > button {
+    border-color: ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+
+  .arrangement-playlist-queue li > button:is([aria-current='true'], [aria-pressed='true']) {
+    background: Highlight;
+    color: HighlightText;
+  }
+}

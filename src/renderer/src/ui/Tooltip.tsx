@@ -20,6 +20,12 @@ import { arriveTransient, leaveTransient } from './transient-motion';
  * The keyboard a dialog gives as it opens or closes (ui/quiet-focus.ts) shows no tooltip: its words would sit over the
  * dialog's first line, or pop up under the opener as Esc closes it. One that describes is still linked, out of sight,
  * so a screen reader is told the same; the pointer coming onto it, or the user's own focus, shows it as ever.
+ *
+ * The pointer coming onto it is its enter, or its first move on it where React said no enter. When the element under a
+ * resting pointer is taken away (Pro Mode's top bar as Simple Mode comes), Chromium sends no pointerout for it, and the
+ * next pointerover names a parent of it still in the page as where the pointer came from. React leaves its enter to
+ * that pointerout, so it never comes (access-stop:634 on Windows, more13w's pointer record: a pointerover and a
+ * pointermove on the line, no pointerout, no tooltip).
  */
 
 const DELAY_MS = 450;
@@ -62,6 +68,7 @@ export function Tooltip({
   side = 'top',
   describes = true,
   onlyWhen,
+  shows,
   fill = false,
   pointer = true,
   className,
@@ -78,6 +85,13 @@ export function Tooltip({
    * It is given the box around its element (a playlist row's: whether its name ends in "…").
    */
   onlyWhen?: (anchor: HTMLElement | null) => boolean;
+  /**
+   * Shown only while this is true, as its owner draws it (undefined: as ever): it goes as this turns false while it
+   * stands open, and is there as this turns true under a pointer resting on its element past its moment, or the
+   * keyboard's focus (the top bar's live line, with the sound's name while the sound's part has given way: sc-trproof's
+   * review of b332d42842, as onlyWhen read the store only as it opened and on a resize).
+   */
+  shows?: boolean | undefined;
   /** Its element fills the flex row it is in (a list's row, w-full), rather than sitting inline at its own width. */
   fill?: boolean;
   /**
@@ -101,6 +115,9 @@ export function Tooltip({
   const lingering = useRef(false);
   // The pointer on its element, under the words of the tip the pointer opened: it takes over once off them.
   const waiting = useRef(false);
+  // The pointer on its element since its enter (or its first move on it, where React said no enter) until it leaves:
+  // a press or Esc puts the tip away, and a move on it after them does not bring it back.
+  const inside = useRef(false);
   // What showed it (the pointer coming onto its element, or the keyboard) came after the window opened (ui/motion.ts,
   // data-opened). The window opens settled: a tip begun while it was opening is simply there, though its moment is up
   // after (motion.spec :684: Started again in Lively under a resting pointer, the Lower Thirds tip moved just after).
@@ -108,6 +125,11 @@ export function Tooltip({
   const [open, setOpen] = useState(false);
   // Open only for a screen reader: the keyboard was given quietly (ui/quiet-focus.ts).
   const [quietly, setQuietly] = useState(false);
+  // What opened it, said on the tip (data-opened-by) for the operator motion owner (motion/operator-bindings.ts): the
+  // pointer resting on its element through its moment (DELAY_MS), or the keyboard's focus. The owner counts the pointer
+  // as the last input for only 500 ms, and a still hand's tip comes 450 ms after its move and a render later, so a
+  // hovered tip lost its pointer face to that race (transient-motion :534, reh1 mac-R12).
+  const [openedBy, setOpenedBy] = useState<'pointer' | 'keyboard'>('keyboard');
   const [place, setPlace] = useState<{ x: number; y: number; below: boolean } | null>(null);
   // onlyWhen as its owner last rendered it, for the checks after the render that set them up.
   const holds = useRef(onlyWhen);
@@ -115,6 +137,8 @@ export function Tooltip({
     holds.current = onlyWhen;
   });
   const watched = onlyWhen !== undefined;
+  // Open, as the pointer or the keyboard left it, and drawn while its owner says it shows.
+  const visible = open && shows !== false;
 
   const clear = useCallback(() => {
     if (timer.current !== null) window.clearTimeout(timer.current);
@@ -127,18 +151,21 @@ export function Tooltip({
     if (onlyWhen && !onlyWhen(anchor.current)) return;
     if (quiet) {
       if (describes) {
+        setOpenedBy('keyboard');
         setQuietly(true);
         setOpen(true);
       }
       return;
     }
     if (now) {
+      setOpenedBy('keyboard');
       setQuietly(false);
       setOpen(true);
     } else
       timer.current = window.setTimeout(() => {
         // The row can be resized in the moment before it shows.
         if (holds.current?.(anchor.current) !== false) {
+          setOpenedBy('pointer');
           setQuietly(false);
           setOpen(true);
         }
@@ -164,10 +191,10 @@ export function Tooltip({
     return () => {
       if (node?.classList.contains('motionui-tooltip')) leaveTransient(node, 'pop');
     };
-  }, [open]);
+  }, [visible]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!visible) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       hide();
@@ -176,11 +203,11 @@ export function Tooltip({
     return () => {
       window.removeEventListener('keydown', onKey, true);
     };
-  }, [open, hide]);
+  }, [visible, hide]);
 
   // While it is open: the pointer followed from its element onto its words and off them, and a press on them.
   useEffect(() => {
-    if (!open) return;
+    if (!visible) return;
     const covers = (x: number, y: number) => onIt(boxOf(anchor.current), boxOf(tip.current), x, y);
     const mine = held.current ? { owner: anchor, release: hide, covers } : null;
     if (mine) pointed = mine;
@@ -202,14 +229,14 @@ export function Tooltip({
       window.removeEventListener('pointerdown', onPress, true);
       if (mine && pointed === mine) pointed = null;
     };
-  }, [open, clear, hide, linger]);
+  }, [visible, clear, hide, linger]);
 
   // Shown only while onlyWhen holds, it goes when that stops as it stands open: the row it is in is widened and the
   // words come back (review N6 of s60-rail). The box around its element is watched, which changes with them, and only
   // while it is open: on a resize, never every frame.
   useEffect(() => {
     const node = anchor.current;
-    if (!open || !watched || !node) return;
+    if (!visible || !watched || !node) return;
     const resized = new ResizeObserver(() => {
       if (holds.current?.(anchor.current) === false) hide();
     });
@@ -217,10 +244,10 @@ export function Tooltip({
     return () => {
       resized.disconnect();
     };
-  }, [open, watched, hide]);
+  }, [visible, watched, hide]);
 
   useLayoutEffect(() => {
-    if (!open) return;
+    if (!visible) return;
     const box = anchor.current?.getBoundingClientRect();
     const own = tip.current?.getBoundingClientRect();
     if (!box || !own) return;
@@ -232,7 +259,7 @@ export function Tooltip({
     );
     const y = below ? box.bottom + 6 : box.top - own.height - 6;
     setPlace({ x, y, below });
-  }, [open, side, content]);
+  }, [visible, side, content]);
 
   useLayoutEffect(() => {
     if (place && !quietly) arriveTransient(tip.current, 'pop', afterOpening.current);
@@ -248,7 +275,7 @@ export function Tooltip({
     show(false);
   };
 
-  const child = describes && open ? cloneElement(children, { 'aria-describedby': id }) : children;
+  const child = describes && visible ? cloneElement(children, { 'aria-describedby': id }) : children;
   return (
     <span
       ref={anchor}
@@ -259,6 +286,7 @@ export function Tooltip({
       onPointerEnter={
         pointer
           ? (e) => {
+              inside.current = true;
               enter(e.clientX, e.clientY);
             }
           : undefined
@@ -266,13 +294,16 @@ export function Tooltip({
       onPointerMove={
         pointer
           ? (e) => {
-              if (waiting.current) enter(e.clientX, e.clientY);
+              if (inside.current && !waiting.current) return;
+              inside.current = true;
+              enter(e.clientX, e.clientY);
             }
           : undefined
       }
       onPointerLeave={
         pointer
           ? () => {
+              inside.current = false;
               waiting.current = false;
               held.current = false;
               if (open) linger();
@@ -280,20 +311,26 @@ export function Tooltip({
             }
           : undefined
       }
-      onPointerDown={hide}
+      onPointerDown={() => {
+        // The pointer is on its element as it presses, though no enter or move on it came first: its moves after the
+        // press are no first move, and the tip stays away until it leaves (sc-review-2's nit on 80aaf55ec7).
+        inside.current = true;
+        hide();
+      }}
       onFocus={(e) => {
         if (e.target.matches(':focus-visible')) show(true, isQuietFocus(e.target));
       }}
       onBlur={hide}
     >
       {child}
-      {open &&
+      {visible &&
         createPortal(
           <div
             ref={tip}
             id={id}
             role="tooltip"
             aria-hidden={describes ? undefined : 'true'}
+            data-opened-by={openedBy}
             style={{
               position: 'fixed',
               left: place?.x ?? -9999,

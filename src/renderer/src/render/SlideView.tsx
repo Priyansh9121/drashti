@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type VideoClips, videoClip, type VideoSeeks, videoSeek } from '../../../shared/engine/state';
 import { type PlaybackClip, type PlaybackSeek, stillUrl } from '../../../shared/media';
 import type {
@@ -37,6 +37,8 @@ import { slideShowing } from '../../../shared/picture-look';
 import { PreviewPicture, usePreviewsOnly } from './previews';
 import { useGpuRestarts, useMediaAttempt } from './media-attempts';
 import { hasWords, revealLines, wordUnits } from './reveal';
+import { Phase2TextUnits } from './phase2-text-units';
+import { slidePart } from './slide-parts';
 import { useMediaUrl } from './media-urls';
 import { useMeasureReport } from './measure';
 import { observeTextSizes } from './observe-text-sizes';
@@ -206,32 +208,55 @@ function Runs({ el, runs }: { el: TextElement; runs: TextRun[] }) {
  * one after another (Session 27, render/reveal.ts): laid out exactly as Runs lays them out (each line
  * break with its own run), each line and word moved by its own `top` and faded by its own opacity.
  */
-function RevealRuns({ el, runs, words }: { el: TextElement; runs: readonly TextRun[]; words: boolean }) {
+function RevealRuns({
+  el,
+  runs,
+  words,
+  phase2,
+  paintOnly = false,
+}: {
+  el: TextElement;
+  runs: readonly TextRun[];
+  words: boolean;
+  phase2?: 'line' | 'word' | 'grapheme';
+  paintOnly?: boolean;
+}) {
   const langOf = useHtmlLang();
   return (
     <>
       {revealLines(runs).map((line, li) => (
-        <span
-          key={li}
-          data-reveal-line={li}
-          data-reveal-empty={hasWords(line) ? undefined : ''}
-          style={{ position: 'relative' }}
-        >
-          {line.pieces.map((piece, pi) => {
-            const locale = langOf(piece.run.lang ?? el.lang);
-            return (
-              <span key={pi} lang={locale} style={runStyle(piece.run, el)}>
-                {words && piece.text !== '\n'
-                  ? wordUnits(piece.text, locale).map((unit, ui) => (
+        <Fragment key={li}>
+          <span
+            data-reveal-line={li}
+            data-rework-line={paintOnly && phase2 === 'line' ? '' : undefined}
+            data-reveal-empty={hasWords(line) ? undefined : ''}
+            style={{
+              position: 'relative',
+              ...(phase2 === 'line' && !paintOnly ? { display: 'inline-block', maxInlineSize: '100%' } : {}),
+            }}
+          >
+            {line.pieces.map((piece, pi) => {
+              if (phase2 === 'line' && piece.text === '\n') return null;
+              const locale = langOf(piece.run.lang ?? el.lang);
+              return (
+                <span key={pi} lang={locale} style={runStyle(piece.run, el)}>
+                  {phase2 && phase2 !== 'line' && piece.text !== '\n' ? (
+                    <Phase2TextUnits text={piece.text} locale={locale} unit={phase2} paintOnly={paintOnly} />
+                  ) : words && piece.text !== '\n' ? (
+                    wordUnits(piece.text, locale).map((unit, ui) => (
                       <span key={ui} data-reveal-word="" style={{ position: 'relative' }}>
                         {unit}
                       </span>
                     ))
-                  : piece.text}
-              </span>
-            );
-          })}
-        </span>
+                  ) : (
+                    piece.text
+                  )}
+                </span>
+              );
+            })}
+          </span>
+          {phase2 === 'line' && line.pieces.some((piece) => piece.text === '\n') ? '\n' : null}
+        </Fragment>
       ))}
     </>
   );
@@ -428,6 +453,7 @@ function ListedRuns({ el, runs, reveal }: { el: TextElement; runs: readonly Text
             data-line={li}
             data-list={mark ?? undefined}
             data-reveal-line={reveal ? li : undefined}
+            data-rework-line={reveal === 'rework-lines' ? '' : undefined}
             data-reveal-empty={reveal && blank ? '' : undefined}
             style={{
               position: reveal ? 'relative' : undefined,
@@ -465,13 +491,24 @@ function ListedRuns({ el, runs, reveal }: { el: TextElement; runs: readonly Text
                     lang={locale}
                     style={runStyle(piece.run, el)}
                   >
-                    {reveal === 'words'
-                      ? wordUnits(piece.text, locale).map((unit, ui) => (
-                          <span key={ui} data-reveal-word="" style={{ position: 'relative' }}>
-                            {unit}
-                          </span>
-                        ))
-                      : piece.text}
+                    {reveal === 'phase2-words' ||
+                    reveal === 'phase2-graphemes' ||
+                    reveal === 'rework-words' ? (
+                      <Phase2TextUnits
+                        text={piece.text}
+                        locale={locale}
+                        unit={reveal === 'phase2-graphemes' ? 'grapheme' : 'word'}
+                        paintOnly={reveal === 'rework-words'}
+                      />
+                    ) : reveal === 'words' ? (
+                      wordUnits(piece.text, locale).map((unit, ui) => (
+                        <span key={ui} data-reveal-word="" style={{ position: 'relative' }}>
+                          {unit}
+                        </span>
+                      ))
+                    ) : (
+                      piece.text
+                    )}
                   </span>
                 );
               })
@@ -667,6 +704,16 @@ function TextView({
             el={el}
             runs={el.runs && el.runs.length > 0 ? el.runs : [{ text: el.text }]}
             words={reveal === 'words'}
+            phase2={
+              reveal === 'phase2-lines' || reveal === 'rework-lines'
+                ? 'line'
+                : reveal === 'phase2-words' || reveal === 'rework-words'
+                  ? 'word'
+                  : reveal === 'phase2-graphemes'
+                    ? 'grapheme'
+                    : undefined
+            }
+            paintOnly={reveal === 'rework-lines' || reveal === 'rework-words'}
           />
         ) : el.runs && el.runs.length > 0 ? (
           <Runs el={el} runs={el.runs} />
@@ -1324,14 +1371,15 @@ export function SlideBackdropView({
  * slide's pictures, shapes and colour with its words laid out but not drawn (`hidden`), and the words alone
  * over nothing (`only`).
  */
-export type SlideText = 'shown' | 'hidden' | 'only';
+export type SlideText = 'shown' | 'hidden' | 'only' | 'pictures' | 'ornaments';
 
 /** Words revealed one line, or one word, after another (Session 27). */
-export type Reveal = 'lines' | 'words';
+export type Reveal =
+  'lines' | 'words' | 'phase2-lines' | 'phase2-words' | 'phase2-graphemes' | 'rework-lines' | 'rework-words';
 
 /** One slide at its design size. Parents scale it with Placed. */
 export const SlideView = memo(function SlideView({
-  slide,
+  slide: whole,
   media = 'live',
   startedAt,
   clips,
@@ -1359,6 +1407,10 @@ export const SlideView = memo(function SlideView({
   step?: StepTiming | null;
   imageDecoding?: 'sync';
 }) {
+  const slide = useMemo(
+    () => (text === 'pictures' || text === 'ornaments' ? slidePart(whole, text) : whole),
+    [whole, text],
+  );
   const darken = slide.darken;
   // The deck's picture, drawn as the step showing (Session 54, C2).
   const deck = slide.deck;
@@ -1454,7 +1506,7 @@ export const SlideView = memo(function SlideView({
                   startedAt={startedAt}
                   clips={clips}
                   seeks={seeks}
-                  textHidden={text === 'hidden'}
+                  textHidden={text === 'hidden' || text === 'pictures'}
                   reveal={text === 'only' ? reveal : undefined}
                   band={darken?.kind === 'band' && darkensBehind(el) ? darken.strength : undefined}
                   deck={deck && el.kind === 'video' ? deckMediaOf(slide, el.mediaId, 'video') : undefined}

@@ -1,5 +1,4 @@
-import { useEffect } from 'react';
-import { useStatusPriority } from './status-priority';
+import { useEffect, type ReactElement } from 'react';
 import type { ScreenStatus } from '../../../shared/screens';
 import { captionsFor, type CaptionsShown } from '../../../shared/captions';
 import { screensSummary } from '../../../shared/screens-summary';
@@ -10,13 +9,15 @@ import { usePassageName } from '../shastra/passage-names';
 import { useScreens } from '../screens/screens-store';
 import { Badge, LiveBadge } from '../ui/Badge';
 import { cx } from '../ui/cx';
-import { Monitor, MonitorOff, Music } from '../ui/icons';
+import { Music } from '../ui/icons';
+import { useScreensSaid } from '../screens/ScreensSaid';
 import { Tooltip } from '../ui/Tooltip';
 import { Truncate } from '../ui/Truncate';
 import type { BackgroundLayer, Layers, LiveCursor, SlideLayer } from '../../../shared/engine/state';
 import { lastStep, stepOf } from '../../../shared/deck-show';
 import type { MediaSummary, PlaylistItemInfo } from '../../../shared/playlists';
 import { boxName } from './pip-store';
+import { useTopBarSoundHidden } from './top-bar-fold';
 import { repeatPlaylistOf } from '../../../shared/repeat';
 
 /** A deck's slide's click, in words, after "slide N of M" (Session 54, C2): "click 1 of 2", "2 clicks to come". */
@@ -135,6 +136,9 @@ function somethingLive(layers: Layers): boolean {
   );
 }
 
+/** The line with nothing live: always drawn whole in the top bar (the lead's ruling of 16 Dec 2026; top-bar-fold.ts). */
+export const NOTHING_LIVE = 'Nothing live';
+
 /**
  * LIVE's line in the top bar: whether something is live (its LIVE badge, or Off) and what, in words.
  * A timer up alone first (Session 50), then the presentation's slide the show is at (said cleared once it is), then a
@@ -182,7 +186,7 @@ export function liveLine({
     if (captions) return words === null ? 'Captions' : `${words}, Captions`;
     return words ?? 'Slide';
   };
-  if (place === null) return { onAir, text: up ? `Live: ${more()}` : 'Nothing live' };
+  if (place === null) return { onAir, text: up ? `Live: ${more()}` : NOTHING_LIVE };
   if (!cleared) return { onAir, text: `Live: ${place}` };
   return { onAir, text: onAir ? `Live: ${place} (cleared) · ${more()}` : `Cleared: ${place}` };
 }
@@ -195,10 +199,53 @@ export function liveLine({
 export const BADGE_IN_ROOM = 'col-start-1 row-start-1 justify-center leading-5!';
 
 /** What is on the screens, in words: the header says it at all times. */
+/**
+ * The live line's words (what is live, or "Nothing live"), always in one Tooltip, so the line is never drawn anew as the
+ * audio starts or stops: aria-live would read it all again and a resting pointer lose its tip (sc-trproof's review of
+ * b332d42842). The tooltip shows only while the sound's part beside the line has given way (top-bar-fold.ts), as its
+ * owner draws it, with the sound's name after the line's words; then the line has no system title beside it, so two
+ * tips never disagree.
+ */
+export function LiveLineWords({
+  text,
+  onAir,
+  audio,
+  soundHidden,
+}: {
+  text: string;
+  onAir: boolean;
+  /** The sound up on the audio layer ('' unnamed), or null. */
+  audio: string | null;
+  soundHidden: boolean;
+}): ReactElement {
+  const tip = audio !== null && soundHidden;
+  return (
+    <Tooltip
+      content={audio === null ? text : `${text} · ${audio || 'Audio'}`}
+      shows={tip}
+      side="bottom"
+      className="flex min-w-0"
+    >
+      {/* In the arranged top bar a live line (anything but "Nothing live") shortens before tools fold, keeping at least
+          the room "Nothing live" takes, its full words in its title or its tooltip (top-bar-fold.ts; the lead's ruling
+          of 16 Dec 2026). */}
+      <Truncate
+        text={text}
+        systemTip={!tip}
+        className={cx('font-medium', !onAir && 'text-muted')}
+        data-testid="live-text"
+        data-top-shortens={text === NOTHING_LIVE ? undefined : NOTHING_LIVE}
+      />
+    </Tooltip>
+  );
+}
+
 export function LiveStatus() {
   const live = useEngine((s) => s.state?.live);
   const blackout = useEngine((s) => s.state?.blackout ?? false);
   const audio = useEngine((s) => s.state?.layers.audio?.title ?? null);
+  // Whether the sound's part beside the line has given way (top-bar-fold.ts): the line's tooltip then has its name.
+  const soundHidden = useTopBarSoundHidden((s) => s.hidden);
   const name = useLibrary((s) => s.presentations.find((p) => p.id === live?.presentationId)?.name);
   // A Shastra passage is not in the library's list: its reference instead.
   const passage = usePassageName(live?.presentationId);
@@ -252,82 +299,67 @@ export function LiveStatus() {
           {held}
         </span>
       </span>
-      <Truncate text={text} className={cx('font-medium', !onAir && 'text-muted')} data-testid="live-text" />
+      <LiveLineWords text={text} onAir={onAir} audio={audio} soundHidden={soundHidden} />
       {blackout && <Badge tone="live">Black-out</Badge>}
       {audio !== null && (
-        // The window's own tooltip, not the system's (alpha.28 UI pass, P1: audit topbar S3), its wrapper shrinking
-        // as the sound's name did before it had one.
-        <Tooltip content="On the audio layer" side="bottom" className="flex min-w-0">
-          <span className="flex min-w-0 items-center gap-1 text-xs text-muted" data-testid="audio-status">
-            <Music size={13} aria-hidden="true" className="shrink-0" />
-            <Truncate text={audio || 'Audio'} />
-          </span>
-        </Tooltip>
+        // In the arranged top bar the sound's part gives way wholly before any tool folds, its name then in the line's own
+        // tooltip and still read with the line by screen readers (data-header-sound-hidden; top-bar-fold.ts; the lead's
+        // ruling of 16 Dec 2026), so the audio going live moves no chip. The window's own tooltip, not the system's
+        // (alpha.28 UI pass, P1: audit topbar S3), its wrapper shrinking as the sound's name did before it had one.
+        <span className="flex min-w-0" data-top-sound="">
+          <Tooltip content="On the audio layer" side="bottom" className="flex min-w-0">
+            <span className="flex min-w-0 items-center gap-1 text-xs text-muted" data-testid="audio-status">
+              <Music size={13} aria-hidden="true" className="shrink-0" />
+              <Truncate text={audio || 'Audio'} data-top-shortens={NOTHING_LIVE} />
+            </span>
+          </Tooltip>
+        </span>
       )}
     </div>
   );
 }
 
 /**
- * The whole screens sentence remains the name and tooltip. A fixed slot, including through failures and restarts,
- * uses the count and warning icon when the words need more room; its neighbours never move as the sentence changes.
+ * The screens' summary in the top bar (alpha.28.1, the owner's "also remove this line from bottom": the status bar went):
+ * in Screens' own icon's place, how many screens show, in a pill, in the danger or warning colours while one is in
+ * trouble or while the screens said there is no Stage screen. The whole sentence is its name and tooltip, as in the bar;
+ * it opens the screens dashboard, as there, and is the window's way to it. As tall as the group's buttons (32 px), its
+ * pill 24 px inside it.
  */
-export function ScreensSummary({ onOpen }: { onOpen: (() => void) | null }) {
+export function ScreensSummary({ onOpen }: { onOpen: () => void }) {
   const status = useScreens((s) => s.snapshot?.status) ?? NO_STATUS;
-  const { text, tone } = screensSummary(status);
-  const { slotRef, wordsRef, compact } = useStatusPriority(text);
+  const { text, tone: own } = screensSummary(status);
+  const noStage = useScreensSaid((s) => s.said?.kind === 'no-stage' && s.said.id > s.closedId);
+  const tone = own === 'muted' && noStage ? 'warning' : own;
   const showing = status.filter((s) => s.state === 'showing' && s.restarts === undefined).length;
-  const IconShape = tone === 'muted' ? Monitor : MonitorOff;
-  // Its icon and words centred in the held slot (alpha.27, ui-top11): left in it until then, so a warning's box, or the
-  // pointer's, showed them off to one side (6 px before, 18.7 after "No screens set up" in its 144 px).
-  const look = cx(
-    'status-summary flex h-6 shrink-0 items-center justify-center gap-1.5 rounded-sm px-1.5 tabular-nums',
-    tone === 'danger'
-      ? 'bg-danger-bg text-danger-fg'
-      : tone === 'warning'
-        ? 'bg-warning-bg text-warning-fg'
-        : 'text-muted',
-  );
-  // Its words in the window's own tooltip, not the system's (alpha.28 UI pass, P1: audit topbar S3): they repeat its
-  // name (aria-label) and what it opens (aria-description).
-  const tip = onOpen ? `${text} · Open the screens dashboard` : text;
-  const contents = (
-    <>
-      <IconShape size={13} aria-hidden="true" className="shrink-0" />
-      <span ref={wordsRef} className={cx('whitespace-nowrap', compact && 'sr-only')}>
-        {text}
-      </span>
-      {compact && <span aria-hidden="true">{showing}</span>}
-    </>
-  );
   return (
-    <Tooltip content={tip} describes={false}>
-      {!onOpen ? (
+    <Tooltip content={`${text} · Open the screens dashboard`} describes={false} side="bottom">
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-description="Open the screens dashboard"
+        aria-label={text}
+        // It answers the pointer and a press (alpha.28 UI pass, P1: audit topbar S4, S5; layout-topbar.css).
+        data-bar-answer={tone === 'muted' ? 'quiet' : tone}
+        data-tone={tone}
+        className="inline-flex h-8 min-w-6 shrink-0 items-center justify-center rounded-md"
+        data-testid="screens-summary"
+      >
+        <span className="sr-only">{text}</span>
         <span
-          ref={slotRef}
-          className={look}
-          aria-label={text}
-          data-testid="screens-summary"
-          data-compact={compact}
+          aria-hidden="true"
+          className={cx(
+            'inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full px-1.5 text-xs font-bold tabular-nums',
+            tone === 'danger'
+              ? 'bg-danger-bg text-danger-fg'
+              : tone === 'warning'
+                ? 'bg-warning-bg text-warning-fg'
+                : 'bg-header-field/25 text-on-header',
+          )}
         >
-          {contents}
+          {showing}
         </span>
-      ) : (
-        <button
-          ref={slotRef}
-          type="button"
-          onClick={onOpen}
-          aria-description="Open the screens dashboard"
-          aria-label={text}
-          // It answers the pointer and a press (alpha.28 UI pass, P1: audit topbar S4, S5; layout-topbar.css).
-          data-bar-answer={tone === 'muted' ? 'quiet' : tone}
-          className={look}
-          data-testid="screens-summary"
-          data-compact={compact}
-        >
-          {contents}
-        </button>
-      )}
+      </button>
     </Tooltip>
   );
 }

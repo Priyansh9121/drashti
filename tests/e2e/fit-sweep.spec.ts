@@ -286,11 +286,18 @@ test('the operator window’s dialogs and sheets, each at the window’s least, 
       const chosen = await d.wallpapers.choose(added.ids[0] ?? '');
       if (!chosen.ok) throw new Error(chosen.message);
     }, pictureId);
-    const tile = win
+    // alpha.29 (781956238, 33ed72189; ui29 CHANGES-29.md Layout §5, design-zones/BUILD-SPEC.md §1b): the wallpapers'
+    // tiles are in the picker the Wallpaper row's ▾ opens at the left column's foot, alpha.28's panel (its tiles, their
+    // right-click menu, its editor and its Delete… question) inside it. The picker stays open under the menu and each
+    // dialog, as the operator leaves it; ▾ opens it only where it is shut (a second press would shut it).
+    const picker = win.getByTestId('wallpaper-picker');
+    const tile = picker
       .getByTestId('wallpapers')
       .getByTestId('wallpaper-tile')
       .filter({ hasText: LONG_PICTURE });
     const tileTool = (name: string) => async () => {
+      if (!(await picker.isVisible())) await win.getByTestId('wallpaper-choose').click();
+      await expect(picker).toBeVisible();
       await tile.click({ button: 'right' });
       await win.getByRole('menu').getByRole('menuitem', { name, exact: true }).click();
     };
@@ -311,6 +318,9 @@ test('the operator window’s dialogs and sheets, each at the window’s least, 
       tileTool('Delete…'),
       cancel(wallpaperConfirm),
     );
+    // The picker shut (Esc), so the playlists it lies over take the pointer again, as alpha.28's column did.
+    if (await picker.isVisible()) await win.keyboard.press('Escape');
+    await expect(picker).toHaveCount(0);
 
     // Delete the long-named playlist? asked first.
     await dialog(

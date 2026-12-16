@@ -25,10 +25,14 @@ test('sizeOperatorWindow returns with the columns laid out for the new width, ev
   const win = await operatorPage(app);
   await operatorReady(win);
 
-  // At 1008 wide a fresh profile's columns are at their least: the playlists 242 px, the live column 364 (alpha.28 UI
-  // P1 and P3, Direction A: 1 px dividers, the playlists at least 242; Layout.tsx's LEFT and RIGHT).
+  // At 1008 wide a fresh profile's columns are at their least. Pro Mode (alpha.29) lays them out in the Console
+  // arrangement's grid (ArrangementGrid.tsx, which takes the width from the resize event too, data-window-width): below
+  // 1024 its 1024 widths, the playlists 224 px and LIVE's column 300 (arrangement-grid.ts console [[224, 258], '1fr',
+  // [300, 340]]; arrangement-columns.ts, 6883eeb92, 96a5ae10b). alpha.28: 242 and 364 (Layout.tsx's LEFT and RIGHT,
+  // Simple Mode's still, below).
   await sizeOperatorWindow(app, win, { width: 1008, height: 681 });
-  await expect.poll(() => columnWidths(win)).toEqual([242, 364]);
+  await expect(win.getByTestId('arrangement-grid')).toHaveAttribute('data-window-width', '1008');
+  await expect.poll(() => columnWidths(win)).toEqual([224, 300]);
 
   // The window's resize event held 1.5 s, as a slow Mac brings it, then let through once. A window's own listeners
   // run in the order they were added, capture or not (this Mac's Electron, 10 Dec), so the hold must come before the

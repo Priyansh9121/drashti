@@ -1,8 +1,10 @@
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { Appearance } from '../../src/shared/appearance/appearances';
-import { BLACK, WHITE } from '../../src/shared/appearance/appearances';
 import { brandGold } from '../../src/shared/appearance/brand';
+import consoleCatalogue from '../../src/shared/appearance/catalogues/console.json';
+import { combinationAppearance } from '../../src/shared/appearance/combination-appearance';
+import { parseDraftCatalogue } from '../../src/shared/appearance/draft-combination-schema';
 import { nextFlame } from '../../src/shared/appearance/flame';
 import {
   chooseMenuItem,
@@ -25,7 +27,7 @@ import { sizeOperatorWindow } from './window-size';
  *   border under the picture painting nothing (GA28b, warm-up.spec :491), the corners in its colour;
  * - Next's flame along its foot, in its colour inside Next or under it, only while there is a next slide;
  * - Up next's dot, 6 px, in next's colour;
- * - the brand's gold on the status bar's top edge.
+ * - (the brand's gold on the status bar's top edge until alpha.28.1, when the bar went).
  *
  * LIVE's height and Next's width against Back's stay a28-ui-live-nextback.spec.ts's and a28-ui-live-size.spec.ts's:
  * none of these takes room. Placeholder content only.
@@ -48,15 +50,6 @@ const said = (hex: string) => {
   return `rgba(${r ?? ''}, ${g ?? ''}, ${b ?? ''}, ${String(alpha)})`;
 };
 
-/** Chromium's rgba() alpha to the hundredth, as said() writes it. */
-const hundredths = (colour: string) =>
-  colour.replace(
-    /rgba\((\d+), (\d+), (\d+), ([\d.]+)\)/u,
-    (_m, r: string, g: string, b: string, a: string) => {
-      return `rgba(${r}, ${g}, ${b}, ${String(Math.round(Number(a) * 100) / 100)})`;
-    },
-  );
-
 const goLive = (win: Page, slideIndex: number | 'last') =>
   win.evaluate(async (at) => {
     const d = (globalThis as PageGlobals).drashti;
@@ -65,10 +58,14 @@ const goLive = (win: Page, slideIndex: number | 'last') =>
     await d.engine.dispatch({ type: 'goLive', presentationId: p?.id ?? '', slideIndex });
   }, slideIndex);
 
-/** LIVE's frame and its corners, as drawn: each corner's two strokes outside the frame's box and seen there. */
+/**
+ * LIVE's frame and its corners, as drawn: each corner's two strokes outside the frame's box and seen there. In Pro
+ * Mode's LIVE: since alpha.29 the Console arrangement's (`arrangement-live`, ArrangementLive.tsx: LivePreview, the same
+ * frame and corners), as Pro Mode has no live column (d10581c36, 2d2aa5976; BUILD-SPEC.md §1, "LIVE: program").
+ */
 const corners = (win: Page) =>
   win.evaluate(() => {
-    const column = document.querySelector('[data-testid="live-column"]');
+    const column = document.querySelector('[data-testid="arrangement-live"]');
     const frame = column?.querySelector('[data-testid="live-preview"]');
     const box = column?.querySelector('[data-testid="live-corners"]');
     if (!frame || !box) return null;
@@ -136,10 +133,14 @@ const corners = (win: Page) =>
     };
   });
 
-/** Next's flame and Up next's dot, as drawn, against Next's own box. */
+/**
+ * Next's flame and Up next's dot, as drawn, against Next's own box. In Pro Mode's LIVE: since alpha.29 the Console
+ * arrangement's (`arrangement-live`, ArrangementLive.tsx: NextBack, the same Next and Up next), as `corners` reads,
+ * as Pro Mode has no live column.
+ */
 const nextMarks = (win: Page) =>
   win.evaluate(() => {
-    const column = document.querySelector('[data-testid="live-column"]');
+    const column = document.querySelector('[data-testid="arrangement-live"]');
     const next = column?.querySelector('[data-testid="show-next"]');
     if (!next) return null;
     const n = next.getBoundingClientRect();
@@ -173,15 +174,8 @@ const nextMarks = (win: Page) =>
     };
   });
 
-const statusEdge = (win: Page) =>
-  win.locator('footer[aria-label="Status"]').evaluate((el) => {
-    const style = getComputedStyle(el);
-    return { width: style.borderTopWidth, colour: style.borderTopColor };
-  });
-
 async function checkLook(app: ElectronApplication, win: Page, a: Appearance) {
   const flame = nextFlame(a);
-  const gold = brandGold(a);
   for (const size of SIZES) {
     const where = `${a.name}, ${String(size.width)} × ${String(size.height)}`;
     await sizeOperatorWindow(app, win, size);
@@ -252,15 +246,29 @@ async function checkLook(app: ElectronApplication, win: Page, a: Appearance) {
       })
       .toBeNull();
     expect((await nextMarks(win))?.under, `${where}: nothing next, no flame`).toBeNull();
-    // The status bar's top edge: a gold hairline (or the look's own line where no gold holds).
-    const edge = await statusEdge(win);
-    expect(edge.width, `${where}: the status bar's top edge`).toBe('1px');
-    expect(hundredths(edge.colour), `${where}: the status bar's top edge in gold`).toBe(said(gold.line));
+    // No status bar since alpha.28.1 (the owner: "also remove this line from bottom"), so no gold top edge of its own:
+    // the strip of show controls under it keeps its Layout's line (look-depth.spec.ts).
+    await expect(win.locator('footer[aria-label="Status"]'), `${where}: no status bar`).toHaveCount(0);
   }
 }
 
-for (const a of [WHITE, BLACK]) {
-  test(`${a.name}: LIVE's viewfinder corners outside its frame, Next's flame, Up next's dot and the gold hairline at four sizes`, async () => {
+/*
+ * alpha.29 (CHANGES-29 Colour §1–2: the old appearances are gone, each layout has its own colour sets, White and Black
+ * among the ten defaults; the lead's ruling APPEARANCE-CATALOGUE = alpha.29 catalogue): White and Black are the Console
+ * catalogue's, the arrangement Pro opens in (68105b6ba), as the app shows them (appearance-service.ts `shown`:
+ * combinations.resolve(...) -> combinationAppearance), so their gold and flame are the catalogue set's own, through the
+ * same brand.ts and flame.ts, and every check below is made in them (as appearance-professional.spec.ts reads its sets).
+ */
+const CONSOLE = parseDraftCatalogue(consoleCatalogue).combinations.map(combinationAppearance);
+
+function colourSet(id: 'white' | 'black'): Appearance {
+  const a = CONSOLE.find((one) => one.id === id);
+  if (!a) throw new Error(`${id} is not in the Console catalogue`);
+  return a;
+}
+
+for (const a of [colourSet('white'), colourSet('black')]) {
+  test(`${a.name}: LIVE's viewfinder corners outside its frame, Next's flame and Up next's dot at four sizes, and no status bar`, async () => {
     test.setTimeout(120_000);
     const { app } = await launchApp();
     try {

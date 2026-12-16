@@ -5,6 +5,7 @@ import { networkOn, NETWORK_ENV } from './devices';
 import { launchApp, operatorPage, operatorReady, type PageGlobals, slidesOf } from './helpers';
 import { settledRead } from './help';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
+import { settle, topBar as foldBar, topBarFaults } from './top-bar-fold';
 import { CI_WINDOW } from './window-size';
 
 /*
@@ -13,8 +14,10 @@ import { CI_WINDOW } from './window-size';
  * audio, the audience's timer, as well as a slide, a background or the picture-in-picture box (the owner's delegate's
  * A to item 4). The badge's room holds whether it says LIVE or Off, so nothing in the bar moves as the names come and
  * go, the longest cut short at CI's 1024 × 645. With everything cleared it says Off and "Cleared: …", never "Live:"
- * beside Off (item 32). Turning Help on or off moves none of the bar's buttons: the ? beside Stream and Phones keep
- * their room while Help is off (item 6). Audience and Stage say their names first in their tooltips (item 39). The
+ * beside Off (item 32). The sound's part beside the line (♪ and its name) gives way wholly before any tool folds, its
+ * name then in the line's own tooltip, so the audio going live moves no chip either (the lead's ruling of 16 Dec 2026). Turning
+ * Help on or off moves none of the bar's buttons: the ? beside Stream and Phones keep their room while Help is off
+ * (item 6). Audience and Stage say their names first in their tooltips (item 39). The
  * Announcements button, and its colours changing at once (item 30), were taken out after alpha.25.
  * Placeholder content only.
  */
@@ -147,6 +150,7 @@ test('anything on the audience screens, the stream or the hall’s sound is LIVE
       await expect(bar.badge, `${mode}: ${what}`).toHaveText('Live');
       await expect(bar.text, `${mode}: ${what}`).toHaveText(words);
       expect(await barBoxes(win), `${mode}: ${what} up, nothing in the top bar moved`).toEqual(atRest);
+      expect(topBarFaults(await foldBar(win)), `${mode}: ${what} up, the top bar as measured`).toEqual([]);
       if (what === 'the longest message') {
         // Cut short with an ellipsis, inside the states' panel, never over the buttons beside it.
         const cut = await bar.text.evaluate((el) => {
@@ -184,6 +188,64 @@ test('anything on the audience screens, the stream or the hall’s sound is LIVE
     `Live: ${KIRTAN} · slide 2 of 5 (cleared) · Message · Placeholder message`,
   );
   expect(await barBoxes(win), 'a message up under the cleared slide, nothing moved').toEqual(withSlide);
+  await app.close();
+});
+
+test('the sound’s part beside the line gives way wholly before any tool folds, its name then in the line’s own tooltip, and is drawn where it fits: the audio going live or off moves no chip, at 1024 × 645 and 1410 × 900 in Pro Mode (the lead’s ruling of 16 Dec 2026)', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  const bar = topBar(win);
+  for (const size of [CI_WINDOW, { width: 1410, height: 900 }]) {
+    const where = `${String(size.width)} × ${String(size.height)}`;
+    await win.setViewportSize(size);
+    await expect(bar.text, where).toHaveText('Nothing live');
+    const atRest = await settledRead(win, size, () => barBoxes(win), `${where}: the top bar settled`);
+    // The line is one part whatever the sound does, never drawn anew (sc-trproof's review of b332d42842: aria-live
+    // read it all again, and a resting pointer lost its tip): this same node is the line after the audio comes and goes.
+    await bar.text.evaluate((el) => {
+      el.setAttribute('data-test-same-line', '');
+    });
+    const sameLine = win.locator('[data-test-same-line]');
+    expect(
+      (
+        await dispatch(win, {
+          type: 'playAudio',
+          audio: { id: 'placeholder-a', title: 'Placeholder audio', mediaId: null, volume: 1, loop: true },
+        })
+      ).ok,
+      `${where}: the audio up`,
+    ).toBe(true);
+    await expect(bar.text, where).toHaveText('Live: Audio');
+    await expect(sameLine, `${where}: the audio up, the line not drawn anew`).toHaveText('Live: Audio');
+    await settle(win);
+    const up = await foldBar(win);
+    expect(topBarFaults(up), `${where}: the audio up, the top bar as measured`).toEqual([]);
+    expect(await barBoxes(win), `${where}: the audio up, nothing in the top bar moved`).toEqual(atRest);
+    // Its name read with the line whether drawn or given way, and, given way, in the line's own tooltip.
+    expect(up.soundName, where).toBe('Placeholder audio');
+    await expect(win.getByTestId('audio-status'), where).toHaveText('Placeholder audio');
+    if (up.soundHidden) {
+      await bar.text.hover();
+      await expect(win.locator('[role="tooltip"]'), `${where}: the line's tooltip`).toHaveText(
+        'Live: Audio · Placeholder audio',
+      );
+      await win.mouse.move(1, 1);
+      await expect(win.locator('[role="tooltip"]'), `${where}: its tooltip gone`).toHaveCount(0);
+    }
+    expect((await dispatch(win, { type: 'clearLayer', layer: 'audio' })).ok, `${where}: the audio off`).toBe(
+      true,
+    );
+    await expect(bar.text, where).toHaveText('Nothing live');
+    await expect(sameLine, `${where}: the audio off, the line not drawn anew`).toHaveText('Nothing live');
+    await bar.text.evaluate((el) => {
+      el.removeAttribute('data-test-same-line');
+    });
+    await settle(win);
+    expect(await barBoxes(win), `${where}: the audio off, nothing in the top bar moved`).toEqual(atRest);
+    expect(topBarFaults(await foldBar(win)), `${where}: the audio off, the top bar as measured`).toEqual([]);
+  }
   await app.close();
 });
 

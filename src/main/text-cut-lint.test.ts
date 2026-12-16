@@ -10,9 +10,13 @@ import { describe, expect, it } from 'vitest';
  */
 
 const APP = join(__dirname, '..', '..');
+// One ESLint for the file, with the repository's own config, running only the rule read here: a fresh one at every call
+// loaded the config again and ran every rule, to have their messages thrown away. drashti/text-cut (an array's slice is
+// not a string's) reads types, so the type service stays, and with it most of the time (TypeScript's program for the
+// planted file): the rows keep their own timeouts for that. Every rule's options, and every message read, are the same.
+const eslint = new ESLint({ cwd: APP, ruleFilter: ({ ruleId }) => ruleId === 'drashti/text-cut' });
 
 async function refused(file: string, body: string): Promise<string[]> {
-  const eslint = new ESLint({ cwd: APP });
   const code = `export function planted(words: string, list: string[], colour: string): unknown {\n${body}\n}\n`;
   const [result] = await eslint.lintText(code, { filePath: join(APP, file) });
   return (result?.messages ?? []).filter((m) => m.ruleId === 'drashti/text-cut').map((m) => m.message);

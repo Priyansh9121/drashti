@@ -1,9 +1,18 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import type { LowerThirdLayer } from '../../../../shared/engine/state';
-import { animationById, animationLength } from '../../../../shared/lower-third-animations';
+import { animationById } from '../../../../shared/lower-third-animations';
+import { resolveLowerThirdTier } from '../../../../shared/lower-third-tier-29';
+import type { Movement } from '../../../../shared/looks';
 import type { LowerThirdInput } from '../../../../shared/lower-thirds';
 import { engineNow } from '../../render/clock';
-import { LowerThirdView, outAnimationOf, unitCount } from '../../render/LowerThirdView';
+import {
+  liveLength29,
+  LowerThirdView,
+  outAnimationOf,
+  unitCount,
+  useLowerThirdDrawn,
+} from '../../render/LowerThirdView';
+import { useReviewedEnvironment } from '../../render/lower-third-29-environment';
 import { ScreenPictures } from '../../render/picture-looks';
 import { useElementSize } from '../../render/useElementSize';
 import { WallpaperView } from '../../render/WallpaperView';
@@ -29,6 +38,23 @@ const GAP_MS = 700;
 const SAMPLE = ['Placeholder name', 'Placeholder title', 'Placeholder place'];
 
 const FULL: CSSProperties = { position: 'absolute', inset: 0 };
+
+/**
+ * The preview's phase deadlines are the output's, worked out by the screens' own function: retiered saved inputs,
+ * Standard's plain fade, an alpha.29 template's own plan whatever it is saved with (finding 9), and a reviewed alpha.29
+ * motion's own in and out where it draws them (D145: plate-shutter's 700/420, not its reviewed item's 800/560).
+ */
+export function previewPhaseLength(input: LowerThirdInput, phase: 'in' | 'out', movement: Movement): number {
+  const animation = phase === 'out' ? outAnimationOf(input) : animationById(input.animation);
+  // The screens' function is the lower third's drawing's (a chunk of its own, sc-pstart): the preview times its rounds
+  // once it is there (useLowerThirdDrawn), and draws nothing before, so 0 is never a length it plays.
+  return (
+    liveLength29(input, animation, phase, unitCount(input.lines, animation), {
+      ...resolveLowerThirdTier(input),
+      movement,
+    }) ?? 0
+  );
+}
 
 /** The hall's wallpaper, with its pictures' looks as the screens have them (render/NothingUp.tsx draws it so). */
 function WallpaperBehind({ draw }: { draw: Extract<BackdropDraw, { kind: 'wallpaper' }> }) {
@@ -110,9 +136,11 @@ export function StudioPreview({
   const [round, setRound] = useState(0);
   const [played, setPlayed] = useState<string | null>(null);
   const [finished, setFinished] = useState(false);
+  // A Play preview plays under Reduce motion (the lead, 10 Dec 2026); a hovered tile stays settled.
+  const environment = useReviewedEnvironment(true, true, 'bold', thumbnail === 'play');
   const lines = input.lines.some((l) => l.trim() !== '') ? input.lines : SAMPLE;
   // Asked to play (`play` changed), or round again: up from now. Typing a line or changing a colour changes it in place.
-  const pausedOrIdle = paused || thumbnail === 'still';
+  const pausedOrIdle = paused || thumbnail === 'still' || environment.frozen;
   const key = pausedOrIdle ? null : String(play) + '/' + String(round);
   if (played !== key) {
     setPlayed(key);
@@ -120,42 +148,43 @@ export function StudioPreview({
     setFinished(false);
     setLayer(key === null ? null : { id: 'preview', ...input, lines, shownAt: engineNow() });
   }
-  // Held a moment once in, then out; then round again.
+  // Held a moment once in, then out; then round again: timed once the lower third's drawing is there to draw it.
+  const drawn = useLowerThirdDrawn();
   useEffect(() => {
-    if (!layer) return;
+    if (!layer || !drawn) return;
     const a = animationById(layer.animation);
     let hold = HOLD_MS;
     if (thumbnail === 'play') hold = 700;
-    else if ((layer.look.motion ?? 'none') !== 'none') hold = HOLD_MOVING_MS;
+    else if ((layer.look.motion ?? 'none') !== 'none' && (!a.reviewed || environment.movement === 'bold'))
+      hold = HOLD_MOVING_MS;
     const out = window.setTimeout(
       () => {
         setLayer(null);
         setOff({ layer, at: engineNow() });
       },
-      animationLength(a, 'in', unitCount(layer.lines, a)) + hold,
+      previewPhaseLength(layer, 'in', environment.movement) + hold,
     );
     return () => {
       window.clearTimeout(out);
     };
-  }, [layer, thumbnail]);
+  }, [layer, thumbnail, environment.movement, drawn]);
   useEffect(() => {
     if (!off) return;
-    const a = outAnimationOf(off.layer);
     const again = window.setTimeout(
       () => {
         if (thumbnail === 'play') setFinished(true);
         else setRound((n) => n + 1);
       },
-      animationLength(a, 'out', unitCount(off.layer.lines, a)) + (thumbnail === 'play' ? 0 : GAP_MS),
+      previewPhaseLength(off.layer, 'out', environment.movement) + (thumbnail === 'play' ? 0 : GAP_MS),
     );
     return () => {
       window.clearTimeout(again);
     };
-  }, [off, thumbnail]);
+  }, [off, thumbnail, environment.movement]);
   // The words and look as they are now, while it is up.
   const still = pausedOrIdle || finished;
-  const animation = animationById(input.animation);
-  const frozenAt = still ? animationLength(animation, 'in', unitCount(lines, animation)) + 700 : undefined;
+  const frozenAt =
+    still && drawn ? previewPhaseLength({ ...input, lines }, 'in', environment.movement) + 700 : undefined;
   // Only its id and time from the one playing: a field left out since (a logo removed, alpha.28) is out of it too.
   const now = still
     ? { id: 'preview', ...input, lines, shownAt: 0 }
@@ -184,6 +213,9 @@ export function StudioPreview({
       <Behind draw={backdrop} />
       {width > 0 && (
         <LowerThirdView
+          preview
+          played={thumbnail === 'play'}
+          movement={environment.movement}
           layer={now}
           off={going}
           frozenAt={frozenAt}

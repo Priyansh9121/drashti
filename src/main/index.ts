@@ -47,6 +47,7 @@ import {
   screen as electronScreen,
   session,
   systemPreferences,
+  webContents as allContents,
 } from 'electron';
 import {
   existsSync,
@@ -93,7 +94,7 @@ import { addToFolderParts, freeName, makeFolderPlaylist } from './playlists/fold
 import { syncFolderAudios } from './music/folder-audios';
 import { idSchema } from '../shared/model-schema';
 import { z } from 'zod';
-import type { OutputContext, ScreensSaid } from '../shared/screens';
+import type { OutputContext, ScreenRole, ScreensSaid } from '../shared/screens';
 import { missingFontsIn } from '../shared/screens';
 import { drawnGeometry } from '../shared/screen-geometry';
 import { NO_STAGE_SCREEN, type ScreenSwitch, stageDevicesPaired, switchFor } from '../shared/screen-switches';
@@ -187,6 +188,16 @@ import { seedLibrary, seedOptions } from './db/seed';
 import { removeUntouchedPlaceholders } from './library/placeholders';
 import { removeUpgradeCopies } from './library/upgrade-copies';
 import { ShowEngine } from './engine/show-engine';
+import {
+  CueAcks,
+  cuePagesChanged,
+  cueParticipants,
+  NodeCopies,
+  nodeScreenCueWord,
+  type CuePage,
+  pageCueWord,
+} from './engine/cue-participants';
+import { cueReadyWord } from './engine/cue-ready-word';
 import { runEngineCommand } from './ipc/engine-ipc';
 import {
   handle,
@@ -229,7 +240,16 @@ import {
   startCrashReporter,
 } from './crash-files';
 import { type CrashFilesChoice, type GraphicsInfo, libraryNames, writeDiagnosticsFile } from './diagnostics';
-import { log, logDays, logFilesOf, onLogDaysChanged, setLogHeader, startLogCopy, startLogFile } from './log';
+import {
+  flushLog,
+  log,
+  logDays,
+  logFilesOf,
+  onLogDaysChanged,
+  setLogHeader,
+  startLogCopy,
+  startLogFile,
+} from './log';
 import { CommandLog, requestLogged } from './log-commands';
 import { logPower } from './power-log';
 import { ShowStill } from './show-still';
@@ -277,7 +297,7 @@ import { DEFAULT_DISPLAY_SIZE } from '../shared/picture-display';
 import { BlurredCopies, ffmpegBlurRun } from './media/blurred';
 import { pictureCannotSeeThrough } from './media/see-through';
 import { savedName, savePicture, savesAsJpeg } from './media/save-picture';
-import { installLockedMenu, installMenu, installNodeMenu } from './menu';
+import { appearanceChoices, installLockedMenu, installMenu, installNodeMenu } from './menu';
 import { helpMenu } from './help-menu';
 import { choiceGuard, REPEAT_CHOICE_MS } from './shown-keys';
 import { runPerformanceTest, seedPerfLibrary } from './perftest';
@@ -404,12 +424,14 @@ import { capturedPixelOrder } from './library/pixel-order';
 import { PdfEditor } from './library/pdf-editor';
 import { createPdfCopyWindow } from './library/pdf-copy-window';
 import { openGalleryWindow } from './windows/gallery-window';
-import { AppearanceService } from './appearance/appearance-service';
+import { createBundledAppearanceService } from './appearance/appearance-service';
+import { BUILD_CHECKED_CATALOGUES, BUNDLED_CATALOGUE_TEXTS } from './appearance/bundled-catalogue-texts';
 import { isNewInstall, ownSchema } from './appearance/appearance-file';
-import { familyOf, FOLLOW } from '../shared/appearance/appearances';
 import { createOperatorWindow } from './windows/operator-window';
+import { gpuInfoUpdated } from './windows/rendering-gpu';
+import { performanceMode } from './windows/web-preferences';
 import { diagnosticsMarked, markedTitle } from './windows/diagnostics-mark';
-import { StopList, stopTimes } from './lifecycle';
+import { StopList, stopAtSessionEnd, stopTimes } from './lifecycle';
 import { killAllLetGo } from './system/let-go';
 import { hearRenderErrors } from './render-errors-ipc';
 import {
@@ -418,7 +440,7 @@ import {
   OutputHeartbeat,
   REPORT_STALE_MS,
   TEST_GRACES,
-  videosIn,
+  hearReport,
 } from './outputs/heartbeat';
 import { judgedOutputs } from './outputs/judged-outputs';
 import { deckClipsIn } from './outputs/deck-clip-starting';
@@ -455,6 +477,7 @@ import { openingLightFor } from '../shared/opening-light';
 import { applyStreamSessionSecurity, createProgramWindow, STREAM_PARTITION } from './stream/program-window';
 import { createStreamSoundWindow } from './stream/stream-sound-window';
 import { StreamPageWarmUp } from './stream/stream-warm';
+import { OutputsWarmedHere } from './outputs/outputs-warm';
 import { applyCaptureRules } from './stream/capture-rules';
 import { PipPlaces } from './pip/pip-places';
 import { PipLayoutsLibrary } from './pip/pip-layouts';
@@ -521,6 +544,7 @@ import { screenLabels } from '../shared/screen-labels';
 import {
   followOutputs,
   WarmUpChoices,
+  warmUpAtOnceLine,
   warmUpEndLine,
   warmUpEndOf,
   warmUpFact,
@@ -651,8 +675,12 @@ const userDataOverride = sw('DRASHTI_USER_DATA_DIR');
 const homeData = app.getPath('userData');
 if (userDataOverride) app.setPath('userData', userDataOverride);
 else if (perfTest) app.setPath('userData', mkdtempSync(join(tmpdir(), 'drashti-perf-')));
-// The log goes to a rotating file in the data folder too (see log.ts), from the start.
-startLogFile(join(app.getPath('userData'), 'logs'));
+// Tests only (never a packaged Drashti): every line into the test's own folder as well, kept when it fails (alpha.21).
+const testLogCopy = packaged() ? undefined : sw('DRASHTI_TEST_LOG_COPY');
+// The log goes to a rotating file in the data folder too (see log.ts), from the start, written in the background
+// (B016): a busy disk never holds up the main process, which carries every slide change and lower third. The
+// end-to-end tests read it as Drashti runs (each keeping a copy of it), so theirs is written at once.
+startLogFile(join(app.getPath('userData'), 'logs'), { background: testLogCopy === undefined });
 // This install's own id (alpha.21, logs for 100+ installs (b)), kept in the data folder; each new log file names it,
 // with the version, the system and this computer, at its head.
 const install = installId(app.getPath('userData'));
@@ -685,8 +713,6 @@ tellRequests({
 });
 /** The log files of a period's days, oldest first (Save Diagnostics and Report a Problem, alpha.21 logs (c)). */
 const periodLogFiles = (period: LogPeriod, now: number) => logFilesOf(periodDays(period, now));
-// Tests only (never a packaged Drashti): every line into the test's own folder as well, kept when it fails (alpha.21).
-const testLogCopy = packaged() ? undefined : sw('DRASHTI_TEST_LOG_COPY');
 if (testLogCopy) startLogCopy(testLogCopy);
 log.info(phaseLine('the main process running'));
 log.info(
@@ -811,6 +837,8 @@ app.on('child-process-gone', (_event, details) => {
   if (details.type !== 'GPU' || quitting) return;
   cannotPlay.gpuGone();
   liveLines.gpuStopped();
+  // What the outputs' warm-ups made went with it: an output opened from now warms up again (outputs/outputs-warm.ts).
+  outputsWarmed.gpuGone();
   log.warn(
     `The GPU process stopped (${details.reason}); its features now: ${JSON.stringify(app.getGPUFeatureStatus())}`,
   );
@@ -835,6 +863,14 @@ const warmUps = new WarmUpChoices({
   },
 });
 /**
+ * No warm-up of its own for an output once a hall screen here has drawn its warm-up whole since the GPU process last
+ * started (bh-outputs, the lead's ruling of 16 Dec: X21 extended to the outputs, outputs/outputs-warm.ts): a projector
+ * turned on again, a screen moved, or a Stage screen given the Audience job draws the show at once, not black 3-7 s.
+ */
+const outputsWarmed = new OutputsWarmedHere((line) => {
+  log.info(line);
+});
+/**
  * Tests only (never a packaged Drashti; warm-up.spec.ts): with DRASHTI_TEST_GPU_SAID=late, Chromium's word reaches
  * the outputs only when a test calls drashtiTestGpuSaid, every page's warm-up kept drawn till then
  * (windows/renderer.ts), so an output is told after its warm-up began, as on a slow computer. On Main's next turn, as
@@ -842,6 +878,16 @@ const warmUps = new WarmUpChoices({
  */
 const gpuSaidLate = !packaged() && sw('DRASHTI_TEST_GPU_SAID') === 'late';
 app.on('gpu-info-update', () => {
+  // The GPU Chromium draws with, for the 'auto' pages made after (sc-plow, B011; a Mac's GPU info only). Never on the
+  // update a read of its own sets off (gpuInfoUpdated: sc-secrev, or each read starts the next).
+  if (performanceMode() === 'auto')
+    void gpuInfoUpdated({
+      platform: process.platform,
+      gpuInfo: (kind) => app.getGPUInfo(kind),
+      log: (line) => {
+        log.info(line);
+      },
+    });
   if (gpuSaidLate) return;
   warmUps.gpuSaid();
   // A live appearance's touch waits for this word (Session 60).
@@ -1052,28 +1098,35 @@ const ownFieldsSchema = ownSchema.omit({ id: true }).extend({
     .regex(/^#[0-9a-f]{6}$/u)
     .optional(),
 });
-const appearance = new AppearanceService({
-  userData: app.getPath('userData'),
-  // Whether Chromium draws with a graphics chip, once its GPU process has said (Session 60: a live look waits for it).
-  chip: () => (warmUps.hasSaid ? (warmUps.drawsWithoutChip() ? 'no' : 'yes') : 'unknown'),
-  startIn: sw('DRASHTI_TEST_APPEARANCE'),
-  // The fit specs once per Layout (alpha.28 UI pass, tests/e2e/layouts.ts): tests only, never packaged (switches.ts).
-  layoutIn: sw('DRASHTI_E2E_LAYOUT'),
-  // A new install starts in Lively and keeps it (alpha.24, appearance-file.ts); never a self-test (the Performance
-  // check measures what it always has), and the e2e tests start as every start did before unless a spec asks
-  // (DRASHTI_TEST_MOTION_AT_START=calm, tests/e2e/helpers.ts).
-  newInstall:
-    sw('DRASHTI_SELFTEST') === undefined &&
-    !(!packaged() && sw('DRASHTI_TEST_MOTION_AT_START') === 'calm') &&
-    isNewInstall(app.getPath('userData')),
-  // Tests only (never a packaged Drashti): how many logical cores this computer has, for the moving looks' pause.
-  ...(!packaged() && /^[0-9]{1,3}$/u.test(sw('DRASHTI_TEST_CORES') ?? '')
-    ? { cores: Number(sw('DRASHTI_TEST_CORES')) }
-    : {}),
-  say: (line) => {
-    log.info(line);
+// alpha.29: each arrangement's own colours come from its bundled catalogue (all twenty, at least 100 each, checked
+// strictly before any saved choice is read; bundled-catalogues.ts). sc-pstart: the build ran that check on these very
+// texts and gave their digest; texts with any other digest are checked in full here (appearance/catalogue-texts.ts).
+const appearance = createBundledAppearanceService(
+  {
+    userData: app.getPath('userData'),
+    // Whether Chromium draws with a graphics chip, once its GPU process has said (Session 60: a live look waits for it).
+    chip: () => (warmUps.hasSaid ? (warmUps.drawsWithoutChip() ? 'no' : 'yes') : 'unknown'),
+    startIn: sw('DRASHTI_TEST_APPEARANCE'),
+    // The fit specs once per Layout (alpha.28 UI pass, tests/e2e/layouts.ts): tests only, never packaged (switches.ts).
+    layoutIn: sw('DRASHTI_E2E_LAYOUT'),
+    // A new install starts in Lively and keeps it (alpha.24, appearance-file.ts); never a self-test (the Performance
+    // check measures what it always has), and the e2e tests start as every start did before unless a spec asks
+    // (DRASHTI_TEST_MOTION_AT_START=calm, tests/e2e/helpers.ts).
+    newInstall:
+      sw('DRASHTI_SELFTEST') === undefined &&
+      !(!packaged() && sw('DRASHTI_TEST_MOTION_AT_START') === 'calm') &&
+      isNewInstall(app.getPath('userData')),
+    // Tests only (never a packaged Drashti): how many logical cores this computer has, for the moving looks' pause.
+    ...(!packaged() && /^[0-9]{1,3}$/u.test(sw('DRASHTI_TEST_CORES') ?? '')
+      ? { cores: Number(sw('DRASHTI_TEST_CORES')) }
+      : {}),
+    say: (line) => {
+      log.info(line);
+    },
   },
-});
+  BUNDLED_CATALOGUE_TEXTS,
+  BUILD_CHECKED_CATALOGUES,
+);
 handleSync(IPC.appearance.now, (event) => appearance.nowFor(BrowserWindow.fromWebContents(event.sender)));
 /** File > Run Ahead of Other Programs (Windows; a choice for this computer, kept and applied at once). */
 const priorityItem = (after: (text: string) => void) =>
@@ -2259,6 +2312,15 @@ function start(): void {
   };
   // The stream page's frame grid, told while a cue waits (S5, a21-s5): a manual Go is placed on its frames.
   let streamFrames: (FrameGrid & { told: number }) | null = null;
+  /** Each page's last word on a cue's first frame: said again for a page listed again without loading again (F1). */
+  const cueAcks = new CueAcks();
+  /** Paired screens whose computer is still copying the cue's file: not waited for (bh-cuemain N2, Q60-44 A). */
+  const nodeCopies = new NodeCopies();
+  /** The cue now, as the engine has it (set once it is made): a paired screen's copying is said for one cue. */
+  let cueNowId: () => string | undefined = () => undefined;
+  /** A page as a cue's list sees it (engine/cue-participants.ts): none once its window is destroyed. */
+  const cuePage = (contents: Electron.WebContents | null | undefined): CuePage | null =>
+    contents && !contents.isDestroyed() ? { contentsId: contents.id, crashed: contents.isCrashed() } : null;
   const engine = new ShowEngine(
     playable,
     new FanoutTransport([transport, networkTransport, nodesTransport]),
@@ -2278,11 +2340,9 @@ function start(): void {
           : simpleNow() && simpleModeRefuses(command, state, simpleChosen())
             ? simpleRefusalText(simpleAccess())
             : null,
+      // The pages a cue waits for (engine/cue-participants.ts): a page that can say nothing is not waited for, its
+      // renderer gone, a hall screen Stopped, the sound player given up on (bh-cuemain F1, alpha.29).
       videoCueParticipants: () => {
-        const ids: string[] = [];
-        if (operatorWindow && !operatorWindow.isDestroyed())
-          ids.push(`picture:${operatorWindow.webContents.id}`);
-        if (audioWindow && !audioWindow.isDestroyed()) ids.push(`sound:${audioWindow.webContents.id}`);
         const groups = screenRepo.groups();
         const audience = new Set(
           screenRepo
@@ -2290,23 +2350,49 @@ function start(): void {
             .filter((s) => groups.find((g) => g.id === s.groupId)?.role !== 'stage')
             .map((s) => s.id),
         );
-        for (const entry of manager.windows())
-          if (audience.has(entry.screenId) && !entry.window.isDestroyed())
-            ids.push(`picture:${entry.window.webContentsId}`);
+        const stopped = new Set(
+          manager
+            .status()
+            .filter((s) => s.state === 'stopped')
+            .map((s) => s.screenId),
+        );
         const remote = new Set(
           nodeService
             ?.screenStatus()
             .filter((s) => s.state === 'showing')
             .map((s) => s.screenId) ?? [],
         );
-        for (const screen of screenRepo.screens())
-          if (screen.nodeId && screen.enabled && audience.has(screen.id) && remote.has(screen.id))
-            ids.push(`node:${screen.nodeId}:${screen.id}`);
-        const program = streaming.programContents();
-        if (program && !program.isDestroyed()) ids.push(`picture:${program.id}`);
-        const sound = streaming.soundContents();
-        if (sound && !sound.isDestroyed()) ids.push(`sound:${sound.id}`);
-        return ids;
+        const sound = audioWindow && !audioWindow.isDestroyed() ? cuePage(audioWindow.webContents) : null;
+        return cueParticipants({
+          operator:
+            operatorWindow && !operatorWindow.isDestroyed() ? cuePage(operatorWindow.webContents) : null,
+          sound: sound && { ...sound, givenUp: audioOutput.status.playerStopped === true },
+          outputs: manager
+            .windows()
+            .filter((entry) => !entry.window.isDestroyed())
+            .map((entry) => ({
+              screenId: entry.screenId,
+              contentsId: entry.window.webContentsId,
+              crashed: allContents.fromId(entry.window.webContentsId)?.isCrashed() ?? false,
+              stopped: stopped.has(entry.screenId),
+            })),
+          audience,
+          nodeScreens: screenRepo.screens().flatMap((screen) =>
+            screen.nodeId
+              ? [
+                  {
+                    nodeId: screen.nodeId,
+                    screenId: screen.id,
+                    enabled: screen.enabled,
+                    showing: remote.has(screen.id),
+                    copying: nodeCopies.copyingFor(`node:${screen.nodeId}:${screen.id}`, cueNowId()),
+                  },
+                ]
+              : [],
+          ),
+          program: cuePage(streaming.programContents()),
+          streamSound: cuePage(streaming.soundContents()),
+        });
       },
       videoGoFrames: () => {
         const program = streaming.programContents();
@@ -2383,6 +2469,7 @@ function start(): void {
       videoShape: (mediaId) => shapeOverride(playbackOfFile(mediaId).shape),
     },
   );
+  cueNowId = () => engine.current.videoCue?.id;
   // Quitting: a slide moving on by itself, or an audio playlist's next track, never fires once the library
   // has closed (seen on CI Windows: "The database connection is not open" from an auto-advance at quit).
   stops.add('engine timers', () => {
@@ -3106,6 +3193,18 @@ function start(): void {
   let hallTold = '';
   /** Whether a screen's picture is being adjusted in Screens (x27): its grid. The screens service's, once it is made. */
   let adjustingScreen: (screenId: string) => boolean = () => false;
+  /**
+   * An output's warm-up facts: no warm-up where Chromium draws without a graphics chip (Session 57); else none of its
+   * own once a hall screen here has drawn its warm-up whole since the GPU process last started (outputs/outputs-warm.ts),
+   * decided once a page.
+   */
+  const outputWarmUpFact = (screenId: string, role: ScreenRole): { noGpu?: true; warmedHere?: true } => {
+    const win = outputWindows.get(screenId);
+    const name = outputNames.get(screenId) ?? 'an output';
+    const fact = warmUpFact(warmUps, win, name, role);
+    if (fact.noGpu === true || !win || win.isDestroyed() || win.webContents.isDestroyed()) return fact;
+    return outputsWarmed.skips(win.webContents.id, name, role) ? { warmedHere: true } : fact;
+  };
   const contextFor = (screenId: string): OutputContext | null => {
     const s = screenRepo.screen(screenId);
     if (!s) return null;
@@ -3134,8 +3233,9 @@ function start(): void {
       // A stage layout's audience picture box (Session 50): the first audience group's picture, said off with
       // Audience off (Session 51; the switch's reconcile sends every output its context again).
       hall: hallHere(),
-      // No warm-up where Chromium draws without a graphics chip (Session 57).
-      ...warmUpFact(warmUps, outputWindows.get(screenId), outputNames.get(screenId) ?? 'an output', role),
+      // No warm-up where Chromium draws without a graphics chip (Session 57); none of its own once a hall screen here
+      // has drawn its warm-up whole at this start (outputs/outputs-warm.ts).
+      ...outputWarmUpFact(screenId, role),
       // Its picture's geometry (x27): a key and fill pair's key draws its fill's. The grid while it is adjusted.
       geometry: drawnGeometry(
         s,
@@ -3270,6 +3370,8 @@ function start(): void {
   const heartbeat = new OutputHeartbeat({
     now: Date.now,
     engineRev: () => engine.rev,
+    // An output warms its GPU up as it opens with a graphics chip (sc-warm): judged as warming until it first reports.
+    warmsUp: () => !warmUps.drawsWithoutChip(),
     // Showing, or stopped and tried again since (a retry that hangs is noticed too); never a page
     // that has crashed and waits for the watchdog (outputs/judged-outputs.ts, a node's too).
     judged: () => judgedOutputs(manager.status(), (id) => outputWindows.get(id)),
@@ -3352,6 +3454,14 @@ function start(): void {
     // The sound player given up on, or tried again (x53, the owner's Q60-50 (2) A): the red notice says so, or goes.
     if (e.window === SOUND_PLAYER && (e.kind === 'gave-up' || e.kind === 'retried'))
       audioOutput.setPlayerStopped(e.kind === 'gave-up');
+    // A page gone down, given up on or tried again (bh-cuemain F1, alpha.29): a waiting cue no longer waits for one that
+    // can say nothing, or waits again for one tried again, on Main's next turn once Chromium says it crashed (as
+    // a22-review-x86 S1 does for the stream's pages). A page gone down said its frame with it.
+    if (e.kind === 'crashed' && 'id' in page && typeof page.id === 'number') cueAcks.forgetPage(page.id);
+    if (e.kind === 'crashed' || e.kind === 'gave-up' || e.kind === 'retried')
+      setImmediate(() => {
+        cuePagesChanged(engine, cueAcks);
+      });
     // That window's own screen (S1-1): a window replaced or closed meanwhile is no screen's.
     const screenId = screenOfOutput(page);
     if (screenId === undefined) return;
@@ -3492,6 +3602,7 @@ function start(): void {
       window.on('closed', () => {
         liveLines.windowClosed(config.id);
         warmUps.forget(h.webContentsId);
+        outputsWarmed.forget(h.webContentsId);
         keepsFailing.forget(outputKey(h.webContentsId));
         if (outputWindows.get(config.id) === window) {
           outputWindows.delete(config.id);
@@ -3533,7 +3644,8 @@ function start(): void {
       ? []
       : ['stage'],
     onChange: () => {
-      engine.videoCuePageJoined('');
+      // A screen Stopped or back among them (F1): what a page listed again said is said again.
+      cuePagesChanged(engine, cueAcks);
       // LIVE's "Not on the screen" lines name the screens as they are now (a22-halldrop).
       liveLines.screensChanged();
       // A hall screen stopped, or back (events out: Session 28).
@@ -6744,19 +6856,23 @@ function start(): void {
       windowReads.readable(name);
     };
   handle(IPC.engine.videoCueReady, (event, cueId, kind, ready) => {
-    if (typeof cueId !== 'string' || cueId.length > 128 || typeof ready !== 'boolean') return null;
+    const word = cueReadyWord(ready);
+    if (typeof cueId !== 'string' || cueId.length > 128 || word === null) return null;
     const picture =
       fromOperator(event) ||
       manager.screenIdFor(event.sender.id) !== undefined ||
       streaming.isProgram(event.sender);
     const sound = event.sender.id === audioWindow?.webContents.id || streaming.isStreamSound(event.sender);
-    if ((kind === 'picture' && picture) || (kind === 'sound' && sound))
-      engine.reportVideoCue(cueId, `${kind}:${event.sender.id}`, ready);
+    if ((kind === 'picture' && picture) || (kind === 'sound' && sound)) {
+      // Kept as well (F1), and told to the engine; a ready said early taken back (U4): the stream's page warm before Go.
+      pageCueWord(engine, cueAcks, cueId, `${kind}:${event.sender.id}`, word);
+    }
     return null;
   });
   handle(IPC.engine.subscribe, (event) =>
     windowReads.read('engine', () => {
       transport.add(event.sender);
+      cueAcks.forgetPage(event.sender.id);
       engine.videoCuePageJoined(`picture:${event.sender.id}`);
       engine.videoCuePageJoined(`sound:${event.sender.id}`);
       return engine.snapshot();
@@ -8671,9 +8787,9 @@ function start(): void {
         engine.current.videoCue?.id !== report.cueId
       )
         return;
-      const participant = `node:${nodeId}:${report.screenId}`;
-      if (report.state === 'loading') engine.videoCuePageJoined(participant);
-      else engine.reportVideoCue(report.cueId, participant, report.state === 'ready');
+      // Still copying the cue's file there: not waited for until its page has loaded it (N2, NodeCopies); a ready taken
+      // back (U4): not ready, and no failure.
+      nodeScreenCueWord(engine, nodeCopies, report.cueId, `node:${nodeId}:${report.screenId}`, report.state);
     },
     cannotPlay: (node, report) => {
       const file = media.kindAndName(report.mediaId);
@@ -8859,9 +8975,14 @@ function start(): void {
     const warmUpEnd = warmUpEndOf(r?.warmUp);
     if (screenId && warmUpEnd && warmUpEnds.get(screenId) !== warmUpEnd.at) {
       warmUpEnds.set(screenId, warmUpEnd.at);
-      log.info(warmUpEndLine(outputNames.get(screenId) ?? 'an output', warmUpEnd));
-      // One drawn whole: the stream's page opened from now on draws without a warm-up of its own (Session 60, X21).
+      const name = outputNames.get(screenId) ?? 'an output';
+      log.info(warmUpEndLine(name, warmUpEnd));
+      // Which path it took at its cap: the rest drawn at once (sc-warm), on a line of its own.
+      if (warmUpEnd.atOnce) log.info(warmUpAtOnceLine(name));
+      // One drawn whole: the stream's page opened from now on draws without a warm-up of its own (Session 60, X21), and
+      // so does an output (outputs/outputs-warm.ts).
       streamPageWarmUp.hallEnded(warmUpEnd.how);
+      outputsWarmed.ended(warmUpEnd);
     }
     // Its page's first painted frame, once per page: the start's last phase line (Sessions 31–36, PERF-1).
     const first = r?.firstPaint;
@@ -8886,7 +9007,7 @@ function start(): void {
       localReports.set(screenId, { droppedFrames: r.droppedFrames, paintedRev: r.paintedRev, missingFonts });
       // A font found missing (or there now): the dashboard says so.
       if (missingFonts.join('|') !== before) nodes.localOutputsChanged();
-      heartbeat.report(screenId, r.paintedRev, r.warming === true, videosIn(r.videos));
+      hearReport(heartbeat, screenId, r);
       // A deck's step clip with no first frame there yet (alpha.28, the owner's "Measure, then show"): LIVE says it is
       // starting on that screen while its report says so, from 2 s after its step went up (outputs/deck-clip-starting.ts).
       const deckClipLog = liveLines.deckClipsHeard(
@@ -9489,8 +9610,13 @@ function start(): void {
   stops.add('drop folder', () => {
     dropFolder.stop();
   });
+  // The computer asleep: the outputs' heartbeat counts none of that time against a page's limits (ALPHA30-DEFERRED #13).
+  powerMonitor.on('suspend', () => {
+    heartbeat.asleep();
+  });
   // After the computer sleeps, the folder may have changed with no word of it.
   powerMonitor.on('resume', () => {
+    heartbeat.awake();
     dropFolder.rescan();
     // The stream's encoder watchdog never counts a sleep as an encoder stuck (alpha.27 encwatch).
     stream.resumed();
@@ -10285,6 +10411,13 @@ function start(): void {
     streaming.reportInputs(e.sender, inputs);
     return null;
   });
+  // The stream's page drew its warm-up whole (K15): a hall screen decided from then draws the show at once, never
+  // holding the stream's frames with a warm-up of its own (outputs/outputs-warm.ts). From the stream's page only, its
+  // one word only: anything else, and a hall screen warms itself up as before.
+  handle(IPC.stream.pageWarmUp, (e, word: unknown) => {
+    if (streaming.isProgram(e.sender)) outputsWarmed.streamSaid(word);
+    return null;
+  });
   handle(IPC.stream.pageFrames, (e, grid: unknown) => {
     const told = grid as Partial<FrameGrid> | null;
     if (
@@ -10969,6 +11102,25 @@ function start(): void {
   /** The operator window's own listeners: the first one's, and one made again after a refused quit (review S3). */
   const watchOperatorWindow = (win: BrowserWindow) => {
     watchdog.watch(win.webContents, 'operator');
+    // Windows shut down, restarted or signed out with Drashti open (bh-review S3): no will-quit comes, only this, so
+    // the quit is marked clean here and everything stops as at a quit (an update waits: Windows would end its
+    // installer half-way); the next start puts no show back.
+    stopAtSessionEnd(
+      win,
+      {
+        holdUpdate: () => {
+          updates.holdForNextQuit();
+        },
+        markClean: () => {
+          liveWriter.markClean();
+        },
+        flushLog,
+      },
+      stops,
+      (line) => {
+        log.info(line);
+      },
+    );
     // Audience and Stage's question on an output over the controls is the window's (Session 51): as the window loads
     // again, or its page stops, the question goes from the outputs too, never left there.
     win.webContents.on('did-start-loading', () => {
@@ -11813,10 +11965,7 @@ function start(): void {
     },
     // View › Appearance (Sessions 39–40): Pro Mode only, anyone's; the choice is this computer's.
     appearance: {
-      choices: [
-        { id: FOLLOW, label: 'Follow the Computer' },
-        ...appearance.list().map((a) => ({ id: a.id, label: a.name, family: familyOf(a) })),
-      ],
+      choices: appearanceChoices(appearance.list()),
       chosen: appearance.choice,
       choose: (id) => {
         if (mode === 'pro') appearance.choose(id);

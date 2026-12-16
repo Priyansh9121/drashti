@@ -19,13 +19,13 @@
 
 ## A display plugged in
 
-**What it is.** Drashti uses a projector or screen the moment it is plugged in, asking nothing: the first extra screen shows the audience picture; the next shows the stage. The status bar along the bottom says **New screen set up**, with **Change…**; rest the mouse on it for the whole line. The display with these controls is never taken.
+**What it is.** Drashti uses a projector or screen the moment it is plugged in, asking nothing: the first extra screen shows the audience picture; the next shows the stage. A status card says **New screen set up**, with **Change…**; rest the mouse on it for the whole line. The display with these controls is never taken.
 
 **When you would use it.** Every time a projector is plugged in.
 
 **How:**
 
-1. Plug the projector in. The status bar says **New screen set up**; rest the mouse on it to see its name.
+1. Plug the projector in. A status card says **New screen set up**; rest the mouse on it to see its name.
 2. Press **Change…** to give it another job.
 3. Extend, never mirror: on a Mac, **System Settings**, **Displays**, then **Use as: Extended display**; on Windows, Windows+P, then **Extend**.
 
@@ -55,9 +55,9 @@
 
 1. Press **Audience** (or **Cmd+1**), or **Stage** (or **Cmd+2**).
 2. Drashti asks first while those screens show something: press **Turn off**.
-3. The status bar says **Audience off** or **Stage off**, with **Turn on**.
+3. A status card says **Audience off** or **Stage off**, with **Turn on**.
 4. **Audience** is on again every time Drashti starts. **Stage** starts off in a new library, then as it was left.
-5. Stage on with no screen set to Stage says **No Stage screen** in the status bar: press **Set up Stage screen…** there, then **Stage** beside the display that shows the stage.
+5. Stage on with no screen set to Stage says **No Stage screen** on a status card: press **Set up Stage screen…** there, then **Stage** beside the display that shows the stage.
 
 After an audience screen is turned on or reloaded mid-show, the picture already up is prepared first. Next then loads ahead as usual. The existing wait for a picture stays at three seconds.
 
@@ -85,7 +85,7 @@ After an audience screen is turned on or reloaded mid-show, the picture already 
 
 **How:**
 
-1. Click the screens' line in the status bar (for example "3 screens showing").
+1. Click the number before **Screens** in the top bar (it says, for example, "3 screens showing").
 2. Check each picture, and that each node says **Online**.
 3. Press **Identify** to put a screen's number on it.
 4. Press **Reload** on a screen that is black or frozen.

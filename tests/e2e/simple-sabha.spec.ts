@@ -86,7 +86,11 @@ test('Pro Mode’s window with only what a one-projector sabha needs: the playli
   await expect(right.getByTestId('show-back')).toBeVisible();
   await expect(right.getByTestId('audio-group')).toBeVisible();
   // Along the bottom: Clear all, Slide, Background and Audio beside it (Session 56), the Wallpaper and Black-out, and
-  // no other clear; by their names (the clears with nothing up show their icons and words since alpha.27).
+  // no other clear; by their names (the clears with nothing up show their icons and words since alpha.27). Help's
+  // switch (the status bar's until alpha.28.1, then just before the Wallpaper) since alpha.29 after the Wallpaper, in
+  // the strip's end cell with Black-out, as in Pro Mode's strip (c9ec06fb0 "Keep Help beside Black-out in the bottom
+  // end cell", LayerBar.tsx `data-bar-end`, arrangement-bottom.test.tsx for Simple Mode too; CHANGES-29 Layout §8: "?
+  // and Help at its end, before Black-out"; PARITY-PHOTOS row 6: "in one cell with it").
   const bar = simple.getByTestId('simple-buttons');
   const buttons = bar.getByRole('button');
   const names = [
@@ -95,10 +99,15 @@ test('Pro Mode’s window with only what a one-projector sabha needs: the playli
     /^Clear background/u,
     /^Clear audio/u,
     /^Wallpaper/u,
+    /^Help$/u,
     /^Black-out/u,
   ];
   await expect(buttons).toHaveCount(names.length);
   for (const [i, name] of names.entries()) await expect(buttons.nth(i)).toHaveAccessibleName(name);
+  // The Wallpaper, Help and Black-out: the end cell's three, in that order.
+  const end = bar.locator('[data-bar-end]').getByRole('button');
+  await expect(end).toHaveCount(3);
+  for (const [i, name] of names.slice(-3).entries()) await expect(end.nth(i)).toHaveAccessibleName(name);
 
   // Nothing else: no stream, phones, screens or library; no stage, messages, timers, lower thirds or any tool's section
   // (More tools until alpha.22); no Oops button, no playlist's menu, no Close.

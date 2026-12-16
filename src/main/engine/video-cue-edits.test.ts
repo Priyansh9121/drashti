@@ -172,6 +172,68 @@ it('keeps a preparing automatic edit visibly unavailable and holds the current v
   expect(engine.current.layers.background).toMatchObject({ mediaId: 'first' });
 });
 
+it('a preparing automatic edit keeps its own reason through a page’s first frame failing and coming back: only a first-frame failure is over when the pages recover (N1)', () => {
+  const lists = new MemoryPlaylistSource();
+  lists.set('pl', [
+    {
+      id: 'a',
+      kind: 'media',
+      mediaId: 'first',
+      media: 'video',
+      label: 'Placeholder first',
+      whenEnds: 'next',
+    },
+    {
+      id: 'b',
+      kind: 'media',
+      mediaId: 'second',
+      media: 'video',
+      label: 'Placeholder second',
+      whenEnds: 'freeze',
+    },
+  ]);
+  const engine = new ShowEngine(
+    makeSource(),
+    new RecordingTransport(),
+    () => 1000,
+    { items: (id) => lists.items(id), crossfadeMs: () => 2000 },
+    {
+      schedule: () => () => undefined,
+      mediaKind: () => 'video',
+      mediaLength: () => 10_000,
+      videoCueParticipants: () => ['hall'],
+      prepareVideoEdits: (previous, next, historic) =>
+        prepareVideoEdits(
+          previous,
+          next,
+          (id) =>
+            id === 'second'
+              ? {
+                  mediaId: id,
+                  revision: 1,
+                  recipe: { ...PLAIN_VIDEO_EDIT, speed: 2 },
+                  state: 'preparing',
+                  readyMediaId: null,
+                  message: null,
+                }
+              : null,
+          historic,
+        ),
+    },
+  );
+  engine.dispatch({ type: 'playItem', playlistId: 'pl', itemId: 'a' });
+  const cue = engine.current.videoCue;
+  if (!cue) throw new Error('No visible preparing reason');
+  const reason = cue.error;
+  expect(reason).toContain('preparing');
+  engine.reportVideoCue(cue.id, 'hall', false);
+  expect(engine.current.videoCue?.error, 'the edit’s reason, not replaced').toBe(reason);
+  engine.reportVideoCue(cue.id, 'hall', true);
+  expect(engine.current.videoCue?.error, 'still the edit’s reason').toBe(reason);
+  expect(engine.dispatch({ type: 'goVideoCue', cueId: cue.id })).toMatchObject({ ok: false });
+  expect(engine.current.layers.background).toMatchObject({ mediaId: 'first' });
+});
+
 it('repeated Cue readiness through Main’s edit and lighter-copy hooks sends no new state while LIVE video continues', () => {
   const engine = new ShowEngine(makeSource(), new RecordingTransport(), () => 1000, undefined, {
     schedule: () => () => undefined,

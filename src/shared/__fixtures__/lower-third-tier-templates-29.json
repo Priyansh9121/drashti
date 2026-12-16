@@ -1,0 +1,5506 @@
+{
+  "dataPins": {
+    "LT-TEMPLATES-29.json": "fbc25f078b10645a8535495a9f85d78fa838bc98c63e2eb05c73cc1aaaf461b9",
+    "LT-TEMPLATES-29-MORE.json": "a950174de2a16c32cec84e18e82a6463aa4ffa682b31548dc5865c52862fdda9"
+  },
+  "templates": [
+    {
+      "id": "lt29-open-interval",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-open-interval",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-brass-corner",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-brass-corner",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-broken-canopy",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-broken-canopy",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-three-axis-fields",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-three-axis-fields",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-overlapping-planes",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-overlapping-planes",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-offset-load",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-offset-load",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-perforated-seam",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-perforated-seam",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-descending-platforms",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-descending-platforms",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-twin-compression",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-twin-compression",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-suspended-lintel",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-suspended-lintel",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-woven-label",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-woven-label",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-open-annulus",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-open-annulus",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-path-marker",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-path-marker",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-chapter-block",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-chapter-block",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-railway-signal",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-railway-signal",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-courtyard",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-courtyard",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-binding-axis",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-binding-axis",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-compression-joint",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-compression-joint",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-arch-caption",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-arch-caption",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-bridge-name",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-bridge-name",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-two-step-callout",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-two-step-callout",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-newspaper-credit",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-newspaper-credit",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-mountain-base",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-mountain-base",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-parallel-ligature",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-parallel-ligature",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-corner-rivet",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-corner-rivet",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-point-ruler",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-point-ruler",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-open-bracket",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-open-bracket",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-quarter-field",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-quarter-field",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-stanza-stack",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-stanza-stack",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-paper-tab",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-paper-tab",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-orthogonal-weave",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-orthogonal-weave",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-orthogonal-weave"
+      }
+    },
+    {
+      "id": "lt29-eccentric-bracket-field",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-eccentric-bracket-field",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-eccentric-bracket-field"
+      }
+    },
+    {
+      "id": "lt29-unequal-impressions",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-unequal-impressions",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-unequal-impressions"
+      }
+    },
+    {
+      "id": "lt29-interrupted-edge",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-interrupted-edge",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-interrupted-edge"
+      }
+    },
+    {
+      "id": "lt29-irregular-backplane",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-irregular-backplane",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-irregular-backplane"
+      }
+    },
+    {
+      "id": "lt29-brush-underline",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-brush-underline",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-brush-underline"
+      }
+    },
+    {
+      "id": "lt29-silk-sash",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-silk-sash",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-silk-sash"
+      }
+    },
+    {
+      "id": "lt29-brass-inlay",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-brass-inlay",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-brass-inlay"
+      }
+    },
+    {
+      "id": "lt29-asymmetric-shutters",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-asymmetric-shutters",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-asymmetric-shutters"
+      }
+    },
+    {
+      "id": "lt29-woven-grid",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-woven-grid",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-woven-grid"
+      }
+    },
+    {
+      "id": "lt29-nested-offset-cut",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-nested-offset-cut",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-nested-offset-cut"
+      }
+    },
+    {
+      "id": "lt29-cantilever-cradle",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-cantilever-cradle",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-cantilever-cradle"
+      }
+    },
+    {
+      "id": "lt29-stepped-capture",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-stepped-capture",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-stepped-capture"
+      }
+    },
+    {
+      "id": "lt29-spiral-rectangular-route",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-spiral-rectangular-route",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-spiral-rectangular-route"
+      }
+    },
+    {
+      "id": "lt29-archway-panel",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-archway-panel",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-archway-panel"
+      }
+    },
+    {
+      "id": "lt29-river-ripple",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-river-ripple",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-river-ripple"
+      }
+    },
+    {
+      "id": "lt29-interrupted-point-rail",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-interrupted-point-rail",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-interrupted-point-rail"
+      }
+    },
+    {
+      "id": "lt29-unequal-sectors",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-unequal-sectors",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-unequal-sectors"
+      }
+    },
+    {
+      "id": "lt29-mosaic-step",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-mosaic-step",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-mosaic-step"
+      }
+    },
+    {
+      "id": "lt29-sandalwood-grain",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-sandalwood-grain",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-sandalwood-grain"
+      }
+    },
+    {
+      "id": "lt29-faceted-name",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-faceted-name",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-faceted-name"
+      }
+    },
+    {
+      "id": "lt29-top-right-fields",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-top-right-fields",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-top-right-fields"
+      }
+    },
+    {
+      "id": "lt29-interlock-bars",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-interlock-bars",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-interlock-bars"
+      }
+    },
+    {
+      "id": "lt29-counterpoint-dots",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-counterpoint-dots",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-counterpoint-dots"
+      }
+    },
+    {
+      "id": "lt29-binding-thread",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-binding-thread",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-binding-thread"
+      }
+    },
+    {
+      "id": "lt29-orbit-notch",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-orbit-notch",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-orbit-notch"
+      }
+    },
+    {
+      "id": "lt29-light-gap",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-light-gap",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-light-gap"
+      }
+    },
+    {
+      "id": "lt29-hinge-fold",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-hinge-fold",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-hinge-fold"
+      }
+    },
+    {
+      "id": "lt29-carved-frame",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-carved-frame",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-carved-frame"
+      }
+    },
+    {
+      "id": "lt29-looped-ribbon",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-looped-ribbon",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-looped-ribbon"
+      }
+    },
+    {
+      "id": "lt29-cut-paper-window",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-cut-paper-window",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-cut-paper-window"
+      }
+    },
+    {
+      "id": "lt29-stepped-reservoir",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-stepped-reservoir",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-stepped-reservoir"
+      }
+    },
+    {
+      "id": "lt29-pressed-field",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-pressed-field",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-pressed-field"
+      }
+    },
+    {
+      "id": "lt29-score-bracket",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-score-bracket",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-score-bracket"
+      }
+    },
+    {
+      "id": "lt29-horizon-stack",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-horizon-stack",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-horizon-stack"
+      }
+    },
+    {
+      "id": "lt29-prism-rail",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-prism-rail",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-prism-rail"
+      }
+    },
+    {
+      "id": "lt29-tile-turn",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-tile-turn",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-tile-turn"
+      }
+    },
+    {
+      "id": "lt29-woven-corner",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-woven-corner",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-woven-corner"
+      }
+    },
+    {
+      "id": "lt29-spoke-fan",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-spoke-fan",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-spoke-fan"
+      }
+    },
+    {
+      "id": "lt29-contour-paper",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-contour-paper",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-contour-paper"
+      }
+    },
+    {
+      "id": "lt29-brass-sculpture",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-brass-sculpture",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-brass-sculpture"
+      }
+    },
+    {
+      "id": "lt29-glass-prism",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-glass-prism",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-glass-prism"
+      }
+    },
+    {
+      "id": "lt29-folded-monolith",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-folded-monolith",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-folded-monolith"
+      }
+    },
+    {
+      "id": "lt29-captured-offset-arcs",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-captured-offset-arcs",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-captured-offset-arcs"
+      }
+    },
+    {
+      "id": "lt29-converging-filament-field",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-converging-filament-field",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-converging-filament-field"
+      }
+    },
+    {
+      "id": "lt29-silk-canopy",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-silk-canopy",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-silk-canopy"
+      }
+    },
+    {
+      "id": "lt29-three-plane-perforation",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-three-plane-perforation",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-three-plane-perforation"
+      }
+    },
+    {
+      "id": "lt29-twisted-vane-aperture",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-twisted-vane-aperture",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-twisted-vane-aperture"
+      }
+    },
+    {
+      "id": "lt29-stepped-laminae",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-stepped-laminae",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-stepped-laminae"
+      }
+    },
+    {
+      "id": "lt29-crystal-plinth",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-crystal-plinth",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-crystal-plinth"
+      }
+    },
+    {
+      "id": "lt29-paper-sculpture",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-paper-sculpture",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-paper-sculpture"
+      }
+    },
+    {
+      "id": "lt29-sand-etch",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-sand-etch",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-sand-etch"
+      }
+    },
+    {
+      "id": "lt29-water-caustic",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-water-caustic",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-water-caustic"
+      }
+    },
+    {
+      "id": "lt29-ribbon-helix",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-ribbon-helix",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-ribbon-helix"
+      }
+    },
+    {
+      "id": "lt29-bead-lattice",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-bead-lattice",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-bead-lattice"
+      }
+    },
+    {
+      "id": "lt29-stepped-offset-frames",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-stepped-offset-frames",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-stepped-offset-frames"
+      }
+    },
+    {
+      "id": "lt29-ceramic-wave",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-ceramic-wave",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-ceramic-wave"
+      }
+    },
+    {
+      "id": "lt29-suspended-cut-planes",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-suspended-cut-planes",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-suspended-cut-planes"
+      }
+    },
+    {
+      "id": "lt29-copper-wire",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-copper-wire",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-copper-wire"
+      }
+    },
+    {
+      "id": "lt29-arch-extrusion",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-arch-extrusion",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-arch-extrusion"
+      }
+    },
+    {
+      "id": "lt29-triangular-void-bridge",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-triangular-void-bridge",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-triangular-void-bridge"
+      }
+    },
+    {
+      "id": "lt29-opal-cut",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-opal-cut",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-opal-cut"
+      }
+    },
+    {
+      "id": "lt29-volumetric-page",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-volumetric-page",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-volumetric-page"
+      }
+    },
+    {
+      "id": "lt29-prism-interlock",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-prism-interlock",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-prism-interlock"
+      }
+    },
+    {
+      "id": "lt29-embossed-clasp",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-embossed-clasp",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-embossed-clasp"
+      }
+    },
+    {
+      "id": "lt29-tension-filament-route",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-tension-filament-route",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-tension-filament-route"
+      }
+    },
+    {
+      "id": "lt29-terraced-cut-volume",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-terraced-cut-volume",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-terraced-cut-volume"
+      }
+    },
+    {
+      "id": "lt29-bronze-orbit",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-bronze-orbit",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-bronze-orbit"
+      }
+    },
+    {
+      "id": "lt29-offset-suspended-volume",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-offset-suspended-volume",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-offset-suspended-volume"
+      }
+    },
+    {
+      "id": "lt29-pleated-open-planes",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-pleated-open-planes",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-pleated-open-planes"
+      }
+    },
+    {
+      "id": "lt29-p-continuous-floor",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-p-continuous-floor",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-continuous-floor"
+      }
+    },
+    {
+      "id": "lt29-p-bottom-caption",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-p-bottom-caption",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-bottom-caption"
+      }
+    },
+    {
+      "id": "lt29-p-dogleg-join",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-p-dogleg-join",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-dogleg-join"
+      }
+    },
+    {
+      "id": "lt29-p-wide-kicker",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-p-wide-kicker",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-wide-kicker"
+      }
+    },
+    {
+      "id": "lt29-p-central-pier",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-p-central-pier",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-central-pier"
+      }
+    },
+    {
+      "id": "lt29-p-returning-baseline",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-p-returning-baseline",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-returning-baseline"
+      }
+    },
+    {
+      "id": "lt29-p-open-centre",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-p-open-centre",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-open-centre"
+      }
+    },
+    {
+      "id": "lt29-p-two-height-floor",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-p-two-height-floor",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-two-height-floor"
+      }
+    },
+    {
+      "id": "lt29-p-corner-caption",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-p-corner-caption",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-corner-caption"
+      }
+    },
+    {
+      "id": "lt29-p-centred-subscript",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-p-centred-subscript",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-centred-subscript"
+      }
+    },
+    {
+      "id": "lt29-p-horizontal-slot",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-p-horizontal-slot",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-horizontal-slot"
+      }
+    },
+    {
+      "id": "lt29-p-interior-bridge",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-p-interior-bridge",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-interior-bridge"
+      }
+    },
+    {
+      "id": "lt29-p-counterweight-column",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-p-counterweight-column",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-counterweight-column"
+      }
+    },
+    {
+      "id": "lt29-p-suspended-tag",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-p-suspended-tag",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-suspended-tag"
+      }
+    },
+    {
+      "id": "lt29-p-triple-intersection",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-p-triple-intersection",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-triple-intersection"
+      }
+    },
+    {
+      "id": "lt29-p-folded-baseline",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-p-folded-baseline",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-folded-baseline"
+      }
+    },
+    {
+      "id": "lt29-p-offset-fullwidth",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-p-offset-fullwidth",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-offset-fullwidth"
+      }
+    },
+    {
+      "id": "lt29-p-tall-inset",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-p-tall-inset",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-tall-inset"
+      }
+    },
+    {
+      "id": "lt29-p-lower-crossing",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-p-lower-crossing",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-lower-crossing"
+      }
+    },
+    {
+      "id": "lt29-p-top-caption-lane",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-p-top-caption-lane",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-top-caption-lane"
+      }
+    },
+    {
+      "id": "lt29-p-depthless-fold",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-p-depthless-fold",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-depthless-fold"
+      }
+    },
+    {
+      "id": "lt29-p-long-short-long",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-p-long-short-long",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-long-short-long"
+      }
+    },
+    {
+      "id": "lt29-p-low-central-notch",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-p-low-central-notch",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-low-central-notch"
+      }
+    },
+    {
+      "id": "lt29-p-sidecar-above",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-p-sidecar-above",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-sidecar-above"
+      }
+    },
+    {
+      "id": "lt29-p-cross-field-rule",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-p-cross-field-rule",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-cross-field-rule"
+      }
+    },
+    {
+      "id": "lt29-p-recessed-foot",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-p-recessed-foot",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-recessed-foot"
+      }
+    },
+    {
+      "id": "lt29-p-offset-overpass",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-p-offset-overpass",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-offset-overpass"
+      }
+    },
+    {
+      "id": "lt29-p-separated-capitals",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-p-separated-capitals",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-separated-capitals"
+      }
+    },
+    {
+      "id": "lt29-p-three-corner-route",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-p-three-corner-route",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-three-corner-route"
+      }
+    },
+    {
+      "id": "lt29-p-split-wide-footer",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-p-split-wide-footer",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-split-wide-footer"
+      }
+    },
+    {
+      "id": "lt29-p-lateral-window",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-p-lateral-window",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-lateral-window"
+      }
+    },
+    {
+      "id": "lt29-p-midline-caption",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-p-midline-caption",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-midline-caption"
+      }
+    },
+    {
+      "id": "lt29-p-offset-twin-tower",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-p-offset-twin-tower",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-offset-twin-tower"
+      }
+    },
+    {
+      "id": "lt29-p-long-spine",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-p-long-spine",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-long-spine"
+      }
+    },
+    {
+      "id": "lt29-p-cantilever-caption",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-p-cantilever-caption",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-cantilever-caption"
+      }
+    },
+    {
+      "id": "lt29-p-vertical-return",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-p-vertical-return",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-vertical-return"
+      }
+    },
+    {
+      "id": "lt29-p-seamed-footer",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-p-seamed-footer",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-seamed-footer"
+      }
+    },
+    {
+      "id": "lt29-p-two-sided-inset",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-p-two-sided-inset",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-two-sided-inset"
+      }
+    },
+    {
+      "id": "lt29-p-top-heavy-divider",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-p-top-heavy-divider",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-top-heavy-divider"
+      }
+    },
+    {
+      "id": "lt29-p-low-overhang",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-p-low-overhang",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-low-overhang"
+      }
+    },
+    {
+      "id": "lt29-p-double-recess",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-p-double-recess",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-double-recess"
+      }
+    },
+    {
+      "id": "lt29-p-headline-and-tail",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-p-headline-and-tail",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-headline-and-tail"
+      }
+    },
+    {
+      "id": "lt29-p-open-rectangle-trail",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-p-open-rectangle-trail",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-open-rectangle-trail"
+      }
+    },
+    {
+      "id": "lt29-p-divided-platform",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-p-divided-platform",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-divided-platform"
+      }
+    },
+    {
+      "id": "lt29-p-receding-margin",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-p-receding-margin",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-receding-margin"
+      }
+    },
+    {
+      "id": "lt29-p-isolated-lower-left",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-p-isolated-lower-left",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-isolated-lower-left"
+      }
+    },
+    {
+      "id": "lt29-p-horizontal-recess",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-p-horizontal-recess",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-horizontal-recess"
+      }
+    },
+    {
+      "id": "lt29-p-central-stack-crossbar",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-p-central-stack-crossbar",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-central-stack-crossbar"
+      }
+    },
+    {
+      "id": "lt29-p-high-low-wide",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-p-high-low-wide",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-high-low-wide"
+      }
+    },
+    {
+      "id": "lt29-p-asymmetric-sleeve",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-p-asymmetric-sleeve",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-p-asymmetric-sleeve"
+      }
+    },
+    {
+      "id": "lt29-m-tension-saddle",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-m-tension-saddle",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-tension-saddle"
+      }
+    },
+    {
+      "id": "lt29-m-interrupted-torus",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-m-interrupted-torus",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-interrupted-torus"
+      }
+    },
+    {
+      "id": "lt29-m-hyperbolic-ribs",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-m-hyperbolic-ribs",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-hyperbolic-ribs"
+      }
+    },
+    {
+      "id": "lt29-m-folded-triangle-channel",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-m-folded-triangle-channel",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-folded-triangle-channel"
+      }
+    },
+    {
+      "id": "lt29-m-orthogonal-cavity",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-m-orthogonal-cavity",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-orthogonal-cavity"
+      }
+    },
+    {
+      "id": "lt29-m-suspended-laminar-fan",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-m-suspended-laminar-fan",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-suspended-laminar-fan"
+      }
+    },
+    {
+      "id": "lt29-m-braided-channel",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-m-braided-channel",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-braided-channel"
+      }
+    },
+    {
+      "id": "lt29-m-telescopic-offset",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-m-telescopic-offset",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-telescopic-offset"
+      }
+    },
+    {
+      "id": "lt29-m-warped-grid",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-m-warped-grid",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-warped-grid"
+      }
+    },
+    {
+      "id": "lt29-m-two-depth-cantilever",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-m-two-depth-cantilever",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-two-depth-cantilever"
+      }
+    },
+    {
+      "id": "lt29-m-twisted-box-beam",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-m-twisted-box-beam",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-twisted-box-beam"
+      }
+    },
+    {
+      "id": "lt29-m-shear-plate-stack",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-m-shear-plate-stack",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-shear-plate-stack"
+      }
+    },
+    {
+      "id": "lt29-m-captured-ribbon-socket",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-m-captured-ribbon-socket",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-captured-ribbon-socket"
+      }
+    },
+    {
+      "id": "lt29-m-negative-space-shell",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-m-negative-space-shell",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-negative-space-shell"
+      }
+    },
+    {
+      "id": "lt29-m-depth-shifted-cells",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-m-depth-shifted-cells",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-depth-shifted-cells"
+      }
+    },
+    {
+      "id": "lt29-m-swept-angle-frame",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-m-swept-angle-frame",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-swept-angle-frame"
+      }
+    },
+    {
+      "id": "lt29-m-cut-hypercube",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-m-cut-hypercube",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-cut-hypercube"
+      }
+    },
+    {
+      "id": "lt29-m-compressed-layer-volume",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-m-compressed-layer-volume",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-compressed-layer-volume"
+      }
+    },
+    {
+      "id": "lt29-m-open-helicoid",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-m-open-helicoid",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-open-helicoid"
+      }
+    },
+    {
+      "id": "lt29-m-faceted-through-tunnel",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-m-faceted-through-tunnel",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-faceted-through-tunnel"
+      }
+    },
+    {
+      "id": "lt29-m-floating-plate-suspension",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-m-floating-plate-suspension",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-floating-plate-suspension"
+      }
+    },
+    {
+      "id": "lt29-m-split-elliptic-shell",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-m-split-elliptic-shell",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-split-elliptic-shell"
+      }
+    },
+    {
+      "id": "lt29-m-routed-glass-volume",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-m-routed-glass-volume",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-routed-glass-volume"
+      }
+    },
+    {
+      "id": "lt29-m-interrupted-louver",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-m-interrupted-louver",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-interrupted-louver"
+      }
+    },
+    {
+      "id": "lt29-m-two-chamber-plinth",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-m-two-chamber-plinth",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-two-chamber-plinth"
+      }
+    },
+    {
+      "id": "lt29-m-oblique-strut-network",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-m-oblique-strut-network",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-oblique-strut-network"
+      }
+    },
+    {
+      "id": "lt29-m-ruled-light-curtain",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-m-ruled-light-curtain",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-ruled-light-curtain"
+      }
+    },
+    {
+      "id": "lt29-m-nonconcentric-arches",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-m-nonconcentric-arches",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-nonconcentric-arches"
+      }
+    },
+    {
+      "id": "lt29-m-crossed-surface-gaps",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-m-crossed-surface-gaps",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-crossed-surface-gaps"
+      }
+    },
+    {
+      "id": "lt29-m-offset-crease-field",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-m-offset-crease-field",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-offset-crease-field"
+      }
+    },
+    {
+      "id": "lt29-m-captured-prismatic-rail",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-m-captured-prismatic-rail",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-captured-prismatic-rail"
+      }
+    },
+    {
+      "id": "lt29-m-broken-volume-stair",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-m-broken-volume-stair",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-broken-volume-stair"
+      }
+    },
+    {
+      "id": "lt29-m-elastic-slit-volume",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-m-elastic-slit-volume",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-elastic-slit-volume"
+      }
+    },
+    {
+      "id": "lt29-m-double-catenary",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-m-double-catenary",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-double-catenary"
+      }
+    },
+    {
+      "id": "lt29-m-sheared-hollow-pillar",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-m-sheared-hollow-pillar",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-sheared-hollow-pillar"
+      }
+    },
+    {
+      "id": "lt29-m-offset-bridge-pins",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-m-offset-bridge-pins",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-offset-bridge-pins"
+      }
+    },
+    {
+      "id": "lt29-m-displaced-cellular-shell",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-m-displaced-cellular-shell",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-displaced-cellular-shell"
+      }
+    },
+    {
+      "id": "lt29-m-angled-light-well",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-m-angled-light-well",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-angled-light-well"
+      }
+    },
+    {
+      "id": "lt29-m-rotated-section-beam",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-m-rotated-section-beam",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-rotated-section-beam"
+      }
+    },
+    {
+      "id": "lt29-m-unbalanced-wire-fold",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-m-unbalanced-wire-fold",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-unbalanced-wire-fold"
+      }
+    },
+    {
+      "id": "lt29-m-hollow-terrace-interlock",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-m-hollow-terrace-interlock",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-hollow-terrace-interlock"
+      }
+    },
+    {
+      "id": "lt29-m-multilevel-membrane",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-m-multilevel-membrane",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-multilevel-membrane"
+      }
+    },
+    {
+      "id": "lt29-m-clipped-depth-rings",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-m-clipped-depth-rings",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-clipped-depth-rings"
+      }
+    },
+    {
+      "id": "lt29-m-depth-scissor",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-m-depth-scissor",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-depth-scissor"
+      }
+    },
+    {
+      "id": "lt29-m-offset-spline-bundle",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-m-offset-spline-bundle",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-offset-spline-bundle"
+      }
+    },
+    {
+      "id": "lt29-m-hinged-hollow-volume",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-m-hinged-hollow-volume",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-hinged-hollow-volume"
+      }
+    },
+    {
+      "id": "lt29-m-partitioned-cutaway",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-m-partitioned-cutaway",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-partitioned-cutaway"
+      }
+    },
+    {
+      "id": "lt29-m-chamfered-loop-channel",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-m-chamfered-loop-channel",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-chamfered-loop-channel"
+      }
+    },
+    {
+      "id": "lt29-m-coupled-skew-sheets",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-m-coupled-skew-sheets",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-coupled-skew-sheets"
+      }
+    },
+    {
+      "id": "lt29-m-last-offset-volume",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-m-last-offset-volume",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-m-last-offset-volume"
+      }
+    }
+  ],
+  "previousTemplates": [
+    {
+      "id": "lt29-jali-window",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-jali-window",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-toran-header",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-toran-header",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-ledger-index",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-ledger-index",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-folded-letter",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-folded-letter",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-diya-plinth",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-diya-plinth",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-ticket-notch",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-ticket-notch",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-stepped-ghat",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-stepped-ghat",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-scroll-clasp",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-scroll-clasp",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-temple-plaque",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-temple-plaque",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-halo-name",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-halo-name",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-book-spine",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-book-spine",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-seal-stamp",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-seal-stamp",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-leaf-ligature",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-leaf-ligature",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-sun-step",
+      "tier": "standard",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-sun-step",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-still"
+      }
+    },
+    {
+      "id": "lt29-rangoli-cross",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-rangoli-cross",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-rangoli-cross"
+      }
+    },
+    {
+      "id": "lt29-mandala-orbit",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-mandala-orbit",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-mandala-orbit"
+      }
+    },
+    {
+      "id": "lt29-kumkum-mark",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-kumkum-mark",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-kumkum-mark"
+      }
+    },
+    {
+      "id": "lt29-haldi-border",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-haldi-border",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-haldi-border"
+      }
+    },
+    {
+      "id": "lt29-ink-wash",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-ink-wash",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-ink-wash"
+      }
+    },
+    {
+      "id": "lt29-jali-shutter",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-jali-shutter",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-jali-shutter"
+      }
+    },
+    {
+      "id": "lt29-peacock-eye",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-peacock-eye",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-peacock-eye"
+      }
+    },
+    {
+      "id": "lt29-lotus-cup",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-lotus-cup",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-lotus-cup"
+      }
+    },
+    {
+      "id": "lt29-bell-clasp",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-bell-clasp",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-bell-clasp"
+      }
+    },
+    {
+      "id": "lt29-conch-crest",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-conch-crest",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-conch-crest"
+      }
+    },
+    {
+      "id": "lt29-rosary-line",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-rosary-line",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-rosary-line"
+      }
+    },
+    {
+      "id": "lt29-petal-quadrant",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-petal-quadrant",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-petal-quadrant"
+      }
+    },
+    {
+      "id": "lt29-offset-ledger",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-offset-ledger",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-offset-ledger"
+      }
+    },
+    {
+      "id": "lt29-inkwell-pour",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-inkwell-pour",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-inkwell-pour"
+      }
+    },
+    {
+      "id": "lt29-letterpress-block",
+      "tier": "pro",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-letterpress-block",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-letterpress-block"
+      }
+    },
+    {
+      "id": "lt29-orbital-diya",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-orbital-diya",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-orbital-diya"
+      }
+    },
+    {
+      "id": "lt29-particle-quill",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-particle-quill",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-particle-quill"
+      }
+    },
+    {
+      "id": "lt29-illuminated-jali",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-illuminated-jali",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-illuminated-jali"
+      }
+    },
+    {
+      "id": "lt29-petal-vortex",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "right",
+          "bottom": 8,
+          "style": "lt29-petal-vortex",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-petal-vortex"
+      }
+    },
+    {
+      "id": "lt29-gold-leaf-rise",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", "Placeholder line"],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-gold-leaf-rise",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-gold-leaf-rise"
+      }
+    },
+    {
+      "id": "lt29-mandala-depth",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff2fb",
+          "band": "#251e2d",
+          "bandOpacity": 1,
+          "font": "Noto Serif",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-mandala-depth",
+          "accent": "#e1b5da",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-mandala-depth"
+      }
+    },
+    {
+      "id": "lt29-floating-toran",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-floating-toran",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-floating-toran"
+      }
+    },
+    {
+      "id": "lt29-lotus-fold",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-lotus-fold",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-lotus-fold"
+      }
+    },
+    {
+      "id": "lt29-star-thread",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-star-thread",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-star-thread"
+      }
+    },
+    {
+      "id": "lt29-rangoli-topography",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#f5f8ff",
+          "band": "#101b2c",
+          "bandOpacity": 1,
+          "font": "Noto Sans",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-rangoli-topography",
+          "accent": "#a8c9ff",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-rangoli-topography"
+      }
+    },
+    {
+      "id": "lt29-lantern-panel",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#effffa",
+          "band": "#172a29",
+          "bandOpacity": 1,
+          "font": "Mukta",
+          "weight": 700,
+          "size": 4.5,
+          "align": "centre",
+          "bottom": 8,
+          "style": "lt29-lantern-panel",
+          "accent": "#9be0cc",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-lantern-panel"
+      }
+    },
+    {
+      "id": "lt29-peacock-fold",
+      "tier": "max",
+      "input": {
+        "lines": ["Placeholder name", "Placeholder role", ""],
+        "look": {
+          "text": "#fff6e6",
+          "band": "#2b2319",
+          "bandOpacity": 1,
+          "font": "Hind",
+          "weight": 700,
+          "size": 4.5,
+          "align": "left",
+          "bottom": 8,
+          "style": "lt29-peacock-fold",
+          "accent": "#e4c28b",
+          "motion": "none"
+        },
+        "where": "both",
+        "animation": "lt29-motion-peacock-fold"
+      }
+    }
+  ],
+  "reviewedAnimations": [
+    {
+      "id": "hairline-centre",
+      "tier": "pro"
+    },
+    {
+      "id": "hairline-type",
+      "tier": "pro"
+    },
+    {
+      "id": "double-hairline",
+      "tier": "pro"
+    },
+    {
+      "id": "ribbon-left",
+      "tier": "pro"
+    },
+    {
+      "id": "ribbon-unfold",
+      "tier": "pro"
+    },
+    {
+      "id": "ribbon-wave",
+      "tier": "max"
+    },
+    {
+      "id": "tab-pop-slide",
+      "tier": "pro"
+    },
+    {
+      "id": "tab-stack",
+      "tier": "pro"
+    },
+    {
+      "id": "tab-flip",
+      "tier": "pro"
+    },
+    {
+      "id": "split-meet",
+      "tier": "pro"
+    },
+    {
+      "id": "split-cross",
+      "tier": "pro"
+    },
+    {
+      "id": "split-stagger",
+      "tier": "pro"
+    },
+    {
+      "id": "sidebar-rise",
+      "tier": "pro"
+    },
+    {
+      "id": "sidebar-push",
+      "tier": "pro"
+    },
+    {
+      "id": "sidebar-glint",
+      "tier": "pro"
+    },
+    {
+      "id": "corner-brackets",
+      "tier": "pro"
+    },
+    {
+      "id": "corner-close",
+      "tier": "pro"
+    },
+    {
+      "id": "corner-fill",
+      "tier": "pro"
+    },
+    {
+      "id": "underline-sweep",
+      "tier": "pro"
+    },
+    {
+      "id": "underline-dual",
+      "tier": "pro"
+    },
+    {
+      "id": "underline-ink",
+      "tier": "pro"
+    },
+    {
+      "id": "glint-edge",
+      "tier": "pro"
+    },
+    {
+      "id": "glint-twice",
+      "tier": "pro"
+    },
+    {
+      "id": "beam-gl",
+      "tier": "max"
+    },
+    {
+      "id": "word-cascade-up",
+      "tier": "pro"
+    },
+    {
+      "id": "word-cascade-fade",
+      "tier": "pro"
+    },
+    {
+      "id": "word-cascade-settle",
+      "tier": "pro"
+    },
+    {
+      "id": "letter-rise",
+      "tier": "pro"
+    },
+    {
+      "id": "letter-spread",
+      "tier": "pro"
+    },
+    {
+      "id": "letter-drop",
+      "tier": "pro"
+    },
+    {
+      "id": "type-caret",
+      "tier": "pro"
+    },
+    {
+      "id": "type-both",
+      "tier": "pro"
+    },
+    {
+      "id": "ticker-band",
+      "tier": "pro"
+    },
+    {
+      "id": "ticker-in",
+      "tier": "pro"
+    },
+    {
+      "id": "swap-roll",
+      "tier": "pro"
+    },
+    {
+      "id": "swap-slide",
+      "tier": "pro"
+    },
+    {
+      "id": "swap-cross",
+      "tier": "pro"
+    },
+    {
+      "id": "plate-iris",
+      "tier": "pro"
+    },
+    {
+      "id": "plate-shutter",
+      "tier": "pro"
+    },
+    {
+      "id": "plate-slant",
+      "tier": "pro"
+    },
+    {
+      "id": "plate-drop",
+      "tier": "pro"
+    },
+    {
+      "id": "plate-breath",
+      "tier": "pro"
+    },
+    {
+      "id": "gold-sparks",
+      "tier": "max"
+    },
+    {
+      "id": "gold-thread",
+      "tier": "max"
+    },
+    {
+      "id": "ribbon-gl",
+      "tier": "max"
+    },
+    {
+      "id": "particles-gl",
+      "tier": "max"
+    },
+    {
+      "id": "card-lift",
+      "tier": "pro"
+    },
+    {
+      "id": "name-first",
+      "tier": "pro"
+    }
+  ]
+}

@@ -304,6 +304,16 @@ describe('alpha.24 explicit window/channel policy', () => {
       expect(ipcChannelAllowed('stream-sound', channel), channel).toBe(requests.has(channel));
   });
 
+  // K15: the stream's picture page alone says its warm-up drew whole (Main then lets a hall screen draw at once).
+  it('lets only the stream’s picture page say its warm-up drew whole', () => {
+    expect(bridgeMethodAllowed('stream', 'stream.page.reportWarmUp')).toBe(true);
+    expect(ipcChannelAllowed('stream', IPC.stream.pageWarmUp)).toBe(true);
+    for (const page of ['stream-sound', 'output', 'node'] as const) {
+      expect(bridgeMethodAllowed(page, 'stream.page.reportWarmUp'), page).toBe(false);
+      expect(ipcChannelAllowed(page, IPC.stream.pageWarmUp), page).toBe(false);
+    }
+  });
+
   // Show a Window… and Show a Stream Link… were removed after alpha.25 (the owner's items 4 and 5): no channel of
   // theirs is left for Main to answer, and no page, an alpha.25 page included, may call one by its old name.
   it('has no channel or method left of Show a Window… or Show a Stream Link…', () => {

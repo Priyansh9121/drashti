@@ -3,6 +3,7 @@ import {
   Fragment,
   type ReactNode,
   type RefObject,
+  memo,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -10,7 +11,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import type { EngineState, SlideLayer } from '../../../shared/engine/state';
 import { initialEngineState } from '../../../shared/engine/state';
 import type { LiveGroupLook, Movement } from '../../../shared/looks';
@@ -33,6 +34,10 @@ import {
 import { CHOREOGRAPHIES, type ChoreographyId } from '../../../shared/lower-third-choreographies';
 import { ALPHA28_DESIGNS } from '../../../shared/lower-third-designs-28';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../../shared/lower-thirds';
+import { NEW_LOWER_THIRD_TEMPLATES_29, type TemplateStyleId29 } from '../../../shared/lower-third-designs-29';
+import { lowerThirdLiveLength } from '../../../shared/lower-third-live';
+import { resolveLowerThirdTier } from '../../../shared/lower-third-tier-29';
+import { ltMotion29, ltMotionIds29 } from '../../../shared/lt-motion-29';
 import {
   makeStructurePicture,
   paintStructuralWarmUp,
@@ -40,6 +45,7 @@ import {
   structuralWarmSlot,
   structuralWarmTurns,
 } from '../ui/structure-warm-up';
+import { resolveTransitionDuration } from './catalogue-motion';
 import { engineNow, pauseClock } from './clock';
 import { deckTransitionFrame } from './transition-frame';
 import { drawBeforeFrames, framesOnTime, STEADY_FRAMES } from './frames-on-time';
@@ -54,9 +60,13 @@ import {
   withShapes,
   withSplits,
 } from './warm-up-deck';
+import { WarmDrawing } from './warm-drawing';
 import { WARM_UP_FAILS } from './warm-up-mode';
 import { WarmUpBoundary } from './WarmUpBoundary';
 import { LiveAppearanceWarmUp } from './LiveAppearanceWarmUp';
+import { TransitionSweep } from './transition-effects';
+import { loadTemplateDesigns29, loadTemplateDesignsOnceDrawn29 } from './template-designs-29';
+import { loadLowerThirdDrawing, loadLowerThirdDrawingOnceDrawn } from './lower-third-drawing-load';
 
 /*
  * Warming the GPU, unseen (Session 27). A GPU makes each new kind of drawing (a "pipeline") the first time
@@ -166,6 +176,40 @@ const CAP_MS = 8000;
 const SETTLE_MS = 6000;
 /** The longest a page warms up, all told: its cap, then its last step (the opening's window limit is longer). */
 export const WARM_UP_LONGEST_MS = CAP_MS + SETTLE_MS;
+
+/*
+ * The LIVE picture's drawing comes in at idle moments, a few scenes at a time (sc-warm, E188), never all in one
+ * task: put in at once, its scenes' first render and their size reads (each scene's own, one after another, every
+ * read laying out all that came before it) took the operator window's main thread for 0.9 s here and 3.6 s with it
+ * slowed 4x (an older Intel Mac), every frame of the opening dropped meanwhile; and turning them all part-way at once
+ * took nearly as long again. So both come a few scenes at a time: an idle moment puts in (or turns) slices of as many
+ * as took about SLICE_TARGET_MS the time before (one first), as many slices as fit in it; WARM_UP_SLICE_WAIT_MS at
+ * most for an idle moment, on a page that is never idle. Meanwhile its drawing is laid out but unpainted, so no frame
+ * makes the compositor's layers of all of it again as each slice comes in. They turn with the page's clock already
+ * paused at the moment they are drawn at, so the last turned draws what the first did; and each scene is drawn again
+ * only when what it draws changes. Its frames, its pauses of the clock and its ends are as before, once all of it is
+ * in and turned; and as before it is over before the opening hands the window over, so the operator's first Take finds
+ * the GPU warm. A hall screen's and the stream page's come in and turn all at once, as before (the lead's call): nothing
+ * of theirs is seen until they are over. A few at a time, a hall screen's ended at its cap on GitHub's Mac (8.8 s and
+ * 10.2 s, mac-C07), so the stream's page then warmed up too; all at once, a second hall screen there drew everything in
+ * 2.0-3.6 s (stream-warm.spec.ts), and sc-takeover's A/B drew everything sooner (3.0-3.6 s against 3.3-5.5 s). Their
+ * page's main thread, held meanwhile (6-15 s on GitHub's Mac, run 49657544787: the watchdog took a hall screen as hung),
+ * is given 30 s while it warms up (cdf97beb2c).
+ */
+/** How long each slice aims to take (ms, on this computer's clock: a length of time, never when a frame is drawn). */
+export const SLICE_TARGET_MS = 8;
+/** The most scenes one slice puts in, however quick the last was. */
+export const SLICE_MOST = 16;
+/** How long a slice waits for an idle moment at most (ms). */
+export const WARM_UP_SLICE_WAIT_MS = 100;
+
+/** How many scenes the next slice puts in, from how many the last put in and how long that took (ms). */
+export function nextWarmSlice(size: number, tookMs: number): number {
+  const was = Math.max(1, Math.floor(size));
+  if (!Number.isFinite(tookMs) || tookMs <= 0) return Math.min(SLICE_MOST, was * 2);
+  if (tookMs > SLICE_TARGET_MS) return Math.max(1, Math.floor((was * SLICE_TARGET_MS) / tookMs));
+  return tookMs * 2 <= SLICE_TARGET_MS ? Math.min(SLICE_MOST, was * 2) : was;
+}
 
 /**
  * Each transition scene again under a clip-path with two notches, across the pictures, the background and
@@ -307,6 +351,47 @@ export const WARM_LOWER_THIRDS = [
   'word-rise-band-slide-steady',
   'letter-pop-band-wipe-steady',
 ];
+
+/** The alpha.29 lower-third motion the warm-up draws (any registered one when it is not). */
+export const WARM_LT_MOTION_29 = 'plate-shutter';
+
+/**
+ * The alpha.29 templates the warm-up draws (SC-SCOPE row 1): a Pro one and a Max one, in Noto Sans, the screens' own
+ * font (a studio font is never asked for while a page starts, Session 55). Between them they have every kind of part
+ * the 200 have (rectangles, stroked polylines and ellipses, words) and move them every way a template's in does; the
+ * Max one has each kind of GPU volume (both geometries, all three profiles; one material and light for all), so its
+ * kernel's programs are the ones any Max template asks for (render/warm-up-templates-29.test.ts checks all of it).
+ */
+export const WARM_TEMPLATE_29: TemplateStyleId29 = 'lt29-nested-offset-cut';
+export const WARM_MAX_TEMPLATE_29: TemplateStyleId29 = 'lt29-three-plane-perforation';
+
+/**
+ * Loads the alpha.29 templates' designs (their own chunk, once a page, render/template-designs-29.ts) before the
+ * warm-up draws, so its template scenes draw from its first frame, and the first template on air draws at once. A
+ * chunk that cannot load leaves those scenes empty; the warm-up goes on.
+ */
+export async function warmTemplateDesigns29(): Promise<void> {
+  await loadTemplateDesigns29().catch(() => undefined);
+}
+
+/**
+ * The LIVE picture's warm-up asks for the same designs once the operator window has drawn and is idle
+ * (template-designs-29.ts), never with the window's start, and still has them before it draws (sc-pstart, the lead's
+ * ruling of 16 Dec). An output's and the stream's warm-up ask at once: their warm-up is their start.
+ */
+export async function warmTemplateDesignsOnceDrawn29(): Promise<void> {
+  await loadTemplateDesignsOnceDrawn29();
+}
+
+/**
+ * The lower third's drawing (its own chunk, render/lower-third-drawing-load.ts) loaded before the warm-up draws, so its
+ * lower thirds draw from its first frame: at once for an output's and the stream's, once the operator window has drawn
+ * and is idle for the LIVE picture's, as the designs. A chunk that cannot load leaves them empty; the warm-up goes on.
+ */
+export async function warmLowerThirdDrawing(page: WarmPage): Promise<void> {
+  if (page === 'live') await loadLowerThirdDrawingOnceDrawn();
+  else await loadLowerThirdDrawing().catch(() => undefined);
+}
 
 /**
  * The native Cover's shaded AA/analytic-clip pipeline, drawn with a canvas resource (X12 wide, traced). An image
@@ -514,7 +599,7 @@ function clippingCorner(el: HTMLElement): number {
  * own rounded clip. Only generated warm-up scenes are copied, never anything from the show.
  * The existing warm-up pulse calls this; it adds no frame loop or timer and keeps nothing after the warm-up.
  */
-function primeNativeCovers(
+export function primeNativeCovers(
   tree: ShadowRoot,
   host: HTMLDivElement,
   root: HTMLDivElement,
@@ -612,7 +697,6 @@ function primeNativeCovers(
       });
     if (i === shown && copy.moving === 'nudge') {
       copy.incoming.style.transform = copy.transform + ` translateX(${String((frame % 2) * sx)}px)`;
-      copy.incoming.style.filter = frame % 2 ? 'brightness(0.986)' : 'brightness(0.985)';
     }
     if (i === shown && copy.moving === 'places') {
       // Its next place as it comes into view; each frame the Cover's kind of shade (a colour matrix over its surface),
@@ -652,6 +736,13 @@ export function warmScenes(): WarmScene[] {
     // alpha.25).
     for (const kind of TRANSITION_KINDS.filter((k): k is Exclude<TransitionKind, 'cut'> => k !== 'cut')) {
       const all = kind === 'dissolve';
+      // PART through the length the slide layer draws this kind for when looked at, as a lower third's own length is
+      // (catalogue-motion.ts: a Phase 2 kind at most 1.5 s, the rest as asked). One that falls back to the 500 ms
+      // Fade has ended by then: the Fade itself is warmed part-way as `dissolve/<movement>`. It is still asked for
+      // MAX_TRANSITION_MS, the slide layer capping what it draws: a layer takes its transition only while the clock,
+      // unpaused until the warm-up's moment is set, is short of shownAt plus what was asked (SlideLayerView.tsx
+      // nextShowing), so a scene rendered late on a loaded page still takes it (6 s or more past the moment).
+      const length = resolveTransitionDuration(kind, kind, MAX_TRANSITION_MS);
       transitions.push({
         key: `${kind}/${movement}`,
         look: look(movement),
@@ -674,7 +765,7 @@ export function warmScenes(): WarmScene[] {
                         ? { kind: 'band', strength: 0.6 }
                         : undefined,
                   ),
-                  at - PART * MAX_TRANSITION_MS,
+                  at - PART * length,
                   {
                     kind,
                     durationMs: MAX_TRANSITION_MS,
@@ -765,6 +856,80 @@ export function warmScenes(): WarmScene[] {
         };
       },
     });
+  // An alpha.29 lower-third motion (shared/lt-motion-29) part-way through its own in, in a Bold room: its SVG overlay
+  // over the band (filled polygons and stroked lines on the screens' frame loop), so the first one on air does not
+  // hitch. One is enough: every item draws the same few SVG shapes.
+  const warmMotion = ltMotion29(WARM_LT_MOTION_29) ?? ltMotion29(ltMotionIds29()[0] ?? '');
+  if (warmMotion)
+    list.push({
+      key: `lower-third-motion29/${warmMotion.id}`,
+      look: look('bold'),
+      state: (during, at) => ({
+        ...base,
+        layers: {
+          ...base.layers,
+          lowerThird: during
+            ? {
+                id: `${W}-lower-third-motion29`,
+                lines: ['Placeholder name', 'Placeholder role'],
+                look: DEFAULT_LOWER_THIRD_LOOK,
+                where: 'both',
+                animation: warmMotion.id,
+                shownAt: at - warmMotion.inMs * PART,
+              }
+            : null,
+        },
+      }),
+    });
+  // An alpha.29 template (HANDOVER-FINAL-alpha29 §10b) part-way through its own in: its authored scene (SVG parts that
+  // fade, move, turn, scale, open and draw their strokes, its grounds and words), a Pro one in both Movements (Calm's
+  // whole fade) and a Max one in Bold, whose GPU volumes (trans-b's kernel, on the one output-effect session) draw
+  // where the screen's own would and nowhere else: its route (max-template-volume-29.tsx) draws its Pro version on the
+  // LIVE picture (an operator's page), without a graphics chip, hidden, or where the session refuses one. Their designs
+  // are loaded before it draws (warmTemplateDesigns29).
+  const templateScene = (style: TemplateStyleId29, movement: Movement, key: string): WarmScene[] => {
+    const template = NEW_LOWER_THIRD_TEMPLATES_29.find((t) => t.input.look.style === style);
+    if (!template) return [];
+    const { input } = template;
+    const lines = ['Placeholder name', 'Placeholder role'];
+    const animation = animationById(input.animation);
+    const { tier, drawing } = resolveLowerThirdTier(input);
+    const length = lowerThirdLiveLength(animation, 'in', cutIntoUnits(lines, animation).units, {
+      movement,
+      tier,
+      reduced: false,
+      drawing,
+    });
+    return [
+      {
+        key,
+        look: look(movement),
+        state: (during, at) => ({
+          ...base,
+          layers: {
+            ...base.layers,
+            lowerThird: during
+              ? {
+                  id: `${W}-${key}`,
+                  lines,
+                  look: { ...input.look, style },
+                  where: 'both',
+                  animation: input.animation,
+                  shownAt: at - length * PART,
+                }
+              : null,
+          },
+        }),
+      },
+    ];
+  };
+  for (const movement of MOVEMENTS)
+    list.push(
+      ...templateScene(WARM_TEMPLATE_29, movement, `lower-third-template29/${WARM_TEMPLATE_29}/${movement}`),
+    );
+  list.push(
+    ...templateScene(WARM_MAX_TEMPLATE_29, 'bold', `lower-third-template29-max/${WARM_MAX_TEMPLATE_29}/bold`),
+  );
   // Every moving background of the Lower Thirds studio (Session 58, Q58-18): one scene of small lower thirds, each
   // background at the moments of its loop where every piece shows, from the registry, so one added there is warmed
   // too. The hall's screens and the stream's page draw it; the LIVE picture does not (the operator's own, and the
@@ -1092,49 +1257,94 @@ function FailForTests(): never {
  * as one that cannot be drawn does.
  */
 function WarmScenes({
-  page,
-  during,
+  list,
+  count,
+  turned,
   at,
+  before,
   canvas,
   scaling,
   matte,
 }: {
-  page: WarmPage;
-  during: boolean;
+  /** This page's scenes; the first `count` of them drawn (all, once its drawing is all in: E188). */
+  list: readonly WarmScene[];
+  count: number;
+  /** How many of them are drawn part-way, at `at`; the rest as before, at `before` (E188: turned a few at a time). */
+  turned: number;
   at: number;
+  before: number;
   canvas: Size;
   scaling: ScalingMode;
   matte: 'fill' | 'key' | null;
 }) {
-  const list = useMemo(() => warmScenes().filter((s) => s.pages?.includes(page) ?? true), [page]);
   return (
     <>
-      {list.map((s) => (
-        // Ordinary scenes add light for light. The normal-blended canvas cells occupy separate places.
-        <div
+      {list.slice(0, count).map((s, i) => (
+        <WarmSceneView
           key={s.key}
-          data-warm-scene={s.key}
-          style={{ position: 'absolute', inset: 0, mixBlendMode: s.blend ?? 'plus-lighter' }}
-        >
-          <div style={{ position: 'absolute', inset: 0, clipPath: s.clip, transform: s.offset }}>
-            {s.draw ? (
-              s.draw(during, at, canvas, matte)
-            ) : (
-              <Scene
-                state={s.state(during, at)}
-                canvas={canvas}
-                scaling={scaling}
-                look={s.look}
-                matte={matte}
-              />
-            )}
-            {during && s.key === WARM_UP_FAILS && <FailForTests />}
-          </div>
-        </div>
+          scene={s}
+          during={i < turned}
+          at={i < turned ? at : before}
+          canvas={canvas}
+          scaling={scaling}
+          matte={matte}
+        />
       ))}
     </>
   );
 }
+
+/**
+ * One warm-up scene, drawn again only when what it draws changes (E188): a slice put in, or turned part-way, draws its
+ * own scenes alone, never every scene already in again (each made its state anew, so every Scene was drawn again).
+ */
+const WarmSceneView = memo(
+  function WarmSceneView({
+    scene,
+    during,
+    at,
+    canvas,
+    scaling,
+    matte,
+  }: {
+    scene: WarmScene;
+    during: boolean;
+    at: number;
+    canvas: Size;
+    scaling: ScalingMode;
+    matte: 'fill' | 'key' | null;
+  }) {
+    // Made here, inside the warm-up's boundary, so a scene whose state cannot be made fails there (see WarmScenes).
+    const state = useMemo(() => (scene.draw ? null : scene.state(during, at)), [scene, during, at]);
+    return (
+      // Ordinary scenes add light for light. The normal-blended canvas cells occupy separate places.
+      <div
+        data-warm-scene={scene.key}
+        style={{ position: 'absolute', inset: 0, mixBlendMode: scene.blend ?? 'plus-lighter' }}
+      >
+        <div style={{ position: 'absolute', inset: 0, clipPath: scene.clip, transform: scene.offset }}>
+          {/* Drawn for the GPU, never shown: a slide's slow zoom is drawn at the clock's moment, never started. */}
+          <WarmDrawing.Provider value>
+            {scene.draw
+              ? scene.draw(during, at, canvas, matte)
+              : state && (
+                  <Scene state={state} canvas={canvas} scaling={scaling} look={scene.look} matte={matte} />
+                )}
+          </WarmDrawing.Provider>
+          {during && scene.key === WARM_UP_FAILS && <FailForTests />}
+        </div>
+      </div>
+    );
+  },
+  (a, b) =>
+    a.scene === b.scene &&
+    a.during === b.during &&
+    a.at === b.at &&
+    a.scaling === b.scaling &&
+    a.matte === b.matte &&
+    a.canvas.width === b.canvas.width &&
+    a.canvas.height === b.canvas.height,
+);
 
 /**
  * How a warm-up ended (Session 58, WU-2, for the log): it drew everything, stopped at its longest, its window was
@@ -1162,6 +1372,54 @@ export function handOverWarmUp({
 // eslint-disable-next-line no-restricted-properties -- a length of time for the log, never a time anything is drawn at
 const lengthClock = (): number => performance.now();
 
+/**
+ * Makes `total` things so at the page's idle moments, a few at a time (E188): `put(n)` makes the first n of them so,
+ * at once. Each slice is sized from how long the last took (nextWarmSlice); an idle moment takes as many slices as fit
+ * in it, one when it came only after WARM_UP_SLICE_WAIT_MS. `done` once all of them are, unless `wanted` said no first;
+ * the stop it gives back ends it where it is.
+ */
+export function atIdleMoments({
+  total,
+  put,
+  done,
+  wanted,
+}: {
+  total: number;
+  put: (n: number) => void;
+  done: () => void;
+  wanted: () => boolean;
+}): () => void {
+  let live = true;
+  let handle = 0;
+  let size = 1;
+  let made = 0;
+  const slice = (deadline: IdleDeadline) => {
+    for (;;) {
+      if (!live || !wanted()) return;
+      const from = lengthClock();
+      made = Math.min(total, made + size);
+      put(made);
+      // Ended as that slice went in (a scene of it that failed as it drew: Session 57): nothing more, nor its done.
+      if (!wanted()) return;
+      size = nextWarmSlice(size, lengthClock() - from);
+      if (made >= total) {
+        live = false;
+        done();
+        return;
+      }
+      if (deadline.didTimeout || deadline.timeRemaining() <= SLICE_TARGET_MS) break;
+    }
+    // eslint-disable-next-line no-restricted-syntax -- paces the unseen warm-up's drawing: no frame waits on it
+    handle = requestIdleCallback(slice, { timeout: WARM_UP_SLICE_WAIT_MS });
+  };
+  // eslint-disable-next-line no-restricted-syntax -- the same: the first slice at the page's next idle moment
+  handle = requestIdleCallback(slice, { timeout: WARM_UP_SLICE_WAIT_MS });
+  return () => {
+    live = false;
+    cancelIdleCallback(handle);
+  };
+}
+
 /** The existing native LIVE portal, under the same phase gate and parent. */
 export function NativeWarmUpLayer({
   page,
@@ -1175,7 +1433,7 @@ export function NativeWarmUpLayer({
   uiStructure,
 }: {
   page: WarmPage;
-  phase: 'pictures' | 'before' | 'during' | 'settle';
+  phase: 'pictures' | 'mounting' | 'before' | 'during' | 'settle';
   uiParent: HTMLElement | null;
   canvas: Size;
   chipless: boolean;
@@ -1275,9 +1533,9 @@ export function watchWarmUpEnd({
 /**
  * Draws the warm-up for a few frames, then calls `onDone` (never, when `hold`: a test looks at it); at once when one
  * of its scenes fails as it draws (Session 57). The parent shows the show once it is done; nothing of the show is
- * drawn meanwhile. `onEnded` hears how it ended and how long it took from its start (ms), once. `stop`: the page draws
- * without a graphics chip, told after the warm-up began (Session 58, h-black2): it ends there, cut short, and calls
- * `onStopped` once its last step is over. Ended before its frames came on time (stopped, at its cap, or by a scene that
+ * drawn meanwhile. `onEnded` hears how it ended and how long it took from its start (ms), once (and whether its cap came
+ * with the rest of it drawn at once). `stop`: the page draws without a graphics chip, told after the warm-up began
+ * (Session 58, h-black2): it ends there, cut short, and calls `onStopped` once its last step is over. Ended before its frames came on time (stopped, at its cap, or by a scene that
  * failed) once it has drawn anything, its last step comes first: nothing drawn until the page's frames come on time
  * again (SETTLE_MS at most), so the show's first frames never come with their tiles missing.
  */
@@ -1303,13 +1561,30 @@ export function WarmUp({
   /** Main told the LIVE page it draws without a graphics chip: its structural drawing is left out (nothing to warm). */
   chipless?: boolean;
   onDone: () => void;
-  onEnded?: (how: WarmUpEnd, ms: number) => void;
+  onEnded?: (how: WarmUpEnd, ms: number, atOnce?: boolean) => void;
   onStopped?: () => void;
 }) {
-  const [step, setStep] = useState<{ phase: 'pictures' | 'before' | 'during' | 'settle'; at: number }>({
+  // Its step, and the moment it draws its scenes part-way at (`at`).
+  const [step, setStep] = useState<{
+    phase: 'pictures' | 'mounting' | 'before' | 'during' | 'settle';
+    at: number;
+  }>({
     phase: 'pictures',
     at: 0,
   });
+  // The moment it draws its scenes as before at, set as its drawing comes in (E188).
+  const [before, setBefore] = useState(0);
+  // This page's scenes, and how many are in (the LIVE picture's come in at idle moments, a few at a time: E188; a hall
+  // screen's and the stream page's all at once, as before).
+  const scenes = useMemo(() => warmScenes().filter((s) => s.pages?.includes(page) ?? true), [page]);
+  const [mounted, setMounted] = useState(0);
+  // And how many of them are drawn part-way (turned a few at a time too: E188), and whether all of them are: they turn
+  // at idle moments as its step part-way begins, its frames after.
+  const [turned, setTurned] = useState(0);
+  const [turnedAll, setTurnedAll] = useState(false);
+  // The LIVE picture's turning part-way, a few scenes at a time, before its frames (a hall screen's and the stream
+  // page's turn all at once, in that step's first commit).
+  const turning = page === 'live' && step.phase === 'during' && !turnedAll;
   const done = useRef(onDone);
   const ended = useRef(onEnded);
   const stopped = useRef(onStopped);
@@ -1329,16 +1604,36 @@ export function WarmUp({
   // for a trace (`-cut` when it is taken away before then: the LIVE picture, as something goes up).
   const mark = `${WARM_UP_MARK}:${page}`;
   const finished = useRef(false);
+  // Its cap never ends it unpainted (sc-warm; sc-takeover's hall chain, the lead's rule): what it never drew part-way,
+  // the GPU made on air instead, at the first Take of each kind (frames of up to 3 s with no script). Come while its
+  // scenes still go in or turn part-way at idle moments (E188), or before its frames part-way, the rest goes in and
+  // turns at once and its frames are drawn once each, as before E188 on a slow computer (its page is given 30 s while
+  // it warms: cdf97beb2c); only their wait to come on time is cut short. One that then draws no frame for MAX_MS (a
+  // window that draws none), or whose pictures never load, ends as its cap always ended it.
+  const [hurry, setHurry] = useState(false);
+  const hurried = useRef(false);
+  // Whether a frame of it part-way has been drawn: from then on, its cap ends it at once.
+  const drewPartWay = useRef(false);
   const finish = useCallback(
-    (how: 'drawn' | 'cap' | 'unseen' | 'error' | 'cut') => {
+    (how: 'drawn' | 'cap' | 'unseen' | 'error' | 'cut', atLast = false) => {
       // A test's held warm-up ends only when stopped (DRASHTI_TEST_GPU_SAID=late: until told).
       if (finished.current || (hold && how !== 'cut')) return;
+      if (how === 'cap' && !atLast && !drewPartWay.current) {
+        hurried.current = true;
+        setHurry(true);
+        return;
+      }
       finished.current = true;
       pauseClock(null);
       if (how !== 'drawn') performance.mark(`${mark}-${how}`);
       // Cut short: marked as when it is taken away (no end of its own).
       if (how !== 'cut') performance.mark(`${mark}-end`);
-      ended.current?.(how, lengthClock() - began.current);
+      // At its cap with the rest of it drawn at once, once drawn part-way (see above): said so, for Main's log.
+      ended.current?.(
+        how,
+        lengthClock() - began.current,
+        how === 'cap' && hurried.current && drewPartWay.current,
+      );
       const then = how === 'cut' ? () => stopped.current?.() : () => done.current();
       // Retire a drawn scene before the parent needs its tiles: on-time frames do not release the old tree.
       handOverWarmUp({
@@ -1347,7 +1642,7 @@ export function WarmUp({
         ready: then,
         retire: (ready) => {
           afterSettle.current = ready;
-          setStep((s) => ({ phase: 'settle', at: s.at }));
+          setStep((s) => ({ ...s, phase: 'settle' }));
         },
       });
     },
@@ -1397,7 +1692,9 @@ export function WarmUp({
   // The LIVE structural warm-up's picture, made here before the warm-up is marked, never read back inside it (alpha.27
   // warmread): a canvas read back there waits for every GPU job queued before it. Not decoded first: drawn as before.
   const structurePicture = useMemo(() => (page === 'live' ? makeStructurePicture() : ''), [page]);
-  // The placeholder pictures decoded first, so every frame below draws them.
+  // The placeholder pictures decoded first, so every frame below draws them; and the alpha.29 templates' designs and
+  // the lower third's drawing loaded (warmTemplateDesigns29, warmLowerThirdDrawing; on the LIVE picture once the
+  // window has drawn and is idle), so they draw from the first frame.
   useEffect(() => {
     let live = true;
     const images = Object.values(pictures).map((src) => {
@@ -1405,16 +1702,103 @@ export function WarmUp({
       img.src = src;
       return img;
     });
-    void Promise.all(images.map((img) => img.decode().catch(() => undefined))).then(() => {
+    void Promise.all([
+      ...images.map((img) => img.decode().catch(() => undefined)),
+      page === 'live' ? warmTemplateDesignsOnceDrawn29() : warmTemplateDesigns29(),
+      warmLowerThirdDrawing(page),
+    ]).then(() => {
       if (!live || finished.current) return;
       // For a trace (the Performance check's): what the GPU made while it warmed up.
       performance.mark(mark);
-      setStep({ phase: 'before', at: engineNow() });
+      // The LIVE picture's drawing comes in a few scenes at a time first (E188); a hall screen's and the stream page's
+      // all at once, drawn as before from this commit.
+      const moment = engineNow();
+      setBefore(moment);
+      setStep({ phase: page === 'live' ? 'mounting' : 'before', at: moment });
     });
     return () => {
       live = false;
     };
-  }, [pictures, mark]);
+  }, [pictures, mark, page]);
+  // The LIVE picture's drawing in, at idle moments, a few scenes at a time (E188): each slice put in at once
+  // (flushSync), unpainted (its drawing hidden meanwhile: see below); then its frames, as before.
+  useEffect(() => {
+    if (step.phase !== 'mounting' || finished.current) return;
+    if (hurry) {
+      // At its cap: all the rest of its drawing in at once, drawn whole by its frames next (see finish).
+      drewFrame.current = true;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- at its cap: the rest in, in the same commit as its frames' step
+      setStep((s) => (s.phase === 'mounting' ? { ...s, phase: 'before' } : s));
+      return;
+    }
+    return atIdleMoments({
+      total: scenes.length,
+      wanted: () => !finished.current,
+      put: (n) => {
+        flushSync(() => {
+          setMounted(n);
+        });
+        // What is in is drawn from its frames: as it ends, its last step lets go of it (Session 58, h-black2).
+        drewFrame.current = true;
+        // For a trace: each slice put in (the LIVE picture's; a hall screen's and the stream page's marks as before), not
+        // one that ended the warm-up as it went in: its end is its last mark.
+        if (page === 'live' && !finished.current) performance.mark(`${mark}-slice`);
+      },
+      // Its scenes as before at the moment they were put in at (each scene's own drawn once, unchanged).
+      done: () => {
+        setStep((s) => (s.phase === 'mounting' ? { ...s, phase: 'before' } : s));
+      },
+    });
+  }, [step.phase, scenes.length, mark, page, hurry]);
+  // Then the LIVE picture's scenes turned part-way at one moment, a few at a time too (E188): the page's clock paused at
+  // that moment first, so a scene turned late draws it as one turned first does; then its frames, the clock still
+  // paused there.
+  useEffect(() => {
+    if (!turning || finished.current) return;
+    let handedOn = false;
+    pauseClock(step.at);
+    if (hurry) {
+      // At its cap: all the rest turned at once, the clock paused at its moment first; its frames next, still paused.
+      performance.mark(`${mark}-turned`);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- at its cap: the rest turned, in the same commit as its frames
+      setTurnedAll(true);
+      return;
+    }
+    const stop = atIdleMoments({
+      total: scenes.length,
+      wanted: () => !finished.current,
+      put: (n) => {
+        flushSync(() => {
+          setTurned(n);
+        });
+        // For a trace: each slice turned (not one that ended the warm-up as it turned: its end is its last mark).
+        if (!finished.current) performance.mark(`${mark}-turn`);
+      },
+      done: () => {
+        handedOn = true;
+        // For a trace: all of it turned, its frames next.
+        performance.mark(`${mark}-turned`);
+        setTurnedAll(true);
+      },
+    });
+    return () => {
+      stop();
+      // Its frames keep the clock paused there; anything else lets it go (ended, or taken away).
+      if (!handedOn) pauseClock(null);
+    };
+  }, [turning, step.at, scenes.length, mark, page, hurry]);
+  // Hurried at its cap (see finish): a step that draws no frame for MAX_MS (a window that draws none), or pictures
+  // that never load, end it as its cap always did.
+  useEffect(() => {
+    if (!hurry || finished.current) return;
+    // eslint-disable-next-line no-restricted-syntax -- a window that draws no frames: never a frame of the show
+    const last = setTimeout(() => {
+      finish('cap', true);
+    }, MAX_MS);
+    return () => {
+      clearTimeout(last);
+    };
+  }, [hurry, step.phase, turning, finish]);
   // Then frame by frame: the slides before for two frames; then every change part-way, the page's clock
   // paused so the GPU draws it all once (not again at every frame), until the frames come on time; again once
   // every picture in it is decoded where the screen draws it; again a moment on (what is drawn again in part);
@@ -1446,7 +1830,14 @@ export function WarmUp({
   useEffect(() => {
     // Nothing more once it has ended (but its last step): a scene that failed as its step was drawn (Session 57) ends
     // it before this step's frames would begin, so the clock it let go stays free for the show.
-    if (step.phase === 'pictures' || (finished.current && step.phase !== 'settle')) return;
+    // Nor while its drawing comes in or turns part-way (E188): its frames begin once all of it is in and turned.
+    if (
+      step.phase === 'pictures' ||
+      step.phase === 'mounting' ||
+      turning ||
+      (finished.current && step.phase !== 'settle')
+    )
+      return;
     let frame = 0;
     // The existing three steady passes share their native drawing turns (structuralWarmTurns).
     const turns = structuralWarmTurns();
@@ -1461,6 +1852,8 @@ export function WarmUp({
     /** Each frame a new one for the GPU (a speck moves), which waits for the one before it to be drawn. */
     const each = (n: number) => {
       drewFrame.current = true;
+      // A frame of it part-way drawn (the one before this): its cap ends it at once from here on.
+      if (step.phase === 'during' && n > 0) drewPartWay.current = true;
       if (pulse.current) pulse.current.style.transform = `translateX(${String(n % 2)}px)`;
       const drawing = uiDrawing.current;
       const painted = uiPainted.current;
@@ -1498,6 +1891,7 @@ export function WarmUp({
         drewFrame,
         live: warming,
         keep,
+        // Part-way next: the LIVE picture's scenes turn a few at a time first (E188, turnedAll).
         ready: () => {
           setStep({ phase: 'during', at: engineNow() });
         },
@@ -1517,15 +1911,17 @@ export function WarmUp({
           : {}),
       });
     } else {
-      /**
-       * Frames until they come on time (or MAX_MS): on time, all of it has been drawn (frames-on-time.ts).
-       */
-      const steadyFrames = () => framesOnTime({ maxMs: MAX_MS, each, live: warming, keep });
       const boundedFrames = (count: number) =>
         new Promise<void>((ready) => {
           let n = 0;
           drawBeforeFrames({ count, each: () => each(n++), live: warming, keep, ready });
         });
+      /**
+       * Frames until they come on time (or MAX_MS): on time, all of it has been drawn (frames-on-time.ts). Hurried at its
+       * cap, drawn once: two frames, the second once the first has been drawn.
+       */
+      const steadyFrames = () =>
+        hurry ? boundedFrames(2) : framesOnTime({ maxMs: MAX_MS, each, live: warming, keep });
       void (async () => {
         pauseClock(step.at);
         // The native image needs its upload and a resumed draw, not two compositor cache hits.
@@ -1559,7 +1955,8 @@ export function WarmUp({
         // A moment on: every change drawn again in part, as a show's next frame is.
         pauseClock(step.at + 50);
         await steadyFrames();
-        if (warming()) finish(page === 'live' && uiParent && !uiCopies.current ? 'error' : 'drawn');
+        if (warming())
+          finish(page === 'live' && uiParent && !uiCopies.current ? 'error' : hurry ? 'cap' : 'drawn');
       })();
     }
     return () => {
@@ -1568,7 +1965,7 @@ export function WarmUp({
       clearTimeout(settleCap);
       pauseClock(null);
     };
-  }, [step, tree, finish, page, uiParent, hold]);
+  }, [step, turning, tree, finish, page, uiParent, hold, hurry]);
   const urlOf = useCallback(
     (id: string, attempt?: number) => pictures[id] ?? mediaUrl(id, attempt),
     [pictures],
@@ -1581,7 +1978,9 @@ export function WarmUp({
     <>
       <div
         ref={host}
-        data-warm-up={step.phase}
+        data-warm-up={turning ? 'turning' : step.phase}
+        // Hurried at its cap: the rest of it drawn at once (see finish).
+        data-warm-up-rest={hurry ? 'at-once' : undefined}
         aria-hidden="true"
         // The drawing stays opaque to the GPU; the last black layer hides it (see above).
         style={{
@@ -1605,7 +2004,19 @@ export function WarmUp({
                   {/* Contain every scene's layer below the cover: the old filter used to supply this boundary. */}
                   <div
                     data-warm-drawing=""
-                    style={{ position: 'absolute', inset: 0, overflow: 'hidden', zIndex: 0 }}
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      overflow: 'hidden',
+                      zIndex: 0,
+                      // Unpainted while its scenes come in or turn (E188): laid out as each slice reads its sizes, but
+                      // never painted or made into the compositor's layers again as each slice is put in, every one
+                      // already in again each time (0.03 s a frame at the end here, slowed 4x). Drawn whole for its
+                      // frames.
+                      ...(step.phase === 'mounting' || turning
+                        ? { contentVisibility: 'hidden' as const }
+                        : {}),
+                    }}
                   >
                     <div
                       style={{
@@ -1631,11 +2042,15 @@ export function WarmUp({
                       <PictureStrip jpeg={pictures[PICTURE.a] ?? ''} png={pictures[PICTURE.png] ?? ''} />
                     </div>
                     {page === 'live' && <LiveAppearanceWarmUp />}
+                    {/* Warm T8's one gradient even when local reduced motion makes every sampled scene a Fade. */}
+                    <TransitionSweep width={canvas.width} warm />
                     <MediaUrls.Provider value={urlOf}>
                       <WarmScenes
-                        page={page}
-                        during={step.phase === 'during'}
+                        list={scenes}
+                        count={step.phase === 'mounting' ? mounted : scenes.length}
+                        turned={turning ? turned : step.phase === 'during' ? scenes.length : 0}
                         at={step.at}
+                        before={before}
                         canvas={canvas}
                         scaling={scaling}
                         matte={matte}

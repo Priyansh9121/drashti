@@ -155,17 +155,20 @@ for (const appearance of ['white', 'black'] as const) {
 }
 
 /*
- * The columns' widths (the lead's ruling, 10 Dec): the live column keeps its full default in every window, 380, and 420
- * from 1400 px wide (P3b); the playlists have their default 316 (292 px of content beside the divider's empty 24 px)
- * where the window allows it, and give way first at 1024.
+ * The columns' widths. alpha.29 (the arrangements, 6883eeb92; ui29 design-zones/BUILD-SPEC.md §2: "Columns are given at
+ * 1024 px and 1280 px; between those, interpolate linearly", and A `console`, the arrangement Drashti opens in, is
+ * 224 · 1fr · 300 at 1024 and 258 · 1fr · 340 at 1280; 6883eeb92's arrangement-grid.test.ts keeps the approved endpoints
+ * outside that range, so wider windows keep 1280's): the playlists 224 and LIVE 300 at 1024, and 258 and 340 from 1280
+ * px wide, in every Layout. alpha.28's, for the record (the lead's ruling, 10 Dec): the live column 380, and 420 from
+ * 1400 px wide (P3b); the playlists 316 where the window allowed it, giving way first at 1024 (242).
  */
 for (const [size, layout] of withEachLayout(
   [
-    { width: 1024, height: 645, left: 242, right: 380 },
-    { width: 1280, height: 720, left: 316, right: 380 },
-    { width: 1399, height: 900, left: 316, right: 380 },
-    { width: 1400, height: 900, left: 316, right: 420 },
-    { width: 1512, height: 982, left: 316, right: 420 },
+    { width: 1024, height: 645, left: 224, right: 300 },
+    { width: 1280, height: 720, left: 258, right: 340 },
+    { width: 1399, height: 900, left: 258, right: 340 },
+    { width: 1400, height: 900, left: 258, right: 340 },
+    { width: 1512, height: 982, left: 258, right: 340 },
   ],
   (s) => s,
 )) {

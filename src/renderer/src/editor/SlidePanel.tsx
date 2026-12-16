@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import type { ReactNode } from 'react';
+import { phase2DurationOnSelection } from '../../../shared/phase2-transition-registry';
+import { PaceField } from './TransitionPace';
 import {
   BOLD_ONLY_KINDS,
   CUT,
@@ -146,7 +148,11 @@ function TransitionField({
             else
               onChange({
                 kind: v as TransitionKind,
-                durationMs: value && value.kind !== 'cut' ? value.durationMs : DISSOLVE.durationMs,
+                durationMs: phase2DurationOnSelection(
+                  v,
+                  value,
+                  value && value.kind !== 'cut' ? value.durationMs : DISSOLVE.durationMs,
+                ),
               });
           }}
         >
@@ -166,11 +172,12 @@ function TransitionField({
       )}
       {value?.kind === 'words' && (
         <p className="pl-2 text-xs text-muted" data-testid={`${testId}-words-note`}>
-          For titles and announcements: a kirtan's slides always fade instead.
+          For titles and announcements: a kirtan's slides play it as Line cascade on Bold screens; other
+          screens fade.
         </p>
       )}
       {value && value.kind !== 'cut' && (
-        <div className="pl-2">
+        <div className="space-y-2 pl-2">
           <Seconds
             label="Taking"
             ms={value.durationMs}
@@ -181,6 +188,7 @@ function TransitionField({
               onChange({ kind: value.kind, durationMs });
             }}
           />
+          <PaceField transition={value} testId={`${testId}-pace`} onChange={onChange} />
         </div>
       )}
     </div>

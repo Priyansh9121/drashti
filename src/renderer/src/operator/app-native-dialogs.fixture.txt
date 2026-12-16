@@ -1,0 +1,74 @@
+      <RemoveConfirm undoKey={shortcutText('undo', platform)} />
+      <RemovePlaylistConfirm undoKey={shortcutText('undo', platform)} />
+      <MediaRemoveConfirm undoKey={shortcutText('undo', platform)} />
+      {/* Session 55 (Part 14): a playlist's rows taken out, asked first when one is up, or a folder. */}
+      <RemoveItemsConfirm undoKey={shortcutText('undo', platform)} />
+      {/* The one right-click menu (Part 14), and jump by number (Part 4). */}
+      <FileMenu platform={platform} />
+      <JumpBox />
+      <WordsEditor platform={platform} />
+      <SetupWizard platform={platform} />
+      <Welcome />
+      <AppearanceDialog />
+      <VideoInputDialog platform={platform} />
+      <PipDialog />
+      {/* Edit › Simple Mode Features… (alpha.22). */}
+      <SimpleFeaturesDialog />
+      {/* The MIDI controller's section, or Tools › MIDI Controller… (Session 60, x36). */}
+      <MidiDialogHost />
+      {/* Files dropped with no playlist open: a new playlist or folder for them (Session 60, x36). */}
+      <DropNewDialog />
+      {/* Ready? and New › QR code… (Session 55, Part 8). */}
+      <ReadyDialog />
+      <QrSlideDialog />
+      {/* An audio playlist file's entries not taken (Audio's + › Import): here, not in Audio, so it is said at once
+      with Audio folded, and never comes up later as Audio opens (alpha.22's review). */}
+      <M3uReport audio />
+      {streamOpen && <StreamPanel />}
+      {networkOpen && <NetworkPanel />}
+      <StreamSettings />
+      <StageLayoutEditor platform={platform} />
+      {/* Picture in Picture's layouts (alpha.28, P10): Edit layouts… in any window opens it here. */}
+      <PipLayoutEditor platform={platform} />
+      <CalendarDialog />
+      <BackupsDialog />
+      <EventsOutDialog />
+      <DropFolderDialog />
+      {/* File › Opening… (Session 55). */}
+      <OpeningDialog />
+      {/* File › Live Captions… (Session 55, Part 10). */}
+      <CaptionsDialog />
+      {/* Help › Caption and Translation Models… (alpha.22, cap-pack). */}
+      <ModelPacksDialog />
+      <UpdatesDialog />
+      <KeysSheet platform={platform} />
+      <ScreenSwitchAsk platform={platform} />
+      <GuidesDialog />
+      <ManualDialog />
+      <ReportDialog />
+      <AboutDialog />
+      <MarkersDialog />
+      <PictureEditor />
+      {/* Media information… (alpha.20, Q60-34 item 1): a video's or a sound's file, as FFmpeg reads it. */}
+      <MediaInfoDialog platform={platform} />
+      {/* Sound and picture… (alpha.20): a file's own tone and delays (Pro Mode). */}
+      <SoundPictureDialog />
+      <EditVideoDialog />
+      <CombineVideosDialog />
+      {dashboardOpen && (
+        <ScreensDashboard
+          simple={false}
+          onSetUp={() => {
+            closeDashboard();
+            setScreensOpen(true);
+          }}
+        />
+      )}
+      {screensOpen && (
+        <ScreensPanel
+          platform={platform}
+          onClose={() => {
+            setScreensOpen(false);
+          }}
+        />
+      )}

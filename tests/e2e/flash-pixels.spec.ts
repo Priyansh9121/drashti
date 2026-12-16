@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { WARMING_STALE_MS } from '../../src/main/outputs/heartbeat';
 import { EASE } from '../../src/renderer/src/render/easing';
 import { dipsAndOvershoots, type FrameLight, swings } from '../../src/shared/flash';
 import { MAX_TRANSITION_MS, TRANSITION_KINDS, type TransitionKind } from '../../src/shared/model';
@@ -18,6 +19,7 @@ import {
   testDisplays,
   windowShowing,
 } from './helpers';
+import { chosen } from './flash-29';
 import { canvasPixels, lightOf } from './pixels';
 import {
   drawPicture,
@@ -45,10 +47,20 @@ import {
 
 const FPS = 60;
 const STEP = 1000 / FPS;
-/** The slide editor's shortest transition (SlidePanel: 0.1 s). */
+/**
+ * The slide editor's shortest transition (SlidePanel: 0.1 s), as asked. alpha.29's policy draws some kinds longer (an
+ * added kind it draws as a dissolve, 500 ms; a phase-2 kind at 300 to 1500 ms): each is timed by the length its
+ * screen draws (data-transition-ms), not the length asked.
+ */
 const SHORTEST = 100;
-/** Every kind that takes time (a cut has no frames between). */
-const KINDS: readonly TransitionKind[] = TRANSITION_KINDS.filter((k) => k !== 'cut');
+/**
+ * Every kind that takes time (a cut has no frames between). UI29_FLASH_IDS or UI29_FLASH_SLICE runs part of the list
+ * (flash-29.ts's `chosen`), to run it in parts; the suite sets neither.
+ */
+const KINDS: readonly TransitionKind[] = chosen(
+  TRANSITION_KINDS.filter((k) => k !== 'cut'),
+  (k) => k,
+);
 
 /** Pictures: the same mid-dark left half, a dark or a bright right half; saturated red, and a grey of its light. */
 const DARK = halves('70,70,110', '20,20,30');
@@ -67,6 +79,13 @@ async function outputFor(app: ElectronApplication, screenId: string): Promise<Pa
     .toBe(true);
   if (!found) throw new Error(`no output for ${screenId}`);
   return found;
+}
+
+/** How long `out`'s slide layer runs its transition as drawn (ms), once it has one. */
+async function drawnMs(out: Page): Promise<number> {
+  const layer = out.locator('[data-layer="slide"][data-fading="true"]');
+  await expect(layer).toHaveAttribute('data-transition-ms', /^\d+$/);
+  return Number(await layer.getAttribute('data-transition-ms'));
 }
 
 /** Wait until `out` draws the slide layer at `p` of its transition (1: done). */
@@ -98,7 +117,8 @@ async function stillLightOf(out: Page): Promise<FrameLight> {
 
 /**
  * Each frame of the transition from slide `from` to slide `to`, as `outs` draw it, held 60 times a second
- * from just before it to 300 ms after it (as the lab samples, at twice its rate).
+ * from just before it to 300 ms after it (as the lab samples, at twice its rate); and its length as drawn (`ms`, the
+ * same on every screen), which may differ from the length asked.
  */
 async function framesOf(
   app: ElectronApplication,
@@ -107,9 +127,8 @@ async function framesOf(
   id: string,
   from: number,
   to: number,
-  ms: number,
   read: (out: Page) => Promise<FrameLight> = lightOf,
-): Promise<FrameLight[][]> {
+): Promise<{ lights: FrameLight[][]; ms: number }> {
   await holdClock(app, null);
   await goLive(win, id, from);
   for (const out of outs) {
@@ -120,6 +139,11 @@ async function framesOf(
   await holdClock(app, Date.now() - 60_000);
   await goLive(win, id, to);
   const shownAt = (await engineState(win)).layers.slide?.shownAt ?? 0;
+  const drawn = await Promise.all(outs.map(drawnMs));
+  const ms = drawn[0] ?? 0;
+  expect(drawn.every((d) => d === ms) && ms > 0, `every screen draws it alike: ${drawn.join(', ')} ms`).toBe(
+    true,
+  );
   const lights: FrameLight[][] = outs.map(() => []);
   for (let i = -2; i * STEP <= ms + 300; i++) {
     const t = Math.round(i * STEP);
@@ -130,7 +154,7 @@ async function framesOf(
     }
   }
   await holdClock(app, null);
-  return lights;
+  return { lights, ms };
 }
 
 /** Swings in each series of a transition's frames: the whole frame, each quarter, and saturated red. */
@@ -152,7 +176,9 @@ function measured(lights: FrameLight[]) {
 }
 
 test('every transition at its shortest, Calm and Bold: at most 3 swings a second (red too), never a dip; a table of each', async () => {
-  test.setTimeout(600_000);
+  // Each kind six times (two movements, three pairs), held for its length as drawn (up to 1.5 s) and 300 ms more:
+  // about 40 s a kind on a Mac.
+  test.setTimeout(120_000 + KINDS.length * 60_000);
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_CLOCK_HOLD: '1' });
   const win = await operatorPage(app);
   await operatorReady(win);
@@ -184,7 +210,9 @@ test('every transition at its shortest, Calm and Bold: at most 3 swings a second
   );
   await setUpScreen(win);
   const out = await outputPage(app);
-  await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+  await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', {
+    timeout: WARMING_STALE_MS,
+  });
   const table: string[] = [];
   const failures: string[] = [];
   for (const movement of ['calm', 'bold'] as const) {
@@ -197,10 +225,13 @@ test('every transition at its shortest, Calm and Bold: at most 3 swings a second
         ['red to grey', 2, 3],
         ['words', 4, 5],
       ] as const) {
-        const [lights = []] = await framesOf(app, win, [out], id, from, to, SHORTEST);
+        const {
+          lights: [lights = []],
+          ms,
+        } = await framesOf(app, win, [out], id, from, to);
         const m = measured(lights);
         table.push(
-          `${movement.padEnd(4)} ${kind.padEnd(13)} ${pair.padEnd(14)} ${String(SHORTEST)} ms: swings a second ${String(m.whole)} (quarters ${m.quads.join(' ')}), red ${String(m.red)}; light ${m.low.toFixed(3)} to ${m.high.toFixed(3)}${m.dips ? ', dips' : ''}${m.sameDips && pair === 'dark to bright' ? ', the same part dips' : ''}${m.overshoots ? ', overshoots' : ''}`,
+          `${movement.padEnd(4)} ${kind.padEnd(13)} ${pair.padEnd(14)} ${String(ms)} ms: swings a second ${String(m.whole)} (quarters ${m.quads.join(' ')}), red ${String(m.red)}; light ${m.low.toFixed(3)} to ${m.high.toFixed(3)}${m.dips ? ', dips' : ''}${m.sameDips && pair === 'dark to bright' ? ', the same part dips' : ''}${m.overshoots ? ', overshoots' : ''}`,
         );
         const name = `${movement} ${kind}, ${pair}`;
         if (m.whole > 3 || m.quads.some((q) => q > 3)) failures.push(`${name}: more than 3 swings a second`);
@@ -226,7 +257,7 @@ test('every transition at its shortest, Calm and Bold: at most 3 swings a second
 });
 
 test('a key and fill pair: the key is the fill’s light at held moments of every transition', async () => {
-  test.setTimeout(300_000);
+  test.setTimeout(120_000 + KINDS.length * 25_000);
   const { app } = await launchApp({
     DRASHTI_WINDOWED_OUTPUTS: '1',
     DRASHTI_EXTRA_DISPLAYS: '1',
@@ -270,7 +301,9 @@ test('a key and fill pair: the key is the fill’s light at held moments of ever
   const fill = await outputFor(app, screens[0]?.id ?? '');
   const key = await outputFor(app, screens[1]?.id ?? '');
   for (const out of [fill, key])
-    await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+    await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', {
+      timeout: WARMING_STALE_MS,
+    });
   const failures: string[] = [];
   // Fade through black draws black over both: the key keys that black in (truly through black), so the two
   // are not alike by design while it runs.
@@ -280,7 +313,9 @@ test('a key and fill pair: the key is the fill’s light at held moments of ever
       for (const out of [fill, key])
         await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', movement);
       await setTransition(win, id, { kind, durationMs: SHORTEST });
-      const [f = [], k = []] = await framesOf(app, win, [fill, key], id, 0, 1, SHORTEST);
+      const {
+        lights: [f = [], k = []],
+      } = await framesOf(app, win, [fill, key], id, 0, 1);
       for (const [i, light] of f.entries()) {
         const other = k[i];
         const off = other
@@ -298,8 +333,8 @@ test('a key and fill pair: the key is the fill’s light at held moments of ever
 });
 
 test('a screen reloaded part-way through any transition shows the new slide whole', async () => {
-  test.setTimeout(300_000);
-  const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' });
+  test.setTimeout(120_000 + KINDS.length * 18_000);
+  const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_CLOCK_HOLD: '1' });
   const win = await operatorPage(app);
   await operatorReady(win);
   const dir = mkdtempSync(join(tmpdir(), 'drashti-reload-'));
@@ -308,8 +343,9 @@ test('a screen reloaded part-way through any transition shows the new slide whol
     drawPicture(win, join(dir, 'Placeholder bright.png'), [...BRIGHT]),
   ]);
   const [dark = '', bright = ''] = await importAndGetIds(win, files);
-  // Long enough that the screen is back while it still runs: the longest Drashti allows (10 s), so a slow
-  // machine has room (an 8 s one ended first on a slow Windows CI machine, Session 49).
+  // Asked at the longest Drashti allows (10 s). alpha.29 draws an added kind as a 500 ms dissolve and a phase-2 kind
+  // at 1.5 s at most, too short for a screen to come back while a real clock runs: the engine's clock is held half-way
+  // through, as drawn, until the screen is back (as framesOf holds it).
   const MS = MAX_TRANSITION_MS;
   const id = await makeSlides(win, 'Placeholder reload slides', [{ picture: dark }, { picture: bright }], {
     kind: 'cut',
@@ -317,33 +353,42 @@ test('a screen reloaded part-way through any transition shows the new slide whol
   });
   await setUpScreen(win);
   const out = await outputPage(app);
-  await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+  await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', {
+    timeout: WARMING_STALE_MS,
+  });
   const RIGHT = { x: 1440, y: 540 };
   for (const movement of ['calm', 'bold'] as const)
     for (const kind of KINDS) {
       await setMovement(app, movement);
       await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', movement);
+      await holdClock(app, null);
       await setTransition(win, id, { kind: 'cut', durationMs: 0 });
       await goLive(win, id, 0);
       await expect(out.locator('[data-layer="slide"] img')).toHaveCount(1);
       await setTransition(win, id, { kind, durationMs: MS });
+      await holdClock(app, Date.now() - 60_000);
       await goLive(win, id, 1);
       const shownAt = (await engineState(win)).layers.slide?.shownAt ?? 0;
       await expect(out.locator('[data-layer="slide"][data-fading="true"]')).toHaveCount(1);
+      const ms = await drawnMs(out);
+      const now = shownAt + Math.round(ms / 2);
+      await holdClock(app, now);
+      await drawnAt(out, (now - shownAt) / ms);
       await out.reload();
       await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', {
-        timeout: 20_000,
+        timeout: WARMING_STALE_MS,
       });
       await expect(out.locator('[data-layer="slide"] img')).toHaveCount(1);
       const [colour] = await canvasPixels(out, [RIGHT]);
       // Still inside the transition, by the engine's clock: otherwise this would prove nothing.
-      expect(Date.now(), `${kind}: back after the transition had ended`).toBeLessThan(shownAt + MS);
+      expect(now, `${kind}: back after the transition had ended`).toBeLessThan(shownAt + ms);
       expect(await out.locator('[data-layer="slide"][data-fading="true"]').count(), kind).toBe(0);
       expect(
         colour !== undefined && [235, 235, 215].every((c, i) => Math.abs((colour[i] ?? -999) - c) <= 12),
         `${kind}: ${String(colour)} where the new slide is bright`,
       ).toBe(true);
     }
+  await holdClock(app, null);
   await app.close();
 });
 
@@ -365,21 +410,25 @@ test('the held clock reaches the stream’s picture: part-way through a dissolve
   });
   await setUpScreen(win);
   const hall = await outputPage(app);
-  await expect(hall.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+  await expect(hall.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', {
+    timeout: WARMING_STALE_MS,
+  });
   await win.getByTestId('open-stream').click();
   const isStream = (p: Page) => p.url().includes('stream.html');
   const program = await windowShowing(app, isStream, 'stream');
   await expect(program.getByTestId('program-root')).toBeVisible();
-  const [lights = [], streamLights = []] = await framesOf(
-    app,
-    win,
-    [hall, program],
-    id,
-    0,
-    1,
-    MS,
-    stillLightOf,
-  );
+  // Ready before Go live, as the hall's screen is above: the stream's page draws the show only once its fonts are in and
+  // its own warm-up is over (program/main.tsx), and it warms up itself where the hall's warm-up ended at its cap. Not
+  // waited for, that warm-up ate the 10 s framesOf gives the first slide (reh1 mac-R05: no slide for 10 s; the retry
+  // passed). As long as Main gives a page warming up (WARMING_STALE_MS), as flash-29's stream page has.
+  await expect(program.getByTestId('program-root')).toHaveAttribute('data-fonts', 'ready', {
+    timeout: WARMING_STALE_MS,
+  });
+  const {
+    lights: [lights = [], streamLights = []],
+    ms,
+  } = await framesOf(app, win, [hall, program], id, 0, 1, stillLightOf);
+  expect(ms, 'a dissolve is drawn as long as asked').toBe(MS);
   // The stream's page is drawn off screen, without the display's colour profile: about 5% brighter
   // throughout. What must match is where each frame is in the dissolve, its light between start and end.
   const progress = (ls: FrameLight[]) => {
@@ -443,7 +492,9 @@ test('every move draws the words apart where it should: the pictures and the bac
   }, id);
   await setUpScreen(win);
   const out = await outputPage(app);
-  await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+  await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', {
+    timeout: WARMING_STALE_MS,
+  });
   // A point on the slide's picture (its top edge) and one on the background (its bottom edge), clear of the words.
   const PICTURE = { x: 240, y: 40 };
   const BACKGROUND = { x: 240, y: 1040 };
@@ -472,13 +523,15 @@ test('every move draws the words apart where it should: the pictures and the bac
     await holdClock(app, Date.now() - 60_000);
     await goLive(win, id, 1);
     const shownAt = (await engineState(win)).layers.slide?.shownAt ?? 0;
+    // Timed by its length as drawn (alpha.29's policy may draw it longer than asked).
+    const ms = await drawnMs(out);
     // Slide two's picture ready before the clock moves on, so its dissolve starts with the slide's.
     await expect(pictures.and(out.locator(`[data-media-id="${backTwo}"][data-state="ready"]`))).toHaveCount(
       1,
     );
     const name = `${movement} ${kind}${label}`;
     for (const p of [0.25, 0.5, 0.75]) {
-      await holdClock(app, shownAt + p * MS);
+      await holdClock(app, shownAt + p * ms);
       await drawnAt(out, p);
       // Counted first: getAttribute would wait for one that is rightly not there.
       const apartNow = out.locator('[data-words-apart]');
@@ -492,7 +545,7 @@ test('every move draws the words apart where it should: the pictures and the bac
       if (!near(back, mixed([40, 90, 40], [200, 120, 60], e)))
         failures.push(`${name} at ${String(p)}: the background is ${String(back)}`);
     }
-    await holdClock(app, shownAt + MS + 100);
+    await holdClock(app, shownAt + ms + 100);
     await drawnAt(out, 1);
     if ((await out.locator('[data-words-apart], [data-words-hidden]').count()) > 0)
       failures.push(`${name}: still apart once over`);
@@ -518,7 +571,10 @@ test('every move draws the words apart where it should: the pictures and the bac
     ['words', 'words'],
   ] as const)
     await run('calm', kind, apart);
-  // A kirtan's slides are never word by word, whatever the Look: its dissolve instead.
+  // A kirtan's slides are never word by word, whatever the Look. Bold: alpha.29 draws them as Line cascade, its
+  // words rising line by line (the owner's approved motion catalogue, 14 Dec 2026, "Never word by word on a kirtan";
+  // ui29-trans-a: a kirtan's word by word resolves to Line cascade). Calm: a whole fade, as before (alpha.29's motion
+  // direction: a Calm Look draws them as Fade).
   await win.evaluate(async (id) => {
     const set = await (globalThis as PageGlobals).drashti.kirtans.setDetails(id, {
       category: null,
@@ -529,7 +585,7 @@ test('every move draws the words apart where it should: the pictures and the bac
     });
     if (!set.ok) throw new Error(set.message);
   }, id);
-  await run('bold', 'words', 'settle', ' (a kirtan)');
+  await run('bold', 'words', 'line-cascade', ' (a kirtan)');
   await run('calm', 'words', null, ' (a kirtan)');
   // A cut: whole slides, at once.
   await setTransition(win, id, { kind: 'cut', durationMs: 0 });

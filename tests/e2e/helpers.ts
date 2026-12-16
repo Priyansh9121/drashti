@@ -10,6 +10,7 @@ import {
   workerLagLine,
   workerPriorityLine,
 } from '../../src/main/testing/worker-lag';
+import { WARMING_STALE_MS } from '../../src/main/outputs/heartbeat';
 import type { DrashtiBridge } from '../../src/shared/bridge';
 import type { AccessStandIn } from '../access-standin';
 import { type AccessOptions, letInBeforeStart, sayIfFirstCheckMissed } from './access';
@@ -104,9 +105,19 @@ export async function launchApp(
   const userData = userDataDir ?? mkdtempSync(join(tmpdir(), 'drashti-e2e-'));
   const version = extraEnv['DRASHTI_TEST_VERSION'];
   const lock = await letInBeforeStart(userData, version ? { version, ...access } : access);
+  // A run with classic scrollbars (C014): DRASHTI_E2E_CLASSIC_SCROLLBARS=1 asks AppKit for them in this process only,
+  // as the BASICS launcher's classic11 runs do (ui29-arrangement-helpers.ts launchQaApp); the Mac's own setting stays
+  // as it is. Only a Mac has that request, and no CSS scrollbar stands in for it.
+  const classic = process.env['DRASHTI_E2E_CLASSIC_SCROLLBARS'] === '1';
+  if (classic && process.platform !== 'darwin')
+    throw new Error('DRASHTI_E2E_CLASSIC_SCROLLBARS asks AppKit for classic scrollbars: this Mac only');
   const app = await electron.launch({
     // Another build of Drashti can be run instead (an earlier commit's, for audience-pixels.spec.ts).
-    args: [...chromiumArgs, process.env['DRASHTI_E2E_APP_DIR'] ?? '.'],
+    args: [
+      ...chromiumArgs,
+      process.env['DRASHTI_E2E_APP_DIR'] ?? '.',
+      ...(classic ? ['-AppleShowScrollBars', 'Always'] : []),
+    ],
     env: appEnv({
       DRASHTI_USER_DATA_DIR: userData,
       DRASHTI_NO_QUIT_CONFIRM: '1',
@@ -429,7 +440,9 @@ export async function operatorReady(win: Page): Promise<void> {
   // never passed over in silence; here one takes under a second.
   const asked = Date.now();
   try {
-    await expect(win.getByRole('contentinfo', { name: 'Status' })).toContainText(/Electron \d/u, {
+    // The window's own line of what it runs on (Electron's version in it), never seen since the status bar went in
+    // alpha.28.1 (operator/StatusBar.tsx's AppInfoMark): there once the main process has told the window.
+    await expect(win.locator('span[hidden][data-testid="app-info"]')).toContainText(/Electron \d/u, {
       timeout: 30_000,
     });
   } catch (error) {
@@ -486,18 +499,53 @@ const SLOW_START_MS = 10_000;
  * setImmediate, never a Node timer (alpha.24, a24-nature-hang): the evaluate runs on a V8 interrupt, and a timer made
  * there, in the middle of Node's own timer code, could leave Main's event loop spinning for good
  * (src/main/e2e-main-evaluate.test.ts).
+ * An id the application menu has not got throws: a choice that was never made is never taken for one (C049).
  */
 export async function chooseMenuItem(app: ElectronApplication, id: string): Promise<void> {
-  await app.evaluate(
+  const found = await app.evaluate(
     ({ Menu }, item) =>
-      new Promise<void>((resolve) => {
+      new Promise<boolean>((resolve) => {
         setImmediate(() => {
-          Menu.getApplicationMenu()?.getMenuItemById(item)?.click();
-          resolve();
+          const menuItem = Menu.getApplicationMenu()?.getMenuItemById(item) ?? null;
+          menuItem?.click();
+          resolve(menuItem !== null);
         });
       }),
     id,
   );
+  if (!found) throw new Error(`The application menu has no item "${id}"`);
+}
+
+/**
+ * An item not offered: the application menu, as it is now, has nothing anywhere in it under the item's id or its name
+ * (its label), so there is nothing to choose. The way to say an item is missing, never by choosing it (C049:
+ * chooseMenuItem throws on an id the menu has not got). An application with no menu at all fails it.
+ */
+export async function expectNoMenuItem(app: ElectronApplication, id: string, name: string): Promise<void> {
+  const found = await app.evaluate(
+    ({ Menu }, wanted) =>
+      new Promise<string[] | null>((resolve) => {
+        setImmediate(() => {
+          const menu = Menu.getApplicationMenu();
+          if (!menu) {
+            resolve(null);
+            return;
+          }
+          const seen: string[] = [];
+          const walk = (items: typeof menu.items): void => {
+            for (const item of items) {
+              if (item.id === wanted.id || item.label === wanted.name)
+                seen.push(`${item.id || '(no id)'} “${item.label}”`);
+              if (item.submenu) walk(item.submenu.items);
+            }
+          };
+          walk(menu.items);
+          resolve(seen);
+        });
+      }),
+    { id, name },
+  );
+  expect(found, `the application menu offers no ${id} (“${name}”)`).toEqual([]);
 }
 
 /** Stop the app dead, as a crash or power cut would: the whole process tree, with no chance to quit cleanly. */
@@ -583,10 +631,14 @@ export function outputPages(app: ElectronApplication): Page[] {
 
 /**
  * An output ready to draw the show: its fonts in and its GPU warmed up, unseen (Session 27). A window that
- * draws no frames (under another, on a CI computer) takes the warm-up's longest, 8 s; a slow one longer.
+ * draws no frames (under another, on a CI computer) takes the warm-up's longest, 8 s; a slow one longer, and
+ * a cold start on CI's Mac longer still (flash-29-bright: past 20 s). Waited as long as Main lets a page say
+ * it is warming up before it counts it stuck (WARMING_STALE_MS), so a page that never becomes ready still fails.
  */
 export async function outputReady(page: Page): Promise<void> {
-  await expect(page.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+  await expect(page.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', {
+    timeout: WARMING_STALE_MS,
+  });
 }
 
 /**

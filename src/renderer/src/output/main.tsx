@@ -11,10 +11,12 @@ import { connectEngine, useEngine } from '../engine/engine-store';
 import { engineNow, holdClock } from '../render/clock';
 import { preloadFonts } from '../render/fonts';
 import { preloadStudioFontsOnceDrawn } from '../render/studio-fonts';
+import { preloadTemplateDesignsOnceDrawn29 } from '../render/template-designs-29';
 import { PlacedInParent } from '../render/Placed';
 import { SceneBoundary } from '../render/SceneBoundary';
 import { StageScreen } from '../render/StageScreen';
-import { WarmUp, type WarmUpEnd } from '../render/WarmUp';
+import { WarmUp } from '../render/LazyWarmUp';
+import type { WarmUpEnd } from '../render/WarmUp';
 import { HallScene } from './HallScene';
 import { KeepQuestion } from './KeepQuestion';
 import { SwitchQuestion } from './SwitchQuestion';
@@ -25,7 +27,10 @@ import { hallView } from '../render/audience-picture';
 import { DisplayNumber } from './SetupCards';
 import { reportRenderError } from '../ui/render-errors';
 import { HOLD_WARM_UP, NO_GPU_ENDS_HOLD, SKIP_WARM_UP } from '../render/warm-up-mode';
+import { cueSaidWhileWarming, keyedCovered } from '../render/warming-cue';
+import { reportVideoCue } from '../render/video-cue-report';
 import { setDrawsWithoutChip } from '../render/chipless';
+import { capabilityChipChanged, followCapability } from '../render/capability';
 import { ClockStyleContext } from '../render/clock-style';
 import { LiveHere, StagePreviewPage } from '../render/live-here';
 import { useStopFade } from '../render/StopFade';
@@ -36,6 +41,7 @@ import { BlendRamps } from './BlendRamps';
 import { GeometryGrid } from './GeometryGrid';
 import { PictureFrame } from './PictureFrame';
 import { DECK_CLIP_SELECTOR, deckClipWaiting, reportedDeckClips, reportedVideos } from './report-videos';
+import { hearFrameAsks, lateFrameCounter } from './frame-demand';
 
 function IdentifyOverlay() {
   const identify = useOutput((s) => s.identify);
@@ -121,6 +127,18 @@ let paintedRevNow = -1;
 let firstPaintNow: { rev: number; wallAt: number } | null = null;
 /** How this page's warm-up ended and how long it took, for the log (Session 58, WU-2): with each report from then. */
 let warmUpNow: OutputWarmUpEnd | null = null;
+/**
+ * This page was loaded again in its window (sc-warm; GitHub's Mac, screen-keeps-failing:85): Main's watchdog loads a
+ * screen's page again when it crashed, hung or kept failing as it drew. It warmed its GPU up again before it drew the
+ * show, black meanwhile: on a slow computer up to the warm-up's cap and settle (black 9.1 s there, against 8 s). The
+ * drawing pipelines the screen's first warm-up made as it opened are kept by the GPU process, so a page loaded again
+ * draws the show as soon as its fonts are in, with no warm-up of its own. A test that keeps the warm-up drawn still
+ * sees it.
+ */
+const LOADED_AGAIN =
+  !HOLD_WARM_UP &&
+  (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type ===
+    'reload';
 /** Send this page's report now (set by useFrameReports while it runs). */
 let reportNow: () => void = () => undefined;
 /** A large background found losing frames on this page (s60-video4k3, render/slow-video.ts), sent with each report. */
@@ -140,12 +158,20 @@ const deckClipReady = (e: Event) => {
 document.addEventListener('loadeddata', deckClipReady, true);
 document.addEventListener('canplay', deckClipReady, true);
 const late: number[] = [];
+/** Wake the late-frame count (useFrameReports): set while it runs. */
+let wakeLateCount: () => void = () => undefined;
+// Every ask for a frame on this page is heard first (sc-pout, output/frame-demand.ts): the late-frame count looks only
+// while frames are wanted, and the page asks for none while its picture is still.
+const frameAsks = hearFrameAsks(window, () => {
+  wakeLateCount();
+});
 
 /**
  * Count frames that come more than one and a half frame times after the
  * one before, and tell the main process every few seconds (the screens
  * dashboard shows them). A window nobody can see draws few frames: those
  * are not counted (a gap over a second is not a dropped frame), nor are the GPU's warm-up's (WarmUp).
+ * Counted only while frames are wanted (sc-pout): a still picture asks for none (output/frame-demand.ts).
  */
 function useFrameReports(refreshHz: number, drawing: boolean) {
   // The report goes every 2 s from the start, warming up or not (Session 27): it is the heartbeat the main
@@ -184,6 +210,9 @@ function useFrameReports(refreshHz: number, drawing: boolean) {
         .catch(() => undefined);
     };
     reportNow = send;
+    // The first at once, as the page loads (sc-warm): Main hears it is warming up before its warm-up's first commit,
+    // which on a slow computer can hold the page for seconds, so it is judged as warming, never restarted for it.
+    send();
     // eslint-disable-next-line no-restricted-syntax -- reports every 2 s: draws nothing
     const report = setInterval(send, 2000);
     return () => {
@@ -194,22 +223,35 @@ function useFrameReports(refreshHz: number, drawing: boolean) {
   useEffect(() => {
     if (!drawing) return;
     const frameMs = 1000 / (refreshHz > 0 ? refreshHz : 60);
-    // Counting late frames for the screens dashboard: lengths of time on this computer, drawing nothing.
-    // eslint-disable-next-line no-restricted-properties -- a frame reporter's own clock: it draws nothing
-    let last = performance.now();
-    let raf = 0;
-    const tick = (t: number) => {
-      const gap = t - last;
-      last = t;
-      if (gap > frameMs * 1.5 && gap < 1000) {
+    // Counting late frames for the screens dashboard while frames are wanted (output/frame-demand.ts): lengths of time
+    // on this computer, drawing nothing.
+    const counter = lateFrameCounter(
+      {
+        request: frameAsks.own,
+        cancel: (id) => {
+          cancelAnimationFrame(id);
+        },
+        // eslint-disable-next-line no-restricted-properties -- a frame reporter's own clock: it draws nothing
+        now: () => performance.now(),
+      },
+      frameMs,
+      (t) => {
         late.push(t);
         window.drashtiLateFrames = (window.drashtiLateFrames ?? 0) + 1;
-      }
-      raf = requestAnimationFrame(tick);
+      },
+    );
+    wakeLateCount = () => {
+      counter.wake();
     };
-    raf = requestAnimationFrame(tick);
+    // A new revision wakes it as it comes, before it is drawn: a change that took long to draw is counted.
+    const offRev = useEngine.subscribe((s, was) => {
+      if (s.rev !== was.rev) counter.wake();
+    });
+    counter.wake();
     return () => {
-      cancelAnimationFrame(raf);
+      wakeLateCount = () => undefined;
+      offRev();
+      counter.stop();
     };
   }, [refreshHz, drawing]);
 }
@@ -219,17 +261,25 @@ function Output() {
   const state = useEngine((s) => s.state);
   const rev = useEngine((s) => s.rev);
   const [fontsReady, setFontsReady] = useState(false);
-  // The GPU warmed up, unseen, before the show is first drawn (Session 27; stage screens only cut).
-  const [warmed, setWarmed] = useState(SKIP_WARM_UP);
+  // The GPU warmed up, unseen, before the show is first drawn (Session 27; stage screens only cut); already, for a page
+  // loaded again.
+  const [warmed, setWarmed] = useState(SKIP_WARM_UP || LOADED_AGAIN);
   const warmedUp = useCallback(() => {
     setWarmed(true);
   }, []);
   // How it ended and how long it took, said once in Main's log (Session 58, WU-2): cut short, why, as the context says.
-  const warmUpEnded = useCallback((how: WarmUpEnd, ms: number) => {
+  const warmUpEnded = useCallback((how: WarmUpEnd, ms: number, atOnce?: boolean) => {
     const told = useOutput.getState().context;
     const why = told?.noGpu === true ? 'no-gpu' : told?.role === 'stage' ? 'stage' : 'other';
-    // eslint-disable-next-line no-restricted-properties -- when this page's warm-up ended, for the log once: draws nothing
-    warmUpNow = { how, ms: Math.round(ms), at: Date.now(), ...(how === 'cut' ? { why } : {}) };
+    warmUpNow = {
+      how,
+      ms: Math.round(ms),
+      // eslint-disable-next-line no-restricted-properties -- when this page's warm-up ended, for the log once: draws nothing
+      at: Date.now(),
+      ...(how === 'cut' ? { why } : {}),
+      // At its cap, the rest of it drawn at once (render/WarmUp.tsx), for Main's log.
+      ...(atOnce === true ? { atOnce: true as const } : {}),
+    };
     reportNow();
   }, []);
   // None where Chromium draws without a graphics chip (Session 57): Main says so in this screen's context once
@@ -250,6 +300,8 @@ function Output() {
   const chipless = context?.noGpu === true;
   useEffect(() => {
     setDrawsWithoutChip(chipless);
+    // This screen's capability profile follows its chip (render/capability.ts, sc-plow).
+    capabilityChipChanged();
   }, [chipless]);
   const [testThrow, setTestThrow] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -263,8 +315,34 @@ function Output() {
   // Tests only: the clock held at one moment, so two screens can be compared (Session 26d).
   useEffect(() => window.drashti.output.onTestClock(holdClock), []);
   const stage = context?.role === 'stage';
-  const ready = fontsReady && (warmed || stage || (toldNoGpu && (!began || stopped)));
+  // None of its own once a hall screen here has drawn its warm-up whole since the GPU process last started (Main's
+  // warmedHere: bh-outputs, the lead's ruling of 16 Dec, X21 extended to the outputs, main/outputs/outputs-warm.ts): a
+  // projector turned on again, a screen moved, or a Stage screen given the Audience job draws the show at once, never
+  // black 3-7 s while it warms up. Read as its warm-up would begin (never as a stage screen, which draws none): one begun
+  // goes on. A test that keeps the warm-up drawn still sees it.
+  const [warmedHere, setWarmedHere] = useState(false);
+  const takesWarmedHere =
+    !warmedHere && !warmed && !began && !stage && !HOLD_WARM_UP && context?.warmedHere === true;
+  if (takesWarmedHere) setWarmedHere(true);
+  const drawsAtOnce = warmedHere || takesWarmedHere;
+  const ready = fontsReady && (warmed || drawsAtOnce || stage || (toldNoGpu && (!began || stopped)));
   if (context && fontsReady && !ready && !began) setBegan(true);
+  // A cue that comes while this screen draws its warm-up in place of the show (below) is said ready at once
+  // (bh-cue-main F2, alpha.29; as the stream's page since audm): it is black until then and joins the show where the
+  // engine's clock is, so a screen opened mid-show never holds Go or a crossfade for its warm-up
+  // (render/warming-cue.ts). Warm already, loaded again (LOADED_AGAIN) or a Stage screen: its first frame says it.
+  // So is one a key and fill group's screen draws none of under Blackout or the Wallpaper (K27, alpha.29: K19's hall
+  // twin): render/Scene.tsx draws nothing of the show there (`off`), so its first frame never came and Go was refused
+  // until Cancel. Such a pair draws no background (looks.ts roleLook), so never the video; one whose Look draws it joins
+  // where the engine's clock is once Go takes the cover off. Only that role, and only under a cover: otherwise its own
+  // first frame says it, as before (render/warming-cue.ts keyedCovered).
+  const cueWhileWarming = cueSaidWhileWarming(
+    state?.videoCue,
+    Boolean(context && fontsReady && (!ready || keyedCovered(context.role, state))),
+  );
+  useEffect(() => {
+    if (cueWhileWarming) reportVideoCue(cueWhileWarming, 'picture', true);
+  }, [cueWhileWarming]);
   usePaintTiming(rootRef, ready);
   useFrameReports(context?.display?.refreshHz ?? 60, ready);
   // The Lower Thirds studio's fonts once the show is drawn here (Session 55): never with this screen's own start, which
@@ -272,6 +350,12 @@ function Output() {
   useEffect(() => {
     if (!ready) return;
     return preloadStudioFontsOnceDrawn();
+  }, [ready]);
+  // The alpha.29 templates' designs too, at an idle moment then (template-designs-29.ts): the first template on this
+  // screen never loads them during its own entrance, and never with this screen's own start.
+  useEffect(() => {
+    if (!ready) return;
+    return preloadTemplateDesignsOnceDrawn29();
   }, [ready]);
   useEffect(() => {
     connectOutput();
@@ -331,7 +415,10 @@ function Output() {
       data-movement={look.movement}
       // Ready to draw the show: its fonts loaded, and the GPU warmed up (WarmUp), or none to warm (Session 57).
       data-fonts={ready ? 'ready' : 'loading'}
-      data-warm-up={stage ? 'none' : warmed ? 'done' : noGpu ? 'skipped' : 'warming'}
+      // None of its own once a hall screen here drew its warm-up whole (warmedHere): 'not-needed', as the stream's page.
+      data-warm-up={
+        stage ? 'none' : warmed ? 'done' : drawsAtOnce ? 'not-needed' : noGpu ? 'skipped' : 'warming'
+      }
       // Its geometry (x27), once its context has brought one: none said when nothing is set.
       data-geometry={nothingSet(geometry) ? undefined : 'set'}
       data-grid={context?.grid === true ? 'on' : undefined}
@@ -446,6 +533,8 @@ function Output() {
 
 // Tests only (a test switch's, never an installed Drashti's): the motion probe's record of this screen's frames.
 startMotionProbeIfAsked(AUDIENCE_TRACKS);
+// How much this computer's screens can draw, read once it is idle (render/capability.ts, sc-plow).
+followCapability();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root');

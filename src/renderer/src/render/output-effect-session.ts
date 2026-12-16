@@ -1,0 +1,109 @@
+import type { Size } from '../../../shared/scaling';
+import { maxEffectsAllowed } from './capability';
+
+export interface OutputEffectFrame {
+  progress: number;
+  size: Size;
+  outgoing?: CanvasImageSource;
+  incoming?: CanvasImageSource;
+  turn?: number;
+}
+export interface OutputEffectBackend<F extends OutputEffectFrame = OutputEffectFrame> {
+  draw: (shader: string, frame: F) => boolean;
+  dispose: () => void;
+}
+export interface OutputEffectOptions {
+  canvas: HTMLCanvasElement;
+  scope: 'output' | 'preview' | 'operator';
+  active: boolean;
+  visible: boolean;
+  gpu: boolean;
+  reducedPreview?: boolean;
+  onFailure?: () => void;
+  onStop?: (reason: 'closed' | 'superseded' | 'failed') => void;
+}
+export interface OutputEffectSession<F extends OutputEffectFrame = OutputEffectFrame> {
+  draw(shader: string, frame: F): boolean;
+  dispose(): void;
+}
+type StopReason = 'closed' | 'superseded' | 'failed';
+const previews = new WeakMap<Document, { stop: (reason: StopReason) => void }>();
+
+/**
+ * No backend is constructed until a permitted, visible effect is actually playing. Every one of them is a Max effect,
+ * so none is made on a computer that is not capable (render/capability.ts, sc-plow): its caller shows the Pro version
+ * or the Fade, as it does without a graphics chip.
+ */
+export function createOutputEffectSession<F extends OutputEffectFrame = OutputEffectFrame>(
+  options: OutputEffectOptions,
+  factory: (canvas: HTMLCanvasElement) => OutputEffectBackend<F>,
+): OutputEffectSession<F> | null {
+  if (
+    options.scope === 'operator' ||
+    !options.active ||
+    !options.visible ||
+    !options.gpu ||
+    (options.scope === 'preview' && options.reducedPreview) ||
+    !maxEffectsAllowed()
+  )
+    return null;
+  const doc = options.canvas.ownerDocument;
+  if (options.scope === 'preview') previews.get(doc)?.stop('superseded');
+  let backend: OutputEffectBackend<F>;
+  try {
+    backend = factory(options.canvas);
+  } catch {
+    options.onStop?.('failed');
+    options.onFailure?.();
+    return null;
+  }
+  let closed = false;
+  const stop = (reason: StopReason) => {
+    if (closed) return;
+    closed = true;
+    options.canvas.removeEventListener('webglcontextlost', lost);
+    if (options.scope === 'preview' && previews.get(doc)?.stop === stop) previews.delete(doc);
+    try {
+      backend.dispose();
+    } catch {
+      /* A lost context can fail during release; the caller must still switch to its native fallback. */
+    }
+    options.onStop?.(reason);
+  };
+  const failed = () => {
+    stop('failed');
+    options.onFailure?.();
+  };
+  const lost = (event: Event) => {
+    event.preventDefault();
+    failed();
+  };
+  const session: OutputEffectSession<F> = {
+    draw(shader, frame) {
+      if (closed) return false;
+      if (
+        !Number.isFinite(frame.progress) ||
+        !Number.isFinite(frame.size.width) ||
+        !Number.isFinite(frame.size.height) ||
+        frame.size.width <= 0 ||
+        frame.size.height <= 0
+      ) {
+        failed();
+        return false;
+      }
+      try {
+        if (backend.draw(shader, frame)) return true;
+      } catch {
+        /* The caller chooses the transition Fade or the Max LT's animated Pro version. */
+      }
+      failed();
+      return false;
+    },
+    dispose() {
+      stop('closed');
+    },
+  };
+  options.canvas.addEventListener('webglcontextlost', lost);
+  if (options.scope === 'preview') previews.set(doc, { stop });
+  return session;
+}

@@ -221,27 +221,41 @@ async function sizeTo(
 /**
  * Each row's lines (its words' glyph boxes, one line per top more than half a line below the last), its height, and
  * how many words end on its last line (a word: a run of characters between spaces, as the row breaks its lines).
+ * alpha.29 (dd5ed145bd: a row clamps its words to two lines, `line-clamp-2`, its whole words in its title; the lead's
+ * ruling of 16 Dec, lead-approved): the lines as the eye sees them, a glyph box counted where its middle lies inside
+ * every clipping box of the row's that holds it, not those laid out past them (as the test after this one counts).
  */
 const rowLines = (rows: Locator) =>
   rows.evaluateAll((all) =>
     all.map((row) => {
       const rects: DOMRect[] = [];
       const wordTops: number[] = [];
+      const clips = [row, ...row.querySelectorAll<HTMLElement>('*')].filter(
+        (el) => el === row || getComputedStyle(el).overflow !== 'visible',
+      );
+      const seen = (node: Node, r: DOMRect) =>
+        r.width > 0.5 &&
+        r.height > 0.5 &&
+        clips
+          .filter((clip) => clip.contains(node))
+          .every((clip) => {
+            const box = clip.getBoundingClientRect();
+            const middle = r.top + r.height / 2;
+            return middle >= box.top && middle <= box.bottom;
+          });
       const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
       for (let n = walker.nextNode(); n; n = walker.nextNode()) {
         const text = n.textContent ?? '';
         if (!text.trim() || n.parentElement?.closest('.sr-only')) continue;
         const range = document.createRange();
         range.selectNodeContents(n);
-        for (const r of range.getClientRects()) if (r.width > 0.5 && r.height > 0.5) rects.push(r);
+        for (const r of range.getClientRects()) if (seen(n, r)) rects.push(r);
         // Each word's last glyphs: the line it ends on.
         for (const m of text.matchAll(/\S+/gu)) {
           const word = document.createRange();
           word.setStart(n, m.index);
           word.setEnd(n, m.index + m[0].length);
-          const tops = [...word.getClientRects()]
-            .filter((r) => r.width > 0.5 && r.height > 0.5)
-            .map((r) => r.top);
+          const tops = [...word.getClientRects()].filter((r) => seen(n, r)).map((r) => r.top);
           if (tops.length > 0) wordTops.push(Math.max(...tops));
         }
       }
@@ -289,10 +303,10 @@ const wordsUnderButtons = (row: Locator) =>
   });
 
 // docs10 (9 Dec): in the left column (the list ~265 px at 1280 × 900; 256 since alpha.28's even start and the Sabha
-// flow's 6 px line, the owner's A2) each row kept ~90 px for its hidden Edit, Add
-// item below and Remove, so its words had ~150 px and ran to 3 or 4 lines; there they fold into the ⋯ (under 20rem),
-// which keeps its own room (nothing lies over a row: sabha-flow-now-next's fit sweep). CI's light runners and its Black
-// job give both looks.
+// flow's 6 px line, the owner's A2; 222 in alpha.29's Console list column) each row kept ~90 px for its hidden Edit,
+// Add item below and Remove, so its words had ~150 px and ran to 3 or 4 lines; there they fold into the ⋯ (under
+// 20rem), which keeps its own room (nothing lies over a row: sabha-flow-now-next's fit sweep). CI's light runners and
+// its Black job give both looks.
 test('Sabha flow: in the left column (1280 × 900) each row reads in one or two lines beside its ⋯; under the mouse or the keyboard no row moves and no word is under a button', async () => {
   const { english } = await writeFlows({ english: ENGLISH });
   const { app } = await launchApp();
@@ -300,15 +314,63 @@ test('Sabha flow: in the left column (1280 × 900) each row reads in one or two 
     const win = await operatorPage(app);
     await operatorReady(win);
     await sizeTo(app, win, { width: 1280, height: 900 });
+    // The arranged columns are sized from the width the resize gave (ArrangementGrid.tsx `data-window-width`).
+    await expect(win.getByTestId('arrangement-grid')).toHaveAttribute('data-window-width', '1280');
     const panel = await openPanel(win);
     await chooseInPanel(app, panel, english, ENGLISH.fileName);
     const rows = panel.getByTestId('flow-row');
     await expect(rows).toHaveCount(5, { timeout: 30_000 });
-    // The left column's list: under 20rem, so each row's ⋯ alone.
-    const width = await panel
-      .getByRole('list', { name: 'Sabha flow items' })
-      .evaluate((list) => list.getBoundingClientRect().width);
-    expect(width, 'the list in the left column').toBeGreaterThanOrEqual(240);
+    // The left column's list: under 20rem, so each row's ⋯ alone. alpha.29 (the Console arrangement: 6883eeb92 grid,
+    // 96a5ae10b sizing): the list column (arrangement-grid.ts `console` [[224, 258], '1fr', [300, 340]]) less its
+    // gutter and the read list's 6 px edges (FlowViews.tsx `px-1.5`), read from the window as it is laid out, not
+    // pinned: the lead's ruling for sabha-flow-edit:310 (16 Dec 2026). 222 was 258 − 24 − 12 where scrollbars take no
+    // room, until 7fcb0cb5f3 gave the list's column its 24 px back for an 8 px end at its line; Windows' list was 236
+    // there. The gutter is what every box between the column and the list keeps from it, each by name: the splitter's
+    // gutter where the slot has one (arrangement-grid.css), the 8 px end at the line and the Sabha flow's reach back
+    // over it (arrangement-left.css), and a scroller's scrollbar where scrollbars take room (the body's steady one,
+    // SabhaFlowPanel.tsx). The list is that width exactly: nothing else takes from it.
+    const fit = await panel.getByRole('list', { name: 'Sabha flow items' }).evaluate((list) => {
+      const px = (v: string) => Number.parseFloat(v) || 0;
+      const slot = list.closest<HTMLElement>('[data-testid="column-left"]');
+      const edges = list.parentElement;
+      if (!slot || !edges) throw new Error('the Sabha flow list is not in the left column');
+      const kept: string[] = [];
+      let gutter = 0;
+      for (let el: HTMLElement | null = edges.parentElement; el; el = el === slot ? null : el.parentElement) {
+        const st = getComputedStyle(el);
+        const border = px(st.borderLeftWidth) + px(st.borderRightWidth);
+        const parts: [string, number][] = [
+          ['padding', px(st.paddingLeft) + px(st.paddingRight)],
+          ['border', border],
+          // A scroller's scrollbar, where scrollbars take room.
+          ['scrollbar', el.offsetWidth - el.clientWidth - border],
+          // A box laid over the column (the Sabha flow's space): its insets, its reach back over the line's end.
+          ['inset', st.position === 'absolute' ? px(st.left) + px(st.right) : 0],
+        ];
+        const name = el.dataset['testid'] ?? el.classList.item(0) ?? el.tagName.toLowerCase();
+        for (const [what, n] of parts) {
+          if (n === 0) continue;
+          gutter += n;
+          kept.push(`${name} ${what} ${String(n)}`);
+        }
+      }
+      const style = getComputedStyle(edges);
+      return {
+        column: slot.getBoundingClientRect().width,
+        gutter,
+        kept,
+        start: px(style.paddingLeft),
+        end: px(style.paddingRight),
+        width: list.getBoundingClientRect().width,
+      };
+    });
+    const { width } = fit;
+    expect(fit.end, 'the read list’s edges, the same at both ends').toBe(fit.start);
+    const want = fit.column - fit.gutter - 2 * fit.start;
+    expect(
+      Math.abs(width - want),
+      `the list in the left column, ${String(width)} px: its column's ${String(fit.column)} less ${fit.kept.join(', ') || 'nothing'} and 2 × ${String(fit.start)}`,
+    ).toBeLessThanOrEqual(0.5);
     expect(width, 'the list in the left column').toBeLessThan(320);
     const rest = await rowLines(rows);
     expect(rest).toHaveLength(5);
@@ -338,6 +400,78 @@ test('Sabha flow: in the left column (1280 × 900) each row reads in one or two 
     await expect(panel.getByTestId('flow-row-more').nth(3)).toBeVisible();
     expect(await rowLines(rows), 'with the keyboard').toEqual(rest);
     expect(await wordsUnderButtons(rows.nth(3)), 'the chosen row’s words under its ⋯').toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+/*
+ * alpha.29's narrower left column (the lead's ruling for sabha-flow-edit:296, 16 Dec 2026): its list is its column
+ * less its gutter and 2 × 6 at 1280 × 900 (the test above reads it), and there a row may take two lines, never
+ * three. A row cut short ends there and has its whole words in its title. Counted as the eye sees them: the lines
+ * inside the row's own clipping boxes, not those laid out past them.
+ */
+test('Sabha flow: in alpha.29’s narrower left column (1280 × 900) each row shows at most two lines, and a row cut short has its whole words in its title', async () => {
+  const { english } = await writeFlows({ english: ENGLISH });
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await sizeTo(app, win, { width: 1280, height: 900 });
+    const panel = await openPanel(win);
+    await chooseInPanel(app, panel, english, ENGLISH.fileName);
+    const rows = panel.getByTestId('flow-row');
+    await expect(rows).toHaveCount(5, { timeout: 30_000 });
+    const width = await panel
+      .getByRole('list', { name: 'Sabha flow items' })
+      .evaluate((list) => list.getBoundingClientRect().width);
+    const drawn = await rows.evaluateAll((all) =>
+      all.map((row) => {
+        // The row's visible room: itself and every box inside it that clips.
+        const clips = [row, ...row.querySelectorAll<HTMLElement>('*')].filter(
+          (el) => el === row || getComputedStyle(el).overflow !== 'visible',
+        );
+        const tops: number[] = [];
+        let hidden = false;
+        let words = '';
+        const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          if (n.parentElement?.closest('.sr-only')) continue;
+          words += n.textContent ?? '';
+          if (!(n.textContent ?? '').trim()) continue;
+          const range = document.createRange();
+          range.selectNodeContents(n);
+          for (const r of range.getClientRects()) {
+            if (r.width <= 0.5 || r.height <= 0.5) continue;
+            const middle = r.top + r.height / 2;
+            const shown = clips
+              .filter((c) => c.contains(n))
+              .every((c) => {
+                const b = c.getBoundingClientRect();
+                return middle >= b.top && middle <= b.bottom;
+              });
+            if (shown) tops.push(r.top);
+            else hidden = true;
+          }
+        }
+        const line = Number.parseFloat(getComputedStyle(row).lineHeight) || 20;
+        let lines = 0;
+        let last = Number.NEGATIVE_INFINITY;
+        for (const top of tops.sort((a, b) => a - b))
+          if (top - last > line / 2) {
+            lines += 1;
+            last = top;
+          }
+        const titled = row.closest('[title]')?.getAttribute('title') ?? '';
+        const plain = (s: string) => s.replace(/\s+/gu, ' ').trim();
+        return { lines, hidden, whole: plain(titled) === plain(words), words: plain(words) };
+      }),
+    );
+    for (const [i, row] of drawn.entries()) {
+      const at = `row ${String(i + 1)} (“${row.words}”) at ${String(width)} px`;
+      expect(row.lines, `${at}: lines shown`).toBeLessThanOrEqual(2);
+      if (row.hidden) expect(row.whole, `${at}: cut short, its whole words in its title`).toBe(true);
+    }
   } finally {
     await app.close();
   }

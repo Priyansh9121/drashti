@@ -1,8 +1,9 @@
-import { StrictMode, useCallback, useEffect, useState } from 'react';
+import { StrictMode, useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../render/fonts.css';
 import '../styles/app.css';
 import { groupLookIn } from '../../../shared/looks';
+import { programPicture } from '../../../shared/program';
 import type { ProgramContext } from '../../../shared/stream';
 import { connectEngine, useEngine } from '../engine/engine-store';
 import { holdClock } from '../render/clock';
@@ -11,9 +12,11 @@ import { setPictureClock } from '../render/playback';
 import { watchGpuRestarts } from '../render/media-attempts';
 import { preloadFonts } from '../render/fonts';
 import { preloadStudioFontsOnceDrawn } from '../render/studio-fonts';
+import { preloadTemplateDesignsOnceDrawn29 } from '../render/template-designs-29';
 import { PlacedInParent } from '../render/Placed';
 import { SceneBoundary } from '../render/SceneBoundary';
-import { WarmUp } from '../render/WarmUp';
+import { WarmUp } from '../render/LazyWarmUp';
+import type { WarmUpEnd } from '../render/WarmUp';
 import { Preloader } from '../output/Preloader';
 import { programInitialPictures } from '../output/initial-picture-preload';
 import { applyCameraChoice, listDevices } from './camera';
@@ -25,15 +28,19 @@ import {
   stopEncoder,
   stopPreview,
   stopVideoOut,
+  warmUpOver,
 } from './capture';
 import { useProgram } from './program-store';
 import { ProgramView } from './ProgramView';
+import { type EarlyReady, streamCueWord } from '../render/warming-cue';
 import { reportRenderError } from '../ui/render-errors';
 import { HOLD_WARM_UP, NO_GPU_ENDS_HOLD, SKIP_WARM_UP } from '../render/warm-up-mode';
 import { setDrawsWithoutChip } from '../render/chipless';
+import { capabilityChipChanged, followCapability } from '../render/capability';
 import { ClockStyleContext } from '../render/clock-style';
 import { useStopFade } from '../render/StopFade';
 import { framesOnTime } from '../render/frames-on-time';
+import { reportVideoCue } from '../render/video-cue-report';
 import { watchFrameGrid } from './frame-grid';
 
 /*
@@ -113,6 +120,12 @@ function Program() {
   const warmedUp = useCallback(() => {
     setWarmed(true);
   }, []);
+  // Drawn whole (or at its cap, the rest drawn at once), Main is told (K15): a hall screen opened from then draws the
+  // show at once, so its own warm-up never holds this page's frames while the stream is live. Any other end says nothing.
+  const warmUpEnded = useCallback((how: WarmUpEnd, _ms: number, atOnce?: boolean) => {
+    if (how === 'drawn' || (how === 'cap' && atOnce === true))
+      void window.drashti.stream.page.reportWarmUp('whole').catch(() => undefined);
+  }, []);
   // None where Chromium draws without a graphics chip (Session 58, WU-1, as an output since Session 57): Main says so in
   // this page's context once Chromium has said how it draws, a warm-up begun before then ending there.
   const [noGpu, setNoGpu] = useState(false);
@@ -139,13 +152,25 @@ function Program() {
   const chipless = context?.noGpu === true;
   useEffect(() => {
     setDrawsWithoutChip(chipless);
+    // This page's capability profile follows its chip (render/capability.ts, sc-plow).
+    capabilityChipChanged();
   }, [chipless]);
   const ready = fontsReady && (warmed || (toldNoGpu && (!began || stopped)));
   if (context?.picture && fontsReady && !ready && !began) setBegan(true);
+  // Its warm-up over: an encoder that came meanwhile waits for the show from now (capture.ts warmUpOver; sc-warm,
+  // stream-pictures.spec.ts:346: a recording begun as this page comes up gives it its encoder before its warm-up begins).
+  useEffect(() => {
+    if (ready) warmUpOver();
+  }, [ready]);
   // The Lower Thirds studio's fonts once the stream's picture is drawn (Session 55): never with this page's own start.
   useEffect(() => {
     if (!ready) return;
     return preloadStudioFontsOnceDrawn();
+  }, [ready]);
+  // The alpha.29 templates' designs too, at an idle moment then (template-designs-29.ts): never with this page's start.
+  useEffect(() => {
+    if (!ready) return;
+    return preloadTemplateDesignsOnceDrawn29();
   }, [ready]);
   // Tests only: the clock held at one moment, as the outputs' are, so the stream's picture can be compared
   // with the hall's part-way through a transition (Session 27).
@@ -202,6 +227,26 @@ function Program() {
   }, [showDrawn]);
   // Drashti stopped (Session 54): the stream's picture fades to black with the screens.
   const stop = useStopFade(state?.stopped);
+  // A cue this page draws none of is said ready at once (render/warming-cue.ts streamCueWord): its warm-up drawn in
+  // place of the show (audm, alpha.29), a Camera layout with nothing full frame (bh-video K19), or no picture wanted of it.
+  // Drawing it (a Scene with the background in it, as below) before a Go, it takes that back (U4): its own first frame
+  // says it. With a hall screen warmed up here there is no warm-up of its own: its first frame says it, as before.
+  const earlyReady = useRef<EarlyReady>(null);
+  const videoCue = state?.videoCue;
+  const picture = state && context ? programPicture(state, context.layout, languages) : null;
+  const drawsCue = Boolean(
+    ready &&
+    context?.picture &&
+    !stop.black &&
+    picture &&
+    (picture.kind === 'scene' || picture.full !== null),
+  );
+  const undrawn = Boolean(context) && fontsReady && !drawsCue;
+  useEffect(() => {
+    const now = streamCueWord(earlyReady.current, videoCue, undrawn);
+    earlyReady.current = now.early;
+    if (now.say !== null && now.early) reportVideoCue(now.early.cueId, 'picture', now.say);
+  }, [videoCue, undrawn]);
   return (
     <div
       className="relative h-full w-full bg-black"
@@ -225,6 +270,7 @@ function Program() {
             hold={HOLD_WARM_UP}
             stop={toldNoGpu}
             onDone={warmedUp}
+            onEnded={warmUpEnded}
             onStopped={warmUpStopped}
           />
         </PlacedInParent>
@@ -273,6 +319,8 @@ function Program() {
 startCapture();
 // Before any picture plays: each is given to the stream's picture clock as its playback starts.
 setPictureClock((v) => pictures.take(v));
+// How much this computer can draw, read once it is idle (render/capability.ts, sc-plow).
+followCapability();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root');

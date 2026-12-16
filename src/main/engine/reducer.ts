@@ -4,6 +4,10 @@ import {
   LAYER_NAMES,
   type LayerName,
   type Layers,
+  LOWER_THIRD_TAKEOVER_CHAIN_MAX,
+  LOWER_THIRD_TAKEOVER_CHAIN_MS,
+  type LowerThirdLayer,
+  type LowerThirdTakeover,
   type MessageItem,
 } from '../../shared/engine/state';
 import type { EngineAction } from './actions';
@@ -44,8 +48,40 @@ function withLayers(state: EngineState, layers: Partial<Layers>): EngineState {
 }
 
 function clearLayer(state: EngineState, layer: LayerName): EngineState {
-  if (isLayerEmpty(state.layers, layer)) return state;
-  return withLayers(state, { [layer]: layer === 'messages' ? [] : null });
+  const next = isLayerEmpty(state.layers, layer)
+    ? state
+    : withLayers(state, { [layer]: layer === 'messages' ? [] : null });
+  if (layer !== 'lowerThird') return next;
+  const released = state.lowerThirdTakeover ? { ...next, lowerThirdTakeover: null } : next;
+  return state.lowerThirdTakeovers ? { ...released, lowerThirdTakeovers: null } : released;
+}
+
+/** The Takes into `layer` (the one up, most recent first): the engine's list where it is that one's, else its one. */
+function takeoversInto(state: EngineState, layer: LowerThirdLayer): LowerThirdTakeover[] {
+  const listed = state.lowerThirdTakeovers;
+  if (listed && listed[0]?.toId === layer.id) return listed;
+  const one = state.lowerThirdTakeover;
+  return one?.toId === layer.id ? [one] : [];
+}
+
+/**
+ * The Takes kept with a new one into the lower third up: those before it that began within
+ * LOWER_THIRD_TAKEOVER_CHAIN_MS (one of them could still be handing over), at most LOWER_THIRD_TAKEOVER_CHAIN_MAX in
+ * all. Null where none is (and only set where the state had a list, so a state without one keeps its shape).
+ */
+function withTakeovers(
+  state: EngineState,
+  next: EngineState,
+  takeover: LowerThirdTakeover | null,
+  before: LowerThirdTakeover[],
+): EngineState {
+  const kept = takeover
+    ? before
+        .filter((t) => takeover.at - t.at < LOWER_THIRD_TAKEOVER_CHAIN_MS)
+        .slice(0, LOWER_THIRD_TAKEOVER_CHAIN_MAX - 1)
+    : [];
+  if (takeover && kept.length > 0) return { ...next, lowerThirdTakeovers: [takeover, ...kept] };
+  return state.lowerThirdTakeovers ? { ...next, lowerThirdTakeovers: null } : next;
 }
 
 function upsert<T extends { id: string }>(items: T[], item: T): T[] | null {
@@ -270,12 +306,34 @@ export function reduce(state: EngineState, action: EngineAction): EngineState {
       const was = state.layers.lowerThird;
       const layer = was?.id === action.layer.id ? { ...action.layer, shownAt: was.shownAt } : action.layer;
       if (sameData(was, layer) && state.lowerThirdOff === null) return state;
-      return { ...withLayers(state, { lowerThird: layer }), lowerThirdOff: null };
+      const lowerThirdTakeover =
+        was?.id === layer.id
+          ? (state.lowerThirdTakeover ?? null)
+          : was
+            ? { from: was, at: layer.shownAt, toId: layer.id }
+            : null;
+      const next = { ...withLayers(state, { lowerThird: layer }), lowerThirdOff: null, lowerThirdTakeover };
+      // The same one again keeps its Takes; another keeps those before it that could still be handing over (a rapid
+      // Take: each screen carries a running handover on from where its outgoing one is).
+      if (was?.id === layer.id) return next;
+      return withTakeovers(state, next, lowerThirdTakeover, was ? takeoversInto(state, was) : []);
     }
     case 'lowerThird/hide': {
       const was = state.layers.lowerThird;
       if (!was) return state;
-      return { ...withLayers(state, { lowerThird: null }), lowerThirdOff: { layer: was, at: action.at } };
+      // Its Takes stay (those that could still be handing over), so a screen where a handover into it still runs takes
+      // both out together (no jump).
+      const into = takeoversInto(state, was).filter((t) => action.at - t.at < LOWER_THIRD_TAKEOVER_CHAIN_MS);
+      const next = {
+        ...withLayers(state, { lowerThird: null }),
+        lowerThirdOff: { layer: was, at: action.at },
+        lowerThirdTakeover: null,
+      };
+      return into.length > 0
+        ? { ...next, lowerThirdTakeovers: into }
+        : state.lowerThirdTakeovers
+          ? { ...next, lowerThirdTakeovers: null }
+          : next;
     }
     case 'pip/set':
       // A box up (Session 50): nothing is leaving any more.
@@ -313,6 +371,8 @@ export function reduce(state: EngineState, action: EngineAction): EngineState {
             // A lower third put back is up again: no out plays (Session 44); a box too (Session 50), and a timer for
             // the audience (Session 55).
             lowerThirdOff: action.layers.lowerThird ? null : state.lowerThirdOff,
+            lowerThirdTakeover: null,
+            ...(state.lowerThirdTakeovers ? { lowerThirdTakeovers: null } : {}),
             pipOff: action.layers.pip ? null : state.pipOff,
             ...(action.layers.timer ? { timerOff: null } : {}),
           };

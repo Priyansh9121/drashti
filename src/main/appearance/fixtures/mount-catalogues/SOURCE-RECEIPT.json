@@ -1,0 +1,44 @@
+{
+  "scope": "test-only real available catalogues; not product data, runtime mount, live approval or acceptance of absent ten",
+  "records": [
+    {
+      "arrangement": "console",
+      "sourceCommit": "ab5f482cfd5ceaa330a9200b9301b30260c7fe39",
+      "sourcePath": "src/shared/appearance/catalogues/console.json",
+      "sha256": "ca8f78e8ec0d7e822d26cffea820b1283d4a46b9d82e8d5868eae9608e8fc979"
+    },
+    {
+      "arrangement": "daylight",
+      "sourceCommit": "ab5f482cfd5ceaa330a9200b9301b30260c7fe39",
+      "sourcePath": "src/shared/appearance/catalogues/daylight.json",
+      "sha256": "846a6d853b601d2be3049176640e7fc2bfc70e8d5cf27d3925618c512c67da26"
+    },
+    {
+      "arrangement": "companion-desk",
+      "sourceCommit": "ab5f482cfd5ceaa330a9200b9301b30260c7fe39",
+      "sourcePath": "src/shared/appearance/catalogues/companion-desk.json",
+      "sha256": "663e30412b2c477ad4a8d9f4eb361672f36223a5522412cf6fb4445dddbeef52"
+    },
+    {
+      "arrangement": "night",
+      "sourceCommit": "cb1cb8e8573b789764b05bb435de7e39033d463c",
+      "sourcePath": "src/shared/appearance/catalogues/night.json",
+      "sha256": "cb03d776dc913931009d2bb23af4c8138971e4e09b21b537b88d98087c0eae9d"
+    },
+    {
+      "arrangement": "studio",
+      "sourceCommit": "cb1cb8e8573b789764b05bb435de7e39033d463c",
+      "sourcePath": "src/shared/appearance/catalogues/studio.json",
+      "sha256": "380521853e340fc3504aba1107860f464e460a3c46df3e16b31e456d7c60abe6"
+    },
+    {
+      "arrangement": "video-watch",
+      "sourcePath": "/Users/priyanshranpura/Desktop/Drashti/assister/s59-notes/reports/ui29/colours/n/hundred-r7-full/PROMOTED.json",
+      "sourceCommit": null,
+      "sha256": "7ba0067c5183d8ccbfa6d21ba4889bd7d4d2c4d73bf21bf11a2e81fb504a23aa",
+      "scope": "producer DATA-only packet, test fixture only"
+    }
+  ],
+  "ownRealCatalogues": "D/E/G/H100 imported directly from existing shared/appearance/catalogues; no copied fixture",
+  "missingTen": "generated NUMERICALLY INVALID structural specimens in unit helper only; never imported by production code"
+}

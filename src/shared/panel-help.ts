@@ -104,7 +104,7 @@ export const PANEL_HELP = {
     feature: 'Wallpapers',
     doc: 'operator',
     text: 'The pictures the hall sees whenever nothing is up: click one to use it, and click it again to use none (black). Drop pictures here, from the computer or from Media, or press Import…; pictures dropped on a wallpaper go round in it, each fading into the next. Its right-click menu has Edit wallpaper… (their order, seconds and fade), Rename… and Delete…, each with Undo.',
-    guide: '**Wallpapers.** Under the playlists',
+    guide: '**Wallpapers** are the pictures the hall sees',
   },
   sabhaflow: {
     title: 'Sabha flow',
@@ -154,21 +154,13 @@ export const PANEL_HELP = {
     text: 'Phones and tablets on the local Wi-Fi pair as a remote, stage display or for the chat: in Pro Mode turn on Let paired phones and tablets connect, then check Connected; Remote and Stage phones pair at Drashti’s secure address once each trusts its certificate (First time on this phone?, under the pairing QR code), and the others connect without encryption, so keep them on a Wi-Fi that visitors do not join. A remote shows the Sabha flow, what is on the screens and the chat, and in Pro Mode also puts up a PowerPoint or a PDF from a playlist and moves through it; it never plays or changes videos, pictures, sounds, timers or messages. Phones no longer send or receive files, whether Phones and tablets may add files is on or off.',
     guide: '**Phones** (if a phone remote or a stage tablet is used)',
   },
-  statusbar: {
-    title: 'The status bar',
-    chapter: 'start',
-    feature: 'The status bar',
-    doc: 'operator',
-    text: 'What Drashti is doing: the screens, the sound output (and in red Audio muted or Video muted while one is, or at 0%), imports and warnings, and its version; with no internet, No access list shows in the version’s place, saying how long Drashti keeps working when the mouse rests on it; a bar under the top bar says when your access to Drashti ends, from 7 days before. A warning in yellow says what to look at: Audience off means this computer’s hall screens are switched off, and Stage off that its stage screens show the audience picture; Turn on brings them back where they were, asking nothing. A display plugged in sets itself, said in the status bar in a few words (New screen set up); Stage on with no screen set to Stage says No Stage screen there until Stage is off again, the whole line shown where the mouse rests on either; when a change made by hand puts a screen on the display with these controls, Keep these screens? undoes it in 15 seconds unless you press Keep.',
-    guide: '**Along the bottom:**',
-  },
   audio: {
     title: 'Audio',
     chapter: 'audio',
     feature: 'Audio playlists',
     doc: 'operator',
     text: 'Audio playlists to play before the sabha, listed here: + makes one or imports sounds, and sounds dragged onto one go in. Play starts a list, and a click or a drag along its time bar moves in its track, as Back 15 s and Forward 15 s do (small icons in the row with Play and Pause). Clear audio along the bottom, or F5, stops whatever sound is playing; under a video with sound, or a slide’s or a deck’s own sound, the music steps aside (the switch below the lists), and each video and sound plays at an even loudness (right-click one to play it as it is).',
-    guide: '**Audio.** In the right column',
+    guide: '**Audio.** The **Audio** tool button',
   },
   // Each tool's own section under LIVE (alpha.22: More tools went), in their order there.
   videoinputs: {
@@ -177,7 +169,7 @@ export const PANEL_HELP = {
     feature: 'Video inputs',
     doc: 'operator',
     text: 'A camera or capture input on this computer (the video mixer’s USB output, say), named once and then one click away in Media. Press Add a Video Input…, choose it by its small live picture and give it a name; nothing goes up until you click it in Media.',
-    guide: 'the **Video inputs** tool under LIVE',
+    guide: 'the **Video inputs** tool button',
   },
   pip: {
     title: 'Picture in Picture',

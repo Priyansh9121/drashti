@@ -1,0 +1,160 @@
+import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { z } from 'zod';
+import {
+  DEFAULT_LAYOUT,
+  FOLLOW,
+  INTERFACE_MOTIONS,
+  LAYOUTS,
+  type InterfaceMotion,
+  type Layout,
+} from '../../shared/appearance/appearances';
+import { OWN_MAX, OWN_NAME_MAX, type OwnAppearance } from '../../shared/appearance/derive';
+import { readStateTwice, setAside } from '../state-file';
+
+/*
+ * The appearance this computer shows (Sessions 39–40): kept in the data folder beside the role, never in the
+ * library, so restoring a backup never changes a computer's look; read as Drashti starts, before any window is
+ * made, so each opens on its appearance's colour. A file that cannot be read is set aside (state-file.ts),
+ * and the computer shows Follow the computer until something is chosen again.
+ *
+ * Session 42: a second colour of one's own is kept beside the list (`seconds`, by the appearance's id), never in
+ * its entries: a Drashti from before then refuses any field it does not know there (ownSchema is strict) and would
+ * set the whole file aside. It reads this file whole, its own appearances worked out from their accents alone.
+ */
+
+export const APPEARANCE_FILE = 'drashti-appearance.json';
+
+export interface AppearanceSettings {
+  /** FOLLOW, or an appearance's id. */
+  choice: string;
+  motion: InterfaceMotion;
+  /** The Layout (alpha.28 UI pass): Saral until chosen. */
+  layout: Layout;
+  /** The ones a person made on this computer (Session 40), each kept as its base and accent. */
+  own: OwnAppearance[];
+  /** Moving: On or Off (Session 60). */
+  moving: boolean;
+  /** The appearances starred on this computer (Session 60). */
+  favourites: string[];
+}
+
+export const DEFAULT_APPEARANCE: AppearanceSettings = {
+  choice: FOLLOW,
+  motion: 'calm',
+  layout: DEFAULT_LAYOUT,
+  own: [],
+  moving: true,
+  favourites: [],
+};
+
+/** How many appearances a computer may star (Session 60): all the built-in ones and its own. */
+export const FAVOURITES_MAX = 200;
+
+export const ownSchema = z
+  .object({
+    id: z.string().regex(/^own-[a-z0-9]{6,32}$/u),
+    name: z.string().trim().min(1).max(OWN_NAME_MAX),
+    base: z.enum(['dark', 'light']),
+    accent: z.string().regex(/^#[0-9a-f]{6}$/u),
+  })
+  .strict();
+
+const fileSchema = z.object({
+  version: z.literal(1),
+  choice: z.string().min(1).max(80),
+  motion: z.enum(INTERFACE_MOTIONS as [InterfaceMotion, ...InterfaceMotion[]]),
+  // Session 40: absent in a file written before it.
+  own: z.array(ownSchema).max(OWN_MAX).default([]),
+  // Session 42: one's own second colours, by id; absent in a file written before it.
+  seconds: z.record(z.string(), z.string().regex(/^#[0-9a-f]{6}$/u)).default({}),
+  // Session 60: Moving: On or Off, and the appearances starred; absent in a file written before it (Moving On).
+  moving: z.boolean().default(true),
+  favourites: z
+    .array(z.string().regex(/^[a-z0-9-]{1,80}$/u))
+    .max(FAVOURITES_MAX)
+    .default([]),
+  // alpha.28 UI pass: the Layout; absent in a file written before it (Saral). One this Drashti does not know (a later
+  // Drashti's) reads as Saral, and the rest of the file is kept: never set aside for it.
+  layout: z
+    .enum(LAYOUTS as [Layout, ...Layout[]])
+    .default(DEFAULT_LAYOUT)
+    .catch(DEFAULT_LAYOUT),
+});
+
+/** What the file says, or the default (Follow the computer, Calm), saying why when it could not be read. */
+export function readAppearance(userData: string, say: (line: string) => void): AppearanceSettings {
+  const file = join(userData, APPEARANCE_FILE);
+  const read = readStateTwice(file, (raw) => {
+    const parsed = fileSchema.safeParse(raw);
+    if (!parsed.success) return null;
+    const { choice, motion, layout, own, seconds, moving, favourites } = parsed.data;
+    return {
+      choice,
+      motion,
+      layout,
+      moving,
+      favourites: [...new Set(favourites)],
+      own: own.map((o) => {
+        const second = seconds[o.id];
+        return second === undefined ? o : { ...o, second };
+      }),
+    };
+  });
+  if (read.status === 'ok') return read.value;
+  if (read.status !== 'missing') {
+    const aside = setAside(file);
+    say(
+      `Appearance: ${APPEARANCE_FILE} could not be read (${read.reason}), so this computer follows its own light or dark setting${aside ? `; the file was set aside as ${aside}` : ''}`,
+    );
+  }
+  return { ...DEFAULT_APPEARANCE, own: [], favourites: [] };
+}
+
+/**
+ * How a new install's windows move (alpha.24; the owner's QA24-UI-3 "more interactive and more animated", lead 2's
+ * recommendation, answered as recommended): Lively, kept in its file at that first start. A computer that had Drashti
+ * before keeps what it has: Calm (DEFAULT_APPEARANCE) until someone chooses.
+ */
+export const NEW_INSTALL_MOTION: InterfaceMotion = 'lively';
+
+/**
+ * A data folder Drashti has never started in: no role kept (every start writes it, since Session 13), no library (a
+ * computer from before roles has one) and no appearance kept.
+ */
+export function isNewInstall(userData: string): boolean {
+  return !['drashti-role.json', 'drashti.sqlite', APPEARANCE_FILE].some((name) =>
+    existsSync(join(userData, name)),
+  );
+}
+
+/** Keep the choice (written whole, then put in place). */
+export function writeAppearance(userData: string, settings: AppearanceSettings): void {
+  const file = join(userData, APPEARANCE_FILE);
+  // A new install's first start keeps its motion before anything else has made the data folder (alpha.24).
+  mkdirSync(userData, { recursive: true });
+  const own = settings.own.map(({ id, name, base, accent }) => ({ id, name, base, accent }));
+  const seconds = Object.fromEntries(
+    settings.own.flatMap((o) => (o.second === undefined ? [] : [[o.id, o.second] as const])),
+  );
+  // On the disk before the move: a power cut leaves the old file or the whole new one (pairsafe27 SHOULD-5).
+  writeFileSync(
+    `${file}.writing`,
+    JSON.stringify(
+      {
+        version: 1,
+        choice: settings.choice,
+        motion: settings.motion,
+        layout: settings.layout,
+        own,
+        seconds,
+        moving: settings.moving,
+        favourites: settings.favourites,
+      },
+      null,
+      2,
+    ),
+    { flush: true },
+  );
+  renameSync(`${file}.writing`, file);
+}

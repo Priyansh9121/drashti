@@ -7,6 +7,7 @@ import { initialEngineState } from '../../src/shared/engine/state';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../src/shared/lower-thirds';
 import type { PageGlobals } from './helpers';
 import { launchApp, OWN_APPEARANCE, operatorPage, operatorReady } from './helpers';
+import { columnsLaidOutFor } from './window-size';
 
 // Own new spec only. Snapshot fixtures reach the real operator renderer through its normal IPC subscription;
 // they never enter the engine, audio player, audience, stage, phone or stream. No media or sound is played.
@@ -29,6 +30,12 @@ const HEIGHTS = [645, 720, 900] as const;
 // choice by name must move data-appearance too, which a named White could not show.
 const LOOKS = ['depth-light', 'depth-dark'] as const;
 const NAMED = 'black' as const;
+/**
+ * The bar itself: LayerBar's own section, Pro Mode's `layer-bar` or Simple Mode's `simple-buttons`, each
+ * data-zone="bar" as before. alpha.29's arrangement grid (6883eeb92 "Add the eight-arrangement grid scaffold and
+ * choice", ArrangementGrid.tsx) marks the Pro slot holding it data-zone="bar" too, so that alone now finds two.
+ */
+const BAR = ':is([data-testid="layer-bar"], [data-testid="simple-buttons"])[data-zone="bar"]';
 // Binary gzip stays outside the HTML report's inline JSON, with every exact record retained. Even an inline
 // base64 fallback stays at most 48 MiB for all 48 contexts repeated three times.
 const MAX_GEOMETRY_EVIDENCE_BYTES = 256 * 1024;
@@ -121,7 +128,7 @@ async function helpState(win: Page, on: boolean, alt = false): Promise<void> {
 }
 
 const layout = (win: Page) =>
-  win.locator('[data-zone="bar"]').evaluate((bar) => {
+  win.locator(BAR).evaluate((bar) => {
     const box = (el: Element) => {
       const r = el.getBoundingClientRect();
       return { x: r.x, y: r.y, width: r.width, height: r.height };
@@ -183,14 +190,20 @@ const layout = (win: Page) =>
 // a dimmed clear shows its icon and its word, where alpha.24-rc5 drew its icon alone in a 32 px frame (the historical
 // pre-B and A/B measurements here were of that frame). Its button fills the room its lit look holds (approved B's,
 // unchanged, so the bar is no wider), its word whole inside it, from Windows' smallest window (1008) up, in both modes.
-test('dimmed clears show their icon and word, whole, in the room their lit look holds, at 1008, 1024, 1280 and 1410', async () => {
+// alpha.29: in Pro Mode's arranged strip a clear's identity dot stands in its icon's place, the glyph hidden
+// (BUILD-SPEC.md §1, the bottom strip: "Slide · Background · Audio · Messages · Lower Thirds: each has a 1 px
+// --clear-<slug>-edge and a dot"; 6d21cc92d "Arrange the bottom strip while preserving show actions",
+// arrangement-bottom.css: "The inherited dot is the layer mark in the compact strip; its complete word stays visible";
+// the approved mocks design-zones/dir-A-1024x645.png and dir-A-1280x720.png). Simple Mode keeps alpha.28's bar and its
+// icons (CHANGES-29.md, Layout §9).
+test('dimmed clears show their icon (Pro’s arranged strip: their dot) and word, whole, in the room their lit look holds, at 1008, 1024, 1280 and 1410', async () => {
   const { app } = await launchApp(OWN_APPEARANCE);
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
     await win.evaluate(() => document.fonts.ready.then(() => undefined));
     const measure = () =>
-      win.locator('[data-zone="bar"]').evaluate((bar) => {
+      win.locator(BAR).evaluate((bar) => {
         const numberBox = (el: Element) => {
           const r = el.getBoundingClientRect();
           return { x: r.x, y: r.y, width: r.width, height: r.height };
@@ -200,6 +213,7 @@ test('dimmed clears show their icon and word, whole, in the room their lit look 
           const heldLit = room.querySelector('span[aria-hidden="true"]');
           if (!button || !heldLit) throw new Error('A clear room or its held lit look is missing');
           const icon = button.querySelector('svg');
+          const dot = button.querySelector(':scope > [data-clear-identity-dot]');
           const word = button.querySelector(':scope > span:not([aria-hidden])');
           return {
             layer: room.dataset['clearRoom'] ?? '',
@@ -210,6 +224,11 @@ test('dimmed clears show their icon and word, whole, in the room their lit look 
             words: button.innerText.trim(),
             cut: button.scrollWidth > button.clientWidth + 1,
             icon: icon && getComputedStyle(icon).display !== 'none' ? numberBox(icon) : null,
+            // Its identity dot, drawn (alpha.29).
+            dot:
+              dot && getComputedStyle(dot).display !== 'none' && dot.getBoundingClientRect().width > 0
+                ? numberBox(dot)
+                : null,
             word: word ? numberBox(word) : null,
           };
         });
@@ -238,6 +257,11 @@ test('dimmed clears show their icon and word, whole, in the room their lit look 
       const layers = simple ? LAYERS.slice(0, 3) : LAYERS;
       for (const width of WIDTHS) {
         await win.setViewportSize({ width, height: 645 });
+        // Read once the operator's columns are laid out for this width (window-size.ts, columnsLaidOutFor), as after
+        // every resize below: Pro's grid and Simple's columns take the width from the resize event, which a slow Mac
+        // brings late, and Clear all's room is the first column's (a27-bar-centre :85 on GitHub's Mac read 1024's at
+        // 1920 with Help off, the new one with Help on). The dimmed and lit reads compare boxes, so both see one layout.
+        await columnsLaidOutFor(win, width);
         await sendState(app, win, fixture(0, 0), rev++);
         const dimmed = await measure();
         await sendState(app, win, fixture(simple ? 7 : 15, 3), rev++);
@@ -253,14 +277,18 @@ test('dimmed clears show their icon and word, whole, in the room their lit look 
         for (const [i, room] of dimmed.rooms.entries()) {
           const where = `${at}: ${room.layer}`;
           expect(room.lit, where).toBe(false);
-          // Its icon and its word, whole, nothing else (its key in its tooltip).
+          // Its icon and its word, whole, nothing else (its key in its tooltip); in Pro's arranged strip its dot in
+          // the icon's place, no glyph (above).
           expect(room.words, where).toBe(WORDS[room.layer]);
           expect(room.cut, `${where}: its word whole`).toBe(false);
-          expect(room.icon, `${where}: its icon`).not.toBeNull();
+          if (!simple) expect(room.icon, `${where}: no glyph, its dot instead`).toBeNull();
+          const mark = simple ? room.icon : room.dot;
+          const markName = simple ? 'icon' : 'dot';
+          expect(mark, `${where}: its ${markName}`).not.toBeNull();
           expect(room.word, `${where}: its word`).not.toBeNull();
-          if (room.icon && room.word) {
-            expect(room.word.x, `${where}: its word after its icon`).toBeGreaterThanOrEqual(
-              room.icon.x + room.icon.width,
+          if (mark && room.word) {
+            expect(room.word.x, `${where}: its word after its ${markName}`).toBeGreaterThanOrEqual(
+              mark.x + mark.width,
             );
             expect(room.word.x + room.word.width, `${where}: its word inside its button`).toBeLessThanOrEqual(
               room.button.x + room.button.width,
@@ -299,14 +327,23 @@ test('dimmed clears show their icon and word, whole, in the room their lit look 
 // and its tooltip starting with it; from 1025 to 1279 px the two lines, and from 1280 (1920 too) the name as before.
 // alpha.28 P7: Picture in Picture left the bar (the top bar's alone, opening its own window), and Lower Thirds is
 // marked as an opener, its ↗ after its words at every width, inside its edges.
-test('Lower Thirds shows its words and ↗ at every width: a short name on one line at 1024 px and narrower, two lines to 1279 px, its icon and one line from 1280; no Picture in Picture in the bar; the bar whole from 1008 px', async () => {
+// alpha.29: Pro Mode's arranged strip (6d21cc92d "Arrange the bottom strip while preserving show actions";
+// LayerBar.tsx LowerThirdsOpener `arranged`) gives Lower Thirds its whole name on one line at every width, in the
+// strip's 12 px type (arrangement-bottom.css: `[data-arrangement-bottom='true'] button { font-size: 12px }`), with its
+// identity dot as each clear has and no glyph, its ↗ after its words as before. Evidence: BUILD-SPEC.md §1, the
+// bottom strip ("Slide · Background · Audio · Messages · Lower Thirds: each has a 1 px --clear-<slug>-edge and a dot");
+// the approved mocks design-zones/dir-A-1024x645.png and dir-A-1280x720.png ("Lower Thirds" whole, with its dot, on
+// one line at both; mock.src.html `.clear { font-size: 12px }`); build/ui29-bottom.md ("Complete labels remain in the
+// arranged branch"). alpha.28's short "Thirds", two lines and icon stay the legacy bar's (the practice show's: App.tsx
+// `arranged={!practising}`); Simple Mode has no Lower Thirds.
+test('Lower Thirds shows its words and ↗ at every width: its whole name and its dot on one line in the arranged strip, from 1008 px to 1920; no Picture in Picture in the bar; the bar whole from 1008 px', async () => {
   const { app } = await launchApp(OWN_APPEARANCE);
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
     await win.evaluate(() => document.fonts.ready.then(() => undefined));
     const measure = () =>
-      win.locator('[data-zone="bar"]').evaluate((bar) => {
+      win.locator(BAR).evaluate((bar) => {
         const openers = ['bar-lower-thirds'].map((id) => {
           const button = bar.querySelector<HTMLElement>(`[data-testid="${id}"]`);
           const words = button?.querySelector<HTMLElement>(':scope > span:not([aria-hidden])');
@@ -316,18 +353,23 @@ test('Lower Thirds shows its words and ↗ at every width: a short name on one l
           const icon = button.querySelector('svg');
           const arrow = button.querySelector<SVGElement>('svg[data-opens-window]');
           const arrowBox = arrow?.getBoundingClientRect();
+          const dotBox = button.querySelector(':scope > [data-clear-identity-dot]')?.getBoundingClientRect();
+          // The lines drawn: the tops of its words' line boxes (a hidden line has none). The arranged strip's words
+          // are one text, not a span a line as the legacy bar's, so their line boxes are read, not their children.
+          const drawn = document.createRange();
+          drawn.selectNodeContents(words);
+          const lineTops = [...drawn.getClientRects()]
+            .filter((r) => r.width > 0)
+            .map((r) => Math.round(r.top));
           return {
             id,
             name: button.getAttribute('aria-label') ?? '',
             words: words.innerText.replace(/\s+/gu, ' ').trim(),
-            // The lines drawn (a hidden one, the short name or the two lines, has no box).
-            lines: new Set(
-              [...words.children]
-                .filter((line) => line.getClientRects().length > 0)
-                .map((line) => Math.round(line.getBoundingClientRect().top)),
-            ).size,
+            lines: new Set(lineTops).size,
             size: getComputedStyle(words).fontSize,
             icon: icon !== null && icon !== arrow && getComputedStyle(icon).display !== 'none',
+            // Its identity dot, drawn before its words (alpha.29).
+            dot: dotBox !== undefined && dotBox.width > 0 && dotBox.right <= said.left,
             // Its ↗, shown, after its words and inside its edges.
             arrow:
               arrowBox !== undefined &&
@@ -376,6 +418,7 @@ test('Lower Thirds shows its words and ↗ at every width: a short name on one l
     let rev = 2_000_000;
     for (const width of [1008, 1024, 1025, 1279, 1280, 1439, 1440, 1600, 1920] as const) {
       await win.setViewportSize({ width, height: 645 });
+      await columnsLaidOutFor(win, width);
       // Help on too: the bar's ? beside the covers then, the bar at its widest (its keys hold their room either way).
       for (const [what, mask, covers, help] of [
         ['nothing up', 0, 0, false],
@@ -393,19 +436,19 @@ test('Lower Thirds shows its words and ↗ at every width: a short name on one l
         expect(now.cut, `${at}: no button cut`).toEqual([]);
         expect(now.spare ?? -1, `${at}: room to spare before the ?`).toBeGreaterThanOrEqual(0);
         expect(now.pip, `${at}: no Picture in Picture in the bar`).toBe(0);
-        const narrow = width < 1280;
-        const short = width <= 1024;
         for (const opener of now.openers) {
           const where = `${at}: ${opener.id}`;
-          expect(opener.words, where).toBe(short ? 'Thirds' : 'Lower Thirds');
+          // The arranged strip: its whole name at every width (above).
+          expect(opener.words, where).toBe('Lower Thirds');
           // Its name, whole at every width, holds the words seen (WCAG 2.5.3).
           expect(opener.name, `${where}: its name`).toBe('Lower Thirds');
           expect(opener.name.split(' '), `${where}: the words seen in its name`).toEqual(
             expect.arrayContaining(opener.words.split(' ')),
           );
-          expect(opener.lines, `${where}: its lines`).toBe(short ? 1 : narrow ? 2 : 1);
-          expect(opener.size, `${where}: its type`).toBe(narrow ? '12px' : '14px');
-          expect(opener.icon, `${where}: its icon`).toBe(!narrow);
+          expect(opener.lines, `${where}: its lines`).toBe(1);
+          expect(opener.size, `${where}: its type`).toBe('12px');
+          expect(opener.icon, `${where}: no glyph`).toBe(false);
+          expect(opener.dot, `${where}: its dot before its words`).toBe(true);
           expect(opener.arrow, `${where}: its ↗ after its words, inside its edges`).toBe(true);
           expect(opener.height, `${where}: the bar's 32 px`).toBe(32);
           expect(opener.inside, `${where}: its words inside its edges`).toBe(true);
@@ -415,6 +458,7 @@ test('Lower Thirds shows its words and ↗ at every width: a short name on one l
     }
     // At 1024 × 645 the tooltip still starts with the whole name.
     await win.setViewportSize({ width: 1024, height: 645 });
+    await columnsLaidOutFor(win, 1024);
     await helpState(win, false);
     await sendState(app, win, fixture(0, 0), rev++);
     for (const [id, name] of [['bar-lower-thirds', 'Lower Thirds']] as const) {
@@ -451,6 +495,7 @@ for (const simple of [false, true])
             await win.setViewportSize({ width, height });
             await operatorReady(win);
             await win.evaluate(() => document.fonts.ready.then(() => undefined));
+            await columnsLaidOutFor(win, width);
             await appearance(app, win, look);
             if (simple) {
               expect(
@@ -585,6 +630,7 @@ for (const simple of [false, true])
         const records = [];
         for (const width of [1024, 1280]) {
           await win.setViewportSize({ width, height: 720 });
+          await columnsLaidOutFor(win, width);
           for (const forcedColors of ['none', 'active'] as const) {
             await win.emulateMedia({ forcedColors });
             expect(await win.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(
@@ -678,7 +724,13 @@ for (const simple of [false, true])
       }
     });
 
-test('approved B: each held layer room saves exactly 21 px from 1280, with words and shortcuts intact', async () => {
+// Approved B (alpha.25): a held lit room carries its words and key, no decorative icon, so from 1280 px, where the bar
+// drew one, each room was 21 px narrower (15 px icon, 6 px gap). alpha.29: Pro Mode's arranged strip draws no glyph in
+// a clear's room at any width, its identity dot instead (6d21cc92d, arrangement-bottom.css: `[data-arrangement-bottom=
+// 'true'] [data-clear-room] svg { display: none }`, "The inherited dot is the layer mark in the compact strip";
+// BUILD-SPEC.md §1, each clear "has ... a dot"; build/ui29-bottom.md "decorative dimmed glyphs yield to those dots"),
+// so a decorative icon put back in a held look takes no room there at any width: 0 px at every width.
+test('approved B: each held layer room gives a decorative icon no room in the arranged strip at any width (its dot instead), with words and shortcuts intact', async () => {
   const { app } = await launchApp(OWN_APPEARANCE);
   try {
     const win = await operatorPage(app);
@@ -687,7 +739,8 @@ test('approved B: each held layer room saves exactly 21 px from 1280, with words
     await sendState(app, win, fixture(15, 3), 1_000_000);
     for (const width of WIDTHS) {
       await win.setViewportSize({ width, height: 720 });
-      const geometry = await win.locator('[data-zone="bar"]').evaluate((bar) => {
+      await columnsLaidOutFor(win, width);
+      const geometry = await win.locator(BAR).evaluate((bar) => {
         const rooms = [...bar.querySelectorAll<HTMLElement>('[data-clear-room]')];
         const current = rooms.map((room) => room.getBoundingClientRect().width);
         const litIcons = rooms.map(
@@ -726,8 +779,8 @@ test('approved B: each held layer room saves exactly 21 px from 1280, with words
       ]);
       expect(
         geometry.saved,
-        `${width}: the old decorative icon and gap consume exactly 21 px per room from 1280`,
-      ).toEqual(Array<number>(4).fill(width >= 1280 ? 21 : 0));
+        `${width}: the old decorative icon and gap take no room in the arranged strip, at any width`,
+      ).toEqual(Array<number>(4).fill(0));
       for (const [index, layer] of LAYERS.entries()) {
         const button = win.locator(`[data-clear-room="${layer}"] button`);
         await expect(button).toHaveAccessibleName(`Clear ${layer} (on screen)`);

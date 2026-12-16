@@ -72,6 +72,14 @@
     box-shadow: inset 0 0 0 2px var(--color-warning-fg);
     transition: none;
   }
+  /* In the show controls' strip (the layer bar, [data-zone='bar']) a bar control answers at once, with no fade: Help
+     has stood there since alpha.29 (CHANGES-29 Layout §8), beside Black-out and Clear all, which change at once and
+     never move (data-show-control), and its 120/90 ms fade made it the one control in the strip that moved
+     (motion.spec.ts :98 and :684, SC-RUN3 MOTION-SHOWCTRL). Its pointed-at and pressed fills stay, at once. */
+  :root[data-opened] [data-zone='bar'] [data-bar-answer]:not([data-bar-answer^='badge']),
+  :root[data-opened] [data-zone='bar'] [data-bar-answer^='badge'] > span {
+    transition-property: none;
+  }
 }
 
 /* ---------- Saral (the default): calm and warm ----------

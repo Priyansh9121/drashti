@@ -27,9 +27,22 @@ interface MotionRecord {
   target: string;
   unsafe: boolean;
 }
+/** What moved, named for a failure's attachment: never compared, only read when a stillness check fails. */
+interface Named {
+  tag: string;
+  classes: string;
+  /** The nearest testid and role at or above it (in its own tree: a closed root's copy names its host instead). */
+  testid: string | null;
+  role: string | null;
+  /** The keyframes' properties (WAAPI), or a CSS animation's or transition's name. */
+  keyframes: string[];
+  host: string | null;
+}
 interface Probe {
   motionpanels: {
     records: MotionRecord[];
+    named: Named[];
+    describe: (target: Element, keyframes: string[]) => Named;
     exits: { kind: string; inert: boolean; clipped: boolean }[];
     lastShow: number;
   };
@@ -38,18 +51,36 @@ interface Probe {
 /** Watch from inside the renderer, including animations that finish before a CI click returns. */
 async function watch(win: Page) {
   const record = await win.evaluateHandle(() => {
+    const near = (target: Element, attribute: string) =>
+      target.closest(`[${attribute}]`)?.getAttribute(attribute) ?? null;
+    const describe = (target: Element, keyframes: string[]): Named => {
+      const root = target.getRootNode();
+      const host = root instanceof ShadowRoot ? root.host : null;
+      return {
+        tag: target.tagName,
+        classes: typeof target.className === 'string' ? target.className : '',
+        testid: near(target, 'data-testid'),
+        role: near(target, 'role'),
+        keyframes,
+        host: host
+          ? `${host.tagName}${host instanceof HTMLElement && host.dataset['leavingHost'] ? ` (leaving ${host.dataset['leavingHost']})` : ''}`
+          : null,
+      };
+    };
     const probe = {
       lastShow: performance.now(),
       records: [] as MotionRecord[],
+      named: [] as Named[],
+      describe,
       exits: [] as { kind: string; inert: boolean; clipped: boolean }[],
     };
     (globalThis as unknown as Probe).motionpanels = probe;
     (globalThis as PageGlobals).drashti.engine.onMessage(() => {
       probe.lastShow = performance.now();
     });
-    const record = (target: Element, name: string) => {
+    const record = (target: Element, name: string): boolean => {
       // The normal, unseen startup warm-up is independent of structural motion under test.
-      if (target.closest('[data-warm-up], [data-chip-warm-up]')) return;
+      if (target.closest('[data-warm-up], [data-chip-warm-up]')) return false;
       probe.records.push({
         name,
         target:
@@ -62,10 +93,17 @@ async function watch(win: Page) {
           target.closest('[data-show-control], body.output, [data-a11y-picture]') !== null ||
           target.querySelector('[data-show-control], [data-a11y-picture]') !== null,
       });
+      return true;
     };
     const animate = Reflect.get(Element.prototype, 'animate');
     Element.prototype.animate = function (keyframes, options) {
-      record(this, 'waapi');
+      if (record(this, 'waapi')) {
+        const frames: object[] = Array.isArray(keyframes) ? keyframes : keyframes ? [keyframes] : [];
+        const properties = [...new Set(frames.flatMap((frame) => Object.keys(frame)))].filter(
+          (key) => !['offset', 'easing', 'composite'].includes(key),
+        );
+        probe.named.push(describe(this, properties));
+      }
       return animate.call(this, keyframes, options);
     };
     new MutationObserver((changes) => {
@@ -88,6 +126,73 @@ const records = (win: Page) => win.evaluate(() => (globalThis as unknown as Prob
 const clear = (win: Page) =>
   win.evaluate(() => {
     (globalThis as unknown as Probe).motionpanels.records = [];
+    (globalThis as unknown as Probe).motionpanels.named = [];
+  });
+/**
+ * Only when a stillness check is about to fail: an attachment naming what moved (motionpanels :330's two DIVs on the Mac,
+ * 16 Dec, named by nothing in its record). Each animation started since the last clear, and each running now (WAAPI,
+ * CSS animation or transition): its tag, classes, nearest testid and role, and keyframes. It changes no check.
+ */
+async function nameWhatMoved(win: Page, at: string, moved: readonly MotionRecord[]): Promise<void> {
+  if (moved.length === 0) return;
+  const named = await win.evaluate(() => {
+    const probe = (globalThis as unknown as Probe).motionpanels;
+    const running = document.getAnimations().flatMap((animation) => {
+      const effect = animation.effect;
+      const target = effect instanceof KeyframeEffect ? effect.target : null;
+      if (!target || !(effect instanceof KeyframeEffect)) return [];
+      const names =
+        animation instanceof CSSAnimation
+          ? [`@keyframes ${animation.animationName}`]
+          : animation instanceof CSSTransition
+            ? [`transition ${animation.transitionProperty}`]
+            : [...new Set(effect.getKeyframes().flatMap((frame) => Object.keys(frame)))].filter(
+                (key) => !['offset', 'computedOffset', 'easing', 'composite'].includes(key),
+              );
+      return [{ ...probe.describe(target, names), playState: animation.playState }];
+    });
+    return { started: probe.named, running };
+  });
+  await test.info().attach(`${at}: what moved`, {
+    body: JSON.stringify(named, null, 2),
+    contentType: 'application/json',
+  });
+}
+
+interface Made {
+  kind: string;
+  host: string;
+}
+/**
+ * alpha.29's operator motion (847a5be00 "Add approved operator paint motion with strict safety gates"): every paint
+ * layer as it is made, with the element it paints (operator-paint.ts appends it there; a close's ghost goes to the
+ * body), and any alpha.28 structure mark (structure-motion.ts feedback), each kept though it may go at once.
+ */
+async function watchMade(win: Page) {
+  await win.evaluate(() => {
+    const made: { kind: string; host: string }[] = [];
+    (globalThis as unknown as { motionpanelsMade: typeof made }).motionpanelsMade = made;
+    new MutationObserver((changes) => {
+      for (const change of changes)
+        for (const node of change.addedNodes) {
+          if (!(node instanceof HTMLElement)) continue;
+          const mark = node.dataset['structureFeedback'];
+          const kind =
+            node.dataset['operatorMotionPaint'] ?? (mark === undefined ? undefined : `alpha.28 ${mark}`);
+          if (kind === undefined) continue;
+          const host = change.target instanceof HTMLElement ? change.target : document.body;
+          made.push({ kind, host: host.dataset['testid'] ?? (host.id || host.tagName) });
+        }
+    }).observe(document.documentElement, { childList: true, subtree: true });
+  });
+}
+const made = (win: Page) =>
+  win.evaluate(() => (globalThis as unknown as { motionpanelsMade: Made[] }).motionpanelsMade);
+const madeOn = async (win: Page, host: string) =>
+  (await made(win)).filter((m) => m.host === host).map((m) => m.kind);
+const clearMade = (win: Page) =>
+  win.evaluate(() => {
+    (globalThis as unknown as { motionpanelsMade: Made[] }).motionpanelsMade.length = 0;
   });
 
 /**
@@ -129,12 +234,22 @@ async function structuralMotionReady(win: Page): Promise<void> {
   }
 }
 
+/*
+ * alpha.29 (lead-approved, 16 Dec): alpha.28's sheet arrivals (structure-sheet-in in Lively, structure-sheet-fade in
+ * Calm, a sheet or fold exit copy) were replaced by the operator motion, 847a5be00: operator-motion.css stops the sheet's
+ * own animations, fold.ts newMotionNow makes none while the layer owns motion, and its sheet motion is M1-06 "Library
+ * and flow surface continuity" (operator-items.ts; operator-bindings.ts surfaceFor), a paint on the sheet's face. The
+ * layer plays nothing for a keyboard cause (operator-runtime.ts allowed()), so the keyboard opening below makes no
+ * motion in any scene, and a pointer opening paints the sheet once: Lively's channel, or Calm's in Calm and on a
+ * computer without a graphics chip (operator-bindings.ts mode()), none in Off or reduced motion. A sheet's close makes
+ * no ghost (only M1-07's and M1-08's do) and no exit copy.
+ */
 for (const scene of [
-  { name: 'Lively', motion: 'lively', chip: 'enabled', reduced: false, arrival: 'structure-sheet-in' },
-  { name: 'Calm', motion: 'calm', chip: 'enabled', reduced: false, arrival: 'structure-sheet-fade' },
-  { name: 'Off', motion: 'off', chip: 'enabled', reduced: false, arrival: null },
-  { name: 'reduced motion', motion: 'lively', chip: 'enabled', reduced: true, arrival: null },
-  { name: 'no chip', motion: 'lively', chip: 'disabled_software', reduced: false, arrival: null },
+  { name: 'Lively', motion: 'lively', chip: 'enabled', reduced: false, sheet: true },
+  { name: 'Calm', motion: 'calm', chip: 'enabled', reduced: false, sheet: true },
+  { name: 'Off', motion: 'off', chip: 'enabled', reduced: false, sheet: false },
+  { name: 'reduced motion', motion: 'lively', chip: 'enabled', reduced: true, sheet: false },
+  { name: 'no chip', motion: 'lively', chip: 'disabled_software', reduced: false, sheet: true },
 ] as const) {
   test(`Library structure: ${scene.name}, immediate focus, safe exit and no replay`, async () => {
     const { app } = await launchApp({ DRASHTI_TEST_GPU_COMPOSITING: scene.chip });
@@ -149,25 +264,40 @@ for (const scene of [
       await expect(win.locator('html')).toHaveAttribute('data-interface-motion', scene.motion);
       await structuralMotionReady(win);
       await watch(win);
+      await watchMade(win);
       await win.mouse.move(0, 0);
       await win.getByTestId('library-button').focus();
       await win.keyboard.press('Enter');
       await expect(win.locator('#library-search')).toBeFocused();
-      await expect
-        .poll(async () => (await records(win)).filter((r) => r.target === 'library-sheet').map((r) => r.name))
-        .toEqual(scene.arrival ? [scene.arrival] : []);
+      await letTimePass(win, 600, 'a keyboard opening’s sheet motion would have started and ended');
+      expect(
+        (await records(win)).filter((r) => r.target === 'library-sheet').map((r) => r.name),
+        'the sheet’s own animations',
+      ).toEqual([]);
+      expect(await madeOn(win, 'library-sheet'), 'a keyboard opening paints nothing').toEqual([]);
       await closeLibrary(win);
       await expect(win.getByTestId('library-button')).toBeFocused();
       await expect(win.getByTestId('library-sheet')).toHaveCount(0);
-      const exits = await win.evaluate(() => (globalThis as unknown as Probe).motionpanels.exits);
-      expect(exits).toEqual(
-        scene.arrival
-          ? [{ kind: scene.motion === 'calm' ? 'fold' : 'sheet', inert: true, clipped: true }]
-          : [],
+      // The pointer opening (the layer's arrival), then its pointer close.
+      await win.getByTestId('library-button').click();
+      await expect(win.getByTestId('library-sheet')).toBeVisible();
+      await letTimePass(win, 600, 'the sheet’s surface motion (--dur-panel) has started and ended');
+      expect(await madeOn(win, 'library-sheet'), 'a pointer opening paints the sheet once').toEqual(
+        scene.sheet ? ['face'] : [],
       );
+      await closeLibrary(win);
+      await expect(win.getByTestId('library-button')).toBeFocused();
+      const exits = await win.evaluate(() => (globalThis as unknown as Probe).motionpanels.exits);
+      expect(exits, 'no sheet or fold exit copy').toEqual([]);
+      expect(
+        (await made(win)).filter((m) => m.kind === 'ghost' || m.kind.startsWith('alpha.28')),
+        'no close ghost, no alpha.28 mark',
+      ).toEqual([]);
       expect((await records(win)).filter((r) => r.unsafe)).toEqual([]);
-      await letTimePass(win, 500, 'the one-off sheet exit has finished');
+      await letTimePass(win, 500, 'the one-off sheet motion has finished');
       await expect(win.locator('[data-leaving-host]')).toHaveCount(0);
+      await expect(win.locator('[data-operator-motion-paint]')).toHaveCount(0);
+      expect(await madeOn(win, 'library-sheet'), 'no replay').toEqual(scene.sheet ? ['face'] : []);
     } finally {
       await app.close();
     }
@@ -260,12 +390,22 @@ test('idle library rows settle after membership changes; hovered rows and scroll
     }, added);
     await expect(win.locator(`[data-structure-row="${added}"]`)).toHaveCount(0);
     const after = await records(win);
+    await nameWhatMoved(
+      win,
+      'after the removal',
+      after.filter((r) => r.name === 'waapi' && r.target !== 'settle'),
+    );
     expect(after.filter((r) => r.name === 'waapi' && r.target !== 'settle')).toEqual([]);
     await clear(win);
     await list.evaluate((el) => {
       el.scrollTop += 80;
     });
     await letTimePass(win, 250, 'scrolling draws a new virtual slice without row arrivals');
+    await nameWhatMoved(
+      win,
+      'after the scroll',
+      (await records(win)).filter((r) => r.name === 'waapi'),
+    );
     expect((await records(win)).filter((r) => r.name === 'waapi')).toEqual([]);
     expect((await records(win)).filter((r) => r.unsafe)).toEqual([]);
   } finally {
@@ -273,6 +413,14 @@ test('idle library rows settle after membership changes; hovered rows and scroll
   }
 });
 
+/*
+ * alpha.29 (lead-approved, 16 Dec): the drag's lift, drop and settle marks were alpha.28's (structure-motion.ts
+ * beginDragFeedback), retired by the operator motion, 847a5be00: feedback() makes no mark while the layer owns motion
+ * (fold.ts newMotionNow), a drag's start ends every operator motion (operator-bindings.ts dragstart), and the layer's
+ * own drop settle, M1-12, is a drop onto a row (operator-bindings.ts drop; ui29-operator-motion-items.spec M1-12), which
+ * a drag from the Library's sheet cuts by design as the sheet comes back. No equivalent is left for these three marks,
+ * so their presence is retired; that no mark is made at all, the item added, nothing unsafe and the sheet back are kept.
+ */
 test('a library drag lifts its decoration, marks the drop and settles without moving its source', async () => {
   const { app } = await launchApp({
     DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
@@ -293,14 +441,18 @@ test('a library drag lifts its decoration, marks the drop and settles without mo
     await structuralMotionReady(win);
     await expect(win.getByTestId('library-sheet')).not.toHaveAttribute('data-structure');
     await watch(win);
+    await watchMade(win);
     await mouseDrag(win, win.getByTestId('presentation-row').first(), win.getByTestId('playlist-items'));
     await expect(win.getByTestId('playlist-item')).toHaveCount(1);
     const seen = await records(win);
-    for (const feedback of ['lift', 'drop', 'settle'])
-      expect(
-        seen.some((r) => r.target === feedback),
-        feedback,
-      ).toBe(true);
+    expect(
+      seen.filter((r) => ['lift', 'drop', 'settle'].includes(r.target)),
+      'no alpha.28 drag animation',
+    ).toEqual([]);
+    expect(
+      (await made(win)).filter((m) => m.kind.startsWith('alpha.28')),
+      'no alpha.28 drag mark is made',
+    ).toEqual([]);
     expect(seen.filter((r) => r.unsafe)).toEqual([]);
     await letTimePass(win, 500, 'all drag decorations have settled');
     await expect(win.locator('[data-structure-feedback]')).toHaveCount(0);
@@ -310,6 +462,13 @@ test('a library drag lifts its decoration, marks the drop and settles without mo
   }
 });
 
+/*
+ * alpha.29 (lead-approved, 16 Dec): the tab pane's lively-arrive was alpha.28's, replaced by the operator motion
+ * (847a5be00; operator-motion.css stops [data-lively]'s animation). The layer's tab motion is M1-04, the marker's glide
+ * to the chosen tab (operator-bindings.ts, a pointer cause; operator-items.ts), and nothing plays for a keyboard cause
+ * (operator-runtime.ts allowed()). So the keyboard switch keeps its focus and paints nothing; a pointer switch paints
+ * the chosen tab's marker once; Off removes it at once, and back to Lively nothing replays, the chosen tab kept focused.
+ */
 test('tab switches consume their arrival once, keep keyboard focus, and never replay after Off', async () => {
   const { app } = await launchApp({
     DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
@@ -323,6 +482,7 @@ test('tab switches consume their arrival once, keep keyboard focus, and never re
     await structuralMotionReady(win);
     await expect(win.getByTestId('library-sheet')).not.toHaveAttribute('data-structure');
     await watch(win);
+    await watchMade(win);
     await win.mouse.move(0, 0);
     await win.getByTestId('library-tab-presentations').focus();
     expect(
@@ -330,26 +490,36 @@ test('tab switches consume their arrival once, keep keyboard focus, and never re
     ).toBe(false);
     await win.keyboard.press('ArrowRight');
     await expect(win.getByTestId('library-tab-media')).toBeFocused();
+    await letTimePass(win, 600, 'a keyboard switch’s tab motion would have started and ended');
+    expect(
+      (await records(win)).filter((r) => r.target === 'tabpanel'),
+      'the pane’s own animations',
+    ).toEqual([]);
+    expect(await made(win), 'a keyboard switch paints nothing').toEqual([]);
+    const presentations = win.getByTestId('library-tab-presentations');
+    await presentations.click();
+    await expect(presentations).toHaveAttribute('aria-selected', 'true');
     await expect
-      .poll(async () =>
-        (await records(win))
-          .filter((r) => r.target === 'tabpanel' && r.name === 'lively-arrive')
-          .map((r) => r.name),
+      .poll(
+        async () => (await madeOn(win, 'library-tab-presentations')).filter((kind) => kind === 'line'),
+        'a pointer switch glides the marker once',
       )
-      .toEqual(['lively-arrive']);
+      .toEqual(['line']);
     await win.evaluate(async () => {
       await (globalThis as PageGlobals).drashti.appearance.setMotion('off');
     });
     await expect(win.locator('html')).toHaveAttribute('data-interface-motion', 'off');
-    await expect(win.locator('[role="tabpanel"][data-lively]')).toHaveCount(0);
+    await expect(win.locator('[data-operator-motion-paint]')).toHaveCount(0);
     await clear(win);
+    await clearMade(win);
     await win.evaluate(async () => {
       await (globalThis as PageGlobals).drashti.appearance.setMotion('lively');
     });
     await expect(win.locator('html')).toHaveAttribute('data-interface-motion', 'lively');
-    await letTimePass(win, 300, 'changing the preference must not replay the consumed tab arrival');
+    await letTimePass(win, 300, 'changing the preference must not replay the consumed tab motion');
     expect((await records(win)).filter((r) => r.target === 'tabpanel')).toEqual([]);
-    await expect(win.getByTestId('library-tab-media')).toBeFocused();
+    expect(await made(win), 'nothing replays').toEqual([]);
+    await expect(presentations).toBeFocused();
     expect((await records(win)).filter((r) => r.unsafe)).toEqual([]);
   } finally {
     await app.close();
@@ -386,12 +556,12 @@ test('structural readiness restarts its quiet interval after a late engine updat
       await win.evaluate(() => performance.now() - (globalThis as unknown as Probe).motionpanels.lastShow),
       'a full quiet interval follows the delayed engine update',
     ).toBeGreaterThan(800);
-    await win.mouse.move(0, 0);
-    await win.getByTestId('library-button').focus();
-    await win.keyboard.press('Enter');
-    await expect
-      .poll(async () => (await records(win)).some((r) => r.name === 'structure-sheet-in'))
-      .toBe(true);
+    // alpha.29 (lead-approved, 16 Dec; 847a5be00): the sheet's arrival is the operator motion's M1-06, which plays only
+    // after the same full quiet interval (operator-runtime.ts modeNow, sinceShow > 800) and only for a pointer cause
+    // (allowed()), so the Library opens by pointer, not alpha.28's keyboard.
+    await watchMade(win);
+    await win.getByTestId('library-button').click();
+    await expect.poll(() => madeOn(win, 'library-sheet'), 'the sheet’s surface motion').toEqual(['face']);
   } finally {
     await app.close();
   }
@@ -538,6 +708,16 @@ test('the first structural transitions reuse the pipelines made at warm-up', asy
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(rail).toHaveAttribute('aria-expanded', 'false');
     await operation('fold-open', async () => {
+      // Where the top bar folds Video inputs into its More menu (a menuitem there: Windows' runner window), it is
+      // reached as the operator reaches it, More first, as selectLiveTool does (live-tools.ts) and as
+      // motionpanels-warm-pipelines :129 does (b78077e134; the lead's ruling of 16 Dec 2026).
+      if ((await rail.getAttribute('role')) === 'menuitem') {
+        const more = win.getByTestId('tool-more');
+        await expect(more).toBeVisible();
+        if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click();
+        await expect(win.getByTestId('tool-more-menu')).toBeVisible();
+        await expect(rail).toBeVisible();
+      }
       await rail.click();
       await expect(rail).toHaveAttribute('aria-expanded', 'true');
       await expect(toggle).toHaveAttribute('aria-expanded', 'true');
@@ -572,6 +752,14 @@ test('the first structural transitions reuse the pipelines made at warm-up', asy
   }
 });
 
+/*
+ * alpha.29 (lead-approved, 16 Dec): what settled here was alpha.28's own arrival on the sheet and the tab pane, cut
+ * short as the pointer entered them. The operator motion replaced it, 847a5be00: operator-motion.css stops the sheet's
+ * and pane's own animations ([data-structure], [data-lively]), and the layer's sheet and tab motions (M1-06, M1-04)
+ * are inert paints that take no pointer (operator-paint.ts), so nothing is left to settle and the arrival at each
+ * commit is retired: each commit below now holds none (0, was 1). Every other check is kept as it was: nothing moves
+ * the sheet or pane under the pointer at each control, in the list, or on leaving, and nothing replays.
+ */
 test('entering a list settles its tab pane and Library parent, without replay on leaving', async () => {
   const { app } = await launchApp({
     DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
@@ -586,7 +774,7 @@ test('entering a list settles its tab pane and Library parent, without replay on
     // Capture and pause at the commit, before a slow rendering frame can outlast the entire entrance.
     const pauseArrival = (click: string, arrival: string) =>
       win.evaluate(pauseStructuralArrival, { click, arrival });
-    expect(await pauseArrival('[data-testid="library-button"]', '[data-testid="library-sheet"]')).toBe(1);
+    expect(await pauseArrival('[data-testid="library-button"]', '[data-testid="library-sheet"]')).toBe(0);
     // Every control outside the list must settle the same structural ancestor too.
     for (const selector of [
       '[data-testid="library-close"]',
@@ -608,7 +796,7 @@ test('entering a list settles its tab pane and Library parent, without replay on
       expect(await win.getByTestId('library-sheet').evaluate((el) => el.getAnimations().length)).toBe(0);
       await closeLibrary(win);
       await win.mouse.move(0, 0);
-      expect(await pauseArrival('[data-testid="library-button"]', '[data-testid="library-sheet"]')).toBe(1);
+      expect(await pauseArrival('[data-testid="library-button"]', '[data-testid="library-sheet"]')).toBe(0);
     }
     const list = win.getByTestId('presentation-list');
     const box = await list.boundingBox();
@@ -619,7 +807,7 @@ test('entering a list settles its tab pane and Library parent, without replay on
     await win.mouse.move(0, 0);
     await letTimePass(win, 300, 'leaving the list must not replay its sheet arrival');
     expect(await win.getByTestId('library-sheet').evaluate((el) => el.getAnimations().length)).toBe(0);
-    expect(await pauseArrival('[data-testid="library-tab-media"]', '#library-panel-media')).toBe(1);
+    expect(await pauseArrival('[data-testid="library-tab-media"]', '#library-panel-media')).toBe(0);
     await win.getByTestId('media-list').focus();
     await expect(win.locator('#library-panel-media')).not.toHaveAttribute('data-lively');
     expect(await win.locator('#library-panel-media').evaluate((el) => el.getAnimations().length)).toBe(0);

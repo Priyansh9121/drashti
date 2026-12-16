@@ -10,6 +10,8 @@ import { SETUP_TOOLS, TOOLS_MENU, type ToolsMenuItem } from '../shared/setup-too
 import { type LogPeriod, periodChoices } from '../shared/log-period';
 import { CAPTION_TARGET_NAMES, CAPTION_TARGETS, type CaptionTarget } from '../shared/caption-translation';
 import type { SpeechLanguage } from '../shared/speech';
+import { familyOf, FOLLOW, type Appearance } from '../shared/appearance/appearances';
+import { inWindowOrder } from '../shared/appearance/window-order';
 
 /** File › Speaker’s Language's choices (alpha.22), in the Live captions dialog's order. */
 const SPEAKER_LANGUAGES: readonly { id: SpeechLanguage | 'auto'; label: string }[] = [
@@ -69,7 +71,7 @@ const priorityItem = (p: PriorityItem): MenuItemConstructorOptions => ({
 
 /**
  * View › Appearance (Sessions 39–40): Follow the computer and each appearance, as radio items, then the window.
- * Session 60: each family's under its name (a heading that does nothing), in the window's order.
+ * Session 60: each family's under its name (a heading that does nothing), in the window's order (appearanceChoices).
  */
 export interface AppearanceItems {
   choices: readonly { id: string; label: string; family?: string }[];
@@ -79,6 +81,15 @@ export interface AppearanceItems {
   /** Appearance…: the Appearance window, where each is shown as a picture of the operator window. */
   open: () => void;
 }
+
+/**
+ * View › Appearance's choices: Follow the Computer, then every appearance in the Appearance window's order (alpha.29,
+ * window-order.ts), so each family is headed once and its sets are in the window's order.
+ */
+export const appearanceChoices = (list: readonly Appearance[]): AppearanceItems['choices'] => [
+  { id: FOLLOW, label: 'Follow the Computer' },
+  ...inWindowOrder(list).map((a) => ({ id: a.id, label: a.name, family: familyOf(a) })),
+];
 
 export interface MenuActions {
   /** Simple Mode leaves out backup and restore, and offers the way back to Pro Mode. */

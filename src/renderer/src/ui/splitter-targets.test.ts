@@ -195,3 +195,93 @@ describe('splitters: target geometry keeps the original resize behavior', () => 
     },
   );
 });
+
+/*
+ * K25 (bh-opui, 17 Dec; the K22 class): a drag leaves the splitter focused (ui29 R4), and its arrows there were the
+ * splitter's, so → after widening a column mid-sabha moved the column, not the slide. Now a splitter a drag focused
+ * leaves its arrows (Shift with them too: Next and Previous item) to the window's keys until the focus leaves it; one
+ * the keyboard reached resizes with them, as above. With Cmd, Ctrl or Alt no key is a splitter's (⌘↩, Go cued video,
+ * put the width back).
+ */
+describe('splitters: a drag leaves the show its keys (K25)', () => {
+  it.each([
+    ['vertical', 'ArrowRight', 'ArrowLeft'],
+    ['horizontal', 'ArrowDown', 'ArrowUp'],
+  ] as const)(
+    '%s: after a drag, %s and %s are the window’s until the focus leaves it',
+    (orientation, more, less) => {
+      const { handlers, changed, key, pointer } = handle(orientation);
+      handlers.onPointerDown(pointer(0, 0));
+      handlers.onPointerUp(pointer(0, 0));
+      changed.mockClear();
+      for (const [name, shift] of [
+        [more, false],
+        [less, false],
+        [more, true],
+        [less, true],
+      ] as const) {
+        const event = key(name, shift);
+        handlers.onKeyDown(event);
+        expect(event.preventDefault, `${name}${shift ? ' with Shift' : ''}`).not.toHaveBeenCalled();
+        expect(event.stopPropagation, `${name}${shift ? ' with Shift' : ''}`).not.toHaveBeenCalled();
+      }
+      expect(changed).not.toHaveBeenCalled();
+      // Home, End and Enter are no show keys: still the splitter's.
+      handlers.onKeyDown(key('End'));
+      expect(changed).toHaveBeenLastCalledWith(620);
+      // The keyboard's again once the focus has left it (Tab away, and back).
+      (handlers as unknown as { onBlur: () => void }).onBlur();
+      const back = key(more);
+      handlers.onKeyDown(back);
+      expect(back.preventDefault).toHaveBeenCalledOnce();
+      expect(changed).toHaveBeenLastCalledWith(396);
+      handlers.onKeyDown(key(less));
+      expect(changed).toHaveBeenLastCalledWith(364);
+    },
+  );
+
+  it('with Cmd, Ctrl or Alt, no key is a splitter’s, however it was focused (⌘↩ is Go cued video)', () => {
+    const { handlers, changed, key } = handle();
+    for (const mod of ['metaKey', 'ctrlKey', 'altKey'] as const)
+      for (const name of ['Enter', 'ArrowRight', 'Home']) {
+        const event = Object.assign(key(name), { [mod]: true });
+        handlers.onKeyDown(event);
+        expect(event.preventDefault, `${mod} ${name}`).not.toHaveBeenCalled();
+        expect(event.stopPropagation, `${mod} ${name}`).not.toHaveBeenCalled();
+      }
+    expect(changed).not.toHaveBeenCalled();
+  });
+});
+
+/*
+ * K26 (bh-opui, 17 Dec; review-2's residual of K22 and K25): a window blur (Cmd+Tab to the stream or the chat, or
+ * another Drashti window) blurs the focused splitter too, and on the way back the same splitter has the keyboard
+ * again. Its drag's mark stays: → is still Next slide there. A blur inside the window (Tab away) gives the arrows back.
+ */
+describe('splitters: a window blur keeps a drag’s mark (K26)', () => {
+  it('a blur while the window has no focus leaves the arrows the window’s; a blur inside it gives them back', () => {
+    const { handlers, changed, key, pointer } = handle();
+    const onBlur = (handlers as unknown as { onBlur: () => void }).onBlur;
+    const windowFocused = { now: true };
+    vi.stubGlobal('document', { hasFocus: () => windowFocused.now });
+    try {
+      handlers.onPointerDown(pointer(0, 0));
+      handlers.onPointerUp(pointer(0, 0));
+      changed.mockClear();
+      // Cmd+Tab away: the window, and so the splitter, loses the focus; back again, the same splitter has it.
+      windowFocused.now = false;
+      onBlur();
+      windowFocused.now = true;
+      const right = key('ArrowRight');
+      handlers.onKeyDown(right);
+      expect(right.preventDefault).not.toHaveBeenCalled();
+      expect(changed).not.toHaveBeenCalled();
+      // Tab away inside the window, and back: reached by the keyboard, → resizes.
+      onBlur();
+      handlers.onKeyDown(key('ArrowRight'));
+      expect(changed).toHaveBeenLastCalledWith(396);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});

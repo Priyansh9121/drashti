@@ -14,6 +14,26 @@ interface Seen {
   running: number;
 }
 
+/**
+ * The colour a combination's colour variable gives in the bottom strip (alpha.29: each clear's own edge,
+ * `--clear-<slug>-edge`, 6d606bdb4 "Give tools and slide groups semantic colour identities"), as a computed value.
+ */
+const barVariableColour = (win: Page, variable: string, property: 'backgroundColor' | 'borderTopColor') =>
+  win.evaluate(
+    ({ variable, property }) => {
+      const bar = document.querySelector('[data-testid="layer-bar"]');
+      if (!bar) throw new Error('there is no layer bar');
+      const probe = document.createElement('div');
+      probe.style.border = `1px solid var(${variable})`;
+      probe.style.background = `var(${variable})`;
+      bar.append(probe);
+      const colour = getComputedStyle(probe)[property];
+      probe.remove();
+      return colour;
+    },
+    { variable, property },
+  );
+
 /** Watch `selector`'s `property` from its next class change: the colour then, and what was running. */
 async function watch(
   win: Page,
@@ -57,19 +77,43 @@ const tokenColour = (win: Page, className: string, property: 'backgroundColor' |
     },
     { className, property },
   );
+/** A class's colour where `beside` stands: a probe in its parent, so the colours of its zone (app.css [data-zone]). */
+const tokenColourBeside = (
+  win: Page,
+  beside: string,
+  className: string,
+  property: 'backgroundColor' | 'borderTopColor',
+) =>
+  win.evaluate(
+    ({ beside, className, property }) => {
+      const at = document.querySelector(beside)?.parentElement;
+      if (!at) throw new Error(`Nothing at ${beside}`);
+      const probe = document.createElement('div');
+      probe.className = className;
+      at.append(probe);
+      const colour = getComputedStyle(probe)[property];
+      probe.remove();
+      return colour;
+    },
+    { beside, className, property },
+  );
 
 async function changesAtOnce(
   win: Page,
   selector: string,
   property: 'backgroundColor' | 'borderTopColor',
-  token: string,
+  token: string | { variable: string },
   act: () => Promise<void>,
   paintedChild?: string,
 ): Promise<void> {
   await watch(win, selector, property, paintedChild);
   await act();
   await expect.poll(() => seen(win)).not.toBeNull();
-  expect(await seen(win)).toEqual({ colour: await tokenColour(win, token, property), running: 0 });
+  const colour =
+    typeof token === 'string'
+      ? await tokenColour(win, token, property)
+      : await barVariableColour(win, token.variable, property);
+  expect(await seen(win)).toEqual({ colour, running: 0 });
 }
 
 test('Black-out, the slide clear and the live border change in the same frame, in both modes', async () => {
@@ -95,17 +139,28 @@ test('Black-out, the slide clear and the live border change in the same frame, i
   await thumb.click();
   await expect.poll(() => seen(win)).not.toBeNull();
   expect(await seen(win)).toEqual({
-    // LIVE's frame (Session 60: live-edge, LIVE's own red in Black and White).
-    colour: await tokenColour(win, 'border-2 border-live-edge', 'borderTopColor'),
+    // LIVE's frame (Session 60: live-edge, LIVE's own red in Black and White), in the colours of the zone the row is in:
+    // since a11y batch 4 (fad93211e9) LIVE's marks are each zone's own, `--set-live-edge-<zone>` at 3:1 on it
+    // (app.css [data-zone]; set-words.ts liveMarks), and the body's, where this probe stood, is the left zone's.
+    colour: await tokenColourBeside(
+      win,
+      '[data-testid="slide-thumb"][aria-current="true"]',
+      'border-2 border-live-edge',
+      'borderTopColor',
+    ),
     running: 0,
   });
   const slideClear = win.getByRole('button', { name: 'Clear slide (on screen)' });
   await expect(slideClear).toBeVisible();
+  // alpha.29: the bottom strip's Slide clear wears its own 1 px edge, `--clear-slide-edge`, lit or dimmed
+  // (design-zones/BUILD-SPEC.md §1: "Slide · Background · Audio · Messages · Lower Thirds: each has a 1 px
+  // `--clear-<slug>-edge` and a dot"; 6d606bdb4, ui/identity-colours.css `[data-clear-identity]`), where alpha.28's
+  // dimmed clear took the divider's `border-layer-edge`.
   await changesAtOnce(
     win,
     '[data-testid="layer-bar"] [data-lit]',
     'borderTopColor',
-    'border border-layer-edge',
+    { variable: '--clear-slide-edge' },
     () => win.keyboard.press('F2'),
   );
 

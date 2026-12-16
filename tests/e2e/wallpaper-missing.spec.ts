@@ -44,6 +44,18 @@ const hallPicture = (hall: Page) =>
     .first()
     .getAttribute('data-media-id');
 
+/**
+ * alpha.29, Pro Mode (781956238, 33ed72189; ui29 CHANGES-29.md Layout §5; design-zones/BUILD-SPEC.md §1b): the
+ * Wallpapers panel, its tiles with alpha.28's marks and the chosen one's notice with Find…, is drawn in the picker the
+ * Wallpaper row's ▾ (`wallpaper-choose`) opens at the list column's foot, no longer under the playlists. It is opened,
+ * where it is shut, before they are read; every check on them is as it was.
+ */
+async function openPicker(page: Page): Promise<void> {
+  const picker = page.getByTestId('wallpaper-picker');
+  if ((await picker.count()) === 0) await page.getByTestId('wallpaper-choose').click();
+  await expect(picker).toBeVisible();
+}
+
 async function hallOf(app: ElectronApplication): Promise<Page> {
   const hall = await outputPage(app);
   await outputReady(hall);
@@ -74,6 +86,7 @@ test('a wallpaper whose picture is missing says so (its tile, the panel with Fin
   const tile = panel.locator(`[data-testid="wallpaper-tile"][data-wallpaper-id="${wallpaperId}"]`);
   const notice = panel.getByTestId('wallpaper-missing-notice');
   const live = win.getByTestId('live-wallpaper-missing');
+  await openPicker(win);
 
   // As it should be: its picture on the hall and in its tile, nothing said.
   await expect.poll(() => nothingUp(hall)).toBe('wallpaper');
@@ -90,6 +103,7 @@ test('a wallpaper whose picture is missing says so (its tile, the panel with Fin
   );
   expect(removed.ok).toBe(true);
   const says = async (hallPage: Page, page: Page) => {
+    await openPicker(page);
     const t = page
       .getByTestId('wallpapers')
       .locator(`[data-testid="wallpaper-tile"][data-wallpaper-id="${wallpaperId}"]`);
@@ -113,13 +127,16 @@ test('a wallpaper whose picture is missing says so (its tile, the panel with Fin
   };
   await says(hall, win);
   // At CI's 1024 x 645, the smallest left column must show every line of the warning. Its least is 242 px since
-  // alpha.28 UI P3 (column-budget.test.ts's 1024 row), 220 before.
+  // alpha.28 UI P3 (column-budget.test.ts's 1024 row), 220 before; in the arrangements (alpha.29, Pro) the list column's
+  // least is 224 (6883eeb92, 96a5ae10b: arrangement-columns.ts; arrangement-columns.test.tsx's [224, '1fr', 400] at
+  // 1024, as a25-ui1-depth-targets and a25-motionpanels-column-reset read it since SC-SPECS2), the picker 6 px in from
+  // its sides (BUILD-SPEC.md §1b).
   const splitter = win.getByRole('separator', { name: 'Resize the playlists', exact: true });
   await splitter.focus();
   await splitter.press('Home');
   await expect
     .poll(() => win.getByTestId('column-left').evaluate((el) => el.getBoundingClientRect().width))
-    .toBe(242);
+    .toBe(224);
   await expect
     .poll(() =>
       tile.getByTestId('wallpaper-missing').evaluate((el) => {
@@ -236,6 +253,7 @@ test('a photo converted after it became a wallpaper: the wallpaper moves to its 
     if (!chosen.ok) throw new Error(chosen.message);
     return added.ids[0] ?? '';
   }, photo);
+  await openPicker(win);
   const wallpaperTile = win
     .getByTestId('wallpapers')
     .locator(`[data-testid="wallpaper-tile"][data-wallpaper-id="${wallpaperId}"]`);
@@ -334,6 +352,7 @@ test('a photo still to convert among a wallpaper’s pictures: the screens leave
     'data-nothing-up',
     'wallpaper',
   );
+  await openPicker(win);
   await expect(win.getByTestId('wallpaper-missing-notice')).toHaveText(
     'One of the wallpaper’s pictures needs conversion: “Placeholder photo.heic”. Convert it in Media. The screens leave that picture out until it is converted, and the others go round.',
   );

@@ -1,0 +1,172 @@
+.placed-tools {
+  min-width: 0;
+  color: inherit;
+}
+.placed-tools [role='toolbar'] {
+  display: flex;
+  align-items: start;
+  gap: 0;
+}
+.placed-tools .placed-tool-trigger,
+.placed-tools .placed-tool-more {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 60px;
+  min-width: 0;
+  height: 50px;
+  padding: 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  box-shadow: none;
+  font-size: 11px;
+  line-height: 12px;
+}
+/* The top bar's chips are 50 px tall in its 54 px (y = 2): a ring drawn 2 px out of a chip ran 2 px past the window's
+   top. Inside the chip there, as LIVE's controls keep theirs (app.css), so no chip moves or grows (focus-keeper.spec.ts,
+   SC-SPECS2 class (a)). The top slot's 2 px line lies over the bar's last 2 px, right under a chip's foot, so a ring
+   2 px in had its bottom side on that line: the top zone's ring is under 3:1 against it in 813 of the 900 top-bar sets,
+   1.00:1 at worst. Now it is 4 px in, as the rail's is (D209): the bar's ground on both its sides (header-ring: 4.76:1
+   or more there in all 2,000 sets) and 2 px of it between the ring and the line. The chip keeps its 60 x 50 box; its
+   30 px icon and 12 px caption have 4 px ends and no gap, 4 + 30 + 12 + 4 = 50 (src/main/top-bar-ring.test.ts,
+   tests/e2e/ui29-topbar-ring.spec.ts). */
+.placed-tools[data-tool-placement='topbar'] :is(.placed-tool-trigger, .placed-tool-more) {
+  gap: 0;
+  padding-block: 4px;
+}
+.placed-tools[data-tool-placement='topbar'] :is(.placed-tool-trigger, .placed-tool-more):focus-visible {
+  outline-offset: -4px;
+}
+/* The tool rail (the nine 'rail' arrangements) is the top zone's too, but outside the header, so its ring was the
+   window's accent (a set's left zone's selected edge) on the top zone's ground: under 3:1 in 366 of the 900 rail
+   sets, 1.00:1 at worst. And drawn 2 px out of its 58 px chips in their 58 px scroller, it was cut. Now the top bar's
+   own ring (header-ring, the top zone's edge: 4.76:1 or more on its ground in all 2,000 sets), 2 px inside the chip
+   all round. A chip is as wide as the rail, and where the playlists' line meets the rail (inner-spine, paired-bays)
+   that line is the rail's first pixel, so a ring nearer the chip's edge would touch the line or the column beside the
+   rail; 2 px in, it has the rail's ground on both sides, and the chips paint nothing. Their 4 px ends (2 px before)
+   keep its top and bottom off the icon and the caption; the chips are 4 px taller (D209; src/main/tool-rail-ring.test.ts,
+   tests/e2e/ui29-rail-ring.spec.ts). */
+.placed-tools[data-tool-placement='rail'] :is(.placed-tool-trigger, .placed-tool-more) {
+  padding-block: 4px;
+}
+.placed-tools[data-tool-placement='rail'] :is(.placed-tool-trigger, .placed-tool-more):focus-visible {
+  outline-color: var(--color-header-ring);
+  outline-offset: -4px;
+}
+.placed-tools .placed-tool-name {
+  display: block;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+/* In the top bar a chip's caption is one line in the chip's whole 60 px, as the approved mock draws it (design-zones
+   mock.src.html: each tool 60 px, 11 px, nowrap): the chip's 2 px padding is room for its inside focus ring, not for
+   its words. In its 56 px, Lower 3rds (58 px of Saral's Noto Sans) wrapped and its second line was cut by the chip's
+   foot (D105, ui29-top-bar-chip-words.spec.ts). A folded tool's full name, in More's menu, keeps the rule above. */
+.placed-tools[data-tool-placement='topbar'] .placed-tool-trigger:not([role='menuitem']) > .placed-tool-name {
+  width: calc(100% + 4px);
+  max-width: none;
+  margin-inline: -2px;
+  white-space: nowrap;
+}
+.placed-tools [aria-expanded='true'] [data-tool-icon],
+.placed-tools-menu [aria-expanded='true'] [data-tool-icon] {
+  outline: 2px solid var(--identity-chip);
+  outline-offset: 2px;
+}
+.placed-tools [data-tool-status] {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 0;
+  background: var(--zone-top-surface);
+}
+.placed-tools [data-tool-status-words] {
+  display: none;
+}
+.placed-tools[data-tool-placement='rail'] [role='toolbar'] {
+  flex-direction: column;
+  width: 58px;
+  max-height: 100%;
+  overflow-y: auto;
+}
+.placed-tools[data-tool-placement='rail'] .placed-tool-trigger {
+  width: 58px;
+  min-height: 46px;
+}
+.placed-tools[data-tool-placement='grid'] [role='toolbar'] {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.placed-tools[data-tool-placement='grid'] [role='toolbar'] > span {
+  min-width: 0;
+}
+.placed-tools[data-tool-placement='grid'] .placed-tool-trigger {
+  width: 100%;
+  min-height: 44px;
+}
+.placed-tools[data-tool-placement='grid'] [data-tool-status] {
+  background: var(--zone-right-surface);
+}
+.placed-tools-menu {
+  z-index: 60;
+  width: 220px;
+  max-height: min(300px, calc(100vh - 8px));
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--zone-top-edge);
+  background: var(--zone-top-surface);
+  color: var(--zone-top-text);
+}
+.placed-tools-menu[hidden] {
+  display: none;
+}
+.placed-tools-menu > span {
+  display: block;
+}
+.placed-tools-menu .placed-tool-trigger {
+  display: flex;
+  flex-direction: row;
+  justify-content: start;
+  width: 100%;
+  height: auto;
+  min-height: 36px;
+  gap: 8px;
+  padding: 4px;
+  color: inherit;
+}
+.placed-tools-menu .placed-tool-name {
+  text-align: start;
+}
+.placed-tools-menu [data-tool-status] {
+  position: static;
+  margin-left: auto;
+}
+
+.placed-tools[data-tool-placement='rail'] {
+  height: 100%;
+  min-height: 0;
+}
+.placed-tools[data-tool-placement='rail'] .placed-tool-trigger {
+  height: auto;
+}
+.placed-tools[data-tool-placement='grid']:not([data-tool-compact='true']) .placed-tool-trigger {
+  height: auto;
+}
+.placed-tools[data-tool-placement='grid'][data-tool-compact='true'] [role='toolbar'] {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px;
+}
+/* BASICS points 3 and 7: an icon-only tool is square, on the 28 px token (10 of them fill C's 292 px and J's 280 px
+   row at 1024); it was 26 × 30. The 26 px icon is unchanged. */
+.placed-tools[data-tool-placement='grid'][data-tool-compact='true'] .placed-tool-trigger {
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+}

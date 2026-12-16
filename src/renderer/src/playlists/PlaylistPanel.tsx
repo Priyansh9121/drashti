@@ -1,6 +1,6 @@
 import { importPlaylistFile, M3uReport } from './m3u-actions';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { DragEvent, MouseEvent } from 'react';
+import type { CSSProperties, DragEvent, MouseEvent } from 'react';
 import type { PlaylistNode } from '../../../shared/playlists';
 import { Badge } from '../ui/Badge';
 import { Button, IconButton } from '../ui/Button';
@@ -43,6 +43,7 @@ import { plural } from '../ui/text';
 import { BoxOverlay, boxChoice, ChosenBar, isSelectAll, rowsTouching, useBoxSelect } from '../ui/select-many';
 import { SteadyRoom, useSteadyRoom } from '../ui/steady-room';
 import { droppedPaths, hasFiles } from './drag';
+import './playlist-empty.css';
 import { libraryRowsDropped, libraryRowsOver } from './DropNewDialog';
 import { startRepeat, stopRepeat } from './repeat-actions';
 import { PlaylistsUnread } from './PlaylistsUnread';
@@ -56,7 +57,7 @@ import {
   FillSlotDialog,
   SaveTemplateDialog,
   TimerCuesDialog,
-} from './TemplateDialogs';
+} from './LazyTemplateDialogs';
 import {
   addFromLibrary,
   addToLibraryFolder,
@@ -327,13 +328,13 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
             // Its focus ring inside its own edge (alpha.27, ui-top11's pass 2): the window's ring 2 px out lost 4 px
             // to the column round it where the note scrolls (1024 × 645, Help off), as the Wallpapers' does.
             className={cx(
-              'flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-2 focus-visible:-outline-offset-2',
+              'playlist-empty flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-2 focus-visible:-outline-offset-2',
               listOver && DROP_AREA,
             )}
             // The library's rows dropped here with no playlist open: a new playlist or folder (Session 60, x36).
             {...listDrop}
           >
-            <div className="my-auto">
+            <div className="playlist-empty-note my-auto">
               {/* Three beats (welcome audit E1, left audit E2): what is empty, what a playlist is, and New playlist,
                   New's own first entry, here; what each kind is, behind "What’s the difference?". */}
               <EmptyState
@@ -414,8 +415,10 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
           }}
           // Its top's 4 px room for the keyboard's ring (2 px drawn 2 px outside): the first row's had been cut by the
           // list it scrolls in (alpha.24, middlehelp).
+          // A width container (its rows' own width, a scrollbar's room taken out): a Repeat Slides row narrower than
+          // 15rem puts its buttons' line under its name (REPEAT_ROW_END, RepeatRowButton).
           className={cx(
-            'relative min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pt-1 pb-2 focus:outline-none',
+            'relative @container/ptree min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pt-1 pb-2 focus:outline-none',
             listOver && DROP_AREA,
           )}
         >
@@ -512,7 +515,19 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
               </li>
             );
             return [
-              <li key={node.id} className="group relative flex items-center" data-select-id={node.id}>
+              <li
+                key={node.id}
+                className="group relative flex items-center"
+                data-select-id={node.id}
+                // A Repeat Slides row's Start, where the row is narrow: its play icon under the row's own (RepeatRowButton).
+                style={
+                  node.kind === 'repeat'
+                    ? ({
+                        '--repeat-start': `${String(indent.paddingLeft - 5 + (hasFolder ? 22 : 0))}px`,
+                      } as CSSProperties)
+                    : undefined
+                }
+              >
                 {/* Its whole name to the keyboard where it ends in "…" (alpha.27, ui-top11's A pass, the lead's M1: the
                     owner's "show only ⋯" leaves the chosen row's name 44 px at 1024 × 645, "Sab…"). The pointer has its
                     name's title, and a screen reader its whole name: no row is wide enough for every name. */}
@@ -777,7 +792,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
  * theme, where the buttons have edges (FORCED_END_GAP's rule). It wraps under the name when the name would get less
  * than its 3rem, and the buttons (at the row's foot) go with it.
  */
-const REPEAT_ROW_END = 'h-7 w-[6.375rem] forced-colors:w-[6.625rem] shrink-0';
+const REPEAT_ROW_END = 'h-7 w-[6.375rem] forced-colors:w-[6.625rem] shrink-0 @max-[15rem]/ptree:basis-full';
 
 /**
  * The room Rename (from 3.75rem), Delete (from 2rem) and the mouse's ⋯ (from 0.25rem) take at a row's end, each a small
@@ -858,11 +873,18 @@ export const FORCED_END_GAP = { chosen: 'forced-colors:pr-23', other: 'forced-co
 export const FORCED_CHOSEN_SHOWN_ROOM =
   'forced-colors:group-hover:pr-23 forced-colors:group-has-[:focus-visible]:pr-23';
 
-/** A Repeat Slides playlist's Start, or its Stop while it goes round (Session 26d). */
+/**
+ * A Repeat Slides playlist's Start, or its Stop while it goes round (Session 26d). Beside Rename's place at the row's
+ * end; in a row narrower than 15rem (alpha.29's list column: 218 px at 1280, REPEAT-START-OVER-ROW) that place was the
+ * row's middle, so a click on the row started it going round instead of opening it. There the row always puts its
+ * buttons' line under its name (REPEAT_ROW_END) and Start begins that line, its icon under the row's own (the row's
+ * `--repeat-start`, px from its edge); Rename, Delete and ⋯ keep the line's end. Nothing lies over the row's middle or
+ * its name.
+ */
 function RepeatRowButton({ playlistId, name }: { playlistId: string; name: string }) {
   const going = useEngine((s) => s.state?.repeat?.playlistId === playlistId);
   return (
-    <span className="absolute right-[5.5rem] bottom-0.5 flex shrink-0">
+    <span className="absolute right-[5.5rem] bottom-0.5 flex shrink-0 @max-[15rem]/ptree:right-auto @max-[15rem]/ptree:left-(--repeat-start)">
       <IconButton
         icon={going ? Square : Play}
         label={going ? `Stop “${name}” going round` : `Start “${name}” going round`}

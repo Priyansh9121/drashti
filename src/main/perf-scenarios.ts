@@ -6,11 +6,12 @@ import type { TextStyle, TransitionKind } from '../shared/model';
 import type { Db } from './db/database';
 import { PresentationRepo } from './db/presentations';
 import { FIRST_BOLD_MARK } from '../shared/perf-marks';
-import { lowerThirdsScenario } from './lower-thirds/perf-lower-thirds';
-import { animationsScenario } from './perf-animations';
+import { lowerThirdsScenario, rowRange } from './lower-thirds/perf-lower-thirds';
+import { animationsScenario, transitions29Scenario } from './perf-animations';
 import { makePicture, makeVideo, type Video } from './perf-fixtures';
 import type { PerfCheck } from './perftest';
 import { plural } from '../shared/text';
+import { sw } from './switches';
 
 /*
  * The performance check's heavy cases (Session 15: speed on modest
@@ -47,6 +48,20 @@ import { plural } from '../shared/text';
  *   each drew: with the handicap on Windows, one not smooth is left out of OFFERED.
  *   lower-thirds-more (Session 58, C14; LT-6): the same for every row added since
  *   alpha.17 (moving backgrounds, templates), so neither run grows past its limit.
+ *   lower-thirds-29 and lower-thirds-29-more (owner ruling 15 Dec 2026): the same for the 200 alpha.29 templates,
+ *   half each. lower-thirds-29-pro and lower-thirds-29-max (the alpha.29 scope audit's row 13): the 48 reviewed
+ *   motions as Pro draws them and a Pro takeover; the six Max motions and the 80 Max templates with their GPU volumes
+ *   and a Max takeover. Every lower-thirds scenario plays its rows on screens moving Bold.
+ * - transitions-29 (the scope audit's row 13; main/perf-animations.ts): after the import, every alpha.29 slide
+ *   transition that moves only in Pro or Max, on screens moving Bold, each pressed three times: the frames each screen
+ *   drew over its whole length.
+ *
+ * Any of them with DRASHTI_PERF_CPU_THROTTLE=<rate> (2 to 20; the alpha.29 scope audit's local runs used 4): every
+ * page that draws the show and the operator window are slowed that many times over from when the measured part begins
+ * (Chromium's own CPU throttling, as DevTools gives it), to stand in for a slower computer's processor; the summary
+ * says so. Never set by the Performance workflow. A lower-thirds scenario with DRASHTI_PERF_ROWS=<first>-<last> plays
+ * only that run of its rows (counted from 1; its summary says which), for a shorter local run; never set by the
+ * workflow either.
  *
  * The videos are FFmpeg's test pattern with a tone, made by the bundled
  * FFmpeg in the check's throwaway library. Besides the usual checks, each
@@ -67,6 +82,11 @@ export const PERF_SCENARIOS = [
   'bold-transitions',
   'lower-thirds',
   'lower-thirds-more',
+  'lower-thirds-29',
+  'lower-thirds-29-more',
+  'lower-thirds-29-pro',
+  'lower-thirds-29-max',
+  'transitions-29',
   'animations',
 ] as const;
 export type PerfScenario = (typeof PERF_SCENARIOS)[number];
@@ -232,7 +252,69 @@ const READ = `(() => {
 export async function scenarioFor(name: PerfScenario, deps: ScenarioDeps): Promise<ScenarioRun> {
   // A turn first, so a fault thrown while it sets up comes as this promise's rejection, never inside the caller.
   await Promise.resolve();
-  return startScenario(name, deps);
+  return throttled(startScenario(name, deps), deps, cpuThrottle(sw('DRASHTI_PERF_CPU_THROTTLE')));
+}
+
+/** DRASHTI_PERF_CPU_THROTTLE's rate: a whole number from 2 to 20, else none (1). */
+export function cpuThrottle(value: string | undefined): number {
+  const rate = Number(value ?? '');
+  return Number.isInteger(rate) && rate >= 2 && rate <= 20 ? rate : 1;
+}
+
+/** The pages a throttle slows: every page that draws the show (the hall screens, the stream's page) and the operator's. */
+function pagesOf(deps: ScenarioDeps): Pick<BrowserWindow, 'webContents'>[] {
+  const operator = deps.operator?.() ?? null;
+  const program = deps.program?.() ?? null;
+  return [
+    ...deps.outputs().filter((w) => !w.isDestroyed()),
+    ...(program ? [program] : []),
+    ...(operator && !operator.isDestroyed() ? [operator] : []),
+  ];
+}
+
+/**
+ * A scenario with its pages' processors slowed `rate` times over (Chromium's Emulation.setCPUThrottlingRate, through
+ * each page's own debugger), from when its measured part begins to its end; a page opened meanwhile (the stream's
+ * page, a second screen) is slowed as its end begins. Each page's answer is in the summary: a page whose debugger was
+ * taken already (DevTools open on it) is named, never left out silently.
+ */
+export function throttled(run: ScenarioRun, deps: ScenarioDeps, rate: number): ScenarioRun {
+  if (rate <= 1) return run;
+  const slowed = new Set<Pick<BrowserWindow, 'webContents'>['webContents']>();
+  const refused: string[] = [];
+  const slow = async () => {
+    for (const page of pagesOf(deps)) {
+      const contents = page.webContents;
+      if (slowed.has(contents) || contents.isDestroyed()) continue;
+      slowed.add(contents);
+      try {
+        if (!contents.debugger.isAttached()) contents.debugger.attach('1.3');
+        await contents.debugger.sendCommand('Emulation.setCPUThrottlingRate', { rate });
+      } catch (error) {
+        refused.push(`${contents.getURL().split('/').pop() ?? 'a page'}: ${String(error)}`);
+      }
+    }
+  };
+  const release = async () => {
+    for (const contents of slowed)
+      if (!contents.isDestroyed())
+        await contents.debugger
+          .sendCommand('Emulation.setCPUThrottlingRate', { rate: 1 })
+          .catch(() => undefined);
+  };
+  return {
+    slides: run.slides,
+    begin: async () => {
+      await slow();
+      await run.begin();
+    },
+    end: async () => {
+      await slow();
+      const result = await run.end().finally(release);
+      const line = `CPU throttled ${String(rate)}× on ${plural(slowed.size - refused.length, 'page')}${refused.length > 0 ? ` (not on ${refused.join('; ')})` : ''}`;
+      return { checks: result.checks, summary: `${result.summary}; ${line}` };
+    },
+  };
 }
 
 export function startScenario(name: PerfScenario, deps: ScenarioDeps): ScenarioRun {
@@ -381,7 +463,13 @@ export function startScenario(name: PerfScenario, deps: ScenarioDeps): ScenarioR
       return boldTransitions(deps);
     case 'lower-thirds':
     case 'lower-thirds-more':
-      return lowerThirdsScenario(deps, name);
+    case 'lower-thirds-29':
+    case 'lower-thirds-29-more':
+    case 'lower-thirds-29-pro':
+    case 'lower-thirds-29-max':
+      return lowerThirdsScenario(deps, name, rowRange(sw('DRASHTI_PERF_ROWS')));
+    case 'transitions-29':
+      return transitions29Scenario(deps);
     case 'animations':
       return animationsScenario(deps);
   }

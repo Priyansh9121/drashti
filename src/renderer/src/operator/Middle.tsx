@@ -1,10 +1,11 @@
 import { PlaylistLayoutPicker, usePlaylistLayout } from '../playlists/PlaylistLayout';
+import { filmstripProps } from '../playlists/filmstrip';
 import { useEffect, useMemo, useState } from 'react';
 import type { PresentationDoc } from '../../../shared/library';
 import { playOrder } from '../../../shared/order';
 import { useEngine } from '../engine/engine-store';
 import { openSlideEditor } from '../editor/open-editor';
-import { NewTimerSlideInLibrary } from '../editor/NewTimerSlide';
+import { NewTimerSlideInLibrary } from './LazyNewTimerSlide';
 import { fileMenuProps } from '../files/FileMenu';
 import { fileMenuEntries } from '../files/file-menu';
 import { libraryPresentation, slideRowTarget } from '../files/targets';
@@ -211,6 +212,7 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
       className="flex min-h-0 flex-1 flex-col bg-panel"
       data-testid="slide-grid"
       data-playlist-layout={layout.layout}
+      data-playlist-filmstrip={layout.filmstrip ?? undefined}
       style={{ ...layout.style, ...(stale ? { opacity: 0.4 } : {}) }}
       data-presentation-id={doc.id}
     >
@@ -304,12 +306,14 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
       ) : (
         <ul
           data-testid="slide-list"
+          {...filmstripProps(layout.filmstrip)}
           aria-label={`Slides of ${doc.name}`}
           className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-3 pt-2 pb-6"
         >
           {rows.map((r) =>
             r.kind === 'slide' ? (
               <SlideRow
+                compact={layout.filmstrip === 'compact'}
                 key={r.key}
                 number={r.number}
                 label={r.label}

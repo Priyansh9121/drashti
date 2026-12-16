@@ -14,7 +14,6 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { BUILT_IN } from '../../src/shared/appearance/appearances';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../src/shared/lower-thirds';
 import type { PageGlobals } from './helpers';
 import { helpOn } from './help';
@@ -266,10 +265,24 @@ test('every appearance in Pro Mode in a show, and the Appearance window (Session
   const live = win.getByRole('complementary', { name: 'Live' });
   await liveColumnToTop(live);
   mkdirSync(join(folder, 'appearances'), { recursive: true });
-  for (const [i, a] of BUILT_IN.entries()) {
-    await chooseMenuItem(app, `appearance-${a.id}`);
-    await expect(win.locator('html')).toHaveAttribute('data-appearance', a.id);
-    await shot(win, join('appearances', `${String(i + 1).padStart(2, '0')}-${a.id}`));
+  // alpha.29 (lead-approved, 16 Dec): the colour sets View › Appearance offers now, in its order (menu.ts
+  // appearanceChoices, the Appearance window's), read from the menu itself, in place of alpha.28's BUILT_IN looks,
+  // which it no longer offers (chooseMenuItem throws on those, C049). Follow the Computer, first in the menu, is no
+  // colour set of its own (it shows Black or White), so it is not pictured, as alpha.28's loop had it not.
+  const items = await app.evaluate(({ Menu }) =>
+    (Menu.getApplicationMenu()?.getMenuItemById('appearance')?.submenu?.items ?? [])
+      .filter((item) => item.type === 'radio' && item.id.startsWith('appearance-'))
+      .map((item) => item.id.slice('appearance-'.length)),
+  );
+  expect(items[0], 'the menu’s Appearance choices, Follow the Computer first').toBe('follow');
+  const offered = items.slice(1);
+  expect(offered.length, 'the colour sets after it').toBeGreaterThan(1);
+  // Each picture's own time, as alpha.28's 26 had, for the sets offered now (the catalogue's 100).
+  test.setTimeout(180_000 + offered.length * 3_000);
+  for (const [i, id] of offered.entries()) {
+    await chooseMenuItem(app, `appearance-${id}`);
+    await expect(win.locator('html')).toHaveAttribute('data-appearance', id);
+    await shot(win, join('appearances', `${String(i + 1).padStart(2, '0')}-${id}`));
   }
   await chooseMenuItem(app, 'appearance-black');
   await chooseMenuItem(app, 'appearance-window');
@@ -2152,7 +2165,7 @@ test('a stopped screen’s notice at the top of the window (Session 26h)', async
   await operatorReady(win);
   const screenId = await setUpScreen(win, 'Placeholder hall', 0);
   const out = await outputPage(app);
-  await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+  await outputReady(out);
   // The sample kirtan up (Session 55: the tests' Language test slides are never in a picture).
   await win.evaluate(async () => {
     const d = (globalThis as PageGlobals).drashti;

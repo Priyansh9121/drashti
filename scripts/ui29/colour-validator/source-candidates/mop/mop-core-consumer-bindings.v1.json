@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "source": {
+    "approval": "Direct Claude-lead user ruling for M/O/P: corrected same-core existing-ground consumer binding first; only if no binding can pass, smallest arrangement-local ground tint. Core identity, both default flags, historics and floors remain byte-exact.",
+    "baselineSourceCommit": "1f6e708b2befffe13fb04ebbc0a20b28db29f480",
+    "baselineManifestSha256": "fcf7d446d4d169af8cf54130eb93d16bd32c96663d8b3acd94d2449c17d2babc",
+    "applicationOrder": "After original derived and Wallpaper overrides. Resolve every donor from the pre-binding same-core token map, never chain bindings.",
+    "scope": ["lyrics-desk", "stage-cues", "room-to-read"]
+  },
+  "bindings": {
+    "lyrics-desk": {
+      "black": {
+        "--zone-middle-surface": "--zone-bar-surface"
+      },
+      "plum": {
+        "--zone-middle-surface": "--zone-bar-surface"
+      },
+      "rich-gold": {
+        "--zone-middle-surface": "--zone-middle-card"
+      }
+    },
+    "stage-cues": {
+      "black": {
+        "--zone-right-surface": "--zone-bar-surface"
+      },
+      "white": {
+        "--zone-top-surface": "--zone-left-surface"
+      },
+      "teal": {
+        "--zone-right-surface": "--zone-middle-card"
+      },
+      "plum": {
+        "--zone-left-surface": "--zone-bar-surface"
+      },
+      "rich-gold": {
+        "--zone-left-surface": "--zone-bar-surface"
+      }
+    },
+    "room-to-read": {
+      "black": {
+        "--zone-desk-surface": "--zone-left-selected",
+        "--zone-top-surface": "--zone-left-surface"
+      },
+      "teal": {
+        "--zone-right-surface": "--zone-left-surface"
+      },
+      "plum": {
+        "--zone-desk-surface": "--zone-left-surface",
+        "--zone-top-surface": "--zone-middle-surface"
+      },
+      "rich-gold": {
+        "--zone-desk-surface": "--zone-middle-surface",
+        "--zone-middle-surface": "--zone-right-surface",
+        "--zone-right-surface": "--zone-left-surface"
+      }
+    }
+  },
+  "tintOverrides": {
+    "room-to-read": {
+      "ash": {
+        "--zone-right-surface": "#1c2c1f"
+      }
+    }
+  }
+}

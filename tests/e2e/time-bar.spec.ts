@@ -125,6 +125,8 @@ test('the background video: a click on its bar moves it in step on two screens a
   // A drag, as an ordinary player (Session 56, the owner's words: "Drag LIVE's time bar ... like an ordinary player";
   // until then nothing moved until it was let go, once): the time under the finger shows, and every copy follows the
   // finger, waiting there paused (the sound silent); let go, it plays on from there, and nothing moves it after.
+  // In sight first (clickAlong's way): at a squeeze LIVE's bar room is shorter than its row (the lead's split B).
+  await bar.scrollIntoViewIfNeeded();
   const box = await bar.boundingBox();
   if (!box) throw new Error('the bar is not drawn');
   await win.mouse.move(box.x + box.width * 0.2, box.y + box.height / 2);
@@ -508,7 +510,8 @@ for (const engine of ['chromium', 'webkit'] as Engine[]) {
       await inStep(copies, () => backgroundTiming(win), 'clicked halfway along in the window');
 
       // Moved to the window (was the phone's drag): the time under the finger shows, and on letting go it plays on
-      // from there.
+      // from there. In sight first (clickAlong's way): at a squeeze LIVE's bar room is shorter than its row (split B).
+      await bar.scrollIntoViewIfNeeded();
       const box = await bar.boundingBox();
       if (!box) throw new Error('the bar is not drawn');
       await win.mouse.move(box.x + box.width * 0.1, box.y + box.height / 2);
@@ -727,12 +730,16 @@ test('two things playing in LIVE’s one-bar room: Tab reaches the second row’
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
-  // CI's operator window, about 1024 × 645.
-  await win.setViewportSize({ width: 1024, height: 645 });
+  // 1024 wide, as CI's operator window, and tall enough for LIVE to keep the room's one row: at CI's 1024 × 645, with
+  // the background, the box video and Background's skips up, the lead's split (B, 16 Dec) gives the room 13 px of its
+  // 68 so the tool keeps its header and a notice (operator/live-tool-split.ts); B gives it its whole row from ~757 high.
+  await win.setViewportSize({ width: 1024, height: 800 });
   const dir = mkdtempSync(join(tmpdir(), 'drashti-time-bar-two-'));
   const file = await makeTestVideo(win, join(dir, 'Placeholder ending clip.webm'), { seconds: 14, hue: 120 });
-  const [mediaId = '', tone = ''] = await importAndGetIds(win, [
+  const boxFile = await makeTestVideo(win, join(dir, 'Placeholder box clip.webm'), { seconds: 10, hue: 200 });
+  const [mediaId = '', boxId = '', tone = ''] = await importAndGetIds(win, [
     file,
+    boxFile,
     makeTestTone(join(dir, 'Placeholder second tone.wav'), { seconds: 90, hz: 440 }),
   ]);
   const room = win.getByTestId('time-bar-room');
@@ -751,17 +758,28 @@ test('two things playing in LIVE’s one-bar room: Tab reaches the second row’
   await expect(bg).toHaveAttribute('data-last-seconds', 'true');
   const amber = bg.getByTestId('time-bar-left');
   await expect(amber).toHaveClass(/text-warning-fg/u);
-  // A sound as well: the second row, wholly under the room's fold.
+  // The picture-in-picture box's video as well: the second row, wholly under the room's fold. (alpha.29: the sound's
+  // row, this test's second row until alpha.28, is the Sound desk's now, never the room's: CHANGES-29.md Layout §6 and
+  // BUILD-SPEC.md §5 "What it replaces: today's audio sliders and Audio row"; PlayingBars excludeAudio, 2d2aa5976f;
+  // PlayingAudioRow in the desk, 554e0977d0, 9c3ed8796f. The box's video is the room's own, after the background's in
+  // playingNow's order, as the sound's was.)
+  await dispatch(win, { type: 'showPip', source: { kind: 'media', mediaId: boxId } });
+  const second = room.locator('[data-testid="time-bar-row"][data-playing="pip"]');
+  const secondPause = second.getByRole('button', { name: 'Pause' });
+  await expect(secondPause).toBeEnabled({ timeout: 15_000 });
+  // A sound too: its row in the Sound desk's slot, and none in the room.
   await dispatch(win, {
     type: 'playAudio',
     audio: { id: 'placeholder-second', title: 'Placeholder second', mediaId: tone, volume: 1, loop: false },
   });
-  const sound = room.locator('[data-testid="time-bar-row"][data-playing="audio"]');
-  const soundPause = sound.getByRole('button', { name: 'Pause' });
-  await expect(soundPause).toBeEnabled({ timeout: 15_000 });
+  const deskSound = win.locator(
+    '[data-arrangement-slot="desk"] [data-testid="time-bar-row"][data-playing="audio"]',
+  );
+  await expect(deskSound.getByRole('button', { name: 'Pause' })).toBeEnabled({ timeout: 15_000 });
+  await expect(room.locator('[data-testid="time-bar-row"][data-playing="audio"]')).toHaveCount(0);
   await expect(room.getByTestId('time-bar-row')).toHaveCount(2);
   expect(await inRoom(bg), 'the background’s row, at first').toBe('whole');
-  expect(await inRoom(sound), 'the sound’s row, at first').toBe('out of sight');
+  expect(await inRoom(second), 'the box video’s row, at first').toBe('out of sight');
 
   // Tab: from the first row's Play on to the second row's Pause, focused and inside the room, and its whole row with
   // it (its bar and time left too, not only the button focus scrolling brings in).
@@ -770,13 +788,13 @@ test('two things playing in LIVE’s one-bar room: Tab reaches the second row’
     expect(await holdsFocus(target), `${key} reaches it`).toBe(true);
   };
   await bg.getByRole('button', { name: 'Play' }).focus();
-  await tabTo(soundPause, 'Tab');
-  await expect(soundPause).toBeFocused();
-  await expect.poll(() => inRoom(soundPause), { message: 'the second row’s Pause' }).toBe('whole');
-  await expect.poll(() => inRoom(sound), { message: 'the second row, whole' }).toBe('whole');
-  expect(await inRoom(sound.getByTestId('time-bar-left')), 'its time left').toBe('whole');
+  await tabTo(secondPause, 'Tab');
+  await expect(secondPause).toBeFocused();
+  await expect.poll(() => inRoom(secondPause), { message: 'the second row’s Pause' }).toBe('whole');
+  await expect.poll(() => inRoom(second), { message: 'the second row, whole' }).toBe('whole');
+  expect(await inRoom(second.getByTestId('time-bar-left')), 'its time left').toBe('whole');
   // The room is one row high: the background's amber row is out of sight now (the review's "2 playing" point).
-  expect(await inRoom(bg), 'the background’s row, the sound’s in').toBe('out of sight');
+  expect(await inRoom(bg), 'the background’s row, the box video’s in').toBe('out of sight');
 
   // Shift+Tab back into the first row: it comes back whole, its amber time in sight.
   await tabTo(bg, 'Shift+Tab');
@@ -784,12 +802,12 @@ test('two things playing in LIVE’s one-bar room: Tab reaches the second row’
   expect(await inRoom(amber), 'its amber time left').toBe('whole');
   await expect(bg).toHaveAttribute('data-last-seconds', 'true');
 
-  // The wheel over the room, the sound's row in: scrolled back to the amber row, it shows whole.
-  await tabTo(soundPause, 'Tab');
-  await expect.poll(() => inRoom(sound), { message: 'the second row, whole again' }).toBe('whole');
-  const name = sound.getByText('Sound', { exact: true });
+  // The wheel over the room, the box video's row in: scrolled back to the amber row, it shows whole.
+  await tabTo(secondPause, 'Tab');
+  await expect.poll(() => inRoom(second), { message: 'the second row, whole again' }).toBe('whole');
+  const name = second.getByText('Box video', { exact: true });
   const over = await name.boundingBox();
-  if (!over) throw new Error('the sound’s name is not drawn');
+  if (!over) throw new Error('the box video’s name is not drawn');
   await win.mouse.move(over.x + over.width / 2, over.y + over.height / 2);
   await win.mouse.wheel(0, -200);
   await expect.poll(() => inRoom(bg), { message: 'the background’s row, wheeled to' }).toBe('whole');
@@ -803,12 +821,40 @@ test('two things playing in LIVE’s one-bar room: Tab reaches the second row’
   await room.evaluate((el) => {
     el.scrollTop = 35;
   });
-  expect(await inRoom(sound), 'the sound’s row, half shown').toMatch(/^cut by/u);
-  const press = await soundPause.boundingBox();
-  if (!press) throw new Error('the sound’s Pause is not drawn');
+  expect(await inRoom(second), 'the box video’s row, half shown').toMatch(/^cut by/u);
+  const press = await secondPause.boundingBox();
+  if (!press) throw new Error('the box video’s Pause is not drawn');
   await win.mouse.click(press.x + press.width / 2, press.y + press.height / 2);
-  await expect(sound).toHaveAttribute('data-paused', 'true');
+  await expect(second).toHaveAttribute('data-paused', 'true');
   await letTimePass(win, 200, 'a frame or more after the click');
   expect(await room.evaluate((el) => el.scrollTop), 'the room after a click').toBe(35);
+
+  // At CI's own window, 1024 × 645, the lead's split as designed (B, 558d131ab9; its unit pins
+  // live-tool-split.test.ts:109 and :206): LIVE keeps its picture and Go, the tool its header and a notice, and the room
+  // scrolls in what is left. With the box video up that is 13 px of the row's 68 (:109), shorter than the slider's 28,
+  // so the room is a scroller shorter than one row. With the background alone (its skips under Go) it is 36 (:206): the
+  // slider, brought into sight as an operator scrolls to it, shows whole there and takes a drag.
+  await win.setViewportSize({ width: 1024, height: 645 });
+  const scrolls = () => room.evaluate((el) => el.scrollHeight > el.clientHeight);
+  const rowHeight = await bg.evaluate((el) => el.getBoundingClientRect().height);
+  await expect.poll(scrolls, { message: '1024 × 645, the box video up: the room scrolls' }).toBe(true);
+  expect(await room.evaluate((el) => el.clientHeight), 'the room, shorter than one row').toBeLessThan(
+    rowHeight,
+  );
+  await dispatch(win, { type: 'hidePip' });
+  await expect(room.getByTestId('time-bar-row')).toHaveCount(1);
+  await expect.poll(scrolls, { message: '1024 × 645, the background alone: still a scroller' }).toBe(true);
+  const slider = bg.getByRole('slider', { name: 'Time of the background video', exact: true });
+  await slider.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() => inRoom(slider), { message: '1024 × 645: the slider, brought into sight' })
+    .toBe('whole');
+  const box = await slider.boundingBox();
+  if (!box) throw new Error('the background’s slider is not drawn');
+  await win.mouse.move(box.x + box.width * 0.2, box.y + box.height / 2);
+  await win.mouse.down();
+  await win.mouse.move(box.x + box.width * 0.4, box.y + box.height / 2, { steps: 6 });
+  await expect(slider, '1024 × 645: a drag takes').toHaveAttribute('data-held', /^\d+$/u);
+  await win.mouse.up();
   await app.close();
 });

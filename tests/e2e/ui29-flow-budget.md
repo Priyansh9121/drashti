@@ -1,0 +1,13 @@
+# Native Quick-row gross/net QA
+
+Main’s corrected ruling retains1024×645 and54px header. Gross room is513px in ordinary arrangements and549px in D/O/Q/T (`mirror`, `stage-cues`, `cross-desk`, `paired-bays`). The original conditional37px Quick row consumes that room:476/512px with pins,513/549 without. Read list96px, PDF192px, whole pinned controls, all original alpha.28 behavior and the original sizes remain required. No active global banner allowance is invented.
+
+Source ruling: `N/reports/ui29/build/quickbar-floor-ruling.md`; actual producer geometry data: `quickbar-flow-room.json`, candidate `d5bad90dc31e94f36281d9dd04c495b2e54f9974`. `ui29-flow-budget-reference.json` records its exact byte hash and20 rows as source provenance, not a DOM/fit/shortfall PASS.
+
+`flowColumnFaults` and `flowRoomFaults` accept all20 approved IDs. Callers must supply actual net `column`, rendered `quickRow` height and `pinCount`. Only a measured37px row with a positive integer pin count earns37px of room. A missing/nonfinite measurement, inconsistent pins, oversized row or guessed absent row fails. No-pins assertions retain every original513/549 bound; read/PDF/pinned assertions are unchanged.
+
+`readArrangedFlowColumn` reads the actual mounted arrangement, native Quick bar and pins, column bounds and viewport. It refuses duplicate/hidden native bars or an unknown arrangement. Both retained flow collectors use the new gross/net guard. The original flow spec attaches actual visible read/PDF sizes and explicit pixel shortfalls; its existing whole-pinned and visible-clipping checks remain. Simple retains its original geometry and both reading floors. This is QA code, not a new product arrangement or a full20-arrangement journey spec: the original64+32 journeys remain intact, and the separate scope-filterable BASICS matrix covers4800 planned cells.
+
+Before implementation, `flow-quick-budget-red.log` records42 actual AssertionError failures/8 passes:12 unsupported IDs,20 native-row budget failures and10 missing/inconsistent-evidence failures. No App was launched. New guard fixtures test the QA rejection contract; they are not application observations or a clean touched-scope sweep.
+
+Actual20-arrangement source activation, reviewed assembled Main/App/provider, current own accepted catalogues and root allocation remain prerequisites. Actual state/density/language/motion/pin count and measured clipped-element cuts must accompany the allocated complete BASICS run. Do not resize or omit native content to obtain a pass. The original five mouse-hover failures remain reserved for one integrated quiet-mouse run.

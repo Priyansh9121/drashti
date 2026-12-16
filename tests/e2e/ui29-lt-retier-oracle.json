@@ -1,0 +1,658 @@
+{
+  "owner": "bottom",
+  "source": "/Users/priyanshranpura/Desktop/Drashti/assister/s59-notes/reports/ui29/motion/LT-RETIER-108-EVIDENCE.json",
+  "sha256": "5589e328f38207906693a9a791e7bbbde8304ad6efa45fbbb6ec2697b1796987",
+  "baseline": "d516cc4d0a39c50de81651aee58fbd55379af1d5",
+  "classification": "Actual variation in transform/clip/filter, independent non-box part opacity, idle or native background =>Pro; actual choreography.light inMAX_LIGHTS +existing maxLightAllowed WebGL/software-renderer gate =>Max; only whole-box opacity or fully static =>Standard.",
+  "runtimePass": false,
+  "rows": [
+    {
+      "id": "name-title",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "6b4b9af9c44814e8865e4a513548ee2f8557ad815122cd99f450322d3534d33b"
+    },
+    {
+      "id": "news-band",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "5e1c80f64b1de23cd87b13bc243ee5f3b210a3fbd3e37bfa54989e1a78c5cbb8"
+    },
+    {
+      "id": "pill",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "ba3d016367f20689db943846c0d2add7d7abaeeb7d5d6fbb3c2c615f48a90177"
+    },
+    {
+      "id": "ribbon",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "26010212de28a122f8f3089582cd743a0ca21ce6656875e666552a31b26cc17d"
+    },
+    {
+      "id": "glass",
+      "oldTier": "standard",
+      "newTier": "standard",
+      "inputSha256": "c6b85a3ed764e2d38da9a203a0783a3f6f2d13d60364c14b43e8143ccfa6e6c5"
+    },
+    {
+      "id": "two-colours",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "f29d950cbfd0286aa31aee1a225ccb17ae7fcf03691fe23f629b38641a1b46d6"
+    },
+    {
+      "id": "outline",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "b294d012afa1fa601efd00563b0f934b1903c41e6e33866a2f83071a3a4869c1"
+    },
+    {
+      "id": "accent-bar",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "3ca8299a4645b71928c2de2fa31130e7c114119815a0dd2d00aabc8b8fa6ce5a"
+    },
+    {
+      "id": "gujarati",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "ad0785ced8cce37bcfb5222d7ef0d5ca14222dfc4782607a7b162c60e7d615b3"
+    },
+    {
+      "id": "hindi",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "08c493668706965f81206977de62ab0c3bf18c97f4ddc6581e40b46b5ed2347d"
+    },
+    {
+      "id": "gold-underline",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "33433390bf6b12b6b144f7b2380b84a946b00d8c95aedf69c30cecb6cceb8e68"
+    },
+    {
+      "id": "white-nameplate",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "2bdb232f69c6624acc29eeb635998256de3d6173ac65c8c26176ed1cf4dcd095"
+    },
+    {
+      "id": "blue-speaker-strip",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "26add9563698b4627ebf792fbe7a693928395ca60d7daff0f8c79d970ab51817"
+    },
+    {
+      "id": "copper-ribbon",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "024459594d97e785a2afc60e89af934a9272b6f2601a24800c111512cad2dc0f"
+    },
+    {
+      "id": "slate-labels",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "2d7fe57ade50614c2b0a3e65200617c0474d639c7de06a7828ff9b2ae101ca35"
+    },
+    {
+      "id": "soft-blue-pill",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "6462c6b841e0be4b7d610889792adaa197e1fbdba3ed26cb521dd0b919c0356a"
+    },
+    {
+      "id": "charcoal-glass",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "95701f705eab1ff96cf30c1aa15107b1f567d0776bcf73c29bc597489a1d66d4"
+    },
+    {
+      "id": "ivory-caption",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "36a30c1cd30decc36d61c8a07aa012438f34474694472cefa238f99645717451"
+    },
+    {
+      "id": "plum-underline",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "cb333e5c9ad841c3bc9571ad8a484faedcf0484cd51013cb818c9c3dff8392d2"
+    },
+    {
+      "id": "red-broadcast-band",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "be4f91b2736aba055e38d7ead7b15955a67c56360df2aebc06237f033be4cc9f"
+    },
+    {
+      "id": "amber-side-bar",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "8ae1abf1d29c8f0c8796f4cd59b6bd637dd4644eb7b12320180bab2666c59f9d"
+    },
+    {
+      "id": "indigo-slant",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "384950fc7952bbe565bda1ea9b1fe1e1a3ac0391e588535a8ab1dbb302b7f5c0"
+    },
+    {
+      "id": "lime-slant",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "4cbc233f84a9fa88c75bf48b80785dd919c53bca5ebd9bc939a5f85828b6e06d"
+    },
+    {
+      "id": "teal-band",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "787ae5d539c79fcf3147b90bae1b51845122c5f1f237e4fa25c9945af61380c2"
+    },
+    {
+      "id": "blue-and-ivory",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "80f28e9ff5a37c97edc7198f402211c518ce15df7888145f5f8e2719f352c563"
+    },
+    {
+      "id": "sand-pill",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "1fcec70a1d508f2925bf4d2aeb37b707d4c991975f8cf750021e7e81d9f7adba"
+    },
+    {
+      "id": "smoke-glass",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "09734221cfcb49faa2904ed2d1499fa96d2a0a5da748619dd6e46a4babc04c4d"
+    },
+    {
+      "id": "cream-ribbon",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "ec4be73039dc5181966c71f99a086d728963d48755a1d4a7b3348719e7c6e6f5"
+    },
+    {
+      "id": "royal-blue-ribbon",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "52c889011e04c1e5fa3eaa31dc7fb5b29db104c0ec9d9d3301a30a2490743c7a"
+    },
+    {
+      "id": "coral-nameplate",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "0f0c755f29f3aae2f565143bfcd9ad06681ab5d648c9763b51ccd2ea81c40f52"
+    },
+    {
+      "id": "midnight-accent",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "d80e1338d60a7e97e35bbe921231112d9d90b1adc0af1b3cde6e50a33bfd7dc7"
+    },
+    {
+      "id": "turquoise-underline",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "b81ab7a544a054f1a494487c75e507a89c16c3b0520237a316be0c495d3242dd"
+    },
+    {
+      "id": "classic-white-caption",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "352a32962036d8db82d0113568bf42828e8dcc2f58a6386ceb4875edf7235d3c"
+    },
+    {
+      "id": "forest-labels",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "75c72685f4d721c979f22a7210f158c6c3ffa5635aaa0a193fe6675be477c080"
+    },
+    {
+      "id": "amber-outline",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "616fe9b5a709fde7b59f5f1c6f1fe24745af85ab10a1851238a7d88a725f3ae4"
+    },
+    {
+      "id": "white-side-bar",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "a91331084fb8ddd21290bae57bf5bb1967f9f918a79676a8325ba7121adf281a"
+    },
+    {
+      "id": "crimson-slant",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "f6672db2529739eeb62475d93b194d56b3add677150454d912ec3ae9278e9903"
+    },
+    {
+      "id": "slate-band",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "172244d4b9f27e13a8a036d0e1036689b9b95e93e54c4e21b878f3f484271825"
+    },
+    {
+      "id": "copper-and-charcoal",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "558f78793b2d102b610bffe056b26e9e0379d976649babbca3c5c410ffd0ce17"
+    },
+    {
+      "id": "deep-blue-glass",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "f2c71dd28d7697d60be712de80d38fb0ffa7f2a77eec4ffe50dd430dfd995fe2"
+    },
+    {
+      "id": "berry-pill",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "a80cd147edf4090c37c72d15bcbfc91b423f3d87382386d95892cfc699638a19"
+    },
+    {
+      "id": "mint-name-and-role",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "f2c5db7bc84b0ef9891c937aa70f66ff35427363173da755958950a5d5a05784"
+    },
+    {
+      "id": "pale-blue-caption",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "59a214663293aff79c24d6cf84e93cedbd58e374b3a2ad6ea6a37b502383759a"
+    },
+    {
+      "id": "ochre-title",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "cd9be98318ad82994e0eacc2fb3617c2eddd7e232643dee75c184ff6577a0b83"
+    },
+    {
+      "id": "silver-outline",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "35a233ee9d8dd3dde97fc984971afe2cce07487368413b31134ab572f75d3849"
+    },
+    {
+      "id": "purple-outline",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "037797017070a974770029472b849e8f59460bfbfd0abf35b1eb0d672c90241c"
+    },
+    {
+      "id": "lavender-labels",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "b4b1a97ce3d19b5688120929517b920fc7e11f309ff638cb2c66ef66f4185adb"
+    },
+    {
+      "id": "emerald-labels",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "406881c58d0e09db104c9eb4d435af33026558d97ba484b483ac951452e0bb6d"
+    },
+    {
+      "id": "midnight-bulletin",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "4d47371e802c0a91353bc9c7817d897b04499d2f2accfcd50e891f5654ef6e8c"
+    },
+    {
+      "id": "sea-green-nameplate",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "21c22380ec0226ae9550970ad1445ea1e89bcafb4fda9f99aad1a3b87696c175"
+    },
+    {
+      "id": "saffron-glow",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "0a4320e03c28269b3b62eab340b9f15cc3a4551c64d971f6a766569c559490e9"
+    },
+    {
+      "id": "marigold-sweep",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "0d363068b12a3eb78ba2b193596e04458fe64c59119d5fb6810321daec9d8964"
+    },
+    {
+      "id": "sandalwood-shine",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "f61924600ff349628a3d282d883c81cb975b2a728d81357f6925e92f60cff056"
+    },
+    {
+      "id": "peacock-nameplate",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "2910b0ec2720362c93f7947cda4b079116e3bc7fd412e442ef35ef4e39c17ea1"
+    },
+    {
+      "id": "vermilion-bar",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "41778a8ec219fadbd2f3211383e414646ba89f04d6fb88d32847386936512eb8"
+    },
+    {
+      "id": "lotus-sparkles",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "4754f60fae515e59e2843e0ef4a54b1916c19893e9d86332506844ccf298da14"
+    },
+    {
+      "id": "evening-gold-line",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "ffeedd0e0490778e3bf8e8367f5f671d9a05b5bea7f2c563bbb500d411e812e8"
+    },
+    {
+      "id": "gujarati-glow",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "b1b2afeabf369d6fa72060e923e0a36a75d9ca2a29a1e21bb27d5890e7b5c9bf"
+    },
+    {
+      "id": "navy-and-gold-nameplate",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "efb7950031aff3222f7ea9ddbbfd5eeb5933405c2025526dd3628552aaa82d2b"
+    },
+    {
+      "id": "maroon-three-lines",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "6de01b1f2a0eb64024692d9c07da22197ab19cd2eab05206041817d3fddc082d"
+    },
+    {
+      "id": "ivory-three-lines",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "abbd7eb0306deafa16756570c4b8c9cca660734c6a83334364e60e2b5785f6d4"
+    },
+    {
+      "id": "single-title-plate",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "4c5f86544f46f4d04c9cf9162a808bc27082489623ad370fc55b849cd5f85e2d"
+    },
+    {
+      "id": "announcement",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "fb29fc0e5a0f175540359d4ea7bd77e446ce2ca2430ff217dabdf24b7be3ebd1"
+    },
+    {
+      "id": "hindi-nameplate",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "6c73b14f5634ea0c45570a6ef99a661ea1c02573035738f8b3f6bbfefbdb1f2e"
+    },
+    {
+      "id": "gujarati-labels",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "0422e706e6979ed0894cab488b081f71046117fe43c1df39b35db0a115177a80"
+    },
+    {
+      "id": "charcoal-and-saffron-bar",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "a028b89963c037143da3308cef91277c09257a99f0fa62bc5099ac679d35744a"
+    },
+    {
+      "id": "deep-green-nameplate",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "8e4648aacb891cec91f29a2ba02fa31873ef9436c42458d73db9674ba491c144"
+    },
+    {
+      "id": "white-and-maroon-underline",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "04b4fb82d146d85f0ac31126ac10a9bdd8af2a58e881273dff1fcffe14500c09"
+    },
+    {
+      "id": "dawn-light",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "027d15e91fc65e5ed4ed1a9d00ce00284e5088ecb958f9d3543b8816999465bf"
+    },
+    {
+      "id": "lamps-at-dusk",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "0fc44c9f43389b4ad4725f10ebf67e90c26f3edd87aa08c3f41f060a2cbdc879"
+    },
+    {
+      "id": "rose-petals",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "53b31877815fd33ac5da6ffc8597de22beb1689775c8fb3d24cb6642d50fc9e6"
+    },
+    {
+      "id": "starry-night",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "f733e3c4ed91307465c9155424199306aca815f431e2b9428bc09b96b917db36"
+    },
+    {
+      "id": "golden-rays",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "11598609bb1da933ab9da08140581ce9c8b147056ff2424eba57f1910808b698"
+    },
+    {
+      "id": "blue-waves",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "18e063fb02a30532f7f2a5089d226e92a7e3bac5547ed67393f98cb84e3e6845"
+    },
+    {
+      "id": "lotus-nameplate",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "7f3fdbce0074ef3a4aebdaa3efb1707ece65d5d4a1fdb44314e209700c6a165d"
+    },
+    {
+      "id": "floating-lanterns",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "f93e8f95c4e8b90f8db0b79b7c6b801076dbe470069b71d10106280901410c6c"
+    },
+    {
+      "id": "marigold-garland",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "34b70ae1ad5c97655616198a3446037f670588c5ecea4c74c59f5524b23bd329"
+    },
+    {
+      "id": "fireflies-at-night",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "4ec36d6c930cb0b5daacacc8aad9ad10bbdd9a2531dbb7088318d5521e963dfc"
+    },
+    {
+      "id": "turning-rings",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "9ce035c6ff17fd966e56a77401246933f1a5c4a0ae4780adb20c214b6ae9b4ca"
+    },
+    {
+      "id": "peacock-shapes",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "25ce68795fbe0ba1fae8c320a2adc12dffe9063604b2d0758540846b9b51e2eb"
+    },
+    {
+      "id": "vermilion-stripes",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "f9a4d9d4290f54735650cb2a1e1e434f473e6e90cc9d3fac1c25fb5c25d9f1c5"
+    },
+    {
+      "id": "white-and-maroon-pill",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "4591a979ea578534975909787494d79efd7c50db01b2a6ce6add2c5be1ffd9cb"
+    },
+    {
+      "id": "deep-green-ribbon",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "70c85d1f5323f212cb1868605c5f540ffad03d91e6ba0cdad4085d8fabd9798d"
+    },
+    {
+      "id": "lotus-bloom",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "6e364109e7771a46e30a8a34ae36c534051d99055148f0ab4313e9b644897e17"
+    },
+    {
+      "id": "single-title-band",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "131e093cc21e160afc56ec8a7a3e9ad7b71a54b3493542ccfba3ff84e93a02c0"
+    },
+    {
+      "id": "festival-fireworks",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "6677dbff8d31e9b60d2ea879786b7402d508e5c9c79b699765c88a07e411155b"
+    },
+    {
+      "id": "hairline",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "2f96108fcfcb7bca818ae631a25b438e3e329212ec424ee8a9cd885deb7bd3da"
+    },
+    {
+      "id": "kicker-tab",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "6496baaab660ef76e06ff3b6a10d57aee354a8d6d361e6d431fa88cd41e07fca"
+    },
+    {
+      "id": "letterbox",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "c6987f93f7d7239a7848a99b8dce65292b25bb7945b30089eb15c637ccc11811"
+    },
+    {
+      "id": "cross-bars",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "bf55f30017dbdc38e7762751aa881d5bf53b406b0ad8bd449d7212383d1e3044"
+    },
+    {
+      "id": "side-rule",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "f939da0a0691de2934e6097430537225c0ee2a9e9abbafb7fd11ffaa95596956"
+    },
+    {
+      "id": "soft-card",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "e51f2aa2faf4f05d1de5dc825cac0112b20e94bf9d73dad671e96bc9c5fb36a3"
+    },
+    {
+      "id": "name-lands",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "32661e5eee450843f680211e6e3c20ce30b82a0e77cc98b11d0bc12a3e19f5f5"
+    },
+    {
+      "id": "diya-calm",
+      "oldTier": "standard",
+      "newTier": "pro",
+      "inputSha256": "ecd0f0760704fd56b7ef432f8282c3dce906b650ca8ef541f3aaf08c81a2d04b"
+    },
+    {
+      "id": "glint-plate",
+      "oldTier": "pro",
+      "newTier": "pro",
+      "inputSha256": "dee8dfb48f8510a713c256d533fed6a3f2546399bc9088053bfcf349172402bc"
+    },
+    {
+      "id": "slant-whip",
+      "oldTier": "pro",
+      "newTier": "pro",
+      "inputSha256": "6176c5c17ecae4d19abbb35f59d03a11c99fe2557dda4fccd718223ee6f836e1"
+    },
+    {
+      "id": "colour-chase",
+      "oldTier": "pro",
+      "newTier": "pro",
+      "inputSha256": "07013fc255c4b437b44d52a807a099c7cf99cb2d6baa52b63424cec595f1565b"
+    },
+    {
+      "id": "word-punch",
+      "oldTier": "pro",
+      "newTier": "pro",
+      "inputSha256": "0f6a9b642ca45abf0f00eb266749070dc53c9d9e3b092906c59b67436bbfa94a"
+    },
+    {
+      "id": "layer-stack",
+      "oldTier": "pro",
+      "newTier": "pro",
+      "inputSha256": "232e5d46990170e97891d9f43a05f3dcdcbe953d166ecaed3b76329c59fe46ba"
+    },
+    {
+      "id": "edge-trace",
+      "oldTier": "pro",
+      "newTier": "pro",
+      "inputSha256": "79fd260e3eda26648319fa6ead196c214d0617159262cb28087e19cb4fa2c2af"
+    },
+    {
+      "id": "ticker-flip",
+      "oldTier": "pro",
+      "newTier": "pro",
+      "inputSha256": "9f8e088bcbf59548070dde5e529e4832a93c451ef03d3d44158c49d5d747154f"
+    },
+    {
+      "id": "aarti-sweep",
+      "oldTier": "pro",
+      "newTier": "pro",
+      "inputSha256": "f8238795c7fff51744817c13a0f7833370858473f956e713a2d0ffb0c217e721"
+    },
+    {
+      "id": "golden-streak",
+      "oldTier": "max",
+      "newTier": "max",
+      "inputSha256": "d393000c91481d9d025ab8a29022c8c682985481da3f694a32614c64c81da710"
+    },
+    {
+      "id": "glass-ribbon",
+      "oldTier": "max",
+      "newTier": "max",
+      "inputSha256": "a55e8eb863f2e569d270a2ab1e9e5f55b6a3837c8ad33b52ba478835cee8f377"
+    },
+    {
+      "id": "ember-gather",
+      "oldTier": "max",
+      "newTier": "max",
+      "inputSha256": "377240b0b0e47f7bcbbccd72ea3912309e8668b734d4536e5957e82562e570b2"
+    },
+    {
+      "id": "light-rays",
+      "oldTier": "max",
+      "newTier": "max",
+      "inputSha256": "ffb3f4bfe2deebf7efe5e5bde2d254ea0b964cbd117d8b99e46e257c09442462"
+    },
+    {
+      "id": "diya-flame",
+      "oldTier": "max",
+      "newTier": "max",
+      "inputSha256": "40b2bf562de3f817ff537937a5e35e750e4fd749257c47c633089d4117a18e60"
+    },
+    {
+      "id": "golden-lotus",
+      "oldTier": "max",
+      "newTier": "max",
+      "inputSha256": "1d8ab2ad274d6943f2e3747467c61ef92ddebb0943089f0fd9a47f83ee46a6cc"
+    }
+  ]
+}

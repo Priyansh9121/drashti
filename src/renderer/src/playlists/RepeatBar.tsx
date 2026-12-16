@@ -3,6 +3,8 @@ import type { TransitionKind } from '../../../shared/model';
 import { TRANSITION_NAMES } from '../../../shared/model';
 import type { RepeatSettings } from '../../../shared/repeat';
 import { REPEAT_SECONDS, REPEAT_TRANSITION_MS, REPEAT_TRANSITIONS } from '../../../shared/repeat';
+import { phase2DurationOnSelection } from '../../../shared/phase2-transition-registry';
+import { PaceField } from '../editor/TransitionPace';
 import { useEngine } from '../engine/engine-store';
 import { Button } from '../ui/Button';
 import { Field, NumberInput, Select } from '../ui/Field';
@@ -129,7 +131,11 @@ function RepeatSettingsBar({
               ...settings,
               transition: {
                 kind: e.target.value as TransitionKind,
-                durationMs: settings.transition.durationMs,
+                durationMs: phase2DurationOnSelection(
+                  e.target.value,
+                  settings.transition,
+                  settings.transition.durationMs,
+                ),
               },
             });
           }}
@@ -162,6 +168,15 @@ function RepeatSettingsBar({
           />
         </Field>
       )}
+      <PaceField
+        layout="stack"
+        className="w-36"
+        transition={settings.transition}
+        testId="repeat-transition-pace"
+        onChange={(transition) => {
+          save({ ...settings, transition });
+        }}
+      />
       <span className="flex-1" />
       {going ? (
         <Button icon={Square} data-testid="repeat-stop" onClick={() => void stopRepeat()}>

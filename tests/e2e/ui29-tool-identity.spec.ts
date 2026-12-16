@@ -1,0 +1,215 @@
+import { expect, test } from '@playwright/test';
+import type { Locator } from '@playwright/test';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { cocoaRtf, pp6Presentation } from '../../src/main/import/testing/pp6-fixtures';
+import { contrastRatio } from '../../src/shared/contrast';
+import type { CombinationToolId } from '../../src/shared/appearance/combination-contract';
+import { fixtureToolHue } from './ui29-tool-identity-fixture';
+import { expectNoSeriousA11yIssues } from './a11y';
+import { importAndGetIds, launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { chooseView } from './playlist-view';
+import { expectTopBarFold } from './top-bar-fold';
+import { cutOff, sizeOperatorWindow } from './window-size';
+
+// This task forbids new pictures and captures, including failure artifacts.
+test.use({ screenshot: 'off', trace: 'off', video: 'off' });
+
+const TOOLS = [
+  ['audio', 'Audio'],
+  ['stage', 'Stage screen'],
+  ['messages', 'Messages'],
+  ['chat', 'Chat'],
+  ['timers', 'Timers'],
+  ['lower-thirds', 'Lower Thirds'],
+  ['video-inputs', 'Video inputs'],
+  ['picture-in-picture', 'Picture in Picture'],
+  ['qr-code', 'QR code'],
+  ['midi', 'MIDI controller'],
+  ['osc', 'OSC control'],
+] as const;
+
+const hex = (rgb: string): string => {
+  const channels =
+    rgb
+      .match(/[\d.]+/gu)
+      ?.slice(0, 3)
+      .map(Number) ?? [];
+  expect(channels, `opaque colour: ${rgb}`).toHaveLength(3);
+  return `#${channels.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
+};
+
+// A minimal, explicit contract fixture from the canonical shared palette. It exercises component inheritance;
+// it is never a catalogue, a saved appearance, a complete combination or the global application owned by piece4.
+
+const groundOf = async (part: Locator): Promise<string> =>
+  hex(
+    await part.evaluate((node) => {
+      for (let at: Element | null = node; at; at = at.parentElement) {
+        const colour = getComputedStyle(at).backgroundColor;
+        if (colour !== 'rgba(0, 0, 0, 0)') return colour;
+      }
+      throw new Error('No opaque fixture surface');
+    }),
+  );
+
+const fixtureHue = (id: CombinationToolId, ground: string): string => {
+  const hue = fixtureToolHue(id, ground);
+  expect(contrastRatio(hue, ground), `fixture ${id}`).toBeGreaterThanOrEqual(3);
+  return hue;
+};
+
+async function fixtureVars(part: Locator, vars: Record<string, string>): Promise<void> {
+  await part.evaluate((node, values) => {
+    for (const [key, value] of Object.entries(values)) (node as HTMLElement).style.setProperty(key, value);
+  }, vars);
+}
+
+for (const size of [
+  { width: 1024, height: 645 },
+  { width: 1280, height: 720 },
+]) {
+  test(`tool, playlist and group identities retain words and show state at ${size.width} × ${size.height}`, async () => {
+    // An explicit data folder is retained; this spec never removes any file.
+    const dir = mkdtempSync(join(tmpdir(), 'ui29-colours-'));
+    const { app } = await launchApp({}, join(dir, 'data'));
+    try {
+      const win = await operatorPage(app);
+      await operatorReady(win);
+      const appearance = process.env['DRASHTI_TEST_APPEARANCE'];
+      if (appearance) await expect(win.locator('html')).toHaveAttribute('data-appearance', appearance);
+      await sizeOperatorWindow(app, win, size);
+      // The tools the top bar folds into More here, as it measures the room its live status needs (./top-bar-fold.ts).
+      const inMore = await expectTopBarFold(win, `${String(size.width)} × ${String(size.height)}`);
+      const rail = win.getByRole('toolbar', { name: 'Tools', exact: true });
+      const more = win.getByTestId('tool-more');
+      const moreMenu = win.getByTestId('tool-more-menu');
+      for (const [id, name] of TOOLS) {
+        const button = win.getByTestId(id === 'picture-in-picture' ? 'open-pip' : `tool-rail-${id}`);
+        // The top bar folds its last tools into its More menu as it measures no room for them, each its own menuitem
+        // there (top-bar-fold.ts; the lead's rulings of 16 Dec 2026, in place of 0f80bde1a's 1280 px). Such a tool is
+        // read in the open menu, its colours supplied on itself (the open menu is drawn outside the toolbar), with every
+        // check as a chip's.
+        const folded = id !== 'picture-in-picture' && (await button.getAttribute('role')) === 'menuitem';
+        expect(folded, `${name} in More`).toBe(inMore.includes(id));
+        if (folded) {
+          await more.click();
+          await expect(moreMenu).toBeVisible();
+        }
+        const chip = fixtureHue(id, await groundOf(button));
+        const glyph =
+          contrastRatio('#ffffff', chip) >= contrastRatio('#121316', chip) ? '#ffffff' : '#121316';
+        await fixtureVars(id === 'picture-in-picture' || folded ? button : rail, {
+          [`--tool-${id}-chrome`]: chip,
+          [`--tool-${id}-on-chrome`]: glyph,
+        });
+        await button.scrollIntoViewIfNeeded();
+        await expect(button).toHaveAccessibleName(name);
+        const icon = button.locator(
+          id === 'picture-in-picture' ? ':scope > svg:first-child' : `[data-tool-icon="${id}"]`,
+        );
+        await expect(icon).toBeVisible();
+        await expect(icon).toHaveAttribute('aria-hidden', 'true');
+        const drawn = await icon.evaluate((node) => {
+          const s = getComputedStyle(node);
+          let ground = 'rgba(0, 0, 0, 0)';
+          for (let at = node.parentElement; at; at = at.parentElement) {
+            ground = getComputedStyle(at).backgroundColor;
+            if (ground !== 'rgba(0, 0, 0, 0)') break;
+          }
+          return { fill: s.backgroundColor, glyph: s.color, ground };
+        });
+        expect(hex(drawn.fill), `${name} supplied chip`).toBe(chip);
+        expect(hex(drawn.glyph), `${name} supplied glyph`).toBe(glyph);
+        expect(contrastRatio(hex(drawn.glyph), hex(drawn.fill)), name).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(hex(drawn.fill), hex(drawn.ground)), name).toBeGreaterThanOrEqual(3);
+        expect((await cutOff(button)).width, name).toBe(0);
+        if (folded) {
+          await more.click();
+          await expect(moreMenu).toBeHidden();
+        }
+      }
+      await expect(rail.locator('button[tabindex="0"]')).toHaveCount(1);
+
+      const file = join(dir, 'Placeholder group colour.pro6');
+      writeFileSync(
+        file,
+        pp6Presentation({
+          groups: [
+            {
+              name: 'Chorus',
+              color: '0 0.5 1 1',
+              slides: ['Placeholder first', 'Placeholder second'].map((text) => ({
+                text: [{ rtf: cocoaRtf([[text, 72, [255, 255, 255]]]) }],
+              })),
+            },
+          ],
+        }),
+      );
+      const [presentationId = ''] = await importAndGetIds(win, [file]);
+      expect(presentationId).not.toBe('');
+      const made = await win.evaluate(async (id) => {
+        const d = (globalThis as PageGlobals).drashti;
+        const list = await d.playlists.create('Placeholder colour identities', null, false);
+        if (!list.ok || !list.ids[0]) throw new Error('No playlist made');
+        const added = await d.playlists.addItems(list.ids[0], null, [
+          { kind: 'presentation', presentationId: id },
+        ]);
+        if (!added.ok) throw new Error(added.message);
+        return { id: list.ids[0], before: await d.library.getPresentation(id) };
+      }, presentationId);
+      expect(made.before?.groups[0]?.color).toBe('#0080ff');
+      await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder colour identities' }).click();
+      const open = win.getByTestId('open-playlist');
+      await fixtureVars(open, { '--tool-messages-list': fixtureHue('messages', await groundOf(open)) });
+      await expect(open.locator('[data-playlist-identity]')).toHaveCount(1);
+      const slides = open.getByTestId('slide-thumb');
+      await expect(slides).toHaveCount(2);
+      await chooseView(open, 'grid');
+      await expect(slides.first().getByTestId('slide-group')).toHaveText('Chorus');
+      for (const bar of await slides.getByTestId('group-color').all()) {
+        await expect(bar).toHaveAttribute('data-group-name', 'Chorus');
+        const drawn = await bar.evaluate((node) => {
+          let ground = 'rgba(0, 0, 0, 0)';
+          for (let at = node.parentElement; at; at = at.parentElement) {
+            ground = getComputedStyle(at).backgroundColor;
+            if (ground !== 'rgba(0, 0, 0, 0)') break;
+          }
+          return { colour: getComputedStyle(node).backgroundColor, ground };
+        });
+        const ground = hex(drawn.ground);
+        expect(contrastRatio(hex(drawn.colour), ground)).toBeGreaterThanOrEqual(3);
+        if (contrastRatio('#0080ff', ground) >= 3) expect(hex(drawn.colour)).toBe('#0080ff');
+        const box = await bar.boundingBox();
+        expect(box?.width).toBeGreaterThanOrEqual(3);
+        expect(box?.height).toBeGreaterThanOrEqual(12);
+      }
+      await slides.first().click();
+      await expect(slides.first()).toHaveAttribute('aria-current', 'true');
+      const bar = win.getByTestId('layer-bar');
+      const barGround = await groundOf(bar);
+      const neutral =
+        contrastRatio('#ffffff', barGround) >= contrastRatio('#121316', barGround) ? '#ffffff' : '#121316';
+      await fixtureVars(bar, { '--clear-slide-edge': neutral });
+      const clear = win.getByRole('button', { name: 'Clear slide (on screen)', exact: true });
+      await expect(clear).toHaveAttribute('data-clear-identity', 'slide');
+      await expect(clear).toBeEnabled();
+      expect(
+        contrastRatio(hex(await clear.evaluate((node) => getComputedStyle(node).borderColor)), barGround),
+      ).toBeGreaterThanOrEqual(3);
+      await clear.click();
+      await expect(slides.first()).not.toHaveAttribute('aria-current');
+      await expect(win.getByRole('button', { name: 'Clear slide', exact: true })).toBeDisabled();
+      expect(
+        await win.evaluate(
+          async (id) => (globalThis as PageGlobals).drashti.library.getPresentation(id),
+          presentationId,
+        ),
+      ).toEqual(made.before);
+      await expectNoSeriousA11yIssues(win, 'UI29 colour identities');
+    } finally {
+      await app.close();
+    }
+  });
+}

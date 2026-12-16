@@ -87,6 +87,14 @@ function pipelines(file: string): string[] {
     .map((event) => event.args?.desc ?? 'unnamed pipeline');
 }
 
+function expectClearedEvenOddPipelines(file: string): void {
+  const warmed = new Set(pipelines(file));
+  const missing = ['MiddleOutFan', 'TessellateCurves']
+    .map((kind) => `RP((BGRA8+D24_S8 x4->1).rgba) + ${kind}RenderStep[EvenOdd] + (empty)`)
+    .filter((description) => !warmed.has(description));
+  expect(missing, 'startup warmed both large even-odd stencils in a cleared native pass').toEqual([]);
+}
+
 const structuralPaint = async (app: ElectronApplication, win: Page) => {
   let marker: ReturnType<typeof prepareStructuralFrameMarker> | undefined;
   await waitForStructuralPaint(win, async () => {
@@ -263,6 +271,16 @@ for (const scene of [
       await expect(toggle).toHaveAttribute('aria-expanded', 'false');
       await expect(rail).toHaveAttribute('aria-expanded', 'false');
       await operation('fold-open', async () => {
+        // Where the top bar folds Video inputs into its More menu (a menuitem there: every variant at Windows'
+        // 1024 × 645, the compact one on a Mac), it is reached as the operator reaches it, More first, as
+        // selectLiveTool does (live-tools.ts; the lead's ruling of 16 Dec 2026).
+        if ((await rail.getAttribute('role')) === 'menuitem') {
+          const more = win.getByTestId('tool-more');
+          await expect(more).toBeVisible();
+          if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click();
+          await expect(win.getByTestId('tool-more-menu')).toBeVisible();
+          await expect(rail).toBeVisible();
+        }
         await rail.click();
         await expect(rail).toHaveAttribute('aria-expanded', 'true');
         await expect(toggle).toHaveAttribute('aria-expanded', 'true');
@@ -302,6 +320,7 @@ for (const scene of [
         contentType: 'application/json',
       });
       if (process.platform === 'darwin') {
+        expectClearedEvenOddPipelines(warm);
         for (const description of [
           'RP((BGRA8+D16 x1).rgba) + PerEdgeAAQuadRenderStep + BlendCompose[LocalMatrix[ImageShaderClamp(0)+PreAlpha], AlphaOnlyPaintColor, SrcIn] SrcOver ',
           'RP((BGRA8+D24_S8 x4->1).rgba w/ msaa load) + TessellateStrokesRenderStep + SolidColor SrcOver AnalyticClip ',
@@ -589,6 +608,7 @@ for (const cold of [false, true]) {
         contentType: 'application/json',
       });
       if (!cold && process.platform === 'darwin') {
+        expectClearedEvenOddPipelines(warm);
         for (const description of [
           'RP((BGRA8+D16 x1).rgba) + PerEdgeAAQuadRenderStep + BlendCompose[LocalMatrix[ImageShaderClamp(0)+PreAlpha], AlphaOnlyPaintColor, SrcIn] SrcOver ',
           'RP((BGRA8+D24_S8 x4->1).rgba w/ msaa load) + TessellateStrokesRenderStep + SolidColor SrcOver AnalyticClip ',

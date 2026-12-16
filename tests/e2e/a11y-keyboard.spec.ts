@@ -9,6 +9,7 @@ import {
   operatorPage,
   operatorReady,
   outputPage,
+  outputReady,
   setUpScreen,
 } from './helpers';
 import { helpOn } from './help';
@@ -209,17 +210,20 @@ test('Pro Mode: the keyboard goes through the window as it is laid out, its focu
   ).toEqual([]);
   const order = regionOrder(stops);
   console.log(`Tab order by region: ${order.join(' > ')}`);
-  const expected = ['header', 'Playlists', 'Slides', 'Live', 'Show controls', 'Status'];
+  // No Status region since alpha.28.1 (the owner: "also remove this line from bottom"): Show controls is the last.
+  const expected = ['header', 'Playlists', 'Slides', 'Live', 'Show controls'];
   expect(order.filter((r) => expected.includes(r))).toEqual(expected);
-  // The status bar's Help switch (alpha.24) is a stop there, Help off or on.
+  // The Help switch (alpha.24) is a stop, Help off or on: in the show controls' strip since alpha.28.1 (the status
+  // bar's until then).
   expect(
     stops.filter((s) => s.testid === 'help-toggle').map((s) => s.region),
-    'Help, a stop in the status bar',
-  ).toEqual(['Status']);
+    'Help, a stop in the show controls',
+  ).toEqual(['Show controls']);
+  expect(order, 'no Status region').not.toContain('Status');
   await app.close();
 });
 
-test('Pro Mode with Help on: every ? is a stop, its focus seen, in sight and in its landmark, the regions in order, and Help a stop in the status bar', async () => {
+test('Pro Mode with Help on: every ? is a stop, its focus seen, in sight and in its landmark, the regions in order, and Help a stop in the show controls (the status bar until alpha.28.1)', async () => {
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
@@ -251,12 +255,14 @@ test('Pro Mode with Help on: every ? is a stop, its focus seen, in sight and in 
   );
   const order = regionOrder(stops);
   console.log(`Tab order by region, Help on: ${order.join(' > ')}`);
-  const expected = ['header', 'Playlists', 'Slides', 'Live', 'Show controls', 'Status'];
+  // No Status region since alpha.28.1 (the owner: "also remove this line from bottom"): Show controls is the last.
+  const expected = ['header', 'Playlists', 'Slides', 'Live', 'Show controls'];
   expect(order.filter((r) => expected.includes(r))).toEqual(expected);
   expect(
     stops.filter((s) => s.testid === 'help-toggle').map((s) => s.region),
-    'Help, a stop in the status bar',
-  ).toEqual(['Status']);
+    'Help, a stop in the show controls',
+  ).toEqual(['Show controls']);
+  expect(order, 'no Status region').not.toContain('Status');
   await app.close();
 });
 
@@ -346,7 +352,7 @@ test('Pro Mode: a whole sabha by keyboard alone', async () => {
   await setUp(win);
   await setUpScreen(win, 'Main Hall', 0);
   const output = await outputPage(app);
-  await expect(output.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+  await outputReady(output);
   await win.reload();
   await operatorReady(win);
   const live = win.getByTestId('live-text');
@@ -546,8 +552,25 @@ test('the arrows a control uses itself never also move the slide on the screens'
   await win.keyboard.press('ArrowRight');
   await win.keyboard.press('ArrowLeft');
   expect(await slideOn(win), 'the arrows on a divider moved the show').toBe(live);
-  // And away from the controls the arrows still move the show.
-  await win.locator('body').click({ position: { x: 640, y: 6 } });
+  // And away from the controls the arrows still move the show: a click on the window's top edge, then the arrow.
+  // alpha.29 (eb8aa9072 puts the tools in the top bar's middle; ui29 design-zones/BUILD-SPEC.md §2, A `console`, the
+  // arrangement Drashti opens in: the tools in the top bar) made x 640 there the Messages tool, whose arrows are its own;
+  // the top edge's start, in the bar's 12 px padding before Drashti's name (header-arrangement.css), has no control.
+  const away = { x: 6, y: 6 };
+  expect(
+    await win.evaluate(
+      ({ x, y }) =>
+        document
+          .elementFromPoint(x, y)
+          ?.closest(
+            'button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"]), [role="toolbar"], [role="separator"]',
+          )
+          ?.outerHTML.slice(0, 120) ?? null,
+      away,
+    ),
+    'no control where the top edge is clicked',
+  ).toBeNull();
+  await win.locator('body').click({ position: away });
   await win.keyboard.press('ArrowRight');
   await expect.poll(() => slideOn(win)).not.toBe(live);
   await app.close();

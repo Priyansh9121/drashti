@@ -18,7 +18,10 @@ const sources: Record<string, string> = Object.fromEntries(
   Object.entries(raw).map(([path, text]) => [normalise(`renderer/src/operator/${path}`), text]),
 );
 const entry = 'renderer/src/operator/App.tsx';
-const source = (file: string) => ts.createSourceFile(file, sources[file] ?? '', ts.ScriptTarget.Latest, true);
+// Parsed without parent links: the walk below reads each statement and its own fields, never a node's parent, and
+// linking every node of every file the operator reaches was a second pass over each (9.2 s under load).
+const source = (file: string) =>
+  ts.createSourceFile(file, sources[file] ?? '', ts.ScriptTarget.Latest, false);
 
 /** Follow actual value imports: type-only edges cannot put code in the startup bundle. */
 function eagerFiles(file: string, found = new Set<string>()): Set<string> {

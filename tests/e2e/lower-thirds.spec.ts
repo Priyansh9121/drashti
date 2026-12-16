@@ -122,7 +122,7 @@ test('a key and fill group’s lower third comes in, changes as its box holds, a
   // The fill of a key and fill group (its only screen here).
   await keyFillGroup(win);
   const out = await outputPage(app);
-  await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+  await outputReady(out);
   for (const movement of ['calm', 'bold'] as const) {
     await setMovement(app, movement);
     await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', movement);
@@ -230,8 +230,7 @@ test('a key and fill pair draws its moving lower third alike at every held momen
   const [fill, key] = [await byFeed('fill'), await byFeed('key')];
   // Both ready to draw the show (fonts in, the GPU warmed up: a window under another draws no frames, so it
   // may wait for the warm-up's longest, 8 s).
-  for (const p of [fill, key])
-    await expect(p.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+  for (const p of [fill, key]) await outputReady(p);
   for (const movement of ['calm', 'bold'] as const) {
     await setMovement(app, movement);
     for (const p of [fill, key])
@@ -313,6 +312,9 @@ test('a lower third finishes its entrance when the held clock is let go', async 
 
 test('the motion probe sees a design’s accent move before its words and panel', async () => {
   const { app, win, out } = await startHeldOutput({ DRASHTI_TEST_MOTION_PROBE: '1' });
+  // Screens follow the room's Movement (owner ruling 15 Dec 2026), and every room starts Calm: drawn in Bold.
+  await setMovement(app, 'bold');
+  await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', 'bold');
   try {
     const design = LOWER_THIRD_TEMPLATES.find((template) => template.id === 'gold-underline');
     if (!design) throw new Error('The Gold underline fixture is missing');

@@ -1,0 +1,378 @@
+import { describe, expect, it, vi, type Mock } from 'vitest';
+import type { OutputEffectBackend } from './output-effect-session';
+import {
+  bindTransitionShader,
+  paintBoundTransitionShader,
+  type ShaderBindingOptions,
+} from './transition-shader-binding';
+import { PHASE2_TRANSITIONS } from '../../../shared/phase2-transition-registry';
+import { catalogueFrame, paintCatalogueLayers } from './catalogue-paint';
+import { nativeTextureResourceAllowed } from './native-part-texture';
+import captureSource from './native-part-texture.ts?raw';
+
+const size = { width: 1280, height: 720 };
+function fixture(extra: Partial<ShaderBindingOptions> = {}) {
+  const events = new Map<string, EventListener>();
+  const doc = {
+    hidden: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    fonts: { addEventListener: vi.fn(), removeEventListener: vi.fn() },
+  } as unknown as Document;
+  const canvas = {
+    style: { display: 'none' },
+    ownerDocument: doc,
+    addEventListener: (name: string, callback: EventListener) => events.set(name, callback),
+    removeEventListener: (name: string) => events.delete(name),
+  } as unknown as HTMLCanvasElement;
+  const root = () => ({ style: { opacity: '1' }, querySelectorAll: () => [] }) as unknown as HTMLDivElement;
+  const host = {
+    ownerDocument: doc,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+  } as unknown as HTMLDivElement;
+  const incoming = [root(), root()],
+    outgoing = [root(), root()];
+  const backend: OutputEffectBackend = { draw: vi.fn(() => true), dispose: vi.fn() };
+  const factory = vi.fn(() => backend);
+  const capture = vi.fn(() => Promise.resolve({} as HTMLCanvasElement));
+  const options: ShaderBindingOptions = {
+    canvas,
+    host,
+    scope: 'output',
+    active: true,
+    visible: true,
+    gpu: true,
+    kind: 'gl-ripple',
+    shader: 'ripple',
+    size,
+    incoming: () => incoming,
+    outgoing: () => outgoing,
+    onFailure: vi.fn(),
+    ...extra,
+  };
+  return { options, incoming, outgoing, factory, backend, capture, events, canvas, doc };
+}
+const decoded = async () => {
+  await Promise.resolve();
+  await Promise.resolve();
+};
+/** Another canvas in the same page: what the caller mounts when a binding has given its own context back. */
+const freshCanvas = (doc: Document) =>
+  ({
+    style: { display: 'none' },
+    ownerDocument: doc,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }) as unknown as HTMLCanvasElement;
+/** One backend per canvas, whose release loses that canvas's context for good, as output-effect-three's does. */
+function releasingFactory() {
+  const lost = new Set<HTMLCanvasElement>();
+  const made: { draw: Mock<() => boolean>; dispose: Mock<() => void> }[] = [];
+  const factory = vi.fn((canvas: HTMLCanvasElement): OutputEffectBackend => {
+    const backend = {
+      draw: vi.fn(() => !lost.has(canvas)),
+      dispose: vi.fn(() => {
+        lost.add(canvas);
+      }),
+    };
+    made.push(backend);
+    return backend;
+  });
+  return { factory, made };
+}
+
+describe('production native-part shader binding', () => {
+  it.each(PHASE2_TRANSITIONS.filter((item) => 'shader' in item))(
+    'draws $kind from its two native sources and supplied shader clock',
+    async (item) => {
+      if (!('shader' in item)) throw new Error('Shader row required');
+      const x = fixture({ kind: item.kind, shader: item.shader });
+      const binding = bindTransitionShader(x.options, x.capture, x.factory);
+      expect(binding?.paint(0.3, 0.5, size)).toBe('pending');
+      expect(x.factory).not.toHaveBeenCalled();
+      expect(x.incoming.every((root) => root.style.opacity === '1')).toBe(true);
+      await decoded();
+      expect(x.capture).toHaveBeenCalledTimes(2);
+      expect(x.backend.draw).toHaveBeenCalledWith(
+        item.shader,
+        expect.objectContaining({
+          progress: 0.5,
+          size,
+        }),
+      );
+      expect(x.canvas.style.display).toBe('');
+      expect([...x.incoming, ...x.outgoing].every((root) => root.style.opacity === '0')).toBe(true);
+      expect(binding?.paint(0.3, 0.5, size)).toBe('painted');
+      expect(x.capture).toHaveBeenCalledTimes(2);
+      expect(binding?.paint(0.6, 1, size)).toBe('settled');
+      expect(x.incoming.every((root) => root.style.opacity === '1')).toBe(true);
+      expect(x.outgoing.every((root) => root.style.opacity === '0')).toBe(true);
+      expect(x.backend.dispose).toHaveBeenCalledTimes(1);
+      binding?.dispose();
+    },
+  );
+  it.each([
+    { scope: 'operator' as const },
+    { gpu: false },
+    { visible: false },
+    { active: false },
+    { scope: 'preview' as const, reducedPreview: true },
+  ])('allocates no capture/GPU for %j', (extra) => {
+    const x = fixture(extra);
+    expect(bindTransitionShader(x.options, x.capture, x.factory)).toBeNull();
+    expect(x.capture).not.toHaveBeenCalled();
+    expect(x.factory).not.toHaveBeenCalled();
+  });
+  it('keeps native Fade and reports one failure on an unreadable/tainted native source', async () => {
+    const x = fixture();
+    x.capture.mockRejectedValue(new Error('Native image tainted'));
+    const binding = bindTransitionShader(x.options, x.capture, x.factory);
+    binding?.paint(0.3, 0.5, size);
+    await decoded();
+    expect(binding?.paint(0.3, 0.5, size)).toBe('fallback');
+    expect(x.options.onFailure).toHaveBeenCalledTimes(1);
+    expect(x.factory).not.toHaveBeenCalled();
+    expect(x.canvas.style.display).toBe('none');
+    expect(Number(x.incoming[0]?.style.opacity)).toBeCloseTo(0.216, 12);
+    binding?.dispose();
+  });
+  it('restores native words immediately after actual context loss and never spins up a replacement', async () => {
+    const x = fixture(),
+      binding = bindTransitionShader(x.options, x.capture, x.factory);
+    binding?.paint(0.3, 0.5, size);
+    await decoded();
+    const preventDefault = vi.fn();
+    x.events.get('webglcontextlost')?.({ preventDefault } as unknown as Event);
+    expect(preventDefault).toHaveBeenCalledOnce();
+    expect(x.options.onFailure).toHaveBeenCalledOnce();
+    expect(binding?.paint(0.35, 0.6, size)).toBe('fallback');
+    expect(x.factory).toHaveBeenCalledOnce();
+    expect(x.canvas.style.display).toBe('none');
+    expect(Number(x.incoming[0]?.style.opacity)).toBeGreaterThan(0);
+    binding?.dispose();
+  });
+  it('drops an interrupted asynchronous capture before it can hide words or create a backend', async () => {
+    const x = fixture();
+    let resolve: (canvas: HTMLCanvasElement) => void = () => undefined;
+    x.capture.mockImplementation(
+      () =>
+        new Promise((done) => {
+          resolve = done;
+        }),
+    );
+    const binding = bindTransitionShader(x.options, x.capture, x.factory);
+    binding?.paint(0.3, 0.5, size);
+    binding?.dispose();
+    resolve({} as HTMLCanvasElement);
+    await decoded();
+    expect(x.factory).not.toHaveBeenCalled();
+    expect(x.canvas.style.display).toBe('none');
+    expect(paintBoundTransitionShader(x.options.host, 0.3, 0.5, size)).toBe('inactive');
+  });
+  it('feeds the mounted binding from catalogue paint while leaving picture motion untouched', async () => {
+    const x = fixture(),
+      binding = bindTransitionShader(x.options, x.capture, x.factory);
+    const input = x.incoming[0],
+      old = x.outgoing[0];
+    if (!input || !old) throw new Error('Both native word roots are required');
+    const layers = {
+      in: x.incoming[1] ?? null,
+      out: x.outgoing[1] ?? null,
+      wordsIn: input,
+      wordsOut: old,
+      effects: x.options.host,
+    };
+    paintCatalogueLayers(layers, 'gl-ripple', 0.3, size);
+    await decoded();
+    expect(x.backend.draw).toHaveBeenCalledWith('ripple', expect.objectContaining({ progress: 0.5 }));
+    const picture = catalogueFrame('gl-ripple', 0.3, size).pictures;
+    expect(picture.in + picture.out).toBe(1);
+    expect(picture.in).toBeLessThan(1);
+    binding?.dispose();
+  });
+  it('keeps every default and saved long shader word clock readable by600ms', () => {
+    for (const item of PHASE2_TRANSITIONS.filter((item) => 'shader' in item))
+      for (const durationMs of [item.durationMs, 1201, 1500]) {
+        const frame = catalogueFrame(item.kind, 600 / durationMs, size, durationMs);
+        expect(frame.gpuProgress, `${item.kind}/${durationMs}`).toBe(1);
+        expect(frame.pictures.in).toBeLessThan(1);
+      }
+  });
+  it('keeps native shaping and existing local assets without a hand-drawn text or privilege bridge', () => {
+    expect(captureSource).toContain('foreignObject');
+    expect(captureSource).toContain('XMLSerializer');
+    expect(captureSource).not.toMatch(
+      /\.(?:fillText|strokeText)\(|capturePage|ipcRenderer|requestAnimationFrame|setInterval/u,
+    );
+    expect(nativeTextureResourceAllowed('data:image/png;base64,AA==', 'file:///app/output.html')).toBe(true);
+    expect(nativeTextureResourceAllowed('./font.woff2', 'file:///app/output.html')).toBe(true);
+    expect(nativeTextureResourceAllowed('javascript:alert(1)', 'file:///app/output.html')).toBe(false);
+    expect(nativeTextureResourceAllowed('https://remote.invalid/image.png', 'file:///app/output.html')).toBe(
+      false,
+    );
+    expect(nativeTextureResourceAllowed('data:text/html,x', 'file:///app/output.html')).toBe(false);
+  });
+  it('aborts a still-pending native capture at the readable deadline before it can allocate GPU later', async () => {
+    const x = fixture();
+    const signals: AbortSignal[] = [];
+    const capture = vi.fn((_roots: readonly HTMLElement[], _size: typeof size, signal: AbortSignal) => {
+      signals.push(signal);
+      return new Promise<HTMLCanvasElement>(() => undefined);
+    });
+    const binding = bindTransitionShader(x.options, capture, x.factory);
+    binding?.paint(0.3, 0.5, size);
+    expect(binding?.paint(0.6, 1, size)).toBe('settled');
+    expect(signals).toHaveLength(2);
+    expect(signals.every((signal) => signal.aborted)).toBe(true);
+    expect(x.factory).not.toHaveBeenCalled();
+    binding?.dispose();
+    await decoded();
+  });
+  it('cancels an obsolete size even if its capture has not yet decoded', () => {
+    const x = fixture();
+    const signals: AbortSignal[] = [];
+    const capture = vi.fn((_roots: readonly HTMLElement[], _size: typeof size, signal: AbortSignal) => {
+      signals.push(signal);
+      return new Promise<HTMLCanvasElement>(() => undefined);
+    });
+    const binding = bindTransitionShader(x.options, capture, x.factory);
+    binding?.paint(0.2, 0.3, size);
+    binding?.paint(0.25, 0.4, { width: 1024, height: 645 });
+    expect(capture).toHaveBeenCalledTimes(4);
+    expect(signals.slice(0, 2).every((signal) => signal.aborted)).toBe(true);
+    binding?.dispose();
+  });
+  it('classifies native capture failure separately so one unsupported part cannot disable healthy GPU scenes', async () => {
+    const onCaptureFailure = vi.fn(),
+      x = fixture({ onCaptureFailure });
+    x.capture.mockRejectedValue(new Error('Unsupported native part'));
+    const binding = bindTransitionShader(x.options, x.capture, x.factory);
+    binding?.paint(0.3, 0.5, size);
+    await decoded();
+    expect(onCaptureFailure).toHaveBeenCalledOnce();
+    expect(x.options.onFailure).not.toHaveBeenCalled();
+    binding?.dispose();
+  });
+  it('asks for a fresh canvas when sought back after its words settled, and draws there: never a GPU failure', async () => {
+    const x = fixture(),
+      { factory, made } = releasingFactory(),
+      onCanvasSpent = vi.fn();
+    const first = bindTransitionShader({ ...x.options, onCanvasSpent }, x.capture, factory);
+    first?.paint(0.3, 0.5, size);
+    await decoded();
+    expect(first?.paint(0.35, 0.55, size)).toBe('painted');
+    expect(first?.paint(0.6, 1, size)).toBe('settled');
+    expect(made[0]?.dispose).toHaveBeenCalledOnce();
+    // Sought back: its words are not settled again. The released context is never drawn on, nor made again.
+    expect(first?.paint(0.1, 0.2, size)).toBe('pending');
+    expect(first?.paint(0.12, 0.22, size)).toBe('pending');
+    await decoded();
+    expect(onCanvasSpent).toHaveBeenCalledOnce();
+    expect(factory).toHaveBeenCalledOnce();
+    expect(made[0]?.draw).toHaveBeenCalledTimes(2);
+    expect(x.options.onFailure).not.toHaveBeenCalled();
+    expect(x.canvas.style.display).toBe('none');
+    // The caller mounts a fresh canvas and binds again: the shader draws there.
+    first?.dispose();
+    const canvas = freshCanvas(x.doc);
+    const second = bindTransitionShader({ ...x.options, canvas, onCanvasSpent }, x.capture, factory);
+    expect(second?.paint(0.1, 0.2, size)).toBe('pending');
+    await decoded();
+    expect(factory).toHaveBeenCalledTimes(2);
+    expect(factory).toHaveBeenLastCalledWith(canvas);
+    expect(made[1]?.draw).toHaveBeenLastCalledWith(
+      'ripple',
+      expect.objectContaining({ progress: 0.2, size }),
+    );
+    expect(paintBoundTransitionShader(x.options.host, 0.15, 0.3, size)).toBe('painted');
+    expect(canvas.style.display).toBe('');
+    expect([...x.incoming, ...x.outgoing].every((root) => root.style.opacity === '0')).toBe(true);
+    expect(x.options.onFailure).not.toHaveBeenCalled();
+    expect(onCanvasSpent).toHaveBeenCalledOnce();
+    second?.dispose();
+  });
+  it('asks for a fresh canvas when its page is shown again mid-run after being hidden, and draws there', async () => {
+    const x = fixture(),
+      { factory, made } = releasingFactory(),
+      onCanvasSpent = vi.fn(),
+      page = x.doc as { hidden: boolean },
+      listen = vi.spyOn(x.doc, 'addEventListener');
+    const first = bindTransitionShader({ ...x.options, onCanvasSpent }, x.capture, factory);
+    const visibility = listen.mock.calls.find(([name]) => name === 'visibilitychange')?.[1] as
+      (() => void) | undefined;
+    expect(visibility).toBeTypeOf('function');
+    first?.paint(0.3, 0.5, size);
+    await decoded();
+    expect(first?.paint(0.35, 0.55, size)).toBe('painted');
+    page.hidden = true;
+    visibility?.();
+    expect(made[0]?.dispose).toHaveBeenCalledOnce();
+    expect(x.canvas.style.display).toBe('none');
+    expect(first?.paint(0.4, 0.6, size)).toBe('inactive');
+    page.hidden = false;
+    visibility?.();
+    expect(first?.paint(0.45, 0.65, size)).toBe('pending');
+    await decoded();
+    expect(onCanvasSpent).toHaveBeenCalledOnce();
+    expect(factory).toHaveBeenCalledOnce();
+    expect(x.options.onFailure).not.toHaveBeenCalled();
+    first?.dispose();
+    const canvas = freshCanvas(x.doc);
+    const second = bindTransitionShader({ ...x.options, canvas, onCanvasSpent }, x.capture, factory);
+    expect(second?.paint(0.45, 0.65, size)).toBe('pending');
+    await decoded();
+    expect(factory).toHaveBeenCalledTimes(2);
+    expect(factory).toHaveBeenLastCalledWith(canvas);
+    expect(made[1]?.draw).toHaveBeenLastCalledWith(
+      'ripple',
+      expect.objectContaining({ progress: 0.65, size }),
+    );
+    expect(second?.paint(0.5, 0.7, size)).toBe('painted');
+    expect(canvas.style.display).toBe('');
+    expect([...x.incoming, ...x.outgoing].every((root) => root.style.opacity === '0')).toBe(true);
+    expect(x.options.onFailure).not.toHaveBeenCalled();
+    expect(onCanvasSpent).toHaveBeenCalledOnce();
+    second?.dispose();
+  });
+  it('keeps a real context loss or a failed creation a failure: never a fresh canvas, sought back or not', async () => {
+    const x = fixture(),
+      { factory } = releasingFactory(),
+      onCanvasSpent = vi.fn();
+    const binding = bindTransitionShader({ ...x.options, onCanvasSpent }, x.capture, factory);
+    binding?.paint(0.3, 0.5, size);
+    await decoded();
+    x.events.get('webglcontextlost')?.({ preventDefault: vi.fn() } as unknown as Event);
+    expect(x.options.onFailure).toHaveBeenCalledOnce();
+    expect(binding?.paint(0.35, 0.55, size)).toBe('fallback');
+    expect(binding?.paint(0.6, 1, size)).toBe('fallback');
+    expect(binding?.paint(0.1, 0.2, size)).toBe('fallback');
+    await decoded();
+    expect(factory).toHaveBeenCalledOnce();
+    expect(x.options.onFailure).toHaveBeenCalledOnce();
+    binding?.dispose();
+    const y = fixture(),
+      broken = vi.fn((): OutputEffectBackend => {
+        throw new Error('No context');
+      });
+    const other = bindTransitionShader({ ...y.options, onCanvasSpent }, y.capture, broken);
+    other?.paint(0.3, 0.5, size);
+    await decoded();
+    expect(y.options.onFailure).toHaveBeenCalledOnce();
+    expect(other?.paint(0.1, 0.2, size)).toBe('fallback');
+    expect(onCanvasSpent).not.toHaveBeenCalled();
+    other?.dispose();
+  });
+  it('does not turn native resource embedding into an arbitrary file or credential-bearing URL reader', () => {
+    expect(nativeTextureResourceAllowed('file:///private/secret.txt', 'file:///app/output.html')).toBe(false);
+    expect(
+      nativeTextureResourceAllowed('file:///app/%2f..%2fprivate/secret.txt', 'file:///app/output.html'),
+    ).toBe(false);
+    expect(
+      nativeTextureResourceAllowed(
+        'https://name:password@local.invalid/font.woff2',
+        'https://local.invalid/output.html',
+      ),
+    ).toBe(false);
+  });
+});

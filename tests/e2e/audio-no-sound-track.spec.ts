@@ -5,12 +5,14 @@ import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { playbackPosition } from '../../src/shared/media';
+import { CROSSFADE_GO_LEAD_MS } from '../../src/shared/video-cue';
 import type { PageGlobals } from './helpers';
 import { importAndGetIds, launchApp, letTimePass, operatorPage, operatorReady } from './helpers';
 import { streamSoundPage, testFfmpeg } from './stream-helpers';
+import { pEvidencePrint } from './p-evidence';
 import { makeTestVideo } from './test-media';
 import { audioPage, backgroundTiming, dispatch, snapshot } from './time-bar-helpers';
-import { cueReady } from './video-cue-helpers';
+import { cueReady, recordEngineCrossfades } from './video-cue-helpers';
 
 /*
  * pip10 (alpha.27, the owner's review item 3 and the Intel Mac's lag): the sound window plays every video's sound with
@@ -159,15 +161,23 @@ const meter = async (page: Page): Promise<number | null> => {
   return level === null ? null : Number(level);
 };
 
+interface GainGlobals {
+  fadeGains?: { t: number; gains: number[] }[];
+  fadeGainsOff?: () => void;
+}
+
 /**
- * Every crossfade gain on a sound page as it changes, [outgoing, incoming] in their players' order, for 4 s from now
- * (as video-cue-crossfade.spec.ts reads them).
+ * Every crossfade gain on a sound page as it changes, [outgoing, incoming] in their players' order, from now until
+ * stopGains (a minute at most), as video-cue-crossfade.spec.ts reads them. Begun before the cue is ready: the playlist's
+ * own crossfade may come before the test reads the cue ready, and is judged the same (crossfadeOn).
  */
 const watchGains = (page: Page) =>
   page.evaluate(() => {
+    const g = globalThis as GainGlobals;
+    g.fadeGainsOff?.();
     const trace: { t: number; gains: number[] }[] = [];
-    (globalThis as { fadeGains?: typeof trace }).fadeGains = trace;
-    const until = performance.now() + 4000;
+    g.fadeGains = trace;
+    const until = performance.now() + 60_000;
     const observer = new MutationObserver(() => {
       if (performance.now() >= until) {
         observer.disconnect();
@@ -183,22 +193,39 @@ const watchGains = (page: Page) =>
       attributes: true,
       attributeFilter: ['data-crossfade-gain'],
     });
+    g.fadeGainsOff = () => {
+      observer.disconnect();
+    };
   });
 
-/** Next in the playlist, a 2 s crossfade: on each sound page the incoming sound's gain rises on the engine's time. */
+/** The gains watchGains kept, its watching over. */
+const stopGains = (page: Page) =>
+  page.evaluate(() => {
+    const g = globalThis as GainGlobals;
+    g.fadeGainsOff?.();
+    return g.fadeGains ?? [];
+  });
+
+/**
+ * Next in the playlist, a 2 s crossfade: on each sound page the incoming sound's gain rises on the engine's time. The
+ * playlist may crossfade by itself first, once every page has said its cue ready but before the test reads that (pc1m,
+ * CI's Mac, K24: LIVE's word came in the 0.4 s before the engine's own Go, and the test waited for a cue already gone):
+ * that crossfade is judged the same, its gains watched from before.
+ */
 async function crossfadeOn(win: Page, pages: { name: string; page: Page }[]): Promise<void> {
-  await cueReady(win);
+  await recordEngineCrossfades(win);
+  const since = Date.now();
   for (const { page } of pages) await watchGains(page);
-  await dispatch(win, { type: 'next' });
-  const fade = (await snapshot(win)).videoCrossfade;
+  const overtaken = await cueReady(win, { overtakenSince: since });
+  if (!overtaken) await dispatch(win, { type: 'next' });
+  const fade = overtaken ?? (await snapshot(win)).videoCrossfade;
   if (!fade) throw new Error('No engine crossfade');
   expect(fade.durationMs).toBe(2000);
   await expect.poll(async () => (await snapshot(win)).videoCrossfade ?? null, { timeout: 10_000 }).toBeNull();
   const expected = (now: number) => Math.max(0, Math.min(1, (now - fade.at) / fade.durationMs));
   for (const { name, page } of pages) {
-    const trace = await page.evaluate(
-      () => (globalThis as { fadeGains?: { t: number; gains: number[] }[] }).fadeGains ?? [],
-    );
+    // From its Go on (sent a second ahead of the crossfade, the engine's as a press's), as when watched from the press.
+    const trace = (await stopGains(page)).filter((f) => f.t >= fade.at - CROSSFADE_GO_LEAD_MS);
     expect(trace.length, `${name}: both gains seen through the fade`).toBeGreaterThan(20);
     expect(
       trace.some((f) => (f.gains[1] ?? 0) > 0.75),
@@ -290,15 +317,20 @@ test('A crossfade from a video with no sound track into one with sound, and back
     // Into the one with sound.
     await crossfadeOn(win, pages);
     for (const { name, page } of pages) {
-      await expect
-        .poll(
-          async () => {
-            const h = await heard(page, tone);
-            return h.found && h.src !== null && h.paused === false;
-          },
-          { message: `${name}: the sound plays` },
-        )
-        .toBe(true);
+      try {
+        await expect
+          .poll(
+            async () => {
+              const h = await heard(page, tone);
+              return h.found && h.src !== null && h.paused === false;
+            },
+            { message: `${name}: the sound plays` },
+          )
+          .toBe(true);
+      } catch (error) {
+        await soundPagesNote(win, pages);
+        throw error;
+      }
       await expect
         .poll(async () => (await meter(page)) ?? -100, { message: `${name}: its meter hears it` })
         .toBeGreaterThan(-60);
@@ -480,3 +512,37 @@ test('A video WITH a sound track is never let go, whatever its container: its so
     await app.close();
   }
 });
+
+/**
+ * Where a sound page's player of a file did not play in time (reh1 mac-R04, 16 Dec: CI's Mac only, both tries; never
+ * seen on Windows, on alpha.28's Mac or on the dev Mac): a P_EVIDENCE_V1 line for each sound page, with each of its
+ * players as it was then (its key's start, whether it holds its file, paused, ready and network states, error, time, its
+ * sound tracks and crossfade gain), and the engine's background and crossfade. Evidence only: the test has failed by
+ * then, and nothing here throws into it or changes what it checks.
+ */
+async function soundPagesNote(win: Page, pages: { name: string; page: Page }[]): Promise<void> {
+  const engine = await snapshot(win).catch(() => null);
+  pEvidencePrint('sound-pages', {
+    kind: 'engine',
+    background: JSON.stringify(engine?.layers.background ?? null).slice(0, 600),
+    crossfade: JSON.stringify(engine?.videoCrossfade ?? null).slice(0, 400),
+  });
+  for (const { name, page } of pages) {
+    const players = await page
+      .evaluate(() =>
+        [...document.querySelectorAll<HTMLMediaElement>('audio')].slice(0, 6).map((a) => ({
+          key: (a.dataset['key'] ?? '').slice(0, 80),
+          file: a.getAttribute('src') !== null,
+          p: a.paused,
+          r: a.readyState,
+          n: a.networkState,
+          e: a.error?.code ?? null,
+          t: Math.round(a.currentTime * 100) / 100,
+          tracks: (a as HTMLMediaElement & { audioTracks?: { length: number } }).audioTracks?.length ?? null,
+          gain: a.dataset['crossfadeGain'] ?? null,
+        })),
+      )
+      .catch((error: unknown) => String(error).slice(0, 120));
+    pEvidencePrint('sound-pages', { kind: 'page', page: name, players });
+  }
+}

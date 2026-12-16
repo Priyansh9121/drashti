@@ -11,6 +11,16 @@ import {
 } from '../../shared/appearance/appearances';
 import { OWN_MAX, OWN_NAME_MAX, type OwnAppearance } from '../../shared/appearance/derive';
 import { readStateTwice, setAside } from '../state-file';
+import {
+  ARRANGEMENT_IDS,
+  DEFAULT_ARRANGEMENT,
+  arrangementOrDefault,
+  type ArrangementId,
+} from '../../shared/appearance/arrangements';
+import {
+  readArrangementColourState,
+  type ArrangementColourState,
+} from '../../shared/appearance/arrangement-colour-state';
 
 /*
  * The appearance this computer shows (Sessions 39–40): kept in the data folder beside the role, never in the
@@ -31,6 +41,10 @@ export interface AppearanceSettings {
   motion: InterfaceMotion;
   /** The Layout (alpha.28 UI pass): Saral until chosen. */
   layout: Layout;
+  /** The window grid, independently of the type/density Layout. */
+  arrangement: ArrangementId;
+  /** Versioned new-colour memories; old same-ID colours are migrated only once. */
+  colourState: ArrangementColourState;
   /** The ones a person made on this computer (Session 40), each kept as its base and accent. */
   own: OwnAppearance[];
   /** Moving: On or Off (Session 60). */
@@ -43,6 +57,8 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
   choice: FOLLOW,
   motion: 'calm',
   layout: DEFAULT_LAYOUT,
+  arrangement: DEFAULT_ARRANGEMENT,
+  colourState: { version: 1, selections: { console: { mode: 'system' } } },
   own: [],
   moving: true,
   favourites: [],
@@ -80,6 +96,9 @@ const fileSchema = z.object({
     .enum(LAYOUTS as [Layout, ...Layout[]])
     .default(DEFAULT_LAYOUT)
     .catch(DEFAULT_LAYOUT),
+  arrangement: z.enum(ARRANGEMENT_IDS).default(DEFAULT_ARRANGEMENT).catch(DEFAULT_ARRANGEMENT),
+  // Validate memories individually; an unknown future arrangement never discards unrelated settings.
+  colourState: z.unknown().optional(),
 });
 
 /** What the file says, or the default (Follow the computer, Calm), saying why when it could not be read. */
@@ -88,11 +107,25 @@ export function readAppearance(userData: string, say: (line: string) => void): A
   const read = readStateTwice(file, (raw) => {
     const parsed = fileSchema.safeParse(raw);
     if (!parsed.success) return null;
-    const { choice, motion, layout, own, seconds, moving, favourites } = parsed.data;
-    return {
+    const { choice, motion, layout, arrangement, own, seconds, moving, favourites } = parsed.data;
+    // A file from before alpha.29 (no colourState) kept the choice alone. One's own appearance named there is still
+    // offered, so it stays chosen ("your own ones too", bh-upgrade BH-UP-1); a retired built-in one, or an own id no
+    // longer in the list, follows the computer.
+    const ownKept = parsed.data.colourState === undefined && own.some((o) => o.id === choice);
+    const colourState = readArrangementColourState(
+      ownKept
+        ? { version: 1, selections: { [arrangement]: { mode: 'chosen', id: choice } } }
+        : parsed.data.colourState,
       choice,
+      arrangement,
+    );
+    const active = colourState.selections[arrangement];
+    return {
+      choice: active?.mode === 'chosen' ? active.id : FOLLOW,
       motion,
       layout,
+      arrangement,
+      colourState,
       moving,
       favourites: [...new Set(favourites)],
       own: own.map((o) => {
@@ -108,7 +141,12 @@ export function readAppearance(userData: string, say: (line: string) => void): A
       `Appearance: ${APPEARANCE_FILE} could not be read (${read.reason}), so this computer follows its own light or dark setting${aside ? `; the file was set aside as ${aside}` : ''}`,
     );
   }
-  return { ...DEFAULT_APPEARANCE, own: [], favourites: [] };
+  return {
+    ...DEFAULT_APPEARANCE,
+    colourState: readArrangementColourState(undefined, FOLLOW, DEFAULT_ARRANGEMENT),
+    own: [],
+    favourites: [],
+  };
 }
 
 /**
@@ -146,6 +184,12 @@ export function writeAppearance(userData: string, settings: AppearanceSettings):
         choice: settings.choice,
         motion: settings.motion,
         layout: settings.layout,
+        arrangement: arrangementOrDefault(settings.arrangement),
+        colourState: readArrangementColourState(
+          settings.colourState,
+          settings.choice,
+          arrangementOrDefault(settings.arrangement),
+        ),
         own,
         seconds,
         moving: settings.moving,

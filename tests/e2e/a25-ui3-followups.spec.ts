@@ -20,10 +20,22 @@ const SIZES = [
   { width: 1410, height: 900 },
 ] as const;
 
-/** Actual native words/icons/keys inside the production buttons; no cloned or forced-visible content. */
+/**
+ * Actual native words/icons/keys inside the production buttons; no cloned or forced-visible content.
+ *
+ * alpha.29, Pro Mode (lead-approved, 16 Dec: "the arranged row is 1.6× Back by design"): the row is the Console
+ * arrangement's Back · Next · Oops (`live-transport` in ArrangementLive's `arrangement-live`; 68105b6ba, d10581c36,
+ * 2d2aa5976 ArrangementTransport), "a `1fr 1.6fr auto` grid" (design-zones/BUILD-SPEC.md:80). There each key lies out
+ * of the flow over its button's icon, its box kept while it is see-through (90427b4a45, RC9, arrangement-live.css), so
+ * an arranged key is read where it lies; Simple Mode's live column (alpha.28) is read exactly as before.
+ */
 const nextBackFit = (win: Page) =>
   win.evaluate(() => {
     const rect = (r: DOMRect) => ({ x: r.x, y: r.y, width: r.width, height: r.height });
+    const live = document
+      .querySelector('[data-testid="show-next"]')
+      ?.parentElement?.closest('[data-testid="arrangement-live"]');
+    const arranged = live instanceof HTMLElement;
     const buttons = ['show-back', 'show-next'].map((id) => {
       const el = document.querySelector(`[data-testid="${id}"]`);
       if (!(el instanceof HTMLElement)) throw new Error(`Missing actual ${id}`);
@@ -63,6 +75,38 @@ const nextBackFit = (win: Page) =>
       const seen = parts.filter((p) => p.kind !== 'kbd');
       const seenLeft = Math.min(...seen.map((p) => p.rect.x));
       const seenRight = Math.max(...seen.map((p) => p.rect.x + p.rect.width));
+      // The arranged row's key (90427b4a45): its box drawn out of the flow, as the flow's key had its box before. Where
+      // it lies, as ui29-live-keys.spec.ts pins it: inside its button's edge, over none of its words (by over 0.5 px).
+      const key = el.querySelector(':scope > kbd');
+      const k =
+        arranged &&
+        key !== null &&
+        key.getClientRects().length > 0 &&
+        ['absolute', 'fixed'].includes(getComputedStyle(key).position)
+          ? key.getBoundingClientRect()
+          : null;
+      const keyFaults: string[] = [];
+      if (k !== null) {
+        const edge = {
+          left: box.left + el.clientLeft,
+          top: box.top + el.clientTop,
+          right: box.left + el.clientLeft + el.clientWidth,
+          bottom: box.top + el.clientTop + el.clientHeight,
+        };
+        if (
+          k.left < edge.left - 0.5 ||
+          k.right > edge.right + 0.5 ||
+          k.top < edge.top - 0.5 ||
+          k.bottom > edge.bottom + 0.5
+        )
+          keyFaults.push(`key ${JSON.stringify(rect(k))} outside the edge ${JSON.stringify(edge)}`);
+        for (const word of parts.filter((p) => p.kind === 'word')) {
+          const across = Math.min(k.right, word.rect.x + word.rect.width) - Math.max(k.left, word.rect.x);
+          const down = Math.min(k.bottom, word.rect.y + word.rect.height) - Math.max(k.top, word.rect.y);
+          if (across > 0.5 && down > 0.5)
+            keyFaults.push(`key ${JSON.stringify(rect(k))} over “${word.text}” ${JSON.stringify(word.rect)}`);
+        }
+      }
       return {
         id,
         rect: rect(box),
@@ -74,7 +118,9 @@ const nextBackFit = (win: Page) =>
         requiredWidth: right - left + box.width - (innerRight - innerLeft),
         fitsPadding: left >= innerLeft - 0.5 && right <= innerRight + 0.5,
         wordsOffCentre: (seenLeft + seenRight) / 2 - (box.left + box.right) / 2,
-        keyShown: parts.some((p) => p.kind === 'kbd'),
+        // Its key's box drawn: in the flow (alpha.28, Simple Mode), or out of it in the arranged row (90427b4a45).
+        keyShown: parts.some((p) => p.kind === 'kbd') || k !== null,
+        keyFaults,
         parts,
       };
     });
@@ -83,9 +129,15 @@ const nextBackFit = (win: Page) =>
     const picture = document.querySelector('[data-testid="next-up"]');
     if (!group || !picture) throw new Error('Missing actual Next/Back row or next picture');
     const style = getComputedStyle(group);
+    // The arranged row's third track, Oops (BUILD-SPEC.md:80's `auto`: as wide as Oops itself), last in the row.
+    const oops = arranged ? group.querySelector(':scope > [data-testid="show-oops"]') : null;
+    if (arranged && !oops) throw new Error('Missing actual Oops in the arranged Back · Next · Oops row');
+    const oopsBox = oops?.getBoundingClientRect() ?? null;
     // Use CSS Grid itself for its engine-specific fractional-track rounding, with the decided ratio and gap as
     // independent literals. The production row's track declaration is never copied into this oracle. Comparing both
-    // resulting widths exactly catches a changed ratio even when its error is far below half a pixel.
+    // resulting widths exactly catches a changed ratio even when its error is far below half a pixel. The arranged row
+    // (Pro Mode, alpha.29): the design's 1 : 1.6 and 6 px gap (design-zones/BUILD-SPEC.md:80 `1fr 1.6fr auto`; the
+    // approved mock's `.transport`, design-zones/mock.src.html:124, `gap: 6px`), its `auto` track Oops's own width.
     const oracle = document.createElement('div');
     const contentWidth =
       group.getBoundingClientRect().width -
@@ -98,8 +150,10 @@ const nextBackFit = (win: Page) =>
       visibility: 'hidden',
       pointerEvents: 'none',
       display: 'grid',
-      gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.8fr)',
-      columnGap: '8px',
+      gridTemplateColumns: oopsBox
+        ? `minmax(0, 1fr) minmax(0, 1.6fr) ${String(oopsBox.width)}px`
+        : 'minmax(0, 1fr) minmax(0, 1.8fr)',
+      columnGap: oopsBox ? '6px' : '8px',
       width: `${String(contentWidth)}px`,
       padding: '0',
       border: '0',
@@ -120,15 +174,35 @@ const nextBackFit = (win: Page) =>
       gap: style.columnGap,
       picture: rect(picture.getBoundingClientRect()),
       buttons,
+      // Pro Mode's arranged LIVE (alpha.29): the row, its Oops, and LIVE's own sides (inside any edge it has).
+      arranged,
+      oops: oopsBox ? rect(oopsBox) : null,
+      live:
+        live instanceof HTMLElement
+          ? {
+              left: live.getBoundingClientRect().left + live.clientLeft,
+              right: live.getBoundingClientRect().left + live.clientLeft + live.clientWidth,
+            }
+          : null,
     };
   });
 
 /**
  * Full supported width sweep in this owned new spec; the original native width guards remain read-only. Since alpha.28
- * (UI P5; the owner's "B, picture below", 11 Dec), in Pro and Simple Mode alike: Next 1.8 times as wide as Back, both
- * keys at every width, the next picture on the line under them from Back's left edge.
+ * (UI P5; the owner's "B, picture below", 11 Dec): Next 1.8 times as wide as Back, both keys at every width, the next
+ * picture on the line under them from Back's left edge. Simple Mode keeps exactly that (its live column is alpha.28's:
+ * CHANGES-29.md Layout §9, "Simple Mode: the alpha.28 layout").
+ *
+ * Pro Mode since alpha.29 (lead-approved, 16 Dec: "the arranged row is 1.6× Back by design, so update the width sweep
+ * to that, equally strict"; the Console arrangement, 68105b6ba, d10581c36, with the arranged LIVE of 2d2aa5976): Back ·
+ * Next · Oops on one row, "a `1fr 1.6fr auto` grid" (design-zones/BUILD-SPEC.md:80), so Back and Next take the design's
+ * exact 1 : 1.6 shares of the row less Oops and its 6 px gaps, as exact as the 1 : 1.8 shares were; both keys at every
+ * width, each where the arranged row puts it (90427b4a45: out of the flow over its icon, inside its edge, over none of
+ * its words); the row's sides on LIVE's, 12 px in (arrangement-live.css `.arrangement-live-actions`, padding 4px 12px
+ * 8px), to the sweep's half pixel; Up next's picture over the row (BUILD-SPEC.md:65 and :82: "program, Up next, LIVE's
+ * warning lines, Back · Next · Oops"), still from Back's left edge (both 12 px in, as a28-ui-live-nextback's 77053ae96).
  */
-async function sweepNextBackFit(win: Page) {
+async function sweepNextBackFit(win: Page, pro: boolean) {
   const splitter = win.getByRole('separator', { name: 'Resize the live column', exact: true });
   await expect(splitter).toHaveAttribute('aria-valuemin', '300');
   await expect(splitter).toHaveAttribute('aria-valuemax', '620');
@@ -147,12 +221,18 @@ async function sweepNextBackFit(win: Page) {
       const fit = await nextBackFit(win);
       const [back, next] = fit.buttons;
       if (!back || !next) throw new Error('Both real navigation buttons must be measured');
+      // Added: Pro Mode measured in the arranged LIVE, Simple Mode in its own live column.
+      expect(
+        fit.arranged,
+        `${pro ? 'Pro' : 'Simple'} Mode's own Back and Next at column ${String(width)}`,
+      ).toBe(pro);
       expect(back.keyShown, `Back's key at column ${String(width)}`).toBe(true);
       expect(next.keyShown, `Next's key at column ${String(width)}`).toBe(true);
-      expect(back.rect.width, `Back's exact 1:1.8 grid share at column ${String(width)}`).toBe(
+      const share = pro ? '1:1.6' : '1:1.8';
+      expect(back.rect.width, `Back's exact ${share} grid share at column ${String(width)}`).toBe(
         fit.expectedWidths[0],
       );
-      expect(next.rect.width, `Next's exact 1:1.8 grid share at column ${String(width)}`).toBe(
+      expect(next.rect.width, `Next's exact ${share} grid share at column ${String(width)}`).toBe(
         fit.expectedWidths[1],
       );
       for (const button of fit.buttons) {
@@ -165,11 +245,43 @@ async function sweepNextBackFit(win: Page) {
           Math.abs(button.wordsOffCentre),
           `${button.id}'s words and chevron centred at column ${String(width)}`,
         ).toBeLessThanOrEqual(1);
+        // The arranged row's key, out of the flow (90427b4a45): inside its button's edge, over none of its words.
+        expect(
+          button.keyFaults,
+          `${button.id}'s key inside its edge, over no word, at column ${String(width)}`,
+        ).toEqual([]);
       }
-      // Back, then Next; the next picture on the line under them, from Back's left edge (alpha.28 UI P5; until then
-      // Back, the picture, Next, the pair centred under LIVE: alpha.27, the owner's review of 8 Dec, item 2).
+      // Back, then Next (alpha.28 UI P5; until then Back, the picture, Next, the pair centred under LIVE: alpha.27, the
+      // owner's review of 8 Dec, item 2).
       expect(back.rect.x + back.rect.width).toBeLessThanOrEqual(next.rect.x);
-      expect(fit.picture.y).toBeGreaterThanOrEqual(back.rect.y + back.rect.height);
+      if (pro) {
+        // Pro Mode (alpha.29, lead-approved, 16 Dec): Back · Next · Oops on one row (BUILD-SPEC.md:80, 2d2aa5976
+        // ArrangementTransport), the row's sides on LIVE's, 12 px in (arrangement-live.css), to the sweep's half
+        // pixel; Up next's picture over the row (BUILD-SPEC.md:65, :82), from Back's left edge as before.
+        const { oops, live } = fit;
+        if (!oops || !live) throw new Error('Missing actual Oops or arranged LIVE');
+        expect(
+          next.rect.x + next.rect.width,
+          `Next before Oops at column ${String(width)}`,
+        ).toBeLessThanOrEqual(oops.x);
+        expect(next.rect.y, `Next on Back's row at column ${String(width)}`).toBe(back.rect.y);
+        expect(oops.y, `Oops on Back's row at column ${String(width)}`).toBe(back.rect.y);
+        expect(
+          Math.abs(back.rect.x - (live.left + 12)),
+          `the row's start 12 px in from LIVE's at column ${String(width)}`,
+        ).toBeLessThanOrEqual(0.5);
+        expect(
+          Math.abs(oops.x + oops.width - (live.right - 12)),
+          `the row's end 12 px in from LIVE's at column ${String(width)}`,
+        ).toBeLessThanOrEqual(0.5);
+        expect(
+          fit.picture.y + fit.picture.height,
+          `Up next's picture over the row at column ${String(width)}`,
+        ).toBeLessThanOrEqual(back.rect.y);
+      } else {
+        // Simple Mode (alpha.28 UI P5, unchanged): the next picture on the line under Back and Next.
+        expect(fit.picture.y).toBeGreaterThanOrEqual(back.rect.y + back.rect.height);
+      }
       expect(Math.abs(fit.picture.x - back.rect.x)).toBeLessThanOrEqual(0.5);
       records.push({ width, ...fit });
     }
@@ -331,7 +443,11 @@ for (const { name, contentWidth } of [
         await win.mouse.down();
         await win.mouse.move(x + delta, y);
         await win.mouse.up();
-        await expect(splitter).toHaveAttribute('aria-valuenow', String(before - delta));
+        // A drag lands on whole pixels (ui/Splitter.tsx: its clamp rounds, as it always has). alpha.28's live column
+        // was a whole 380 px here; the Console arrangement's (68105b6ba, d10581c36) defaults to the 1024-to-1280
+        // interpolation, 302.5 px at 1040 (arrangement-grid.ts DEFINITIONS.console [300, 340], 6883eeb92; BUILD-SPEC.md
+        // §2: "between those, interpolate linearly"), so the drag's whole pixels are that sum rounded as it rounds it.
+        await expect(splitter).toHaveAttribute('aria-valuenow', String(Math.round(before - delta)));
         await expect.poll(async () => (await read()).group.contentWidth).toBe(contentWidth);
         await settleControls();
       }
@@ -385,10 +501,10 @@ for (const { name, contentWidth } of [
         await help.click();
         await expect(help).toHaveAttribute('aria-pressed', 'true');
         await sizeOperatorWindow(app, win, { width: 1280, height: 800 });
-        const pro = await sweepNextBackFit(win);
+        const pro = await sweepNextBackFit(win, true);
         await chooseMenuItem(app, 'switch-mode');
         await expect(win.getByTestId('simple-mode')).toBeVisible();
-        const simple = await sweepNextBackFit(win);
+        const simple = await sweepNextBackFit(win, false);
         const json = JSON.stringify({ pro, simple });
         const packed = gzipSync(Buffer.from(json));
         expect(packed.length, 'lossless full sweep evidence stays within the report bound').toBeLessThan(
@@ -695,6 +811,44 @@ for (const tool of EXPECTED_LIVE_TOOLS)
     }
   });
 
+/*
+ * Pro Mode's LIVE and its notices since alpha.29 (lead-approved, 16 Dec: ARR-CONSOLE tests rewritten to the Console
+ * layout, equally strict; the accepted "LIVE stands" equal of SC-SPECS2B-REPORT.md). Pro Mode opens in the Console
+ * arrangement (68105b6ba) and mounts no LiveColumn (d10581c36; Simple Mode's alone), so there is no `live-column` with
+ * its `live-scroll` and notice place: LIVE is the arranged LIVE in the grid's live slot, which hides what overflows it
+ * and never scrolls (arrangement-grid.css; 2d2aa5976), with Go in LIVE's details (ArrangementLiveTools.tsx,
+ * VideoCueStrip under PlayingBars); the notices are ArrangementNotices' own place, `notice-place`, in the grid's tool
+ * slot after the open tool (eb8aa9072, the tool slot's `{body}{notices}`; ArrangementNotices.tsx: at most
+ * max(72px, 40%) tall, scrolling in itself), as notices.spec.ts, import-notices.spec.ts and operator-fit.spec.ts
+ * (422ddf330) read it.
+ */
+const LIVE_SLOT = '[data-arrangement-slot="live"]';
+const TOOL_SLOT = '[data-arrangement-slot="tool"]';
+
+/** What stands as notices come (the accepted equal): the arranged LIVE, its picture, Back and Next, and the desk. */
+const STANDING = [
+  // The live slot's own box too: a notice that squeezed LIVE's room fails (lead-approved, 16 Dec).
+  LIVE_SLOT,
+  `${LIVE_SLOT} [data-testid="arrangement-live"]`,
+  `${LIVE_SLOT} [data-testid="live-preview"]`,
+  `${LIVE_SLOT} [data-testid="show-back"]`,
+  `${LIVE_SLOT} [data-testid="show-next"]`,
+  '[data-arrangement-slot="desk"]',
+] as const;
+
+/** Where each of STANDING is, to the hundredth of a pixel, named by its selector. */
+const standingBoxes = (win: Page) =>
+  win.evaluate(
+    (selectors) =>
+      selectors.map((selector) => {
+        const el = document.querySelector(selector);
+        if (!el) throw new Error(`no ${selector}`);
+        const r = el.getBoundingClientRect();
+        return `${selector}: ${r.x.toFixed(2)},${r.y.toFixed(2)} ${r.width.toFixed(2)}×${r.height.toFixed(2)}`;
+      }),
+    [...STANDING],
+  );
+
 for (const tool of EXPECTED_LIVE_TOOLS)
   test(`stacked long notices keep Go fixed and reachable by pointer and keyboard, with usable LIVE and every notice reachable (${tool.name} selected)`, async () => {
     const { app, win, hall, ids } = await setupVideoCue();
@@ -727,19 +881,25 @@ for (const tool of EXPECTED_LIVE_TOOLS)
           const cue = before.videoCue;
           if (!cue) throw new Error('No ready manual cue');
           const go = win.getByRole('button', { name: 'Go cued video', exact: true });
-          const live = win.getByTestId('live-column');
-          const place = live.getByTestId('notice-place');
-          const scroll = live.getByTestId('live-scroll');
+          // alpha.29 (above): LIVE is the grid's live slot, the notices' place the tool slot's own.
+          const grid = win.getByTestId('arrangement-grid');
+          const live = grid.locator(LIVE_SLOT);
+          const place = grid.locator(TOOL_SLOT).getByTestId('notice-place');
           await app.evaluate(({ BrowserWindow }) => {
             BrowserWindow.getAllWindows()
               .find((w) => w.webContents.getURL().includes('index.html'))
               ?.webContents.send('app:notice', { text: 'Placeholder notice' });
           });
           await expect(place.getByTestId('operator-notice')).toHaveText('Placeholder noticeReport this…');
-          await scroll.evaluate((el) => (el.scrollTop = 0));
+          // LIVE from its top, as `live-scroll` was: the live slot and the arranged LIVE in it.
+          await live.evaluate((slot) => {
+            for (const part of [slot, ...slot.querySelectorAll('[data-testid="arrangement-live"]')])
+              part.scrollTop = 0;
+          });
           await settled(win);
           const fixed = await go.boundingBox();
           if (!fixed) throw new Error('No Go box');
+          const standing = await standingBoxes(win);
           await app.evaluate(
             ({ BrowserWindow }, { text, refused }) => {
               const operator = BrowserWindow.getAllWindows().find((w) =>
@@ -768,12 +928,19 @@ for (const tool of EXPECTED_LIVE_TOOLS)
               };
               const g = button.getBoundingClientRect();
               const hit = document.elementFromPoint(g.x + g.width / 2, g.y + g.height / 2);
-              const scroll = document.querySelector('[data-testid="live-scroll"]');
+              // LIVE's room (alpha.29): the live slot, where `live-scroll` was; the notices in the tool slot's place.
+              const scroll = document.querySelector('[data-arrangement-slot="live"]');
+              const arranged = scroll?.querySelector('[data-testid="arrangement-live"]');
               return {
                 go: rect(button),
                 scroll: rect(scroll),
-                notices: rect(document.querySelector('[data-testid="notice-place"]')),
+                notices: rect(
+                  document.querySelector('[data-arrangement-slot="tool"] [data-testid="notice-place"]'),
+                ),
                 scrollTop: scroll?.scrollTop,
+                liveScrollTop: arranged?.scrollTop,
+                whole: !!scroll && scroll.scrollHeight <= scroll.clientHeight,
+                goInLive: !!scroll && scroll.contains(button),
                 receivesPointer: !!hit && button.contains(hit),
               };
             });
@@ -782,7 +949,24 @@ for (const tool of EXPECTED_LIVE_TOOLS)
           expect(measured.receivesPointer, 'the long notice stack leaves Go under the pointer').toBe(true);
           expect(await go.boundingBox(), 'notices do not move or resize Go').toEqual(fixed);
           expect(measured.scrollTop, 'LIVE stays at its top').toBe(0);
-          expect(measured.scroll.height, 'LIVE retains usable space').toBeGreaterThanOrEqual(280);
+          expect(measured.liveScrollTop, 'LIVE stays at its top: the arranged LIVE in its slot').toBe(0);
+          // "LIVE retains usable space" (alpha.28: `live-scroll` at least 280 px tall). Pro Mode's LIVE is a slot of its
+          // own content's height, no scroll room (lead-approved, 16 Dec, the accepted equal): the live slot whole,
+          // nothing of LIVE past its room, LIVE's picture in sight, and LIVE and the desk standing as the notices come.
+          // No note gives a Console value for the 280 px least (the slot measured 277 px tall at 1024 × 645, SC-SPECS2);
+          // the lead kept that number (16 Dec): at least 277 px at 1024 × 645, and the slot's box unchanged by the stack
+          // at every size (STANDING).
+          expect(measured.whole, 'LIVE retains usable space: the live slot whole').toBe(true);
+          if (size.width === 1024) {
+            expect(measured.scroll.height, 'LIVE retains usable space: the live slot').toBeGreaterThanOrEqual(
+              277,
+            );
+          }
+          await expect(live.getByTestId('live-preview'), "LIVE's picture in sight").toBeInViewport({
+            ratio: 1,
+          });
+          expect(await standingBoxes(win), 'notices move nothing in LIVE nor the desk').toEqual(standing);
+          expect(measured.goInLive, 'Go in LIVE (added)').toBe(true);
           expect(measured.go.y).toBeGreaterThanOrEqual(measured.scroll.y);
           expect(measured.go.bottom).toBeLessThanOrEqual(measured.scroll.bottom);
 
@@ -824,6 +1008,9 @@ for (const tool of EXPECTED_LIVE_TOOLS)
             ).toBe(true);
           }
           expect(await go.boundingBox(), 'reading notices leaves Go fixed').toEqual(fixed);
+          expect(await standingBoxes(win), 'reading notices moves nothing in LIVE nor the desk').toEqual(
+            standing,
+          );
           expect((await geometry()).receivesPointer).toBe(true);
           const unchanged = await snapshot(win);
           expect(unchanged.videoCue).toEqual(cue);
@@ -840,6 +1027,13 @@ for (const tool of EXPECTED_LIVE_TOOLS)
           else {
             await go.focus();
             await expect(go).toBeFocused();
+            // Added (lead-approved, 16 Dec: "reachable by ... keyboard (Tab reaches it)"): from the Tab stop before Go,
+            // Tab lands on Go in LIVE, and LIVE does not move for it.
+            await win.keyboard.press('Shift+Tab');
+            await expect(go).not.toBeFocused();
+            await win.keyboard.press('Tab');
+            await expect(go).toBeFocused();
+            expect(await go.boundingBox(), 'Tab to Go leaves it fixed').toEqual(fixed);
             await win.keyboard.press(MOD_ENTER);
           }
           await expect

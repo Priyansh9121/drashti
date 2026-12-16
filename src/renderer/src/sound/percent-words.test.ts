@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SoundLevels as Levels } from '../../../shared/sound';
 import { useEngine } from '../engine/engine-store';
 import type * as EngineStore from '../engine/engine-store';
-import { SoundStatus } from '../operator/StatusBar';
+import { SoundStatus } from './SoundLevels';
 import { useSound } from '../screens/sound-store';
 import type * as SoundStore from '../screens/sound-store';
 import { MutedStatus, SoundLevels } from './SoundLevels';

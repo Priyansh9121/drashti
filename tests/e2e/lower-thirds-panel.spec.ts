@@ -1,14 +1,13 @@
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import {
-  cutIntoUnits,
-  animationLength,
-  LOWER_THIRD_ANIMATIONS,
-} from '../../src/shared/lower-third-animations';
+import { cutIntoUnits, LOWER_THIRD_ANIMATIONS } from '../../src/shared/lower-third-animations';
+import { lowerThirdLiveLength } from '../../src/shared/lower-third-live';
+import { resolveLowerThirdTier } from '../../src/shared/lower-third-tier-29';
 import type { LowerThird, LowerThirdInput } from '../../src/shared/lower-thirds';
 import { DEFAULT_LOWER_THIRD_LOOK, shownLines } from '../../src/shared/lower-thirds';
 import { expectNoSeriousA11yIssues } from './a11y';
 import type { PageGlobals } from './helpers';
+import { setMovement } from './placeholder-slides';
 import {
   launchApp,
   openSection,
@@ -212,6 +211,10 @@ async function everyAnimation(unit: 'box' | 'line' | 'word' | 'letter'): Promise
   const { app, win, out } = await start({ DRASHTI_TEST_CLOCK_HOLD: '1' });
   const errors: string[] = [];
   out.on('pageerror', (e) => errors.push(String(e)));
+  // Screens follow the room's Movement (owner ruling 15 Dec 2026), and every room starts Calm, where each animation
+  // is the same short fade: drawn in Bold, so each one's own moves are what is checked here.
+  await setMovement(app, 'bold');
+  await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', 'bold');
   const hold = (at: number | null) =>
     app.evaluate(
       (_electron, t) =>
@@ -252,7 +255,9 @@ async function everyAnimation(unit: 'box' | 'line' | 'word' | 'letter'): Promise
       lt,
     );
     const shownAt = (await snapshot(win)).state.layers.lowerThird?.shownAt ?? 0;
-    const inLength = animationLength(a, 'in', units);
+    // The lengths the screens play (owner ruling 15 Dec 2026): Standard's own 250/180, the others their own.
+    const live = { movement: 'bold' as const, ...resolveLowerThirdTier(lt), reduced: false };
+    const inLength = lowerThirdLiveLength(a, 'in', units, live);
     // Its first frame (1 ms in: a screen draws a change from just after the moment it was made) and its middle.
     for (const t of [1, Math.round(inLength / 2)]) {
       expect(await hold(shownAt + t)).toBeGreaterThan(0);
@@ -270,7 +275,7 @@ async function everyAnimation(unit: 'box' | 'line' | 'word' | 'letter'): Promise
     await hold(null);
     await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'hideLowerThird' }));
     const off = (await snapshot(win)).state.lowerThirdOff?.at ?? 0;
-    const outLength = animationLength(a, 'out', units);
+    const outLength = lowerThirdLiveLength(a, 'out', units, live);
     for (const t of [1, Math.round(outLength / 2)]) {
       await hold(off + t);
       await expect(root, `${a.name}: out at ${String(t)} ms`).toHaveAttribute('data-lt-at', String(t));

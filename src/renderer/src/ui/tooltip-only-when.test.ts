@@ -21,6 +21,7 @@ interface Props {
   onPointerMove?: (event: { clientX: number; clientY: number }) => void;
   onPointerLeave?: () => void;
   onFocus?: (event: { target: { matches: (selector: string) => boolean } }) => void;
+  'data-opened-by'?: string;
 }
 interface Effect {
   deps: readonly unknown[] | undefined;
@@ -554,5 +555,180 @@ describe('a tooltip as the window opens (motion.spec :684: the window opens sett
     hover();
     expect(open()).toBe(true);
     expect(arrivals.asked).toEqual([{ kind: 'pop', moving: true }]);
+  });
+});
+
+/*
+ * A tooltip its owner says when to show (shows): the top bar's live line, whose tooltip says the sound's name only
+ * while the sound's part beside the line has given way (sc-trproof's review of b332d42842). Read from the store only
+ * as it opened and on a resize, it outlasted the sound's part coming back, and never came as the part gave way under a
+ * resting pointer.
+ */
+describe('a tooltip its owner says when to show (shows: the top bar’s live line)', () => {
+  beforeEach(() => {
+    props = {
+      content: 'Live: Audio · Placeholder audio',
+      side: 'bottom',
+      className: 'flex min-w-0',
+      shows: true,
+      children: button('Live: Audio'),
+    };
+    draw();
+  });
+  const says = (shows: boolean) => {
+    props = { ...props, shows };
+    draw();
+  };
+
+  it('goes as its owner says it no longer shows, the pointer resting on its element', () => {
+    hover();
+    expect(open()).toBe(true);
+    says(false);
+    expect(open()).toBe(false);
+  });
+
+  it('is there as its owner says it shows, under a pointer that came to rest while it did not', () => {
+    says(false);
+    hover();
+    expect(open()).toBe(false);
+    says(true);
+    expect(open()).toBe(true);
+  });
+
+  it('comes and goes with its owner’s word while the pointer rests, and not for a pointer that has left', () => {
+    hover();
+    says(false);
+    says(true);
+    expect(open()).toBe(true);
+    says(false);
+    leave();
+    wait(GRACE_MS);
+    says(true);
+    expect(open()).toBe(false);
+  });
+
+  it('on the keyboard’s focus too: shut while its owner says no, there as it says yes', () => {
+    says(false);
+    focus();
+    expect(open()).toBe(false);
+    says(true);
+    expect(open()).toBe(true);
+  });
+});
+
+/*
+ * The pointer coming onto it where React said no enter (access-stop:634 on Windows, more13w's pointer record: a
+ * pointerover and a pointermove on the line, no pointerout, no tooltip). The element under a resting pointer was taken
+ * away (Pro Mode's top bar as Simple Mode came): Chromium sends no pointerout for it, the next pointerover names a parent
+ * of it still in the page, and React leaves its enter to that pointerout. Its first move on its element is its enter.
+ */
+describe('a tooltip whose enter React never said (access-stop:634 on Windows)', () => {
+  beforeEach(() => {
+    props = {
+      content: 'No access list: Drashti keeps working for 9 minutes more',
+      describes: false,
+      side: 'bottom',
+      children: button('No access list'),
+    };
+    draw();
+  });
+  const moveOn = (x = onButton.clientX) => {
+    wrapper().onPointerMove?.({ clientX: x, clientY: onButton.clientY });
+    draw();
+  };
+  const press = () => {
+    (wrapper() as { onPointerDown?: () => void }).onPointerDown?.();
+    draw();
+  };
+
+  it('shows its moment after the pointer’s first move on its element, as after an enter, and moves on it change nothing', () => {
+    moveOn();
+    wait(449);
+    expect(open()).toBe(false);
+    moveOn(240);
+    wait(1);
+    expect(open()).toBe(true);
+    moveOn(250);
+    wait(10_000);
+    expect(open()).toBe(true);
+  });
+
+  it('a press or Escape still puts it away for good: moves on its element after them bring it back no more than before', () => {
+    hover();
+    press();
+    expect(open()).toBe(false);
+    moveOn(240);
+    wait(10_000);
+    expect(open()).toBe(false);
+    leave();
+    hover();
+    expect(open()).toBe(true);
+    window.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' }));
+    draw();
+    expect(open()).toBe(false);
+    moveOn(240);
+    wait(10_000);
+    expect(open()).toBe(false);
+  });
+
+  it('a press before any enter or move on its element puts it away for good too, until the pointer leaves (sc-review-2’s nit on 80aaf55ec7)', () => {
+    // The pointer is on its element as it presses: its moves after the press are no first move, and bring no tip.
+    press();
+    moveOn(240);
+    wait(10_000);
+    expect(open()).toBe(false);
+    leave();
+    moveOn();
+    wait(449);
+    expect(open()).toBe(false);
+    wait(1);
+    expect(open()).toBe(true);
+  });
+
+  it('after the pointer has left, a move back on with no enter shows it again, its moment after', () => {
+    hover();
+    leave();
+    wait(GRACE_MS);
+    expect(open()).toBe(false);
+    moveOn();
+    wait(449);
+    expect(open()).toBe(false);
+    wait(1);
+    expect(open()).toBe(true);
+  });
+});
+
+/*
+ * What opened a tip is said on it (data-opened-by) for the operator motion owner (motion/operator-bindings.ts), which
+ * gives a tip the pointer opened the pointer's face: it counted the pointer as the last input for only 500 ms, and a
+ * still hand's tip comes 450 ms after its move and a render later, so it took the tip for the keyboard's and gave it
+ * no face (transient-motion :534, reh1 mac-R12).
+ */
+describe('a tooltip says what opened it (transient-motion :534)', () => {
+  const openedBy = () => nodes(tree).find((p) => p.role === 'tooltip')?.['data-opened-by'];
+
+  it('the pointer resting on its element through its moment', () => {
+    hover();
+    expect(open()).toBe(true);
+    expect(openedBy()).toBe('pointer');
+  });
+
+  it('the keyboard’s focus', () => {
+    focus();
+    expect(open()).toBe(true);
+    expect(openedBy()).toBe('keyboard');
+  });
+
+  it('what opened it last: the keyboard after the pointer had opened and left it', () => {
+    hover();
+    expect(openedBy()).toBe('pointer');
+    wrapper().onPointerLeave?.();
+    draw();
+    vi.advanceTimersByTime(GRACE_MS);
+    draw();
+    expect(open()).toBe(false);
+    focus();
+    expect(open()).toBe(true);
+    expect(openedBy()).toBe('keyboard');
   });
 });

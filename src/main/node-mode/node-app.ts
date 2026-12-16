@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, net, protocol, shell } from 'electron';
+import { app, BrowserWindow, dialog, net, powerMonitor, protocol, shell } from 'electron';
 import {
   controllerArea,
   controllerRequestSchema,
@@ -8,6 +8,7 @@ import {
 import type { Installer } from '../update/installer';
 import { UpdateService } from '../update/update-service';
 import { electronUpdateFetch } from '../update/electron-fetch';
+import { cueReadyWord, nodeCueWord } from '../engine/cue-ready-word';
 import { basename, join } from 'node:path';
 import { EngineMirror } from '../../shared/engine/mirror';
 import { MainAccess } from './main-access';
@@ -57,7 +58,7 @@ import { blankQuoted } from '../log-commands';
 import { type LogPeriod, periodText } from '../../shared/log-period';
 import { handle } from '../ipc/handle';
 import { hearRenderErrors } from '../render-errors-ipc';
-import { CHECK_EVERY_MS, OutputHeartbeat, TEST_GRACES } from '../outputs/heartbeat';
+import { CHECK_EVERY_MS, OutputHeartbeat, TEST_GRACES, hearReport } from '../outputs/heartbeat';
 import { HEARTBEAT_KEEPS_A_PAGE } from '../../shared/screens-summary';
 import { judgedOutputs } from '../outputs/judged-outputs';
 import { keepsRestartingLine, keptLine, restartsWords } from '../outputs/heartbeat-words';
@@ -99,6 +100,7 @@ import type {
 } from '../report/report-files';
 import { type HeldPicture, ReportService } from '../report/report-service';
 import { MediaCache } from './media-cache';
+import { NodeCueCopying, subscribedWord } from './node-cue-copying';
 import { NodeStore, PairingSaver, ShowSaver, type NodeFile } from './node-state';
 import { cutText, plural } from '../../shared/text';
 import { packaged, sw, swMs } from '../switches';
@@ -408,6 +410,9 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
       for (const win of outputWindows.values()) sendToPage(win, IPC.output.mediaReady, { mediaId });
       if (controller) sendToPage(nodeWindow, IPC.output.mediaReady, { mediaId });
       if (displayOfId(mediaId) || mirror.state?.pictures[mediaId]?.display) transport.broadcast(snapshot());
+      // The waiting cue's file copied: its screens are waited for again until their first frame, as before N2.
+      for (const report of cueCopying.landed(mediaId, [...outputWindows.keys()]))
+        client?.send({ type: 'video-cue', report });
     },
     log: (level, message) => {
       if (level === 'warn') log.warn(`Node: ${message}`);
@@ -451,6 +456,8 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
 
   // ---- outputs on the displays Main assigned ------------------------------------------------
   const outputWindows = new Map<string, BrowserWindow>();
+  /** Main told of a cue whose file is not here yet, so the hall does not wait for this computer's copy (N2). */
+  const cueCopying = new NodeCueCopying();
   /**
    * Each open output's name, as the watchdog and the log call it: words only, two of one name told apart, "… (2)"
    * (S1-1). Its window is found by its page (screenOfPage), never by this name.
@@ -560,6 +567,8 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
   const heartbeat = new OutputHeartbeat({
     now: Date.now,
     engineRev: () => mirror.rev,
+    // An output warms its GPU up as it opens with a graphics chip (sc-warm): judged as warming until it first reports.
+    warmsUp: () => !deps.warmUps.drawsWithoutChip(),
     judged: () => judgedOutputs(manager.status(), (id) => outputWindows.get(id)),
     ...(heartbeatFast ? { graces: TEST_GRACES } : {}),
     stuck: (screenId, reason, inARow) => {
@@ -607,8 +616,19 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
   const heartbeatTimer = setInterval(() => {
     heartbeat.check();
   }, CHECK_EVERY_MS);
+  // The computer asleep: none of that time counts against a page's limits (ALPHA30-DEFERRED #13), as on Main.
+  const asleep = (): void => {
+    heartbeat.asleep();
+  };
+  const awake = (): void => {
+    heartbeat.awake();
+  };
+  powerMonitor.on('suspend', asleep);
+  powerMonitor.on('resume', awake);
   deps.atQuit('output heartbeat', () => {
     clearInterval(heartbeatTimer);
+    powerMonitor.off('suspend', asleep);
+    powerMonitor.off('resume', awake);
   });
   const manager = new OutputManager({
     listDisplays,
@@ -768,6 +788,15 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
           // Keep Main's full copy metadata for restart and download priority, including this node's access stop.
           saver.update(snapshot(true, false), offsetMs);
           cache.kick();
+          // A cue whose file is not here yet: `copying` for its screens, so Main does not wait for the copy (N2).
+          const cue = mirror.state?.videoCue;
+          for (const report of cueCopying.changed(
+            cue && { id: cue.id, mediaId: cue.background.mediaId },
+            (id) => cache.has(id),
+            [...outputWindows.keys()],
+            m.kind === 'snapshot',
+          ))
+            client?.send({ type: 'video-cue', report });
         } else if (result === 'resync') {
           controllerReady = false;
           viewChanged();
@@ -1146,18 +1175,24 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
 
   // The output page's own requests: the show, its screen, and how it draws.
   handle(IPC.engine.videoCueReady, (event, cueId, kind, ready) => {
-    const screenId = manager.screenIdFor(event.sender.id);
     const cue = snapshot().state.videoCue;
-    if (
-      kind !== 'picture' ||
-      typeof cueId !== 'string' ||
-      typeof ready !== 'boolean' ||
-      !screenId ||
-      cue?.id !== cueId
-    )
-      return null;
-    if (!cache.has(cue.background.mediaId)) return null;
-    client?.send({ type: 'video-cue', report: { cueId, screenId, state: ready ? 'ready' : 'failed' } });
+    // Read as Main reads its own pages' word, a ready taken back (U4) included (engine/cue-ready-word.ts).
+    const report = nodeCueWord({
+      kind,
+      cueId,
+      ready,
+      screenId: manager.screenIdFor(event.sender.id),
+      cue: cue ? { id: cue.id, mediaId: cue.background.mediaId } : null,
+      cached: (mediaId) => cache.has(mediaId),
+    });
+    if (report) client?.send({ type: 'video-cue', report });
+    // Dropped while the cue's file is copying: a ready is said for this screen as it lands (node-cue-copying.ts, K30).
+    else
+      cueCopying.dropped(
+        cueId,
+        manager.screenIdFor(event.sender.id),
+        kind === 'picture' ? cueReadyWord(ready) : null,
+      );
     return null;
   });
   handle(IPC.engine.subscribe, (event) => {
@@ -1165,8 +1200,15 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
     (shared ? controllerTransport : transport).add(event.sender);
     const screenId = manager.screenIdFor(event.sender.id);
     const cue = snapshot().state.videoCue;
-    if (screenId && cue)
-      client?.send({ type: 'video-cue', report: { cueId: cue.id, screenId, state: 'loading' } });
+    // Loaded again: waited for afresh; still copying the cue's file: not waited for until its first frame (N2), and a
+    // ready its page said before is gone with it (K30).
+    if (screenId && cue) {
+      cueCopying.dropped(cue.id, screenId, false);
+      client?.send({
+        type: 'video-cue',
+        report: { cueId: cue.id, screenId, state: subscribedWord(cache.has(cue.background.mediaId)) },
+      });
+    }
     return snapshot(!shared);
   });
   handle(IPC.engine.snapshot, (event) =>
@@ -1206,7 +1248,8 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
         paintedRev: r.paintedRev,
         missingFonts: missingFontsIn(r.missingFonts),
       });
-      heartbeat.report(screenId, r.paintedRev);
+      // As Main hears it (sc-warm): its word that it is still warming up, and its videos, with it.
+      hearReport(heartbeat, screenId, r);
       // Reporting from a page loaded since it was given up on: it draws again.
       if (loadedSinceStopped.has(screenId)) manager.setStopped(screenId, false);
     }

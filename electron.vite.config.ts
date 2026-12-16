@@ -5,7 +5,10 @@ import { defineConfig } from 'electron-vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { type Plugin, transformWithEsbuild } from 'vite';
+import { groupHasAsSubject } from './src/main/css-group-has';
 import { ocrBuildFiles } from './src/main/ocr/ocr-files';
+import { checkCatalogueTexts } from './src/main/appearance/catalogue-texts';
+import { DRAFT_ARRANGEMENTS } from './src/shared/appearance/combination-manifest';
 
 /**
  * React Fast Refresh injects an inline script in development only. Allow it
@@ -54,6 +57,49 @@ function ocrData(): Plugin {
     generateBundle() {
       for (const [fileName, from] of ocrBuildFiles())
         this.emitFile({ type: 'asset', fileName, source: readFileSync(resolve(from)) });
+    },
+  };
+}
+
+/**
+ * sc-pstart (alpha.29): the twenty bundled colour catalogues, checked as the build makes Main. Main used to run the
+ * full strict check on all of them at every start, before its first window. The build now runs that same check on the
+ * very texts it puts in Main (compacted: src/main/appearance/bundled-catalogue-texts.ts) and gives Main their digest.
+ * At start, Main reads texts with that digest as checked, and checks any others in full as before
+ * (src/main/appearance/catalogue-texts.ts). A refusal here does not stop the build: Main gets no digest, so it checks
+ * them at start and refuses there, as it always did.
+ */
+const CATALOGUE_TEXT = /\/src\/shared\/appearance\/catalogues\/([a-z-]+)\.json\?raw$/u;
+const compactCatalogue = (id: string): string =>
+  JSON.stringify(JSON.parse(readFileSync(resolve(`src/shared/appearance/catalogues/${id}.json`), 'utf8')));
+
+function checkedCatalogues(): Plugin {
+  let refusal: string | undefined;
+  return {
+    name: 'drashti-checked-catalogues',
+    enforce: 'pre',
+    config() {
+      let digest: string | null = null;
+      try {
+        digest = checkCatalogueTexts(
+          Object.fromEntries(DRAFT_ARRANGEMENTS.map((id) => [id, compactCatalogue(id)])),
+        );
+      } catch (error) {
+        refusal = error instanceof Error ? error.message : String(error);
+      }
+      return { define: { __CHECKED_COLOUR_CATALOGUES__: JSON.stringify(digest) } };
+    },
+    buildStart() {
+      if (refusal !== undefined)
+        this.warn(
+          `The bundled colour catalogues fail their check; Main will check them at start and refuse: ${refusal}`,
+        );
+    },
+    load(id) {
+      const name = CATALOGUE_TEXT.exec(id.replaceAll('\\', '/'))?.[1];
+      return name !== undefined && (DRAFT_ARRANGEMENTS as readonly string[]).includes(name)
+        ? `export default ${JSON.stringify(compactCatalogue(name))};`
+        : null;
     },
   };
 }
@@ -118,9 +164,26 @@ function phoneRecover(): Plugin {
   };
 }
 
+/**
+ * The built stylesheets with Tailwind's group-has selectors written with their class last: the same selectors, so the
+ * page's :has() invalidation is never "the whole subtree" (src/main/css-group-has.ts; sc-panim, alpha.29).
+ */
+function groupHasSubject(): Plugin {
+  return {
+    name: 'drashti-group-has-subject',
+    apply: 'build',
+    enforce: 'post',
+    generateBundle(_options, bundle) {
+      for (const file of Object.values(bundle))
+        if (file.type === 'asset' && file.fileName.endsWith('.css') && typeof file.source === 'string')
+          file.source = groupHasAsSubject(file.source).css;
+    },
+  };
+}
+
 export default defineConfig({
   main: {
-    plugins: [ocrData()],
+    plugins: [ocrData(), checkedCatalogues()],
     build: {
       rollupOptions: {
         // The workers are bundles of their own, started as utility processes.
@@ -182,7 +245,7 @@ export default defineConfig({
   },
   renderer: {
     root: resolve('src/renderer'),
-    plugins: [react(), tailwindcss(), devInlineScripts(), pdfjsData(), phoneRecover()],
+    plugins: [react(), tailwindcss(), devInlineScripts(), pdfjsData(), phoneRecover(), groupHasSubject()],
     // Functions and classes keep their names when minified, so an error's stack still names where it happened.
     esbuild: { keepNames: true },
     build: {

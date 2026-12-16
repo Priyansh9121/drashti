@@ -42,7 +42,10 @@ import { leaveSimpleMode } from '../operator/mode-store';
 import { useDoubleClickSwitch } from '../operator/mode-switch';
 import { NextBack } from '../operator/NextBack';
 import { RecoveryBanner } from '../operator/RecoveryBanner';
-import { NoticeArea, StatusBar } from '../operator/StatusBar';
+import { AppInfoMark, NoticeArea, TodayCalendar } from '../operator/StatusBar';
+import { AccessOfflineNotice } from '../access/AccessOfflineNotice';
+import { openDashboard } from '../nodes/nodes-store';
+import { ScreensSummary } from '../operator/StatusLine';
 import { LiveStatus } from '../operator/StatusLine';
 import { useKeymap } from '../operator/useKeymap';
 import { OpenPlaylist } from '../playlists/OpenPlaylist';
@@ -321,9 +324,17 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
           <div className="min-w-0 flex-1 overflow-hidden">
             <LiveStatus />
           </div>
+          {/* The access list not answering (alpha.28.1: in the status bar until then), last of the states, as in Pro Mode:
+              what is live gives it its room. */}
+          <AccessOfflineNotice />
         </HeaderStates>
         {/* The way back to Pro Mode (Session 20: small, at the top, far from the show's controls; Windows hides the
             menu bar). With Simple access (Session 55) there is none: one line says so in its place. */}
+        {/* How many screens show, opening the screens dashboard (alpha.28.1: in the status bar until then). */}
+        <ScreensSummary onOpen={openDashboard} />
+        {/* Today's date and festivals (alpha.28.1: in the status bar until then): Pro Mode has it at the end of the left
+            column's space buttons, which Simple Mode shows only with the Sabha flow chosen; here it is always in sight. */}
+        <TodayCalendar />
         {simpleAccess ? (
           // In the header's measured muted words (alpha.28 UI pass, P1: audit topbar T7; 80 % of on-header until then,
           // under 4.5:1 in looks where on-header sits near the floor), its why in the window's own tooltip.
@@ -366,7 +377,7 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
             head={
               flowChosen ? (
                 <OperateOnly.Provider value={true}>
-                  <SpaceButtons library={false} flow />
+                  <SpaceButtons library={false} flow calendar={false} />
                 </OperateOnly.Provider>
               ) : null
             }
@@ -439,7 +450,10 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
                 Pro Mode: the block's last, 6 px over its line (alpha.27, item 1). Below 700 px tall the two share one row
                 under the line, Record its icon alone (alpha.28, ui29 P4e, the owner's "Compact LIVE block", as the mutes
                 are): LIVE's whole picture still leaves the sections their room in Windows' 1008 × 681 and stands in CI's
-                1024 × 645 (video-cue-still.spec.ts, a28-ui-live-size.spec.ts). */}
+                1024 × 645 (video-cue-still.spec.ts, a28-ui-live-size.spec.ts). Record's cell keeps no room after it there
+                (pr-0, in the Depth look too: look-depth.css), and the strip is the container its levels measure
+                ("strip"): where a scrollbar's room leaves it less than they need side by side, they go one under the
+                other (SoundLevels.tsx; ui29-simple-sound-strip.spec.ts). */}
                 <div className="[@media(max-height:699px)]:mt-1.5 [@media(max-height:699px)]:flex [@media(max-height:699px)]:items-center [@media(max-height:699px)]:border-t [@media(max-height:699px)]:border-line">
                   <div
                     className="px-3 pt-[calc(0.5rem_-_var(--live-give-row,0px))] [@media(max-height:699px)]:shrink-0 [@media(max-height:699px)]:empty:hidden [@media(max-height:699px)]:pt-0 [@media(max-height:699px)]:pr-0"
@@ -447,7 +461,7 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
                   >
                     <RecordButton compact />
                   </div>
-                  <div className="mt-1.5 border-t border-line [@media(max-height:699px)]:mt-0 [@media(max-height:699px)]:min-w-0 [@media(max-height:699px)]:flex-1 [@media(max-height:699px)]:border-t-0">
+                  <div className="mt-1.5 border-t border-line [@media(max-height:699px)]:mt-0 [@media(max-height:699px)]:min-w-0 [@media(max-height:699px)]:flex-1 [@media(max-height:699px)]:border-t-0 [@media(max-height:699px)]:@container/strip">
                     <SoundLevels />
                   </div>
                 </div>
@@ -467,14 +481,16 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
           />
         }
       />
-      <NoticeArea />
+      <NoticeArea platform={platform} onOpenScreens={null} />
       <LinkDialog />
       {/* Files dropped with no playlist open: a new playlist or folder for them (Session 60, x36). */}
       <DropNewDialog />
       {/* A chat message's popup (alpha.24): over the middle column's foot, just above Simple Mode's show buttons. */}
       <ChatPopup />
       <LayerBar platform={platform} run={run} simple />
-      <StatusBar info={info} onOpenScreens={null} />
+      {/* No status bar since alpha.28.1 (the owner: "also remove this line from bottom"): its parts are in the top bar,
+          LIVE's Audio row, the left column and the notices' cards (operator/StatusBar.tsx). */}
+      <AppInfoMark info={info} />
       {/* A row's right-click menu, its Delete's question when it is up, and From a Link…. */}
       <FileMenu platform={platform} />
       {/* A playlist video's Trim prepares a new cut for its row (Session 57). */}

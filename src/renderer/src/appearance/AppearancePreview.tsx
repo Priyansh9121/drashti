@@ -27,16 +27,27 @@ function Bar({ colour, width, className }: { colour: string; width: string; clas
 }
 
 /** A title strip across the top of a column's picture, with its heading on it (none in Black and White). */
-function Strip({ appearance, width }: { appearance: Appearance; width: string }) {
+function Strip({
+  appearance,
+  width,
+  zone,
+}: {
+  appearance: Appearance;
+  width: string;
+  zone?: 'left' | 'middle';
+}) {
   const d = appearance.decoration;
+  const tokens = appearance.combination?.tokens;
+  const band = zone && tokens?.[`--zone-${zone}-band`];
+  const words = zone && tokens?.[`--zone-${zone}-on-band`];
   const strips = hasStrips(appearance);
   return (
     <span
       className="-mx-[8%] -mt-[8%] flex h-[16%] min-h-[6px] items-center px-[8%]"
       data-decoration={strips ? '' : undefined}
-      style={strips ? { backgroundImage: stripImage(appearance) } : undefined}
+      style={band ? { background: band } : strips ? { backgroundImage: stripImage(appearance) } : undefined}
     >
-      <Bar colour={d.heading} width={width} />
+      <Bar colour={words ?? d.heading} width={width} />
     </span>
   );
 }
@@ -91,8 +102,9 @@ export function AppearancePreview({
   const c = appearance.colours;
   const d = appearance.decoration;
   const z = appearance.zones;
+  const tokens = appearance.combination?.tokens;
   // A colour combo's one detail (AP1), drawn small; none for any other appearance.
-  const detail = COMBO_DETAILS[appearance.id];
+  const detail = tokens ? undefined : COMBO_DETAILS[appearance.id];
   const touch = detail?.touch;
   // Choice cards request Depth explicitly; callers that omit it retain the flat component fallback.
   const zone = (colours: ZoneColours, side = false): CSSProperties => ({
@@ -165,11 +177,11 @@ export function AppearancePreview({
           data-part="left"
           style={zone(z.left, true)}
         >
-          <Strip appearance={appearance} width="60%" />
+          <Strip appearance={appearance} width="60%" zone="left" />
           <span
             className={cx('block h-[14%] border', row)}
             data-part="chosen"
-            style={{ background: z.left['panel-3'], ...chosenMark }}
+            style={{ background: tokens?.['--zone-left-selected'] ?? z.left['panel-3'], ...chosenMark }}
           />
           <span className={cx('block h-[14%]', row)} style={{ background: raised(z.left) }} />
           <span className={cx('block h-[14%]', row)} style={{ background: raised(z.left) }} />
@@ -179,13 +191,16 @@ export function AppearancePreview({
           data-part="middle"
           style={zone(z.middle)}
         >
-          <Strip appearance={appearance} width="30%" />
+          <Strip appearance={appearance} width="30%" zone="middle" />
           <div className="grid grid-cols-3 content-start gap-[5%]">
             {[0, 1, 2, 3, 4, 5].map((i) => (
               <span
                 key={i}
                 className={cx('block aspect-video border', row)}
-                style={{ background: '#000000', borderColor: i === 1 ? c['live-edge'] : z.middle.line }}
+                style={{
+                  background: tokens?.['--zone-middle-card'] ?? '#000000',
+                  borderColor: i === 1 ? (tokens?.['--frame-live-on-card'] ?? c['live-edge']) : z.middle.line,
+                }}
               />
             ))}
           </div>
@@ -195,10 +210,10 @@ export function AppearancePreview({
           data-part="right"
           style={zone(z.right, true)}
         >
-          <Bar colour={d.second} width="40%" />
+          <Bar colour={tokens?.['--zone-right-text'] ?? d.second} width="40%" />
           <span
             className={cx('self-start px-[6%] text-[7px] leading-[11px] font-bold text-white', row)}
-            style={{ background: c.live }}
+            style={{ background: c.live, color: tokens?.['--zone-right-on-live-label'] }}
           >
             LIVE
           </span>
@@ -219,7 +234,10 @@ export function AppearancePreview({
             <span
               className={cx('flex h-[14px] flex-1 items-center justify-center text-[7px] font-bold', button)}
               data-part="next"
-              style={{ background: c.primary, color: c['on-primary'] }}
+              style={{
+                background: tokens?.['--zone-right-text'] ?? c.primary,
+                color: tokens?.['--zone-right-surface'] ?? c['on-primary'],
+              }}
             >
               Next
             </span>
@@ -234,7 +252,7 @@ export function AppearancePreview({
       >
         <span
           className={cx('block h-[60%] w-[10%]', row, layerEdge)}
-          style={{ background: d.layer, borderColor: c['live-edge'] }}
+          style={{ background: d.layer, borderColor: tokens?.['--clear-slide-edge'] ?? c['live-edge'] }}
         />
         <span
           className={cx('block h-[60%] w-[10%]', row, layerEdge)}

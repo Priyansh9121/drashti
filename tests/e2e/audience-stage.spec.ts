@@ -2,11 +2,7 @@ import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { IPC } from '../../src/shared/ipc';
 import type { StreamStatus } from '../../src/shared/stream';
-import {
-  type IconAloneButton,
-  MAY_SHOW_ICON_ALONE,
-  WORDS_FROM,
-} from '../../src/renderer/src/operator/top-bar';
+import { type IconAloneButton, MAY_SHOW_ICON_ALONE } from '../../src/renderer/src/operator/top-bar';
 import { apiCall, NETWORK_ENV, networkOn, pairToken } from './devices';
 import { expectPhoneRefuses } from './phone-refuses';
 import { settled } from './a11y';
@@ -462,15 +458,18 @@ async function onAirAndRec(
 /**
  * The window at this size once the columns have taken it: Layout.tsx reads the width on `resize`, after Playwright's
  * change (gate4's macOS run 46978121290 measured 1145 > 1024 44 ms after 1280 → 1024). As a25-ui1-depth-targets'
- * sizeColumns waits: the live column's splitter has this width's maximum (Layout.tsx: room − middle − least left).
- * alpha.28 moved Layout's numbers on purpose: P1 (2999e6865) gave each column divider 1 px of room (20 before) and P3
- * (814c4c690) the playlists a least of 242 (220 before), so at 1024 the most is 380 (364 before), at 1280 still 620.
+ * sizeColumns waits: the live column's splitter has this width's maximum (room − middle − least left).
+ * alpha.29 moved the numbers on purpose: Pro Mode's columns are the console arrangement's (6883eeb92 grid, 96a5ae10b
+ * sizing; ui29 design-zones/BUILD-SPEC.md §2: 224 · 1fr · 300 at 1024), and its splitters lie over the columns with no
+ * room of their own (arrangement-grid.css `.arrangement-divider`), so the most is the window less the 400 px middle and
+ * the playlists' least 224 (arrangement-columns.ts `liveMax`; arrangement-columns.test.tsx: [224, '1fr', 400] at 1024):
+ * 400 at 1024 (alpha.28: 380, Layout.tsx's 1 px dividers and least 242), at 1280 still 620.
  */
 async function atSize(win: Page, width: number, height: number): Promise<void> {
   await win.setViewportSize({ width, height });
   await expect(win.getByRole('separator', { name: 'Resize the live column', exact: true })).toHaveAttribute(
     'aria-valuemax',
-    String(Math.min(620, width - 2 * 1 - 400 - 242)),
+    String(Math.min(620, width - 400 - 224)),
   );
 }
 
@@ -518,10 +517,16 @@ test('the top bar fits at 1024 × 645 and 1280 × 720 with Phones on: nothing cu
 });
 
 /*
- * The top bar's words (alpha.24, uitop; the release lead's review S3): each of Simple Mode, Picture in Picture, Phones
- * and Stream (Picture in Picture in Ready?'s place since alpha.27, Ready? in the Tools menu) shows its words from the width top-bar.ts gives it, with Phones off and with Phones on. At that width, on air as the
- * stream says it longest (reconnecting and REC, or No sound), the bar fits and what is live keeps 48 px; 1 px narrower,
- * that button shows its icon alone, square.
+ * The top bar's words (alpha.24, uitop; the release lead's review S3): Simple Mode, Picture in Picture, Phones and
+ * Stream may each show its icon alone. alpha.28 gave each a width of its own to show its words from (top-bar.ts
+ * WORDS_FROM; Design A, below). alpha.29's arranged top bar draws them otherwise (the lead's re-pin of 16 Dec 2026,
+ * after Windows part 4 found these tests still on alpha.28's widths):
+ * - below 1440 px each is its icon alone, 32 px square, its words its name and in its tooltip (header-arrangement.css
+ *   `@media (width < 1440px)`, badcdf7ba3, the parity photos);
+ * - from 1440 px its words show exactly where the bar marks room for them, data-header-words-fit (top-bar-fold.ts,
+ *   9f117c0018: ruling A, the group's words the first to give way as the bar narrows).
+ * With Phones off and on, on air as the stream says it longest (reconnecting and REC, or No sound), the bar fits and
+ * what is live keeps 48 px.
  */
 const TOP_BAR_BUTTON: Record<IconAloneButton, (header: Locator) => Locator> = {
   simple: (h) => h.getByRole('button', { name: 'Simple Mode', exact: true }),
@@ -529,8 +534,32 @@ const TOP_BAR_BUTTON: Record<IconAloneButton, (header: Locator) => Locator> = {
   phones: (h) => h.getByTestId('open-network'),
   stream: (h) => h.getByTestId('open-stream'),
 };
+/** Each one's words: its name, and the start of its tooltip (Header.tsx). */
+const GROUP_WORDS: Record<IconAloneButton, string> = {
+  stream: 'Stream',
+  phones: 'Phones',
+  pip: 'Picture in Picture',
+  simple: 'Simple Mode',
+};
+/** Its icon alone, its words still its name and in its tooltip, as the pointer rests on it. */
+async function iconsAloneNamed(win: Page, header: Locator, where: string): Promise<void> {
+  for (const b of MAY_SHOW_ICON_ALONE) {
+    const button = TOP_BAR_BUTTON[b](header);
+    expect((await button.boundingBox())?.width, `${where}: ${b}'s icon alone`).toBe(32);
+    await expect(button, `${where}: ${b}'s words its name`).toHaveAccessibleName(
+      new RegExp(`^${GROUP_WORDS[b]}`, 'u'),
+    );
+    await button.hover();
+    await expect(
+      win.getByRole('tooltip').filter({ hasText: GROUP_WORDS[b] }).first(),
+      `${where}: ${b}'s words in its tooltip`,
+    ).toBeVisible();
+    await win.mouse.move(4, 400);
+    await expect(win.getByRole('tooltip')).toHaveCount(0);
+  }
+}
 
-test('the top bar’s words come back where top-bar.ts says, Phones off and on, on air: the bar fits, what is live keeps 48 px, and 1 px narrower each shows its icon alone (uitop)', async () => {
+test('the top bar’s words: below 1440 px each of Simple Mode, Picture in Picture, Phones and Stream is its icon alone, its words its name and tooltip; from 1440 px they show exactly where the bar marks room for them; Phones off and on, on air, the bar fits and what is live keeps 48 px (uitop; alpha.29)', async () => {
   test.setTimeout(180_000);
   const { app } = await launchApp(NETWORK_ENV);
   const win = await operatorPage(app);
@@ -541,43 +570,63 @@ test('the top bar’s words come back where top-bar.ts says, Phones off and on, 
     { live: 'reconnecting', noSound: false, words: 'reconnecting and recording' },
     { live: 'live', noSound: true, words: 'on air and recording, with no sound' },
   ] as const;
+  // alpha.28's widths for Simple Mode (1248 Phones off, 1504 Phones on), each side of 1440, and a wide window.
+  const widths = [1248, 1439, 1440, 1504, 1920] as const;
+  const withWords: string[] = [];
+  /** Below 1440 its icon alone; from 1440 its words exactly where the bar marks room for them. */
+  const wordsWhereMarked = async (where: string, width: number) => {
+    const fit = (await header.getAttribute('data-header-words-fit')) !== null;
+    const shown = width >= 1440 && fit;
+    if (shown) withWords.push(where);
+    for (const b of MAY_SHOW_ICON_ALONE) {
+      const drawn = (await TOP_BAR_BUTTON[b](header).boundingBox())?.width ?? 0;
+      if (shown) expect(drawn, `${where}: ${b} with its words, the bar marking room`).toBeGreaterThan(40);
+      else
+        expect(drawn, `${where}: ${b}'s icon alone (${width < 1440 ? 'below 1440' : 'no room marked'})`).toBe(
+          32,
+        );
+    }
+  };
+  // First, nothing on air, Phones off, in a wide window: the most room the words have (on air, the bar's ON AIR, REC
+  // and No sound take it).
+  await win.setViewportSize({ width: 1920, height: 720 });
+  await expectTopBarFits(win, 'Phones off at 1920 px, nothing on air');
+  await wordsWhereMarked('Phones off at 1920 px, nothing on air', 1920);
   for (const crowded of [false, true]) {
     if (crowded) {
       await networkOn(win);
       await expect(header.getByTestId('network-badge')).toBeVisible();
     }
-    const phones = crowded ? 'Phones on' : 'Phones off';
-    for (const b of MAY_SHOW_ICON_ALONE) {
-      const from = WORDS_FROM[b][crowded ? 'crowded' : 'quiet'];
-      const button = TOP_BAR_BUTTON[b](header);
-      await win.setViewportSize({ width: from, height: 720 });
+    const said = crowded ? 'Phones on' : 'Phones off';
+    for (const width of widths) {
+      await win.setViewportSize({ width, height: 720 });
       for (const stream of streams) {
         await onAirAndRec(app, win, stream.live, stream.noSound);
-        const where = `${phones}, ${b}'s words at ${String(from)} px, ${stream.words}`;
+        const where = `${said} at ${String(width)} px, ${stream.words}`;
         await expectTopBarFits(win, where);
         const line = (await win.getByTestId('live-text').boundingBox())?.width ?? 0;
         expect(line, `${where}: what is live keeps 48 px`).toBeGreaterThanOrEqual(47.5);
+        await wordsWhereMarked(where, width);
       }
-      expect(
-        (await button.boundingBox())?.width ?? 0,
-        `${phones}: ${b} with its words at ${String(from)} px`,
-      ).toBeGreaterThan(40);
-      await win.setViewportSize({ width: from - 1, height: 720 });
-      expect(
-        (await button.boundingBox())?.width,
-        `${phones}: ${b}'s icon alone at ${String(from - 1)} px`,
-      ).toBe(32);
     }
+    await win.setViewportSize({ width: 1248, height: 720 });
+    await expectTopBarFits(win, `${said} at 1248 px`);
+    await iconsAloneNamed(win, header, `${said} at 1248 px`);
   }
+  // The words come back where the bar has room for them (from 1440, as it measures), not nowhere.
+  test.info().annotations.push({ type: 'the group’s words shown', description: withWords.join('; ') });
+  expect(withWords.length, 'the group’s words shown in some window from 1440 px').toBeGreaterThan(0);
   await app.close();
 });
 
 /*
- * Design A (alpha.28, P6; the owner, 10 Dec: "Design A (Recommended)"): at 1280 × 720 with Phones off the top bar says
- * every button's words, Stream, Phones, Picture in Picture, Screens, Audience On, Stage On and Simple Mode, none of
- * them an icon alone; and on air as the stream says it longest the bar still fits and what is live keeps 48 px.
+ * Design A (alpha.28, P6; the owner, 10 Dec: "Design A (Recommended)") said every button's words at 1280 × 720 with
+ * Phones off. alpha.29's arranged top bar (the lead's re-pin of 16 Dec 2026): Stream, Phones, Picture in Picture and
+ * Simple Mode are their icons alone below 1440 px, 32 px square, each's words its name and in its tooltip
+ * (header-arrangement.css, badcdf7ba3, the parity photos); Screens, Audience and Stage say theirs. On air as the stream
+ * says it longest the bar still fits and what is live keeps 48 px.
  */
-test('at 1280 × 720 with Phones off every button in the top bar says its words, and on air the bar fits and what is live keeps 48 px (alpha.28, Design A, P6)', async () => {
+test('at 1280 × 720 with Phones off Simple Mode, Picture in Picture, Phones and Stream are their icons alone, their words their names and tooltips, Screens, Audience and Stage say theirs, and on air the bar fits and what is live keeps 48 px (alpha.28 Design A; alpha.29)', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);
@@ -585,19 +634,13 @@ test('at 1280 × 720 with Phones off every button in the top bar says its words,
   await atSize(win, 1280, 720);
   const header = win.getByTestId('app-header');
   await expect(header.getByTestId('network-badge')).toHaveCount(0);
-  const words: Record<IconAloneButton, string> = {
-    stream: 'Stream',
-    phones: 'Phones',
-    pip: 'Picture in Picture',
-    simple: 'Simple Mode',
-  };
   const said = async (where: string) => {
     for (const b of MAY_SHOW_ICON_ALONE) {
       const button = TOP_BAR_BUTTON[b](header);
-      expect((await button.boundingBox())?.width ?? 0, `${where}: ${b} with its words`).toBeGreaterThan(40);
-      // Drawn, not for screen readers only (1 × 1 px).
-      const drawn = (await button.getByText(words[b], { exact: true }).boundingBox())?.width ?? 0;
-      expect(drawn, `${where}: ${b}'s words drawn`).toBeGreaterThan(20);
+      expect((await button.boundingBox())?.width, `${where}: ${b}'s icon alone`).toBe(32);
+      await expect(button, `${where}: ${b}'s words its name`).toHaveAccessibleName(
+        new RegExp(`^${GROUP_WORDS[b]}`, 'u'),
+      );
     }
     await expect(header.getByRole('button', { name: 'Screens', exact: true })).toContainText('Screens');
     await expect(header.getByTestId('switch-audience')).toContainText(/On|Off/u);
@@ -605,6 +648,7 @@ test('at 1280 × 720 with Phones off every button in the top bar says its words,
   };
   await said('nothing on air');
   await expectTopBarFits(win, 'the top bar at 1280 × 720, Phones off');
+  await iconsAloneNamed(win, header, 'the top bar at 1280 × 720, Phones off');
   for (const stream of [
     { live: 'live', noSound: false, words: 'on air and recording' },
     { live: 'reconnecting', noSound: false, words: 'reconnecting and recording' },

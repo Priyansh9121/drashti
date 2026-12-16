@@ -40,7 +40,9 @@ export function createOperatorWindow(
         ? {}
         : {
             // The opening's photo too, painted under its field from the first frame (the owner, 11 Dec ~23:54).
+            // Beside how its page draws (secureWebPreferences' own argument).
             additionalArguments: [
+              ...(secureWebPreferences().additionalArguments ?? []),
               openingStartArg(openingField),
               ...(openingPhoto ? [openingPhotoArg(openingPhoto)] : []),
             ],

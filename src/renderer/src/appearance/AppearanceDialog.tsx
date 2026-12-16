@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useState, useSyncExternalStore } from 'react';
 import type { AppearanceView, InterfaceMotion, OwnAppearance } from '../../../shared/appearance/appearances';
 import {
   APPEARANCE_FAMILIES,
@@ -24,6 +24,7 @@ import { TrashButton } from '../ui/TrashButton';
 import { AppearancePreview } from './AppearancePreview';
 import { DepthPreview } from './DepthPreview';
 import { LayoutChoice } from './LayoutChoice';
+import { ArrangementChoice } from './ArrangementChoice';
 import { MotionPreview } from './MotionPreview';
 import {
   chooseAppearance,
@@ -33,9 +34,12 @@ import {
   removeAppearance,
   starAppearance,
   useAppearance,
+  useArrangementSelection,
 } from './appearance-store';
-import { motionOff } from '../ui/motion';
+import { systemPrefersReducedMotion } from '../motion/policy';
+import { subscribeReducedMotion } from '../motion/preference';
 import { OwnAppearanceForm, type OwnStart } from './OwnAppearanceForm';
+import { CORE_DISPLAY_GROUP } from '../../../shared/appearance/combination-manifest';
 
 /*
  * The Appearance window (Sessions 39–40; View › Appearance…, Pro Mode): every appearance drawn as a small
@@ -55,11 +59,13 @@ import { OwnAppearanceForm, type OwnStart } from './OwnAppearanceForm';
  * Follow the computer's picture: Black and White in the same palette-preserving Depth structure as the
  * named appearances and one's own choices.
  */
-export function FollowPreview() {
+export function FollowPreview({ defaults }: { defaults?: readonly Appearance[] }) {
+  const black = defaults?.find((appearance) => appearance.id === 'black') ?? BLACK;
+  const white = defaults?.find((appearance) => appearance.id === 'white') ?? WHITE;
   return (
     <div className="grid grid-cols-2 gap-1.5" aria-hidden="true">
-      <DepthPreview appearance={BLACK} />
-      <DepthPreview appearance={WHITE} />
+      <DepthPreview appearance={black} />
+      <DepthPreview appearance={white} />
     </div>
   );
 }
@@ -93,11 +99,11 @@ function MovingChoice({ on, shown }: { on: boolean; shown: Appearance | null }) 
         label="Moving"
         data-testid="appearance-moving"
       />
+      {/* Since alpha.29 no colour set moves (the live appearances went with the old ones: appearance-moving.spec.ts;
+          docs/manual/settings.md, "Moving appearances"), D092. */}
       <p className="text-xs text-muted" data-testid="appearance-moving-words">
-        {shown?.moving ? `${name} moves: ${shown.moving.words}.` : `${name} is still.`} A live appearance
-        moves in the header and the band, with a slow light behind the left column and the middle. LIVE and
-        the show’s controls stay still. It stays still without a graphics chip, while streaming or recording
-        on a computer with four cores or fewer, and when this computer is set to reduce motion.
+        {shown?.moving ? `${name} moves: ${shown.moving.words}.` : `${name} is still.`} Since alpha.29 every
+        colour set is still, so the window does not move in it. LIVE and the show’s controls stay still.
       </p>
     </section>
   );
@@ -105,33 +111,32 @@ function MovingChoice({ on, shown }: { on: boolean; shown: Appearance | null }) 
 
 const MOTIONS: readonly { id: InterfaceMotion; name: string; words: string }[] = [
   {
+    id: 'lively',
+    name: 'Bold',
+    words: 'Panels, tabs, selections and moved rows glide into place.',
+  },
+  {
     id: 'calm',
     name: 'Calm',
     words: 'Dialogs, sheets, menus and notices arrive and leave gently.',
   },
-  {
-    id: 'lively',
-    name: 'Lively',
-    words:
-      'More: the Library slides in, tabs, the chosen playlist and moved rows glide, buttons answer a press, panels open smoothly, and one appearance fades into the next.',
-  },
-  { id: 'off', name: 'Off', words: 'Nothing in Drashti’s windows moves.' },
+  { id: 'off', name: 'Reduced', words: 'The interface stays still.' },
 ];
 
 /**
  * Interface motion (Session 40): how Drashti's own windows move. In every one, the show's controls, the slides'
  * thumbnails and the live picture never move, and the screens in the hall keep their own transitions.
  */
-function MotionChoice({ motion }: { motion: InterfaceMotion }) {
+export function MotionChoice({ motion }: { motion: InterfaceMotion }) {
   const titleId = useId();
   const ids = MOTIONS.map((m) => m.id);
-  const reduced = motionOff() && motion !== 'off';
+  const reduced = useSyncExternalStore(subscribeReducedMotion, systemPrefersReducedMotion, () => false);
   const choose = (id: InterfaceMotion) => {
     if (id !== motion) void chooseMotion(id);
   };
   return (
     <section aria-labelledby={titleId} className="space-y-2" data-testid="appearance-motion">
-      <DialogSectionTitle id={titleId}>Interface motion</DialogSectionTitle>
+      <DialogSectionTitle id={titleId}>Motion</DialogSectionTitle>
       <div
         role="radiogroup"
         aria-labelledby={titleId}
@@ -165,9 +170,8 @@ function MotionChoice({ motion }: { motion: InterfaceMotion }) {
         })}
       </div>
       <p className="text-xs text-muted">
-        Whichever is chosen, the show’s controls, the slides and the live picture never move, and the screens
-        in the hall keep their own transitions.
-        {reduced && ' This computer is set to reduce motion, so nothing moves now.'}
+        The show’s controls, thumbnails and live preview stay in place.
+        {reduced && ' This computer is set to reduce motion, so the interface stays still.'}
       </p>
     </section>
   );
@@ -180,7 +184,8 @@ export function AppearanceDialog() {
   return <AppearanceSheet view={view} />;
 }
 
-function AppearanceSheet({ view }: { view: AppearanceView | null }) {
+export function AppearanceSheet({ view }: { view: AppearanceView | null }) {
+  const { arrangement, chooseArrangement } = useArrangementSelection();
   const problem = useAppearance((s) => s.problem);
   const [making, setMaking] = useState<OwnStart | null>(null);
   const [deleting, setDeleting] = useState<OwnAppearance | null>(null);
@@ -210,13 +215,57 @@ function AppearanceSheet({ view }: { view: AppearanceView | null }) {
     words === '' || c.name.toLowerCase().includes(words) || (c.family ?? '').toLowerCase().includes(words);
   // Favourites first, in the order they were starred, each shown there and not again in its family.
   const starred = new Set(view?.favourites ?? []);
-  const groups = GROUP_ORDER.map((name) => ({
-    name,
-    choices:
-      name === FAVOURITES
-        ? (view?.favourites ?? []).flatMap((id) => all.filter((c) => c.id === id && found(c)))
-        : all.filter((c) => c.family === name && !starred.has(c.id) && found(c)),
-  })).filter((g) => g.choices.length > 0);
+  const hasCatalogue = all.some((choice) => choice.family === CORE_DISPLAY_GROUP);
+  const families = [...new Set(all.flatMap((choice) => (choice.family === null ? [] : [choice.family])))];
+  // The search names three of this arrangement's own families (D092), never families of the appearances alpha.29 took
+  // away, nor Default, Favourites or Your own, which are not families of its colour sets.
+  const named = families
+    .filter((family) => family !== CORE_DISPLAY_GROUP && family !== OWN_FAMILY)
+    .slice(0, 3);
+  const searchHint = named.length > 0 ? `A name or a family: ${named.join(', ')}…` : 'A name or a family…';
+  // The approved ten stay first; a starred core retains its star without duplicating its radio.
+  const ordinary = all.filter(
+    (choice) => choice.family !== CORE_DISPLAY_GROUP && !starred.has(choice.id) && found(choice),
+  );
+  const groups = (
+    hasCatalogue
+      ? [
+          {
+            key: 'defaults',
+            name: CORE_DISPLAY_GROUP,
+            choices: all.filter((choice) => choice.family === CORE_DISPLAY_GROUP && found(choice)),
+          },
+          {
+            key: 'favourites',
+            name: FAVOURITES,
+            choices: (view?.favourites ?? []).flatMap((id) =>
+              all.filter(
+                (choice) => choice.id === id && choice.family !== CORE_DISPLAY_GROUP && found(choice),
+              ),
+            ),
+          },
+          ...families
+            .filter((family) => family !== CORE_DISPLAY_GROUP && family !== OWN_FAMILY)
+            .map((name) => ({
+              key: `family:${name}`,
+              name,
+              choices: ordinary.filter((choice) => choice.family === name),
+            })),
+          {
+            key: 'own',
+            name: OWN_FAMILY,
+            choices: ordinary.filter((choice) => choice.family === OWN_FAMILY),
+          },
+        ]
+      : GROUP_ORDER.map((name) => ({
+          key: name,
+          name,
+          choices:
+            name === FAVOURITES
+              ? (view?.favourites ?? []).flatMap((id) => all.filter((c) => c.id === id && found(c)))
+              : all.filter((c) => c.family === name && !starred.has(c.id) && found(c)),
+        }))
+  ).filter((g) => g.choices.length > 0);
   const followShown = found(follow);
   const choices: Choice[] = [...(followShown ? [follow] : []), ...groups.flatMap((g) => g.choices)];
   const ids = choices.map((c) => c.id);
@@ -247,9 +296,15 @@ function AppearanceSheet({ view }: { view: AppearanceView | null }) {
         }}
         {...choiceCard(checked, cx('flex flex-col gap-2 p-2', c.id === FOLLOW && 'col-span-2'))}
       >
-        {c.appearance ? <AppearancePreview appearance={c.appearance} depth /> : <FollowPreview />}
+        {c.appearance ? (
+          <AppearancePreview appearance={c.appearance} depth />
+        ) : (
+          <FollowPreview defaults={view?.list} />
+        )}
         <span className="flex min-w-0 items-center gap-2">
-          <span className="min-w-0 flex-1 truncate font-bold text-fg">{c.name}</span>
+          <span className="min-w-0 flex-1 truncate font-bold text-fg" title={c.name}>
+            {c.name}
+          </span>
           <ChosenMark chosen={checked} />
         </span>
         <span className="min-h-[2lh] text-xs text-muted">{c.note}</span>
@@ -281,11 +336,12 @@ function AppearanceSheet({ view }: { view: AppearanceView | null }) {
       testId="appearance-dialog"
     >
       <div className="space-y-5">
+        <ArrangementChoice arrangement={arrangement} onChoose={chooseArrangement} />
         {/* The short settings first (AP2): they sat under all 84 cards. */}
         <LayoutChoice layout={view?.layout ?? 'saral'} />
         <MotionChoice motion={view?.motion ?? 'calm'} />
         <MovingChoice on={view?.moving ?? true} shown={shown} />
-        <DialogSectionTitle id="appearance-choose">Choose one</DialogSectionTitle>
+        <DialogSectionTitle id="appearance-choose">Colours</DialogSectionTitle>
         {/* The star beside the search, naming the one shown (AP2): it sat far below the card it stars. */}
         <div className="flex items-center gap-2">
           <span className="relative flex min-w-0 flex-1 items-center">
@@ -295,7 +351,7 @@ function AppearanceSheet({ view }: { view: AppearanceView | null }) {
               aria-label="Find an appearance"
               data-testid="appearance-search"
               className="w-full pl-7"
-              placeholder="A name or a family: Dusk, Jewels, Festivals…"
+              placeholder={searchHint}
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
@@ -327,7 +383,7 @@ function AppearanceSheet({ view }: { view: AppearanceView | null }) {
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">{card(follow, ids.indexOf(FOLLOW))}</div>
           )}
           {groups.map((g) => (
-            <div key={g.name} className="space-y-2" data-testid="appearance-family" data-family={g.name}>
+            <div key={g.key} className="space-y-2" data-testid="appearance-family" data-family={g.name}>
               <DialogSectionTitle level={4}>{g.name}</DialogSectionTitle>
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
                 {g.choices.map((c) => card(c, ids.indexOf(c.id)))}
@@ -376,7 +432,9 @@ function AppearanceSheet({ view }: { view: AppearanceView | null }) {
                     className="h-4 w-4 shrink-0 rounded-sm border border-field"
                     style={{ background: o.accent }}
                   />
-                  <span className="min-w-0 flex-1 truncate text-sm text-fg">{o.name}</span>
+                  <span className="min-w-0 flex-1 truncate text-sm text-fg" title={o.name}>
+                    {o.name}
+                  </span>
                   {/* The list's own trash, as every other list's (AP6): it still asks first. */}
                   <TrashButton
                     label={`Delete “${o.name}”`}

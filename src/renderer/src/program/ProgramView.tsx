@@ -140,8 +140,15 @@ export function ProgramView({
       <LowerThirdView
         layer={state.layers.lowerThird}
         off={state.lowerThirdOff}
+        // The Take's one predecessor, as on the hall's screens (Scene.tsx).
+        takeover={state.lowerThirdTakeover ?? null}
+        // The Takes into it: a rapid Take carries a running handover on; a hide during one takes both out.
+        takeovers={state.lowerThirdTakeovers ?? null}
         canvas={canvas}
         place="stream"
+        // The stream group's Movement, as the Slides layout's Scene gives its own (owner, 15 Dec 2026: the screens
+        // follow the room's Calm); left out, the view drew Bold in a Calm room.
+        movement={movement}
       />
       {picture.messages && (
         <MessageBanner

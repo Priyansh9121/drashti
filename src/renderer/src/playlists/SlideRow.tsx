@@ -14,6 +14,7 @@ import { PlacedInParent } from '../render/Placed';
 import { SlideView } from '../render/SlideView';
 import { OversetMark, OversetWatch } from '../render/measure';
 import { Badge, LiveDot, MissingBadge } from '../ui/Badge';
+import { GroupColourBar } from '../ui/Identity';
 import { rowPointer } from './point-ahead';
 import { PreparingMark, preparingWords } from './PreparingMark';
 import { givenHandlers, rowBodyProps, type RowHandlers, type SlideRowBodyProps } from './slide-row-body';
@@ -37,7 +38,15 @@ import { useInputNamed } from '../video-inputs/video-inputs-store';
  * file missing (Session 52), the library's Missing in its corner instead: the background stays as it was when the
  * slide goes up.
  */
-function CueBackground({ cue, background }: { cue: BackgroundCue; background: MediaBackground }) {
+function CueBackground({
+  cue,
+  background,
+  cover = false,
+}: {
+  cue: BackgroundCue;
+  background: MediaBackground;
+  cover?: boolean;
+}) {
   const { mediaId, media, fit } = background;
   if (cue.missing)
     return (
@@ -52,7 +61,7 @@ function CueBackground({ cue, background }: { cue: BackgroundCue; background: Me
     );
   return (
     <span data-testid="thumb-background" data-media-id={mediaId} title={cue.name} className="contents">
-      <MediaStill mediaId={mediaId} media={media} fit={fit} />
+      <MediaStill mediaId={mediaId} media={media} fit={cover ? 'fill' : fit} />
       {cue.unplayable !== null && (
         <span
           data-testid="thumb-unplayable"
@@ -132,6 +141,8 @@ function SoundMissingBadge({ cue }: { cue: AudioCue }) {
 }
 
 export interface SlideRowProps {
+  /** Only the approved N compact filmstrip uses a cover thumbnail; other rows stay unchanged. */
+  compact?: boolean;
   /** Its number, for jumping to it. */
   number: number;
   /** "<name>_N". */
@@ -254,6 +265,7 @@ export function rowPath(): RowPath {
 
 /** A slide row's markup and effects: today's row draws them in its body, alpha.25's (tests only) in itself. */
 function useRowBody({
+  compact = false,
   number,
   label,
   line,
@@ -310,6 +322,7 @@ function useRowBody({
         draggable={drags}
         onDragStart={drags ? handlers.onDragStart : undefined}
         data-testid="slide-thumb"
+        data-compact-card={compact ? '' : undefined}
         data-show-control
         data-index={at.position}
         data-slide-id={info.id}
@@ -318,7 +331,8 @@ function useRowBody({
         data-next={isNext ? 'true' : undefined}
         aria-current={live ? 'true' : undefined}
         aria-keyshortcuts={keyShortcuts}
-        aria-label={`${label}${line !== '' ? `: ${line}` : ''}${groupName !== '' ? `, ${groupName}` : ''}${live ? ' (live)' : ''}${isNext ? ', next' : ''}${preparingWords(info.slide)}${over ? ', words run past a box' : ''}${fileGone !== null ? `, its background file “${fileGone}” is missing` : ''}${soundGone !== null ? `, its sound file “${soundGone}” is missing` : ''}`}
+        title={label}
+        aria-label={`${label}${line !== '' ? `: ${line}` : ''}${group.name !== '' ? `, ${group.name}` : ''}${live ? ' (live)' : ''}${isNext ? ', next' : ''}${preparingWords(info.slide)}${over ? ', words run past a box' : ''}${fileGone !== null ? `, its background file “${fileGone}” is missing` : ''}${soundGone !== null ? `, its sound file “${soundGone}” is missing` : ''}`}
         onClick={handlers.onClick}
         onDoubleClick={opens ? handlers.onDoubleClick : undefined}
         onContextMenu={menu ? handlers.onContextMenu : undefined}
@@ -360,20 +374,24 @@ function useRowBody({
         >
           {number}
         </span>
-        <span
-          aria-hidden="true"
-          data-testid="group-color"
+        <GroupColourBar
+          name={group.name}
+          saved={group.color}
+          surfaceKey={`${live}/${isNext}/${found}`}
           // A deck's slides under its name are nested by their picture, never their number (--slide-indent, M5).
           className="ml-(--slide-indent,0px) h-9 w-1 shrink-0 rounded-sm"
-          style={{ background: group.color ?? 'transparent' }}
         />
         <span
           className="pointer-events-none relative block aspect-video w-20 shrink-0 overflow-hidden rounded-sm border border-line bg-black"
           data-a11y-picture
           data-slide-preview
+          data-thumbnail-fit={compact ? 'cover' : undefined}
         >
-          {background && behind?.kind === 'media' && <CueBackground cue={background} background={behind} />}
-          <PlacedInParent content={info.slide} mode="fit" className="absolute inset-0">
+          <GroupColourBar name={group.name} saved={group.color} context="card" />
+          {background && behind?.kind === 'media' && (
+            <CueBackground cue={background} background={behind} cover={compact} />
+          )}
+          <PlacedInParent content={info.slide} mode={compact ? 'fill' : 'fit'} className="absolute inset-0">
             <OversetWatch onChange={setOver}>
               <SlideView slide={info.slide} media="still" />
             </OversetWatch>
@@ -400,7 +418,9 @@ function useRowBody({
             <PreparingMark slide={info.slide} />
           </span>
           {line !== '' && (
-            <span className="block truncate text-xs text-muted" data-testid="slide-line">
+            // Its whole line on hover where a long one is cut, as its name's (BASICS point 4: only its accessible name
+            // had the words an ellipsis hides).
+            <span className="block truncate text-xs text-muted" data-testid="slide-line" title={line}>
               {line}
             </span>
           )}

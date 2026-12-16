@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { OFFLINE_SHORT_ROOM, OFFLINE_SHORT_TEXT } from '../../../shared/access';
 import type { NetworkStatus } from '../../../shared/network';
 import { GUJARATI_NAME } from '../../../shared/appearance/wordmark';
 import { endWindow, freshWindow } from '../help/fresh-window';
@@ -86,8 +87,15 @@ const PX = {
    */
   smallWords: { simple: 120, pip: 163, phones: 85, stream: 84 } as Record<IconAloneButton, number>,
   icon: 32,
-  screens: 90,
-  smallScreens: 88,
+  /**
+   * Screens since alpha.28.1, when the status bar went: the screens' count before it in its icon's place (24 px, its
+   * button's and pill's least width, one digit in it; operator/StatusLine.tsx), then its words with 2 px before them and 8 after, and
+   * its 2 px edge (no icon, no gap): 51.9 + 12 at 14 px and 48.2 + 12 at 13 px, rounded up with a pixel to spare, so
+   * with the gap between the two the group is as wide as before (Screens 90 and 88 with its icon until then).
+   */
+  screensCount: 24,
+  screens: 64,
+  smallScreens: 62,
   /**
    * Audience On and Stage On, each with its dot, and the gap between them. Their words at the group's 14 px since the
    * alpha.28 UI pass (P1: audit topbar T1; 103 and 82 at 12 px before): a 6 px dot, two 4 px gaps, the name and the
@@ -107,6 +115,14 @@ const PX = {
   wordmark: 43,
   /** The gap between the group's parts. */
   gap: 2,
+  /**
+   * The access list not answering (AccessOfflineNotice.tsx), last of the states since the status bar went (alpha.28.1,
+   * the owner's "also remove this line from bottom"): its warning sign (13 px), a 4 px gap, "No access list · 59 minutes",
+   * the widest of its time left (OFFLINE_SHORT_ROOM), at 14 px in Noto Sans 400 with its digits tabular (172.3 px from
+   * the bundled font's advance widths), and its 4 px sides: 197.3 px, rounded up with a pixel to spare. The states' gap
+   * before it is apart (16 px, or CROWDED_STATES_GAP's 10 with Phones on).
+   */
+  access: 199,
   /** The group's edge and the room inside it. */
   edge: 2 + 4,
 };
@@ -127,6 +143,7 @@ function groupWidth(width: number, crowded: boolean, force?: IconAloneButton): n
     PX.divider,
     button('pip'),
     PX.divider,
+    PX.screensCount,
     small ? PX.smallScreens : PX.screens,
     small ? PX.smallSwitches : PX.switches,
     PX.divider,
@@ -247,6 +264,28 @@ describe('the top bar’s words', () => {
         expect(need(width, crowded), `${words} at ${String(width)} px`).toBeLessThanOrEqual(width);
   });
 
+  it('with the access list not answering, its line fits whole last of the states beside 48 px of what is live, from 1024 to 1920 px, Phones off and on, while the stream is off air (alpha.29 docs pass, scope row 8)', () => {
+    // The words the room above was measured for.
+    expect([OFFLINE_SHORT_TEXT, ...OFFLINE_SHORT_ROOM]).toEqual([
+      'No access list',
+      '15 days',
+      '23 hours',
+      '59 minutes',
+    ]);
+    for (const { crowded, words } of MODES)
+      for (let width = 1024; width <= 1920; width++) {
+        const access = PX.access + (crowded ? 10 : 16);
+        expect(
+          need(width, crowded) - PX.onAir + access,
+          `${words} at ${String(width)} px`,
+        ).toBeLessThanOrEqual(width);
+      }
+    // On air at its longest ("On air · reconnecting" and REC, as a stream is while the internet is gone) the line does
+    // not fit this bar below 1523 px (Phones off) and 1701 px (Phones on) beside 48 px of what is live, 206 px over at
+    // 1024 with Phones off; with what is live given up to 0 px, still not below 1475 and 1653 px (158 px over at 1024).
+    // That is left for the lead's ruling (SC-DOCS-REPORT.md, row 8), not promised here.
+  });
+
   it('the Gujarati name (alpha.28, Signature 3) is shown at 1280 px and wider, Phones off and on, and the bar fits with it there; it may give way only below 1280 (the lead’s ruling of 12 Dec: before it, it gave way before any button gave up its words)', () => {
     for (const { crowded, words } of MODES) {
       const from: number = WORDMARK_FROM[crowded ? 'crowded' : 'quiet'];
@@ -327,11 +366,26 @@ describe('the top bar holding still (topbar, alpha.24)', () => {
   it('the group’s buttons with words, Stream, Phones, Picture in Picture, Screens and Simple Mode, have Audience and Stage’s spacing, as the widths above are measured (alpha.28, Design A, P6)', async () => {
     for (const { crowded, words } of MODES) {
       const { group } = await topBar(false, crowded);
-      const buttons = [...group.matchAll(/<button\b[^>]*>/gu)].map((m) => m[0]);
+      const all = [...group.matchAll(/<button\b[^>]*>/gu)].map((m) => m[0]);
+      // The screens' count before Screens (alpha.28.1, the status bar's summary until then): a button of its own, as tall
+      // as the group's (32 px) and 24 px wide at least, its 24 px pill inside.
+      const count = all.filter((b) => b.includes('data-testid="screens-summary"'));
+      expect(count, `${words}: the screens’ count`).toHaveLength(1);
+      expect(count[0], words).toContain('inline-flex h-8 min-w-6 shrink-0');
+      expect(count[0], words).not.toContain(GROUP_BUTTON);
+      expect(group, words).toContain(
+        'inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full',
+      );
+      const buttons = all.filter((b) => !b.includes('data-testid="screens-summary"'));
       const switches = buttons.filter((b) => b.includes('role="switch"'));
       const worded = buttons.filter((b) => !b.includes('role="switch"'));
       expect(switches, `${words}: Audience and Stage`).toHaveLength(2);
       expect(worded, `${words}: the others`).toHaveLength(5);
+      // Screens with its words alone, 2 px before them (its icon's place the count's).
+      expect(
+        worded.filter((b) => b.includes(`${GROUP_BUTTON} pl-0.5!`)),
+        `${words}: Screens`,
+      ).toHaveLength(1);
       for (const b of worded) expect(b, words).toContain(GROUP_BUTTON);
       // Audience and Stage have it as Button's sm size, not from here.
       for (const b of switches) expect(b, words).not.toContain(GROUP_BUTTON);

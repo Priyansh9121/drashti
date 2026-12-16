@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "source": {
+    "approval": "Owner \"approve all. i will see all when published. just build and merge.\" (15 Dec 2026) under the standing direct lead/user ruling used for J/K/L, M/O/P and S/T: every protected core conflict uses a literal same-core distinct-ground consumer binding first; only where no binding passes all rules (R1-R7 per core and R7 across the ten-core pool), the smallest arrangement-local ground tint.",
+    "baselineSourceCommit": "04c224bf01c69ab39e1f793d99c9869ffc4cb2ed",
+    "baselineManifestSha256": "759169aa3696f66ed8f9c2b2b21f7965de9d3adcc299e4ab2585db807e7af942",
+    "applicationOrder": "After the S/T policy. All Q/R donors resolve from the pre-Q/R same-core map; no chaining.",
+    "selection": "Claude lead, assister/s59-notes/reports/ui29/colours/b/qr_select_r11.py and qr_r_white_r11.py: every candidate completed by the app's own TypeScript completion; donors resolve from the pre-Q/R same-core map exactly as the applier does; bindings from colours-a BINDINGS-v2 rechecked.",
+    "tints": "Q Black side, Q Slate left: one-ground tints; R White top/middle/side: hue tints at the same lightness (T White r10 precedent)."
+  },
+  "bindings": {
+    "cross-desk": {
+      "white": {
+        "--zone-side-surface": "--zone-middle-card"
+      },
+      "graphite": {
+        "--zone-side-surface": "--zone-right-surface"
+      },
+      "ash": {
+        "--zone-side-surface": "--zone-middle-card"
+      },
+      "saffron": {
+        "--zone-side-surface": "--zone-right-surface"
+      },
+      "teal": {
+        "--zone-side-surface": "--zone-desk-surface"
+      },
+      "indigo": {
+        "--zone-side-surface": "--zone-middle-card"
+      },
+      "plum": {
+        "--zone-desk-surface": "--zone-side-surface"
+      },
+      "rich-gold": {
+        "--zone-desk-surface": "--zone-middle-surface",
+        "--zone-left-surface": "--zone-side-surface",
+        "--zone-side-surface": "--zone-right-surface"
+      }
+    },
+    "inner-spine": {
+      "black": {
+        "--zone-side-surface": "--zone-bar-surface"
+      },
+      "ash": {
+        "--zone-side-surface": "--zone-bar-surface"
+      },
+      "teal": {
+        "--zone-side-surface": "--zone-middle-surface"
+      },
+      "rich-gold": {
+        "--zone-side-surface": "--zone-bar-surface"
+      }
+    }
+  },
+  "tintOverrides": {
+    "cross-desk": {
+      "black": {
+        "--zone-side-surface": "#19382b"
+      },
+      "slate": {
+        "--zone-left-surface": "#114571"
+      }
+    },
+    "inner-spine": {
+      "white": {
+        "--zone-top-surface": "#e5ccc5",
+        "--zone-middle-surface": "#bdc5ca",
+        "--zone-side-surface": "#24353b"
+      }
+    }
+  },
+  "paletteShadeCorrections": {
+    "cross-desk": {
+      "white": {
+        "--wallpaper-edge": "#87b88d"
+      },
+      "ash": {
+        "--wallpaper-edge": "#87b88d"
+      },
+      "saffron": {
+        "--wallpaper-edge": "#87b88d"
+      },
+      "indigo": {
+        "--wallpaper-edge": "#87b88d"
+      }
+    }
+  }
+}

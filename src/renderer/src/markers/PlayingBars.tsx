@@ -1,3 +1,4 @@
+export { AudioTimeOptions } from './AudioTimeOptions';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { useEngine } from '../engine/engine-store';
 import { useMedia } from '../library/library-store';
@@ -39,6 +40,9 @@ import { useFrameMs } from './frame-length';
  * bar and moved nothing, with Play only while something was paused. The practice show has none.
  */
 
+/** The time-bar room's kept height (h-17, px): one wrapped bar's. */
+const BAR_ROOM_PX = 68;
+
 /**
  * LIVE keeps one wrapped bar's room whenever bars or the show controls under them are up (alpha.25, item 43).
  * Unlike a remembered minimum height, this also holds before the first bar arrives and when another bar or A-B
@@ -47,11 +51,26 @@ import { useFrameMs } from './frame-length';
  * sections under LIVE can use the room instead.
  * `under` undefined leaves the ordinary, naturally sized bars used outside this fixed LIVE area.
  */
-export function PlayingBars({ className, under }: { className?: string; under?: ReactNode } = {}) {
+export function PlayingBars({
+  className,
+  under,
+  excludeAudio = false,
+}: {
+  className?: string;
+  under?: ReactNode;
+  /** Only when the arranged Sound desk supplies the audio layer's existing transport. */
+  excludeAudio?: boolean;
+} = {}) {
   const state = useEngine((s) => s.state);
   const practising = usePractice((s) => s.on);
   const pro = useMode((s) => s.mode) === 'pro';
-  const rows = useMemo(() => (practising ? [] : playingRows(state)), [state, practising]);
+  const rows = useMemo(
+    () =>
+      practising
+        ? []
+        : playingRows(state).filter((row) => !excludeAudio || row.playing.ref.layer !== 'audio'),
+    [state, practising, excludeAudio],
+  );
   const fixed = under !== undefined;
   const bars =
     rows.length > 0 ? (
@@ -82,6 +101,9 @@ export function PlayingBars({ className, under }: { className?: string; under?: 
         <div
           className="h-17 overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable]"
           data-testid="time-bar-room"
+          // Its kept room's own height (h-17), for the arranged LIVE's split, which gives it less at a squeeze, where it
+          // scrolls in that (operator/use-live-tool-split.ts; the lead's B, 16 Dec).
+          data-live-lower={BAR_ROOM_PX}
           // Tab to any control of a row brings the whole row in, not only that control (Y02, bar-room.ts).
           onFocus={(event) => {
             showFocusedRow(event.currentTarget, event.target);
@@ -95,6 +117,20 @@ export function PlayingBars({ className, under }: { className?: string; under?: 
       </div>
     </div>
   );
+}
+
+/** The original fixed audio-layer row, for the arranged desk; its native controls and row key stay together. */
+export function PlayingAudioRow() {
+  const state = useEngine((s) => s.state);
+  const practising = usePractice((s) => s.on);
+  const pro = useMode((s) => s.mode) === 'pro';
+  const row = useMemo(
+    () => playingRows(state).find((item) => item.playing.ref.layer === 'audio') ?? null,
+    [state],
+  );
+  return !practising && row ? (
+    <Row key={row.key} row={row} pro={pro} fixed repeating={repeatingOf(state, row.playing.ref)} />
+  ) : null;
 }
 
 /** Whether the background video or the sound goes round from A to B now (alpha.20, the time bar's ⋯). */
