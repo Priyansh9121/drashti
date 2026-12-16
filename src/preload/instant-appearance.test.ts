@@ -267,4 +267,63 @@ describe('the actual own-window preload appearance listener', () => {
     expect(root.dataset['bandSweep']).toBeUndefined();
     expect(startViewTransition).not.toHaveBeenCalled();
   });
+
+  // The D-02 Layout-write freeze (16 Dec, the lead's ruling): the band sweep's turn was written after the flush, so a
+  // Bold change of look restyled the whole operator page twice (traced: 83–94 ms, then 53–58 ms, on the dev Mac). Its
+  // turn goes with the new look, before the flush: the page restyles once.
+  it('turns the band sweep before the flush, so a Bold change of look restyles the page once', async () => {
+    vi.resetModules();
+    const root = {
+      dataset: { opened: '', chip: 'yes', interfaceMotion: 'lively' } as Record<string, string>,
+      style: {
+        setProperty: () => undefined,
+        getPropertyValue: () => '',
+        getPropertyPriority: () => '',
+        removeProperty: () => undefined,
+      },
+    };
+    const palette = { transitionProperty: 'color', cancel: vi.fn() };
+    /** What <html> says as each change's one flush runs: its look, and the band sweep's turn. */
+    const atFlush: [string | undefined, string | undefined][] = [];
+    const getAnimations = vi.fn(() => {
+      atFlush.push([root.dataset['appearance'], root.dataset['bandSweep']]);
+      return [palette];
+    });
+    vi.stubGlobal('location', { href: 'http://localhost/index.html' });
+    vi.stubGlobal(
+      'document',
+      Object.assign(new EventTarget(), {
+        documentElement: root,
+        visibilityState: 'visible',
+        querySelectorAll: () => [],
+        getAnimations,
+      }),
+    );
+    await import('./index');
+    const next: AppearanceNow = {
+      id: 'white',
+      base: 'light',
+      vars: {},
+      motion: 'lively',
+      chip: 'yes',
+      moving: true,
+      look: [],
+      slow: false,
+      depth: false,
+      layout: 'saral',
+    };
+    const changed = listeners.get(IPC.appearance.changed);
+    changed?.({}, next);
+    // Another look, quiet, Lively, a graphics chip, no reduced motion: its band sweeps, and twice turns a, then b.
+    changed?.({}, { ...next, id: 'black', base: 'dark' });
+    changed?.({}, { ...next, id: 'white', base: 'light' });
+    expect(getAnimations).toHaveBeenCalledTimes(3);
+    expect(atFlush).toEqual([
+      ['white', undefined],
+      ['black', 'a'],
+      ['white', 'b'],
+    ]);
+    expect(root.dataset['bandSweep']).toBe('b');
+    expect(palette.cancel).toHaveBeenCalledTimes(3);
+  });
 });

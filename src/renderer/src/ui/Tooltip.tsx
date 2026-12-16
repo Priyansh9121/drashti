@@ -311,7 +311,12 @@ export function Tooltip({
             }
           : undefined
       }
-      onPointerDown={hide}
+      onPointerDown={() => {
+        // The pointer is on its element as it presses, though no enter or move on it came first: its moves after the
+        // press are no first move, and the tip stays away until it leaves (sc-review-2's nit on 80aaf55ec7).
+        inside.current = true;
+        hide();
+      }}
       onFocus={(e) => {
         if (e.target.matches(':focus-visible')) show(true, isQuietFocus(e.target));
       }}

@@ -1,10 +1,10 @@
 # Tools
 
-The tools a sabha needs now and then each have a button in the right column, after **Timers**: **Lower Thirds**, **Video inputs**, **QR code**, **MIDI controller** and **OSC control**. They are Pro Mode's. **Picture in Picture ↗** is only in the top bar and opens its own window.
+The tools a sabha needs now and then each have a tool button, with the others (the arrangement puts them in the top bar, in a rail or in a grid above LIVE): **Lower Thirds**, **Video inputs**, **QR code**, **MIDI controller** and **OSC control**. They are Pro Mode's. **Picture in Picture ↗** is only in the top bar and opens its own window.
 
 ## The tool buttons and the Tools menu
 
-**What it is.** A named button for each tool under **LIVE**. Press it and its panel opens right under that button; press it again to close it. Only one panel is open at a time, and none when Drashti starts. The tools scroll below LIVE while its picture and show controls stay in place. **Tools** in the menu bar opens the other tools too; Picture in Picture is only in the top bar. **MIDI Controller…**, **OSC Control…** and **Ready? Check Before the Sabha…** are in the Tools menu.
+**What it is.** A named button for each tool. Press it and its panel opens; press it again to close it. Only one panel is open at a time, and none when Drashti starts. An open tool scrolls in its own room while LIVE’s picture and show controls stay in place. **Tools** in the menu bar opens the other tools too; Picture in Picture is only in the top bar. **MIDI Controller…**, **OSC Control…** and **Ready? Check Before the Sabha…** are in the Tools menu.
 
 **When you would use it.** Whenever you need one of these tools.
 
@@ -15,7 +15,7 @@ The tools a sabha needs now and then each have a button in the right column, aft
 3. Press its button or its heading again to close it.
 4. Or choose the tool from **Tools** in the menu bar.
 
-![The eleven tool buttons under LIVE, with the Video inputs tool open beside them](../screenshots/manual-more-tools.png)
+![The eleven tool buttons, with the Video inputs tool open beside them](../screenshots/manual-more-tools.png)
 
 ## Lower Thirds
 
@@ -139,7 +139,7 @@ The 48, as the studio lists them:
 3. Press **Add to Media**. Nothing goes up yet.
 4. In **Media**, click it to put it up.
 
-![The tool buttons under LIVE, with Add a Video Input… in the open Video inputs tool](../screenshots/manual-more-tools.png)
+![The tool buttons, with Add a Video Input… in the open Video inputs tool](../screenshots/manual-more-tools.png)
 
 ### Phones and tablets as cameras
 

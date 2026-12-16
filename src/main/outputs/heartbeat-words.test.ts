@@ -13,7 +13,7 @@ describe('the log of an output restarted again and again (a23-heartbeat)', () =>
 
   it('says once, in plain words, why the screen keeps restarting, what Drashti does and what Try again does', () => {
     expect(keepsRestartingLine('Output "Main Hall"', RESTARTS_TOLD)).toBe(
-      'Output "Main Hall" was restarted 4 times in a row: its page stopped answering each time (this computer may be too slow for it, or something on it stops the page each time it loads). Drashti keeps restarting it, about once a minute; Screens and the status line say so, and Try again in Screens restarts it now.',
+      'Output "Main Hall" was restarted 4 times in a row: its page stopped answering each time (this computer may be too slow for it, or something on it stops the page each time it loads). Drashti keeps restarting it, about once a minute; Screens and a status card say so, and Try again in Screens restarts it now.',
     );
   });
 });
@@ -22,7 +22,7 @@ describe('the log under A, held for the owner (QA23-HEARTBEAT-1; review MA2)', (
   it('says what happens next under A, never that Drashti keeps restarting it', () => {
     const line = keepsRestartingLine('Output "Main Hall"', RESTARTS_TOLD, true);
     expect(line).toBe(
-      'Output "Main Hall" was restarted 4 times in a row: its page stopped answering each time (this computer may be too slow for it, or something on it stops the page each time it loads). If it does not draw the show after this restart either, Drashti stops restarting it and leaves it as it is, shown as Stopped; Screens and the status line say so, and Try again in Screens restarts it now.',
+      'Output "Main Hall" was restarted 4 times in a row: its page stopped answering each time (this computer may be too slow for it, or something on it stops the page each time it loads). If it does not draw the show after this restart either, Drashti stops restarting it and leaves it as it is, shown as Stopped; Screens and a status card say so, and Try again in Screens restarts it now.',
     );
     expect(line).not.toMatch(/keeps restarting|black/u);
   });

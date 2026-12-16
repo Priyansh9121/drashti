@@ -1145,6 +1145,13 @@ if (OWN_WINDOWS.includes(pageOf(here))) {
     });
     drawn = next;
     draw(next);
+    // The band sweep's turn goes with the new look, before the flush below: the page restyles once per change. Written
+    // after it, it restyled the whole operator page a second time (53–58 ms on the dev Mac; the D-02 freeze, 16 Dec).
+    // The loop below leaves the sweep's CSS animations alone: it ends transitions and seeks only live-surface-drift.
+    if (sweep) {
+      const root = dom.document.documentElement;
+      if (root) root.dataset['bandSweep'] = root.dataset['bandSweep'] === 'a' ? 'b' : 'a';
+    }
     // getAnimations flushes styles, not pixels. End CSS transitions in this same task so old word colours never
     // interpolate over a newly drawn palette. Script effects (the live Help '?') and decorative loops stay separate.
     for (const animation of dom.document.getAnimations()) {
@@ -1168,10 +1175,6 @@ if (OWN_WINDOWS.includes(pageOf(here))) {
           // Nothing more to do for that clock.
         }
       }
-    }
-    if (sweep) {
-      const root = dom.document.documentElement;
-      if (root) root.dataset['bandSweep'] = root.dataset['bandSweep'] === 'a' ? 'b' : 'a';
     }
   });
 }

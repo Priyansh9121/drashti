@@ -205,7 +205,8 @@ const NATIVE_PARTS: Readonly<
 
 test('every alpha.29 lower-third motion comes in, settles, loops on air and goes out on a screen (Bold), one in Calm, and (LT29_MOTION_TAKEOVER=1) a takeover', async () => {
   const list = ids();
-  test.setTimeout(60_000 + list.length * 20_000);
+  // And the first use of each (about 5 s a motion on GitHub's Mac).
+  test.setTimeout(60_000 + list.length * 25_000);
   const motions = list.map((id) => {
     const motion = ltMotion29(id);
     if (!motion) throw new Error(`${id}: no LtMotion29 is registered`);
@@ -238,6 +239,40 @@ test('every alpha.29 lower-third motion comes in, settles, loops on air and goes
       await dispatch(win, { type: 'hideLowerThird' });
       await expect(out.getByTestId('lower-third-layer')).toHaveCount(0, { timeout: 15_000 });
     }
+    // Then the untimed first use of every motion it measures, in Bold: each in, landed, drawn at rest for a few frames,
+    // then taken off (the lead's ruling of 16 Dec 2026, G1). The first time a computer draws a paint mix, Chromium's Skia
+    // Graphite builds its Metal render pipeline and every window waits for it (sc-maxgpu-2's traces: 0.6 s here, 1.3-1.7
+    // s on GitHub's Mac, a fresh machine every job); macOS keeps it per user across launches, so a show pays it once per
+    // computer: alpha.29's known issue (ui29-lt-takeover-screen.spec.ts, firstUse). Nothing here is judged either.
+    await setMovement(app, 'bold');
+    await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', 'bold');
+    const firstUseAt = Date.now();
+    for (const [k, motion] of motions.entries()) {
+      await dispatch(win, {
+        type: 'showLowerThird',
+        lowerThird: { ...inputOf(motion.id, 0), id: `lt-motion-first-use-${String(k)}` },
+      });
+      await expect(out.getByTestId('lower-third-layer')).toHaveAttribute('data-lt-phase', 'still', {
+        timeout: 15_000,
+      });
+      await out.evaluate(
+        () =>
+          new Promise<void>((done) => {
+            let frames = 0;
+            const tick = () => {
+              frames += 1;
+              if (frames >= 12) done();
+              else requestAnimationFrame(tick);
+            };
+            requestAnimationFrame(tick);
+          }),
+      );
+      await dispatch(win, { type: 'hideLowerThird' });
+      await expect(out.getByTestId('lower-third-layer')).toHaveCount(0, { timeout: 15_000 });
+    }
+    console.info(
+      `LT-MOTION-FIRST-USE ${JSON.stringify({ motions: motions.length, ms: Date.now() - firstUseAt })}`,
+    );
     const run = async (motion: LtMotion29, movement: 'bold' | 'calm') => {
       const what = (phase: string) => `${motion.id} (${movement}), ${phase}`;
       await setMovement(app, movement);

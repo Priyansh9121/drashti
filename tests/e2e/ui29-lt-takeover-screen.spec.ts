@@ -181,6 +181,72 @@ const templateInput = (design: (typeof TEMPLATE_DESIGNS_29)[number], id: string,
 });
 type Input = ReturnType<typeof inputOf>;
 
+/**
+ * The untimed first use of looks a test then measures (the lead's ruling of 16 Dec 2026, G1, as for motion-screen:188
+ * and max-volume:336): each sequence's Takes in its own order and Movement, from nothing, each landed and drawn on for a
+ * few frames, then cleared; nothing judged. The first time a computer draws a paint mix, Chromium's Skia Graphite builds
+ * its Metal render pipeline inside a raster flush, and the GPU process (every window's) draws nothing until it is built:
+ * 0.6 s for Bold double-hairline here, 1.3-1.7 s on GitHub's Mac, a fresh machine every job (sc-maxgpu-2's traces; no
+ * script on the page, its long frame blocking for none of it). macOS keeps a built pipeline per user across launches, so
+ * a show pays each once per computer: alpha.29's known issue in the release notes, a first-run warm-up per app version
+ * alpha.30's. Every Take after it is judged exactly as before.
+ */
+async function firstUse(
+  app: ElectronApplication,
+  win: Page,
+  out: Page,
+  sequences: readonly { movement: 'bold' | 'calm'; inputs: readonly Input[] }[],
+  /** The page whose drawing is waited on (the hall screen's, or the operator's for its Screens card), and where in it. */
+  page: Page,
+  scope: string,
+): Promise<void> {
+  const from = Date.now();
+  let takes = 0;
+  for (const { movement, inputs } of sequences) {
+    await setMovement(app, movement);
+    await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', movement);
+    await dispatch(win, { type: 'hideLowerThird' });
+    await expect(page.locator(`${scope} [data-testid="lower-third-layer"]`.trim())).toHaveCount(0, {
+      timeout: 15_000,
+    });
+    for (const input of inputs) {
+      await dispatch(win, { type: 'showLowerThird', lowerThird: input });
+      await expect(
+        page.locator(`${scope} [data-lt-id="${input.id}"]`.trim()),
+        `first use: ${input.id} lands`,
+      ).toHaveAttribute('data-lt-phase', 'still', { timeout: 15_000 });
+      // Its handover over (the one before it gone), as each measured Take waits for: a Take part-way would be a rapid one.
+      await expect(page.locator(`${scope} [data-lt-id]`.trim()), `first use: ${input.id} alone`).toHaveCount(
+        1,
+        {
+          timeout: 15_000,
+        },
+      );
+      // A few of its frames at rest, as each measured Take watches it.
+      await page.evaluate(
+        () =>
+          new Promise<void>((done) => {
+            let k = 0;
+            const tick = () => {
+              k += 1;
+              if (k >= 12) done();
+              else requestAnimationFrame(tick);
+            };
+            requestAnimationFrame(tick);
+          }),
+      );
+      takes += 1;
+    }
+  }
+  await dispatch(win, { type: 'hideLowerThird' });
+  await expect(page.locator(`${scope} [data-testid="lower-third-layer"]`.trim())).toHaveCount(0, {
+    timeout: 15_000,
+  });
+  console.info(
+    `TAKEOVER-FIRST-USE ${JSON.stringify({ scope: scope || 'screen', takes, ms: Date.now() - from })}`,
+  );
+}
+
 /** What a takeover drew, for the report (console: TAKEOVER-SEEN). */
 const summary = (frames: Frame[], a: string, b: string, lightSeeks: number, shownAt = 0) => {
   const both = frames.filter((f) => roles(f) === 'from,to');
@@ -454,7 +520,8 @@ const expectHeld = (frames: Frame[], a: string, b: string, what: string, inMs: n
 
 test('a lower third taken over another on a hall screen: Pro and Max hand over (Bold 600 ms, Calm 250 ms), Standard and templates do not, Reduce motion changes nothing there, a rapid Take carries the handover on, a hide mid-handover takes both out together, and each of the 48 alpha.29 motions takes over in Bold and Calm', async () => {
   const motions = ltMotionIds29();
-  test.setTimeout(240_000 + motions.length * 10_000);
+  // And the first use of each look it measures (firstUse): about 4 s a Take on GitHub's Mac.
+  test.setTimeout(240_000 + motions.length * 10_000 + (2 * motions.length + 20) * 4_000);
   const isMotion29 = (id: string) => ltMotion29(id) !== undefined;
   const tierOf = (animation: string) =>
     resolveLowerThirdTier({ look: DEFAULT_LOWER_THIRD_LOOK, animation }).tier;
@@ -626,6 +693,30 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
       return { frames, a, b: input.id, lightSeeks, shownAt, note, said: `${what}${note}` };
     };
     const id = () => `takeover-${String(n++)}`;
+
+    // The untimed first use of every look this test measures, in its sequences and Movements (see firstUse).
+    let used = 0;
+    const once = (animation: string) =>
+      inputOf(`first-use-${String(used++)}`, animation, 'Placeholder first use');
+    const onceTemplate = (design: (typeof TEMPLATE_DESIGNS_29)[number]) =>
+      templateInput(design, `first-use-${String(used++)}`, 'Placeholder first use');
+    const motionChain = () => [...motions, motions[0] ?? ''].map(once);
+    await firstUse(
+      app,
+      win,
+      out,
+      [
+        { movement: 'bold', inputs: [pro1, pro2, choreography, pro1, max, pro2, pro1].map(once) },
+        { movement: 'calm', inputs: [pro1, pro2].map(once) },
+        { movement: 'bold', inputs: [pro1, standard, pro1].map(once) },
+        { movement: 'calm', inputs: [pro1, standard].map(once) },
+        { movement: 'bold', inputs: [onceTemplate(t1), onceTemplate(t2), once(pro1), onceTemplate(t1)] },
+        { movement: 'bold', inputs: motionChain() },
+        { movement: 'calm', inputs: motionChain() },
+      ],
+      out,
+      '',
+    );
 
     // Bold: a Pro over a Pro, a choreography over a Pro, a Pro over it, a Max over a Pro, and a Pro over the Max.
     await room('bold');
@@ -1087,8 +1178,8 @@ test('a key and fill pair (the stream’s) draw the same handover on one clock',
 
 test('the operator’s audience thumbnail (ScreenCards) draws the same handover: Bold and Calm, and a hide part-way', async () => {
   // B019 of the alpha.29 sweep: the Screens card's picture of the first audience group (ProjectorPreview, a Scene of
-  // the engine's state), never run on its own before.
-  test.setTimeout(120_000);
+  // the engine's state), never run on its own before. And the first use of its looks (firstUse).
+  test.setTimeout(150_000);
   const a = 'slide-left-steady';
   const b = 'slide-left-quick';
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' });
@@ -1137,6 +1228,21 @@ test('the operator’s audience thumbnail (ScreenCards) draws the same handover:
         .toBe(true);
     await expect.poll(() => win.getByTestId('panel-warm-up').count(), { timeout: 60_000 }).toBe(0);
     await expect.poll(liveWarming, { timeout: 60_000 }).toBe(0);
+    // The untimed first use of the looks it measures, in their order and Movements, drawn in the card (see firstUse).
+    await firstUse(
+      app,
+      win,
+      out,
+      (['bold', 'calm'] as const).map((movement) => ({
+        movement,
+        inputs: [
+          inputOf(`card-first-use-${movement}-a`, a, 'Placeholder first use'),
+          inputOf(`card-first-use-${movement}-b`, b, 'Placeholder first use'),
+        ],
+      })),
+      win,
+      '[data-testid="projector-preview"]',
+    );
     for (const movement of ['bold', 'calm'] as const) {
       await setMovement(app, movement);
       await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', movement);
