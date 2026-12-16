@@ -485,6 +485,30 @@ function groundOnce(
   });
 }
 
+/**
+ * An outgoing band's own ornaments while an item draws its own takeover over it (`under`, A178): stacked with its
+ * ground, under the incoming band's (the pair shares one stacking then, the outgoing band first). Its accent and flare
+ * where its panel does not carry them, and its WebGL face, drawn at 1 over its own grounds: left there, an outgoing
+ * ribbon-gl or beam-gl (Max, Bold) drew over the incoming plate until it faded (sc-rvmaxk-2's review of the LT merge,
+ * F1). Its overlay takes the same stacking where it is painted. An outgoing band is drawn only while it is replaced, so
+ * this is never taken back.
+ */
+export function stackOutgoingOrnaments29(
+  targets: {
+    accent: HTMLElement | null;
+    flare: HTMLElement | null;
+    gpuFace: HTMLElement | null;
+    panel: HTMLElement | null;
+  },
+  under: string,
+): void {
+  if (!under) return;
+  for (const part of [targets.accent, targets.flare, targets.gpuFace]) {
+    if (!part || targets.panel?.contains(part)) continue;
+    if (part.style.zIndex !== under) part.style.zIndex = under;
+  }
+}
+
 /** The outgoing plate's cut under the incoming band's grounds at `ms` into the takeover (ground-once.ts). */
 function fromPlateCut(
   share: LtTakeoverShare29,
@@ -598,9 +622,9 @@ function paintBandParts(
       : fromWords !== undefined
         ? lowerThirdTakeoverFromFaces(generalFaces, fromWords)
         : generalFaces;
-  // The outgoing band's ornaments (its overlay, accent and flare), while an item draws its own takeover over it: with
-  // its ground, under the incoming one (the pair shares one stacking then; its words stay above). An outgoing band is
-  // drawn only while it is replaced, so this is never taken back.
+  // The outgoing band's ornaments (its overlay, accent, flare and WebGL face), while an item draws its own takeover over
+  // it: with its ground, under the incoming one (the pair shares one stacking then; its words stay above). An outgoing
+  // band is drawn only while it is replaced, so this is never taken back (stackOutgoingOrnaments29).
   const under = faces && replacement?.role === 'from' && replacement.share29 ? '0' : '';
   const shift = faces ? liftGlideOffset(glide, now) : 0;
   const offset = liftGlideTransform(shift);
@@ -721,8 +745,8 @@ function paintBandParts(
   for (const part of [targets.accent, targets.flare]) {
     if (!part || targets.panel?.contains(part)) continue;
     if (faces && offset) part.style.transform = [part.style.transform, offset].filter(Boolean).join(' ');
-    if (under && part.style.zIndex !== under) part.style.zIndex = under;
   }
+  stackOutgoingOrnaments29(targets, under);
   if (targets.gpuFace) {
     const opacity = faces ? String(faces.ornament) : '';
     if (targets.gpuFace.style.opacity !== opacity) targets.gpuFace.style.opacity = opacity;
