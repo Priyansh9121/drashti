@@ -27,6 +27,13 @@ import { type ExpectedLiveTool, selectLiveTool } from './live-tools';
  * at all. Placeholder content and a generated picture only.
  */
 
+/**
+ * What the operator layer never paints over, nor paints a dialog that holds it (operator-paint.ts OPERATOR_PROTECTED
+ * and operatorTargetSafe).
+ */
+const PROTECTED_FROM_PAINT =
+  '[data-show-control], [data-a11y-picture], [data-slide-row], [data-queue-item], [data-testid="playlist-item"], [data-live-dot], [data-live-edge]';
+
 const dispatch = (win: Page, command: unknown) =>
   win.evaluate((c) => (globalThis as PageGlobals).drashti.engine.dispatch(c as never), command);
 
@@ -85,9 +92,39 @@ test('the window opens settled with what its first data shows; what comes later 
   await expect(empty).toBeVisible();
   await expect(empty).not.toHaveAttribute('data-motion');
   await expect(empty.locator('.lamp-wisp')).toHaveCount(0);
-  expect(await moving(win, '.lamp-empty')).toEqual([]);
+  // Nothing in it moves: no animation, nothing running, and no transition but its buttons' colours, which move
+  // nothing. alpha.29's operator motion layer (847a5be00) holds a button's translate at none and lets only its colours
+  // change, over at most --dur-hover (operator-motion.css:18-21), from the window's first frame; alpha.28 gave its
+  // buttons no transition until the window had opened (ui/motion.css). The lead's C041 ruling, 16 Dec 2026.
+  expect(
+    await win.evaluate(() => {
+      const found: string[] = [];
+      for (const root of document.querySelectorAll('.lamp-empty'))
+        for (const el of [root, ...root.querySelectorAll('*')])
+          for (const pseudo of [null, '::before', '::after']) {
+            const st = getComputedStyle(el, pseudo);
+            const name = `${el.getAttribute('data-testid') ?? (el.textContent.trim().slice(0, 30) || el.tagName)}${pseudo ?? ''}`;
+            if (st.animationName !== 'none') found.push(`${name}: animation ${st.animationName}`);
+            const times = st.transitionDuration.split(',').map((d) => Number.parseFloat(d));
+            if (st.transitionProperty === 'none' || !times.some((t) => t > 0)) continue;
+            const colours =
+              pseudo === null &&
+              el.matches('[data-variant]') &&
+              st.transitionProperty === 'color, background-color, border-color' &&
+              times.every((t) => t <= 0.12);
+            if (!colours)
+              found.push(`${name}: a transition of ${st.transitionProperty} over ${st.transitionDuration}`);
+          }
+      for (const a of document.getAnimations()) {
+        const target = (a.effect as KeyframeEffect | null)?.target;
+        if (target?.closest('.lamp-empty')) found.push(`${target.tagName}: running`);
+      }
+      return found;
+    }),
+  ).toEqual([]);
   // Settled without a key or a click (the page says so once it has), the keys sheet, opened from the
-  // menu, rises as it arrives.
+  // menu, is marked as arriving (alpha.28 rose it; under the operator layer its own frame is still,
+  // operator-motion.css:2-17, and what arrives is the layer's: motion :183).
   await expect(win.locator('html')).toHaveAttribute('data-opened', '');
   await chooseMenuItem(app, 'keyboard-shortcuts');
   await expect(win.locator('[role="dialog"][data-motion="dialog"]')).toBeVisible();
@@ -161,123 +198,254 @@ test('show controls, thumbnails and the live picture never move, in Pro Mode and
   await app.close();
 });
 
-test('dialogs, sheets, menus and notices arrive with their tokens, and leave unseen by the show’s keys', async () => {
-  const { app } = await launchApp();
-  const win = await operatorPage(app);
-  await win.setViewportSize({ width: 1280, height: 720 });
-  await operatorReady(win);
-  await helpOn(win);
-  const animationOf = (sel: string) =>
-    win
-      .locator(sel)
-      .first()
-      .evaluate((el) => {
-        const st = getComputedStyle(el);
-        return `${st.animationName} ${st.animationDuration}`;
-      });
+/*
+ * alpha.28's dialogs, side sheets and their dim arrived by CSS over their tokens (ui/transient-motion.css). Under
+ * alpha.29's operator motion layer (847a5be00) that arrival is retired (operator-motion.css:2-17), as a menu's, help's
+ * and a notice's own frames already were, and the layer paints an arrival instead, for the pointer only
+ * (operator-bindings.ts). A key opens and closes the keys sheet with nothing painted and no copy left. The Screens sheet
+ * holds the pictures of the screens (data-a11y-picture), so nothing paints on it (operator-bindings.ts:382,
+ * operator-paint.ts:2-7): only the pressed Screens answers (M1-01). A menu arrives as M1-07: Bold 0.96 and a fade over --dur-menu (160 ms), Calm a fade from 0.7 over
+ * --dur-press (90 ms). Help and a notice from the main process paint nothing (operator-bindings.ts surfaceFor names
+ * neither; operator-notice.ts). Their pointer-free insides still arrive by CSS over 160 ms, as before
+ * (transient-motion.css:48-64), and with reduced motion not at all. The lead's C041 ruling, 16 Dec 2026: the same
+ * moments, the same or stricter limits, each mode pinned.
+ */
+test('dialogs, sheets, menus and notices: still where a key opens them, painted by the operator layer where the pointer does, and they leave unseen by the show’s keys (847a5be00)', async () => {
+  test.setTimeout(300_000);
+  await eachOperatorMode(async (app, win, mode) => {
+    if (mode.first) await helpOn(win);
+    const animationOf = (sel: string) =>
+      win
+        .locator(sel)
+        .first()
+        .evaluate((el) => {
+          const st = getComputedStyle(el);
+          return `${st.animationName} ${st.animationDuration}`;
+        });
+    const watched = await watchPaints(win);
+    // Once the show's keys have put a presentation live, the live dot breathes on its own in Lively (M1-11, ambient,
+    // operator-items.ts): not these moments', so not read here.
+    const paints = async () => (await watched()).filter((line) => !line.startsWith('ring on live-dot:'));
+    const said = (what: string) => `${mode.name}: ${what}`;
 
-  // The operator dialog settles over 180 ms, its dim fading over 120 ms.
-  await win.keyboard.press('Shift+Slash');
-  const keys = win.getByTestId('keys-sheet');
-  await expect(keys).toBeVisible();
-  expect(await animationOf('[role="dialog"][data-motion="dialog"]')).toBe('surface-in 0.18s');
-  expect(await animationOf('[data-motion="scrim"]')).toBe('fade-in 0.12s');
-  // It leaves as a copy no one can reach, and the show's keys work at once.
-  await win.keyboard.press('Escape');
-  await expect(keys).toHaveCount(0);
-  await expect(win.locator('[aria-modal="true"]')).toHaveCount(0);
-  const presentation = await win.evaluate(
-    async () => (await (globalThis as PageGlobals).drashti.library.listPresentations())[0]?.id ?? '',
-  );
-  await openLibrary(win);
-  await win.getByTestId('presentation-list').getByRole('button').first().click();
-  await win.keyboard.press('ArrowRight');
-  await expect
-    .poll(() =>
-      win.evaluate(
-        async () => (await (globalThis as PageGlobals).drashti.engine.snapshot()).state.live.presentationId,
-      ),
-    )
-    .toBe(presentation);
-  await expect(win.locator('[data-leaving-host]')).toHaveCount(0);
+    // The keys sheet, by its key: there at once, its dim too, nothing painted.
+    await quiet(win);
+    await watchPaints(win);
+    await win.keyboard.press('Shift+Slash');
+    const keys = win.getByTestId('keys-sheet');
+    await expect(keys).toBeVisible();
+    expect(await animationOf('[role="dialog"][data-motion="dialog"]'), said('the keys sheet')).toBe(
+      'none 0s',
+    );
+    expect(await animationOf('[data-motion="scrim"]'), said('its dim')).toBe('none 0s');
+    // It leaves by its key: no copy, nothing painted, and the show's keys work at once.
+    await win.keyboard.press('Escape');
+    await expect(keys).toHaveCount(0);
+    await expect(win.locator('[aria-modal="true"]')).toHaveCount(0);
+    await letTimePass(win, 300, 'long enough for a paint or a leaving copy to have started');
+    expect(await paints(), said('nothing paints for a key')).toEqual([]);
+    await expect(win.locator('[data-leaving-host]')).toHaveCount(0);
+    if (mode.first) {
+      const presentation = await win.evaluate(
+        async () => (await (globalThis as PageGlobals).drashti.library.listPresentations())[0]?.id ?? '',
+      );
+      await openLibrary(win);
+      await win.getByTestId('presentation-list').getByRole('button').first().click();
+      await win.keyboard.press('ArrowRight');
+      await expect
+        .poll(() =>
+          win.evaluate(
+            async () =>
+              (await (globalThis as PageGlobals).drashti.engine.snapshot()).state.live.presentationId,
+          ),
+        )
+        .toBe(presentation);
+      await expect(win.locator('[data-leaving-host]')).toHaveCount(0);
+      await closeLibrary(win);
+    }
 
-  // A side sheet settles from its edge over 180 ms (Screens).
-  await win.getByRole('button', { name: 'Screens', exact: true }).click();
-  await expect(win.locator('[data-motion="sheet"]')).toBeVisible();
-  expect(await animationOf('[data-motion="sheet"]')).toBe('surface-in 0.18s');
-  await win.keyboard.press('Escape');
+    // The Screens side sheet, by the pointer: there at once; it holds what the layer never moves (the screens' pictures),
+    // so only Screens answers its press.
+    await quiet(win);
+    await watchPaints(win);
+    await win.getByRole('button', { name: 'Screens', exact: true }).click();
+    const sheet = win.locator('[data-motion="sheet"]');
+    await expect(sheet).toBeVisible();
+    expect(await animationOf('[data-motion="sheet"]'), said('the Screens sheet')).toBe('none 0s');
+    expect(await animationOf('[data-motion="scrim"]'), said('its dim')).toBe('none 0s');
+    expect(
+      await sheet.locator(PROTECTED_FROM_PAINT).count(),
+      said('it holds what the layer never moves'),
+    ).toBeGreaterThan(0);
+    await letTimePass(win, 400, 'long enough for an arrival to have started');
+    expect(await paints(), said('only the pressed Screens answers')).toEqual(
+      {
+        bold: [
+          'face on Screens: transform scale(1) → scale(0.98), 500 ms',
+          'face on Screens: transform now → scale(1), 500 ms',
+        ],
+        calm: ['face on Screens: opacity 0.75 → 1, 90 ms'],
+        none: [],
+      }[mode.plays],
+    );
+    await watchPaints(win);
+    await win.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+    await letTimePass(win, 300, 'long enough for a leaving copy to have started');
+    expect(await paints(), said('it leaves by its key, nothing painted')).toEqual([]);
 
-  // Only visual contents arrive over 160 ms; the menu/help action rectangles are there at once.
-  await win.getByTestId('presentation-list').getByRole('button').first().click({ button: 'right' });
-  await expect(win.getByRole('menu')).toBeVisible();
-  expect(await animationOf('[role="menu"]')).toBe('none 0s');
-  expect(await animationOf('[role="menu"] .motionui-visual')).toBe('surface-in 0.16s');
-  await win.keyboard.press('Escape');
-  await win.getByTestId('what-is-this-live').click();
-  expect(await animationOf('[data-testid="what-is-this"]')).toBe('none 0s');
-  expect(await animationOf('[data-testid="what-is-this"] > p')).toBe('fade-in 0.16s');
-  expect(
-    await win
-      .getByTestId('what-is-this')
-      .locator(':scope > p')
-      .evaluate((el) => getComputedStyle(el).transform),
-  ).toBe('none');
+    // A menu, by the pointer: its frame there at once, M1-07's paint over it; its pointer-free visuals rise by CSS.
+    await openLibrary(win);
+    await quiet(win);
+    await watchPaints(win);
+    await win.getByTestId('presentation-list').getByRole('button').first().click({ button: 'right' });
+    await expect(win.getByRole('menu')).toBeVisible();
+    expect(await animationOf('[role="menu"]'), said('the menu')).toBe('none 0s');
+    expect(await animationOf('[role="menu"] .motionui-visual'), said('its visuals')).toBe(
+      mode.plays === 'none' ? 'none 0s' : 'surface-in 0.16s',
+    );
+    await letTimePass(win, 400, 'long enough for an arrival to have started');
+    expect(
+      (await paints()).filter((line) => line.includes(' on menu:')),
+      said('the menu arrives as M1-07'),
+    ).toEqual(
+      {
+        bold: [
+          'face on menu: transform scale(0.96) → scale(1), 160 ms',
+          'face on menu: opacity 0 → 1, 160 ms',
+        ],
+        calm: ['face on menu: opacity 0.7 → 1, 90 ms'],
+        none: [],
+      }[mode.plays],
+    );
+    await watchPaints(win);
+    await win.keyboard.press('Escape');
+    await expect(win.getByRole('menu')).toHaveCount(0);
+    await letTimePass(win, 300, 'long enough for a leaving copy to have started');
+    expect(await paints(), said('it leaves by its key, nothing painted')).toEqual([]);
 
-  // A notice settles over 160 ms (one the main process sends, as after saving diagnostics).
-  await app.evaluate(({ BrowserWindow }) => {
-    for (const w of BrowserWindow.getAllWindows())
-      if (w.webContents.getURL().includes('index.html'))
-        w.webContents.send('app:notice', { text: 'Placeholder notice' });
+    // Help, by the pointer: its frame and action rectangles there at once, its words fading in place.
+    await quiet(win);
+    await watchPaints(win);
+    await win.getByTestId('what-is-this-live').click();
+    await expect(win.getByTestId('what-is-this')).toBeVisible();
+    expect(await animationOf('[data-testid="what-is-this"]'), said('help')).toBe('none 0s');
+    expect(await animationOf('[data-testid="what-is-this"] > p'), said('its words')).toBe(
+      mode.plays === 'none' ? 'none 0s' : 'fade-in 0.16s',
+    );
+    expect(
+      await win
+        .getByTestId('what-is-this')
+        .locator(':scope > p')
+        .evaluate((el) => getComputedStyle(el).transform),
+    ).toBe('none');
+    await letTimePass(win, 400, 'long enough for an arrival to have started');
+    expect(await paints(), said('help paints nothing')).toEqual([]);
+    await win.getByTestId('what-is-this').press('Escape');
+    await expect(win.getByTestId('what-is-this')).toHaveCount(0);
+
+    // A notice the main process sends (as after saving diagnostics): its frame there at once, its words rising by CSS.
+    await quiet(win);
+    await watchPaints(win);
+    const text = `Placeholder notice, ${mode.name}`;
+    await app.evaluate(({ BrowserWindow }, notice) => {
+      for (const w of BrowserWindow.getAllWindows())
+        if (w.webContents.getURL().includes('index.html')) w.webContents.send('app:notice', { text: notice });
+    }, text);
+    const notice = win.getByTestId('operator-notice');
+    await expect(notice).toContainText(text);
+    expect(await animationOf('[data-testid="operator-notice"]'), said('the notice')).toBe('none 0s');
+    expect(await animationOf('[data-testid="operator-notice"] > p'), said('its words')).toBe(
+      mode.plays === 'none' ? 'none 0s' : 'surface-in 0.16s',
+    );
+    await letTimePass(win, 400, 'long enough for an arrival to have started');
+    expect(await paints(), said('the notice paints nothing')).toEqual([]);
+    await closeLibrary(win);
   });
-  await expect(win.getByTestId('operator-notice')).toBeVisible();
-  expect(await animationOf('[data-testid="operator-notice"]')).toBe('none 0s');
-  expect(await animationOf('[data-testid="operator-notice"] > p')).toBe('surface-in 0.16s');
-  await app.close();
 });
 
-test('a playlist row moving Up or Down slides to its place over 180 ms', async () => {
-  const { app } = await launchApp();
-  const win = await operatorPage(app);
-  await win.setViewportSize({ width: 1280, height: 720 });
-  await operatorReady(win);
-  await win.evaluate(async () => {
-    const d = (globalThis as PageGlobals).drashti;
-    const [a, b] = await d.library.listPresentations();
-    const made = await d.playlists.create('Placeholder order', null, false);
-    if (!made.ok) throw new Error(made.message);
-    await d.playlists.addItems(made.ids[0] ?? '', null, [
-      { kind: 'presentation', presentationId: a?.id ?? '' },
-      { kind: 'presentation', presentationId: b?.id ?? '' },
-    ]);
+/*
+ * alpha.28 slid a moved row to its place over 180 ms (ui/motion.ts slideRows). Under alpha.29's operator motion layer
+ * (847a5be00) slideRows yields (operatorMotionOwned), and the layer never moves a playlist row (operator-paint.ts
+ * OPERATOR_PROTECTED): the row is at its place at once and still, and only the pressed Up answers, with M1-01's press on
+ * a paint of its own (operator-items.ts): Bold's 0.98 and back with a chip in Lively, Calm's fade over --dur-press
+ * (90 ms) in Calm and without a chip, nothing with reduced motion. Buttons change only their colours
+ * (operator-motion.css:18-21). The lead's C041 ruling, 16 Dec 2026: the same moment, a stricter limit, each mode pinned.
+ */
+test('a playlist row moved Up or Down is at its place at once and still; only the pressed Up answers, as the operator layer’s press (847a5be00; alpha.28’s 180 ms slide retired)', async () => {
+  test.setTimeout(240_000);
+  await eachOperatorMode(async (_app, win, mode) => {
+    if (mode.first) {
+      await win.evaluate(async () => {
+        const d = (globalThis as PageGlobals).drashti;
+        const [a, b] = await d.library.listPresentations();
+        const made = await d.playlists.create('Placeholder order', null, false);
+        if (!made.ok) throw new Error(made.message);
+        await d.playlists.addItems(made.ids[0] ?? '', null, [
+          { kind: 'presentation', presentationId: a?.id ?? '' },
+          { kind: 'presentation', presentationId: b?.id ?? '' },
+        ]);
+      });
+      await win
+        .getByTestId('playlist-node')
+        .filter({ hasText: /^Placeholder order/u })
+        .click();
+    }
+    const rows = win.getByTestId('playlist-item');
+    await expect(rows).toHaveCount(2);
+    await rows.nth(1).click();
+    const moved = await rows.nth(1).getAttribute('data-item-id');
+    // Up takes a click once it has been there a moment (Session 54: never a double click's second).
+    await quiet(win);
+    const paints = await watchPaints(win);
+    /** For 700 ms: anything in the rows that moves, other than a paint or a colour (operator-motion.css:18-21). */
+    const rowsMoving = win.evaluate(
+      () =>
+        new Promise<string[]>((resolve) => {
+          const seen = new Set<string>();
+          const from = performance.now();
+          const look = () => {
+            for (const a of document.getAnimations()) {
+              const target = (a.effect as KeyframeEffect | null)?.target;
+              if (!(target instanceof HTMLElement) || !target.closest('[data-item-row]')) continue;
+              if (target.dataset['operatorMotionPaint'] !== undefined) continue;
+              if (
+                a instanceof CSSTransition &&
+                ['color', 'background-color', 'border-color'].includes(a.transitionProperty)
+              )
+                continue;
+              const what =
+                a instanceof CSSTransition
+                  ? `a transition of ${a.transitionProperty}`
+                  : a instanceof CSSAnimation
+                    ? `animation ${a.animationName}`
+                    : `an animation over ${String(a.effect?.getComputedTiming().duration)} ms`;
+              seen.add(
+                `${target.getAttribute('data-testid') ?? target.getAttribute('data-move') ?? target.tagName}: ${what}`,
+              );
+            }
+            if (performance.now() - from < 700) requestAnimationFrame(look);
+            else resolve([...seen]);
+          };
+          look();
+        }),
+    );
+    await win.locator('[data-move="up"]').click();
+    await expect(rows.first()).toHaveAttribute('data-item-id', moved ?? '');
+    expect(await rowsMoving, `${mode.name}: nothing in the rows moves, no slide`).toEqual([]);
+    // The move's Undo (undo-removal) is a notice, its arrival M1-09's (operator-notice.ts), not this row's.
+    const pressed = (await paints()).filter((line) => !line.includes(' on undo-removal:'));
+    expect(pressed, `${mode.name}: only Up's own face answers its press`).toEqual(
+      {
+        bold: [
+          'face on up: transform scale(1) → scale(0.98), 500 ms',
+          'face on up: transform now → scale(1), 500 ms',
+        ],
+        calm: ['face on up: opacity 0.75 → 1, 90 ms'],
+        none: [],
+      }[mode.plays],
+    );
   });
-  await win
-    .getByTestId('playlist-node')
-    .filter({ hasText: /^Placeholder order/u })
-    .click();
-  const rows = win.getByTestId('playlist-item');
-  await rows.nth(1).click();
-  const moved = await rows.nth(1).getAttribute('data-item-id');
-  const watch = win.evaluate(
-    () =>
-      new Promise<number[]>((resolve) => {
-        const seen: number[] = [];
-        const look = () => {
-          for (const a of document.getAnimations())
-            if (a instanceof CSSAnimation || a instanceof CSSTransition) continue;
-            else seen.push(Number(a.effect?.getComputedTiming().duration ?? 0));
-          if (seen.length > 0) resolve(seen);
-          else requestAnimationFrame(look);
-        };
-        look();
-        setTimeout(() => resolve(seen), 3000);
-      }),
-  );
-  // Up takes a click once it has been there a moment (Session 54: never a double click's second).
-  await letTimePass(win, 600, 'Up and Down take a click once they have been there a moment');
-  await win.locator('[data-move="up"]').click();
-  expect(await watch).toContain(180);
-  await expect(rows.first()).toHaveAttribute('data-item-id', moved ?? '');
-  await app.close();
 });
 
 /** Anything in the window that moves, except the pictures of the screens (what the hall sees). */
@@ -426,6 +594,127 @@ async function chipless(win: Page): Promise<boolean> {
   // In the run's log, so a reader sees which branch of each step ran (the release lead's review of uimotion, S1).
   console.log(`data-chip: ${chip ?? 'none'}`);
   return chip === 'no';
+}
+
+/*
+ * alpha.29's operator motion layer (847a5be00) owns the operator window's motion: it never moves a control or a surface
+ * itself, only a paint it adds beside one (operator-paint.ts), and only for the pointer (operator-bindings.ts cause and
+ * allowed: what a key opens or closes paints nothing). Lively with a graphics chip plays the items' Bold channels, Calm
+ * and Lively without a chip their Calm ones, reduced motion and Off none (operator-bindings.ts mode, operator-items.ts).
+ */
+type OperatorPlays = 'bold' | 'calm' | 'none';
+interface OperatorMode {
+  name: string;
+  plays: OperatorPlays;
+  /** The first of the modes in its window (each window starts with the placeholder library alone). */
+  first: boolean;
+}
+
+/**
+ * Runs `step` in each of the four: Lively with a chip, Calm and reduced motion in one window with a chip (WITH_CHIP),
+ * then Lively in one without (as CI's Windows draws), each pinned by data-chip and by the layer's own reading of its
+ * mode, the window 1280 × 720 and opened.
+ */
+async function eachOperatorMode(
+  step: (app: ElectronApplication, win: Page, mode: OperatorMode) => Promise<void>,
+): Promise<void> {
+  for (const chip of [true, false]) {
+    let first = true;
+    const { app } = await launchApp(chip ? WITH_CHIP : { DRASHTI_TEST_GPU_COMPOSITING: 'disabled_software' });
+    const win = await operatorPage(app);
+    await win.setViewportSize({ width: 1280, height: 720 });
+    await operatorReady(win);
+    await expect(win.locator('html')).toHaveAttribute('data-opened', '');
+    await expect(win.locator('html')).toHaveAttribute('data-chip', chip ? 'yes' : 'no');
+    const modes = chip
+      ? ([
+          ['Lively with a chip', 'lively', false, 'bold', 'lively'],
+          ['Calm', 'calm', false, 'calm', 'calm'],
+          ['reduced motion', 'lively', true, 'none', 'off'],
+        ] as const)
+      : ([['Lively without a chip', 'lively', false, 'calm', 'calm']] as const);
+    for (const [name, motion, reduced, plays, layerMode] of modes) {
+      await win.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
+      await interfaceMotion(win, motion);
+      await expect
+        .poll(() =>
+          win.evaluate(() => {
+            const read: unknown = Reflect.get(
+              document.documentElement,
+              Symbol.for('drashti.operator-motion.observation'),
+            );
+            return typeof read === 'function'
+              ? (read as () => { mode: string }).call(null).mode
+              : 'not installed';
+          }),
+        )
+        .toBe(layerMode);
+      await test.step(name, () => step(app, win, { name, plays, first }));
+      first = false;
+    }
+    await app.close();
+  }
+}
+
+/**
+ * From now, each animation of every operator paint added in the window (operator-paint.ts), read as it starts (Motion's
+ * animate starts them a frame later, or after their delay) for up to half a second: `<paint> on <what holds it>: <the
+ * property> <from> → <to>, <ms> ms`, and `+<delay> ms` where it waits. What holds it is named by its test id, its move,
+ * its role, its label or its words. A release starts from where the press left the face: `now`.
+ */
+async function watchPaints(win: Page): Promise<() => Promise<string[]>> {
+  await win.evaluate(() => {
+    const w = globalThis as unknown as { paintMoves?: string[]; paintWatch?: boolean };
+    w.paintMoves = [];
+    if (w.paintWatch) return;
+    w.paintWatch = true;
+    new MutationObserver((changes) => {
+      for (const change of changes)
+        for (const node of change.addedNodes) {
+          if (!(node instanceof HTMLElement) || node.dataset['operatorMotionPaint'] === undefined) continue;
+          const host = node.parentElement;
+          const words = host?.textContent.trim().slice(0, 24) ?? '';
+          const on =
+            host?.getAttribute('data-testid') ??
+            host?.getAttribute('data-move') ??
+            host?.getAttribute('role') ??
+            host?.getAttribute('aria-label') ??
+            (words === '' ? (host?.tagName.toLowerCase() ?? 'nothing') : words);
+          const made = performance.now();
+          const look = () => {
+            const animations = node.getAnimations();
+            if (animations.length === 0) {
+              if (performance.now() - made < 500) requestAnimationFrame(look);
+              return;
+            }
+            for (const animation of animations) {
+              const effect = animation.effect as KeyframeEffect;
+              const frames = effect.getKeyframes();
+              const timing = effect.getTiming();
+              const props = [...new Set(frames.flatMap((k) => Object.keys(k)))].filter(
+                (key) => !['offset', 'computedOffset', 'easing', 'composite'].includes(key),
+              );
+              for (const prop of props) {
+                const from = String(frames[0]?.[prop] ?? '');
+                const to = String(frames.at(-1)?.[prop] ?? '');
+                const delay = timing.delay ?? 0;
+                w.paintMoves?.push(
+                  `${node.dataset['operatorMotionPaint'] ?? ''} on ${on}: ${prop} ${from.startsWith('matrix') ? 'now' : from} → ${to}, ${String(timing.duration)} ms${delay > 0 ? ` +${String(delay)} ms` : ''}`,
+                );
+              }
+            }
+          };
+          look();
+        }
+    }).observe(document.documentElement, { childList: true, subtree: true });
+  });
+  return () => win.evaluate(() => (globalThis as unknown as { paintMoves?: string[] }).paintMoves ?? []);
+}
+
+/** The pointer resting away from everything for longer than the layer's 800 ms after a show change (operator-runtime.ts). */
+async function quiet(win: Page): Promise<void> {
+  await win.mouse.move(2, 400);
+  await letTimePass(win, 900, 'nothing has changed for longer than the layer waits after a show change');
 }
 
 /** Every animation running in the window now that is not a leaving copy's: its target and length. */
@@ -1311,66 +1600,110 @@ test('a new install starts in Lively and keeps it; a computer that had Drashti b
   await updated.app.close();
 });
 
-test('the controls that are not show controls answer: a press sinks a pixel (never dims), Lively lifts one pointed at, the focus ring is there at once; a show control never does (alpha.24; the Sutra, alpha.28 UI pass)', async () => {
-  test.setTimeout(120_000);
-  const { app } = await launchApp();
-  const win = await operatorPage(app);
-  await win.setViewportSize({ width: 1280, height: 720 });
-  await operatorReady(win);
-  await expect(win.locator('html')).toHaveAttribute('data-opened', '');
-  const noChip = await chipless(win);
-  const style = (sel: string, ...names: string[]) =>
-    win
-      .locator(sel)
-      .first()
-      .evaluate((el, n) => n.map((name) => getComputedStyle(el).getPropertyValue(name)).join(' | '), names);
-  // A button that is not a show control: its focus ring is there at once, 2 px wide and 2 px out, nothing of it moving
-  // (lead 2's decision on the hands-on pass, problem 3: only transform and opacity move).
-  const network = '[data-testid="open-network"]';
-  expect(await style(network, 'transition-property')).not.toContain('outline');
-  await win.locator(network).focus();
-  await win.keyboard.press('Shift+Tab');
-  await win.keyboard.press('Tab');
-  await expect(win.locator(network)).toBeFocused();
-  expect(await style(network, 'outline-style', 'outline-width', 'outline-offset')).toBe('solid | 2px | 2px');
-  // A press sinks it a pixel, held, at full strength (the Sutra, alpha.28 UI pass: it replaced alpha.24's 0.85 dim): the
-  // pointer let go elsewhere, so nothing is pressed.
-  await win.locator(network).hover();
-  await win.mouse.down();
-  // Polled: with a chip the sink takes --dur-press.
-  await expect
-    .poll(() => style(network, 'opacity', 'filter', 'translate'))
-    .toBe(noChip ? '1 | none | none' : '1 | none | 0px 1px');
-  await win.mouse.move(2, 2);
-  await win.mouse.up();
-  // Let go, it is at once as it was.
-  expect(await style(network, 'opacity', 'translate')).toBe('1 | none');
-  // Lively: pointed at, it lifts a pixel (with a chip).
-  await interfaceMotion(win, 'lively');
-  await win.locator(network).hover();
-  await expect.poll(() => style(network, 'translate')).toBe(noChip ? 'none' : '0px -1px');
-  await win.mouse.move(2, 2);
-  // Audience and Stage change the hall's screens (uitop; the release lead's review, MUST-2): pointed at and held, with a
-  // chip or without, they stay as they are: no dimming, no lift, no press, nothing moving. Let go away from it: no click.
-  const stage = '[data-testid="switch-stage"]';
-  await win.locator(stage).hover();
-  await win.mouse.down();
-  expect(await style(stage, 'opacity', 'translate', 'transform', 'transition-property')).toBe(
-    '1 | none | none | none',
-  );
-  expect(await win.locator(stage).evaluate((el) => el.getAnimations().length)).toBe(0);
-  await win.mouse.move(2, 2);
-  await win.mouse.up();
-  // A show control, pointed at: no transition, no lift, no dimming.
-  await win.getByTestId('show-next').hover();
-  expect(
-    await style('[data-testid="show-next"]', 'transition-property', 'translate', 'filter', 'opacity'),
-  ).toBe('none | none | none | 1');
-  // A menu's choices have no transition at all (as before alpha.24; the review's S6).
-  await openLibrary(win);
-  await win.getByTestId('presentation-list').getByRole('button').first().click({ button: 'right' });
-  await expect(win.getByRole('menu')).toBeVisible();
-  expect(await style('[role="menu"] [role^="menuitem"]', 'transition-duration')).toBe('0s');
-  await win.keyboard.press('Escape');
-  await app.close();
+/*
+ * alpha.28 sank a pressed button a pixel and Lively lifted one pointed at (ui/motion.css). Under alpha.29's operator
+ * motion layer (847a5be00) neither moves the button itself: operator-motion.css:18-21 holds its translate at none and
+ * lets only its colours change, and a press answers on a paint of its own instead (M1-01, operator-items.ts). The focus
+ * ring is there at once, as before, and a show control never answers (operator-bindings.ts pointerDown). A menu's choices
+ * change only their colours, at most over --dur-hover (120 ms), where alpha.24's had no transition at all
+ * (operator-motion.css:18-21). The lead's C041 ruling, 16 Dec 2026: the same moments, the same or stricter limits, each
+ * mode pinned.
+ */
+test('the controls that are not show controls answer by the operator layer: the button itself never sinks, lifts or dims, the focus ring is there at once; a show control never answers (847a5be00; was alpha.24’s, the Sutra’s alpha.28 UI pass)', async () => {
+  test.setTimeout(300_000);
+  await eachOperatorMode(async (_app, win, mode) => {
+    const said = (what: string) => `${mode.name}: ${what}`;
+    const style = (sel: string, ...names: string[]) =>
+      win
+        .locator(sel)
+        .first()
+        .evaluate((el, n) => n.map((name) => getComputedStyle(el).getPropertyValue(name)).join(' | '), names);
+    // A button that is not a show control: its focus ring is there at once, 2 px wide and 2 px out, nothing of it moving
+    // (lead 2's decision on the hands-on pass, problem 3).
+    const network = '[data-testid="open-network"]';
+    expect(await style(network, 'transition-property'), said('its ring never moves')).not.toContain(
+      'outline',
+    );
+    await win.locator(network).focus();
+    await win.keyboard.press('Shift+Tab');
+    await win.keyboard.press('Tab');
+    await expect(win.locator(network)).toBeFocused();
+    expect(await style(network, 'outline-style', 'outline-width', 'outline-offset')).toBe(
+      'solid | 2px | 2px',
+    );
+    // Pressed and held, the button itself stays as it was, at once and after --dur-press: no sink, no dim, no scale.
+    await quiet(win);
+    const paints = await watchPaints(win);
+    await win.locator(network).hover();
+    await win.mouse.down();
+    const still = '1 | none | none | none';
+    expect(await style(network, 'opacity', 'filter', 'translate', 'transform'), said('pressed')).toBe(still);
+    await letTimePass(win, 150, 'longer than --dur-press, the sink alpha.28 took');
+    expect(await style(network, 'opacity', 'filter', 'translate', 'transform'), said('held')).toBe(still);
+    await win.mouse.move(2, 2);
+    await win.mouse.up();
+    // Let go elsewhere, nothing is pressed and it is as it was.
+    expect(await style(network, 'opacity', 'translate', 'transform'), said('let go')).toBe('1 | none | none');
+    await letTimePass(win, 400, 'long enough for a paint to have started');
+    // Pressed where the pointer meets it, its icon (as alpha.28's press was read): the press and, let go, the release
+    // on its own face (operator-bindings.ts pointerDown and pointerUp). Its tooltip's own leaving is M1-07's, not read.
+    // Soft, so every mode's other answers are read too (16 Dec 2026: a press on an icon reaches pointerDown as an SVG
+    // element, which operator-bindings.ts:411 passes over, so nothing paints: sent to sc-opmo, an app fix).
+    expect
+      .soft(
+        (await paints()).filter((line) => line.includes(' on open-network:')),
+        said('its press answers on a paint of its own'),
+      )
+      .toEqual(
+        {
+          bold: [
+            'face on open-network: transform scale(1) → scale(0.98), 500 ms',
+            'face on open-network: transform now → scale(1), 500 ms',
+          ],
+          calm: ['face on open-network: opacity 0.75 → 1, 90 ms'],
+          none: [],
+        }[mode.plays],
+      );
+    // Pointed at, in every mode: no lift (alpha.28's Lively pixel is retired).
+    await quiet(win);
+    await win.locator(network).hover();
+    await letTimePass(win, 200, 'longer than --dur-hover');
+    expect(await style(network, 'translate', 'transform'), said('pointed at')).toBe('none | none');
+    await win.mouse.move(2, 2);
+    // Audience and Stage change the hall's screens (uitop; the release lead's review, MUST-2): pointed at and held, they
+    // stay as they are: no dimming, no lift, no press, nothing moving, nothing painted. Let go away from it: no click.
+    const stage = '[data-testid="switch-stage"]';
+    await quiet(win);
+    await watchPaints(win);
+    await win.locator(stage).hover();
+    await win.mouse.down();
+    expect(
+      await style(stage, 'opacity', 'translate', 'transform', 'transition-property'),
+      said('Stage held'),
+    ).toBe('1 | none | none | none');
+    expect(await win.locator(stage).evaluate((el) => el.getAnimations().length)).toBe(0);
+    await win.mouse.move(2, 2);
+    await win.mouse.up();
+    await letTimePass(win, 400, 'long enough for a paint to have started');
+    expect(await paints(), said('a show control never answers')).toEqual([]);
+    // A show control, pointed at: no transition, no lift, no dimming.
+    await win.getByTestId('show-next').hover();
+    expect(
+      await style('[data-testid="show-next"]', 'transition-property', 'translate', 'filter', 'opacity'),
+      said('Next pointed at'),
+    ).toBe('none | none | none | 1');
+    // A menu's choices change only their colours, never their place, size or strength.
+    await openLibrary(win);
+    await win.getByTestId('presentation-list').getByRole('button').first().click({ button: 'right' });
+    await expect(win.getByRole('menu')).toBeVisible();
+    const choice = '[role="menu"] [role^="menuitem"]';
+    const [property, duration] = (await style(choice, 'transition-property', 'transition-duration')).split(
+      ' | ',
+    );
+    // In every mode, reduced motion too: the rule is the layer's, whatever moves (operator-motion.css:18-21).
+    expect(property, said('a choice changes only its colours')).toBe('color, background-color, border-color');
+    expect(Number.parseFloat(duration ?? ''), said('at most over --dur-hover')).toBeLessThanOrEqual(0.12);
+    await win.keyboard.press('Escape');
+    await closeLibrary(win);
+  });
 });

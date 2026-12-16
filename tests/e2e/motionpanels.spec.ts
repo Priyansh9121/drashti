@@ -629,6 +629,16 @@ test('the first structural transitions reuse the pipelines made at warm-up', asy
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(rail).toHaveAttribute('aria-expanded', 'false');
     await operation('fold-open', async () => {
+      // Where the top bar folds Video inputs into its More menu (a menuitem there: Windows' runner window), it is
+      // reached as the operator reaches it, More first, as selectLiveTool does (live-tools.ts) and as
+      // motionpanels-warm-pipelines :129 does (b78077e134; the lead's ruling of 16 Dec 2026).
+      if ((await rail.getAttribute('role')) === 'menuitem') {
+        const more = win.getByTestId('tool-more');
+        await expect(more).toBeVisible();
+        if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click();
+        await expect(win.getByTestId('tool-more-menu')).toBeVisible();
+        await expect(rail).toBeVisible();
+      }
       await rail.click();
       await expect(rail).toHaveAttribute('aria-expanded', 'true');
       await expect(toggle).toHaveAttribute('aria-expanded', 'true');
