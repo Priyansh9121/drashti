@@ -186,9 +186,10 @@ describe('the data folder alpha.25 left', () => {
     expect(isNewInstall(dir)).toBe(false);
     const said: string[] = [];
     expect(readAppearance(dir, (line) => said.push(line))).toEqual({
-      choice: 'follow',
+      // Its own appearance, still in its own list, stays chosen (lead ruling 22:04, bh-upgrade BH-UP-1).
+      choice: 'own-a25place',
       arrangement: 'console',
-      colourState: { version: 1, selections: { console: { mode: 'system' } } },
+      colourState: { version: 1, selections: { console: { mode: 'chosen', id: 'own-a25place' } } },
       motion: 'lively',
       // alpha.25 knew no Layout: its folder reads as the first, Saral (alpha.28 UI pass, P0).
       layout: 'saral',

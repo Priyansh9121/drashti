@@ -75,18 +75,20 @@ describe('existing appearance file arrangement and migration state', () => {
     expect(legacy.ids).toContain('white');
     const dir = folder();
     for (const layout of ['saral', 'ek', 'rekha'])
-      for (const choice of [...legacy.ids, 'follow', 'own-abc123', 'unknown']) {
+      for (const choice of [...legacy.ids, 'follow', 'own-abc123', 'own-gone999', 'unknown']) {
         store(dir, old(choice, layout));
         const settings = readAppearance(dir, () => {
           throw new Error('The legacy file must remain readable.');
         });
+        // Black, White and one's own appearance still in the file's own list stay chosen (lead ruling 22:04,
+        // bh-upgrade BH-UP-1); an own id no longer in the list ('own-gone999') follows the computer, as retired ones do.
+        const kept = choice === 'black' || choice === 'white' || choice === 'own-abc123';
         expect(settings.layout).toBe(layout);
-        expect(settings.choice).toBe(choice === 'black' || choice === 'white' ? choice : 'follow');
+        expect(settings.choice).toBe(kept ? choice : 'follow');
         expect(settings.colourState).toEqual({
           version: 1,
           selections: {
-            console:
-              choice === 'black' || choice === 'white' ? { mode: 'chosen', id: choice } : { mode: 'system' },
+            console: kept ? { mode: 'chosen', id: choice } : { mode: 'system' },
           },
         });
       }
