@@ -1381,6 +1381,8 @@ export function atIdleMoments({
       const from = lengthClock();
       made = Math.min(total, made + size);
       put(made);
+      // Ended as that slice went in (a scene of it that failed as it drew: Session 57): nothing more, nor its done.
+      if (!wanted()) return;
       size = nextWarmSlice(size, lengthClock() - from);
       if (made >= total) {
         live = false;
@@ -1689,8 +1691,9 @@ export function WarmUp({
         });
         // What is in is drawn from its frames: as it ends, its last step lets go of it (Session 58, h-black2).
         drewFrame.current = true;
-        // For a trace: each slice put in (the LIVE picture's; a hall screen's and the stream page's marks as before).
-        if (page === 'live') performance.mark(`${mark}-slice`);
+        // For a trace: each slice put in (the LIVE picture's; a hall screen's and the stream page's marks as before), not
+        // one that ended the warm-up as it went in: its end is its last mark.
+        if (page === 'live' && !finished.current) performance.mark(`${mark}-slice`);
       },
       // Its scenes as before at the moment they were put in at (each scene's own drawn once, unchanged).
       done: () => {
@@ -1711,8 +1714,8 @@ export function WarmUp({
         flushSync(() => {
           setTurned(n);
         });
-        // For a trace: each slice turned.
-        if (page === 'live') performance.mark(`${mark}-turn`);
+        // For a trace: each slice turned (not one that ended the warm-up as it turned: its end is its last mark).
+        if (page === 'live' && !finished.current) performance.mark(`${mark}-turn`);
       },
       done: () => {
         handedOn = true;
