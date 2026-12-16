@@ -2369,7 +2369,10 @@ function start(): void {
           sound: sound && { ...sound, givenUp: audioOutput.status.playerStopped === true },
           outputs: manager
             .windows()
-            .filter((entry) => !entry.window.isDestroyed())
+            // A page waiting for another's warm-up (O47) has no context and says no cue: not waited for.
+            .filter(
+              (entry) => !entry.window.isDestroyed() && !outputsWarmed.waits(entry.window.webContentsId),
+            )
             .map((entry) => ({
               screenId: entry.screenId,
               contentsId: entry.window.webContentsId,
@@ -3198,12 +3201,17 @@ function start(): void {
    * own once a hall screen here has drawn its warm-up whole since the GPU process last started (outputs/outputs-warm.ts),
    * decided once a page.
    */
-  const outputWarmUpFact = (screenId: string, role: ScreenRole): { noGpu?: true; warmedHere?: true } => {
+  const outputWarmUpFact = (
+    screenId: string,
+    role: ScreenRole,
+  ): { noGpu?: true; warmedHere?: true } | 'waits' => {
     const win = outputWindows.get(screenId);
     const name = outputNames.get(screenId) ?? 'an output';
     const fact = warmUpFact(warmUps, win, name, role);
     if (fact.noGpu === true || !win || win.isDestroyed() || win.webContents.isDestroyed()) return fact;
-    return outputsWarmed.skips(win.webContents.id, name, role) ? { warmedHere: true } : fact;
+    // One warm-up at a time across this app's pages (O47): one decided while another warms waits, with no context.
+    const decision = outputsWarmed.decide(win.webContents.id, name, role);
+    return decision === 'waits' ? 'waits' : decision === 'skips' ? { warmedHere: true } : fact;
   };
   const contextFor = (screenId: string): OutputContext | null => {
     const s = screenRepo.screen(screenId);
@@ -3211,6 +3219,9 @@ function start(): void {
     const displayId = manager.status().find((st) => st.screenId === screenId)?.displayId;
     const d = listDisplays().find((x) => x.id === displayId);
     const role = screenRepo.groupRole(s.groupId) ?? 'audience';
+    // Waiting for another page's warm-up to end (O47): no context, so it cannot begin its own; sent as it is let go.
+    const warmUp = outputWarmUpFact(screenId, role);
+    if (warmUp === 'waits') return null;
     return {
       screenId: s.id,
       screenName: s.name,
@@ -3235,7 +3246,7 @@ function start(): void {
       hall: hallHere(),
       // No warm-up where Chromium draws without a graphics chip (Session 57); none of its own once a hall screen here
       // has drawn its warm-up whole at this start (outputs/outputs-warm.ts).
-      ...outputWarmUpFact(screenId, role),
+      ...warmUp,
       // Its picture's geometry (x27): a key and fill pair's key draws its fill's. The grid while it is adjusted.
       geometry: drawnGeometry(
         s,
@@ -3346,6 +3357,15 @@ function start(): void {
     if (liveCopyWindow && !liveCopyWindow.isDestroyed())
       sendToPage(liveCopyWindow, IPC.output.context, liveCopyContextNow());
   };
+  // Pages let go as the warm-up they waited for ended (O47): each still open is sent its context, so it is decided.
+  outputsWarmed.onRelease((pageIds) => {
+    for (const [screenId, win] of outputWindows) {
+      if (win.isDestroyed() || win.webContents.isDestroyed() || !pageIds.includes(win.webContents.id))
+        continue;
+      const context = contextFor(screenId);
+      if (context) sendToPage(win, IPC.output.context, context);
+    }
+  });
   // An output open before Chromium said how it draws is sent its context again once it skips its warm-up (Session 57).
   followOutputs(warmUps, outputWindows, outputNames, (screenId, win) => {
     const context = contextFor(screenId);
@@ -3594,10 +3614,16 @@ function start(): void {
       heartbeat.opened(config.id);
       // However it loads again (the watchdog, the dashboard's Reload, a test), it gets its grace.
       window.webContents.on('did-start-loading', () => {
+        // Its page loaded again draws no warm-up and says no end: one warming lets the others go (O47).
+        outputsWarmed.loading(h.webContentsId);
         heartbeat.opened(config.id);
         loadedSinceStopped.add(config.id);
         // A screen whose page loads again draws its videos afresh: LIVE no longer names it (a22-halldrop).
         liveLines.pageLoading(config.id);
+      });
+      // Its renderer gone: one warming says no end, so the others are let go (O47).
+      window.webContents.on('render-process-gone', () => {
+        outputsWarmed.crashed(h.webContentsId);
       });
       window.on('closed', () => {
         liveLines.windowClosed(config.id);
@@ -8982,7 +9008,7 @@ function start(): void {
       // One drawn whole: the stream's page opened from now on draws without a warm-up of its own (Session 60, X21), and
       // so does an output (outputs/outputs-warm.ts).
       streamPageWarmUp.hallEnded(warmUpEnd.how);
-      outputsWarmed.ended(warmUpEnd);
+      outputsWarmed.ended(warmUpEnd, e.sender.id);
     }
     // Its page's first painted frame, once per page: the start's last phase line (Sessions 31–36, PERF-1).
     const first = r?.firstPaint;

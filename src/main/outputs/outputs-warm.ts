@@ -1,4 +1,5 @@
 import type { OutputWarmUpEnd, ScreenRole } from '../../shared/screens';
+import { WARMING_STALE_MS } from './heartbeat';
 
 /*
  * An output's own GPU warm-up once this GPU process has warmed one up (bh-outputs, the lead's ruling of 16 Dec 2026 for
@@ -24,7 +25,37 @@ import type { OutputWarmUpEnd, ScreenRole } from '../../shared/screens';
  * own, nothing held. Both pages warm the same scenes up. So once the stream's page says it drew its warm-up whole (one
  * word, `streamSaid`), an output decided from then draws the show at once. Anything else it says, or nothing, changes
  * nothing: a hall screen then warms itself up as before, as it does after the GPU process stops.
+ *
+ * One warm-up at a time across this app's output pages (O47, the lead's ruling of 17 Dec 2026). Screens opened together
+ * each warmed their 276 transition scenes at once: 10-11 GB in the GPU process for a few seconds with three screens on
+ * a 16 GB Mac (alpha.28: 4.6 GB), real memory on Apple silicon, where an 8 GB Mac or a 7 GB virtual one has none to
+ * spare. So a page decided while another of this app's is warming waits, given no context (Main sends none, so it cannot
+ * begin), then is decided as that warm-up ends: drawn whole, it draws at once (the rule above); else it warms next, one
+ * page at a time. Every way the warming page can stop lets them go: its end, its window closed, its page loaded again
+ * (no warm-up and no end then) or crashed, the GPU process stopped, and at the latest WARM_UP_WAIT_MS. A waiting page
+ * is waited for by no cue (Main's videoCueParticipants). The stream's page (stream/stream-warm.ts) and the LIVE picture
+ * keep their own warm-ups, beside this one.
  */
+
+/**
+ * The longest a page waits for another's warm-up (O47): a heartbeat's stale time, so a slow computer's warm-up (30-50 s
+ * on GitHub's virtual Mac) is still waited for; a page that never says its end lets the others go then.
+ */
+export const WARM_UP_WAIT_MS = WARMING_STALE_MS;
+
+/** An output page's warm-up, decided (O47): its own, none (drawn at once), or waiting for another's to end. */
+export type OutputWarmUpDecision = 'warms' | 'skips' | 'waits';
+
+/** Runs `fn` once after `ms`, unless stopped first (setTimeout's, unref'd: it never keeps Drashti open). */
+export type After = (ms: number, fn: () => void) => () => void;
+
+const afterTimeout: After = (ms, fn) => {
+  const timer = setTimeout(fn, ms);
+  timer.unref();
+  return () => {
+    clearTimeout(timer);
+  };
+};
 
 /** The log's line for an output page that draws the show with no warm-up of its own: its warm-up's end, once. */
 export function outputNoWarmUpLine(name: string, by: 'hall' | 'stream' = 'hall'): string {
@@ -44,15 +75,38 @@ export class OutputsWarmedHere {
   private drew: 'hall' | 'stream' | null = null;
   /** Each page's answer once decided, by its page's id: true, it draws the show with no warm-up of its own. */
   private readonly kept = new Map<number, boolean>();
+  /** The GPU process's start, counted (O47): a warm-up counts only in the one it began in. */
+  private gpu = 0;
+  /** Each page that warms itself up, by its page's id: the GPU process's start it began in (O47). */
+  private readonly began = new Map<number, number>();
+  /** The page warming now (O47), and its time limit's stop: never two of this app's at once. */
+  private warming: { pageId: number; stop: () => void } | null = null;
+  /** The pages waiting for it, in the order they were first decided (O47): their names, for the log. */
+  private readonly waiting = new Map<number, string>();
+  /** The pages that have begun loading (O47): a second load is its page loaded again. */
+  private readonly loaded = new Set<number>();
+  /** Told the pages let go (O47): Main sends each its context again, so it is decided. */
+  private release: (pageIds: number[]) => void = () => undefined;
 
-  constructor(private readonly log: (line: string) => void) {}
+  constructor(
+    private readonly log: (line: string) => void,
+    private readonly after: After = afterTimeout,
+  ) {}
+
+  /** Main's way to send the pages let go their context again (O47). */
+  onRelease(release: (pageIds: number[]) => void): void {
+    this.release = release;
+  }
 
   /**
    * A hall screen here said how its warm-up ended (Session 58, WU-2): drawn whole, or at its cap with the rest drawn at
    * once (every scene drawn, as sc-warm's cap rule does), counts; ended otherwise (unseen, a failed scene, cut short) not.
+   * Said by page `pageId` (O47): it counts only if it began in this GPU process, and the pages waiting on it are let go.
    */
-  ended(end: Pick<OutputWarmUpEnd, 'how' | 'atOnce'>): void {
-    if (end.how === 'drawn' || (end.how === 'cap' && end.atOnce === true)) this.drew = 'hall';
+  ended(end: Pick<OutputWarmUpEnd, 'how' | 'atOnce'>, pageId?: number): void {
+    const counts = pageId === undefined || this.began.get(pageId) === this.gpu;
+    if (counts && (end.how === 'drawn' || (end.how === 'cap' && end.atOnce === true))) this.drew = 'hall';
+    if (pageId === undefined || this.warming?.pageId === pageId) this.over();
   }
 
   /**
@@ -63,28 +117,100 @@ export class OutputsWarmedHere {
     if (word === STREAM_WARM_UP_WHOLE && this.drew === null) this.drew = 'stream';
   }
 
-  /** The GPU process stopped: what the warm-ups made went with it (a page's answer stays its own). */
+  /**
+   * The GPU process stopped: what the warm-ups made went with it (a page's answer stays its own). One warming then
+   * counts for nothing as it ends, and the pages waiting on it are let go (O47).
+   */
   gpuGone(): void {
     this.drew = null;
+    this.gpu += 1;
+    this.over();
   }
 
   /**
    * Whether output page `pageId` (`name` for the log), showing as `role`, draws the show with no warm-up of its own.
    * Decided as its warm-up would begin, and kept: a stage screen's page is not decided until its role would warm up.
+   * One waiting for another's warm-up (O47) is not decided yet: false, as before it is.
    */
   skips(pageId: number, name: string, role: ScreenRole): boolean {
-    const kept = this.kept.get(pageId);
-    if (kept !== undefined) return kept;
-    if (role === 'stage') return false;
-    const by = this.drew;
-    const skip = by !== null;
-    this.kept.set(pageId, skip);
-    if (by) this.log(outputNoWarmUpLine(name, by));
-    return skip;
+    return this.decide(pageId, name, role) === 'skips';
   }
 
-  /** An output window closed. */
+  /**
+   * Output page `pageId`'s warm-up (O47): its own, none, or waiting while another page of this app's warms (decided
+   * again as that one ends). A stage screen's page draws none and holds no one: 'warms', undecided, as before.
+   */
+  decide(pageId: number, name: string, role: ScreenRole): OutputWarmUpDecision {
+    const kept = this.kept.get(pageId);
+    if (kept !== undefined) return kept ? 'skips' : 'warms';
+    if (role === 'stage') return 'warms';
+    const by = this.drew;
+    if (by) {
+      this.waiting.delete(pageId);
+      this.kept.set(pageId, true);
+      this.log(outputNoWarmUpLine(name, by));
+      return 'skips';
+    }
+    if (this.warming && this.warming.pageId !== pageId) {
+      if (!this.waiting.has(pageId))
+        this.log(`Warm-up of ${name}: waits for another screen’s here to end, one at a time`);
+      this.waiting.set(pageId, name);
+      return 'waits';
+    }
+    this.waiting.delete(pageId);
+    this.kept.set(pageId, false);
+    this.began.set(pageId, this.gpu);
+    this.warming = {
+      pageId,
+      stop: this.after(WARM_UP_WAIT_MS, () => {
+        if (this.warming?.pageId !== pageId) return;
+        this.log(
+          `Warm-up of ${name}: not over after ${String(WARM_UP_WAIT_MS / 1000)} s, the screens waiting on it go on`,
+        );
+        this.over();
+      }),
+    };
+    return 'warms';
+  }
+
+  /** Whether output page `pageId` waits for another's warm-up (O47): no cue waits for it meanwhile. */
+  waits(pageId: number): boolean {
+    return this.waiting.has(pageId);
+  }
+
+  /**
+   * Output page `pageId` began loading (O47): its first load is nothing; a second is its page loaded again (the
+   * watchdog, the dashboard's Reload), which draws no warm-up and says no end, so one warming lets the others go.
+   */
+  loading(pageId: number): void {
+    if (!this.loaded.has(pageId)) {
+      this.loaded.add(pageId);
+      return;
+    }
+    if (this.warming?.pageId === pageId) this.over();
+  }
+
+  /** Output page `pageId`'s renderer is gone (O47): one warming says no end, so the others are let go. */
+  crashed(pageId: number): void {
+    if (this.warming?.pageId === pageId) this.over();
+  }
+
+  /** An output window closed: forgotten, and one warming lets the others go (O47). */
   forget(pageId: number): void {
     this.kept.delete(pageId);
+    this.began.delete(pageId);
+    this.loaded.delete(pageId);
+    this.waiting.delete(pageId);
+    if (this.warming?.pageId === pageId) this.over();
+  }
+
+  /** The warm-up warming now is over, however (O47): the pages waiting are let go, to be decided again. */
+  private over(): void {
+    if (!this.warming) return;
+    this.warming.stop();
+    this.warming = null;
+    const waiting = [...this.waiting.keys()];
+    this.waiting.clear();
+    if (waiting.length > 0) this.release(waiting);
   }
 }
