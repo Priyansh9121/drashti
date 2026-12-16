@@ -78,6 +78,11 @@ interface Picture {
   words: number;
   /** Whether it is the very element marked as the one up before the Take (the same picture, never drawn anew). */
   marked: boolean;
+  /**
+   * Its WebGL face's z-index ([data-lt-gpu-face], computed) while it shares one stacking with the band it hands over to
+   * (its root keeps none of its own: an item drawing its own takeover, A178); else ''.
+   */
+  gpuZ: string;
 }
 interface Frame {
   /** performance.now() at the frame. */
@@ -117,6 +122,7 @@ const watch = (out: Page, ms: number, scope = ''): Promise<Frame[]> =>
               .flatMap((line) => [...line.querySelectorAll('*')])
               .filter((e) => e.childElementCount === 0 && e.textContent.trim() !== '');
             const faces = leaves.length > 0 ? leaves : lines;
+            const gpu = root.querySelector('[data-lt-gpu-face]');
             return {
               id: root.dataset['ltId'] ?? '',
               role: root.dataset['ltReplacementRole'] ?? '',
@@ -124,6 +130,7 @@ const watch = (out: Page, ms: number, scope = ''): Promise<Frame[]> =>
               template: root.dataset['ltTemplatePhase'] ?? '',
               words: faces.length === 0 ? 0 : Math.max(...faces.map(alpha)),
               marked: root === (globalThis as { ltMarked?: Element | null }).ltMarked,
+              gpuZ: gpu && getComputedStyle(root).isolation !== 'isolate' ? getComputedStyle(gpu).zIndex : '',
             };
           }),
         });
@@ -790,6 +797,21 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
             `${what}: neither plays an in or an out`,
           ).toBe(0);
           expectWords(both, a, b, what);
+          // The outgoing band's WebGL face (beam-gl, particles-gl, ribbon-gl) under B with its other ornaments, while B
+          // draws its own takeover over it in the stacking they share: at 1 it drew over B's plate until it faded
+          // (sc-rvmaxk-2's review of the LT merge, F1).
+          expect(
+            [
+              ...new Set(
+                both.flatMap((f) =>
+                  f.pictures
+                    .filter((p) => p.role === 'from' && !['', '0'].includes(p.gpuZ))
+                    .map((p) => p.gpuZ),
+                ),
+              ),
+            ],
+            `${what}: A's WebGL face under B`,
+          ).toEqual([]);
           expectSettled(frames, a, b, what);
         } catch (error) {
           problems.push(error instanceof Error ? (error.message.split('\n')[0] ?? what) : what);
