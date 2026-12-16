@@ -30,9 +30,11 @@ import {
   emOf,
   highlightDash,
   keysOf,
+  liftOf,
   modeOf,
   nativeOf,
   padRuns,
+  panelAt,
   translateOf,
 } from './rw3a-kit';
 import { ltOutFromLoop29 } from './out-from-loop';
@@ -68,6 +70,8 @@ interface Geo {
   W: number;
   H: number;
   px: number;
+  /** The rule's left end: 0 (a takeover starts it where the outgoing band is drawn). */
+  ruleX: number;
   ruleY: number;
   ruleW: number;
   connY1: number;
@@ -80,7 +84,7 @@ function geo(box: LtBox29): Geo {
   const line = box.lines[0];
   const words = line?.words ?? [];
   // Cells sit on the measured words (x, y, width, height), padded 0.35em; only the rule is band-relative.
-  const cells = padRuns(words, emOf(line), box.width).map((r) => ({
+  const cells = padRuns(words, emOf(line), box).map((r) => ({
     x: r.x,
     y: r.y,
     width: r.width,
@@ -92,6 +96,7 @@ function geo(box: LtBox29): Geo {
     W: box.width,
     H: box.height,
     px: box.px,
+    ruleX: 0,
     ruleY: (RULE.y + RULE.h / 2) * box.height,
     ruleW: RULE.h * box.height,
     connY1: CONN.y * box.height,
@@ -122,14 +127,14 @@ function paint(g: Geo, s: State, mul: number): LtNodeFrame29[] {
     {
       id: 'p0',
       opacity: s.ruleOp * mul,
-      x1: 0,
+      x1: g.ruleX,
       y1: g.ruleY,
-      x2: g.W,
+      x2: g.ruleX + g.W,
       y2: g.ruleY,
       transform: `scaleX(${s.ruleSx})`,
       origin: '0% 50%',
     },
-    { id: 'p0-hl', ...hlPaint(s), x1: 0, y1: g.ruleY, x2: g.W, y2: g.ruleY },
+    { id: 'p0-hl', ...hlPaint(s), x1: g.ruleX, y1: g.ruleY, x2: g.ruleX + g.W, y2: g.ruleY },
   ];
   g.cells.forEach((cell, i) => {
     const cx = s.connX?.[i] ?? g.centres[i] ?? centreX(cell);
@@ -256,15 +261,28 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29) {
     const toMorph = at(K.toMorph, t);
     // The connectors start at the outgoing word centres: their colour goes from the outgoing look's with them.
     const fromInk = Math.min(1, Math.max(0, 1 - toMorph));
+    // An outgoing band without words: the connectors start at this band's centres, where that band is drawn.
+    const fromX = ctx.from?.x ?? 0;
     const morph = morphPoints29(
       toMorph,
-      (fromCentres.length ? fromCentres : own).map((x) => ({ x, y: 0 })),
+      (fromCentres.length ? fromCentres : own.map((x) => x + fromX)).map((x) => ({ x, y: 0 })),
       own.map((x) => ({ x, y: 0 })),
     ).map((p) => p.x);
+    // The rule, the connectors and the native panel are drawn from the first frame: they start where the outgoing
+    // band is drawn (ctx.from x/y) and ease here with the endpoint morph (the connectors' x come from the outgoing
+    // word centres, already there). The incoming cells stay on this band's words (opacity 0 until 80 ms).
+    const lift = liftOf(ctx, toMorph);
+    const placed: Geo = {
+      ...g,
+      ruleX: g.ruleX + lift.x,
+      ruleY: g.ruleY + lift.y,
+      connY1: g.connY1 + lift.y,
+      connY2: g.connY2 + lift.y,
+    };
     return {
-      native,
+      native: panelAt(ID, native, lift, ctx.box.px),
       fromWords,
-      nodes: paint(g, { ...LANDED, connX: morph, cellOp: at(K.toCell, t) }, 1).map((node) =>
+      nodes: paint(placed, { ...LANDED, connX: morph, cellOp: at(K.toCell, t) }, 1).map((node) =>
         /^p1-\d+$/u.test(node.id) ? { ...node, fromInk } : node,
       ),
     };

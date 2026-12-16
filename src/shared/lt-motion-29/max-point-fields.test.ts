@@ -515,7 +515,9 @@ describe('gold-sparks and particles-gl: the whole Max design as volumes (D5)', (
   // (35173195a, 3bffd1b38) gave the twin's takeover nodes a fromInk after the first base (5356992e5). These digests are
   // the stack's own source's, computed apart from this branch under the test's runtime (Electron's node), and this
   // branch's equal them: D5-B leaves the twin and the words exactly as the stack draws them. With fromInk stripped, the
-  // twin is still exactly the first base's: nothing else of it moved.
+  // twin was exactly the first base's. Since then sc-ltv2's D3 (lead-approved) starts a takeover where the outgoing band
+  // is drawn (ctx.from x/y; this test's is 40, -12): both digests moved with it, and a takeover from an outgoing band
+  // at this band's own place is exactly as it was.
   it('leaves the Pro twin and the words exactly as they were (scene and every frame, the stack at 3f96feedb0)', () => {
     /** Two FNV-1a passes and the length: a fingerprint of the twin's every value. */
     const digest = (text: string) => {
@@ -548,10 +550,10 @@ describe('gold-sparks and particles-gl: the whole Max design as volumes (D5)', (
         JSON.stringify(out, (key, value: unknown) => (stripFromInk && key === 'fromInk' ? undefined : value)),
       );
     };
-    expect(twin(GOLD_SPARKS_MOTION_29)).toBe('708dd07318f3aff6:710483');
-    expect(twin(PARTICLES_GL_MOTION_29)).toBe('5a6dcb0d9d581e64:4156126');
-    // fromInk stripped: the first base's (5356992e5) digests.
-    expect(twin(GOLD_SPARKS_MOTION_29, true)).toBe('899f10f578731202:700795');
-    expect(twin(PARTICLES_GL_MOTION_29, true)).toBe('b9c321bfa28c7b78:4074254');
+    expect(twin(GOLD_SPARKS_MOTION_29)).toBe('57e3777766e538b6:711534');
+    expect(twin(PARTICLES_GL_MOTION_29)).toBe('7e2361f81f9fa01d:4156931');
+    // fromInk stripped: the first base's (5356992e5) digests, but for D3's outgoing-band place.
+    expect(twin(GOLD_SPARKS_MOTION_29, true)).toBe('d0b4e38ba1f69a7e:701846');
+    expect(twin(PARTICLES_GL_MOTION_29, true)).toBe('9d2d0f7cbc65992d:4075059');
   });
 });

@@ -40,6 +40,7 @@ import {
 import {
   ceiling29,
   clamp29,
+  fromPlace29,
   gpuKeys29,
   keys29,
   lerp29,
@@ -224,6 +225,16 @@ function sheetGeometry(box: LtBox29): SheetGeometry {
     oblique: ribbonWaveOblique29(box),
   };
 }
+/**
+ * The outgoing band's sheet where that band is drawn: ctx.from carries its top-left (x, y) in this band's pixels.
+ * Flat twin only (the GPU sheet takes the band's place from its unit space).
+ */
+function placedSheet(from: LtBox29): SheetGeometry {
+  const g = sheetGeometry(from);
+  const dx = from.x ?? 0;
+  const dy = from.y ?? 0;
+  return { ...g, x0: g.x0 + dx, top: g.top + dy, bottom: g.bottom + dy };
+}
 
 /** One vertex of the chain on screen: x, its top-edge y and its bottom-edge y. */
 type Vertex = readonly [number, number, number];
@@ -360,8 +371,14 @@ const folded = (u: number, section: number) => 1 - clamp29(RIBBON_WAVE_SECTIONS 
 /** p0's landed opacity: the out's first opacity key (1). */
 const SHEET = at(A.out.p0Opacity, 0);
 
-const native = (name: number, role: number, ground: number): ReviewedPoseFrame => ({
-  panel: { op: round3(ground * RIBBON_WAVE_PANEL_OPACITY) },
+/** The words and the reading ground; a takeover's ground starts where the outgoing band is (place, fromPlace29). */
+const native = (
+  name: number,
+  role: number,
+  ground: number,
+  place: { readonly x?: number; readonly y?: number } = {},
+): ReviewedPoseFrame => ({
+  panel: { op: round3(ground * RIBBON_WAVE_PANEL_OPACITY), ...place },
   name: { op: round3(name) },
   role: { op: round3(role) },
   // The sheet replaces the reviewed vector 'wave': at 0 its stroke is undrawn.
@@ -449,14 +466,15 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
   const unfold = t['unfoldProgress'] ?? 1;
   const depth = RIBBON_WAVE_TAKEOVER_FOLD_PX * ctx.box.px;
   const to = profileChain(sheetGeometry(ctx.box), (k) => depth * folded(unfold, k), 0);
-  const from = ctx.from ? profileChain(sheetGeometry(ctx.from), () => 0, 0) : to;
+  // The outgoing sheet starts where the outgoing band is drawn (ctx.from's place), as does the reading ground.
+  const from = ctx.from ? profileChain(placedSheet(ctx.from), () => 0, 0) : to;
   const words = t['toWords'] ?? 0;
   const morph = t['edgeContourMorph'] ?? 1;
   // The sheet starts as the outgoing one: its panels' and edge's colour goes from the outgoing look's with the
   // contour morph. The role ground (p2) is the incoming's own, risen with its folds.
   const fromInk = clamp29(1 - morph);
   return {
-    native: native(words, words, 1),
+    native: native(words, words, 1, fromPlace29(ctx, morph)),
     nodes: ribbonWaveSheet29(ctx.box, mixChains(from, to, morph), {
       cap,
       sheet: SHEET,

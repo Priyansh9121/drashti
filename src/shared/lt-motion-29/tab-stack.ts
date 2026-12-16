@@ -12,6 +12,7 @@ import {
 } from './contract';
 import {
   lerpRect,
+  liftRect,
   lineGeometry,
   partRect,
   rectPaint,
@@ -19,6 +20,7 @@ import {
   rw1aFrame,
   rw1aItem,
   rw1aLengths,
+  rw1aLift,
   rw1aPart,
   rw1aValue,
   scaleYRect,
@@ -28,6 +30,8 @@ import {
 import { ltOutFromLoop29 } from './out-from-loop';
 
 const ID = 'tab-stack';
+/** The takeover track that eases the outgoing parts and the native panel from the outgoing band's place home. */
+const MORPH = { target: 'shared.slot', property: 'boundsMorph' } as const;
 /** Not in the JSON: the strip's edge outline (band px = this x box.px) so the ground-ink plane reads above the native ground. */
 export const TAB_STACK_EDGE_PX = 1;
 /** Not in the JSON: the fine loop highlight's stroke (x box.px) and its length as a fraction of the strip edge. */
@@ -86,6 +90,7 @@ function paint(phase: Rw1aPhase | 'landed', t: Rw1aTime, ctx: LtMotionContext29)
   let edgeProg = 0;
   let edgeOp = 0;
   let slotFromInk: number | undefined;
+  let morph = 1;
   if (phase === 'in') {
     slotOp = rw1aValue(ID, 'in', 'p0', 'opacity', t.ms);
     strip_ = scaleYRect(s, rw1aValue(ID, 'in', 'p1', 'scaleY', t.ms), 0);
@@ -100,8 +105,9 @@ function paint(phase: Rw1aPhase | 'landed', t: Rw1aTime, ctx: LtMotionContext29)
     stopOp = rw1aValue(ID, 'out', 'p2', 'opacity', t.ms);
     slotOp = stopOp;
   } else if (phase === 'takeover') {
-    const morph = rw1aValue(ID, 'takeover', 'shared.slot', 'boundsMorph', t.ms);
+    morph = rw1aValue(ID, 'takeover', MORPH.target, MORPH.property, t.ms);
     const outgoing = ctx.from ?? box;
+    // partRect places the outgoing slot where the outgoing band is drawn (ctx.from x/y).
     slotRect = lerpRect(partRect(rw1aPart(ID, 'p0'), outgoing), own, morph);
     // The slot starts as the outgoing one: its colour goes from the outgoing look's accent with it.
     slotFromInk = Math.min(1, Math.max(0, 1 - morph));
@@ -112,6 +118,9 @@ function paint(phase: Rw1aPhase | 'landed', t: Rw1aTime, ctx: LtMotionContext29)
   }
   const seg = s.height * TAB_STACK_HIGHLIGHT_LENGTH;
   const y1 = s.y + edgeProg * (s.height - seg);
+  // Takeover: the strip (hanging from the slot) and the lower stop are drawn from its first frame, so they start
+  // where the outgoing band is drawn (ctx.from x/y) and ease here with the slot's morph.
+  const lift = rw1aLift(phase, ctx, morph);
   return [
     {
       id: 'p0',
@@ -119,9 +128,16 @@ function paint(phase: Rw1aPhase | 'landed', t: Rw1aTime, ctx: LtMotionContext29)
       opacity: cap(slotOp),
       ...(slotFromInk !== undefined && { fromInk: slotFromInk }),
     },
-    { id: 'p1', ...rectPaint(strip_), opacity: cap(1) },
+    { id: 'p1', ...rectPaint(liftRect(strip_, lift)), opacity: cap(1) },
     { id: 'p1-edge', x1: s.x, y1, x2: s.x, y2: y1 + seg, opacity: cap(edgeOp) },
-    { id: 'p2', x1: stop.x1, y1: stop.y, x2: stopX2, y2: stop.y, opacity: cap(stopOp) },
+    {
+      id: 'p2',
+      x1: stop.x1 + lift.x,
+      y1: stop.y + lift.y,
+      x2: stopX2 + lift.x,
+      y2: stop.y + lift.y,
+      opacity: cap(stopOp),
+    },
   ];
 }
 
@@ -133,7 +149,7 @@ export const tabStack29: LtMotion29 = ltOutFromLoop29({
   owns: ['in', 'out', 'still', 'takeover'],
   ...rw1aLengths(ID),
   scene,
-  frame: (phase, ms, ctx) => rw1aFrame(ID, phase, ms, ctx, paint),
+  frame: (phase, ms, ctx) => rw1aFrame(ID, phase, ms, ctx, paint, MORPH),
 });
 
 registerLtMotion29(tabStack29);

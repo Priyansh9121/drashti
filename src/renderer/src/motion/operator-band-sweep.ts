@@ -64,9 +64,18 @@ export function sweepOncePerChange<Host extends object>(
  * - <html> landing on any other value drops the press, so a stale press never sweeps a later write of the same value;
  * - the next choice pressed replaces it, and a choice made by the keyboard or one that names no value sweeps nothing
  *   (Follow the computer: the appearance it draws is the computer's, said only once it is chosen);
- * - the choice failing, or its window closing, drops it (operator-bindings.ts, from the window's own DOM).
- * Every write of one change keeps that change's cause, so a block the change had not reached is swept as it comes.
+ * - the choice failing, or its window closing, drops it (operator-bindings.ts, from the window's own DOM);
+ * - a press that chooses nothing drops it: one let go off its card or cancelled (choiceCause), and a press not with the
+ *   primary button (a right-click) makes none;
+ * - a press not landed within PRESS_CEILING_MS is dropped (sc-maxgpu's review, the lead's fix, 16 Dec): a held write
+ *   took 600 to 900 ms, and a press the write never came for (the menu's own choice of that value later) is no one's.
+ * The press is used up by the write it lands on: that write sweeps the blocks shown then, and every later write of the
+ * same look (the grid's own, and a draw that changes nothing minutes later: the window shown again, the chip or Motion
+ * told) is not the pointer's, so a block not shown as the press landed is passed, never swept later.
  */
+
+/** How long a press waits for the write it started (the lead's ceiling, 16 Dec): a held write's 600–900 ms, with margin. */
+export const PRESS_CEILING_MS = 3_000;
 
 /** The attribute on <html> a choice writes: a Layout's (data-arrangement) or an appearance's (data-appearance). */
 export type ChoiceKey = 'arrangement' | 'appearance';
@@ -100,38 +109,137 @@ export function pressedChoice(
 
 /**
  * Each change of look's cause, from the choice pressed before it: `pressed` as a choice is pressed (null for one that
- * sweeps nothing), `dropped` as its choice fails or its window closes, and `drawn` at every write with <html>'s look and
- * attributes, which says whether the change that write belongs to is the pointer's.
+ * sweeps nothing), `dropped` as its choice fails, its window closes or its press chooses nothing, and `drawn` at every
+ * write with <html>'s look and attributes, true for the one write a press lands on (`clock` in ms, the page's).
  */
-export function causeByChoice(drawnFirst: string): {
+export function causeByChoice(
+  drawnFirst: string,
+  clock: () => number = () => performance.now(),
+): {
   pressed: (choice: PressedChoice | null) => void;
   dropped: () => void;
   pending: () => boolean;
   drawn: (look: string, data: Readonly<Record<string, string | undefined>>) => boolean;
 } {
   let look = drawnFirst;
-  let pointer = false;
   let started: PressedChoice | null = null;
+  let pressedAt = 0;
+  /** The press still waiting for its write: none once PRESS_CEILING_MS has passed. */
+  const waiting = () => {
+    if (started && clock() - pressedAt > PRESS_CEILING_MS) started = null;
+    return started;
+  };
   return {
     pressed: (choice) => {
       started = choice;
+      pressedAt = clock();
     },
     dropped: () => {
       started = null;
     },
-    pending: () => started !== null,
+    pending: () => waiting() !== null,
     drawn: (now, data) => {
-      if (now === look) return pointer;
+      if (now === look) return false;
       look = now;
-      pointer = false;
-      if (started) {
-        const value = data[started.key] ?? '';
-        if (value === started.expect) {
-          pointer = true;
-          started = null;
-        } else if (value !== started.from) started = null;
-      }
-      return pointer;
+      const choice = waiting();
+      if (!choice) return false;
+      const value = data[choice.key] ?? '';
+      if (value === choice.expect || value !== choice.from) started = null;
+      return value === choice.expect;
     },
+  };
+}
+
+/** A Layout's card, or an appearance's, in the Appearance window (D-02's cause). */
+const CHOICE_CARD = '[data-arrangement-choice], [data-testid="appearance-choice"][data-choice]';
+const APPEARANCE_WINDOW = '[data-testid="appearance-dialog"]';
+const APPEARANCE_PROBLEM = '[data-testid="appearance-problem"]';
+/** The keys that choose a card: its group's arrows, Home and End (ui/radio.ts), and Enter and Space on the card. */
+const CHOOSING_KEYS = new Set([
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'Home',
+  'End',
+  'Enter',
+  ' ',
+]);
+
+/** The parts of an element D-02's cause reads: the page's in operator-bindings.ts, the tests' own. */
+export interface ChoiceNode {
+  closest(selector: string): ChoiceNode | null;
+  querySelector(selector: string): ChoiceNode | null;
+  getAttribute(name: string): string | null;
+  readonly isConnected: boolean;
+  readonly textContent: string | null;
+}
+
+/**
+ * D-02's cause in the page (operator-bindings.ts): the choices pressed in the Appearance window, by the pointer and by
+ * the keys, matched to the writes on <html> (`data`, its live dataset) by causeByChoice, with the window each was
+ * pressed in and that window's notice then. `drawn` at each write says whether it sweeps. A pointer's press is its
+ * primary button's (a mouse's left, a touch or a pen's tip: button 0), and it chooses only if let go on its card.
+ */
+export function choiceCause(
+  data: Readonly<Record<string, string | undefined>>,
+  clock: () => number = () => performance.now(),
+): {
+  pointerDown: (element: ChoiceNode, button: number) => void;
+  pointerUp: (element: ChoiceNode | null, cancelled: boolean) => void;
+  key: (element: ChoiceNode, key: string) => void;
+  changed: () => void;
+  drawn: (look: string) => boolean;
+} {
+  const cause = causeByChoice(bandSweepLook(data), clock);
+  /** The card a pointer's primary press is on, until it is let go. */
+  let held: ChoiceNode | null = null;
+  let shownIn: { dialog: ChoiceNode | null; problem: ChoiceNode | null; said: string | null } = {
+    dialog: null,
+    problem: null,
+    said: null,
+  };
+  /**
+   * A Layout's or an appearance's card chosen: by the pointer, the write it starts on <html> is the pointer's when it
+   * lands; by a key, it replaces any press before it and sweeps nothing, as a keyboard's choice.
+   */
+  const chosen = (card: ChoiceNode, pointer: boolean) => {
+    const dialog = card.closest(APPEARANCE_WINDOW);
+    const problem = dialog?.querySelector(APPEARANCE_PROBLEM) ?? null;
+    shownIn = { dialog, problem, said: problem?.textContent ?? null };
+    cause.pressed(
+      pointer
+        ? pressedChoice(
+            {
+              layout: card.getAttribute('data-arrangement-choice'),
+              appearance: card.getAttribute('data-choice'),
+            },
+            data,
+          )
+        : null,
+    );
+  };
+  return {
+    pointerDown: (element, button) => {
+      held = button === 0 ? element.closest(CHOICE_CARD) : null;
+      if (held) chosen(held, true);
+    },
+    pointerUp: (element, cancelled) => {
+      if (held && (cancelled || element?.closest(CHOICE_CARD) !== held)) cause.dropped();
+      held = null;
+    },
+    key: (element, key) => {
+      const card = CHOOSING_KEYS.has(key) ? element.closest(CHOICE_CARD) : null;
+      if (card) chosen(card, false);
+    },
+    /** A pressed choice that failed (its window says a new problem) or whose window closed is no one's write. */
+    changed: () => {
+      if (!cause.pending()) return;
+      const { dialog, problem, said } = shownIn;
+      const now = dialog?.querySelector(APPEARANCE_PROBLEM) ?? null;
+      if ((dialog && !dialog.isConnected) || (now && (now !== problem || now.textContent !== said)))
+        cause.dropped();
+    },
+    drawn: (look) => cause.drawn(look, data),
   };
 }

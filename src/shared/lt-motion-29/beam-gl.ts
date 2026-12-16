@@ -28,6 +28,7 @@ import {
   lerp,
   ltCalmFade29,
   ltDepthK29,
+  ltFromPanel29,
   ltGpuKeys29,
   ltKeys29,
   ltMapKeys29,
@@ -147,6 +148,26 @@ function layout(box: LtBox29): BeamLayout {
     depth,
     focal,
     aspect: H > 0 ? W / H : 1,
+  };
+}
+
+/**
+ * The outgoing band's volume where that band is drawn: ctx.from carries its top-left (x, y) in this band's pixels.
+ * Flat twin only: the GPU volumes keep layout() (they take the band's place from its unit space).
+ */
+function fromLayout(from: LtBox29): BeamLayout {
+  const L = layout(from);
+  const dx = from.x ?? 0;
+  const dy = from.y ?? 0;
+  return {
+    ...L,
+    x0: L.x0 + dx,
+    x1: L.x1 + dx,
+    yF: L.yF + dy,
+    yB: L.yB + dy,
+    yLine: L.yLine + dy,
+    vx: L.vx + dx,
+    vy: L.vy + dy,
   };
 }
 
@@ -316,7 +337,8 @@ export function beamGlGeometry29(
   from: LtBox29 | undefined,
 ): BeamGlGeometry29 {
   const own = layout(box);
-  const L = state.morph < 1 ? mixLayout(layout(from ?? box), own, clamp01(state.morph)) : own;
+  // A takeover starts on the outgoing volume where it is drawn, and eases to this band's with the morph.
+  const L = state.morph < 1 ? mixLayout(from ? fromLayout(from) : own, own, clamp01(state.morph)) : own;
   const span = L.x1 - L.x0;
   // The volume extrudes from its left end; out shortens it back to the same anchor after its depth collapses.
   const xa = L.x0;
@@ -397,6 +419,8 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
       role: { op: state.role },
       // The volume replaces the reviewed lt-beam shader: progress 0 draws nothing.
       gl: { p: 0 },
+      // Takeover: the reading ground starts where the outgoing band is and eases home with the remap.
+      ...(phase === 'takeover' ? ltFromPanel29(BEAM_GL_ID_29, ctx, state.morph) : {}),
     },
     nodes:
       phase === 'takeover'

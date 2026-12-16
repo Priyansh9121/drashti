@@ -58,8 +58,20 @@ export const pct = (fraction: number) => `${(100 * clamp01(fraction)).toFixed(3)
 export function lineRect(box: LtBox29, line: number): LtRect29 | null {
   return box.lines[line]?.rect ?? null;
 }
+/** The measured name, or the whole band (an outgoing band, ctx.from, at its own place x, y) when it has none. */
 export function nameRect(box: LtBox29): LtRect29 {
-  return lineRect(box, 0) ?? { x: 0, y: 0, width: box.width, height: box.height };
+  return lineRect(box, 0) ?? { x: box.x ?? 0, y: box.y ?? 0, width: box.width, height: box.height };
+}
+
+/**
+ * A native face (the panel) held at the outgoing band's place (ctx.from x, y: its top-left in this band's pixels, a
+ * lift glide included) and eased to its own place as the morph value runs 0 -> 1: pose x, y in authored px (band
+ * px / px). Only the keys that are not 0, so a takeover with no outgoing place paints the face as before.
+ */
+export function fromPlacePose(ctx: LtMotionContext29, value: number) {
+  const x = lerp(ctx.from?.x ?? 0, 0, value) / ctx.box.px;
+  const y = lerp(ctx.from?.y ?? 0, 0, value) / ctx.box.px;
+  return { ...(x !== 0 && { x }), ...(y !== 0 && { y }) };
 }
 export const emOf = (rect: LtRect29) => rect.height / LNB_LINE_HEIGHT;
 

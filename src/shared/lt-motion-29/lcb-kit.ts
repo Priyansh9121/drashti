@@ -69,6 +69,25 @@ export const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export const pct = (n: number) => `${(100 * n).toFixed(3)}%`;
 
+/** A band-pixel offset from this band's own place. */
+export interface LcbAt {
+  readonly x: number;
+  readonly y: number;
+}
+const HOME: LcbAt = { x: 0, y: 0 };
+/**
+ * Takeover (sc-ltv2, D3): how far the outgoing band (ctx.from: its top-left in this band's pixels, absent 0, 0) is
+ * drawn off this band's own place, carried home as the takeover track goes 0 -> 1. An outgoing part placed from this
+ * band's own geometry adds it, so the takeover starts where the outgoing band is. No outgoing band, or one at 0, 0:
+ * exactly 0, 0.
+ */
+export function fromAt(ctx: LtMotionContext29, value: number): LcbAt {
+  const k = 1 - clamp01(value);
+  const x = ctx.from?.x ?? 0;
+  const y = ctx.from?.y ?? 0;
+  return k > 0 && (x !== 0 || y !== 0) ? { x: x * k, y: y * k } : HOME;
+}
+
 /** A rw5 spec track -> contract keys. */
 export const keysOf = (track: LifecycleTrack): LtKey29[] =>
   track.keys.map(([atMs, value]) => ({ atMs, value }));
@@ -101,6 +120,8 @@ export interface LcbGeom {
   readonly accent?: ReviewedPose;
   readonly flare?: ReviewedPose;
   readonly nodes?: readonly LtNodeFrame29[];
+  /** Takeover only: the native faces' share of the outgoing look's colour (LtMotionFrame29.nativeFromInk). */
+  readonly inks?: LtMotionFrame29['nativeFromInk'];
 }
 export interface LcbDash {
   readonly id: string;
@@ -156,6 +177,24 @@ function native(rest: ReviewedPoseFrame, geom: LcbGeom, nameOp: number, roleOp: 
     name: withOp(rest.name, nameOp),
     role: withOp(rest.role, roleOp),
   };
+}
+
+/**
+ * The native panel, accent and flare moved by `at` band px (pose x/y are authored px: band px / px): in a takeover
+ * they stand, at the first frame, for the outgoing band's. A zero move adds no key.
+ */
+function facesAt(frame: ReviewedPoseFrame, at: LcbAt, px: number): ReviewedPoseFrame {
+  if (at.x === 0 && at.y === 0) return frame;
+  const move = (pose: ReviewedPose | undefined): ReviewedPose | undefined =>
+    pose && {
+      ...pose,
+      ...(at.x !== 0 && { x: (pose.x ?? 0) + at.x / px }),
+      ...(at.y !== 0 && { y: (pose.y ?? 0) + at.y / px }),
+    };
+  const panel = move(frame.panel);
+  const accent = move(frame.accent);
+  const flare = move(frame.flare);
+  return { ...frame, ...(panel && { panel }), ...(accent && { accent }), ...(flare && { flare }) };
 }
 
 /**
@@ -236,12 +275,15 @@ export function lcbFrame(
         fromWords: ltSample29(LCB_WORDS_FROM, at),
       };
     }
-    const geom = def.takeoverGeom(ltSample29(def.takeover, ms), ctx, rest);
+    const value = ltSample29(def.takeover, ms);
+    const geom = def.takeoverGeom(value, ctx, rest);
     const to = ltSample29(LCB_WORDS_TO, ms);
     return {
-      native: native(rest, geom, to, to),
+      // The native faces start where the outgoing band is drawn and are carried home with the takeover track.
+      native: facesAt(native(rest, geom, to, to), fromAt(ctx, value), ctx.box.px > 0 ? ctx.box.px : 1),
       nodes: nodeFrames(def, ctx, geom.nodes ?? []),
       fromWords: ltSample29(LCB_WORDS_FROM, ms),
+      ...(geom.inks && { nativeFromInk: geom.inks }),
     };
   }
   if (phase === 'still') {

@@ -5,7 +5,7 @@
  */
 import { reworkDesignRw3 } from '../lower-third-rework-29-rw3';
 import type { ReworkPhase29 } from '../lower-third-rework-types-29-rw3';
-import type { ReviewedPoseFrame } from '../lower-third-29';
+import { reviewedLowerThird, type ReviewedPoseFrame } from '../lower-third-29';
 import {
   ltSample29,
   type LtBox29,
@@ -63,6 +63,42 @@ export function authoredMs(mode: Mode29, ms: number, authoredLen: number, calmLe
 
 export const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
+/**
+ * Takeover: a part drawn for the outgoing band starts where that band is drawn (ctx.from x/y: its top-left in this
+ * band's pixels, a lift glide included) and eases to its own place with the item's morph value (0: the outgoing
+ * place, 1: its own). A ctx.from at 0, 0 (or none) gives no shift.
+ */
+export function liftOf(ctx: LtMotionContext29, morph: number): { x: number; y: number } {
+  const k = 1 - clamp01(morph);
+  return { x: k * (ctx.from?.x ?? 0), y: k * (ctx.from?.y ?? 0) };
+}
+
+/**
+ * Takeover: the reviewed item's own panel (its landed pose, which a frame without the slot keeps) is drawn from the
+ * start, so it stands where the outgoing band is drawn, shifted by the lift (band px; a native face's x/y are authored
+ * px: band px / px). Only a non-zero shift sets the slot, so a takeover from this band's own place returns the faces
+ * exactly as they were.
+ */
+export function panelAt(
+  id: string,
+  native: ReviewedPoseFrame,
+  lift: { x: number; y: number },
+  px: number,
+): ReviewedPoseFrame {
+  const dx = lift.x / px;
+  const dy = lift.y / px;
+  const panel = reviewedLowerThird(id)?.pose(1).panel;
+  if (!panel || !((panel.op ?? 1) > 0) || (dx === 0 && dy === 0)) return native;
+  return {
+    ...native,
+    panel: {
+      ...panel,
+      ...(dx !== 0 && { x: (panel.x ?? 0) + dx }),
+      ...(dy !== 0 && { y: (panel.y ?? 0) + dy }),
+    },
+  };
+}
+
 /** Native frame: words move only through name/role opacity; the reviewed per-unit poses are made identity. */
 export function nativeOf(nameOp: number, roleOp: number): ReviewedPoseFrame {
   return {
@@ -78,16 +114,25 @@ export function nativeOf(nameOp: number, roleOp: number): ReviewedPoseFrame {
 export const emOf = (line: LtLineBox29 | undefined): number =>
   line ? line.rect.height / LINE_HEIGHT_PER_EM_29 : 0;
 
-/** Pad each run by 0.35em, never past half the gap to its neighbour (clusters that touch stay touching) or the band. */
-export function padRuns(runs: readonly LtRect29[], em: number, width: number, pad = 0.35): LtRect29[] {
+/**
+ * Pad each run by 0.35em, never past half the gap to its neighbour (clusters that touch stay touching) or the band.
+ * The band's edges are its own: an outgoing band (ctx.from) carries its place in x, and its runs already stand there.
+ */
+export function padRuns(
+  runs: readonly LtRect29[],
+  em: number,
+  band: Pick<LtBox29, 'x' | 'width'>,
+  pad = 0.35,
+): LtRect29[] {
+  const x0 = band.x ?? 0;
   return runs.map((r, i) => {
     const prev = runs[i - 1];
     const next = runs[i + 1];
     const room = (gap: number | undefined, edge: number) => (gap === undefined ? edge : Math.max(0, gap / 2));
-    const left = Math.min(pad * em, room(prev ? r.x - (prev.x + prev.width) : undefined, r.x));
+    const left = Math.min(pad * em, room(prev ? r.x - (prev.x + prev.width) : undefined, r.x - x0));
     const right = Math.min(
       pad * em,
-      room(next ? next.x - (r.x + r.width) : undefined, Math.max(0, width - (r.x + r.width))),
+      room(next ? next.x - (r.x + r.width) : undefined, Math.max(0, x0 + band.width - (r.x + r.width))),
     );
     return { x: r.x - left, y: r.y, width: r.width + left + right, height: r.height };
   });

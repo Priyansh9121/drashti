@@ -11,8 +11,11 @@ import {
   keys,
   lcaDash,
   lcaDashFade,
+  lcaFromAt,
   lerp,
   registerLca,
+  LCA_HOME,
+  type LcaAt,
   type LcaGeo,
   type LcaItem,
 } from './lca-common';
@@ -34,8 +37,19 @@ export const SPLIT_MEET_LOOP = keys([
   [12000, 0],
 ]);
 
-const nameGround = (_g: LcaGeo, w: number, height: number) => ({ x: 0, y: 0, width: w, height });
-const roleGround = (g: LcaGeo, w: number, height: number) => ({ x: 0, y: g.H - height, width: w, height });
+/** `at`: how far the grounds stand off this band's own place (a takeover from an outgoing band drawn elsewhere). */
+const nameGround = (_g: LcaGeo, w: number, height: number, at: LcaAt = LCA_HOME) => ({
+  x: at.x,
+  y: at.y,
+  width: w,
+  height,
+});
+const roleGround = (g: LcaGeo, w: number, height: number, at: LcaAt = LCA_HOME) => ({
+  x: at.x,
+  y: g.H - height + at.y,
+  width: w,
+  height,
+});
 
 const item: LcaItem = {
   id: 'split-meet',
@@ -89,14 +103,21 @@ const item: LcaItem = {
   takeover: ({ v, fade, cut }, g, from) => {
     // pairedGroundMorph: the two grounds share the middle junction and resize independently from the
     // outgoing widths to this item's own; their colour goes from the outgoing look's ground with them (fromInk).
+    // They start where the outgoing band is drawn (ctx.from x, y) and are carried home with the morph.
     if (cut) return {};
     const nameW = lerp(from ? from.nameW : g.nameW, g.nameW, v);
     const roleW = lerp(from ? from.roleW : g.roleW, g.roleW, v);
+    const at = lcaFromAt(from, v);
     return {
       native: { panel: { op: 0 } },
       nodes: [
-        { id: 'nameGround', ...nameGround(g, nameW, g.split), opacity: fade, fromInk: clamp01(1 - v) },
-        { id: 'roleGround', ...roleGround(g, roleW, g.H - g.split), opacity: fade, fromInk: clamp01(1 - v) },
+        { id: 'nameGround', ...nameGround(g, nameW, g.split, at), opacity: fade, fromInk: clamp01(1 - v) },
+        {
+          id: 'roleGround',
+          ...roleGround(g, roleW, g.H - g.split, at),
+          opacity: fade,
+          fromInk: clamp01(1 - v),
+        },
       ],
     };
   },

@@ -76,6 +76,8 @@ interface Picture {
   template: string;
   /** Its words as drawn: the most opaque word face's opacity, its own times every element's above it. */
   words: number;
+  /** Whether it is the very element marked as the one up before the Take (the same picture, never drawn anew). */
+  marked: boolean;
 }
 interface Frame {
   /** performance.now() at the frame. */
@@ -121,6 +123,7 @@ const watch = (out: Page, ms: number, scope = ''): Promise<Frame[]> =>
               phase: root.dataset['ltPhase'] ?? '',
               template: root.dataset['ltTemplatePhase'] ?? '',
               words: faces.length === 0 ? 0 : Math.max(...faces.map(alpha)),
+              marked: root === (globalThis as { ltMarked?: Element | null }).ltMarked,
             };
           }),
         });
@@ -312,6 +315,9 @@ const expectHeld = (frames: Frame[], a: string, b: string, what: string, inMs: n
   for (const f of frames.filter((f) => of(f, a) !== undefined)) {
     expect(of(f, a)?.phase, `${what}: A held, never its out`).toBe('still');
     expect(of(f, a)?.words, `${what}: A whole while held`).toBeGreaterThan(0.99);
+    // The same picture as when it was up: drawn anew, its ornament's canvas and logo would start blank, a blink at the
+    // Take (sc-trproof's review of 2967c73d3f, finding 2).
+    expect(of(f, a)?.marked, `${what}: A the same picture as when up, never drawn anew`).toBe(true);
     if (of(f, b))
       expect(
         f.pictures.findIndex((p) => p.id === a),
@@ -460,6 +466,12 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
             contentTracing.startRecording({ included_categories: categories, excluded_categories: ['*'] }),
           TRACE_CATEGORIES,
         );
+      // The one up, marked: a picture drawn anew at the Take (remounted) is another element.
+      await out.evaluate((id) => {
+        (globalThis as { ltMarked?: Element | null }).ltMarked = document.querySelector(
+          `[data-lt-id="${id}"]`,
+        );
+      }, a);
       await dispatch(win, { type: 'showLowerThird', lowerThird: input });
       const frames = await watch(out, ms);
       if (tracing) {

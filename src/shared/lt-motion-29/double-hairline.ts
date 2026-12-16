@@ -103,6 +103,8 @@ const item: LcaItem = {
         accent: { x: m.x, y: (up - g.lineYc) / g.px, sx: m.sx, org: m.org, op: 1, kind: 'line' },
         flare: { x: m.x, y: (low - g.lineYc) / g.px, sx: m.sx, org: m.org, op: 1, kind: 'line' },
       },
+      // Both rails are the outgoing ones at first and this look's once home (B107).
+      inks: { accent: 1 - v, flare: 1 - v },
     };
   },
   loop: (v, dim) => {

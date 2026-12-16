@@ -22,6 +22,7 @@ import {
   rw1aFrame,
   rw1aItem,
   rw1aLengths,
+  rw1aLift,
   rw1aPart,
   rw1aValue,
   type Rw1aPhase,
@@ -30,6 +31,8 @@ import {
 import { ltOutFromLoop29 } from './out-from-loop';
 
 const ID = 'hairline-type';
+/** The takeover track that eases the outgoing parts and the native panel from the outgoing band's place home. */
+const MORPH = { target: 'shared.baseline', property: 'lengthMorph' } as const;
 /** Not in the JSON: the share of the reveal timeline one cell's own reveal takes; cells start staggered left to right. */
 export const HAIRLINE_CELL_WINDOW = 0.4;
 /** Not in the JSON: accent outline of a cell (band px = this x box.px), so a cell reads above the native ground. */
@@ -123,7 +126,7 @@ function paint(phase: Rw1aPhase | 'landed', t: Rw1aTime, ctx: LtMotionContext29)
     erase = rw1aValue(ID, 'out', 'p0', 'dashErase', t.ms);
     p2op = 1 - erase;
   } else if (phase === 'takeover') {
-    lm = rw1aValue(ID, 'takeover', 'shared.baseline', 'lengthMorph', t.ms);
+    lm = rw1aValue(ID, 'takeover', MORPH.target, MORPH.property, t.ms);
     reveal = rw1aValue(ID, 'takeover', 'to.p1[*]', 'cellReveal', t.ms);
     baseEnd = lerp((ctx.from ?? box).width, box.width, lm);
   } else if (phase === 'loop') {
@@ -133,13 +136,16 @@ function paint(phase: Rw1aPhase | 'landed', t: Rw1aTime, ctx: LtMotionContext29)
   // Takeover: the baseline and the cells that morph from the outgoing ones start as the outgoing parts; their colour
   // goes from the outgoing look's with them.
   const fromShare = Math.min(1, Math.max(0, 1 - lm));
+  // The baseline and the shuttle start where the outgoing band is drawn (ctx.from x/y) and ease here with the morph;
+  // the cells that morph from the outgoing ones are placed by its graphemes (already there).
+  const lift = rw1aLift(phase, ctx, lm);
   const nodes: LtNodeFrame29[] = [
     {
       id: 'p0',
-      x1: base.x1,
-      y1: base.y,
-      x2: base.x1 + (baseEnd - base.x1) * scaleX,
-      y2: base.y,
+      x1: base.x1 + lift.x,
+      y1: base.y + lift.y,
+      x2: base.x1 + (baseEnd - base.x1) * scaleX + lift.x,
+      y2: base.y + lift.y,
       dashArray: '1 1',
       dashOffset: -erase,
       opacity: cap(1),
@@ -174,8 +180,8 @@ function paint(phase: Rw1aPhase | 'landed', t: Rw1aTime, ctx: LtMotionContext29)
   });
   nodes.push({
     id: 'p2',
-    x: p2x,
-    y: shuttle.y,
+    x: p2x + lift.x,
+    y: shuttle.y + lift.y,
     width: shuttle.width,
     height: shuttle.height,
     rx: shuttle.height / 2,
@@ -192,7 +198,7 @@ export const hairlineType29: LtMotion29 = ltOutFromLoop29({
   owns: ['in', 'out', 'still', 'takeover'],
   ...rw1aLengths(ID),
   scene,
-  frame: (phase, ms, ctx) => rw1aFrame(ID, phase, ms, ctx, paint),
+  frame: (phase, ms, ctx) => rw1aFrame(ID, phase, ms, ctx, paint, MORPH),
 });
 
 registerLtMotion29(hairlineType29);

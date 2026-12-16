@@ -200,6 +200,28 @@ const boundsOf = (box: Size): Bounds => ({
   ty0: P1.y * box.height,
   ty1: (P1.y + P1.height) * box.height,
 });
+/** A band with its place: ctx.from carries its top-left (x, y) in this band's pixels (ctx.box has none: 0, 0). */
+interface Placed extends Size {
+  readonly x?: number;
+  readonly y?: number;
+}
+/** The outgoing band's parts where that band is drawn (flat twin only: the GPU takes it from its unit space). */
+const placedBoundsOf = (box: Placed): Bounds => {
+  const b = boundsOf(box);
+  const dx = box.x ?? 0;
+  const dy = box.y ?? 0;
+  return {
+    ...b,
+    ex0: b.ex0 + dx,
+    ex1: b.ex1 + dx,
+    ey: b.ey + dy,
+    px0: b.px0 + dx,
+    px1: b.px1 + dx,
+    py: b.py + dy,
+    ty0: b.ty0 + dy,
+    ty1: b.ty1 + dy,
+  };
+};
 const mix = (a: Bounds, b: Bounds, t: number): Bounds => ({
   ex0: lerp(a.ex0, b.ex0, t),
   ex1: lerp(a.ex1, b.ex1, t),
@@ -287,9 +309,12 @@ function loopState(ms: number, box: Size, periodMs: number): State {
   };
 }
 
-/** Takeover: the same emitter rides the underline while its bounds morph from the outgoing band to this one. */
-function takeoverState(ms: number, box: Size, from: Size): State {
-  const a = boundsOf(from);
+/**
+ * Takeover: the same emitter rides the underline while its bounds morph from the outgoing band, where that band is
+ * drawn (its place), to this one.
+ */
+function takeoverState(ms: number, box: Size, from: Placed): State {
+  const a = placedBoundsOf(from);
   const z = boundsOf(box);
   const head = (m: number): Head => ({
     b: mix(a, z, ltSample29(T.takeover.emitterPathBoundsMorph, m)),
@@ -328,10 +353,18 @@ function paint(state: State, cap = 1, alpha = 1): LtNodeFrame29[] {
   ];
 }
 
-/** Words move only through native name/role; the reviewed sparks ornament (lottie) is replaced by p0..p2. */
-function native(name: number, role: number, panel: number): ReviewedPoseFrame {
+/**
+ * Words move only through native name/role; the reviewed sparks ornament (lottie) is replaced by p0..p2. A takeover's
+ * reading ground starts where the outgoing band is (place, fromPlace).
+ */
+function native(
+  name: number,
+  role: number,
+  panel: number,
+  place: { readonly x?: number; readonly y?: number } = {},
+): ReviewedPoseFrame {
   return {
-    panel: { op: round(panel) },
+    panel: { op: round(panel), ...place },
     accent: { op: 0 },
     flare: { op: 0 },
     name: { op: round(name) },
@@ -342,6 +375,18 @@ function native(name: number, role: number, panel: number): ReviewedPoseFrame {
 /** The reading ground follows its words (it never travels with the ornament). */
 const words = (name: number, role: number) =>
   native(name, role, GOLD_SPARKS_PANEL_OPACITY_29 * Math.max(name, role));
+/**
+ * Where a takeover's reading ground stands, in authored px (band px / px): at morph 0 the outgoing band's place
+ * (ctx.from's top-left), easing to its own (no offset) at 1. Only the keys that are not 0, so a takeover from this
+ * band's own place keeps the panel exactly as it was.
+ */
+function fromPlace(ctx: LtMotionContext29, morph: number): { readonly x?: number; readonly y?: number } {
+  const px = ctx.box.px > 0 ? ctx.box.px : 1;
+  const away = 1 - Math.min(1, Math.max(0, morph));
+  const x = round(((ctx.from?.x ?? 0) / px) * away);
+  const y = round(((ctx.from?.y ?? 0) / px) * away);
+  return { ...(x === 0 ? {} : { x }), ...(y === 0 ? {} : { y }) };
+}
 
 /** Calm keeps no construction: it crossfades to and from the loop's own first frame, capped at 0.1. */
 function calmFrame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMotionFrame29 {
@@ -394,10 +439,12 @@ export function goldSparksFrame29(
     case 'takeover': {
       const incoming = ltSample29(T.takeover.toWords, ms);
       // The emitter and its trail start on the outgoing underline: their colour goes from the outgoing look's
-      // with the bounds morph. The underline (p2) is this item's own, drawn again from nothing.
-      const fromInk = Math.min(1, Math.max(0, 1 - ltSample29(T.takeover.emitterPathBoundsMorph, ms)));
+      // with the bounds morph. The underline (p2) is this item's own, drawn again from nothing. The reading ground
+      // starts where the outgoing band is and eases to its own place with the same morph.
+      const morph = ltSample29(T.takeover.emitterPathBoundsMorph, ms);
+      const fromInk = Math.min(1, Math.max(0, 1 - morph));
       return {
-        native: native(incoming, incoming, GOLD_SPARKS_PANEL_OPACITY_29),
+        native: native(incoming, incoming, GOLD_SPARKS_PANEL_OPACITY_29, fromPlace(ctx, morph)),
         nodes: paint(takeoverState(ms, ctx.box, ctx.from ?? ctx.box)).map((node) =>
           node.id === 'p2' ? node : { ...node, fromInk },
         ),

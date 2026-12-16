@@ -23,6 +23,9 @@ import {
   clamp01,
   lerp,
   lncFromBox,
+  lncFromPlace,
+  lncFromPose,
+  lncFromShift,
   lncLoopValue,
   lncOutMs,
   lncTakeoverWords,
@@ -75,11 +78,14 @@ export const SWAP_ROLL_LEAF_SHADE_MAX = 0.14;
 export const SWAP_ROLL_FRONT_OPACITY = 0.9;
 export const SWAP_ROLL_FRONT_PX1080 = 2;
 
-/** The shared horizontal seam: midway between the name viewport's foot and the role viewport's head. */
+/**
+ * The shared horizontal seam: midway between the name viewport's foot and the role viewport's head. An outgoing band
+ * (ctx.from) gives it at its own place: its measured lines already stand there, and its middle adds its y.
+ */
 export function swapRollSeamY(box: LtBox29): number {
   const name = box.lines[0]?.rect;
   const role = box.lines[1]?.rect;
-  if (!name || !role) return box.height / 2;
+  if (!name || !role) return (box.y ?? 0) + box.height / 2;
   return (name.y + name.height + role.y) / 2;
 }
 
@@ -176,6 +182,7 @@ export function swapRollSeamClose(box: LtBox29, v: number) {
 /**
  * One blank leaf hinged on the seam, turned theta (0 flat, pi/2 edge-on) away from the viewer, projected with
  * SWAP_ROLL_PERSPECTIVE_PX1080: its far edge rises (or drops) by d*cos(theta) and shrinks about the band's centre.
+ * x is the band's left edge (a band drawn where the outgoing one is, ctx.from x).
  */
 export function swapRollLeaf(
   width: number,
@@ -184,17 +191,19 @@ export function swapRollLeaf(
   sign: -1 | 1,
   theta: number,
   px: number,
+  x = 0,
 ) {
   const p = SWAP_ROLL_PERSPECTIVE_PX1080 * px;
   const f = p / (p + depth * Math.sin(theta));
-  const cx = width / 2;
+  const cx = x + width / 2;
   const farY = seam + sign * depth * Math.cos(theta) * f;
   const half = (width / 2) * f;
+  const hinge = `${n2(x)},${n2(seam)} ${n2(x + width)},${n2(seam)}`;
   return {
     farY,
     x1: cx - half,
     x2: cx + half,
-    points: `0,${n2(seam)} ${n2(width)},${n2(seam)} ${n2(cx + half)},${n2(farY)} ${n2(cx - half)},${n2(farY)}`,
+    points: `${hinge} ${n2(cx + half)},${n2(farY)} ${n2(cx - half)},${n2(farY)}`,
   };
 }
 
@@ -241,19 +250,30 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
     const v = swapRollValue('takeover', ms, ctx);
     const words = lncTakeoverWords(ms, ctx);
     const from = lncFromBox(ctx);
+    // The outgoing band's place (ctx.from x, y): its seam already stands there (its measured lines do). The outgoing
+    // pair rolls away in that place; the incoming pair, the seam and the native ground start there and come to this
+    // band's own place with the morph.
+    const fx = from.x ?? 0;
+    const fy = from.y ?? 0;
+    const shift = lncFromShift(ctx, v);
     const fromSeam = swapRollSeamY(from);
     const toSeam = swapRollSeamY(box);
     const away = (Math.PI / 2) * clamp01(v);
     const up = (Math.PI / 2) * (1 - clamp01(v));
-    const outUp = swapRollLeaf(from.width, fromSeam, fromSeam, -1, away, box.px);
-    const outDown = swapRollLeaf(from.width, fromSeam, from.height - fromSeam, 1, away, box.px);
-    const inUp = swapRollLeaf(box.width, toSeam, toSeam, -1, up, box.px);
-    const inDown = swapRollLeaf(box.width, toSeam, box.height - toSeam, 1, up, box.px);
+    const outUp = swapRollLeaf(from.width, fromSeam, fromSeam - fy, -1, away, box.px, fx);
+    const outDown = swapRollLeaf(from.width, fromSeam, from.height - (fromSeam - fy), 1, away, box.px, fx);
+    const inUp = swapRollLeaf(box.width, toSeam + shift.y, toSeam, -1, up, box.px, shift.x);
+    const inDown = swapRollLeaf(box.width, toSeam + shift.y, box.height - toSeam, 1, up, box.px, shift.x);
     const outShade = SWAP_ROLL_LEAF_SHADE_MAX * Math.sin(away);
     const inShade = SWAP_ROLL_LEAF_SHADE_MAX * Math.sin(up);
     const front = SWAP_ROLL_FRONT_OPACITY * Math.sin(2 * up);
     const seam = lerp(fromSeam, toSeam, v);
-    nodes.set('from-ground', { opacity: words.from, width: from.width, height: from.height });
+    nodes.set('from-ground', {
+      opacity: words.from,
+      ...lncFromPlace(from),
+      width: from.width,
+      height: from.height,
+    });
     nodes.set('leaf-out-up', { opacity: outShade, points: outUp.points });
     nodes.set('leaf-out-down', { opacity: outShade, points: outDown.points });
     nodes.set('leaf-in-up', { opacity: inShade, points: inUp.points });
@@ -268,13 +288,13 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
     });
     nodes.set('seam', {
       opacity: SWAP_ROLL_FRONT_OPACITY * Math.sin(Math.PI * clamp01(v)),
-      x1: 0,
-      x2: lerp(from.width, box.width, v),
+      x1: lerp(fx, 0, v),
+      x2: lerp(fx + from.width, box.width, v),
       y1: seam,
       y2: seam,
     });
     return {
-      native: { panel: { op: 1 }, name: { op: words.to }, role: { op: words.to } },
+      native: { panel: { op: 1, ...lncFromPose(ctx, v) }, name: { op: words.to }, role: { op: words.to } },
       nodes: nodes.list(),
       fromWords: words.from,
     };
