@@ -585,7 +585,9 @@ function restLtNode29(element: LtPaintable29, node: LtNode29, written: LtWritten
   for (const [property, value] of style) {
     // A test's stand-in may leave out the colours (LtPaintStyle29); a real element always has them.
     if ((property === 'fill' || property === 'stroke') && element.style[property] === undefined) continue;
-    const text = String(value);
+    // A clip is taken on the node's fill box, as restStyle drew it (A216); `written` keeps the raw value, as
+    // paintLtNode29 compares it.
+    const text = property === 'clipPath' ? ltClipOnFillBox29(String(value)) : String(value);
     if (element.style[property] !== text) element.style[property] = text;
     written.set(property, value);
   }
