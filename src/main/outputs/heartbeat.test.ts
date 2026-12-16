@@ -1752,4 +1752,14 @@ describe('a page that warms up again in its load is judged from when that warm-u
     expect(stuck).toEqual([]);
     expect(said).toEqual([]);
   });
+
+  it('a stall of the main process while it warms up keeps its 30 s silence: not stuck at the grace’s end', () => {
+    run(10_000, { hall: () => -1 }, true);
+    // Ten seconds with no check at all (a stall), then the page is silent, its warm-up holding it.
+    now += 10_000;
+    beat.check();
+    const stalled = now;
+    expect(untilStuck() - stalled).toBe(WARMING_STALE_MS + 1000);
+    expect(stuck.map((s) => s.reason)).toEqual(['no report for 31 s']);
+  });
 });

@@ -79,7 +79,7 @@
  * A page that warms up again in its load (sc-run3fix: a stage screen made an audience one, its window open, warms its GPU
  * up then, black, saying so with the revision it painted before) is judged from when that warm-up began, at most
  * WARMING_LONGEST_MS from then, and that warm-up's end is counted as its load's is: from its load, a slide taken as it
- * warmed up 10 minutes in restarted it, black again.
+ * warmed up 10 minutes in restarted it, black again. A main process held up meanwhile keeps its word that it warms.
  */
 
 import { REPORTED_VIDEOS_MAX, type ReportedVideo } from '../../shared/screens';
@@ -516,7 +516,8 @@ export class OutputHeartbeat {
     // say meanwhile proves nothing. Every output starts its grace again.
     if (late) {
       // Not whether it drew the show since its last restart (review SA1): a stall says nothing of that. Nor whether it
-      // was behind its show, nor its videos (a-heartlog, measuring only). Nor since when it warms up (sc-run3fix).
+      // was behind its show, nor its videos (a-heartlog, measuring only). Nor its word that it warms up (sc-run3fix:
+      // forgotten, a page warming as Main stalled was judged silent at 6 s, not 30 s), nor since when.
       for (const [screenId, was] of [...this.seen]) {
         this.fresh(screenId);
         const s = this.seen.get(screenId);
@@ -524,6 +525,7 @@ export class OutputHeartbeat {
           s.drew = was.drew;
           s.videos = was.videos;
           s.behind = was.behind;
+          s.warming = was.warming;
           s.warmingSince = was.warmingSince;
           s.warmedAt = was.warmedAt;
           s.loadedAt = was.loadedAt;
