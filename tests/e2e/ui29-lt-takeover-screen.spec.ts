@@ -208,10 +208,19 @@ const expectWords = (both: Frame[], a: string, b: string, what: string) => {
 };
 
 /**
+ * How early a frame may show a handover (or a hide's fade) over: one frame. A frame is stamped as the watcher reads it,
+ * after the view drew it, so a frame drawn at the end is stamped at it or after; one stamped a frame early or more was
+ * drawn over early: cut short.
+ */
+const ONE_FRAME_MS = 17;
+
+/**
  * The handover on the engine's clock (B's shownAt is its start), whenever this screen got the Take: over by shownAt + ms
- * (within two frames) and never cut short (not over more than 50 ms early). A screen that got it late draws only the
- * rest of it, as it draws only the rest of an in; one that got it with under 50 ms left draws B landed at once (two
- * frames of it at most). Returns whether there was a handover left to draw.
+ * (within two frames) and never cut short: the first frame without it (B alone) not before its end (within a frame). That
+ * is when A goes, measured as it goes, not by the last frame painted with it: a screen that painted no frame in the
+ * handover's last moments (a stall: CI's Mac painted none for 52–154 ms there, no script running) has not cut it short.
+ * A screen that got it late draws only the rest of it, as it draws only the rest of an in; one that got it with under
+ * 50 ms left draws B landed at once (two frames of it at most). Returns whether there was a handover left to draw.
  */
 const expectOnClock = (frames: Frame[], b: string, what: string, ms: number, shownAt: number): boolean => {
   expect(shownAt, `${what}: B's shownAt`).toBeGreaterThan(0);
@@ -232,10 +241,12 @@ const expectOnClock = (frames: Frame[], b: string, what: string, ms: number, sho
     last,
     `${what}: over by its end, ${String(ms)} ms on the engine's clock (got ${String(late)} ms late)`,
   ).toBeLessThanOrEqual(end + 34);
+  const over = frames.slice(frames.indexOf(firstB ?? NONE)).find((f) => roles(f) !== 'from,to');
+  expect(over, `${what}: the handover over`).toBeDefined();
   expect(
-    last,
+    over?.now ?? 0,
     `${what}: not cut short, ${String(ms)} ms on the engine's clock (got ${String(late)} ms late)`,
-  ).toBeGreaterThanOrEqual(end - 50);
+  ).toBeGreaterThanOrEqual(end - ONE_FRAME_MS);
   return true;
 };
 
@@ -507,7 +518,10 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
       expect(carried.at(-1)?.now ?? 0, `${what}: over by the first Take's 600 ms`).toBeLessThanOrEqual(
         end + 34,
       );
-      expect(carried.at(-1)?.now ?? 0, `${what}: not cut short`).toBeGreaterThanOrEqual(end - 50);
+      // Not cut short: the first one goes at the end (the first frame without it), however late the last one painted.
+      const goes = two.frames.find((f) => of(f, two.b) !== undefined && of(f, one.a) === undefined);
+      expect(goes, `${what}: the first goes`).toBeDefined();
+      expect(goes?.now ?? 0, `${what}: not cut short`).toBeGreaterThanOrEqual(end - ONE_FRAME_MS);
       expectSettled(two.frames, one.a, two.b, what);
       console.info(
         `TAKEOVER-RAPID ${JSON.stringify({
@@ -620,7 +634,10 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
       expect(going[gone]?.now ?? 0, `${what}: gone with its 180 ms fade`).toBeLessThanOrEqual(
         offAt + 180 + 34,
       );
-      expect(fading.at(-1)?.now ?? 0, `${what}: not cut short`).toBeGreaterThanOrEqual(offAt + 180 - 50);
+      // Not cut short: gone at the fade's end (the first frame without them), however late the last one painted.
+      expect(going[gone]?.now ?? 0, `${what}: not cut short`).toBeGreaterThanOrEqual(
+        offAt + 180 - ONE_FRAME_MS,
+      );
       // No jump: from the last frame before the hide on, each one's words move by at most a fade's step a frame.
       const seen = [one.frames.at(-1) ?? NONE, ...fading];
       for (const id of [one.a, one.b])
