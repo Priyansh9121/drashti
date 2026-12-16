@@ -14,7 +14,10 @@ import {
   COUNT,
   drawnLine,
   LOOP_HOLD_MS,
+  lowerThirdsScenario,
   playedRows,
+  rowRange,
+  rowsIn,
   rowVerdict,
   scheduledMs,
   TAKEOVER_PAIRS,
@@ -409,5 +412,54 @@ describe('the lower-thirds scenarios on the screens', () => {
     const back = run.findIndex((c) => c.includes('drashtiPerfChipWas;'));
     expect(noChip).toBeGreaterThan(0);
     expect(back).toBeGreaterThan(noChip);
+  });
+});
+
+describe('a run of a set’s rows (DRASHTI_PERF_ROWS, local runs only)', () => {
+  it('takes "first-last", counted from 1, else every row', () => {
+    expect(rowRange('7-36')).toEqual({ first: 7, last: 36 });
+    expect(rowRange('5-5')).toEqual({ first: 5, last: 5 });
+    for (const v of [undefined, '', '0-3', '9-2', '7', '7-', '-3', 'a-b', ' 7-36', '7-36 '])
+      expect(rowRange(v), String(v)).toBeNull();
+    expect(rowsIn(['a', 'b', 'c', 'd'], { first: 2, last: 3 })).toEqual(['b', 'c']);
+    expect(rowsIn(['a', 'b'], { first: 2, last: 9 })).toEqual(['b']);
+    expect(rowsIn(['a', 'b'], null)).toEqual(['a', 'b']);
+  });
+
+  it('plays only that run of lower-thirds-29-max’s rows, in their order, and its summary says which', async () => {
+    const shown: string[] = [];
+    const screen = { webContents: { executeJavaScript: () => Promise.resolve(null) } };
+    const all = await playedRows('lower-thirds-29-max');
+    const scenario = lowerThirdsScenario(
+      {
+        db: null as never,
+        mediaDir: '',
+        ffmpeg: null,
+        engine: {
+          dispatch: (command) => {
+            if (command.type === 'showLowerThird') shown.push(command.lowerThird.id);
+            return { ok: true as const, changed: true, rev: shown.length };
+          },
+        },
+        outputs: () => [screen as never],
+      },
+      'lower-thirds-29-max',
+      { first: 7, last: 36 },
+    );
+    // The rows, at no speed: every wait over at once.
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    const { summary } = await (async () => {
+      try {
+        await scenario.begin();
+        const ended = scenario.end();
+        await vi.runAllTimersAsync();
+        return await ended;
+      } finally {
+        vi.useRealTimers();
+      }
+    })();
+    expect(shown).toEqual(all.slice(6, 36).map((p) => p.lowerThird.id));
+    expect(shown.every((id) => id.startsWith('perf-lt-max-template-'))).toBe(true);
+    expect(summary).toContain(`30 rows, rows 7–36 of ${String(all.length)} (DRASHTI_PERF_ROWS) in `);
   });
 });
