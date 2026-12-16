@@ -52,6 +52,12 @@ describe('Main wires the one-at-a-time warm-up in (O47)', () => {
     expect(gone, 'render-process-gone tells crashed').toBeGreaterThan(0);
   });
 
+  it('an output page loaded afresh (its page failed to load) is told so before it loads: never let go as one loaded again (F1)', () => {
+    expect(index).toMatch(/afresh: \(\) => \{\n\s+outputsWarmed\.afresh\(h\.webContentsId\);/u);
+    const failures = readFileSync(join(__dirname, 'load-failures.ts'), 'utf8');
+    expect(failures).toMatch(/o\.afresh\?\.\(\);\n\s+void loadPage\(window, 'output'/u);
+  });
+
   it('a warm-up’s end is told with the page that said it, and pages that never warm take no turn', () => {
     expect(index).toMatch(/outputsWarmed\.ended\(warmUpEnd, e\.sender\.id\);/u);
     expect(index.split('outputsWarmed.ended(').length).toBe(2);

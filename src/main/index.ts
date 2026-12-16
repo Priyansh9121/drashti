@@ -3622,6 +3622,10 @@ function start(): void {
         log: (message) => {
           log.warn(message);
         },
+        // Loaded afresh, it warms up as a new page: never let go as one loaded again (O47 F1).
+        afresh: () => {
+          outputsWarmed.afresh(h.webContentsId);
+        },
       });
       // A new window (made again on another display, say: its old one's 'closed' comes after this one is in
       // outputWindows) starts afresh: nothing of the old one carries over (a23-heartbeat, review S2).

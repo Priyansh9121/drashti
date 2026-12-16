@@ -83,6 +83,10 @@ export class OutputsWarmedHere {
   private warming: { pageId: number; stop: () => void } | null = null;
   /** The pages waiting for it, in the order they were first decided (O47): their names, for the log. */
   private readonly waiting = new Map<number, string>();
+  /** Stage screens' pages Main has given a context (F2): on screen, so never black for a turn of their own. */
+  private readonly staged = new Set<number>();
+  /** Pages whose next load is afresh, as a new page (load-failures.ts): they warm up, so never let go as loaded again. */
+  private readonly fresh = new Set<number>();
   /** Told the pages let go (O47): Main sends each its context again, so it is decided. */
   private release: (pageIds: number[]) => void = () => undefined;
 
@@ -151,13 +155,22 @@ export class OutputsWarmedHere {
   decide(pageId: number, name: string, role: ScreenRole): OutputWarmUpDecision {
     const kept = this.kept.get(pageId);
     if (kept !== undefined) return kept ? 'skips' : 'warms';
-    if (role === 'stage' || !this.pagesWarmUp()) return 'warms';
+    if (role === 'stage' || !this.pagesWarmUp()) {
+      if (role === 'stage') this.staged.add(pageId);
+      return 'warms';
+    }
     const by = this.drew;
     // Never one waiting here: whatever draws whole lets every page waiting go (letGo).
     if (by) {
       this.kept.set(pageId, true);
       this.log(outputNoWarmUpLine(name, by));
       return 'skips';
+    }
+    // On screen already (a stage screen's page given the audience's or key and fill's job: F2): its new job drawn at
+    // once, never its stage picture left up for a turn; warming beside the other then, in this rare case.
+    if (this.staged.has(pageId) && this.warming && this.warming.pageId !== pageId) {
+      this.kept.set(pageId, false);
+      return 'warms';
     }
     if (this.warming && this.warming.pageId !== pageId) {
       if (!this.waiting.has(pageId))
@@ -187,12 +200,29 @@ export class OutputsWarmedHere {
   }
 
   /**
-   * Output page `pageId` began loading again (O47): the watchdog, the dashboard's Reload, after a crash. Its page then
-   * draws no warm-up and says no end, so one warming lets the others go. Main hears no first load (Electron says it
-   * inside loadFile, before its listener: sc-rvmaxk-2 L1), and a page is decided only after that.
+   * Output page `pageId` began loading again (O47): the watchdog, the dashboard's Reload, after a crash. Main hears no
+   * first load (Electron says it inside loadFile, before its listener: sc-rvmaxk-2 L1), and a page is decided only
+   * after that. Loaded again, its page draws no warm-up (LOADED_AGAIN) and says no end: one warming lets the others go,
+   * and one waiting is let go to draw at once with its context, as before O47, taking no turn (F1: never drawn with no
+   * context, a key page's whole picture). Loaded afresh (its page failed to load) it warms up as a new page: its answer
+   * is forgotten, and one waiting stays waiting.
    */
   loading(pageId: number): void {
     if (this.warming?.pageId === pageId) this.over();
+    if (this.fresh.delete(pageId)) {
+      this.kept.delete(pageId);
+      this.began.delete(pageId);
+      this.staged.delete(pageId);
+      return;
+    }
+    if (!this.waiting.delete(pageId)) return;
+    this.kept.set(pageId, false);
+    this.release([pageId]);
+  }
+
+  /** Output page `pageId`'s next load is afresh, its page failed to load (load-failures.ts, O47 F1): see loading. */
+  afresh(pageId: number): void {
+    this.fresh.add(pageId);
   }
 
   /** Output page `pageId`'s renderer is gone (O47): one warming says no end, so the others are let go. */
@@ -205,6 +235,8 @@ export class OutputsWarmedHere {
     this.kept.delete(pageId);
     this.began.delete(pageId);
     this.waiting.delete(pageId);
+    this.staged.delete(pageId);
+    this.fresh.delete(pageId);
     if (this.warming?.pageId === pageId) this.over();
   }
 
