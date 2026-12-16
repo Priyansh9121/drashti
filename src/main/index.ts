@@ -2401,6 +2401,10 @@ function start(): void {
           return null;
         return { at: streamFrames.at, periodMs: streamFrames.periodMs };
       },
+      // A Go held for the stream re-priming its cue that went late, or was refused when it went (alpha.30).
+      tellOperator: (text) => {
+        tellOperator(text);
+      },
 
       sourceMediaId: (id) => editedPlaying.sourceId(id),
       prepareVideoEdits: (previous, next, historic) => {

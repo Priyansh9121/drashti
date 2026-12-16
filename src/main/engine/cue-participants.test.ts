@@ -429,19 +429,21 @@ describe('NodeCopies: a paired computer’s words on a cue, as Main hears them (
     }
   });
 
-  it('copying, then ready, then a ready taken back (U4): not ready, listed, no failure, its copying not touched', () => {
+  it('copying, then ready, then a ready taken back (U4): still counted ready (re-priming, alpha.30), listed, no failure, its copying not touched', () => {
     const s = paired();
     s.node('copying');
     s.node('ready');
     expect(s.cue().ready).toContain('node:n1:remote');
     s.node('withdrawn');
-    expect(s.cue().ready).not.toContain('node:n1:remote');
+    expect(s.cue().ready, 'still counted ready: Main holds a Go for its first frame (alpha.30)').toContain(
+      'node:n1:remote',
+    );
     expect(s.cue().ready, 'only that ready is taken back').toEqual(
       expect.arrayContaining(['picture:1', 'sound:2', 'picture:3', 'picture:4']),
     );
     expect(s.cue().required).toContain('node:n1:remote');
     expect(s.cue().error, 'never a failure').toBeUndefined();
-    expect(s.ready()).toBe(false);
+    expect(s.ready()).toBe(true);
     expect(s.copies.copyingFor('node:n1:remote', s.cue().id)).toBe(false);
   });
 
