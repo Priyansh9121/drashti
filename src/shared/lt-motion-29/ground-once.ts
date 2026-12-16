@@ -40,8 +40,25 @@ export const ltGroundKept29 =
   (node: string): boolean =>
     KEPT_29[id]?.test(node) === true;
 
-/** Items whose ground is laid once in every phase and movement (the owner's (A): their rest). None here. */
-export const LT_REST_ONCE_29: ReadonlySet<string> = new Set<string>();
+/**
+ * Items whose ground is laid once in every phase and movement: at rest, and in Calm and Reduced too (the owner's (A),
+ * his yes on 16 Dec 11:27; the lead's ruling at 14:33: at rest and in their Calm/Reduced in/out). They are the sweep's
+ * items whose rest lays a ground twice, but for hairline-type, letter-drop, tab-stack and ribbon-wave: what lies twice
+ * at their rest is their panel decorations, which he kept as built (KEPT_29).
+ */
+export const LT_REST_ONCE_29: ReadonlySet<string> = new Set<string>([
+  'glint-edge',
+  'glint-twice',
+  'type-both',
+  'word-cascade-fade',
+  'word-cascade-settle',
+  'split-stagger',
+  'sidebar-push',
+  'plate-drop',
+  'plate-slant',
+  'swap-cross',
+  'ribbon-gl',
+]);
 
 /** Whether the view lays this item's grounds once in this phase: Bold's in, out and takeover, and the (A) items. */
 export function ltGroundOnceOn29(

@@ -962,6 +962,7 @@ describe('alpha.29 lower-third motions: phase handovers (SC-CONT)', () => {
     expect(ids).toHaveLength(48);
     expect(KNOWN_POPS.filter((known) => !ids.includes(known.id))).toEqual([]);
   });
+  // Its own measured time: the slowest item (letter-drop) took 12.3 s on a loaded Mac, near the 20 s default.
   for (const id of ids)
     it(`${id}: every pop at a handover is a known one`, () => {
       const pops = (['bold', 'calm'] as const).flatMap((movement) => measureHandovers29(id, movement));
@@ -975,5 +976,5 @@ describe('alpha.29 lower-third motions: phase handovers (SC-CONT)', () => {
       expect(
         KNOWN_POPS.filter((known) => known.id === id && !used.has(known)).map((known) => known.target),
       ).toEqual([]);
-    });
+    }, 40_000);
 });

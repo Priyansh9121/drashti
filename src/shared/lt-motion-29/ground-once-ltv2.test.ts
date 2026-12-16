@@ -12,7 +12,7 @@ import { clipOf, ctxFor, IDS, LOOKS, PHASES, twiceIn, type LookName } from './gr
 /*
  * sc-ltv2, sweep A108 (the lead's (B)): a reading ground is laid once as the view draws a frame (ground-once.ts), on the
  * model in ground-once-test-kit.ts: nothing laid twice that the pass's rules can lay once, the gate, the decorations,
- * and the pass part by part. ground-once-identity-ltv2.test.ts checks that an opaque look draws exactly as before.
+ * and the pass part by part. ground-once-identity-*-ltv2.test.ts check that an opaque look draws exactly as before.
  */
 
 describe('a reading ground is laid once as the view draws Bold (sweep A108, (B))', () => {
