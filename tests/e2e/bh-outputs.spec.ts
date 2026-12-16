@@ -209,6 +209,67 @@ function warmUpLines(userData: string): string[] {
     .map((line) => line.slice(line.indexOf('Warm-up'), line.indexOf('Warm-up') + 160).trimEnd());
 }
 
+/**
+ * Main's log says a hall screen here drew its warm-up whole at this start, or the rest of it at once at its cap
+ * (main/outputs/outputs-warm.ts): an output decided from then draws the show with no warm-up of its own. Read before
+ * the step that opens or re-roles one. A computer that only pretends to have a chip (CI's Windows) may end its warm-ups
+ * otherwise: its outputs then warm up as before, and that is what is judged there.
+ */
+function hallWarmedWhole(userData: string): boolean {
+  if (!existsSync(join(userData, 'logs'))) return false;
+  return logLines(userData).some(
+    (line) =>
+      /Warm-up of output ".+": drew everything in /u.test(line) ||
+      / drew the rest of its warm-up at once, then its frames, before the show/u.test(line),
+  );
+}
+
+/**
+ * The black a screen's page showed before the show: from its page's start (its navigation) to its first frame of the
+ * show (the paint log, output/main.tsx), on the page's own clock. With a warm-up of its own, 3-7 s on a Mac (bh-outputs).
+ */
+const showDrawnAfter = (page: Page) =>
+  page.evaluate(() => {
+    const first = (globalThis as { drashtiPaintLog?: { wallAt: number }[] }).drashtiPaintLog?.[0];
+    return first ? Math.round(first.wallAt - performance.timeOrigin) : null;
+  });
+/** Whether the page began a warm-up of its own (its marks, render/WarmUp.tsx). */
+const warmUpBegun = (page: Page) =>
+  page.evaluate(() =>
+    performance.getEntriesByType('mark').some((m) => m.name.startsWith('drashti-warm-up:output')),
+  );
+
+/** A screen's page opened after a hall screen here warmed up draws the show this soon after its page began (ms). */
+const AT_ONCE_MS = 2500;
+/** A Stage screen given the Audience job after a hall screen here warmed up: its scene undrawn this long at most (ms). */
+const STAGE_TO_AUDIENCE_UNSEEN_MS = 1000;
+
+/**
+ * A screen's page opened (turned on again, moved) once a hall screen here has drawn its warm-up whole: no warm-up of
+ * its own, the show drawn within AT_ONCE_MS of its page's start, never black while it warms up (bh-outputs: 3-7 s
+ * before). Before then it warms up as before. Returns what was measured, for the evidence.
+ */
+async function drawnAtOnce(page: Page, warmedBefore: boolean, what: string) {
+  const values = {
+    warmedBefore,
+    showAfterMs: await showDrawnAfter(page),
+    warmUpBegun: await warmUpBegun(page),
+    warmUp: (await said(page))?.warmUp ?? 'gone',
+  };
+  if (warmedBefore) {
+    expect(values, `${what}: no warm-up of its own`).toMatchObject({
+      warmUpBegun: false,
+      warmUp: 'not-needed',
+    });
+    expect(values.showAfterMs, `${what}: ms from its page's start to the show`).not.toBeNull();
+    expect(
+      values.showAfterMs ?? Infinity,
+      `${what}: ms from its page's start to the show`,
+    ).toBeLessThanOrEqual(AT_ONCE_MS);
+  } else expect(values.warmUp, `${what}: its own warm-up, as before`).toBe('done');
+  return values;
+}
+
 async function start() {
   const launched = await launchApp(ENV);
   const win = await operatorPage(launched.app);
@@ -231,16 +292,16 @@ test('a hall screen turned off and on again six times while a video plays, three
     const stayCopy: Copy = { name: 'Main Hall', page: stay, selector: picture };
     const first = await drawsTheVideo(win, stay, 'Main Hall at first', [stayCopy], openedAt);
     evidence('Main Hall at first', first);
-    evidence(
+    const sideFirst = await drawsTheVideo(
+      win,
+      side,
       'Side Hall at first',
-      await drawsTheVideo(
-        win,
-        side,
-        'Side Hall at first',
-        [stayCopy, { name: 'Side Hall', page: side, selector: picture }],
-        openedAt,
-      ),
+      [stayCopy, { name: 'Side Hall', page: side, selector: picture }],
+      openedAt,
     );
+    evidence('Side Hall at first', sideFirst);
+    // The first screens of a start warm up as before (opened together, before any warm-up ended).
+    expect([first.warmUp, sideFirst.warmUp], 'the first screens’ own warm-ups').toEqual(['done', 'done']);
 
     for (let round = 1; round <= 6; round++) {
       // Rounds 4 to 6 turn it off again while its warm-up (or its page) has not ended: Main closes a page mid-warm-up.
@@ -262,6 +323,7 @@ test('a hall screen turned off and on again six times while a video plays, three
       expect(await shown(stay, OUT), `round ${String(round)}: Main Hall's pixels with Side Hall off`).toBe(
         'VIDEO',
       );
+      const warmedBefore = hallWarmedWhole(userData);
       const onAt = Date.now();
       let from = onAt;
       await turn(win, turnId, true);
@@ -296,10 +358,13 @@ test('a hall screen turned off and on again six times while a video plays, three
         [stayId]: 'showing',
         [turnId]: 'showing',
       });
+      // Turned on again once a hall screen here warmed up whole: no warm-up of its own, never black while it warms.
+      const atOnce = await drawnAtOnce(side, warmedBefore, `round ${String(round)}: Side Hall back`);
       evidence(`round ${String(round)}`, {
         midWarmUp,
         offToOnMs: onAt - offAt,
         ...back,
+        ...atOnce,
         operator: await operatorGaps(win, offAt, Date.now()),
       });
     }
@@ -406,6 +471,7 @@ test('a hall screen moved to another display and back while a video plays, and a
       [2, one],
     ] as const) {
       const was = { id: hallId, page: hall };
+      const warmedBefore = hallWarmedWhole(userData);
       const at = Date.now();
       const addedId = await win.evaluate(
         async ({ group, display, was }) => {
@@ -469,6 +535,7 @@ test('a hall screen moved to another display and back while a video plays, and a
         .toBe(to.id);
       evidence(`move ${String(round)}`, {
         ...added,
+        ...(await drawnAtOnce(hall, warmedBefore, `move ${String(round)}: Main Hall on the other display`)),
         closeMs: Date.now() - removedAt,
         operator: await operatorGaps(win, at, Date.now()),
       });
@@ -498,6 +565,7 @@ test('a hall screen moved to another display and back while a video plays, and a
     await outputReady(side);
     await expect.poll(async () => (await said(side))?.role).toBe('stage');
     await installLooks(side, OUT);
+    const warmedBefore = hallWarmedWhole(userData);
     await recAll([side]);
     const turnedAt = Date.now();
     const roled = await win.evaluate(async (group) => {
@@ -520,13 +588,31 @@ test('a hall screen moved to another display and back while a video plays, and a
     );
     const looks = (await stopAll([side]))[0] ?? [];
     const black = before(looks, (l) => isBlack(l) || l === 'NOSCENE');
-    evidence('stage turned to the audience', {
+    // The scene not drawn at all (NOSCENE): the black of a warm-up of its own, 5.5-5.7 s on a Mac before (bh-outputs).
+    const unseen = before(looks, (l) => l === 'NOSCENE');
+    const values = {
       ...turned,
+      warmedBefore,
       samePage: !side.isClosed(),
+      warmUpBegun: await warmUpBegun(side),
       blackBeforeVideo: black,
+      sceneUnseen: unseen,
       looks: looks.slice(0, 12),
       operator: await operatorGaps(win, turnedAt, Date.now()),
-    });
+    };
+    evidence('stage turned to the audience', values);
+    expect(values.samePage, 'Side Stage: the same window').toBe(true);
+    if (warmedBefore) {
+      // A hall screen here warmed up whole before: no warm-up of its own, its scene drawn at once, never black for one.
+      expect(values, 'Side Stage turned to the audience: no warm-up of its own').toMatchObject({
+        warmUpBegun: false,
+        warmUp: 'not-needed',
+      });
+      expect(unseen.ms, 'Side Stage turned to the audience: ms its scene was not drawn').toBeLessThanOrEqual(
+        STAGE_TO_AUDIENCE_UNSEEN_MS,
+      );
+    } else
+      expect(values.warmUp, 'Side Stage turned to the audience: its own warm-up, as before').toBe('done');
     expect(openOutputs(app), 'two windows: Main Hall and Side Stage').toHaveLength(2);
   } finally {
     evidence('warm-ups', { log: warmUpLines(userData) });
