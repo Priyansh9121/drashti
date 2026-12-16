@@ -766,6 +766,17 @@ export function installOperatorMotion(doc: Document): () => void {
         },
       });
   };
+  /**
+   * A time bar put in the page: a new one is read as it comes; one it knew, put back by a move (React's of it or of its
+   * row), rolls from the words it knew. Its tick can follow the move in the batch (React writes a node's own words
+   * after moving it, and a later commit in the same task comes after), and read here first, that second was lost
+   * (sc-review-2's nit on de7c40cd8d). Rolled here or at its tick's record, whichever comes first: the other sees no
+   * change.
+   */
+  const barCame = (node: HTMLElement) => {
+    if (values.has(node)) roll(node);
+    else recordValue(node);
+  };
   doc.querySelectorAll<HTMLElement>('[data-testid$="-elapsed"]').forEach(recordValue);
   const observer = new win.MutationObserver((records) => {
     sync();
@@ -822,8 +833,8 @@ export function installOperatorMotion(doc: Document): () => void {
         rememberToggles(node);
         // A time bar made after the owner began (a clip gone live, a row made anew) is read as it comes, as one there
         // at the start is: roll needs the words it turns from, so without this its first second never rolled (j4w).
-        if (node.matches('[data-testid$="-elapsed"]')) recordValue(node);
-        node.querySelectorAll<HTMLElement>('[data-testid$="-elapsed"]').forEach(recordValue);
+        if (node.matches('[data-testid$="-elapsed"]')) barCame(node);
+        node.querySelectorAll<HTMLElement>('[data-testid$="-elapsed"]').forEach(barCame);
         if (node.matches(selector)) arrive(node);
         node.querySelectorAll<HTMLElement>(selector).forEach(arrive);
         for (const row of [
