@@ -10,7 +10,7 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import { joinConjuncts } from '../../../shared/lower-third-animations';
+import { joinConjuncts, type Pose } from '../../../shared/lower-third-animations';
 import type {
   LtBox29,
   LtInk29,
@@ -211,7 +211,7 @@ export const LT_LOGO_CUT_REACH_29 = 100_000;
 
 /**
  * The logo's square cut out of everything else, as one even-odd path in band pixels (the overlay's user units): the
- * clip that lets no ornament draw under the logo, so none shows through its transparent parts.
+ * region the logo cut lets ornaments draw in while the logo stands at rest (the mask below, at its landed pose).
  */
 export function ltLogoCutPath29(logo: LtRect29): string {
   const far = LT_LOGO_CUT_REACH_29;
@@ -248,6 +248,40 @@ export function ltLogoSquare29(band: LtLogoBand29): LtRect29 | null {
   };
 }
 
+/** The logo's square in the cut: posed as the logo's box is (its own box, its centre by default). */
+const HOLE: CSSProperties = { transformBox: 'fill-box', transformOrigin: '50% 50%' };
+
+/** The cut's square as the frame paints it: the logo element's pose fields. */
+interface LtLogoHole29 {
+  readonly isConnected: boolean;
+  readonly style: Pick<CSSStyleDeclaration, 'opacity' | 'transform' | 'clipPath' | 'transformOrigin'>;
+}
+const holes = new WeakMap<LtMotionTargets29, LtLogoHole29>();
+
+/**
+ * Pose the logo cut's square as the logo is posed this frame (paintLowerThirdPose on [data-lt-logo]): its opacity
+ * (a fading logo lets the ornaments under it back in as it goes), its transform about the same origin, its clip.
+ * The square is drawn once the logo is measured (after the view read its targets), so it is found on its first frame.
+ */
+export function paintLtLogoHole29(targets: LtMotionTargets29, pose: Pose): void {
+  let hole = holes.get(targets);
+  if (!hole?.isConnected) {
+    hole = (targets.svg.querySelector('[data-lt29-logo-hole]') as LtLogoHole29 | null) ?? undefined;
+    if (!hole) return;
+    holes.set(targets, hole);
+  }
+  const visible = pose.opacity > 0;
+  const opacity = pose.opacity === 1 ? '' : String(pose.opacity);
+  const transform = visible ? pose.transform : '';
+  const clipPath = visible ? ltClipOnFillBox29(pose.clip) : '';
+  const origin = (visible && pose.origin) || '50% 50%';
+  const { style } = hole;
+  if (style.opacity !== opacity) style.opacity = opacity;
+  if (style.transform !== transform) style.transform = transform;
+  if (style.clipPath !== clipPath) style.clipPath = clipPath;
+  if (style.transformOrigin !== origin) style.transformOrigin = origin;
+}
+
 const sameRect = (a: LtRect29 | null, b: LtRect29 | null) =>
   a === b ||
   (a !== null && b !== null && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height);
@@ -255,6 +289,8 @@ const sameRect = (a: LtRect29 | null, b: LtRect29 | null) =>
 /**
  * The overlay's markup: the scene's nodes in scene order, each run of ornaments in a group cut out of the logo's
  * square (when there is one). The groups follow the scene alone, so a logo measured later never remounts a node.
+ * The cut is a mask (sweep B109): everything white, the logo's square black, and that square takes the logo's own
+ * pose each frame (paintLtLogoHole29), so the cut moves, turns, wipes and fades with the logo, never a fixed square.
  */
 export function LtMotionOverlayView29({
   id,
@@ -272,12 +308,13 @@ export function LtMotionOverlayView29({
   svgRef?: Ref<SVGSVGElement> | undefined;
 }) {
   const children: ReactNode[] = [];
+  const far = LT_LOGO_CUT_REACH_29;
   let run: LtNode29[] = [];
   const flush = () => {
     const first = run[0];
     if (!first) return;
     children.push(
-      <g key={`cut-${first.id}`} data-lt29-logo-cut="" clipPath={logo ? `url(#${cutId})` : undefined}>
+      <g key={`cut-${first.id}`} data-lt29-logo-cut="" mask={logo ? `url(#${cutId})` : undefined}>
         {run.map((node) => (
           <NodeElement key={node.id} node={node} />
         ))}
@@ -305,9 +342,18 @@ export function LtMotionOverlayView29({
       {children}
       {logo && (
         <defs key="logo-cut">
-          <clipPath id={cutId} clipPathUnits="userSpaceOnUse">
-            <path d={ltLogoCutPath29(logo)} clipRule="evenodd" />
-          </clipPath>
+          <mask id={cutId} maskUnits="userSpaceOnUse" x={-far} y={-far} width={2 * far} height={2 * far}>
+            <rect x={-far} y={-far} width={2 * far} height={2 * far} fill="white" />
+            <rect
+              data-lt29-logo-hole=""
+              x={logo.x}
+              y={logo.y}
+              width={logo.width}
+              height={logo.height}
+              fill="black"
+              style={HOLE}
+            />
+          </mask>
         </defs>
       )}
     </svg>

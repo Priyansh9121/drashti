@@ -79,6 +79,7 @@ import {
   ltTakeoverFromWords29,
   measureLtBox29,
   paintLtFrame29,
+  paintLtLogoHole29,
   readLtMotionTargets29,
   sameLtBox29,
   type LtMotionTargets29,
@@ -550,6 +551,16 @@ function paintBandParts(
     if (svg.zIndex !== z) svg.zIndex = z;
     if (faces && offset) overlay.svg.style.transform = offset;
     else if (overlay.svg.style.transform !== '') overlay.svg.style.transform = '';
+    // The logo cut takes the logo's pose (as paintDesign poses it; the overlay already carries the glide's offset).
+    if (targets.logo)
+      paintLtLogoHole29(
+        overlay,
+        faces
+          ? fade(base.logo ?? base.panel, faces.words)
+          : animation.composition
+            ? (frame.logo ?? frame.panel ?? REST)
+            : REST,
+      );
   }
   // A Max item's GPU volumes: this same moment, going with the overlay (its plate's alpha and move).
   own?.volume.current?.paint({
