@@ -75,6 +75,34 @@ interface Batch {
   read: boolean;
 }
 
+/** What the still-pointer rule reads of a pointer event. */
+export type PointerPlace = Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY'>;
+
+/**
+ * Where the pointer last was, and which pointer it was (motionpanels :286, the lead's ruling of 16 Dec): a pointerover or
+ * pointerout there, by that pointer, is the page moving under a still pointer (the boundary events Chromium sends after a
+ * scroll or a change of layout), never the operator's hand, so it is no hover. Nothing kept yet (the first event after
+ * launch, or after the window's focus changed) and another pointer (a pen's or a touch's next contact is a new pointerId)
+ * count as moved, so a real first hover still lifts. A mouse, a pen and a touch alike.
+ */
+export function pointerPlaces(): {
+  moved: (event: PointerPlace) => boolean;
+  keep: (event: PointerPlace) => void;
+  forget: () => void;
+} {
+  let last: PointerPlace | null = null;
+  return {
+    moved: (event) =>
+      last?.pointerId !== event.pointerId || last.clientX !== event.clientX || last.clientY !== event.clientY,
+    keep: (event) => {
+      last = { pointerId: event.pointerId, clientX: event.clientX, clientY: event.clientY };
+    },
+    forget: () => {
+      last = null;
+    },
+  };
+}
+
 /** Operator entry only: the audience's Look, Movement and rendering never enter this module. */
 export function installOperatorMotion(doc: Document): () => void {
   const win = doc.defaultView;
@@ -106,6 +134,9 @@ export function installOperatorMotion(doc: Document): () => void {
   let markerFrom: DOMRect | null = null;
   let pointerX = 0;
   let pointerY = 0;
+  // Where the pointer last was, and which: M1-02 answers the pointer's own move only (pointerPlaces).
+  const places = pointerPlaces();
+  const forgetPlace = () => places.forget();
   let anchor: DOMRect | null = null;
   let quietTimer: number | null = null;
   let showPressedAt = -Infinity;
@@ -493,6 +524,7 @@ export function installOperatorMotion(doc: Document): () => void {
     const knob = toggle?.querySelector<HTMLSpanElement>('[data-toggle-track] > span');
     if (toggle && knob) toggleFrom.set(toggle, knob.getBoundingClientRect());
     if (event instanceof win.PointerEvent) {
+      places.keep(event);
       pointerX = event.clientX;
       pointerY = event.clientY;
     }
@@ -516,8 +548,11 @@ export function installOperatorMotion(doc: Document): () => void {
     pressed = null;
   };
   const pointerOver = (event: Event) => {
-    if (event instanceof win.PointerEvent && (event.clientX !== pointerX || event.clientY !== pointerY))
-      gesture = { kind: 'pointer', at: win.performance.now() };
+    // Only the pointer's own move is a hover: Chromium's pointerover after a scroll or a change of layout comes where the
+    // pointer already was, and a row arriving under a still pointer lifts nothing (pointerPlaces).
+    if (!(event instanceof win.PointerEvent) || !places.moved(event)) return;
+    gesture = { kind: 'pointer', at: win.performance.now() };
+    places.keep(event);
     const row = source(event)?.closest<HTMLElement>('[data-testid="presentation-row"]');
     if (
       !row ||
@@ -547,19 +582,28 @@ export function installOperatorMotion(doc: Document): () => void {
   const pointerOut = (event: Event) => {
     const row = source(event)?.closest<HTMLElement>('[data-testid="presentation-row"]');
     if (
-      row &&
-      !(
-        event instanceof win.MouseEvent &&
+      !row ||
+      (event instanceof win.MouseEvent &&
         event.relatedTarget instanceof win.Node &&
-        row.contains(event.relatedTarget)
-      )
+        row.contains(event.relatedTarget))
     )
+      return;
+    if (event instanceof win.PointerEvent && places.moved(event)) {
       playTogether(['M1-02', row, 'pointer-leave', 'face', { target: 'card-face' }]);
+      return;
+    }
+    // The row moved from under a still pointer (pointerPlaces): no leave plays, and a lift under way on it ends at once,
+    // its face at rest.
+    const held = keys.get(row);
+    if (!held) return;
+    const mine = new Set(held.values());
+    runtime.cancelAll((request) => request.item === 'M1-02' && mine.has(request.key));
   };
   const pointerMove = (event: Event) => {
     if (!(event instanceof win.PointerEvent)) return;
     if (event.clientX !== pointerX || event.clientY !== pointerY)
       gesture = { kind: 'pointer', at: win.performance.now() };
+    places.keep(event);
     pointerX = event.clientX;
     pointerY = event.clientY;
   };
@@ -922,6 +966,9 @@ export function installOperatorMotion(doc: Document): () => void {
   // Keys are heard on the window, before anything the page adds there: an open menu takes its Esc on the window and
   // stops it (Menu.tsx), and the key must still end the pointer's claim, so a close by a key leaves no ghost.
   win.addEventListener('keydown', keyboard, true);
+  // A focus change forgets where the pointer was: the next event counts as moved (pointerPlaces).
+  win.addEventListener('blur', forgetPlace);
+  win.addEventListener('focus', forgetPlace);
   reduce.addEventListener('change', sync);
   fine.addEventListener('change', sync);
   forced.addEventListener('change', sync);
@@ -934,6 +981,8 @@ export function installOperatorMotion(doc: Document): () => void {
     releaseOwner();
     for (const [name, listener] of listeners) doc.removeEventListener(name, listener, true);
     win.removeEventListener('keydown', keyboard, true);
+    win.removeEventListener('blur', forgetPlace);
+    win.removeEventListener('focus', forgetPlace);
     reduce.removeEventListener('change', sync);
     fine.removeEventListener('change', sync);
     forced.removeEventListener('change', sync);

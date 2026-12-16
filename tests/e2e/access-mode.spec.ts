@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { expectFits } from './fit';
 import {
-  chooseMenuItem,
+  expectNoMenuItem,
   holdStill,
   launchApp,
   operatorPage,
@@ -156,7 +156,7 @@ test('Simple access: Simple Mode only, with no way to Pro Mode in the window, th
     // No way to Pro Mode: not on Simple Mode's screen, not in the View menu.
     await expect(win.getByTestId('simple-leave')).toHaveCount(0);
     expect(await switchOffered(app)).toBe(false);
-    await chooseMenuItem(app, 'switch-mode');
+    await expectNoMenuItem(app, 'switch-mode', 'Switch to Pro Mode');
     await expect(win.getByTestId('leave-simple')).toHaveCount(0);
     // Said plainly, where the way out was.
     await expect(win.getByTestId('simple-access')).toContainText('Simple Mode only');
