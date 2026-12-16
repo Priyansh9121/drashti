@@ -63,7 +63,7 @@ function at(id: string, T: number): Moment {
       unit = Math.max(unit, frame.unit(i, { line: n, index: i, count: UNITS }).opacity);
     return (frame.reviewed?.words(n).opacity ?? 1) * box * unit;
   };
-  return { phase, t, panel: frame.panel.opacity * box, shown: [line(0), line(1)] };
+  return { phase, t, panel: (frame.panel ? frame.panel.opacity : 0) * box, shown: [line(0), line(1)] };
 }
 
 const restPanel = (id: string) => at(id, 60_000).panel;
