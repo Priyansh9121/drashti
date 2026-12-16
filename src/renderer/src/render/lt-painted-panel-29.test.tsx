@@ -16,9 +16,9 @@ vi.mock('./max-light-allowed', () => ({ maxLightAllowed: () => false }));
 /*
  * How solid an alpha.29 item's panel is painted at rest (BAND round 4, the ground as painted): its own still frame's
  * panel where its motion sets one, else its reviewed pose's. An item that paints no panel reads on its own reading
- * ground where its scene draws one (plate-shutter's plane, hairline-centre's two grounds), and on the picture alone
- * where it draws none (underline-ink, -dual, -sweep): there no band holds its words, so its ornaments keep all their
- * strength. Placeholder words only.
+ * ground where its scene paints one at rest (plate-shutter's plane), and on the picture alone where it paints none
+ * (underline-ink, -dual, -sweep, and hairline-centre, whose two grounds are its out's and takeover's halves only): there
+ * no band holds its words, so its ornaments keep all their strength. Placeholder words only.
  */
 
 const ctx = sampleLtContext29({ movement: 'bold' });
@@ -45,6 +45,7 @@ describe('an alpha.29 item’s panel as painted at rest', () => {
       'double-hairline': 0.85,
       'gold-sparks': 0.9,
       'gold-thread': 0.9,
+      'hairline-centre': 0,
       'hairline-type': 0.9,
       'particles-gl': 0.85,
       'ribbon-gl': 0.85,
@@ -55,9 +56,10 @@ describe('an alpha.29 item’s panel as painted at rest', () => {
       'underline-ink': 0,
       'underline-sweep': 0,
     });
-    // plate-shutter's still frame hides the panel, its plane the reading ground; hairline-centre draws its own two.
+    // plate-shutter's still frame hides the panel, its plane the reading ground at rest. hairline-centre's scene has two
+    // grounds, but they are its out's and takeover's halves: at rest they paint nothing, and its words read on the picture.
     expect(painted('plate-shutter')).toBe(1);
-    expect(painted('hairline-centre')).toBe(1);
+    expect(painted('hairline-centre')).toBe(0);
   });
 
   it('before the band is measured, the reviewed pose alone; an item that is not reviewed, whole', () => {
