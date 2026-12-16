@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { showFocusedRow, wholeRowScroll } from './bar-room';
+import { showFocusedControl, showFocusedRow, wholeRowScroll } from './bar-room';
 
 /*
  * Y02 (alpha.27; review S1 of s60-rows-ui2, n-review-s60-rows-ui2.md:43, backlog 27 item 41): LIVE keeps one bar's
@@ -125,5 +125,92 @@ describe('a control of a row given focus in the room (Y02)', () => {
     showFocusedRow(room, control(room, null), frame.later);
     frame.run();
     expect(room.scrollTop).toBe(0);
+  });
+});
+
+/*
+ * The arranged LIVE's split (operator/live-tool-split.ts; the lead's B, 16 Dec): at a squeeze the bar's room and the
+ * rows after Go are given less than a row (26 px for the bar at 1024 × 645 with a cue up), and scroll in it. Keyboard
+ * focus moving into either brings the focused control in whole (the lead's condition 2), by the room's own scroll alone.
+ */
+describe('a room shorter than its row, at the split’s squeeze', () => {
+  class Short {
+    readonly clientTop = 0;
+    constructor(
+      readonly clientHeight: number,
+      public scrollTop = 0,
+    ) {}
+    getBoundingClientRect() {
+      return { top: ROOM_TOP, bottom: ROOM_TOP + this.clientHeight };
+    }
+  }
+  /** A box `height` tall drawn `top` down the room's content, at its scroll now. */
+  const box = (room: Short, top: number, height: number) => ({
+    getBoundingClientRect: () => {
+      const at = ROOM_TOP + top - room.scrollTop;
+      return { top: at, bottom: at + height };
+    },
+  });
+  /** A control `height` tall, `top` down the content, given focus in a 68 px row at the top (or in no row). */
+  function focusedAt(room: Short, top: number, height: number, { keyboard = true, row = true } = {}) {
+    const page: { activeElement: unknown } = { activeElement: null };
+    const focused = {
+      matches: (selector: string) => selector === ':focus-visible' && keyboard,
+      closest: (selector: string) =>
+        row && selector === '[data-testid="time-bar-row"]' ? box(room, 0, ROW) : null,
+      ownerDocument: page,
+      getBoundingClientRect: box(room, top, height).getBoundingClientRect,
+    };
+    page.activeElement = focused;
+    return focused;
+  }
+
+  it('the bar’s room at 26 px: Tab to the slider at the foot of its row brings the slider in whole', () => {
+    const room = new Short(26);
+    const frame = frames();
+    showFocusedRow(room, focusedAt(room, 40, 24), frame.later);
+    room.scrollTop = 40; // the browser's own focus scroll
+    frame.run();
+    // The row's top first (it is taller than the room), then the slider whole at the room's foot.
+    expect(room.scrollTop).toBe(38);
+    const slider = box(room, 40, 24).getBoundingClientRect();
+    expect(slider.top).toBeGreaterThanOrEqual(ROOM_TOP);
+    expect(slider.bottom).toBeLessThanOrEqual(ROOM_TOP + 26);
+  });
+
+  it('the bar’s room at 26 px: Tab to the row’s Play at its top leaves the row’s top in sight', () => {
+    const room = new Short(26, 30);
+    const frame = frames();
+    showFocusedRow(room, focusedAt(room, 2, 24), frame.later);
+    frame.run();
+    expect(room.scrollTop).toBe(0);
+  });
+
+  it('the rows after Go at 40 px: Tab to Forward 15 s under the fold brings it in whole', () => {
+    const room = new Short(40);
+    const frame = frames();
+    showFocusedControl(room, focusedAt(room, 50, 28, { row: false }), frame.later);
+    expect(room.scrollTop, 'not before the frame').toBe(0);
+    frame.run();
+    expect(room.scrollTop).toBe(38);
+  });
+
+  it('the rows after Go at 13 px (the extreme squeeze): a control taller than the room shows its top', () => {
+    const room = new Short(13, 20);
+    const frame = frames();
+    showFocusedControl(room, focusedAt(room, 30, 28, { row: false }), frame.later);
+    frame.run();
+    expect(room.scrollTop).toBe(30);
+  });
+
+  it('by a click, or focus gone by the next frame: the rows after Go never move under the pointer', () => {
+    const room = new Short(40, 10);
+    const frame = frames();
+    showFocusedControl(room, focusedAt(room, 50, 28, { row: false, keyboard: false }), frame.later);
+    const gone = focusedAt(room, 50, 28, { row: false });
+    gone.ownerDocument.activeElement = null;
+    showFocusedControl(room, gone, frame.later);
+    frame.run();
+    expect(room.scrollTop).toBe(10);
   });
 });

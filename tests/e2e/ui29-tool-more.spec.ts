@@ -11,6 +11,9 @@ import { launchApp, operatorPage, operatorReady } from './helpers';
  *   first folded tool and Up at the last; Left and Right still go along the toolbar.
  * - Its menu never opens by itself: open it, widen the window until More goes and narrow it again (More comes back),
  *   and the menu stays shut.
+ * - Its open menu is in More's own landmark, the top bar's header, and Tab or Shift+Tab leaves it as it leaves the
+ *   toolbar: the menu shuts and the keyboard goes on from More (WAI-ARIA's menu button; SC-RUN3 A11Y-LANDMARK, where
+ *   a11y-keyboard.spec.ts's walk at 1280 × 720 went Down into the menu and its next Tab fell to the window's top).
  * Console, the arrangement a new start has, keeps its tools in the top bar.
  */
 
@@ -108,5 +111,57 @@ test('the More menu, open as the window widens until More goes and narrows again
   await expect(more).toBeVisible();
   await expect(more).toHaveAttribute('aria-expanded', 'false');
   await expect(menu).toBeHidden();
+  await app.close();
+});
+
+/** Where the keyboard is: the control's test id, else its name (the window's body as BODY). */
+const stop = (win: Page) =>
+  win.evaluate(() => {
+    const el = document.activeElement;
+    if (!(el instanceof HTMLElement) || el === document.body) return 'BODY';
+    return el.dataset['testid'] ?? el.getAttribute('aria-label') ?? el.textContent.trim();
+  });
+
+test('the open More menu is in the top bar’s header, and Tab or Shift+Tab leaves it as it leaves the toolbar: it shuts and the keyboard goes on from More', async () => {
+  const { app, win } = await start(1100);
+  const more = win.getByTestId('tool-more');
+  const menu = win.getByTestId('tool-more-menu');
+  const [first] = await folded(win);
+  if (!first) throw new Error('More folds no tool at 1100 px');
+  // The stops either side of the toolbar, from More with its menu shut.
+  await more.focus();
+  await win.keyboard.press('Tab');
+  const after = await stop(win);
+  await win.keyboard.press('Shift+Tab');
+  await expect.poll(() => stop(win)).toBe('tool-more');
+  await win.keyboard.press('Shift+Tab');
+  const before = await stop(win);
+  expect([after, before]).not.toContain('BODY');
+  for (const [key, to] of [
+    ['Tab', after],
+    ['Shift+Tab', before],
+  ] as const) {
+    await more.focus();
+    await win.keyboard.press('ArrowDown');
+    await expect(menu).toBeVisible();
+    await expect.poll(() => stop(win)).toBe(first);
+    // The folded tool is in More's own landmark, the header (as a11y-keyboard.spec.ts reads landmarks), and seen over
+    // whatever lies under the open menu.
+    const place = await win.evaluate(() => {
+      const el = document.activeElement as HTMLElement;
+      const landmark = el.closest('header, nav, main, aside, footer, section[aria-label], [role="dialog"]');
+      const r = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return {
+        landmark: landmark?.getAttribute('data-testid') ?? 'none',
+        seen: hit !== null && el.contains(hit),
+      };
+    });
+    expect(place, `${first} in the open menu`).toEqual({ landmark: 'app-header', seen: true });
+    await win.keyboard.press(key);
+    await expect(menu).toBeHidden();
+    await expect(more).toHaveAttribute('aria-expanded', 'false');
+    await expect.poll(() => stop(win), `${key} from the open menu`).toBe(to);
+  }
   await app.close();
 });

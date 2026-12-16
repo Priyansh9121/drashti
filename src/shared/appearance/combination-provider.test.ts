@@ -13,6 +13,18 @@ import { createCombinationProvider, type CombinationProvider } from './combinati
 import { drawAppearance, type AppearanceRoot } from './draw';
 import type { AppearanceNow } from './appearances';
 
+// Each arrangement's roles, made once for the file: combinationManifest makes the whole manifest afresh at every call,
+// and the fixtures below were making it for each of their 100 entries, in every catalogue, every time (40,000 times in
+// the hundred-entry row, which reached the 20 s timeout under load). The roles are the same at every call.
+const rolesMade = new Map<DraftArrangement, readonly string[]>();
+function rolesOf(arrangement: DraftArrangement): readonly string[] {
+  const kept = rolesMade.get(arrangement);
+  if (kept) return kept;
+  const { roles } = combinationManifest(arrangement);
+  rolesMade.set(arrangement, roles);
+  return roles;
+}
+
 // The sixteen other catalogues below are NUMERICALLY INVALID structural fixtures, never approved/runtime data.
 function structuralCatalogue(arrangement: DraftArrangement) {
   const index = DRAFT_ARRANGEMENTS.indexOf(arrangement);
@@ -31,10 +43,7 @@ function structuralCatalogue(arrangement: DraftArrangement) {
         base: core?.base ?? (entry % 2 === 0 ? 'dark' : 'light'),
         default: entry < 2,
         tokens: Object.fromEntries(
-          combinationManifest(arrangement).roles.map((role) => [
-            role,
-            `#${(0x100000 + index * 100 + entry).toString(16)}`,
-          ]),
+          rolesOf(arrangement).map((role) => [role, `#${(0x100000 + index * 100 + entry).toString(16)}`]),
         ),
       };
     }),
@@ -48,6 +57,10 @@ beforeAll(() => {
 });
 
 describe('unmounted combination provider source contract, not numeric or real-app acceptance', () => {
+  // Its own timeout: each of its twenty checks puts a whole set through the provider's gate, all twenty catalogues and
+  // their 2,000 entries parsed with every role before the short one is refused, as the provider is meant to; that work
+  // took 13.7 to 22.4 s beside the lint tests on a loaded Mac (load average 30 on 10 cores), even with its fixtures
+  // made once (rolesOf, above). Nothing in it waits on a clock.
   it('requires at least one hundred entries in every own catalogue before presenting any', () => {
     for (const id of DRAFT_ARRANGEMENTS) {
       const short = structural();
@@ -56,7 +69,7 @@ describe('unmounted combination provider source contract, not numeric or real-ap
       own.combinations.pop();
       expect(() => createCombinationProvider(short), id).toThrow(/100/u);
     }
-  });
+  }, 60_000);
 
   it('requires all twenty own catalogues and rejects a foreign or missing final catalogue', () => {
     const { 'paired-bays': _missing, ...missing } = structural();

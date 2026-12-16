@@ -271,6 +271,16 @@ for (const scene of [
       await expect(toggle).toHaveAttribute('aria-expanded', 'false');
       await expect(rail).toHaveAttribute('aria-expanded', 'false');
       await operation('fold-open', async () => {
+        // Where the top bar folds Video inputs into its More menu (a menuitem there: every variant at Windows'
+        // 1024 × 645, the compact one on a Mac), it is reached as the operator reaches it, More first, as
+        // selectLiveTool does (live-tools.ts; the lead's ruling of 16 Dec 2026).
+        if ((await rail.getAttribute('role')) === 'menuitem') {
+          const more = win.getByTestId('tool-more');
+          await expect(more).toBeVisible();
+          if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click();
+          await expect(win.getByTestId('tool-more-menu')).toBeVisible();
+          await expect(rail).toBeVisible();
+        }
         await rail.click();
         await expect(rail).toHaveAttribute('aria-expanded', 'true');
         await expect(toggle).toHaveAttribute('aria-expanded', 'true');

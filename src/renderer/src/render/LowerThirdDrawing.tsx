@@ -8,7 +8,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import type { LowerThirdLayer, LowerThirdTakeover } from '../../../shared/engine/state';
 import { drawnTakeover29 } from './lower-third-takeover-chain-29';
-import { unitCount } from './lower-third-units';
+import { outAnimationOf, unitCount } from './lower-third-units';
 import type { AnimationFrame, LowerThirdAnimation } from '../../../shared/lower-third-animations';
 import { animationById, cutIntoUnits as cut, REST } from '../../../shared/lower-third-animations';
 import { flareCss } from '../../../shared/lower-third-choreographies';
@@ -68,6 +68,7 @@ import {
   type LtBox29,
   type LtMotion29,
   type LtMotionContext29,
+  type LtNode29,
 } from '../../../shared/lt-motion-29/contract';
 import {
   LtMotionOverlay29,
@@ -77,6 +78,8 @@ import {
   ltMotionAt29,
   ltTakeoverContext29,
   ltTakeoverFromWords29,
+  forgetLtPaint29,
+  ltDrawnAs29,
   measureLtBox29,
   paintLtFrame29,
   readLtMotionTargets29,
@@ -113,11 +116,6 @@ interface Run {
   start: number;
 }
 
-/** How a lower third goes out: its own out, or its in played backwards. */
-export const outAnimationOf = (
-  layer: Pick<LowerThirdLayer, 'animation' | 'outAnimation'>,
-): LowerThirdAnimation => animationById(layer.outAnimation ?? layer.animation);
-
 /** What to draw at `now`: one up (coming in, or still), one going (out), or nothing. */
 function runFor(
   layer: LowerThirdLayer | null,
@@ -141,13 +139,16 @@ function runFor(
   return { layer: null, phase: 'gone', start: 0 };
 }
 
+/** What an in or out's length is worked out from: the saved look, animation and out. */
+type SavedTiming29 = Pick<LowerThirdLayer, 'look' | 'animation' | 'outAnimation'>;
+
 /**
  * The reviewed item's alpha.29 motion (shared/lt-motion-29) for this layer, where the tier policy draws motion: never
  * for an alpha28 drawing or a Standard tier (those keep exactly their native drawing), nor for an alpha.29 template's
- * style (it draws its own authored scene, never the overlay, so it keeps the animation's own lengths too).
+ * style (it draws its own authored scene, never the overlay, at its own plan's lengths: liveLength29).
  */
 function layerMotion29(
-  layer: LowerThirdLayer | null | undefined,
+  layer: SavedTiming29 | null | undefined,
   tier: LowerThirdLiveOptions['tier'],
   drawing: LowerThirdLiveOptions['drawing'],
 ): LtMotion29 | null {
@@ -158,7 +159,7 @@ function layerMotion29(
 }
 
 /** Whether the item draws this phase. A lower third saved with an out of its own keeps that out. */
-function motionOwns29(motion: LtMotion29, layer: LowerThirdLayer, phase: 'in' | 'out'): boolean {
+function motionOwns29(motion: LtMotion29, layer: SavedTiming29, phase: 'in' | 'out'): boolean {
   if (phase === 'out' && layer.outAnimation !== undefined && layer.outAnimation !== layer.animation)
     return false;
   return motion.owns.includes(phase);
@@ -166,10 +167,11 @@ function motionOwns29(motion: LtMotion29, layer: LowerThirdLayer, phase: 'in' | 
 
 /**
  * An in or out's length: the item's own in Bold where it draws it; Calm keeps 250/180, Reduced none. An alpha.29
- * template's are its own plan's, whatever it is saved with: its scene runs that plan (finding 9).
+ * template's are its own plan's, whatever it is saved with: its scene runs that plan (finding 9). The studio's preview
+ * times its rounds by this same length (StudioPreview.previewPhaseLength, D145).
  */
-function liveLength29(
-  layer: LowerThirdLayer,
+export function liveLength29(
+  layer: SavedTiming29,
   animation: LowerThirdAnimation,
   phase: 'in' | 'out',
   units: number,
@@ -199,6 +201,8 @@ function takeoverLength29(
 interface Live29 {
   motion: LtMotion29;
   ctx: LtMotionContext29;
+  /** Its scene's nodes (scene(ctx)): what a change of phase paints back to rest (paintLtFrame29). */
+  scene: readonly LtNode29[];
   /** A Max item's GPU volumes (lt-motion-volume-29.tsx), painted with its overlay. */
   volume: { readonly current: LtVolumeLayer29 | null };
 }
@@ -440,9 +444,15 @@ function paintBandParts(
     phase === 'in' || phase === 'out' ? lowerThirdLiveLength(animation, phase, units, options) : 0;
   const reviewedAt = owned && length > 0 && reviewedLength > 0 ? (into * reviewedLength) / length : into;
   const live = lowerThirdLiveFrame(animation, phase, reviewedAt, units, options);
+  // A takeover's incoming frame: the share's, computed once a moment for both pictures (sc-perf E086).
+  const shared =
+    owned?.phase === 'takeover' && replacement?.share29?.motion === own?.motion
+      ? replacement?.share29
+      : undefined;
   const ownFrame =
     own && owned
-      ? own.motion.frame(
+      ? (shared?.frame(owned.ms, now) ??
+        own.motion.frame(
           owned.phase,
           owned.ms,
           owned.phase === 'takeover' && replacement?.share29
@@ -451,7 +461,7 @@ function paintBandParts(
               ? // The still ms its out began at (t is the out's own ms): the out starts from that loop pose.
                 ltOutContext29(own.ctx, now - t - landedAt)
               : own.ctx,
-        )
+        ))
       : null;
   const base = ownFrame ? mergeReviewedNative29(live.frame, ownFrame.native) : live.frame;
   const generic = lowerThirdTakeoverLength({ ...options, tier: replacement?.tier ?? tier });
@@ -505,14 +515,23 @@ function paintBandParts(
   paintFrame(targets, animation, frame, faces !== null);
   const overlay = targets.motion29;
   if (overlay) {
-    if (ownFrame) paintLtFrame29(overlay, ownFrame);
+    // A change of item, phase, movement or reduced paints its nodes back to rest first; an out starts from what is on
+    // screen. A phase the item does not draw hides the overlay, and the next one it draws starts afresh (finding 4, A188).
+    if (ownFrame && own && owned)
+      paintLtFrame29(overlay, ownFrame, {
+        as: ltDrawnAs29(own.motion.id, own.ctx),
+        phase: owned.phase,
+        nodes: own.scene,
+      });
+    else forgetLtPaint29(overlay);
     // Drawn only in the phases the item owns (its scene stands for the reviewed item's own parts there); an outgoing
     // one's overlay goes with its ground.
     const alpha = ownFrame ? (faces?.plate ?? 1) : 0;
     const opacity = alpha === 1 ? '' : String(alpha);
     if (overlay.svg.style.opacity !== opacity) overlay.svg.style.opacity = opacity;
-    if (faces && offset) overlay.svg.style.transform = offset;
-    else if (overlay.svg.style.transform !== '') overlay.svg.style.transform = '';
+    // Compared first, as the opacity is (sc-perf E088).
+    const transform = faces && offset ? offset : '';
+    if (overlay.svg.style.transform !== transform) overlay.svg.style.transform = transform;
   }
   // A Max item's GPU volumes: this same moment, going with the overlay (its plate's alpha and move).
   own?.volume.current?.paint({
@@ -865,7 +884,10 @@ function LowerThirdPicture({
   });
   const live29 = useRef<Live29 | null>(null);
   useLayoutEffect(() => {
-    live29.current = motion29 && ctx29 ? { motion: motion29, ctx: ctx29, volume: volume29.layer } : null;
+    live29.current =
+      motion29 && ctx29 && scene29
+        ? { motion: motion29, ctx: ctx29, scene: scene29, volume: volume29.layer }
+        : null;
     if (replacement?.role === 'to' && share29) share29.setCtx(ctx29);
   });
   const px29 = canvas.height / 1080;

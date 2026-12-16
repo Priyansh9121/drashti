@@ -16,8 +16,14 @@
  * path large enough to be drawn multisampled, the strip's gradient as a repeated picture moved a pixel (as a strip at
  * background-position 0 1px is drawn), and the gradient itself as a rectangle on whole pixels. Once into a fresh canvas
  * (resumed) and once after clearing it whole (cleared), each in sRGB and in the display's colours (Display P3), each
- * canvas drawn once: one pixel read back ends its pass. And a picture drawn see-through in the display's colours, the
- * other kind Lively Depth compact made new (drawSeeThroughPicture). Nothing is shown, so nothing looks different.
+ * canvas drawn once. And a picture drawn see-through in the display's colours, the other kind Lively Depth compact made
+ * new (drawSeeThroughPicture). Nothing is shown, so nothing looks different.
+ *
+ * Off the start's path (sc-panim round 4): each canvas is handed to the graphics chip as it is drawn (its host's `send`:
+ * a picture of it made, then let go), never read back. A pixel read back waits for everything the chip has to draw
+ * before it, and at the window's start that was a lot: 0.3 s at the median of a cold start, 1.4 s at worst, and the first
+ * read came before the window's first contentful paint. The passes begin two frames after the warm-up does, one at each
+ * idle moment of the page (STRIP_KIND_IDLE_MS at most), so none is drawn with the window's first frames.
  */
 
 /** The strip's two stops: opaque, as every appearance's are (which colours does not change the kind of drawing). */
@@ -28,6 +34,12 @@ export const STRIP_KIND_CANVAS = { width: 160, height: 132 } as const;
 
 /** The tiled strip's picture: a strip's piece, small enough to be drawn in software and handed over as a picture. */
 export const STRIP_KIND_PIECE = { width: 32, height: 12 } as const;
+
+/**
+ * How long a pass waits for an idle moment at most (ms): on a page busy all through its warm-up, the five are still drawn
+ * within about a second and a half of its start, long before the Stream panel's warm-up ends.
+ */
+export const STRIP_KIND_IDLE_MS = 250;
 
 /**
  * The passes drawn, one canvas each: the strip in sRGB and the display's colours, resumed and cleared; then a picture
@@ -58,7 +70,6 @@ export type StripPen = Pick<
   | 'createPattern'
   | 'fill'
   | 'fillRect'
-  | 'getImageData'
   | 'lineTo'
   | 'moveTo'
 > & { fillStyle: string | CanvasGradient | CanvasPattern; globalAlpha: number };
@@ -77,7 +88,7 @@ export function paintStripPiece(pen: StripPen): void {
   pen.fillRect(0, 0, STRIP_KIND_PIECE.width, STRIP_KIND_PIECE.height);
 }
 
-/** Draws one pass into a fresh canvas's pen: the path, the tiled strip, the strip, then a pixel read to end it. */
+/** Draws one pass into a fresh canvas's pen: the path, the tiled strip, then the strip. */
 export function drawStripKinds(pen: StripPen, piece: CanvasImageSource, cleared: boolean): void {
   const { width, height } = STRIP_KIND_CANVAS;
   if (cleared) pen.clearRect(0, 0, width, height);
@@ -101,8 +112,6 @@ export function drawStripKinds(pen: StripPen, piece: CanvasImageSource, cleared:
   // The strip, on whole pixels: no edge to soften, drawn over what is there (Src: it is opaque), dithered.
   pen.fillStyle = stripGradient(pen, 64);
   pen.fillRect(4, 4, 64, 24);
-  // Reading a pixel back draws the pass now; once a canvas, so it stays drawn by the graphics chip.
-  pen.getImageData(0, 0, 1, 1);
 }
 
 /**
@@ -110,7 +119,7 @@ export function drawStripKinds(pen: StripPen, piece: CanvasImageSource, cleared:
  * new item's picture as it fades in, the other kind new at Lively Depth compact's first use, on the base build too
  * ("RP((BGRA8+D16 x1).rgba) + CoverBoundsRenderStep[NonAAFill] + BlendCompose[LocalMatrix[CoordNormalize[HardwareImage(0)]
  * +PreAlpha+sRGB+Gamut+sRGB+PostAlpha], AlphaOnlyPaintColor, SrcIn] SrcOver": the picture times the paint's opacity).
- * The strip's piece as a repeated picture on whole pixels, undithered (no gradient drawn in this pen), then a pixel read.
+ * The strip's piece as a repeated picture on whole pixels, undithered (no gradient drawn in this pen).
  */
 export function drawSeeThroughPicture(pen: StripPen, piece: CanvasImageSource): void {
   const tiled = pen.createPattern(piece, 'repeat');
@@ -120,7 +129,6 @@ export function drawSeeThroughPicture(pen: StripPen, piece: CanvasImageSource): 
     pen.fillRect(4, 4, 64, 24);
     pen.globalAlpha = 1;
   }
-  pen.getImageData(0, 0, 1, 1);
 }
 
 /** A fresh canvas no one sees: its pen, and the canvas itself as a picture. */
@@ -129,16 +137,20 @@ export interface StripCanvas {
   source: CanvasImageSource;
 }
 
-/** What the warm-up needs of the page: a fresh canvas in a colour space, and the next frame. */
+/**
+ * What the warm-up needs of the page: a fresh canvas in a colour space; a drawn canvas handed to the graphics chip at once,
+ * without waiting for it to be drawn; and `step` at the next frame, or at the next idle moment (STRIP_KIND_IDLE_MS at
+ * most), each giving back its cancel.
+ */
 export interface StripKindsHost {
   canvas: (width: number, height: number, space: PredefinedColorSpace) => StripCanvas | null;
-  frame: (step: () => void) => number;
-  cancel: (id: number) => void;
+  send: (canvas: StripCanvas) => void;
+  frame: (step: () => void) => () => void;
+  idle: (step: () => void) => () => void;
 }
 
-/** Draws each pass of STRIP_KIND_PASSES in a frame of its own, from the next. Returns its end. */
+/** Draws each pass of STRIP_KIND_PASSES at an idle moment of its own, from two frames on. Returns its end. */
 export function warmStripKinds(host: StripKindsHost): () => void {
-  let id = 0;
   let next = 0;
   const step = () => {
     const pass = STRIP_KIND_PASSES[next];
@@ -150,11 +162,16 @@ export function warmStripKinds(host: StripKindsHost): () => void {
       paintStripPiece(piece.pen);
       if (pass.seeThrough) drawSeeThroughPicture(pen.pen, piece.source);
       else drawStripKinds(pen.pen, piece.source, pass.cleared);
+      host.send(pen);
     }
-    if (next < STRIP_KIND_PASSES.length) id = host.frame(step);
+    if (next < STRIP_KIND_PASSES.length) stop = host.idle(step);
   };
-  id = host.frame(step);
+  let stop = host.frame(() => {
+    stop = host.frame(() => {
+      stop = host.idle(step);
+    });
+  });
   return () => {
-    host.cancel(id);
+    stop();
   };
 }

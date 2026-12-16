@@ -1,13 +1,17 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import type { LowerThirdLayer } from '../../../../shared/engine/state';
 import { animationById } from '../../../../shared/lower-third-animations';
-import { lowerThirdLiveLength } from '../../../../shared/lower-third-live';
-import { lowerThirdLengthAnimation29 } from '../../../../shared/lower-third-template-length-29';
 import { resolveLowerThirdTier } from '../../../../shared/lower-third-tier-29';
 import type { Movement } from '../../../../shared/looks';
 import type { LowerThirdInput } from '../../../../shared/lower-thirds';
 import { engineNow } from '../../render/clock';
-import { LowerThirdView, unitCount } from '../../render/LowerThirdView';
+import {
+  liveLength29,
+  LowerThirdView,
+  outAnimationOf,
+  unitCount,
+  useLowerThirdDrawn,
+} from '../../render/LowerThirdView';
 import { useReviewedEnvironment } from '../../render/lower-third-29-environment';
 import { ScreenPictures } from '../../render/picture-looks';
 import { useElementSize } from '../../render/useElementSize';
@@ -36,15 +40,20 @@ const SAMPLE = ['Placeholder name', 'Placeholder title', 'Placeholder place'];
 const FULL: CSSProperties = { position: 'absolute', inset: 0 };
 
 /**
- * The preview's phase deadlines are the output's, including retiered saved inputs, Standard's plain fade and an alpha.29
- * template's own plan, whatever it is saved with (finding 9).
+ * The preview's phase deadlines are the output's, worked out by the screens' own function: retiered saved inputs,
+ * Standard's plain fade, an alpha.29 template's own plan whatever it is saved with (finding 9), and a reviewed alpha.29
+ * motion's own in and out where it draws them (D145: plate-shutter's 700/420, not its reviewed item's 800/560).
  */
 export function previewPhaseLength(input: LowerThirdInput, phase: 'in' | 'out', movement: Movement): number {
-  const animation = lowerThirdLengthAnimation29(input, phase);
-  return lowerThirdLiveLength(animation, phase, unitCount(input.lines, animation), {
-    ...resolveLowerThirdTier(input),
-    movement,
-  });
+  const animation = phase === 'out' ? outAnimationOf(input) : animationById(input.animation);
+  // The screens' function is the lower third's drawing's (a chunk of its own, sc-pstart): the preview times its rounds
+  // once it is there (useLowerThirdDrawn), and draws nothing before, so 0 is never a length it plays.
+  return (
+    liveLength29(input, animation, phase, unitCount(input.lines, animation), {
+      ...resolveLowerThirdTier(input),
+      movement,
+    }) ?? 0
+  );
 }
 
 /** The hall's wallpaper, with its pictures' looks as the screens have them (render/NothingUp.tsx draws it so). */
@@ -139,9 +148,10 @@ export function StudioPreview({
     setFinished(false);
     setLayer(key === null ? null : { id: 'preview', ...input, lines, shownAt: engineNow() });
   }
-  // Held a moment once in, then out; then round again.
+  // Held a moment once in, then out; then round again: timed once the lower third's drawing is there to draw it.
+  const drawn = useLowerThirdDrawn();
   useEffect(() => {
-    if (!layer) return;
+    if (!layer || !drawn) return;
     const a = animationById(layer.animation);
     let hold = HOLD_MS;
     if (thumbnail === 'play') hold = 700;
@@ -157,7 +167,7 @@ export function StudioPreview({
     return () => {
       window.clearTimeout(out);
     };
-  }, [layer, thumbnail, environment.movement]);
+  }, [layer, thumbnail, environment.movement, drawn]);
   useEffect(() => {
     if (!off) return;
     const again = window.setTimeout(
@@ -173,9 +183,8 @@ export function StudioPreview({
   }, [off, thumbnail, environment.movement]);
   // The words and look as they are now, while it is up.
   const still = pausedOrIdle || finished;
-  const frozenAt = still
-    ? previewPhaseLength({ ...input, lines }, 'in', environment.movement) + 700
-    : undefined;
+  const frozenAt =
+    still && drawn ? previewPhaseLength({ ...input, lines }, 'in', environment.movement) + 700 : undefined;
   // Only its id and time from the one playing: a field left out since (a logo removed, alpha.28) is out of it too.
   const now = still
     ? { id: 'preview', ...input, lines, shownAt: 0 }

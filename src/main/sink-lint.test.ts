@@ -19,9 +19,14 @@ const SINK_RULES = new Set([
   'no-restricted-properties',
   'no-restricted-syntax',
 ]);
+// One ESLint for the file, with the repository's own config, running only the rules read here: a fresh one at every
+// call loaded the config again and ran every rule, to have their messages thrown away.
+// @typescript-eslint/no-implied-eval reads types, so the type service stays, and with it most of the time (TypeScript's
+// program for the planted file): the rows keep their own timeouts for that. Every rule's options, and every message
+// read, are the same.
+const eslint = new ESLint({ cwd: APP, ruleFilter: ({ ruleId }) => SINK_RULES.has(ruleId) });
 
 async function refused(file: string, body: string): Promise<string[]> {
-  const eslint = new ESLint({ cwd: APP });
   const code = `export function planted(el: HTMLElement, s: string): unknown {\n${body}\n}\n`;
   const [result] = await eslint.lintText(code, { filePath: join(APP, file) });
   return (result?.messages ?? [])
@@ -58,7 +63,6 @@ describe('strings never run as code or markup (lint)', () => {
 
   it('refuses dangerouslySetInnerHTML in both', async () => {
     for (const file of ['src/renderer/src/operator/LivePreview.tsx', 'src/renderer/src/render/Scene.tsx']) {
-      const eslint = new ESLint({ cwd: APP });
       const code =
         'export const Planted = (p: { s: string }) => <div dangerouslySetInnerHTML={{ __html: p.s }} />;\n';
       const [result] = await eslint.lintText(code, { filePath: join(APP, file) });

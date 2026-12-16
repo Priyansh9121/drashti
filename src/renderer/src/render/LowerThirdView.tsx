@@ -2,13 +2,27 @@ import { useEffect, useSyncExternalStore } from 'react';
 import type { LowerThirdViewProps } from './LowerThirdDrawing';
 import {
   loadLowerThirdDrawing,
+  type LowerThirdDrawingModule,
   lowerThirdDrawingNow,
   onLowerThirdDrawing,
   preloadLowerThirdDrawingOnceDrawn,
 } from './lower-third-drawing-load';
 
-export { unitCount } from './lower-third-units';
+export { outAnimationOf, unitCount } from './lower-third-units';
 export type { LowerThirdViewProps };
+
+/**
+ * An in or out's length as the screens draw it (the drawing's liveLength29: a reviewed motion's own in and out), for
+ * the studio's preview (D145); null until the drawing is there, which draws nothing before then (useLowerThirdDrawn).
+ */
+export function liveLength29(...args: Parameters<LowerThirdDrawingModule['liveLength29']>): number | null {
+  return lowerThirdDrawingNow()?.liveLength29(...args) ?? null;
+}
+
+/** Whether the lower third's drawing is there: what times its rounds by the drawing's lengths waits for it. */
+export function useLowerThirdDrawn(): boolean {
+  return useSyncExternalStore(onLowerThirdDrawing, lowerThirdDrawingNow, lowerThirdDrawingNow) !== null;
+}
 
 /*
  * A lower third on a screen, a phone's page, the studio's preview or a warm-up: every one is drawn by the same code

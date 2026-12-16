@@ -1,3 +1,8 @@
+/** The playlist views, kept in this plain module (no JSX) so code outside the renderer's JSX build, such as the
+ * arrangement geometry the e2e specs import, can name them; PlaylistLayout.tsx re-exports both. */
+export const PLAYLIST_LAYOUTS = ['list', 'grid', 'cards'] as const;
+export type PlaylistLayout = (typeof PLAYLIST_LAYOUTS)[number];
+
 interface TileBounds {
   left: number;
   top: number;

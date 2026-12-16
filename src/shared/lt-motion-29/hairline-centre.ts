@@ -2,6 +2,11 @@
  * hairline-centre (LT-ANIMATION-LIFECYCLES-29.json, item sha256 cace46a1…). Owns out / still / takeover.
  * out: scaleY (two colour halves close into the retained hairline); takeover: splitHeightMorph (the hairline
  * persists, the incoming plate halves grow above and below it); loop: bilateralDash (a tiny reflected dash).
+ *
+ * The takeover's halves are the incoming plate itself (A031): its native panel, clipped to the halves' outer edges, so
+ * it ends as the landed plate with nothing to hand over. The overlay halves keep their geometry (the morph the tests
+ * pin) and draw nothing then: drawn over the plate, a see-through ground would double, and they would leave a plate
+ * the still has none of at the takeover's end.
  */
 import { HAIRLINE_DASH_LENGTH } from '../lower-third-lifecycle-hairline-centre-29';
 import { ltSample29, type LtNode29, type LtNodePaint29 } from './contract';
@@ -91,19 +96,28 @@ const item: LcaItem = {
       ],
     };
   },
-  takeover: ({ v, fade, cut }, g, from) => {
+  takeover: ({ v, fade, cut }, g, from, landed) => {
     const m = lcaLineMorph(g, from, v);
     const ly = lerp(from ? from.lineY : g.lineY, g.lineY, v);
     const topEdge = Math.max(0, ly - g.lineY * v);
     const bottomEdge = Math.min(g.H, ly + g.t + (g.H - g.lineY - g.t) * v);
+    const accent = { x: m.x, y: m.y, sx: m.sx, org: m.org, op: 1, kind: 'line' } as const;
+    if (cut) return { native: { accent }, nodes: [] };
+    // The plate grows from the hairline: shown between the halves' outer edges, whole once they reach the band's.
+    const pct = (px: number) => `${((100 * px) / g.H).toFixed(4)}%`;
+    const whole = topEdge <= 0 && bottomEdge >= g.H;
     return {
-      native: { accent: { x: m.x, y: m.y, sx: m.sx, org: m.org, op: 1, kind: 'line' } },
-      nodes: cut
-        ? []
-        : [
-            { id: 'upper', ...upper(g, topEdge, ly), opacity: fade },
-            { id: 'lower', ...upper(g, ly + g.t, bottomEdge), opacity: fade },
-          ],
+      native: {
+        accent,
+        panel: {
+          op: landed.panel * fade,
+          ...(whole ? {} : { cl: `inset(${pct(topEdge)} 0 ${pct(g.H - bottomEdge)} 0)` }),
+        },
+      },
+      nodes: [
+        { id: 'upper', ...upper(g, topEdge, ly), opacity: 0 },
+        { id: 'lower', ...upper(g, ly + g.t, bottomEdge), opacity: 0 },
+      ],
     };
   },
   loop: (v, dim) => {

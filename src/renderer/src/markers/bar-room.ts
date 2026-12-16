@@ -24,6 +24,8 @@ export interface FocusedInRoom {
   matches(selector: string): boolean;
   closest(selector: string): Drawn | null;
   readonly ownerDocument: { readonly activeElement: unknown };
+  /** Its own box (a control's); without one only its row is judged. */
+  getBoundingClientRect?(): { readonly top: number; readonly bottom: number };
 }
 
 /** A row of the time bar (PlayingBars' Row). */
@@ -61,5 +63,32 @@ export function showFocusedRow(
     if (!row) return;
     const to = wholeRowScroll(room, row);
     if (to !== null) room.scrollTop = to;
+    // A room shorter than its row (the arranged LIVE's split gives it less at a squeeze, operator/live-tool-split.ts):
+    // the row's top is in sight, and the focused control itself whole too (the lead's condition 2 for B, 16 Dec).
+    keepWhole(room, focused);
+  });
+}
+
+/** The focused control whole in the room, by the room's own scroll alone (its top where it is taller than the room). */
+function keepWhole(room: BarRoom, focused: FocusedInRoom): void {
+  if (typeof focused.getBoundingClientRect !== 'function') return;
+  const own = focused.getBoundingClientRect();
+  const to = wholeRowScroll(room, { getBoundingClientRect: () => own });
+  if (to !== null) room.scrollTop = to;
+}
+
+/**
+ * Focus came to `focused` in a room of LIVE's rows with no time-bar rows (the rows after Go and Cancel, which scroll in
+ * their share of LIVE at a squeeze, operator/ArrangementLiveTools.tsx): a frame on, after the browser's own focus
+ * scroll, the control is brought in whole by the room's own scroll alone, if it is still focused and by the keyboard.
+ */
+export function showFocusedControl(
+  room: BarRoom,
+  focused: FocusedInRoom,
+  later: (run: () => void) => unknown = requestAnimationFrame,
+): void {
+  later(() => {
+    if (focused.ownerDocument.activeElement !== focused || !focused.matches(':focus-visible')) return;
+    keepWhole(room, focused);
   });
 }

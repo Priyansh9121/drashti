@@ -130,8 +130,12 @@ function computedRatio(a: readonly number[], b: readonly number[]): number {
  * - the divider lines: the grid's splitters, laid over the columns at their boundary (ArrangementGrid.tsx
  *   `data-arrangement-divider` "list" and "live", 96a5ae10b; as a11y-gaps:305 reads them), no longer each column's next
  *   sibling; each line is its zone's field (`bg-field` in the divider's own `data-zone`, app.css);
- * - LIVE's frame: the arranged LIVE draws it in `--zone-right-live-edge` (arrangement-live.css; 2d2aa5976), and Depth's
- *   ring round it is still `--state-live-ring` (look-depth.css).
+ * - LIVE's frame: its seen line is GA28b's, on the corners' box's `::before` over the picture (live-corners.css), and
+ *   the frame's own border lies under the picture, where GA28b means it to paint nothing (sc-basics' 7b4d5cd210). So the
+ *   frame colour checked is the right zone's `--zone-right-live-edge`, read on this spec's own probe inside LIVE's slot
+ *   (it is the lit dot's and the lit corners' colour in arrangement-live.css; 2d2aa5976), not on the frame; Depth's
+ *   ring round it is still `--state-live-ring` (look-depth.css). (E106/C117: this said the arranged LIVE draws the
+ *   frame in it.)
  */
 async function depthPalette(win: Page, appearance: Appearance): Promise<void> {
   const native = await win.evaluate(() => {
