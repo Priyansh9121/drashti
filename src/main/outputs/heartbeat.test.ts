@@ -1762,4 +1762,26 @@ describe('a page that warms up again in its load is judged from when that warm-u
     expect(untilStuck() - stalled).toBe(WARMING_STALE_MS + 1000);
     expect(stuck.map((s) => s.reason)).toEqual(['no report for 31 s']);
   });
+
+  // A stall keeps when its warm-up began, as it keeps its load (sc-rvmaxk, secrev 18 T1: its probes P1 and P2).
+  it('a stall of the main process as it warms up from its load: judged WARMING_LONGEST_MS from its load, not the stall', () => {
+    run(10_000, { hall: () => 0 }, true);
+    rev++;
+    beat.changed(rev);
+    run(80_000, { hall: () => 0 }, true);
+    // Ten seconds with no check at all (a stall), then one check.
+    now += 10_000;
+    beat.check();
+    expect(warmingUntilStuck()).toBe(WARMING_LONGEST_MS + 4000);
+    expect(stuck.map((s) => s.reason)).toEqual(['painted revision 0 of 1, 4 s after the change']);
+  });
+
+  it('a stall of the main process as it warms up again: judged WARMING_LONGEST_MS from that warm-up, not the stall', () => {
+    const warming = warmsAgain(10 * 60_000);
+    run(80_000 - 1000, { hall: () => 0 }, true);
+    now += 10_000;
+    beat.check();
+    expect(warmingUntilStuck() - warming).toBe(WARMING_LONGEST_MS + 4000);
+    expect(stuck.map((s) => s.reason)).toEqual(['painted revision 0 of 1, 4 s after the change']);
+  });
 });
