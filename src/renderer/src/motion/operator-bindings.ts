@@ -807,6 +807,10 @@ export function installOperatorMotion(doc: Document): () => void {
       for (const node of record.addedNodes) {
         if (!(node instanceof win.HTMLElement) || node.hasAttribute('data-operator-motion-paint')) continue;
         rememberToggles(node);
+        // A time bar made after the owner began (a clip gone live, a row made anew) is read as it comes, as one there
+        // at the start is: roll needs the words it turns from, so without this its first second never rolled (j4w).
+        if (node.matches('[data-testid$="-elapsed"]')) recordValue(node);
+        node.querySelectorAll<HTMLElement>('[data-testid$="-elapsed"]').forEach(recordValue);
         if (node.matches(selector)) arrive(node);
         node.querySelectorAll<HTMLElement>(selector).forEach(arrive);
         for (const row of [
