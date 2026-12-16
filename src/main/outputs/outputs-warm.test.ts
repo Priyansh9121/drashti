@@ -89,3 +89,65 @@ describe('an output’s own warm-up once this GPU process has warmed one up (X21
     expect(warm.skips(1, NAME, 'audience')).toBe(true);
   });
 });
+
+/*
+ * K15 (sc-warm-2, the lead's ruling of 17 Dec): the stream's page's warm-up counts too, X21 the other way round. A hall
+ * screen opened while the stream is live drew its own warm-up, and that drawing held the stream's recorded picture 3 s
+ * on this Mac while its sound ran on (ui29-stream-sound-under-load.spec.ts :336); with no warm-up of the hall's own,
+ * none. The two pages warm the same scenes up. So once the stream's page says, in its one word, that it drew its warm-up
+ * whole, an output decided from then draws at once; anything else it says changes nothing.
+ */
+const BY_STREAM = outputNoWarmUpLine(NAME, 'stream');
+
+describe('an output’s own warm-up once the stream’s page has drawn its warm-up whole (K15)', () => {
+  it('an output decided after the stream’s page said "whole" draws at once, said once a page; one decided before keeps its own', () => {
+    const { warm, lines } = made();
+    expect(warm.skips(1, NAME, 'audience')).toBe(false);
+    warm.streamSaid('whole');
+    expect(warm.skips(1, NAME, 'audience')).toBe(false);
+    expect(warm.skips(2, NAME, 'audience')).toBe(true);
+    expect(warm.skips(2, NAME, 'audience')).toBe(true);
+    expect(lines).toEqual([BY_STREAM]);
+    expect(BY_STREAM).toBe(
+      'Warm-up of output "Placeholder Hall": none of its own, the stream’s page drew its warm-up whole at this start',
+    );
+  });
+
+  it('fails safe: any other word, or none, from the stream’s page changes nothing', () => {
+    for (const word of ['drawn', 'cap', 'Whole', 'whole ', '', undefined, null, 1, true, { how: 'drawn' }, ['whole']]) {
+      const { warm, lines } = made();
+      warm.streamSaid(word);
+      expect(warm.skips(1, NAME, 'audience'), String(word)).toBe(false);
+      expect(lines).toEqual([]);
+    }
+  });
+
+  it('reset when the GPU process stops: an output decided after warms up again', () => {
+    const { warm } = made();
+    warm.streamSaid('whole');
+    warm.gpuGone();
+    expect(warm.skips(1, NAME, 'audience')).toBe(false);
+  });
+
+  it('a hall screen’s own whole warm-up is the one the line names, whichever came first', () => {
+    const first = made();
+    first.warm.streamSaid('whole');
+    first.warm.ended({ how: 'drawn' });
+    expect(first.warm.skips(1, NAME, 'audience')).toBe(true);
+    expect(first.lines).toEqual([NONE]);
+    const after = made();
+    after.warm.ended({ how: 'drawn' });
+    after.warm.streamSaid('whole');
+    expect(after.warm.skips(1, NAME, 'audience')).toBe(true);
+    expect(after.lines).toEqual([NONE]);
+  });
+
+  it('a stage screen is still decided only once it is given a job that warms up', () => {
+    const { warm, lines } = made();
+    warm.streamSaid('whole');
+    expect(warm.skips(5, NAME, 'stage')).toBe(false);
+    expect(lines).toEqual([]);
+    expect(warm.skips(5, NAME, 'audience')).toBe(true);
+    expect(lines).toEqual([BY_STREAM]);
+  });
+});
