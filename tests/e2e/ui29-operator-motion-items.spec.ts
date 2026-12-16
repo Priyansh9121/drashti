@@ -14,6 +14,8 @@ import {
   importAndGetIds,
   letTimePass,
   openLibrary,
+  outputPage,
+  outputReady,
   setUpScreen,
   slideEditorWindow,
   sizeSlideEditor,
@@ -535,7 +537,7 @@ const CASES: ItemCase[] = [
     pressType: 'state',
     env: { DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_EXTRA_DISPLAYS: '1' },
     timeout: 240_000,
-    setup: async ({ win, state }) => {
+    setup: async ({ app, win, state }) => {
       const dir = mkdtempSync(join(tmpdir(), 'drashti-opmo-ticker-'));
       const file = await makeTestVideo(win, join(dir, 'Placeholder ticker clip.webm'), {
         seconds: 40,
@@ -545,6 +547,14 @@ const CASES: ItemCase[] = [
       const [mediaId = ''] = await importAndGetIds(win, [file]);
       state['mediaId'] = mediaId;
       await setUpScreen(win, 'Main Hall', 0);
+      // The hall's warm-up over before the clip starts (the lead, 16 Dec 20:31: "M1-10 setup (b) wait for the output's
+      // warm-up end before the background video (keeps first-second coverage)"). On GitHub's runners the operator page
+      // drew no frame for about a second inside a windowed output's warm-up (j9w OPMO_GAP 953 and 984 ms, the page
+      // visible and focused), where the clip's first second rolls; the freeze is sc-a11y-2's. The first second is still
+      // judged, after the warm-up.
+      const hall = await outputPage(app);
+      await outputReady(hall);
+      await expect(hall.getByTestId('output-root')).not.toHaveAttribute('data-warm-up', 'warming');
       await dispatch(win, {
         type: 'setBackground',
         background: { kind: 'media', mediaId, media: 'video', fit: 'fill', loop: true },
