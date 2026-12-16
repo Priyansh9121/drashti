@@ -131,6 +131,12 @@ describe('ltDisjoint29: one sweep, the parts it gave', () => {
         { x: 5, y: 2, width: 4, height: Number.POSITIVE_INFINITY },
         { x: Number.NEGATIVE_INFINITY, y: 3, width: 4, height: 4 },
       ],
+      // A bottom that is no number (-Infinity + Infinity) is one of the ys: only each slab's own pass reads it so
+      // (sc-rvmaxk, SC-SECREV-REPORT-21 T1).
+      [
+        { x: 0, y: Number.NEGATIVE_INFINITY, width: 5, height: Number.POSITIVE_INFINITY },
+        { x: 0, y: 0, width: 10, height: 10 },
+      ],
     ];
     for (const set of odd) expect(exact(ltDisjoint29(set))).toEqual(exact(slabsOf(set)));
   });
