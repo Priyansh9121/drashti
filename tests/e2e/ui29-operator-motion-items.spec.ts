@@ -2708,37 +2708,14 @@ test('D-02: a late write’s sweep drawn in no frame is waited for from its own 
     );
     // The stretches with no recorded frame are noted with the page's own frames: here the page drew on, visible, and
     // only the record's frames were held, so each note says the record missed them.
-    // Only the hold's own stretches are judged (the lead's ruling (a), 16 Dec 21:13, made precise at 21:2x): those that
-    // start at its press or after it, as long as they always were (750 ms). A stretch starts at the last frame recorded
-    // before it, so the hold's first starts up to a frame before the press: within two of the record's median frame
-    // gaps, and never less than 80 ms (Windows draws on 1 to 5 of its 15.6 ms ticks). One that starts before that is the
-    // page's own stall (j9m: no page frame for 1.0 to 1.5 s from 18 and 220 ms in), printed and never judged; where it
-    // runs on into the hold, it is printed with how far it does (OPMO_GAP_INTO_HOLD). A shorter one, noted from 400 ms,
-    // is never judged here.
+    // Only the hold's own stretches are judged (the lead's ruling (a), 16 Dec 21:13): those reaching past its press, as
+    // long as they always were (750 ms). One before the press is noted and not judged: GitHub's Mac runner drew no page
+    // frame for 1.0 to 1.5 s before it (j9m, the page's own stall, not the hold's). One that runs on into the hold is the
+    // hold's: the page drew in the held part. A shorter one, now noted from 400 ms, is never judged here.
     const heldFrom = await stallFrom(win);
     expect(Number.isFinite(heldFrom), 'the hold began at the press').toBe(true);
-    const lead = Math.max(2 * faults.sample.periodMs, 80);
-    const noted = noteGaps('D-02 Bold, its write held 600 ms, frames held from the press', evidence);
-    const first = evidence.frames[0] ?? 0;
-    for (const gap of noted.filter((stretch) => stretch.from < heldFrom - lead && stretch.to > heldFrom))
-      console.log(
-        'OPMO_GAP_INTO_HOLD',
-        JSON.stringify({
-          ...gap,
-          from: Math.round(gap.from - first),
-          to: Math.round(gap.to - first),
-          heldFrom: Math.round(heldFrom - first),
-          intoHoldMs: Math.round(gap.to - heldFrom),
-        }),
-      );
-    const gaps = noted.filter((gap) => gap.ms >= 750 && gap.from >= heldFrom - lead);
-    console.log(
-      'OPMO_HOLD',
-      JSON.stringify({
-        heldFrom: Math.round(heldFrom - first),
-        leadMs: Math.round(lead),
-        judged: gaps.map((gap) => [Math.round(gap.from - first), Math.round(gap.to - first)]),
-      }),
+    const gaps = noteGaps('D-02 Bold, its write held 600 ms, frames held from the press', evidence).filter(
+      (gap) => gap.ms >= 750 && gap.to > heldFrom,
     );
     expect(gaps.length, 'the stall is noted').toBeGreaterThan(0);
     for (const gap of gaps) {
