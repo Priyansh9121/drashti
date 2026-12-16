@@ -8,6 +8,9 @@ import { KIT_SAMPLES_29, restCases29, restKey29, restOnceIn } from './ground-onc
 const PART = 'calm-c';
 
 describe(`laid once at rest too: the owner's (A) items, part ${PART}`, () => {
+  it('is the part its file names (a copy under another name, or a part named twice, fails here)', () => {
+    expect(import.meta.url.split('/').pop()).toBe(`ground-once-rest-${PART}-ltv2.test.ts`);
+  });
   for (const c of restCases29(PART))
     it(`${restKey29(c)}: nothing laid twice that could be once, the same opaque picture`, () => {
       const { twice, changed } = restOnceIn(c.id, c.in.movement, c.in.reduced, c.phase, c.look);

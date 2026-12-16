@@ -1,7 +1,14 @@
 import { expect, test } from '@playwright/test';
 import type { TransitionKind } from '../../src/shared/model';
 import { TRANSITION_REWORKS } from '../../src/shared/transition-reworks-29';
-import { failuresOf, flashTransitions, keep, type Results } from './flash-29';
+import {
+  failuresOf,
+  flashTransitions,
+  keep,
+  keepEvidence,
+  type FlashEvidence,
+  type Results,
+} from './flash-29';
 
 /**
  * The Max transitions drawn as real volumes on the GPU (Depth shutters, Nested frame passage) end with no white frame.
@@ -19,8 +26,9 @@ test('a GPU transition ends with no white frame, on the hall or the stream', asy
   test.setTimeout(240_000);
   expect(new Set(GPU_KINDS)).toEqual(new Set(['barn-doors-v', 'zoom-through']));
   const results: Results = {};
+  const evidence: FlashEvidence[] = [];
   try {
-    await flashTransitions(GPU_KINDS, results, { movements: ['bold'], repeats: REPEATS });
+    await flashTransitions(GPU_KINDS, results, { movements: ['bold'], repeats: REPEATS, evidence });
   } finally {
     keep('gpu-end', GPU_KINDS.length, results);
   }
@@ -32,6 +40,11 @@ test('a GPU transition ends with no white frame, on the hall or the stream', asy
         lighter.push(
           `${run} on the ${surface}: a frame of ${String(m.high)}, from ${String(m.start)} to ${String(m.end)}`,
         );
+  // P_EVIDENCE (reh1): a lighter recording's frames as they arrived, with their capture times; nothing when none is.
+  if (lighter.length > 0)
+    await keepEvidence(test.info(), evidence, (e) =>
+      lighter.some((l) => l.startsWith(`${e.label} on the ${e.surface}:`)),
+    );
   expect(lighter).toEqual([]);
   expect(failuresOf(results)).toEqual([]);
 });
