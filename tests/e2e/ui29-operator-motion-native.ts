@@ -524,6 +524,15 @@ export async function watchTargets(page: Page, targets: Locator[]): Promise<void
  * ambient, timer, frame loop or paint), so a motion that comes round again by itself (M1-10's next second) is not
  * caught half-way by the round trip from the test; after 3 s it ends anyway, and the idle checks after it say so.
  */
+/** The evidence as it stands, while it goes on: its frames, presses and calls so far. */
+export async function evidenceSoFar(page: Page): Promise<Pick<NativeEvidence, 'frames' | 'presses'>> {
+  return page.evaluate(() => {
+    const c = (globalThis as typeof globalThis & { opmoEvidence?: Collector }).opmoEvidence;
+    if (!c) throw new Error('sc-opmo evidence was never started');
+    return { frames: [...c.frames], presses: [...c.presses] };
+  });
+}
+
 export async function endEvidence(page: Page, key?: string): Promise<NativeEvidence> {
   return page.evaluate(async (symbol) => {
     const w = globalThis as typeof globalThis & { opmoEvidence?: Collector; opmoWatch?: Element[] };

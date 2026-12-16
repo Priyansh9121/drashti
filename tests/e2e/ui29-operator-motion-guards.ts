@@ -85,3 +85,15 @@ export function operatorFrameFaults(sample: QaOperatorFrames): string[] {
   if (row.uneven) faults.push('uneven by existing motion-measure rule');
   return faults;
 }
+
+/**
+ * Whether a case's frames are enough to judge it (the lead, 16 Dec: a measure that waits for enough frames, not a lower
+ * bar): at least two from its press, the last of them past the press by its approved set length, so the frame guard's
+ * window (from the press to a frame past the last, operatorFrameFaults) covers the motion. A press never recorded is
+ * never filled. The items spec waits for this before its evidence ends, a while at most; then the record is judged as
+ * it stands, and fails as before.
+ */
+export function caseWindowFilled(frames: readonly number[], pressAt: number, setMs: number): boolean {
+  const from = frames.filter((at) => at >= pressAt);
+  return from.length >= 2 && (from.at(-1) ?? Number.NEGATIVE_INFINITY) >= pressAt + setMs;
+}
