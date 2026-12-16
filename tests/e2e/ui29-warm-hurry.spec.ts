@@ -123,7 +123,8 @@ async function startedOnceBefore(
   open: (app: ElectronApplication, win: Page) => Promise<{ page: Page; root: string }>,
 ): Promise<void> {
   const from = Date.now();
-  const { app } = await launchApp(env);
+  const { app, userData } = await launchApp(env);
+  let warmUp: string | null | undefined;
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
@@ -134,10 +135,16 @@ async function startedOnceBefore(
       /^(?:done|not-needed|skipped)$/u,
       { timeout: 60_000 },
     );
+    warmUp = await page.locator(root).getAttribute('data-warm-up');
   } finally {
     await app.close().catch(() => undefined);
   }
-  console.info(`WARM-HURRY-FIRST-START ${JSON.stringify({ ms: Date.now() - from })}`);
+  // How that first start ended, from its own log (a hall screen's end line): at its cap here and drawn everything in
+  // the measured start says the cache was made and kept; at its cap in both says it was not (sc-run3-2's review).
+  const ends = hallEnds(userData, /(?:drew everything in|stopped at its longest,) \d+\.\d s/u).map((line) =>
+    line.replace(/^.*Warm-up of /u, ''),
+  );
+  console.info(`WARM-HURRY-FIRST-START ${JSON.stringify({ ms: Date.now() - from, warmUp, ends })}`);
 }
 
 const seenOf = (page: Page) =>
