@@ -31,6 +31,11 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
  * FREEZE_MAX_MS: the operator page's longest gap allowed, by default 500 ms (alpha.29 before F1: 650-1046 ms on
  * this Mac, GitHub's 400-1000+; alpha.28 ≤ 251; F1 ≤ 250, its red-first proof's limit). FREEZE_PROBE_APART=1 also
  * runs the second order (the output settled before its video: never a long gap, measured only).
+ *
+ * Run only when asked: DRASHTI_E2E_FREEZE_PROBE=1 (the lead's ruling, 16 Dec 23:1x, ledger L12, known issue K23). Its
+ * bar means something only on a real GPU: F1 is reverted for alpha.29, after GitHub's Mac (pc1f) drew each of its batches'
+ * frames in 100-800 ms. The operator window's ~1 s pause as an output opens and plays is then back, as K23 says, and
+ * GitHub's virtual GPU shows 1.4-2.3 s there. FREEZE_MAX_MS's 500 ms is unchanged for when it runs.
  */
 
 const ENV = {
@@ -278,8 +283,8 @@ function logLines() {
 const limit = Number(process.env['FREEZE_MAX_MS'] ?? 500);
 
 test.skip(
-  process.platform !== 'darwin',
-  'a Mac check: the lead’s F1 ruling (measured on this Mac and GitHub’s)',
+  process.platform !== 'darwin' || process.env['DRASHTI_E2E_FREEZE_PROBE'] !== '1',
+  'a Mac check, run when asked (DRASHTI_E2E_FREEZE_PROBE=1): L12, K23',
 );
 
 /*
