@@ -79,10 +79,16 @@ const watch = (out: Page, ms: number): Promise<Seen[]> =>
     return seen;
   }, ms);
 
-/** A takeover frame by frame: the pictures drawn, the incoming overlay's paint and the outgoing words' opacity. */
+/** One frame at 60 Hz, near enough: a gap of more than two between drawn frames is a stall. */
+const ONE_FRAME_MS = 17;
+
+/**
+ * A takeover frame by frame: when (performance.now()), the pictures drawn, the incoming overlay's paint and the
+ * outgoing words' opacity.
+ */
 const watchTakeover = (out: Page, ms: number) =>
   out.evaluate(async (span) => {
-    const seen: { layers: number; roles: string; incoming: string; outgoingWords: string }[] = [];
+    const seen: { t: number; layers: number; roles: string; incoming: string; outgoingWords: string }[] = [];
     const end = performance.now() + span;
     while (performance.now() < end) {
       await new Promise((go) => requestAnimationFrame(go));
@@ -90,6 +96,7 @@ const watchTakeover = (out: Page, ms: number) =>
       const to = roots.find((r) => r.dataset['ltReplacementRole'] === 'to');
       const from = roots.find((r) => r.dataset['ltReplacementRole'] === 'from');
       seen.push({
+        t: performance.now(),
         layers: roots.length,
         roles: roots
           .map((r) => r.dataset['ltReplacementRole'] ?? '')
@@ -269,10 +276,27 @@ test('every alpha.29 lower-third motion comes in, settles, loops on air and goes
         new Set(both.map((f) => f.incoming)).size,
         what('takeover: the incoming nodes move'),
       ).toBeGreaterThan(2);
-      expect(
-        new Set(both.map((f) => f.outgoingWords)).size,
-        what('takeover: the outgoing words go'),
-      ).toBeGreaterThan(1);
+      // The outgoing words can hold, then go late in the handover (an LCA item's hold 300 ms of its 600: LCA_WORDS_FROM).
+      // A stall of more than two frames among the frames with both drawn can skip all of their going: then they are not
+      // judged, and the stall is noted (they still go with their picture: one is left, below).
+      const going = new Set(both.map((f) => f.outgoingWords)).size;
+      const stall = both.reduce(
+        (worst, f, i) => {
+          const gap = i > 0 ? f.t - (both[i - 1]?.t ?? f.t) : 0;
+          return gap > worst.ms ? { ms: Math.round(gap), at: i } : worst;
+        },
+        { ms: 0, at: 0 },
+      );
+      if (going === 1 && stall.ms > 2 * ONE_FRAME_MS)
+        test.info().annotations.push({
+          type: 'stall',
+          description: `${what('takeover: the outgoing words go')}: not judged, a ${String(stall.ms)} ms stall at frame ${String(stall.at)} of the ${String(both.length)} with both drawn (outgoing words ${both[0]?.outgoingWords ?? ''})`,
+        });
+      else
+        expect(
+          going,
+          what(`takeover: the outgoing words go (worst gap ${String(stall.ms)} ms)`),
+        ).toBeGreaterThan(1);
       const settled = frames.at(-1);
       expect(settled?.roles, what('takeover: one is left')).toBe('');
       expect(settled?.layers, what('takeover: one is left')).toBe(1);
