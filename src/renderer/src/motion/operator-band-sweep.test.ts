@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { bandSweepLook, causeByChoice, pressedChoice, sweepOncePerChange } from './operator-band-sweep';
+import {
+  bandSweepLook,
+  causeByChoice,
+  choiceCause,
+  pressedChoice,
+  sweepOncePerChange,
+  type ChoiceNode,
+} from './operator-band-sweep';
 
 /*
  * D-02 starts once for one Layout change (sc-opmo's finding 6: it started at 0, 3 and 122 ms in Bold, twice in Calm).
@@ -169,7 +176,7 @@ describe('D-02’s cause: the change the pressed choice was to write', () => {
       false,
       false,
       true,
-      true,
+      false,
     ]);
   });
 
@@ -212,5 +219,174 @@ describe('D-02’s cause: the change the pressed choice was to write', () => {
     by.dropped();
     expect(by.pending()).toBe(false);
     expect(by.drawn(bandSweepLook(back), back)).toBe(false);
+  });
+});
+
+/*
+ * A press is one write's, and only a while (sc-maxgpu's review of design B, the lead's fix, 16 Dec). The press is used up
+ * by the write it lands on: every later write of that look is not the pointer's, so a draw that changes nothing minutes
+ * later (the window shown again, the chip or Motion told) sweeps no block, and a block not shown as the write landed is
+ * passed, never swept later. A press not landed within 3 s is dropped (a held write took 600 to 900 ms).
+ */
+describe('D-02’s cause: a press is used up once, and dropped 3 s on', () => {
+  const away = html('night', 'black');
+  const back = html('console', 'own-band');
+  const onLayout = (layout: string) => pressedChoice({ layout, appearance: null }, away);
+
+  it('a press is used up by the write it lands on: every later write of that same look is not the pointer’s', () => {
+    const by = causeByChoice(bandSweepLook(away));
+    by.pressed(onLayout('console'));
+    expect([back, back, back].map((w) => by.drawn(bandSweepLook(w), w))).toEqual([true, false, false]);
+  });
+
+  it('a press not landed within 3 s is dropped: 2.9 s late is the pointer’s, 3.1 s late is not', () => {
+    let now = 0;
+    const by = causeByChoice(bandSweepLook(away), () => now);
+    by.pressed(onLayout('console'));
+    now = 2_900;
+    expect(by.pending()).toBe(true);
+    expect(by.drawn(bandSweepLook(back), back)).toBe(true);
+    now = 0;
+    const late = causeByChoice(bandSweepLook(away), () => now);
+    late.pressed(onLayout('console'));
+    now = 3_100;
+    expect(late.pending()).toBe(false);
+    expect(late.drawn(bandSweepLook(back), back)).toBe(false);
+  });
+});
+
+/** An element as D-02's cause reads it: the selectors it is (each part of a list alone), its parent and attributes. */
+class Part implements ChoiceNode {
+  isConnected = true;
+  textContent: string | null = null;
+  constructor(
+    readonly is: string[],
+    readonly parent: Part | null = null,
+    readonly attributes: Record<string, string> = {},
+  ) {}
+  getAttribute(name: string): string | null {
+    return this.attributes[name] ?? null;
+  }
+  closest(selector: string): Part | null {
+    const parts = selector.split(',').map((part) => part.trim());
+    return parts.some((part) => this.is.includes(part)) ? this : (this.parent?.closest(selector) ?? null);
+  }
+  querySelector(): Part | null {
+    return null;
+  }
+}
+
+/*
+ * D-02 in the page, as operator-bindings.ts runs it: the choices pressed in the Appearance window (choiceCause), and at
+ * each write on <html> the sweep over the blocks shown then, where the write is the pointer's, else passed.
+ */
+function page(first: Record<string, string>) {
+  const data: Record<string, string | undefined> = { ...first };
+  let now = 0;
+  const cause = choiceCause(data, () => now);
+  const gate = sweepOncePerChange<object>(bandSweepLook(data));
+  const swept = new Map<object, number>();
+  const dialog = new Part(['[data-testid="appearance-dialog"]']);
+  const layout = (id: string) =>
+    new Part(['[data-arrangement-choice]'], dialog, { 'data-arrangement-choice': id });
+  const appearance = (id: string) =>
+    new Part(['[data-testid="appearance-choice"][data-choice]'], dialog, { 'data-choice': id });
+  return {
+    cause,
+    layout,
+    appearance,
+    elsewhere: new Part(['div'], dialog),
+    words: (card: Part) => new Part(['span'], card),
+    at: (ms: number) => {
+      now = ms;
+    },
+    write: (look: Record<string, string>, shown: object[]) => {
+      Object.assign(data, look);
+      const drawn = bandSweepLook(data);
+      gate.drawn(drawn);
+      if (!cause.drawn(drawn)) {
+        gate.passed();
+        return;
+      }
+      for (const block of shown)
+        if (gate.due(block)) {
+          gate.swept(block);
+          swept.set(block, (swept.get(block) ?? 0) + 1);
+        }
+    },
+    swept: (block: object) => swept.get(block) ?? 0,
+  };
+}
+
+describe('D-02 in the page: the press’s own ends', () => {
+  const night = html('night', 'black', 'b');
+  const banded = html('console', 'own-band', 'a');
+  const MINUTES = 5 * 60_000;
+
+  it('a Layout pressed sweeps as its write lands; a draw of that look minutes later (the window shown again, the chip, Motion) sweeps nothing, a block not shown as it landed included', () => {
+    const p = page(night);
+    const [shown, later] = [{}, {}];
+    const card = p.layout('console');
+    p.cause.pointerDown(card, 0);
+    p.cause.pointerUp(p.words(card), false);
+    p.at(900);
+    p.write(banded, [shown]);
+    // The grid's own data-arrangement, a commit later.
+    p.write(banded, [shown]);
+    p.at(MINUTES);
+    p.write(banded, [shown, later]);
+    expect([p.swept(shown), p.swept(later)]).toEqual([1, 0]);
+  });
+
+  it('a right-click on a card chooses nothing: the menu then choosing that appearance sweeps nothing', () => {
+    const p = page(night);
+    const block = {};
+    const card = p.appearance('own-band');
+    p.cause.pointerDown(card, 2);
+    p.cause.pointerUp(card, false);
+    p.at(400);
+    p.write({ ...night, appearance: 'own-band' }, [block]);
+    expect(p.swept(block)).toBe(0);
+  });
+
+  it('a press let go off its card, or cancelled, chooses nothing: the menu then choosing that Layout sweeps nothing', () => {
+    for (const [off, cancelled] of [
+      ['elsewhere', false],
+      ['nowhere', false],
+      ['card', true],
+    ] as const) {
+      const p = page(night);
+      const block = {};
+      const card = p.layout('console');
+      p.cause.pointerDown(card, 0);
+      p.cause.pointerUp(off === 'elsewhere' ? p.elsewhere : off === 'nowhere' ? null : card, cancelled);
+      p.at(400);
+      p.write(banded, [block]);
+      expect(p.swept(block), `${off}${cancelled ? ', cancelled' : ''}`).toBe(0);
+    }
+  });
+
+  it('a primary press let go on its card, on its words or not, sweeps as its write lands 900 ms later', () => {
+    for (const on of ['words', 'card'] as const) {
+      const p = page(night);
+      const block = {};
+      const card = p.layout('console');
+      p.cause.pointerDown(on === 'words' ? p.words(card) : card, 0);
+      p.cause.pointerUp(on === 'words' ? p.words(card) : card, false);
+      p.at(900);
+      p.write(banded, [block]);
+      expect(p.swept(block), on).toBe(1);
+    }
+  });
+
+  it('a press whose write has not landed 3 s on is dropped: that Layout written later sweeps nothing', () => {
+    const p = page(night);
+    const block = {};
+    const card = p.layout('console');
+    p.cause.pointerDown(card, 0);
+    p.cause.pointerUp(card, false);
+    p.at(3_100);
+    p.write(banded, [block]);
+    expect(p.swept(block)).toBe(0);
   });
 });
