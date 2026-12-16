@@ -295,6 +295,70 @@ describe('one warm-up at a time across this app’s output pages (O47)', () => {
     expect(drawn.warm.decide(5, NAME, 'audience')).toBe('skips');
   });
 
+  it('a key and fill pair warms up in one turn: the second never waits for the first, and the others wait for both (F3)', () => {
+    const { warm, released, timers } = made();
+    expect(warm.decide(1, NAME, 'keyfill', 'kf')).toBe('warms');
+    expect(warm.decide(2, NAME, 'keyfill', 'kf')).toBe('warms');
+    expect(warm.waits(2)).toBe(false);
+    expect(timers).toHaveLength(1);
+    expect(warm.decide(3, NAME, 'audience', 'hall')).toBe('waits');
+    // Another key and fill group's page is another turn: it waits.
+    expect(warm.decide(4, NAME, 'keyfill', 'kf2')).toBe('waits');
+    // Over once both have ended.
+    warm.ended({ how: 'cut' }, 1);
+    expect(released).toEqual([]);
+    warm.ended({ how: 'cut' }, 2);
+    expect(released).toEqual([[3, 4]]);
+  });
+
+  it('a hall warms first, then its waiting key and fill are let go together and warm in one turn, the others waiting (F3)', () => {
+    const { warm, released, timers } = made();
+    expect(warm.decide(1, NAME, 'audience', 'hall')).toBe('warms');
+    expect(warm.decide(2, NAME, 'keyfill', 'kf')).toBe('waits');
+    expect(warm.decide(3, NAME, 'keyfill', 'kf')).toBe('waits');
+    warm.ended({ how: 'cut' }, 1);
+    expect(released).toEqual([[2, 3]]);
+    // Decided again as Main sends their contexts: the first takes the turn, its partner shares it.
+    expect(warm.decide(2, NAME, 'keyfill', 'kf')).toBe('warms');
+    expect(warm.decide(3, NAME, 'keyfill', 'kf')).toBe('warms');
+    expect(timers).toHaveLength(2);
+    expect(warm.decide(4, NAME, 'audience', 'side')).toBe('waits');
+    // The key drew whole: every page waiting draws at once; the fill's warm-up goes on, as its turn.
+    warm.ended({ how: 'drawn' }, 2);
+    expect(released).toEqual([[2, 3], [4]]);
+    expect(warm.decide(4, NAME, 'audience', 'side')).toBe('skips');
+    expect(warm.decide(5, NAME, 'keyfill', 'kf9')).toBe('skips');
+  });
+
+  it('a key and fill turn not over after 30 s lets the others go; the pair’s late ends hold no one (F3)', () => {
+    const { warm, released, timers, runOut } = made();
+    warm.decide(1, NAME, 'keyfill', 'kf');
+    warm.decide(2, NAME, 'keyfill', 'kf');
+    warm.decide(3, NAME, 'audience', 'hall');
+    expect(timers.map((x) => x.ms)).toEqual([WARM_UP_WAIT_MS]);
+    runOut();
+    expect(released).toEqual([[3]]);
+    expect(warm.decide(3, NAME, 'audience', 'hall')).toBe('warms');
+    // The pair's own ends, late, end no other turn; and the old pair's group shares no turn now.
+    warm.ended({ how: 'cut' }, 1);
+    warm.ended({ how: 'cut' }, 2);
+    expect(released).toEqual([[3]]);
+    expect(warm.decide(6, NAME, 'keyfill', 'kf')).toBe('waits');
+    warm.ended({ how: 'cut' }, 3);
+    expect(released).toEqual([[3], [6]]);
+  });
+
+  it('one of a key and fill turn closed or loaded again: the turn goes on with the other, and is over once it ends (F3)', () => {
+    const { warm, released } = made();
+    warm.decide(1, NAME, 'keyfill', 'kf');
+    warm.decide(2, NAME, 'keyfill', 'kf');
+    warm.decide(3, NAME, 'audience', 'hall');
+    warm.forget(1);
+    expect(released).toEqual([]);
+    warm.loading(2);
+    expect(released).toEqual([[3]]);
+  });
+
   it('a stage screen’s page neither waits nor holds the others', () => {
     const { warm } = made();
     expect(warm.decide(5, NAME, 'stage')).toBe('warms');

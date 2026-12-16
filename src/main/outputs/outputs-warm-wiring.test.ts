@@ -17,6 +17,12 @@ describe('Main wires the one-at-a-time warm-up in (O47)', () => {
     );
   });
 
+  it('each page is decided with its screen’s group, so a key and fill group shares one turn (F3)', () => {
+    expect(index).toMatch(
+      /outputsWarmed\.decide\(\n\s+win\.webContents\.id,\n\s+name,\n\s+role,\n\s+screenRepo\.screen\(screenId\)\?\.groupId,\n\s+\);/u,
+    );
+  });
+
   it('a waiting page is sent no context, and leaves and rejoins a waiting cue’s pages', () => {
     expect(index).toMatch(
       /const warmUp = outputWarmUpFact\(screenId, role\);\n\s+if \(warmUp === 'waits'\) return null;/u,
