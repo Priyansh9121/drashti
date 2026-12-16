@@ -341,6 +341,55 @@ test('A: the Motion group on one row at 1024 × 645, its words on seconds told b
   }
 });
 
+test('A: the Motion group’s Pace on alpha.29’s forty new kinds, every choice’s words whole, the group still on one row at 1024 × 645', async () => {
+  test.setTimeout(120_000);
+  const { app, ed } = await openSlideEditor('Placeholder A Pace');
+  try {
+    for (const size of [CI_WINDOW, { width: 1280, height: 720 }]) {
+      const at = `at ${String(size.width)} × ${String(size.height)}`;
+      await sizeSlideEditor(app, ed, size);
+      const motion = ed.getByRole('tab', { name: 'Motion', exact: true });
+      await motion.click();
+      await expect(motion).toHaveAttribute('aria-selected', 'true');
+      const kind = ed.getByTestId('motion-transition');
+      const seconds = ed.getByTestId('motion-transition-seconds');
+      const pace = ed.getByTestId('motion-transition-pace');
+      // A kept alpha.28 kind has its seconds only, as in the side panel.
+      await kind.selectOption('dissolve');
+      await expect(seconds).toBeEnabled();
+      await expect(pace).toHaveCount(0);
+      // A new one starts at Steady, its reviewed length; Slow sets 1.6 times it.
+      await kind.selectOption('clock-wipe');
+      await expect(pace).toHaveValue('steady');
+      await expect(pace).toHaveAccessibleName('Pace (ગતિ)');
+      // Each choice its English word, as every word of the Motion group is; its Gujarati on the pointer.
+      await expect(pace.locator('option')).toHaveText(['Quick', 'Steady', 'Slow']);
+      await expect(pace).toHaveAttribute('title', 'Steady (મધ્યમ)');
+      await expect(seconds).toHaveValue('0.9');
+      await pace.selectOption('slow');
+      await expect(seconds).toHaveValue('1.44');
+      // Seconds typed between the three read as Other, which cannot be chosen; every choice's words whole then.
+      await seconds.fill('1');
+      await expect(pace).toHaveValue('other');
+      await expect(pace.locator('option[value="other"]')).toBeDisabled();
+      expect(await pace.evaluate(cutChoices, false), `${at}: Pace’s choices whole`).toEqual([]);
+      const tops = await ed.getByTestId('motion-group').evaluate(clusterTops);
+      expect(tops.length, `${at}: the Motion group's tools`).toBeGreaterThanOrEqual(5);
+      expect(new Set(tops).size, `${at}: the Motion group's tools on one row (${JSON.stringify(tops)})`).toBe(
+        1,
+      );
+      // On from the seconds to the pace, as by Tab; choosing it sets them.
+      await seconds.press('Tab');
+      await expect(pace).toBeFocused();
+      await pace.selectOption('quick');
+      await expect(seconds).toHaveValue('0.54');
+      await expect(pace).toHaveAttribute('title', 'Quick (ઝડપી)');
+    }
+  } finally {
+    await app.close();
+  }
+});
+
 /**
  * A group's thin lines between clusters that are wrong: seen where a row breaks beside them (at the end of a row or the
  * start of the next), or unseen between two clusters on their row (review12); and how many rows its clusters take.

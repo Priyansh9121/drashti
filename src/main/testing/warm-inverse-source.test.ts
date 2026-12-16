@@ -53,7 +53,33 @@ it('only strengthens the two existing Mac warm-membership lists, preserving ever
   // lists above unchanged.
   // Re-pinned 14 Dec 2026 (was 9347aa69…): 5a8e54123 adds the native even-odd ring's warm check to the spec; its
   // parent hashes to 9347aa69… exactly, so no other action or assertion changed, and the two warm lists unchanged.
-  expect(hash(lines.filter((line) => line.trim() !== added).join('\n'))).toBe(
+  // Re-pinned 16 Dec 2026 (was bf4d6db1…): b78077e134 (sc-panim round 5; the lead's ruling of 16 Dec 2026, relayed by
+  // sc-cont) adds one step at fold-open: where the top bar folds Video inputs into its More menu (a menuitem there,
+  // every variant at Windows' 1024 × 645), More is opened first, as selectLiveTool does. That step alone was added: it
+  // is there once, as these ten lines, and with them taken out the spec hashes to bf4d6db1… exactly, so every original
+  // action and assertion is still there, and the two warm lists above unchanged.
+  const moreFirst = `${[
+    "        // Where the top bar folds Video inputs into its More menu (a menuitem there: every variant at Windows'",
+    '        // 1024 × 645, the compact one on a Mac), it is reached as the operator reaches it, More first, as',
+    "        // selectLiveTool does (live-tools.ts; the lead's ruling of 16 Dec 2026).",
+    "        if ((await rail.getAttribute('role')) === 'menuitem') {",
+    "          const more = win.getByTestId('tool-more');",
+    '          await expect(more).toBeVisible();',
+    "          if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click();",
+    "          await expect(win.getByTestId('tool-more-menu')).toBeVisible();",
+    '          await expect(rail).toBeVisible();',
+    '        }',
+  ].join('\n')}\n`;
+  const pinned = (text: string) =>
+    hash(
+      text
+        .split('\n')
+        .filter((line) => line.trim() !== added)
+        .join('\n'),
+    );
+  expect(source.split(moreFirst)).toHaveLength(2);
+  expect(pinned(source.replace(moreFirst, ''))).toBe(
     'bf4d6db1ae9c1b02366c000b6f079d789a7b17ecc1ebee629200b0383159d51d',
   );
+  expect(pinned(source)).toBe('1ce4d30bc3e1787ae380e41e47e1a5998b3d249c3637a10b8b349baf37cac128');
 });

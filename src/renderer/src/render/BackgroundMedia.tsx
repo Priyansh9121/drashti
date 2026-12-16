@@ -34,7 +34,7 @@ import {
 import { OBJECT_FIT } from './media-style';
 import { OwnLayers } from './canvas-clip';
 import { type Playback, startPlayback } from './playback';
-import { engineNow } from './clock';
+import { clockHeld, engineNow, onClockJump } from './clock';
 import { dissolveCurve } from './transition-frame';
 import type { Movement } from '../../../shared/looks';
 import { Looked } from './picture-looks';
@@ -521,19 +521,29 @@ function useFade(
   useEffect(() => {
     if (start === null) return;
     let frame = 0;
+    // Faded: nothing more to set, whatever the clock does after.
+    let over = false;
     const tick = () => {
+      cancelAnimationFrame(frame);
+      if (over) return;
       if (
         (pair
           ? setVideoFade(root.current, pair, opaqueCanvas)
           : setFade(root.current, start, ms, movement)) >= 1
       ) {
+        over = true;
         dispatch({ type: 'faded', start });
         return;
       }
+      // The clock held or paused (a test; the GPU's warm-up, which draws every dissolve part-way at once: sc-warm
+      // E188): every frame would set these again, so none is asked for until the clock moves.
+      if (clockHeld()) return;
       frame = requestAnimationFrame(tick);
     };
     tick();
+    const off = onClockJump(tick);
     return () => {
+      off();
       cancelAnimationFrame(frame);
     };
   }, [root, start, ms, dispatch, movement, pair, opaqueCanvas]);
