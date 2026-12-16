@@ -1,4 +1,4 @@
-import { StrictMode, useCallback, useEffect, useState } from 'react';
+import { StrictMode, useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../render/fonts.css';
 import '../styles/app.css';
@@ -31,7 +31,7 @@ import {
 } from './capture';
 import { useProgram } from './program-store';
 import { ProgramView } from './ProgramView';
-import { cueSaidWhileWarming } from '../render/warming-cue';
+import { type EarlyReady, streamCueWord } from '../render/warming-cue';
 import { reportRenderError } from '../ui/render-errors';
 import { HOLD_WARM_UP, NO_GPU_ENDS_HOLD, SKIP_WARM_UP } from '../render/warm-up-mode';
 import { setDrawsWithoutChip } from '../render/chipless';
@@ -220,11 +220,12 @@ function Program() {
   }, [showDrawn]);
   // Drashti stopped (Session 54): the stream's picture fades to black with the screens.
   const stop = useStopFade(state?.stopped);
-  // A cue this page draws none of is said ready at once, as during its warm-up (render/warming-cue.ts): the page shows
-  // none of it and joins the show where the engine's clock is once it draws it, so the hall's Go never waits for it. Its
-  // warm-up drawn in place of the show (audm, alpha.29), the Camera layout with nothing full frame (bh-video K19: a
-  // slide's words, Blackout, the Wallpaper: only a Scene's BackgroundMedia says a first frame, and it draws none), or no
-  // picture wanted of it. With a hall screen warmed up here there is no warm-up of its own: its first frame says it.
+  // A cue this page draws none of is said ready at once (render/warming-cue.ts streamCueWord): its warm-up drawn in
+  // place of the show (audm, alpha.29), a Camera layout with nothing full frame (bh-video K19), or no picture wanted of it.
+  // Drawing it (a Scene with the background in it, as below) before a Go, it takes that back (U4): its own first frame
+  // says it. With a hall screen warmed up here there is no warm-up of its own: its first frame says it, as before.
+  const earlyReady = useRef<EarlyReady>(null);
+  const videoCue = state?.videoCue;
   const picture = state && context ? programPicture(state, context.layout, languages) : null;
   const drawsCue = Boolean(
     ready &&
@@ -233,10 +234,12 @@ function Program() {
     picture &&
     (picture.kind === 'scene' || picture.full !== null),
   );
-  const cueUndrawn = cueSaidWhileWarming(state?.videoCue, Boolean(context) && fontsReady && !drawsCue);
+  const undrawn = Boolean(context) && fontsReady && !drawsCue;
   useEffect(() => {
-    if (cueUndrawn) reportVideoCue(cueUndrawn, 'picture', true);
-  }, [cueUndrawn]);
+    const now = streamCueWord(earlyReady.current, videoCue, undrawn);
+    earlyReady.current = now.early;
+    if (now.say !== null && now.early) reportVideoCue(now.early.cueId, 'picture', now.say);
+  }, [videoCue, undrawn]);
   return (
     <div
       className="relative h-full w-full bg-black"
