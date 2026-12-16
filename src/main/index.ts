@@ -408,7 +408,7 @@ import { createBundledAppearanceService } from './appearance/appearance-service'
 import { BUILD_CHECKED_CATALOGUES, BUNDLED_CATALOGUE_TEXTS } from './appearance/bundled-catalogue-texts';
 import { isNewInstall, ownSchema } from './appearance/appearance-file';
 import { createOperatorWindow } from './windows/operator-window';
-import { readRenderingGpu } from './windows/rendering-gpu';
+import { gpuInfoUpdated } from './windows/rendering-gpu';
 import { performanceMode } from './windows/web-preferences';
 import { diagnosticsMarked, markedTitle } from './windows/diagnostics-mark';
 import { StopList, stopTimes } from './lifecycle';
@@ -844,9 +844,10 @@ const warmUps = new WarmUpChoices({
  */
 const gpuSaidLate = !packaged() && sw('DRASHTI_TEST_GPU_SAID') === 'late';
 app.on('gpu-info-update', () => {
-  // The GPU Chromium draws with, for the 'auto' pages made after (sc-plow, B011; a Mac's GPU info only).
+  // The GPU Chromium draws with, for the 'auto' pages made after (sc-plow, B011; a Mac's GPU info only). Never on the
+  // update a read of its own sets off (gpuInfoUpdated: sc-secrev, or each read starts the next).
   if (performanceMode() === 'auto')
-    void readRenderingGpu({
+    void gpuInfoUpdated({
       platform: process.platform,
       gpuInfo: (kind) => app.getGPUInfo(kind),
       log: (line) => {

@@ -20,10 +20,14 @@ export interface RenderingGpuDeps {
   log: (line: string) => void;
   /** How long Chromium has to answer (ms): 3 s, as Save Diagnostics gives it. */
   timeoutMs?: number;
+  /** The clock (ms) for gpuInfoUpdated's quiet time: Date.now. */
+  now?: () => number;
 }
 
 let said: RenderingGpu | null = null;
 let told = '';
+let reading = false;
+let quietUntil = -Infinity;
 
 /** The GPU Chromium draws with, as its GPU info last said: null until it has (or never, off a Mac). */
 export const renderingGpuNow = (): RenderingGpu | null => said;
@@ -69,8 +73,33 @@ export async function readRenderingGpu(deps: RenderingGpuDeps): Promise<Renderin
   return said;
 }
 
+/**
+ * After a read, how long an update is taken as that read's own (ms). Asking Chromium for its complete GPU info makes
+ * it say its GPU info again: one 'gpu-info-update' for each ask, within a millisecond (sc-secrev's review of B011, on
+ * an M5). Read on each of them, every read set off the next: about 7,500 a second and more than a whole core of Main's
+ * CPU, for as long as Drashti ran in 'auto' (every packaged Drashti on a Mac).
+ */
+export const READ_ECHO_MS = 1000;
+
+/**
+ * Main's handler for 'gpu-info-update' (index.ts): read Chromium's GPU info again, but never while a read runs nor
+ * within READ_ECHO_MS of one ending, as that update is the read's own. Any other update is read, as before. Null where
+ * it reads nothing.
+ */
+export function gpuInfoUpdated(deps: RenderingGpuDeps): Promise<RenderingGpu | null> | null {
+  const now = deps.now ?? Date.now;
+  if (deps.platform !== 'darwin' || reading || now() < quietUntil) return null;
+  reading = true;
+  return readRenderingGpu(deps).finally(() => {
+    reading = false;
+    quietUntil = now() + READ_ECHO_MS;
+  });
+}
+
 /** Tests only: forget what Chromium said. */
 export function forgetRenderingGpu(): void {
   said = null;
   told = '';
+  reading = false;
+  quietUntil = -Infinity;
 }
