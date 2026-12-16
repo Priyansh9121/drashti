@@ -181,8 +181,20 @@ jobs:
       # playlist-drag's first test, and one test more before it moves that 6-test file whole into part 3 (checked:
       # the rules still hold). Preserve all these safety rules when reweighting. Five Macs use this account's
       # concurrent Mac allowance; a Release dry run waits until one finishes.
+      # alpha.29 GA29 FINAL (sc-relprep, 17 Dec 03:42): 397:540:567:457:464 (v5), for FINAL ca082990cc (2,468 tests).
+      # There every edge stays mid-file in a file of 6 or more tests (appearance-professional, lower-thirds-panel,
+      # quit-network, stream-live), only allowed rules break, each within its end (help-switch 110.0, help-targets
+      # 112.2, phone-swipes 106.2, phone-targets 106.4, help-targets accepted by the lead), and the longest part other
+      # than part 4 (first-use and reach passes, accepted) is ~206 min in the C7 model; ~259 at 16 Dec's CI Mac speed.
+      # Tests that can join, of 8 checked per place: part 1 2; part 2 before help 0; part 2 after help 2; part 3 0; part
+      # 4 before stream-panel-warm 0; part 4 late 0; part 5 0; flash-29 0; a place at 0 needs a new search. At this
+      # speed no five-part split keeps every rule; ten parts do (alpha.30). Mode P: a CI Mac slows each app start past
+      # ~470 tests in one job (sc-run3-2), so every timing-sensitive spec runs within the first 450 of its part; part 5
+      # runs long instead (accepted by the lead). Chosen by
+      # N/reports/ui29/build/relprep7-split/a29-weights-sim-final14.py over that listing
+      # (lead-1216-tools/a29-final-weights15.sh).
       E2E_PARTS: ${{ matrix.os == 'macos-latest' && '5' || '3' }}
-      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '407:637:445:495:292' || '' }}
+      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '397:540:567:457:464' || '' }}
     steps:
       # alpha.27 (macp9, P10): CI's Mac kept awake for the whole job. Nobody touches the runner, so its idle time counts
       # up from login, and any display or system sleep its image is set for comes at a fixed time into the job. The Mac's
@@ -799,7 +811,7 @@ jobs:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       # The parts as in the app job (why there): the same two lines.
       E2E_PARTS: ${{ matrix.os == 'macos-latest' && '5' || '3' }}
-      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '407:637:445:495:292' || '' }}
+      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '397:540:567:457:464' || '' }}
     steps:
       # alpha.27 (macp9, P10): CI's Mac kept awake for the whole job. Nobody touches the runner, so its idle time counts
       # up from login, and any display or system sleep its image is set for comes at a fixed time into the job. The Mac's
