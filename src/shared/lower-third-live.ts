@@ -161,6 +161,17 @@ export interface LowerThirdTakeoverFrame {
   to: LowerThirdTakeoverFaces;
   done: boolean;
 }
+/**
+ * The outgoing band's faces when the incoming item draws its own takeover and says how the outgoing words go
+ * (fromWords): its plate stays under its words while they show, as the general takeover's does (from.plate is never
+ * below from.words), so the outgoing words always read on their own ground (sweep A178).
+ */
+export function lowerThirdTakeoverFromFaces(
+  general: LowerThirdTakeoverFaces,
+  fromWords: number,
+): LowerThirdTakeoverFaces {
+  return { ...general, plate: Math.max(general.plate, fromWords), words: fromWords };
+}
 export function lowerThirdTakeoverLength(options: LowerThirdLiveOptions): number {
   return options.reduced || options.tier === 'standard' || options.drawing === 'alpha28'
     ? 0

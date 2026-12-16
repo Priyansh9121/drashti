@@ -37,6 +37,7 @@ import {
   lowerThirdLiveLength,
   lowerThirdLiveTier,
   lowerThirdTakeoverFrame,
+  lowerThirdTakeoverFromFaces,
   lowerThirdTakeoverLength,
   lowerThirdTakeoverGeometry,
   type LowerThirdLiveOptions,
@@ -503,8 +504,12 @@ function paintBandParts(
     : owned?.phase === 'takeover'
       ? { plate: 1, ornament: 1, words: 1 }
       : fromWords !== undefined
-        ? { ...generalFaces, words: fromWords }
+        ? lowerThirdTakeoverFromFaces(generalFaces, fromWords)
         : generalFaces;
+  // The outgoing band's ornaments (its overlay, accent and flare), while an item draws its own takeover over it: with
+  // its ground, under the incoming one (the pair shares one stacking then; its words stay above). An outgoing band is
+  // drawn only while it is replaced, so this is never taken back.
+  const under = faces && replacement?.role === 'from' && replacement.share29 ? '0' : '';
   const shift = faces ? liftGlideOffset(glide, now) : 0;
   const offset = liftGlideTransform(shift);
   if (faces) root.dataset['ltReplacementGlide'] = String(shift);
@@ -539,6 +544,10 @@ function paintBandParts(
     const alpha = ownFrame ? (faces?.plate ?? 1) : 0;
     const opacity = alpha === 1 ? '' : String(alpha);
     if (overlay.svg.style.opacity !== opacity) overlay.svg.style.opacity = opacity;
+    // Its stacking: over the reading grounds (OVERLAY's 1), or under the incoming ground (above).
+    const svg = (overlay.svg as SVGSVGElement).style;
+    const z = under || '1';
+    if (svg.zIndex !== z) svg.zIndex = z;
     if (faces && offset) overlay.svg.style.transform = offset;
     else if (overlay.svg.style.transform !== '') overlay.svg.style.transform = '';
   }
@@ -563,6 +572,7 @@ function paintBandParts(
   for (const part of [targets.accent, targets.flare]) {
     if (!part || targets.panel?.contains(part)) continue;
     if (faces && offset) part.style.transform = [part.style.transform, offset].filter(Boolean).join(' ');
+    if (under && part.style.zIndex !== under) part.style.zIndex = under;
   }
   if (targets.gpuFace) {
     targets.gpuFace.style.opacity = faces ? String(faces.ornament) : '';
@@ -1227,8 +1237,10 @@ function LowerThirdPicture({
         padding: style.fullWidth ? 0 : `0 ${String(side)}px`,
         pointerEvents: 'none',
         // Its own stacking, kept to itself: the words and logo it raises above its ornaments are never raised above
-        // what the screen draws after it (messages, the Wallpaper, black-out).
-        isolation: 'isolate',
+        // what the screen draws after it (messages, the Wallpaper, black-out). While an item draws its own takeover,
+        // the pair shares one stacking (the pair keeps it to itself): the outgoing words stay above the incoming
+        // ground until they are gone, and every word above every ground and ornament (sweep A178).
+        isolation: replacing && replacement.share29 ? undefined : 'isolate',
       }}
     >
       <div
@@ -1721,6 +1733,9 @@ export function LowerThirdView(props: LowerThirdViewProps) {
         position: 'absolute',
         inset: 0,
         pointerEvents: 'none',
+        // The two bands' one stacking while an item draws its own takeover (each band's own otherwise), kept to the
+        // pair: never above what the screen draws after it.
+        isolation: 'isolate',
         ...(pairOut && { opacity: Math.min(1, Math.max(0, 1 - (now - pairOutAt) / PAIR_OUT_MS)) }),
       }}
     >
