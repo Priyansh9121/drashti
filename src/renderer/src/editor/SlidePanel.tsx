@@ -172,7 +172,8 @@ function TransitionField({
       )}
       {value?.kind === 'words' && (
         <p className="pl-2 text-xs text-muted" data-testid={`${testId}-words-note`}>
-          For titles and announcements: a kirtan's slides always fade instead.
+          For titles and announcements: a kirtan's slides play it as Line cascade on Bold screens; other
+          screens fade.
         </p>
       )}
       {value && value.kind !== 'cut' && (

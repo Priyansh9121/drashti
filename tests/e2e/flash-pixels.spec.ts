@@ -553,7 +553,10 @@ test('every move draws the words apart where it should: the pictures and the bac
     ['words', 'words'],
   ] as const)
     await run('calm', kind, apart);
-  // A kirtan's slides are never word by word, whatever the Look: its dissolve instead.
+  // A kirtan's slides are never word by word, whatever the Look. Bold: alpha.29 draws them as Line cascade, its
+  // words rising line by line (the owner's approved motion catalogue, 14 Dec 2026, "Never word by word on a kirtan";
+  // ui29-trans-a: a kirtan's word by word resolves to Line cascade). Calm: a whole fade, as before (alpha.29's motion
+  // direction: a Calm Look draws them as Fade).
   await win.evaluate(async (id) => {
     const set = await (globalThis as PageGlobals).drashti.kirtans.setDetails(id, {
       category: null,
@@ -564,7 +567,7 @@ test('every move draws the words apart where it should: the pictures and the bac
     });
     if (!set.ok) throw new Error(set.message);
   }, id);
-  await run('bold', 'words', 'settle', ' (a kirtan)');
+  await run('bold', 'words', 'line-cascade', ' (a kirtan)');
   await run('calm', 'words', null, ' (a kirtan)');
   // A cut: whole slides, at once.
   await setTransition(win, id, { kind: 'cut', durationMs: 0 });

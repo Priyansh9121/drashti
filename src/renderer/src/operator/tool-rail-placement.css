@@ -54,6 +54,16 @@
   overflow-wrap: anywhere;
   text-align: center;
 }
+/* In the top bar a chip's caption is one line in the chip's whole 60 px, as the approved mock draws it (design-zones
+   mock.src.html: each tool 60 px, 11 px, nowrap): the chip's 2 px padding is room for its inside focus ring, not for
+   its words. In its 56 px, Lower 3rds (58 px of Saral's Noto Sans) wrapped and its second line was cut by the chip's
+   foot (D105, ui29-top-bar-chip-words.spec.ts). A folded tool's full name, in More's menu, keeps the rule above. */
+.placed-tools[data-tool-placement='topbar'] .placed-tool-trigger:not([role='menuitem']) > .placed-tool-name {
+  width: calc(100% + 4px);
+  max-width: none;
+  margin-inline: -2px;
+  white-space: nowrap;
+}
 .placed-tools [aria-expanded='true'] [data-tool-icon],
 .placed-tools-menu [aria-expanded='true'] [data-tool-icon] {
   outline: 2px solid var(--identity-chip);

@@ -162,11 +162,15 @@
 .arrangement-grid [data-playlist-filmstrip='compact'] [data-testid='slide-label'] {
   display: none;
 }
+/* Three 13 px lines of 11 px words: their glyphs stand 1 px over each line box (a 15 px glyph box), so the box that
+   clips them keeps 1 px of padding at its top and foot to hold the first line's and the last line's ink (D025,
+   ui29-compact-card-ink.spec.ts). Centred in the card, the lines stay where they were. */
 .arrangement-grid [data-playlist-filmstrip='compact'] [data-testid='slide-line'] {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
-  max-height: 39px;
+  max-height: 41px;
+  padding-block: 1px;
   overflow: hidden;
   overflow-wrap: anywhere;
   white-space: normal;

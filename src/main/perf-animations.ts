@@ -29,7 +29,7 @@ import { PERF_CASES_MS, PERF_CASES_UP_TO_MS } from '../shared/perf-limits';
 import { NO_GEOMETRY, type ScreenGeometry } from '../shared/screen-geometry';
 import { fitElements } from '../shared/slide-size';
 import { cutText, plural } from '../shared/text';
-import { PresentationRepo } from './db/presentations';
+import { type NewSlide, PresentationRepo } from './db/presentations';
 import { addTone } from './music/perf-music';
 import { makePicture, makeVideo } from './perf-fixtures';
 import type { ScenarioDeps, ScenarioRun } from './perf-scenarios';
@@ -1936,7 +1936,8 @@ async function setVideoOut(op: BrowserWindow | null, on: boolean): Promise<true 
  * then each transition is pressed TRANSITION_29_RUNS times, back and forth between its own two slides (placeholder
  * words and a picture, over a picture background, as bold-transitions has them), and each screen counts its frames
  * while the transition runs (its own frame callbacks while its slide layer fades) against what it draws a second: a
- * transition keeps 9 in 10 of them over its whole length on every screen, or it is not smooth.
+ * transition keeps 9 in 10 of them over its whole length on every screen, or it is not smooth. Refrain hold is pressed
+ * on a placeholder kirtan's slides that share their refrain line, so it draws as itself (REFRAIN_29_DECK).
  */
 
 /** One alpha.29 transition as transitions-29 plays it. */
@@ -1951,6 +1952,55 @@ export interface Transition29Row {
 
 /** Each transition is pressed this many times (two slides of its own, back and forth). */
 export const TRANSITION_29_RUNS = 3;
+
+/**
+ * Refrain hold draws as itself only between two of a kirtan's slides that share a refrain line; anywhere else it is its
+ * Focus pull (render/catalogue-motion.ts). transitions-29 plays it on a placeholder kirtan of its own (the alpha.29
+ * sweep's E025: before, it measured the Focus pull only).
+ */
+export const REFRAIN_29_KIND = 'refrain-hold' satisfies TransitionKind;
+export const REFRAIN_29_DECK = 'Placeholder perf alpha.29 kirtan refrain';
+
+/** Its placeholder words, in Gujarati and in English: a verse line of each slide's own, and the refrain on every one. */
+export const REFRAIN_29_WORDS = {
+  gu: {
+    verses: ['નમૂનાની પહેલી કડી', 'નમૂનાની બીજી કડી', 'નમૂનાની ત્રીજી કડી'],
+    refrain: 'નમૂનાની ટેકની પંક્તિ અહીં',
+  },
+  en: {
+    verses: ['Placeholder first verse line', 'Placeholder second verse line', 'Placeholder third verse line'],
+    refrain: 'Placeholder refrain line held here',
+  },
+} as const;
+
+/**
+ * The placeholder kirtan's three slides, over the same picture as the others: the first put up by a cut (a refrain is
+ * held only from one of the kirtan's own slides), then two each coming on by Refrain hold at `ms`, pressed back and
+ * forth. Each has its Gujarati above and its English below, each a verse line then the refrain.
+ */
+export function refrainSlides29(picture: string, ms: number): NewSlide[] {
+  return [0, 1, 2].map((i) => ({
+    label: `Placeholder kirtan refrain ${String(i + 1)}`,
+    transition: i === 0 ? { kind: 'cut' as const, durationMs: 0 } : { kind: REFRAIN_29_KIND, durationMs: ms },
+    elements: [
+      {
+        id: 'picture',
+        kind: 'image' as const,
+        frame: { x: 1240, y: 80, width: 600, height: 338 },
+        mediaId: picture,
+        fit: 'fill' as const,
+      },
+      ...(['gu', 'en'] as const).map((lang, k) => ({
+        id: `words-${lang}`,
+        kind: 'text' as const,
+        frame: { x: 96, y: 96 + k * 456, width: 1728, height: 432 },
+        text: `${REFRAIN_29_WORDS[lang].verses[i] ?? ''}\n${REFRAIN_29_WORDS[lang].refrain}`,
+        lang,
+        style: WORDS,
+      })),
+    ],
+  }));
+}
 
 /** Every alpha.29 transition that moves only in Pro or Max, in the catalogue's order (the Fade is the animations'). */
 export function transitionRows29(): Transition29Row[] {
@@ -2085,6 +2135,18 @@ export function transitions29Scenario(deps: ScenarioDeps): ScenarioRun {
       },
     ],
   });
+  // Refrain hold on a placeholder kirtan's slides that share their refrain line, so it draws as itself (E025).
+  const refrainId = repo.insert({
+    libraryId: repo.ensureLibrary('Default'),
+    name: REFRAIN_29_DECK,
+    kirtan: { category: 'Kirtan' },
+    groups: [
+      {
+        name: '',
+        slides: refrainSlides29(slidePicture, rows.find((t) => t.kind === REFRAIN_29_KIND)?.ms ?? 670),
+      },
+    ],
+  });
   const screens = (): { page: Pick<BrowserWindow, 'webContents'>; fps: number; name: string }[] => {
     const program = deps.program?.() ?? null;
     const outputs = deps.outputs();
@@ -2099,7 +2161,11 @@ export function transitions29Scenario(deps: ScenarioDeps): ScenarioRun {
   };
   const everyScreen = (code: string) =>
     Promise.all(screens().map((s) => s.page.webContents.executeJavaScript(code, true).catch(() => null)));
-  const goLive = (slideIndex: number): EngineCommand => ({ type: 'goLive', presentationId, slideIndex });
+  const goLive = (slideIndex: number, id = presentationId): EngineCommand => ({
+    type: 'goLive',
+    presentationId: id,
+    slideIndex,
+  });
   return {
     slides: { presentationId: null, everyMs: 2000 },
     begin: () => Promise.resolve(),
@@ -2110,11 +2176,18 @@ export function transitions29Scenario(deps: ScenarioDeps): ScenarioRun {
       await sleep(1500);
       await everyScreen(TRANSITIONS_29_COUNTER);
       const began = Date.now();
-      for (const [k, t] of rows.entries())
+      for (const [k, t] of rows.entries()) {
+        const refrain = t.kind === REFRAIN_29_KIND;
+        // The kirtan's first slide by a cut, unmeasured: each run then comes from one of its own.
+        if (refrain) {
+          deps.engine.dispatch(goLive(0, refrainId));
+          await sleep(SETTLE_MS);
+        }
         for (let i = 0; i < TRANSITION_29_RUNS; i++) {
-          deps.engine.dispatch(goLive(k * 2 + (i % 2)));
+          deps.engine.dispatch(refrain ? goLive(1 + (i % 2), refrainId) : goLive(k * 2 + (i % 2)));
           await sleep(Math.max(t.ms, 500) + SETTLE_MS);
         }
+      }
       const took = Date.now() - began;
       const counted = screens();
       const seen = (await Promise.all(
