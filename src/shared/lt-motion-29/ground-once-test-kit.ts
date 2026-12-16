@@ -16,7 +16,9 @@ import {
   ltFromPlateCut29,
   ltGroundKept29,
   ltGroundOnce29,
+  ltGroundOnceOn29,
   ltPlateLook29,
+  LT_REST_ONCE_29,
   type LtPlateLook29,
 } from './ground-once';
 import { ltMotion29, ltMotionIds29 } from './index';
@@ -101,6 +103,10 @@ export function lengthOn(v: string, size: number, px: number): number {
   return n;
 }
 
+/** A polygon clip with more points than this keeps its rows' crossings (clipOf); this many rows at once. */
+const ROWS_FROM = 16;
+const ROWS_KEPT = 16;
+
 /** A clip as the view draws it, on a box: '' keeps all; inset() and an even-odd polygon() in %, px or band pixels. */
 export function clipOf(clip: string | undefined, box: LtRect29, px = 1): Inside {
   const text = (clip ?? '').replace(/\s+(?:fill|stroke|border)-box$/u, '').trim();
@@ -125,13 +131,39 @@ export function clipOf(clip: string | undefined, box: LtRect29, px = 1): Inside 
     const [a = '0', b = '0'] = piecesOf(p, /\s/u);
     return [box.x + len(a, box.width), box.y + len(b, box.height)] as const;
   });
-  return (x, y) => {
-    let inside = false;
+  // Where each edge crosses a row (y): the edges that span it, at x = the same sum as below. Even-odd counts the
+  // crossings right of a point, in any order.
+  const crossings = (y: number): number[] => {
+    const row: number[] = [];
     for (let i = 0, j = pts.length - 1; i < pts.length; j = i, i += 1) {
       const [xi, yi] = pts[i] ?? [0, 0];
       const [xj, yj] = pts[j] ?? [0, 0];
-      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+      if (yi > y !== yj > y) row.push(((xj - xi) * (y - yi)) / (yj - yi) + xi);
     }
+    return row;
+  };
+  if (pts.length <= ROWS_FROM)
+    return (x, y) => {
+      let inside = false;
+      for (let i = 0, j = pts.length - 1; i < pts.length; j = i, i += 1) {
+        const [xi, yi] = pts[i] ?? [0, 0];
+        const [xj, yj] = pts[j] ?? [0, 0];
+        if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+      }
+      return inside;
+    };
+  // A cut with many holes (a slant read as thin rows has hundreds of points): its rows' crossings kept, as the cells
+  // are read row by row (a few rows at once where a point is read with its neighbours). The same answer as above.
+  const rows = new Map<number, number[]>();
+  return (x, y) => {
+    let row = rows.get(y);
+    if (!row) {
+      if (rows.size >= ROWS_KEPT) rows.clear();
+      row = crossings(y);
+      rows.set(y, row);
+    }
+    let inside = false;
+    for (const c of row) if (x < c) inside = !inside;
     return inside;
   };
 }
@@ -461,12 +493,13 @@ export function nodeLayer(
 }
 
 export const composite = (layers: readonly Layer[], x: number, y: number): Vec => {
-  let c: number[] = [0, 0, 0, 0, 0];
+  // Each channel in place: the same sum per channel as a new vector each layer, without making one.
+  const c: number[] = [0, 0, 0, 0, 0];
   for (const l of layers) {
     const v = l.colour(x, y);
     if (!v) continue;
     const a = Math.min(1, l.op);
-    c = c.map((ch, i) => ch * (1 - a) + a * (v[i] ?? 0));
+    for (let i = 0; i < 5; i += 1) c[i] = (c[i] ?? 0) * (1 - a) + a * (v[i] ?? 0);
   }
   return c as unknown as Vec;
 };
@@ -630,6 +663,75 @@ export const PHASES = ['in', 'out', 'takeover'] as const;
 export const IDS = ltMotionIds29();
 export const SEAM = LT_HANDOVER_OVERLAP_PX_29 + STEP;
 
+/** The same data exactly: Object.is on every leaf (-0, NaN), the same own keys, and a function only as itself. */
+export function sameData(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+  if (Array.isArray(a) !== Array.isArray(b) || Object.getPrototypeOf(a) !== Object.getPrototypeOf(b))
+    return false;
+  if (a instanceof Map && b instanceof Map)
+    return a.size === b.size && [...a].every(([k, v]) => b.has(k) && sameData(v, b.get(k)));
+  const ka = Object.keys(a);
+  const kb = Object.keys(b);
+  const ra = a as Record<string, unknown>;
+  const rb = b as Record<string, unknown>;
+  return ka.length === kb.length && ka.every((k) => Object.hasOwn(rb, k) && sameData(ra[k], rb[k]));
+}
+
+/**
+ * A sample's data as a key, copied (framesOf goes on writing the paints): plain objects, arrays and maps by value, and
+ * a function or any other object as a symbol of its own, which no later key matches: a sample that holds one (a text
+ * item's per-letter paint) is always drawn anew.
+ */
+const keyOf = (v: unknown): unknown => {
+  if (typeof v === 'function') return Symbol('drawn anew');
+  if (typeof v !== 'object' || v === null) return v;
+  if (v instanceof Map) return new Map([...(v as Map<unknown, unknown>)].map(([k, x]) => [k, keyOf(x)]));
+  if (Array.isArray(v)) return (v as unknown[]).map(keyOf);
+  const proto: unknown = Object.getPrototypeOf(v);
+  if (proto !== Object.prototype && proto !== null) return Symbol('drawn anew');
+  return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, keyOf(x)]));
+};
+
+/**
+ * All a sample's drawing reads (drawFrame, then laidTwice or the cells), as the key its result is kept under: the item,
+ * the phase, the context (box, movement, reduced, the outgoing band), the frame and the paints so far; changedBy and
+ * twiceIn add the look and the pass's gate. The rest is the kit's constants (STEP, REACH, SEAM, SAMPLES).
+ */
+export const sampleKey29 = (
+  id: string,
+  phase: LtMotionPhase29,
+  ctx: LtMotionContext29,
+  f: LtMotionFrame29,
+  paints: ReadonlyMap<string, LtNodePaint29>,
+) => keyOf({ id, phase, ctx, f, paints: [...paints] });
+
+/**
+ * How many samples changedBy and twiceIn drew and how many they took from an earlier one (a test logs them), and
+ * whether they may (`reuse`: off draws every sample anew, as the proof of the reuse compares).
+ */
+export const KIT_SAMPLES_29 = { reuse: true, drawn: 0, reused: 0 };
+
+/**
+ * A sample's result, drawn once: a later sample with exactly the same key (sampleKey29, the look and gate; sameData:
+ * a still at rest draws the same frame at every sample) is the same pure drawing, so its result is that one's. Nothing
+ * is skipped that could differ: a key that differs in any field draws anew.
+ */
+function drawnOnce<T>() {
+  const seen: { key: unknown; value: T }[] = [];
+  return (key: unknown, draw: () => T): T => {
+    const hit = KIT_SAMPLES_29.reuse ? seen.find((s) => sameData(s.key, key)) : undefined;
+    if (hit) {
+      KIT_SAMPLES_29.reused += 1;
+      return hit.value;
+    }
+    KIT_SAMPLES_29.drawn += 1;
+    const value = draw();
+    seen.push({ key, value });
+    return value;
+  };
+}
+
 /** Where a phase's frames draw a different picture with the pass than without, in these looks (cells, per frame). */
 export function changedBy(
   id: string,
@@ -641,21 +743,30 @@ export function changedBy(
   const differ: string[] = [];
   for (const phase of phases) {
     if (!motion.owns.includes(phase)) continue;
-    for (const { ms, f, paints } of framesOf(motion, phase, ctx))
+    const drawn = drawnOnce<number>();
+    for (const { ms, f, paints } of framesOf(motion, phase, ctx)) {
+      const at = sampleKey29(id, phase, ctx, f, paints);
       for (const look of looks) {
-        const now = drawFrame(motion, phase, f, paints, ctx, look, true).layers;
-        const before = drawFrame(motion, phase, f, paints, ctx, look, false).layers;
-        let n = 0;
-        for (const [x, y] of cells(ctx.box)) {
-          const a = composite(now, x, y);
-          const b = composite(before, x, y);
-          if (a.some((v, i) => Math.abs(v - (b[i] ?? 0)) > 1e-9)) n += 1;
-        }
+        const n = drawn({ at, look, gate: 'with the pass and without' }, () => {
+          const now = drawFrame(motion, phase, f, paints, ctx, look, true).layers;
+          const before = drawFrame(motion, phase, f, paints, ctx, look, false).layers;
+          let cellsChanged = 0;
+          for (const [x, y] of cells(ctx.box)) {
+            const a = composite(now, x, y);
+            const b = composite(before, x, y);
+            if (a.some((v, i) => Math.abs(v - (b[i] ?? 0)) > 1e-9)) cellsChanged += 1;
+          }
+          return cellsChanged;
+        });
         if (n > 0) differ.push(`${phase} ${String(ms)} ms ${look}: ${String(n)} cells`);
       }
+    }
   }
   return differ;
 }
+
+/** The plate looks a ground laid twice is looked for in (the solid ones). */
+export const TWICE_LOOKS = ['square', 'outline'] as const;
 
 /** Where a phase's frames, drawn as the view draws them (`once` for a phase: the pass on), lay a ground twice that could be once. */
 export function twiceIn(
@@ -663,17 +774,157 @@ export function twiceIn(
   ctx: LtMotionContext29,
   phases: readonly LtMotionPhase29[],
   once: (phase: LtMotionPhase29) => boolean,
+  looks: readonly (typeof TWICE_LOOKS)[number][] = TWICE_LOOKS,
 ): string[] {
   const motion = motionOf(id);
   const twice: string[] = [];
   for (const phase of phases) {
     if (!motion.owns.includes(phase)) continue;
-    for (const { ms, f, paints } of framesOf(motion, phase, ctx))
-      for (const look of ['square', 'outline'] as const) {
-        const { layers } = drawFrame(motion, phase, f, paints, ctx, look, once(phase));
-        const t = laidTwice(layers, look, ctx.box, SEAM);
+    const on = once(phase);
+    const drawn = drawnOnce<{ area: number; at: string }>();
+    for (const { ms, f, paints } of framesOf(motion, phase, ctx)) {
+      const at = sampleKey29(id, phase, ctx, f, paints);
+      for (const look of looks) {
+        const t = drawn({ at, look, gate: on }, () =>
+          laidTwice(drawFrame(motion, phase, f, paints, ctx, look, on).layers, look, ctx.box, SEAM),
+        );
         if (t.area > 0) twice.push(`${phase} ${String(ms)} ms ${look}: ${String(t.area)} px² (${t.at})`);
       }
+    }
   }
   return twice;
+}
+
+/** The still and every phase, for the owner's (A) rest checks. */
+export const REST_PHASES = ['still', ...PHASES] as const;
+
+/**
+ * The owner's (A) rest check (ground-once-rest-*-ltv2.test.ts) for one item in one movement, phase and plate look,
+ * drawn as the view draws it (ltGroundOnceOn29): what is laid twice that the pass could lay once (in a solid look,
+ * TWICE_LOOKS), and where an opaque look draws other than without the pass. Phases and looks are independent: each
+ * phase's frames start from the item's rest (framesOf), and each look is drawn on its own.
+ */
+export function restOnceIn(
+  id: string,
+  movement: 'bold' | 'calm',
+  reduced: boolean,
+  phase: LtMotionPhase29,
+  look: LookName,
+): { twice: string[]; changed: string[] } {
+  const ctx = ctxFor(movement, reduced);
+  const tag = `${movement}${reduced ? ' reduced' : ''}`;
+  const solid = TWICE_LOOKS.find((l) => l === look);
+  const once = (p: LtMotionPhase29) => ltGroundOnceOn29(id, p, movement, reduced);
+  return {
+    twice: (solid ? twiceIn(id, ctx, [phase], once, [solid]) : []).map((t) => `${tag} ${t}`),
+    changed: changedBy(id, ctx, [phase], [look]).map((c) => `${tag} ${c}`),
+  };
+}
+
+/**
+ * Items that draw the same in Bold reduced as in Calm reduced (the same scene and frames, drawnDigest): their rest
+ * check is judged once, in Calm reduced, and Bold reduced asserts that it still draws the same (the lead, 16 Dec
+ * evening). A divergence is caught there, never skipped.
+ */
+export const REDUCED_ALIKE_29: ReadonlySet<string> = new Set([
+  'plate-slant',
+  'type-both',
+  'word-cascade-settle',
+  'plate-drop',
+  'swap-cross',
+]);
+
+/**
+ * All the rest checks read of an item in a movement: its scene and its frames at each sample of the still and every
+ * phase it draws (they read the plate's box and the outgoing band too, which every movement shares).
+ */
+export function drawnDigest(id: string, movement: 'bold' | 'calm', reduced: boolean): string {
+  const ctx = ctxFor(movement, reduced);
+  const motion = motionOf(id);
+  const frames = REST_PHASES.filter((p) => motion.owns.includes(p)).map((p) => [
+    p,
+    [...framesOf(motion, p, ctx)].map(({ ms, f }) => [ms, f]),
+  ]);
+  return JSON.stringify({ scene: motion.scene(ctx), frames });
+}
+
+/** The movements the rest check draws in, by the names its tests give them. */
+export const REST_MOVEMENTS_29 = [
+  { name: 'bold', movement: 'bold', reduced: false },
+  { name: 'calm', movement: 'calm', reduced: false },
+  { name: 'bold reduced', movement: 'bold', reduced: true },
+  { name: 'calm reduced', movement: 'calm', reduced: true },
+] as const;
+export type RestMovement29 = (typeof REST_MOVEMENTS_29)[number];
+export type RestPhase29 = (typeof REST_PHASES)[number];
+export interface RestCase29 {
+  readonly id: string;
+  readonly in: RestMovement29;
+  readonly phase: RestPhase29;
+  readonly look: LookName;
+}
+/** A case as its test names it: item, movement, phase, look. */
+export const restKey29 = (c: RestCase29) => `${c.id}, ${c.in.name}, ${c.phase}, ${c.look}`;
+
+/**
+ * What the rest check judges: every (A) item (LT_REST_ONCE_29) in every movement, phase and plate look, but Bold's in,
+ * out and takeover (every item's, judged in ground-once-ltv2.test.ts and ground-once-identity-*-ltv2.test.ts) and Bold
+ * reduced for the items that draw there as in Calm reduced (REDUCED_ALIKE_29, judged there).
+ */
+export function restJudged29(): RestCase29[] {
+  const all: RestCase29[] = [];
+  for (const id of LT_REST_ONCE_29)
+    for (const m of REST_MOVEMENTS_29)
+      for (const phase of REST_PHASES)
+        for (const look of LOOK_NAMES) {
+          if (m.name === 'bold' && phase !== 'still') continue;
+          if (m.name === 'bold reduced' && REDUCED_ALIKE_29.has(id)) continue;
+          all.push({ id, in: m, phase, look });
+        }
+  return all;
+}
+
+interface RestPart29 {
+  readonly in: RestMovement29['name'];
+  readonly ids: readonly string[];
+  /** All four when not named. */
+  readonly looks?: readonly LookName[];
+  /** All REST_PHASES when not named. */
+  readonly phases?: readonly RestPhase29[];
+}
+const REST_ALL_29 = [...LT_REST_ONCE_29];
+/**
+ * The rest check in parts, a file each (ground-once-rest-<part>-ltv2.test.ts), each well under a minute of GitHub's
+ * runner (the lead), items grouped by what they cost to raster (with the reuse of identical samples: a reduced still
+ * draws once). Together they judge restJudged29(), each case once (ground-once-rest-ltv2.test.ts).
+ */
+export const REST_PARTS_29: Readonly<Record<string, RestPart29>> = {
+  'bold-square-glass': { in: 'bold', ids: REST_ALL_29, looks: ['square', 'glass'], phases: ['still'] },
+  'bold-outline-moving': { in: 'bold', ids: REST_ALL_29, looks: ['outline', 'moving'], phases: ['still'] },
+  'bold-reduced': {
+    in: 'bold reduced',
+    ids: ['glint-edge', 'glint-twice', 'word-cascade-fade', 'split-stagger', 'sidebar-push', 'ribbon-gl'],
+  },
+  'calm-a': { in: 'calm', ids: ['glint-twice', 'type-both', 'word-cascade-fade'] },
+  'calm-b': { in: 'calm', ids: ['word-cascade-settle', 'split-stagger', 'sidebar-push', 'plate-drop'] },
+  'calm-c': { in: 'calm', ids: ['plate-slant', 'swap-cross', 'glint-edge'] },
+  'calm-ribbon-gl': { in: 'calm', ids: ['ribbon-gl'] },
+  'calm-reduced-a': { in: 'calm reduced', ids: ['glint-twice', 'type-both', 'word-cascade-fade'] },
+  'calm-reduced-b': { in: 'calm reduced', ids: ['word-cascade-settle', 'split-stagger', 'sidebar-push'] },
+  'calm-reduced-c': {
+    in: 'calm reduced',
+    ids: ['plate-drop', 'swap-cross', 'plate-slant', 'ribbon-gl', 'glint-edge'],
+  },
+};
+
+/** A part's cases: each of its items, phases and looks, in that order. */
+export function restCases29(part: string): RestCase29[] {
+  const p = REST_PARTS_29[part];
+  const m = REST_MOVEMENTS_29.find((x) => x.name === p?.in);
+  if (!p || !m) throw new Error(`no rest part ${part}`);
+  return p.ids.flatMap((id) =>
+    (p.phases ?? REST_PHASES).flatMap((phase) =>
+      (p.looks ?? LOOK_NAMES).map((look) => ({ id, in: m, phase, look })),
+    ),
+  );
 }
