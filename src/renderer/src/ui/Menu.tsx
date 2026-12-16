@@ -95,6 +95,9 @@ export function Menu({
   // The entries' notes, for a screen reader (Session 56).
   const notesId = useId();
   const [place, setPlace] = useState(at);
+  // Taller than the window (the text at 200%, a short window), as placed: only then it scrolls inside itself (bh-opui,
+  // 16 Dec). A scroller around a menu that fits showed classic scrollbars (Windows) at its entrance's first frame (O38).
+  const [tall, setTall] = useState(false);
   const close = useRef(onClose);
   useEffect(() => {
     close.current = onClose;
@@ -119,6 +122,8 @@ export function Menu({
   useLayoutEffect(() => {
     const box = ref.current?.getBoundingClientRect();
     if (!box) return;
+    // Measured as it is drawn first, with no scroller; one that fits never sets it, so it draws as in alpha.28.
+    if (box.height > window.innerHeight - 8) setTall(true);
     setPlace({
       x: Math.max(4, Math.min(at.x, window.innerWidth - box.width - 4)),
       y: Math.max(4, Math.min(at.y, window.innerHeight - box.height - 4)),
@@ -197,9 +202,13 @@ export function Menu({
       tabIndex={-1}
       onKeyDown={move}
       style={{ position: 'fixed', left: place.x, top: place.y }}
-      // Never taller than the window (the text at 200%, a short window): it scrolls inside itself, kept 4 px in from
-      // the window's edges as it is placed (above), and the arrows bring each choice into sight (bh-opui, 16 Dec).
-      className="z-50 max-h-[calc(100vh_-_8px)] min-w-48 overflow-y-auto rounded-lg border border-line-strong bg-panel-2 p-1 shadow-overlay"
+      // A menu taller than the window (`tall`, above) is never taller than it: it scrolls inside itself, kept 4 px in
+      // from the window's edges as it is placed, and the arrows bring each choice into sight (bh-opui, 16 Dec). One that
+      // fits has no scroller, as in alpha.28 (O38).
+      className={cx(
+        'z-50 min-w-48 rounded-lg border border-line-strong bg-panel-2 p-1 shadow-overlay',
+        tall && 'max-h-[calc(100vh_-_8px)] overflow-y-auto',
+      )}
     >
       {entries.map((entry, index) => {
         // A switch shows its tick where an icon goes.
