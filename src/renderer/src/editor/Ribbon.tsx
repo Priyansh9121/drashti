@@ -74,6 +74,7 @@ import {
 import { NewTimerSlideDialog } from './NewTimerSlide';
 import { finishTextEditing } from './TextBoxEditor';
 import { Cluster, Divider, GROUP_ROW } from './RibbonParts';
+import { offersPace, PaceSelect } from './TransitionPace';
 import { InsertTools } from './InsertTools';
 import { ArrangeTools } from './ArrangeTools';
 import { TimerForm } from '../operator/TimerForm';
@@ -506,11 +507,14 @@ export function MotionGroup() {
   return (
     <div className={GROUP_ROW} data-testid="motion-group">
       <Cluster name="Comes on with">
+        {/* The kind over its seconds and, for alpha.29's forty new kinds, its pace beside them (E071). The kind 184 px
+            (w-46, 176 before), the pace the rest of its line: "Steady" whole there, and the group as wide with the pace
+            as without it, still on one row at 1024 × 645. NumberInput stays 80 px (its w-20 wins over a narrower one). */}
         <div className="flex flex-col gap-1">
           <Select
             aria-label="Comes on with"
             data-testid="motion-transition"
-            className="w-44"
+            className="w-46"
             disabled={!slide || deck || master}
             title={deck ? 'A deck’s slide: its transitions are in the side panel.' : undefined}
             value={transition?.kind ?? 'none'}
@@ -544,36 +548,50 @@ export function MotionGroup() {
               </option>
             ))}
           </Select>
-          <NumberInput
-            aria-label="Transition takes (seconds)"
-            data-testid="motion-transition-seconds"
-            className="h-7 w-20"
-            unit="s"
-            min={0.1}
-            max={MAX_TRANSITION_MS / 1000}
-            step={0.1}
-            disabled={!slide || deck || master || !transition || transition.kind === 'cut'}
-            value={taking ?? String((transition?.durationMs ?? 800) / 1000)}
-            onFocus={() => setTaking(String((transition?.durationMs ?? 800) / 1000))}
-            onBlur={() => setTaking(null)}
-            onChange={(e) => {
-              setTaking(e.target.value);
-              const n = Number(e.target.value);
-              const now = shownSlide()?.transition;
-              if (
-                e.target.value.trim() &&
-                Number.isFinite(n) &&
-                n >= 0.1 &&
-                n * 1000 <= MAX_TRANSITION_MS &&
-                now &&
-                now.kind !== 'cut'
-              )
-                set(
-                  { transition: { ...now, durationMs: Math.round(n * 1000) } },
-                  `transition:${slide?.id ?? ''}`,
-                );
-            }}
-          />
+          <div className="flex items-center gap-1">
+            <NumberInput
+              aria-label="Transition takes (seconds)"
+              data-testid="motion-transition-seconds"
+              className="h-7 w-20"
+              unit="s"
+              min={0.1}
+              max={MAX_TRANSITION_MS / 1000}
+              step={0.1}
+              disabled={!slide || deck || master || !transition || transition.kind === 'cut'}
+              value={taking ?? String((transition?.durationMs ?? 800) / 1000)}
+              onFocus={() => setTaking(String((transition?.durationMs ?? 800) / 1000))}
+              onBlur={() => setTaking(null)}
+              onChange={(e) => {
+                setTaking(e.target.value);
+                const n = Number(e.target.value);
+                const now = shownSlide()?.transition;
+                if (
+                  e.target.value.trim() &&
+                  Number.isFinite(n) &&
+                  n >= 0.1 &&
+                  n * 1000 <= MAX_TRANSITION_MS &&
+                  now &&
+                  now.kind !== 'cut'
+                )
+                  set(
+                    { transition: { ...now, durationMs: Math.round(n * 1000) } },
+                    `transition:${slide?.id ?? ''}`,
+                  );
+              }}
+            />
+            {transition && offersPace(transition) && (
+              <PaceSelect
+                compact
+                className="h-7 flex-1"
+                testId="motion-transition-pace"
+                transition={transition}
+                disabled={!slide || deck || master}
+                onChange={(t) => {
+                  set({ transition: t }, `transition:${slide?.id ?? ''}`);
+                }}
+              />
+            )}
+          </div>
         </div>
       </Cluster>
       <Divider />
