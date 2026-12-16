@@ -231,7 +231,10 @@ describe('AppearanceService', () => {
       ['follow', 'black'],
       ['white', 'white'],
       ['saffron', 'black'],
-      ['own-a1b2c3d4e5f6', 'black'],
+      // One's own, still in the file's own list, stays chosen; an own id no longer there follows the computer (lead
+      // ruling 22:04, bh-upgrade BH-UP-1).
+      ['own-a1b2c3d4e5f6', 'own-a1b2c3d4e5f6'],
+      ['own-gone999', 'black'],
     ] as const) {
       const dir = fresh();
       writeFileSync(
@@ -247,7 +250,7 @@ describe('AppearanceService', () => {
       const service = new AppearanceService({ userData: dir, say: (l) => said.push(l) });
       service.start(new Computer(true));
       expect(said, choice).toEqual([]);
-      expect(service.choice).toBe(choice === 'white' ? 'white' : 'follow');
+      expect(service.choice).toBe(choice === 'white' || choice === 'own-a1b2c3d4e5f6' ? choice : 'follow');
       expect(service.shown().id).toBe(shown);
       expect(service.view().arrangement).toBe('console');
       expect(service.now().motion).toBe('lively');

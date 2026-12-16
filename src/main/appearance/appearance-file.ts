@@ -108,7 +108,17 @@ export function readAppearance(userData: string, say: (line: string) => void): A
     const parsed = fileSchema.safeParse(raw);
     if (!parsed.success) return null;
     const { choice, motion, layout, arrangement, own, seconds, moving, favourites } = parsed.data;
-    const colourState = readArrangementColourState(parsed.data.colourState, choice, arrangement);
+    // A file from before alpha.29 (no colourState) kept the choice alone. One's own appearance named there is still
+    // offered, so it stays chosen ("your own ones too", bh-upgrade BH-UP-1); a retired built-in one, or an own id no
+    // longer in the list, follows the computer.
+    const ownKept = parsed.data.colourState === undefined && own.some((o) => o.id === choice);
+    const colourState = readArrangementColourState(
+      ownKept
+        ? { version: 1, selections: { [arrangement]: { mode: 'chosen', id: choice } } }
+        : parsed.data.colourState,
+      choice,
+      arrangement,
+    );
     const active = colourState.selections[arrangement];
     return {
       choice: active?.mode === 'chosen' ? active.id : FOLLOW,
