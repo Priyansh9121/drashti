@@ -3,7 +3,9 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { OperatorItem } from '../../src/renderer/src/motion/operator-runtime';
+import { arrangementChoiceCommand } from '../../src/shared/appearance/combination-selection';
 import { CHAT_API } from '../../src/shared/chat';
+import { IPC } from '../../src/shared/ipc';
 import { apiCall, NETWORK_ENV, networkOn, pairToken } from './devices';
 import {
   chooseMenuItem,
@@ -882,7 +884,62 @@ async function rendererNote(app: ElectronApplication): Promise<string> {
     return `${name === '' ? '(unnamed)' : name}${aux.softwareRendering ? ', software rendering' : ''}`;
   });
 }
-for (const c of CASES)
+/**
+ * Main holds the operator window's appearance:changed for the time holdFor last set (0: sent at once), as an older
+ * computer's write lands late: Main keeps the choice and tells every window before <html> is drawn. sc-opmo's probe (16
+ * Dec) held it 600 and 900 ms on a Mac, and D-02's sweep, its cause read from a gesture 500 ms old at most, was skipped.
+ */
+async function holdAppearanceWrites(app: ElectronApplication, win: Page): Promise<void> {
+  await app.evaluate(
+    ({ BrowserWindow }, [url, changed]) => {
+      const own = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL() === url);
+      if (!own) throw new Error('no operator window');
+      const contents = own.webContents;
+      const send = contents.send.bind(contents);
+      Reflect.set(globalThis, '__opmoAppearanceHold', 0);
+      contents.send = (channel: string, ...args: unknown[]) => {
+        const ms = Number(Reflect.get(globalThis, '__opmoAppearanceHold') ?? 0);
+        if (channel === changed && ms > 0) setTimeout(() => send(channel, ...args), ms);
+        else send(channel, ...args);
+      };
+    },
+    [win.url(), IPC.appearance.changed] as const,
+  );
+}
+const holdFor = (app: ElectronApplication, ms: number) =>
+  app.evaluate((_electron, hold) => {
+    Reflect.set(globalThis, '__opmoAppearanceHold', hold);
+  }, ms);
+
+/*
+ * D-02 with its write landing late (the lead's design B, 16 Dec): Main holds the Layout's write 600 and 900 ms after the
+ * press, and the sweep plays exactly as the D-02 case approves it (Bold's slide and fade, staggered; Calm's crossfade;
+ * nothing in Reduced). Its cause is the press itself, matched to the write it started, never a clock.
+ */
+const D02 = CASES.find((c) => c.item === 'D-02');
+if (!D02) throw new Error('no D-02 case');
+const HELD_D02: ItemCase[] = [600, 900].map((ms) => ({
+  ...D02,
+  title: `${D02.title}, its write landing ${String(ms)} ms after the press`,
+  setup: async (ctx) => {
+    await D02.setup?.(ctx);
+    await holdAppearanceWrites(ctx.app, ctx.win);
+  },
+  trigger: async (ctx, run) => {
+    await holdFor(ctx.app, ms);
+    try {
+      const pressed = Date.now();
+      await D02.trigger(ctx, run);
+      // The evidence holds the late write: the sweep starts as <html> lands.
+      await expect(ctx.win.locator('html')).toHaveAttribute('data-arrangement', ctx.state['next'] ?? '');
+      expect(Date.now() - pressed, 'the Layout’s write landed late').toBeGreaterThanOrEqual(ms);
+    } finally {
+      await holdFor(ctx.app, 0);
+    }
+  },
+}));
+
+for (const c of [...CASES, ...HELD_D02])
   test(`${c.item}: ${c.title} (Bold, Calm, saved Reduced, system Reduced)`, async () => {
     test.setTimeout(c.timeout ?? 150_000);
     const { app, win } = await launchMotionApp(c.env);
@@ -2073,6 +2130,60 @@ test('a show control pressed on its icon is a show press, as one pressed on its 
       await win.mouse.up();
       expect(held, `Next pressed on ${where} starts the show's quiet window`).toBeLessThan(500);
     }
+  } finally {
+    await app.close();
+  }
+});
+
+/*
+ * The other half of D-02's cause (the lead's design B, 16 Dec): a write no press on a card started never sweeps, even
+ * just after a pointer gesture, as a Layout drawn late, or one told by Main for its own reasons, must not be mistaken for
+ * the operator's. The pointer moves over the Appearance window, pressing nothing, and the page then writes the Layout
+ * with the band itself (as Main's own write would land), at once and held 900 ms.
+ */
+test('D-02: a Layout written with no press on its card never sweeps, even just after a pointer gesture, held or not', async () => {
+  test.setTimeout(150_000);
+  const { app, win } = await launchMotionApp();
+  try {
+    const ctx: Ctx = { app, win, page: win, key: OPERATOR_OWNER, state: {} };
+    await D02.setup?.(ctx);
+    await holdAppearanceWrites(app, win);
+    const [first = '', second = ''] = (ctx.state['pair'] ?? '').split(' ');
+    const write = async (id: string, ms: number) => {
+      await holdFor(app, ms);
+      try {
+        const said = await win.evaluate(
+          (command) => (globalThis as PageGlobals).drashti.appearance.choose(command),
+          arrangementChoiceCommand(id as Parameters<typeof arrangementChoiceCommand>[0]),
+        );
+        expect(said).toMatchObject({ ok: true });
+        await expect(win.locator('html')).toHaveAttribute('data-arrangement', id);
+      } finally {
+        await holdFor(app, 0);
+      }
+    };
+    const box = await appearanceDialog(win).boundingBox();
+    if (!box) throw new Error('the Appearance window has no box');
+    for (const run of MOTION_RUNS.filter((r) => !isReduced(r)))
+      for (const ms of [0, 900]) {
+        await applyRun(win, run);
+        await write(second, 0);
+        await expect.poll(async () => (await owner(win)).sinceShow ?? 0).toBeGreaterThan(800);
+        await ownerIdle(win);
+        await beginEvidence(win, [], [], D02.own);
+        // A pointer gesture: the pointer moves within the window's own edge, over no card.
+        await win.mouse.move(box.x + 6, box.y + 6);
+        await win.mouse.move(box.x + 8, box.y + 8);
+        await write(first, ms);
+        await letTimePass(win, 600, 'a sweep would start as <html> lands');
+        await ownerIdle(win);
+        const evidence = await endEvidence(win);
+        expect(await bandHeight(win), 'the band is shown').toBeGreaterThan(0);
+        expect(
+          evidence.calls.filter((call) => call.own),
+          `${run.label}, the write held ${String(ms)} ms: no press on a card started it, so no sweep`,
+        ).toEqual([]);
+      }
   } finally {
     await app.close();
   }
