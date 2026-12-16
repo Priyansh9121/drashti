@@ -1,5 +1,5 @@
 import { expect, type CDPSession, type ElectronApplication, type Locator, type Page } from '@playwright/test';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { luminance, saturatedRed, swings } from '../../src/shared/flash';
@@ -382,8 +382,14 @@ async function moveAll(app: ElectronApplication, surfaces: readonly Surface[], m
 /** Every measure of a part, kept as JSON when UI29_FLASH_OUT names a file. */
 export function keep(part: string, count: number, results: Results): void {
   const file = process.env['UI29_FLASH_OUT'];
-  if (file)
-    writeFileSync(file, JSON.stringify({ [part]: { count, summary: summary(results), results } }, null, 1));
+  if (!file) return;
+  // Each test of a run adds its part: a spec of several tests (flash-29-screens) keeps every one. The file is the
+  // run's own (start each run with none there).
+  const kept = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>) : {};
+  writeFileSync(
+    file,
+    JSON.stringify({ ...kept, [part]: { count, summary: summary(results), results } }, null, 1),
+  );
 }
 
 /**
@@ -862,7 +868,9 @@ export const flashTemplates = (designs: readonly TemplateDesign29[], results: Re
   flashLowerThirds(templateItems(designs), results);
 
 /** What the Lower Thirds Studio previews: a reviewed motion (its Animation tab) or a template (its gallery). */
-export type StudioPick = { motion: string } | { template: string; name: string };
+/** A motion from the Studio's Animation tab, or a template from its gallery: its animation, and whether it is alpha.29's. */
+export type StudioPick =
+  { motion: string } | { template: string; name: string; animation: string; design: boolean };
 
 /**
  * The Lower Thirds Studio's preview, recorded alone, through one whole round of each pick: it comes in, is held, goes
@@ -903,12 +911,37 @@ export async function flashStudio(picks: readonly StudioPick[], results: Results
         await expect(row).toHaveAttribute('aria-pressed', 'true');
         await expect(preview.locator(`svg[data-lt-motion29="${pick.motion}"]`)).toHaveCount(1);
       } else {
+        // Nothing modal over the Studio first (a dialog or an alert dialog, or a dim left behind): named, not waited on.
+        await expect
+          .poll(
+            () =>
+              studio.evaluate(() =>
+                [...document.querySelectorAll('[aria-modal="true"], [data-motion="scrim"]')].map(
+                  (d) =>
+                    `${d.getAttribute('role') ?? 'dim'}: ${
+                      d.getAttribute('aria-label') ??
+                      d.querySelector('h1, h2, h3')?.textContent ??
+                      d.textContent.slice(0, 120)
+                    }`,
+                ),
+              ),
+            { message: `a dialog open over the Studio before ${pick.template} is picked`, timeout: 5_000 },
+          )
+          .toEqual([]);
         await studio.getByTestId('studio-templates').click();
         const picker = studio.getByRole('dialog', { name: 'Lower third templates' });
         await picker.getByRole('button', { name: 'All templates', exact: true }).click();
         await picker.getByRole('searchbox', { name: 'Find a template' }).fill(pick.name);
         await picker.locator(`[data-testid="studio-template"][data-template="${pick.template}"]`).click();
         await expect(picker).toBeHidden();
+        // A new one from a template is asked first when the one open has changes (studio-store makeNew): the last
+        // pick's words. They are thrown away, so this pick is what the preview plays (never the last, under a dim).
+        const keep = studio.getByRole('alertdialog', { name: /^Keep your changes to/u });
+        if ((await keep.count()) > 0) await keep.getByRole('button', { name: 'Throw them away' }).click();
+        await expect(keep).toHaveCount(0);
+        const layer = preview.getByTestId('lower-third-layer');
+        await expect(layer).toHaveAttribute('data-lt-animation', pick.animation);
+        if (pick.design) await expect(layer).toHaveAttribute('data-lt-template', pick.template);
       }
       await expect(preview).toHaveAttribute('data-playing', 'true');
     };
