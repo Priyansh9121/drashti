@@ -614,3 +614,71 @@ describe('a tooltip its owner says when to show (shows: the top bar’s live lin
     expect(open()).toBe(true);
   });
 });
+
+/*
+ * The pointer coming onto it where React said no enter (access-stop:634 on Windows, more13w's pointer record: a
+ * pointerover and a pointermove on the line, no pointerout, no tooltip). The element under a resting pointer was taken
+ * away (Pro Mode's top bar as Simple Mode came): Chromium sends no pointerout for it, the next pointerover names a parent
+ * of it still in the page, and React leaves its enter to that pointerout. Its first move on its element is its enter.
+ */
+describe('a tooltip whose enter React never said (access-stop:634 on Windows)', () => {
+  beforeEach(() => {
+    props = {
+      content: 'No access list: Drashti keeps working for 9 minutes more',
+      describes: false,
+      side: 'bottom',
+      children: button('No access list'),
+    };
+    draw();
+  });
+  const moveOn = (x = onButton.clientX) => {
+    wrapper().onPointerMove?.({ clientX: x, clientY: onButton.clientY });
+    draw();
+  };
+  const press = () => {
+    (wrapper() as { onPointerDown?: () => void }).onPointerDown?.();
+    draw();
+  };
+
+  it('shows its moment after the pointer’s first move on its element, as after an enter, and moves on it change nothing', () => {
+    moveOn();
+    wait(449);
+    expect(open()).toBe(false);
+    moveOn(240);
+    wait(1);
+    expect(open()).toBe(true);
+    moveOn(250);
+    wait(10_000);
+    expect(open()).toBe(true);
+  });
+
+  it('a press or Escape still puts it away for good: moves on its element after them bring it back no more than before', () => {
+    hover();
+    press();
+    expect(open()).toBe(false);
+    moveOn(240);
+    wait(10_000);
+    expect(open()).toBe(false);
+    leave();
+    hover();
+    expect(open()).toBe(true);
+    window.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' }));
+    draw();
+    expect(open()).toBe(false);
+    moveOn(240);
+    wait(10_000);
+    expect(open()).toBe(false);
+  });
+
+  it('after the pointer has left, a move back on with no enter shows it again, its moment after', () => {
+    hover();
+    leave();
+    wait(GRACE_MS);
+    expect(open()).toBe(false);
+    moveOn();
+    wait(449);
+    expect(open()).toBe(false);
+    wait(1);
+    expect(open()).toBe(true);
+  });
+});
