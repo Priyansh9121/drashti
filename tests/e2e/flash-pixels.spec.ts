@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { WARMING_STALE_MS } from '../../src/main/outputs/heartbeat';
 import { EASE } from '../../src/renderer/src/render/easing';
 import { dipsAndOvershoots, type FrameLight, swings } from '../../src/shared/flash';
 import { MAX_TRANSITION_MS, TRANSITION_KINDS, type TransitionKind } from '../../src/shared/model';
@@ -209,7 +210,9 @@ test('every transition at its shortest, Calm and Bold: at most 3 swings a second
   );
   await setUpScreen(win);
   const out = await outputPage(app);
-  await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+  await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', {
+    timeout: WARMING_STALE_MS,
+  });
   const table: string[] = [];
   const failures: string[] = [];
   for (const movement of ['calm', 'bold'] as const) {
@@ -298,7 +301,9 @@ test('a key and fill pair: the key is the fill’s light at held moments of ever
   const fill = await outputFor(app, screens[0]?.id ?? '');
   const key = await outputFor(app, screens[1]?.id ?? '');
   for (const out of [fill, key])
-    await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+    await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', {
+      timeout: WARMING_STALE_MS,
+    });
   const failures: string[] = [];
   // Fade through black draws black over both: the key keys that black in (truly through black), so the two
   // are not alike by design while it runs.
@@ -348,7 +353,9 @@ test('a screen reloaded part-way through any transition shows the new slide whol
   });
   await setUpScreen(win);
   const out = await outputPage(app);
-  await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+  await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', {
+    timeout: WARMING_STALE_MS,
+  });
   const RIGHT = { x: 1440, y: 540 };
   for (const movement of ['calm', 'bold'] as const)
     for (const kind of KINDS) {
@@ -369,7 +376,7 @@ test('a screen reloaded part-way through any transition shows the new slide whol
       await drawnAt(out, (now - shownAt) / ms);
       await out.reload();
       await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', {
-        timeout: 20_000,
+        timeout: WARMING_STALE_MS,
       });
       await expect(out.locator('[data-layer="slide"] img')).toHaveCount(1);
       const [colour] = await canvasPixels(out, [RIGHT]);
@@ -403,11 +410,20 @@ test('the held clock reaches the stream’s picture: part-way through a dissolve
   });
   await setUpScreen(win);
   const hall = await outputPage(app);
-  await expect(hall.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+  await expect(hall.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', {
+    timeout: WARMING_STALE_MS,
+  });
   await win.getByTestId('open-stream').click();
   const isStream = (p: Page) => p.url().includes('stream.html');
   const program = await windowShowing(app, isStream, 'stream');
   await expect(program.getByTestId('program-root')).toBeVisible();
+  // Ready before Go live, as the hall's screen is above: the stream's page draws the show only once its fonts are in and
+  // its own warm-up is over (program/main.tsx), and it warms up itself where the hall's warm-up ended at its cap. Not
+  // waited for, that warm-up ate the 10 s framesOf gives the first slide (reh1 mac-R05: no slide for 10 s; the retry
+  // passed). As long as Main gives a page warming up (WARMING_STALE_MS), as flash-29's stream page has.
+  await expect(program.getByTestId('program-root')).toHaveAttribute('data-fonts', 'ready', {
+    timeout: WARMING_STALE_MS,
+  });
   const {
     lights: [lights = [], streamLights = []],
     ms,
@@ -476,7 +492,9 @@ test('every move draws the words apart where it should: the pictures and the bac
   }, id);
   await setUpScreen(win);
   const out = await outputPage(app);
-  await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+  await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', {
+    timeout: WARMING_STALE_MS,
+  });
   // A point on the slide's picture (its top edge) and one on the background (its bottom edge), clear of the words.
   const PICTURE = { x: 240, y: 40 };
   const BACKGROUND = { x: 240, y: 1040 };
