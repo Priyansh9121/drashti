@@ -10,6 +10,7 @@ import {
   operatorPage,
   operatorReady,
   outputPages,
+  outputReady,
   type PageGlobals,
   setUpScreen,
 } from './helpers';
@@ -328,6 +329,11 @@ test('M1-10 order: the output opens and its video starts at once', async () => {
     const sent = Date.now();
     await expect.poll(() => outputPages(app).length, { timeout: 20_000 }).toBeGreaterThan(0);
     for (const page of outputPages(app)) await recordPage(page).catch(() => undefined);
+    // The hall draws the show only once its warm-up (8 s at most) and settle (6 s) are over: waited for first, as
+    // M1-10 does, so the video's own wait keeps its 20 s on a slow Mac (sc-run3-2's audit; the lead, 16 Dec 21:45). It
+    // watches the output page only. The video was asked for at once as before, and the phase still runs from the
+    // opening to 3 s after the video plays: the same window, measured as before.
+    for (const page of outputPages(app)) await outputReady(page);
     const plays = await playing(app);
     await letTimePass(win, 3000, 'the frames after the video has started are measured');
     phases.push({ name: 'open and play', from, to: Date.now(), marks: { opened, sent, playing: plays } });
@@ -355,6 +361,9 @@ test('apart: the output opens, settles, then its video starts', async () => {
     for (const page of outputPages(app)) await recordPage(page).catch(() => undefined);
     await letTimePass(win, 6000, 'the output opens and settles, its warm-up measured');
     phases.push({ name: 'open', from, to: Date.now(), marks: { opened } });
+    // Past the open phase's window: the hall's warm-up and settle over before its video (as above), the next window
+    // started after it.
+    for (const page of outputPages(app)) await outputReady(page);
     from = Date.now();
     await dispatch(win, video(mediaId));
     const plays = await playing(app);
