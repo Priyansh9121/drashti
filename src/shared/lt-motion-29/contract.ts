@@ -35,13 +35,23 @@ export interface LtRect29 {
   readonly height: number;
 }
 
-/** One measured text line, in band pixels. */
+/**
+ * One measured text line, in band pixels. Its words and graphemes are INK BOXES (E119, ink-box.ts), not line boxes:
+ * each holds the real ink of its glyphs, whatever face draws them (a Gujarati name in Montserrat is drawn by a fallback
+ * whose vowel signs hang past Montserrat's height). The rule: every glyph's ink lies inside the ink box of its
+ * cluster, or of the cluster on its row whose column it reaches into. So a ground laid under a run of them holds the
+ * ink, and grounds need not stop at the other line's box to keep off it: where they pass it, ink is there.
+ */
 export interface LtLineBox29 {
-  /** The line's text box. */
+  /** The line's text box (its layout box: line-height, not ink). */
   readonly rect: LtRect29;
-  /** Whole words (Intl.Segmenter 'word', word-like segments only), left to right. */
+  /** Whole words (Intl.Segmenter 'word', word-like segments only), left to right: their ink boxes. */
   readonly words: readonly LtRect29[];
-  /** Whole grapheme clusters (Gujarati keeps its clusters whole: સાં|જ|ની|સ|ભા). */
+  /**
+   * Whole grapheme clusters (Gujarati keeps its clusters whole: સાં|જ|ની|સ|ભા), no spaces, left to right: their ink
+   * boxes. A cluster keeps its advance in x (touching clusters keep touching), grown only into a gap or past a row's
+   * end by its own ink; the clusters of one row share one span in y, every advance and ink of the row.
+   */
   readonly graphemes: readonly LtRect29[];
 }
 

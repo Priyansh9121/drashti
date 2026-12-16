@@ -7,9 +7,12 @@
  * from the live loop pose (0.6-2 ms on the heaviest items, SC-CONT-REPORT-2), so each try of it gets a band of its own,
  * as each new out does, and never a carry a try before it worked out; its later frames reuse the carry, as the view's do.
  *
- * Not flaky: a frame counts as over only when every one of its tries is over. It is timed once after a warm-up
- * walk; only a frame over the bound is tried again, in later passes with a growing pause between them (up to about
- * 6 s), so a runner that stalls for a while (CI's do) never fails it, and a frame that really costs 2 ms never passes.
+ * Not flaky: a frame's cost is the least of its tries (a runner's stall or a collection is not its cost), and it is
+ * over only when every try is. Each frame is timed once after a warm-up walk: one try under the bound settles it, as
+ * the least of more tries could only be lower. A frame over it is timed TRIES times more, a first out from mid-loop on
+ * a fresh band each time (the carry worked out again), and, while still over, again in later passes with a growing
+ * pause between them (up to about 6 s): a shared runner that stalls (CI's do) never fails it, and a frame whose least
+ * cost is over 2 ms never passes. That is real cost, and it is fixed in the item or the carry, never in this bound.
  */
 import { describe, expect, it } from 'vitest';
 import './index';
@@ -32,6 +35,8 @@ import {
 const MAX_NODES = 64;
 const MAX_FRAME_MS = 2;
 const RETRY_PAUSES_MS = [25, 50, 100, 200, 400, 800, 1600, 3200];
+/** Tries of a frame found over the bound, in each pass: the least of them is its cost. */
+const TRIES = 5;
 
 const motions = (): LtMotion29[] =>
   ltMotionIds29().map((id) => {
@@ -112,6 +117,13 @@ function cost({ motion, mode, phase, ms, atOut, fresh }: Frame): number {
   return performance.now() - from;
 }
 
+/** A frame's cost: the least of TRIES tries. */
+function least(frame: Frame): number {
+  let best = Infinity;
+  for (let i = 0; i < TRIES; i++) best = Math.min(best, cost(frame));
+  return best;
+}
+
 const pause = (ms: number) =>
   new Promise<void>((resolve) => {
     setTimeout(resolve, ms);
@@ -135,11 +147,11 @@ describe('lower-third motions: gross cost bound', () => {
   it(`costs no frame over ${String(MAX_FRAME_MS)} ms`, async () => {
     const frames = motions().flatMap(framesOf);
     for (const frame of frames) cost(frame);
-    let over = frames.filter((frame) => cost(frame) > MAX_FRAME_MS);
+    let over = frames.filter((frame) => cost(frame) > MAX_FRAME_MS && least(frame) > MAX_FRAME_MS);
     for (const wait of RETRY_PAUSES_MS) {
       if (over.length === 0) break;
       await pause(wait);
-      over = over.filter((frame) => cost(frame) > MAX_FRAME_MS);
+      over = over.filter((frame) => least(frame) > MAX_FRAME_MS);
     }
     expect(
       over.map(

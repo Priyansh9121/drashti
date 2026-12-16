@@ -43,8 +43,7 @@ import {
   gpuKeys29,
   keys29,
   lerp29,
-  pathOf29,
-  points29,
+  num29,
   rad29,
   round3,
   round6,
@@ -291,26 +290,27 @@ interface SheetPaint {
 /** The sheet's paint: one polygon per panel, the upper edge path and the role ground. */
 export function ribbonWaveSheet29(box: LtBox29, chain: Chain, paint: SheetPaint): LtNodeFrame29[] {
   const light = rad29(RIBBON_WAVE_LIGHT_DEG);
+  // Each vertex written once (points29 / pathOf29's text, exactly): a panel shares its edges with its neighbours and
+  // with the edge path. A chain has a vertex more than its panels (chainOf, mixChains). An out taken mid-loop asks
+  // for 33 frames at once (out-from-loop.ts), so this is most of its first frame's cost (A059).
+  const xs = chain.vertices.map((v) => num29(v[0]));
+  const tops = chain.vertices.map((v) => num29(v[1]));
+  const bottoms = chain.vertices.map((v) => num29(v[2]));
+  const at = (list: readonly string[], i: number) => list[i] ?? '0';
   const nodes: LtNodeFrame29[] = chain.panels.map((panel, j) => {
-    const a = chain.vertices[j] ?? [0, 0, 0];
-    const b = chain.vertices[j + 1] ?? a;
     const shade = Math.min(1, Math.abs(Math.cos(panel.tilt + light)) / Math.cos(light));
     const opacity = paint.sheet * shade * (panel.front ? 1 : RIBBON_WAVE_BACK_FACE);
+    const [a, b] = [at(xs, j), at(xs, j + 1)];
     return {
       id: `p0-${String(j)}`,
-      points: points29([
-        [a[0], a[1]],
-        [b[0], b[1]],
-        [b[0], b[2]],
-        [a[0], a[2]],
-      ]),
+      points: `${a},${at(tops, j)} ${b},${at(tops, j + 1)} ${b},${at(bottoms, j + 1)} ${a},${at(bottoms, j)}`,
       opacity: round3(Math.min(paint.cap, opacity)),
     };
   });
   const draw = clamp29(paint.draw);
   nodes.push({
     id: 'p1',
-    d: pathOf29(chain.vertices.map(([x, y]) => [x, y] as const)),
+    d: xs.map((x, i) => `${i === 0 ? 'M' : 'L'}${x} ${at(tops, i)}`).join(' '),
     opacity: round3(Math.min(paint.cap, RIBBON_WAVE_EDGE_OPACITY * paint.sheet)),
     dashArray: draw >= 1 ? 'none' : '1 1',
     dashOffset: draw >= 1 ? 0 : round3(1 - draw),

@@ -6,6 +6,7 @@ import {
   inkCap29,
   layersFloor29,
   lookFill29,
+  wordsShare29,
 } from './lower-third-band-floor-29';
 import { TEMPLATE_REGISTRATIONS_29, type TemplateStyleId29 } from './lower-third-template-registration-29';
 import {
@@ -963,13 +964,25 @@ function inksOf(piece: Css): { colour: string; alpha: number }[] {
 export function motionWordsShare(motion: LowerThirdMotion, look: LowerThirdLook, line = 0): number {
   if (motion === 'tint' || motionIsFill(motion)) return 1;
   const ground = groundUnder(look, line);
+  const pieces = motionWordsInks(motion, look);
+  if (!ground || !pieces) return 1;
+  return wordsShare29(look.text, ground, pieces.inks, pieces.most);
+}
+
+/**
+ * A moving background's pieces where they may pass the words: their colours, and as solid as they may get at one
+ * place together (every one of them there, at its strongest). Null for none, and for the colour sweeping (the band's
+ * own colour). The colours changing gently are capped in their own colour (motionPieces), drawn as they are.
+ */
+export function motionWordsInks(
+  motion: LowerThirdMotion,
+  look: LowerThirdLook,
+): { inks: string[]; most: number } | null {
+  if (motionIsFill(motion)) return null;
   const pieces = motionPieces(motion, look).map(inksOf);
-  if (!ground || pieces.length === 0) return 1;
-  // As solid as the pieces may get at one place together: every one of them there, at its strongest.
+  if (pieces.length === 0) return null;
   const most = 1 - pieces.reduce((clear, inks) => clear * (1 - Math.max(0, ...inks.map((i) => i.alpha))), 1);
-  const inks = [...new Set(pieces.flat().map((i) => i.colour))];
-  const cap = inkCap29(look.text, ground, inks, most);
-  return cap >= most ? 1 : Math.floor((cap / most) * 255 + 1e-9) / 255;
+  return { inks: [...new Set(pieces.flat().map((i) => i.colour))], most };
 }
 
 /**
