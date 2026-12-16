@@ -114,7 +114,19 @@ describe('an output’s own warm-up once the stream’s page has drawn its warm-
   });
 
   it('fails safe: any other word, or none, from the stream’s page changes nothing', () => {
-    const words = ['drawn', 'cap', 'Whole', 'whole ', '', undefined, null, 1, true, { how: 'drawn' }, ['whole']];
+    const words = [
+      'drawn',
+      'cap',
+      'Whole',
+      'whole ',
+      '',
+      undefined,
+      null,
+      1,
+      true,
+      { how: 'drawn' },
+      ['whole'],
+    ];
     for (const [i, word] of words.entries()) {
       const { warm, lines } = made();
       warm.streamSaid(word);
