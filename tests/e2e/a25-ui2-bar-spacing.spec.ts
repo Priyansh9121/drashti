@@ -7,6 +7,7 @@ import { initialEngineState } from '../../src/shared/engine/state';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../src/shared/lower-thirds';
 import type { PageGlobals } from './helpers';
 import { launchApp, OWN_APPEARANCE, operatorPage, operatorReady } from './helpers';
+import { columnsLaidOutFor } from './window-size';
 
 // Own new spec only. Snapshot fixtures reach the real operator renderer through its normal IPC subscription;
 // they never enter the engine, audio player, audience, stage, phone or stream. No media or sound is played.
@@ -256,6 +257,11 @@ test('dimmed clears show their icon (Pro’s arranged strip: their dot) and word
       const layers = simple ? LAYERS.slice(0, 3) : LAYERS;
       for (const width of WIDTHS) {
         await win.setViewportSize({ width, height: 645 });
+        // Read once the operator's columns are laid out for this width (window-size.ts, columnsLaidOutFor), as after
+        // every resize below: Pro's grid and Simple's columns take the width from the resize event, which a slow Mac
+        // brings late, and Clear all's room is the first column's (a27-bar-centre :85 on GitHub's Mac read 1024's at
+        // 1920 with Help off, the new one with Help on). The dimmed and lit reads compare boxes, so both see one layout.
+        await columnsLaidOutFor(win, width);
         await sendState(app, win, fixture(0, 0), rev++);
         const dimmed = await measure();
         await sendState(app, win, fixture(simple ? 7 : 15, 3), rev++);
@@ -412,6 +418,7 @@ test('Lower Thirds shows its words and ↗ at every width: its whole name and it
     let rev = 2_000_000;
     for (const width of [1008, 1024, 1025, 1279, 1280, 1439, 1440, 1600, 1920] as const) {
       await win.setViewportSize({ width, height: 645 });
+      await columnsLaidOutFor(win, width);
       // Help on too: the bar's ? beside the covers then, the bar at its widest (its keys hold their room either way).
       for (const [what, mask, covers, help] of [
         ['nothing up', 0, 0, false],
@@ -451,6 +458,7 @@ test('Lower Thirds shows its words and ↗ at every width: its whole name and it
     }
     // At 1024 × 645 the tooltip still starts with the whole name.
     await win.setViewportSize({ width: 1024, height: 645 });
+    await columnsLaidOutFor(win, 1024);
     await helpState(win, false);
     await sendState(app, win, fixture(0, 0), rev++);
     for (const [id, name] of [['bar-lower-thirds', 'Lower Thirds']] as const) {
@@ -487,6 +495,7 @@ for (const simple of [false, true])
             await win.setViewportSize({ width, height });
             await operatorReady(win);
             await win.evaluate(() => document.fonts.ready.then(() => undefined));
+            await columnsLaidOutFor(win, width);
             await appearance(app, win, look);
             if (simple) {
               expect(
@@ -621,6 +630,7 @@ for (const simple of [false, true])
         const records = [];
         for (const width of [1024, 1280]) {
           await win.setViewportSize({ width, height: 720 });
+          await columnsLaidOutFor(win, width);
           for (const forcedColors of ['none', 'active'] as const) {
             await win.emulateMedia({ forcedColors });
             expect(await win.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(
@@ -729,6 +739,7 @@ test('approved B: each held layer room gives a decorative icon no room in the ar
     await sendState(app, win, fixture(15, 3), 1_000_000);
     for (const width of WIDTHS) {
       await win.setViewportSize({ width, height: 720 });
+      await columnsLaidOutFor(win, width);
       const geometry = await win.locator(BAR).evaluate((bar) => {
         const rooms = [...bar.querySelectorAll<HTMLElement>('[data-clear-room]')];
         const current = rooms.map((room) => room.getBoundingClientRect().width);
