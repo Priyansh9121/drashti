@@ -562,6 +562,11 @@ const CASES: ItemCase[] = [
       await expect(liveRow(win, 'background').getByTestId('time-bar-elapsed')).toHaveText(/^\d+:\d\d$/, {
         timeout: 20_000,
       });
+      // And the show settled before the runs. With the hall warmed, Main's last change for the clip's start comes 40 to
+      // 270 ms after its time bar first reads (sc-opmo-2's probe, 16 Dec), where the first run's move to its neutral spot
+      // falls: a show change within 500 ms of that move counts as the pointer's, and the LIVE aura (M1-11) it starts in
+      // Lively keeps the owner busy (opmo-83: ownerIdle [0, 1, 0, 1, 1] for 20 s, the evidence never begun).
+      await expect.poll(async () => (await owner(win)).sinceShow ?? 0).toBeGreaterThan(800);
     },
     arm: async ({ win }) => {
       const elapsed = liveRow(win, 'background').getByTestId('time-bar-elapsed');
@@ -2475,14 +2480,18 @@ test('D-02: a Layout written with no press on its card never sweeps, even just a
   }
 });
 
+/** Where stallFrames' hold began: its press, on the record's clock (performance.timeOrigin + now, as a frame's). */
+const STALL_FROM = 'drashti.opmo.stall-from';
+
 /**
  * From its next press the page draws no frame for `first` ms, then one frame, then none for `rest` ms more, while its
  * timers run on: each requestAnimationFrame callback is held (its id kept, so a cancel still cancels), and every
  * callback due in that one frame runs in it. GitHub's Mac runner drew M1-07's record so: none for 234 ms, one, the end.
+ * The press it began at is kept (STALL_FROM), as a state-started case's record keeps no press of its own.
  */
 const stallFrames = (page: Page, first: number, rest: number) =>
   page.evaluate(
-    ({ firstMs, restMs }) => {
+    ({ firstMs, restMs, from }) => {
       const nativeFrame = window.requestAnimationFrame.bind(window);
       const nativeCancel = window.cancelAnimationFrame.bind(window);
       const inner = new Map<number, number>();
@@ -2494,6 +2503,7 @@ const stallFrames = (page: Page, first: number, rest: number) =>
         'pointerdown',
         () => {
           until = performance.now() + firstMs;
+          Reflect.set(window, Symbol.for(from), performance.timeOrigin + performance.now());
         },
         { capture: true, once: true },
       );
@@ -2521,8 +2531,15 @@ const stallFrames = (page: Page, first: number, rest: number) =>
         inner.delete(id);
       };
     },
-    { firstMs: first, restMs: rest },
+    { firstMs: first, restMs: rest, from: STALL_FROM },
   );
+
+/** Where stallFrames' hold began, or NaN before its press. */
+const stallFrom = (page: Page) =>
+  page.evaluate((from) => {
+    const at: unknown = Reflect.get(window, Symbol.for(from));
+    return typeof at === 'number' ? at : Number.NaN;
+  }, STALL_FROM);
 
 /*
  * A runner that draws no frame for a while is waited for (the lead, 16 Dec). GitHub's Mac runner (round A3) drew none
@@ -2691,9 +2708,14 @@ test('D-02: a late write’s sweep drawn in no frame is waited for from its own 
     );
     // The stretches with no recorded frame are noted with the page's own frames: here the page drew on, visible, and
     // only the record's frames were held, so each note says the record missed them.
-    // The stall's own stretches, as long as they always were (750 ms): a shorter one now noted is never judged here.
+    // Only the hold's own stretches are judged (the lead's ruling (a), 16 Dec 21:13): those reaching past its press, as
+    // long as they always were (750 ms). One before the press is noted and not judged: GitHub's Mac runner drew no page
+    // frame for 1.0 to 1.5 s before it (j9m, the page's own stall, not the hold's). One that runs on into the hold is the
+    // hold's: the page drew in the held part. A shorter one, now noted from 400 ms, is never judged here.
+    const heldFrom = await stallFrom(win);
+    expect(Number.isFinite(heldFrom), 'the hold began at the press').toBe(true);
     const gaps = noteGaps('D-02 Bold, its write held 600 ms, frames held from the press', evidence).filter(
-      (gap) => gap.ms >= 750,
+      (gap) => gap.ms >= 750 && gap.to > heldFrom,
     );
     expect(gaps.length, 'the stall is noted').toBeGreaterThan(0);
     for (const gap of gaps) {
