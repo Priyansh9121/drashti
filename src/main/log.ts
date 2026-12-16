@@ -590,7 +590,10 @@ function toFile(line: string): void {
     const bytes = Buffer.byteLength(line) + 1;
     if (now >= s.dayEnds) nextFile(s, dayOf(now));
     else if (!s.holdParts && s.size > 0 && s.size + bytes > s.partBytes) nextFile(s, s.day);
-    if (s.size === 0) put(s, `${headerLine(s)}\n`);
+    if (s.size === 0) {
+      const head = headerLine(s);
+      put(s, `${head}\n`);
+    }
     if (s.unmoved !== null) {
       const said = `${scrub(`${new Date(now).toISOString()} [warn] ${s.unmoved}`)}\n`;
       s.unmoved = null;
