@@ -682,6 +682,12 @@ test('Lively never moves a show control or the live picture, starts nothing as t
  * as a window opens is the computer's, so this one rests it itself: on a button that is not a show control, the window
  * as it was while it opened (no data-opened), then opening as ui/motion.ts settle() opens it. Nothing on the button
  * starts, in Lively or in Calm: what it looks like pointed at is there all along, and only its moving waits.
+ *
+ * The computer's own pointer is still wherever it is, often inside this window, and moving it sends the window native
+ * pointer events this test never sent: they take the hover off the button, and its colours fade back as a pointer
+ * leaving should (E160; sc-opmo, SC-OPMO-EDGE-AND-SWEEP-REPORT.md). The test sends nothing from its hover to its last
+ * look, so a pointer event anywhere but where it rests the pointer is the computer's: that round is void, recorded, and
+ * run again (lead-approved, 16 Dec 2026). Each mode still needs its one valid round, which is judged exactly as before.
  */
 test('a button pointed at while the window opens starts nothing as it opens, in Lively and in Calm (motion :684)', async () => {
   test.setTimeout(90_000);
@@ -698,45 +704,83 @@ test('a button pointed at while the window opens starts nothing as it opens, in 
       return `${style.translate} | ${style.boxShadow}`;
     });
   const moving = () => network.evaluate((el) => el.getAnimations({ subtree: true }).length);
-  for (const motion of ['lively', 'calm'] as const) {
-    await interfaceMotion(win, motion);
-    await win.mouse.move(2, 2);
-    const away = await look();
-    await network.hover();
-    // Pointed at and settled: Lively's lift or Calm's edge drawn, nothing on it still moving.
-    await expect.poll(look, motion).not.toBe(away);
-    await expect.poll(moving, motion).toBe(0);
-    const pointedAt = await look();
-    // As the window was while it opened, whatever losing data-opened changed done changing.
-    await win.evaluate(() => document.documentElement.removeAttribute('data-opened'));
-    await expect.poll(moving, motion).toBe(0);
-    // The window opens: what starts on the button in the next 400 ms (a transition is said as it is made).
-    const started = await network.evaluate(
-      (el) =>
-        new Promise<string[]>((resolve) => {
-          const seen: string[] = [];
-          const note = (event: Event) => {
-            if (!(event.target instanceof Node) || !el.contains(event.target)) return;
-            seen.push(
-              event instanceof TransitionEvent
-                ? `transition ${event.propertyName}`
-                : `animation ${(event as AnimationEvent).animationName}`,
-            );
-          };
-          document.addEventListener('transitionrun', note, true);
-          document.addEventListener('animationstart', note, true);
-          document.documentElement.setAttribute('data-opened', '');
-          setTimeout(() => {
-            document.removeEventListener('transitionrun', note, true);
-            document.removeEventListener('animationstart', note, true);
-            resolve(seen);
-          }, 400);
-        }),
-    );
-    expect(started, motion).toEqual([]);
-    expect(await look(), motion).toBe(pointedAt);
-    await win.mouse.move(2, 2);
-  }
+  // Where the test rests the pointer (its own last move, until armed), and each pointer event elsewhere once armed.
+  await win.evaluate(() => {
+    const rest = { x: Number.NaN, y: Number.NaN, armed: false, foreign: [] as string[] };
+    Reflect.set(globalThis, '__motion684Pointer', rest);
+    const note = (event: Event) => {
+      const { clientX: x, clientY: y, type } = event as PointerEvent;
+      if (!rest.armed) Object.assign(rest, { x, y });
+      else if (Math.abs(x - rest.x) > 1 || Math.abs(y - rest.y) > 1)
+        rest.foreign.push(`${type} at ${String(Math.round(x))},${String(Math.round(y))}`);
+    };
+    for (const type of ['pointermove', 'pointerover', 'pointerout', 'pointerdown', 'pointerup'])
+      document.addEventListener(type, note, true);
+  });
+  /** Arms or disarms the watch, and says what landed elsewhere since it was last set. */
+  const pointer = (armed: boolean) =>
+    win.evaluate((on) => {
+      const rest = Reflect.get(globalThis, '__motion684Pointer') as { armed: boolean; foreign: string[] };
+      const foreign = rest.foreign;
+      Object.assign(rest, { armed: on, foreign: [] });
+      return foreign;
+    }, armed);
+  const ROUNDS = 5;
+  for (const motion of ['lively', 'calm'] as const)
+    for (let round = 1; ; round++) {
+      await interfaceMotion(win, motion);
+      await pointer(false);
+      await win.mouse.move(2, 2);
+      const away = await look();
+      await network.hover();
+      await pointer(true);
+      // Pointed at and settled: Lively's lift or Calm's edge drawn, nothing on it still moving.
+      await expect.poll(look, motion).not.toBe(away);
+      await expect.poll(moving, motion).toBe(0);
+      const pointedAt = await look();
+      // As the window was while it opened, whatever losing data-opened changed done changing.
+      await win.evaluate(() => document.documentElement.removeAttribute('data-opened'));
+      await expect.poll(moving, motion).toBe(0);
+      // The window opens: what starts on the button in the next 400 ms (a transition is said as it is made).
+      const started = await network.evaluate(
+        (el) =>
+          new Promise<string[]>((resolve) => {
+            const seen: string[] = [];
+            const note = (event: Event) => {
+              if (!(event.target instanceof Node) || !el.contains(event.target)) return;
+              seen.push(
+                event instanceof TransitionEvent
+                  ? `transition ${event.propertyName}`
+                  : `animation ${(event as AnimationEvent).animationName}`,
+              );
+            };
+            document.addEventListener('transitionrun', note, true);
+            document.addEventListener('animationstart', note, true);
+            document.documentElement.setAttribute('data-opened', '');
+            setTimeout(() => {
+              document.removeEventListener('transitionrun', note, true);
+              document.removeEventListener('animationstart', note, true);
+              resolve(seen);
+            }, 400);
+          }),
+      );
+      const atEnd = await look();
+      const foreign = await pointer(false);
+      await win.mouse.move(2, 2);
+      if (foreign.length > 0 && round < ROUNDS) {
+        const description = `${motion}, round ${String(round)}: ${foreign.join(', ')}; started ${JSON.stringify(started)}`;
+        test.info().annotations.push({ type: 'void round: the computer moved the pointer', description });
+        console.log(`motion :684 void round: ${description}`);
+        continue;
+      }
+      expect(
+        foreign,
+        `${motion}: the computer moved the pointer in ${String(ROUNDS)} rounds running`,
+      ).toEqual([]);
+      expect(started, motion).toEqual([]);
+      expect(atEnd, motion).toBe(pointedAt);
+      break;
+    }
   await app.close();
 });
 
