@@ -10,11 +10,9 @@ import {
 import { Button, IconButton } from '../../ui/Button';
 import { cx } from '../../ui/cx';
 import { Dialog } from '../../ui/Dialog';
-import { LayoutTemplate, Play, Star } from '../../ui/icons';
+import { Play, Star } from '../../ui/icons';
 import { motionOff } from '../../ui/motion';
-import { usePersistentState } from '../../ui/persist';
 import { FindBox } from './FindBox';
-import { makeNew } from './studio-store';
 import { TILE_BACKDROP } from './backdrop';
 import { StudioPreview } from './StudioPreview';
 
@@ -51,8 +49,10 @@ const DIRECTIONS: Record<LowerThirdTemplate['direction'], string> = {
 };
 
 const TEMPLATE_BY_ID = new Map(LOWER_THIRD_TEMPLATES.map((template) => [template.id, template]));
-const isIdList = (value: unknown): value is string[] =>
-  Array.isArray(value) && value.every((id: unknown) => typeof id === 'string');
+/** Under the templates' box: each quick word only if it finds a template. */
+const QUICK_WORDS = TEMPLATE_QUICK_WORDS.filter(
+  (q) => findTemplates(LOWER_THIRD_TEMPLATES, q.word).length > 0,
+);
 
 function templatesIn(collection: Collection, favourites: readonly string[], recent: readonly string[]) {
   switch (collection) {
@@ -196,7 +196,8 @@ export const TemplateTile = memo(function TemplateTile({
   );
 });
 
-function Gallery({
+/** The templates' gallery, a chunk of its own: opened by the studio's Templates button (LazyTemplatePicker.tsx). */
+export function Gallery({
   favourites,
   recent,
   onFavourite,
@@ -287,7 +288,7 @@ function Gallery({
             placeholder="gold, from below, calm, slow…"
             testId="studio-template-search"
             statusTestId="studio-template-status"
-            words={TEMPLATE_QUICK_WORDS}
+            words={QUICK_WORDS}
             found={more > 0 ? `${count}; ${String(more)} more in All templates` : count}
             nothing={asked && matches.length === 0}
             {...(collection === 'all' ? {} : { where: COLLECTIONS[collection] })}
@@ -341,55 +342,5 @@ function Gallery({
         )}
       </div>
     </Dialog>
-  );
-}
-
-export function TemplatePicker({
-  open,
-  onOpenChange,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
-  const [favourites, setFavourites] = usePersistentState('lower-third-template-favourites', [], isIdList);
-  const [recent, setRecent] = usePersistentState('lower-third-template-recent', [], isIdList);
-
-  return (
-    <>
-      <Button
-        variant="ghost"
-        size="sm"
-        icon={LayoutTemplate}
-        aria-expanded={open}
-        aria-haspopup="dialog"
-        data-testid="studio-templates"
-        onClick={(event) => {
-          event.currentTarget.focus();
-          onOpenChange(true);
-        }}
-      >
-        Templates
-      </Button>
-      {open && (
-        <Gallery
-          favourites={favourites}
-          recent={recent}
-          onClose={() => {
-            onOpenChange(false);
-          }}
-          onFavourite={(id) => {
-            setFavourites(
-              favourites.includes(id) ? favourites.filter((item) => item !== id) : [...favourites, id],
-            );
-          }}
-          onChoose={(template) => {
-            onOpenChange(false);
-            makeNew(template.input, () => {
-              setRecent([template.id, ...recent.filter((id) => id !== template.id)].slice(0, 20));
-            });
-          }}
-        />
-      )}
-    </>
   );
 }

@@ -66,7 +66,12 @@ export function studioPicksOfEachKind(): StudioPick[] {
   const { designs, saved } = templatesOfEachTier();
   return [
     ...motionsOfEachKind().map((motion) => ({ motion })),
-    ...designs.map((d) => ({ template: d.id, name: d.template.name })),
-    ...saved.map((t) => ({ template: t.id, name: t.name })),
+    ...designs.map((d) => ({
+      template: d.id,
+      name: d.template.name,
+      animation: d.template.input.animation,
+      design: true,
+    })),
+    ...saved.map((t) => ({ template: t.id, name: t.name, animation: t.input.animation, design: false })),
   ];
 }

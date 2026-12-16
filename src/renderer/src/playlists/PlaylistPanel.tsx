@@ -57,7 +57,7 @@ import {
   FillSlotDialog,
   SaveTemplateDialog,
   TimerCuesDialog,
-} from './TemplateDialogs';
+} from './LazyTemplateDialogs';
 import {
   addFromLibrary,
   addToLibraryFolder,
