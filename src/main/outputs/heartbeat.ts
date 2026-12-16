@@ -96,6 +96,12 @@ export const WARMING_STALE_MS = 30_000;
  * warm-up (its cap, 8 s, and its settle, 6 s), and past every warm-up the tests keep longer.
  */
 export const WARMING_LONGEST_MS = 120_000;
+/**
+ * A page with no first frame this long from its load is judged stuck (sc-secrev W1): it records what it painted only
+ * once it draws, so one whose fonts never came reports -1 for good, which no change can find behind. Past
+ * WARMING_LONGEST_MS, and past the two minutes of -1 after a reload that review R2-S1 keeps unjudged.
+ */
+export const FIRST_FRAME_LONGEST_MS = 180_000;
 /** A report this long after a change, and it still has not painted it: stuck. */
 export const BEHIND_MS = 3000;
 /**
@@ -630,6 +636,10 @@ export class OutputHeartbeat {
     const heardAt = s.reportAt ?? s.since;
     if (now - heardAt > this.staleLimit(s)) return `no report for ${Math.round((now - heardAt) / 1000)} s`;
     if (this.warmingNow(s, now)) return null;
+    // No first frame FIRST_FRAME_LONGEST_MS from its load (sc-secrev W1). Not before the show has a revision (a node's
+    // mirror is at -1 until its first snapshot).
+    if (s.paintedRev < 0 && this.deps.engineRev() >= 0 && now - s.loadedAt >= FIRST_FRAME_LONGEST_MS)
+      return `no first frame ${Math.round((now - s.loadedAt) / 1000)} s after its load`;
     // The first change it has not painted, and how long before its last report that came.
     const behind = this.lateBy(s);
     return behind !== null && behind >= behindMs

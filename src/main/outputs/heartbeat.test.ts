@@ -5,6 +5,7 @@ import {
   BEHIND_MS,
   BEHIND_STARTING_MS,
   CHECK_EVERY_MS,
+  FIRST_FRAME_LONGEST_MS,
   OPEN_GRACE_MS,
   OutputHeartbeat,
   REPORT_STALE_MS,
@@ -1627,6 +1628,67 @@ describe('a page that warms up, says it is done and never paints is still kept a
       },
       () => (painting ? rev : 0),
     );
+    expect(stuck).toEqual([]);
+    expect(kept).toEqual([]);
+  });
+});
+
+describe('a page with no first frame is judged FIRST_FRAME_LONGEST_MS after its load (sc-secrev W1)', () => {
+  /*
+   * sc-secrev's second finding on W1 (0f3b4084c2): a page records what it painted only once it draws (usePaintTiming),
+   * so one whose fonts never came reports no first frame (-1) for good, saying it warms: no change is ever found behind
+   * it, and W1's 120 s never judged it. 180 s, not 120: R2-S1 keeps a page reporting -1 for 2 minutes after its reload
+   * unjudged. Main decided it warms up; the show changes every 5 s; Drashti's watchdog loads a restarted page again 1 s
+   * after.
+   */
+  function loads(warmsMs: number | null, mirror = false): void {
+    const reload: { at: number | null } = { at: null };
+    let loadedAt = 0;
+    if (mirror) rev = -1;
+    beat = new OutputHeartbeat({
+      now: () => now,
+      engineRev: () => rev,
+      judged: () => (kept.length > 0 ? [] : ['hall']),
+      warmsUp: () => true,
+      stuck: (screenId, reason, inARow) => {
+        stuck.push({ screenId, reason, at: now, inARow });
+        reload.at = now + 1000;
+      },
+      keep: (screenId, reason, restarts) => kept.push({ screenId, reason, restarts, at: now }),
+    });
+    beat.opened('hall');
+    while (now < 20 * 60_000 && kept.length === 0) {
+      now += 1000;
+      // A node's mirror before its first snapshot has no revision at all.
+      if (!mirror && now % 5000 === 0) beat.changed(++rev);
+      if (reload.at !== null && now >= reload.at) {
+        reload.at = null;
+        loadedAt = now;
+        beat.opened('hall');
+      }
+      const sinceLoad = now - loadedAt;
+      const warming = warmsMs === null || sinceLoad < warmsMs;
+      if (reload.at === null && sinceLoad % 2000 === 0) beat.report('hall', warming ? -1 : rev, warming);
+      beat.check();
+    }
+  }
+
+  it('warming for good with no first frame: restarted FIRST_FRAME_LONGEST_MS after each load, then kept', () => {
+    loads(null);
+    expect(stuck).toHaveLength(RESTARTS_TOLD);
+    expect(stuck[0]?.at).toBe(FIRST_FRAME_LONGEST_MS);
+    expect(stuck[0]?.reason).toBe('no first frame 180 s after its load');
+    expect(kept).toHaveLength(1);
+  });
+
+  it('warming 115 s, then painting every change: never restarted', () => {
+    loads(115_000);
+    expect(stuck).toEqual([]);
+    expect(kept).toEqual([]);
+  });
+
+  it('a node’s page before its mirror’s first snapshot (no revision yet, -1) is not judged for it', () => {
+    loads(null, true);
     expect(stuck).toEqual([]);
     expect(kept).toEqual([]);
   });
