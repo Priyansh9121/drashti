@@ -211,10 +211,16 @@ export function topBarFaults(bar: TopBar): string[] {
   // audit topbar S3: data-tip-words is what it says).
   if (bar.soundHidden && bar.tipWords !== `${bar.words} · ${bar.soundName}`)
     out.push(`the sound's name given way and not in the line's tooltip ("${String(bar.tipWords)}")`);
+  // With its own tooltip shown, no system title beside it, so two tips never disagree (sc-trproof's review of
+  // b332d42842); with it not shown, the line's title as ever.
+  if (bar.soundHidden && bar.title !== null)
+    out.push(`the line's title ("${bar.title}") beside its own tooltip`);
   if (bar.short > 0) {
-    // Only a live line shortens, its full words in its title, and never under the room "Nothing live" takes.
+    // Only a live line shortens, its full words in its title (in its own tooltip, before the sound's name, while the
+    // sound's part has given way: checked above), and never under the room "Nothing live" takes.
     if (bar.words === 'Nothing live') out.push(`"Nothing live" cut ${String(bar.short)} px`);
-    if (bar.title !== bar.words) out.push(`"${bar.words}" shortened without its words in its title`);
+    if (!bar.soundHidden && bar.title !== bar.words)
+      out.push(`"${bar.words}" shortened without its words in its title`);
     if (bar.shown < bar.floor - 1)
       out.push(
         `"${bar.words}" shortened to ${String(bar.shown)} px, under "Nothing live"'s ${String(bar.floor)}`,
