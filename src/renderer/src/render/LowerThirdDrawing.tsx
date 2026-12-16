@@ -495,9 +495,11 @@ const GPU_FACE_Z = 1;
  * ribbon-gl or beam-gl (Max, Bold) drew over the incoming plate until it faded (sc-rvmaxk-2's review of the LT merge,
  * F1). Its overlay takes the same stacking where it is painted.
  *
- * The face's stacking is written every frame, as the overlay's is: a Take back to this item while it is replaced keeps
- * this same element (one keyed list), and a face left at 0 drew under its own overlay for the rest of its time up
- * (sc-review-2, F1-a).
+ * Every part's stacking is written every frame, as the overlay's is: a Take back to this item while it is replaced keeps
+ * this same element (one keyed list), and a part left at 0 drew under its own grounds for the rest of its time up. The
+ * face drew under its own overlay (sc-review-2, F1-a); a reviewed item's accent and flare, 2 in lower-third-29.css,
+ * under its WebGL face and overlay, hidden where its ground is opaque (F1-b). Unlowered, the accent and flare carry no
+ * stacking of their own (their markup sets none), so '' gives them back the stylesheet's.
  */
 export function stackOutgoingOrnaments29(
   targets: {
@@ -511,7 +513,6 @@ export function stackOutgoingOrnaments29(
   const face = targets.gpuFace;
   const z = under || String(GPU_FACE_Z);
   if (face && !targets.panel?.contains(face) && face.style.zIndex !== z) face.style.zIndex = z;
-  if (!under) return;
   for (const part of [targets.accent, targets.flare]) {
     if (!part || targets.panel?.contains(part)) continue;
     if (part.style.zIndex !== under) part.style.zIndex = under;
