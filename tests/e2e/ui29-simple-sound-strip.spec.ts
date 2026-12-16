@@ -62,7 +62,7 @@ const strip = (win: Page) =>
         .map((el) => {
           const box = el.getBoundingClientRect();
           return {
-            name: el.dataset['testid'] ?? (el.textContent ?? '').trim(),
+            name: el.dataset['testid'] ?? el.textContent.trim(),
             slider: el instanceof HTMLInputElement && el.type === 'range',
             l: box.left,
             r: box.right,
