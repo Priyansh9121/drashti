@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pointerPlaces, type PointerPlace } from './operator-bindings';
+import { pointerPlaces, wirePointerPlaces, type PointerPlace } from './operator-bindings';
 
 /** A pointer event's id and place, as the still-pointer rule reads them (a mouse's pointerId is 1). */
 const at = (clientX: number, clientY: number, pointerId = 1): PointerPlace => ({
@@ -65,10 +65,64 @@ describe('pointerPlaces: only the pointer’s own move is a hover', () => {
     }
   });
 
-  it('forgets the place on a focus change: the next event counts as moved', () => {
+  it('forgets the place when told (the pointer left the window: wirePointerPlaces): the next event counts as moved', () => {
     const places = pointerPlaces();
     places.keep(at(10, 20));
     places.forget();
     expect(places.moved(at(10, 20))).toBe(true);
+  });
+});
+
+/** An event as the window hears it, with the fields the wiring reads (Node has EventTarget and Event, no DOM). */
+const heard = (type: string, fields: Record<string, unknown> = {}): Event =>
+  Object.assign(new Event(type), fields);
+
+/*
+ * sc-review-2's L1 (the lead's ruling of 16 Dec evening): a focus change moves no pointer. With the place forgotten on
+ * blur and focus, Cmd-Tab, a notification or an OS focus landing late (as on CI's machines), then a row arriving under
+ * the resting pointer, lifted it: motionpanels :286's stray paint again. The place is kept across focus changes and
+ * forgotten only when the pointer leaves the window (a pointerout to nothing in the page).
+ */
+describe('wirePointerPlaces: the place kept across focus changes, forgotten when the pointer leaves the window', () => {
+  it('keeps the place across the window’s blur and focus: a row arriving under a still pointer after them lifts nothing', () => {
+    const win = new EventTarget();
+    const places = pointerPlaces();
+    wirePointerPlaces(win, places);
+    places.keep(at(10, 20));
+    win.dispatchEvent(heard('blur'));
+    expect(places.moved(at(10, 20)), 'after blur').toBe(false);
+    win.dispatchEvent(heard('focus'));
+    expect(places.moved(at(10, 20)), 'after focus').toBe(false);
+  });
+
+  it('forgets it when the pointer leaves the window (a pointerout to nothing in the page): where it comes back is a move', () => {
+    const win = new EventTarget();
+    const places = pointerPlaces();
+    wirePointerPlaces(win, places);
+    places.keep(at(10, 20));
+    win.dispatchEvent(heard('pointerout', { relatedTarget: null }));
+    expect(places.moved(at(10, 20))).toBe(true);
+  });
+
+  it('keeps it on a pointerout to another part of the page, and on an event that names no relatedTarget', () => {
+    const win = new EventTarget();
+    const places = pointerPlaces();
+    wirePointerPlaces(win, places);
+    places.keep(at(10, 20));
+    win.dispatchEvent(heard('pointerout', { relatedTarget: new EventTarget() }));
+    win.dispatchEvent(heard('pointerout'));
+    win.dispatchEvent(heard('pointerover', { relatedTarget: null }));
+    expect(places.moved(at(10, 20))).toBe(false);
+  });
+
+  it('hears nothing once removed', () => {
+    const win = new EventTarget();
+    const places = pointerPlaces();
+    const unwire = wirePointerPlaces(win, places);
+    places.keep(at(10, 20));
+    unwire();
+    win.dispatchEvent(heard('pointerout', { relatedTarget: null }));
+    win.dispatchEvent(heard('blur'));
+    expect(places.moved(at(10, 20))).toBe(false);
   });
 });

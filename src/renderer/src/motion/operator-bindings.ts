@@ -68,7 +68,7 @@ export type PointerPlace = Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY
  * Where the pointer last was, and which pointer it was (motionpanels :286, the lead's ruling of 16 Dec): a pointerover or
  * pointerout there, by that pointer, is the page moving under a still pointer (the boundary events Chromium sends after a
  * scroll or a change of layout), never the operator's hand, so it is no hover. Nothing kept yet (the first event after
- * launch, or after the window's focus changed) and another pointer (a pen's or a touch's next contact is a new pointerId)
+ * launch, or after the pointer left the window: wirePointerPlaces) and another pointer (a pen's or a touch's next contact is a new pointerId)
  * count as moved, so a real first hover still lifts. A mouse, a pen and a touch alike.
  */
 export function pointerPlaces(): {
@@ -86,6 +86,25 @@ export function pointerPlaces(): {
     forget: () => {
       last = null;
     },
+  };
+}
+
+/**
+ * `places` on the window (sc-review-2's L1, the lead's ruling of 16 Dec evening): kept across the window's focus
+ * changes, and forgotten only when the pointer leaves the window. A focus change moves no pointer: Cmd-Tab, a
+ * notification, or an OS focus landing late (as on CI's machines), then a row arriving under the resting pointer, is
+ * still no hover. Until 16 Dec evening blur and focus forgot the place, so the next row to arrive under a still pointer
+ * lifted (motionpanels :286's stray paint). A pointerout to nothing in this page (no relatedTarget) is the pointer
+ * leaving the window; where it comes back is its own move. It is heard on the window as the event bubbles, after the
+ * row's own pointerOut (on the document, capturing) has judged that leave by the place still kept. Returns its removal.
+ */
+export function wirePointerPlaces(win: EventTarget, places: { forget: () => void }): () => void {
+  const left = (event: Event) => {
+    if ('relatedTarget' in event && event.relatedTarget === null) places.forget();
+  };
+  win.addEventListener('pointerout', left);
+  return () => {
+    win.removeEventListener('pointerout', left);
   };
 }
 
@@ -117,7 +136,6 @@ export function installOperatorMotion(doc: Document): () => void {
   let pointerY = 0;
   // Where the pointer last was, and which: M1-02 answers the pointer's own move only (pointerPlaces).
   const places = pointerPlaces();
-  const forgetPlace = () => places.forget();
   let anchor: DOMRect | null = null;
   let quietTimer: number | null = null;
   let showPressedAt = -Infinity;
@@ -921,9 +939,8 @@ export function installOperatorMotion(doc: Document): () => void {
   // Keys are heard on the window, before anything the page adds there: an open menu takes its Esc on the window and
   // stops it (Menu.tsx), and the key must still end the pointer's claim, so a close by a key leaves no ghost.
   win.addEventListener('keydown', keyboard, true);
-  // A focus change forgets where the pointer was: the next event counts as moved (pointerPlaces).
-  win.addEventListener('blur', forgetPlace);
-  win.addEventListener('focus', forgetPlace);
+  // The pointer's place kept across focus changes, forgotten when it leaves the window (wirePointerPlaces).
+  const unwirePlaces = wirePointerPlaces(win, places);
   reduce.addEventListener('change', sync);
   fine.addEventListener('change', sync);
   forced.addEventListener('change', sync);
@@ -936,8 +953,7 @@ export function installOperatorMotion(doc: Document): () => void {
     releaseOwner();
     for (const [name, listener] of listeners) doc.removeEventListener(name, listener, true);
     win.removeEventListener('keydown', keyboard, true);
-    win.removeEventListener('blur', forgetPlace);
-    win.removeEventListener('focus', forgetPlace);
+    unwirePlaces();
     reduce.removeEventListener('change', sync);
     fine.removeEventListener('change', sync);
     forced.removeEventListener('change', sync);

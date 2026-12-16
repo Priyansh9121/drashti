@@ -61,6 +61,14 @@ let sending: Promise<void> = Promise.resolve();
  * on time. Meanwhile a stream or recording that is starting sends nothing (no FFmpeg until the first frame), and one
  * whose page started again while on air repeats its last real frame, with the page's sound or silence: never black,
  * never nothing. Main's picture watch giving the page a new port meanwhile (at 5 s, then 10 s) never restarts the wait.
+ * The page's warm-up over (program/main.tsx calls warmUpOver, once) does, for an encoder or video out still waiting:
+ * SHOW_WAIT_MS from then. Those 15 s count the warm-up from the encoder's coming, but a recording begun as the page comes
+ * up gives the page its encoder before its warm-up has begun (sc-warm, stream-pictures.spec.ts:346 on CI's Windows: the
+ * encoder at 13.2 s, the warm-up stopped at 18.2 s, its last step over at ~24 s, the software compositor still drawing
+ * it: the page as it was at 28.2 s, black, went to the encoder, and its show was on screen at 31.0 s). From the warm-up's
+ * end the page still draws the show, its pictures (3 s at most) and its frames on time (2 s at most each time); the
+ * longest any stream waits for its first frame is then the warm-up's own longest (render/WarmUp.tsx
+ * WARM_UP_LONGEST_MS, 14 s) and SHOW_WAIT_MS.
  *
  * Captured, not read, after it (alpha.22's third gate, stream-pictures.spec.ts:303 on CI's Mac): a capture can give its
  * frames well after it took them (its first ones ~0.2 s late there), so a frame read just after the show came on screen
@@ -86,6 +94,10 @@ let onScreenAt = Number.POSITIVE_INFINITY;
 let waitedOut = false;
 let showWait: ReturnType<typeof setTimeout> | null = null;
 const SHOW_WAIT_MS = 15_000;
+/** What the encoder's wait counts from, for the log: its port's coming, or the page's warm-up's end. */
+let showWaitFrom = 'the encoder came';
+/** Whether the page's warm-up is over (warmUpOver): the waits for the show start again from then, once. */
+let warmUpOverYet = false;
 /** Whether the newest frame was taken as captured once the show was on screen (`shown`, in capture()). */
 let latestShown = false;
 const HOLD_MAX_MS = 1000;
@@ -115,6 +127,8 @@ let videoOutFailed = false;
 /** The show was not on screen SHOW_WAIT_MS after video out's port came: it takes the page as it is. */
 let videoOutWaited = false;
 let videoOutWait: ReturnType<typeof setTimeout> | null = null;
+/** What video out's wait counts from, for the log. */
+let videoOutWaitFrom = 'video out’s port came';
 const videoOutTakes = (): boolean => onScreen || videoOutWaited;
 
 /**
@@ -464,13 +478,19 @@ function handOverVideoOut(): void {
 function waitForShowVideoOut(): void {
   if (videoOutWait) return;
   say('video out waits for the show to be on screen');
+  videoOutWaitFrom = 'video out’s port came';
+  armVideoOutWait();
+}
+
+/** Video out's wait for the show, SHOW_WAIT_MS from now (then it takes the page as it is). */
+function armVideoOutWait(): void {
   // eslint-disable-next-line no-restricted-syntax -- capture's plumbing: the longest video out waits for the show, never a frame drawn
   videoOutWait = setTimeout(() => {
     videoOutWait = null;
     if (onScreen || !videoOut) return;
     videoOutWaited = true;
     say(
-      `the show was not on screen ${String(SHOW_WAIT_MS / 1000)} s after video out’s port came: it takes the page as it is`,
+      `the show was not on screen ${String(SHOW_WAIT_MS / 1000)} s after ${videoOutWaitFrom}: it takes the page as it is`,
     );
     handOverVideoOut();
   }, SHOW_WAIT_MS);
@@ -480,16 +500,46 @@ function waitForShowVideoOut(): void {
 function waitForShow(): void {
   if (showWait) return;
   say('the encoder waits for the show to be on screen');
+  showWaitFrom = 'the encoder came';
+  armShowWait();
+}
+
+/** The encoder's wait for the show, SHOW_WAIT_MS from now (then it takes the page as it is). */
+function armShowWait(): void {
   // eslint-disable-next-line no-restricted-syntax -- capture's plumbing: the longest the encoder waits for the show, never a frame drawn
   showWait = setTimeout(() => {
     showWait = null;
     if (onScreen || !encoder) return;
     waitedOut = true;
     say(
-      `the show was not on screen ${String(SHOW_WAIT_MS / 1000)} s after the encoder came: it takes the page as it is`,
+      `the show was not on screen ${String(SHOW_WAIT_MS / 1000)} s after ${showWaitFrom}: it takes the page as it is`,
     );
     handOver();
   }, SHOW_WAIT_MS);
+}
+
+/**
+ * The page's warm-up is over (program/main.tsx: done, or stopped and its last step over, or none): an encoder or video
+ * out still waiting for the show waits SHOW_WAIT_MS from now (see above). Once a page: what comes later (Main's new
+ * ports, video out coming again) waits from its own coming, as before.
+ */
+export function warmUpOver(): void {
+  if (warmUpOverYet) return;
+  warmUpOverYet = true;
+  if (onScreen) return;
+  const more = `${String(SHOW_WAIT_MS / 1000)} s from now`;
+  if (showWait) {
+    clearTimeout(showWait);
+    showWaitFrom = 'the page’s warm-up was over';
+    say(`the page’s warm-up is over: the encoder waits for the show ${more}`);
+    armShowWait();
+  }
+  if (videoOutWait) {
+    clearTimeout(videoOutWait);
+    videoOutWaitFrom = 'the page’s warm-up was over';
+    say(`the page’s warm-up is over: video out waits for the show ${more}`);
+    armVideoOutWait();
+  }
 }
 
 /** The page's show is on screen (program/main.tsx): the encoder takes its frames from now. */
