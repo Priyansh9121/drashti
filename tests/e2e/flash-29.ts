@@ -762,7 +762,8 @@ const shownSeen = (page: Page) =>
  * recorded from before it starts until after it settles. `drawn`, when given, is what the first screen's slide layer
  * must say it draws for a kind at a movement (its kind and length): checked on every run. `durationMs` is the length
  * asked of each (100 unless given: the policy draws each kind at its own shortest). `shown`, when given, is a selector
- * every recorded screen must have shown (see watchShown) in at least one of each kind's runs.
+ * every recorded screen must have shown (see watchShown) in at least one of each kind's runs. `before`, when given, runs
+ * once the screens are up, before anything else.
  */
 export async function flashTransitions(
   kinds: readonly TransitionKind[],
@@ -776,6 +777,7 @@ export async function flashTransitions(
     evidence,
     durationMs = 100,
     shown,
+    before,
   }: {
     movements?: readonly Movement[];
     repeats?: number;
@@ -786,10 +788,13 @@ export async function flashTransitions(
     evidence?: FlashEvidence[];
     durationMs?: number;
     shown?: string;
+    /** Run once the screens are up, before anything is made or recorded (a spec's own look at them: it may skip). */
+    before?: (surfaces: readonly { name: string; page: Page }[], app: ElectronApplication) => Promise<void>;
   } = {},
 ): Promise<void> {
   const { app, win, surfaces, close } = await screens(setup);
   try {
+    if (before) await before(surfaces, app);
     const dir = mkdtempSync(join(tmpdir(), 'drashti-flash29-'));
     const files = await Promise.all(
       (
