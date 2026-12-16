@@ -1008,7 +1008,11 @@ export function SlideLayerView({
         : undefined;
     const backingIn = k === undefined ? undefined : drawnBacking(backings.in, inRef.current);
     const backingOut = k === undefined ? undefined : drawnBacking(backings.out, outRef.current);
+    // Its last frame drawn: nothing more to draw, whatever the clock does after.
+    let over = false;
     const tick = () => {
+      cancelAnimationFrame(frame);
+      if (over) return;
       const now = engineNow();
       const p = fadeAt({ ms, start }, now);
       paintLayers(
@@ -1047,6 +1051,7 @@ export function SlideLayerView({
       );
       rootRef.current?.setAttribute('data-fade', p.toFixed(3));
       if (p >= 1) {
+        over = true;
         setShowing((s) => {
           if (s.fade?.start !== start) return s;
           const done = { on: s.on, off: null, fade: null };
@@ -1054,10 +1059,15 @@ export function SlideLayerView({
         });
         return;
       }
+      // The clock held or paused (a test; the GPU's warm-up, which draws every transition part-way at once: sc-warm
+      // E188): every frame would draw this one again, so none is asked for until the clock moves.
+      if (clockHeld()) return;
       frame = requestAnimationFrame(tick);
     };
     tick();
+    const off = onClockJump(tick);
     return () => {
+      off();
       cancelAnimationFrame(frame);
     };
   }, [
