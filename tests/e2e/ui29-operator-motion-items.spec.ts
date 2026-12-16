@@ -560,16 +560,44 @@ const CASES: ItemCase[] = [
       const elapsed = liveRow(win, 'background').getByTestId('time-bar-elapsed');
       // What the owner knew as it judged each second: this observer, made after the owner's own, runs just after it
       // in the same moment, so its show clock and start count are the ones the owner's roll was judged on.
+      // With it, what the owner's roll reads as it judges a second (operator-bindings.ts roll, operatorTargetVisible):
+      // the words, an opaque ground under them, the box left in the window, the page's hidden flag and the paint budget
+      // in use. GitHub's Windows runner refused every second with none of its reasons in the log (round A3).
       await elapsed.evaluate((node, key) => {
         const read = Reflect.get(document.documentElement, Symbol.for(key)) as () => {
           sinceShow?: number;
           factoryStarts: number;
+          activeTransient: number;
+          mode: string;
         };
-        const ticks: { sinceShow: number; factoryStarts: number }[] = [];
+        const ground = () => {
+          for (let around: HTMLElement | null = node as HTMLElement; around; around = around.parentElement) {
+            const colour = getComputedStyle(around).backgroundColor;
+            if (colour !== 'transparent' && !/^rgba\([^)]*,\s*0\)$/u.test(colour)) return colour;
+          }
+          return null;
+        };
+        const shown = () => {
+          const r = node.getBoundingClientRect();
+          const w = Math.min(innerWidth, r.right) - Math.max(0, r.left);
+          const h = Math.min(innerHeight, r.bottom) - Math.max(0, r.top);
+          return `${String(Math.round(Math.max(0, w)))}x${String(Math.round(Math.max(0, h)))} of ${String(Math.round(r.width))}x${String(Math.round(r.height))} in ${String(innerWidth)}x${String(innerHeight)}`;
+        };
+        const ticks: Record<string, unknown>[] = [];
         (Reflect.get(globalThis, 'opmoTickWatch') as MutationObserver | undefined)?.disconnect();
         const watch = new MutationObserver(() => {
           const o = read();
-          ticks.push({ sinceShow: o.sinceShow ?? Number.NaN, factoryStarts: o.factoryStarts });
+          ticks.push({
+            sinceShow: o.sinceShow ?? Number.NaN,
+            factoryStarts: o.factoryStarts,
+            words: node.textContent,
+            connected: node.isConnected,
+            hidden: document.hidden,
+            shown: shown(),
+            ground: ground(),
+            activeTransient: o.activeTransient,
+            mode: o.mode,
+          });
         });
         watch.observe(node, { characterData: true, childList: true, subtree: true });
         Reflect.set(globalThis, 'opmoTickWatch', watch);
@@ -587,7 +615,17 @@ const CASES: ItemCase[] = [
         // second, the ticker stood down, and the next second is the one to watch. Any other refusal fails below.
         // A second its observer missed (the words node made anew) is not judged: the next one is.
         if (!seen) continue;
-        if (seen.factoryStarts > starts || seen.sinceShow > 800) return;
+        if (seen.factoryStarts > starts) return;
+        if (seen.sinceShow > 800) {
+          // Refused outside the quiet window: the verdict below fails it; this says what the roll read.
+          const refused = await win.evaluate(() => Reflect.get(globalThis, 'opmoTicks') as unknown[]);
+          console.log('OPMO_M110_REFUSED', JSON.stringify({ run: run.label, ticks: refused }));
+          test.info().annotations.push({
+            type: `M1-10 refused (${run.label})`,
+            description: JSON.stringify(refused.at(-1)),
+          });
+          return;
+        }
         starts = seen.factoryStarts;
       }
     },
