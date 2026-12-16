@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { WARMING_STALE_MS } from '../../src/main/outputs/heartbeat';
 import { EASE } from '../../src/renderer/src/render/easing';
 import { dipsAndOvershoots, type FrameLight, swings } from '../../src/shared/flash';
 import { MAX_TRANSITION_MS, TRANSITION_KINDS, type TransitionKind } from '../../src/shared/model';
@@ -408,6 +409,13 @@ test('the held clock reaches the stream’s picture: part-way through a dissolve
   const isStream = (p: Page) => p.url().includes('stream.html');
   const program = await windowShowing(app, isStream, 'stream');
   await expect(program.getByTestId('program-root')).toBeVisible();
+  // Ready before Go live, as the hall's screen is above: the stream's page draws the show only once its fonts are in and
+  // its own warm-up is over (program/main.tsx), and it warms up itself where the hall's warm-up ended at its cap. Not
+  // waited for, that warm-up ate the 10 s framesOf gives the first slide (reh1 mac-R05: no slide for 10 s; the retry
+  // passed). As long as Main gives a page warming up (WARMING_STALE_MS), as flash-29's stream page has.
+  await expect(program.getByTestId('program-root')).toHaveAttribute('data-fonts', 'ready', {
+    timeout: WARMING_STALE_MS,
+  });
   const {
     lights: [lights = [], streamLights = []],
     ms,
