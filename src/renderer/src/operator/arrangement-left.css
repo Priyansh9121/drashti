@@ -57,6 +57,22 @@
   --presentation-row-end: 0px;
 }
 
+/* A row there runs to its scroller's end, where the window's ring, 2 px out (app.css), lost its 4 px end side
+   (sc-specs3's C027, 16 Dec). Its ring is drawn inside it instead, whole, as LIVE's and the tool slot's are (app.css):
+   the row's own ground on both its sides, nothing moved (the lead's ruling). */
+[data-arrangement-before-line]
+  .arrangement-list-column
+  :is(
+    [data-testid='playlist-tree'],
+    .playlist-empty,
+    [data-testid='playlist-folders'] > ul,
+    [data-testid='presentation-list'],
+    .arrangement-playlist-queue
+  )
+  :focus-visible {
+  outline-offset: -2px;
+}
+
 [data-arrangement-before-line]
   .arrangement-list-column
   :is(
