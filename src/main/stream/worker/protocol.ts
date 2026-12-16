@@ -37,7 +37,14 @@ export type ToStreamWorker =
    * Record into this file (a new one each time). Keep this much of the disk free. A part holds at most
    * `partBytes` (3.5 GB unless a test says less), then the recording goes on in the next (Session 31).
    */
-  | { type: 'record'; file: string; keepFreeBytes: number; partBytes?: number }
+  | {
+      type: 'record';
+      file: string;
+      keepFreeBytes: number;
+      partBytes?: number;
+      /** This Record's number, given back in the recording's status (WorkerRecording.ask). */
+      ask?: number;
+    }
   | { type: 'stopRecording'; message?: string }
   /** The computer woke from sleep: the encoder watchdog's wait starts afresh (alpha.27 encwatch). */
   | { type: 'resume' }
@@ -79,6 +86,11 @@ export interface WorkerRecording {
   rate: number | null;
   freeBytes: number | null;
   message: string | null;
+  /**
+   * The Record this is about (its `ask`; none before one with a number). A status sent before the worker read the
+   * latest Record is about the one before: the service lets go of what the operator asked only for the latest.
+   */
+  ask?: number;
 }
 
 export interface WorkerStatus {
