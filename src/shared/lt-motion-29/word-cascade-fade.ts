@@ -23,7 +23,7 @@ import {
   type LtNode29,
   type LtNodeFrame29,
 } from './contract';
-import { rw2bClock, rw2bNum, rw2bOrnament, rw2bValue } from './rw2b-common';
+import { rw2bAway, rw2bClock, rw2bFromPlace, rw2bNum, rw2bOrnament, rw2bValue } from './rw2b-common';
 import { ltOutFromLoop29 } from './out-from-loop';
 
 /** Not in the JSON: the relay dot's opacity while it rides during in / takeover (the loop's own ceiling, 0.2). */
@@ -83,7 +83,8 @@ function cellsOf(box: LtBox29): readonly Cell[] {
 }
 /** Word boundaries (x): each cell's left then right edge, as in the rw2 scene. */
 const boundariesOf = (cells: readonly Cell[]): number[] => cells.flatMap((c) => [c.x, c.x + c.width]);
-const pathY = (box: LtBox29) => (P2.y + P2.height / 2) * box.height;
+/** The boundary path's y (an outgoing band, ctx.from, carries its place in y; its word rects already do). */
+const pathY = (box: LtBox29) => (box.y ?? 0) + (P2.y + P2.height / 2) * box.height;
 const pathPts = (xs: readonly number[], y: number): Pt29[] => xs.map((x): Pt29 => [x, y]);
 const pathD = (xs: readonly number[], y: number): string =>
   xs.length < 2
@@ -104,8 +105,15 @@ const cellNodes = (
   paint: (c: Cell, i: number) => Partial<LtNodeFrame29>,
 ): LtNodeFrame29[] => cells.map((c, i) => ({ id: `p0-${String(i)}`, ...paint(c, i) }));
 
-function relayDot(box: LtBox29, xs: readonly number[], progress: number, opacity: number): LtNodeFrame29 {
-  const at = wordBoundaryPoint29(xs, dotY(box), progress);
+/** The relay dot on the boundaries xs; lift moves it off its own row (a takeover's, toward the outgoing band). */
+function relayDot(
+  box: LtBox29,
+  xs: readonly number[],
+  progress: number,
+  opacity: number,
+  lift = 0,
+): LtNodeFrame29 {
+  const at = wordBoundaryPoint29(xs, dotY(box) + lift, progress);
   if (!at) return { id: 'p1', opacity: 0 };
   return {
     id: 'p1',
@@ -116,9 +124,15 @@ function relayDot(box: LtBox29, xs: readonly number[], progress: number, opacity
   };
 }
 
-function native(panel: number, name: number, role: number): ReviewedPoseFrame {
+/** The native faces; panelAt places the panel (a takeover's, at the outgoing band's place: rw2bFromPlace). */
+function native(
+  panel: number,
+  name: number,
+  role: number,
+  panelAt: { x?: number; y?: number } = {},
+): ReviewedPoseFrame {
   return {
-    panel: { op: rw2bNum(panel) },
+    panel: { op: rw2bNum(panel), ...panelAt },
     accent: { op: 0 },
     flare: { op: 0 },
     name: { op: rw2bNum(name) },
@@ -210,6 +224,9 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
   const fromY = ctx.from ? pathY(ctx.from) : y;
   const m = v('shared.relay', 'boundaryMapMorph', t);
   const fromShare = rw2bNum(Math.min(1, Math.max(0, 1 - m)));
+  // Everything starts at the outgoing band's place (ctx.from x/y) and moves home with the relay. The outgoing word
+  // boundaries (fromXs) and fromY already stand there; the cells, the dot's row and the panel get the rest.
+  const away = rw2bAway(ctx, m);
   const bridge =
     fromXs.length >= 2 && xs.length >= 2 ? boundaryMapMorph29(pathPts(fromXs, fromY), pathPts(xs, y), m) : '';
   const n = Math.max(fromXs.length, xs.length);
@@ -217,12 +234,16 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
   const deposit = v('to.p0[*word]', 'depositProgress', t);
   const to = v('to.words', 'opacity', t);
   return {
-    native: native(1, to, to),
+    native: native(1, to, to, rw2bFromPlace(ctx, m)),
     fromWords: rw2bNum(v('from.words', 'opacity', t)),
     nodes: [
-      ...cellNodes(cells, (c) => ({ ...cellRect(c), clipPath: depositClip29(deposit), opacity: 1 })),
+      ...cellNodes(cells, (c) => ({
+        ...cellRect({ ...c, x: c.x + away.x, y: c.y + away.y }),
+        clipPath: depositClip29(deposit),
+        opacity: 1,
+      })),
       // The relay starts on the outgoing word boundaries: its colour goes from the outgoing look's accent with it.
-      { ...relayDot(box, morphed, 1, relayOp), fromInk: fromShare },
+      { ...relayDot(box, morphed, 1, relayOp, away.y), fromInk: fromShare },
       {
         id: 'p2',
         d: bridge,

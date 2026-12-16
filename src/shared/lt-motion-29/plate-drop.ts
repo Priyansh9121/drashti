@@ -7,6 +7,7 @@ import { paintPoint29, paintPointMorph29 } from '../lower-third-rework-lt4-paint
 import {
   RW4_OUTLINE_PX,
   registerRw4,
+  rw4FromOffset,
   rw4LineWidth,
   rw4PartRect,
   rw4Points,
@@ -112,10 +113,13 @@ export const plateDrop29 = registerRw4<State>({
             return { x, y, opacity: s.pointOp };
           })();
 
+    // Takeover: the plane and the stop start where the outgoing band is drawn and come home with the anchor.
+    const [ox, oy] = rw4FromOffset(ctx, s.anchorMorph ?? 1);
     const plane = rw4PartRect(item, 'p1', box);
-    const moved = { ...plane, y: plane.y + s.ty * box.px };
+    const moved = { ...plane, x: plane.x + ox, y: plane.y + s.ty * box.px + oy };
     const stop = rw4PartRect(item, 'p2', box);
-    const yStop = stop.y + stop.height / 2 + s.stopTy * box.px;
+    const xStop = stop.x + ox;
+    const yStop = stop.y + stop.height / 2 + s.stopTy * box.px + oy;
     const stopH = item.parts.find((p) => p.id === 'p2')?.height ?? 0;
     const nodes: Rw4Node[] = [
       {
@@ -136,7 +140,7 @@ export const plateDrop29 = registerRw4<State>({
         kind: 'line',
         stroke: 'accent',
         strokeWidth: rw4LineWidth(stopH, box),
-        paint: { x1: stop.x, y1: yStop, x2: stop.x + stop.width * s.stopScale, y2: yStop, opacity: 1 },
+        paint: { x1: xStop, y1: yStop, x2: xStop + stop.width * s.stopScale, y2: yStop, opacity: 1 },
       },
       {
         id: 'p0',

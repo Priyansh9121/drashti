@@ -26,6 +26,7 @@ import {
   LCC_WORDS_TO,
   dashOpacity,
   lccClamp01,
+  lccFromShift,
   lccKeys,
   lccLanded,
   lccLerp,
@@ -33,6 +34,7 @@ import {
   lccPlate,
   lccPoints,
   lccReviewedInMs,
+  lccShiftPose,
   lccTakeoverValue,
   lccTime,
 } from './lcc-shared';
@@ -142,9 +144,12 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
     const from = ctx.from ?? ctx.box;
     const done = value >= 1;
     const toWords = ltSample29(LCC_WORDS_TO, t);
+    // The turning face and the plate start where the outgoing band is (ctx.from x, y) and ease to this band's place
+    // with the exchange; the native plate comes along with them.
+    const shift = lccFromShift(ctx, value);
     return {
       native: {
-        panel: { ...base.panel, op: 1 },
+        panel: lccShiftPose({ ...base.panel, op: 1 }, shift, ctx.box.px),
         accent: { ...base.accent, op: done ? 1 : 0 },
         name: { ...base.name, op: toWords },
         role: { ...base.role, op: toWords },
@@ -153,16 +158,26 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
       nodes: [
         {
           id: 'p0',
-          points: turnedTab(tab, 2 * Math.PI * value, perspective),
+          points: turnedTab(
+            { ...tab, x: tab.x + shift.x, y: tab.y + shift.y },
+            2 * Math.PI * value,
+            perspective,
+          ),
           opacity: done ? 0 : 1,
           // The turning face is the outgoing tab, in the outgoing look's accent, until it is first edge-on.
           fromInk: value < TAB_FLIP_FACE_EXCHANGE ? 1 : 0,
         },
-        { id: 'p1', opacity: done ? 0 : 1 },
+        {
+          id: 'p1',
+          opacity: done ? 0 : 1,
+          // The hinge point the face turns about rides with it (its place is the scene's rest until it moves).
+          ...(shift.x !== 0 && { cx: tab.x + shift.x }),
+          ...(shift.y !== 0 && { cy: tab.y + shift.y }),
+        },
         {
           id: 'p2',
-          x: plate.x,
-          y: plate.y,
+          x: plate.x + shift.x,
+          y: plate.y + shift.y,
           width: lccLerp(from.width, plate.width, value),
           height: lccLerp(from.height, plate.height, value),
           opacity: value,

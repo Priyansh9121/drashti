@@ -335,9 +335,11 @@ describe('gold-thread (Extruded frame, Max) on the GPU: the full design', () => 
 
   it('leaves the Pro flat twin and the words exactly as they were', () => {
     // The digest of every scene and frame on three bands in Bold, Calm, Reduced and a takeover: with sc-ltv2's D4
-    // takeover fromInk (a lead-approved change), and without it exactly the digest from 5356992e5.
-    expect(maxcTwinPrint29(goldThread29)).toBe('2f2bee8aee6e5e5d:1705057');
-    expect(maxcTwinPrint29(maxcWithoutFromInk29(goldThread29))).toBe('17573fb8504f8881:1675537');
+    // takeover fromInk, and without it; both since sc-ltv2's D3 (a takeover starts where the outgoing band is drawn,
+    // ctx.from x/y). Both lead-approved. A takeover from an outgoing band at this band's own place is exactly as
+    // before D3.
+    expect(maxcTwinPrint29(goldThread29)).toBe('72f406117cb58b77:1710532');
+    expect(maxcTwinPrint29(maxcWithoutFromInk29(goldThread29))).toBe('723d6f6329f839d3:1681012');
     expect(goldThread29.frame('in', 560, bold).native).toEqual({
       name: { op: 1 },
       role: { op: 1 },

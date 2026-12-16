@@ -10,7 +10,7 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import { joinConjuncts } from '../../../shared/lower-third-animations';
+import { joinConjuncts, type Pose } from '../../../shared/lower-third-animations';
 import type {
   LtBox29,
   LtInk29,
@@ -25,7 +25,8 @@ import type {
   LtRect29,
 } from '../../../shared/lt-motion-29/contract';
 import type { LT_FROM_INKS_29 } from '../../../shared/lt-motion-29/contract';
-import { DEFAULT_ACCENT, hexAlpha } from '../../../shared/lower-third-styles';
+import { DEFAULT_ACCENT } from '../../../shared/lower-third-styles';
+import { lookFill29 } from '../../../shared/lower-third-band-floor-29';
 import type { LowerThirdLook } from '../../../shared/lower-thirds';
 import type { ArrivalFilter } from './font-arrivals';
 import { facesChange, familiesIn, fontFamilyFor } from './fonts';
@@ -71,7 +72,12 @@ export const LT_INK_PAIRS_29: Readonly<
 const colour = (value: string | null | undefined): value is ColourInk29 =>
   typeof value === 'string' && Object.prototype.hasOwnProperty.call(LT_INK_PAIRS_29, value);
 
-/** A look's reading ground, accent and text colour, as the view sets --lt29-ground, -accent and -text for it. */
+/**
+ * A look's reading ground, accent and text colour, as the view sets --lt29-ground, -accent and -text for it: the
+ * ground as solid as the slider says and never under the floor its words read at (lookFill29), exactly as that look's
+ * own panel is drawn (sweep B107: the outgoing ground was the raw slider alpha, lighter than its panel where the floor
+ * binds).
+ */
 export interface LtLookInks29 {
   readonly ground: string;
   readonly accent: string;
@@ -81,7 +87,7 @@ export function ltLookInks29(
   look: Pick<LowerThirdLook, 'band' | 'bandOpacity' | 'accent' | 'text'>,
 ): LtLookInks29 {
   return {
-    ground: hexAlpha(look.band, look.bandOpacity),
+    ground: lookFill29(look.band, look.bandOpacity, look.text),
     accent: look.accent ?? DEFAULT_ACCENT,
     text: look.text,
   };
@@ -106,6 +112,64 @@ export function ltFromInkMix29(value: ColourInk29, share: number): string {
   if (p >= 100) return LT_MOTION_INKS_29[from];
   if (p <= 0) return LT_MOTION_INKS_29[own];
   return `color-mix(in srgb, ${LT_MOTION_INKS_29[from]} ${String(p)}%, ${LT_MOTION_INKS_29[own]})`;
+}
+/**
+ * A native accent's or flare's colour with `share` of it the outgoing look's accent (LtMotionFrame29.nativeFromInk):
+ * the value of its --lt29-slot-ink (lower-third-29.css), '' (this look's own) at 0.
+ */
+export function ltSlotInk29(share: number | undefined): string {
+  return share === undefined || !(share > 0) ? '' : ltFromInkMix29('accent', share);
+}
+/**
+ * A native panel's fill with `share` of it the outgoing look's ground: its own solid fill (`own`, as the look draws
+ * it) mixed with the outgoing ground. '' (its own, as drawn) at 0, and for a fill that is not one colour (a gradient
+ * or an image), which keeps its own.
+ */
+export function ltPanelInk29(own: string, share: number | undefined): string {
+  if (share === undefined || !(share > 0) || own === '' || /gradient|url\(/iu.test(own)) return '';
+  const p = Math.round(Math.min(1, share) * 1000) / 10;
+  return p >= 100
+    ? LT_MOTION_INKS_29.fromGround
+    : `color-mix(in srgb, ${LT_MOTION_INKS_29.fromGround} ${String(p)}%, ${own})`;
+}
+/** The native faces a takeover recolours (LowerThirdView's paint targets): the accent, the flare and the panel's shape. */
+export interface LtNativeInkTargets29 {
+  readonly accent: HTMLElement | null;
+  readonly flare: HTMLElement | null;
+  /** The panel's own shape, whose background is its fill. */
+  readonly panelShape: HTMLElement | null;
+}
+/**
+ * The native accent's and flare's --lt29-slot-ink (lower-third-29.css), and the panel shape's fill, with the item's share
+ * of the outgoing look's colour (LtMotionFrame29.nativeFromInk); each back to its own where the share is absent or 0.
+ * The panel's own fill is the one React drew, kept aside (data-lt29-own-fill) while it is mixed. Writes only a change.
+ */
+export function paintLtNativeInks29(
+  targets: LtNativeInkTargets29,
+  shares: LtMotionFrame29['nativeFromInk'] | undefined,
+): void {
+  for (const [element, share] of [
+    [targets.accent, shares?.accent],
+    [targets.flare, shares?.flare],
+  ] as const) {
+    if (!element) continue;
+    const ink = ltSlotInk29(share);
+    if (element.style.getPropertyValue('--lt29-slot-ink') === ink) continue;
+    if (ink) element.style.setProperty('--lt29-slot-ink', ink);
+    else element.style.removeProperty('--lt29-slot-ink');
+  }
+  const shape = targets.panelShape;
+  if (!shape) return;
+  const kept = shape.getAttribute('data-lt29-own-fill');
+  const own = kept ?? shape.style.background;
+  const ink = ltPanelInk29(own, shares?.panel);
+  if (ink) {
+    if (kept === null) shape.setAttribute('data-lt29-own-fill', own);
+    if (shape.style.background !== ink) shape.style.background = ink;
+  } else if (kept !== null) {
+    shape.style.background = kept;
+    shape.removeAttribute('data-lt29-own-fill');
+  }
 }
 const ink = (value: LtInk29 | undefined) => (!value || value === 'none' ? 'none' : LT_MOTION_INKS_29[value]);
 
@@ -148,6 +212,18 @@ const OVERLAY: CSSProperties = {
 
 const stroked = (node: LtNode29) => node.stroke !== undefined && node.stroke !== 'none';
 
+const BOX_KEYWORD = /\b(?:fill|stroke|view|border|padding|content|margin)-box\b/u;
+/**
+ * A node's clip, taken on its own fill box (sweep A216): a basic shape with no reference box of its own is otherwise
+ * taken on an SVG element's stroke box, so a stroked part's inset() would cut a stroke's width off its percentages.
+ * No clip, a clip by url() and a clip that names its own box are as they are.
+ */
+export function ltClipOnFillBox29(clip: string): string {
+  const text = clip.trim();
+  if (text === '' || text === 'none' || text.startsWith('url(') || BOX_KEYWORD.test(text)) return clip;
+  return `${text} fill-box`;
+}
+
 function restStyle(node: LtNode29): CSSProperties {
   const { rest } = node;
   return {
@@ -159,7 +235,7 @@ function restStyle(node: LtNode29): CSSProperties {
     ...(rest.transform !== undefined && { transform: rest.transform }),
     ...(rest.dashArray !== undefined && { strokeDasharray: rest.dashArray }),
     ...(rest.dashOffset !== undefined && { strokeDashoffset: rest.dashOffset }),
-    ...(rest.clipPath !== undefined && { clipPath: rest.clipPath }),
+    ...(rest.clipPath !== undefined && { clipPath: ltClipOnFillBox29(rest.clipPath) }),
   };
 }
 
@@ -177,7 +253,7 @@ function NodeElement({ node }: { node: LtNode29 }): ReactElement {
     ...(stroked(node) && {
       pathLength: 1,
       vectorEffect: 'non-scaling-stroke',
-      strokeLinecap: 'butt',
+      strokeLinecap: node.linecap ?? 'butt',
       ...(node.strokeWidth !== undefined && { strokeWidth: node.strokeWidth }),
     }),
     // Its colour inks: what a takeover frame's fromInk mixes with the outgoing look's (paintLtNode29).
@@ -200,7 +276,7 @@ export const LT_LOGO_CUT_REACH_29 = 100_000;
 
 /**
  * The logo's square cut out of everything else, as one even-odd path in band pixels (the overlay's user units): the
- * clip that lets no ornament draw under the logo, so none shows through its transparent parts.
+ * region the logo cut lets ornaments draw in while the logo stands at rest (the mask below, at its landed pose).
  */
 export function ltLogoCutPath29(logo: LtRect29): string {
   const far = LT_LOGO_CUT_REACH_29;
@@ -237,6 +313,40 @@ export function ltLogoSquare29(band: LtLogoBand29): LtRect29 | null {
   };
 }
 
+/** The logo's square in the cut: posed as the logo's box is (its own box, its centre by default). */
+const HOLE: CSSProperties = { transformBox: 'fill-box', transformOrigin: '50% 50%' };
+
+/** The cut's square as the frame paints it: the logo element's pose fields. */
+interface LtLogoHole29 {
+  readonly isConnected: boolean;
+  readonly style: Pick<CSSStyleDeclaration, 'opacity' | 'transform' | 'clipPath' | 'transformOrigin'>;
+}
+const holes = new WeakMap<LtMotionTargets29, LtLogoHole29>();
+
+/**
+ * Pose the logo cut's square as the logo is posed this frame (paintLowerThirdPose on [data-lt-logo]): its opacity
+ * (a fading logo lets the ornaments under it back in as it goes), its transform about the same origin, its clip.
+ * The square is drawn once the logo is measured (after the view read its targets), so it is found on its first frame.
+ */
+export function paintLtLogoHole29(targets: LtMotionTargets29, pose: Pose): void {
+  let hole = holes.get(targets);
+  if (!hole?.isConnected) {
+    hole = (targets.svg.querySelector('[data-lt29-logo-hole]') as LtLogoHole29 | null) ?? undefined;
+    if (!hole) return;
+    holes.set(targets, hole);
+  }
+  const visible = pose.opacity > 0;
+  const opacity = pose.opacity === 1 ? '' : String(pose.opacity);
+  const transform = visible ? pose.transform : '';
+  const clipPath = visible ? ltClipOnFillBox29(pose.clip) : '';
+  const origin = (visible && pose.origin) || '50% 50%';
+  const { style } = hole;
+  if (style.opacity !== opacity) style.opacity = opacity;
+  if (style.transform !== transform) style.transform = transform;
+  if (style.clipPath !== clipPath) style.clipPath = clipPath;
+  if (style.transformOrigin !== origin) style.transformOrigin = origin;
+}
+
 const sameRect = (a: LtRect29 | null, b: LtRect29 | null) =>
   a === b ||
   (a !== null && b !== null && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height);
@@ -244,6 +354,8 @@ const sameRect = (a: LtRect29 | null, b: LtRect29 | null) =>
 /**
  * The overlay's markup: the scene's nodes in scene order, each run of ornaments in a group cut out of the logo's
  * square (when there is one). The groups follow the scene alone, so a logo measured later never remounts a node.
+ * The cut is a mask (sweep B109): everything white, the logo's square black, and that square takes the logo's own
+ * pose each frame (paintLtLogoHole29), so the cut moves, turns, wipes and fades with the logo, never a fixed square.
  */
 export function LtMotionOverlayView29({
   id,
@@ -261,12 +373,13 @@ export function LtMotionOverlayView29({
   svgRef?: Ref<SVGSVGElement> | undefined;
 }) {
   const children: ReactNode[] = [];
+  const far = LT_LOGO_CUT_REACH_29;
   let run: LtNode29[] = [];
   const flush = () => {
     const first = run[0];
     if (!first) return;
     children.push(
-      <g key={`cut-${first.id}`} data-lt29-logo-cut="" clipPath={logo ? `url(#${cutId})` : undefined}>
+      <g key={`cut-${first.id}`} data-lt29-logo-cut="" mask={logo ? `url(#${cutId})` : undefined}>
         {run.map((node) => (
           <NodeElement key={node.id} node={node} />
         ))}
@@ -294,9 +407,18 @@ export function LtMotionOverlayView29({
       {children}
       {logo && (
         <defs key="logo-cut">
-          <clipPath id={cutId} clipPathUnits="userSpaceOnUse">
-            <path d={ltLogoCutPath29(logo)} clipRule="evenodd" />
-          </clipPath>
+          <mask id={cutId} maskUnits="userSpaceOnUse" x={-far} y={-far} width={2 * far} height={2 * far}>
+            <rect x={-far} y={-far} width={2 * far} height={2 * far} fill="white" />
+            <rect
+              data-lt29-logo-hole=""
+              x={logo.x}
+              y={logo.y}
+              width={logo.width}
+              height={logo.height}
+              fill="black"
+              style={HOLE}
+            />
+          </mask>
         </defs>
       )}
     </svg>
@@ -415,7 +537,7 @@ export function paintLtNode29(element: LtPaintable29, paint: LtNodePaint29, writ
     if (value === undefined) continue;
     const was = written?.get(property);
     if (was === value) continue;
-    const text = String(value);
+    const text = key === 'clipPath' ? ltClipOnFillBox29(String(value)) : String(value);
     if (was !== undefined || element.style[property] !== text) element.style[property] = text;
     written?.set(property, value);
   }
@@ -689,7 +811,8 @@ export interface LtTakeoverShare29 {
   readonly setGlide: (role: 'from' | 'to', glide: LiftGlide | null) => void;
   /**
    * The incoming item's takeover context: its own, with ctx.from in the incoming band's pixels once measured. At
-   * `now` (the engine's clock) the two bands' lift glides are in it too; left out, none is. The same object while
+   * `now` (the engine's clock) the two bands' lift glides are in it too; left out, they are at the view's latest frame
+   * (none before any; sweep A127). The same object while
    * nothing moves (sc-perf E086, E088): ctx.from is built again only when a band, its place, the item's context or a
    * glide's offset changes, so an item may keep what it derives from it.
    */
@@ -748,15 +871,20 @@ export function createLtTakeoverShare29(
   let to: LtOrigin29 | null = null;
   let ctx: LtMotionContext29 | null = null;
   const glides: Record<'from' | 'to', LiftGlide | null> = { from: null, to: null };
+  // The view's clock at its latest frame: a reader with no clock of its own (the GPU's previous volumes, asked at the
+  // takeover's first frame, just after the view's) gets the outgoing band where it is drawn then, its glide included.
+  let seen: number | undefined;
   // The last context made and the last frame computed (one each: a takeover draws one moment at a time).
   let made: { ctx: LtMotionContext29; box: LtBox29; x: number; y: number; made: LtMotionContext29 } | null =
     null;
   let drawn: { ctx: LtMotionContext29; ms: number; page: number; frame: LtMotionFrame29 } | null = null;
   const context = (now?: number): LtMotionContext29 | null => {
+    if (now !== undefined) seen = now;
+    const clock = now ?? seen;
     if (!ctx) return null;
     if (!from) return ctx;
-    const at = ltGlidedOrigin29(from.origin, glides.from, now);
-    const into = ltGlidedOrigin29(to ?? from.origin, glides.to, now);
+    const at = ltGlidedOrigin29(from.origin, glides.from, clock);
+    const into = ltGlidedOrigin29(to ?? from.origin, glides.to, clock);
     // ltBoxIn29 moves the box by the offset between the two places, and by nothing else.
     const x = round(at.x - into.x);
     const y = round(at.y - into.y);

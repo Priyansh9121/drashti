@@ -19,6 +19,7 @@ import {
   LT_CALM_LOOP_MS_29,
   LT_CALM_OUT_MS_29,
   LT_CALM_TAKEOVER_MS_29,
+  fromPanel,
   lerp,
   lerpRect,
   ornamentOp,
@@ -229,15 +230,25 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
       const from = ctx.from;
       s.cap = lerpRect(partRect(SIDEBAR_GLINT_PARTS.p1, from), s.cap, capMorph);
       const fromStem = partRect(SIDEBAR_GLINT_PARTS.p0, from);
+      // The stem keeps its own width; it starts where the outgoing band is drawn (from x, y) and comes home with its
+      // height. The join is this item's own, but it is drawn from the start: it stands with the stem it grows from.
+      const fx = (from.x ?? 0) * (1 - m);
       s.stem = {
         ...s.stem,
+        x: s.stem.x + fx,
         y: lerp(fromStem.y, s.stem.y, m),
         height: lerp(fromStem.height, s.stem.height, m),
       };
+      s.join = { ...s.join, x: s.join.x + fx, y: s.join.y + (from.y ?? 0) * (1 - m) };
     }
     s.joinScaleX = ltSample29(K.toP2ScaleX, t);
     const w = ltSample29(K.toWords, t);
-    return { native: words(w, w), nodes: nodes(ctx, s), fromWords: ltSample29(K.fromWords, t) };
+    // The native panel (its landed pose, drawn from the start) comes from the outgoing band's place with the stem.
+    return {
+      native: { ...words(w, w), ...fromPanel(SIDEBAR_GLINT_ID, ctx, m) },
+      nodes: nodes(ctx, s),
+      fromWords: ltSample29(K.fromWords, t),
+    };
   }
   // still: the on-air loop, ornament only
   if (ctx.reduced) return { native: words(1, 1), nodes: nodes(ctx, s) };

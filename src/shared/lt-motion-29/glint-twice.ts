@@ -17,7 +17,15 @@ import {
   type LtNode29,
   type LtNodeFrame29,
 } from './contract';
-import { rw2bClock, rw2bNum, rw2bOrnament, rw2bValue } from './rw2b-common';
+import {
+  rw2bAway,
+  rw2bClock,
+  rw2bFromPlace,
+  rw2bMoved,
+  rw2bNum,
+  rw2bOrnament,
+  rw2bValue,
+} from './rw2b-common';
 
 /** Not in the JSON: the arc's resting opacity after 'in' and during takeover (the loop's own ceiling, 0.18). */
 export const GLINT_TWICE_LANDED_OPACITY = 0.18;
@@ -35,10 +43,11 @@ const part = (id: string) => {
 };
 const [P0, P1, P2] = [part('p0'), part('p1'), part('p2')];
 
+/** The ellipse about the lower-right corner, in band pixels (an outgoing band, ctx.from, carries its place in x, y). */
 function ellipseOf(box: LtBox29) {
   return {
-    cx: (P0.x + P0.width) * box.width,
-    cy: (P0.y + P0.height) * box.height,
+    cx: (box.x ?? 0) + (P0.x + P0.width) * box.width,
+    cy: (box.y ?? 0) + (P0.y + P0.height) * box.height,
     rx: P0.width * box.width,
     ry: P0.height * box.height,
   };
@@ -57,9 +66,15 @@ const dashNode = (shown: number, ctx: LtMotionContext29): LtNodeFrame29 => ({
   origin: shown < 1 ? 'right center' : 'left center',
 });
 
-function native(panel: number, name: number, role: number): ReviewedPoseFrame {
+/** The native faces; panelAt places the panel (a takeover's, at the outgoing band's place: rw2bFromPlace). */
+function native(
+  panel: number,
+  name: number,
+  role: number,
+  panelAt: { x?: number; y?: number } = {},
+): ReviewedPoseFrame {
   return {
-    panel: { op: rw2bNum(panel) },
+    panel: { op: rw2bNum(panel), ...panelAt },
     accent: { op: 0 },
     flare: { op: 0 },
     name: { op: rw2bNum(name) },
@@ -155,14 +170,18 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
   // With an outgoing ellipse the shared arc is already landed and travels; without one, it is drawn in.
   const progress = ctx.from ? 1 : v('to.p0', 'arcProgress', t);
   const to = v('to.words', 'opacity', t);
+  // The panel, the plate and the dash start where the outgoing band is drawn (ctx.from x/y) and move home with the
+  // ellipse.
+  const away = rw2bAway(ctx, m);
+  const { box } = ctx;
   return {
-    native: native(1, to, to),
+    native: native(1, to, to, rw2bFromPlace(ctx, m)),
     fromWords: rw2bNum(v('from.words', 'opacity', t)),
     nodes: [
-      { id: 'p1', opacity: 1 },
+      { id: 'p1', opacity: 1, ...rw2bMoved({ x: P1.x * box.width, y: P1.y * box.height }, away) },
       // The arc starts on the outgoing ellipse: its colour goes from the outgoing look's accent with it.
       { ...arcNode(shared, progress, arcOpacity), fromInk: rw2bNum(Math.min(1, Math.max(0, 1 - m))) },
-      dashNode(1, ctx),
+      { ...dashNode(1, ctx), ...rw2bMoved({ x: P2.x * box.width, y: P2.y * box.height }, away) },
     ],
   };
 }

@@ -42,6 +42,7 @@ import {
   num,
   unionRect,
 } from './lifecycle-kit-lna';
+import { ltGroundCut29 } from './ground-handover';
 import { ltOutFromLoop29 } from './out-from-loop';
 
 export const WORD_CASCADE_UP_ID = 'word-cascade-up';
@@ -151,6 +152,21 @@ export function steppedEdgeRelay(
   };
 }
 
+/**
+ * One reading ground, never laid twice (sweep A116, A108): the steps are the ground's own ink. Whichever ground is
+ * whole at full opacity carries it: the plate while it is (the steps cut away on it), else the steps (the plate cut
+ * away under them). Where a step lies on one before it (both whole), it is cut away there; once they all lie on the
+ * merged strip, the first stands for all of them (its opacity is theirs together). A translucent ground so reads as
+ * it does at rest; an opaque one draws what it drew. Cuts stop short of a covering step's edges by its corner radius
+ * and 1 px: it still reaches in under them.
+ */
+export const stepCutOverlap = (box: LtBox29): number => 1 + STEP_RADIUS_PX1080 * box.px;
+const bandOf = (box: LtBox29): LtRect29 => ({ x: 0, y: 0, width: box.width, height: box.height });
+/** Where the steps (painted rectangles, all at full opacity) already ground the native panel (the band): cut away. */
+function panelUnderSteps(rects: readonly LtRect29[], box: LtBox29): string {
+  return ltGroundCut29(bandOf(box), rects, stepCutOverlap(box));
+}
+
 function paintSteps(
   steps: readonly WordStep[],
   box: LtBox29,
@@ -158,11 +174,33 @@ function paintSteps(
   opacity: number,
   relay: { edge: number; dashOffset: number; opacity: number } | null,
   fromInk?: number,
+  ground: 'one' | 'uncut' | 'as-before' = 'as-before',
+  plate: LtRect29 | null = null,
 ): LtNodeFrame29[] {
+  const rects = steps.map((step) => rectPaint(rect(step)));
+  // All whole: each cut where a step before it lies (or the whole plate). On the strip: the first carries them all.
+  const together = 1 - (1 - opacity) ** steps.length;
+  const cutOf = (k: number): string => {
+    const self = rects[k];
+    const covers = plate ? [plate, ...rects.slice(0, k)] : rects.slice(0, k);
+    return self ? ltGroundCut29(self, covers, stepCutOverlap(box)) : '';
+  };
+  const ownOf = (k: number) =>
+    ground === 'one'
+      ? { opacity: k === 0 ? together : opacity, clipPath: cutOf(k) }
+      : ground === 'uncut'
+        ? { opacity, clipPath: '' }
+        : { opacity };
   return steps.flatMap((step, k) => {
     const holds = relay?.edge === k;
+    const own = ownOf(k);
     return [
-      { id: `step-${step.id}`, ...rectPaint(rect(step)), opacity, ...(fromInk !== undefined && { fromInk }) },
+      {
+        id: `step-${step.id}`,
+        ...(rects[k] ?? rectPaint(rect(step))),
+        ...own,
+        ...(fromInk !== undefined && { fromInk }),
+      },
       {
         id: `edge-${step.id}`,
         ...edgeOf(step.rect, box),
@@ -186,9 +224,18 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
     const merge = clamp01((v - STEP_WORDS_GONE_AT) / (STEP_MERGED_AT - STEP_WORDS_GONE_AT));
     const clear = clamp01((v - STEP_MERGED_AT) / (1 - STEP_MERGED_AT));
     const strip = mergedStrip(steps, box);
+    const rect = (s: WordStep) => lerpRect(s.rect, strip, merge);
+    const native = lnaNative(landed, 1 - fade, 1 - fade, 1 - fade);
+    // Calm keeps its out as it was. Bold lays the ground once: on the whole plate at first, then on the whole steps.
+    if (ctx.movement === 'calm') return { native, nodes: paintSteps(steps, box, rect, 1 - clear, null) };
+    const plateWhole = fade <= 0;
+    const rects = steps.map((s) => rectPaint(rect(s)));
     return {
-      native: lnaNative(landed, 1 - fade, 1 - fade, 1 - fade),
-      nodes: paintSteps(steps, box, (s) => lerpRect(s.rect, strip, merge), 1 - clear, null),
+      native: {
+        ...native,
+        panel: { ...native.panel, cl: plateWhole || clear > 0 ? '' : panelUnderSteps(rects, box) },
+      },
+      nodes: paintSteps(steps, box, rect, 1 - clear, null, undefined, 'one', plateWhole ? bandOf(box) : null),
     };
   }
   if (phase === 'takeover') {
@@ -202,24 +249,32 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
     const v = ltSample29(WORD_CASCADE_UP_TAKEOVER_KEYS, ms);
     const connect = clamp01(v / STEP_CONNECTED_AT);
     const fill = clamp01((v - STEP_CONNECTED_AT) / (1 - STEP_CONNECTED_AT));
+    const rect = (s: WordStep) => lerpRect(stepOrigin(s, steps, ctx.from), s.rect, connect);
+    const native = lnaNative(landed, fill, words.to, words.to);
+    // The incoming plate fills in beneath the whole steps (cut away under them) and, whole, takes the ground back.
+    const plateWhole = fill >= 1;
+    const rects = steps.map((s) => rectPaint(rect(s)));
     return {
-      native: lnaNative(landed, fill, words.to, words.to),
+      native: { ...native, panel: { ...native.panel, cl: plateWhole ? '' : panelUnderSteps(rects, box) } },
       fromWords: words.from,
       // The steps start as the outgoing word grounds: their colour goes from the outgoing look's ground with them.
-      nodes: paintSteps(
-        steps,
-        box,
-        (s) => lerpRect(stepOrigin(s, steps, ctx.from), s.rect, connect),
-        1,
-        null,
-        1 - connect,
-      ),
+      nodes: paintSteps(steps, box, rect, 1, null, 1 - connect, 'one', plateWhole ? bandOf(box) : null),
     };
   }
   // 'still': the landed native plate and words; only the relay light moves on the step edges.
-  if (ctx.reduced || phase === 'in') return { nodes: paintSteps(steps, box, own, 0, null) };
+  // Landed, the steps rest hidden and uncut (a Bold out or takeover's cuts end here).
+  if (ctx.reduced || phase === 'in')
+    return { nodes: paintSteps(steps, box, own, 0, null, undefined, 'uncut') };
   return {
-    nodes: paintSteps(steps, box, own, 0, steppedEdgeRelay(lnaLoopValue(ms, ctx), steps.length)),
+    nodes: paintSteps(
+      steps,
+      box,
+      own,
+      0,
+      steppedEdgeRelay(lnaLoopValue(ms, ctx), steps.length),
+      undefined,
+      'uncut',
+    ),
   };
 }
 

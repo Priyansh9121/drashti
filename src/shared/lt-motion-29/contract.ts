@@ -146,6 +146,11 @@ export interface LtNode29 {
   readonly stroke?: LtInk29;
   /** Band pixels. */
   readonly strokeWidth?: number;
+  /**
+   * How a stroke's ends (and its dashes' ends) are drawn; default 'butt'. A copy of a native vector's stroke takes the
+   * native stroke's cap, so the copy and the vector it stands for end alike (sweep A114).
+   */
+  readonly linecap?: 'butt' | 'round' | 'square';
   /** Geometry and paint when landed (the end of 'in'). */
   readonly rest: LtNodePaint29;
 }
@@ -161,6 +166,12 @@ export interface LtMotionFrame29 {
   readonly nodes?: readonly LtNodeFrame29[];
   /** Takeover only: the outgoing words' opacity. */
   readonly fromWords?: number;
+  /**
+   * Takeover only: how much of each native face's colour is the outgoing look's, 0..1, as a node's fromInk is. A native
+   * panel, accent or flare that stands for the outgoing band's part is drawn in the outgoing look's ground or accent,
+   * easing to this look's with its shape (sweep B107). Absent (or 0): this look's own.
+   */
+  readonly nativeFromInk?: { readonly panel?: number; readonly accent?: number; readonly flare?: number };
 }
 
 export interface LtMotion29 {

@@ -37,6 +37,7 @@ import {
   lowerThirdLiveLength,
   lowerThirdLiveTier,
   lowerThirdTakeoverFrame,
+  lowerThirdTakeoverFromFaces,
   lowerThirdTakeoverLength,
   lowerThirdTakeoverGeometry,
   type LowerThirdLiveOptions,
@@ -74,6 +75,7 @@ import {
   createLtTakeoverShare29,
   ltBandOrigin29,
   ltFontArrivals29,
+  ltFromInkStyle29,
   ltMotionAt29,
   ltTakeoverContext29,
   ltTakeoverFromWords29,
@@ -81,6 +83,8 @@ import {
   ltDrawnAs29,
   measureLtBox29,
   paintLtFrame29,
+  paintLtLogoHole29,
+  paintLtNativeInks29,
   readLtMotionTargets29,
   sameLtBox29,
   type LtMotionTargets29,
@@ -88,6 +92,7 @@ import {
 } from './lt-motion-overlay-29';
 import { ltReplacesReviewedOrnament29 } from '../../../shared/lt-max-volumes-29';
 import { useLtMotionVolume29, type LtVolumeLayer29 } from './lt-motion-volume-29';
+import { ltLineClip29 } from './lt-line-clip-29';
 
 /*
  * A lower third from the Lower Thirds panel (Session 44, shared/lower-thirds.ts), on the picture it is for: the
@@ -260,6 +265,8 @@ interface PaintTargets {
   units: PaintPart[];
   accent: HTMLElement | null;
   panel: HTMLElement | null;
+  /** The panel's own shape (its fill), for a takeover that draws it in the outgoing look's ground. */
+  panelShape: HTMLElement | null;
   flare: HTMLElement | null;
   /** The logo's square (alpha.28). */
   logo: HTMLElement | null;
@@ -300,6 +307,7 @@ function readPaintTargets(
     units: indexedParts(band, 'data-lt-unit'),
     accent: band.querySelector<HTMLElement>('[data-lt-accent]'),
     panel: designed ? band.querySelector<HTMLElement>('[data-lt-design-panel]') : null,
+    panelShape: designed ? band.querySelector<HTMLElement>('[data-lt-design-panel] > [data-lt-shape]') : null,
     flare: designed ? band.querySelector<HTMLElement>('[data-lt-flare]') : null,
     logo: designed ? band.querySelector<HTMLElement>('[data-lt-logo]') : null,
     light: designed ? Array.from(band.querySelectorAll<HTMLVideoElement>('video[data-lt-light-clip]')) : [],
@@ -400,6 +408,24 @@ function paintBand(targets: PaintTargets, drawing: Drawing, t: number, now: numb
   if (showing && targets.flare) targets.flare.style.opacity = '0';
 }
 
+/**
+ * A frame whose panel clip (band percentages) is moved into each line's own box (ltLineClip29), for a look whose
+ * lines each carry a ground of their own (fill 'lines': [data-lt-design-line], inset 0 in its [data-lt-line], whose
+ * box the measured band has).
+ */
+function lineClipped(frame: AnimationFrame, box: LtBox29): AnimationFrame {
+  if (!frame.line) return frame;
+  const line = (i: number) => frame.line?.(i) ?? REST;
+  return {
+    ...frame,
+    line: (i: number) => {
+      const pose = line(i);
+      const rect = box.lines[i]?.rect;
+      return rect && pose.clip ? { ...pose, clip: ltLineClip29(pose.clip, rect, box) } : pose;
+    },
+  };
+}
+
 function paintBandParts(
   targets: PaintTargets,
   {
@@ -471,7 +497,13 @@ function paintBandParts(
               : own.ctx,
         ))
       : null;
-  const base = ownFrame ? mergeReviewedNative29(live.frame, ownFrame.native) : live.frame;
+  const merged = ownFrame ? mergeReviewedNative29(live.frame, ownFrame.native) : live.frame;
+  // An item's own panel clip on a look drawn line by line (no panel of its own): each line's ground is cut where the
+  // band's panel would be (sweep A246). A reviewed item's own poses keep their clips as approved.
+  const base =
+    own && ownFrame?.native?.panel?.cl !== undefined && !targets.panel && targets.lines.length > 0
+      ? lineClipped(merged, own.ctx.box)
+      : merged;
   const generic = lowerThirdTakeoverLength({ ...options, tier: replacement?.tier ?? tier });
   const transfer = replacement
     ? lowerThirdTakeoverFrame(
@@ -493,8 +525,12 @@ function paintBandParts(
     : owned?.phase === 'takeover'
       ? { plate: 1, ornament: 1, words: 1 }
       : fromWords !== undefined
-        ? { ...generalFaces, words: fromWords }
+        ? lowerThirdTakeoverFromFaces(generalFaces, fromWords)
         : generalFaces;
+  // The outgoing band's ornaments (its overlay, accent and flare), while an item draws its own takeover over it: with
+  // its ground, under the incoming one (the pair shares one stacking then; its words stay above). An outgoing band is
+  // drawn only while it is replaced, so this is never taken back.
+  const under = faces && replacement?.role === 'from' && replacement.share29 ? '0' : '';
   const shift = faces ? liftGlideOffset(glide, now) : 0;
   const offset = liftGlideTransform(shift);
   if (faces) root.dataset['ltReplacementGlide'] = String(shift);
@@ -537,9 +573,23 @@ function paintBandParts(
     const alpha = ownFrame ? (faces?.plate ?? 1) : 0;
     const opacity = alpha === 1 ? '' : String(alpha);
     if (overlay.svg.style.opacity !== opacity) overlay.svg.style.opacity = opacity;
+    // Its stacking: over the reading grounds (OVERLAY's 1), or under the incoming ground (above).
+    const svg = (overlay.svg as SVGSVGElement).style;
+    const z = under || '1';
+    if (svg.zIndex !== z) svg.zIndex = z;
     // Compared first, as the opacity is (sc-perf E088).
     const transform = faces && offset ? offset : '';
     if (overlay.svg.style.transform !== transform) overlay.svg.style.transform = transform;
+    // The logo cut takes the logo's pose (as paintDesign poses it; the overlay already carries the glide's offset).
+    if (targets.logo)
+      paintLtLogoHole29(
+        overlay,
+        faces
+          ? fade(base.logo ?? base.panel, faces.words)
+          : animation.composition
+            ? (frame.logo ?? frame.panel ?? REST)
+            : REST,
+      );
   }
   // A Max item's GPU volumes: this same moment, going with the overlay (its plate's alpha and move).
   own?.volume.current?.paint({
@@ -550,6 +600,8 @@ function paintBandParts(
     nodes: ownFrame?.nodes,
   });
   if (!faces && !animation.composition && targets.accent) paintLowerThirdPose(targets.accent.style, REST);
+  // An incoming item's native faces standing for the outgoing band's parts: in the outgoing look's colour (B107).
+  paintLtNativeInks29(targets, faces && replacement?.role === 'to' ? ownFrame?.nativeFromInk : undefined);
   // Only what changed is written (sc-pout, A228): most frames change none of these.
   const wordOpacity = faces ? String(faces.words) : '';
   for (const word of targets.wordFaces) {
@@ -565,6 +617,7 @@ function paintBandParts(
   for (const part of [targets.accent, targets.flare]) {
     if (!part || targets.panel?.contains(part)) continue;
     if (faces && offset) part.style.transform = [part.style.transform, offset].filter(Boolean).join(' ');
+    if (under && part.style.zIndex !== under) part.style.zIndex = under;
   }
   if (targets.gpuFace) {
     const opacity = faces ? String(faces.ornament) : '';
@@ -1222,6 +1275,10 @@ function LowerThirdPicture({
               '--lt29-text': look.text,
             } as CSSProperties)
           : {}),
+        // The outgoing look's inks for its native faces too, while it draws its own takeover (its overlay has them).
+        ...(replacing && replacement.role === 'to' && replacement.share29?.fromInks
+          ? ltFromInkStyle29(replacement.share29.fromInks)
+          : {}),
         position: 'absolute',
         left: 0,
         right: 0,
@@ -1235,8 +1292,10 @@ function LowerThirdPicture({
         padding: style.fullWidth ? 0 : `0 ${String(side)}px`,
         pointerEvents: 'none',
         // Its own stacking, kept to itself: the words and logo it raises above its ornaments are never raised above
-        // what the screen draws after it (messages, the Wallpaper, black-out).
-        isolation: 'isolate',
+        // what the screen draws after it (messages, the Wallpaper, black-out). While an item draws its own takeover,
+        // the pair shares one stacking (the pair keeps it to itself): the outgoing words stay above the incoming
+        // ground until they are gone, and every word above every ground and ornament (sweep A178).
+        isolation: replacing && replacement.share29 ? undefined : 'isolate',
       }}
     >
       <div
@@ -1729,6 +1788,9 @@ export function LowerThirdView(props: LowerThirdViewProps) {
         position: 'absolute',
         inset: 0,
         pointerEvents: 'none',
+        // The two bands' one stacking while an item draws its own takeover (each band's own otherwise), kept to the
+        // pair: never above what the screen draws after it.
+        isolation: 'isolate',
         ...(pairOut && { opacity: Math.min(1, Math.max(0, 1 - (now - pairOutAt) / PAIR_OUT_MS)) }),
       }}
     >

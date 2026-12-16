@@ -5,7 +5,16 @@
  */
 import { paintPolygonMorph29, paintUnzip29 } from '../lower-third-rework-lt4-paint-29';
 import type { LtRect29 } from './contract';
-import { RW4_OUTLINE_PX, registerRw4, rw4PartRect, rw4Points, type Pt, type Rw4Node } from './rw4-kit';
+import {
+  RW4_OUTLINE_PX,
+  registerRw4,
+  rw4FromOffset,
+  rw4Moved,
+  rw4PartRect,
+  rw4Points,
+  type Pt,
+  type Rw4Node,
+} from './rw4-kit';
 
 /** Not in the JSON: facet vertices, normalised inside each part's bounds (x, y). */
 export const PLATE_SLANT_FACETS = {
@@ -175,7 +184,8 @@ export const plateSlant29 = registerRw4<State>({
         },
       });
     });
-    const j = mapPts(PLATE_SLANT_JOINT, rw4PartRect(item, 'p3', box));
+    // Takeover: the joint starts where the outgoing band is drawn and comes home with the facets.
+    const j = mapPts(PLATE_SLANT_JOINT, rw4Moved(rw4PartRect(item, 'p3', box), rw4FromOffset(ctx, s.morph)));
     const d = j
       .map(
         ([x, y], i) =>
