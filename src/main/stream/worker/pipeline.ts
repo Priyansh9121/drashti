@@ -387,6 +387,8 @@ export class StreamPipeline {
   private recordConsumer: Consumer | null = null;
   /** The recording's first file, the number of the part being written, and the most a part may hold. */
   private firstFile = '';
+  /** The latest Record's number (record), given back in every status: WorkerRecording.ask. */
+  private recordAsk: number | null = null;
   private part = 1;
   private partBytes = RECORD_PART_BYTES;
   /** Bytes written to every part so far (the rate counts across parts). */
@@ -478,7 +480,7 @@ export class StreamPipeline {
       droppedFrames: this.dropped + (this.encodeProgress?.dropFrames ?? 0),
       live: this.redacted(this.withPlanned(this.overallLive())),
       destinations: this.connections.map((c) => ({ id: c.id, name: c.name, ...this.redacted(c.live) })),
-      recording: { ...this.recording },
+      recording: { ...this.recording, ...(this.recordAsk !== null ? { ask: this.recordAsk } : {}) },
       error: this.error,
       quietMs: this.meter.quietMs(),
     };
@@ -979,8 +981,9 @@ export class StreamPipeline {
 
   // ---- recording -----------------------------------------------------------------------
 
-  record(file: string, keepFreeBytes: number, partBytes = RECORD_PART_BYTES): void {
+  record(file: string, keepFreeBytes: number, partBytes = RECORD_PART_BYTES, ask?: number): void {
     this.stopRecording();
+    this.recordAsk = ask ?? null;
     this.keepFree = keepFreeBytes;
     this.partBytes = partBytes;
     this.firstFile = file;

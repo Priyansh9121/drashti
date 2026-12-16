@@ -54,7 +54,7 @@ port.on('message', (event) => {
       pipeline.stopWaiting();
       return;
     case 'record':
-      pipeline.record(message.file, message.keepFreeBytes, message.partBytes);
+      pipeline.record(message.file, message.keepFreeBytes, message.partBytes, message.ask);
       return;
     case 'stopRecording':
       pipeline.stopRecording(message.message);
