@@ -21,7 +21,7 @@ const WORDS = [
 const CLAUSES = [...WORDS, 'શ્રી ક્ષેત્રપાલ પ્રિય સત્સંગી', 'Shri શ્રી 2026 ok', WORDS.join(' ')];
 
 /** A line that ends in a virama (or a virama and a ZWJ): a conjunct cut in two. */
-const CUT_CONJUNCT = /[्્]‍?$/u;
+const CUT_CONJUNCT = /[\u094d\u0acd]\u200d?$/u;
 
 /** captionClauseLines as an engine cuts graphemes (it makes its cutter as it is called). */
 const linesOn = (engine: unknown, text: string, max: number): string[] => {
