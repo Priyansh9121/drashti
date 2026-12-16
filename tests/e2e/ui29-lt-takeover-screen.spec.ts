@@ -2,6 +2,7 @@ import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { CHOREOGRAPHIES } from '../../src/shared/lower-third-choreographies';
 import { LOWER_THIRD_ANIMATIONS } from '../../src/shared/lower-third-animations';
+import { lowerThirdTakeoverLength } from '../../src/shared/lower-third-live';
 import { TEMPLATE_DESIGNS_29 } from '../../src/shared/lower-third-template-data-29';
 import { isTemplateAnimation29 } from '../../src/shared/lower-third-template-registration-29';
 import { resolveLowerThirdTier } from '../../src/shared/lower-third-tier-29';
@@ -280,6 +281,9 @@ const expectOnClock = (frames: Frame[], b: string, what: string, ms: number, sho
  * Take itself came too late.
  */
 const expectWholeAtStart = (first: Frame, a: string, what: string, ms: number, shownAt: number) => {
+  // wholeAtStart and wordsGoing read the movement from the handover's length: Calm's 250 ms, Bold's 600.
+  const movement = ms === 250 ? 'calm' : 'bold';
+  expect(lowerThirdTakeoverLength({ tier: 'max', movement }), `${what}: a ${movement} handover`).toBe(ms);
   const late = round(Math.max(0, first.now - shownAt));
   const bar = wholeAtStart(late, ms);
   expect(

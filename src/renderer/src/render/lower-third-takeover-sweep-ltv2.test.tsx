@@ -155,4 +155,20 @@ describe("the outgoing band's WebGL face goes under the incoming band with its o
     stackOutgoingOrnaments29(targets, '');
     expect(targets.gpuFace.style.zIndex).toBe('1');
   });
+
+  it('taken back to while it is replaced: its accent and flare back to their own stacking, none inline (F1-b)', () => {
+    // sc-review-2's F1-b: a reviewed item's accent and flare are 2 in lower-third-29.css; left at 0 inline after a quick
+    // Take back, they drew under its WebGL face and overlay, hidden where its ground is opaque.
+    const targets = { accent: part(''), flare: part(''), gpuFace: part('1'), panel };
+    stackOutgoingOrnaments29(targets, '0');
+    expect([targets.accent.style.zIndex, targets.flare.style.zIndex]).toEqual(['0', '0']);
+    stackOutgoingOrnaments29(targets, '');
+    expect([targets.accent.style.zIndex, targets.flare.style.zIndex]).toEqual(['', '']);
+    // '' gives back the stylesheet's stacking only while the markup sets none of its own.
+    const html = draw(GL_ANIMATION, 2100, glTakeover);
+    expect(html).toContain('data-lt-reviewed-accent');
+    expect(html).toContain('data-lt-reviewed-flare');
+    for (const marker of ['data-lt-reviewed-accent', 'data-lt-reviewed-flare'])
+      expect(styleOf(html, marker), marker).not.toMatch(/z-index/u);
+  });
 });
