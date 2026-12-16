@@ -19,6 +19,7 @@ import {
   testDisplays,
 } from './helpers';
 import { setMovement } from './placeholder-slides';
+import { webglChip } from './ui29-perf-profile';
 import { join } from 'node:path';
 
 /**
@@ -438,6 +439,17 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
     // Bold: a Pro over a Pro, a choreography over a Pro, a Pro over it, a Max over a Pro, and a Pro over the Max.
     await room('bold');
     await first(inputOf(id(), pro1, 'Placeholder first'));
+    // A Max one's light plays where the hall screen's WebGL names a graphics chip and the screen draws capable (an
+    // unset data-perf is a mode Main has not said: capable), as render/max-light-allowed.ts asks; elsewhere it plays its
+    // Pro version (the owner, 10 Dec 2026: "Show its Pro version"), as on CI's Windows runners (WebGL in software).
+    const { renderer, chip } = await webglChip(out);
+    const perf = await out.locator('html').getAttribute('data-perf');
+    const lit = chip && (perf ?? 'capable') === 'capable';
+    if (!lit)
+      test.info().annotations.push({
+        type: 'no Max light',
+        description: `WebGL names ${renderer || 'no GPU'} (data-perf ${perf ?? 'unset'}): the Max one plays its Pro version, the owner's 10 Dec 2026 "Show its Pro version"`,
+      });
     for (const [animation, what] of [
       [pro2, `Bold, ${pro2} over ${pro1}`],
       [choreography, `Bold, ${choreography} over ${pro2}`],
@@ -451,9 +463,13 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
         what,
       );
       expectHandover(frames, a, b, what, 600, shownAt);
-      // The Max one's light: drawn as it takes over, its clip held at its first frame until its loop begins.
-      if (animation === max)
-        expect(Math.max(...frames.map((f) => f.clips)), `${what}: its light's clips`).toBeGreaterThan(0);
+      // The Max one's light: drawn as it takes over, its clip held at its first frame until its loop begins. Without a
+      // chip (or not capable), its Pro version: no clip at all.
+      if (animation === max) {
+        const clips = Math.max(...frames.map((f) => f.clips));
+        if (lit) expect(clips, `${what}: its light's clips`).toBeGreaterThan(0);
+        else expect(clips, `${what}: its Pro version, no light (WebGL: ${renderer || 'no GPU'})`).toBe(0);
+      }
       expect(lightSeeks, `${what}: a light clip seeked over and over`).toBeLessThanOrEqual(3);
     }
     // A Take 200 ms into a handover (a rapid Take): the handover carries on from the one going (the first), into the new
