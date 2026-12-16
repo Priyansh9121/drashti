@@ -562,6 +562,11 @@ const CASES: ItemCase[] = [
       await expect(liveRow(win, 'background').getByTestId('time-bar-elapsed')).toHaveText(/^\d+:\d\d$/, {
         timeout: 20_000,
       });
+      // And the show settled before the runs. With the hall warmed, Main's last change for the clip's start comes 40 to
+      // 270 ms after its time bar first reads (sc-opmo-2's probe, 16 Dec), where the first run's move to its neutral spot
+      // falls: a show change within 500 ms of that move counts as the pointer's, and the LIVE aura (M1-11) it starts in
+      // Lively keeps the owner busy (opmo-83: ownerIdle [0, 1, 0, 1, 1] for 20 s, the evidence never begun).
+      await expect.poll(async () => (await owner(win)).sinceShow ?? 0).toBeGreaterThan(800);
     },
     arm: async ({ win }) => {
       const elapsed = liveRow(win, 'background').getByTestId('time-bar-elapsed');
