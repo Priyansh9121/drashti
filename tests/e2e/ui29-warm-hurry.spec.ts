@@ -1,5 +1,6 @@
 import { expect, type ElectronApplication, type Page, test } from '@playwright/test';
 import { launchApp, operatorPage, operatorReady, outputPage, setUpScreen } from './helpers';
+import { logLines } from './log-lines';
 
 /*
  * A warm-up's cap never ends it unpainted (sc-warm; render/WarmUp.tsx finish). Since E188 a warm-up's scenes go in,
@@ -10,7 +11,7 @@ import { launchApp, operatorPage, operatorReady, outputPage, setUpScreen } from 
  * as it slices: a hall screen, the stream page and the LIVE picture.
  * Here its idle moments never come: its page never answers the warm-up's own idle requests (those that wait at most
  * WARM_UP_SLICE_WAIT_MS, 100 ms; no other idle request of the app waits 100 ms). Main is told there is a chip (as CI's
- * Mac says), so every warm-up runs.
+ * Mac says), so every warm-up runs. Main's log says a hall screen's took that path, on a line of its own after its end.
  */
 
 const WITH_A_CHIP = { DRASHTI_TEST_GPU_COMPOSITING: 'enabled' };
@@ -111,7 +112,7 @@ function paintedEverything(what: string, seen: Seen): void {
 
 test('a hall screen whose warm-up’s idle moments never come still paints every scene part-way before it draws the show', async () => {
   test.setTimeout(150_000);
-  const { app } = await launchApp({ ...WITH_A_CHIP, DRASHTI_WINDOWED_OUTPUTS: '1' });
+  const { app, userData } = await launchApp({ ...WITH_A_CHIP, DRASHTI_WINDOWED_OUTPUTS: '1' });
   try {
     await idleMomentsNeverCome(app);
     const win = await operatorPage(app);
@@ -120,6 +121,26 @@ test('a hall screen whose warm-up’s idle moments never come still paints every
     const out = await outputPage(app);
     await expect(out.locator(OUTPUT)).toHaveAttribute('data-warm-up', 'done', { timeout: 60_000 });
     paintedEverything('a hall screen', await seenOf(out));
+    // Main's log: its end as ever (at its longest), then which path it took.
+    await expect
+      .poll(
+        () =>
+          logLines(userData).filter((line) =>
+            /Warm-up of output ".+": stopped at its longest, \d+\.\d s$/u.test(line),
+          ),
+        {
+          timeout: 15_000,
+        },
+      )
+      .toHaveLength(1);
+    expect(
+      logLines(userData).filter((line) =>
+        /At its longest, output ".+" drew the rest of its warm-up at once, then its frames, before the show$/u.test(
+          line,
+        ),
+      ),
+      'Main’s log: the rest of it drawn at once',
+    ).toHaveLength(1);
   } finally {
     await app.close().catch(() => undefined);
   }

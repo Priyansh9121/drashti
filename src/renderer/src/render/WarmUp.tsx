@@ -1515,9 +1515,9 @@ export function watchWarmUpEnd({
 /**
  * Draws the warm-up for a few frames, then calls `onDone` (never, when `hold`: a test looks at it); at once when one
  * of its scenes fails as it draws (Session 57). The parent shows the show once it is done; nothing of the show is
- * drawn meanwhile. `onEnded` hears how it ended and how long it took from its start (ms), once. `stop`: the page draws
- * without a graphics chip, told after the warm-up began (Session 58, h-black2): it ends there, cut short, and calls
- * `onStopped` once its last step is over. Ended before its frames came on time (stopped, at its cap, or by a scene that
+ * drawn meanwhile. `onEnded` hears how it ended and how long it took from its start (ms), once (and whether its cap came
+ * with the rest of it drawn at once). `stop`: the page draws without a graphics chip, told after the warm-up began
+ * (Session 58, h-black2): it ends there, cut short, and calls `onStopped` once its last step is over. Ended before its frames came on time (stopped, at its cap, or by a scene that
  * failed) once it has drawn anything, its last step comes first: nothing drawn until the page's frames come on time
  * again (SETTLE_MS at most), so the show's first frames never come with their tiles missing.
  */
@@ -1543,7 +1543,7 @@ export function WarmUp({
   /** Main told the LIVE page it draws without a graphics chip: its structural drawing is left out (nothing to warm). */
   chipless?: boolean;
   onDone: () => void;
-  onEnded?: (how: WarmUpEnd, ms: number) => void;
+  onEnded?: (how: WarmUpEnd, ms: number, atOnce?: boolean) => void;
   onStopped?: () => void;
 }) {
   // Its step, and the moment it draws its scenes part-way at (`at`).
@@ -1591,6 +1591,7 @@ export function WarmUp({
   // it warms: cdf97beb2c); only their wait to come on time is cut short. One that then draws no frame for MAX_MS (a
   // window that draws none), or whose pictures never load, ends as its cap always ended it.
   const [hurry, setHurry] = useState(false);
+  const hurried = useRef(false);
   // Whether a frame of it part-way has been drawn: from then on, its cap ends it at once.
   const drewPartWay = useRef(false);
   const finish = useCallback(
@@ -1598,6 +1599,7 @@ export function WarmUp({
       // A test's held warm-up ends only when stopped (DRASHTI_TEST_GPU_SAID=late: until told).
       if (finished.current || (hold && how !== 'cut')) return;
       if (how === 'cap' && !atLast && !drewPartWay.current) {
+        hurried.current = true;
         setHurry(true);
         return;
       }
@@ -1606,7 +1608,12 @@ export function WarmUp({
       if (how !== 'drawn') performance.mark(`${mark}-${how}`);
       // Cut short: marked as when it is taken away (no end of its own).
       if (how !== 'cut') performance.mark(`${mark}-end`);
-      ended.current?.(how, lengthClock() - began.current);
+      // At its cap with the rest of it drawn at once, once drawn part-way (see above): said so, for Main's log.
+      ended.current?.(
+        how,
+        lengthClock() - began.current,
+        how === 'cap' && hurried.current && drewPartWay.current,
+      );
       const then = how === 'cut' ? () => stopped.current?.() : () => done.current();
       // Retire a drawn scene before the parent needs its tiles: on-time frames do not release the old tree.
       handOverWarmUp({

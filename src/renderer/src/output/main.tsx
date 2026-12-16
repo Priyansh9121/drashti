@@ -265,11 +265,18 @@ function Output() {
     setWarmed(true);
   }, []);
   // How it ended and how long it took, said once in Main's log (Session 58, WU-2): cut short, why, as the context says.
-  const warmUpEnded = useCallback((how: WarmUpEnd, ms: number) => {
+  const warmUpEnded = useCallback((how: WarmUpEnd, ms: number, atOnce?: boolean) => {
     const told = useOutput.getState().context;
     const why = told?.noGpu === true ? 'no-gpu' : told?.role === 'stage' ? 'stage' : 'other';
-    // eslint-disable-next-line no-restricted-properties -- when this page's warm-up ended, for the log once: draws nothing
-    warmUpNow = { how, ms: Math.round(ms), at: Date.now(), ...(how === 'cut' ? { why } : {}) };
+    warmUpNow = {
+      how,
+      ms: Math.round(ms),
+      // eslint-disable-next-line no-restricted-properties -- when this page's warm-up ended, for the log once: draws nothing
+      at: Date.now(),
+      ...(how === 'cut' ? { why } : {}),
+      // At its cap, the rest of it drawn at once (render/WarmUp.tsx), for Main's log.
+      ...(atOnce === true ? { atOnce: true as const } : {}),
+    };
     reportNow();
   }, []);
   // None where Chromium draws without a graphics chip (Session 57): Main says so in this screen's context once
