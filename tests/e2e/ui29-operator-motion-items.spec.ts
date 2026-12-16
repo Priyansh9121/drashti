@@ -919,12 +919,13 @@ const CASES: ItemCase[] = [
 ];
 
 /**
- * Where the record has no frame for 750 ms, a note of the page's own frames and visibility in that stretch (the lead,
- * 16 Dec; GitHub's Mac runner drew none of D-02's held sweeps): none, the page drew nothing; some, the record missed
- * them. Times are from the record's first frame.
+ * Where the record has no frame for 400 ms, a note of the page's own frames and visibility in that stretch (the lead,
+ * 16 Dec; GitHub's Mac runner drew none of D-02's held sweeps; 750 ms until j9w's M1-10 played into gaps of 734 and
+ * 594 ms that went unnoted): none, the page drew nothing; some, the record missed them. Times are from the record's
+ * first frame. Print-only.
  */
 function noteGaps(name: string, evidence: NativeEvidence): PageGap[] {
-  const gaps = pageGaps(evidence);
+  const gaps = pageGaps(evidence, 400);
   const first = evidence.frames[0] ?? 0;
   if (gaps.length > 0)
     console.log(
@@ -2680,7 +2681,10 @@ test('D-02: a late write’s sweep drawn in no frame is waited for from its own 
     );
     // The stretches with no recorded frame are noted with the page's own frames: here the page drew on, visible, and
     // only the record's frames were held, so each note says the record missed them.
-    const gaps = noteGaps('D-02 Bold, its write held 600 ms, frames held from the press', evidence);
+    // The stall's own stretches, as long as they always were (750 ms): a shorter one now noted is never judged here.
+    const gaps = noteGaps('D-02 Bold, its write held 600 ms, frames held from the press', evidence).filter(
+      (gap) => gap.ms >= 750,
+    );
     expect(gaps.length, 'the stall is noted').toBeGreaterThan(0);
     for (const gap of gaps) {
       expect(
