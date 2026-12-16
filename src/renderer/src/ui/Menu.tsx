@@ -122,8 +122,9 @@ export function Menu({
   useLayoutEffect(() => {
     const box = ref.current?.getBoundingClientRect();
     if (!box) return;
-    // Measured as it is drawn first, with no scroller; one that fits never sets it, so it draws as in alpha.28.
-    if (box.height > window.innerHeight - 8) setTall(true);
+    // Its height as laid out first, with no scroller and no arrival transform (pop-in's scale(0.97) outside the
+    // operator window): one that fits never sets it, so it draws as in alpha.28.
+    if ((ref.current?.offsetHeight ?? 0) > window.innerHeight - 8) setTall(true);
     setPlace({
       x: Math.max(4, Math.min(at.x, window.innerWidth - box.width - 4)),
       y: Math.max(4, Math.min(at.y, window.innerHeight - box.height - 4)),
