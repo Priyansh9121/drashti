@@ -15,7 +15,8 @@ import { preloadTemplateDesignsOnceDrawn29 } from '../render/template-designs-29
 import { PlacedInParent } from '../render/Placed';
 import { SceneBoundary } from '../render/SceneBoundary';
 import { StageScreen } from '../render/StageScreen';
-import { WarmUp, type WarmUpEnd } from '../render/WarmUp';
+import { WarmUp } from '../render/LazyWarmUp';
+import type { WarmUpEnd } from '../render/WarmUp';
 import { HallScene } from './HallScene';
 import { KeepQuestion } from './KeepQuestion';
 import { SwitchQuestion } from './SwitchQuestion';
@@ -124,6 +125,18 @@ let paintedRevNow = -1;
 let firstPaintNow: { rev: number; wallAt: number } | null = null;
 /** How this page's warm-up ended and how long it took, for the log (Session 58, WU-2): with each report from then. */
 let warmUpNow: OutputWarmUpEnd | null = null;
+/**
+ * This page was loaded again in its window (sc-warm; GitHub's Mac, screen-keeps-failing:85): Main's watchdog loads a
+ * screen's page again when it crashed, hung or kept failing as it drew. It warmed its GPU up again before it drew the
+ * show, black meanwhile: on a slow computer up to the warm-up's cap and settle (black 9.1 s there, against 8 s). The
+ * drawing pipelines the screen's first warm-up made as it opened are kept by the GPU process, so a page loaded again
+ * draws the show as soon as its fonts are in, with no warm-up of its own. A test that keeps the warm-up drawn still
+ * sees it.
+ */
+const LOADED_AGAIN =
+  !HOLD_WARM_UP &&
+  (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type ===
+    'reload';
 /** Send this page's report now (set by useFrameReports while it runs). */
 let reportNow: () => void = () => undefined;
 /** A large background found losing frames on this page (s60-video4k3, render/slow-video.ts), sent with each report. */
@@ -195,6 +208,9 @@ function useFrameReports(refreshHz: number, drawing: boolean) {
         .catch(() => undefined);
     };
     reportNow = send;
+    // The first at once, as the page loads (sc-warm): Main hears it is warming up before its warm-up's first commit,
+    // which on a slow computer can hold the page for seconds, so it is judged as warming, never restarted for it.
+    send();
     // eslint-disable-next-line no-restricted-syntax -- reports every 2 s: draws nothing
     const report = setInterval(send, 2000);
     return () => {
@@ -243,8 +259,9 @@ function Output() {
   const state = useEngine((s) => s.state);
   const rev = useEngine((s) => s.rev);
   const [fontsReady, setFontsReady] = useState(false);
-  // The GPU warmed up, unseen, before the show is first drawn (Session 27; stage screens only cut).
-  const [warmed, setWarmed] = useState(SKIP_WARM_UP);
+  // The GPU warmed up, unseen, before the show is first drawn (Session 27; stage screens only cut); already, for a page
+  // loaded again.
+  const [warmed, setWarmed] = useState(SKIP_WARM_UP || LOADED_AGAIN);
   const warmedUp = useCallback(() => {
     setWarmed(true);
   }, []);

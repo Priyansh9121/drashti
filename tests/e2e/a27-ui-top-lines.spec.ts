@@ -4,10 +4,11 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { manualChapter } from '../../src/shared/manual';
+import { LAYOUTS } from '../../src/shared/appearance/appearances';
 import { PANEL_HELP } from '../../src/shared/panel-help';
 import { NETWORK_ENV, networkOn } from './devices';
 import { importAndGetIds, launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
-import { settledRead } from './help';
+import { helpOn, settledRead } from './help';
 import { makeTestImage } from './test-media';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
@@ -546,19 +547,100 @@ const ringCut = (target: Locator) =>
     };
   });
 
-test('the left column’s focus rings are whole: the empty playlists note where it scrolls and so takes the keyboard (1024 × 645, Help off; ui-top11’s pass 2: 4 px of it cut before)', async () => {
+/*
+ * alpha.27 (ui-top11's pass 2): the empty playlists note scrolled at 1024 × 645, the Wallpapers panel under it, so it
+ * took the keyboard there (ui/scrolls.ts) and its ring was read. alpha.29 moved the Wallpapers panel's tiles into the
+ * Wallpaper row (781956238), and the note no longer scrolls at any size the window allows: measured 16 Dec 2026, its box
+ * 449 px at 1024 × 645 and its words at most 407 (Ek, with what each kind is unfolded), Help on or off, and the window's
+ * least (1024 × 640 outside, operator-window.ts) leaves the column as tall, the page scrolling instead. So it is no tab
+ * stop, and the ring is read where the column does scroll: in each of its scrollers, at both ends. The lead's C027
+ * ruling, 16 Dec 2026: equally strict, nothing deleted.
+ */
+test('the left column’s focus rings are whole: the empty playlists note, which no longer scrolls at any size the window allows, is no tab stop; each scroller in the column, scrolling, takes the keyboard with its ring whole at both ends (1024 × 645, Help off; ui-top11’s pass 2: 4 px of it cut before)', async () => {
+  test.setTimeout(120_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
-  await sizeOperatorWindow(app, win, CI_WINDOW);
+  // The least the window allows on this computer (its content as the operating system keeps it).
+  const least = await app.evaluate(({ BrowserWindow }) => {
+    const w = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL().includes('index.html'));
+    w?.setContentSize(1024, 1);
+    const [width = 0, height = 0] = w?.getContentSize() ?? [];
+    return { width, height };
+  });
+  expect(least.height, 'the window keeps a least height').toBeGreaterThan(400);
   const note = win.locator('[data-left-column] [data-testid="playlist-tree"][aria-label="No playlists yet"]');
-  await expect(note).toBeVisible();
-  // It scrolls at this size, so it is a Tab stop (ui/scrolls.ts).
-  await expect(note).toHaveAttribute('tabindex', '0');
-  const onNote = await ringCut(note);
-  expect(onNote.focused, 'the note has the keyboard').toBe(true);
-  expect(onNote.ring, 'its ring is drawn').toBe(true);
-  expect(onNote.worst, 'px of its ring cut by what holds it').toBeLessThanOrEqual(0.5);
+  const more = note.getByTestId('what-each-is-more');
+  const layoutBefore = await win.locator('html').getAttribute('data-layout');
+  for (const help of [false, true]) {
+    if (help) await helpOn(win);
+    for (const size of [CI_WINDOW, least])
+      for (const layout of LAYOUTS)
+        for (const unfolded of [false, true]) {
+          await sizeOperatorWindow(app, win, size);
+          await win.evaluate((l) => (globalThis as PageGlobals).drashti.appearance.setLayout(l), layout);
+          await expect(win.locator('html')).toHaveAttribute('data-layout', layout);
+          await expect(note).toBeVisible();
+          if ((await more.evaluate((el) => (el as HTMLDetailsElement).open)) !== unfolded)
+            await more.locator('summary').click();
+          await expect.poll(() => more.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(unfolded);
+          const where = `${layout} at ${String(size.width)} × ${String(size.height)}, Help ${help ? 'on' : 'off'}${unfolded ? ', what each kind is unfolded' : ''}`;
+          // Read once laid out (a frame for the note's own resize observer, ui/scrolls.ts).
+          await win.evaluate(
+            () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+          );
+          expect(
+            await note.evaluate((el) => el.scrollHeight - el.clientHeight),
+            `${where}: the note does not scroll`,
+          ).toBeLessThanOrEqual(1);
+          await expect(note, `${where}: so it is no tab stop`).not.toHaveAttribute('tabindex');
+        }
+  }
+  if (layoutBefore !== null)
+    await win.evaluate(
+      (l) => (globalThis as PageGlobals).drashti.appearance.setLayout(l as never),
+      layoutBefore,
+    );
+  await win.getByTestId('help-toggle').dispatchEvent('click');
+  await expect(win.getByTestId('help-toggle')).toHaveAttribute('aria-pressed', 'false');
+  // Enough playlists that the column scrolls (1024 × 645, Help off): each of its scrollers takes the keyboard, itself
+  // where it holds nothing that can, else by what it holds, and the ring is whole at its first and its last.
+  await sizeOperatorWindow(app, win, CI_WINDOW);
+  await win.evaluate(async () => {
+    const d = (globalThis as PageGlobals).drashti;
+    for (let i = 0; i < 40; i++)
+      await d.playlists.create(`Placeholder list ${String(i + 1).padStart(2, '0')}`, null, false);
+  });
+  await expect(win.getByTestId('playlist-node')).toHaveCount(40);
+  const found = await win.evaluate(() => {
+    const out: string[] = [];
+    let n = 0;
+    for (const el of document.querySelectorAll<HTMLElement>('[data-left-column] *')) {
+      const st = getComputedStyle(el);
+      if (!/(auto|scroll)/u.test(st.overflowY) || el.scrollHeight <= el.clientHeight + 1) continue;
+      el.dataset['ringScroller'] = String(n++);
+      out.push(el.getAttribute('data-testid') ?? el.getAttribute('aria-label') ?? el.tagName);
+    }
+    return out;
+  });
+  expect(found, 'the column scrolls somewhere').not.toEqual([]);
+  for (const [index, name] of found.entries()) {
+    const scroller = win.locator(`[data-ring-scroller="${String(index)}"]`);
+    const own = (await scroller.getAttribute('tabindex')) === '0';
+    const takers = own
+      ? [scroller]
+      : [
+          scroller.locator('button:not(:disabled), [role="treeitem"], [role="option"]').first(),
+          scroller.locator('button:not(:disabled), [role="treeitem"], [role="option"]').last(),
+        ];
+    for (const [i, taker] of takers.entries()) {
+      const ring = await ringCut(taker);
+      const which = `${name}${own ? '' : i === 0 ? ', its first' : ', its last'}`;
+      expect(ring.focused, `${which} has the keyboard`).toBe(true);
+      expect(ring.ring, `${which}: its ring is drawn`).toBe(true);
+      expect(ring.worst, `${which}: px of its ring cut by what holds it`).toBeLessThanOrEqual(0.5);
+    }
+  }
   await app.close();
 });
 

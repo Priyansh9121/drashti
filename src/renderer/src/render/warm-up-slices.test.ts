@@ -126,4 +126,25 @@ describe('the warm-up’s drawing made at idle moments (E188)', () => {
     expect(done).not.toHaveBeenCalled();
     expect(page.asked).toHaveLength(0);
   });
+
+  it('a slice that ends the warm-up as it goes in (a scene of it that failed as it drew) is its last: not done after it', () => {
+    const page = idleMoments();
+    const put: number[] = [];
+    const done = vi.fn();
+    let wanted = true;
+    atIdleMoments({
+      total: 3,
+      put: (n) => {
+        put.push(n);
+        // Its last slice fails as it draws: the warm-up ends there (warm-up.spec:1022).
+        if (n === 3) wanted = false;
+      },
+      done,
+      wanted: () => wanted,
+    });
+    page.idle(SLICE_TARGET_MS * 4);
+    expect(put).toEqual([1, 3]);
+    expect(done).not.toHaveBeenCalled();
+    expect(page.asked).toHaveLength(0);
+  });
 });

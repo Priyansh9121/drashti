@@ -214,8 +214,12 @@ export function lowerThirdTakeoverFrame(t: number, options: LowerThirdLiveOption
     options.movement === 'calm'
       ? { plate: smooth(p), ornament: smooth(p), words: smooth(p) }
       : { plate: segment(p, 0, 0.5), ornament: segment(p, 0.2, 0.72), words: segment(p, 0.45, 1) };
+  // Calm: the new band comes in over the old one, which stays fully drawn until the new one is in, then goes at once.
+  // A cross-fade of the two thinned the band half-way (to 1 - s(1 - s) where they overlap), a flash over a bright
+  // picture (flash-29-calm, the lead's ruling of 16 Dec 2026: a photosensitivity limit outranks the look).
+  const fromPlate = options.movement === 'calm' ? (p >= 1 ? 0 : 1) : Math.max(1 - to.plate, 1 - to.words);
   return {
-    from: { plate: Math.max(1 - to.plate, 1 - to.words), ornament: 1 - to.ornament, words: 1 - to.words },
+    from: { plate: fromPlate, ornament: 1 - to.ornament, words: 1 - to.words },
     to,
     done: p >= 1,
   };

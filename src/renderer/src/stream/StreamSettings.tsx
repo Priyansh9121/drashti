@@ -570,7 +570,7 @@ export function StreamSettings() {
   return open ? <SettingsDialog /> : null;
 }
 
-function SettingsDialog() {
+export function SettingsDialog() {
   const profiles = useStream((s) => s.profiles);
   const [shown, setShown] = useState<string | null>(null);
   useEffect(() => {

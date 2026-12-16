@@ -337,9 +337,29 @@ for (const mode of ['pro', 'simple'] as const)
         const where = `${mode === 'pro' ? 'Pro' : 'Simple'} Mode at ${String(size.width)} × ${String(size.height)}`;
         await expect(win.locator('[data-header]').getByTestId('screens-summary'), where).toBeVisible();
         // From the screens' count by the keyboard, once round the window: every stop that was the bar's.
-        await win.getByTestId('screens-summary').focus();
+        const count = win.getByTestId('screens-summary');
+        await count.focus();
         await win.keyboard.press('Shift+Tab');
+        // Where the screens' count is the page's first stop (Simple Mode), Shift+Tab takes the focus out of the page and
+        // Electron hands it back to the page's last stop a moment later (4 to 85 ms: a round trip through the main
+        // process). A Tab in that moment lands first, on the count, and the late hand-back then takes it to the last
+        // stop, so the walk began there and ended at once (sc-more round 9, SC-MORE9-318-wrap-probe.log: 3 of 3 with the
+        // keys sent together; seen under load, here and on CI's Mac). So the focus has landed before Tab, and the walk starts at the
+        // count (Tab from the last stop is handed back the same way: toBeFocused waits for it).
+        await expect
+          .poll(
+            () =>
+              win.evaluate(() => {
+                const at = document.activeElement;
+                return (
+                  at !== null && at !== document.body && at.getAttribute('data-testid') !== 'screens-summary'
+                );
+              }),
+            { message: `${where}: Shift+Tab from the screens' count lands on the stop before it` },
+          )
+          .toBe(true);
         await win.keyboard.press('Tab');
+        await expect(count, `${where}: the walk starts at the screens' count`).toBeFocused();
         const seen: string[] = [];
         const problems: string[] = [];
         for (let i = 0; i < 300; i++) {
