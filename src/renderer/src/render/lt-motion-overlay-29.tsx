@@ -25,6 +25,12 @@ import type {
   LtRect29,
 } from '../../../shared/lt-motion-29/contract';
 import type { LT_FROM_INKS_29 } from '../../../shared/lt-motion-29/contract';
+import {
+  ltGroundOnce29,
+  type LtCssPose29,
+  type LtPlateLook29,
+} from '../../../shared/lt-motion-29/ground-once';
+import type { ReviewedPoseFrame } from '../../../shared/lower-third-29';
 import { DEFAULT_ACCENT } from '../../../shared/lower-third-styles';
 import { lookFill29 } from '../../../shared/lower-third-band-floor-29';
 import type { LowerThirdLook } from '../../../shared/lower-thirds';
@@ -521,6 +527,16 @@ const INKS = [
 type LtWritten29 = Map<string, string | number>;
 const writtenBy = new WeakMap<LtMotionTargets29, Map<LtPaintable29, LtWritten29>>();
 
+/**
+ * Each node's paint as the item has drawn it so far in the phase (its rest, then each frame's fields), by overlay svg:
+ * what a view's pass that lays a ground once (shared/lt-motion-29/ground-once.ts) reads, apart from its own clips.
+ */
+type LtOwnPaint29 = Record<string, unknown>;
+const ownPaintBy = new WeakMap<object, Map<string, LtOwnPaint29>>();
+const mergeOwn = (into: LtOwnPaint29, paint: object): void => {
+  for (const [key, value] of Object.entries(paint)) if (value !== undefined) into[key] = value;
+};
+
 /** Write one node's paint: only the fields the frame gives; the rest keep their last paint. */
 export function paintLtNode29(element: LtPaintable29, paint: LtNodePaint29, written?: LtWritten29): void {
   for (const key of GEOMETRY) {
@@ -610,6 +626,7 @@ const paintedFor = new WeakMap<object, LtPainted29>();
 /** The item stops drawing on this overlay (a phase it does not own hides it): the next phase it draws starts afresh. */
 export function forgetLtPaint29(targets: LtMotionTargets29): void {
   paintedFor.delete(targets.svg);
+  ownPaintBy.delete(targets.svg);
 }
 
 /**
@@ -645,18 +662,91 @@ export function paintLtFrame29(
       if (element) paintLtNode29(element, node, mineOf(element));
     }
   };
+  let own = ownPaintBy.get(targets.svg);
+  const record = (nodes: readonly LtNodeFrame29[] | undefined): void => {
+    for (const node of nodes ?? []) {
+      const kept = own?.get(node.id);
+      if (kept) mergeOwn(kept, node);
+      else own?.set(node.id, { ...node });
+    }
+  };
   if (drawn) {
     const last = paintedFor.get(targets.svg);
     if (last?.as !== drawn.as || last.phase !== drawn.phase) {
+      own = new Map();
+      ownPaintBy.set(targets.svg, own);
       for (const node of drawn.nodes) {
         const element = targets.nodes.get(node.id);
         if (element) restLtNode29(element, node, mineOf(element));
+        const rest: LtOwnPaint29 = { id: node.id };
+        mergeOwn(rest, node.rest);
+        own.set(node.id, rest);
       }
-      if (drawn.phase === 'out' && last?.as === drawn.as) paint(last.frame.nodes);
+      if (drawn.phase === 'out' && last?.as === drawn.as) {
+        paint(last.frame.nodes);
+        record(last.frame.nodes);
+      }
     }
     paintedFor.set(targets.svg, { as: drawn.as, phase: drawn.phase, frame });
   }
   paint(frame.nodes);
+  record(frame.nodes);
+}
+
+/**
+ * The item's own paint of each node so far, where the overlay was last painted for `as` in `phase` (ltDrawnAs29);
+ * null where it was not (it has not drawn that phase yet, or drew something else since).
+ */
+export function ltOwnPaints29(
+  targets: LtMotionTargets29,
+  as: string,
+  phase: LtMotionPhase29,
+): ReadonlyMap<string, LtNodePaint29> | null {
+  const last = paintedFor.get(targets.svg);
+  if (last?.as !== as || last.phase !== phase) return null;
+  return (ownPaintBy.get(targets.svg) as ReadonlyMap<string, LtNodePaint29> | undefined) ?? null;
+}
+
+/** The nodes whose clip a view's ground pass wrote over the item's own, by overlay svg. */
+const cutBy = new WeakMap<object, Set<string>>();
+/**
+ * Write a view's ground pass (ground-once.ts) onto the nodes: each node in `cuts` takes its clip; a node cut before
+ * and not now goes back to the item's own clip. Null: none cut (every one back to its own).
+ */
+export function paintLtGroundCuts29(
+  targets: LtMotionTargets29,
+  cuts: ReadonlyMap<string, string> | null,
+): void {
+  let written = writtenBy.get(targets);
+  if (!written) {
+    written = new Map();
+    writtenBy.set(targets, written);
+  }
+  const mine = (element: LtPaintable29): LtWritten29 => {
+    let m = written.get(element);
+    if (!m) {
+      m = new Map();
+      written.set(element, m);
+    }
+    return m;
+  };
+  const before = cutBy.get(targets.svg);
+  const own = ownPaintBy.get(targets.svg);
+  const now = new Set<string>();
+  for (const [id, clip] of cuts ?? []) {
+    const element = targets.nodes.get(id);
+    if (!element) continue;
+    paintLtNode29(element, { clipPath: clip }, mine(element));
+    if (clip !== '') now.add(id);
+  }
+  for (const id of before ?? []) {
+    if (now.has(id) || cuts?.has(id)) continue;
+    const element = targets.nodes.get(id);
+    const clip = own?.get(id)?.['clipPath'];
+    if (element) paintLtNode29(element, { clipPath: typeof clip === 'string' ? clip : '' }, mine(element));
+  }
+  if (now.size > 0) cutBy.set(targets.svg, now);
+  else cutBy.delete(targets.svg);
 }
 
 /** Where the view is: its phase, ms into an in or out, ms since landing, and ms into a takeover it is the incoming of. */
@@ -825,6 +915,25 @@ export interface LtTakeoverShare29 {
    * from it. Both pictures draw one moment a page frame, the first one's, though the clock moved between their reads.
    */
   readonly frame: (ms: number, now?: number) => LtMotionFrame29 | null;
+  /** The incoming picture's grounds (at its commit), for the outgoing picture's plate cut (sweep A108). */
+  readonly setGround: (ground: LtTakeoverGround29 | null) => void;
+  /**
+   * Where the incoming band's grounds hide what lies under them at `ms` into the takeover (the incoming band's px):
+   * its plate's flat inside where whole and solid, and its whole ground rectangles. Computed once a moment, as the
+   * frame is. None before the incoming picture has told its grounds.
+   */
+  readonly covers: (ms: number, now?: number) => readonly LtRect29[];
+}
+
+/** The incoming picture's grounds, as its view knows them (LtTakeoverShare29.setGround). */
+export interface LtTakeoverGround29 {
+  readonly scene: readonly LtNode29[];
+  /** Its overlay's nodes as the item has painted them in its takeover so far (ltOwnPaints29), null before any. */
+  readonly paints: () => ReadonlyMap<string, LtNodePaint29> | null;
+  /** Its native plate's pose with a frame's native poses laid on its landed ones; null: not known yet. */
+  readonly plate: (native: ReviewedPoseFrame | undefined) => LtCssPose29 | null;
+  readonly look: LtPlateLook29;
+  readonly kept: (id: string) => boolean;
 }
 
 /** The page frame being drawn (its frame clock), or NaN where there is none (no page, as in a test). */
@@ -880,6 +989,8 @@ export function createLtTakeoverShare29(
   let made: { ctx: LtMotionContext29; box: LtBox29; x: number; y: number; made: LtMotionContext29 } | null =
     null;
   let drawn: { ctx: LtMotionContext29; ms: number; page: number; frame: LtMotionFrame29 } | null = null;
+  let ground: LtTakeoverGround29 | null = null;
+  let covered: { frame: LtMotionFrame29; covers: readonly LtRect29[] } | null = null;
   const context = (now?: number): LtMotionContext29 | null => {
     if (now !== undefined) seen = now;
     const clock = now ?? seen;
@@ -911,18 +1022,51 @@ export function createLtTakeoverShare29(
       glides[role] = glide;
     },
     context,
-    frame: (ms, now) => {
+    frame: (ms, now) => frameAt(ms, now),
+    setGround: (next) => {
+      ground = next;
+      covered = null;
+    },
+    covers: (ms, now) => {
+      const frame = frameAt(ms, now);
       const at = context(now);
-      if (!at) return null;
-      const into = Math.max(0, ms);
-      const page = pageFrame();
-      if (drawn?.ctx === at && (drawn.ms === into || (Number.isFinite(page) && drawn.page === page)))
-        return drawn.frame;
-      const frame = motion.frame('takeover', into, at);
-      drawn = { ctx: at, ms: into, page, frame };
-      return frame;
+      if (!frame || !at || !ground) return [];
+      if (covered?.frame === frame) return covered.covers;
+      const pose = ground.plate(frame.native);
+      const own = ground.paints();
+      const given = new Map((frame.nodes ?? []).map((node) => [node.id, node]));
+      const rests = new Map(ground.scene.map((node) => [node.id, node.rest]));
+      const covers = ltGroundOnce29({
+        box: at.box,
+        scene: ground.scene,
+        // Its paint so far with this frame's fields laid on it (the incoming picture may not have painted it yet).
+        paint: (id) => laidOn(own?.get(id) ?? rests.get(id), given.get(id)),
+        plate: pose ? { pose, ink: frame.nativeFromInk?.panel ?? 0 } : undefined,
+        look: ground.look,
+        kept: ground.kept,
+      }).covers;
+      covered = { frame, covers };
+      return covers;
     },
   };
+  function frameAt(ms: number, now?: number): LtMotionFrame29 | null {
+    const at = context(now);
+    if (!at) return null;
+    const into = Math.max(0, ms);
+    const page = pageFrame();
+    if (drawn?.ctx === at && (drawn.ms === into || (Number.isFinite(page) && drawn.page === page)))
+      return drawn.frame;
+    const frame = motion.frame('takeover', into, at);
+    drawn = { ctx: at, ms: into, page, frame };
+    return frame;
+  }
+}
+
+/** A node's paint with another's given fields laid on it (an absent or undefined field keeps the first's). */
+function laidOn(base: LtNodePaint29 | undefined, over: LtNodePaint29 | undefined): LtNodePaint29 {
+  const out: Record<string, unknown> = { ...base };
+  for (const [key, value] of Object.entries(over ?? {})) if (value !== undefined) out[key] = value;
+  return out;
 }
 
 /** The incoming item's context for its takeover at `now` (see LtTakeoverShare29.context). */

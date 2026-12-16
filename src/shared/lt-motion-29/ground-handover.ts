@@ -20,7 +20,7 @@ interface Part {
 }
 
 /** The union of rectangles as disjoint ones: horizontal slabs, each with its merged spans. */
-function disjoint(rects: readonly LtRect29[]): Part[] {
+export function ltDisjoint29(rects: readonly LtRect29[]): Part[] {
   const ys = [...new Set(rects.flatMap((r) => [r.y, r.y + r.height]))].sort((a, b) => a - b);
   const out: Part[] = [];
   for (let k = 0; k + 1 < ys.length; k += 1) {
@@ -75,7 +75,7 @@ export function ltGroundCut29(
     if (x1 > x0 && y1 > y0) holes.push({ x: x0, y: y0, width: x1 - x0, height: y1 - y0 });
   }
   if (holes.length === 0) return '';
-  const parts = disjoint(holes);
+  const parts = ltDisjoint29(holes);
   const [only] = parts;
   const whole =
     parts.length === 1 &&

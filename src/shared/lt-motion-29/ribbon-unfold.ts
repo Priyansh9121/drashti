@@ -21,7 +21,6 @@ import {
   uncovered,
   type LcbDef,
 } from './lcb-kit';
-import { ltGroundCut29 } from './ground-handover';
 
 export const RIBBON_UNFOLD_SHA256 = '203a6a7420cd7a3c6d72ced45f61455b266af18708e01ed752899b671a2600fc';
 /** The native bar (the ribbon's thickness edge) is 12 authored px wide. */
@@ -121,23 +120,8 @@ const def: LcbDef = {
     const { width, height } = ctx.box;
     const at = fromAt(ctx, value);
     const offY = (ctx.from?.y ?? 0) !== 0;
-    const plane = width * lerp(RIBBON_EDGE_SX, 1, value);
-    const planeOp = rest.panel?.op ?? 1;
-    // One reading ground (sweep A108): the plane takes the old ground's place as it unfolds over it, so the old
-    // ground is cut away under it (reaching 1 px in under the plane's edge). Only under a whole plane: what it covers
-    // was hidden there already. Unfolded, the plane lies exactly on the native plate, now in this look: it hands the
-    // ground back to it.
-    const handover = planeOp >= 1;
-    const unfolded = handover && value >= 1;
     return {
       accent: { op: 1, kind: 'bar' },
-      ...(handover && {
-        panel: {
-          cl: unfolded
-            ? ''
-            : ltGroundCut29({ x: 0, y: 0, width, height }, [{ x: 0, y: 0, width: plane, height }]),
-        },
-      }),
       // The native ground is the old one, the plane unfolding over it: the outgoing look's ground until the plane
       // covers it; the leading edge is the outgoing one at first, this look's at the end (B107).
       inks: { panel: value >= 1 ? 0 : 1, accent: 1 - clamp01(value) },
@@ -146,14 +130,14 @@ const def: LcbDef = {
           id: 'toPanel',
           x: at.x,
           y: at.y,
-          width: plane,
+          width: width * lerp(RIBBON_EDGE_SX, 1, value),
           height,
-          opacity: unfolded ? 0 : planeOp,
+          opacity: rest.panel?.op ?? 1,
         },
         {
           id: 'edge',
-          x1: plane + at.x,
-          x2: plane + at.x,
+          x1: width * lerp(RIBBON_EDGE_SX, 1, value) + at.x,
+          x2: width * lerp(RIBBON_EDGE_SX, 1, value) + at.x,
           ...(offY && { y1: at.y, y2: height + at.y }),
           opacity: value >= 1 ? 0 : RIBBON_UNFOLD_EDGE_OPACITY,
         },
