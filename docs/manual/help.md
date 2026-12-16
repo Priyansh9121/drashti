@@ -151,7 +151,7 @@ Two screens with one name (two TVs of one model take their display's name) are t
 
 **How:**
 
-1. Rest the mouse on the **Sound** button beside the levels: it says where the sound goes. A card under LIVE says **Audio muted** or **Video muted** if one is.
+1. Rest the mouse on the **Sound** button beside the levels: it says where the sound goes. A status card says **Audio muted** or **Video muted** if one is.
 2. Press the red **Muted** switch above **Audio** to have the sound back.
 3. In **Screens**, check **Sound output** is the mixer's.
 4. Check the mixer's channel for this computer.

@@ -25,7 +25,7 @@
 
 **How:**
 
-1. Plug the projector in. A card under LIVE says **New screen set up**; rest the mouse on it to see its name.
+1. Plug the projector in. A status card says **New screen set up**; rest the mouse on it to see its name.
 2. Press **Change…** to give it another job.
 3. Extend, never mirror: on a Mac, **System Settings**, **Displays**, then **Use as: Extended display**; on Windows, Windows+P, then **Extend**.
 
@@ -57,7 +57,7 @@
 2. Drashti asks first while those screens show something: press **Turn off**.
 3. A card at the foot of the LIVE column says **Audience off** or **Stage off**, with **Turn on**.
 4. **Audience** is on again every time Drashti starts. **Stage** starts off in a new library, then as it was left.
-5. Stage on with no screen set to Stage says **No Stage screen** on a card under LIVE: press **Set up Stage screen…** there, then **Stage** beside the display that shows the stage.
+5. Stage on with no screen set to Stage says **No Stage screen** on a status card: press **Set up Stage screen…** there, then **Stage** beside the display that shows the stage.
 
 After an audience screen is turned on or reloaded mid-show, the picture already up is prepared first. Next then loads ahead as usual. The existing wait for a picture stays at three seconds.
 

@@ -66,6 +66,10 @@ describe('words that say where a control is', () => {
     );
   });
 
+  it('no guide puts the status cards under LIVE: some arrangements have them beside it or under the slides', () => {
+    expect(found(guides, [/\bcards? under \**LIVE/iu])).toEqual([]);
+  });
+
   it('no guide looks for a tool’s button under LIVE or in the right column', () => {
     expect(
       found(guides, [
