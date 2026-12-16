@@ -1,13 +1,17 @@
 import { captionLines } from './captions';
+import { joinConjuncts } from './text';
 
-/** Source preview roll-up only: wrap a long token between complete graphemes, never inside a vowel cluster. */
+/**
+ * Source preview roll-up only: wrap a long token between complete graphemes, never inside a vowel cluster or a
+ * conjunct (joinConjuncts: on an engine before Unicode 15.1, which splits one after its virama, શ્|રી, too).
+ */
 export function captionClauseLines(text: string, max: number): string[] {
   const segmenter = new Intl.Segmenter('und', { granularity: 'grapheme' });
   const words = text.split(/\s+/u).flatMap((word) => {
     const pieces: string[] = [];
     let piece = '';
     let length = 0;
-    for (const { segment } of segmenter.segment(word)) {
+    for (const { segment } of joinConjuncts(segmenter.segment(word))) {
       const size = Array.from(segment).length;
       if (length > 0 && length + size > max) {
         pieces.push(piece);
