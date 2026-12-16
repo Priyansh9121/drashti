@@ -28,8 +28,9 @@ import { pixels } from './pixels';
 /*
  * The alpha.29 ornaments over a band's words (BAND round 4), on a screen over a white slide (the hardest background for
  * light words on a dark band), in the built app:
- * - D159: an alpha.29 motion's ribbon face, solid second colour, passing behind the words keeps over their ink only the
- *   share of its strength at which they read at 4.5:1; outside the ink it is whole.
+ * - D159: an alpha.29 motion's ribbon face, solid second colour, behind the words (a Gujarati role's vowel signs, risen
+ *   past its line box onto the sheet) keeps over their ink only the share of its strength at which they read at 4.5:1;
+ *   outside the ink it is whole.
  * - E158 and E159: Gujarati words in a Latin face (their vowel signs fall back to the Gujarati face and reach past the
  *   line box): every glyph pixel painted lies inside the capped area of each cap: the moving background's, the
  *   motion's and the Pro and Max live ray's.
@@ -85,40 +86,70 @@ async function upAt(app: ElectronApplication, win: Page, out: Page, lowerThird: 
   await holdClock(app, shownAt + t);
   const layer = out.getByTestId('lower-third-layer');
   await expect(layer).toHaveAttribute('data-lt-phase', 'still');
-  return layer;
+  return { layer, shownAt };
 }
 
-/** The screen's pixels (css px): each one's colour, and whether a glyph (near white) lies within `reach` of it. */
+/**
+ * The screen with the band's words hidden for a moment (visibility only: nothing is laid out or measured anew), so
+ * what is painted under them shows, and a pixel the words change is told from one they leave.
+ */
+async function withoutWords(out: Page, layer: Locator) {
+  await layer.evaluate((root) => {
+    for (const line of root.querySelectorAll<HTMLElement>('[data-lt-line]')) line.style.visibility = 'hidden';
+  });
+  try {
+    await out.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(null)))),
+    );
+    return await screenPixels(out);
+  } finally {
+    await layer.evaluate((root) => {
+      for (const line of root.querySelectorAll<HTMLElement>('[data-lt-line]')) line.style.visibility = '';
+    });
+  }
+}
+
+/** The screen's pixels (css px): each one's colour. */
 async function screenPixels(out: Page) {
   const shot = decodePng(await out.screenshot({ scale: 'css' }));
   const at = (x: number, y: number) => {
     const i = (Math.round(y) * shot.width + Math.round(x)) * 4;
     return [shot.rgba[i] ?? 0, shot.rgba[i + 1] ?? 0, shot.rgba[i + 2] ?? 0];
   };
-  const glyph = (x: number, y: number) => at(x, y).every((c) => c > 230);
-  const nearGlyph = (x: number, y: number, reach = 3) => {
-    for (let dy = -reach; dy <= reach; dy++)
-      for (let dx = -reach; dx <= reach; dx++) if (glyph(x + dx, y + dy)) return true;
-    return false;
-  };
-  return { shot, at, glyph, nearGlyph };
+  return { shot, at };
 }
 
 test('An alpha.29 motion’s ribbon face behind the words keeps them at 4.5:1 over a white slide: capped over their ink, whole outside it (D159)', async () => {
   test.setTimeout(180_000);
-  const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_CLOCK_HOLD: '1' });
+  // A screen with no graphics chip: ribbon-wave's flat twin, its sheet over the band's panel. (With a chip, a Max item's
+  // volumes draw the sheet behind every reading ground, the panel's floor over it, and its flat faces are hidden.)
+  const { app } = await launchApp({
+    DRASHTI_WINDOWED_OUTPUTS: '1',
+    DRASHTI_TEST_CLOCK_HOLD: '1',
+    DRASHTI_TEST_GPU_COMPOSITING: 'disabled_software',
+  });
   try {
     const { win, out } = await whiteScreen(app);
+    // The screen at 1280 × 720, two thirds of the stage: the strip of words over the face is some pixels tall.
+    await app.evaluate(({ BrowserWindow }) => {
+      for (const w of BrowserWindow.getAllWindows()) {
+        const url = w.webContents.getURL();
+        if (url.includes('output.html') && !url.includes('identify=')) w.setContentSize(1280, 720);
+      }
+    });
+    await expect.poll(() => out.evaluate(() => [innerWidth, innerHeight].join('x'))).toBe('1280x720');
     const look: LowerThirdLook = { ...DEFAULT_LOWER_THIRD_LOOK, accent: AMBER };
     const motion = ltMotion29('ribbon-wave');
     if (!motion) throw new Error('Expected ribbon-wave');
-    const layer = await upAt(
+    // The role's vowel signs rise past its line box, above its own ground and onto the ribbon's sheet (the BAND
+    // probe on the measured band: 2.15:1 there uncapped, at rest).
+    const { layer } = await upAt(
       app,
       win,
       out,
       {
         id: 'placeholder-ribbon-floor',
-        lines: ['Placeholder name', 'Placeholder role'],
+        lines: ['શ્રી ક્ષેત્રપાલ', 'પ્રિય સત્સંગી'],
         look,
         where: 'both',
         animation: 'ribbon-wave',
@@ -130,15 +161,22 @@ test('An alpha.29 motion’s ribbon face behind the words keeps them at 4.5:1 ov
     await expect(layer.locator('[data-lt-words-cap]')).toHaveCount(0);
     await expect(layer.locator('g[data-lt29-words-cap]').first()).toBeAttached({ timeout: 10_000 });
 
-    // In the page: points on a solid amber face, every 2 px, inside the words' ink (under the run's mask's veils) and
-    // well outside it (no veil, nor any other part, within 4 px).
+    // In the page: points on a solid amber face, every screen pixel, 1.5 px clear of its edges and of anything drawn
+    // over it, inside the words' ink (under the run's mask's veils, 1.5 px in) and well outside it (no veil within
+    // 4 px). Faces' points are mapped by each one's own matrix.
     const seen = await layer.evaluate((root) => {
       const svg = root.querySelector<SVGSVGElement>('svg[data-lt-motion29]');
       const toPage = svg?.getScreenCTM();
       if (!svg || !toPage) return null;
+      const scale = Math.hypot(toPage.a, toPage.b);
+      const clear = 1.5 / scale;
       const shapes = Array.from(svg.querySelectorAll<SVGGeometryElement>('[data-lt29-node]'));
+      const drawn = new Map(shapes.map((s) => [s, s.getBoundingClientRect()]));
       const faces = shapes.filter(
-        (s) => s.getAttribute('data-lt29-fill') === 'accent' && Number(getComputedStyle(s).opacity) >= 0.99,
+        (s) =>
+          s.getAttribute('data-lt29-fill') === 'accent' &&
+          getComputedStyle(s).visibility !== 'hidden' &&
+          Number(getComputedStyle(s).opacity) >= 0.99,
       );
       const inside: { x: number; y: number }[] = [];
       const outside: { x: number; y: number }[] = [];
@@ -158,36 +196,56 @@ test('An alpha.29 motion’s ribbon face behind the words keeps them at 4.5:1 ov
           veils.some(
             (v) => x >= v.x - by && x <= v.x + v.width + by && y >= v.y - by && y <= v.y + v.height + by,
           );
+        const faceToPage = face.getScreenCTM();
+        if (!faceToPage) continue;
+        const faceToSvg = toPage.inverse().multiply(faceToPage);
         const box = face.getBBox();
-        for (let y = box.y + 1; y < box.y + box.height; y += 2)
-          for (let x = box.x + 1; x < box.x + box.width; x += 2) {
+        for (let y = box.y + clear; y < box.y + box.height; y += 1 / scale)
+          for (let x = box.x + clear; x < box.x + box.width; x += 1 / scale) {
             const p = new DOMPoint(x, y);
-            // Well inside the face: none of its edge, eased into what is under it.
             const round = [
               p,
-              new DOMPoint(x - 2, y - 2),
-              new DOMPoint(x + 2, y - 2),
-              new DOMPoint(x - 2, y + 2),
-              new DOMPoint(x + 2, y + 2),
+              new DOMPoint(x - clear, y - clear),
+              new DOMPoint(x + clear, y - clear),
+              new DOMPoint(x - clear, y + clear),
+              new DOMPoint(x + clear, y + clear),
             ];
+            // Well inside the face: none of its edge, eased into what is under it.
             if (!round.every((q) => face.isPointInFill(q))) continue;
-            const others = shapes.some(
-              (s) =>
-                s !== face &&
-                s.compareDocumentPosition(face) & Node.DOCUMENT_POSITION_PRECEDING &&
-                (s.isPointInFill(p) || s.isPointInStroke(p)),
-            );
+            // Nothing drawn over it near there (a later part: the sheet's edge, the role's ground).
+            const page = p.matrixTransform(faceToPage);
+            const others = shapes.some((s) => {
+              if (s === face || !(s.compareDocumentPosition(face) & Node.DOCUMENT_POSITION_PRECEDING))
+                return false;
+              const r = drawn.get(s);
+              if (
+                r &&
+                (page.x < r.left - 3 || page.x > r.right + 3 || page.y < r.top - 3 || page.y > r.bottom + 3)
+              )
+                return false;
+              const own = s.getScreenCTM()?.inverse();
+              const filled = getComputedStyle(s).fill !== 'none';
+              return round.some((q) => {
+                const at = own ? q.matrixTransform(faceToPage).matrixTransform(own) : q;
+                // A line (the sheet's edge, fill none) covers only its stroke.
+                return (filled && s.isPointInFill(at)) || s.isPointInStroke(at);
+              });
+            });
             if (others) continue;
-            const page = p.matrixTransform(toPage);
             if (page.x < 2 || page.y < 2 || page.x > innerWidth - 3 || page.y > innerHeight - 3) continue;
-            if (inVeil(x, y, -2)) inside.push({ x: page.x, y: page.y });
-            else if (!inVeil(x, y, 4)) outside.push({ x: page.x, y: page.y });
+            const at = p.matrixTransform(faceToSvg);
+            if (inVeil(at.x, at.y, -clear)) inside.push({ x: page.x, y: page.y });
+            else if (!inVeil(at.x, at.y, 4 / scale)) outside.push({ x: page.x, y: page.y });
           }
       }
-      return { faces: faces.length, shares, inside, outside };
+      return { faces: faces.length, shares, inside, outside, scale };
     });
     if (!seen) throw new Error('Expected the motion’s overlay');
-    expect(seen.faces, 'solid amber faces').toBeGreaterThan(0);
+    test.info().annotations.push({
+      type: 'D159 face over the ink',
+      description: `${String(seen.inside.length)} screen pixels in the ink, ${String(seen.outside.length)} outside, at ${seen.scale.toFixed(3)} px a band pixel`,
+    });
+    expect(seen.faces, 'solid amber faces shown (the flat twin)').toBeGreaterThan(0);
     expect(seen.inside.length, 'face over the words’ ink').toBeGreaterThan(20);
     expect(seen.outside.length, 'face outside the words’ ink').toBeGreaterThan(20);
     for (const shares of seen.shares)
@@ -196,16 +254,15 @@ test('An alpha.29 motion’s ribbon face behind the words keeps them at 4.5:1 ov
         expect(share).toBeLessThan(1);
       }
 
-    const screen = await screenPixels(out);
+    // What is painted under the words (them hidden for the read).
+    const screen = await withoutWords(out, layer);
     // Outside the ink, the face is whole: amber, under which white words would not read.
     const whole = seen.outside.map((p) => contrastRatio(look.text, hexOf(screen.at(p.x, p.y))));
     expect(Math.max(...whole), `outside the ink: ${String(Math.max(...whole))}`).toBeLessThan(
       WORDS_CONTRAST_MIN,
     );
-    // Over the ink, between and round the glyphs: they read on every pixel painted.
-    const between = seen.inside.filter((p) => !screen.nearGlyph(p.x, p.y));
-    expect(between.length, 'pixels in the ink clear of the glyphs').toBeGreaterThan(10);
-    for (const p of between) {
+    // Over the ink, under and round the glyphs: they read on every pixel painted there.
+    for (const p of seen.inside) {
       const px = hexOf(screen.at(p.x, p.y));
       expect(
         contrastRatio(look.text, px),
@@ -217,182 +274,193 @@ test('An alpha.29 motion’s ribbon face behind the words keeps them at 4.5:1 ov
   }
 });
 
-test('Gujarati words in a Latin face, their vowel signs past the line box: every glyph pixel lies under each cap, the moving background’s, the motion’s and the live ray’s (E158, E159)', async () => {
-  test.setTimeout(180_000);
-  const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_CLOCK_HOLD: '1' });
-  try {
-    const { win, out } = await whiteScreen(app);
-    const look: LowerThirdLook = {
-      ...DEFAULT_LOWER_THIRD_LOOK,
-      accent: AMBER,
-      font: 'Montserrat',
-      motion: 'shine',
-      bandOpacity: 0,
-    };
-    // The live ray at its brightest, white over the band at the slider's minimum: the words would go under it.
-    const ray = 0.4 * LIVE_ORNAMENT_PEAK;
-    const below = groundUnder(look) ?? [];
-    expect(layersReadOverAnything29(look.text, [...below, { colour: '#ffffff', alpha: ray }])).toBe(false);
-    expect(wordsShare29(look.text, below, ['#ffffff'], ray)).toBeLessThan(1);
-    const motion = ltMotion29('ribbon-wave');
-    if (!motion) throw new Error('Expected ribbon-wave');
-    const layer = await upAt(
-      app,
-      win,
-      out,
-      {
-        id: 'placeholder-gujarati-ink',
-        lines: ['શ્રી ક્ષેત્રપાલ', 'પ્રિય સત્સંગી'],
-        look,
-        where: 'both',
-        animation: 'ribbon-wave',
-      },
-      motion.inMs + 1500,
-    );
-    await expect(layer.locator('g[data-lt29-words-cap]').first()).toBeAttached({ timeout: 10_000 });
-    await expect(layer.locator('[data-lt-words-cap]')).toHaveCount(1);
-    await expect
-      .poll(() => layer.locator('[data-lt-live-ornament]').evaluate((e) => getComputedStyle(e).maskImage))
-      .not.toBe('none');
+// sc-guj2's bands (SC-GUJ2-INK-REPORT): the signs that rise most, and the deepest tails, in a face of each kind.
+const INK_BANDS = [
+  { font: 'Montserrat', lines: ['શ્રી ક્ષેત્રપાલ', 'પ્રિય સત્સંગી'] },
+  { font: 'Noto Serif', lines: ['કુંદન ગૃહ હૃદય', 'દ્રુમ રૂપ'] },
+] as const;
 
-    // What each cap keeps its share over (page pixels), and the band's box and its words' room.
-    const caps = await layer.evaluate((root) => {
-      const band = root.querySelector<HTMLElement>('[data-lt-band]');
-      if (!band) return null;
-      const frame = band.getBoundingClientRect();
-      const scale = frame.width / band.offsetWidth;
-      const px = (v: string) => parseFloat(v) || 0;
-      /** `css` split at `at` outside any brackets (a mask's layers at commas, a layer's two values at spaces). */
-      const outside = (css: string, at: string) => {
-        const parts: string[] = [];
-        let part = '';
-        let depth = 0;
-        for (const c of css) {
-          if (c === '(') depth++;
-          if (c === ')') depth--;
-          if (c === at && depth === 0) {
-            parts.push(part);
-            part = '';
-          } else part += c;
-        }
-        parts.push(part);
-        return parts.map((each) => each.trim()).filter((each) => each !== '');
+for (const { font, lines } of INK_BANDS)
+  test(`Gujarati words in ${font}, their vowel signs past the line box: every glyph pixel lies under each cap, the moving background’s, the motion’s and the live ray’s (E158, E159)`, async () => {
+    test.setTimeout(180_000);
+    const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_CLOCK_HOLD: '1' });
+    try {
+      const { win, out } = await whiteScreen(app);
+      const look: LowerThirdLook = {
+        ...DEFAULT_LOWER_THIRD_LOOK,
+        accent: AMBER,
+        font,
+        motion: 'shine',
+        bandOpacity: 0,
       };
-      /** A CSS-masked element's veils (its mask's layers after the first), in page pixels. */
-      const veils = (element: Element) => {
-        const s = getComputedStyle(element);
-        const box = element.getBoundingClientRect();
-        const sizes = outside(s.maskSize, ',').slice(1);
-        const places = outside(s.maskPosition, ',').slice(1);
-        return sizes.map((size, i) => {
-          const [w = '0', h = '0'] = outside(size, ' ');
-          const [x = '0', y = '0'] = outside(places[i] ?? '', ' ');
-          return {
-            x: box.left + px(x) * scale,
-            y: box.top + px(y) * scale,
-            width: px(w) * scale,
-            height: px(h) * scale,
-          };
-        });
-      };
-      // The moving background's: its box less the insets (round 3's calc(100% - ...) sizes).
-      const shape = root.querySelector('[data-lt-words-cap]');
-      const background = (() => {
-        if (!shape) return null;
-        const s = getComputedStyle(shape);
-        const box = shape.getBoundingClientRect();
-        const [left = '0', top = '0'] = outside(outside(s.maskPosition, ',')[1] ?? '', ' ');
-        // Each of the second layer's sizes: the whole, less the insets ("100% - 76.8px" in a calc, or none).
-        const less = outside(outside(s.maskSize, ',')[1] ?? '', ' ').map((size) =>
-          Number(/100% - ([\d.]+)px/u.exec(size)?.[1] ?? 0),
-        );
-        return {
-          x: box.left + px(left) * scale,
-          y: box.top + px(top) * scale,
-          width: box.width - (less[0] ?? 0) * scale,
-          height: box.height - (less[1] ?? 0) * scale,
-        };
-      })();
-      const svg = root.querySelector<SVGSVGElement>('svg[data-lt-motion29]');
-      const toPage = svg?.getScreenCTM();
-      const motionVeils =
-        svg && toPage
-          ? Array.from(svg.querySelectorAll('mask rect[fill="#000"]'), (r) => {
-              const at = (x: number, y: number) => new DOMPoint(x, y).matrixTransform(toPage);
-              const x = Number(r.getAttribute('x'));
-              const y = Number(r.getAttribute('y'));
-              const a = at(x, y);
-              const b = at(x + Number(r.getAttribute('width')), y + Number(r.getAttribute('height')));
-              return { x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y };
-            })
-          : [];
-      const ray = root.querySelector('[data-lt-live-ornament]');
-      const room = getComputedStyle(band);
-      return {
-        band: { x: frame.left, y: frame.top, width: frame.width, height: frame.height },
-        content: {
-          x: frame.left + px(room.paddingLeft) * scale,
-          y: frame.top + px(room.paddingTop) * scale,
-          width: frame.width - (px(room.paddingLeft) + px(room.paddingRight)) * scale,
-          height: frame.height - (px(room.paddingTop) + px(room.paddingBottom)) * scale,
+      // The live ray at its brightest, white over the band at the slider's minimum: the words would go under it.
+      const ray = 0.4 * LIVE_ORNAMENT_PEAK;
+      const below = groundUnder(look) ?? [];
+      expect(layersReadOverAnything29(look.text, [...below, { colour: '#ffffff', alpha: ray }])).toBe(false);
+      expect(wordsShare29(look.text, below, ['#ffffff'], ray)).toBeLessThan(1);
+      const motion = ltMotion29('ribbon-wave');
+      if (!motion) throw new Error('Expected ribbon-wave');
+      const { layer } = await upAt(
+        app,
+        win,
+        out,
+        {
+          id: 'placeholder-gujarati-ink',
+          lines: [...lines],
+          look,
+          where: 'both',
+          animation: 'ribbon-wave',
         },
-        lines: Array.from(root.querySelectorAll('[data-lt-line]'), (l) => {
-          const r = l.getBoundingClientRect();
-          return { x: r.left, y: r.top, width: r.width, height: r.height };
-        }),
-        background,
-        motionVeils,
-        rayVeils: ray ? veils(ray) : [],
-      };
-    });
-    if (!caps?.background) throw new Error('Expected the band and its moving background’s cap');
-
-    // The glyphs as painted: the near-white pixels in the band (the shine, the ray and the ribbon are never that white
-    // over its dark ground).
-    const shot = decodePng(await out.screenshot({ scale: 'css' }));
-    const glyphs: { x: number; y: number }[] = [];
-    for (let y = Math.floor(caps.band.y); y < caps.band.y + caps.band.height; y++)
-      for (let x = Math.floor(caps.band.x); x < caps.band.x + caps.band.width; x++) {
-        const at = (y * shot.width + x) * 4;
-        if ([0, 1, 2].every((c) => (shot.rgba[at + c] ?? 0) > 238)) glyphs.push({ x, y });
-      }
-    expect(glyphs.length, 'glyph pixels').toBeGreaterThan(400);
-    const all = {
-      x: Math.min(...glyphs.map((g) => g.x)),
-      y: Math.min(...glyphs.map((g) => g.y)),
-      width: Math.max(...glyphs.map((g) => g.x + 1)) - Math.min(...glyphs.map((g) => g.x)),
-      height: Math.max(...glyphs.map((g) => g.y + 1)) - Math.min(...glyphs.map((g) => g.y)),
-    };
-    // Where round 3's box stopped (the words' room in the band), and the line boxes: how far the glyphs reach past.
-    const past = [
-      caps.content.y - all.y,
-      all.x + all.width - (caps.content.x + caps.content.width),
-      all.y + all.height - (caps.content.y + caps.content.height),
-      caps.content.x - all.x,
-    ].map((n) => Math.round(Math.max(0, n) * 100) / 100);
-    const outOfLines = glyphs.filter(
-      (g) => !caps.lines.some((box) => inside({ ...g, width: 1, height: 1 }, box)),
-    ).length;
-    test.info().annotations.push({
-      type: 'E158 ink past the boxes',
-      description: `past the room (top, right, bottom, left) ${past.join(' ')} px; glyph pixels outside every line box ${String(outOfLines)} of ${String(glyphs.length)}`,
-    });
-    // Every glyph pixel lies under each cap: the moving background's box, the motion's veils and the ray's.
-    const under = (veils: readonly Rect[]) =>
-      glyphs.filter((g) => !veils.some((v) => inside({ ...g, width: 1, height: 1 }, v)));
-    const missed = {
-      background: under([caps.background]),
-      motion: under(caps.motionVeils),
-      ray: under(caps.rayVeils),
-    };
-    for (const [cap, left] of Object.entries(missed))
-      expect(left, `glyph pixels outside the ${cap}'s cap: ${JSON.stringify(left.slice(0, 8))}`).toHaveLength(
-        0,
+        motion.inMs + 1500,
       );
-  } finally {
-    await app.close();
-  }
-});
+      await expect(layer.locator('g[data-lt29-words-cap]').first()).toBeAttached({ timeout: 10_000 });
+      await expect(layer.locator('[data-lt-words-cap]')).toHaveCount(1);
+      await expect
+        .poll(() => layer.locator('[data-lt-live-ornament]').evaluate((e) => getComputedStyle(e).maskImage))
+        .not.toBe('none');
+
+      // What each cap keeps its share over (page pixels), and the band's box and its words' room.
+      const caps = await layer.evaluate((root) => {
+        const band = root.querySelector<HTMLElement>('[data-lt-band]');
+        if (!band) return null;
+        const frame = band.getBoundingClientRect();
+        const scale = frame.width / band.offsetWidth;
+        const px = (v: string) => parseFloat(v) || 0;
+        /** `css` split at `at` outside any brackets (a mask's layers at commas, a layer's two values at spaces). */
+        const outside = (css: string, at: string) => {
+          const parts: string[] = [];
+          let part = '';
+          let depth = 0;
+          for (const c of css) {
+            if (c === '(') depth++;
+            if (c === ')') depth--;
+            if (c === at && depth === 0) {
+              parts.push(part);
+              part = '';
+            } else part += c;
+          }
+          parts.push(part);
+          return parts.map((each) => each.trim()).filter((each) => each !== '');
+        };
+        /** A CSS-masked element's veils (its mask's layers after the first), in page pixels. */
+        const veils = (element: Element) => {
+          const s = getComputedStyle(element);
+          const box = element.getBoundingClientRect();
+          const sizes = outside(s.maskSize, ',').slice(1);
+          const places = outside(s.maskPosition, ',').slice(1);
+          return sizes.map((size, i) => {
+            const [w = '0', h = '0'] = outside(size, ' ');
+            const [x = '0', y = '0'] = outside(places[i] ?? '', ' ');
+            return {
+              x: box.left + px(x) * scale,
+              y: box.top + px(y) * scale,
+              width: px(w) * scale,
+              height: px(h) * scale,
+            };
+          });
+        };
+        // The moving background's: its box less the insets (round 3's calc(100% - ...) sizes).
+        const shape = root.querySelector('[data-lt-words-cap]');
+        const background = (() => {
+          if (!shape) return null;
+          const s = getComputedStyle(shape);
+          const box = shape.getBoundingClientRect();
+          const [left = '0', top = '0'] = outside(outside(s.maskPosition, ',')[1] ?? '', ' ');
+          // Each of the second layer's sizes: the whole, less the insets ("100% - 76.8px" in a calc, or none).
+          const less = outside(outside(s.maskSize, ',')[1] ?? '', ' ').map((size) =>
+            Number(/100% - ([\d.]+)px/u.exec(size)?.[1] ?? 0),
+          );
+          return {
+            x: box.left + px(left) * scale,
+            y: box.top + px(top) * scale,
+            width: box.width - (less[0] ?? 0) * scale,
+            height: box.height - (less[1] ?? 0) * scale,
+          };
+        })();
+        const svg = root.querySelector<SVGSVGElement>('svg[data-lt-motion29]');
+        const toPage = svg?.getScreenCTM();
+        const motionVeils =
+          svg && toPage
+            ? Array.from(svg.querySelectorAll('mask rect[fill="#000"]'), (r) => {
+                const at = (x: number, y: number) => new DOMPoint(x, y).matrixTransform(toPage);
+                const x = Number(r.getAttribute('x'));
+                const y = Number(r.getAttribute('y'));
+                const a = at(x, y);
+                const b = at(x + Number(r.getAttribute('width')), y + Number(r.getAttribute('height')));
+                return { x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y };
+              })
+            : [];
+        const ray = root.querySelector('[data-lt-live-ornament]');
+        const room = getComputedStyle(band);
+        return {
+          band: { x: frame.left, y: frame.top, width: frame.width, height: frame.height },
+          content: {
+            x: frame.left + px(room.paddingLeft) * scale,
+            y: frame.top + px(room.paddingTop) * scale,
+            width: frame.width - (px(room.paddingLeft) + px(room.paddingRight)) * scale,
+            height: frame.height - (px(room.paddingTop) + px(room.paddingBottom)) * scale,
+          },
+          lines: Array.from(root.querySelectorAll('[data-lt-line]'), (l) => {
+            const r = l.getBoundingClientRect();
+            return { x: r.left, y: r.top, width: r.width, height: r.height };
+          }),
+          background,
+          motionVeils,
+          rayVeils: ray ? veils(ray) : [],
+        };
+      });
+      if (!caps?.background) throw new Error('Expected the band and its moving background’s cap');
+
+      // The glyphs as painted: the near-white pixels in the band that the words make (gone when they are hidden; the
+      // white slide at the shape's round corners stays).
+      const shown = await screenPixels(out);
+      const bare = await withoutWords(out, layer);
+      const glyphs: { x: number; y: number }[] = [];
+      for (let y = Math.floor(caps.band.y); y < caps.band.y + caps.band.height; y++)
+        for (let x = Math.floor(caps.band.x); x < caps.band.x + caps.band.width; x++) {
+          const ink = shown.at(x, y);
+          const under = bare.at(x, y);
+          if (ink.every((c) => c > 238) && ink.some((c, i) => Math.abs(c - (under[i] ?? 0)) > 16))
+            glyphs.push({ x, y });
+        }
+      expect(glyphs.length, 'glyph pixels').toBeGreaterThan(400);
+      const all = {
+        x: Math.min(...glyphs.map((g) => g.x)),
+        y: Math.min(...glyphs.map((g) => g.y)),
+        width: Math.max(...glyphs.map((g) => g.x + 1)) - Math.min(...glyphs.map((g) => g.x)),
+        height: Math.max(...glyphs.map((g) => g.y + 1)) - Math.min(...glyphs.map((g) => g.y)),
+      };
+      // Where round 3's box stopped (the words' room in the band), and the line boxes: how far the glyphs reach past.
+      const past = [
+        caps.content.y - all.y,
+        all.x + all.width - (caps.content.x + caps.content.width),
+        all.y + all.height - (caps.content.y + caps.content.height),
+        caps.content.x - all.x,
+      ].map((n) => Math.round(Math.max(0, n) * 100) / 100);
+      const outOfLines = glyphs.filter(
+        (g) => !caps.lines.some((box) => inside({ ...g, width: 1, height: 1 }, box)),
+      ).length;
+      test.info().annotations.push({
+        type: 'E158 ink past the boxes',
+        description: `past the room (top, right, bottom, left) ${past.join(' ')} px; glyph pixels outside every line box ${String(outOfLines)} of ${String(glyphs.length)}`,
+      });
+      // Every glyph pixel lies under each cap: the moving background's box, the motion's veils and the ray's.
+      const under = (veils: readonly Rect[]) =>
+        glyphs.filter((g) => !veils.some((v) => inside({ ...g, width: 1, height: 1 }, v)));
+      const missed = {
+        background: under([caps.background]),
+        motion: under(caps.motionVeils),
+        ray: under(caps.rayVeils),
+      };
+      for (const [cap, left] of Object.entries(missed))
+        expect(
+          left,
+          `glyph pixels outside the ${cap}'s cap: ${JSON.stringify(left.slice(0, 8))}`,
+        ).toHaveLength(0);
+    } finally {
+      await app.close();
+    }
+  });
 
 const design = TEMPLATE_DESIGNS_29.find((d) => d.id === 'lt29-open-interval');
 if (!design) throw new Error('Expected the Open interval template');
@@ -465,7 +533,8 @@ test('An alpha.29 template at the slider’s minimum on a phone’s remote, LIVE
     ).toMatchObject({ ok: true });
 
     // On the screen: at the floor, the least its words read over.
-    const onScreen = await firstGround(out.getByTestId('lower-third-layer'));
+    // (The template's root is the screen's lower-third layer itself.)
+    const onScreen = await firstGround(out.locator('body'));
     expect(onScreen.solid).toBe(String(bandFloor29([onScreen.ink], onScreen.colour)));
     expect(Number(onScreen.solid)).toBeLessThan(1);
 
