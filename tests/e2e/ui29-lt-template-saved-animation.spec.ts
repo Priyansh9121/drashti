@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { TEMPLATE_DESIGNS_29 } from '../../src/shared/lower-third-template-data-29';
 import { lowerThirdInputSchema } from '../../src/shared/lower-thirds';
 import type { PageGlobals } from './helpers';
-import { launchApp, operatorPage, operatorReady, outputPage, setUpScreen } from './helpers';
+import { launchApp, operatorPage, operatorReady, outputPage, outputReady, setUpScreen } from './helpers';
 import { setMovement } from './placeholder-slides';
 
 /*
@@ -50,7 +50,7 @@ test('a Standard template saved with a Pro animation keeps its own tier and stay
     await operatorReady(win);
     await setUpScreen(win);
     const out = await outputPage(app);
-    await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+    await outputReady(out);
     await setMovement(app, 'bold');
     await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', 'bold');
     // Once as designed, to load the designs (their own chunk), then off.

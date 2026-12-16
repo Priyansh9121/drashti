@@ -306,7 +306,7 @@ export function installOperatorMotion(doc: Document): () => void {
     host: HTMLElement,
     trigger: string,
     kind: OperatorPaintKind = 'face',
-    options: Partial<PaintPlan> & { target?: string; state?: boolean } = {},
+    options: Partial<PaintPlan> & { target?: string; state?: boolean; pointer?: boolean } = {},
   ): Generator<{ request: OperatorRequest; plan: PaintPlan }> {
     const activeMode = mode();
     if (activeMode === 'off') return;
@@ -345,7 +345,8 @@ export function installOperatorMotion(doc: Document): () => void {
         pointerOnly: item === 'M1-01' || item === 'M1-02' || item === 'M1-12',
         // A roll's second is decided as it turns: skipped in the quiet window after a show change, whole once begun.
         wholeThroughShow: item === 'M1-10',
-        cause: options.state ? 'state' : cause(),
+        // A tooltip the pointer opened is the pointer's, however long the hand then rested (ui/Tooltip.tsx: opened-by).
+        cause: options.state ? 'state' : options.pointer ? 'pointer' : cause(),
         safe: () => {
           // While a batch is played, what it read before any of its paints was made (readAhead).
           if (plan.batch && together === plan.batch) return readAhead(plan.batch, plan);
@@ -450,6 +451,7 @@ export function installOperatorMotion(doc: Document): () => void {
     play(item, node, item === 'M1-07' || item === 'M1-08' ? 'open' : 'play', 'face', {
       surface: item === 'M1-05' || item === 'M1-06',
       state: item === 'M1-09',
+      pointer: item === 'M1-07' && node.matches('[role="tooltip"]') && node.dataset['openedBy'] === 'pointer',
       target: item === 'M1-08' ? 'popup-face' : undefined,
       origin,
       frames:
@@ -807,6 +809,10 @@ export function installOperatorMotion(doc: Document): () => void {
       for (const node of record.addedNodes) {
         if (!(node instanceof win.HTMLElement) || node.hasAttribute('data-operator-motion-paint')) continue;
         rememberToggles(node);
+        // A time bar made after the owner began (a clip gone live, a row made anew) is read as it comes, as one there
+        // at the start is: roll needs the words it turns from, so without this its first second never rolled (j4w).
+        if (node.matches('[data-testid$="-elapsed"]')) recordValue(node);
+        node.querySelectorAll<HTMLElement>('[data-testid$="-elapsed"]').forEach(recordValue);
         if (node.matches(selector)) arrive(node);
         node.querySelectorAll<HTMLElement>(selector).forEach(arrive);
         for (const row of [

@@ -2,7 +2,7 @@ import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import type { OutputGlobals, PageGlobals } from './helpers';
-import { launchApp, openLibrary, operatorPage } from './helpers';
+import { launchApp, openLibrary, operatorPage, outputReady } from './helpers';
 import {
   outputRefreshes,
   paintFrames,
@@ -44,7 +44,7 @@ test('operator: pick a presentation, go live by click and keyboard, clear layers
   await expect(list.getByTestId('presentation-row')).toHaveCount(2);
   await oneScreen(win);
   const output = await outputPage(app);
-  await expect(output.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+  await outputReady(output);
 
   const latencies: number[] = [];
   const revs: number[] = [];

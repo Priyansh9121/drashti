@@ -7,6 +7,7 @@ import type { Movement } from '../../src/shared/looks';
 import type { PageGlobals } from './helpers';
 import { launchApp, letTimePass, operatorPage, operatorReady, outputPage, setUpScreen } from './helpers';
 import { setMovement } from './placeholder-slides';
+import { WARMING_STALE_MS } from '../../src/main/outputs/heartbeat';
 
 /*
  * sc-warm's opt-in probe (not in the default run: tests/sc-warm.playwright.config.ts): the frames of the first alpha.29
@@ -118,7 +119,7 @@ async function firstShow(build: 'before' | 'after', variant: (typeof VARIANTS)[n
     const out = await outputPage(app);
     const root = out.getByTestId('output-root');
     await expect(root).toHaveAttribute('data-warm-up', 'done', { timeout: 60_000 });
-    await expect(root).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+    await expect(root).toHaveAttribute('data-fonts', 'ready', { timeout: WARMING_STALE_MS });
     await setMovement(app, variant.movement);
     await expect(root).toHaveAttribute('data-movement', variant.movement);
     await letTimePass(

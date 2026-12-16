@@ -21,6 +21,7 @@ interface Props {
   onPointerMove?: (event: { clientX: number; clientY: number }) => void;
   onPointerLeave?: () => void;
   onFocus?: (event: { target: { matches: (selector: string) => boolean } }) => void;
+  'data-opened-by'?: string;
 }
 interface Effect {
   deps: readonly unknown[] | undefined;
@@ -612,5 +613,108 @@ describe('a tooltip its owner says when to show (shows: the top bar’s live lin
     expect(open()).toBe(false);
     says(true);
     expect(open()).toBe(true);
+  });
+});
+
+/*
+ * The pointer coming onto it where React said no enter (access-stop:634 on Windows, more13w's pointer record: a
+ * pointerover and a pointermove on the line, no pointerout, no tooltip). The element under a resting pointer was taken
+ * away (Pro Mode's top bar as Simple Mode came): Chromium sends no pointerout for it, the next pointerover names a parent
+ * of it still in the page, and React leaves its enter to that pointerout. Its first move on its element is its enter.
+ */
+describe('a tooltip whose enter React never said (access-stop:634 on Windows)', () => {
+  beforeEach(() => {
+    props = {
+      content: 'No access list: Drashti keeps working for 9 minutes more',
+      describes: false,
+      side: 'bottom',
+      children: button('No access list'),
+    };
+    draw();
+  });
+  const moveOn = (x = onButton.clientX) => {
+    wrapper().onPointerMove?.({ clientX: x, clientY: onButton.clientY });
+    draw();
+  };
+  const press = () => {
+    (wrapper() as { onPointerDown?: () => void }).onPointerDown?.();
+    draw();
+  };
+
+  it('shows its moment after the pointer’s first move on its element, as after an enter, and moves on it change nothing', () => {
+    moveOn();
+    wait(449);
+    expect(open()).toBe(false);
+    moveOn(240);
+    wait(1);
+    expect(open()).toBe(true);
+    moveOn(250);
+    wait(10_000);
+    expect(open()).toBe(true);
+  });
+
+  it('a press or Escape still puts it away for good: moves on its element after them bring it back no more than before', () => {
+    hover();
+    press();
+    expect(open()).toBe(false);
+    moveOn(240);
+    wait(10_000);
+    expect(open()).toBe(false);
+    leave();
+    hover();
+    expect(open()).toBe(true);
+    window.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' }));
+    draw();
+    expect(open()).toBe(false);
+    moveOn(240);
+    wait(10_000);
+    expect(open()).toBe(false);
+  });
+
+  it('after the pointer has left, a move back on with no enter shows it again, its moment after', () => {
+    hover();
+    leave();
+    wait(GRACE_MS);
+    expect(open()).toBe(false);
+    moveOn();
+    wait(449);
+    expect(open()).toBe(false);
+    wait(1);
+    expect(open()).toBe(true);
+  });
+});
+
+/*
+ * What opened a tip is said on it (data-opened-by) for the operator motion owner (motion/operator-bindings.ts), which
+ * gives a tip the pointer opened the pointer's face: it counted the pointer as the last input for only 500 ms, and a
+ * still hand's tip comes 450 ms after its move and a render later, so it took the tip for the keyboard's and gave it
+ * no face (transient-motion :534, reh1 mac-R12).
+ */
+describe('a tooltip says what opened it (transient-motion :534)', () => {
+  const openedBy = () => nodes(tree).find((p) => p.role === 'tooltip')?.['data-opened-by'];
+
+  it('the pointer resting on its element through its moment', () => {
+    hover();
+    expect(open()).toBe(true);
+    expect(openedBy()).toBe('pointer');
+  });
+
+  it('the keyboard’s focus', () => {
+    focus();
+    expect(open()).toBe(true);
+    expect(openedBy()).toBe('keyboard');
+  });
+
+  it('what opened it last: the keyboard after the pointer had opened and left it', () => {
+    hover();
+    expect(openedBy()).toBe('pointer');
+    wrapper().onPointerLeave?.();
+    draw();
+    vi.advanceTimersByTime(GRACE_MS);
+    draw();
+    expect(open()).toBe(false);
+    focus();
+    expect(open()).toBe(true);
+    expect(openedBy()).toBe('keyboard');
   });
 });
