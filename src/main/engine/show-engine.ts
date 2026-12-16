@@ -652,7 +652,9 @@ export class ShowEngine {
     this.bookkeeping = true;
     try {
       return this.atOnce(() =>
-        this.apply([{ type: 'videoCue/set', cue: { ...cue, ready: cue.ready.filter((p) => p !== participant) } }]),
+        this.apply([
+          { type: 'videoCue/set', cue: { ...cue, ready: cue.ready.filter((p) => p !== participant) } },
+        ]),
       );
     } finally {
       this.bookkeeping = false;

@@ -175,8 +175,22 @@ it('keeps a preparing automatic edit visibly unavailable and holds the current v
 it('a preparing automatic edit keeps its own reason through a page’s first frame failing and coming back: only a first-frame failure is over when the pages recover (N1)', () => {
   const lists = new MemoryPlaylistSource();
   lists.set('pl', [
-    { id: 'a', kind: 'media', mediaId: 'first', media: 'video', label: 'Placeholder first', whenEnds: 'next' },
-    { id: 'b', kind: 'media', mediaId: 'second', media: 'video', label: 'Placeholder second', whenEnds: 'freeze' },
+    {
+      id: 'a',
+      kind: 'media',
+      mediaId: 'first',
+      media: 'video',
+      label: 'Placeholder first',
+      whenEnds: 'next',
+    },
+    {
+      id: 'b',
+      kind: 'media',
+      mediaId: 'second',
+      media: 'video',
+      label: 'Placeholder second',
+      whenEnds: 'freeze',
+    },
   ]);
   const engine = new ShowEngine(
     makeSource(),

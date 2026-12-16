@@ -17,8 +17,22 @@ function setup() {
   const waits: { at: number; run: () => void; canceled: boolean }[] = [];
   const lists = new MemoryPlaylistSource();
   lists.set('pl', [
-    { id: 'a', kind: 'media', mediaId: 'first', media: 'video', label: 'Placeholder first', whenEnds: 'next' },
-    { id: 'b', kind: 'media', mediaId: 'second', media: 'video', label: 'Placeholder second', whenEnds: 'freeze' },
+    {
+      id: 'a',
+      kind: 'media',
+      mediaId: 'first',
+      media: 'video',
+      label: 'Placeholder first',
+      whenEnds: 'next',
+    },
+    {
+      id: 'b',
+      kind: 'media',
+      mediaId: 'second',
+      media: 'video',
+      label: 'Placeholder second',
+      whenEnds: 'freeze',
+    },
   ]);
   const engine = new ShowEngine(
     makeSource(),

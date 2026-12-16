@@ -190,7 +190,10 @@ it('two pages whose first frame failed, one come back: the error stays and nothi
   x.engine.reportVideoCue(cue.id, 'audio', true);
   expect(x.engine.current.videoCue?.error).toBeUndefined();
   x.advance(14_600);
-  expect(x.engine.current.videoCrossfade, 'ready under a second before: at once, at its own moment').toMatchObject({
+  expect(
+    x.engine.current.videoCrossfade,
+    'ready under a second before: at once, at its own moment',
+  ).toMatchObject({
     at: 15_500,
     durationMs: 2000,
   });
