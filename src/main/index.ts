@@ -9559,8 +9559,13 @@ function start(): void {
   stops.add('drop folder', () => {
     dropFolder.stop();
   });
+  // The computer asleep: the outputs' heartbeat counts none of that time against a page's limits (ALPHA30-DEFERRED #13).
+  powerMonitor.on('suspend', () => {
+    heartbeat.asleep();
+  });
   // After the computer sleeps, the folder may have changed with no word of it.
   powerMonitor.on('resume', () => {
+    heartbeat.awake();
     dropFolder.rescan();
     // The stream's encoder watchdog never counts a sleep as an encoder stuck (alpha.27 encwatch).
     stream.resumed();
