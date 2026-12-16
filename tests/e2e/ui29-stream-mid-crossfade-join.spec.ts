@@ -423,7 +423,8 @@ test('the stream’s page, its show first drawn in the middle of a playlist’s 
           return bg?.kind === 'media' ? bg.mediaId : null;
         },
         {
-          timeout: fade.at + 2 * SECONDS * 1000 - Date.now(),
+          // At least 5 s: on a slow run the moment may be past, and 0 would wait without end (sc-review-2).
+          timeout: Math.max(5_000, fade.at + 2 * SECONDS * 1000 - Date.now()),
           message: 'the playlist crosses to the third video',
         },
       )
