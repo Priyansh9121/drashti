@@ -17,16 +17,31 @@ import type { OutputWarmUpEnd, ScreenRole } from '../../shared/screens';
  * page warming itself up is never told later that it needs none, nor the log said so; a stage screen's page, which
  * draws no warm-up, is decided when it is first given a job that would (Audience, say); and a page that drew the show
  * at once goes on so after the GPU process stopped.
+ *
+ * The stream's page's warm-up counts too (K15, sc-warm-2, the lead's ruling of 17 Dec: X21 the other way round). A hall
+ * screen opened while the stream is live drew its own warm-up, and that drawing held the stream's picture (its frames
+ * stopped while its sound ran on: 3 s on a Mac, ui29-stream-sound-under-load.spec.ts :336); with none of the hall's
+ * own, nothing held. Both pages warm the same scenes up. So once the stream's page says it drew its warm-up whole (one
+ * word, `streamSaid`), an output decided from then draws the show at once. Anything else it says, or nothing, changes
+ * nothing: a hall screen then warms itself up as before, as it does after the GPU process stops.
  */
 
 /** The log's line for an output page that draws the show with no warm-up of its own: its warm-up's end, once. */
-export function outputNoWarmUpLine(name: string): string {
-  return `Warm-up of ${name}: none of its own, a hall screen here drew its warm-up whole at this start`;
+export function outputNoWarmUpLine(name: string, by: 'hall' | 'stream' = 'hall'): string {
+  return by === 'stream'
+    ? `Warm-up of ${name}: none of its own, the stream’s page drew its warm-up whole at this start`
+    : `Warm-up of ${name}: none of its own, a hall screen here drew its warm-up whole at this start`;
 }
 
+/** The stream's page's one word for its warm-up drawn whole (K15; preload's stream.page.reportWarmUp). */
+export const STREAM_WARM_UP_WHOLE = 'whole';
+
 export class OutputsWarmedHere {
-  /** A hall screen here has drawn its warm-up whole since the GPU process last started. */
-  private drew = false;
+  /**
+   * What has drawn its warm-up whole here since the GPU process last started: a hall screen, else the stream's page
+   * (K15), else nothing.
+   */
+  private drew: 'hall' | 'stream' | null = null;
   /** Each page's answer once decided, by its page's id: true, it draws the show with no warm-up of its own. */
   private readonly kept = new Map<number, boolean>();
 
@@ -37,12 +52,20 @@ export class OutputsWarmedHere {
    * once (every scene drawn, as sc-warm's cap rule does), counts; ended otherwise (unseen, a failed scene, cut short) not.
    */
   ended(end: Pick<OutputWarmUpEnd, 'how' | 'atOnce'>): void {
-    if (end.how === 'drawn' || (end.how === 'cap' && end.atOnce === true)) this.drew = true;
+    if (end.how === 'drawn' || (end.how === 'cap' && end.atOnce === true)) this.drew = 'hall';
+  }
+
+  /**
+   * The stream's page said how its warm-up ended (K15): only its one word for drawn whole counts; anything else is
+   * nothing. A hall screen's own whole warm-up, if there was one, stays the one the log names.
+   */
+  streamSaid(word: unknown): void {
+    if (word === STREAM_WARM_UP_WHOLE && this.drew === null) this.drew = 'stream';
   }
 
   /** The GPU process stopped: what the warm-ups made went with it (a page's answer stays its own). */
   gpuGone(): void {
-    this.drew = false;
+    this.drew = null;
   }
 
   /**
@@ -53,9 +76,10 @@ export class OutputsWarmedHere {
     const kept = this.kept.get(pageId);
     if (kept !== undefined) return kept;
     if (role === 'stage') return false;
-    const skip = this.drew;
+    const by = this.drew;
+    const skip = by !== null;
     this.kept.set(pageId, skip);
-    if (skip) this.log(outputNoWarmUpLine(name));
+    if (by) this.log(outputNoWarmUpLine(name, by));
     return skip;
   }
 

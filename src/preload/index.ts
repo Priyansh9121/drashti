@@ -713,6 +713,7 @@ const bridge: DrashtiBridge = {
       onContext: (listener) => on(IPC.stream.context, listener),
       reportInputs: (inputs) => invoke(IPC.stream.pageInputs, inputs),
       reportFrames: (grid) => invoke(IPC.stream.pageFrames, grid),
+      reportWarmUp: (word) => invoke(IPC.stream.pageWarmUp, word),
       testSound: () => invoke(IPC.stream.pageTestSound),
     },
   },

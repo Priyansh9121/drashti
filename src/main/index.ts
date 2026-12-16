@@ -10382,6 +10382,13 @@ function start(): void {
     streaming.reportInputs(e.sender, inputs);
     return null;
   });
+  // The stream's page drew its warm-up whole (K15): a hall screen decided from then draws the show at once, never
+  // holding the stream's frames with a warm-up of its own (outputs/outputs-warm.ts). From the stream's page only, its
+  // one word only: anything else, and a hall screen warms itself up as before.
+  handle(IPC.stream.pageWarmUp, (e, word: unknown) => {
+    if (streaming.isProgram(e.sender)) outputsWarmed.streamSaid(word);
+    return null;
+  });
   handle(IPC.stream.pageFrames, (e, grid: unknown) => {
     const told = grid as Partial<FrameGrid> | null;
     if (

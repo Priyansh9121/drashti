@@ -15,6 +15,7 @@ import { preloadTemplateDesignsOnceDrawn29 } from '../render/template-designs-29
 import { PlacedInParent } from '../render/Placed';
 import { SceneBoundary } from '../render/SceneBoundary';
 import { WarmUp } from '../render/LazyWarmUp';
+import type { WarmUpEnd } from '../render/WarmUp';
 import { Preloader } from '../output/Preloader';
 import { programInitialPictures } from '../output/initial-picture-preload';
 import { applyCameraChoice, listDevices } from './camera';
@@ -117,6 +118,12 @@ function Program() {
   const [warmed, setWarmed] = useState(SKIP_WARM_UP);
   const warmedUp = useCallback(() => {
     setWarmed(true);
+  }, []);
+  // Drawn whole (or at its cap, the rest drawn at once), Main is told (K15): a hall screen opened from then draws the
+  // show at once, so its own warm-up never holds this page's frames while the stream is live. Any other end says nothing.
+  const warmUpEnded = useCallback((how: WarmUpEnd, _ms: number, atOnce?: boolean) => {
+    if (how === 'drawn' || (how === 'cap' && atOnce === true))
+      void window.drashti.stream.page.reportWarmUp('whole').catch(() => undefined);
   }, []);
   // None where Chromium draws without a graphics chip (Session 58, WU-1, as an output since Session 57): Main says so in
   // this page's context once Chromium has said how it draws, a warm-up begun before then ending there.
@@ -250,6 +257,7 @@ function Program() {
             hold={HOLD_WARM_UP}
             stop={toldNoGpu}
             onDone={warmedUp}
+            onEnded={warmUpEnded}
             onStopped={warmUpStopped}
           />
         </PlacedInParent>

@@ -1300,6 +1300,8 @@ export const IPC = {
     pageInputs: 'stream:page-inputs',
     /** The stream's page tells its off-screen frame grid while a cue waits (S5, a21-s5: a Go on its frames). */
     pageFrames: 'stream:page-frames',
+    /** The stream's page drew its warm-up whole (K15: a hall screen opened from then draws at once). One word. */
+    pageWarmUp: 'stream:page-warm-up',
     /** Tests only (alpha.23): the clip the stream's page plays on its own clock, or null (always null packaged). */
     pageTestSound: 'stream:page-test-sound',
     /** main -> the stream's page: its context changed. */
@@ -2318,6 +2320,7 @@ export interface InvokeContract {
   [IPC.stream.pageContext]: { args: []; result: ProgramContext | null };
   [IPC.stream.pageInputs]: { args: [inputs: ProgramInputs]; result: null };
   [IPC.stream.pageFrames]: { args: [grid: FrameGrid]; result: null };
+  [IPC.stream.pageWarmUp]: { args: [word: 'whole']; result: null };
   [IPC.stream.pageTestSound]: { args: []; result: StreamTestSound | null };
   [IPC.youtube.status]: { args: []; result: YouTubeStatus };
   [IPC.youtube.setClient]: { args: [clientId: string, clientSecret: string]; result: YouTubeResult };
