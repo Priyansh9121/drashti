@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { OFFLINE_SHORT_TEXT, offlineLine, offlineShortLeft } from '../../../shared/access';
+import { useEffect, useState, type ReactElement } from 'react';
+import { OFFLINE_SHORT_TEXT, offlineLine, offlineShortLeft, type AccessView } from '../../../shared/access';
 import { cx } from '../ui/cx';
 import { AlertTriangle } from '../ui/icons';
 import { Tooltip } from '../ui/Tooltip';
@@ -21,7 +21,10 @@ import { useAccess } from './access-store';
  * delegate's words, 28 Nov 2026), and the whole line, in the owner's own words with how long is left, is its tooltip and
  * what a screen reader reads. The room is held at the widest of each unit's count (OFFLINE_SHORT_ROOM, unseen copies,
  * tabular digits), so nothing moves as the count runs down or its unit changes. It goes once the list answers again. The main process says how long is left at each change; the line counts down between them on the
- * window's own monotonic clock. It is read out politely (its place is a status region, there always).
+ * window's own monotonic clock, from when it was told. A view told again (a sleep, a stop that moved) keeps the line, and
+ * its tooltip open under a resting pointer: it took the count up anew by being drawn again until alpha.29 (key={left}),
+ * which left an open or coming tooltip without its pointer (access-stop:544 on Windows). It is read out politely (its
+ * place is a status region, there always).
  */
 
 /** The line's look: a warning chip (as Sound output not connected's), its words on one line. */
@@ -51,21 +54,33 @@ function ShortWords({ left, shown }: { left: string; shown: boolean }) {
  */
 export function AccessOfflineNotice() {
   const view = useAccess((s) => s.view);
-  const left = view?.phase === 'warning' ? view.stopsInMs : null;
+  const toldAt = useAccess((s) => s.toldAt);
   return (
     <div
       role="status"
       className="flex shrink-0 items-center empty:hidden"
       data-testid="access-offline-notices"
     >
-      {/* A new count at each change the main process sends (a sleep, say), from what it says is left. */}
-      {left !== null && <OfflineLine key={left} stopsInMs={left} />}
+      {offlineLineFor(view, toldAt)}
     </div>
   );
 }
 
-function OfflineLine({ stopsInMs }: { stopsInMs: number }) {
-  const [from] = useState(() => ({ left: stopsInMs, at: performance.now() }));
+/**
+ * The line for `view`, told at `toldAt`: one element whatever the main process says is left, with no key, so a view
+ * told again keeps the line drawn (and its tooltip) and only its count is taken up anew. None with the list answering.
+ */
+export function offlineLineFor(view: AccessView | null, toldAt: number): ReactElement | null {
+  const left = view?.phase === 'warning' ? view.stopsInMs : null;
+  return left === null ? null : <OfflineLine stopsInMs={left} toldAt={toldAt} />;
+}
+
+/** How long is left `now`: what the view said, less the time since it was told (none before it, as at its drawing). */
+export function offlineLeftMs(stopsInMs: number, toldAt: number, now: number): number {
+  return Math.max(0, stopsInMs - Math.max(0, now - toldAt));
+}
+
+function OfflineLine({ stopsInMs, toldAt }: { stopsInMs: number; toldAt: number }) {
   const [now, setNow] = useState(() => performance.now());
   useEffect(() => {
     const t = setInterval(() => {
@@ -75,7 +90,7 @@ function OfflineLine({ stopsInMs }: { stopsInMs: number }) {
       clearInterval(t);
     };
   }, []);
-  const ms = Math.max(0, from.left - (now - from.at));
+  const ms = offlineLeftMs(stopsInMs, toldAt, now);
   const words = offlineLine(ms);
   return (
     // The whole line where the mouse rests on it, in the window's own tooltip (alpha.28.1: in the top bar's states,

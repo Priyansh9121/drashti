@@ -181,7 +181,13 @@ describe('a template keeps its own drawing when taken over or taking over (A goe
   const moving = TEMPLATE_DESIGNS_29.findIndex(
     (d) => resolveLowerThirdTier(d.template.input).tier !== 'standard',
   );
-  const draw = (incoming: LowerThirdLayer, previous: LowerThirdLayer, at: number) =>
+  const draw = (
+    incoming: LowerThirdLayer,
+    previous: LowerThirdLayer,
+    at: number,
+    movement: Movement = 'bold',
+    reduced = false,
+  ) =>
     renderToStaticMarkup(
       createElement(LowerThirdView, {
         layer: incoming,
@@ -189,15 +195,44 @@ describe('a template keeps its own drawing when taken over or taking over (A goe
         canvas,
         place: 'hall',
         frozenAt: at,
-        movement: 'bold',
+        movement,
+        reduced,
         takeover: { from: previous, at: incoming.shownAt, toId: incoming.id },
       }),
     );
+  /** The phase the picture of this id draws (data-lt-phase on its own element), or undefined where it is not drawn. */
+  const phaseOf = (html: string, id: string) =>
+    new RegExp(`<[^>]*data-lt-id="${id}"[^>]*>`, 'u').exec(html)?.[0].match(/data-lt-phase="(\w+)"/u)?.[1];
 
   it('a Pro or Max template exists to test with', () => {
     expect(moving).toBeGreaterThanOrEqual(0);
   });
 
+  // Bold, a template with a tiered lower third either way round: A goes at once, B plays its in. Template over template
+  // on Bold is held as on Calm (below: the lead's ruling of 16 Dec 2026, flash-29-bright).
+  it.each([
+    [
+      'template over a tiered lower third',
+      () => template(moving, 'b', AT, 'Placeholder incoming'),
+      () => from,
+    ],
+    [
+      'tiered lower third over a template',
+      () => to,
+      () => template(moving, 'a', AT - 10_000, 'Placeholder outgoing'),
+    ],
+  ] as const)('%s, Bold: never both drawn, and the new one plays its in', (_name, incoming, previous) => {
+    const html = draw(incoming(), previous(), AT + 100);
+    expect(html).not.toContain('data-lt-replacement-role');
+    expect(html).not.toContain('data-lt-replacement-pair');
+    expect(html).toContain('data-lt-phase="in"');
+    expect(text(html)).not.toContain('Placeholder outgoing');
+    expect(text(html)).toContain('Placeholder incoming');
+  });
+
+  // Calm: A stays whole and still under B until B's 250 ms in is over, then goes at once. Going at once, before B's
+  // fade, let the picture behind show through: a flash over a bright one (flash-29-calm, lt29-orthogonal-weave over a
+  // bright picture, 4 swings a second; the lead's ruling, 16 Dec 2026: a photosensitivity limit outranks the look).
   it.each([
     [
       'template over template',
@@ -214,13 +249,142 @@ describe('a template keeps its own drawing when taken over or taking over (A goe
       () => to,
       () => template(moving, 'a', AT - 10_000, 'Placeholder outgoing'),
     ],
-  ] as const)('%s: never both drawn, and the new one plays its in', (_name, incoming, previous) => {
-    const html = draw(incoming(), previous(), AT + 100);
-    expect(html).not.toContain('data-lt-replacement-role');
-    expect(html).not.toContain('data-lt-replacement-pair');
-    expect(html).toContain('data-lt-phase="in"');
-    expect(text(html)).not.toContain('Placeholder outgoing');
-    expect(text(html)).toContain('Placeholder incoming');
+  ] as const)(
+    '%s, Calm: the old one stays whole under the new one’s in, then goes at once',
+    (_name, incoming, previous) => {
+      const a = previous(),
+        b = incoming();
+      for (const at of [AT, AT + 100, AT + 249]) {
+        const html = draw(b, a, at, 'calm');
+        expect(html).not.toContain('data-lt-replacement-role');
+        expect(html).not.toContain('data-lt-replacement-pair');
+        expect(phaseOf(html, a.id), `at ${String(at - AT)} ms`).toBe('still');
+        expect(phaseOf(html, b.id), `at ${String(at - AT)} ms`).toBe('in');
+        // Under it: drawn first.
+        expect(html.indexOf(`data-lt-id="${a.id}"`)).toBeLessThan(html.indexOf(`data-lt-id="${b.id}"`));
+        expect(text(html)).toContain('Placeholder outgoing');
+        expect(text(html)).toContain('Placeholder incoming');
+      }
+      for (const at of [AT + 250, AT + 5_000]) {
+        const html = draw(b, a, at, 'calm');
+        expect(phaseOf(html, a.id), `at ${String(at - AT)} ms`).toBeUndefined();
+        expect(phaseOf(html, b.id)).toBe('still');
+        expect(text(html)).not.toContain('Placeholder outgoing');
+      }
+      // Reduce motion: no in to wait for, so A goes at once, as before.
+      expect(phaseOf(draw(b, a, AT + 100, 'calm', true), a.id)).toBeUndefined();
+    },
+  );
+
+  // Bold, template over template: the same. A goes at once when B's own in is over (a Pro or Max design's plan, a
+  // Standard one's 250 ms fade). Going at once at the Take let the picture behind show through: over a bright picture,
+  // lt29-open-interval reached 3 swings a second on the hall, the stream and a key, the limit with no margin
+  // (flash-29-bright, flash-29-screens; the lead's ruling of 16 Dec 2026). Was "A goes at once, B plays its in" here.
+  const standard = TEMPLATE_DESIGNS_29.findIndex(
+    (d) => resolveLowerThirdTier(d.template.input).tier === 'standard',
+  );
+  /** A design's own in, Bold: its plan's. */
+  const inOf = (index: number) => TEMPLATE_DESIGNS_29[index]?.motion.plan.in.ms ?? Number.NaN;
+  it.each([
+    ['a Pro or Max template', () => moving],
+    ['a Standard template', () => standard],
+  ] as const)(
+    'template over template (%s), Bold: the old one stays whole under the new one’s own in, then goes at once',
+    (_name, index) => {
+      const a = template(index(), 'a', AT - 10_000, 'Placeholder outgoing'),
+        b = template(index(), 'b', AT, 'Placeholder incoming'),
+        length = inOf(index());
+      expect(length).toBeGreaterThan(0);
+      for (const at of [AT, AT + 100, AT + length - 1]) {
+        const html = draw(b, a, at);
+        expect(html).not.toContain('data-lt-replacement-role');
+        expect(html).not.toContain('data-lt-replacement-pair');
+        expect(phaseOf(html, a.id), `at ${String(at - AT)} ms`).toBe('still');
+        expect(phaseOf(html, b.id), `at ${String(at - AT)} ms`).toBe('in');
+        expect(html.indexOf(`data-lt-id="${a.id}"`)).toBeLessThan(html.indexOf(`data-lt-id="${b.id}"`));
+        expect(text(html)).toContain('Placeholder outgoing');
+        expect(text(html)).toContain('Placeholder incoming');
+      }
+      for (const at of [AT + length, AT + 5_000]) {
+        const html = draw(b, a, at);
+        expect(phaseOf(html, a.id), `at ${String(at - AT)} ms`).toBeUndefined();
+        expect(phaseOf(html, b.id)).toBe('still');
+        expect(text(html)).not.toContain('Placeholder outgoing');
+      }
+      expect(phaseOf(draw(b, a, AT + 100, 'bold', true), a.id)).toBeUndefined();
+    },
+  );
+
+  // A hide, or another Take, while one is held under the one that took it (Bold's own ins run up to 900 ms).
+  const held = {
+    a: () => template(moving, 'a', AT - 10_000, 'Placeholder first'),
+    b: () => template(moving, 'b', AT, 'Placeholder second'),
+    c: (at: number) => template(moving, 'c', at, 'Placeholder third'),
+  };
+  const hiddenHeld = (at: number): EngineState => {
+    const state = initialEngineState();
+    return {
+      ...state,
+      lowerThirdOff: { layer: held.b(), at },
+      lowerThirdTakeover: null,
+      lowerThirdTakeovers: [{ from: held.a(), at: AT, toId: 'b' }],
+    };
+  };
+  const pictures = (html: string) => html.match(/data-testid="lower-third-layer"/gu)?.length ?? 0;
+
+  it.each([
+    ['bold', 200],
+    ['calm', 100],
+  ] as const)(
+    '%s: hidden while the old one is held, both go out together as they are (a 180 ms fade), then neither',
+    (movement, after) => {
+      holdClock(AT + after + 90);
+      const html = hall(hiddenHeld(AT + after), movement);
+      expect(html).toContain('data-lt-pair-out');
+      expect(html).not.toContain('data-lt-replacement-role');
+      expect(text(html)).toContain('Placeholder first');
+      expect(text(html)).toContain('Placeholder second');
+      expect(html).not.toContain('data-lt-phase="out"');
+      expect(html).toMatch(/data-lt-pair-out="" style="[^"]*opacity:0\.5/u);
+      expect(pictures(html)).toBe(2);
+      holdClock(AT + after + 181);
+      expect(pictures(hall(hiddenHeld(AT + after), movement))).toBe(0);
+    },
+  );
+
+  it('Bold: hidden once the new one’s in is over, its own out, as before (the old one already gone)', () => {
+    const at = AT + inOf(moving) + 50;
+    holdClock(at + 50);
+    const html = hall(hiddenHeld(at));
+    expect(html).not.toContain('data-lt-pair-out');
+    expect(html).toContain('data-lt-phase="out"');
+    expect(text(html)).not.toContain('Placeholder first');
+  });
+
+  it('Bold: a Take while the old one is held keeps each under the one that took it until that one is in', () => {
+    const again = AT + 200;
+    const into: LowerThirdTakeover = { from: held.b(), at: again, toId: 'c' };
+    const state: EngineState = {
+      ...stateWith(held.c(again), into),
+      lowerThirdTakeovers: [into, { from: held.a(), at: AT, toId: 'b' }],
+    };
+    holdClock(AT + 300);
+    const html = hall(state);
+    expect(pictures(html)).toBe(3);
+    expect(html.indexOf('data-lt-id="a"')).toBeLessThan(html.indexOf('data-lt-id="b"'));
+    expect(html.indexOf('data-lt-id="b"')).toBeLessThan(html.indexOf('data-lt-id="c"'));
+    expect(phaseOf(html, 'b')).toBe('in');
+    expect(phaseOf(html, 'c')).toBe('in');
+    // The second is in (its own in from AT): the first goes; the third is not yet in: the second stays under it.
+    holdClock(AT + inOf(moving));
+    const later = hall(state);
+    expect(phaseOf(later, 'a')).toBeUndefined();
+    expect(phaseOf(later, 'b')).toBe('still');
+    expect(pictures(later)).toBe(2);
+    holdClock(again + inOf(moving));
+    const done = hall(state);
+    expect(pictures(done)).toBe(1);
+    expect(phaseOf(done, 'c')).toBe('still');
   });
 });
 

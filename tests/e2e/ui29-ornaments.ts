@@ -368,11 +368,19 @@ export function lookAtTransition(): TransitionLook {
       const label = w.textContent.trim().slice(0, 24);
       const op = seen(w);
       if (op < 0.95) out.faint.push({ word: label, shown: Math.round(op * 1000) / 1000 });
+      // Its text's own line boxes (laid out, so a clip or a reveal does not change them): a point in the element's box
+      // but beside a shorter line of its text (two centred lines of unlike length) is on no word, and is not probed.
+      const range = document.createRange();
+      range.selectNodeContents(w);
+      const lines = [...range.getClientRects()];
+      const onText = (x: number, y: number) =>
+        lines.some((l) => x >= l.left && x <= l.right && y >= l.top && y <= l.bottom);
       for (const fx of [0.1, 0.3, 0.5, 0.7, 0.9])
         for (const fy of [0.25, 0.5, 0.75]) {
           const x = r.left + r.width * fx;
           const y = r.top + r.height * fy;
           if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+          if (!onText(x, y)) continue;
           out.points++;
           const hits = document.elementsFromPoint(x, y);
           if (!hits.some((el) => el === w || w.contains(el))) {

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { create } from 'zustand';
 
 /*
  * How the arranged top bar with the tools in it gives way as it narrows (the lead's rulings of 16 Dec 2026), one
@@ -9,11 +10,15 @@ import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
  *   3. the network's badge (Phones on) gives up its words for its icon and count, its words in its tooltip and for
  *      screen readers, as below 1280 px (the lead's ruling of 16 Dec 2026, after operator-fit:276 found its words over
  *      the Audio chip at 1280);
- *   4. only then do tools fold into More, from the last (OSC, MIDI, QR code, Video in, …), so the chips and More's menu
+ *   4. the sound's part beside the line (♪ and the sound's name, which the line's "Audio" leaves out) gives way
+ *      wholly, its name then in the line's own tooltip and still read with the line by screen readers (the lead's
+ *      ruling of 16 Dec 2026, after top-bar-still:60 found the audio going live folding two tools at 1024 px);
+ *   5. only then do tools fold into More, from the last (OSC, MIDI, QR code, Video in, …), so the chips and More's menu
  *      together keep the tools' order.
  * "Nothing live", LIVE's or Off's badge and the on-air states (the stream's, OSC's, the access line, the network's
- * badge when not listening) are always drawn whole. As the tools fold only for that floor, going live or off never
- * moves a chip. દૃષ્ટિ keeps its own 1440 px (header-arrangement.css).
+ * badge when not listening, Black-out's) are always drawn whole. As the tools fold only for that floor, going live or
+ * off never moves a chip; a state drawn whole coming or going may (Black-out's, as the access line's). દૃષ્ટિ keeps its
+ * own 1440 px (header-arrangement.css).
  */
 
 /** A chip's width in the top bar (tool-rail-placement.css: each chip, and More, 60 px), until one is measured. */
@@ -30,6 +35,12 @@ export const WORDS_FIT = 'data-header-words-fit';
 
 /** On the arranged header while the network's badge has no room for its words (header-arrangement.css hides them). */
 export const NETWORK_ICON = 'data-header-network-icon';
+
+/** On the arranged header while the sound's part beside the line has given way (header-arrangement.css hides it). */
+export const SOUND_HIDDEN = 'data-header-sound-hidden';
+
+/** Whether the sound's part has given way now: the live line's tooltip then has the sound's name (StatusLine). */
+export const useTopBarSoundHidden = create<{ hidden: boolean }>(() => ({ hidden: false }));
 
 /**
  * How many of `count` tools to fold, `folded` folded now, where the top bar's states lack `short` px to be drawn whole
@@ -67,23 +78,48 @@ export interface TopBarMeasure {
   badgeGives: number;
   /** Whether the network's badge is its icon and count now. */
   badgeIcon: boolean;
+  /** How much narrower the floor is with the sound's part given way (0 with no sound up). */
+  soundGives?: number;
+  /** Whether the sound's part has given way now. */
+  soundHidden?: boolean;
   /** How much wider the group and Picture in Picture are with their words than as icons (0 where they have none). */
   wordsRoom: number;
 }
 
+/** The states' width in `m` with `folds` tools folded in place of those folded now. */
+function statesWith(m: TopBarMeasure, folds: number): number {
+  const toolbar = (n: number) => m.chip * (n === 0 ? m.count : m.count - n + 1);
+  return m.has + toolbar(m.folded) - toolbar(folds);
+}
+
 /**
- * The give-way order for one measure: the fewest tools folded for the floor with the network's badge as its icon; the
- * badge's words where they fit beside the floor, the tools as folded; and the group's words only where no tool is
- * folded and the whole line fits beside them. Each comes back only with UNFOLD_MARGIN to spare.
+ * Whether the sound's part beside the line gives way, `folds` tools folded: wherever a tool is folded (it gives way
+ * before any does), and where it does not fit beside the floor with the network's badge as its icon. It comes back
+ * only with UNFOLD_MARGIN to spare.
+ */
+export function topBarSoundHidden(m: TopBarMeasure, folds: number): boolean {
+  if (Math.max(0, m.soundGives ?? 0) === 0) return false;
+  if (folds > 0) return true;
+  const floor = m.floor - Math.max(0, m.badgeGives);
+  return statesWith(m, folds) < floor + (m.soundHidden === true ? UNFOLD_MARGIN : 0);
+}
+
+/**
+ * The give-way order for one measure: the fewest tools folded for the floor with the network's badge as its icon and
+ * the sound's part given way; the sound's part where it fits beside that floor and no tool is folded; the badge's words
+ * where they fit beside the floor with the sound's part, the tools as folded; and the group's words only where no tool
+ * is folded and the whole line fits beside them. Each comes back only with UNFOLD_MARGIN to spare.
  */
 export function topBarRoom(m: TopBarMeasure): { folds: number; words: boolean; badgeIcon: boolean } {
   const gives = Math.max(0, m.badgeGives);
-  const folds = topBarFolds(m.count, m.folded, m.floor - gives - m.has, m.chip);
-  const toolbar = (n: number) => m.chip * (n === 0 ? m.count : m.count - n + 1);
+  const sound = Math.max(0, m.soundGives ?? 0);
+  const folds = topBarFolds(m.count, m.folded, m.floor - gives - sound - m.has, m.chip);
   // The states' width with the tools folded as now decided.
-  const states = m.has + toolbar(m.folded) - toolbar(folds);
-  const badgeIcon = gives > 0 && (folds > 0 || states < m.floor + (m.badgeIcon ? UNFOLD_MARGIN : 0));
-  if (folds > 0 || m.wordsRoom <= 0) return { folds, words: false, badgeIcon };
+  const states = statesWith(m, folds);
+  const soundHidden = topBarSoundHidden(m, folds);
+  const badgeIcon =
+    gives > 0 && (folds > 0 || soundHidden || states < m.floor + (m.badgeIcon ? UNFOLD_MARGIN : 0));
+  if (folds > 0 || soundHidden || m.wordsRoom <= 0) return { folds, words: false, badgeIcon };
   // The states' width with every tool back in the toolbar and the words shown.
   const room = states - m.wordsRoom;
   return { folds, words: room >= m.full + (m.words ? 0 : UNFOLD_MARGIN), badgeIcon };
@@ -104,9 +140,9 @@ function wordsWidth(part: HTMLElement, words: string): number {
 /**
  * The top bar's states' (`[data-header-states]`, the 1fr between the Calendar and the tools) widest (max-content) and
  * floor, each with a pixel so no sub-pixel is cut: the floor less what each `[data-top-shortens]` part (a long live
- * line) may give, down to the width of the words it names; and what the network's badge gives as its icon and count
- * (its `[data-network-words]` in the flow; none where they are already its words for screen readers alone). Read with
- * the width set for the moment and put back, so nothing is drawn or observed changed.
+ * line, the sound's name) may give, down to the width of the words it names; and what the network's badge gives as its
+ * icon and count (its `[data-network-words]` in the flow; none where they are already its words for screen readers
+ * alone). Read with the width set for the moment and put back, so nothing is drawn or observed changed.
  */
 export function topBarStatesNeed(states: HTMLElement): { full: number; floor: number; badgeGives: number } {
   const own = states.style.width;
@@ -135,7 +171,8 @@ function wordedWidth(header: HTMLElement): number {
 /**
  * The top bar's measured fold for the toolbar in `rail` (a placed tool rail in the top bar), its `count` tools, until
  * measured `estimate` of them folded: null where `on` is false or before the first measure. It also shows the group's
- * words (WORDS_FIT on the header) where they fit. Measured again as the window or the states change size, as what is in
+ * words (WORDS_FIT on the header) where they fit, the network's badge's words (NETWORK_ICON) and the sound's part
+ * (SOUND_HIDDEN) as they fit. Measured again as the window or the states change size, as what is in
  * the states changes (the live line, a badge, the access line), and as the fonts come.
  */
 export function useTopBarFolds(
@@ -167,12 +204,18 @@ export function useTopBarFolds(
       const chip = host
         .querySelector('[role="toolbar"] .placed-tool-trigger, [role="toolbar"] .placed-tool-more')
         ?.getBoundingClientRect().width;
-      // The states' need with the badge's words in it, the header put back as it was.
+      // The states' need with the badge's words and the sound's part in it, and the floor with the sound's part given
+      // way, the header put back as it was.
       const badgeIcon = header.hasAttribute(NETWORK_ICON);
+      const soundHidden = header.hasAttribute(SOUND_HIDDEN);
       header.toggleAttribute(NETWORK_ICON, false);
+      header.toggleAttribute(SOUND_HIDDEN, true);
+      const without = topBarStatesNeed(states).floor;
+      header.toggleAttribute(SOUND_HIDDEN, false);
       const { full, floor, badgeGives } = topBarStatesNeed(states);
       header.toggleAttribute(NETWORK_ICON, badgeIcon);
-      const next = topBarRoom({
+      header.toggleAttribute(SOUND_HIDDEN, soundHidden);
+      const measured: TopBarMeasure = {
         count,
         folded: folded.current,
         words,
@@ -184,9 +227,15 @@ export function useTopBarFolds(
         badgeGives,
         badgeIcon,
         wordsRoom,
-      });
+        soundGives: Math.max(0, floor - without),
+        soundHidden,
+      };
+      const next = topBarRoom(measured);
       header.toggleAttribute(WORDS_FIT, next.words);
       header.toggleAttribute(NETWORK_ICON, next.badgeIcon);
+      const hidden = topBarSoundHidden(measured, next.folds);
+      header.toggleAttribute(SOUND_HIDDEN, hidden);
+      if (useTopBarSoundHidden.getState().hidden !== hidden) useTopBarSoundHidden.setState({ hidden });
       setFolds(next.folds);
     };
     measure();
@@ -202,6 +251,8 @@ export function useTopBarFolds(
       said.disconnect();
       header.removeAttribute(WORDS_FIT);
       header.removeAttribute(NETWORK_ICON);
+      header.removeAttribute(SOUND_HIDDEN);
+      useTopBarSoundHidden.setState({ hidden: false });
     };
   }, [on, rail, count]);
   return on ? folds : null;

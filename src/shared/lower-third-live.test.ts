@@ -201,6 +201,27 @@ describe('the existing Take action’s output handover', () => {
     });
   });
 
+  it('Calm: the new band comes in over the old, which stays fully drawn until the new one is in, then goes', () => {
+    // A cross-fade of the two bands thinned the band half-way (1 - s(1 - s) where they overlap): over a bright
+    // picture, lt29-orthogonal-weave's Calm takeover was 4 swings a second (flash-29-calm, sc-orn12, 16 Dec 2026).
+    for (const tier of ['pro', 'max'] as const) {
+      const options: Options = { tier, movement: 'calm' };
+      expect(Live.lowerThirdTakeoverLength(options)).toBe(250);
+      for (const at of [0, 25, 62.5, 125, 187.5, 240, 249]) {
+        const frame = takeover(at, options);
+        expect(frame.from.plate, `${tier} at ${String(at)}`).toBe(1);
+        // Where the two bands overlap, the new one drawn over the old: the band as dense as ever.
+        expect(frame.to.plate + (1 - frame.to.plate) * frame.from.plate).toBe(1);
+        expect(frame.from.words + frame.to.words).toBeCloseTo(1);
+      }
+      expect(takeover(250, options)).toEqual({
+        from: { plate: 0, ornament: 0, words: 0 },
+        to: { plate: 1, ornament: 1, words: 1 },
+        done: true,
+      });
+    }
+  });
+
   it('uses one crossfade in Calm, and an immediate cut for Standard or Reduced', () => {
     const calm = takeover(125, { tier: 'pro', movement: 'calm' });
     expect(calm.to.plate).toBe(calm.to.words);

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { TOP_BAR_CHIP, UNFOLD_MARGIN, topBarFolds, topBarRoom, type TopBarMeasure } from './top-bar-fold';
+import {
+  TOP_BAR_CHIP,
+  UNFOLD_MARGIN,
+  topBarFolds,
+  topBarRoom,
+  topBarSoundHidden,
+  type TopBarMeasure,
+} from './top-bar-fold';
 import { toolRailPartition } from './tool-rail-layout';
 import type { ToolId } from './tool-dock-state';
 
@@ -164,5 +171,96 @@ describe('topBarRoom: the order the top bar gives way in (the lead’s ruling of
       badgeIcon: false,
     });
     expect(topBarRoom(bar({ has: 10 })).badgeIcon).toBe(false);
+  });
+});
+
+describe('the sound’s part beside the line gives way wholly before any tool folds (the lead’s ruling of 16 Dec 2026)', () => {
+  /** Ten tools, none folded, the group as icons; the floor 170 px with the sound’s part, which gives 90 of it. */
+  const bar = (over: Partial<TopBarMeasure>): TopBarMeasure => ({
+    count: 10,
+    folded: 0,
+    words: false,
+    chip: TOP_BAR_CHIP,
+    has: 200,
+    full: 200,
+    floor: 170,
+    badgeGives: 0,
+    badgeIcon: false,
+    wordsRoom: 500,
+    soundGives: 90,
+    soundHidden: false,
+    ...over,
+  });
+  const room = (m: TopBarMeasure) => ({
+    ...topBarRoom(m),
+    soundHidden: topBarSoundHidden(m, topBarRoom(m).folds),
+  });
+
+  it('is drawn as before where it fits beside the floor, and gives way, no tool folding, where it does not', () => {
+    expect(room(bar({ has: 170 }))).toEqual({ folds: 0, words: false, badgeIcon: false, soundHidden: false });
+    expect(room(bar({ has: 169 }))).toEqual({ folds: 0, words: false, badgeIcon: false, soundHidden: true });
+    expect(room(bar({ has: 80 }))).toEqual({ folds: 0, words: false, badgeIcon: false, soundHidden: true });
+    // Only below the floor without it do tools fold, and then it stays given way.
+    expect(room(bar({ has: 79 }))).toEqual({ folds: 2, words: false, badgeIcon: false, soundHidden: true });
+  });
+
+  it('the audio going live moves no chip: four folded at CI’s 1024 px stay four, the sound’s part given way', () => {
+    // At rest: the floor 138 px in 174 px of states, four tools folded; the audio up adds 87 px of floor.
+    const atRest = bar({ folded: 4, has: 174, full: 174, floor: 138, soundGives: 0 });
+    expect(room(atRest)).toEqual({ folds: 4, words: false, badgeIcon: false, soundHidden: false });
+    const audioUp = bar({ folded: 4, has: 174, full: 300, floor: 138 + 87, soundGives: 87 });
+    expect(room(audioUp)).toEqual({ folds: 4, words: false, badgeIcon: false, soundHidden: true });
+    // Without its giving way, the same floor folds a tool more (as top-bar-still:60 found at 1024 px).
+    expect(topBarRoom({ ...audioUp, soundGives: 0 }).folds).toBeGreaterThan(4);
+  });
+
+  it('is never drawn with a tool folded, however much room the folded tools leave', () => {
+    expect(topBarSoundHidden(bar({ folded: 2, has: 5000 }), 2)).toBe(true);
+    expect(topBarSoundHidden(bar({ has: 5000 }), 0)).toBe(false);
+  });
+
+  it('comes back only with UNFOLD_MARGIN to spare', () => {
+    expect(room(bar({ soundHidden: true, has: 170 + UNFOLD_MARGIN - 1 })).soundHidden).toBe(true);
+    expect(room(bar({ soundHidden: true, has: 170 + UNFOLD_MARGIN })).soundHidden).toBe(false);
+  });
+
+  it('gives way after the network badge’s words: the badge its icon first, the sound’s part next', () => {
+    // The floor 170 px with the badge’s 40 px of words and the sound’s 50.
+    const both = (over: Partial<TopBarMeasure>) => bar({ badgeGives: 40, soundGives: 50, ...over });
+    expect(room(both({ has: 170 }))).toEqual({
+      folds: 0,
+      words: false,
+      badgeIcon: false,
+      soundHidden: false,
+    });
+    expect(room(both({ has: 169 }))).toEqual({ folds: 0, words: false, badgeIcon: true, soundHidden: false });
+    expect(room(both({ has: 130 }))).toEqual({ folds: 0, words: false, badgeIcon: true, soundHidden: false });
+    expect(room(both({ has: 129 }))).toEqual({ folds: 0, words: false, badgeIcon: true, soundHidden: true });
+    expect(room(both({ has: 79 }))).toEqual({ folds: 2, words: false, badgeIcon: true, soundHidden: true });
+  });
+
+  it('the group’s words never show with it given way', () => {
+    // Shown words keep to the last pixel, but not past the sound’s part held back by its margin.
+    expect(room(bar({ words: true, soundHidden: true, has: 175, full: 170, wordsRoom: 1 }))).toEqual({
+      folds: 0,
+      words: false,
+      badgeIcon: false,
+      soundHidden: true,
+    });
+  });
+
+  it('with no sound up, nothing changes', () => {
+    expect(topBarSoundHidden(bar({ soundGives: 0, has: 10 }), 3)).toBe(false);
+    // The floor as before: a pixel short of it folds two, as topBarRoom always has.
+    expect(topBarRoom(bar({ soundGives: 0, has: 169 }))).toEqual({
+      folds: 2,
+      words: false,
+      badgeIcon: false,
+    });
+    expect(topBarRoom(bar({ soundGives: 0, has: 170 }))).toEqual({
+      folds: 0,
+      words: false,
+      badgeIcon: false,
+    });
   });
 });

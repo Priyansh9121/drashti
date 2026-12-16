@@ -68,9 +68,7 @@ describe('the production WarmUp wires the tested lifecycle ports to its existing
       'drewFrame',
       'live: warming',
       'keep',
-      // E188 part 1 (4afa41e1ec): LIVE's scenes turn part-way a few at a time first ('turning'); an output's all at
-      // once, as before ('during'). Still one setStep with the engine's time, nothing else.
-      "ready: () => { // The LIVE picture's scenes turn part-way a few at a time first (E188); an output's all at once, as before. const at = engineNow(); setStep((s) => ({ ...s, phase: page === 'live' ? 'turning' : 'during', at })); }",
+      "ready: () => { setStep({ phase: 'during', at: engineNow() }); }",
     ]);
     expect(passed).toHaveLength(5);
     expect(passed[4]).toContain('...(hold ? { frame: (tick: FrameRequestCallback) =>');

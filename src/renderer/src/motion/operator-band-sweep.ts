@@ -1,3 +1,5 @@
+import { FOLLOW } from '../../../shared/appearance/appearances';
+
 /*
  * D-02, the band's sweep as the Layout or the appearance changes (operator-bindings.ts): one start per change.
  *
@@ -48,6 +50,88 @@ export function sweepOncePerChange<Host extends object>(
     },
     passed: () => {
       settled = change;
+    },
+  };
+}
+
+/*
+ * Whose change it was (the lead's design B for D-02, 16 Dec). A change sweeps only where the pointer's press made it,
+ * and the write it starts may land late: a Layout's choice goes to Main, which keeps it and tells every window, and only
+ * then is <html> drawn. sc-opmo's probe held that write 600 and 900 ms on a Mac, as an older Intel Mac can, and the
+ * sweep was skipped, its cause read from a gesture 500 ms old at most. So the press itself is the token: what it is to
+ * write on <html>, and what <html> had as it was pressed. A change of look is the pointer's where <html> lands on that
+ * very value, however long the write took, and no other change is:
+ * - <html> landing on any other value drops the press, so a stale press never sweeps a later write of the same value;
+ * - the next choice pressed replaces it, and a choice made by the keyboard or one that names no value sweeps nothing
+ *   (Follow the computer: the appearance it draws is the computer's, said only once it is chosen);
+ * - the choice failing, or its window closing, drops it (operator-bindings.ts, from the window's own DOM).
+ * Every write of one change keeps that change's cause, so a block the change had not reached is swept as it comes.
+ */
+
+/** The attribute on <html> a choice writes: a Layout's (data-arrangement) or an appearance's (data-appearance). */
+export type ChoiceKey = 'arrangement' | 'appearance';
+
+/** A pressed choice: the value it is to write on <html>, and the value <html> had as it was pressed. */
+export interface PressedChoice {
+  key: ChoiceKey;
+  expect: string;
+  from: string;
+}
+
+/**
+ * What a press on a choice is to write: its Layout (a card's data-arrangement-choice) or its appearance (data-choice),
+ * where that differs from <html>'s now. Null for a choice that writes nothing a write can be matched to: the chosen one,
+ * Follow the computer, or a card with no value.
+ */
+export function pressedChoice(
+  card: { layout: string | null; appearance: string | null },
+  data: Readonly<Record<string, string | undefined>>,
+): PressedChoice | null {
+  const choice: { key: ChoiceKey; expect: string } | null =
+    card.layout !== null && card.layout !== ''
+      ? { key: 'arrangement', expect: card.layout }
+      : card.appearance !== null && card.appearance !== '' && card.appearance !== FOLLOW
+        ? { key: 'appearance', expect: card.appearance }
+        : null;
+  if (!choice) return null;
+  const from = data[choice.key] ?? '';
+  return choice.expect === from ? null : { ...choice, from };
+}
+
+/**
+ * Each change of look's cause, from the choice pressed before it: `pressed` as a choice is pressed (null for one that
+ * sweeps nothing), `dropped` as its choice fails or its window closes, and `drawn` at every write with <html>'s look and
+ * attributes, which says whether the change that write belongs to is the pointer's.
+ */
+export function causeByChoice(drawnFirst: string): {
+  pressed: (choice: PressedChoice | null) => void;
+  dropped: () => void;
+  pending: () => boolean;
+  drawn: (look: string, data: Readonly<Record<string, string | undefined>>) => boolean;
+} {
+  let look = drawnFirst;
+  let pointer = false;
+  let started: PressedChoice | null = null;
+  return {
+    pressed: (choice) => {
+      started = choice;
+    },
+    dropped: () => {
+      started = null;
+    },
+    pending: () => started !== null,
+    drawn: (now, data) => {
+      if (now === look) return pointer;
+      look = now;
+      pointer = false;
+      if (started) {
+        const value = data[started.key] ?? '';
+        if (value === started.expect) {
+          pointer = true;
+          started = null;
+        } else if (value !== started.from) started = null;
+      }
+      return pointer;
     },
   };
 }

@@ -346,8 +346,11 @@ test('a presentation’s slides’ heading with an Arrangement: its name whole w
 
 /**
  * A list's first drawn row's first button, focused from the keyboard with the list at its top (or where it is, with
- * `atTop` false): whether its ring is drawn, how far the ring reaches, and how much of it the list cuts off (the
- * list's client box clips what overflows it).
+ * `atTop` false): whether its ring is drawn, how wide, how far it reaches, and how much of it the list cuts off (the
+ * list's client box clips what overflows it). The ring is drawn 2 px out as the window draws it, or inside the row where
+ * the row runs to its scroller's end (alpha.29: the playlists' column's lists before a straddling line, the Library's
+ * presentations among them, arrangement-left.css; the lead's ruling of 16 Dec, 2868ffbfcc). Its cut is read from its
+ * outer edge either way.
  */
 const firstRingCut = (win: Page, listId: string, atTop = true) =>
   win.evaluate(
@@ -370,8 +373,9 @@ const firstRingCut = (win: Page, listId: string, atTop = true) =>
         r.right + reach - (left + list.clientWidth),
       );
       const ring = button.matches(':focus-visible') && cs.outlineStyle !== 'none';
+      const width = Number.parseFloat(cs.outlineWidth) || 0;
       button.blur();
-      return { ring, reach, cut };
+      return { ring, width, reach, cut };
     },
     [listId, atTop] as const,
   );
@@ -397,7 +401,11 @@ test('the Library’s first rows, presentations and media, show their whole focu
       await laidOut(win);
       const ring = await firstRingCut(win, list);
       expect.soft(ring.ring, `${at(size)}: ${tab}' first row's ring drawn`).toBe(true);
-      expect.soft(ring.reach, `${at(size)}: ${tab}' ring reaches out`).toBeGreaterThan(0);
+      // Shown where it is drawn at least 2 px wide, inside the row or out, as middle-help.spec.ts and a27-ui-top-lines
+      // read a ring (the lead's ruling of 16 Dec): the presentations' is drawn inside, the media's 2 px out.
+      expect
+        .soft(ring.width, `${at(size)}: ${tab}' ring at least 2 px wide, inside or out`)
+        .toBeGreaterThanOrEqual(2);
       expect
         .soft(ring.cut, `${at(size)}: ${tab}' first row's ring whole (${ring.cut.toFixed(1)} px cut)`)
         .toBeLessThanOrEqual(0.5);

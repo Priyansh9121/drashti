@@ -10,11 +10,10 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import { joinConjuncts, type Pose } from '../../../shared/lower-third-animations';
+import type { Pose } from '../../../shared/lower-third-animations';
 import type {
   LtBox29,
   LtInk29,
-  LtLineBox29,
   LtMotion29,
   LtMotionContext29,
   LtMotionFrame29,
@@ -31,8 +30,8 @@ import {
   type LtPlateLook29,
 } from '../../../shared/lt-motion-29/ground-once';
 import type { ReviewedPoseFrame } from '../../../shared/lower-third-29';
-import { DEFAULT_ACCENT } from '../../../shared/lower-third-styles';
 import { lookFill29 } from '../../../shared/lower-third-band-floor-29';
+import { DEFAULT_ACCENT } from '../../../shared/lower-third-styles';
 import type { LowerThirdLook } from '../../../shared/lower-thirds';
 import type { ArrivalFilter } from './font-arrivals';
 import { facesChange, familiesIn, fontFamilyFor } from './fonts';
@@ -93,6 +92,7 @@ export function ltLookInks29(
   look: Pick<LowerThirdLook, 'band' | 'bandOpacity' | 'accent' | 'text'>,
 ): LtLookInks29 {
   return {
+    // Never under the floor its words read at over any picture, as the band was drawn before the takeover (D159).
     ground: lookFill29(look.band, look.bandOpacity, look.text),
     accent: look.accent ?? DEFAULT_ACCENT,
     text: look.text,
@@ -246,13 +246,14 @@ function restStyle(node: LtNode29): CSSProperties {
 }
 
 /** One scene node as its SVG element, at its rest paint (the view paints its frame before it is shown). */
-function NodeElement({ node }: { node: LtNode29 }): ReactElement {
+function NodeElement({ node, id }: { node: LtNode29; id?: string | undefined }): ReactElement {
   const geometry: Record<string, string | number> = {};
   for (const key of GEOMETRY) {
     const value = node.rest[key];
     if (value !== undefined) geometry[key] = value;
   }
   return createElement(TAG[node.kind], {
+    ...(id !== undefined && { id }),
     'data-lt29-node': node.id,
     'data-lt29-part': node.part,
     ...geometry,
@@ -358,16 +359,119 @@ const sameRect = (a: LtRect29 | null, b: LtRect29 | null) =>
   (a !== null && b !== null && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height);
 
 /**
+ * Where an alpha.29 motion's ornaments pass the words (D159): each line's ink (band pixels, null for a line with
+ * none), and the share of its strength each run of ornaments (ltOrnamentRuns29's, in order) keeps over each line's ink,
+ * for the words to read over any picture (lower-third-band-floor-29.ts, stackedWordsShares29). 1: all of it.
+ */
+export interface LtWordsCap29 {
+  readonly lines: readonly (LtRect29 | null)[];
+  readonly runs: readonly (readonly number[])[];
+}
+
+/** A reading ground drawn with an outline in a colour of its own (an accent or text edge round the panel). */
+const outlinedGround = (node: LtNode29): boolean =>
+  ltReadingGround29(node) && colour(node.stroke) && node.stroke !== 'ground' && node.stroke !== 'fromGround';
+
+/**
+ * A scene's runs of ornaments, in the order drawn (the overlay groups each run as one layer): the inks each paints
+ * in. A reading ground between them is the band's own, never capped; an outline round one is an ornament, a run of
+ * its own.
+ */
+export function ltOrnamentRuns29(nodes: readonly LtNode29[] | null): LtInk29[][] {
+  const runs: LtInk29[][] = [];
+  let run: Set<LtInk29> | null = null;
+  for (const node of nodes ?? []) {
+    if (ltReadingGround29(node)) {
+      run = null;
+      if (outlinedGround(node) && node.stroke !== undefined) runs.push([node.stroke]);
+      continue;
+    }
+    if (!run) {
+      run = new Set();
+      runs.push([]);
+    }
+    for (const ink of [node.fill, node.stroke])
+      if (ink !== undefined && ink !== 'none' && ink !== 'ground' && ink !== 'fromGround') run.add(ink);
+    runs[runs.length - 1] = [...run];
+  }
+  return runs;
+}
+
+/** An outlined ground's node with its outline clear (the look's accent and text, own and outgoing, see-through). */
+const NO_OUTLINE = {
+  '--lt29-accent': 'transparent',
+  '--lt29-text': 'transparent',
+  '--lt29-from-accent': 'transparent',
+  '--lt29-from-text': 'transparent',
+} as CSSProperties;
+/** Its copy with the fill clear: the outline alone. */
+const NO_FILL = { '--lt29-ground': 'transparent', '--lt29-from-ground': 'transparent' } as CSSProperties;
+
+/** Each line's share for the `index`th run (1 for a line with no ink), or null where every one keeps all of it. */
+function runShares(cap: LtWordsCap29 | null | undefined, index: number): number[] | null {
+  const run = cap?.runs[index];
+  if (!cap || !run) return null;
+  const shares = cap.lines.map((line, i) => (line ? Math.min(1, Math.max(0, run[i] ?? 1)) : 1));
+  return shares.some((share) => share < 1) ? shares : null;
+}
+
+/**
+ * A run's mask: whole, less `1 - share` of it over each line's ink, as one layer (its pieces never add up there). With
+ * `cut` (a run under the logo) all of it is taken inside the logo's cut, a mask on its content: one mask is both.
+ */
+function WordsCapMask({
+  id,
+  lines,
+  shares,
+  cut,
+}: {
+  id: string;
+  lines: readonly (LtRect29 | null)[];
+  shares: number[];
+  cut?: string | undefined;
+}) {
+  const far = LT_LOGO_CUT_REACH_29;
+  const layer = (
+    <>
+      <rect x={-far} y={-far} width={2 * far} height={2 * far} fill="#fff" />
+      {lines.map((line, i) => {
+        const share = shares[i] ?? 1;
+        return line && share < 1 ? (
+          <rect
+            key={i}
+            x={line.x}
+            y={line.y}
+            width={line.width}
+            height={line.height}
+            fill="#000"
+            fillOpacity={Math.round((1 - share) * 10000) / 10000}
+          />
+        ) : null;
+      })}
+    </>
+  );
+  return (
+    <mask id={id} maskUnits="userSpaceOnUse" x={-far} y={-far} width={2 * far} height={2 * far}>
+      {cut ? <g mask={`url(#${cut})`}>{layer}</g> : layer}
+    </mask>
+  );
+}
+
+/**
  * The overlay's markup: the scene's nodes in scene order, each run of ornaments in a group cut out of the logo's
- * square (when there is one). The groups follow the scene alone, so a logo measured later never remounts a node.
+ * square (when there is one), and kept to its share over the words' ink (`cap`). The groups follow the scene alone,
+ * so a logo or ink measured later never remounts a node.
  * The cut is a mask (sweep B109): everything white, the logo's square black, and that square takes the logo's own
  * pose each frame (paintLtLogoHole29), so the cut moves, turns, wipes and fades with the logo, never a fixed square.
+ * A run under both keeps one group, its mask the run's words' mask taken inside the cut (WordsCapMask's `cut`): the
+ * two multiply, and a logo or ink measured later changes only the group's mask, never the markup's shape.
  */
 export function LtMotionOverlayView29({
   id,
   nodes,
   from,
   logo,
+  cap,
   cutId,
   svgRef,
 }: {
@@ -375,17 +479,33 @@ export function LtMotionOverlayView29({
   nodes: readonly LtNode29[] | null;
   from?: LtLookInks29 | null | undefined;
   logo?: LtRect29 | null | undefined;
+  cap?: LtWordsCap29 | null | undefined;
   cutId: string;
   svgRef?: Ref<SVGSVGElement> | undefined;
 }) {
   const children: ReactNode[] = [];
   const far = LT_LOGO_CUT_REACH_29;
+  const masks = new Map<string, number[]>();
+  // Run masks taken inside the logo's cut (a run under a logo); an outlined ground's never is.
+  const cutMasks = new Set<string>();
   let run: LtNode29[] = [];
+  let runIndex = 0;
   const flush = () => {
     const first = run[0];
     if (!first) return;
+    const shares = runShares(cap, runIndex++);
+    const maskId = shares
+      ? `${cutId}-words-${shares.map((share) => Math.round(share * 255)).join('-')}${logo ? '-cut' : ''}`
+      : null;
+    if (maskId && shares) masks.set(maskId, shares);
+    if (maskId && logo) cutMasks.add(maskId);
     children.push(
-      <g key={`cut-${first.id}`} data-lt29-logo-cut="" mask={logo ? `url(#${cutId})` : undefined}>
+      <g
+        key={`cut-${first.id}`}
+        data-lt29-logo-cut=""
+        mask={maskId ? `url(#${maskId})` : logo ? `url(#${cutId})` : undefined}
+        data-lt29-words-cap={shares ? shares.join(' ') : undefined}
+      >
         {run.map((node) => (
           <NodeElement key={node.id} node={node} />
         ))}
@@ -399,7 +519,29 @@ export function LtMotionOverlayView29({
       continue;
     }
     flush();
-    children.push(<NodeElement key={node.id} node={node} />);
+    const shares = outlinedGround(node) ? runShares(cap, runIndex++) : null;
+    if (!shares) {
+      children.push(<NodeElement key={node.id} node={node} />);
+      continue;
+    }
+    // Its outline passes the words: drawn apart, kept to its share over their ink, as a copy of the node (it moves
+    // with every frame's paint) with its ground inks clear; the node itself draws its fill whole, its outline clear.
+    const maskId = `${cutId}-words-${shares.map((share) => Math.round(share * 255)).join('-')}`;
+    masks.set(maskId, shares);
+    const own = `${cutId}-outlined-${node.id}`;
+    children.push(
+      <g key={`fill-${node.id}`} style={NO_OUTLINE}>
+        <NodeElement node={node} id={own} />
+      </g>,
+      <g
+        key={`outline-${node.id}`}
+        data-lt29-outline={node.id}
+        mask={`url(#${maskId})`}
+        data-lt29-words-cap={shares.join(' ')}
+      >
+        <use href={`#${own}`} style={NO_FILL} />
+      </g>,
+    );
   }
   flush();
   return (
@@ -427,6 +569,19 @@ export function LtMotionOverlayView29({
           </mask>
         </defs>
       )}
+      {cap && masks.size > 0 && (
+        <defs key="words-cap">
+          {Array.from(masks, ([maskId, shares]) => (
+            <WordsCapMask
+              key={maskId}
+              id={maskId}
+              lines={cap.lines}
+              shares={shares}
+              cut={cutMasks.has(maskId) ? cutId : undefined}
+            />
+          ))}
+        </defs>
+      )}
     </svg>
   );
 }
@@ -441,10 +596,12 @@ export function LtMotionOverlay29({
   id,
   nodes,
   from,
+  cap,
 }: {
   id: string;
   nodes: readonly LtNode29[] | null;
   from?: LtLookInks29 | null | undefined;
+  cap?: LtWordsCap29 | null | undefined;
 }) {
   const svg = useRef<SVGSVGElement>(null);
   const [logo, setLogo] = useState<LtRect29 | null>(null);
@@ -465,7 +622,17 @@ export function LtMotionOverlay29({
       observer.disconnect();
     };
   }, [measure]);
-  return <LtMotionOverlayView29 id={id} nodes={nodes} from={from} logo={logo} cutId={cutId} svgRef={svg} />;
+  return (
+    <LtMotionOverlayView29
+      id={id}
+      nodes={nodes}
+      from={from}
+      logo={logo}
+      cap={cap}
+      cutId={cutId}
+      svgRef={svg}
+    />
+  );
 }
 
 /**
@@ -771,96 +938,7 @@ export function ltMotionAt29(
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
-interface Segment {
-  index: number;
-  segment: string;
-  isWordLike?: boolean;
-}
-function segmentsOf(text: string, granularity: 'word' | 'grapheme', locale?: string): Segment[] {
-  if (typeof Intl.Segmenter !== 'function') return [];
-  const all = new Intl.Segmenter(locale === '' ? undefined : locale, { granularity }).segment(text);
-  // Conjuncts whole on an engine before Unicode 15.1 too, as the view's letter units (cutIntoUnits).
-  return granularity === 'grapheme' ? joinConjuncts(all) : Array.from(all);
-}
-
-/**
- * One line's box, whole words and whole grapheme clusters (Gujarati clusters stay whole), in band pixels. A space is
- * no letter: grapheme n is the view's letter unit n (cutIntoUnits), with no cell or dash in a word gap.
- */
-function measureLine(line: HTMLElement, local: (rect: DOMRectReadOnly) => LtRect29): LtLineBox29 {
-  const document = line.ownerDocument;
-  const texts: { node: Text; start: number }[] = [];
-  let text = '';
-  const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const own = node as Text;
-    texts.push({ node: own, start: text.length });
-    text += own.data;
-  }
-  const locate = (offset: number, start: boolean): { node: Text; offset: number } | null => {
-    for (const piece of texts) {
-      const end = piece.start + piece.node.data.length;
-      if (offset >= piece.start && (start ? offset < end : offset <= end))
-        return { node: piece.node, offset: offset - piece.start };
-    }
-    return null;
-  };
-  const range = document.createRange();
-  const rectOf = (from: number, to: number): LtRect29 | null => {
-    const a = locate(from, true);
-    const b = locate(to, false);
-    if (!a || !b) return null;
-    range.setStart(a.node, a.offset);
-    range.setEnd(b.node, b.offset);
-    return local(range.getBoundingClientRect());
-  };
-  const rects = (segments: Segment[]) =>
-    segments.flatMap((s) => rectOf(s.index, s.index + s.segment.length) ?? []);
-  return {
-    rect: local(line.getBoundingClientRect()),
-    words: rects(segmentsOf(text, 'word', line.lang).filter((s) => s.isWordLike === true)),
-    graphemes: rects(segmentsOf(text, 'grapheme', line.lang).filter((s) => s.segment.trim() !== '')),
-  };
-}
-
-/** The words' per-frame paint (moves, scales), lifted for the measurement only: words are measured where they land. */
-const MOVING = '[data-lt-reviewed-words], [data-lt-unit], [data-lt-word-face]';
-
-/**
- * The band as measured at commit (and on resize): its client size, one authored 1080p pixel, and per
- * [data-lt-line] its rect, whole words and whole graphemes, relative to the band and free of any scale on the way
- * to the screen (the ratio of its drawn to its laid-out size).
- */
-export function measureLtBox29(band: HTMLElement, px: number): LtBox29 {
-  const moved = Array.from(band.querySelectorAll<HTMLElement>(MOVING)).filter(
-    (element) => element.style.transform !== '',
-  );
-  const kept = moved.map((element) => element.style.transform);
-  for (const element of moved) element.style.transform = 'none';
-  try {
-    const frame = band.getBoundingClientRect();
-    const sx = band.offsetWidth > 0 && frame.width > 0 ? frame.width / band.offsetWidth : 1;
-    const sy = band.offsetHeight > 0 && frame.height > 0 ? frame.height / band.offsetHeight : 1;
-    const local = (rect: DOMRectReadOnly): LtRect29 => ({
-      x: round((rect.left - frame.left) / sx - band.clientLeft),
-      y: round((rect.top - frame.top) / sy - band.clientTop),
-      width: round(rect.width / sx),
-      height: round(rect.height / sy),
-    });
-    return {
-      width: band.clientWidth,
-      height: band.clientHeight,
-      px,
-      lines: Array.from(band.querySelectorAll<HTMLElement>('[data-lt-line]'), (line) =>
-        measureLine(line, local),
-      ),
-    };
-  } finally {
-    moved.forEach((element, i) => {
-      element.style.transform = kept[i] ?? '';
-    });
-  }
-}
+export { measureLtBox29, measureTextInk29 } from './lt-measure-29';
 
 /**
  * R03 (render/font-arrivals.ts) for the band's measure: the arrivals that can move its words, a face of the look's font

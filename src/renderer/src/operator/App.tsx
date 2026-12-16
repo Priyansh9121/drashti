@@ -1,8 +1,5 @@
 import { closeToolWindowsAsPracticeBegins, connectToolWindowChanges } from './tool-windows';
 import { ChatPopup } from '../chat/ChatPop';
-import { EditVideoDialog } from '../library/EditVideoDialog';
-import { CombineVideosDialog } from '../library/CombineVideosDialog';
-import { SoundPictureDialog } from '../library/SoundPictureDialog';
 import { useCallback, useEffect, useState } from 'react';
 import type { AppInfo } from '../../../shared/app-info';
 import { connectEngine } from '../engine/engine-store';
@@ -20,7 +17,6 @@ import { UndoBar } from '../library/UndoBar';
 import { WordsEditor } from '../library/WordsEditor';
 import { addWordsPrintToMenu } from '../library/words-print';
 import { connectSlideEditorSaves } from '../editor/open-editor';
-import { AppearanceDialog } from '../appearance/AppearanceDialog';
 import { connectAppearance, useArrangementSelection } from '../appearance/appearance-store';
 import { undoRemoval } from '../library/undo';
 import { ArrangementWallpapers } from '../wallpapers/ArrangementWallpapers';
@@ -57,7 +53,6 @@ import { ReadyDialog } from './ReadyDialog';
 import { QrSlideDialog } from '../library/QrSlideDialog';
 import { M3uReport } from '../playlists/m3u-actions';
 import { PipDialog } from './PipDialog';
-import { VideoInputDialog } from '../video-inputs/VideoInputDialog';
 import { VideoInputNotice } from '../video-inputs/VideoInputNotice';
 import { connectVideoInputs } from '../video-inputs/video-inputs-store';
 import { GuidesDialog } from '../help/GuidesDialog';
@@ -66,6 +61,21 @@ import { ManualDialog } from '../help/ManualDialog';
 import { AboutDialog } from '../help/AboutDialog';
 import { showAbout } from '../help/about-store';
 import { ReportDialog } from '../help/LazyReportDialog';
+import { NetworkPanel } from '../network/LazyNetworkPanel';
+import {
+  AppearanceDialog,
+  CaptionsDialog,
+  CombineVideosDialog,
+  EditVideoDialog,
+  EventsOutDialog,
+  ModelPacksDialog,
+  OpeningDialog,
+  SoundPictureDialog,
+  StreamPanel,
+  StreamSettings,
+  useDialogsWarm,
+  VideoInputDialog,
+} from './LazyDialogs';
 import { showReport } from '../help/report-store';
 import { showManual } from '../help/manual-store';
 import { toolDockStore } from './tool-dock-store';
@@ -100,11 +110,7 @@ import { connectMode, useMode } from './mode-store';
 import { connectSingleKeys, useSingleKeys } from './single-keys-store';
 import { useStartMarks } from './start-marks';
 import { BackupsDialog } from '../backups/BackupsDialog';
-import { EventsOutDialog } from '../events/EventsOutDialog';
 import { DropFolderDialog } from '../drop/DropFolderDialog';
-import { OpeningDialog } from '../opening/OpeningDialog';
-import { CaptionsDialog } from '../captions/CaptionsDialog';
-import { ModelPacksDialog } from '../model-packs/ModelPacksDialog';
 import { UpdatesDialog } from '../updates/UpdatesDialog';
 import { LinkDialog } from '../links/LinkDialog';
 import { KeysSheet, showKeysSheet } from './KeysSheet';
@@ -115,11 +121,8 @@ import { connectSimpleFeatures } from '../simple/simple-features-store';
 import { connectStageColours } from './stage-colours';
 import { SetupWizard } from '../setup/SetupWizard';
 import { openSetup } from '../setup/setup-store';
-import { StreamPanel } from '../stream/StreamPanel';
-import { NetworkPanel } from '../network/NetworkPanel';
 import { connectNetwork, useNetwork } from '../network/network-store';
 import { ChatSection } from '../chat/ChatSection';
-import { StreamSettings } from '../stream/StreamSettings';
 import { connectStream, useStream } from '../stream/stream-store';
 
 // The window is still opening until its first data is in: taken as this code loads (ui/motion.ts).
@@ -232,6 +235,8 @@ export function App() {
   // Both always come: a request that fails takes the safe default (Session 38), never a blank window.
   const keysKnown = useSingleKeys((s) => s.on !== null);
   useConnections(setInfo);
+  // Rare dialogs' and panels' chunks once the window has drawn and is idle (LazyDialogs.tsx).
+  useDialogsWarm();
   // Where its start's time went, for the log (question 36 of Session 54).
   useStartMarks(mode !== null, keysKnown, info !== null);
   if (mode === null || !keysKnown) return null;
