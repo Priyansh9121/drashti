@@ -4,7 +4,7 @@ import { Smartphone } from '../ui/icons';
 import { Tooltip } from '../ui/Tooltip';
 import { openNetwork, useNetwork } from './network-store';
 import { useMode } from '../operator/mode-store';
-import { NetworkPanel } from './NetworkPanel';
+import { NetworkPanel } from './LazyNetworkPanel';
 
 /**
  * While the network is on, the operator window always says so, with how many

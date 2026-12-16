@@ -15,7 +15,8 @@ import { preloadTemplateDesignsOnceDrawn29 } from '../render/template-designs-29
 import { PlacedInParent } from '../render/Placed';
 import { SceneBoundary } from '../render/SceneBoundary';
 import { StageScreen } from '../render/StageScreen';
-import { WarmUp, type WarmUpEnd } from '../render/WarmUp';
+import { WarmUp } from '../render/LazyWarmUp';
+import type { WarmUpEnd } from '../render/WarmUp';
 import { HallScene } from './HallScene';
 import { KeepQuestion } from './KeepQuestion';
 import { SwitchQuestion } from './SwitchQuestion';
