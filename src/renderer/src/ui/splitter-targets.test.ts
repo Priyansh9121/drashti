@@ -252,3 +252,36 @@ describe('splitters: a drag leaves the show its keys (K25)', () => {
     expect(changed).not.toHaveBeenCalled();
   });
 });
+
+/*
+ * K26 (bh-opui, 17 Dec; review-2's residual of K22 and K25): a window blur (Cmd+Tab to the stream or the chat, or
+ * another Drashti window) blurs the focused splitter too, and on the way back the same splitter has the keyboard
+ * again. Its drag's mark stays: → is still Next slide there. A blur inside the window (Tab away) gives the arrows back.
+ */
+describe('splitters: a window blur keeps a drag’s mark (K26)', () => {
+  it('a blur while the window has no focus leaves the arrows the window’s; a blur inside it gives them back', () => {
+    const { handlers, changed, key, pointer } = handle();
+    const onBlur = (handlers as unknown as { onBlur: () => void }).onBlur;
+    const windowFocused = { now: true };
+    vi.stubGlobal('document', { hasFocus: () => windowFocused.now });
+    try {
+      handlers.onPointerDown(pointer(0, 0));
+      handlers.onPointerUp(pointer(0, 0));
+      changed.mockClear();
+      // Cmd+Tab away: the window, and so the splitter, loses the focus; back again, the same splitter has it.
+      windowFocused.now = false;
+      onBlur();
+      windowFocused.now = true;
+      const right = key('ArrowRight');
+      handlers.onKeyDown(right);
+      expect(right.preventDefault).not.toHaveBeenCalled();
+      expect(changed).not.toHaveBeenCalled();
+      // Tab away inside the window, and back: reached by the keyboard, → resizes.
+      onBlur();
+      handlers.onKeyDown(key('ArrowRight'));
+      expect(changed).toHaveBeenLastCalledWith(396);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
