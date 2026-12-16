@@ -102,14 +102,22 @@ const readPage = (page: Page) =>
       ? { raf: [...probe.raf], tick: [...probe.tick], unseen: [...probe.unseen], long: [...probe.long] }
       : null;
   });
+// Its timer started on Main's own turn (setImmediate), never inside the call into Main (e2e-main-evaluate.test.ts).
 const recordMain = (app: ElectronApplication) =>
-  app.evaluate(() => {
-    const g = globalThis as typeof globalThis & { __freezeMain?: number[] };
-    if (g.__freezeMain) return;
-    const ticks: number[] = [];
-    g.__freezeMain = ticks;
-    setInterval(() => ticks.push(Date.now()), 10);
-  });
+  app.evaluate(
+    () =>
+      new Promise<void>((started) => {
+        setImmediate(() => {
+          const g = globalThis as typeof globalThis & { __freezeMain?: number[] };
+          if (!g.__freezeMain) {
+            const ticks: number[] = [];
+            g.__freezeMain = ticks;
+            setInterval(() => ticks.push(Date.now()), 10);
+          }
+          started();
+        });
+      }),
+  );
 const readMain = (app: ElectronApplication) =>
   app.evaluate(() => [
     ...((globalThis as typeof globalThis & { __freezeMain?: number[] }).__freezeMain ?? []),
