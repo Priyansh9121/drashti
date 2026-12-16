@@ -1442,3 +1442,49 @@ describe('an output warming up on a slow computer is not restarted for it (sc-wa
     );
   });
 });
+
+describe('a change made while a page warmed up is judged from its first report that it no longer warms (sc-warm; GitHub’s Mac, run 49657544787)', () => {
+  /*
+   * There screen-languages' Extra display 2 warmed up 9.3 s and settled, two other outputs warming up beside it on the
+   * slow GPU; the show changed meanwhile. Its first frame came 0.3 s before its next report, and that report was 5.3 s
+   * after a change made while it warmed: found behind its show, restarted, killed and loaded again. A change made while
+   * a page warms starts its 3 s at the page's first report that it no longer warms; a page that then does not paint it is
+   * still restarted 3 s on; a change made after is judged as before.
+   */
+  /** Warming past the grace (reports at 2 s, 4 s ... 24 s), the show changing at 16 s: then its first report not warming. */
+  function changedWhileWarming(): { changed: number; warmed: number } {
+    run(16_000, { hall: () => 0 }, true);
+    rev++;
+    beat.changed(rev);
+    const changed = now;
+    run(8_000, { hall: () => 0 }, true);
+    run(2_000, { hall: () => 0 });
+    return { changed, warmed: now };
+  }
+
+  it('its first report not warming, 10 s after the change, is not behind; painted 2 s on, it is never restarted', () => {
+    const { changed, warmed } = changedWhileWarming();
+    expect(warmed - changed).toBe(10_000);
+    expect(stuck).toEqual([]);
+    run(30_000, { hall: () => rev });
+    expect(stuck).toEqual([]);
+    expect(said).toEqual([]);
+  });
+
+  it('a page that then does not paint it is restarted 3 s after that report (its next report past it)', () => {
+    const { warmed } = changedWhileWarming();
+    expect(untilStuck(20_000, { hall: () => 0 }) - warmed).toBe(4000);
+    expect(stuck.map((s) => s.reason)).toEqual(['painted revision 0 of 1, 4 s after the change']);
+  });
+
+  it('a change made after it warmed up is judged as before: restarted at its first report 3 s or more after it', () => {
+    run(16_000, { hall: () => 0 }, true);
+    run(12_000, { hall: () => rev });
+    const frozen = rev;
+    rev++;
+    beat.changed(rev);
+    const changed = now;
+    expect(untilStuck(20_000, { hall: () => frozen }) - changed).toBe(4000);
+    expect(stuck.map((s) => s.reason)).toEqual(['painted revision 0 of 1, 4 s after the change']);
+  });
+});

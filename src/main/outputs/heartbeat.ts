@@ -65,6 +65,12 @@
  * the show at once, with no warm-up of its own, and says at once how it is). And a node hears each page's report as
  * Main does (hearReport), its word that it is warming and its videos with it: a node's warming outputs were judged at
  * REPORT_STALE_MS. A page hung for good is still restarted, past WARMING_STALE_MS.
+ *
+ * A change made while a page warmed up is judged from the page's first report that it no longer warms (sc-warm; GitHub's
+ * Mac, run 49657544787: screen-languages' Extra display 2, its first frame 0.3 s before the report that found it 5.3 s
+ * behind a change made while it warmed beside two others, was restarted): BEHIND_MS from that report, not from the
+ * change, and its "s after the change" counts from there. A page that then does not paint it is restarted at its next
+ * report BEHIND_MS or more past it, as before; a change made after it warmed up is judged as before.
  */
 
 import { REPORTED_VIDEOS_MAX, type ReportedVideo } from '../../shared/screens';
@@ -130,6 +136,11 @@ interface Seen {
   paintedRev: number;
   /** Still warming up its GPU, unseen (Session 27): it runs, and draws the show only once done. */
   warming: boolean;
+  /**
+   * When its first report that it no longer warms came, after it warmed up (sc-warm): a change made before is judged
+   * from then. Null while it warms, and for a page that never did.
+   */
+  warmedAt: number | null;
   /**
    * Since when its reports have drawn the show without a break (a23-heartbeat, review S1): null until one does, and
    * again after a report a change behind (BEHIND_MS or more) or a gap in its reports longer than its limit.
@@ -304,6 +315,7 @@ export class OutputHeartbeat {
       paintedRev: -1,
       // Warming as Main or the node decided it would, until a page of it first reports (sc-warm).
       warming: !this.heard.has(screenId) && (this.deps.warmsUp?.(screenId) ?? false),
+      warmedAt: null,
       drewAt: null,
       drew: false,
       videos: null,
@@ -399,6 +411,7 @@ export class OutputHeartbeat {
       reportAt: null,
       paintedRev: -1,
       warming: false,
+      warmedAt: null,
       drewAt: null,
       drew: false,
       videos: null,
@@ -409,6 +422,8 @@ export class OutputHeartbeat {
     const gap = s.reportAt === null ? null : now - s.reportAt;
     s.reportAt = now;
     s.paintedRev = paintedRev;
+    // Its first report that it no longer warms (sc-warm): a change made before is judged from now.
+    if (s.warming && !warming) s.warmedAt ??= now;
     s.warming = warming;
     this.heard.add(screenId);
     s.videosBefore = s.videos;
@@ -462,6 +477,7 @@ export class OutputHeartbeat {
           s.drew = was.drew;
           s.videos = was.videos;
           s.behind = was.behind;
+          s.warmedAt = was.warmedAt;
         }
       }
       return;
@@ -524,13 +540,15 @@ export class OutputHeartbeat {
    * revision right after the one painted is often not recorded, and a page that stopped painting while captions ran
    * was never judged behind. A page that paints is never judged by a caption it has not painted yet: only the show's
    * changes are recorded, each judged BEHIND_MS after it came, as before.
+   *
+   * One made while the page warmed up is judged from its first report that it no longer warms (sc-warm, see above).
    */
   private lateBy(s: Seen): number | null {
     if (s.reportAt === null || s.paintedRev < 0 || s.paintedRev >= this.deps.engineRev()) return null;
     let first: { rev: number; at: number } | null = null;
     for (const [rev, at] of this.revAt)
       if (rev > s.paintedRev && (first === null || rev < first.rev)) first = { rev, at };
-    return first === null ? null : s.reportAt - first.at;
+    return first === null ? null : s.reportAt - Math.max(first.at, s.warmedAt ?? first.at);
   }
 
   /**
