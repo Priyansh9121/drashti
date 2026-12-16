@@ -16,7 +16,6 @@ import {
   windowShowing,
 } from './helpers';
 import { engineState, goLive, holdClock, makeSlides } from './placeholder-slides';
-import { onCiVirtualMac, onThisCiVirtualMac } from './ci-virtual-mac';
 import { streamPage, testFfmpeg } from './stream-helpers';
 
 /*
@@ -388,19 +387,6 @@ test('the stream’s page told it draws without a graphics chip after its warm-u
   );
   await setUpScreen(win);
   const hall = await outputPage(app);
-  // On CI's virtual Mac alone (O22, the lead's ruling of 17 Dec 2026, class 2): its stream's page took past the
-  // encoder's 15 s to show the show (QM 49871413732, FINAL's Mac 4/5), and the encoder took the page's own black then
-  // (capture.ts; the same in alpha.28, ALPHA30-DEFERRED). There the page is opened, and its warm-up begun, before the
-  // recording, said in a STREAM-PICTURES-VM-CAP line; the frames' check below is the same everywhere.
-  if (await onThisCiVirtualMac(win)) {
-    const asked = Date.now();
-    await win.getByTestId('open-stream').click();
-    const opened = await streamPage(app);
-    await expect(opened.locator('[data-testid="program-root"] [data-warm-up="during"]')).toHaveCount(1, {
-      timeout: 60_000,
-    });
-    console.log(`STREAM-PICTURES-VM-CAP ${String(Date.now() - asked)}`);
-  }
   await record(app, win);
   const program = await streamPage(app);
   // The stream's page warming up: drawing its scenes.
@@ -447,16 +433,4 @@ test('the stream’s page told it draws without a graphics chip after its warm-u
   ).toBe(0);
   expect((await stopRecording(win)).ok, 'recording stopped').toBe(true);
   await app.close();
-});
-
-test('the stream’s page opened before the recording is CI’s virtual Mac’s alone (O22): its graphics chip and its processor, never a real Mac’s', () => {
-  const vm = 'ANGLE (Apple, ANGLE Metal Renderer: Apple Paravirtual device, Unspecified Version)';
-  expect(onCiVirtualMac(vm, 'Apple M1 (Virtual)'), 'CI’s virtual Mac').toBe(true);
-  expect(onCiVirtualMac(vm, 'Apple M5'), 'a real Mac’s processor').toBe(false);
-  const real = 'ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)';
-  expect(onCiVirtualMac(real, 'Apple M1 (Virtual)'), 'a real Mac’s graphics chip').toBe(false);
-  expect(onCiVirtualMac(real, 'Apple M5'), 'a real Mac').toBe(false);
-  const intel = 'ANGLE (Intel Inc., Intel(R) UHD Graphics 630, OpenGL 4.1)';
-  expect(onCiVirtualMac(intel, 'Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz'), 'an Intel Mac').toBe(false);
-  expect(onCiVirtualMac('', 'Apple M1 (Virtual)'), 'a chip that will not say').toBe(false);
 });
