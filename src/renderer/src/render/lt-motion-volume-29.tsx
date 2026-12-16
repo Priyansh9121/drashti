@@ -25,6 +25,7 @@ import type {
 } from '../../../shared/lt-motion-29/contract';
 import { ltTakeoverContext29, type LtMotionTargets29, type LtTakeoverShare29 } from './lt-motion-overlay-29';
 import { maxEffectsAllowed } from './capability';
+import { leaveThenRelease } from './gpu-release';
 import { createLtMotionVolumeHost29, type MaxVolumeFactory29 } from './max-template-volume-29';
 import type { OutputEffectOptions } from './output-effect-session';
 import { loadThreeBackends, threeBackendsNow, type ThreeBackends } from './three-effects';
@@ -58,6 +59,8 @@ export interface LtVolumeLayer29 {
   paint(at: LtVolumePaint29): 'max' | 'pro';
   /** Frames actually drawn. */
   readonly drawn: number;
+  /** Shows the flat twin again at once; the GPU stays until dispose (a layer leaving the page, gpu-release.ts). */
+  leave(): void;
   /** Frees the GPU and shows the flat twin again. */
   dispose(): void;
 }
@@ -216,6 +219,10 @@ export function createLtVolumeLayer29(
     get drawn() {
       return host.drawn;
     },
+    leave() {
+      show(seen, false);
+      seen = null;
+    },
     dispose() {
       host.dispose();
       show(seen, false);
@@ -368,6 +375,9 @@ export function useLtMotionVolume29(input: {
       get drawn() {
         return made.drawn;
       },
+      leave() {
+        made.leave();
+      },
       dispose() {
         made.dispose();
       },
@@ -376,8 +386,9 @@ export function useLtMotionVolume29(input: {
     return () => {
       live = false;
       if (layer.current === counted) layer.current = null;
-      made.dispose();
-      canvas.remove();
+      // The flat twin back at once; the GPU context once frames without the canvas are on screen (gpu-release.ts).
+      made.leave();
+      leaveThenRelease(canvas, () => made.dispose());
     };
   }, [
     drawable,

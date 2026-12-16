@@ -1,5 +1,8 @@
 /**
- * split-cross lifecycle (LT-R29-LIFECYCLE-split-cross, sha256 d917e38d...). Keeps its native 'in'; owns out, still, takeover.
+ * split-cross lifecycle (LT-R29-LIFECYCLE-split-cross, sha256 d917e38d...). Owns in, out, still, takeover.
+ * Its 'in' is the reviewed native 'in', unchanged (an in-frame gives no native slot, so the view draws the reviewed
+ * item's own pose, at its own length): it owns the in only to fade the joint in over its last part, so the joint is on
+ * at landing, as the still draws it, instead of appearing there whole (A024).
  * out: fourEdgeRelease. takeover: interlockMorph. loop: jointCornerTrace.
  */
 import { ltSample29, registerLtMotion29 } from './contract';
@@ -54,6 +57,10 @@ export const SPLIT_CROSS_PIECE_STROKE_PX = 3;
 export const SPLIT_CROSS_TRACE_STROKE_PX = 2;
 /** NOT IN THE JSON: the joint is the accent surface at full opacity when landed. */
 export const SPLIT_CROSS_JOINT_REST_OPACITY = 1;
+/** Not in the JSON: the share of the in, at its end, over which the joint fades in from 0 (A024). */
+export const SPLIT_CROSS_JOINT_IN_SHARE = 0.3;
+/** The view's in in Calm (lower-third-live.ts, lowerThirdLiveLength): the joint fades in over its end there too. */
+export const SPLIT_CROSS_CALM_IN_MS = 250;
 
 interface Grounds {
   readonly name: LtRect29;
@@ -162,6 +169,22 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
     }));
   const noPieces = () => pieces(1, () => 0);
 
+  if (phase === 'in') {
+    // No native slot: the reviewed native 'in' plays exactly as before. Reduced: landed (the view draws no in).
+    const length = ctx.movement === 'calm' ? SPLIT_CROSS_CALM_IN_MS : lccReviewedInMs(ID);
+    const from = (1 - SPLIT_CROSS_JOINT_IN_SHARE) * length;
+    const joint = ctx.reduced || length <= 0 ? 1 : lccClamp01((ms - from) / (length - from));
+    return {
+      nodes: [
+        { id: 'p0', opacity: 0 },
+        { id: 'p1', opacity: 0 },
+        { id: 'p2', ...rectPaint(g.joint), opacity: SPLIT_CROSS_JOINT_REST_OPACITY * joint },
+        ...noPieces(),
+        { id: 'p4', opacity: 0 },
+      ],
+    };
+  }
+
   if (phase === 'out') {
     const value = ltSample29(OUT, t);
     const release = lccClamp01(value / SPLIT_CROSS_RELEASE_END);
@@ -228,7 +251,7 @@ export const splitCrossMotion: LtMotion29 = {
   id: ID,
   kind: 'lifecycle',
   sha256: 'd917e38dde17cdefe016eabc264337b86cb558c42a0cc20eac94b92dfd6d7d95',
-  owns: ['out', 'still', 'takeover'],
+  owns: ['in', 'out', 'still', 'takeover'],
   inMs: lccReviewedInMs(ID),
   outMs: LCC_BOLD_OUT_MS,
   takeoverMs: LCC_BOLD_TAKEOVER_MS,

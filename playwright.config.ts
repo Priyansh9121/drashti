@@ -5,10 +5,29 @@ export default defineConfig({
   // Route C in the app with no stand-in (alpha.23, cap-realc): alpha.22's real caption packs and the live captions
   // engine, which CI fetches in a step of its own in the "End-to-end and installers" job (ci.yml). The parts leave
   // both specs out; that step (DRASHTI_E2E_REAL_CAPTIONS=1) names them.
-  testIgnore:
-    process.env['DRASHTI_E2E_REAL_CAPTIONS'] === '1'
+  // alpha.29 (the lead, 16 Dec, from the Windows quick check 49657583698): the suite is the .spec.ts files only.
+  // tests/e2e also holds Vitest's *.test.ts (its own unit project runs them), which Playwright cannot load: listed with
+  // the whole suite they stop every part. And seven real-app sweeps run only under their own configs (tests/ui29-*
+  // .playwright.config.ts, which spread this one) with the input each needs; without it they fail, and
+  // ui29-basics.spec.ts throws as it loads (stopping a whole part) and lists 4800 cells. So each is left out unless its
+  // input is set, as the real caption specs are.
+  testIgnore: [
+    '**/*.test.ts',
+    '**/*.test.tsx',
+    ...(process.env['DRASHTI_E2E_REAL_CAPTIONS'] === '1'
       ? []
-      : ['**/caption-ai-chain.spec.ts', '**/caption-ai-real.spec.ts'],
+      : ['**/caption-ai-chain.spec.ts', '**/caption-ai-real.spec.ts']),
+    ...(process.env['UI29_BASICS_SCOPE'] ? [] : ['**/ui29-basics.spec.ts']),
+    ...(process.env['UI29_BASICS_PILOT_CANDIDATE'] ? [] : ['**/ui29-basics-focus-pilot.spec.ts']),
+    ...(process.env['UI29_BASICS_REGRESSION_CANDIDATE'] ? [] : ['**/ui29-basics-focus-regression.spec.ts']),
+    ...(process.env['UI29_QA_HANDOFF']
+      ? []
+      : ['**/ui29-arrangement-matrix.spec.ts', '**/ui29-arrangement-sabha-flow.spec.ts']),
+    ...(process.env['UI29_LT_COMPAT_CANDIDATE'] ? [] : ['**/ui29-lt-saved-app.spec.ts']),
+    ...(Object.keys(process.env).some((k) => /^UI29_SOUND_[A-Z]+_COMBINATION$/u.test(k))
+      ? []
+      : ['**/ui29-sound-desk.spec.ts']),
+  ],
   // One temporary folder for the run, removed at the end (tests/global-setup.ts).
   globalSetup: './tests/global-setup.ts',
   timeout: 90_000,

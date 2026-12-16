@@ -785,6 +785,10 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
     await turnComputer(app, source);
     await expect(win.locator('html')).toHaveAttribute('data-appearance', a.id);
     await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
+    // B's Pro Mode is the Console arrangement's, where the list's inset is 8/8 (depthOf's playlistsAt). R and T
+    // (inner-spine, paired-bays) keep the owner-approved 58 px rail and so their list's 8/32 (arrangement-qt.fixture.json;
+    // the lead's ruling of 16 Dec), and only there: B never draws them.
+    await expect(win.getByTestId('arrangement-grid')).toHaveAttribute('data-arrangement', 'console');
     const pro = await drawnNow(win);
     expect(pro.ground, `${a.name}: native ground`).toBe(rgb(a.colours.ink));
     // WHITE-GROUND (lead-approved, 16 Dec, under the owner's delegation): White's ground is the catalogue White's own,
@@ -851,18 +855,30 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
     expect(inset.geometry, `${a.name}: inset light has no blur`).toBe('0px 1px 0px 0px inset');
     expect(channels(inset.colour).slice(0, 3), `${a.name}: white inset light`).toEqual([255, 255, 255]);
     expect(ring.geometry, `${a.name}: fixed four-pixel ring has no blur`).toBe('0px 0px 0px 4px');
+    // LIVE-RING (lead-approved, 16 Dec, under the owner's delegation), in place of the ring's exact colour (LIVE's edge
+    // at 45 % in dark sets, #d42a31 at 75/255 in light ones): since 51a6f7ce93 ("LIVE's frame stays the set's own;
+    // Depth's ring round it reaches 3:1") a zone whose surface that ring falls under 3:1 on gives it the zone's LIVE mark
+    // at the least opacity that reaches 3:1 (set-words.ts liveRing, --set-live-ring-<zone>). The ring is in LIVE's red
+    // family, exactly one of LIVE's own reds: its edge (--zone-right-live-edge), the light sets' LIVE red #d42a31, or the
+    // zone's LIVE mark as LIVE's frame draws it; at an opacity of its own; and it stands at least 3:1 on the slot it
+    // sits on (below).
     const paintedRing = channels(ring.colour);
-    const expectedRing = channels(rgb(a.base === 'dark' ? a.colours['live-edge'] : '#d42a31'));
-    for (const index of [0, 1, 2]) expect(paintedRing[index]).toBeCloseTo(expectedRing[index] ?? 0, 2);
-    expect(paintedRing[3]).toBeCloseTo(a.base === 'dark' ? 0.45 : 75 / 255, 3);
+    expect(
+      [token(a, '--zone-right-live-edge'), a.colours['live-edge'], '#d42a31']
+        .map((red) => channels(rgb(red)).slice(0, 3))
+        .concat([channels(live.frame).slice(0, 3)]),
+      `${a.name}: the ring in LIVE's red family (${live.picture})`,
+    ).toContainEqual(paintedRing.slice(0, 3).map((c) => Math.round(c)));
+    expect(paintedRing[3], `${a.name}: the ring's own opacity`).toBeGreaterThan(0);
+    expect(paintedRing[3], `${a.name}: the ring's own opacity`).toBeLessThanOrEqual(1);
     // The right column's surface is Saral's side (sidesOf: P2's layout-left.css, P0's mix), as depthOf's `right` above
     // (alpha.29, Pro Mode: its LIVE slot's catalogue surface as supplied, sidesOf).
     expect(live.surface, `${a.name}: native right-column surface`).toBe((await sidesOf(win, a)).right);
     const under = channels(live.surface).slice(0, 3);
     expect(
       computedRatio(composite(ring.colour, under), under),
-      `${a.name}: actual composited ring`,
-    ).toBeGreaterThanOrEqual(1.5);
+      `${a.name}: the ring stands at least 3:1 on LIVE's slot (51a6f7ce93)`,
+    ).toBeGreaterThanOrEqual(3);
     expect(live.frame, `${a.name}: native LIVE frame`).toBe(rgb(a.colours['live-edge']));
     expect(live.frameWidth).toBe('2px');
     expect(live.frameStyle).toBe('solid');

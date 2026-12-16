@@ -4,7 +4,7 @@
  * is described by one pure `state(phase, ms)` plus one pure `nodes(state)`. This module owns words, the
  * native reading ground, calm, reduced and the scene derived from the landed state.
  */
-import type { ReworkItem29, ReworkPhase29 } from '../lower-third-rework-lt4-types-29';
+import type { ReworkItem29, ReworkLt4Phase29 } from '../lower-third-rework-lt4-types-29';
 import { reworkItem29, reworkTargets29 } from '../lower-third-rework-lt4-29';
 import {
   ltEase29,
@@ -54,7 +54,7 @@ export type Rw4Sampler = (
 
 export function rw4Keys(
   item: ReworkItem29,
-  phase: ReworkPhase29,
+  phase: ReworkLt4Phase29,
   target: string,
   property: string,
 ): LtKey29[] {

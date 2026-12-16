@@ -4,7 +4,9 @@
   width: 100%;
   height: 42px;
   min-height: 42px;
-  padding: 4px 6px;
+  /* A focus ring's 4 px at the start, the normal 12 px at the end (alpha.28 P4h's Depth bar; the owner's "Yes, 12 px",
+     11 Dec 2026; the lead's ruling, 16 Dec, over 6d21cc92d's 6 px at both ends; a27-bar-centre.spec.ts). */
+  padding: 4px 12px 4px 4px;
   gap: 4px;
   border-top-width: 2px;
 }
@@ -12,7 +14,9 @@
 [data-arrangement-bottom='true'] > [data-bar-room='clear-all'] {
   /* Under the first column, but it gives way before the bar would scroll sideways (BASICS point 4: J's 384 px first
      column left the bar 1038 px of content in 1024 at 1024 × 645). */
-  flex: 0 1 calc(var(--arrangement-first-column) - 12px);
+  /* The first column less the bar's two paddings (4 px + 12 px), so the room stands under the Wallpaper row by them
+     (ui29-bottom.ts). */
+  flex: 0 1 calc(var(--arrangement-first-column) - 16px);
   min-width: 0;
 }
 

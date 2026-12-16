@@ -4,3 +4,11 @@
 # docs/access-setup.md's example token, made up and written into a unit test of the lock (Session 54, E2 and E3);
 # the test builds it at run time since. The owner's access list makes every real token at run time, in the owner's own Google account.
 fc949beac8e0d884685246b0133abc52fb3ca8e8:src/main/access/service.test.ts:generic-api-key:35
+
+# alpha.29 (16 Dec): four false positives of generic-api-key, no secrets. Three are keyframe tracks in the Max ribbons
+# whose key lists name constants in the source (the fold-phase and torsion tracks); one is the sha256 of a BASICS
+# baseline's key list in a test fixture.
+80038623bf83c4a2ee970dc7f642efec239d5a3a:src/shared/lt-motion-29/ribbon-wave.ts:generic-api-key:539
+80038623bf83c4a2ee970dc7f642efec239d5a3a:src/shared/lt-motion-29/ribbon-gl.ts:generic-api-key:584
+53beb31567b8ad3975196a50238c312375abce9a:src/shared/lt-motion-29/ribbon-gl.ts:generic-api-key:511
+628a7a0be4190effcbc85039c7851cfab35c3618:tests/e2e/ui29-basics-16-baseline.json:generic-api-key:24

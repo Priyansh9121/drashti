@@ -11,6 +11,7 @@ import {
   OldEngineSegmenter,
   swapSegmenter,
 } from '../../../shared/old-grapheme-engine-fixture';
+import { tickerInScene } from '../../../shared/lt-motion-29/ticker-in';
 import { measureLtBox29 } from './lt-motion-overlay-29';
 
 const ADVANCE = 4;
@@ -199,5 +200,45 @@ describe('conjuncts stay whole on an engine before Unicode 15.1 (joinConjuncts)'
     const real = measureLtBox29(fakeBand(LINES), 1);
     swapSegmenter(OldEngineSegmenter);
     expect(measureLtBox29(fakeBand(LINES), 1)).toEqual(real);
+  });
+});
+
+describe('ticker-in: its nodes follow the text, never the box (A023)', () => {
+  // ticker-in draws a pair of flaps per role word. The view builds its nodes from the measured box, so a box change
+  // (a resize, a font that lands, a band across the slide) must not change their ids, or the overlay would rebuild
+  // its nodes mid-motion: one rect per word-like segment, wherever the words land, so the count is the text's.
+  const ids = (role: string, width: number, height: number, x: number, y: number, px: number) =>
+    tickerInScene({
+      box: measureLtBox29(
+        fakeBand(
+          [
+            { text: 'Placeholder name', lang: 'en', x, y, height: height * 0.45 },
+            { text: role, lang: 'en', x: x + 12, y: y + height * 0.5, height: height * 0.3 },
+          ],
+          width,
+          height,
+        ),
+        px,
+      ),
+      movement: 'bold',
+      reduced: false,
+    }).map((node) => node.id);
+  const role = ' Evening  Assembly, hall two ';
+
+  it('the same ids for one text on every box', () => {
+    const wide = ids(role, 1100, 208, 48, 24, 1);
+    expect(wide).toEqual(['p0-0', 'p1-0', 'p0-1', 'p1-1', 'p0-2', 'p1-2', 'p0-3', 'p1-3', 'p2', 'p2-h']);
+    for (const [width, height, x, y, px] of [
+      [640, 160, 20, 10, 0.5],
+      [2200, 416, 96, 48, 2],
+      [1100, 300, 0, 0, 1],
+    ] as const)
+      expect(ids(role, width, height, x, y, px)).toEqual(wide);
+  });
+
+  it('a text with no word to measure keeps one pair on every box; another text, its own count', () => {
+    expect(ids(' — ', 1100, 208, 48, 24, 1)).toEqual(['p0-0', 'p1-0', 'p2', 'p2-h']);
+    expect(ids(' — ', 640, 160, 20, 10, 0.5)).toEqual(['p0-0', 'p1-0', 'p2', 'p2-h']);
+    expect(ids('Hall', 1100, 208, 48, 24, 1)).toEqual(['p0-0', 'p1-0', 'p2', 'p2-h']);
   });
 });

@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import type { CSSProperties } from 'react';
 import type { CombinationToolId, GroupColourContext } from '../../../shared/appearance/combination-contract';
 import { over } from '../../../shared/contrast';
+import { afterLayout, type AfterLayout } from './after-layout';
 import type { Icon } from './icons';
 import {
   displayGroupColour,
@@ -94,6 +95,31 @@ function adjacentSurface(node: HTMLElement): string | null {
   return null;
 }
 
+const rowDraws = new WeakMap<Document, AfterLayout>();
+
+/**
+ * The bars' drawings a row's pointer and focus ask for, made after the frame's styles and layout (ui/after-layout.ts),
+ * one ResizeObserver for each document; none where its window has no ResizeObserver (those draw at once, as before).
+ */
+function drawsAfterLayout(doc: Document): AfterLayout | null {
+  const Observer = doc.defaultView?.ResizeObserver;
+  if (typeof Observer !== 'function') return null;
+  let draws = rowDraws.get(doc);
+  if (!draws) {
+    draws = afterLayout((deliver) => {
+      const observer = new Observer((entries) => {
+        deliver(entries.map((entry) => entry.target));
+      });
+      return {
+        observe: (target) => observer.observe(target),
+        unobserve: (target) => observer.unobserve(target),
+      };
+    });
+    rowDraws.set(doc, draws);
+  }
+  return draws;
+}
+
 /** Saved/imported colour takes precedence; AA correction is display-only and measured against this mark's surface. */
 export function GroupColourBar({
   name,
@@ -117,21 +143,38 @@ export function GroupColourBar({
       node.style.removeProperty('--identity-group-display');
       return;
     }
-    const draw = () => {
+    // Measured (read) apart from drawn (write), so a row's bars can all be measured before any is drawn.
+    let shown: string | null = null;
+    const read = () => {
       const surface = adjacentSurface(node);
-      if (surface) node.style.setProperty('--identity-group-display', displayGroupColour(saved, surface));
+      shown = surface ? displayGroupColour(saved, surface) : null;
+    };
+    const write = () => {
+      if (shown !== null) node.style.setProperty('--identity-group-display', shown);
+    };
+    const draw = () => {
+      read();
+      write();
     };
     draw();
     const stop = watchSurfaceChanges(node.ownerDocument.documentElement, draw);
     const view = node.closest('[data-playlist-layout]');
     const stopView = view ? watchSurfaceChanges(view, draw) : () => undefined;
     const button = node.closest('button');
+    // The row's pointer and focus: measured once the frame they change is worked out, never at the event (E191).
+    const later = drawsAfterLayout(node.ownerDocument);
+    const halves = { read, write };
+    const redraw = () => {
+      if (later && button) later.request(button, halves);
+      else draw();
+    };
     const events = ['pointerenter', 'pointerleave', 'focusin', 'focusout'] as const;
-    for (const event of events) button?.addEventListener(event, draw);
+    for (const event of events) button?.addEventListener(event, redraw);
     return () => {
       stop();
       stopView();
-      for (const event of events) button?.removeEventListener(event, draw);
+      for (const event of events) button?.removeEventListener(event, redraw);
+      if (later && button) later.cancel(button, halves);
     };
   }, [saved, surfaceKey]);
   return (

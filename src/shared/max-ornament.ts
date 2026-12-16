@@ -114,9 +114,10 @@ export interface MaxOrnamentSpec {
   /** The most triangles the built scene may hold; a larger one is refused (the caller keeps its fallback). */
   triangleBudget?: number;
   /**
-   * How far a pose may move a node toward or away from the viewer, in source px. The fixed orthographic camera stands
-   * back and draws at least this deep, plus each node's own depth (its lift, path or box z and half its section), so
-   * nothing within reach is clipped. Default 0.
+   * How far a pose may move a node toward or away from the viewer, in source px: a frame's pose z may reach this (in
+   * world units), or the kernel's old 2 world units if that is more. The fixed orthographic camera stands back and
+   * draws at least this deep, plus each node's own depth (its lift, path or box z and half its section), and follows
+   * each frame past that (its turns, scale, skew, path and beads), so nothing a frame may draw is clipped. Default 0.
    */
   zReach?: number;
 }
@@ -612,6 +613,8 @@ export function isOrnamentFrame(spec: MaxOrnamentSpec, raw: unknown): raw is Orn
     (light[3] ?? -1) < 0
   )
     return false;
+  // A pose's z (world units): the spec's own reach, as the Max adapter clamps it, never under the kernel's old 2.
+  const deepest = Math.max(2, (spec.zReach ?? 0) * ornamentUnit(spec.bounds));
   const seen = new Set<string>();
   for (const pose of raw['nodes']) {
     if (
@@ -655,7 +658,7 @@ export function isOrnamentFrame(spec: MaxOrnamentSpec, raw: unknown): raw is Orn
     if (
       Math.abs(pose['x'] as number) > 1 ||
       Math.abs(pose['y'] as number) > 1 ||
-      Math.abs(pose['z'] as number) > 2 ||
+      Math.abs(pose['z'] as number) > deepest ||
       ['rx', 'ry', 'rz'].some((key) => Math.abs(pose[key] as number) > Math.PI) ||
       (pose['scale'] as number) < 0 ||
       (pose['scale'] as number) > 2 ||

@@ -56,6 +56,31 @@ export function resolveTransitionKind(
   return resolved;
 }
 
+/**
+ * What a slide layer draws for the transition asked of it: its kind and its length (ms), as the policy above resolves
+ * them. The layer runs its fade for this length and shows it on itself (data-transition-ms): one value for both.
+ */
+export function drawnSlideTransition(input: {
+  /** A transition is running (the layer has a fade). */
+  fading: boolean;
+  requested: TransitionKind;
+  requestedMs: number;
+  /** A deck's own transition: drawn as the deck has it. */
+  native: boolean;
+  /** The slide coming in is a kirtan's. */
+  kirtan: boolean | undefined;
+  policy: Omit<CatalogueMotionPolicy, 'kirtan'> & { prefersReducedMotion: boolean };
+}): { kind: TransitionKind; ms: number } {
+  const { fading, requested, requestedMs, native, kirtan, policy } = input;
+  const cataloguePolicy =
+    isAddedTransition(requested) || policy.prefersReducedMotion || (requested === 'words' && kirtan === true);
+  const kind =
+    fading && !native && requested !== 'cut' && cataloguePolicy
+      ? resolveTransitionKind(requested, { ...policy, kirtan })
+      : requested;
+  return { kind, ms: native ? requestedMs : resolveTransitionDuration(requested, kind, requestedMs) };
+}
+
 /** The approved fallback is the existing500ms Fade. Legacy saved durations remain untouched. */
 export function resolveTransitionDuration(
   requested: TransitionKind,

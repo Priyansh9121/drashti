@@ -629,9 +629,10 @@ export type WordsMove = 'settle' | 'wipe' | 'push' | 'zoom' | 'lines' | 'words';
 /**
  * Whether a transition draws the words apart from the pictures, and how. Bold: its dissolve lets the new
  * words settle as they come in; the wipe, the push and the zoom move them. Both Movements: the words line by
- * line, or word by word, except on a kirtan's slides (never word by word there, whatever the Look: its
- * dissolve instead). Null: the slides are drawn whole (every cut, Calm dissolve and Repeat Slides' own kind,
- * and the Bold kinds on Calm screens, which fade).
+ * line, or word by word. Never word by word on a kirtan's slides: on a kirtan, word by word and Crash zoom play
+ * as Line cascade on Bold screens and fade on Calm ones (catalogue-motion.ts resolves the kind before this is
+ * asked; `kirtan` keeps the older rule for a kind not resolved). Null: the slides are drawn whole (every cut,
+ * Calm dissolve and Repeat Slides' own kind, and the Bold kinds on Calm screens, which fade).
  */
 export function wordsMove(kind: TransitionKind, movement: Movement, kirtan = false): WordsMove | null {
   if (isAddedTransition(kind)) return null;

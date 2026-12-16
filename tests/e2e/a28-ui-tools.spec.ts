@@ -2,6 +2,7 @@ import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { launchApp, operatorPage, operatorReady } from './helpers';
 import { selectLiveTool } from './live-tools';
+import { expectTopBarFold } from './top-bar-fold';
 import { editorClosed, openEditor } from './tool-window';
 import { sizeOperatorWindow } from './window-size';
 
@@ -517,9 +518,10 @@ for (const size of [
   { width: 1280, height: 720, chips: null },
   // From 1440 nothing folds: the ten Pro tools in the row.
   { width: 1512, height: 982, chips: 10 },
-  // CI's window: seven chips and More, which holds QR code, MIDI and OSC (BUILD-SPEC.md §2, "At 1024 px, QR, MIDI and
-  // OSC fold into More").
-  { width: 1024, height: 645, chips: 8 },
+  // CI's window: the chips the top bar measures room for, and More, which holds the rest (lead-approved, 16 Dec: the
+  // measured fold, ./top-bar-fold.ts, 9f117c0018, in place of BUILD-SPEC.md §2's "At 1024 px, QR, MIDI and OSC fold
+  // into More", seven chips and More): the ten less those folded, and More where any are.
+  { width: 1024, height: 645, chips: 'measured' as const },
 ]) {
   test(`a tool's panel opens right under LIVE, one at a time, at ${String(size.width)} × ${String(size.height)}`, async () => {
     test.setTimeout(150_000);
@@ -561,7 +563,14 @@ for (const size of [
         const firstTop = got.row[0]?.top ?? Number.NaN;
         const perRow = got.row.filter((b) => Math.abs(b.top - firstTop) < 1).length;
         if (size.chips === null) expect(perRow, 'every one in the row').toBe(got.row.length);
-        else expect(perRow, `${String(size.chips)} in the row`).toBe(size.chips);
+        else if (size.chips === 'measured') {
+          const folded = await expectTopBarFold(win, `${id} open at ${String(size.width)}`);
+          const chips = 10 - folded.length + (folded.length > 0 ? 1 : 0);
+          expect(
+            perRow,
+            `${String(chips)} in the row: the measured fold's (${folded.join(', ')} in More)`,
+          ).toBe(chips);
+        } else expect(perRow, `${String(size.chips)} in the row`).toBe(size.chips);
         expect(rowTops.length).toBe(1);
         // In the open tool's place, right under LIVE (0 px: the place's top is LIVE's foot), across the place.
         expect(panel.place, `${id}: in the open tool's place`).toBe('tool');

@@ -1,4 +1,4 @@
-export type ReworkPhase29 = 'in' | 'out' | 'takeover' | 'loop';
+export type ReworkLt4Phase29 = 'in' | 'out' | 'takeover' | 'loop';
 export interface ReworkPart29 {
   readonly id: string;
   readonly kind: string;
@@ -24,7 +24,7 @@ export interface ReworkItem29 {
   readonly sha256: string;
   readonly parts: readonly ReworkPart29[];
   readonly readableByMs: number;
-  readonly phases: Readonly<Record<ReworkPhase29, ReworkPhaseData29>>;
+  readonly phases: Readonly<Record<ReworkLt4Phase29, ReworkPhaseData29>>;
   readonly calm: {
     readonly inMs: number;
     readonly outMs: number;

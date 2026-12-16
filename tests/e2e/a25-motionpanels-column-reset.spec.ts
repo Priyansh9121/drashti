@@ -186,14 +186,35 @@ function geometry(win: Page, expectedWidth: number, pro: boolean) {
       const after = (pair ? columns[pair[1]] : el.nextElementSibling)?.getBoundingClientRect();
       const line = pro ? { room: 0, over: 1 } : { room: 1, over: 0 };
       // alpha.28 UI (Direction A): 24 px back over the column before it and its own 1 px line (ui/splitter-targets.css).
-      if (r.width !== 25 || r.height < 24)
-        faults.push(`${name}: target is not 25px wide and at least 24px tall`);
+      // Pro Mode's playlists divider (lead-approved, 16 Dec, the rule targets-24.spec.ts holds; Console only): sc-run1's
+      // 7fcb0cb5f3 evens the list at 8 px at both ends and puts the divider's 24 px target past its line ([0, +24],
+      // arrangement-grid.css `[data-arrangement-past-line]`; the slot after it starts its controls 24 px in). So it is
+      // one box, at least 24 px wide and tall, that contains its own 1 px line (the divider's 1 px layer, ±0.5), the
+      // columns either side still touching, and every press on it lands on it, covering no control and no scrollbar
+      // (below), in place of 25 px: 24 back over the list and its line.
+      const pastLine = pro && name === playlists;
+      const ownLine = el.parentElement?.getBoundingClientRect();
+      if (
+        pastLine
+          ? !ownLine ||
+            el.getClientRects().length !== 1 ||
+            r.width < 24 ||
+            r.height < 24 ||
+            r.left > ownLine.left + 0.5 ||
+            r.right < ownLine.right - 0.5
+          : r.width !== 25 || r.height < 24
+      )
+        faults.push(
+          pastLine
+            ? `${name}: target is not one box of at least 24 px containing its 1 px line`
+            : `${name}: target is not 25px wide and at least 24px tall`,
+        );
       if (
         !before ||
         !after ||
-        Math.abs(before.right - r.left - 24) > 0.5 ||
-        Math.abs(after.left - before.right - line.room) > 0.5 ||
-        Math.abs(r.right - after.left - line.over) > 0.5
+        (!pastLine &&
+          (Math.abs(before.right - r.left - 24) > 0.5 || Math.abs(r.right - after.left - line.over) > 0.5)) ||
+        Math.abs(after.left - before.right - line.room) > 0.5
       )
         faults.push(`${name}: protected overlap/gap changed`);
       for (let y = r.top + 4; y <= r.bottom - 4; y += 16) {
@@ -386,6 +407,17 @@ for (const mode of ['pro', 'simple'] as const) {
   // U02's note (n-ui3-a27-u02): the playlists' splitter keeps the live column's rule. At 1024 the playlists have room for
   // 242 (alpha.28 UI: 1 px dividers); Enter or a double-click there stores their default, 316, not the 242 shown, so a
   // window wide enough for it (1120) shows 316 again.
+  // alpha.29, Pro Mode (lead-approved, 16 Dec; the change sc-picker2 mapped in wallpaper-missing): the Console
+  // arrangement's playlists are 224 at least (96a5ae10b; arrangement-columns.ts `min: narrow.listColumn`, BUILD-SPEC §2
+  // 224 at 1024), in place of 242. Their default is the grid's own list column at the window's width (`defaultValue:
+  // grid.listColumn`, 224 at 1024 and 258 at 1280, linear between), so at 1024 Enter or a double-click stores 224, the
+  // least, and 1120 shows that stored 224.
+  // The live column's most, which `resize` waits for, is Pro Mode's own there too (PRO_SIZES' header: the window less
+  // the 400 px middle and the playlists' least 224, up to 620; arrangement-columns.ts `liveMax`), where Simple Mode's
+  // is the window less 644 (SIZES): 400 at 1024 and 496 at 1120 in Pro, 380 and 476 in Simple, 620 at 1280 in both.
+  const least = mode === 'pro' ? 224 : 242;
+  const narrowDefault = mode === 'pro' ? 224 : 316;
+  const liveMost = (width: number) => Math.min(620, width - (mode === 'pro' ? 224 + 400 : 644));
   test(`${mode}: narrow Enter and double-click on the playlists store their default, shown clamped`, async () => {
     const { app } = await launchApp();
     try {
@@ -406,16 +438,16 @@ for (const mode of ['pro', 'simple'] as const) {
           .toBe(String(stored));
       };
       for (const reset of ['Enter', 'double-click'] as const) {
-        await resize(app, win, 1280, 620);
+        await resize(app, win, 1280, liveMost(1280));
         await splitter.press('Home');
-        await playlistsAre(242, 242);
-        await resize(app, win, 1024, 380);
-        await playlistsAre(242, 242);
+        await playlistsAre(least, least);
+        await resize(app, win, 1024, liveMost(1024));
+        await playlistsAre(least, least);
         if (reset === 'Enter') await splitter.press('Enter');
         else await splitter.dblclick();
-        await playlistsAre(242, 316);
-        await resize(app, win, 1120, 476);
-        await playlistsAre(316, 316);
+        await playlistsAre(least, narrowDefault);
+        await resize(app, win, 1120, liveMost(1120));
+        await playlistsAre(narrowDefault, narrowDefault);
       }
     } finally {
       await app.close();

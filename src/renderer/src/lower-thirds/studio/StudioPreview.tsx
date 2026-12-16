@@ -1,13 +1,11 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import type { LowerThirdLayer } from '../../../../shared/engine/state';
 import { animationById } from '../../../../shared/lower-third-animations';
-import { lowerThirdLiveLength } from '../../../../shared/lower-third-live';
-import { lowerThirdLengthAnimation29 } from '../../../../shared/lower-third-template-length-29';
 import { resolveLowerThirdTier } from '../../../../shared/lower-third-tier-29';
 import type { Movement } from '../../../../shared/looks';
 import type { LowerThirdInput } from '../../../../shared/lower-thirds';
 import { engineNow } from '../../render/clock';
-import { LowerThirdView, unitCount } from '../../render/LowerThirdView';
+import { liveLength29, LowerThirdView, outAnimationOf, unitCount } from '../../render/LowerThirdView';
 import { useReviewedEnvironment } from '../../render/lower-third-29-environment';
 import { ScreenPictures } from '../../render/picture-looks';
 import { useElementSize } from '../../render/useElementSize';
@@ -36,12 +34,13 @@ const SAMPLE = ['Placeholder name', 'Placeholder title', 'Placeholder place'];
 const FULL: CSSProperties = { position: 'absolute', inset: 0 };
 
 /**
- * The preview's phase deadlines are the output's, including retiered saved inputs, Standard's plain fade and an alpha.29
- * template's own plan, whatever it is saved with (finding 9).
+ * The preview's phase deadlines are the output's, worked out by the screens' own function: retiered saved inputs,
+ * Standard's plain fade, an alpha.29 template's own plan whatever it is saved with (finding 9), and a reviewed alpha.29
+ * motion's own in and out where it draws them (D145: plate-shutter's 700/420, not its reviewed item's 800/560).
  */
 export function previewPhaseLength(input: LowerThirdInput, phase: 'in' | 'out', movement: Movement): number {
-  const animation = lowerThirdLengthAnimation29(input, phase);
-  return lowerThirdLiveLength(animation, phase, unitCount(input.lines, animation), {
+  const animation = phase === 'out' ? outAnimationOf(input) : animationById(input.animation);
+  return liveLength29(input, animation, phase, unitCount(input.lines, animation), {
     ...resolveLowerThirdTier(input),
     movement,
   });

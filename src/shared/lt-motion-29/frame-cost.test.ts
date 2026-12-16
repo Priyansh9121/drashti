@@ -3,6 +3,10 @@
  * more than 64 nodes, and no frame() costs over 2 ms, in bold, calm or reduced, over every owned phase at 60 fps
  * (still: one loop). The measured costs are about a hundred times under it (frame-cost.run.ts; SC-PERF-REPORT.md).
  *
+ * An out taken mid-loop (ctx.loopMsAtOut, out-from-loop.ts) is in the bound too: its first frame works out the carry
+ * from the live loop pose (0.6-2 ms on the heaviest items, SC-CONT-REPORT-2), so each try of it gets a band of its own,
+ * as each new out does, and never a carry a try before it worked out; its later frames reuse the carry, as the view's do.
+ *
  * Not flaky: a frame counts as over only when every one of its tries is over. It is timed once after a warm-up
  * walk; only a frame over the bound is tried again, in later passes with a growing pause between them (up to about
  * 6 s), so a runner that stalls for a while (CI's do) never fails it, and a frame that really costs 2 ms never passes.
@@ -12,6 +16,7 @@ import './index';
 import {
   ltMotion29,
   ltMotionIds29,
+  ltOutContext29,
   type LtMotion29,
   type LtMotionContext29,
   type LtMotionPhase29,
@@ -40,6 +45,10 @@ interface Frame {
   mode: LtCostMode29;
   phase: LtMotionPhase29;
   ms: number;
+  /** An out taken mid-loop: the still ms it began at (ctx.loopMsAtOut). */
+  atOut?: number;
+  /** Its first frame: a band of its own each try, so the carry is worked out every time, as for a new out. */
+  fresh?: boolean;
 }
 
 function framesOf(motion: LtMotion29): Frame[] {
@@ -56,6 +65,16 @@ function framesOf(motion: LtMotion29): Frame[] {
               : Math.max(1, motion.loopMs);
       for (const ms of ltCostTimes29(length)) out.push({ motion, mode, phase, ms });
     }
+  // An out taken mid-loop, in bold and calm (reduced runs no loop): its first frame at a quarter, half and three
+  // quarters of the loop, each worked out afresh; and the whole out from half-way, on the carry its first frame made.
+  if (motion.owns.includes('out') && motion.loopMs > 0)
+    for (const mode of ['bold', 'calm'] as const) {
+      const period = mode === 'calm' ? 24000 : motion.loopMs;
+      for (const share of [0.25, 0.5, 0.75])
+        out.push({ motion, mode, phase: 'out', ms: 0, atOut: period * share, fresh: true });
+      for (const ms of ltCostTimes29(motion.outMs))
+        out.push({ motion, mode, phase: 'out', ms, atOut: period / 2 });
+    }
   return out;
 }
 
@@ -65,10 +84,29 @@ const CONTEXTS: Readonly<Record<LtCostMode29, LtMotionContext29>> = {
   reduced: ltCostContext29('reduced'),
 };
 
-/** One frame's cost in ms, asked as the view asks it (a takeover with a freshly built ctx.from). */
-function cost({ motion, mode, phase, ms }: Frame): number {
+/** The mid-loop outs' contexts, one per mode and still ms (the view makes one per out). */
+const OUTS = new Map<string, LtMotionContext29>();
+const outOf = (mode: LtCostMode29, atOut: number) => {
+  const key = `${mode} ${String(atOut)}`;
+  const known = OUTS.get(key) ?? ltOutContext29(CONTEXTS[mode], atOut);
+  OUTS.set(key, known);
+  return known;
+};
+
+/**
+ * One frame's cost in ms, asked as the view asks it (a takeover with a freshly built ctx.from; an out taken mid-loop
+ * with its loopMsAtOut, its first frame on a band of its own).
+ */
+function cost({ motion, mode, phase, ms, atOut, fresh }: Frame): number {
   const own = CONTEXTS[mode];
-  const ctx = phase === 'takeover' ? ltCostTakeoverContext29(own) : own;
+  const ctx =
+    phase === 'takeover'
+      ? ltCostTakeoverContext29(own)
+      : atOut === undefined
+        ? own
+        : fresh
+          ? ltOutContext29({ ...own, box: { ...own.box } }, atOut)
+          : outOf(mode, atOut);
   const from = performance.now();
   motion.frame(phase, ms, ctx);
   return performance.now() - from;
@@ -104,7 +142,10 @@ describe('lower-third motions: gross cost bound', () => {
       over = over.filter((frame) => cost(frame) > MAX_FRAME_MS);
     }
     expect(
-      over.map(({ motion, mode, phase, ms }) => `${motion.id} ${mode} ${phase}@${ms.toFixed(1)}`),
+      over.map(
+        ({ motion, mode, phase, ms, atOut, fresh }) =>
+          `${motion.id} ${mode} ${phase}@${ms.toFixed(1)}${atOut === undefined ? '' : ` from still ${atOut.toFixed(0)}${fresh ? ' (first)' : ''}`}`,
+      ),
     ).toEqual([]);
   });
 });

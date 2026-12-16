@@ -749,7 +749,11 @@ test('the idle rotation became a wallpaper, not chosen: its quote drawn as a pic
     }),
   });
   const code = await new Promise<number | null>((resolve) => {
-    spawn(electron, ['.'], { env, stdio: 'ignore' }).on('exit', resolve);
+    // The build launchApp runs (helpers.ts), also when it is in another folder (DRASHTI_E2E_APP_DIR; C200).
+    spawn(electron, [process.env['DRASHTI_E2E_APP_DIR'] ?? '.'], { env, stdio: 'ignore' }).on(
+      'exit',
+      resolve,
+    );
   });
   expect(code).toBe(0);
   expect(existsSync(join(userData, 'drashti.sqlite'))).toBe(true);
