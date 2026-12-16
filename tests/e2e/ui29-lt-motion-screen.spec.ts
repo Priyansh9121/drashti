@@ -99,6 +99,25 @@ const wordsGoingMs = (motion: LtMotion29): number => {
   return motion.takeoverMs - held;
 };
 
+/** The most the outgoing words move in a step drawn on time (as a hide's words do: ui29-lt-takeover-steps.ts). */
+const WORDS_STEP = 0.3;
+
+/**
+ * The most the outgoing words may move in a step `stepMs` long: 0.3 on time; across a stall, their going's own share of
+ * it and 0.3 more. sc-specs3's rule for a hide's step over a stall (ui29-lt-takeover-steps.ts, the lead's ruling of
+ * 16 Dec 2026), with the words' own going (wordsGoingMs) in place of the hide's 180 ms fade.
+ */
+const wordsGoStepLimit = (stepMs: number, goingMs: number): number =>
+  stepMs > 2 * ONE_FRAME_MS ? WORDS_STEP + stepMs / goingMs : WORDS_STEP;
+
+/** The outgoing words at a frame: the most of their faces' opacities (unset is whole), 0 once none is drawn. */
+const wordsAt = (f: { roles: string; outgoingWords: string }): number =>
+  f.roles.split(',').includes('from') && f.outgoingWords !== ''
+    ? Math.max(...f.outgoingWords.split(',').map((o) => (o === '' ? 1 : Number(o))))
+    : 0;
+
+const hundredths = (x: number) => Math.round(x * 100) / 100;
+
 /**
  * A takeover frame by frame: when (performance.now()), the pictures drawn, the incoming overlay's paint and the
  * outgoing words' opacity.
@@ -294,25 +313,37 @@ test('every alpha.29 lower-third motion comes in, settles, loops on air and goes
         what('takeover: the incoming nodes move'),
       ).toBeGreaterThan(2);
       // The outgoing words can hold, then go late in the handover (an LCA item's hold 300 ms of its 600: LCA_WORDS_FROM).
-      // Only a stall as long as their whole going, less two frames (a read can show the paint of the frame before),
-      // can skip every frame of it: then they are not judged, and the stall is noted (they still go with their
-      // picture: one is left, below). Any shorter gap leaves a frame inside their going, so they are judged as before.
       const going = new Set(both.map((f) => f.outgoingWords)).size;
       const goingMs = wordsGoingMs(taking);
-      // Every gap from the first frame with both drawn to the first frame after the last one (the going's end).
+      // The frames from the first with both drawn to the first after the last one (their picture gone: the going's end).
       const first = frames.findIndex((f) => f.roles === 'from,to');
       const last = frames.findLastIndex((f) => f.roles === 'from,to');
-      const stall = frames.slice(first, last + 2).reduce(
-        (worst, f, i, span) => {
+      const span = first >= 0 ? frames.slice(first, last + 2) : [];
+      const stall = span.reduce(
+        (worst, f, i) => {
           const gap = i > 0 ? f.t - (span[i - 1]?.t ?? f.t) : 0;
           return gap > worst.ms ? { ms: Math.round(gap), at: first + i } : worst;
         },
         { ms: 0, at: 0 },
       );
-      // Read one value: what each frame read, from the first with both drawn, for whoever looks next (no check reads
-      // it). sc-maxint's red on the stack (1 of 2, "Received: 1") left no frame to tell a stall from words never painted.
+      // Each step judged by its time, a stall's too: the words move at most 0.3 in a step drawn on time, and across a
+      // stall their going's own share of it and 0.3 more (wordsGoStepLimit), so they never snap or cut, stall or not.
+      // A step's time is the longer of its own gap and the one before: a read can show the paint of the frame before.
+      const over = span.flatMap((f, i) => {
+        const before = span[i - 1];
+        if (!before) return [];
+        const stepMs = Math.max(f.t - before.t, before.t - (span[i - 2]?.t ?? before.t));
+        const move = Math.abs(wordsAt(f) - wordsAt(before));
+        const limit = wordsGoStepLimit(stepMs, goingMs);
+        return move > limit
+          ? [{ at: first + i, stepMs: Math.round(stepMs), move: hundredths(move), limit: hundredths(limit) }]
+          : [];
+      });
+      // Read one value, or a step too far: what each frame read, from the first with both drawn, for whoever looks next
+      // (no check reads it). sc-maxint's red on the stack (1 of 2, "Received: 1") left no frame to tell a stall from
+      // words never painted.
       const read = JSON.stringify(both[0]?.outgoingWords ?? '');
-      if (going === 1 && first >= 0)
+      if ((going === 1 || over.length > 0) && first >= 0)
         await test.info().attach(`${taking.id} takeover: the outgoing words, frame by frame`, {
           body: JSON.stringify(
             frames.slice(first, last + 2).map((f) => ({
@@ -323,10 +354,19 @@ test('every alpha.29 lower-third motion comes in, settles, loops on air and goes
           ),
           contentType: 'application/json',
         });
+      expect(
+        over,
+        what(
+          `takeover: the outgoing words go, no step further than its time allows (${String(WORDS_STEP)} on time; across a stall, its share of their ${String(goingMs)} ms going and ${String(WORDS_STEP)})`,
+        ),
+      ).toEqual([]);
+      // And they move while both are drawn. Only a stall as long as their whole going, less two frames, can skip every
+      // frame of it: then the step across it is judged by its time (above), and the stall is noted. Any shorter gap
+      // leaves a frame inside their going, so there they must read more than one value, as before.
       if (going === 1 && first >= 0 && stall.ms >= goingMs - 2 * ONE_FRAME_MS)
         test.info().annotations.push({
           type: 'stall',
-          description: `${what('takeover: the outgoing words go')}: not judged, a ${String(stall.ms)} ms stall at frame ${String(stall.at)} (their going is ${String(goingMs)} ms; ${String(both.length)} frames with both drawn, outgoing words ${both[0]?.outgoingWords ?? ''})`,
+          description: `${what('takeover: the outgoing words go')}: judged by its time, a ${String(stall.ms)} ms stall at frame ${String(stall.at)} (their going is ${String(goingMs)} ms; ${String(both.length)} frames with both drawn, outgoing words ${both[0]?.outgoingWords ?? ''})`,
         });
       else
         expect(
