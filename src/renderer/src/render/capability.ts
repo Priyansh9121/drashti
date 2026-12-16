@@ -131,6 +131,14 @@ export function useEffectsChip(): boolean {
   return useSyncExternalStore(subscribeDrawsWithoutChip, effectsChip, effectsChip);
 }
 
+/**
+ * drawsWithoutChip() in a component, subscribed the same way: a page told otherwise after the component is up renders
+ * it again at once, and what it draws without a chip (a deck's own move in whole device pixels, X11) follows then.
+ */
+export function useDrawsWithoutChip(): boolean {
+  return useSyncExternalStore(subscribeDrawsWithoutChip, drawsWithoutChip, drawsWithoutChip);
+}
+
 /** Put the profile this page draws as on <html> (data-perf, data-perf-why), when Main has said anything. */
 export function markCapability(): CapabilityProfile | null {
   const root = rootData();
