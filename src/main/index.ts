@@ -3217,7 +3217,13 @@ function start(): void {
     // One warm-up at a time across this app's pages (O47): one decided while another warms waits, with no context,
     // and leaves a waiting cue's pages (as a Stopped one does, cuePagesChanged) on Main's next turn.
     const waitedBefore = outputsWarmed.waits(win.webContents.id);
-    const decision = outputsWarmed.decide(win.webContents.id, name, role);
+    // Its group: a key and fill group's pages share one turn (F3).
+    const decision = outputsWarmed.decide(
+      win.webContents.id,
+      name,
+      role,
+      screenRepo.screen(screenId)?.groupId,
+    );
     if (decision === 'waits' && !waitedBefore)
       setImmediate(() => {
         cuePagesChanged(engine, cueAcks);
