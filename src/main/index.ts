@@ -653,8 +653,12 @@ const userDataOverride = sw('DRASHTI_USER_DATA_DIR');
 const homeData = app.getPath('userData');
 if (userDataOverride) app.setPath('userData', userDataOverride);
 else if (perfTest) app.setPath('userData', mkdtempSync(join(tmpdir(), 'drashti-perf-')));
-// The log goes to a rotating file in the data folder too (see log.ts), from the start.
-startLogFile(join(app.getPath('userData'), 'logs'));
+// Tests only (never a packaged Drashti): every line into the test's own folder as well, kept when it fails (alpha.21).
+const testLogCopy = packaged() ? undefined : sw('DRASHTI_TEST_LOG_COPY');
+// The log goes to a rotating file in the data folder too (see log.ts), from the start, written in the background
+// (B016): a busy disk never holds up the main process, which carries every slide change and lower third. The
+// end-to-end tests read it as Drashti runs (each keeping a copy of it), so theirs is written at once.
+startLogFile(join(app.getPath('userData'), 'logs'), { background: testLogCopy === undefined });
 // This install's own id (alpha.21, logs for 100+ installs (b)), kept in the data folder; each new log file names it,
 // with the version, the system and this computer, at its head.
 const install = installId(app.getPath('userData'));
@@ -687,8 +691,6 @@ tellRequests({
 });
 /** The log files of a period's days, oldest first (Save Diagnostics and Report a Problem, alpha.21 logs (c)). */
 const periodLogFiles = (period: LogPeriod, now: number) => logFilesOf(periodDays(period, now));
-// Tests only (never a packaged Drashti): every line into the test's own folder as well, kept when it fails (alpha.21).
-const testLogCopy = packaged() ? undefined : sw('DRASHTI_TEST_LOG_COPY');
 if (testLogCopy) startLogCopy(testLogCopy);
 log.info(phaseLine('the main process running'));
 log.info(

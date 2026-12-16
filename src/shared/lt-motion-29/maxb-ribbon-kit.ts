@@ -44,10 +44,12 @@ export function project29(p: Persp29, x: number, y: number, z: number): readonly
   const s = p.d / Math.max(1e-6, p.d - z);
   return [p.cx + (x - p.cx) * s, p.cy + (y - p.cy) * s];
 }
+/** One coordinate as the flat twins write it: rounded to 3 decimals, never -0. */
+export const num29 = (n: number): string => String(round3(n));
 export const points29 = (pts: readonly (readonly [number, number])[]): string =>
-  pts.map(([x, y]) => `${String(round3(x))},${String(round3(y))}`).join(' ');
+  pts.map(([x, y]) => `${num29(x)},${num29(y)}`).join(' ');
 export const pathOf29 = (pts: readonly (readonly [number, number])[]): string =>
-  pts.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${String(round3(x))} ${String(round3(y))}`).join(' ');
+  pts.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${num29(x)} ${num29(y)}`).join(' ');
 
 /** The ornament ceiling: 1 in Bold, the item's authored Calm maximum in Calm. Reading grounds are never capped. */
 export function ceiling29(ctx: LtMotionContext29, calmMax: number): number {
