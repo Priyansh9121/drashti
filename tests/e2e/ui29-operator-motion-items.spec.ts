@@ -834,6 +834,23 @@ const CASES: ItemCase[] = [
   },
 ];
 
+/** A case's own calls: on its own hosts, and only of its paint kinds where it names them. */
+const ownCalls = (c: ItemCase, calls: readonly NativeCall[]) =>
+  calls.filter(
+    (call) => call.own && (!c.kinds || (call.paintKind !== null && c.kinds.includes(call.paintKind))),
+  );
+
+/**
+ * A case's press as guardFaults takes it: its press event's, or a state-started motion's first own factory (the 'state'
+ * press the case loop adds once the evidence ends); else, as there, the first frame (a roll refused, Reduced).
+ */
+const casePressAt = (c: ItemCase, e: Pick<NativeEvidence, 'frames' | 'presses' | 'calls'>) =>
+  (c.pressType === 'state'
+    ? ownCalls(c, e.calls)[0]?.startedAt
+    : e.presses.find((press) => press.type === c.pressType)?.at) ??
+  e.frames[0] ??
+  Number.NaN;
+
 /** How long the evidence waits, at most, for enough frames to judge a case (caseWindowFilled). */
 const FRAMES_WAIT_MS = 3000;
 /**
@@ -848,8 +865,8 @@ async function framesToJudge(c: ItemCase, ctx: Ctx, run: MotionRun): Promise<voi
   const until = Date.now() + FRAMES_WAIT_MS;
   for (;;) {
     const e = await evidenceSoFar(ctx.page);
-    // The case window's press as guardFaults takes it.
-    const pressAt = e.presses.find((press) => press.type === c.pressType)?.at ?? e.frames[0] ?? Number.NaN;
+    // The case window's press as guardFaults takes it: a state-started motion's is its own start, not the first frame.
+    const pressAt = casePressAt(c, e);
     if (caseWindowFilled(e.frames, pressAt, setMs) || Date.now() > until) return;
     await letTimePass(ctx.page, 50, 'the runner draws again before its frames are judged');
   }
@@ -1021,10 +1038,7 @@ for (const c of [...CASES, ...HELD_D02])
       for (const run of MOTION_RUNS) {
         await applyRun(win, run);
         const mode = ownerMode(run);
-        const ownOf = (e: NativeEvidence) =>
-          e.calls.filter(
-            (call) => call.own && (!c.kinds || (call.paintKind !== null && c.kinds.includes(call.paintKind))),
-          );
+        const ownOf = (e: NativeEvidence) => ownCalls(c, e.calls);
         let played = await playOnce(c, ctx, run);
         const cutAndPlayedAgain: unknown[] = [];
         while (
@@ -2356,6 +2370,67 @@ test('M1-07: a runner that draws one frame in 1.6 s from the press is waited for
     expect(
       evidence.frames.filter((at) => at >= pressAt).length,
       'frames from the press, once the page draws again',
+    ).toBeGreaterThanOrEqual(2);
+    expect(faults.frames, 'the case window is judged on its frames, never missing').not.toContain(
+      'missing or invalid case window',
+    );
+  } finally {
+    await app.close();
+  }
+});
+
+/*
+ * A state-started motion is waited for from its own start (sc-maxgpu-2, 16 Dec). GitHub's Mac runner (reh1 mac-R12) drew
+ * D-02's held cases so: its frames stopped 221 to 666 ms into the evidence, and the sweep began as the late write
+ * landed, 975 to 1150 ms in, so no frame of the evidence lay past the sweep's start. The wait for frames took the first
+ * frame for the press (the 'state' press is added only once the evidence ends) and was content at once. Here the page
+ * draws no frame from the press until past the sweep, then one, then none for 1.2 s, while its timers run: the owner is
+ * idle before that one frame, as there. The evidence holds on for frames from the sweep's own start; the bar is
+ * unchanged, and what no frame showed is judged as not seen.
+ */
+test('D-02: a late write’s sweep drawn in no frame is waited for from its own start, so its case window is never empty', async () => {
+  test.setTimeout(120_000);
+  const held = HELD_D02[0];
+  const bold = MOTION_RUNS[0];
+  if (!held || !bold) throw new Error('no held D-02 case or Bold run');
+  const { app, win } = await launchMotionApp(held.env);
+  try {
+    const ctx: Ctx = { app, win, page: win, key: OPERATOR_OWNER, state: {} };
+    await held.setup?.(ctx);
+    await applyRun(win, bold);
+    const stalled: ItemCase = {
+      ...held,
+      trigger: async (c, run) => {
+        await stallFrames(win, 1500, 1200);
+        await held.trigger(c, run);
+      },
+    };
+    const { before, after, evidence } = await playOnce(stalled, ctx, bold);
+    const declared = await held.declared(ctx, 'lively');
+    // As the case loop presses a state-started motion: by its first own factory, the sweep's start.
+    const startAt = ownCalls(held, evidence.calls)[0]?.startedAt ?? Number.NaN;
+    evidence.presses.unshift({ type: 'state', at: startAt });
+    const faults = guardFaults({
+      name: 'D-02 Bold, its write held 600 ms, no frame drawn from the press until past the sweep',
+      run: bold,
+      before,
+      after,
+      evidence,
+      declared,
+      pressType: held.pressType,
+      setMs: held.setMs(declared),
+    });
+    console.log(
+      'MAXGPU_STALL',
+      JSON.stringify({
+        frames: faults.sample.record.frames.map((f) => Math.round(f - startAt)),
+        faults: faults.frames,
+      }),
+    );
+    expect(Number.isFinite(startAt), 'the sweep started as its late write landed').toBe(true);
+    expect(
+      evidence.frames.filter((at) => at >= startAt).length,
+      'frames from the sweep’s start, once the page draws again',
     ).toBeGreaterThanOrEqual(2);
     expect(faults.frames, 'the case window is judged on its frames, never missing').not.toContain(
       'missing or invalid case window',

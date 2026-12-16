@@ -525,11 +525,13 @@ export async function watchTargets(page: Page, targets: Locator[]): Promise<void
  * caught half-way by the round trip from the test; after 3 s it ends anyway, and the idle checks after it say so.
  */
 /** The evidence as it stands, while it goes on: its frames, presses and calls so far. */
-export async function evidenceSoFar(page: Page): Promise<Pick<NativeEvidence, 'frames' | 'presses'>> {
+export async function evidenceSoFar(
+  page: Page,
+): Promise<Pick<NativeEvidence, 'frames' | 'presses' | 'calls'>> {
   return page.evaluate(() => {
     const c = (globalThis as typeof globalThis & { opmoEvidence?: Collector }).opmoEvidence;
     if (!c) throw new Error('sc-opmo evidence was never started');
-    return { frames: [...c.frames], presses: [...c.presses] };
+    return { frames: [...c.frames], presses: [...c.presses], calls: [...c.calls] };
   });
 }
 
