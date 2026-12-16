@@ -15,6 +15,7 @@ import { moveListClock, PLACEHOLDER_PERSON } from './access';
 import { expectFits } from './fit';
 import {
   chooseMenuItem,
+  expectNoMenuItem,
   holdStill,
   launchApp,
   operatorPage,
@@ -563,7 +564,8 @@ test('only the owner’s computer has View › Access List…, and nothing else 
     await operatorReady(win);
     expect(await offered(app)).toBe(false);
     expect(await win.evaluate(() => 'accessList' in (globalThis as PageGlobals).drashti)).toBe(false);
-    await chooseMenuItem(app, 'access-list');
+    // Nothing to choose: neither its id nor its name is anywhere in the menu (C049, never a pick of what is not there).
+    await expectNoMenuItem(app, 'access-list', 'Access List…');
     await holdStill(() => !app.windows().some(isList), 2000, 'no Access List opens');
   } finally {
     await app.close();

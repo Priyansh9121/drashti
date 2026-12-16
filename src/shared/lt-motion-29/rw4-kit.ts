@@ -73,13 +73,16 @@ export function rw4Sampler(item: ReworkItem29): Rw4Sampler {
   };
 }
 
-/** A part's authored normalised rect mapped onto the band, in band pixels. */
+/**
+ * A part's authored normalised rect mapped onto the band, in band pixels. An outgoing band (ctx.from) carries its
+ * place in x, y (the incoming band's pixels), so its parts stand where it is drawn; ctx.box has none (0, 0).
+ */
 export function rw4PartRect(item: ReworkItem29, id: string, box: LtBox29): LtRect29 {
   const p = item.parts.find((part) => part.id === id);
   if (!p) throw new Error(`rw4: ${item.id} has no part ${id}`);
   return {
-    x: p.x * box.width,
-    y: p.y * box.height,
+    x: p.x * box.width + (box.x ?? 0),
+    y: p.y * box.height + (box.y ?? 0),
     width: p.width * box.width,
     height: p.height * box.height,
   };
@@ -99,6 +102,18 @@ export function rw4Rotate(pts: readonly Pt[], deg: number, about: Pt): Pt[] {
     return [about[0] + dx * c - dy * s, about[1] + dx * s + dy * c];
   });
 }
+
+/**
+ * Takeover: how far a part of this item's own still stands from its place toward the outgoing band's (ctx.from x, y),
+ * band pixels: all of it at morph 0, none at 1. It is [0, 0] with no ctx.from or one at 0, 0.
+ */
+export function rw4FromOffset(ctx: LtMotionContext29, morph: number): Pt {
+  const k = 1 - Math.min(1, Math.max(0, morph));
+  return [(ctx.from?.x ?? 0) * k, (ctx.from?.y ?? 0) * k];
+}
+
+/** A rect moved by an offset (its size as it is). */
+export const rw4Moved = (r: LtRect29, [dx, dy]: Pt): LtRect29 => ({ ...r, x: r.x + dx, y: r.y + dy });
 
 export const rw4RectPts = (r: LtRect29): Pt[] => [
   [r.x, r.y],

@@ -6,6 +6,7 @@ export default defineConfig({
       'tests/e2e/ui29-arrangement-contract.test.ts',
       'tests/e2e/ui29-native-menu-parity.test.ts',
       'tests/e2e/ui29-operator-motion-guards.test.ts',
+      'tests/e2e/ui29-operator-motion-press.test.ts',
       'tests/e2e/ui29-operator-budget.test.ts',
       'tests/e2e/ui29-basics-contract.test.ts',
       'tests/e2e/ui29-flow-budget.test.ts',

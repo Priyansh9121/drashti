@@ -13,6 +13,7 @@ import {
   type LtKey29,
   type LtMotion29,
   type LtMotionContext29,
+  type LtMotionFrame29,
   type LtNode29,
   type LtNodeFrame29,
   type LtNodePaint29,
@@ -80,6 +81,12 @@ export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** Band-pixel geometry of one measured band, derived only from LtBox29. */
 export interface LcaGeo {
+  /**
+   * The band's top-left in the incoming band's pixels: 0, 0 for this item's own band; an outgoing band (ctx.from)
+   * carries its x, y here (its line rects already do), so a size taken from a rect subtracts it.
+   */
+  readonly ox: number;
+  readonly oy: number;
   readonly W: number;
   readonly H: number;
   readonly px: number;
@@ -101,14 +108,19 @@ export function lcaGeo(box: LtBox29): LcaGeo {
   const W = Math.max(1, fin(box.width, 1));
   const H = Math.max(1, fin(box.height, 1));
   const px = box.px > 0 ? box.px : H / 1080;
-  const fallback: LtRect29 = { x: 0, y: 0, width: W, height: H / 2 };
+  const ox = box.x ?? 0;
+  const oy = box.y ?? 0;
+  const fallback: LtRect29 = { x: ox, y: oy, width: W, height: H / 2 };
   const nameR = box.lines[0]?.rect ?? fallback;
   const roleR = box.lines[1]?.rect ?? nameR;
   const t = LCA_LINE_PX * px;
   const lineY = nameR.y + nameR.height;
-  const split = box.lines[1] ? (nameR.y + nameR.height + roleR.y) / 2 : H / 2;
-  const pad = Math.max(0, nameR.x);
+  const split = box.lines[1] ? (nameR.y + nameR.height + roleR.y) / 2 : oy + H / 2;
+  // The grounds' widths are measured from the band's own left edge (an outgoing band's rects carry its ox).
+  const pad = Math.max(0, nameR.x - ox);
   return {
+    ox,
+    oy,
     W,
     H,
     px,
@@ -120,9 +132,51 @@ export function lcaGeo(box: LtBox29): LcaGeo {
     t,
     lineYc: lineY + t / 2,
     split,
-    nameW: Math.min(W, nameR.x + nameR.width + pad),
-    roleW: Math.min(W, roleR.x + roleR.width + pad),
+    nameW: Math.min(W, nameR.x - ox + nameR.width + pad),
+    roleW: Math.min(W, roleR.x - ox + roleR.width + pad),
   };
+}
+
+/** A band-pixel offset from this band's own place. */
+export interface LcaAt {
+  readonly x: number;
+  readonly y: number;
+}
+export const LCA_HOME: LcaAt = { x: 0, y: 0 };
+/**
+ * Takeover (sc-ltv2, D3): how far the outgoing band (ctx.from) is drawn off this band's own place, carried home as
+ * the morph value v goes 0 -> 1. An outgoing part placed from this band's own geometry adds it, so the takeover
+ * starts where the outgoing band is; a part built from the outgoing band's rects already stands there. No outgoing
+ * band, or one at 0, 0: exactly 0, 0.
+ */
+export function lcaFromAt(from: LcaGeo | undefined, v: number): LcaAt {
+  const k = 1 - clamp01(v);
+  return from && k > 0 && (from.ox !== 0 || from.oy !== 0) ? { x: from.ox * k, y: from.oy * k } : LCA_HOME;
+}
+
+/** A native pose moved by `at` band px (pose x/y are authored px: band px / px); a zero move adds no key. */
+export function lcaPoseAt(pose: ReviewedPose, at: LcaAt, px: number): ReviewedPose {
+  return {
+    ...pose,
+    ...(at.x !== 0 && { x: (pose.x ?? 0) + at.x / px }),
+    ...(at.y !== 0 && { y: (pose.y ?? 0) + at.y / px }),
+  };
+}
+
+/**
+ * Takeover (D3): a native panel, accent or flare that the item's takeover leaves out is the reviewed item's own landed
+ * pose, and stands at the first frame for the outgoing band's; while the outgoing band is drawn off this band's own
+ * place it is given as that pose moved by `at`. Home (or a face that is not on air): the piece as it is.
+ */
+function lcaLandedFacesAt(id: string, piece: LcaPiece, at: LcaAt, px: number): LcaPiece {
+  if (at.x === 0 && at.y === 0) return piece;
+  const own = reviewedLowerThird(id)?.pose(1, null);
+  const moved: ReviewedPoseFrame = {};
+  for (const face of ['panel', 'accent', 'flare'] as const) {
+    const pose = own?.[face];
+    if (pose && !piece.native?.[face] && (pose.op ?? 1) > 0) moved[face] = lcaPoseAt(pose, at, px);
+  }
+  return Object.keys(moved).length > 0 ? { ...piece, native: { ...moved, ...piece.native } } : piece;
 }
 
 /** The reviewed item's own landed opacities (panel/accent/flare), so an out never pops a ground that is not on air. */
@@ -167,6 +221,8 @@ export const lcaDashFade = (v: number, max: number) => max * Math.min(1, v * 8, 
 export interface LcaPiece {
   readonly native?: ReviewedPoseFrame;
   readonly nodes?: readonly LtNodeFrame29[];
+  /** Takeover only: the native faces' share of the outgoing look's colour (LtMotionFrame29.nativeFromInk). */
+  readonly inks?: LtMotionFrame29['nativeFromInk'];
 }
 export interface LcaTakeover {
   /** Geometry progress (the JSON track), 1 for a calm crossfade or a reduced cut. */
@@ -244,8 +300,17 @@ export function makeLcaMotion(item: LcaItem, sha256: string): LtMotion29 {
         const cut = ctx.reduced;
         const v = cut || calm ? 1 : ltSample29(item.takeoverKeys, t);
         const fade = calm && !cut ? to : 1;
-        const piece = item.takeover({ v, fade, cut }, g, from, landed);
-        return { ...finish(ctx, piece, { name: { op: to }, role: { op: to } }), fromWords: out };
+        const piece = lcaLandedFacesAt(
+          item.id,
+          item.takeover({ v, fade, cut }, g, from, landed),
+          lcaFromAt(from, v),
+          g.px,
+        );
+        return {
+          ...finish(ctx, piece, { name: { op: to }, role: { op: to } }),
+          fromWords: out,
+          ...(piece.inks && !cut && !calm && { nativeFromInk: piece.inks }),
+        };
       }
       if (phase === 'still') {
         if (ctx.reduced) return finish(ctx, {}, {});

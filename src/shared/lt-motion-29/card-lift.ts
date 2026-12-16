@@ -278,7 +278,9 @@ function takeover(ms: number, ctx: LtMotionContext29): LtMotionFrame29 {
   const to = ltSample29(LND_WORDS_TO_KEYS, ms);
   const rise = CARD_LIFT_GROUND_RISE_PX1080 * (1 - v);
   const edge = CARD_LIFT_EDGE_PX1080 * box.px * (1 - settle);
-  const length = lerp(outgoing(ctx).band.width, box.width, grow);
+  // The line starts on the outgoing band's own lower edge, where that band is drawn (ctx.from's place, D3).
+  const from = outgoing(ctx).band;
+  const length = lerp(from.width, box.width, grow);
   return {
     native: native(
       { panel: grow, accent: grow, name: to, role: to },
@@ -290,8 +292,8 @@ function takeover(ms: number, ctx: LtMotionContext29): LtMotionFrame29 {
         id: 'elevation',
         opacity: settle < 1 ? 1 : 0,
         fromInk: 1 - grow,
-        x: 0,
-        y: box.height - edge,
+        x: lerp(from.x, 0, grow),
+        y: lerp(from.y + from.height, box.height, grow) - edge,
         width: length,
         height: edge,
       },

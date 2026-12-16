@@ -19,7 +19,16 @@ import {
   type LtNode29,
   type LtNodeFrame29,
 } from './contract';
-import { rwCap29, rwClock29, rwNative29, rwValue29, rwWords29 } from './rw2a-kit';
+import {
+  rwAway29,
+  rwCap29,
+  rwClock29,
+  rwNative29,
+  rwPanelAway29,
+  rwValue29,
+  rwWords29,
+  RW_HOME_29,
+} from './rw2a-kit';
 import { ltOutFromLoop29 } from './out-from-loop';
 
 /** The chain length (JSON target p0[*12], p1[*12]). */
@@ -38,9 +47,13 @@ const P1 = part('p1');
 const P2 = part('p2');
 const ids = Array.from({ length: N }, (_, i) => String(i));
 
-/** Column boundaries (N + 1 x positions) of a band; the dots sit on the column centres. */
+/**
+ * Column boundaries (N + 1 x positions) of a band; the dots sit on the column centres. An outgoing band (ctx.from)
+ * carries its place in x, so its boundaries stand where it is drawn.
+ */
 export function glintEdgeBoundaries29(box: LtBox29): readonly number[] {
-  return Array.from({ length: N + 1 }, (_, i) => (P1.x + (i / N) * P1.width) * box.width);
+  const x = box.x ?? 0;
+  return Array.from({ length: N + 1 }, (_, i) => x + (P1.x + (i / N) * P1.width) * box.width);
 }
 const dotXs = (b: readonly number[]) => ids.map((_, i) => ((b[i] ?? 0) + (b[i + 1] ?? 0)) / 2);
 const ruleRect = (box: LtBox29): Rect29 => ({
@@ -117,6 +130,13 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29) {
   let columnOpacity = 1;
   let ruleOpacity = 1;
   let ruleScale = 1;
+  // Takeover: how far the parts (and the panel) still stand at the outgoing band's place.
+  let away = RW_HOME_29;
+  // The rule's and the dots' place, on each axis the outgoing band is drawn off this one's (ctx.from), is given in every
+  // takeover frame, home once the spacing is through, and in the still: no frame leaves a part where an earlier one
+  // put it, and nothing rests on the view's reset to rest (A188).
+  const placed = (axis: 'x' | 'y') =>
+    clock.phase === 'loop' || (clock.phase === 'takeover' && (ctx.from?.[axis] ?? 0) !== 0);
 
   if (clock.phase === 'in') {
     const progress = v('p0[*12]', 'relayProgress');
@@ -136,6 +156,9 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29) {
     boundaries = spacingMorph29(from, to, spacing) ?? to;
     // The points start at the outgoing spacing: their colour goes from the outgoing look's accent with them.
     dotFromInk = Math.min(1, Math.max(0, 1 - spacing));
+    // The columns, the dots' row, the rule (and the panel) start where the outgoing band is drawn (ctx.from x/y) and
+    // move home with the points' spacing (the boundaries carry the outgoing x themselves).
+    away = rwAway29(ctx, spacing);
     columnScale = v('to.p1[*12]', 'scaleY');
   } else if (!clock.noLoop) {
     const progress = rwValue29(design, 'loop', 'p0[*12]', 'relayProgress', clock.at);
@@ -150,6 +173,7 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29) {
       return {
         id: `p1-${k}`,
         ...r,
+        y: r.y + away.y,
         opacity: cap(columnOpacity),
         transform: `scaleY(${String(columnScale)})`,
         origin: GLINT_EDGE_COLUMN_ORIGIN_29,
@@ -157,6 +181,11 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29) {
     }),
     {
       id: 'p2',
+      ...(placed('x') && { x1: rule.x + away.x, x2: rule.x + rule.width + away.x }),
+      ...(placed('y') && {
+        y1: rule.y + rule.height / 2 + away.y,
+        y2: rule.y + rule.height / 2 + away.y,
+      }),
       opacity: cap(ruleOpacity),
       transform: `scaleX(${String(ruleScale)})`,
       origin: 'left center',
@@ -164,12 +193,13 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29) {
     ...ids.map((k, i): LtNodeFrame29 => ({
       id: `p0-${k}`,
       cx: xs[i] ?? 0,
+      ...(placed('y') && { cy: dotY(box) + away.y }),
       opacity: cap(dotOpacity(i)),
       ...(dotFromInk !== undefined && { fromInk: dotFromInk }),
     })),
   ];
   return {
-    native: rwNative29(words),
+    native: rwNative29(words, rwPanelAway29(design.id, ctx, away)),
     nodes,
     ...(clock.phase === 'takeover' ? { fromWords: words.from } : {}),
   };

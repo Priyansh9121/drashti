@@ -26,6 +26,7 @@ import {
   stopEncoder,
   stopPreview,
   stopVideoOut,
+  warmUpOver,
 } from './capture';
 import { useProgram } from './program-store';
 import { ProgramView } from './ProgramView';
@@ -146,6 +147,11 @@ function Program() {
   }, [chipless]);
   const ready = fontsReady && (warmed || (toldNoGpu && (!began || stopped)));
   if (context?.picture && fontsReady && !ready && !began) setBegan(true);
+  // Its warm-up over: an encoder that came meanwhile waits for the show from now (capture.ts warmUpOver; sc-warm,
+  // stream-pictures.spec.ts:346: a recording begun as this page comes up gives it its encoder before its warm-up begins).
+  useEffect(() => {
+    if (ready) warmUpOver();
+  }, [ready]);
   // The Lower Thirds studio's fonts once the stream's picture is drawn (Session 55): never with this page's own start.
   useEffect(() => {
     if (!ready) return;

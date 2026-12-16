@@ -253,14 +253,26 @@ function scene(ctx: LtMotionContext29): readonly LtNode29[] {
 /** The ornament's ceiling: 1 in Bold, the authored Calm maximum in Calm. The plane is the ground: never capped. */
 const ceiling = (ctx: LtMotionContext29) => (ctx.movement === 'calm' ? A.calm.maxOrnamentOpacity : 1);
 
-/** The seam light at loop time ms (wrapped), and its share of the travel. */
-function light(ctx: LtMotionContext29, loopMs: number, scale = 1): LtNodeFrame29 {
+/** The seam light at loop time ms (wrapped), and its share of the travel; `dx` moves it along (a takeover's seam). */
+function light(ctx: LtMotionContext29, loopMs: number, scale = 1, dx = 0): LtNodeFrame29 {
   const travel = ctx.box.width * (1 - PLATE_SHUTTER_LIGHT_SPAN);
   return {
     id: 'p1-light',
-    x: r(at(A.loop.p1HighlightProgress, loopMs) * travel),
+    x: r(at(A.loop.p1HighlightProgress, loopMs) * travel + dx),
     opacity: r(Math.min(ceiling(ctx), at(A.loop.p1Opacity, loopMs) * scale)),
   };
+}
+
+/** A polygon's points moved by (dx, dy); the very same string when nothing moves. */
+function movedPoints(points: string, dx: number, dy: number): string {
+  if (dx === 0 && dy === 0) return points;
+  return points
+    .split(' ')
+    .map((pair) => {
+      const [x = 0, y = 0] = pair.split(',').map(Number);
+      return `${String(r(x + dx))},${String(r(y + dy))}`;
+    })
+    .join(' ');
 }
 
 /** The end of 'in' (= the first loop frame): the plate flat, the seam whole, the depth strip dim. */
@@ -362,11 +374,29 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
   const m = at(A.takeover.seamBoundsMorph, ms);
   const lerp = (a: number, b: number) => r(a + (b - a) * m);
   const words = at(A.takeover.toWords, ms);
+  // The plane hangs from the seam: it opens where the outgoing band is (ctx.from x, y) and eases to this band's place
+  // with the seam's morph, the seam light riding along at the seam's left end.
+  const dx = (ctx.from?.x ?? 0) * (1 - m);
+  const dy = (ctx.from?.y ?? 0) * (1 - m);
+  const plane = movedPoints(plateShutterPlane29(ctx.box, at(A.takeover.p0RotateXdeg, ms)), dx, dy);
+  // The depth strip's place and the light's row live in the scene's rest: a takeover from a band at this one's place
+  // gives none; from one drawn elsewhere, every frame gives them on that axis, home once the seam is, so none leaves
+  // them where an earlier frame put them (A188).
+  const { p1, p2 } = A.parts;
+  const movesX = (ctx.from?.x ?? 0) !== 0;
+  const movesY = (ctx.from?.y ?? 0) !== 0;
+  // Home is the rest's own value, not a rounding of it.
+  const placed = (rest: number, by: number) => (by === 0 ? rest : r(rest + by));
   return {
     native: native(words, words),
     nodes: [
-      { id: 'p0', points: plateShutterPlane29(ctx.box, at(A.takeover.p0RotateXdeg, ms)), opacity: 1 },
-      { id: 'p2', opacity: r(at(A.in.p2Opacity, A.in.durationMs)) },
+      { id: 'p0', points: plane, opacity: 1 },
+      {
+        id: 'p2',
+        ...(movesX && { x: placed(p2.x * ctx.box.width, dx) }),
+        ...(movesY && { y: placed(p2.y * ctx.box.height, dy) }),
+        opacity: r(at(A.in.p2Opacity, A.in.durationMs)),
+      },
       {
         id: 'p1',
         x1: lerp(from.x1, to.x1),
@@ -379,7 +409,7 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
         // The seam starts as the outgoing one: its colour goes from the outgoing look's with the morph.
         fromInk: Math.min(1, Math.max(0, 1 - m)),
       },
-      light(ctx, 0),
+      { ...light(ctx, 0, 1, dx), ...(movesY && { y: placed(p1.y * ctx.box.height, dy) }) },
     ],
     fromWords: r(at(A.takeover.fromWords, ms)),
   };

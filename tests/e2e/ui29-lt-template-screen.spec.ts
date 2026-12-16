@@ -4,7 +4,7 @@ import { TEMPLATE_DESIGNS_29 } from '../../src/shared/lower-third-template-data-
 import { lowerThirdInputSchema } from '../../src/shared/lower-thirds';
 import { resolveLowerThirdTier } from '../../src/shared/lower-third-tier-29';
 import type { PageGlobals } from './helpers';
-import { launchApp, operatorPage, operatorReady, outputPage, setUpScreen } from './helpers';
+import { launchApp, operatorPage, operatorReady, outputPage, outputReady, setUpScreen } from './helpers';
 import { setMovement } from './placeholder-slides';
 
 /*
@@ -68,7 +68,7 @@ test('an alpha.29 template comes in frame by frame on a screen, settles, and goe
     await operatorReady(win);
     await setUpScreen(win);
     const out = await outputPage(app);
-    await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+    await outputReady(out);
     // Once to load the designs (their own chunk), then off.
     await dispatch(win, { type: 'showLowerThird', lowerThird: inputOf(moving, 'warm') });
     await expect(out.locator(`[data-lt-template="${moving.id}"]`)).toHaveAttribute(

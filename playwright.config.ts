@@ -27,6 +27,10 @@ export default defineConfig({
     ...(Object.keys(process.env).some((k) => /^UI29_SOUND_[A-Z]+_COMBINATION$/u.test(k))
       ? []
       : ['**/ui29-sound-desk.spec.ts']),
+    // The flash check of all 108 templates saved before alpha.29 (about 17 min on a Mac): a long sweep, so it is run
+    // with its input, UI29_FLASH_SAVED=1, and kept out of the gate's parts (the lead, 16 Dec 2026). The default suite
+    // keeps a saved template of each tier (flash-29-bright, -screens, -studio, -reduced).
+    ...(process.env['UI29_FLASH_SAVED'] ? [] : ['**/flash-29-saved.spec.ts']),
   ],
   // One temporary folder for the run, removed at the end (tests/global-setup.ts).
   globalSetup: './tests/global-setup.ts',

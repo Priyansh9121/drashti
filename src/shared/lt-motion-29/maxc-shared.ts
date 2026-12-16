@@ -1,10 +1,11 @@
 /**
  * Shared pure helpers for the two maxc Max items (beam-gl, gold-thread): flat-twin projection, SVG attribute
- * formatting, the Calm crossfade, and their GPU volumes' keys (built per band in gpu.ts's ONE unit space by each
- * item's gpuFor). No DOM, clock or randomness.
+ * formatting, the Calm crossfade, a takeover's reading-ground place, and their GPU volumes' keys (built per band in
+ * gpu.ts's ONE unit space by each item's gpuFor). No DOM, clock or randomness.
  */
+import { reviewedLowerThird, type ReviewedPoseFrame } from '../lower-third-29';
 import type { VolumeKeyframe29 } from '../lower-third-template-types-29';
-import { ltSample29, type LtKey29 } from './contract';
+import { ltSample29, type LtKey29, type LtMotionContext29 } from './contract';
 import { LT_GPU_REST_29, type LtGpuChannel29 } from './gpu';
 
 /** Same material numbers as the template-source Max volumes. */
@@ -47,6 +48,32 @@ export function ltPerspective29(point: LtPoint29, vanish: LtPoint29, k: number):
 }
 export function ltDepthK29(focal: number, depth: number): number {
   return focal / (focal + Math.max(0, depth));
+}
+
+/**
+ * A takeover's reading ground where the outgoing band is drawn: the reviewed item's landed panel (which these items
+ * leave to the reviewed pose) moved by ctx.from's top-left in authored px (band px / px), easing to its own place as
+ * `morph` goes 0 -> 1. Empty with no offset, so a takeover from this band's own place keeps its native exactly as it
+ * was (the panel left to the reviewed pose).
+ */
+export function ltFromPanel29(
+  id: string,
+  ctx: LtMotionContext29,
+  morph: number,
+): Pick<ReviewedPoseFrame, 'panel'> {
+  const px = ctx.box.px > 0 ? ctx.box.px : 1;
+  const away = 1 - clamp01(morph);
+  const x = ((ctx.from?.x ?? 0) / px) * away;
+  const y = ((ctx.from?.y ?? 0) / px) * away;
+  if (x === 0 && y === 0) return {};
+  const panel = reviewedLowerThird(id)?.pose(1).panel ?? {};
+  return {
+    panel: {
+      ...panel,
+      ...(x === 0 ? {} : { x: (panel.x ?? 0) + x }),
+      ...(y === 0 ? {} : { y: (panel.y ?? 0) + y }),
+    },
+  };
 }
 
 /** Calm crossfade over the item's Calm length, from the JSON's own numbers: 0 at 0 ms, 1 at `lengthMs`. */

@@ -23,6 +23,7 @@ import {
   clamp01,
   lerp,
   lncFromBox,
+  lncFromPlace,
   lncLoopValue,
   lncNodePaints,
   lncOutMs,
@@ -136,6 +137,7 @@ function radial(box: LtBox29, a: number): number {
  * arcToContourMorph(v): one open edge around the plate centre, its gap facing the iris side. Its radius along each
  * angle is a quadratic blend old contour -> circle -> new contour, (1-v)^2 rFrom + 2v(1-v) R + v^2 rTo, with R half
  * the taller plate: v 0 lies exactly on the old contour, v 1 exactly on the new one, and between it swells round.
+ * Its centre goes from the old plate's (at the outgoing band's place, ctx.from x, y) to the new one's.
  */
 export function plateIrisArcPath(from: LtBox29, to: LtBox29, v: number): string {
   const half = PLATE_IRIS_ARC_GAP_RAD / 2;
@@ -149,8 +151,8 @@ export function plateIrisArcPath(from: LtBox29, to: LtBox29, v: number): string 
     for (const a of [-Math.PI + k, -k, k, Math.PI - k]) if (a > start && a < end) angles.add(a);
   }
   const r = Math.max(from.height, to.height) / 2;
-  const cx = lerp(from.width / 2, to.width / 2, v);
-  const cy = lerp(from.height / 2, to.height / 2, v);
+  const cx = lerp((from.x ?? 0) + from.width / 2, (to.x ?? 0) + to.width / 2, v);
+  const cy = lerp((from.y ?? 0) + from.height / 2, (to.y ?? 0) + to.height / 2, v);
   const u = 1 - v;
   return [...angles]
     .sort((p, q) => p - q)
@@ -273,7 +275,13 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
     const v = plateIrisValue('takeover', ms, ctx);
     const words = lncTakeoverWords(ms, ctx);
     const from = lncFromBox(ctx);
-    nodes.set('from-ground', { opacity: words.from, width: from.width, height: from.height });
+    // The outgoing plate stands where the outgoing band is drawn (ctx.from x, y) while it fades.
+    nodes.set('from-ground', {
+      opacity: words.from,
+      ...lncFromPlace(from),
+      width: from.width,
+      height: from.height,
+    });
     nodes.set('arc', {
       opacity: PLATE_IRIS_ARC_OPACITY * Math.sin(Math.PI * clamp01(v)),
       d: plateIrisArcPath(from, box, v),

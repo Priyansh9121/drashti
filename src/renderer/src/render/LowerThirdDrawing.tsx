@@ -7,7 +7,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, u
 import type { CSSProperties, ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import type { LowerThirdLayer, LowerThirdTakeover } from '../../../shared/engine/state';
-import { drawnTakeover29 } from './lower-third-takeover-chain-29';
+import { drawnTakeover29, heldUnder29 } from './lower-third-takeover-chain-29';
 import { outAnimationOf, unitCount } from './lower-third-units';
 import type { AnimationFrame, LowerThirdAnimation } from '../../../shared/lower-third-animations';
 import { animationById, cutIntoUnits as cut, REST } from '../../../shared/lower-third-animations';
@@ -25,6 +25,7 @@ import {
   motionWordsInks,
   motionWordsShare,
   groundUnder,
+  paintedLook29,
   type StyleDrawing,
   styleDrawing,
 } from '../../../shared/lower-third-styles';
@@ -45,6 +46,7 @@ import {
   lowerThirdLiveLength,
   lowerThirdLiveTier,
   lowerThirdTakeoverFrame,
+  lowerThirdTakeoverFromFaces,
   lowerThirdTakeoverLength,
   LIVE_ORNAMENT_PEAK,
   lowerThirdTakeoverGeometry,
@@ -77,6 +79,8 @@ import {
   type LtInk29,
   type LtMotion29,
   type LtMotionContext29,
+  type LtMotionFrame29,
+  type LtMotionPhase29,
   type LtNode29,
   type LtRect29,
 } from '../../../shared/lt-motion-29/contract';
@@ -85,14 +89,19 @@ import {
   createLtTakeoverShare29,
   ltBandOrigin29,
   ltFontArrivals29,
+  ltFromInkStyle29,
   ltMotionAt29,
   ltOrnamentRuns29,
   ltTakeoverContext29,
   ltTakeoverFromWords29,
   forgetLtPaint29,
   ltDrawnAs29,
+  ltOwnPaints29,
   measureLtBox29,
   paintLtFrame29,
+  paintLtGroundCuts29,
+  paintLtLogoHole29,
+  paintLtNativeInks29,
   readLtMotionTargets29,
   sameLtBox29,
   type LtMotionTargets29,
@@ -100,8 +109,20 @@ import {
   type LtWordsCap29,
 } from './lt-motion-overlay-29';
 import { inkFrom29, inkReach29, paddedInk29, useWordsInk29, wordsInkMask29 } from './words-ink-29';
+import { ltPaintedPanel29 } from './lt-painted-panel-29';
 import { ltReplacesReviewedOrnament29 } from '../../../shared/lt-max-volumes-29';
+import {
+  LT_NO_PLATE_29,
+  ltFromPlateCut29,
+  ltGroundKept29,
+  ltGroundOnce29,
+  ltGroundOnceOn29,
+  ltPlateLook29,
+  type LtGroundOnce29,
+  type LtPlateLook29,
+} from '../../../shared/lt-motion-29/ground-once';
 import { useLtMotionVolume29, type LtVolumeLayer29 } from './lt-motion-volume-29';
+import { ltLineClip29 } from './lt-line-clip-29';
 
 /*
  * A lower third from the Lower Thirds panel (Session 44, shared/lower-thirds.ts), on the picture it is for: the
@@ -218,6 +239,10 @@ interface Live29 {
   scene: readonly LtNode29[];
   /** A Max item's GPU volumes (lt-motion-volume-29.tsx), painted with its overlay. */
   volume: { readonly current: LtVolumeLayer29 | null };
+  /** Its look's plate (ground-once.ts): one solid fill or not, its corners and border. */
+  plate: LtPlateLook29;
+  /** Its reviewed item's still frame, as last painted: the landed poses a takeover's frame lays its own on. */
+  still?: AnimationFrame;
 }
 
 /** How a lower third is drawn: what it is doing, its animation, how many units its words have, and its length. */
@@ -265,6 +290,8 @@ interface PaintTargets {
   units: PaintPart[];
   accent: HTMLElement | null;
   panel: HTMLElement | null;
+  /** The panel's own shape (its fill), for a takeover that draws it in the outgoing look's ground. */
+  panelShape: HTMLElement | null;
   flare: HTMLElement | null;
   /** The logo's square (alpha.28). */
   logo: HTMLElement | null;
@@ -305,6 +332,7 @@ function readPaintTargets(
     units: indexedParts(band, 'data-lt-unit'),
     accent: band.querySelector<HTMLElement>('[data-lt-accent]'),
     panel: designed ? band.querySelector<HTMLElement>('[data-lt-design-panel]') : null,
+    panelShape: designed ? band.querySelector<HTMLElement>('[data-lt-design-panel] > [data-lt-shape]') : null,
     flare: designed ? band.querySelector<HTMLElement>('[data-lt-flare]') : null,
     logo: designed ? band.querySelector<HTMLElement>('[data-lt-logo]') : null,
     light: designed ? Array.from(band.querySelectorAll<HTMLVideoElement>('video[data-lt-light-clip]')) : [],
@@ -405,6 +433,104 @@ function paintBand(targets: PaintTargets, drawing: Drawing, t: number, now: numb
   if (showing && targets.flare) targets.flare.style.opacity = '0';
 }
 
+/**
+ * A frame whose panel clip (band percentages) is moved into each line's own box (ltLineClip29), for a look whose
+ * lines each carry a ground of their own (fill 'lines': [data-lt-design-line], inset 0 in its [data-lt-line], whose
+ * box the measured band has).
+ */
+function lineClipped(frame: AnimationFrame, box: LtBox29): AnimationFrame {
+  if (!frame.line) return frame;
+  const line = (i: number) => frame.line?.(i) ?? REST;
+  return {
+    ...frame,
+    line: (i: number) => {
+      const pose = line(i);
+      const rect = box.lines[i]?.rect;
+      return rect && pose.clip ? { ...pose, clip: ltLineClip29(pose.clip, rect, box) } : pose;
+    },
+  };
+}
+
+/** This frame's grounds laid once (ground-once.ts): from the overlay's own paint, the plate's pose and its look. */
+function groundOnce(
+  targets: PaintTargets,
+  overlay: LtMotionTargets29,
+  own: Live29,
+  phase: LtMotionPhase29,
+  base: AnimationFrame,
+  frame: LtMotionFrame29,
+  taking: boolean,
+): LtGroundOnce29 | null {
+  const paints = ltOwnPaints29(overlay, ltDrawnAs29(own.motion.id, own.ctx), phase);
+  if (!paints) return null;
+  // Anything drawn on the plate under the overlay (a moving background's pieces, a light, an ornament): not flat.
+  const drawnOn =
+    targets.pieces.length > 0 ||
+    targets.light.length > 0 ||
+    targets.liveOrnament !== null ||
+    targets.liveRay !== null ||
+    targets.vectorPaths.length > 0;
+  const look = drawnOn ? { ...own.plate, flat: false } : own.plate;
+  return ltGroundOnce29({
+    box: own.ctx.box,
+    scene: own.scene,
+    paint: (id) => paints.get(id),
+    // Its fill is mixed with the outgoing look's only in a takeover it draws (paintLtNativeInks29).
+    plate: targets.panel
+      ? { pose: base.panel ?? REST, ink: taking ? (frame.nativeFromInk?.panel ?? 0) : 0 }
+      : undefined,
+    look,
+    kept: ltGroundKept29(own.motion.id),
+    oneInk: !taking,
+  });
+}
+
+/** A reviewed item's WebGL face's stacking in its band: over its own grounds. */
+const GPU_FACE_Z = 1;
+
+/**
+ * An outgoing band's own ornaments while an item draws its own takeover over it (`under`, A178): stacked with its
+ * ground, under the incoming band's (the pair shares one stacking then, the outgoing band first). Its accent and flare
+ * where its panel does not carry them, and its WebGL face, drawn at 1 over its own grounds: left there, an outgoing
+ * ribbon-gl or beam-gl (Max, Bold) drew over the incoming plate until it faded (sc-rvmaxk-2's review of the LT merge,
+ * F1). Its overlay takes the same stacking where it is painted.
+ *
+ * Every part's stacking is written every frame, as the overlay's is: a Take back to this item while it is replaced keeps
+ * this same element (one keyed list), and a part left at 0 drew under its own grounds for the rest of its time up. The
+ * face drew under its own overlay (sc-review-2, F1-a); a reviewed item's accent and flare, 2 in lower-third-29.css,
+ * under its WebGL face and overlay, hidden where its ground is opaque (F1-b). Unlowered, the accent and flare carry no
+ * stacking of their own (their markup sets none), so '' gives them back the stylesheet's.
+ */
+export function stackOutgoingOrnaments29(
+  targets: {
+    accent: HTMLElement | null;
+    flare: HTMLElement | null;
+    gpuFace: HTMLElement | null;
+    panel: HTMLElement | null;
+  },
+  under: string,
+): void {
+  const face = targets.gpuFace;
+  const z = under || String(GPU_FACE_Z);
+  if (face && !targets.panel?.contains(face) && face.style.zIndex !== z) face.style.zIndex = z;
+  for (const part of [targets.accent, targets.flare]) {
+    if (!part || targets.panel?.contains(part)) continue;
+    if (part.style.zIndex !== under) part.style.zIndex = under;
+  }
+}
+
+/** The outgoing plate's cut under the incoming band's grounds at `ms` into the takeover (ground-once.ts). */
+function fromPlateCut(
+  share: LtTakeoverShare29,
+  ms: number,
+  now: number,
+  pose: AnimationFrame['box'],
+): string | undefined {
+  const from = share.context(now)?.from;
+  if (!from) return undefined;
+  return ltFromPlateCut29(share.covers(ms, now), from, pose);
+}
+
 function paintBandParts(
   targets: PaintTargets,
   {
@@ -476,7 +602,13 @@ function paintBandParts(
               : own.ctx,
         ))
       : null;
-  const base = ownFrame ? mergeReviewedNative29(live.frame, ownFrame.native) : live.frame;
+  const merged = ownFrame ? mergeReviewedNative29(live.frame, ownFrame.native) : live.frame;
+  // An item's own panel clip on a look drawn line by line (no panel of its own): each line's ground is cut where the
+  // band's panel would be (sweep A246). A reviewed item's own poses keep their clips as approved.
+  const base =
+    own && ownFrame?.native?.panel?.cl !== undefined && !targets.panel && targets.lines.length > 0
+      ? lineClipped(merged, own.ctx.box)
+      : merged;
   const generic = lowerThirdTakeoverLength({ ...options, tier: replacement?.tier ?? tier });
   const transfer = replacement
     ? lowerThirdTakeoverFrame(
@@ -498,8 +630,12 @@ function paintBandParts(
     : owned?.phase === 'takeover'
       ? { plate: 1, ornament: 1, words: 1 }
       : fromWords !== undefined
-        ? { ...generalFaces, words: fromWords }
+        ? lowerThirdTakeoverFromFaces(generalFaces, fromWords)
         : generalFaces;
+  // The outgoing band's ornaments (its overlay, accent, flare and WebGL face), while an item draws its own takeover over
+  // it: with its ground, under the incoming one (the pair shares one stacking then; its words stay above). The overlay's
+  // and the WebGL face's stacking are written every frame (stackOutgoingOrnaments29).
+  const under = faces && replacement?.role === 'from' && replacement.share29 ? '0' : '';
   const shift = faces ? liftGlideOffset(glide, now) : 0;
   const offset = liftGlideTransform(shift);
   if (faces) root.dataset['ltReplacementGlide'] = String(shift);
@@ -525,11 +661,12 @@ function paintBandParts(
         logo: fade(base.logo ?? base.panel, faces.words, offset),
       }
     : base;
-  paintFrame(targets, animation, frame, faces !== null);
+  if (own && phase === 'still') own.still = live.frame;
   const overlay = targets.motion29;
+  // A change of item, phase, movement or reduced paints its nodes back to rest first; an out starts from what is on
+  // screen. A phase the item does not draw hides the overlay, and the next one it draws starts afresh (finding 4, A188).
+  // Its nodes are painted before the band's faces: the plate's cut below reads them.
   if (overlay) {
-    // A change of item, phase, movement or reduced paints its nodes back to rest first; an out starts from what is on
-    // screen. A phase the item does not draw hides the overlay, and the next one it draws starts afresh (finding 4, A188).
     if (ownFrame && own && owned)
       paintLtFrame29(overlay, ownFrame, {
         as: ltDrawnAs29(own.motion.id, own.ctx),
@@ -537,14 +674,60 @@ function paintBandParts(
         nodes: own.scene,
       });
     else forgetLtPaint29(overlay);
+  }
+  // A reading ground laid once (ground-once.ts): where the overlay is drawn whole with the band (its own phases, or a
+  // takeover it draws), Bold's in, out and takeover, and the items the owner chose to ground once at rest.
+  const once: LtGroundOnce29 | null =
+    overlay &&
+    own &&
+    owned &&
+    ownFrame &&
+    (faces === null || owned.phase === 'takeover') &&
+    ltGroundOnceOn29(own.motion.id, owned.phase, own.ctx.movement, own.ctx.reduced)
+      ? groundOnce(targets, overlay, own, owned.phase, base, ownFrame, faces !== null)
+      : null;
+  // The outgoing band's plate in a Bold takeover its successor draws: cut away under the incoming band's grounds.
+  const fromCut =
+    replacement?.role === 'from' &&
+    replacement.share29 &&
+    faces &&
+    movement === 'bold' &&
+    !reduced &&
+    targets.panel
+      ? fromPlateCut(replacement.share29, now - replacement.at, now, base.panel ?? REST)
+      : undefined;
+  const plateClip = once?.plate ?? fromCut;
+  paintFrame(
+    targets,
+    animation,
+    plateClip === undefined ? frame : { ...frame, panel: { ...(frame.panel ?? REST), clip: plateClip } },
+    faces !== null,
+  );
+  if (overlay) {
+    // Each ground node's cut, every frame (each back to its own where none).
+    paintLtGroundCuts29(overlay, once?.nodes ?? null);
     // Drawn only in the phases the item owns (its scene stands for the reviewed item's own parts there); an outgoing
     // one's overlay goes with its ground.
     const alpha = ownFrame ? (faces?.plate ?? 1) : 0;
     const opacity = alpha === 1 ? '' : String(alpha);
     if (overlay.svg.style.opacity !== opacity) overlay.svg.style.opacity = opacity;
+    // Its stacking: over the reading grounds (OVERLAY's 1), or under the incoming ground (above).
+    const svg = (overlay.svg as SVGSVGElement).style;
+    const z = under || '1';
+    if (svg.zIndex !== z) svg.zIndex = z;
     // Compared first, as the opacity is (sc-perf E088).
     const transform = faces && offset ? offset : '';
     if (overlay.svg.style.transform !== transform) overlay.svg.style.transform = transform;
+    // The logo cut takes the logo's pose (as paintDesign poses it; the overlay already carries the glide's offset).
+    if (targets.logo)
+      paintLtLogoHole29(
+        overlay,
+        faces
+          ? fade(base.logo ?? base.panel, faces.words)
+          : animation.composition
+            ? (frame.logo ?? frame.panel ?? REST)
+            : REST,
+      );
   }
   // A Max item's GPU volumes: this same moment, going with the overlay (its plate's alpha and move).
   own?.volume.current?.paint({
@@ -555,6 +738,8 @@ function paintBandParts(
     nodes: ownFrame?.nodes,
   });
   if (!faces && !animation.composition && targets.accent) paintLowerThirdPose(targets.accent.style, REST);
+  // An incoming item's native faces standing for the outgoing band's parts: in the outgoing look's colour (B107).
+  paintLtNativeInks29(targets, faces && replacement?.role === 'to' ? ownFrame?.nativeFromInk : undefined);
   // Only what changed is written (sc-pout, A228): most frames change none of these.
   const wordOpacity = faces ? String(faces.words) : '';
   for (const word of targets.wordFaces) {
@@ -571,6 +756,7 @@ function paintBandParts(
     if (!part || targets.panel?.contains(part)) continue;
     if (faces && offset) part.style.transform = [part.style.transform, offset].filter(Boolean).join(' ');
   }
+  stackOutgoingOrnaments29(targets, under);
   if (targets.gpuFace) {
     const opacity = faces ? String(faces.ornament) : '';
     if (targets.gpuFace.style.opacity !== opacity) targets.gpuFace.style.opacity = opacity;
@@ -915,6 +1101,9 @@ function LowerThirdPicture({
   const ctx29: LtMotionContext29 | null =
     motion29 && box29 ? { box: box29, movement, reduced: reduced29 } : null;
   const scene29 = motion29 && ctx29 ? motion29.scene(ctx29) : null;
+  // How solid the band's panel is painted at rest (a reviewed item's pose may hold it at 0.85 or 0.9; 0 where it paints
+  // none): the band's floor and the caps over its words take the ground as painted (lt-painted-panel-29.ts).
+  const painted29 = ltPaintedPanel29(reviewedRest, motion29, ctx29, scene29);
   // A Max item's GPU volumes on the band (its flat twin is the Pro version), painted by the frame loop below.
   const volume29 = useLtMotionVolume29({
     motion: motion29,
@@ -931,12 +1120,47 @@ function LowerThirdPicture({
     takeover: replacement && share29 ? { role: replacement.role, share: share29 } : null,
   });
   const live29 = useRef<Live29 | null>(null);
+  // Its look's plate, where a ground laid once needs it (ground-once.ts): the panel's own shape as the look draws it.
+  const look29Plate = shown?.look;
+  const style29 = look29Plate ? styleDrawing(look29Plate, (canvas.height * look29Plate.size) / 100) : null;
+  // A sweep's colour is its moving pieces: its panel's own fill is transparent (panelCss, below).
+  const sweep29 = motionIsFill(reviewed && movement === 'calm' ? 'none' : (look29Plate?.motion ?? 'none'));
+  const plate29 =
+    look29Plate && style29 && motion29
+      ? ltPlateLook29(
+          style29.fill,
+          sweep29 ? { ...style29.shape, background: 'transparent' } : style29.shape,
+          lookFill29(look29Plate.band, look29Plate.bandOpacity, look29Plate.text),
+          style29.accent !== null,
+        )
+      : LT_NO_PLATE_29;
   useLayoutEffect(() => {
     live29.current =
       motion29 && ctx29 && scene29
-        ? { motion: motion29, ctx: ctx29, scene: scene29, volume: volume29.layer }
+        ? { motion: motion29, ctx: ctx29, scene: scene29, volume: volume29.layer, plate: plate29 }
         : null;
-    if (replacement?.role === 'to' && share29) share29.setCtx(ctx29);
+    if (replacement?.role === 'to' && share29) {
+      share29.setCtx(ctx29);
+      // Its grounds, for the outgoing picture's plate cut (ground-once.ts).
+      share29.setGround(
+        motion29 && ctx29 && scene29
+          ? {
+              scene: scene29,
+              paints: () => {
+                const overlay = targetsRef.current?.motion29;
+                return overlay ? ltOwnPaints29(overlay, ltDrawnAs29(motion29.id, ctx29), 'takeover') : null;
+              },
+              plate: (native) => {
+                const still = live29.current?.still;
+                return still ? (mergeReviewedNative29(still, native).panel ?? REST) : null;
+              },
+              // A look drawn line by line (or words alone) has no plate: plate29 says so.
+              look: plate29,
+              kept: ltGroundKept29(motion29.id),
+            }
+          : null,
+      );
+    }
   });
   const px29 = canvas.height / 1080;
   const words29 = shown ? shownLines(shown.lines).join('\n') : '';
@@ -1202,7 +1426,9 @@ function LowerThirdPicture({
   const look = shown.look;
   const size = (canvas.height * look.size) / 100;
   const justify = look.align === 'left' ? 'flex-start' : look.align === 'right' ? 'flex-end' : 'center';
-  const style = styleDrawing(look, size);
+  // The band's fills as solid as its panel needs, painted at rest, to hold its words at the floor (paintedLook29).
+  const drawnLook = paintedLook29(look, painted29);
+  const style = styleDrawing(drawnLook, size);
   const accent = style.accent ?? (nativeDesigned ? designRule(look, style, size) : null);
   const motionPiecesCss = motionPieces(motion, look);
   // A choreography's flare, inside its panel (alpha.28): light or colour crossing it, or a frame round it.
@@ -1310,7 +1536,7 @@ function LowerThirdPicture({
   const stacked = ink29
     ? stackedWordsShares29(
         look.text,
-        inked.map((r, i) => (r ? groundUnder(look, i) : null)),
+        inked.map((r, i) => (r ? groundUnder(drawnLook, i, painted29) : null)),
         stack,
       )
     : null;
@@ -1368,6 +1594,10 @@ function LowerThirdPicture({
               '--lt29-text': look.text,
             } as CSSProperties)
           : {}),
+        // The outgoing look's inks for its native faces too, while it draws its own takeover (its overlay has them).
+        ...(replacing && replacement.role === 'to' && replacement.share29?.fromInks
+          ? ltFromInkStyle29(replacement.share29.fromInks)
+          : {}),
         position: 'absolute',
         left: 0,
         right: 0,
@@ -1381,8 +1611,10 @@ function LowerThirdPicture({
         padding: style.fullWidth ? 0 : `0 ${String(side)}px`,
         pointerEvents: 'none',
         // Its own stacking, kept to itself: the words and logo it raises above its ornaments are never raised above
-        // what the screen draws after it (messages, the Wallpaper, black-out).
-        isolation: 'isolate',
+        // what the screen draws after it (messages, the Wallpaper, black-out). While an item draws its own takeover,
+        // the pair shares one stacking (the pair keeps it to itself): the outgoing words stay above the incoming
+        // ground until they are gone, and every word above every ground and ornament (sweep A178).
+        isolation: replacing && replacement.share29 ? undefined : 'isolate',
       }}
     >
       <div
@@ -1489,7 +1721,7 @@ function LowerThirdPicture({
           <div
             aria-hidden="true"
             data-lt-gpu-face=""
-            style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 1, ...gpuMask }}
+            style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: GPU_FACE_Z, ...gpuMask }}
           >
             <canvas
               key={canvasGeneration}
@@ -1789,46 +2021,52 @@ export function LowerThirdView(props: LowerThirdViewProps) {
     toDrawing,
   );
   const now = props.frozenAt ?? engineNow();
-  // Hidden while the handover into it ran here: both go out together, from as they are (no jump), then neither.
+  // The Movement at the newest Take, kept for its holds: a switch part-way through neither drops one held (Calm to
+  // Bold, a template and a tiered one) nor brings back one already gone (sc-trproof's review of 2967c73d3f, finding 3).
+  const newestTake = chain?.[0]?.at ?? null;
+  const [latched, latch] = useState({ at: newestTake, movement: environment.movement });
+  if (latched.at !== newestTake) latch({ at: newestTake, movement: environment.movement });
+  const holdMovement = latched.at === newestTake ? latched.movement : environment.movement;
+  // Where a template takes over or is taken over (no handover: HANDOVER §10b), each one taken stays whole and still
+  // under the one that took it until that one's in is over, then goes at once (heldUnder29). Going at once at the Take
+  // let the picture behind show through: a flash over a bright one. Calm, either way round: flash-29-calm,
+  // lt29-orthogonal-weave 4 swings a second. Bold, template over template: flash-29-bright and flash-29-screens,
+  // lt29-open-interval 3, the limit with no margin, on the hall, the stream and a key (the lead's rulings of 16 Dec 2026:
+  // a photosensitivity limit outranks the look). Bold keeps "A goes at once, B plays its in" between a template and a
+  // tiered lower third; Reduce motion has no in to wait for.
+  const holds = (outgoing: LowerThirdLayer, incoming: LowerThirdLayer) =>
+    !environment.frozen &&
+    !props.reduced &&
+    outgoing.id !== incoming.id &&
+    (holdMovement === 'calm'
+      ? isTemplateStyle29(outgoing.look.style) || isTemplateStyle29(incoming.look.style)
+      : isTemplateStyle29(outgoing.look.style) && isTemplateStyle29(incoming.look.style)) &&
+    resolveLowerThirdTier(outgoing).drawing !== 'alpha28' &&
+    resolveLowerThirdTier(incoming).drawing !== 'alpha28' &&
+    showsOn(outgoing.where, props.place) &&
+    showsOn(incoming.where, props.place);
+  const inLength = (incoming: LowerThirdLayer) =>
+    liveLength29(incoming, animationById(incoming.animation), 'in', 0, {
+      movement: holdMovement,
+      tier: lowerThirdLiveTier(incoming),
+      drawing: resolveLowerThirdTier(incoming).drawing,
+    });
+  const heldAt = (at: number) =>
+    into && chain && drawn === null ? heldUnder29(chain, into, holds, inLength, at) : [];
+  // Hidden while the handover into it ran here, or while one was held under it: all go out together, from as they are
+  // (no jump), then none.
+  const heldAtHide = leaving && props.frozenAt === undefined ? heldAt(leaving.at) : [];
   const pairOutAt =
     leaving &&
-    drawn &&
     !environment.frozen &&
     props.frozenAt === undefined &&
-    leaving.at - drawn.at < takeoverMs
+    ((drawn && leaving.at - drawn.at < takeoverMs) || heldAtHide.length > 0)
       ? leaving.at
       : null;
   const pairOut = pairOutAt !== null && now < pairOutAt + PAIR_OUT_MS;
-  // Calm, where a template takes over or is taken over (no handover: HANDOVER §10b): A stays whole and still under B
-  // until B's in is over, then goes at once. Going at once, before B's fade, let the picture behind show through, a
-  // flash over a bright one (flash-29-calm, lt29-orthogonal-weave: 4 swings a second; the lead's ruling of 16 Dec
-  // 2026). Bold keeps "A goes at once, B plays its in"; Reduce motion has no in to wait for.
-  const under =
-    to !== null &&
-    state?.toId === to.id &&
-    drawn === null &&
-    environment.movement === 'calm' &&
-    !environment.frozen &&
-    !props.reduced &&
-    state.from.id !== to.id &&
-    (isTemplateStyle29(state.from.look.style) || isTemplateStyle29(to.look.style)) &&
-    resolveLowerThirdTier(state.from).drawing !== 'alpha28' &&
-    toDrawing !== 'alpha28' &&
-    showsOn(state.from.where, props.place) &&
-    showsOn(to.where, props.place)
-      ? {
-          layer: state.from,
-          until:
-            to.shownAt +
-            liveLength29(to, animationById(to.animation), 'in', 0, {
-              movement: 'calm',
-              tier,
-              drawing: toDrawing,
-            }),
-        }
-      : null;
-  const underNow = under !== null && now < under.until;
-  const underUntil = underNow ? under.until : null;
+  const heldNow = to !== null ? heldAt(now) : [];
+  const held = pairOut ? heldAtHide : heldNow;
+  const heldUntil = pairOut || heldNow.length === 0 ? null : Math.min(...heldNow.map((h) => h.until));
   const incoming29 = eligible || pairOut ? layerMotion29(into, tier, toDrawing) : null;
   const outgoing = drawn?.from;
   const share29 = useMemo<LtTakeoverShare29 | undefined>(
@@ -1841,17 +2079,17 @@ export function LowerThirdView(props: LowerThirdViewProps) {
   const active =
     (eligible || pairOut) && drawn !== null && !environment.frozen && now - drawn.at < takeoverMs;
   useLayoutEffect(() => {
-    if (underUntil === null || props.frozenAt !== undefined) return;
+    if (heldUntil === null || props.frozenAt !== undefined) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const settle = () => {
-      const left = underUntil - engineNow();
+      const left = heldUntil - engineNow();
       if (left <= 0) redraw();
       // eslint-disable-next-line no-restricted-syntax -- decides no frame: only asks for a drawing once B's in (the engine's time) is over
       else timer = setTimeout(settle, left + 1);
     };
     settle();
     return () => clearTimeout(timer);
-  }, [underUntil, props.frozenAt]);
+  }, [heldUntil, props.frozenAt]);
   useLayoutEffect(() => {
     const element = pair.current;
     if (pairOutAt === null || !element) return;
@@ -1933,37 +2171,44 @@ export function LowerThirdView(props: LowerThirdViewProps) {
   return (
     <div
       ref={pair}
-      data-lt-replacement-pair={eligible || pairOut ? '' : undefined}
+      data-lt-replacement-pair={(eligible || pairOut) && drawn ? '' : undefined}
       data-lt-pair-out={pairOut ? '' : undefined}
       style={{
         position: 'absolute',
         inset: 0,
         pointerEvents: 'none',
+        // The two bands' one stacking while an item draws its own takeover (each band's own otherwise), kept to the
+        // pair: never above what the screen draws after it.
+        isolation: 'isolate',
         ...(pairOut && { opacity: Math.min(1, Math.max(0, 1 - (now - pairOutAt) / PAIR_OUT_MS)) }),
       }}
     >
-      {active && (
+      {/* One keyed list, bottom first: a picture keeps its instance as it goes from up to held under the next, or to a
+          handover's "from" (React matches keys within one list only). Drawn anew, its ornament's canvas and its logo
+          would start blank, a blink at the Take (sc-trproof's review of 2967c73d3f). */}
+      {[
+        ...(active
+          ? [
+              <LowerThirdPicture
+                key={drawn.from.id}
+                {...props}
+                layer={drawn.from}
+                off={null}
+                replacement={{ role: 'from', at: drawn.at, tier, ms: takeoverMs, share29 }}
+              />,
+            ]
+          : held.map((h) => <LowerThirdPicture key={h.layer.id} {...props} layer={h.layer} off={null} />)),
         <LowerThirdPicture
-          key={drawn.from.id}
+          key={into?.id}
           {...props}
-          layer={drawn.from}
-          off={null}
-          replacement={{ role: 'from', at: drawn.at, tier, ms: takeoverMs, share29 }}
-        />
-      )}
-      {!active && underNow && (
-        <LowerThirdPicture key={under.layer.id} {...props} layer={under.layer} off={null} />
-      )}
-      <LowerThirdPicture
-        key={into?.id}
-        {...props}
-        {...(pairOut && { layer: leaving?.layer ?? null, off: null })}
-        replacement={
-          (eligible || pairOut) && drawn
-            ? { role: 'to', at: drawn.at, tier, onEnd: redraw, ms: takeoverMs, share29 }
-            : undefined
-        }
-      />
+          {...(pairOut && { layer: leaving?.layer ?? null, off: null })}
+          replacement={
+            (eligible || pairOut) && drawn
+              ? { role: 'to', at: drawn.at, tier, onEnd: redraw, ms: takeoverMs, share29 }
+              : undefined
+          }
+        />,
+      ]}
     </div>
   );
 }

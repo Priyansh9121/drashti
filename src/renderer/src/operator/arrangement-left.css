@@ -213,6 +213,44 @@
   outline-offset: -2px;
 }
 
+/* A chosen row with the keyboard (focus appearance: each side of the ring a 2 px line at 3:1 or more against the row
+   unfocused). The row's own marks are the ring's colour: a set's accent and second colour are both its left zone's
+   selected edge, and the window's own two are one blue. Drawn inside the row, the ring lay on them and changed nothing
+   there: the queue's chosen row its start side on the 3 px edge; the tree's chosen, marked or dropped-on row every side
+   on its 1 px frame, and its start under the rail (.d-row::before, positioned, so painted above the row's own ring and
+   shadow); and the tree's chosen row's backing under Rename and Delete (CHOSEN_SHOWN_ROOM, 1 px in from its top and
+   foot) lay over 60 px of its top and foot. So the ring stands 1 px further in, past the frame; the backing stands
+   clear of it, 4 px in (a pixel to spare, where a row's foot falls mid-pixel), while the row has the keyboard (it is
+   the row's own fill, so nothing else is seen to change); and a 2 px line in the ring's colour lies just inside the
+   start mark (the tree's just past its rail), on the chosen ground (3:1 or more from the edge in all 2,000 colour
+   sets). Nothing moves; the window is never right to left; in forced colours the system draws no shadow and the ring
+   alone marks it. tests/e2e/ui29-chosen-row-ring.spec.ts reads it from the window's pixels. */
+[data-arrangement-before-line]
+  .arrangement-list-column
+  :is([data-testid='playlist-tree'], [data-testid='playlist-folders'] > ul, [data-testid='presentation-list'])
+  .d-row:is(.list-row-selected, .list-row-marked, .list-row-drop):focus-visible {
+  outline-offset: -3px;
+}
+
+[data-arrangement-before-line]
+  .arrangement-list-column
+  :is([data-testid='playlist-tree'], [data-testid='playlist-folders'] > ul, [data-testid='presentation-list'])
+  span:has(> .d-row:focus-visible)
+  + [data-row-backing] {
+  inset-block: 4px;
+}
+
+[data-arrangement-before-line]
+  .arrangement-list-column
+  :is([data-testid='playlist-tree'], [data-testid='playlist-folders'] > ul, [data-testid='presentation-list'])
+  .d-row:is([aria-current='true'], [aria-selected='true'], .list-row-selected, [data-chosen]):focus-visible {
+  box-shadow: inset calc(var(--rail) + 2px) 0 0 var(--color-accent);
+}
+
+.arrangement-playlist-queue li > button:is([aria-current='true'], [aria-pressed='true']):focus-visible {
+  box-shadow: inset 2px 0 0 var(--color-accent);
+}
+
 .arrangement-playlist-queue li > button {
   display: flex;
   width: 100%;

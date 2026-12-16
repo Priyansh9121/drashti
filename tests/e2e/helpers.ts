@@ -10,6 +10,7 @@ import {
   workerLagLine,
   workerPriorityLine,
 } from '../../src/main/testing/worker-lag';
+import { WARMING_STALE_MS } from '../../src/main/outputs/heartbeat';
 import type { DrashtiBridge } from '../../src/shared/bridge';
 import type { AccessStandIn } from '../access-standin';
 import { type AccessOptions, letInBeforeStart, sayIfFirstCheckMissed } from './access';
@@ -515,6 +516,38 @@ export async function chooseMenuItem(app: ElectronApplication, id: string): Prom
   if (!found) throw new Error(`The application menu has no item "${id}"`);
 }
 
+/**
+ * An item not offered: the application menu, as it is now, has nothing anywhere in it under the item's id or its name
+ * (its label), so there is nothing to choose. The way to say an item is missing, never by choosing it (C049:
+ * chooseMenuItem throws on an id the menu has not got). An application with no menu at all fails it.
+ */
+export async function expectNoMenuItem(app: ElectronApplication, id: string, name: string): Promise<void> {
+  const found = await app.evaluate(
+    ({ Menu }, wanted) =>
+      new Promise<string[] | null>((resolve) => {
+        setImmediate(() => {
+          const menu = Menu.getApplicationMenu();
+          if (!menu) {
+            resolve(null);
+            return;
+          }
+          const seen: string[] = [];
+          const walk = (items: typeof menu.items): void => {
+            for (const item of items) {
+              if (item.id === wanted.id || item.label === wanted.name)
+                seen.push(`${item.id || '(no id)'} “${item.label}”`);
+              if (item.submenu) walk(item.submenu.items);
+            }
+          };
+          walk(menu.items);
+          resolve(seen);
+        });
+      }),
+    { id, name },
+  );
+  expect(found, `the application menu offers no ${id} (“${name}”)`).toEqual([]);
+}
+
 /** Stop the app dead, as a crash or power cut would: the whole process tree, with no chance to quit cleanly. */
 export async function killApp(app: ElectronApplication): Promise<void> {
   killed.add(app);
@@ -598,10 +631,14 @@ export function outputPages(app: ElectronApplication): Page[] {
 
 /**
  * An output ready to draw the show: its fonts in and its GPU warmed up, unseen (Session 27). A window that
- * draws no frames (under another, on a CI computer) takes the warm-up's longest, 8 s; a slow one longer.
+ * draws no frames (under another, on a CI computer) takes the warm-up's longest, 8 s; a slow one longer, and
+ * a cold start on CI's Mac longer still (flash-29-bright: past 20 s). Waited as long as Main lets a page say
+ * it is warming up before it counts it stuck (WARMING_STALE_MS), so a page that never becomes ready still fails.
  */
 export async function outputReady(page: Page): Promise<void> {
-  await expect(page.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+  await expect(page.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', {
+    timeout: WARMING_STALE_MS,
+  });
 }
 
 /**

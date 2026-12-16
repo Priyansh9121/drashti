@@ -513,12 +513,16 @@ test('the Sabha flow: the read list’s rows, the PDF’s title, Add item and th
       const title = (await boxOf(panel.getByTestId('flow-read-list').locator('p').first()))?.left ?? NaN;
       const total = (await boxOf(panel.getByTestId('flow-total')))?.left ?? NaN;
       const at = `at ${String(s.width)}${most ? ', the playlists’ column at its most' : ''}`;
-      const line = got.line.heading;
-      // 6 px in since alpha.28 (12 before): the Sabha flow's edges 30 px beside the left column's even 24 px start and
-      // its divider's 24, the owner's A2 (12 Dec 2026: "Yes, A2"; the playlists keep their 32).
-      expect(Math.abs(line - 6), `the heading's icon ${at}`).toBeLessThanOrEqual(0.5);
-      for (const [name, x] of Object.entries(got.line))
-        expect(Math.abs(x - line), `${name} ${at}`).toBeLessThanOrEqual(0.5);
+      // The heading's icon, on the Sabha flow's strip: 8 px in where the list stands before the playlists' divider, the
+      // strip's own 8 (75cd460cf4, option 2; a29-left-even.spec.ts:161 pins the strip's first part there).
+      expect(Math.abs(got.line.heading - 8), `the heading's icon ${at}`).toBeLessThanOrEqual(0.5);
+      // The space's body on one line 6 px in, as since alpha.28 (12 before): the owner's A2 (12 Dec 2026: "Yes, A2"; the
+      // playlists keep their 32). Option 2 left the body's 6/14, so the strip's 8 and the body's 6 sit 2 px apart: on
+      // the owner's look list for alpha.30 (the lead's ruling of 16 Dec 2026).
+      const line = got.line.file;
+      expect(Math.abs(line - 6), `the space's body line (the file's icon) ${at}`).toBeLessThanOrEqual(0.5);
+      for (const name of ['back', 'tab'] as const)
+        expect(Math.abs(got.line[name] - line), `${name} ${at}`).toBeLessThanOrEqual(0.5);
       expect(got.rows).toHaveLength(5);
       for (const x of got.rows) expect(Math.abs(x - line), `a row's box ${at}`).toBeLessThanOrEqual(0.5);
       expect(Math.abs(title - got.at - line), `the PDF's title ${at}`).toBeLessThanOrEqual(0.5);

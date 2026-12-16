@@ -11,7 +11,7 @@ import {
 } from './operator-spring';
 import { ownToggleKnob, toggleKnobFrames } from './operator-toggle';
 import { OPERATOR_NOTICE_SELECTOR, operatorNoticeHost } from './operator-notice';
-import { bandSweepLook, causeByChoice, pressedChoice, sweepOncePerChange } from './operator-band-sweep';
+import { bandSweepLook, choiceCause, sweepOncePerChange } from './operator-band-sweep';
 import {
   createOperatorRuntime,
   type OperatorItem,
@@ -21,6 +21,7 @@ import {
 import {
   createOperatorPaint,
   operatorPaintStyle,
+  operatorShowPress,
   operatorTargetSafe,
   operatorTargetVisible,
   type OperatorPaintKind,
@@ -29,21 +30,6 @@ import {
 
 type M1Item = Exclude<OperatorItem, 'D-01' | 'D-02'>;
 
-/** A Layout's card, or an appearance's, in the Appearance window (D-02's cause). */
-const CHOICE_CARD = '[data-arrangement-choice], [data-testid="appearance-choice"][data-choice]';
-const APPEARANCE_WINDOW = '[data-testid="appearance-dialog"]';
-const APPEARANCE_PROBLEM = '[data-testid="appearance-problem"]';
-/** The keys that choose a card: its group's arrows, Home and End (ui/radio.ts), and Enter and Space on the card. */
-const CHOOSING_KEYS = new Set([
-  'ArrowUp',
-  'ArrowDown',
-  'ArrowLeft',
-  'ArrowRight',
-  'Home',
-  'End',
-  'Enter',
-  ' ',
-]);
 /** Read-only, document-local lifecycle evidence. The collector must still observe every other engine/context. */
 export const OPERATOR_MOTION_OBSERVATION = Symbol.for('drashti.operator-motion.observation');
 interface PaintPlan {
@@ -75,6 +61,53 @@ interface Batch {
   read: boolean;
 }
 
+/** What the still-pointer rule reads of a pointer event. */
+export type PointerPlace = Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY'>;
+
+/**
+ * Where the pointer last was, and which pointer it was (motionpanels :286, the lead's ruling of 16 Dec): a pointerover or
+ * pointerout there, by that pointer, is the page moving under a still pointer (the boundary events Chromium sends after a
+ * scroll or a change of layout), never the operator's hand, so it is no hover. Nothing kept yet (the first event after
+ * launch, or after the pointer left the window: wirePointerPlaces) and another pointer (a pen's or a touch's next contact is a new pointerId)
+ * count as moved, so a real first hover still lifts. A mouse, a pen and a touch alike.
+ */
+export function pointerPlaces(): {
+  moved: (event: PointerPlace) => boolean;
+  keep: (event: PointerPlace) => void;
+  forget: () => void;
+} {
+  let last: PointerPlace | null = null;
+  return {
+    moved: (event) =>
+      last?.pointerId !== event.pointerId || last.clientX !== event.clientX || last.clientY !== event.clientY,
+    keep: (event) => {
+      last = { pointerId: event.pointerId, clientX: event.clientX, clientY: event.clientY };
+    },
+    forget: () => {
+      last = null;
+    },
+  };
+}
+
+/**
+ * `places` on the window (sc-review-2's L1, the lead's ruling of 16 Dec evening): kept across the window's focus
+ * changes, and forgotten only when the pointer leaves the window. A focus change moves no pointer: Cmd-Tab, a
+ * notification, or an OS focus landing late (as on CI's machines), then a row arriving under the resting pointer, is
+ * still no hover. Until 16 Dec evening blur and focus forgot the place, so the next row to arrive under a still pointer
+ * lifted (motionpanels :286's stray paint). A pointerout to nothing in this page (no relatedTarget) is the pointer
+ * leaving the window; where it comes back is its own move. It is heard on the window as the event bubbles, after the
+ * row's own pointerOut (on the document, capturing) has judged that leave by the place still kept. Returns its removal.
+ */
+export function wirePointerPlaces(win: EventTarget, places: { forget: () => void }): () => void {
+  const left = (event: Event) => {
+    if ('relatedTarget' in event && event.relatedTarget === null) places.forget();
+  };
+  win.addEventListener('pointerout', left);
+  return () => {
+    win.removeEventListener('pointerout', left);
+  };
+}
+
 /** Operator entry only: the audience's Look, Movement and rendering never enter this module. */
 export function installOperatorMotion(doc: Document): () => void {
   const win = doc.defaultView;
@@ -94,18 +127,15 @@ export function installOperatorMotion(doc: Document): () => void {
   const toggleFrom = new WeakMap<HTMLElement, DOMRect>();
   const bandSwept = sweepOncePerChange<HTMLElement>(bandSweepLook(root.dataset));
   // D-02's cause (the lead's design B): the choice pressed, matched to the write it starts on <html> however late it
-  // lands (operator-band-sweep.ts causeByChoice), with the window it was pressed in and that window's notice then.
-  const bandCause = causeByChoice(bandSweepLook(root.dataset));
-  let choiceWindow: { dialog: Element | null; problem: Element | null; said: string | null } = {
-    dialog: null,
-    problem: null,
-    said: null,
-  };
+  // lands (operator-band-sweep.ts choiceCause), with the window it was pressed in and that window's notice then.
+  const bandCause = choiceCause(root.dataset, () => win.performance.now());
   let gesture: { kind: 'pointer' | 'keyboard'; at: number } = { kind: 'keyboard', at: -Infinity };
   let pressed: HTMLElement | null = null;
   let markerFrom: DOMRect | null = null;
   let pointerX = 0;
   let pointerY = 0;
+  // Where the pointer last was, and which: M1-02 answers the pointer's own move only (pointerPlaces).
+  const places = pointerPlaces();
   let anchor: DOMRect | null = null;
   let quietTimer: number | null = null;
   let showPressedAt = -Infinity;
@@ -447,45 +477,19 @@ export function installOperatorMotion(doc: Document): () => void {
     while (node && !(node instanceof win.HTMLElement)) node = node.parentElement;
     return node instanceof win.HTMLElement ? node : null;
   };
-  /**
-   * A Layout's or an appearance's card chosen in the Appearance window: by the pointer, the write it starts on <html> is
-   * the pointer's when it lands; by a key, it replaces any press before it and sweeps nothing, as a keyboard's choice.
-   */
-  const choicePressed = (element: HTMLElement, pointer: boolean) => {
-    const card = element.closest(CHOICE_CARD);
-    if (!card) return;
-    const dialog = card.closest(APPEARANCE_WINDOW);
-    const problem = dialog?.querySelector(APPEARANCE_PROBLEM) ?? null;
-    choiceWindow = { dialog, problem, said: problem?.textContent ?? null };
-    bandCause.pressed(
-      pointer
-        ? pressedChoice(
-            {
-              layout: card.getAttribute('data-arrangement-choice'),
-              appearance: card.getAttribute('data-choice'),
-            },
-            root.dataset,
-          )
-        : null,
-    );
-  };
-  /** A pressed choice that failed (its window says a new problem) or whose window closed is no one's write. */
-  const choiceGone = () => {
-    if (!bandCause.pending()) return;
-    const { dialog, problem, said } = choiceWindow;
-    const now = dialog?.querySelector(APPEARANCE_PROBLEM) ?? null;
-    if ((dialog && !dialog.isConnected) || (now && (now !== problem || now.textContent !== said)))
-      bandCause.dropped();
-  };
   const pointerDown = (event: Event) => {
     gesture = { kind: 'pointer', at: win.performance.now() };
     runtime.cancelAll((request) => request.item === 'M1-03' || request.item === 'M1-12');
     const element = source(event);
     if (!element) return;
-    choicePressed(element, true);
-    if (element.closest('[data-show-control], [data-a11y-picture]')) {
-      showPressedAt = win.performance.now();
-      runtime.sync();
+    bandCause.pointerDown(element, event instanceof win.MouseEvent ? event.button : 0);
+    const show = operatorShowPress(element);
+    if (show) {
+      // A disabled show control presses nothing, on its words or its icon: no quiet window.
+      if (show === 'show') {
+        showPressedAt = win.performance.now();
+        runtime.sync();
+      }
       return;
     }
     anchor = element.closest('button')?.getBoundingClientRect() ?? null;
@@ -493,6 +497,7 @@ export function installOperatorMotion(doc: Document): () => void {
     const knob = toggle?.querySelector<HTMLSpanElement>('[data-toggle-track] > span');
     if (toggle && knob) toggleFrom.set(toggle, knob.getBoundingClientRect());
     if (event instanceof win.PointerEvent) {
+      places.keep(event);
       pointerX = event.clientX;
       pointerY = event.clientY;
     }
@@ -510,14 +515,18 @@ export function installOperatorMotion(doc: Document): () => void {
     }
     aura();
   };
-  const pointerUp = () => {
+  const pointerUp = (event: Event) => {
     gesture = { kind: 'pointer', at: win.performance.now() };
+    bandCause.pointerUp(source(event), event.type === 'pointercancel');
     if (pressed) play('M1-01', pressed, 'pointer-release');
     pressed = null;
   };
   const pointerOver = (event: Event) => {
-    if (event instanceof win.PointerEvent && (event.clientX !== pointerX || event.clientY !== pointerY))
-      gesture = { kind: 'pointer', at: win.performance.now() };
+    // Only the pointer's own move is a hover: Chromium's pointerover after a scroll or a change of layout comes where the
+    // pointer already was, and a row arriving under a still pointer lifts nothing (pointerPlaces).
+    if (!(event instanceof win.PointerEvent) || !places.moved(event)) return;
+    gesture = { kind: 'pointer', at: win.performance.now() };
+    places.keep(event);
     const row = source(event)?.closest<HTMLElement>('[data-testid="presentation-row"]');
     if (
       !row ||
@@ -547,27 +556,35 @@ export function installOperatorMotion(doc: Document): () => void {
   const pointerOut = (event: Event) => {
     const row = source(event)?.closest<HTMLElement>('[data-testid="presentation-row"]');
     if (
-      row &&
-      !(
-        event instanceof win.MouseEvent &&
+      !row ||
+      (event instanceof win.MouseEvent &&
         event.relatedTarget instanceof win.Node &&
-        row.contains(event.relatedTarget)
-      )
+        row.contains(event.relatedTarget))
     )
+      return;
+    if (event instanceof win.PointerEvent && places.moved(event)) {
       playTogether(['M1-02', row, 'pointer-leave', 'face', { target: 'card-face' }]);
+      return;
+    }
+    // The row moved from under a still pointer (pointerPlaces): no leave plays, and a lift under way on it ends at once,
+    // its face at rest.
+    const held = keys.get(row);
+    if (!held) return;
+    const mine = new Set(held.values());
+    runtime.cancelAll((request) => request.item === 'M1-02' && mine.has(request.key));
   };
   const pointerMove = (event: Event) => {
     if (!(event instanceof win.PointerEvent)) return;
     if (event.clientX !== pointerX || event.clientY !== pointerY)
       gesture = { kind: 'pointer', at: win.performance.now() };
+    places.keep(event);
     pointerX = event.clientX;
     pointerY = event.clientY;
   };
   const keyboard = (event: Event) => {
     gesture = { kind: 'keyboard', at: win.performance.now() };
     const element = source(event);
-    if (element && event instanceof win.KeyboardEvent && CHOOSING_KEYS.has(event.key))
-      choicePressed(element, false);
+    if (element && event instanceof win.KeyboardEvent) bandCause.key(element, event.key);
     pressed = null;
     clearQuiet();
     runtime.cancelAll();
@@ -593,7 +610,7 @@ export function installOperatorMotion(doc: Document): () => void {
   const recordValue = (node: HTMLElement) => {
     values.set(node, node.textContent);
   };
-  /** `byPointer`: the change this write belongs to is the one a pointer's press on a choice started (bandCause). */
+  /** `byPointer`: this write is the one a pointer's press on a choice started, landing (bandCause): its one sweep. */
   const sweep = (byPointer: boolean) => {
     // Apply the existing 3-target/345ms budget before constructing each paint-only band face.
     const activeMode = mode();
@@ -739,7 +756,7 @@ export function installOperatorMotion(doc: Document): () => void {
   doc.querySelectorAll<HTMLElement>('[data-testid$="-elapsed"]').forEach(recordValue);
   const observer = new win.MutationObserver((records) => {
     sync();
-    choiceGone();
+    bandCause.changed();
     const addedRows = new Set<HTMLElement>();
     // A commit's records mostly share a few targets (a list's rows under one parent): each target's ancestors are
     // looked up once per batch, not once per record (alpha.29 sc-panim: this callback ran 10-26 ms a commit at 4x CPU).
@@ -758,7 +775,7 @@ export function installOperatorMotion(doc: Document): () => void {
         if (record.attributeName === 'data-band-sweep' || record.attributeName === 'data-arrangement') {
           const look = bandSweepLook(root.dataset);
           bandSwept.drawn(look);
-          sweep(bandCause.drawn(look, root.dataset));
+          sweep(bandCause.drawn(look));
         }
         if (record.attributeName === 'aria-checked' && target.getAttribute('role') === 'switch') {
           const checked = target.getAttribute('aria-checked') === 'true';
@@ -926,6 +943,8 @@ export function installOperatorMotion(doc: Document): () => void {
   // Keys are heard on the window, before anything the page adds there: an open menu takes its Esc on the window and
   // stops it (Menu.tsx), and the key must still end the pointer's claim, so a close by a key leaves no ghost.
   win.addEventListener('keydown', keyboard, true);
+  // The pointer's place kept across focus changes, forgotten when it leaves the window (wirePointerPlaces).
+  const unwirePlaces = wirePointerPlaces(win, places);
   reduce.addEventListener('change', sync);
   fine.addEventListener('change', sync);
   forced.addEventListener('change', sync);
@@ -938,6 +957,7 @@ export function installOperatorMotion(doc: Document): () => void {
     releaseOwner();
     for (const [name, listener] of listeners) doc.removeEventListener(name, listener, true);
     win.removeEventListener('keydown', keyboard, true);
+    unwirePlaces();
     reduce.removeEventListener('change', sync);
     fine.removeEventListener('change', sync);
     forced.removeEventListener('change', sync);

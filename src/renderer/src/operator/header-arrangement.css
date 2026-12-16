@@ -131,6 +131,23 @@
   white-space: nowrap;
   border-width: 0;
 }
+/*
+ * With the tools in the top bar, the sound's part beside the live line (♪ and the sound's name) gives way wholly where
+ * the bar measures no room for it beside the floor, before any tool folds into More (top-bar-fold.ts sets
+ * data-header-sound-hidden; the lead's ruling of 16 Dec 2026, after top-bar-still:60 found the audio going live folding
+ * two tools at 1024 px). Its name is then in the line's own tooltip, and still read with the line by screen readers.
+ */
+[data-header-arranged][data-header-tools='topbar'][data-header-sound-hidden] [data-top-sound] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
 [data-header-arranged] [data-top-group] {
   border: 0;
   padding: 0;

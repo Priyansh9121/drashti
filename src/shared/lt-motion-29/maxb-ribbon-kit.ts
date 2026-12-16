@@ -51,6 +51,22 @@ export const points29 = (pts: readonly (readonly [number, number])[]): string =>
 export const pathOf29 = (pts: readonly (readonly [number, number])[]): string =>
   pts.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${num29(x)} ${num29(y)}`).join(' ');
 
+/**
+ * Where a takeover's reading ground (the native panel) stands, in authored px (band px / px): at morph 0 the outgoing
+ * band's place (ctx.from's top-left in this band's pixels), easing to its own (no offset) at 1. Only the keys that are
+ * not 0, so a takeover from this band's own place keeps the panel exactly as it was.
+ */
+export function fromPlace29(
+  ctx: LtMotionContext29,
+  morph: number,
+): { readonly x?: number; readonly y?: number } {
+  const px = ctx.box.px > 0 ? ctx.box.px : 1;
+  const away = 1 - clamp29(morph);
+  const x = round3(((ctx.from?.x ?? 0) / px) * away);
+  const y = round3(((ctx.from?.y ?? 0) / px) * away);
+  return { ...(x === 0 ? {} : { x }), ...(y === 0 ? {} : { y }) };
+}
+
 /** The ornament ceiling: 1 in Bold, the item's authored Calm maximum in Calm. Reading grounds are never capped. */
 export function ceiling29(ctx: LtMotionContext29, calmMax: number): number {
   return ctx.movement === 'calm' ? calmMax : 1;

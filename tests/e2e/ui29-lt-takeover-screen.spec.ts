@@ -2,6 +2,7 @@ import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { CHOREOGRAPHIES } from '../../src/shared/lower-third-choreographies';
 import { LOWER_THIRD_ANIMATIONS } from '../../src/shared/lower-third-animations';
+import { lowerThirdTakeoverLength } from '../../src/shared/lower-third-live';
 import { TEMPLATE_DESIGNS_29 } from '../../src/shared/lower-third-template-data-29';
 import { isTemplateAnimation29 } from '../../src/shared/lower-third-template-registration-29';
 import { resolveLowerThirdTier } from '../../src/shared/lower-third-tier-29';
@@ -19,6 +20,17 @@ import {
   testDisplays,
 } from './helpers';
 import { setMovement } from './placeholder-slides';
+import {
+  isStall,
+  LATE_MS,
+  meetsWholeAtStart,
+  stallsOver,
+  stepsOver,
+  wholeAtStart,
+  wordsGoing,
+  wordsStepLimit,
+  wordsSteps,
+} from './ui29-lt-takeover-steps';
 import { webglChip } from './ui29-perf-profile';
 import { join } from 'node:path';
 
@@ -51,7 +63,9 @@ const TRACE_CATEGORIES = [
  * - a Pro or Max lower third taken over a landed one (not one of the 48 alpha.29 motions): both drawn on one clock,
  *   A's words going as B's come (never both whole, never neither), then B alone, landed; 600 ms in Bold, 250 in Calm;
  * - a Standard one taken: no handover; A goes at once and B fades in (250 ms);
- * - a template, either way round: A goes at once and B plays its in (HANDOVER §10b);
+ * - a template, either way round: no handover (HANDOVER §10b). Template over template (Bold): A stays whole and still
+ *   under B's own in, then goes at once (the lead's ruling of 16 Dec 2026, flash-29-bright). A template and a tiered one,
+ *   either way round: A goes at once and B plays its in;
  * - the screens read no Reduce motion (lower-third-29-environment.ts): a Pro takeover is the same under it;
  * - a Take part-way through a handover (a rapid Take): the handover carries on from the one going, into the new one, on
  *   its clock; the one half come in goes at once (its words not yet drawn); never three drawn;
@@ -73,6 +87,13 @@ interface Picture {
   template: string;
   /** Its words as drawn: the most opaque word face's opacity, its own times every element's above it. */
   words: number;
+  /** Whether it is the very element marked as the one up before the Take (the same picture, never drawn anew). */
+  marked: boolean;
+  /**
+   * Its WebGL face's z-index ([data-lt-gpu-face], computed) while it shares one stacking with the band it hands over to
+   * (its root keeps none of its own: an item drawing its own takeover, A178); else ''.
+   */
+  gpuZ: string;
 }
 interface Frame {
   /** performance.now() at the frame. */
@@ -112,12 +133,15 @@ const watch = (out: Page, ms: number, scope = ''): Promise<Frame[]> =>
               .flatMap((line) => [...line.querySelectorAll('*')])
               .filter((e) => e.childElementCount === 0 && e.textContent.trim() !== '');
             const faces = leaves.length > 0 ? leaves : lines;
+            const gpu = root.querySelector('[data-lt-gpu-face]');
             return {
               id: root.dataset['ltId'] ?? '',
               role: root.dataset['ltReplacementRole'] ?? '',
               phase: root.dataset['ltPhase'] ?? '',
               template: root.dataset['ltTemplatePhase'] ?? '',
               words: faces.length === 0 ? 0 : Math.max(...faces.map(alpha)),
+              marked: root === (globalThis as { ltMarked?: Element | null }).ltMarked,
+              gpuZ: gpu && getComputedStyle(root).isolation !== 'isolate' ? getComputedStyle(gpu).zIndex : '',
             };
           }),
         });
@@ -250,6 +274,73 @@ const expectOnClock = (frames: Frame[], b: string, what: string, ms: number, sho
   return true;
 };
 
+/**
+ * A whole at the start, on the engine's clock (the lead's ruling of 16 Dec 2026; wholeAtStart in
+ * ui29-lt-takeover-steps.ts): within 48 ms of the Take over 0.9; to 120 ms late, at least what the clock leaves of A's
+ * words less 0.05 (the Screens card's first frame 50 ms late on CI's Mac read 0.896, exactly the clock's); later, the
+ * Take itself came too late.
+ */
+const expectWholeAtStart = (first: Frame, a: string, what: string, ms: number, shownAt: number) => {
+  // wholeAtStart and wordsGoing read the movement from the handover's length: Calm's 250 ms, Bold's 600.
+  const movement = ms === 250 ? 'calm' : 'bold';
+  expect(lowerThirdTakeoverLength({ tier: 'max', movement }), `${what}: a ${movement} handover`).toBe(ms);
+  const late = round(Math.max(0, first.now - shownAt));
+  const bar = wholeAtStart(late, ms);
+  expect(
+    bar,
+    `${what}: the Take reached the screen ${String(late)} ms late (over ${String(LATE_MS)})`,
+  ).not.toBeNull();
+  const words = of(first, a)?.words ?? 0;
+  expect(
+    bar !== null && meetsWholeAtStart(words, bar),
+    `${what}: A whole at the start, ${String(late)} ms late: ${String(round(words))}, wants ${bar?.over ? 'over' : 'at least'} ${String(round(bar?.min ?? 0))}`,
+  ).toBe(true);
+};
+
+/**
+ * A's words go as B's come, never at once: three values or more of each (`id`) on the frames that draw both. Where the
+ * screen drew no frame over the words' move (a stall of more than two frames across it: CI's Mac drew none for 397 and
+ * 553 ms there, no script running, reh1 mac-R12), each step of them is judged by its time instead (the lead's ruling of
+ * 16 Dec 2026, :327), as the hide's are: by at most 0.3 on time, and across a stall the move's own share of it and 0.3
+ * more. The steps run from the handover's first frame into the first without A (`a`).
+ */
+const expectWordsMove = (
+  frames: Frame[],
+  both: Frame[],
+  a: string,
+  id: string,
+  label: string,
+  ms: number,
+  shownAt: number,
+) => {
+  const words = (f: Frame) => of(f, id)?.words ?? 0;
+  const going = wordsGoing(ms);
+  const last = frames.findLastIndex((f) => of(f, a) !== undefined);
+  const steps = wordsSteps(
+    frames
+      .slice(frames.indexOf(both[0] ?? NONE), last + 2)
+      .map((f) => ({ t: f.t, now: f.now, words: words(f) })),
+  );
+  const from = shownAt + going.from;
+  const stalls = stallsOver(steps, from, from + going.ms, ONE_FRAME_MS);
+  if (stalls.length === 0) {
+    expect(new Set(both.map((f) => round(words(f)))).size, label).toBeGreaterThan(2);
+    return;
+  }
+  test.info().annotations.push({
+    type: 'stall',
+    description: `${label} (${String(round(going.from))}-${String(round(going.from + going.ms))} ms) across ${JSON.stringify(stalls.map((st) => ({ afterMs: round(st.at - shownAt), ms: round(st.ms) })))}, judged by its time`,
+  });
+  expect(
+    stepsOver(steps, ONE_FRAME_MS, going.ms).map((st) => ({
+      afterMs: round(st.at - shownAt),
+      ms: round(st.ms),
+      move: round(st.move),
+    })),
+    `${label}, each step by its time (a stall over the move)`,
+  ).toEqual([]);
+};
+
 /** A Pro or Max handover: both on one clock, A's words going as B's come, then B alone. */
 const expectHandover = (frames: Frame[], a: string, b: string, what: string, ms: number, shownAt: number) => {
   if (!expectOnClock(frames, b, what, ms, shownAt)) {
@@ -260,15 +351,14 @@ const expectHandover = (frames: Frame[], a: string, b: string, what: string, ms:
   expect(both.length, `${what}: both drawn on one clock`).toBeGreaterThan(2);
   const first = frames.findIndex((f) => of(f, b) !== undefined);
   expect(roles(frames[first] ?? NONE), `${what}: B's first frame is the handover's`).toBe('from,to');
+  expectWholeAtStart(both[0] ?? NONE, a, what, ms, shownAt);
   expect(
     frames.slice(first).filter((f) => f.pictures.some((p) => p.phase === 'in' || p.phase === 'out')).length,
     `${what}: neither plays an in or an out`,
   ).toBe(0);
-  const words = (f: Frame, id: string) => of(f, id)?.words ?? 0;
   expectWords(both, a, b, what);
-  expect(new Set(both.map((f) => round(words(f, a)))).size, `${what}: A's words go`).toBeGreaterThan(2);
-  expect(new Set(both.map((f) => round(words(f, b)))).size, `${what}: B's words come`).toBeGreaterThan(2);
-  expect(words(both[0] ?? NONE, a), `${what}: A whole at the start`).toBeGreaterThan(0.9);
+  expectWordsMove(frames, both, a, a, `${what}: A's words go`, ms, shownAt);
+  expectWordsMove(frames, both, a, b, `${what}: B's words come`, ms, shownAt);
   expectSettled(frames, a, b, what);
 };
 
@@ -288,6 +378,40 @@ const expectCut = (frames: Frame[], a: string, b: string, what: string, fade: bo
     expect(span, `${what}: B's in is about 250 ms`).toBeLessThan(450);
     expect(span, `${what}: B's in is about 250 ms`).toBeGreaterThan(120);
   }
+  expectSettled(frames, a, b, what);
+};
+
+/**
+ * A template over a template (Bold), as any template takes over or is taken over on Calm: no handover; A stays whole
+ * and still under B while B plays its own in (`inMs`, from `shownAt` on the engine's clock), then goes at once. Never a
+ * frame of B's in without A under it: going at once at the Take let the picture behind show through, a flash over a
+ * bright one (flash-29-bright: lt29-open-interval 3 swings a second, the limit; the lead's ruling of 16 Dec 2026).
+ */
+const expectHeld = (frames: Frame[], a: string, b: string, what: string, inMs: number, shownAt: number) => {
+  // Each picture's own role (roles() of two with none is ',').
+  expect(frames.filter((f) => f.pictures.some((p) => p.role !== '')).length, `${what}: no handover`).toBe(0);
+  const first = frames.findIndex((f) => of(f, b) !== undefined);
+  expect(first, `${what}: B drawn`).toBeGreaterThanOrEqual(0);
+  const ins = frames.slice(first).filter((f) => of(f, b)?.phase === 'in');
+  expect(ins.length, `${what}: B plays its in`).toBeGreaterThan(2);
+  for (const f of ins)
+    expect(of(f, a), `${what}: A under B's in (${JSON.stringify(f.pictures)})`).toBeDefined();
+  for (const f of frames.filter((f) => of(f, a) !== undefined)) {
+    expect(of(f, a)?.phase, `${what}: A held, never its out`).toBe('still');
+    expect(of(f, a)?.words, `${what}: A whole while held`).toBeGreaterThan(0.99);
+    // The same picture as when it was up: drawn anew, its ornament's canvas and logo would start blank, a blink at the
+    // Take (sc-trproof's review of 2967c73d3f, finding 2).
+    expect(of(f, a)?.marked, `${what}: A the same picture as when up, never drawn anew`).toBe(true);
+    if (of(f, b))
+      expect(
+        f.pictures.findIndex((p) => p.id === a),
+        `${what}: A under B`,
+      ).toBeLessThan(f.pictures.findIndex((p) => p.id === b));
+  }
+  expect(
+    frames.filter((f) => f.now > shownAt + inMs + 100 && of(f, a) !== undefined).length,
+    `${what}: A gone once B's in (${String(inMs)} ms) is over`,
+  ).toBe(0);
   expectSettled(frames, a, b, what);
 };
 
@@ -329,7 +453,7 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
     await operatorReady(win);
     await setUpScreen(win);
     const out = await outputPage(app);
-    await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+    await outputReady(out);
     // Every seek of a Max light's clip, counted per Take (a clip seeked back each frame stalls a cold decoder).
     await out.evaluate(() => {
       const page = globalThis as { ltLightSeeks?: number };
@@ -426,6 +550,12 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
             contentTracing.startRecording({ included_categories: categories, excluded_categories: ['*'] }),
           TRACE_CATEGORIES,
         );
+      // The one up, marked: a picture drawn anew at the Take (remounted) is another element.
+      await out.evaluate((id) => {
+        (globalThis as { ltMarked?: Element | null }).ltMarked = document.querySelector(
+          `[data-lt-id="${id}"]`,
+        );
+      }, a);
       await dispatch(win, { type: 'showLowerThird', lowerThird: input });
       const frames = await watch(out, ms);
       if (tracing) {
@@ -560,24 +690,30 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
       );
       expectHandover(frames, a, b, what, 600, shownAt);
     }
-    // Templates, either way round (Bold): A goes at once, B plays its in.
+    // Templates (Bold). Template over template: A held under B's own in, then gone (expectHeld; the lead's ruling of
+    // 16 Dec 2026, flash-29-bright: was A at once). A template and a tiered one, either way round: A goes at once, B
+    // plays its in.
     await first(templateInput(t1, id(), 'Placeholder template one'));
-    for (const [input, what] of [
+    for (const [input, what, held] of [
       [
         templateInput(t2, `takeover-${String(n++)}`, 'Placeholder template two'),
         `template ${t2.id} over ${t1.id}`,
+        t2.motion.plan.in.ms,
       ],
       [
         inputOf(`takeover-${String(n++)}`, pro1, 'Placeholder after template'),
         `${pro1} over template ${t2.id}`,
+        null,
       ],
       [
         templateInput(t1, `takeover-${String(n++)}`, 'Placeholder template three'),
         `template ${t1.id} over ${pro1}`,
+        null,
       ],
     ] as const) {
-      const { frames, a, b } = await take(input, 2200, `Bold, ${what}`);
-      expectCut(frames, a, b, `Bold, ${what}`, false);
+      const { frames, a, b, shownAt } = await take(input, 2200, `Bold, ${what}`);
+      if (held === null) expectCut(frames, a, b, `Bold, ${what}`, false);
+      else expectHeld(frames, a, b, `Bold, ${what}`, held, shownAt);
       expect(
         frames.filter((f) => f.pictures.some((p) => p.template === 'takeover')).length,
         `${what}: never a template's takeover`,
@@ -602,9 +738,9 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
     // clock, the handover running on under it), then no lower third at all. Neither plays its own out after it, neither
     // goes at once, and the words drawn never jump (the one half come in is never drawn whole). Nothing stuck. One watch
     // runs across the hide, sent 200 ms in, so each step judged is one the screen drew: a step over a stall of more than
-    // two frames is noted as a stall, not judged as a jump, and too few steps either side of the hide to judge (under
-    // five) fails, so a page that stalls cannot pass unjudged. The words either side of the hide are logged for the
-    // report (console: TAKEOVER-HIDE).
+    // two frames is noted as a stall and judged by its time (the fade's own share of it and 0.3 more, so a snap across a
+    // stall is still a jump), and too few steps drawn on time either side of the hide (under five) fails, so a page that
+    // stalls cannot pass unjudged. The words either side of the hide are logged for the report (console: TAKEOVER-HIDE).
     {
       const what = `Bold, hidden 200 ms into a handover (${pro2} over ${pro1})`;
       await first(inputOf(id(), pro1, 'Placeholder hide one'));
@@ -660,30 +796,33 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
         offAt + 180 - ONE_FRAME_MS,
       );
       // No jump: from B's first frame to the last before gone, each one's words move by at most 0.3 a step the screen
-      // drew. A step over a stall (more than two frames) is not one: noted, not judged.
+      // drew on time. A step over a stall (more than two frames) is noted, and judged by its time: by at most the fade's
+      // own share of it and 0.3 more (ui29-lt-takeover-steps.ts).
       const seen = frames.slice(firstB, hid + gone);
-      const stalls: { afterMs: number; ms: number }[] = [];
+      const stalls: { afterMs: number; ms: number; limit: number }[] = [];
       let judgedBefore = 0;
       let judgedAfter = 0;
       for (const [i, f] of seen.slice(1).entries()) {
         const was = seen[i] ?? NONE;
         const step = f.t - was.t;
-        if (step > 2 * ONE_FRAME_MS) {
-          stalls.push({ afterMs: round(was.now - offAt), ms: round(step) });
-          continue;
+        const limit = wordsStepLimit(step, ONE_FRAME_MS);
+        if (isStall(step, ONE_FRAME_MS)) {
+          stalls.push({ afterMs: round(was.now - offAt), ms: round(step), limit: round(limit) });
+        } else if (f.now < offAt) {
+          judgedBefore++;
+        } else {
+          judgedAfter++;
         }
-        if (f.now < offAt) judgedBefore++;
-        else judgedAfter++;
         for (const one of [a, b])
           expect(
             Math.abs((of(f, one)?.words ?? 0) - (of(was, one)?.words ?? 0)),
-            `${what}: ${one}'s words never jump (${JSON.stringify(f.pictures)})`,
-          ).toBeLessThan(0.3);
+            `${what}: ${one}'s words never jump (a step of ${String(round(step))} ms: ${JSON.stringify(f.pictures)})`,
+          ).toBeLessThan(limit);
       }
       for (const stall of stalls)
         test.info().annotations.push({
           type: 'stall',
-          description: `${what}: no frame for ${String(stall.ms)} ms from ${String(stall.afterMs)} ms after the hide, not judged as a jump`,
+          description: `${what}: no frame for ${String(stall.ms)} ms from ${String(stall.afterMs)} ms after the hide, its words judged by its time (a move under ${String(stall.limit)})`,
         });
       expect(
         judgedBefore,
@@ -735,6 +874,21 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
             `${what}: neither plays an in or an out`,
           ).toBe(0);
           expectWords(both, a, b, what);
+          // The outgoing band's WebGL face (beam-gl, particles-gl, ribbon-gl) under B with its other ornaments, while B
+          // draws its own takeover over it in the stacking they share: at 1 it drew over B's plate until it faded
+          // (sc-rvmaxk-2's review of the LT merge, F1).
+          expect(
+            [
+              ...new Set(
+                both.flatMap((f) =>
+                  f.pictures
+                    .filter((p) => p.role === 'from' && !['', '0'].includes(p.gpuZ))
+                    .map((p) => p.gpuZ),
+                ),
+              ),
+            ],
+            `${what}: A's WebGL face under B`,
+          ).toEqual([]);
           expectSettled(frames, a, b, what);
         } catch (error) {
           problems.push(error instanceof Error ? (error.message.split('\n')[0] ?? what) : what);
@@ -832,7 +986,7 @@ test('a key and fill pair (the stream’s) draw the same handover on one clock',
     ] as const) {
       const what = `Bold, ${b} over ${a} on the ${feed}`;
       console.info(
-        `TAKEOVER-SEEN ${JSON.stringify({ what, ...summary(frames, 'keyfill-a', 'keyfill-b', 0) })}`,
+        `TAKEOVER-SEEN ${JSON.stringify({ what, ...summary(frames, 'keyfill-a', 'keyfill-b', 0, shownAt) })}`,
       );
       expectHandover(frames, 'keyfill-a', 'keyfill-b', what, 600, shownAt);
     }
@@ -876,6 +1030,32 @@ test('the operator’s audience thumbnail (ScreenCards) draws the same handover:
         'still',
         { timeout: 10_000 },
       );
+    // The LIVE picture's GPU warm-up in this same window (LivePreview, LazyWarmUp: its chunk, the drawing and the
+    // designs, once the window has drawn and is idle, then a lower third of every kind): warming while it is there.
+    const liveWarming = () => win.locator('[data-testid="live-preview"] [data-warm-up]').count();
+    // Over before any handover is watched in the card, as a hall screen's own warm-up is before its handovers. Not
+    // waited for, it ran into the first one: a Take stops it and the window then waits for its last step, and its
+    // drawing held this window's frames on CI's Mac (focus-review), so the card's first handover came 1.9 s late with
+    // one frame drawn in 1.5 s (GitHub j2m, 16 Dec 2026) while the hall's came on time. As motionpanels-warm-pipelines
+    // waits: its end (or cut) mark where there is a graphics chip, then nothing of it left.
+    await expect(win.locator('html')).toHaveAttribute('data-chip', /^(yes|no)$/u);
+    if ((await win.locator('html').getAttribute('data-chip')) === 'yes')
+      await expect
+        .poll(
+          () =>
+            win.evaluate(() =>
+              performance
+                .getEntriesByType('mark')
+                .some(
+                  (entry) =>
+                    entry.name === 'drashti-warm-up:live-end' || entry.name === 'drashti-warm-up:live-cut',
+                ),
+            ),
+          { message: 'the LIVE picture warmed up', timeout: 60_000 },
+        )
+        .toBe(true);
+    await expect.poll(() => win.getByTestId('panel-warm-up').count(), { timeout: 60_000 }).toBe(0);
+    await expect.poll(liveWarming, { timeout: 60_000 }).toBe(0);
     for (const movement of ['bold', 'calm'] as const) {
       await setMovement(app, movement);
       await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', movement);
@@ -883,19 +1063,22 @@ test('the operator’s audience thumbnail (ScreenCards) draws the same handover:
       const ms = movement === 'bold' ? 600 : 250;
       await dispatch(win, { type: 'hideLowerThird' });
       await expect(card.getByTestId('lower-third-layer')).toHaveCount(0, { timeout: 5_000 });
+      const warmingAtA = await liveWarming();
       await dispatch(win, {
         type: 'showLowerThird',
         lowerThird: inputOf(`card-${movement}-a`, a, 'Placeholder one'),
       });
       await landed(`card-${movement}-a`);
+      const warmingAtB = await liveWarming();
       await dispatch(win, {
         type: 'showLowerThird',
         lowerThird: inputOf(`card-${movement}-b`, b, 'Placeholder two'),
       });
       const frames = await watch(win, ms + 900, '[data-testid="projector-preview"]');
       const at = await shownAt();
+      const liveWarmUp = { atA: warmingAtA, atB: warmingAtB, after: await liveWarming() };
       console.info(
-        `TAKEOVER-CARD ${JSON.stringify({ what, ...summary(frames, `card-${movement}-a`, `card-${movement}-b`, 0, at) })}`,
+        `TAKEOVER-CARD ${JSON.stringify({ what, ...summary(frames, `card-${movement}-a`, `card-${movement}-b`, 0, at), liveWarmUp })}`,
       );
       expectHandover(frames, `card-${movement}-a`, `card-${movement}-b`, what, ms, at);
     }

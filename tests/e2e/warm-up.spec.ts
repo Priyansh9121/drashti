@@ -19,6 +19,7 @@ import {
 import { logLines } from './log-lines';
 import { goLive, makeSlides } from './placeholder-slides';
 import { decodePng } from './png-decode';
+import { WARMING_STALE_MS } from '../../src/main/outputs/heartbeat';
 
 /*
  * Warming the GPU, unseen (Session 27, render/WarmUp.tsx): before a screen first draws the show, it draws
@@ -699,7 +700,9 @@ test(`${FIRST_DRAW}: an output`, async () => {
 });
 
 test(`${FIRST_DRAW}: the stream’s page`, async () => {
-  test.setTimeout(180_000);
+  // Its 24 looks below each draw the stream's page's whole warm-up again: on Windows' software compositor 5.7-12 s a
+  // look (GitHub job 153184491117, wu6), 24 of them past 180 s before the warm-up's own look began.
+  test.setTimeout(360_000);
   const { app, win } = await launchHeld();
   // A screen set up first, as in the one test: the same windows drawing as the stream's page opens.
   await setUpScreen(win);
@@ -816,7 +819,7 @@ test('with a graphics chip the warm-up passes by itself and the show is drawn af
   });
   expect(frames.frames, `frames drawn while it warmed up (${frames.windows.join('; ')})`).toBeGreaterThan(3);
   expect(frames.max, `black throughout (${String(frames.frames)} frames)`).toBe(0);
-  await expect(root).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+  await expect(root).toHaveAttribute('data-fonts', 'ready', { timeout: WARMING_STALE_MS });
   await expect(out.locator('[data-warm-up]')).toHaveCount(1);
   await expect(out.locator('[data-warm-scene]')).toHaveCount(0);
   // Then the show draws as ever.
@@ -859,7 +862,7 @@ test('where Chromium draws without a graphics chip an output draws the show with
   const root = out.getByTestId('output-root');
   // Ready to draw the show, without warming up: it never began a warm-up (none of its marks).
   await expect(root).toHaveAttribute('data-warm-up', 'skipped', { timeout: 60_000 });
-  await expect(root).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+  await expect(root).toHaveAttribute('data-fonts', 'ready', { timeout: WARMING_STALE_MS });
   expect(await warmUpMarks(out), 'the output’s warm-up marks').toEqual([]);
   // The show drawn at once, black until something goes up (nothing up, no wallpaper chosen).
   await expect(out.getByTestId('scene')).toHaveAttribute('data-nothing-up', 'black');
@@ -977,7 +980,7 @@ test('where Chromium draws without a graphics chip the stream’s page draws the
   const program = await streamPage(app);
   const root = program.getByTestId('program-root');
   await expect(root).toHaveAttribute('data-warm-up', 'skipped', { timeout: 30_000 });
-  await expect(root).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+  await expect(root).toHaveAttribute('data-fonts', 'ready', { timeout: WARMING_STALE_MS });
   // It never warmed up: no warm-up drawn, no mark of one.
   expect(await warmUpMarks(program), 'the stream’s page’s warm-up marks').toEqual([]);
   await expect
@@ -1025,7 +1028,7 @@ test('an output told it draws without a graphics chip after its warm-up began en
   // The LIVE picture's held warm-up ends there too (Session 58, WU-1).
   await expect(win.locator('[data-testid="live-preview"] [data-warm-up]')).toHaveCount(0);
   await expect.poll(() => warmUpMarks(win)).toContain('drashti-warm-up:live-cut');
-  await expect(root).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+  await expect(root).toHaveAttribute('data-fonts', 'ready', { timeout: WARMING_STALE_MS });
   // Marked as the warm-up goes (its effect's cleanup, which React may run a moment after the page changed).
   await expect
     .poll(() => warmUpMarks(out), { message: 'the output’s warm-up marks once told' })
@@ -1185,7 +1188,7 @@ test('a warm-up scene that fails as it draws ends the warm-up there and the show
   // The hall's screen: its warm-up ended where the scene failed, through the same hand-over as one drawn to its end
   // (never cut, never at its cap), and only once.
   await expect(root).toHaveAttribute('data-warm-up', 'done', { timeout: 60_000 });
-  await expect(root).toHaveAttribute('data-fonts', 'ready');
+  await expect(root).toHaveAttribute('data-fonts', 'ready', { timeout: WARMING_STALE_MS });
   await expect
     .poll(() => warmUpMarks(out), { message: 'the output’s warm-up marks' })
     .toEqual(['drashti-warm-up:output', 'drashti-warm-up:output-error', 'drashti-warm-up:output-end']);
@@ -1212,7 +1215,7 @@ test('a warm-up scene that fails as it draws ends the warm-up there and the show
   const program = await streamPage(app);
   const programRoot = program.getByTestId('program-root');
   await expect(programRoot).toHaveAttribute('data-warm-up', 'done', { timeout: 60_000 });
-  await expect(programRoot).toHaveAttribute('data-fonts', 'ready');
+  await expect(programRoot).toHaveAttribute('data-fonts', 'ready', { timeout: WARMING_STALE_MS });
   const streamMarks = await warmUpMarks(program);
   expect(streamMarks, 'the stream’s page’s warm-up marks').toContain('drashti-warm-up:stream-error');
   expect(streamMarks, 'the stream’s page’s warm-up marks').not.toContain('drashti-warm-up:stream-cap');

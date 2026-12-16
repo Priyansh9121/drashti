@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect } from '@playwright/test';
+import { columnsLaidOutFor } from './window-size';
 
 /**
  * Help on (alpha.24: the status bar's Help switch, off at a first start), so every ? and every key beside a button's
@@ -17,7 +18,10 @@ export async function helpOn(win: Page): Promise<void> {
  * What `read` says of the window laid out at `size` after a resize, once it has said the same for half a second
  * (help-switch.spec.ts's measuring at rest: the columns take their widths from the window's a frame or more after its
  * resize event, and the Mac's CI once read the boxes mid-way). It waits for that, then measures; it changes nothing that
- * is compared.
+ * is compared. The operator's columns laid out for that width come first (window-size.ts, columnsLaidOutFor): they
+ * take it from the resize event, which a slow Mac can bring late, and until it comes every box holds still at the old
+ * width's layout, so stillness alone can read that (help-switch.spec.ts's settledButtons, the same wait, a18a7fad3c:
+ * GitHub's Mac, job 153159333900; a27-bar-centre :85, job 153118595923, Clear all 1024's width at 1920).
  */
 export async function settledRead<T>(
   win: Page,
@@ -30,6 +34,7 @@ export async function settledRead<T>(
       message: `the page at ${String(size.width)} × ${String(size.height)}`,
     })
     .toEqual([size.width, size.height]);
+  await columnsLaidOutFor(win, size.width);
   let got = await read();
   let last = JSON.stringify(got);
   let since = Date.now();

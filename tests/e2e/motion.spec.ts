@@ -660,7 +660,8 @@ async function eachOperatorMode(
  * From now, each animation of every operator paint added in the window (operator-paint.ts), read as it starts (Motion's
  * animate starts them a frame later, or after their delay) for up to half a second: `<paint> on <what holds it>: <the
  * property> <from> → <to>, <ms> ms`, and `+<delay> ms` where it waits. What holds it is named by its test id, its move,
- * its role, its label or its words. A release starts from where the press left the face: `now`.
+ * its role, its label or its words. A release while the press still runs starts from where the press has the face:
+ * `now`. One after the press has stopped (at --dur-press, its hard stop) starts at its own first frame.
  */
 async function watchPaints(win: Page): Promise<() => Promise<string[]>> {
   await win.evaluate(() => {
@@ -1640,6 +1641,12 @@ test('the controls that are not show controls answer by the operator layer: the 
     expect(await style(network, 'opacity', 'filter', 'translate', 'transform'), said('pressed')).toBe(still);
     await letTimePass(win, 150, 'longer than --dur-press, the sink alpha.28 took');
     expect(await style(network, 'opacity', 'filter', 'translate', 'transform'), said('held')).toBe(still);
+    // Held past --dur-press, the press's own paint has stopped and gone (its hard stop: operator-runtime.ts), so the
+    // release below follows a press that has ended, on every machine: a late timer cannot let the release in first.
+    await expect(
+      win.locator(`${network} > [data-operator-motion-paint="face"]`),
+      said('held: the press has stopped and its paint has gone'),
+    ).toHaveCount(0);
     await win.mouse.move(2, 2);
     await win.mouse.up();
     // Let go elsewhere, nothing is pressed and it is as it was.
@@ -1647,6 +1654,8 @@ test('the controls that are not show controls answer by the operator layer: the 
     await letTimePass(win, 400, 'long enough for a paint to have started');
     // Pressed where the pointer meets it, its icon (as alpha.28's press was read): the press and, let go, the release
     // on its own face (operator-bindings.ts pointerDown and pointerUp). Its tooltip's own leaving is M1-07's, not read.
+    // The press had ended, so the release starts at its own first frame, scale(0.98) (operator-items.ts M1-01's
+    // pointer-release), not from a press still running (`now`, as a quick click's is: :285, :442).
     // Soft, so every mode's other answers are read too (16 Dec 2026: a press on an icon reaches pointerDown as an SVG
     // element, which operator-bindings.ts:411 passes over, so nothing paints: sent to sc-opmo, an app fix).
     expect
@@ -1658,7 +1667,7 @@ test('the controls that are not show controls answer by the operator layer: the 
         {
           bold: [
             'face on open-network: transform scale(1) → scale(0.98), 500 ms',
-            'face on open-network: transform now → scale(1), 500 ms',
+            'face on open-network: transform scale(0.98) → scale(1), 500 ms',
           ],
           calm: ['face on open-network: opacity 0.75 → 1, 90 ms'],
           none: [],

@@ -5,7 +5,7 @@ import { ltMotion29, ltMotionIds29 } from '../../src/shared/lt-motion-29';
 import { sampleLtContext29 } from '../../src/shared/lt-motion-29/conformance';
 import type { LtMotion29 } from '../../src/shared/lt-motion-29/contract';
 import type { PageGlobals } from './helpers';
-import { launchApp, operatorPage, operatorReady, outputPage, setUpScreen } from './helpers';
+import { launchApp, operatorPage, operatorReady, outputPage, outputReady, setUpScreen } from './helpers';
 import { holdClock, setMovement } from './placeholder-slides';
 
 /*
@@ -79,10 +79,52 @@ const watch = (out: Page, ms: number): Promise<Seen[]> =>
     return seen;
   }, ms);
 
-/** A takeover frame by frame: the pictures drawn, the incoming overlay's paint and the outgoing words' opacity. */
+/** One frame at 60 Hz, near enough: a gap of more than two between drawn frames is a stall. */
+const ONE_FRAME_MS = 17;
+
+/**
+ * How long the outgoing words take to go in `motion`'s own handover (Bold): from the last ms its takeover frame holds
+ * them whole (fromWords) to the handover's end (an LCA item: 300 of its 600 ms, LCA_WORDS_FROM). Where its frame does
+ * not say (the general faces carry them), the whole handover.
+ */
+const wordsGoingMs = (motion: LtMotion29): number => {
+  const ctx = sampleLtContext29();
+  let held = 0;
+  for (let ms = 0; ms <= motion.takeoverMs; ms += 5) {
+    const words = motion.frame('takeover', ms, ctx).fromWords;
+    if (words === undefined) return motion.takeoverMs;
+    if (words < 1) break;
+    held = ms;
+  }
+  return motion.takeoverMs - held;
+};
+
+/** The most the outgoing words move in a step drawn on time (as a hide's words do: ui29-lt-takeover-steps.ts). */
+const WORDS_STEP = 0.3;
+
+/**
+ * The most the outgoing words may move in a step `stepMs` long: 0.3 on time; across a stall, their going's own share of
+ * it and 0.3 more. sc-specs3's rule for a hide's step over a stall (ui29-lt-takeover-steps.ts, the lead's ruling of
+ * 16 Dec 2026), with the words' own going (wordsGoingMs) in place of the hide's 180 ms fade.
+ */
+const wordsGoStepLimit = (stepMs: number, goingMs: number): number =>
+  stepMs > 2 * ONE_FRAME_MS ? WORDS_STEP + stepMs / goingMs : WORDS_STEP;
+
+/** The outgoing words at a frame: the most of their faces' opacities (unset is whole), 0 once none is drawn. */
+const wordsAt = (f: { roles: string; outgoingWords: string }): number =>
+  f.roles.split(',').includes('from') && f.outgoingWords !== ''
+    ? Math.max(...f.outgoingWords.split(',').map((o) => (o === '' ? 1 : Number(o))))
+    : 0;
+
+const hundredths = (x: number) => Math.round(x * 100) / 100;
+
+/**
+ * A takeover frame by frame: when (performance.now()), the pictures drawn, the incoming overlay's paint and the
+ * outgoing words' opacity.
+ */
 const watchTakeover = (out: Page, ms: number) =>
   out.evaluate(async (span) => {
-    const seen: { layers: number; roles: string; incoming: string; outgoingWords: string }[] = [];
+    const seen: { t: number; layers: number; roles: string; incoming: string; outgoingWords: string }[] = [];
     const end = performance.now() + span;
     while (performance.now() < end) {
       await new Promise((go) => requestAnimationFrame(go));
@@ -90,6 +132,7 @@ const watchTakeover = (out: Page, ms: number) =>
       const to = roots.find((r) => r.dataset['ltReplacementRole'] === 'to');
       const from = roots.find((r) => r.dataset['ltReplacementRole'] === 'from');
       seen.push({
+        t: performance.now(),
         layers: roots.length,
         roles: roots
           .map((r) => r.dataset['ltReplacementRole'] ?? '')
@@ -156,7 +199,7 @@ test('every alpha.29 lower-third motion comes in, settles, loops on air and goes
     await operatorReady(win);
     await setUpScreen(win);
     const out = await outputPage(app);
-    await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+    await outputReady(out);
     let n = 0;
     const run = async (motion: LtMotion29, movement: 'bold' | 'calm') => {
       const what = (phase: string) => `${motion.id} (${movement}), ${phase}`;
@@ -269,10 +312,69 @@ test('every alpha.29 lower-third motion comes in, settles, loops on air and goes
         new Set(both.map((f) => f.incoming)).size,
         what('takeover: the incoming nodes move'),
       ).toBeGreaterThan(2);
+      // The outgoing words can hold, then go late in the handover (an LCA item's hold 300 ms of its 600: LCA_WORDS_FROM).
+      const going = new Set(both.map((f) => f.outgoingWords)).size;
+      const goingMs = wordsGoingMs(taking);
+      // The frames from the first with both drawn to the first after the last one (their picture gone: the going's end).
+      const first = frames.findIndex((f) => f.roles === 'from,to');
+      const last = frames.findLastIndex((f) => f.roles === 'from,to');
+      const span = first >= 0 ? frames.slice(first, last + 2) : [];
+      const stall = span.reduce(
+        (worst, f, i) => {
+          const gap = i > 0 ? f.t - (span[i - 1]?.t ?? f.t) : 0;
+          return gap > worst.ms ? { ms: Math.round(gap), at: first + i } : worst;
+        },
+        { ms: 0, at: 0 },
+      );
+      // Each step judged by its time, a stall's too: the words move at most 0.3 in a step drawn on time, and across a
+      // stall their going's own share of it and 0.3 more (wordsGoStepLimit), so they never snap or cut, stall or not.
+      // A step's time is the longer of its own gap and the one before: a read can show the paint of the frame before.
+      const over = span.flatMap((f, i) => {
+        const before = span[i - 1];
+        if (!before) return [];
+        const stepMs = Math.max(f.t - before.t, before.t - (span[i - 2]?.t ?? before.t));
+        const move = Math.abs(wordsAt(f) - wordsAt(before));
+        const limit = wordsGoStepLimit(stepMs, goingMs);
+        return move > limit
+          ? [{ at: first + i, stepMs: Math.round(stepMs), move: hundredths(move), limit: hundredths(limit) }]
+          : [];
+      });
+      // Read one value, or a step too far: what each frame read, from the first with both drawn, for whoever looks next
+      // (no check reads it). sc-maxint's red on the stack (1 of 2, "Received: 1") left no frame to tell a stall from
+      // words never painted.
+      const read = JSON.stringify(both[0]?.outgoingWords ?? '');
+      if ((going === 1 || over.length > 0) && first >= 0)
+        await test.info().attach(`${taking.id} takeover: the outgoing words, frame by frame`, {
+          body: JSON.stringify(
+            frames.slice(first, last + 2).map((f) => ({
+              ms: Math.round(f.t - (frames[first]?.t ?? f.t)),
+              roles: f.roles,
+              outgoingWords: f.outgoingWords,
+            })),
+          ),
+          contentType: 'application/json',
+        });
       expect(
-        new Set(both.map((f) => f.outgoingWords)).size,
-        what('takeover: the outgoing words go'),
-      ).toBeGreaterThan(1);
+        over,
+        what(
+          `takeover: the outgoing words go, no step further than its time allows (${String(WORDS_STEP)} on time; across a stall, its share of their ${String(goingMs)} ms going and ${String(WORDS_STEP)})`,
+        ),
+      ).toEqual([]);
+      // And they move while both are drawn. Only a stall as long as their whole going, less two frames, can skip every
+      // frame of it: then the step across it is judged by its time (above), and the stall is noted. Any shorter gap
+      // leaves a frame inside their going, so there they must read more than one value, as before.
+      if (going === 1 && first >= 0 && stall.ms >= goingMs - 2 * ONE_FRAME_MS)
+        test.info().annotations.push({
+          type: 'stall',
+          description: `${what('takeover: the outgoing words go')}: judged by its time, a ${String(stall.ms)} ms stall at frame ${String(stall.at)} (their going is ${String(goingMs)} ms; ${String(both.length)} frames with both drawn, outgoing words ${both[0]?.outgoingWords ?? ''})`,
+        });
+      else
+        expect(
+          going,
+          what(
+            `takeover: the outgoing words go (each frame read ${read}; worst gap ${String(stall.ms)} ms of their ${String(goingMs)} ms going)`,
+          ),
+        ).toBeGreaterThan(1);
       const settled = frames.at(-1);
       expect(settled?.roles, what('takeover: one is left')).toBe('');
       expect(settled?.layers, what('takeover: one is left')).toBe(1);
@@ -323,7 +425,7 @@ test('Calm on a screen: the items get Calm and raw ms since landing (their own 2
     await operatorReady(win);
     await setUpScreen(win);
     const out = await outputPage(app);
-    await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+    await outputReady(out);
     await setMovement(app, 'calm');
     await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', 'calm');
     let n = 100;

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, type ReactElement } from 'react';
 import type { ScreenStatus } from '../../../shared/screens';
 import { captionsFor, type CaptionsShown } from '../../../shared/captions';
 import { screensSummary } from '../../../shared/screens-summary';
@@ -17,6 +17,7 @@ import type { BackgroundLayer, Layers, LiveCursor, SlideLayer } from '../../../s
 import { lastStep, stepOf } from '../../../shared/deck-show';
 import type { MediaSummary, PlaylistItemInfo } from '../../../shared/playlists';
 import { boxName } from './pip-store';
+import { useTopBarSoundHidden } from './top-bar-fold';
 import { repeatPlaylistOf } from '../../../shared/repeat';
 
 /** A deck's slide's click, in words, after "slide N of M" (Session 54, C2): "click 1 of 2", "2 clicks to come". */
@@ -198,10 +199,53 @@ export function liveLine({
 export const BADGE_IN_ROOM = 'col-start-1 row-start-1 justify-center leading-5!';
 
 /** What is on the screens, in words: the header says it at all times. */
+/**
+ * The live line's words (what is live, or "Nothing live"), always in one Tooltip, so the line is never drawn anew as the
+ * audio starts or stops: aria-live would read it all again and a resting pointer lose its tip (sc-trproof's review of
+ * b332d42842). The tooltip shows only while the sound's part beside the line has given way (top-bar-fold.ts), as its
+ * owner draws it, with the sound's name after the line's words; then the line has no system title beside it, so two
+ * tips never disagree.
+ */
+export function LiveLineWords({
+  text,
+  onAir,
+  audio,
+  soundHidden,
+}: {
+  text: string;
+  onAir: boolean;
+  /** The sound up on the audio layer ('' unnamed), or null. */
+  audio: string | null;
+  soundHidden: boolean;
+}): ReactElement {
+  const tip = audio !== null && soundHidden;
+  return (
+    <Tooltip
+      content={audio === null ? text : `${text} · ${audio || 'Audio'}`}
+      shows={tip}
+      side="bottom"
+      className="flex min-w-0"
+    >
+      {/* In the arranged top bar a live line (anything but "Nothing live") shortens before tools fold, keeping at least
+          the room "Nothing live" takes, its full words in its title or its tooltip (top-bar-fold.ts; the lead's ruling
+          of 16 Dec 2026). */}
+      <Truncate
+        text={text}
+        systemTip={!tip}
+        className={cx('font-medium', !onAir && 'text-muted')}
+        data-testid="live-text"
+        data-top-shortens={text === NOTHING_LIVE ? undefined : NOTHING_LIVE}
+      />
+    </Tooltip>
+  );
+}
+
 export function LiveStatus() {
   const live = useEngine((s) => s.state?.live);
   const blackout = useEngine((s) => s.state?.blackout ?? false);
   const audio = useEngine((s) => s.state?.layers.audio?.title ?? null);
+  // Whether the sound's part beside the line has given way (top-bar-fold.ts): the line's tooltip then has its name.
+  const soundHidden = useTopBarSoundHidden((s) => s.hidden);
   const name = useLibrary((s) => s.presentations.find((p) => p.id === live?.presentationId)?.name);
   // A Shastra passage is not in the library's list: its reference instead.
   const passage = usePassageName(live?.presentationId);
@@ -255,24 +299,21 @@ export function LiveStatus() {
           {held}
         </span>
       </span>
-      {/* In the arranged top bar a live line (anything but "Nothing live") shortens before tools fold, keeping at least
-          the room "Nothing live" takes, its full words in its title (top-bar-fold.ts; the lead's ruling of 16 Dec 2026). */}
-      <Truncate
-        text={text}
-        className={cx('font-medium', !onAir && 'text-muted')}
-        data-testid="live-text"
-        data-top-shortens={text === NOTHING_LIVE ? undefined : NOTHING_LIVE}
-      />
+      <LiveLineWords text={text} onAir={onAir} audio={audio} soundHidden={soundHidden} />
       {blackout && <Badge tone="live">Black-out</Badge>}
       {audio !== null && (
-        // The window's own tooltip, not the system's (alpha.28 UI pass, P1: audit topbar S3), its wrapper shrinking
-        // as the sound's name did before it had one.
-        <Tooltip content="On the audio layer" side="bottom" className="flex min-w-0">
-          <span className="flex min-w-0 items-center gap-1 text-xs text-muted" data-testid="audio-status">
-            <Music size={13} aria-hidden="true" className="shrink-0" />
-            <Truncate text={audio || 'Audio'} data-top-shortens={NOTHING_LIVE} />
-          </span>
-        </Tooltip>
+        // In the arranged top bar the sound's part gives way wholly before any tool folds, its name then in the line's own
+        // tooltip and still read with the line by screen readers (data-header-sound-hidden; top-bar-fold.ts; the lead's
+        // ruling of 16 Dec 2026), so the audio going live moves no chip. The window's own tooltip, not the system's
+        // (alpha.28 UI pass, P1: audit topbar S3), its wrapper shrinking as the sound's name did before it had one.
+        <span className="flex min-w-0" data-top-sound="">
+          <Tooltip content="On the audio layer" side="bottom" className="flex min-w-0">
+            <span className="flex min-w-0 items-center gap-1 text-xs text-muted" data-testid="audio-status">
+              <Music size={13} aria-hidden="true" className="shrink-0" />
+              <Truncate text={audio || 'Audio'} data-top-shortens={NOTHING_LIVE} />
+            </span>
+          </Tooltip>
+        </span>
       )}
     </div>
   );
