@@ -100,6 +100,7 @@ import type {
 } from '../report/report-files';
 import { type HeldPicture, ReportService } from '../report/report-service';
 import { MediaCache } from './media-cache';
+import { NodeCueCopying, subscribedWord } from './node-cue-copying';
 import { NodeStore, PairingSaver, ShowSaver, type NodeFile } from './node-state';
 import { cutText, plural } from '../../shared/text';
 import { packaged, sw, swMs } from '../switches';
@@ -409,6 +410,9 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
       for (const win of outputWindows.values()) sendToPage(win, IPC.output.mediaReady, { mediaId });
       if (controller) sendToPage(nodeWindow, IPC.output.mediaReady, { mediaId });
       if (displayOfId(mediaId) || mirror.state?.pictures[mediaId]?.display) transport.broadcast(snapshot());
+      // The waiting cue's file copied: its screens are waited for again until their first frame, as before N2.
+      for (const report of cueCopying.landed(mediaId, [...outputWindows.keys()]))
+        client?.send({ type: 'video-cue', report });
     },
     log: (level, message) => {
       if (level === 'warn') log.warn(`Node: ${message}`);
@@ -452,6 +456,8 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
 
   // ---- outputs on the displays Main assigned ------------------------------------------------
   const outputWindows = new Map<string, BrowserWindow>();
+  /** Main told of a cue whose file is not here yet, so the hall does not wait for this computer's copy (N2). */
+  const cueCopying = new NodeCueCopying();
   /**
    * Each open output's name, as the watchdog and the log call it: words only, two of one name told apart, "… (2)"
    * (S1-1). Its window is found by its page (screenOfPage), never by this name.
@@ -771,6 +777,15 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
           // Keep Main's full copy metadata for restart and download priority, including this node's access stop.
           saver.update(snapshot(true, false), offsetMs);
           cache.kick();
+          // A cue whose file is not here yet: `copying` for its screens, so Main does not wait for the copy (N2).
+          const cue = mirror.state?.videoCue;
+          for (const report of cueCopying.changed(
+            cue && { id: cue.id, mediaId: cue.background.mediaId },
+            (id) => cache.has(id),
+            [...outputWindows.keys()],
+            m.kind === 'snapshot',
+          ))
+            client?.send({ type: 'video-cue', report });
         } else if (result === 'resync') {
           controllerReady = false;
           viewChanged();
@@ -1167,8 +1182,12 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
     (shared ? controllerTransport : transport).add(event.sender);
     const screenId = manager.screenIdFor(event.sender.id);
     const cue = snapshot().state.videoCue;
+    // Loaded again: waited for afresh; still copying the cue's file: not waited for until its first frame (N2).
     if (screenId && cue)
-      client?.send({ type: 'video-cue', report: { cueId: cue.id, screenId, state: 'loading' } });
+      client?.send({
+        type: 'video-cue',
+        report: { cueId: cue.id, screenId, state: subscribedWord(cache.has(cue.background.mediaId)) },
+      });
     return snapshot(!shared);
   });
   handle(IPC.engine.snapshot, (event) =>

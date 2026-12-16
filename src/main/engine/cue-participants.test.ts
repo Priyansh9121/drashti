@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import type { NodeVideoCueReport } from '../../shared/nodes';
 import { videoCueReady } from '../../shared/video-cue';
 import {
   CueAcks,
   cuePagesChanged,
   cueParticipants,
+  NodeCopies,
+  nodeScreenCueWord,
   type CueOutputPage,
   type CuePages,
 } from './cue-participants';
@@ -282,6 +285,177 @@ describe('a paired computer still copying the cue’s file (N2)', () => {
     const now = engine.current.videoCue;
     expect(now?.required, 'the copying computer’s screen').not.toContain('node:n1:remote');
     expect(now && videoCueReady(now), 'every page here said its first frame').toBe(true);
+  });
+});
+
+/** An engine whose cue waits for LIVE, the hall's sound and screens, and paired screen n1:remote, told as Main is (N2). */
+function paired() {
+  const copies = new NodeCopies();
+  const lists = new MemoryPlaylistSource();
+  lists.set('pl', [
+    {
+      id: 'a',
+      kind: 'media',
+      mediaId: 'first',
+      media: 'video',
+      label: 'Placeholder first',
+      whenEnds: 'next',
+    },
+    {
+      id: 'b',
+      kind: 'media',
+      mediaId: 'large',
+      media: 'video',
+      label: 'Placeholder large',
+      whenEnds: 'freeze',
+    },
+  ]);
+  let cueNow: () => string | undefined = () => undefined;
+  const engine = new ShowEngine(makeSource(), new RecordingTransport(), () => 10_000, lists, {
+    schedule: () => () => undefined,
+    mediaLength: () => 10_000,
+    mediaKind: () => 'video',
+    mediaMarkers: () => ({ startMs: 500, endMs: 8000, markers: [] }),
+    videoCueParticipants: () =>
+      cueParticipants(
+        hall({
+          program: null,
+          streamSound: null,
+          nodeScreens: [
+            {
+              nodeId: 'n1',
+              screenId: 'remote',
+              enabled: true,
+              showing: true,
+              copying: copies.copyingFor('node:n1:remote', cueNow()),
+            },
+          ],
+        }),
+      ),
+  });
+  cueNow = () => engine.current.videoCue?.id;
+  engine.dispatch({ type: 'cueVideo', mediaId: 'large', playlist: { playlistId: 'pl', itemId: 'b' } });
+  const cue = () => {
+    const now = engine.current.videoCue;
+    if (!now) throw new Error('No cue');
+    return now;
+  };
+  for (const p of ['picture:1', 'sound:2', 'picture:3', 'picture:4'])
+    engine.reportVideoCue(cue().id, p, true);
+  return {
+    cue,
+    ready: () => videoCueReady(cue()),
+    copies,
+    /** Its computer's word on the cue, as Main's node videoCue handler hears it (index.ts). */
+    node: (state: NodeVideoCueReport['state'], cueId = cue().id) => {
+      nodeScreenCueWord(engine, copies, cueId, 'node:n1:remote', state);
+    },
+  };
+}
+
+describe('NodeCopies: a paired computer’s words on a cue, as Main hears them (N2)', () => {
+  it('copying: not waited for; its first frame once the file is there lists it again, and counts', () => {
+    const s = paired();
+    expect(s.cue().required).toContain('node:n1:remote');
+    expect(s.ready(), 'every page here ready, the paired screen not yet').toBe(false);
+    s.node('copying');
+    expect(s.cue().required).not.toContain('node:n1:remote');
+    expect(s.ready(), 'still copying: the hall does not wait for it').toBe(true);
+    s.node('ready');
+    expect(s.cue().required).toContain('node:n1:remote');
+    expect(s.cue().ready).toContain('node:n1:remote');
+    expect(s.ready()).toBe(true);
+  });
+
+  it('its page loaded once the file is there (loading): listed again, waited for afresh', () => {
+    const s = paired();
+    s.node('copying');
+    expect(s.ready()).toBe(true);
+    s.node('loading');
+    expect(s.cue().required).toContain('node:n1:remote');
+    expect(s.ready(), 'waited for until it says its first frame').toBe(false);
+    s.node('ready');
+    expect(s.ready()).toBe(true);
+  });
+
+  it('a failure once the file is there lists it again and is the cue’s failure, as before', () => {
+    const s = paired();
+    s.node('copying');
+    s.node('failed');
+    expect(s.cue().required).toContain('node:n1:remote');
+    expect(s.cue().error).toBeDefined();
+  });
+
+  it('copying said for another cue never leaves it out of this one', () => {
+    const s = paired();
+    s.node('copying', 'an earlier cue');
+    expect(s.cue().required).toContain('node:n1:remote');
+    expect(s.ready()).toBe(false);
+  });
+
+  it('a copy that lands before Go is waited for as before N2: its page loaded lists it again, Go waits for its frame', () => {
+    const s = paired();
+    s.node('copying');
+    expect(s.ready(), 'copying: Go does not wait for it').toBe(true);
+    // The file lands: that computer says its screens loaded (node-cue-copying.ts landed), before any Go.
+    s.node('loading');
+    expect(s.cue().required).toContain('node:n1:remote');
+    expect(s.ready(), 'Go now waits for its first frame, as it always did').toBe(false);
+    s.node('ready');
+    expect(s.ready()).toBe(true);
+    expect(s.cue().error).toBeUndefined();
+  });
+
+  it('a computer that never says copying (another build) is waited for exactly as before N2', () => {
+    const s = paired();
+    expect(s.cue().required).toContain('node:n1:remote');
+    s.node('loading');
+    expect(s.cue().required).toContain('node:n1:remote');
+    expect(s.ready(), 'waited for, as before').toBe(false);
+    s.node('ready');
+    expect(s.ready()).toBe(true);
+    expect(s.copies.copyingFor('node:n1:remote', s.cue().id)).toBe(false);
+  });
+
+  it('a word this build does not know, or none, is read as loading: listed, waited for afresh, no failure', () => {
+    for (const word of ['later', undefined]) {
+      const s = paired();
+      s.node('copying');
+      s.node(word as never);
+      expect(s.cue().required, String(word)).toContain('node:n1:remote');
+      expect(s.ready(), String(word)).toBe(false);
+      expect(s.cue().error, String(word)).toBeUndefined();
+      expect(s.copies.copyingFor('node:n1:remote', s.cue().id), String(word)).toBe(false);
+    }
+  });
+
+  it('copying, then ready, then a ready taken back (U4): not ready, listed, no failure, its copying not touched', () => {
+    const s = paired();
+    s.node('copying');
+    s.node('ready');
+    expect(s.cue().ready).toContain('node:n1:remote');
+    s.node('withdrawn');
+    expect(s.cue().ready).not.toContain('node:n1:remote');
+    expect(s.cue().ready, 'only that ready is taken back').toEqual(
+      expect.arrayContaining(['picture:1', 'sound:2', 'picture:3', 'picture:4']),
+    );
+    expect(s.cue().required).toContain('node:n1:remote');
+    expect(s.cue().error, 'never a failure').toBeUndefined();
+    expect(s.ready()).toBe(false);
+    expect(s.copies.copyingFor('node:n1:remote', s.cue().id)).toBe(false);
+  });
+
+  it('copyingFor: only for the cue it was said for, and only until another word', () => {
+    const copies = new NodeCopies();
+    const engine = { videoCuePageJoined: () => undefined, reportVideoCue: () => ({ ok: true, actions: [] }) };
+    expect(copies.copyingFor('node:n1:remote', 'cue')).toBe(false);
+    copies.heard(engine as never, 'cue', 'node:n1:remote', 'copying');
+    expect(copies.copyingFor('node:n1:remote', 'cue')).toBe(true);
+    expect(copies.copyingFor('node:n1:remote', 'another cue')).toBe(false);
+    expect(copies.copyingFor('node:n1:remote', undefined)).toBe(false);
+    expect(copies.copyingFor('node:n1:other', 'cue')).toBe(false);
+    copies.heard(engine as never, 'cue', 'node:n1:remote', 'ready');
+    expect(copies.copyingFor('node:n1:remote', 'cue')).toBe(false);
   });
 });
 

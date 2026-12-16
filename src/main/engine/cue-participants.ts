@@ -1,3 +1,4 @@
+import type { NodeVideoCueReport } from '../../shared/nodes';
 import type { ShowEngine } from './show-engine';
 
 /**
@@ -28,6 +29,8 @@ export interface CueNodeScreen {
   readonly enabled: boolean;
   /** That computer says it is showing it. */
   readonly showing: boolean;
+  /** That computer says it is still copying the cue's file (N2, NodeCopies): no first frame can come before it has it. */
+  readonly copying?: boolean;
 }
 
 export interface CuePages {
@@ -57,6 +60,11 @@ const answers = (page: CuePage | null): page is CuePage => page !== null && !pag
  * ("still preparing"), and a playlist's crossfade never armed, the hall holding the outgoing video's last frame, silent.
  * A page left out that comes back joins the show where the engine's clock is (render/playback.ts), as any page opened
  * mid-video does; listed again, it is waited for, its word said again if it said it (CueAcks).
+ *
+ * So is a paired screen whose computer is still copying the cue's file (bh-cuemain N2): its first frame cannot come
+ * before the whole file is there, so a crossfade into a large video held every hall screen on the outgoing video's last
+ * frame until that one computer had copied it. Q60-44 (the owner's answer A): the video plays on everywhere else; that
+ * screen keeps its picture, and joins at the engine's clock once the file is there.
  */
 export function cueParticipants(pages: CuePages): string[] {
   const ids: string[] = [];
@@ -66,7 +74,7 @@ export function cueParticipants(pages: CuePages): string[] {
     if (pages.audience.has(output.screenId) && answers(output) && !output.stopped)
       ids.push(`picture:${String(output.contentsId)}`);
   for (const screen of pages.nodeScreens)
-    if (screen.enabled && screen.showing && pages.audience.has(screen.screenId))
+    if (screen.enabled && screen.showing && screen.copying !== true && pages.audience.has(screen.screenId))
       ids.push(`node:${screen.nodeId}:${screen.screenId}`);
   if (answers(pages.program)) ids.push(`picture:${String(pages.program.contentsId)}`);
   if (answers(pages.streamSound)) ids.push(`sound:${String(pages.streamSound.contentsId)}`);
@@ -140,4 +148,62 @@ export function pageCueWord(
   acks.heard(cueId, participant, word === true);
   if (word === 'withdrawn') engine.withdrawVideoCue(cueId, participant);
   else engine.reportVideoCue(cueId, participant, word);
+}
+
+/**
+ * Paired screens whose computer said it is still copying a cue's file (N2), each with the cue it said it for: Main lists
+ * such a screen out of that cue's pages (cueParticipants' `copying`). Any other word from it (its page loaded, its first
+ * frame, a failure) ends it, and a word for another cue never counts for this one. One entry a paired screen at most.
+ */
+export class NodeCopies {
+  /** Participant (`node:<node>:<screen>`): the cue whose file it last said it is copying. */
+  private readonly copying = new Map<string, string>();
+
+  /** Whether it is still copying this cue's file, as it last said. */
+  copyingFor(participant: string, cueId: string | undefined): boolean {
+    return cueId !== undefined && this.copying.get(participant) === cueId;
+  }
+
+  /**
+   * A paired computer's word on the cue now, for one of its screens (Main's node videoCue handler; the cue checked to be
+   * the engine's own first): `copying` lists it out of the cue's pages; its page loaded (`loading`, as the copy lands)
+   * lists it again, waited for afresh, as before N2; its first frame, or a failure, lists it again and counts. A ready
+   * taken back (U4) never comes here (nodeScreenCueWord): its type refuses it. A word this build does not know is read as
+   * `loading`, as a node that never says `copying` was (a node of another version pairs with none, and the link's
+   * schema refuses an unknown word first: this only keeps that so).
+   */
+  heard(
+    engine: Pick<ShowEngine, 'videoCuePageJoined' | 'reportVideoCue'>,
+    cueId: string,
+    participant: string,
+    state: Exclude<NodeVideoCueReport['state'], 'withdrawn'>,
+  ): void {
+    if (state === 'copying') {
+      this.copying.set(participant, cueId);
+      engine.videoCuePageJoined(participant);
+      return;
+    }
+    const wasCopying = this.copying.delete(participant);
+    if (state === 'ready' || state === 'failed') {
+      if (wasCopying) engine.videoCuePageJoined('');
+      engine.reportVideoCue(cueId, participant, state === 'ready');
+      return;
+    }
+    engine.videoCuePageJoined(participant);
+  }
+}
+
+/**
+ * A paired screen's word on the cue now, as Main's node videoCue handler hears it: a ready taken back (U4) is not ready,
+ * and no failure (engine.withdrawVideoCue); every other word through NodeCopies (N2).
+ */
+export function nodeScreenCueWord(
+  engine: Pick<ShowEngine, 'videoCuePageJoined' | 'reportVideoCue' | 'withdrawVideoCue'>,
+  copies: NodeCopies,
+  cueId: string,
+  participant: string,
+  state: NodeVideoCueReport['state'],
+): void {
+  if (state === 'withdrawn') engine.withdrawVideoCue(cueId, participant);
+  else copies.heard(engine, cueId, participant, state);
 }

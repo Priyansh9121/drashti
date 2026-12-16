@@ -192,6 +192,8 @@ import {
   CueAcks,
   cuePagesChanged,
   cueParticipants,
+  NodeCopies,
+  nodeScreenCueWord,
   type CuePage,
   pageCueWord,
 } from './engine/cue-participants';
@@ -2303,6 +2305,10 @@ function start(): void {
   let streamFrames: (FrameGrid & { told: number }) | null = null;
   /** Each page's last word on a cue's first frame: said again for a page listed again without loading again (F1). */
   const cueAcks = new CueAcks();
+  /** Paired screens whose computer is still copying the cue's file: not waited for (bh-cuemain N2, Q60-44 A). */
+  const nodeCopies = new NodeCopies();
+  /** The cue now, as the engine has it (set once it is made): a paired screen's copying is said for one cue. */
+  let cueNowId: () => string | undefined = () => undefined;
   /** A page as a cue's list sees it (engine/cue-participants.ts): none once its window is destroyed. */
   const cuePage = (contents: Electron.WebContents | null | undefined): CuePage | null =>
     contents && !contents.isDestroyed() ? { contentsId: contents.id, crashed: contents.isCrashed() } : null;
@@ -2370,6 +2376,7 @@ function start(): void {
                     screenId: screen.id,
                     enabled: screen.enabled,
                     showing: remote.has(screen.id),
+                    copying: nodeCopies.copyingFor(`node:${screen.nodeId}:${screen.id}`, cueNowId()),
                   },
                 ]
               : [],
@@ -2453,6 +2460,7 @@ function start(): void {
       videoShape: (mediaId) => shapeOverride(playbackOfFile(mediaId).shape),
     },
   );
+  cueNowId = () => engine.current.videoCue?.id;
   // Quitting: a slide moving on by itself, or an audio playlist's next track, never fires once the library
   // has closed (seen on CI Windows: "The database connection is not open" from an auto-advance at quit).
   stops.add('engine timers', () => {
@@ -8770,11 +8778,9 @@ function start(): void {
         engine.current.videoCue?.id !== report.cueId
       )
         return;
-      const participant = `node:${nodeId}:${report.screenId}`;
-      if (report.state === 'loading') engine.videoCuePageJoined(participant);
-      // A ready its hall page said before it drew the cue, taken back (U4): not ready, and no failure.
-      else if (report.state === 'withdrawn') engine.withdrawVideoCue(report.cueId, participant);
-      else engine.reportVideoCue(report.cueId, participant, report.state === 'ready');
+      // Still copying the cue's file there: not waited for until its page has loaded it (N2, NodeCopies); a ready taken
+      // back (U4): not ready, and no failure.
+      nodeScreenCueWord(engine, nodeCopies, report.cueId, `node:${nodeId}:${report.screenId}`, report.state);
     },
     cannotPlay: (node, report) => {
       const file = media.kindAndName(report.mediaId);
