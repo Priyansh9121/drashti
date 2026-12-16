@@ -873,16 +873,25 @@ async function runPageNote(
 }
 /** Chromium's renderer, read from Main once a test, after its runs (on Windows 'complete' starts a collection). */
 async function rendererNote(app: ElectronApplication): Promise<string> {
-  return app.evaluate(async ({ app: a }) => {
-    const read = a.getGPUInfo('complete') as Promise<{
+  // The 5 s bound is the test's own timer: no Node timer runs inside a call into Main (e2e-main-evaluate.test.ts).
+  const read = app.evaluate(async ({ app: a }) => {
+    const info = (await a.getGPUInfo('complete')) as {
       auxAttributes?: { glRenderer?: string; softwareRendering?: boolean };
-    }>;
-    const info = await Promise.race([read, new Promise<null>((done) => setTimeout(() => done(null), 5000))]);
-    if (!info) return 'not answered within 5 s';
+    };
     const aux = info.auxAttributes ?? {};
     const name = aux.glRenderer?.trim() ?? '';
     return `${name === '' ? '(unnamed)' : name}${aux.softwareRendering ? ', software rendering' : ''}`;
   });
+  read.catch(() => undefined);
+  let bound: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<string>((done) => {
+    bound = setTimeout(() => done('not answered within 5 s'), 5000);
+  });
+  try {
+    return await Promise.race([read, late]);
+  } finally {
+    clearTimeout(bound);
+  }
 }
 /**
  * Main holds the operator window's appearance:changed for the time holdFor last set (0: sent at once), as an older
