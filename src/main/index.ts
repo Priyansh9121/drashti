@@ -240,7 +240,16 @@ import {
   startCrashReporter,
 } from './crash-files';
 import { type CrashFilesChoice, type GraphicsInfo, libraryNames, writeDiagnosticsFile } from './diagnostics';
-import { log, logDays, logFilesOf, onLogDaysChanged, setLogHeader, startLogCopy, startLogFile } from './log';
+import {
+  flushLog,
+  log,
+  logDays,
+  logFilesOf,
+  onLogDaysChanged,
+  setLogHeader,
+  startLogCopy,
+  startLogFile,
+} from './log';
 import { CommandLog, requestLogged } from './log-commands';
 import { logPower } from './power-log';
 import { ShowStill } from './show-still';
@@ -11105,6 +11114,7 @@ function start(): void {
         markClean: () => {
           liveWriter.markClean();
         },
+        flushLog,
       },
       stops,
       (line) => {
