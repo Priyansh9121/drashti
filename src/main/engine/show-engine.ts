@@ -206,6 +206,24 @@ function pressMetadataOnly(prev: EngineState, next: EngineState): boolean {
   );
 }
 
+/** A cue a page could not load the first frame of: Main's words to the operator (LIVE's cue card, a refused Go). */
+const FIRST_FRAME_FAILED = 'The cued video could not load its first frame: Cancel and cue it again.';
+
+/**
+ * An automatic cue (a playlist's next row, its crossfade) whose first frame failed on a page is over that failure once
+ * every page it waits for has said ready since (N1, BH-CUEMAIN; the owner: "fix the real bugs"). A page's decoder lost to
+ * a GPU-process restart says it failed, then its retry says it came (BackgroundMedia's F17): before, that one failure
+ * held the hall at the outgoing video's end until the operator acted. A page that never comes keeps it in error. A
+ * manual cue keeps its error until Cancel and Cue again (video-cue.test.ts), and a reason of its own (an automatic edit
+ * still preparing) is never this one.
+ */
+function firstFramesBack(cue: VideoCue): VideoCue {
+  if (!cue.automatic || cue.error !== FIRST_FRAME_FAILED || !cue.required.every((p) => cue.ready.includes(p)))
+    return cue;
+  const { error: _over, ...back } = cue;
+  return back;
+}
+
 /** Commands that come back to a playlist item rather than move on to it: its timer cues do not run again. */
 const BACKWARDS: ReadonlySet<string> = new Set(['back', 'previous', 'previousItem', 'oops']);
 
@@ -607,15 +625,14 @@ export class ShowEngine {
         this.apply([
           {
             type: 'videoCue/set',
-            cue: {
-              ...cue,
-              ...(ready
-                ? { ready: [...new Set([...cue.ready, participant])] }
-                : {
-                    error: 'The cued video could not load its first frame: Cancel and cue it again.',
-                    ready: cue.ready.filter((p) => p !== participant),
-                  }),
-            },
+            cue: ready
+              ? firstFramesBack({ ...cue, ready: [...new Set([...cue.ready, participant])] })
+              : {
+                  ...cue,
+                  // A reason of its own (an automatic edit still preparing) stays: only this failure can be over.
+                  error: cue.error ?? FIRST_FRAME_FAILED,
+                  ready: cue.ready.filter((p) => p !== participant),
+                },
           },
         ]),
       );
@@ -633,7 +650,8 @@ export class ShowEngine {
     if (sameData(required, cue.required) && sameData(ready, cue.ready)) return;
     this.bookkeeping = true;
     try {
-      this.apply([{ type: 'videoCue/set', cue: { ...cue, required, ready } }]);
+      // A page that failed and is gone is no longer waited for (a22-review-x86 S1): the pages left may have said ready.
+      this.apply([{ type: 'videoCue/set', cue: firstFramesBack({ ...cue, required, ready }) }]);
     } finally {
       this.bookkeeping = false;
     }
