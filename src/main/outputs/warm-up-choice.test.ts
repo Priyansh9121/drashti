@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { OutputWarmUpEnd, ScreenRole } from '../../shared/screens';
 import {
   followOutputs,
+  warmUpAtOnceLine,
   warmUpEndLine,
   warmUpEndOf,
   type WarmUpWindow,
@@ -333,5 +334,35 @@ describe('whether this computer draws without a graphics chip (x27: a node says 
     unread.choices.gpuSaid();
     expect(unread.choices.drawsWithoutChip()).toBe(false);
     expect([...without.lines, ...chip.lines, ...unread.lines]).toEqual([]);
+  });
+});
+
+describe('an output’s warm-up that drew the rest of it at once at its cap (sc-warm: its cap never ends it unpainted)', () => {
+  const at = 1_700_000_000_000;
+  it('is heard only from a page that ended at its cap, and only as true', () => {
+    expect(warmUpEndOf({ how: 'cap', ms: 9300, at, atOnce: true })).toEqual({
+      how: 'cap',
+      ms: 9300,
+      at,
+      atOnce: true,
+    });
+    expect(warmUpEndOf({ how: 'drawn', ms: 2400, at, atOnce: true })).toEqual({ how: 'drawn', ms: 2400, at });
+    for (const atOnce of ['yes', 1, false, null])
+      expect(warmUpEndOf({ how: 'cap', ms: 9300, at, atOnce }), String(atOnce)).toEqual({
+        how: 'cap',
+        ms: 9300,
+        at,
+      });
+  });
+
+  it('is said on a line of its own after its end, whose words stay as they are read (never “Warm-up:” or “Warm-up of”)', () => {
+    const name = 'output "Placeholder Hall"';
+    expect(warmUpAtOnceLine(name)).toBe(
+      'At its longest, output "Placeholder Hall" drew the rest of its warm-up at once, then its frames, before the show',
+    );
+    expect(warmUpEndLine(name, { how: 'cap', ms: 9300, at, atOnce: true })).toBe(
+      'Warm-up of output "Placeholder Hall": stopped at its longest, 9.3 s',
+    );
+    expect(warmUpAtOnceLine(name)).not.toMatch(/Warm-up(?::| of )/u);
   });
 });

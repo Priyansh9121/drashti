@@ -523,6 +523,7 @@ import { screenLabels } from '../shared/screen-labels';
 import {
   followOutputs,
   WarmUpChoices,
+  warmUpAtOnceLine,
   warmUpEndLine,
   warmUpEndOf,
   warmUpFact,
@@ -8882,7 +8883,10 @@ function start(): void {
     const warmUpEnd = warmUpEndOf(r?.warmUp);
     if (screenId && warmUpEnd && warmUpEnds.get(screenId) !== warmUpEnd.at) {
       warmUpEnds.set(screenId, warmUpEnd.at);
-      log.info(warmUpEndLine(outputNames.get(screenId) ?? 'an output', warmUpEnd));
+      const name = outputNames.get(screenId) ?? 'an output';
+      log.info(warmUpEndLine(name, warmUpEnd));
+      // Which path it took at its cap: the rest drawn at once (sc-warm), on a line of its own.
+      if (warmUpEnd.atOnce) log.info(warmUpAtOnceLine(name));
       // One drawn whole: the stream's page opened from now on draws without a warm-up of its own (Session 60, X21).
       streamPageWarmUp.hallEnded(warmUpEnd.how);
     }

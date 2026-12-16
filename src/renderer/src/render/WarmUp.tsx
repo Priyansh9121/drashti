@@ -189,9 +189,12 @@ export const WARM_UP_LONGEST_MS = CAP_MS + SETTLE_MS;
  * paused at the moment they are drawn at, so the last turned draws what the first did; and each scene is drawn again
  * only when what it draws changes. Its frames, its pauses of the clock and its ends are as before, once all of it is
  * in and turned; and as before it is over before the opening hands the window over, so the operator's first Take finds
- * the GPU warm. A hall screen's and the stream page's come in and turn the same way (GitHub's Mac, run 49657544787: put
- * in at once, a hall screen's held its page's main thread for 6-15 s, so it sent no report and Drashti's own watchdog
- * took it as hung, killed it and loaded it again); only the LIVE picture's marks each slice, its pages' marks as before.
+ * the GPU warm. A hall screen's and the stream page's come in and turn all at once, as before (the lead's call): nothing
+ * of theirs is seen until they are over. A few at a time, a hall screen's ended at its cap on GitHub's Mac (8.8 s and
+ * 10.2 s, mac-C07), so the stream's page then warmed up too; all at once, a second hall screen there drew everything in
+ * 2.0-3.6 s (stream-warm.spec.ts), and sc-takeover's A/B drew everything sooner (3.0-3.6 s against 3.3-5.5 s). Their
+ * page's main thread, held meanwhile (6-15 s on GitHub's Mac, run 49657544787: the watchdog took a hall screen as hung),
+ * is given 30 s while it warms up (cdf97beb2c).
  */
 /** How long each slice aims to take (ms, on this computer's clock: a length of time, never when a frame is drawn). */
 export const SLICE_TARGET_MS = 8;
@@ -1530,9 +1533,9 @@ export function watchWarmUpEnd({
 /**
  * Draws the warm-up for a few frames, then calls `onDone` (never, when `hold`: a test looks at it); at once when one
  * of its scenes fails as it draws (Session 57). The parent shows the show once it is done; nothing of the show is
- * drawn meanwhile. `onEnded` hears how it ended and how long it took from its start (ms), once. `stop`: the page draws
- * without a graphics chip, told after the warm-up began (Session 58, h-black2): it ends there, cut short, and calls
- * `onStopped` once its last step is over. Ended before its frames came on time (stopped, at its cap, or by a scene that
+ * drawn meanwhile. `onEnded` hears how it ended and how long it took from its start (ms), once (and whether its cap came
+ * with the rest of it drawn at once). `stop`: the page draws without a graphics chip, told after the warm-up began
+ * (Session 58, h-black2): it ends there, cut short, and calls `onStopped` once its last step is over. Ended before its frames came on time (stopped, at its cap, or by a scene that
  * failed) once it has drawn anything, its last step comes first: nothing drawn until the page's frames come on time
  * again (SETTLE_MS at most), so the show's first frames never come with their tiles missing.
  */
@@ -1558,7 +1561,7 @@ export function WarmUp({
   /** Main told the LIVE page it draws without a graphics chip: its structural drawing is left out (nothing to warm). */
   chipless?: boolean;
   onDone: () => void;
-  onEnded?: (how: WarmUpEnd, ms: number) => void;
+  onEnded?: (how: WarmUpEnd, ms: number, atOnce?: boolean) => void;
   onStopped?: () => void;
 }) {
   // Its step, and the moment it draws its scenes part-way at (`at`).
@@ -1571,15 +1574,17 @@ export function WarmUp({
   });
   // The moment it draws its scenes as before at, set as its drawing comes in (E188).
   const [before, setBefore] = useState(0);
-  // This page's scenes, and how many are in (they come in at idle moments, a few at a time: E188).
+  // This page's scenes, and how many are in (the LIVE picture's come in at idle moments, a few at a time: E188; a hall
+  // screen's and the stream page's all at once, as before).
   const scenes = useMemo(() => warmScenes().filter((s) => s.pages?.includes(page) ?? true), [page]);
   const [mounted, setMounted] = useState(0);
   // And how many of them are drawn part-way (turned a few at a time too: E188), and whether all of them are: they turn
   // at idle moments as its step part-way begins, its frames after.
   const [turned, setTurned] = useState(0);
   const [turnedAll, setTurnedAll] = useState(false);
-  // Turning part-way, a few scenes at a time, before its frames.
-  const turning = step.phase === 'during' && !turnedAll;
+  // The LIVE picture's turning part-way, a few scenes at a time, before its frames (a hall screen's and the stream
+  // page's turn all at once, in that step's first commit).
+  const turning = page === 'live' && step.phase === 'during' && !turnedAll;
   const done = useRef(onDone);
   const ended = useRef(onEnded);
   const stopped = useRef(onStopped);
@@ -1599,16 +1604,36 @@ export function WarmUp({
   // for a trace (`-cut` when it is taken away before then: the LIVE picture, as something goes up).
   const mark = `${WARM_UP_MARK}:${page}`;
   const finished = useRef(false);
+  // Its cap never ends it unpainted (sc-warm; sc-takeover's hall chain, the lead's rule): what it never drew part-way,
+  // the GPU made on air instead, at the first Take of each kind (frames of up to 3 s with no script). Come while its
+  // scenes still go in or turn part-way at idle moments (E188), or before its frames part-way, the rest goes in and
+  // turns at once and its frames are drawn once each, as before E188 on a slow computer (its page is given 30 s while
+  // it warms: cdf97beb2c); only their wait to come on time is cut short. One that then draws no frame for MAX_MS (a
+  // window that draws none), or whose pictures never load, ends as its cap always ended it.
+  const [hurry, setHurry] = useState(false);
+  const hurried = useRef(false);
+  // Whether a frame of it part-way has been drawn: from then on, its cap ends it at once.
+  const drewPartWay = useRef(false);
   const finish = useCallback(
-    (how: 'drawn' | 'cap' | 'unseen' | 'error' | 'cut') => {
+    (how: 'drawn' | 'cap' | 'unseen' | 'error' | 'cut', atLast = false) => {
       // A test's held warm-up ends only when stopped (DRASHTI_TEST_GPU_SAID=late: until told).
       if (finished.current || (hold && how !== 'cut')) return;
+      if (how === 'cap' && !atLast && !drewPartWay.current) {
+        hurried.current = true;
+        setHurry(true);
+        return;
+      }
       finished.current = true;
       pauseClock(null);
       if (how !== 'drawn') performance.mark(`${mark}-${how}`);
       // Cut short: marked as when it is taken away (no end of its own).
       if (how !== 'cut') performance.mark(`${mark}-end`);
-      ended.current?.(how, lengthClock() - began.current);
+      // At its cap with the rest of it drawn at once, once drawn part-way (see above): said so, for Main's log.
+      ended.current?.(
+        how,
+        lengthClock() - began.current,
+        how === 'cap' && hurried.current && drewPartWay.current,
+      );
       const then = how === 'cut' ? () => stopped.current?.() : () => done.current();
       // Retire a drawn scene before the parent needs its tiles: on-time frames do not release the old tree.
       handOverWarmUp({
@@ -1685,19 +1710,27 @@ export function WarmUp({
       if (!live || finished.current) return;
       // For a trace (the Performance check's): what the GPU made while it warmed up.
       performance.mark(mark);
-      // Its drawing comes in a few scenes at a time first (E188).
+      // The LIVE picture's drawing comes in a few scenes at a time first (E188); a hall screen's and the stream page's
+      // all at once, drawn as before from this commit.
       const moment = engineNow();
       setBefore(moment);
-      setStep({ phase: 'mounting', at: moment });
+      setStep({ phase: page === 'live' ? 'mounting' : 'before', at: moment });
     });
     return () => {
       live = false;
     };
   }, [pictures, mark, page]);
-  // Its drawing in, at idle moments, a few scenes at a time (E188): each slice put in at once (flushSync), unpainted
-  // (its drawing hidden meanwhile: see below); then its frames, as before.
+  // The LIVE picture's drawing in, at idle moments, a few scenes at a time (E188): each slice put in at once
+  // (flushSync), unpainted (its drawing hidden meanwhile: see below); then its frames, as before.
   useEffect(() => {
     if (step.phase !== 'mounting' || finished.current) return;
+    if (hurry) {
+      // At its cap: all the rest of its drawing in at once, drawn whole by its frames next (see finish).
+      drewFrame.current = true;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- at its cap: the rest in, in the same commit as its frames' step
+      setStep((s) => (s.phase === 'mounting' ? { ...s, phase: 'before' } : s));
+      return;
+    }
     return atIdleMoments({
       total: scenes.length,
       wanted: () => !finished.current,
@@ -1716,13 +1749,21 @@ export function WarmUp({
         setStep((s) => (s.phase === 'mounting' ? { ...s, phase: 'before' } : s));
       },
     });
-  }, [step.phase, scenes.length, mark, page]);
-  // Then its scenes turned part-way at one moment, a few at a time too (E188): the page's clock paused at that moment
-  // first, so a scene turned late draws it as one turned first does; then its frames, the clock still paused there.
+  }, [step.phase, scenes.length, mark, page, hurry]);
+  // Then the LIVE picture's scenes turned part-way at one moment, a few at a time too (E188): the page's clock paused at
+  // that moment first, so a scene turned late draws it as one turned first does; then its frames, the clock still
+  // paused there.
   useEffect(() => {
     if (!turning || finished.current) return;
     let handedOn = false;
     pauseClock(step.at);
+    if (hurry) {
+      // At its cap: all the rest turned at once, the clock paused at its moment first; its frames next, still paused.
+      performance.mark(`${mark}-turned`);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- at its cap: the rest turned, in the same commit as its frames
+      setTurnedAll(true);
+      return;
+    }
     const stop = atIdleMoments({
       total: scenes.length,
       wanted: () => !finished.current,
@@ -1731,12 +1772,12 @@ export function WarmUp({
           setTurned(n);
         });
         // For a trace: each slice turned (not one that ended the warm-up as it turned: its end is its last mark).
-        if (page === 'live' && !finished.current) performance.mark(`${mark}-turn`);
+        if (!finished.current) performance.mark(`${mark}-turn`);
       },
       done: () => {
         handedOn = true;
         // For a trace: all of it turned, its frames next.
-        if (page === 'live') performance.mark(`${mark}-turned`);
+        performance.mark(`${mark}-turned`);
         setTurnedAll(true);
       },
     });
@@ -1745,7 +1786,19 @@ export function WarmUp({
       // Its frames keep the clock paused there; anything else lets it go (ended, or taken away).
       if (!handedOn) pauseClock(null);
     };
-  }, [turning, step.at, scenes.length, mark, page]);
+  }, [turning, step.at, scenes.length, mark, page, hurry]);
+  // Hurried at its cap (see finish): a step that draws no frame for MAX_MS (a window that draws none), or pictures
+  // that never load, end it as its cap always did.
+  useEffect(() => {
+    if (!hurry || finished.current) return;
+    // eslint-disable-next-line no-restricted-syntax -- a window that draws no frames: never a frame of the show
+    const last = setTimeout(() => {
+      finish('cap', true);
+    }, MAX_MS);
+    return () => {
+      clearTimeout(last);
+    };
+  }, [hurry, step.phase, turning, finish]);
   // Then frame by frame: the slides before for two frames; then every change part-way, the page's clock
   // paused so the GPU draws it all once (not again at every frame), until the frames come on time; again once
   // every picture in it is decoded where the screen draws it; again a moment on (what is drawn again in part);
@@ -1799,6 +1852,8 @@ export function WarmUp({
     /** Each frame a new one for the GPU (a speck moves), which waits for the one before it to be drawn. */
     const each = (n: number) => {
       drewFrame.current = true;
+      // A frame of it part-way drawn (the one before this): its cap ends it at once from here on.
+      if (step.phase === 'during' && n > 0) drewPartWay.current = true;
       if (pulse.current) pulse.current.style.transform = `translateX(${String(n % 2)}px)`;
       const drawing = uiDrawing.current;
       const painted = uiPainted.current;
@@ -1836,7 +1891,7 @@ export function WarmUp({
         drewFrame,
         live: warming,
         keep,
-        // Part-way next: its scenes turn a few at a time first (E188, turnedAll).
+        // Part-way next: the LIVE picture's scenes turn a few at a time first (E188, turnedAll).
         ready: () => {
           setStep({ phase: 'during', at: engineNow() });
         },
@@ -1856,15 +1911,17 @@ export function WarmUp({
           : {}),
       });
     } else {
-      /**
-       * Frames until they come on time (or MAX_MS): on time, all of it has been drawn (frames-on-time.ts).
-       */
-      const steadyFrames = () => framesOnTime({ maxMs: MAX_MS, each, live: warming, keep });
       const boundedFrames = (count: number) =>
         new Promise<void>((ready) => {
           let n = 0;
           drawBeforeFrames({ count, each: () => each(n++), live: warming, keep, ready });
         });
+      /**
+       * Frames until they come on time (or MAX_MS): on time, all of it has been drawn (frames-on-time.ts). Hurried at its
+       * cap, drawn once: two frames, the second once the first has been drawn.
+       */
+      const steadyFrames = () =>
+        hurry ? boundedFrames(2) : framesOnTime({ maxMs: MAX_MS, each, live: warming, keep });
       void (async () => {
         pauseClock(step.at);
         // The native image needs its upload and a resumed draw, not two compositor cache hits.
@@ -1898,7 +1955,8 @@ export function WarmUp({
         // A moment on: every change drawn again in part, as a show's next frame is.
         pauseClock(step.at + 50);
         await steadyFrames();
-        if (warming()) finish(page === 'live' && uiParent && !uiCopies.current ? 'error' : 'drawn');
+        if (warming())
+          finish(page === 'live' && uiParent && !uiCopies.current ? 'error' : hurry ? 'cap' : 'drawn');
       })();
     }
     return () => {
@@ -1907,7 +1965,7 @@ export function WarmUp({
       clearTimeout(settleCap);
       pauseClock(null);
     };
-  }, [step, turning, tree, finish, page, uiParent, hold]);
+  }, [step, turning, tree, finish, page, uiParent, hold, hurry]);
   const urlOf = useCallback(
     (id: string, attempt?: number) => pictures[id] ?? mediaUrl(id, attempt),
     [pictures],
@@ -1921,6 +1979,8 @@ export function WarmUp({
       <div
         ref={host}
         data-warm-up={turning ? 'turning' : step.phase}
+        // Hurried at its cap: the rest of it drawn at once (see finish).
+        data-warm-up-rest={hurry ? 'at-once' : undefined}
         aria-hidden="true"
         // The drawing stays opaque to the GPU; the last black layer hides it (see above).
         style={{
