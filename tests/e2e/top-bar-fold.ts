@@ -4,8 +4,8 @@ import { expect, type Page } from '@playwright/test';
  * The top bar's measured fold, read in the operator page (the lead's rulings of 16 Dec 2026; top-bar-fold.ts): "Nothing
  * live", its badge and the on-air states always whole; as the bar narrows the group's words become icons first, then a
  * long live line shortens (its full words in its title) to the room "Nothing live" takes, then the network's badge
- * (Phones on) gives up its words for its icon and count, and only then do tools fold into More, from the last, the
- * fewest that floor needs, never one alone. Shared by ui29-topbar-status.spec.ts and the
+ * (Phones on) gives up its words for its icon and count, then the sound's part beside the line (♪ and its name) gives
+ * way wholly, and only then do tools fold into More, from the last, the fewest that floor needs, never one alone. Shared by ui29-topbar-status.spec.ts and the
  * specs that once pinned the fixed fold below 1280 px (live-tools.ts, live-sections, focus-keeper, ui29-tool-identity,
  * a25-rail-drawer, access-stop).
  */
@@ -57,6 +57,18 @@ export interface TopBar {
   badgeWords: number;
   badgeIcon: boolean;
   badgeRoom: number;
+  /**
+   * The sound's part beside the line (♪ and the sound's name, with the audio up): how wide it is drawn (0 given way, or
+   * with no sound up), whether the top bar made it give way (data-header-sound-hidden), and the room it takes with that
+   * put back, its name shortened to the room "Nothing live" takes in its font, and the line's gap before it.
+   */
+  sound: number;
+  soundHidden: boolean;
+  soundRoom: number;
+  /** The sound's name (its part's words; '' with no sound up). */
+  soundName: string;
+  /** What the window's own tooltip round the live words says (data-tip-words; null with none round them). */
+  tipWords: string | null;
 }
 
 /** Runs in the operator page. Self-contained: Playwright sends its source. */
@@ -71,7 +83,8 @@ export function readTopBar(): TopBar {
   let right = own.left;
   for (const part of status.children) {
     const box = part.getBoundingClientRect();
-    if (box.width === 0) continue;
+    // A part given way (the sound's: drawn for screen readers alone) is not drawn.
+    if (box.width === 0 || getComputedStyle(part).position === 'absolute') continue;
     left = Math.min(left, box.left);
     right = Math.max(right, box.right);
   }
@@ -97,6 +110,32 @@ export function readTopBar(): TopBar {
   if (!pen) throw new Error('No canvas');
   pen.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
   const floor = pen.measureText('Nothing live').width;
+  // The sound's part: drawn, given way, and its room with it put back (its natural width, its name at most "Nothing
+  // live"'s in its own font, and the line's gap), the header put back as it was in the same task.
+  const soundPart = status.querySelector<HTMLElement>(':scope > [data-top-sound]');
+  const soundHidden = soundPart !== null && header.hasAttribute('data-header-sound-hidden');
+  const sound =
+    soundPart && getComputedStyle(soundPart).position !== 'absolute'
+      ? soundPart.getBoundingClientRect().width
+      : 0;
+  let soundRoom = 0;
+  if (soundPart) {
+    header.toggleAttribute('data-header-sound-hidden', false);
+    const shrink = soundPart.style.flexShrink;
+    soundPart.style.flexShrink = '0';
+    const whole = soundPart.getBoundingClientRect().width;
+    const name = soundPart.querySelector<HTMLElement>('[data-top-shortens]');
+    let gives = 0;
+    if (name) {
+      const font = getComputedStyle(name);
+      pen.font = `${font.fontStyle} ${font.fontWeight} ${font.fontSize} ${font.fontFamily}`;
+      const width = name.getBoundingClientRect().width;
+      gives = Math.max(0, width - pen.measureText('Nothing live').width);
+    }
+    soundPart.style.flexShrink = shrink;
+    header.toggleAttribute('data-header-sound-hidden', soundHidden);
+    soundRoom = whole - gives + Number.parseFloat(getComputedStyle(status).columnGap || '0');
+  }
   // The group's words: whether any is drawn, and the group's and Picture in Picture's width with them and without,
   // the header put back as it was in the same task (nothing is drawn in between).
   const worded = () =>
@@ -140,6 +179,11 @@ export function readTopBar(): TopBar {
     badgeWords: badgeShown,
     badgeIcon,
     badgeRoom,
+    sound,
+    soundHidden,
+    soundRoom,
+    soundName: soundPart?.textContent.trim() ?? '',
+    tipWords: words.parentElement?.closest('[data-tip-words]')?.getAttribute('data-tip-words') ?? null,
   };
 }
 
@@ -163,6 +207,10 @@ export async function settle(win: Page) {
 export function topBarFaults(bar: TopBar): string[] {
   const out: string[] = [];
   if (bar.cut > 0) out.push(`"${bar.words}" cut ${String(bar.cut)} px`);
+  // With the sound's part given way, the line's own tooltip has the sound's name after its words (the window's own,
+  // audit topbar S3: data-tip-words is what it says).
+  if (bar.soundHidden && bar.tipWords !== `${bar.words} · ${bar.soundName}`)
+    out.push(`the sound's name given way and not in the line's tooltip ("${String(bar.tipWords)}")`);
   if (bar.short > 0) {
     // Only a live line shortens, its full words in its title, and never under the room "Nothing live" takes.
     if (bar.words === 'Nothing live') out.push(`"Nothing live" cut ${String(bar.short)} px`);
@@ -182,27 +230,41 @@ export function topBarFaults(bar: TopBar): string[] {
     out.push(
       `${String(bar.folded.length)} folded with ${String(floorSpare)} px to spare (a chip is ${String(bar.chip)})`,
     );
-  // The group's words give way first: never shown with a tool folded, the line shortened or the network's badge its
-  // icon, and shown where they fit.
-  if (bar.shownWords && (bar.folded.length > 0 || bar.short > 0 || bar.badgeIcon))
+  // The group's words give way first: never shown with a tool folded, the line shortened, the network's badge its icon
+  // or the sound's part given way, and shown where they fit.
+  if (bar.shownWords && (bar.folded.length > 0 || bar.short > 0 || bar.badgeIcon || bar.soundHidden))
     out.push(
-      `the group's words shown with ${String(bar.folded.length)} folded, the line ${String(bar.short)} px short${bar.badgeIcon ? ', the network badge its icon' : ''}`,
+      `the group's words shown with ${String(bar.folded.length)} folded, the line ${String(bar.short)} px short${bar.badgeIcon ? ', the network badge its icon' : ''}${bar.soundHidden ? ", the sound's name given way" : ''}`,
     );
   // The network's badge gives up its words after the line and before any tool folds, and has them where they fit.
   if (bar.badgeWords > 1 && bar.folded.length > 0)
     out.push(
       `${String(bar.folded.length)} folded with the network badge's words shown (${String(bar.badgeWords)} px)`,
     );
-  if (bar.badgeIcon && bar.folded.length === 0 && floorSpare >= bar.badgeRoom + MARGIN)
+  // (With the sound's part given way, its room comes back first.)
+  const soundBack = bar.soundHidden ? bar.soundRoom : 0;
+  if (bar.badgeIcon && bar.folded.length === 0 && floorSpare >= bar.badgeRoom + soundBack + MARGIN)
     out.push(
       `the network badge's words held back with ${String(floorSpare)} px to spare (they take ${String(bar.badgeRoom)})`,
+    );
+  // The sound's part gives way after the network badge's words and before any tool folds: never shown with a tool
+  // folded, never given way with the badge's words shown, and shown where it fits (the lead's ruling of 16 Dec 2026).
+  if (bar.sound > 1 && bar.folded.length > 0)
+    out.push(`${String(bar.folded.length)} folded with the sound's name shown (${String(bar.sound)} px)`);
+  if (bar.soundHidden && bar.badgeWords > 1)
+    out.push(
+      `the sound's name given way with the network badge's words shown (${String(bar.badgeWords)} px)`,
+    );
+  if (bar.soundHidden && bar.folded.length === 0 && floorSpare >= bar.soundRoom + MARGIN)
+    out.push(
+      `the sound's name held back with ${String(floorSpare)} px to spare (it takes ${String(bar.soundRoom)})`,
     );
   if (
     !bar.shownWords &&
     bar.wordsRoom > 0 &&
     bar.folded.length === 0 &&
     bar.short === 0 &&
-    bar.spare >= bar.wordsRoom + MARGIN
+    bar.spare >= bar.wordsRoom + soundBack + MARGIN
   )
     out.push(
       `the group's words held back with ${String(bar.spare)} px to spare (they take ${String(bar.wordsRoom)})`,

@@ -53,7 +53,7 @@ function showInMedia(mediaId: string): void {
   useMedia.setState({ marked: [mediaId], anchorId: mediaId });
 }
 
-function Combine({
+export function Combine({
   initial,
   left,
   into,

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import { contrastRatio } from '../../src/shared/contrast';
 import { launchApp, operatorPage, operatorReady } from './helpers';
 import { selectLiveTool } from './live-tools';
 import { expectTopBarFold } from './top-bar-fold';
@@ -19,19 +20,27 @@ import { editorClosed, openEditor } from './tool-window';
  * chip, flush with the chip's top right corner (±0.5), clipped by nothing, its words not drawn, at every width here. Its
  * icon's colour is held exactly as before. A timer's badge draws no number (tool-dock-status.ts: only Chat's status has
  * one, its unread count), and that is held too.
+ * That colour is LIVE's mark where the badge is drawn: --color-live-edge resolved beside it in its own chip (the lead's
+ * ruling of 16 Dec 2026). In a colour set each zone has its own LIVE mark, readable on that zone's grounds (set-words.ts
+ * liveMarks), and in White (what a light computer follows) the top zone's is not the window's, which is the left zone's:
+ * resolved in the page's body, it failed :98 on Windows, whose CI follows a light computer. So it cannot pass by being
+ * no colour, that mark is held at set-words' 3:1 (MARK_CONTRAST_MIN) on the badge's own ground.
  */
 
 const WIDTHS = [1280, 1920] as const;
 
-const colour = (win: Page, token: string) =>
-  win.evaluate((name) => {
-    const probe = document.createElement('span');
-    probe.style.color = `var(${name})`;
-    document.body.append(probe);
-    const drawn = getComputedStyle(probe).color;
-    probe.remove();
-    return drawn;
-  }, token);
+/** set-words.ts's MARK_CONTRAST_MIN: LIVE's mark at 3:1 or more on every ground of its zone. */
+const MARK_CONTRAST_MIN = 3;
+
+/** "rgb(r, g, b)" as "#rrggbb" (an opaque colour only: anything else fails the test that reads it). */
+const hex = (rgb: string | null | undefined): string => {
+  const at = /^rgb\((\d+), (\d+), (\d+)\)$/u.exec(rgb ?? '');
+  if (!at) throw new Error(`Not an opaque colour: ${String(rgb)}`);
+  return `#${at
+    .slice(1, 4)
+    .map((c) => Number(c).toString(16).padStart(2, '0'))
+    .join('')}`;
+};
 
 /** Each tool button: whether it holds a mark, and the mark's icon and words as drawn. */
 const marks = (win: Page) =>
@@ -62,8 +71,21 @@ const marks = (win: Page) =>
         el !== undefined &&
         getComputedStyle(el).display !== 'none' &&
         el.getBoundingClientRect().width > 0;
+      // LIVE's mark where the badge is drawn: --color-live-edge resolved beside it, in its own chip (each zone of a colour
+      // set has its own), and the badge's own ground.
+      let live: string | null = null;
+      if (mark) {
+        const probe = document.createElement('span');
+        probe.style.position = 'absolute';
+        probe.style.color = 'var(--color-live-edge)';
+        (mark.parentElement ?? button).append(probe);
+        live = getComputedStyle(probe).color;
+        probe.remove();
+      }
       return {
         id: (button.dataset['testid'] ?? '').replace('tool-rail-', ''),
+        live,
+        ground: mark ? getComputedStyle(mark).backgroundColor : null,
         mark: mark
           ? {
               hidden: mark.getAttribute('aria-hidden') === 'true',
@@ -122,7 +144,6 @@ test('a tool running: only its own button holds its mark, unseen, no control, dr
     const row = timers.getByTestId('timer-row').filter({ hasText: 'Placeholder timer' });
     await row.getByRole('button', { name: 'Start', exact: true }).click();
     await expect(win.getByTestId('tool-status-timers')).toHaveAttribute('data-tool-status', 'running');
-    const lit = await colour(win, '--color-live-edge');
 
     for (const width of WIDTHS) {
       const at = `${String(width)} px`;
@@ -133,7 +154,14 @@ test('a tool running: only its own button holds its mark, unseen, no control, dr
         now.filter((b) => b.mark !== null).map((b) => b.id),
         `${at}: the one mark`,
       ).toEqual(['timers']);
-      expect(now.find((b) => b.id === 'timers')?.mark, `${at}: the timer's mark`).toEqual({
+      const timer = now.find((b) => b.id === 'timers');
+      // LIVE's mark of the zone the badge is drawn in, readable there, so the colour below is no vacuous match.
+      const lit = timer?.live;
+      expect(
+        contrastRatio(hex(lit), hex(timer?.ground)),
+        `${at}: LIVE's mark where the badge is drawn (${String(lit)}) on the badge's ground (${String(timer?.ground)})`,
+      ).toBeGreaterThanOrEqual(MARK_CONTRAST_MIN);
+      expect(timer?.mark, `${at}: the timer's mark`).toEqual({
         hidden: true,
         focusable: false,
         icon: lit,

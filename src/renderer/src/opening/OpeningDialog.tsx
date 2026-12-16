@@ -46,7 +46,7 @@ function planOf(view: OpeningView): OpeningPlan {
   );
 }
 
-function OpeningForm({ view }: { view: OpeningView }) {
+export function OpeningForm({ view }: { view: OpeningView }) {
   const problem = useOpening((s) => s.problem);
   const loading = useOpening((s) => s.loading);
   const [picking, setPicking] = useState(false);

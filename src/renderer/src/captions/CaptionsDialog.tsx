@@ -75,7 +75,7 @@ export function CaptionsDialog() {
   return <CaptionsForm view={view} />;
 }
 
-function CaptionsForm({ view }: { view: CaptionsStatus }) {
+export function CaptionsForm({ view }: { view: CaptionsStatus }) {
   const settings = view.settings;
   const save = (next: CaptionSettings) => {
     takeCaptions(window.drashti.captions.setSettings(next));
