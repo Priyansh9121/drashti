@@ -446,7 +446,8 @@ export function nodeLayer(
       const [lx, ly] = back(x, y);
       return ownCut(lx, ly);
     },
-    cuttable: ground && (p.clipPath ?? '') === '',
+    // None of its own, or an inset (an item's wipe): a cut stays in what that keeps.
+    cuttable: ground && /^(?:|inset\([^)]*\))$/u.test((p.clipPath ?? '').trim()),
     // Its ground: inside its stroke (clear of its corners).
     drawn: (x, y) => {
       if (!within(x, y) || onStroke(x, y) || (sw > 0 && !inner(x, y))) return false;

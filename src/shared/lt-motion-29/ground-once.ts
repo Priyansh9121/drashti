@@ -646,6 +646,27 @@ function clipOf(local: LtRect29, axis: Axis, holes: readonly LtRect29[], pad: nu
   return `polygon(evenodd, ${points.join(', ')})`;
 }
 
+/**
+ * The clip, on a part's own box, that keeps what its own inset kept of it (`kept`, its own px) with `holes` (band px)
+ * taken out: its own clip where nothing is.
+ */
+function wipedWithout(
+  local: LtRect29,
+  axis: Axis,
+  kept: LtRect29,
+  holes: readonly LtRect29[],
+  own: string,
+): string {
+  const back = invert(axis);
+  if (!back) return own;
+  return keptWithout(
+    local,
+    { rect: kept, ring: null },
+    holes.map((h) => mapRect(back, h)),
+    own,
+  );
+}
+
 // ---------------------------------------------------------------- the pass
 
 /** A CSS pose as the view paints the native panel (lower-third-animations.ts Pose). */
@@ -671,7 +692,7 @@ export interface LtGroundOnceInput29 {
 }
 
 export interface LtGroundOnce29 {
-  /** Each ground node's clip from this pass ('' for none): only nodes with no clip of their own. */
+  /** Each ground node's clip from this pass ('' for none): nodes with no clip of their own, and one with its own inset where something cuts it. */
   readonly nodes: ReadonlyMap<string, string>;
   /** The plate's clip ('' for none), or undefined where the plate keeps its own pose. */
   readonly plate: string | undefined;
@@ -691,8 +712,11 @@ interface Layer {
   readonly drawn: LtRect29 | null;
   /** What it hides: a ground rectangle at full opacity, where its own clip leaves it, its corners left out. */
   readonly covers: readonly LtRect29[];
-  /** A ground part this pass may cut: no clip of its own, a shape and transform it reads. */
+  /** A ground part this pass may cut: no clip of its own but an inset, a shape and transform it reads. */
   readonly cuttable: boolean;
+  /** Its own clip ('' for none), and what of its box an inset of it keeps (its own px; null for no inset). */
+  readonly clip: string;
+  readonly kept: LtRect29 | null;
   /** Where a cut may reach (band px): inside its stroke, which a clip would cut too; null for all of it. */
   readonly room: readonly LtRect29[] | null;
   /** How far its stroke reaches out past its box (its own px), which its clip keeps. */
@@ -780,7 +804,11 @@ function layersOf(input: LtGroundOnceInput29): Layer[] {
     const sized = local !== null && local.width > 0 && local.height > 0;
     const axis = local && sized ? axisOf(p.transform ?? '', p.origin ?? 'center', local, px) : null;
     const drawn = local && axis ? mapRect(axis, local) : null;
-    const own = (p.clipPath ?? '') !== '';
+    const clip = (p.clipPath ?? '').trim();
+    const own = clip !== '';
+    // Its own inset (an item's wipe; on its fill box, so its stroke's outer half is cut already): a cut stays in it.
+    const wiped = own && local !== null && clip.startsWith('inset(') ? insetOf(clip, local, px) : null;
+    const keeps = wiped && wiped.width > 0 && wiped.height > 0 ? wiped : null;
     // A stroke (drawn at its own width whatever the scale, half of it inside the edge) is kept whole.
     const stroke = node.stroke === undefined ? 0 : Math.max(0, node.strokeWidth ?? 1);
     const scale = axis ? Math.max(Math.abs(axis.sx), Math.abs(axis.sy)) : 1;
@@ -815,7 +843,9 @@ function layersOf(input: LtGroundOnceInput29): Layer[] {
         : holes && local && axis
           ? without(within(local, Math.max(0, p.rx ?? 0), 0), holes).map((r) => mapRect(axis, r))
           : [],
-      cuttable: drawn !== null && !own,
+      cuttable: drawn !== null && (!own || keeps !== null),
+      clip: own ? clip : '',
+      kept: own ? keeps : null,
       room: stroke > 0 && drawn ? within(drawn, Math.max(0, p.rx ?? 0) * scale, stroke / 2) : null,
       pad:
         stroke > 0 && axis
@@ -876,7 +906,8 @@ export function ltGroundOnce29(input: LtGroundOnceInput29): LtGroundOnce29 {
     plateHoles.push(...x.covers);
     if (!x.cuttable || !x.drawn || !x.local || !x.axis) return;
     if (x.op <= VISIBLE) {
-      nodes.set(x.id, '');
+      // Nothing to cut: one with a clip of its own (an inset) keeps it, so the pass writes none for it.
+      if (x.clip === '') nodes.set(x.id, '');
       return;
     }
     const self = x.drawn;
@@ -905,7 +936,13 @@ export function ltGroundOnce29(input: LtGroundOnceInput29): LtGroundOnce29 {
     const inRoom = room
       ? holes.flatMap((h) => room.map((r) => meetOf(h, r)).filter((r): r is LtRect29 => r !== null))
       : holes;
-    nodes.set(x.id, clipOf(x.local, x.axis, inRoom, x.pad));
+    if (!x.kept) {
+      nodes.set(x.id, clipOf(x.local, x.axis, inRoom, x.pad));
+      return;
+    }
+    // Its own inset: a clip is written only where something cuts what that keeps; else its own stays as the item drew it.
+    const wiped = wipedWithout(x.local, x.axis, x.kept, inRoom, x.clip);
+    if (wiped !== x.clip) nodes.set(x.id, wiped);
   });
   const back = plateAxis ? invert(plateAxis) : null;
   const behind = (h: LtRect29): LtRect29 | null => {
