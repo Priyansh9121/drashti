@@ -1,7 +1,7 @@
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { existsSync, mkdtempSync } from 'node:fs';
-import { cpus, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   before,
@@ -28,6 +28,7 @@ import {
   testDisplays,
 } from './helpers';
 import { WARMING_STALE_MS } from '../../src/main/outputs/heartbeat';
+import { onCiVirtualMac, readyWithin, STRICT, vmCapTimed, type Waits, waitsFor } from './ci-virtual-mac';
 import { logLines } from './log-lines';
 import { testFfmpeg } from './stream-helpers';
 import { backgroundTiming, type Copy, dispatch, inStep } from './time-bar-helpers';
@@ -146,62 +147,8 @@ async function videoUp(win: Page): Promise<string> {
 
 const pictureOf = (mediaId: string) => `[data-layer="background"] video[data-media-id="${mediaId}"]`;
 
-/**
- * CI's virtual Mac, and nowhere else (the lead's ruling of 17 Dec 2026, O40, in the shape of warm-hurry C,
- * ui29-warm-hurry.spec.ts): GitHub's macOS runner is a virtual machine, its graphics chip Apple's paravirtual device and
- * its processor "Apple M1 (Virtual)". There, two hall screens and the stream's page warming up at once ran past their
- * 8 s cap, to 30-52 s (pc4m job 153482528571, green; FINAL job 153561000729, red), so past this spec's waits; every
- * real Mac draws them in about 2 s (this Mac: 1.7-2.0 s, and capped at 8.1-8.9 s on its slow cores alone). Both are
- * asked: a real Mac's graphics chip is never paravirtual, and its processor never says (Virtual).
- */
-function onCiVirtualMac(renderer: string, processor: string): boolean {
-  return /\bApple Paravirtual device\b/u.test(renderer) && processor.endsWith('(Virtual)');
-}
-
-/** What the operator page's graphics chip calls itself (WebGL's unmasked renderer); empty where it will not say. */
-const rendererOf = (win: Page) =>
-  win.evaluate(() => {
-    const gl = document.createElement('canvas').getContext('webgl');
-    const info = gl?.getExtension('WEBGL_debug_renderer_info');
-    const said = gl && info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
-    gl?.getExtension('WEBGL_lose_context')?.loseContext();
-    return said;
-  });
-
-/**
- * How long a screen's waits run. Strict everywhere (Main's own allowance for a page warming up, then 20 s to draw), as
- * every test here has them; on CI's virtual Mac alone (onCiVirtualMac), each to that allowance and as long again, and
- * said in a BH-OUTPUTS-VM-CAP line whenever one runs past the strict bound.
- */
-interface Waits {
-  readyMs: number;
-  drawMs: number;
-  vm: { renderer: string; processor: string } | null;
-}
-const STRICT: Waits = { readyMs: WARMING_STALE_MS, drawMs: 20_000, vm: null };
-const VM_WAIT_MS = 2 * WARMING_STALE_MS;
-
-async function waitsFor(win: Page): Promise<Waits> {
-  const renderer = await rendererOf(win);
-  const processor = cpus()[0]?.model ?? '';
-  return process.platform === 'darwin' && onCiVirtualMac(renderer, processor)
-    ? { readyMs: VM_WAIT_MS, drawMs: VM_WAIT_MS, vm: { renderer, processor } }
-    : STRICT;
-}
-
 /** A wait timed: said in a BH-OUTPUTS-VM-CAP line when CI's virtual Mac's allowance carried it past the strict bound. */
-async function timed(
-  waits: Waits,
-  what: string,
-  strictMs: number,
-  wait: () => Promise<unknown>,
-): Promise<void> {
-  const at = Date.now();
-  await wait();
-  const ms = Date.now() - at;
-  if (waits.vm && ms > strictMs)
-    console.info(`BH-OUTPUTS-VM-CAP ${JSON.stringify({ what, ms, strictMs, ...waits.vm })}`);
-}
+const timed = vmCapTimed('BH-OUTPUTS-VM-CAP');
 
 /**
  * A screen shows the show: ready (fonts in, warm-up over), the video drawn in its pixels and its scene's own markup,
@@ -215,13 +162,7 @@ async function drawsTheVideo(
   from: number,
   waits: Waits = STRICT,
 ): Promise<{ readyMs: number; videoMs: number; warmUp: string }> {
-  await timed(waits, `${what}: ready`, WARMING_STALE_MS, () =>
-    waits.readyMs > WARMING_STALE_MS
-      ? expect(page.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', {
-          timeout: waits.readyMs,
-        })
-      : outputReady(page),
-  );
+  await timed(waits, `${what}: ready`, WARMING_STALE_MS, () => readyWithin(page, waits));
   const readyMs = Date.now() - from;
   // Its scene's own look each frame (hall-looks.ts), installed once a page: a recording under way is kept.
   const installed = await page.evaluate(
