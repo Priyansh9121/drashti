@@ -66,8 +66,7 @@
     [data-testid='playlist-tree'],
     .playlist-empty,
     [data-testid='playlist-folders'] > ul,
-    [data-testid='presentation-list'],
-    .arrangement-playlist-queue
+    [data-testid='presentation-list']
   )
   :focus-visible {
   outline-offset: -2px;
@@ -205,6 +204,13 @@
   flex: 1;
   overflow-y: auto;
   padding-block: 4px;
+}
+
+/* Its rows run its scroller's whole width in every arrangement, so the window's ring, 2 px out (app.css), lost 4 px at
+   both their ends: Inner spine's, Paired bays' and Mirror's too, where the list keeps its own end (the lead's ruling of
+   16 Dec). Drawn inside the row, whole, as the rows before a straddling line draw theirs (above). */
+.arrangement-playlist-queue :focus-visible {
+  outline-offset: -2px;
 }
 
 .arrangement-playlist-queue li > button {

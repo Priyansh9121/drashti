@@ -115,9 +115,11 @@ describe('the playlists’ column, even at both ends in Pro', () => {
     expect(
       rule(
         left,
-        `${BODY} :is([data-testid='playlist-tree'], .playlist-empty, [data-testid='playlist-folders'] > ul, [data-testid='presentation-list'], .arrangement-playlist-queue) :focus-visible`,
+        `${BODY} :is([data-testid='playlist-tree'], .playlist-empty, [data-testid='playlist-folders'] > ul, [data-testid='presentation-list']) :focus-visible`,
       ),
     ).toEqual({ 'outline-offset': '-2px' });
+    // The open playlist's queue rows run their scroller's whole width in every arrangement, R, T and D too.
+    expect(rule(left, '.arrangement-playlist-queue :focus-visible')).toEqual({ 'outline-offset': '-2px' });
   });
 
   it('the banded strips and the sheets over the list reach back over the body’s end, edge to edge, what is on them 8 px in', () => {
