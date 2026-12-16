@@ -21,6 +21,7 @@ interface Props {
   onPointerMove?: (event: { clientX: number; clientY: number }) => void;
   onPointerLeave?: () => void;
   onFocus?: (event: { target: { matches: (selector: string) => boolean } }) => void;
+  'data-opened-by'?: string;
 }
 interface Effect {
   deps: readonly unknown[] | undefined;
@@ -680,5 +681,40 @@ describe('a tooltip whose enter React never said (access-stop:634 on Windows)', 
     expect(open()).toBe(false);
     wait(1);
     expect(open()).toBe(true);
+  });
+});
+
+/*
+ * What opened a tip is said on it (data-opened-by) for the operator motion owner (motion/operator-bindings.ts), which
+ * gives a tip the pointer opened the pointer's face: it counted the pointer as the last input for only 500 ms, and a
+ * still hand's tip comes 450 ms after its move and a render later, so it took the tip for the keyboard's and gave it
+ * no face (transient-motion :534, reh1 mac-R12).
+ */
+describe('a tooltip says what opened it (transient-motion :534)', () => {
+  const openedBy = () => nodes(tree).find((p) => p.role === 'tooltip')?.['data-opened-by'];
+
+  it('the pointer resting on its element through its moment', () => {
+    hover();
+    expect(open()).toBe(true);
+    expect(openedBy()).toBe('pointer');
+  });
+
+  it('the keyboard’s focus', () => {
+    focus();
+    expect(open()).toBe(true);
+    expect(openedBy()).toBe('keyboard');
+  });
+
+  it('what opened it last: the keyboard after the pointer had opened and left it', () => {
+    hover();
+    expect(openedBy()).toBe('pointer');
+    wrapper().onPointerLeave?.();
+    draw();
+    vi.advanceTimersByTime(GRACE_MS);
+    draw();
+    expect(open()).toBe(false);
+    focus();
+    expect(open()).toBe(true);
+    expect(openedBy()).toBe('keyboard');
   });
 });

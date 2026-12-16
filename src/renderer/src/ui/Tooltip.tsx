@@ -125,6 +125,11 @@ export function Tooltip({
   const [open, setOpen] = useState(false);
   // Open only for a screen reader: the keyboard was given quietly (ui/quiet-focus.ts).
   const [quietly, setQuietly] = useState(false);
+  // What opened it, said on the tip (data-opened-by) for the operator motion owner (motion/operator-bindings.ts): the
+  // pointer resting on its element through its moment (DELAY_MS), or the keyboard's focus. The owner counts the pointer
+  // as the last input for only 500 ms, and a still hand's tip comes 450 ms after its move and a render later, so a
+  // hovered tip lost its pointer face to that race (transient-motion :534, reh1 mac-R12).
+  const [openedBy, setOpenedBy] = useState<'pointer' | 'keyboard'>('keyboard');
   const [place, setPlace] = useState<{ x: number; y: number; below: boolean } | null>(null);
   // onlyWhen as its owner last rendered it, for the checks after the render that set them up.
   const holds = useRef(onlyWhen);
@@ -146,18 +151,21 @@ export function Tooltip({
     if (onlyWhen && !onlyWhen(anchor.current)) return;
     if (quiet) {
       if (describes) {
+        setOpenedBy('keyboard');
         setQuietly(true);
         setOpen(true);
       }
       return;
     }
     if (now) {
+      setOpenedBy('keyboard');
       setQuietly(false);
       setOpen(true);
     } else
       timer.current = window.setTimeout(() => {
         // The row can be resized in the moment before it shows.
         if (holds.current?.(anchor.current) !== false) {
+          setOpenedBy('pointer');
           setQuietly(false);
           setOpen(true);
         }
@@ -317,6 +325,7 @@ export function Tooltip({
             id={id}
             role="tooltip"
             aria-hidden={describes ? undefined : 'true'}
+            data-opened-by={openedBy}
             style={{
               position: 'fixed',
               left: place?.x ?? -9999,
