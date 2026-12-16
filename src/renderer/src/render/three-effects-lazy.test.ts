@@ -216,6 +216,38 @@ describe('a rework scene with three.js not loaded yet (sc-pstart)', () => {
     surface?.dispose();
   });
 
+  it('draws the last frame it was asked for as it arrives, as a WebGL transition does: a held clock asks for no other', async () => {
+    const x = reworkFixture();
+    const surface = createTransitionReworkSurface(x.options);
+    expect(surface?.paint(rework('barn-doors-v', 0.3), 0.3, size)).toBe('pending');
+    expect(surface?.paint(rework('barn-doors-v', 0.35), 0.35, size)).toBe('pending');
+    const b = backends();
+    loader.arrive(b.made);
+    await settled();
+    expect(vi.mocked(b.rework.draw)).toHaveBeenCalledOnce();
+    expect(vi.mocked(b.rework.draw).mock.calls[0]?.[1].progress).toBe(0.35);
+    expect(x.canvas.style.display).toBe('');
+    expect(x.canvas.style.mask).toContain('-canvas');
+    expect(x.options.onFailure).not.toHaveBeenCalled();
+    surface?.dispose();
+  });
+
+  it('draws nothing as it arrives when it was never asked for a frame, or was let go before', async () => {
+    const never = reworkFixture();
+    const idle = createTransitionReworkSurface(never.options);
+    const gone = reworkFixture();
+    const released = createTransitionReworkSurface(gone.options);
+    expect(released?.paint(rework('barn-doors-v', 0.3), 0.3, size)).toBe('pending');
+    released?.dispose();
+    const b = backends();
+    loader.arrive(b.made);
+    await settled();
+    expect(vi.mocked(b.rework.draw)).not.toHaveBeenCalled();
+    expect(never.canvas.style.display).toBe('none');
+    expect(gone.canvas.style.display).toBe('none');
+    idle?.dispose();
+  });
+
   it('fails as before without a chip, and when it cannot load', async () => {
     const without = reworkFixture({ gpu: false });
     createTransitionReworkSurface(without.options);

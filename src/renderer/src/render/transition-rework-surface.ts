@@ -155,6 +155,19 @@ export function createTransitionReworkSurface(
   let waiting = scene !== undefined && make === undefined && options.gpu;
   let session = waiting ? null : open(make ?? unloaded);
   if (scene && !waiting && !session) failure();
+  // Its scene at a frame: drawn on the canvas, shown through its mask; a draw that fails falls back.
+  const drawScene = (frame: TransitionReworkPaint, progress: number, size: Size) => {
+    if (!scene || !session?.draw(scene, { progress, size, commands: frame.commands })) {
+      failure();
+      return false;
+    }
+    canvas.style.mask = `url(#${id}-canvas)`;
+    canvas.style.display = '';
+    return true;
+  };
+  // The last frame asked for while three.js was on its way: drawn as it arrives, as a WebGL transition draws its own
+  // (transition-shader-binding.ts). A test's held clock asks for no other frame (SlideLayerView, sc-warm E188).
+  let asked: { frame: TransitionReworkPaint; progress: number; size: Size } | null = null;
   if (waiting)
     loadThreeBackends().then(
       (backends) => {
@@ -162,6 +175,8 @@ export function createTransitionReworkSurface(
         waiting = false;
         session = open(backends.createTransitionReworkBackend);
         if (!session) failure();
+        else if (asked) drawScene(asked.frame, asked.progress, asked.size);
+        asked = null;
       },
       () => {
         waiting = false;
@@ -221,14 +236,11 @@ export function createTransitionReworkSurface(
       }
       readingHoles(readingRects, size);
       if (scene) {
-        if (waiting) return 'pending';
-        if (!session?.draw(scene, { progress, size, commands: frame.commands })) {
-          failure();
-          return false;
+        if (waiting) {
+          asked = { frame, progress, size };
+          return 'pending';
         }
-        canvas.style.mask = `url(#${id}-canvas)`;
-        canvas.style.display = '';
-        return true;
+        return drawScene(frame, progress, size);
       }
       for (const command of frame.commands) {
         const shape = shapes.get(command.id);

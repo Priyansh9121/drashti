@@ -96,9 +96,9 @@ export class StopList {
   }
 }
 
-/** A window's end-of-session event, as a BrowserWindow gives it (Windows only). */
+/** A window's end-of-session event, as a BrowserWindow gives it (Windows only; Electron 44's WindowSessionEndEvent). */
 export interface SessionEndSource {
-  once(event: 'session-end', listener: () => void): unknown;
+  once(event: 'session-end', listener: (event?: { reasons?: readonly string[] }) => void): unknown;
 }
 
 /** What Drashti does first as Windows ends the session, before the quit's stops. */
@@ -107,6 +107,8 @@ export interface SessionEndSteps {
   holdUpdate: () => void;
   /** The clean-quit mark, written to the disk at once (the live writer's markClean). */
   markClean: () => void;
+  /** The log's lines written to the disk at once, last: Windows ends the process before the log's own writes come. */
+  flushLog?: () => void;
 }
 
 /**
@@ -123,7 +125,17 @@ export function stopAtSessionEnd(
   stops: StopList,
   log: (line: string) => void,
 ): void {
-  win.once('session-end', () => {
+  const onEnd = (event?: { reasons?: readonly string[] }) => {
+    // Only Drashti asked to close ('close-app' alone: Restart Manager, for an installer or Windows servicing): the
+    // session goes on, so the show does, as in alpha.28 (K21's final review), and the next real end is still handled.
+    const reasons = event?.reasons ?? [];
+    if (reasons.length > 0 && reasons.every((reason) => reason === 'close-app')) {
+      log(
+        'Windows asked Drashti to close (close-app: an installer or Windows servicing needs one of its files), but the session goes on, and so does the show',
+      );
+      win.once('session-end', onEnd);
+      return;
+    }
     log('Windows is ending the session (shut down, restart or sign out): Drashti stops as at a quit');
     for (const [what, step] of [
       ['An update could not be held for the next quit', steps.holdUpdate],
@@ -136,5 +148,7 @@ export function stopAtSessionEnd(
       }
     }
     stops.run();
-  });
+    steps.flushLog?.();
+  };
+  win.once('session-end', onEnd);
 }
