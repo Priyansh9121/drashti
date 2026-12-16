@@ -248,9 +248,29 @@ test('Pro Mode at 1024 × 645: Audio stays inside the open tool’s slot under L
   await expect(announcement).toHaveCount(1);
   const scrolling = live.getByTestId('tool-drawer-scroll');
   expect(await scrolling.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
-  await scrolling.evaluate((el) => {
-    el.scrollTop = el.scrollHeight;
+  // Scrolled as the operator scrolls it, by the wheel over it (bh-opui, GA29f's Mac 4/5): until the operator's first act
+  // (a wheel, a press, a key) the opened tool is brought back into view, its room to its top (ToolDock.tsx's reveal),
+  // at each size change as it settles. A scroll set by script is no act: on CI's virtual Mac Audio's list settled after
+  // it, and its scroll was back at 0 by the check below. Over a part of it with no scroller of its own: Audio's playlists
+  // list scrolls inside it (12 here), and a wheel over that list turns the list, not the drawer.
+  const over = await scrolling.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    for (let y = box.top + 2; y < box.bottom - 2; y += 4) {
+      let at = document.elementFromPoint(box.left + box.width / 2, y);
+      while (at && at !== el) {
+        const scrolls =
+          /auto|scroll/u.test(getComputedStyle(at).overflowY) && at.scrollHeight > at.clientHeight;
+        if (scrolls) break;
+        at = at.parentElement;
+      }
+      if (at === el) return { x: box.width / 2, y: y - box.top };
+    }
+    return null;
   });
+  expect(over, 'a part of the drawer with no scroller of its own').not.toBeNull();
+  await scrolling.hover({ position: over ?? undefined });
+  await win.mouse.wheel(0, 4000);
+  await expect.poll(() => scrolling.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
   await expect(win.getByTestId('tool-rail-audio')).toHaveAttribute('aria-expanded', 'true');
   await expect(live.locator('[data-tool-slot]:not([hidden])')).toHaveCount(1);
 
