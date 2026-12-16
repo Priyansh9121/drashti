@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ELDHistogram } from 'node:perf_hooks';
 import type { OutputGlobals, PageGlobals } from './helpers';
-import { launchApp, openLibrary, operatorPage } from './helpers';
+import { launchApp, openLibrary, operatorPage, outputReady } from './helpers';
 
 /*
  * Imports run in a separate worker process, so the show never waits for
@@ -73,7 +73,7 @@ test('a big import runs in its own process: every slide change still reaches the
     if (!assigned.ok) throw new Error(assigned.message);
   });
   const output = await outputPage(app);
-  await expect(output.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+  await outputReady(output);
 
   /** Main-process health since the last call: event-loop stalls, slowest IPC handlers, longest GC pause. */
   const mainHealth = () =>

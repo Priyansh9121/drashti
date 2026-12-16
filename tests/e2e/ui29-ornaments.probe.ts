@@ -366,7 +366,7 @@ test('BASICS 12: every alpha.29 lower-third motion keeps its words and the user 
     await operatorReady(win);
     await setUpScreen(win);
     const out = await outputPage(app);
-    await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+    await outputReady(out);
     const program = await openStream(app, win);
     surfaces = [
       { name: 'hall', page: out },
@@ -601,7 +601,7 @@ test('BASICS 12: every lower-third template (the 200 alpha.29, the 108 saved, th
     await operatorReady(win);
     await setUpScreen(win);
     const out = await outputPage(app);
-    await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+    await outputReady(out);
     const program = await openStream(app, win);
     surfaces = [
       { name: 'hall', page: out },
