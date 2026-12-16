@@ -228,6 +228,26 @@ describe('the pass, part by part', () => {
     // Its own clip is the item's: the pass leaves it.
     expect(once.nodes.has('wiped')).toBe(false);
   });
+  it("a part-way part with its own inset (an item's wipe) gives way within what that keeps", () => {
+    const paints = new Map<string, LtNodePaint29>([
+      ['wiped', { x: 300, y: 0, width: 200, height: 100, opacity: 0.5, clipPath: 'inset(0 0 0 25%)' }],
+    ]);
+    const once = ltGroundOnce29({
+      box,
+      scene: [node('wiped')],
+      paint: (id) => paints.get(id),
+      plate: plate(),
+      look: square,
+    });
+    const w = clipOf(once.nodes.get('wiped'), { x: 300, y: 0, width: 200, height: 100 });
+    // Its wipe still keeps its left quarter out; on the plate (to x = 400) it gives way, a px short of the plate's edge.
+    expect(w(340, 50)).toBe(false);
+    expect(w(375, 50)).toBe(false);
+    expect(w(399.5, 50)).toBe(true);
+    expect(w(450, 50)).toBe(true);
+    // Not whole, it leaves the plate as it is.
+    expect(once.plate).toBe('');
+  });
   it('a whole convex polygon of ground grounds what is under it, row by row along its slant', () => {
     const paints = new Map<string, LtNodePaint29>([
       ['slant', { points: '100,0 300,0 260,100 60,100', opacity: 1 }],
