@@ -379,16 +379,22 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
   const dx = (ctx.from?.x ?? 0) * (1 - m);
   const dy = (ctx.from?.y ?? 0) * (1 - m);
   const plane = movedPoints(plateShutterPlane29(ctx.box, at(A.takeover.p0RotateXdeg, ms)), dx, dy);
-  // The depth strip's place and the light's row live in the scene's rest: the frame gives them only while moved.
+  // The depth strip's place and the light's row live in the scene's rest: a takeover from a band at this one's place
+  // gives none; from one drawn elsewhere, every frame gives them on that axis, home once the seam is, so none leaves
+  // them where an earlier frame put them (A188).
   const { p1, p2 } = A.parts;
+  const movesX = (ctx.from?.x ?? 0) !== 0;
+  const movesY = (ctx.from?.y ?? 0) !== 0;
+  // Home is the rest's own value, not a rounding of it.
+  const placed = (rest: number, by: number) => (by === 0 ? rest : r(rest + by));
   return {
     native: native(words, words),
     nodes: [
       { id: 'p0', points: plane, opacity: 1 },
       {
         id: 'p2',
-        ...(dx !== 0 && { x: r(p2.x * ctx.box.width + dx) }),
-        ...(dy !== 0 && { y: r(p2.y * ctx.box.height + dy) }),
+        ...(movesX && { x: placed(p2.x * ctx.box.width, dx) }),
+        ...(movesY && { y: placed(p2.y * ctx.box.height, dy) }),
         opacity: r(at(A.in.p2Opacity, A.in.durationMs)),
       },
       {
@@ -403,7 +409,7 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
         // The seam starts as the outgoing one: its colour goes from the outgoing look's with the morph.
         fromInk: Math.min(1, Math.max(0, 1 - m)),
       },
-      { ...light(ctx, 0, 1, dx), ...(dy !== 0 && { y: r(p1.y * ctx.box.height + dy) }) },
+      { ...light(ctx, 0, 1, dx), ...(movesY && { y: placed(p1.y * ctx.box.height, dy) }) },
     ],
     fromWords: r(at(A.takeover.fromWords, ms)),
   };

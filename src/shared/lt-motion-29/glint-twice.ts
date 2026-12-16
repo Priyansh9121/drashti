@@ -17,15 +17,7 @@ import {
   type LtNode29,
   type LtNodeFrame29,
 } from './contract';
-import {
-  rw2bAway,
-  rw2bClock,
-  rw2bFromPlace,
-  rw2bMoved,
-  rw2bNum,
-  rw2bOrnament,
-  rw2bValue,
-} from './rw2b-common';
+import { rw2bAway, rw2bClock, rw2bFromPlace, rw2bNum, rw2bOrnament, rw2bValue } from './rw2b-common';
 
 /** Not in the JSON: the arc's resting opacity after 'in' and during takeover (the loop's own ceiling, 0.18). */
 export const GLINT_TWICE_LANDED_OPACITY = 0.18;
@@ -173,15 +165,21 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
   // The panel, the plate and the dash start where the outgoing band is drawn (ctx.from x/y) and move home with the
   // ellipse.
   const away = rw2bAway(ctx, m);
+  // On each axis the outgoing band is drawn off this one's place, every frame gives the plate's and the dash's place,
+  // home once the ellipse is: none leaves them where an earlier frame put them (A188). From 0, 0: no key, as before.
+  const placed = (at: { x: number; y: number }) => ({
+    ...((ctx.from?.x ?? 0) !== 0 && { x: at.x + away.x }),
+    ...((ctx.from?.y ?? 0) !== 0 && { y: at.y + away.y }),
+  });
   const { box } = ctx;
   return {
     native: native(1, to, to, rw2bFromPlace(ctx, m)),
     fromWords: rw2bNum(v('from.words', 'opacity', t)),
     nodes: [
-      { id: 'p1', opacity: 1, ...rw2bMoved({ x: P1.x * box.width, y: P1.y * box.height }, away) },
+      { id: 'p1', opacity: 1, ...placed({ x: P1.x * box.width, y: P1.y * box.height }) },
       // The arc starts on the outgoing ellipse: its colour goes from the outgoing look's accent with it.
       { ...arcNode(shared, progress, arcOpacity), fromInk: rw2bNum(Math.min(1, Math.max(0, 1 - m))) },
-      { ...dashNode(1, ctx), ...rw2bMoved({ x: P2.x * box.width, y: P2.y * box.height }, away) },
+      { ...dashNode(1, ctx), ...placed({ x: P2.x * box.width, y: P2.y * box.height }) },
     ],
   };
 }

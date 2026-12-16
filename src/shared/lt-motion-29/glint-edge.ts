@@ -132,6 +132,11 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29) {
   let ruleScale = 1;
   // Takeover: how far the parts (and the panel) still stand at the outgoing band's place.
   let away = RW_HOME_29;
+  // The rule's and the dots' place, on each axis the outgoing band is drawn off this one's (ctx.from), is given in every
+  // takeover frame, home once the spacing is through, and in the still: no frame leaves a part where an earlier one
+  // put it, and nothing rests on the view's reset to rest (A188).
+  const placed = (axis: 'x' | 'y') =>
+    clock.phase === 'loop' || (clock.phase === 'takeover' && (ctx.from?.[axis] ?? 0) !== 0);
 
   if (clock.phase === 'in') {
     const progress = v('p0[*12]', 'relayProgress');
@@ -176,8 +181,11 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29) {
     }),
     {
       id: 'p2',
-      ...(away.x !== 0 && { x1: rule.x + away.x, x2: rule.x + rule.width + away.x }),
-      ...(away.y !== 0 && { y1: rule.y + rule.height / 2 + away.y, y2: rule.y + rule.height / 2 + away.y }),
+      ...(placed('x') && { x1: rule.x + away.x, x2: rule.x + rule.width + away.x }),
+      ...(placed('y') && {
+        y1: rule.y + rule.height / 2 + away.y,
+        y2: rule.y + rule.height / 2 + away.y,
+      }),
       opacity: cap(ruleOpacity),
       transform: `scaleX(${String(ruleScale)})`,
       origin: 'left center',
@@ -185,7 +193,7 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29) {
     ...ids.map((k, i): LtNodeFrame29 => ({
       id: `p0-${k}`,
       cx: xs[i] ?? 0,
-      ...(away.y !== 0 && { cy: dotY(box) + away.y }),
+      ...(placed('y') && { cy: dotY(box) + away.y }),
       opacity: cap(dotOpacity(i)),
       ...(dotFromInk !== undefined && { fromInk: dotFromInk }),
     })),

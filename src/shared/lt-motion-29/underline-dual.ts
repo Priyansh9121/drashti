@@ -160,14 +160,21 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29) {
       const at = dotPaint(box, p);
       return {
         ...dot(id, 1),
-        ...(away.x !== 0 && { cx: at.cx + away.x }),
-        ...(away.y !== 0 && { cy: at.cy + away.y }),
+        // On each axis the outgoing band is drawn off this one's place: every frame, home once the meander is (A188).
+        ...((ctx.from?.x ?? 0) !== 0 && { cx: at.cx + away.x }),
+        ...((ctx.from?.y ?? 0) !== 0 && { cy: at.cy + away.y }),
       };
     };
     dots = [placed('p1', P1), placed('p2', P2)];
   } else {
     stroke = { id: 'p0', d: rest, opacity: cap(1), transform: 'scaleX(1)', ...rwDraw29(1) };
-    dots = [dot('p1', 1), dot('p2', 1)];
+    // The points at their own place: a takeover's last frame can leave them short of it, and the still puts them
+    // there itself, not the view's reset to rest (A188).
+    const home = (id: 'p1' | 'p2', p: typeof P1): LtNodeFrame29 => {
+      const { cx, cy } = dotPaint(box, p);
+      return { ...dot(id, 1), cx, cy };
+    };
+    dots = [home('p1', P1), home('p2', P2)];
     if (!clock.noLoop && rwHas29(design, 'loop', 'p0', 'dashProgress')) {
       const paint = dashPaint29(
         rwValue29(design, 'loop', 'p0', 'dashProgress', clock.at),
