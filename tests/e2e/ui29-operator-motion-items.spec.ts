@@ -37,11 +37,13 @@ import {
   owner,
   ownerIdle,
   ownerMode,
+  pageGaps,
   validOwner,
   type MotionRun,
   type NativeCall,
   type NativeEvidence,
   type OwnerObservation,
+  type PageGap,
 } from './ui29-operator-motion-native';
 
 /*
@@ -932,6 +934,29 @@ const casePressAt = (c: ItemCase, e: Pick<NativeEvidence, 'frames' | 'presses' |
   e.frames[0] ??
   Number.NaN;
 
+/**
+ * Where the record has no frame for 750 ms, a note of the page's own frames and visibility in that stretch (the lead,
+ * 16 Dec; GitHub's Mac runner drew none of D-02's held sweeps): none, the page drew nothing; some, the record missed
+ * them. Times are from the record's first frame.
+ */
+function noteGaps(name: string, evidence: NativeEvidence): PageGap[] {
+  const gaps = pageGaps(evidence);
+  const first = evidence.frames[0] ?? 0;
+  if (gaps.length > 0)
+    console.log(
+      'OPMO_GAP',
+      JSON.stringify({
+        name,
+        gaps: gaps.map((gap) => ({
+          ...gap,
+          from: Math.round(gap.from - first),
+          to: Math.round(gap.to - first),
+        })),
+      }),
+    );
+  return gaps;
+}
+
 /** How long the evidence waits, at most, for enough frames to judge a case (caseWindowFilled). */
 const FRAMES_WAIT_MS = 3000;
 /**
@@ -1184,6 +1209,7 @@ for (const c of [...CASES, ...HELD_D02])
             faults,
           }),
         );
+        noteGaps(`${c.item} ${run.label}`, evidence);
         // The native end state the trigger reached, checked once its evidence is kept.
         await c.settled(ctx, run);
         // Every call this run made, of any item, is paint alone on transform/opacity, never a show control.
@@ -2538,6 +2564,17 @@ test('D-02: a late write’s sweep drawn in no frame is waited for from its own 
     expect(faults.frames, 'the case window is judged on its frames, never missing').not.toContain(
       'missing or invalid case window',
     );
+    // The stretches with no recorded frame are noted with the page's own frames: here the page drew on, visible, and
+    // only the record's frames were held, so each note says the record missed them.
+    const gaps = noteGaps('D-02 Bold, its write held 600 ms, frames held from the press', evidence);
+    expect(gaps.length, 'the stall is noted').toBeGreaterThan(0);
+    for (const gap of gaps) {
+      expect(
+        gap.pageFrames,
+        `the page's own frames in ${String(gap.ms)} ms the record missed`,
+      ).toBeGreaterThan(0);
+      expect(gap.hidden, 'the page was visible through it').toBe(0);
+    }
   } finally {
     await app.close();
   }
