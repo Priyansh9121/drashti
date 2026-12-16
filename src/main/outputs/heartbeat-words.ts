@@ -13,7 +13,7 @@ export function keepsRestartingLine(who: string, restarts: number, keeps = false
   const next = keeps
     ? 'If it does not draw the show after this restart either, Drashti stops restarting it and leaves it as it is, shown as Stopped'
     : 'Drashti keeps restarting it, about once a minute';
-  return `${who} was restarted ${String(restarts)} times in a row: its page stopped answering each time (this computer may be too slow for it, or something on it stops the page each time it loads). ${next}; Screens and the status line say so, and Try again in Screens restarts it now.`;
+  return `${who} was restarted ${String(restarts)} times in a row: its page stopped answering each time (this computer may be too slow for it, or something on it stops the page each time it loads). ${next}; Screens and a status card say so, and Try again in Screens restarts it now.`;
 }
 
 /** Held for the owner (QA23-HEARTBEAT-1, A): said when a page is kept as it is instead of restarted. */

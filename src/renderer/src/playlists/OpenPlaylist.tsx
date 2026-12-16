@@ -380,7 +380,7 @@ export function ItemBody({
           <span
             className="block truncate text-xs text-warning-fg"
             data-testid="item-input-missing"
-            title={`No video input called “${item.name}” is on this computer, so Next goes past it. Add a Video Input…, in Video inputs under LIVE, can name one so.`}
+            title={`No video input called “${item.name}” is on this computer, so Next goes past it. Add a Video Input…, in the Video inputs tool, can name one so.`}
           >
             Not on this computer
           </span>
@@ -1803,11 +1803,11 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
             <PlaylistsUnread what="items" />
           </li>
         )}
-        {/* A folder that holds only folders (Session 44): they are in the bottom left. */}
+        {/* A folder that holds only folders (Session 44): they are listed with the playlists. */}
         {rows.length === 0 && items.length > 0 && byFolder && (
           <li data-testid="folder-only-folders">
             <EmptyState icon={Folder} title="No files of its own here" compact>
-              What this folder holds is in its folders, in the bottom left of the window.
+              What this folder holds is in its folders, listed with the playlists.
             </EmptyState>
           </li>
         )}
