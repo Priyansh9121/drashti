@@ -1,4 +1,11 @@
-import { expect, type CDPSession, type ElectronApplication, type Locator, type Page } from '@playwright/test';
+import {
+  expect,
+  type CDPSession,
+  type ElectronApplication,
+  type Locator,
+  type Page,
+  type TestInfo,
+} from '@playwright/test';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -80,8 +87,18 @@ const dispatch = (win: Page, command: unknown) =>
 /** A frame as the screencast sent it: when (s), its picture, and the page's width in css pixels then. */
 interface Frame {
   t: number;
+  /** When it arrived (s, this process's clock, as `t` is the screencast's capture time). */
+  arrived: number;
   png: Buffer;
   cssWidth: number;
+}
+
+/** A frame as evidence: when it was captured and arrived (s), its light, its picture. */
+export interface Shot {
+  t: number;
+  arrived: number;
+  mean: number;
+  png: Buffer;
 }
 
 /** One frame's light: over the frame, each quarter, each ninth, and the share of saturated red. */
@@ -147,6 +164,8 @@ class Recorder {
   private last: Frame | null = null;
   private before: Frame | null = null;
   private on = false;
+  /** When the recording started (s). */
+  private since = 0;
   /** The part recorded (css pixels of the page), when only part of it: taken where it is as each recording starts. */
   private box: { x: number; y: number; width: number; height: number } | null = null;
   private constructor(
@@ -156,6 +175,7 @@ class Recorder {
     cdp.on('Page.screencastFrame', (f) => {
       const frame = {
         t: f.metadata.timestamp ?? Date.now() / 1000,
+        arrived: Date.now() / 1000,
         png: Buffer.from(f.data, 'base64'),
         cssWidth: f.metadata.deviceWidth,
       };
@@ -181,6 +201,7 @@ class Recorder {
     this.frames = [];
     this.on = true;
     this.before = this.last;
+    this.since = Date.now() / 1000;
   }
   /** The recorded part, in a frame's own pixels. */
   private cropOf(frame: Frame, pngWidth: number): Crop | null {
@@ -188,23 +209,53 @@ class Recorder {
     const k = pngWidth / Math.max(1, frame.cssWidth);
     return { x: this.box.x * k, y: this.box.y * k, width: this.box.width * k, height: this.box.height * k };
   }
-  /** The frames since start, each measured; the recording's own start and end times (ms). */
+  /**
+   * The frames since start, each measured; the recording's own start and end times (ms). For evidence when a spec
+   * fails: when the recording started (s), the screen before it, and each frame as it arrived.
+   */
   stop(
     from: number,
     to: number,
-  ): { at: number[]; lights: Light[]; from: number; to: number; pngs: Buffer[] } {
+  ): {
+    at: number[];
+    lights: Light[];
+    from: number;
+    to: number;
+    pngs: Buffer[];
+    since: number;
+    before: Shot | null;
+    arrivals: Shot[];
+  } {
     this.on = false;
     const frames = this.frames;
     this.frames = [];
+    const before = this.before;
     const first = frames[0];
-    if (this.before && (!first || this.before.t < first.t))
-      frames.unshift({ ...this.before, t: first ? first.t - 1 / FPS : this.before.t });
+    const prepended = before !== null && (!first || before.t < first.t);
+    if (before !== null && prepended) frames.unshift({ ...before, t: first ? first.t - 1 / FPS : before.t });
+    const lights = frames.map((f) => lightOfFrame(f.png, (w) => this.cropOf(f, w)));
+    const shots = frames.map((f, i) => ({
+      t: f.t,
+      arrived: f.arrived,
+      mean: lights[i]?.mean ?? 0,
+      png: f.png,
+    }));
     return {
       at: frames.map((f) => f.t),
-      lights: frames.map((f) => lightOfFrame(f.png, (w) => this.cropOf(f, w))),
+      lights,
       from,
       to,
       pngs: frames.map((f) => f.png),
+      since: this.since,
+      before: before && {
+        t: before.t,
+        arrived: before.arrived,
+        mean: prepended
+          ? (lights[0]?.mean ?? 0)
+          : lightOfFrame(before.png, (w) => this.cropOf(before, w)).mean,
+        png: before.png,
+      },
+      arrivals: prepended ? shots.slice(1) : shots,
     };
   }
   async close(): Promise<void> {
@@ -397,10 +448,59 @@ export function keep(part: string, count: number, results: Results): void {
  * Both screens recorded through `run`; each measured. UI29_FLASH_FRAMES=<folder> also keeps every frame (PNG) and, per
  * recording, a JSON of each frame's time and light and the moments `run` marked (each in seconds, as the frames').
  */
+/** One recording of one screen, frame by frame as it arrived: kept for a spec that asks (`flashTransitions`' evidence). */
+export interface FlashEvidence {
+  label: string;
+  surface: string;
+  marks: { what: string; t: number }[];
+  since: number;
+  before: Shot | null;
+  arrivals: Shot[];
+}
+
+/**
+ * P_EVIDENCE (flash-29-gpu-end:18, reh1 on Windows: a red-to-grey recording held a whole frame of the slide live
+ * before the cut, and started from black). Only for the recordings `failed` names, so a passing run adds nothing: each
+ * frame's picture in the test's own folder, the recording attached, and one line: when each frame was captured and
+ * arrived, in ms from the recording's start (a capture below 0 is a frame from before the recording), and its light.
+ */
+export async function keepEvidence(
+  info: TestInfo,
+  evidence: readonly FlashEvidence[],
+  failed: (e: FlashEvidence) => boolean,
+): Promise<void> {
+  const dir = info.outputPath('flash-evidence');
+  const round = (v: number) => Math.round(v * 1000) / 1000;
+  for (const e of evidence.filter(failed)) {
+    mkdirSync(dir, { recursive: true });
+    const name = `${e.label}-${e.surface}`.replace(/[^\w.-]+/gu, '_');
+    const ms = (t: number) => Math.round((t - e.since) * 1000);
+    const shot = (a: Shot, file: string) => {
+      writeFileSync(join(dir, file), a.png);
+      return { captured: ms(a.t), arrived: ms(a.arrived), mean: round(a.mean), file };
+    };
+    const before = e.before && shot(e.before, `${name}-before.png`);
+    const frames = e.arrivals.map((a, i) => shot(a, `${name}-${String(i).padStart(4, '0')}.png`));
+    const marks = e.marks.map((m) => ({ what: m.what, ms: ms(m.t) }));
+    const json = join(dir, `${name}.json`);
+    writeFileSync(
+      json,
+      JSON.stringify({ label: e.label, surface: e.surface, marks, before, frames }, null, 1),
+    );
+    await info.attach(`flash-evidence-${name}.json`, { path: json, contentType: 'application/json' });
+    const line = (f: { captured: number; arrived: number; mean: number }) =>
+      `${String(f.captured)}@${String(f.arrived)}:${String(f.mean)}`;
+    console.log(
+      `FLASH-EVIDENCE ${e.label} | ${e.surface} | ${marks.map((m) => `${m.what} ${String(m.ms)}`).join(', ')} | before ${before ? line(before) : 'none'} | ${frames.map(line).join(' ')}`,
+    );
+  }
+}
+
 async function recordBoth(
   surfaces: readonly Surface[],
   label: string,
   run: (mark: (what: string) => void) => Promise<void>,
+  evidence?: FlashEvidence[],
 ): Promise<Record<string, Measure>> {
   const marks: { what: string; t: number }[] = [];
   const from = Date.now();
@@ -413,6 +513,14 @@ async function recordBoth(
   for (const s of surfaces) {
     const rec = s.rec.stop(from, to);
     out[s.name] = measured(rec);
+    evidence?.push({
+      label,
+      surface: s.name,
+      marks,
+      since: rec.since,
+      before: rec.before,
+      arrivals: rec.arrivals,
+    });
     if (dir) {
       const name = label.replace(/[^\w.-]+/gu, '_');
       mkdirSync(dir, { recursive: true });
@@ -632,12 +740,15 @@ export async function flashTransitions(
     pairs = ['dark to bright', 'red to grey'],
     setup = {},
     drawn,
+    evidence,
   }: {
     movements?: readonly Movement[];
     repeats?: number;
     pairs?: readonly TransitionPair[];
     setup?: ScreenSetup;
     drawn?: (kind: TransitionKind, movement: Movement) => { kind: TransitionKind; ms: number };
+    /** Each recording, frame by frame as it arrived, for `keepEvidence` should the spec's judge fail. */
+    evidence?: FlashEvidence[];
   } = {},
 ): Promise<void> {
   const { app, win, surfaces, close } = await screens(setup);
@@ -690,14 +801,19 @@ export async function flashTransitions(
             await setTransition(win, id, { kind, durationMs: 100 });
             if (drawn) await watchDrawn(first.page);
             const label = `${movement} ${kind}, ${pair}${repeats > 1 ? `, run ${String(run)}` : ''}`;
-            results[label] = await recordBoth(surfaces, label, async (mark) => {
-              await letTimePass(win, 150, 'recorded still before the transition');
-              mark('go');
-              await goLive(win, id, to);
-              await letTimePass(win, 200, 'the transition begins');
-              await still();
-              await letTimePass(win, 400, 'recorded past its end');
-            });
+            results[label] = await recordBoth(
+              surfaces,
+              label,
+              async (mark) => {
+                await letTimePass(win, 150, 'recorded still before the transition');
+                mark('go');
+                await goLive(win, id, to);
+                await letTimePass(win, 200, 'the transition begins');
+                await still();
+                await letTimePass(win, 400, 'recorded past its end');
+              },
+              evidence,
+            );
             if (drawn) {
               const want = drawn(kind, movement);
               expect(await drawnSeen(first.page), `${label}: what the ${first.name} drew`).toEqual([
