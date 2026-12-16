@@ -502,6 +502,30 @@ function rowMs(p: Pick<Played, 'lowerThird' | 'measure' | 'holdMs' | 'before'> &
   return { first, coming, out: lengths.out };
 }
 
+/** A run of a set's rows (DRASHTI_PERF_ROWS): its first and last, counted from 1 in the order the set plays them. */
+export interface RowRange {
+  first: number;
+  last: number;
+}
+
+/**
+ * DRASHTI_PERF_ROWS's run of rows, "first-last" (counted from 1, both played; B016's before-and-after pairs, 16 Dec
+ * 2026: 30 of lower-thirds-29-max's templates, so a pair fits one local job), else every row (null). Local runs only:
+ * the Performance workflow never sets it.
+ */
+export function rowRange(value: string | undefined): RowRange | null {
+  const m = /^(\d+)-(\d+)$/u.exec(value ?? '');
+  if (!m) return null;
+  const first = Number(m[1]);
+  const last = Number(m[2]);
+  return first >= 1 && last >= first ? { first, last } : null;
+}
+
+/** A set's rows, or the run of them `range` names (the summary says which). */
+export function rowsIn<T>(rows: readonly T[], range: RowRange | null): T[] {
+  return range ? rows.slice(range.first - 1, range.last) : [...rows];
+}
+
 /** How long a scenario's rows take as it plays them (ms): each one's in, its hold, its out and the gap after it. */
 export function scheduledMs(rows: readonly Played[]): number {
   return rows.reduce((ms, p) => {
@@ -518,7 +542,11 @@ export function drawnLine(d: Drawn | undefined): string | null {
   return d.max === 0 ? pro : `Max ${String(Math.round((d.max / (d.max + d.pro)) * 100))}%, ${pro}`;
 }
 
-export function lowerThirdsScenario(deps: ScenarioDeps, set: LowerThirdsSet): ScenarioRun {
+export function lowerThirdsScenario(
+  deps: ScenarioDeps,
+  set: LowerThirdsSet,
+  range: RowRange | null = null,
+): ScenarioRun {
   // Each screen, and how many frames a second it draws: an output the display's 60, the stream's page its own.
   const screens = (): { page: Pick<BrowserWindow, 'webContents'>; fps: number; name: string }[] => {
     const program = deps.program?.() ?? null;
@@ -543,7 +571,11 @@ export function lowerThirdsScenario(deps: ScenarioDeps, set: LowerThirdsSet): Sc
       await everyScreen(COUNT);
     },
     end: async () => {
-      const rows = await playedRows(set);
+      const every = await playedRows(set);
+      const rows = rowsIn(every, range);
+      const ran = range
+        ? `, rows ${String(range.first)}–${String(range.first + rows.length - 1)} of ${String(every.length)} (DRASHTI_PERF_ROWS)`
+        : '';
       // On screens moving Bold (see above); lower-thirds-29-pro's told they have no graphics chip.
       deps.setMovement?.('bold');
       if (proOnly) await everyScreen(NO_CHIP);
@@ -614,7 +646,7 @@ export function lowerThirdsScenario(deps: ScenarioDeps, set: LowerThirdsSet): Sc
                   : `not smooth: ${rough.map((r) => `${r.row} ${percent(r.worst)}${r.where ? ` (${r.where})` : ''}`).join(', ')}`,
           },
         ],
-        summary: `scenario ${set}: ${plural(seen.length, 'screen')} (the stream’s page last when on; ${screensSaid}), moving Bold, ${plural(results.length, 'row')} in ${minutes(took)} (${minutes(scheduledMs(rows))} as scheduled), each row’s frames kept on its worst screen (named where one was not smooth): ${results.map((r) => `${r.row} ${percent(r.worst)}${!r.smooth && r.where ? ` (${r.where})` : ''}${how(r) ? ` [${how(r)}]` : ''}`).join(', ')}`,
+        summary: `scenario ${set}: ${plural(seen.length, 'screen')} (the stream’s page last when on; ${screensSaid}), moving Bold, ${plural(results.length, 'row')}${ran} in ${minutes(took)} (${minutes(scheduledMs(rows))} as scheduled), each row’s frames kept on its worst screen (named where one was not smooth): ${results.map((r) => `${r.row} ${percent(r.worst)}${!r.smooth && r.where ? ` (${r.where})` : ''}${how(r) ? ` [${how(r)}]` : ''}`).join(', ')}`,
       };
     },
   };
