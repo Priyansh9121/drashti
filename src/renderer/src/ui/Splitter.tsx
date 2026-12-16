@@ -140,7 +140,10 @@ export function Splitter({
       onDoubleClick={reset}
       onKeyDown={onKeyDown}
       onBlur={() => {
-        dragged.current = false;
+        // Not as the window loses the focus (K26): Cmd+Tab to the stream or the chat, or another Drashti window, blurs
+        // it too, and on the way back the same splitter has the keyboard again, still dragged. A move inside the
+        // window (Tab, a click elsewhere) clears it.
+        if (typeof document === 'undefined' || document.hasFocus()) dragged.current = false;
       }}
       className={cx(
         'group relative z-10 shrink-0 touch-none',
