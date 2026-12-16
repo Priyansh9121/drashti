@@ -115,9 +115,10 @@ const clearAllOff = (now: ClearAllFirst, rest: ClearAllFirst, shown: boolean): n
 };
 
 /**
- * The window laid out at `size` after a resize, then what keyedButtons reads, once every box has held still for half a
- * second (the columns take their widths from the window's after its resize event, a frame or more later: the Mac's
- * CI read them mid-way once). It waits for that, then measures; it changes nothing that is compared.
+ * The window laid out at `size` after a resize, then what keyedButtons reads, once the columns are laid out for it and
+ * every box has held still for half a second (the columns take their widths from the window's after its resize event,
+ * a frame or more later: the Mac's CI read them mid-way once). It waits for that, then measures; it changes nothing
+ * that is compared.
  */
 async function settledButtons(win: Page, size: { width: number; height: number }): Promise<string[]> {
   await expect
@@ -125,6 +126,11 @@ async function settledButtons(win: Page, size: { width: number; height: number }
       message: `the page at ${String(size.width)} × ${String(size.height)}`,
     })
     .toEqual([size.width, size.height]);
+  // The columns laid out for that width first, as :531 waits (window-size.ts, columnsLaidOutFor): they take it from the
+  // resize event, which a slow Mac can bring late, and until it comes every box holds still at the old width's layout,
+  // so stillness alone can read that. GitHub's Mac, job 153159333900: "Pro Mode at 1440 × 820: Alt held, every one
+  // where it was", the one step that crosses LIVE's 1400 px (380 to 420 px) and the grid's widths.
+  await columnsLaidOutFor(win, size.width);
   return stillFor(() => keyedButtons(win), `at ${String(size.width)} × ${String(size.height)}`);
 }
 

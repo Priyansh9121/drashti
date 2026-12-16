@@ -1693,3 +1693,95 @@ describe('a page with no first frame is judged FIRST_FRAME_LONGEST_MS after its 
     expect(kept).toEqual([]);
   });
 });
+
+describe('a page that warms up again in its load is judged from when that warm-up began, its end counted (sc-run3fix)', () => {
+  /*
+   * A stage screen draws the show without warming its GPU up. Made an audience one (Screens: its group's role, or its
+   * display's job), its window stays open and its page warms up then, black, up to the warm-up's cap and settle, saying
+   * so with the revision it painted before. W1's 120 s from its load judged it behind while it warmed, and only its
+   * load's warm-up's end was counted: a slide taken meanwhile restarted it, black again. Its warm-up is judged from when
+   * it began, and its end counted as its load's is.
+   */
+  /**
+   * Its warm-up at its load (8 s), then drawing the show until `at`; then it warms up again, its picture as it was (its
+   * first report saying so at `at` + 2 s), and a slide is taken 1 s after that report. When it said it warms again.
+   */
+  function warmsAgain(at: number): number {
+    run(8000, { hall: () => 0 }, true);
+    run(at - 8000, { hall: () => rev });
+    const painted = rev;
+    run(2000, { hall: () => painted }, true);
+    const warming = now;
+    run(1000, { hall: () => painted }, true);
+    rev++;
+    beat.changed(rev);
+    return warming;
+  }
+
+  /** Reports every 2 s, still warming up, its picture as it was (0), until it is stuck (at most `ms`): when. */
+  function warmingUntilStuck(ms = 4 * WARMING_LONGEST_MS): number {
+    const before = stuck.length;
+    for (let t = 0; t < ms && stuck.length === before; t += CHECK_EVERY_MS)
+      run(CHECK_EVERY_MS, { hall: () => 0 }, true);
+    return now;
+  }
+
+  it('warming again 10 min in, a slide taken 1 s in: not restarted within WARMING_LONGEST_MS of that warm-up, judged after', () => {
+    const warming = warmsAgain(10 * 60_000);
+    run(warming + WARMING_LONGEST_MS - now, { hall: () => 0 }, true);
+    expect(stuck).toEqual([]);
+    expect(warmingUntilStuck() - warming).toBe(WARMING_LONGEST_MS + 4000);
+    expect(stuck.map((s) => s.reason)).toEqual(['painted revision 0 of 1, 4 s after the change']);
+  });
+
+  it('warming again 8 s, 10 min in: its end is counted, so painted at its next report it is never restarted nor behind', () => {
+    warmsAgain(10 * 60_000);
+    run(6000, { hall: () => 0 }, true);
+    // Its first report not warming goes before its first frame: its picture as it was.
+    run(2000, { hall: () => 0 });
+    run(30_000, { hall: () => rev });
+    expect(stuck).toEqual([]);
+    expect(said).toEqual([]);
+  });
+
+  it('warming again 8 s, 60 s after its load: its end is counted too, never restarted nor behind', () => {
+    warmsAgain(60_000);
+    run(6000, { hall: () => 0 }, true);
+    run(2000, { hall: () => 0 });
+    run(30_000, { hall: () => rev });
+    expect(stuck).toEqual([]);
+    expect(said).toEqual([]);
+  });
+
+  it('a stall of the main process while it warms up keeps its 30 s silence: not stuck at the grace’s end', () => {
+    run(10_000, { hall: () => -1 }, true);
+    // Ten seconds with no check at all (a stall), then the page is silent, its warm-up holding it.
+    now += 10_000;
+    beat.check();
+    const stalled = now;
+    expect(untilStuck() - stalled).toBe(WARMING_STALE_MS + 1000);
+    expect(stuck.map((s) => s.reason)).toEqual(['no report for 31 s']);
+  });
+
+  // A stall keeps when its warm-up began, as it keeps its load (sc-rvmaxk, secrev 18 T1: its probes P1 and P2).
+  it('a stall of the main process as it warms up from its load: judged WARMING_LONGEST_MS from its load, not the stall', () => {
+    run(10_000, { hall: () => 0 }, true);
+    rev++;
+    beat.changed(rev);
+    run(80_000, { hall: () => 0 }, true);
+    // Ten seconds with no check at all (a stall), then one check.
+    now += 10_000;
+    beat.check();
+    expect(warmingUntilStuck()).toBe(WARMING_LONGEST_MS + 4000);
+    expect(stuck.map((s) => s.reason)).toEqual(['painted revision 0 of 1, 4 s after the change']);
+  });
+
+  it('a stall of the main process as it warms up again: judged WARMING_LONGEST_MS from that warm-up, not the stall', () => {
+    const warming = warmsAgain(10 * 60_000);
+    run(80_000 - 1000, { hall: () => 0 }, true);
+    now += 10_000;
+    beat.check();
+    expect(warmingUntilStuck() - warming).toBe(WARMING_LONGEST_MS + 4000);
+    expect(stuck.map((s) => s.reason)).toEqual(['painted revision 0 of 1, 4 s after the change']);
+  });
+});
