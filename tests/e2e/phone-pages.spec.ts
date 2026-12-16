@@ -54,6 +54,17 @@ const BLACK_VARS = Object.fromEntries(
   Object.entries(appearanceVars(BLACK)).filter(([name]) => !name.startsWith('--look-')),
 );
 
+/**
+ * A colour set's own tokens (set-words.ts: each column's danger words, accents, LIVE marks, presses and the like): Black
+ * is not a set, so it gives them nothing ('initial', vars.ts) and the phones set none of them (app.css's body.web), and
+ * each var() of one takes its fallback, the page's own colour. Either way such a token holds the guaranteed-invalid
+ * value, which an engine reads back as no value at all, Safari's as Chrome's (getPropertyValue: ""), never as the word.
+ */
+const BLACK_NONE = Object.keys(BLACK_VARS).filter((name) => BLACK_VARS[name] === 'initial');
+
+/** What a var() of a token with no value draws: its fallback, this colour (found nowhere in Black). */
+const FALLBACK = 'rgb(1, 2, 3)';
+
 /** A colour as written in the built CSS ("#fff", "#000c") in full ("#ffffff", "#000000cc"). */
 const full = (hex: string) =>
   /^#[0-9a-f]{3,4}$/iu.test(hex)
@@ -68,7 +79,8 @@ const MARK_TILE = '#44133d';
  * lamp light: no radial gradient on anything, before anything either), and the mark the logo's own.
  */
 async function expectBlack(page: Page, what: string): Promise<void> {
-  const seen = await page.evaluate((names) => {
+  const asked = { names: Object.keys(BLACK_VARS), none: BLACK_NONE, fallback: FALLBACK };
+  const seen = await page.evaluate(({ names, none, fallback }) => {
     const body = getComputedStyle(document.body);
     const lit = [...document.querySelectorAll<HTMLElement>('body, body *')]
       .filter((el) => el.closest('[data-a11y-picture]') === null)
@@ -87,12 +99,35 @@ async function expectBlack(page: Page, what: string): Promise<void> {
       image: body.backgroundImage,
       lit,
       tiles: [...document.querySelectorAll('svg[data-mark] rect')].map((r) => r.getAttribute('fill')),
+      // What the tokens achieve, as this engine draws them: danger's words in the page's red, and each set token's
+      // var() its fallback.
+      ...(() => {
+        const probe = document.createElement('span');
+        document.body.append(probe);
+        try {
+          probe.style.setProperty('color', 'var(--color-danger)');
+          const danger = getComputedStyle(probe).color;
+          const fallbacks = Object.fromEntries(
+            none.map((n) => {
+              probe.style.setProperty('color', `var(${n}, ${fallback})`);
+              return [n, getComputedStyle(probe).color];
+            }),
+          );
+          return { danger, fallbacks };
+        } finally {
+          probe.remove();
+        }
+      })(),
     };
-  }, Object.keys(BLACK_VARS));
+  }, asked);
   expect(
     Object.fromEntries(Object.entries(seen.vars).map(([name, hex]) => [name, full(hex)])),
     `${what}: Black's colours`,
-  ).toEqual(BLACK_VARS);
+  ).toEqual({ ...BLACK_VARS, ...Object.fromEntries(BLACK_NONE.map((name) => [name, ''])) });
+  expect(seen.fallbacks, `${what}: a colour set's tokens, none in Black`).toEqual(
+    Object.fromEntries(BLACK_NONE.map((name) => [name, FALLBACK])),
+  );
+  expect(seen.danger, `${what}: danger's words`).toBe(rgb(BLACK.colours.danger));
   expect(seen.themeColour, `${what}: theme-color`).toBe(BLACK.colours.ink);
   expect(seen.background, `${what}: the page`).toBe(rgb(BLACK.colours.ink));
   expect(seen.image, `${what}: the page`).toBe('none');

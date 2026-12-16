@@ -60,6 +60,7 @@ import {
   withShapes,
   withSplits,
 } from './warm-up-deck';
+import { WarmDrawing } from './warm-drawing';
 import { WARM_UP_FAILS } from './warm-up-mode';
 import { WarmUpBoundary } from './WarmUpBoundary';
 import { LiveAppearanceWarmUp } from './LiveAppearanceWarmUp';
@@ -1319,11 +1320,14 @@ const WarmSceneView = memo(
         style={{ position: 'absolute', inset: 0, mixBlendMode: scene.blend ?? 'plus-lighter' }}
       >
         <div style={{ position: 'absolute', inset: 0, clipPath: scene.clip, transform: scene.offset }}>
-          {scene.draw
-            ? scene.draw(during, at, canvas, matte)
-            : state && (
-                <Scene state={state} canvas={canvas} scaling={scaling} look={scene.look} matte={matte} />
-              )}
+          {/* Drawn for the GPU, never shown: a slide's slow zoom is drawn at the clock's moment, never started. */}
+          <WarmDrawing.Provider value>
+            {scene.draw
+              ? scene.draw(during, at, canvas, matte)
+              : state && (
+                  <Scene state={state} canvas={canvas} scaling={scaling} look={scene.look} matte={matte} />
+                )}
+          </WarmDrawing.Provider>
           {during && scene.key === WARM_UP_FAILS && <FailForTests />}
         </div>
       </div>

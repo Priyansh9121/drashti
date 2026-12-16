@@ -245,7 +245,12 @@ const read = (win: Page, railed: boolean, over: 'list' | 'library' | 'flow' = 'l
           if (s.bottom <= r.top || s.top >= r.bottom) continue;
           // Within the divider's reach either side of its line, a press anywhere on the control's near edge.
           if (s.right < line - 40 || s.left > line + 40) continue;
-          const xs = [s.left + 0.5, s.right - 0.5, (s.left + s.right) / 2];
+          // Its end pressed where a pointer presses its last pixel: a whole pixel in. Chromium gives a point the box of
+          // one device pixel that starts there, and the topmost thing that box touches: half a pixel in, that box ends
+          // at the control's end on the Mac's screen (2 to a pixel) but reaches the target's first pixel at 1 to a
+          // pixel (GitHub's Windows runner), though every pixel of the control is its own (sc-run1, 16 Dec: run
+          // 49703928447, A3 W1). The page's devicePixelRatio cannot say which: setViewportSize reads it 1 on the Mac.
+          const xs = [s.left + 0.5, s.right - 1, (s.left + s.right) / 2];
           for (let y = Math.max(s.top, r.top) + 1; y <= Math.min(s.bottom, r.bottom) - 1; y += 4)
             for (const x of xs) {
               const hit = document.elementFromPoint(x, y);
