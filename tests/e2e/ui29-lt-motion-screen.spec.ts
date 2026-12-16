@@ -270,6 +270,21 @@ test('every alpha.29 lower-third motion comes in, settles, loops on air and goes
       await dispatch(win, { type: 'hideLowerThird' });
       await expect(out.getByTestId('lower-third-layer')).toHaveCount(0, { timeout: 15_000 });
     }
+    // And the one it measures in Calm (L11b, sc-takeover-2's review of L11): Calm's own in and out are other mixes.
+    const calmOnce = motions[0];
+    if (calmOnce) {
+      await setMovement(app, 'calm');
+      await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', 'calm');
+      await dispatch(win, {
+        type: 'showLowerThird',
+        lowerThird: { ...inputOf(calmOnce.id, 0), id: 'lt-motion-first-use-calm' },
+      });
+      await expect(out.getByTestId('lower-third-layer')).toHaveAttribute('data-lt-phase', 'still', {
+        timeout: 15_000,
+      });
+      await dispatch(win, { type: 'hideLowerThird' });
+      await expect(out.getByTestId('lower-third-layer')).toHaveCount(0, { timeout: 15_000 });
+    }
     console.info(
       `LT-MOTION-FIRST-USE ${JSON.stringify({ motions: motions.length, ms: Date.now() - firstUseAt })}`,
     );
