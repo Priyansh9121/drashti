@@ -149,7 +149,8 @@ export interface NodeHealth {
 export interface NodeVideoCueReport {
   cueId: string;
   screenId: string;
-  state: 'ready' | 'loading' | 'failed';
+  /** `withdrawn`: a ready that screen's page said before it drew the cue, taken back (U4): not ready, no failure. */
+  state: 'ready' | 'loading' | 'failed' | 'withdrawn';
 }
 
 export interface NodeCannotPlayReport {
