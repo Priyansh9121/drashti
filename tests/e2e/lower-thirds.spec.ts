@@ -122,7 +122,7 @@ test('a key and fill group’s lower third comes in, changes as its box holds, a
   // The fill of a key and fill group (its only screen here).
   await keyFillGroup(win);
   const out = await outputPage(app);
-  await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+  await outputReady(out);
   for (const movement of ['calm', 'bold'] as const) {
     await setMovement(app, movement);
     await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', movement);
@@ -230,8 +230,7 @@ test('a key and fill pair draws its moving lower third alike at every held momen
   const [fill, key] = [await byFeed('fill'), await byFeed('key')];
   // Both ready to draw the show (fonts in, the GPU warmed up: a window under another draws no frames, so it
   // may wait for the warm-up's longest, 8 s).
-  for (const p of [fill, key])
-    await expect(p.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+  for (const p of [fill, key]) await outputReady(p);
   for (const movement of ['calm', 'bold'] as const) {
     await setMovement(app, movement);
     for (const p of [fill, key])

@@ -1,7 +1,15 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { PageGlobals } from './helpers';
-import { launchApp, letTimePass, operatorPage, operatorReady, outputPage, setUpScreen } from './helpers';
+import {
+  launchApp,
+  letTimePass,
+  operatorPage,
+  operatorReady,
+  outputPage,
+  outputReady,
+  setUpScreen,
+} from './helpers';
 import { engineState, holdClock, setMovement } from './placeholder-slides';
 
 /*
@@ -30,7 +38,7 @@ test('a message banner comes in from when it went up, Calm and Bold; an update o
   await operatorReady(win);
   await setUpScreen(win);
   const out = await outputPage(app);
-  await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+  await outputReady(out);
   const banner = '[data-layer="messages"]';
   for (const movement of ['calm', 'bold'] as const) {
     await setMovement(app, movement);

@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { DEFAULT_LOWER_THIRD_LOOK, lowerThirdInputSchema } from '../../src/shared/lower-thirds';
 import type { PageGlobals } from './helpers';
-import { launchApp, operatorPage, operatorReady, outputPage, setUpScreen } from './helpers';
+import { launchApp, operatorPage, operatorReady, outputPage, outputReady, setUpScreen } from './helpers';
 import { setMovement } from './placeholder-slides';
 
 /*
@@ -85,7 +85,7 @@ test('an alpha.29 overlay is never clipped to its band: tab-pop-slide’s tab an
     await operatorReady(win);
     await setUpScreen(win);
     const out = await outputPage(app);
-    await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+    await outputReady(out);
     await setMovement(app, 'bold');
 
     // tab-pop-slide landed: its tab-bound nodes reach left of the band, and nothing cuts them.

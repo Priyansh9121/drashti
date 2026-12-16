@@ -14,6 +14,7 @@ import {
   operatorPage,
   outputPage,
   outputPages,
+  outputReady,
   relaunchApp,
   setUpScreen,
 } from './helpers';
@@ -132,8 +133,7 @@ test('outputs and the sound stay in step, a reloaded output rejoins, and only th
   await setUpScreen(win, 'Overflow', 1);
   await expect.poll(() => outputPages(app).length).toBe(2);
   const [a, b] = outputPages(app) as [Page, Page];
-  for (const out of [a, b])
-    await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+  for (const out of [a, b]) await outputReady(out);
   const audio = await audioPage(app);
 
   await win.evaluate(

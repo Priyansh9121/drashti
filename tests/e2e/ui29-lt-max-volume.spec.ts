@@ -7,7 +7,7 @@ import { ltBandVolumes29, ltVolumeReplacedNodes29 } from '../../src/shared/lt-ma
 import { ltMotion29 } from '../../src/shared/lt-motion-29';
 import { sampleLtContext29 } from '../../src/shared/lt-motion-29/conformance';
 import type { PageGlobals } from './helpers';
-import { launchApp, operatorPage, operatorReady, outputPage, setUpScreen } from './helpers';
+import { launchApp, operatorPage, operatorReady, outputPage, outputReady, setUpScreen } from './helpers';
 import { setMovement } from './placeholder-slides';
 
 /*
@@ -111,9 +111,7 @@ test('a Max template draws its GPU volumes behind the reading floors, and its Pr
       await operatorReady(win);
       await setUpScreen(win);
       const out = await outputPage(app);
-      await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', {
-        timeout: 20_000,
-      });
+      await outputReady(out);
       await setMovement(app, 'bold');
       await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', 'bold');
       // Once to load the designs (their own chunk), then off.
@@ -349,9 +347,7 @@ test('the six reviewed Max items draw their GPU volumes behind the reading groun
       await operatorReady(win);
       await setUpScreen(win);
       const out = await outputPage(app);
-      await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', {
-        timeout: 20_000,
-      });
+      await outputReady(out);
       await setMovement(app, 'bold');
       await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', 'bold');
       for (const motion of motions) {
