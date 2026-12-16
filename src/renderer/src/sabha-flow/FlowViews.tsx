@@ -79,7 +79,28 @@ export function rowMenu(edits: FlowListEdits, index: number): MenuEntry[] {
   ];
 }
 
-const plainKey = (e: KeyboardEvent) => !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.repeat;
+interface RowKey {
+  key: string;
+  altKey: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+  repeat: boolean;
+}
+const plainKey = (e: RowKey) => !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.repeat;
+
+/**
+ * What a key does on a flow row in Pro Mode, or null: left to the window's keys. F2 edits the row only where the
+ * keyboard put the focus on it (Tab, or the page moving it there). On a row a pointer pressed (`pressed`), F2 stays the
+ * show's Clear slide, as useKeymap leaves a show key to the show on a button a click focused: a click marks the row
+ * Now, and the F2 after it must clear the slide on the screens, never open a dialog over the show (bh-review, 16 Dec).
+ */
+export function rowKey(e: RowKey, pressed: boolean): 'edit' | 'remove' | null {
+  if (!plainKey(e)) return null;
+  if (e.key === 'F2') return pressed ? null : 'edit';
+  if (e.key === 'Delete' || e.key === 'Backspace') return 'remove';
+  return null;
+}
 
 /**
  * The read list: the title and subtitle, each item as a row (a click marks it Now), and the total at the bottom. With
@@ -119,6 +140,8 @@ export function FlowReadList({
   // A row removed from the keyboard or its menu: the keyboard goes to the row now in its place (or the last, or Add
   // item), once the shorter list is drawn. A removal refused leaves the keyboard where it is.
   const refocus = useRef<{ at: number; count: number } | null>(null);
+  // The row a pointer pressed, while it keeps that focus (rowKey: F2 there is Clear slide's).
+  const pressed = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
     const asked = refocus.current;
     if (asked === null) return;
@@ -150,15 +173,14 @@ export function FlowReadList({
       e.preventDefault();
       e.stopPropagation();
       openMenu(index, menuBelow(e.currentTarget));
-    } else if (e.key === 'F2' && plainKey(e)) {
-      e.preventDefault();
-      e.stopPropagation();
-      edits.onEdit(index);
-    } else if ((e.key === 'Delete' || e.key === 'Backspace') && plainKey(e)) {
-      e.preventDefault();
-      e.stopPropagation();
-      removeHere(index);
+      return;
     }
+    const does = rowKey(e, pressed.current === e.currentTarget);
+    if (does === null) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (does === 'edit') edits.onEdit(index);
+    else removeHere(index);
   };
   return (
     // On the space's line (alpha.27, ui-flows12): the rows' boxes, the PDF's title, Add item and the total start 6 px
@@ -227,6 +249,12 @@ export function FlowReadList({
                 aria-current={isNow ? 'step' : undefined}
                 onClick={() => {
                   onPick(i);
+                }}
+                onPointerDown={(e) => {
+                  pressed.current = e.currentTarget;
+                }}
+                onBlur={(e) => {
+                  if (pressed.current === e.currentTarget) pressed.current = null;
                 }}
                 onKeyDown={
                   edits
