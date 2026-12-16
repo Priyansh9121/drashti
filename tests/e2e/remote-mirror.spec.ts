@@ -102,11 +102,20 @@ const windowClearWords = (win: Page) =>
     .evaluateAll((buttons) => buttons.map((b) => (b as HTMLElement).innerText.replace(/\s+/gu, ' ').trim()));
 
 /**
- * Lower Thirds' words as the window's width shows them: at 1024 px and narrower (CI's window), a short name
- * (alpha.28, the owner on 10 Dec); wider, the whole name. P7 keeps Picture in Picture in the header, out of this bar.
+ * Lower Thirds' words as the window's bar shows them. The arranged bar (alpha.29, LayerBar.tsx's
+ * `data-arrangement-bottom`) names it whole at every width, 1024 px and narrower too: the lead's ruling for
+ * remote-mirror:135 (16 Dec 2026), whose gate measured no sideways scroll at 1008 and 1024. The bar outside an
+ * arrangement keeps alpha.28's rule: at 1024 px and narrower (CI's window), a short name (the owner on 10 Dec); wider,
+ * the whole name. P7 keeps Picture in Picture in the header, out of this bar.
  */
 const openerWords = async (win: Page): Promise<string[]> =>
-  (await win.evaluate(() => innerWidth <= 1024)) ? ['Thirds'] : ['Lower Thirds'];
+  (await win.evaluate(
+    () =>
+      document.querySelector('[data-testid="layer-bar"]')?.getAttribute('data-arrangement-bottom') !==
+        'true' && innerWidth <= 1024,
+  ))
+    ? ['Thirds']
+    : ['Lower Thirds'];
 
 /** How late the phone hears Drashti in the clears' test: a phone on a busy Wi-Fi (x58). */
 const FEED_LATE_MS = 400;

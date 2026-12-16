@@ -6,7 +6,11 @@ import { cueReady, setupVideoCue } from './video-cue-helpers';
 import { beginCueDiagnostics, retainCueDiagnostics } from './video-cue-diagnostics';
 
 test('Cue ready includes a native trimmed frame on every picture page while the audience picture stays unchanged', async () => {
-  const { app, win, hall, stream, ids } = await setupVideoCue();
+  // Every picture page draws in sRGB, the colour space the audience colour below is worked out in, whatever the
+  // computer's own screen is: a Display P3 Mac read 32,80,32 back as 45,79,38 (alpha.28's local F15,
+  // h28-failures.md:384; C066). As transition-pixels.spec.ts pins it; the application's own defaults stay.
+  const { app, win, hall, stream, ids } = await setupVideoCue(false, false, ['--force-color-profile=srgb']);
+  expect(await app.evaluate(({ app }) => app.commandLine.getSwitchValue('force-color-profile'))).toBe('srgb');
   // Diagnostics only (QA23-CUEPRIME-1; alpha.22 gate 5, LIVE's cue never confirmed on CI's Windows): each picture
   // page's presented frames, frame reads, media events and visibility, and every window's own state as Cue readiness is
   // waited for. Recorded; no check changes.

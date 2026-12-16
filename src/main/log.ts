@@ -1,6 +1,8 @@
 import {
   appendFileSync,
+  close,
   closeSync,
+  constants,
   existsSync,
   mkdirSync,
   openSync,
@@ -9,6 +11,8 @@ import {
   renameSync,
   rmSync,
   statSync,
+  write as writeAt,
+  writeSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -25,6 +29,15 @@ import { redact } from './stream/redact';
  * file being written. Each new file begins with a header saying who wrote it (setLogHeader). Log lines carry counts and
  * ids, never library content: the home folder is written as ~ and file URLs are left out, as a safety net for a path
  * in an error message. Tests can have every line written to one more file as well (startLogCopy).
+ *
+ * Drashti's own log is written in the background (B016, 16 Dec 2026): each line is in the file a turn or so after it
+ * was said, never with the main process waiting on the disk for it. A computer short of memory moves memory to its
+ * disk, and a busy disk held each line's write for up to a second; the main process, which carries every slide
+ * change and lower third, stood still meanwhile (the Performance check: 1.1 s in one write). Lines still go in the
+ * order said, each to the file's end as appendFileSync put them: a second Drashti started on the same data folder (a
+ * second double-click, before it learns it is the second and quits) puts its lines between this one's, never over
+ * them (sc-secrev's F1). At the process's end whatever is left is written at once (flushLog). startLogFile writes each
+ * line at once unless asked (the end-to-end tests read the log as Drashti runs).
  */
 
 type Level = 'info' | 'warn' | 'error';
@@ -43,7 +56,47 @@ interface Sink {
   unmoved: string | null;
   /** A full part's move failed: the day goes on in drashti.log, not tried again until the next day. */
   holdParts: boolean;
+  /** Its lines written in the background (B016), not at once. */
+  background: boolean;
+  /** drashti.log as the background writer holds it, opened at its first line. */
+  held: Held | null;
 }
+
+/**
+ * A file the background writer writes (B016): opened once, for appending, so each write goes to its end whoever else
+ * wrote there meanwhile (another Drashti on the same data folder: F1), never at a place this process counted for itself.
+ */
+interface Held {
+  fd: number;
+  /** Its chunks not yet written. */
+  left: number;
+  /** Let go (its file moved to its day, or a new log begun): closed once its last chunk is written. */
+  retired: boolean;
+  closed: boolean;
+}
+
+/** Text for a file the background writer holds. */
+interface Chunk {
+  held: Held;
+  /** Where this process counts it in the file: only for putting chunks that follow each other in one write. */
+  at: number;
+  bytes: Buffer;
+  /** Written, or given up on. */
+  done: boolean;
+}
+
+/** The background writer's chunks in the order said, from the one being written on. */
+let chunks: Chunk[] = [];
+/** The file a write is going to, while one is. */
+let writing: Held | null = null;
+/** A write asked for, to come once this turn's lines are in (one write for them all). */
+let soon = false;
+/** Waiting for every chunk to be written (logSettled). */
+let settled: (() => void)[] = [];
+/** flushLog runs at the process's end, once whichever log asked for it first. */
+let flushAtExit = false;
+/** One write's most (bytes): a long backlog goes in pieces. */
+const WRITE_MAX = 1024 * 1024;
 
 let sink: Sink | null = null;
 /** Tests only (index.ts: never a packaged Drashti): one more file every line goes to, never rotated. */
@@ -392,6 +445,7 @@ const unmovedLine = (day: string, error: unknown) =>
  */
 function nextFile(s: Sink, day: string): void {
   const current = join(s.dir, FILE);
+  letGo(s);
   let moved = true;
   if (existsSync(current))
     try {
@@ -413,6 +467,121 @@ function nextFile(s: Sink, day: string): void {
   daysChanged();
 }
 
+/** Text to the end of drashti.log: at once, or in the background. */
+function put(s: Sink, text: string): void {
+  if (!s.background) {
+    appendFileSync(join(s.dir, FILE), text);
+    s.size += Buffer.byteLength(text);
+    return;
+  }
+  const held = (s.held ??= {
+    fd: openSync(join(s.dir, FILE), constants.O_WRONLY | constants.O_CREAT | constants.O_APPEND),
+    left: 0,
+    retired: false,
+    closed: false,
+  });
+  const bytes = Buffer.from(text);
+  chunks.push({ held, at: s.size, bytes, done: false });
+  held.left++;
+  s.size += bytes.length;
+  if (writing === null && !soon) {
+    soon = true;
+    setImmediate(writeNext);
+  }
+}
+
+/** A chunk written (or given up on); its file closed once let go with nothing left for it. */
+function finish(c: Chunk): void {
+  if (c.done) return;
+  c.done = true;
+  c.held.left--;
+}
+
+function closeIfDone(held: Held): void {
+  if (!held.retired || held.left > 0 || held.closed || writing === held) return;
+  held.closed = true;
+  close(held.fd, () => undefined);
+}
+
+/** The background writer: the next chunks (one after another in one file) in one write, then the next. */
+function writeNext(): void {
+  soon = false;
+  if (writing !== null) return;
+  let from = 0;
+  while (from < chunks.length && chunks[from]?.done) from++;
+  chunks = chunks.slice(from);
+  const first = chunks[0];
+  if (!first) {
+    const waiting = settled;
+    settled = [];
+    for (const resolve of waiting) resolve();
+    return;
+  }
+  const batch = [first];
+  let end = first.at + first.bytes.length;
+  for (let i = 1; i < chunks.length; i++) {
+    const c = chunks[i];
+    if (!c || c.done || c.held !== first.held || c.at !== end || end - first.at + c.bytes.length > WRITE_MAX)
+      break;
+    batch.push(c);
+    end += c.bytes.length;
+  }
+  const bytes = batch.length === 1 ? first.bytes : Buffer.concat(batch.map((c) => c.bytes));
+  const held = first.held;
+  const done = () => {
+    // Written or not, as a line written at once: the log never gets in the show's way.
+    writing = null;
+    for (const c of batch) finish(c);
+    closeIfDone(held);
+    writeNext();
+  };
+  writing = held;
+  try {
+    writeAt(held.fd, bytes, 0, bytes.length, null, done);
+  } catch {
+    done();
+  }
+}
+
+/** The background writer lets go of drashti.log (before it moves): closed now, or once its last chunk is written. */
+function letGo(s: Sink): void {
+  const held = s.held;
+  if (!held) return;
+  s.held = null;
+  held.retired = true;
+  if (held.left > 0 || writing === held) return;
+  held.closed = true;
+  try {
+    closeSync(held.fd);
+  } catch {
+    // Never in the way.
+  }
+}
+
+/**
+ * Every line said so far in the file now (the process's end: process 'exit', after Drashti's last line), in order.
+ * The lines of a write still going are written again (whether it reached the disk is not known yet): they may then be
+ * in the file twice, never missing (sc-secrev's choice for F1: a line twice harms nothing; a line lost may be the one
+ * needed).
+ */
+export function flushLog(): void {
+  for (const c of chunks) {
+    if (c.done) continue;
+    try {
+      writeSync(c.held.fd, c.bytes, 0, c.bytes.length, null);
+    } catch {
+      // Never in the way, at the end either.
+    }
+    finish(c);
+  }
+}
+
+/** Once every line said so far is in the file (tests; the background writer's). */
+export function logSettled(): Promise<void> {
+  if (writing === null && !soon && chunks.every((c) => c.done)) return Promise.resolve();
+  return new Promise((resolve) => settled.push(resolve));
+}
+
 function toFile(line: string): void {
   const s = sink;
   if (!s) return;
@@ -423,18 +592,14 @@ function toFile(line: string): void {
     else if (!s.holdParts && s.size > 0 && s.size + bytes > s.partBytes) nextFile(s, s.day);
     if (s.size === 0) {
       const head = headerLine(s);
-      const first = `${head}\n`;
-      appendFileSync(join(s.dir, FILE), first);
-      s.size += Buffer.byteLength(first);
+      put(s, `${head}\n`);
     }
     if (s.unmoved !== null) {
       const said = `${scrub(`${new Date(now).toISOString()} [warn] ${s.unmoved}`)}\n`;
       s.unmoved = null;
-      appendFileSync(join(s.dir, FILE), said);
-      s.size += Buffer.byteLength(said);
+      put(s, said);
     }
-    appendFileSync(join(s.dir, FILE), `${line}\n`);
-    s.size += bytes;
+    put(s, `${line}\n`);
   } catch {
     // The log must never get in the way of the show.
   }
@@ -482,13 +647,21 @@ function moveNumbered(dir: string): void {
 
 /**
  * Keep the log in files too, in `dir` (made if needed): one a day, LOG_PART_BYTES each at most, LOG_DAYS days and
- * LOG_TOTAL_BYTES in all (the options: tests only). A file from an earlier day (by when it was last written) is moved
- * to its day first; so are an earlier Drashti's numbered files.
+ * LOG_TOTAL_BYTES in all (those options: tests only). A file from an earlier day (by when it was last written) is
+ * moved to its day first; so are an earlier Drashti's numbered files. With `background`, each line is written in the
+ * background (B016; index.ts), else at once.
  */
 export function startLogFile(
   dir: string,
-  options: { partBytes?: number; totalBytes?: number; days?: number; now?: () => number } = {},
+  options: {
+    partBytes?: number;
+    totalBytes?: number;
+    days?: number;
+    now?: () => number;
+    background?: boolean;
+  } = {},
 ): void {
+  if (sink) letGo(sink);
   mkdirSync(dir, { recursive: true });
   const now = options.now ?? Date.now;
   const current = join(dir, FILE);
@@ -525,7 +698,13 @@ export function startLogFile(
     size,
     unmoved,
     holdParts: false,
+    background: options.background === true,
+    held: null,
   };
+  if (sink.background && !flushAtExit) {
+    flushAtExit = true;
+    process.on('exit', flushLog);
+  }
   try {
     prune(sink);
   } catch {

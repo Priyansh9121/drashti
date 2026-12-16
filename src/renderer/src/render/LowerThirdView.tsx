@@ -21,12 +21,19 @@ import {
   motionAt,
   motionIsFill,
   motionPieces,
+  motionWordsInks,
   motionWordsShare,
+  groundUnder,
   type StyleDrawing,
   styleDrawing,
 } from '../../../shared/lower-third-styles';
 import { type LowerThirdLook, shownLines, showsOn } from '../../../shared/lower-thirds';
-import { lookFill29 } from '../../../shared/lower-third-band-floor-29';
+import {
+  type BandLayer29,
+  lookFill29,
+  stackedWordsShares29,
+  type WordsOrnament29,
+} from '../../../shared/lower-third-band-floor-29';
 import { mediaUrl } from '../../../shared/media';
 import { useMediaAttempt } from './media-attempts';
 import { PreviewPicture, usePreviewsOnly } from './previews';
@@ -38,6 +45,7 @@ import {
   lowerThirdLiveTier,
   lowerThirdTakeoverFrame,
   lowerThirdTakeoverLength,
+  LIVE_ORNAMENT_PEAK,
   lowerThirdTakeoverGeometry,
   type LowerThirdLiveOptions,
 } from '../../../shared/lower-third-live';
@@ -65,9 +73,11 @@ import { ltMotion29 } from '../../../shared/lt-motion-29';
 import {
   ltOutContext29,
   type LtBox29,
+  type LtInk29,
   type LtMotion29,
   type LtMotionContext29,
   type LtNode29,
+  type LtRect29,
 } from '../../../shared/lt-motion-29/contract';
 import {
   LtMotionOverlay29,
@@ -75,6 +85,7 @@ import {
   ltBandOrigin29,
   ltFontArrivals29,
   ltMotionAt29,
+  ltOrnamentRuns29,
   ltTakeoverContext29,
   ltTakeoverFromWords29,
   forgetLtPaint29,
@@ -85,7 +96,9 @@ import {
   sameLtBox29,
   type LtMotionTargets29,
   type LtTakeoverShare29,
+  type LtWordsCap29,
 } from './lt-motion-overlay-29';
+import { inkFrom29, inkReach29, paddedInk29, useWordsInk29, wordsInkMask29 } from './words-ink-29';
 import { ltReplacesReviewedOrnament29 } from '../../../shared/lt-max-volumes-29';
 import { useLtMotionVolume29, type LtVolumeLayer29 } from './lt-motion-volume-29';
 
@@ -607,15 +620,45 @@ function pxEdges(padding: unknown): Edges {
 
 /**
  * The words' box in a shape that covers what they are set in (the band, or a line), inside that one's `padding`: the
- * pieces lie inside the shape's own border, so the box is that much nearer their edges. Null where the pieces keep all
- * their strength (`share` 1): then nothing is added, and the shape draws exactly as before.
+ * pieces lie inside the shape's own border, so the box is that much nearer their edges. It reaches as far past the
+ * padding as the words' glyphs are inked past it (`reach`, words-ink-29.ts: Gujarati and Hindi vowel signs). Null where
+ * the pieces keep all their strength (`share` 1): then nothing is added, and the shape draws exactly as before.
  */
-function wordsCap(share: number, padding: Edges, border: unknown): WordsCap | null {
+function wordsCap(
+  share: number,
+  padding: Edges,
+  border: unknown,
+  reach: Edges = [0, 0, 0, 0],
+): WordsCap | null {
   if (!(share < 1)) return null;
   const edge = typeof border === 'string' ? parseFloat(border) || 0 : 0;
-  const [top, right, bottom, left] = padding.map((p) => Math.max(0, p - edge));
+  const [top, right, bottom, left] = padding.map((p, i) => Math.max(0, p - edge - (reach[i] ?? 0)));
   return { share, inset: [top ?? 0, right ?? 0, bottom ?? 0, left ?? 0] };
 }
+
+/** A box's inside, `padding` in from its edges. */
+const inside = (box: LtRect29, [top, right, bottom, left]: Edges) => ({
+  top: box.y + top,
+  right: box.x + box.width - right,
+  bottom: box.y + box.height - bottom,
+  left: box.x + left,
+});
+
+/** The Pro and Max live ray at its brightest: white this solid at its middle (the ray's gradient, below). */
+const LIVE_RAY_LIGHT = 0.4;
+
+/**
+ * An alpha.29 item's native face's colour, at its most solid (lower-third-29.css): its lights' own, or the accent. A
+ * face of no kind draws nothing.
+ */
+const FACE_LIGHTS: Readonly<Record<string, BandLayer29>> = {
+  glint: { colour: '#fff6e2', alpha: 0.55 },
+  'glint-v': { colour: '#ffffff', alpha: 0.95 },
+  'glint-under': { colour: '#fffaec', alpha: 0.95 },
+};
+
+/** The native vector ornament's stroke (native-vector-ornament-29.tsx: rgb(76.1% 63.5% 42.4%)). */
+const VECTOR_INK = '#c2a26c';
 
 const px = (n: number): string => `${String(Math.round(n * 100) / 100)}px`;
 
@@ -930,6 +973,17 @@ function LowerThirdPicture({
       observer.disconnect();
     };
   }, [measures29, px29, words29, look29, logo29, canvas.width, gone29, share29, role29, motion29, lift]);
+  // Where the words are inked (E158), for a band whose ornaments may pass behind them: a moving background, an alpha.29
+  // item's faces and motion, or the Pro and Max live ray.
+  const ink29 = useWordsInk29(
+    bandRef,
+    shown !== null &&
+      !gone29 &&
+      !isTemplateStyle29(shown.look.style) &&
+      (tier !== 'standard' || reviewed !== undefined || (shown.look.motion ?? 'none') !== 'none'),
+    `${words29}|${String(canvas.width)}x${String(canvas.height)}|${JSON.stringify(look29 ?? null)}|${logo29 ?? ''}|${String(lift)}|${motion29?.id ?? ''}|${reviewed?.id ?? ''}`,
+    look29?.font ?? null,
+  );
   const motion: LowerThirdMotion = reviewed && movement === 'calm' ? 'none' : (shown?.look.motion ?? 'none');
   const shownAt = shown?.shownAt ?? 0;
   // Clear of the standard band: laid out at its place at once, moved up to it as the band comes in (alpha.27).
@@ -1184,13 +1238,113 @@ function LowerThirdPicture({
   // Light or the second colour passing behind the words keeps only as much over their box as leaves them reading
   // (motionWordsShare): the band's words are set inside its padding (an edge-to-edge band's, below), each line's
   // inside its own.
+  const showsLiveOrnament = tier !== 'standard' && !reduced && !environment.frozen;
+  const showsVector =
+    Boolean(reviewed?.lottie) && !replaces29 && movement !== 'calm' && !reduced && !environment.frozen;
+  const showsGpu = Boolean(reviewed?.gl) && !reduced && !environment.frozen;
+  const bandPadding: Edges = style.fullWidth
+    ? [size * 0.3, side + size * 0.6, size * 0.3, side + size * 0.6]
+    : pxEdges(style.band['padding']);
+  // Each line's glyphs' ink (band pixels; null: none), an authored pixel round it for rounding (E158).
+  const inked =
+    ink29?.lines.map((line) => (line.ink ? paddedInk29(line.ink, canvas.height / 1080) : null)) ?? [];
+  const inkedRects = inked.filter((r): r is LtRect29 => r !== null);
   const bandWords = wordsCap(
     motionWordsShare(motion, look),
-    style.fullWidth
-      ? [size * 0.3, side + size * 0.6, size * 0.3, side + size * 0.6]
-      : pxEdges(style.band['padding']),
+    bandPadding,
     style.shape['border'],
+    ink29
+      ? inkReach29(inked, inside({ x: 0, y: 0, width: ink29.width, height: ink29.height }, bandPadding))
+      : undefined,
   );
+  // The ornaments passing the words (BAND round 4: D159, E159), in the order drawn, those behind the words first: the
+  // moving background (its share settled above), an alpha.29 motion's accent plates, lights and lines (one layer: its
+  // runs never lie over one another), the Pro and Max live ray, an item's vector ornament and own shader, and its
+  // native faces (under the words where a motion or a takeover raises them, over them where not). Over the words' ink
+  // each keeps a share at which, all of them there together, the words read at 4.5:1 over any picture.
+  const fromInks = replacing && replacement.role === 'to' ? replacement.share29?.fromInks : undefined;
+  const inkColour = (ink: LtInk29): string[] =>
+    ink === 'accent'
+      ? [look.accent ?? DEFAULT_ACCENT]
+      : ink === 'text'
+        ? [look.text]
+        : ink === 'fromAccent'
+          ? [fromInks?.accent ?? look.accent ?? DEFAULT_ACCENT]
+          : ink === 'fromText'
+            ? [fromInks?.text ?? look.text]
+            : [];
+  const faces = [reviewedRest?.accent?.kind, reviewedRest?.flare?.kind].flatMap((kind) =>
+    kind ? [FACE_LIGHTS[kind] ?? { colour: look.accent ?? DEFAULT_ACCENT, alpha: 1 }] : [],
+  );
+  const background = motionWordsInks(motion, look);
+  const runs29 = motion29 ? ltOrnamentRuns29(scene29) : [];
+  const stack: (WordsOrnament29 & {
+    readonly of: 'background' | 'overlay' | 'ray' | 'vector' | 'gpu' | 'faces';
+  })[] = [
+    ...(background
+      ? [
+          {
+            of: 'background' as const,
+            ...background,
+            // The band's pieces keep the first line's share over every line; a line's own pieces, its own.
+            share: inked.map((_, i) =>
+              Math.max(motionWordsShare(motion, look), motionWordsShare(motion, look, i)),
+            ),
+          },
+        ]
+      : []),
+    ...(runs29.length > 0
+      ? [{ of: 'overlay' as const, inks: [...new Set(runs29.flat())].flatMap(inkColour), most: 1 }]
+      : []),
+    ...(showsLiveOrnament
+      ? [{ of: 'ray' as const, inks: ['#ffffff'], most: LIVE_RAY_LIGHT * LIVE_ORNAMENT_PEAK, together: true }]
+      : []),
+    ...(showsVector ? [{ of: 'vector' as const, inks: [VECTOR_INK], most: 1, together: true }] : []),
+    ...(showsGpu
+      ? [{ of: 'gpu' as const, inks: ['#ffffff', look.accent ?? DEFAULT_ACCENT], most: 1, together: true }]
+      : []),
+    ...(faces.length > 0
+      ? [
+          {
+            of: 'faces' as const,
+            inks: faces.map((face) => face.colour),
+            most: 1 - faces.reduce((clear, face) => clear * (1 - face.alpha), 1),
+            above: !replacing && !motion29,
+            together: true,
+          },
+        ]
+      : []),
+  ];
+  const stacked = ink29
+    ? stackedWordsShares29(
+        look.text,
+        inked.map((r, i) => (r ? groundUnder(look, i) : null)),
+        stack,
+      )
+    : null;
+  const shareOf = (of: (typeof stack)[number]['of']): number => {
+    const at = stack.findIndex((ornament) => ornament.of === of);
+    return at < 0 ? 1 : Math.min(1, ...(stacked?.[at] ?? []));
+  };
+  const overlayShares = stacked?.[stack.findIndex((ornament) => ornament.of === 'overlay')];
+  // A run in no colour of its own (a reading ground's ink only) keeps all of it.
+  const overlayCap: LtWordsCap29 | null =
+    stacked && overlayShares
+      ? {
+          lines: inked,
+          runs: runs29.map((inks) => (inks.flatMap(inkColour).length > 0 ? overlayShares : [])),
+        }
+      : null;
+  // The live ray is never under the logo either.
+  const rayMask = ink29 ? wordsInkMask29(inkedRects, shareOf('ray'), ink29.logo) : undefined;
+  const faceShare = shareOf('faces');
+  const accentMask = wordsInkMask29(
+    inkFrom29(inkedRects, ink29?.accent ?? null),
+    ink29?.accent ? faceShare : 1,
+  );
+  const flareMask = wordsInkMask29(inkFrom29(inkedRects, ink29?.flare ?? null), ink29?.flare ? faceShare : 1);
+  const gpuMask = wordsInkMask29(inkedRects, shareOf('gpu'));
+  const vectorMask = wordsInkMask29(inkedRects, shareOf('vector'));
   // The logo's square: as tall as the words (the name, then each line 70% of it, 1.25 lines high), at the band's start.
   const logo = shown.logo;
   const slot = size * 1.25 * (1 + 0.7 * Math.max(0, pieces.length - 1));
@@ -1270,13 +1424,7 @@ function LowerThirdPicture({
             <Shape css={panelCss(style.shape)} pieces={motionPiecesCss} index={0} words={bandWords} />
           ))}
         {/* Above the reading grounds, below the words and the logo (they stack over it, below). */}
-        {motion29 && (
-          <LtMotionOverlay29
-            id={motion29.id}
-            nodes={scene29}
-            from={replacing && replacement.role === 'to' ? replacement.share29?.fromInks : undefined}
-          />
-        )}
+        {motion29 && <LtMotionOverlay29 id={motion29.id} nodes={scene29} from={fromInks} cap={overlayCap} />}
         {light && lightClips && (
           <div
             aria-hidden="true"
@@ -1306,11 +1454,18 @@ function LowerThirdPicture({
             style={LIGHT_EMBLEM}
           />
         )}
-        {tier !== 'standard' && !reduced && !environment.frozen && (
+        {showsLiveOrnament && (
           <div
             aria-hidden="true"
             data-lt-live-ornament=""
-            style={{ position: 'absolute', inset: 0, overflow: 'hidden', opacity: 0, pointerEvents: 'none' }}
+            style={{
+              position: 'absolute',
+              inset: 0,
+              overflow: 'hidden',
+              opacity: 0,
+              pointerEvents: 'none',
+              ...rayMask,
+            }}
           >
             <div
               data-lt-live-ray=""
@@ -1325,14 +1480,24 @@ function LowerThirdPicture({
             />
           </div>
         )}
-        {reviewed?.lottie && !replaces29 && movement !== 'calm' && !reduced && !environment.frozen && (
-          <NativeVectorOrnament29 kind={reviewed.lottie} />
-        )}
-        {reviewed?.gl && !reduced && !environment.frozen && (
+        {reviewed?.lottie &&
+          showsVector &&
+          (vectorMask ? (
+            <div
+              aria-hidden="true"
+              data-lt29-words-cap=""
+              style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none', ...vectorMask }}
+            >
+              <NativeVectorOrnament29 kind={reviewed.lottie} />
+            </div>
+          ) : (
+            <NativeVectorOrnament29 kind={reviewed.lottie} />
+          ))}
+        {showsGpu && (
           <div
             aria-hidden="true"
             data-lt-gpu-face=""
-            style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 1 }}
+            style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 1, ...gpuMask }}
           >
             <canvas
               key={canvasGeneration}
@@ -1357,12 +1522,14 @@ function LowerThirdPicture({
               data-lt-accent=""
               data-lt-reviewed-accent=""
               data-lt29-kind={reviewedRest?.accent?.kind ?? ''}
+              style={accentMask}
             />
             <div
               aria-hidden="true"
               data-lt-flare=""
               data-lt-reviewed-flare=""
               data-lt29-kind={reviewedRest?.flare?.kind ?? ''}
+              style={flareMask}
             />
           </>
         ) : (
@@ -1391,9 +1558,18 @@ function LowerThirdPicture({
             const lang = detectLang(text);
             const own = style.line(i);
             // A line on its own block of colour: its words are set inside the block's padding.
+            const lineBox = ink29?.lines[i]?.box;
+            const lineInk = inked[i] ?? null;
             const lineWords =
               style.fill === 'lines'
-                ? wordsCap(motionWordsShare(motion, look, i), pxEdges(own['padding']), 0)
+                ? wordsCap(
+                    motionWordsShare(motion, look, i),
+                    pxEdges(own['padding']),
+                    0,
+                    lineBox && lineInk
+                      ? inkReach29([lineInk], inside(lineBox, pxEdges(own['padding'])))
+                      : undefined,
+                  )
                 : null;
             const words = line.map((p, j): ReactNode =>
               p.unit === null ? (
@@ -1631,6 +1807,36 @@ export function LowerThirdView(props: LowerThirdViewProps) {
       ? leaving.at
       : null;
   const pairOut = pairOutAt !== null && now < pairOutAt + PAIR_OUT_MS;
+  // Calm, where a template takes over or is taken over (no handover: HANDOVER §10b): A stays whole and still under B
+  // until B's in is over, then goes at once. Going at once, before B's fade, let the picture behind show through, a
+  // flash over a bright one (flash-29-calm, lt29-orthogonal-weave: 4 swings a second; the lead's ruling of 16 Dec
+  // 2026). Bold keeps "A goes at once, B plays its in"; Reduce motion has no in to wait for.
+  const under =
+    to !== null &&
+    state?.toId === to.id &&
+    drawn === null &&
+    environment.movement === 'calm' &&
+    !environment.frozen &&
+    !props.reduced &&
+    state.from.id !== to.id &&
+    (isTemplateStyle29(state.from.look.style) || isTemplateStyle29(to.look.style)) &&
+    resolveLowerThirdTier(state.from).drawing !== 'alpha28' &&
+    toDrawing !== 'alpha28' &&
+    showsOn(state.from.where, props.place) &&
+    showsOn(to.where, props.place)
+      ? {
+          layer: state.from,
+          until:
+            to.shownAt +
+            liveLength29(to, animationById(to.animation), 'in', 0, {
+              movement: 'calm',
+              tier,
+              drawing: toDrawing,
+            }),
+        }
+      : null;
+  const underNow = under !== null && now < under.until;
+  const underUntil = underNow ? under.until : null;
   const incoming29 = eligible || pairOut ? layerMotion29(into, tier, toDrawing) : null;
   const outgoing = drawn?.from;
   const share29 = useMemo<LtTakeoverShare29 | undefined>(
@@ -1642,6 +1848,18 @@ export function LowerThirdView(props: LowerThirdViewProps) {
   );
   const active =
     (eligible || pairOut) && drawn !== null && !environment.frozen && now - drawn.at < takeoverMs;
+  useLayoutEffect(() => {
+    if (underUntil === null || props.frozenAt !== undefined) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const settle = () => {
+      const left = underUntil - engineNow();
+      if (left <= 0) redraw();
+      // eslint-disable-next-line no-restricted-syntax -- decides no frame: only asks for a drawing once B's in (the engine's time) is over
+      else timer = setTimeout(settle, left + 1);
+    };
+    settle();
+    return () => clearTimeout(timer);
+  }, [underUntil, props.frozenAt]);
   useLayoutEffect(() => {
     const element = pair.current;
     if (pairOutAt === null || !element) return;
@@ -1740,6 +1958,9 @@ export function LowerThirdView(props: LowerThirdViewProps) {
           off={null}
           replacement={{ role: 'from', at: drawn.at, tier, ms: takeoverMs, share29 }}
         />
+      )}
+      {!active && underNow && (
+        <LowerThirdPicture key={under.layer.id} {...props} layer={under.layer} off={null} />
       )}
       <LowerThirdPicture
         key={into?.id}
