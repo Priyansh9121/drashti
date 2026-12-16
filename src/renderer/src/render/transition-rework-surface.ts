@@ -166,7 +166,7 @@ export function createTransitionReworkSurface(
     return true;
   };
   // The last frame asked for while three.js was on its way: drawn as it arrives, as a WebGL transition draws its own
-  // (transition-shader-binding.ts). A held clock (a test's; the GPU's warm-up, sc-warm E188) asks for no other frame.
+  // (transition-shader-binding.ts). A test's held clock asks for no other frame (SlideLayerView, sc-warm E188).
   let asked: { frame: TransitionReworkPaint; progress: number; size: Size } | null = null;
   if (waiting)
     loadThreeBackends().then(
