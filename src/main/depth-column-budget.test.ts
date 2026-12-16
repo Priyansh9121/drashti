@@ -375,7 +375,9 @@ describe('the columns’ room in Depth (U03): the splitter’s reserve and Depth
       [...depthCss.matchAll(/@[^{;]+/gu)].map((m) => m[0].trim()),
       'look-depth.css’s at-rules: the one every rule lies in, and the Record cell’s below 700 px tall',
     ).toEqual(['@media not (forced-colors: active)', '@media (max-height: 699px)']);
-    const short = /@media \(max-height: 699px\) \{([^{}]*)\{([^{}]*)\}\s*\}/u.exec(strip('styles/look-depth.css'));
+    const short = /@media \(max-height: 699px\) \{([^{}]*)\{([^{}]*)\}\s*\}/u.exec(
+      strip('styles/look-depth.css'),
+    );
     expect(
       [short?.[1]?.replace(/\s+/gu, ' ').trim(), short?.[2]?.replace(/\s+/gu, ' ').trim()],
       'the rule below 700 px tall: Record’s cell, its end padding alone',
