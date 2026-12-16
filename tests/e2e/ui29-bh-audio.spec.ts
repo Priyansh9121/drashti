@@ -18,6 +18,7 @@ import {
   setUpScreen,
   windowShowing,
 } from './helpers';
+import { logLines } from './log-lines';
 import { setMovement } from './placeholder-slides';
 import { testFfmpeg } from './stream-helpers';
 import { makeTestVideo } from './test-media';
@@ -448,7 +449,7 @@ async function crossfadeOver(audio: Page, firstId: string, marks: Record<string,
 
 test('the hall sound plays on while a second hall screen opens, warms up and closes', async () => {
   test.setTimeout(240_000);
-  const { app } = await launchApp({ ...BASE_ENV, ...WITH_A_CHIP, DRASHTI_EXTRA_DISPLAYS: '1' });
+  const { app, userData } = await launchApp({ ...BASE_ENV, ...WITH_A_CHIP, DRASHTI_EXTRA_DISPLAYS: '1' });
   try {
     const { win, audio, hall } = await playTone(app);
     await watch(audio);
@@ -459,9 +460,48 @@ test('the hall sound plays on while a second hall screen opens, warms up and clo
     const side = outputPages(app).find((p) => p !== hall);
     if (!side) throw new Error('no second hall screen');
     const root = side.getByTestId('output-root');
-    // Its own warm-up ran (Main told there is a chip) and ended: the trigger happened, whole.
+    // Its own warm-up ran (Main told there is a chip) and ended: the trigger happened, whole. Or none of its own: once
+    // a hall screen here drew its warm-up whole, one opened after draws the show at once (K14, outputs-warm.ts), as on
+    // a Mac with a graphics chip (the first hall's warm-up stopped at its cap, as on CI's Windows, it warms up still).
     await expect(root).toHaveAttribute('data-fonts', 'ready', { timeout: 60_000 });
-    await expect(root).toHaveAttribute('data-warm-up', 'done');
+    await expect(root).toHaveAttribute('data-warm-up', /^(?:done|not-needed)$/u);
+    const warmUp = await root.getAttribute('data-warm-up');
+    console.log(`BH_AUDIO second hall screen's warm-up: ${String(warmUp)}`);
+    if (warmUp === 'not-needed') {
+      // K14's path, never nothing: Main says the first hall screen drew its warm-up whole and this one has none of its
+      // own, and this one draws the show (its video plays).
+      await expect
+        .poll(
+          () =>
+            logLines(userData).some(
+              (line) =>
+                /Warm-up of output ".+": drew everything in /u.test(line) ||
+                line.includes(' drew the rest of its warm-up at once, then its frames, before the show'),
+            ),
+          { message: 'not-needed: a hall screen here drew its warm-up whole first' },
+        )
+        .toBe(true);
+      await expect
+        .poll(
+          () =>
+            logLines(userData).some((line) =>
+              line.includes(': none of its own, a hall screen here drew its warm-up whole at this start'),
+            ),
+          { message: 'not-needed: Main said this screen has no warm-up of its own' },
+        )
+        .toBe(true);
+      await expect
+        .poll(
+          () =>
+            side.evaluate(
+              () =>
+                [...document.querySelectorAll('video')].find((v) => !v.paused && v.currentTime > 0)
+                  ?.currentTime ?? -1,
+            ),
+          { message: 'not-needed: it draws the show, its video playing' },
+        )
+        .toBeGreaterThan(0);
+    } else expect(warmUp, 'its own warm-up, as before').toBe('done');
     marks['warmed'] = await now(audio);
     await letTimePass(audio, 1000, 'the second screen drawing the show');
     marks['close'] = await now(audio);
