@@ -1,3 +1,4 @@
+import { cpus } from 'node:os';
 import { expect, type ElectronApplication, type Page, test } from '@playwright/test';
 import { launchApp, operatorPage, operatorReady, outputPage, setUpScreen } from './helpers';
 import { logLines } from './log-lines';
@@ -174,6 +175,22 @@ function paintedEverything(
     expect(seen.atOnce, `${what}: the rest of it drawn at once, at its cap`).toBe(atOnce);
 }
 
+/**
+ * A hall screen's warm-up stopped at its longest on CI's virtual Mac, and nowhere else (the lead's ruling of 17 Dec
+ * 2026, C, a CI-VM-only fact): GitHub's macOS runner is a virtual machine, its processor "Apple M1 (Virtual)" and its
+ * one display "Apple Virtual", and its GPU drew a never-idle hall screen's warm-up past its cap on every start
+ * (whA 49825457825: 8.1-8.7 s, four starts, each after an untimed one, so not an empty pipeline cache). The warm-up
+ * draws the same scenes as at 180b052f12 (there CI's Mac drew everything, job 153225336127), each a little heavier since:
+ * this Mac draws it whole in 2.7-3.0 s against 2.3-2.6 s then, far inside the 8 s cap. Both are asked: a real Mac's processor never says (Virtual),
+ * and its displays have names of their own ("Built-in Retina Display").
+ */
+function cappedOnCiVirtualMac(end: string, processor: string): boolean {
+  return (
+    processor.endsWith('(Virtual)') &&
+    /Warm-up of output "Apple Virtual": stopped at its longest, \d+\.\d s$/u.test(end)
+  );
+}
+
 /** Main's log lines that say how a hall screen's warm-up ended (Session 58, WU-2), and that it was hurried. */
 const hallEnds = (userData: string, how: RegExp) =>
   logLines(userData).filter((line) => new RegExp(`Warm-up of output ".+": ${how.source}$`, 'u').test(line));
@@ -183,6 +200,20 @@ const hurriedLines = (userData: string) =>
       line,
     ),
   );
+
+test('the hall screen’s allowance at its cap is CI’s virtual Mac’s alone: its display and its processor, never a real Mac’s', () => {
+  const at = '2026-12-16T15:26:21.642Z [info] Warm-up of output ';
+  const vm = `${at}"Apple Virtual": stopped at its longest, 8.7 s`;
+  expect(cappedOnCiVirtualMac(vm, 'Apple M1 (Virtual)'), 'CI’s virtual Mac, at its cap').toBe(true);
+  expect(cappedOnCiVirtualMac(vm, 'Apple M5'), 'a real Mac’s processor').toBe(false);
+  expect(cappedOnCiVirtualMac(vm, 'Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz'), 'an Intel Mac').toBe(false);
+  const real = `${at}"Built-in Retina Display": stopped at its longest, 8.7 s`;
+  expect(cappedOnCiVirtualMac(real, 'Apple M1 (Virtual)'), 'a real display’s name').toBe(false);
+  const near = `${at}"Apple Virtual Display 2": stopped at its longest, 8.7 s`;
+  expect(cappedOnCiVirtualMac(near, 'Apple M1 (Virtual)'), 'another name that begins the same').toBe(false);
+  const drew = `${at}"Apple Virtual": drew everything in 4.7 s`;
+  expect(cappedOnCiVirtualMac(drew, 'Apple M1 (Virtual)'), 'drawn everything is no allowance').toBe(false);
+});
 
 test('a hall screen whose page is never idle still draws its warm-up whole, all of it in at once, before it draws the show', async () => {
   test.setTimeout(240_000);
@@ -205,7 +236,17 @@ test('a hall screen whose page is never idle still draws its warm-up whole, all 
     // lead's ruling, 16 Dec 18:54, option A).
     const ends = () => hallEnds(userData, /(?:drew everything in|stopped at its longest,) \d+\.\d s/u);
     await expect.poll(ends, { timeout: 15_000 }).toHaveLength(1);
-    if (process.platform === 'darwin')
+    // On every real Mac, drawn everything. CI's virtual Mac alone may end it at its longest (cappedOnCiVirtualMac; the
+    // lead's ruling of 17 Dec 2026, C): this line came on 16 Dec (1a0f0631d2), alpha.28 never had it, and without F1 it
+    // was green on CI's Mac in 1 try of 6; there the cap's own way (everything painted, as just checked, then settle,
+    // then the show) is what the app is made to do. Said in the log when it is so.
+    const [end = ''] = ends();
+    const processor = cpus()[0]?.model ?? '';
+    if (process.platform === 'darwin' && cappedOnCiVirtualMac(end, processor))
+      console.info(
+        `WARM-HURRY-VM-CAP ${JSON.stringify({ end: end.replace(/^.*Warm-up of /u, ''), processor })}`,
+      );
+    else if (process.platform === 'darwin')
       expect(hallEnds(userData, /drew everything in \d+\.\d s/u), ends().join('\n')).toHaveLength(1);
     expect(hurriedLines(userData), 'Main’s log: not hurried').toHaveLength(0);
   } finally {
