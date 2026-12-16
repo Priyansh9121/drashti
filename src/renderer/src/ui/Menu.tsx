@@ -132,7 +132,9 @@ export function Menu({
     // The first choice, or (when none can be chosen) the menu itself: the keyboard is always in the
     // menu while it is open, never left on the row where the arrows would move the show.
     (ref.current?.querySelector<HTMLButtonElement>('button:not([disabled])') ?? ref.current)?.focus();
-  }, [at]);
+    // Again once `tall` is set, before it is painted: placed with its scroller, a classic scrollbar's width in it
+    // (sc-review-2). The first choice already has the focus, and `tall` is never set back.
+  }, [at, tall]);
 
   useEffect(() => {
     const outside = (e: MouseEvent) => {
