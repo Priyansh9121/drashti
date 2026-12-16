@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { sampleLtContext29 } from '../../../shared/lt-motion-29/conformance';
 import { underlineInkMotion } from '../../../shared/lt-motion-29/underline-ink';
 import { ltLineClip29 } from './lt-line-clip-29';
-import { LtMotionOverlay29, paintLtNode29, type LtPaintable29, type LtPaintStyle29 } from './lt-motion-overlay-29';
+import { LtMotionOverlay29, paintLtNode29, type LtPaintable29 } from './lt-motion-overlay-29';
 
 /*
  * sc-ltv2, the alpha.29 open-items sweep (A29-OPEN-ITEMS-SWEEP.md, section 1): the overlay's own items.
@@ -19,7 +19,10 @@ const nodeMarkup = (html: string, id: string): string => {
 describe('a stroke ends as its scene says (A114)', () => {
   it("underline-ink's copy of the native ink ends round, as the native vector's stroke does", () => {
     const html = renderToStaticMarkup(
-      createElement(LtMotionOverlay29, { id: 'underline-ink', nodes: underlineInkMotion.scene(sampleLtContext29()) }),
+      createElement(LtMotionOverlay29, {
+        id: 'underline-ink',
+        nodes: underlineInkMotion.scene(sampleLtContext29()),
+      }),
     );
     expect(nodeMarkup(html, 'ink')).toContain('stroke-linecap="round"');
     // Its on-air highlight is a light running along the ink, not a copy of it: it keeps the square-cut dash.
@@ -30,7 +33,9 @@ describe('a stroke ends as its scene says (A114)', () => {
     const html = renderToStaticMarkup(
       createElement(LtMotionOverlay29, {
         id: 'x',
-        nodes: [{ id: 'line', part: 'p0', kind: 'line', stroke: 'accent', strokeWidth: 2, rest: { x1: 0, x2: 10 } }],
+        nodes: [
+          { id: 'line', part: 'p0', kind: 'line', stroke: 'accent', strokeWidth: 2, rest: { x1: 0, x2: 10 } },
+        ],
       }),
     );
     expect(nodeMarkup(html, 'line')).toContain('stroke-linecap="butt"');
@@ -39,9 +44,16 @@ describe('a stroke ends as its scene says (A114)', () => {
 
 describe("a node's clip is taken on its own fill box (A216, contract: clipPath)", () => {
   const stand = () => {
-    const style = { opacity: '', transform: '', transformOrigin: '', strokeDasharray: '', strokeDashoffset: '', clipPath: '' };
+    const style = {
+      opacity: '',
+      transform: '',
+      transformOrigin: '',
+      strokeDasharray: '',
+      strokeDashoffset: '',
+      clipPath: '',
+    };
     const element: LtPaintable29 = {
-      style: style as LtPaintStyle29,
+      style,
       getAttribute: () => null,
       setAttribute: () => undefined,
     };
@@ -101,7 +113,11 @@ describe("an item's panel clip on a look drawn line by line (A246)", () => {
 
   it('leaves what it cannot place as it is: no clip, or a clip not in band percentages', () => {
     expect(ltLineClip29('', { x: 0, y: 0, width: 10, height: 10 }, band)).toBe('');
-    expect(ltLineClip29('inset(0 0 0 20px)', { x: 0, y: 0, width: 10, height: 10 }, band)).toBe('inset(0 0 0 20px)');
-    expect(ltLineClip29('inset(0 0 0 50%)', { x: 0, y: 0, width: 0, height: 10 }, band)).toBe('inset(0 0 0 50%)');
+    expect(ltLineClip29('inset(0 0 0 20px)', { x: 0, y: 0, width: 10, height: 10 }, band)).toBe(
+      'inset(0 0 0 20px)',
+    );
+    expect(ltLineClip29('inset(0 0 0 50%)', { x: 0, y: 0, width: 0, height: 10 }, band)).toBe(
+      'inset(0 0 0 50%)',
+    );
   });
 });

@@ -14,7 +14,12 @@ const moved = (r: LtRect29, x: number, y: number): LtRect29 => rect(r.x + x, r.y
 describe('name-first takes the outgoing band once, where the view puts it (A107)', () => {
   // name-first.test.ts's outgoing band: 760x120, its name line at 40,16 in its own pixels, no place of its own (it
   // stands on the incoming band's bottom-left: 88 px down in the 208 px sample band).
-  const own: LtBox29 = { width: 760, height: 120, px: 1, lines: [{ rect: rect(40, 16, 300, 60), words: [], graphemes: [] }] };
+  const own: LtBox29 = {
+    width: 760,
+    height: 120,
+    px: 1,
+    lines: [{ rect: rect(40, 16, 300, 60), words: [], graphemes: [] }],
+  };
   /** The same band as the view hands it over (ltBoxIn29): its place given, its rects already moved there. */
   const placed = (x: number, y: number): LtBox29 => ({
     ...own,
