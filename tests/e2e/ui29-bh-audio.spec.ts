@@ -22,7 +22,8 @@ import { logLines } from './log-lines';
 import { setMovement } from './placeholder-slides';
 import { testFfmpeg } from './stream-helpers';
 import { makeTestVideo } from './test-media';
-import { setupVideoCue } from './video-cue-helpers';
+import { snapshot } from './time-bar-helpers';
+import { cueFacts, setupVideoCue } from './video-cue-helpers';
 
 /*
  * The hall's sound plays on, unbroken and unskipped, through alpha.29's new work while a video plays (the alpha.29 bug
@@ -386,12 +387,52 @@ const now = (audio: Page) =>
     Math.round(performance.now() - ((globalThis as WatchWindow).bhWatch.samples[0]?.at ?? 0)),
   );
 
-/** Two 8 s tone videos (440 and 880 Hz), imported: their media ids. */
-async function twoTones(win: Page): Promise<string[]> {
+/** Two tone videos (440 and 880 Hz), `seconds` long (8 unless said), imported: their media ids. */
+async function twoTones(win: Page, seconds = 8): Promise<string[]> {
   const dir = mkdtempSync(join(tmpdir(), 'drashti-bh-audio-'));
-  const a = await makeTestVideo(win, join(dir, 'Placeholder low.webm'), { seconds: 8, hue: 0, tone: 440 });
-  const b = await makeTestVideo(win, join(dir, 'Placeholder high.webm'), { seconds: 8, hue: 240, tone: 880 });
+  const a = await makeTestVideo(win, join(dir, 'Placeholder low.webm'), { seconds, hue: 0, tone: 440 });
+  const b = await makeTestVideo(win, join(dir, 'Placeholder high.webm'), { seconds, hue: 240, tone: 880 });
   return importAndGetIds(win, [a, b]);
+}
+
+/**
+ * A playlist's crossfade to its next video, as Main prepares it (show-engine's automatic video cue), read every 250 ms
+ * from its first video's start until it begins: whether it began at its own moment. The engine begins it only once
+ * every page it waits for has said the next video ready, then at that moment, or as soon as it can when they said so
+ * late (goVideoCue), so a crossfade begun at its moment had them all in time, however often it is read. When late, the
+ * pages not ready at the last read before its moment, by name. A page late past the outgoing video's end holds the hall
+ * silent until it is ready (GA29f's :604 on CI's 3-CPU Mac: about 4 s late, 1.7 s silent).
+ */
+async function crossfadeInTime(win: Page): Promise<{ inTime: boolean; facts: Record<string, unknown> }> {
+  const read: { moment: number | null; notReady: Record<string, unknown> | null; began: number | null } = {
+    moment: null,
+    notReady: null,
+    began: null,
+  };
+  try {
+    await expect
+      .poll(
+        async () => {
+          const state = await snapshot(win);
+          const cue = state.videoCue;
+          const now = Date.now();
+          if (cue?.automatic) {
+            read.moment = cue.automatic.at;
+            const ready = !cue.error && cue.required.every((id) => cue.ready.includes(id));
+            if (!ready && now <= cue.automatic.at)
+              read.notReady = { msBeforeItsMoment: cue.automatic.at - now, ...cueFacts(cue) };
+          }
+          if (read.moment !== null && state.videoCrossfade) read.began = state.videoCrossfade.at;
+          return read.began !== null;
+        },
+        { intervals: [250], timeout: 90_000, message: 'the crossfade to the next video began' },
+      )
+      .toBe(true);
+  } catch (error) {
+    return { inTime: false, facts: { ...read, error: String(error).slice(0, 200) } };
+  }
+  const late = (read.began ?? 0) - (read.moment ?? 0);
+  return { inTime: late <= 0, facts: { lateMs: late, notReadyLastRead: late > 0 ? read.notReady : null } };
 }
 
 /** A playlist of `ids`, its first going on to its next with a 2 s crossfade, as the operator sets it up. */
@@ -610,10 +651,13 @@ test('the hall sound plays on, unskipped, as the next slide over the same video 
 test('the hall sound plays on through a playlist crossfade to the next video', async () => {
   test.setTimeout(240_000);
   // A hall screen ready and the stream's preview open, as setupVideoCue makes them (video-cue-crossfade.spec.ts's).
-  const { app, win, audio, ids } = await setupVideoCue();
+  const { app, win, audio } = await setupVideoCue();
   try {
-    const made = await crossfadePlaylist(win, ids);
+    // 20 s tones, not setupVideoCue's 8 s: the pages get the next video ready while the first plays, as a real
+    // playlist's minutes give them; 8 s gave CI's 3-CPU Mac too little (GA29f), and the crossfade waited for it.
+    const made = await crossfadePlaylist(win, await twoTones(win, 20));
     await dispatch(win, { type: 'playItem', playlistId: made.id, itemId: made.items[0] });
+    const began = crossfadeInTime(win);
     await heard(audio);
     await watch(audio);
     const [firstId = ''] = await playingNow(audio);
@@ -621,7 +665,13 @@ test('the hall sound plays on through a playlist crossfade to the next video', a
     const marks: Record<string, number> = { armed: await now(audio) };
     await crossfadeOver(audio, firstId, marks);
     await letTimePass(audio, 1500, 'the next video playing alone');
+    const inTime = await began;
+    console.log(`BH_AUDIO crossfade to the next video: ${JSON.stringify(inTime)}`);
     await expectPlayedOn(audio, 'a playlist crossfade to the next video', marks);
+    expect(
+      inTime.inTime,
+      `the next video ready on every page before the crossfade's moment: ${JSON.stringify(inTime.facts)}`,
+    ).toBe(true);
   } finally {
     await app.close();
   }
