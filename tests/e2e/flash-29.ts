@@ -726,10 +726,43 @@ const drawnSeen = (page: Page) =>
   ]);
 
 /**
+ * How many times an element matching `selector` was shown (its inline display set to anything but none) on a page from
+ * now: a GPU layer's canvas, which its binding shows only once it has painted (bh-review: a run whose GPU layer never
+ * drew judges only its fallback).
+ */
+const watchShown = (page: Page, selector: string) =>
+  page.evaluate((sel) => {
+    const g = globalThis as unknown as { flashShown?: { n: number }; flashShownWatch?: MutationObserver };
+    g.flashShownWatch?.disconnect();
+    const seen = { n: 0 };
+    g.flashShown = seen;
+    const look = (el: Element) => {
+      if (el.matches(sel) && el instanceof HTMLElement && el.style.display !== 'none') seen.n += 1;
+    };
+    g.flashShownWatch = new MutationObserver((records) => {
+      for (const r of records) {
+        if (r.target instanceof Element) look(r.target);
+        for (const n of r.addedNodes)
+          if (n instanceof Element) for (const el of [n, ...n.querySelectorAll(sel)]) look(el);
+      }
+    });
+    g.flashShownWatch.observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['style'],
+    });
+  }, selector);
+const shownSeen = (page: Page) =>
+  page.evaluate(() => (globalThis as unknown as { flashShown?: { n: number } }).flashShown?.n ?? 0);
+
+/**
  * Each kind from each pair of slides (both, unless `pairs` says), as the audience sees it at each movement, on the
  * screens `setup` gives. `repeats` runs each more than once (the label then ends in its run); a run's frames are
  * recorded from before it starts until after it settles. `drawn`, when given, is what the first screen's slide layer
- * must say it draws for a kind at a movement (its kind and length): checked on every run.
+ * must say it draws for a kind at a movement (its kind and length): checked on every run. `durationMs` is the length
+ * asked of each (100 unless given: the policy draws each kind at its own shortest). `shown`, when given, is a selector
+ * every recorded screen must have shown (see watchShown) in at least one of each kind's runs.
  */
 export async function flashTransitions(
   kinds: readonly TransitionKind[],
@@ -741,6 +774,8 @@ export async function flashTransitions(
     setup = {},
     drawn,
     evidence,
+    durationMs = 100,
+    shown,
   }: {
     movements?: readonly Movement[];
     repeats?: number;
@@ -749,6 +784,8 @@ export async function flashTransitions(
     drawn?: (kind: TransitionKind, movement: Movement) => { kind: TransitionKind; ms: number };
     /** Each recording, frame by frame as it arrived, for `keepEvidence` should the spec's judge fail. */
     evidence?: FlashEvidence[];
+    durationMs?: number;
+    shown?: string;
   } = {},
 ): Promise<void> {
   const { app, win, surfaces, close } = await screens(setup);
@@ -788,6 +825,8 @@ export async function flashTransitions(
     };
     const first = surfaces[0];
     if (!first) throw new Error('no screen is recorded');
+    // With `shown`: how many times each kind's GPU layer was shown on each screen, over its runs.
+    const shownBy = new Map<string, number>();
     for (const movement of movements) {
       await moveAll(app, surfaces, movement);
       for (let run = 1; run <= repeats; run++)
@@ -798,8 +837,9 @@ export async function flashTransitions(
             await goLive(win, id, from);
             await still();
             await letTimePass(win, 250, 'the screens rest on the slide before');
-            await setTransition(win, id, { kind, durationMs: 100 });
+            await setTransition(win, id, { kind, durationMs });
             if (drawn) await watchDrawn(first.page);
+            if (shown) for (const s of surfaces) await watchShown(s.page, shown);
             const label = `${movement} ${kind}, ${pair}${repeats > 1 ? `, run ${String(run)}` : ''}`;
             results[label] = await recordBoth(
               surfaces,
@@ -820,7 +860,18 @@ export async function flashTransitions(
                 `${want.kind} ${String(want.ms)}`,
               ]);
             }
+            if (shown)
+              for (const s of surfaces) {
+                const key = `${movement} ${kind} on the ${s.name}`;
+                shownBy.set(key, (shownBy.get(key) ?? 0) + (await shownSeen(s.page)));
+              }
           }
+    }
+    if (shown) {
+      // P_EVIDENCE_V1: how often each kind's GPU layer was shown on each screen, said whether or not it passes.
+      console.log(`P_EVIDENCE_V1 flash-29 shown ${shown}: ${JSON.stringify(Object.fromEntries(shownBy))}`);
+      const never = [...shownBy].filter(([, n]) => n === 0).map(([key]) => key);
+      expect(never, `GPU layers (${shown}) never shown, so only their fallback was judged`).toEqual([]);
     }
   } finally {
     await close();
