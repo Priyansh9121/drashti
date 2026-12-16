@@ -163,13 +163,14 @@ function restStyle(node: LtNode29): CSSProperties {
 }
 
 /** One scene node as its SVG element, at its rest paint (the view paints its frame before it is shown). */
-function NodeElement({ node }: { node: LtNode29 }): ReactElement {
+function NodeElement({ node, id }: { node: LtNode29; id?: string | undefined }): ReactElement {
   const geometry: Record<string, string | number> = {};
   for (const key of GEOMETRY) {
     const value = node.rest[key];
     if (value !== undefined) geometry[key] = value;
   }
   return createElement(TAG[node.kind], {
+    ...(id !== undefined && { id }),
     'data-lt29-node': node.id,
     'data-lt29-part': node.part,
     ...geometry,
@@ -250,9 +251,14 @@ export interface LtWordsCap29 {
   readonly runs: readonly (readonly number[])[];
 }
 
+/** A reading ground drawn with an outline in a colour of its own (an accent or text edge round the panel). */
+const outlinedGround = (node: LtNode29): boolean =>
+  ltReadingGround29(node) && colour(node.stroke) && node.stroke !== 'ground' && node.stroke !== 'fromGround';
+
 /**
  * A scene's runs of ornaments, in the order drawn (the overlay groups each run as one layer): the inks each paints
- * in. A reading ground between them is the band's own, never capped.
+ * in. A reading ground between them is the band's own, never capped; an outline round one is an ornament, a run of
+ * its own.
  */
 export function ltOrnamentRuns29(nodes: readonly LtNode29[] | null): LtInk29[][] {
   const runs: LtInk29[][] = [];
@@ -260,6 +266,7 @@ export function ltOrnamentRuns29(nodes: readonly LtNode29[] | null): LtInk29[][]
   for (const node of nodes ?? []) {
     if (ltReadingGround29(node)) {
       run = null;
+      if (outlinedGround(node) && node.stroke !== undefined) runs.push([node.stroke]);
       continue;
     }
     if (!run) {
@@ -272,6 +279,16 @@ export function ltOrnamentRuns29(nodes: readonly LtNode29[] | null): LtInk29[][]
   }
   return runs;
 }
+
+/** An outlined ground's node with its outline clear (the look's accent and text, own and outgoing, see-through). */
+const NO_OUTLINE = {
+  '--lt29-accent': 'transparent',
+  '--lt29-text': 'transparent',
+  '--lt29-from-accent': 'transparent',
+  '--lt29-from-text': 'transparent',
+} as CSSProperties;
+/** Its copy with the fill clear: the outline alone. */
+const NO_FILL = { '--lt29-ground': 'transparent', '--lt29-from-ground': 'transparent' } as CSSProperties;
 
 /** Each line's share for the `index`th run (1 for a line with no ink), or null where every one keeps all of it. */
 function runShares(cap: LtWordsCap29 | null | undefined, index: number): number[] | null {
@@ -368,7 +385,29 @@ export function LtMotionOverlayView29({
       continue;
     }
     flush();
-    children.push(<NodeElement key={node.id} node={node} />);
+    const shares = outlinedGround(node) ? runShares(cap, runIndex++) : null;
+    if (!shares) {
+      children.push(<NodeElement key={node.id} node={node} />);
+      continue;
+    }
+    // Its outline passes the words: drawn apart, kept to its share over their ink, as a copy of the node (it moves
+    // with every frame's paint) with its ground inks clear; the node itself draws its fill whole, its outline clear.
+    const maskId = `${cutId}-words-${shares.map((share) => Math.round(share * 255)).join('-')}`;
+    masks.set(maskId, shares);
+    const own = `${cutId}-outlined-${node.id}`;
+    children.push(
+      <g key={`fill-${node.id}`} style={NO_OUTLINE}>
+        <NodeElement node={node} id={own} />
+      </g>,
+      <g
+        key={`outline-${node.id}`}
+        data-lt29-outline={node.id}
+        mask={`url(#${maskId})`}
+        data-lt29-words-cap={shares.join(' ')}
+      >
+        <use href={`#${own}`} style={NO_FILL} />
+      </g>,
+    );
   }
   flush();
   return (

@@ -73,12 +73,16 @@ const overlay = (id: string, words?: LtWordsCap29 | null, logo: LtRect29 | null 
   );
 const ground = (node: LtNode29) => node.fill === 'ground' || node.fill === 'fromGround';
 /** Each group of the overlay: its mask, its shares, and the nodes in it. */
+/** Each group of the overlay, in order: a run's (its nodes), or an outlined ground's outline (that ground). */
 const groups = (html: string) =>
-  [...html.matchAll(/<g data-lt29-logo-cut=""([^>]*)>(.*?)<\/g>/gu)].map((m) => ({
-    mask: /mask="url\(#([^)]+)\)"/u.exec(m[1] ?? '')?.[1] ?? null,
-    shares: /data-lt29-words-cap="([^"]*)"/u.exec(m[1] ?? '')?.[1] ?? null,
-    nodes: [...(m[2] ?? '').matchAll(/data-lt29-node="([^"]+)"/gu)].map((n) => n[1] ?? ''),
-  }));
+  [...html.matchAll(/<g (?:data-lt29-logo-cut=""|data-lt29-outline="([^"]*)")([^>]*)>(.*?)<\/g>/gu)].map(
+    (m) => ({
+      outline: m[1] ?? null,
+      mask: /mask="url\(#([^)]+)\)"/u.exec(m[2] ?? '')?.[1] ?? null,
+      shares: /data-lt29-words-cap="([^"]*)"/u.exec(m[2] ?? '')?.[1] ?? null,
+      nodes: m[1] ? [m[1]] : [...(m[3] ?? '').matchAll(/data-lt29-node="([^"]+)"/gu)].map((n) => n[1] ?? ''),
+    }),
+  );
 
 describe('an alpha.29 motion’s ornaments over the words’ ink (D159)', () => {
   it('draw exactly as before with no cap, and with one where every share is 1', () => {
@@ -100,17 +104,26 @@ describe('an alpha.29 motion’s ornaments over the words’ ink (D159)', () => 
       expect(all, id).toHaveLength(runs.length);
       for (const [r, group] of all.entries()) {
         const nodes = scene(id).filter((node) => group.nodes.includes(node.id));
-        expect(nodes.some(ground), `${id}: a reading ground in a masked run`).toBe(false);
-        const inks = [
-          ...new Set(
-            nodes.flatMap((node) =>
-              [node.fill, node.stroke].filter(
-                (ink): ink is LtInk29 =>
-                  ink !== undefined && ink !== 'none' && ink !== 'ground' && ink !== 'fromGround',
+        if (group.outline) {
+          // An outlined ground's outline: that ground's stroke alone (its fill drawn whole, apart).
+          expect(
+            nodes.map((node) => [ground(node), node.stroke]),
+            id,
+          ).toEqual([[true, runs[r]?.[0]]]);
+          expect(runs[r], id).toHaveLength(1);
+        } else expect(nodes.some(ground), `${id}: a reading ground in a masked run`).toBe(false);
+        const inks = group.outline
+          ? (runs[r] ?? [])
+          : [
+              ...new Set(
+                nodes.flatMap((node) =>
+                  [node.fill, node.stroke].filter(
+                    (ink): ink is LtInk29 =>
+                      ink !== undefined && ink !== 'none' && ink !== 'ground' && ink !== 'fromGround',
+                  ),
+                ),
               ),
-            ),
-          ),
-        ];
+            ];
         expect(new Set(inks), `${id}: run ${String(r)}`).toEqual(new Set(runs[r]));
         const shares = cap(id).runs[r] ?? [];
         if (shares.every((share) => share >= 1)) {
@@ -166,6 +179,42 @@ describe('an alpha.29 motion’s ornaments over the words’ ink (D159)', () => 
         expect(layersReadOverAnything29(look.text, [...ground, { colour, alpha: share + 1 / 255 }]), id).toBe(
           true,
         );
+    }
+  });
+
+  it('keep an outline round a reading ground to its share, apart from the ground it rings (drawn whole)', () => {
+    const outlined = ltMotionIds29().flatMap((id) =>
+      scene(id)
+        .filter((node) => ground(node) && colourOf(node.stroke ?? 'none').length > 0)
+        .map((node) => [id, node] as const),
+    );
+    // hairline-type's, letter-drop's and type-both's amber edges cross the words at rest.
+    for (const id of ['hairline-type', 'letter-drop', 'type-both'])
+      expect(
+        outlined.some(([each]) => each === id),
+        id,
+      ).toBe(true);
+    for (const [id, node] of outlined) {
+      const html = overlay(id, cap(id));
+      const share = cap(id).runs.find((run) => run.length > 0)?.[0] ?? 1;
+      expect(share, id).toBeLessThan(1);
+      const own = `cut-outlined-${node.id}`;
+      // The node draws its fill whole, its outline's inks clear.
+      expect(html, `${id} ${node.id}`).toMatch(
+        new RegExp(
+          `<g style="--lt29-accent:transparent;--lt29-text:transparent;--lt29-from-accent:transparent;--lt29-from-text:transparent"><[a-z]+ id="${own}" data-lt29-node="${node.id}"`,
+          'u',
+        ),
+      );
+      // Its copy draws the outline alone, masked to the share over each line's ink.
+      const outline = groups(html).find((group) => group.outline === node.id);
+      expect(outline?.shares, `${id} ${node.id}`).toBe(`${String(share)} ${String(share)}`);
+      expect(html, `${id} ${node.id}`).toContain(
+        `<g data-lt29-outline="${node.id}" mask="url(#${outline?.mask ?? ''})" data-lt29-words-cap="${String(share)} ${String(share)}"><use href="#${own}" style="--lt29-ground:transparent;--lt29-from-ground:transparent"></use></g>`,
+      );
+      // With no cap, the node as ever: one element, its outline its own.
+      expect(overlay(id), id).not.toContain('data-lt29-outline');
+      expect(overlay(id), id).not.toContain(own);
     }
   });
 
