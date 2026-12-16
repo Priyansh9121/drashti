@@ -640,6 +640,99 @@ describe('the stream starts from the first frame that shows the show (Session 58
       .toEqual([Array<number>(32).fill(0), Array<number>(32).fill(7)]);
   });
 
+  it('never takes the page as it is while its warm-up still goes: 15 s from the encoder’s coming run out, it waits for the warm-up’s end, then 15 s (O22)', async () => {
+    // QM 49871413732, stream-pictures:347 on CI's Mac (an M1 VM): the 15 s from the encoder's coming ran out 170 ms
+    // before the stream's page's warm-up was over, and the stream's first frames were the page's own black.
+    const track = new GeneratedTrack(4, 2);
+    const unexpected = new GeneratedTrack(4, 2);
+    const p = await platform([track, unexpected], { onScreen: false });
+    p.capture.setCaptureSize({ width: 4, height: 2 });
+    const real = globalThis.setTimeout;
+    const realClear = globalThis.clearTimeout;
+    const waits: { run: () => void; ms: number; cleared: boolean }[] = [];
+    vi.stubGlobal(
+      'setTimeout',
+      vi.fn((run: () => void, ms?: number) => {
+        if (ms === 15_000 || ms === 14_000) {
+          waits.push({ run, ms, cleared: false });
+          return 1_000_000 + waits.length;
+        }
+        return real(run, ms);
+      }),
+    );
+    vi.stubGlobal(
+      'clearTimeout',
+      vi.fn((id?: number) => {
+        const wait = typeof id === 'number' ? waits[id - 1_000_001] : undefined;
+        if (wait) wait.cleared = true;
+        else realClear(id);
+      }),
+    );
+    // A recording begun as the page comes up, on a slow computer: its warm-up still going 15 s after the encoder came.
+    const port = new EncoderPort();
+    p.deliver(port);
+    await expect.poll(() => track.processorStarted).toBe(true);
+    track.frame(0);
+    await expect.poll(() => p.body.dataset['frames']).toBe('1');
+    waits[0]?.run();
+    // Let what a wait run out would send arrive, if it were sent.
+    await new Promise((r) => real(r, 50));
+    expect(videoBytes(port), 'the page’s own black, while its warm-up still goes').toEqual([]);
+    expect(waits.map((w) => w.ms)).toEqual([15_000, 14_000]);
+    expect(p.lines).toContain(
+      '[program] the show was not on screen 15 s after the encoder came, the page’s warm-up still going: the encoder waits for its end, 14 s at most',
+    );
+    // Its end: 15 s from then, as when it ended in time.
+    warmUpOver(p.capture);
+    expect(waits.map((w) => ({ ms: w.ms, cleared: w.cleared }))).toEqual([
+      { ms: 15_000, cleared: false },
+      { ms: 14_000, cleared: true },
+      { ms: 15_000, cleared: false },
+    ]);
+    expect(videoBytes(port)).toEqual([]);
+    waits[2]?.run();
+    await expect.poll(() => videoBytes(port)).toEqual([Array<number>(32).fill(0)]);
+    expect(p.lines).toContain(
+      '[program] the show was not on screen 15 s after the page’s warm-up was over: it takes the page as it is',
+    );
+  });
+
+  it('takes the page as it is if its warm-up is still not over 14 s after the 15 s ran out: never a stream without a picture for long (O22)', async () => {
+    const track = new GeneratedTrack(4, 2);
+    const unexpected = new GeneratedTrack(4, 2);
+    const p = await platform([track, unexpected], { onScreen: false });
+    p.capture.setCaptureSize({ width: 4, height: 2 });
+    const real = globalThis.setTimeout;
+    const waits: { run: () => void; ms: number }[] = [];
+    vi.stubGlobal(
+      'setTimeout',
+      vi.fn((run: () => void, ms?: number) => {
+        if (ms === 15_000 || ms === 14_000) {
+          waits.push({ run, ms });
+          return waits.length;
+        }
+        return real(run, ms);
+      }),
+    );
+    const port = new EncoderPort();
+    p.deliver(port);
+    await expect.poll(() => track.processorStarted).toBe(true);
+    track.frame(2);
+    await expect.poll(() => p.body.dataset['frames']).toBe('1');
+    waits[0]?.run();
+    waits[1]?.run();
+    await expect.poll(() => videoBytes(port)).toEqual([Array<number>(32).fill(2)]);
+    expect(waits.map((w) => w.ms)).toEqual([15_000, 14_000]);
+    expect(p.lines).toContain(
+      '[program] the page’s warm-up still not over 14 s later: it takes the page as it is',
+    );
+  });
+
+  it('holds its longest wait for a warm-up equal to the warm-up’s own longest (render/WarmUp.tsx), kept apart so the capture loads none of it', async () => {
+    const { WARM_UP_LONGEST_MS } = await import('../render/WarmUp');
+    expect(WARM_UP_LONGEST_MS).toBe(14_000);
+  });
+
   it('starts no wait again for an encoder already taking the page, nor for one that comes after the warm-up’s end', async () => {
     const track = new GeneratedTrack(4, 2);
     const unexpected = new GeneratedTrack(4, 2);
