@@ -498,18 +498,21 @@ const SLOW_START_MS = 10_000;
  * setImmediate, never a Node timer (alpha.24, a24-nature-hang): the evaluate runs on a V8 interrupt, and a timer made
  * there, in the middle of Node's own timer code, could leave Main's event loop spinning for good
  * (src/main/e2e-main-evaluate.test.ts).
+ * An id the application menu has not got throws: a choice that was never made is never taken for one (C049).
  */
 export async function chooseMenuItem(app: ElectronApplication, id: string): Promise<void> {
-  await app.evaluate(
+  const found = await app.evaluate(
     ({ Menu }, item) =>
-      new Promise<void>((resolve) => {
+      new Promise<boolean>((resolve) => {
         setImmediate(() => {
-          Menu.getApplicationMenu()?.getMenuItemById(item)?.click();
-          resolve();
+          const menuItem = Menu.getApplicationMenu()?.getMenuItemById(item) ?? null;
+          menuItem?.click();
+          resolve(menuItem !== null);
         });
       }),
     id,
   );
+  if (!found) throw new Error(`The application menu has no item "${id}"`);
 }
 
 /** Stop the app dead, as a crash or power cut would: the whole process tree, with no chance to quit cleanly. */
