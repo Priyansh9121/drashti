@@ -31,12 +31,18 @@ export const COST_BANDS = [
   { lo: 6900, hi: 11_300 },
 ] as const;
 
-export async function setupVideoCue(software = false, sweeps = false) {
+// chromiumArgs: a pixel spec's own switches after these (video-cue-primed pins sRGB; C066).
+export async function setupVideoCue(software = false, sweeps = false, chromiumArgs: readonly string[] = []) {
   const { app } = await launchApp(
     { DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_FAKE_DEVICES: '1' },
     undefined,
     {},
-    software ? ['--disable-gpu', '--disable-gpu-compositing', '--disable-accelerated-video-decode'] : [],
+    [
+      ...(software
+        ? ['--disable-gpu', '--disable-gpu-compositing', '--disable-accelerated-video-decode']
+        : []),
+      ...chromiumArgs,
+    ],
   );
   try {
     const win = await operatorPage(app);

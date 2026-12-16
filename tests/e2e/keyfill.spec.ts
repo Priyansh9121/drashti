@@ -30,6 +30,19 @@ import { drawPicture, makeSlides } from './placeholder-slides';
  */
 
 const TWO_OUTPUTS = { DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_EXTRA_DISPLAYS: '1' };
+
+/**
+ * Both screens draw in sRGB, the colour space the expected colours are worked out in, whatever the computer's own
+ * screen is: a Display P3 Mac read the fill's pure red back as 234,51,35 (alpha.28's local F14, h28-failures.md:383;
+ * C066). As transition-pixels.spec.ts and editor-design-motion.spec.ts pin it; the application's own defaults stay.
+ */
+async function launchInSrgb() {
+  const launched = await launchApp(TWO_OUTPUTS, undefined, {}, ['--force-color-profile=srgb']);
+  expect(
+    await launched.app.evaluate(({ app }) => app.commandLine.getSwitchValue('force-color-profile')),
+  ).toBe('srgb');
+  return launched;
+}
 const FULL = { x: 300, y: 250 };
 const HALF = { x: 1200, y: 250 };
 const NONE = { x: 900, y: 800 };
@@ -76,7 +89,7 @@ async function keyFillPair(app: ElectronApplication, win: Page): Promise<{ fill:
 }
 
 test('the key is white where the fill has something, grey at half opacity and black elsewhere; the Wallpaper and Black-out key nothing', async () => {
-  const { app } = await launchApp(TWO_OUTPUTS);
+  const { app } = await launchInSrgb();
   const win = await operatorPage(app);
   await operatorReady(win);
   const { fill, key } = await keyFillPair(app, win);
@@ -127,7 +140,7 @@ test('the key is white where the fill has something, grey at half opacity and bl
 
 test('the fill and the key dissolve together, and paint each change within frames of each other (measured)', async () => {
   test.setTimeout(150_000);
-  const { app } = await launchApp(TWO_OUTPUTS);
+  const { app } = await launchInSrgb();
   const win = await operatorPage(app);
   await operatorReady(win);
   const { fill, key } = await keyFillPair(app, win);
