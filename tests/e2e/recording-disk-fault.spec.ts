@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { notices } from './hall-looks';
 import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
-import { freePort, setUpStream } from './stream-helpers';
+import { logLines } from './log-lines';
+import { freePort, setUpStream, streamPage } from './stream-helpers';
 
 // Native worker + Main + real operator notice. Only the test-owned worker's filesystem calls fail;
 // no disk is filled and no internet stream is opened. Unit tests separately cover encoder recovery.
@@ -46,7 +47,7 @@ require('node:module').syncBuiltinESMExports();
 require(process.argv.at(-1));
 `,
     );
-    const { app } = await launchApp({
+    const { app, userData } = await launchApp({
       DRASHTI_TEST_FAKE_DEVICES: '1',
       // A still Program encodes at about 5 KB/s on CI's Mac (VideoToolbox): small parts, so the next one comes soon.
       DRASHTI_TEST_RECORD_PART_BYTES: fault === 'part-ENOSPC' ? '20000' : '100000',
@@ -62,6 +63,14 @@ require(process.argv.at(-1));
             : fork(modulePath, args, options);
       }, wrapper);
       await setUpStream(app, win, await freePort(), dir, false);
+      // The stream's page's warm-up over first, untimed (GA29f's Mac, 17 Dec; stream-live.spec.ts:639's O42): its page
+      // gives the encoder no frame until its show is on screen (capture.ts), and on CI's virtual Mac its warm-up, begun
+      // as setUpStream opened it, ran into the 20 s for the first bytes. What this test measures is the recording alone.
+      await expect((await streamPage(app)).getByTestId('program-root')).toHaveAttribute(
+        'data-warm-up',
+        /^(done|not-needed|skipped)$/u,
+        { timeout: 60_000 },
+      );
       const status = () => win.evaluate(() => (globalThis as PageGlobals).drashti.stream.status());
       if (fault === 'open-ENOSPC') writeFileSync(arm, 'generated fault');
       expect((await win.evaluate(() => (globalThis as PageGlobals).drashti.stream.startRecording())).ok).toBe(
@@ -69,7 +78,14 @@ require(process.argv.at(-1));
       );
       let earlier: { file: string; bytes: Buffer } | undefined;
       if (fault !== 'open-ENOSPC') {
-        await expect.poll(async () => (await status()).recording.bytes).toBeGreaterThan(10000);
+        try {
+          await expect.poll(async () => (await status()).recording.bytes).toBeGreaterThan(10000);
+        } catch (error) {
+          // Why no bytes came, from Drashti's log (already without the key).
+          const said = logLines(userData).filter((l) => /stream|encoder|Program|[Rr]ecording/u.test(l));
+          console.log(`The recording wrote nothing. Its log:\n${said.slice(-60).join('\n')}`);
+          throw error;
+        }
         if (fault === 'part-ENOSPC') {
           // The first part is read once a later part than its next has begun: by then it was ended and written out.
           await expect

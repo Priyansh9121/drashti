@@ -11,10 +11,19 @@ import { loadPage } from '../windows/renderer';
 
 export function watchLoadFailures(
   window: BrowserWindow,
-  o: { name: string; screen: string; watchdog: RendererWatchdog; log(message: string): void },
+  o: {
+    name: string;
+    screen: string;
+    watchdog: RendererWatchdog;
+    log(message: string): void;
+    /** Its page about to be loaded afresh, as a new page (not loaded again): it warms up (O47 F1). */
+    afresh?(): void;
+  },
 ): void {
   const loadOwnPage = () => {
-    if (!window.isDestroyed()) void loadPage(window, 'output', { screen: o.screen });
+    if (window.isDestroyed()) return;
+    o.afresh?.();
+    void loadPage(window, 'output', { screen: o.screen });
   };
   const said = `${o.name.charAt(0).toUpperCase()}${o.name.slice(1)}`;
   window.webContents.on('did-fail-load', (_e, code, description, _url, isMainFrame) => {
