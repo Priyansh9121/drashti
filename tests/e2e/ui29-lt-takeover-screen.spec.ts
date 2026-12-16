@@ -1,7 +1,6 @@
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { CHOREOGRAPHIES } from '../../src/shared/lower-third-choreographies';
-import { lowerThirdTakeoverFrame, lowerThirdTakeoverLength } from '../../src/shared/lower-third-live';
 import { LOWER_THIRD_ANIMATIONS } from '../../src/shared/lower-third-animations';
 import { TEMPLATE_DESIGNS_29 } from '../../src/shared/lower-third-template-data-29';
 import { isTemplateAnimation29 } from '../../src/shared/lower-third-template-registration-29';
@@ -20,7 +19,17 @@ import {
   testDisplays,
 } from './helpers';
 import { setMovement } from './placeholder-slides';
-import { isStall, wordsStepLimit } from './ui29-lt-takeover-steps';
+import {
+  isStall,
+  LATE_MS,
+  meetsWholeAtStart,
+  stallsOver,
+  stepsOver,
+  wholeAtStart,
+  wordsGoing,
+  wordsStepLimit,
+  wordsSteps,
+} from './ui29-lt-takeover-steps';
 import { webglChip } from './ui29-perf-profile';
 import { join } from 'node:path';
 
@@ -264,31 +273,68 @@ const expectOnClock = (frames: Frame[], b: string, what: string, ms: number, sho
   return true;
 };
 
-/** How late a screen may get the Take and still have A's words judged at the handover's start. */
-const LATE_MS = 120;
-
 /**
- * A whole at the start, on the engine's clock (the lead's ruling of 16 Dec 2026). A screen that got the Take late draws
- * only the rest of the handover (expectOnClock), so its first frame shows A's words as far gone as the handover is by
- * then: Calm's go from the start, under 0.9 by 48 ms (the Screens card's first frame 50 ms late on CI's Mac read 0.896,
- * exactly the clock's). Within 48 ms: over 0.9. To 120 ms late: at least what the clock leaves of them, less 0.05 (a
- * frame is stamped at or after it is drawn, so no further gone). Later than that the Take itself came too late.
+ * A whole at the start, on the engine's clock (the lead's ruling of 16 Dec 2026; wholeAtStart in
+ * ui29-lt-takeover-steps.ts): within 48 ms of the Take over 0.9; to 120 ms late, at least what the clock leaves of A's
+ * words less 0.05 (the Screens card's first frame 50 ms late on CI's Mac read 0.896, exactly the clock's); later, the
+ * Take itself came too late.
  */
 const expectWholeAtStart = (first: Frame, a: string, what: string, ms: number, shownAt: number) => {
   const late = round(Math.max(0, first.now - shownAt));
-  expect(late, `${what}: the Take reached the screen ${String(late)} ms late`).toBeLessThanOrEqual(LATE_MS);
+  const bar = wholeAtStart(late, ms);
+  expect(
+    bar,
+    `${what}: the Take reached the screen ${String(late)} ms late (over ${String(LATE_MS)})`,
+  ).not.toBeNull();
   const words = of(first, a)?.words ?? 0;
-  if (late <= 48) {
-    expect(words, `${what}: A whole at the start`).toBeGreaterThan(0.9);
+  expect(
+    bar !== null && meetsWholeAtStart(words, bar),
+    `${what}: A whole at the start, ${String(late)} ms late: ${String(round(words))}, wants ${bar?.over ? 'over' : 'at least'} ${String(round(bar?.min ?? 0))}`,
+  ).toBe(true);
+};
+
+/**
+ * A's words go as B's come, never at once: three values or more of each (`id`) on the frames that draw both. Where the
+ * screen drew no frame over the words' move (a stall of more than two frames across it: CI's Mac drew none for 397 and
+ * 553 ms there, no script running, reh1 mac-R12), each step of them is judged by its time instead (the lead's ruling of
+ * 16 Dec 2026, :327), as the hide's are: by at most 0.3 on time, and across a stall the move's own share of it and 0.3
+ * more. The steps run from the handover's first frame into the first without A (`a`).
+ */
+const expectWordsMove = (
+  frames: Frame[],
+  both: Frame[],
+  a: string,
+  id: string,
+  label: string,
+  ms: number,
+  shownAt: number,
+) => {
+  const words = (f: Frame) => of(f, id)?.words ?? 0;
+  const going = wordsGoing(ms);
+  const last = frames.findLastIndex((f) => of(f, a) !== undefined);
+  const steps = wordsSteps(
+    frames
+      .slice(frames.indexOf(both[0] ?? NONE), last + 2)
+      .map((f) => ({ t: f.t, now: f.now, words: words(f) })),
+  );
+  const from = shownAt + going.from;
+  const stalls = stallsOver(steps, from, from + going.ms, ONE_FRAME_MS);
+  if (stalls.length === 0) {
+    expect(new Set(both.map((f) => round(words(f)))).size, label).toBeGreaterThan(2);
     return;
   }
-  const movement = ms === 250 ? 'calm' : 'bold';
-  expect(lowerThirdTakeoverLength({ tier: 'max', movement }), `${what}: a ${movement} handover`).toBe(ms);
-  const left = lowerThirdTakeoverFrame(late, { tier: 'max', movement }).from.words;
+  test.info().annotations.push({
+    type: 'stall',
+    description: `${label} (${String(round(going.from))}-${String(round(going.from + going.ms))} ms) across ${JSON.stringify(stalls.map((st) => ({ afterMs: round(st.at - shownAt), ms: round(st.ms) })))}, judged by its time`,
+  });
   expect(
-    words,
-    `${what}: A whole at the start, as the clock leaves it ${String(late)} ms late (${String(round(left))})`,
-  ).toBeGreaterThanOrEqual(left - 0.05);
+    stepsOver(steps, ONE_FRAME_MS, going.ms).map((st) => ({
+      afterMs: round(st.at - shownAt),
+      ms: round(st.ms),
+      move: round(st.move),
+    })),
+    `${label}, each step by its time (a stall over the move)`,
+  ).toEqual([]);
 };
 
 /** A Pro or Max handover: both on one clock, A's words going as B's come, then B alone. */
@@ -306,10 +352,9 @@ const expectHandover = (frames: Frame[], a: string, b: string, what: string, ms:
     frames.slice(first).filter((f) => f.pictures.some((p) => p.phase === 'in' || p.phase === 'out')).length,
     `${what}: neither plays an in or an out`,
   ).toBe(0);
-  const words = (f: Frame, id: string) => of(f, id)?.words ?? 0;
   expectWords(both, a, b, what);
-  expect(new Set(both.map((f) => round(words(f, a)))).size, `${what}: A's words go`).toBeGreaterThan(2);
-  expect(new Set(both.map((f) => round(words(f, b)))).size, `${what}: B's words come`).toBeGreaterThan(2);
+  expectWordsMove(frames, both, a, a, `${what}: A's words go`, ms, shownAt);
+  expectWordsMove(frames, both, a, b, `${what}: B's words come`, ms, shownAt);
   expectSettled(frames, a, b, what);
 };
 
@@ -937,7 +982,7 @@ test('a key and fill pair (the stream’s) draw the same handover on one clock',
     ] as const) {
       const what = `Bold, ${b} over ${a} on the ${feed}`;
       console.info(
-        `TAKEOVER-SEEN ${JSON.stringify({ what, ...summary(frames, 'keyfill-a', 'keyfill-b', 0) })}`,
+        `TAKEOVER-SEEN ${JSON.stringify({ what, ...summary(frames, 'keyfill-a', 'keyfill-b', 0, shownAt) })}`,
       );
       expectHandover(frames, 'keyfill-a', 'keyfill-b', what, 600, shownAt);
     }
