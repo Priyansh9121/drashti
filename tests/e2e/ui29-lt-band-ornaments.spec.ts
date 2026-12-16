@@ -137,17 +137,18 @@ test('An alpha.29 motion’s ribbon face behind the words keeps them at 4.5:1 ov
   );
   try {
     const { win, out } = await whiteScreen(app);
-    // The screen at 1280 × 720, two thirds of the stage: the strip of words over the face is some pixels tall.
+    // The screen at 960 × 540, half the stage: it fits the 1024 × 768 display of GitHub's Mac runner, which held a
+    // 1280 × 720 one to 645 high.
     await app.evaluate(({ BrowserWindow }) => {
       for (const w of BrowserWindow.getAllWindows()) {
         const url = w.webContents.getURL();
-        if (url.includes('output.html') && !url.includes('identify=')) w.setContentSize(1280, 720);
+        if (url.includes('output.html') && !url.includes('identify=')) w.setContentSize(960, 540);
       }
     });
-    await expect.poll(() => out.evaluate(() => [innerWidth, innerHeight].join('x'))).toBe('1280x720');
-    // Words at size 7 (of 2-12): the strip of vowel signs over the face is some 80 screen pixels, well past the 20 the
-    // read needs at any scale (79 at scale 1, 54 on a Retina Mac).
-    const look: LowerThirdLook = { ...DEFAULT_LOWER_THIRD_LOOK, accent: AMBER, size: 7 };
+    await expect.poll(() => out.evaluate(() => [innerWidth, innerHeight].join('x'))).toBe('960x540');
+    // Words at size 10 (of 2-12), the smallest that leaves the read a margin here at scale 1: the strip of vowel signs
+    // over the face is 94 screen pixels (size 8 gives 20, and at size 9 the signs clear the sheet: 0).
+    const look: LowerThirdLook = { ...DEFAULT_LOWER_THIRD_LOOK, accent: AMBER, size: 10 };
     const motion = ltMotion29('ribbon-wave');
     if (!motion) throw new Error('Expected ribbon-wave');
     // The role's vowel signs rise past its line box, above its own ground and onto the ribbon's sheet (the BAND
