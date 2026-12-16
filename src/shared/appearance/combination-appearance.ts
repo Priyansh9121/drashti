@@ -14,18 +14,6 @@ const presented = new WeakMap<DraftCombination, Appearance>();
  *   zone's, every dialog's and menu's), NEXT's tag on its row's wash. Danger's fill stays LIVE's red.
  * - LIVE's fill, which carries white words (a badge, a lit cover): deepened until they read at 4.5:1.
  */
-/**
- * A catalogue's family in words, as the window's headings, its search and View › Appearance show it (D092). Most
- * catalogues name their families in words ("Deep night"); nine give some as slugs ("deep-night", "mono-accent"),
- * Night's for its ninety sets, which the window drew as they were. A slug's hyphens become spaces and its first letter
- * a capital, so it reads as the others do; a family already in words is kept as written. The catalogue's own bytes
- * (and their checker receipts) are unchanged.
- */
-export const familyWords = (family: string): string =>
-  /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u.test(family)
-    ? `${family.charAt(0).toUpperCase()}${family.slice(1).replaceAll('-', ' ')}`
-    : family;
-
 export function combinationAppearance(entry: DraftCombination): Appearance {
   const cached = presented.get(entry);
   if (cached) return cached;
@@ -94,7 +82,9 @@ export function combinationAppearance(entry: DraftCombination): Appearance {
     id: entry.id,
     name: entry.name,
     base: entry.base,
-    family: familyWords(entry.family),
+    // The catalogue's own family, as it gives it (a slug in some: appearance-provider-mount.test.ts); it is put in
+    // words only where it is shown (appearances.ts familyOf, D092).
+    family: entry.family,
     combination: Object.freeze({ arrangement: entry.arrangement, tokens: entry.tokens }),
     ...(CORE_COMBINATIONS.some((core) => core.id === entry.id) ? { displayGroup: CORE_DISPLAY_GROUP } : {}),
     colours,
