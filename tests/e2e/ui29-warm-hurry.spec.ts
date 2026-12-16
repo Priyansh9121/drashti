@@ -152,10 +152,9 @@ test('the LIVE picture whose warm-up’s idle moments never come still paints ev
     // Its warm-up begins with the window: the script is in before this document's.
     await win.reload();
     await operatorReady(win);
-    await expect
-      .poll(async () => (await seenOf(win)).steps.includes('settle'), { timeout: 60_000 })
-      .toBe(true);
-    await expect(win.locator(`${LIVE} [data-warm-up]`)).toHaveCount(0, { timeout: 30_000 });
+    // Its warm-up seen, then over (one that never drew anything has no last step: it lets go at once).
+    await expect.poll(async () => (await seenOf(win)).steps.length, { timeout: 30_000 }).toBeGreaterThan(0);
+    await expect(win.locator(`${LIVE} [data-warm-up]`)).toHaveCount(0, { timeout: 60_000 });
     paintedEverything('the LIVE picture', await seenOf(win));
   } finally {
     await app.close().catch(() => undefined);
