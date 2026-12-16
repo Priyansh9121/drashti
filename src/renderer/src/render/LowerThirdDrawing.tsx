@@ -25,6 +25,7 @@ import {
   motionWordsInks,
   motionWordsShare,
   groundUnder,
+  paintedLook29,
   type StyleDrawing,
   styleDrawing,
 } from '../../../shared/lower-third-styles';
@@ -100,6 +101,7 @@ import {
   type LtWordsCap29,
 } from './lt-motion-overlay-29';
 import { inkFrom29, inkReach29, paddedInk29, useWordsInk29, wordsInkMask29 } from './words-ink-29';
+import { ltPaintedPanel29 } from './lt-painted-panel-29';
 import { ltReplacesReviewedOrnament29 } from '../../../shared/lt-max-volumes-29';
 import { useLtMotionVolume29, type LtVolumeLayer29 } from './lt-motion-volume-29';
 
@@ -915,6 +917,9 @@ function LowerThirdPicture({
   const ctx29: LtMotionContext29 | null =
     motion29 && box29 ? { box: box29, movement, reduced: reduced29 } : null;
   const scene29 = motion29 && ctx29 ? motion29.scene(ctx29) : null;
+  // How solid the band's panel is painted at rest (a reviewed item's pose may hold it at 0.85 or 0.9; 0 where it paints
+  // none): the band's floor and the caps over its words take the ground as painted (lt-painted-panel-29.ts).
+  const painted29 = ltPaintedPanel29(reviewedRest, motion29, ctx29, scene29);
   // A Max item's GPU volumes on the band (its flat twin is the Pro version), painted by the frame loop below.
   const volume29 = useLtMotionVolume29({
     motion: motion29,
@@ -1202,7 +1207,9 @@ function LowerThirdPicture({
   const look = shown.look;
   const size = (canvas.height * look.size) / 100;
   const justify = look.align === 'left' ? 'flex-start' : look.align === 'right' ? 'flex-end' : 'center';
-  const style = styleDrawing(look, size);
+  // The band's fills as solid as its panel needs, painted at rest, to hold its words at the floor (paintedLook29).
+  const drawnLook = paintedLook29(look, painted29);
+  const style = styleDrawing(drawnLook, size);
   const accent = style.accent ?? (nativeDesigned ? designRule(look, style, size) : null);
   const motionPiecesCss = motionPieces(motion, look);
   // A choreography's flare, inside its panel (alpha.28): light or colour crossing it, or a frame round it.
@@ -1310,7 +1317,7 @@ function LowerThirdPicture({
   const stacked = ink29
     ? stackedWordsShares29(
         look.text,
-        inked.map((r, i) => (r ? groundUnder(look, i) : null)),
+        inked.map((r, i) => (r ? groundUnder(drawnLook, i, painted29) : null)),
         stack,
       )
     : null;

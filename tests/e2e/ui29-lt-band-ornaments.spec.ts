@@ -122,12 +122,19 @@ async function screenPixels(out: Page) {
 test('An alpha.29 motion’s ribbon face behind the words keeps them at 4.5:1 over a white slide: capped over their ink, whole outside it (D159)', async () => {
   test.setTimeout(180_000);
   // A screen with no graphics chip: ribbon-wave's flat twin, its sheet over the band's panel. (With a chip, a Max item's
-  // volumes draw the sheet behind every reading ground, the panel's floor over it, and its flat faces are hidden.)
-  const { app } = await launchApp({
-    DRASHTI_WINDOWED_OUTPUTS: '1',
-    DRASHTI_TEST_CLOCK_HOLD: '1',
-    DRASHTI_TEST_GPU_COMPOSITING: 'disabled_software',
-  });
+  // volumes draw the sheet behind every reading ground, the panel's floor over it, and its flat faces are hidden.) At
+  // device scale 1, as GitHub's Mac and Windows runners draw: the words' ink is measured on the screen's own pixels, and
+  // a Retina Mac's finer raster finds more of the face over it (at size 5, 32 pixels here and 15 at scale 1).
+  const { app } = await launchApp(
+    {
+      DRASHTI_WINDOWED_OUTPUTS: '1',
+      DRASHTI_TEST_CLOCK_HOLD: '1',
+      DRASHTI_TEST_GPU_COMPOSITING: 'disabled_software',
+    },
+    undefined,
+    {},
+    ['--force-device-scale-factor=1'],
+  );
   try {
     const { win, out } = await whiteScreen(app);
     // The screen at 1280 × 720, two thirds of the stage: the strip of words over the face is some pixels tall.
@@ -138,7 +145,9 @@ test('An alpha.29 motion’s ribbon face behind the words keeps them at 4.5:1 ov
       }
     });
     await expect.poll(() => out.evaluate(() => [innerWidth, innerHeight].join('x'))).toBe('1280x720');
-    const look: LowerThirdLook = { ...DEFAULT_LOWER_THIRD_LOOK, accent: AMBER };
+    // Words at size 7 (of 2-12): the strip of vowel signs over the face is some 80 screen pixels, well past the 20 the
+    // read needs at any scale (79 at scale 1, 54 on a Retina Mac).
+    const look: LowerThirdLook = { ...DEFAULT_LOWER_THIRD_LOOK, accent: AMBER, size: 7 };
     const motion = ltMotion29('ribbon-wave');
     if (!motion) throw new Error('Expected ribbon-wave');
     // The role's vowel signs rise past its line box, above its own ground and onto the ribbon's sheet (the BAND
@@ -566,6 +575,82 @@ test('An alpha.29 template at the slider’s minimum on a phone’s remote, LIVE
     await p.getByTestId('viewer-close').click();
   } finally {
     await phone.close();
+    await app.close();
+  }
+});
+
+test('An alpha.29 item whose panel rests at 0.9 holds its words at 4.5:1 at the slider’s minimum over a white slide: the band’s floor as painted', async () => {
+  test.setTimeout(180_000);
+  const { app } = await launchApp({
+    DRASHTI_WINDOWED_OUTPUTS: '1',
+    DRASHTI_TEST_CLOCK_HOLD: '1',
+    DRASHTI_TEST_GPU_COMPOSITING: 'disabled_software',
+  });
+  try {
+    const { win, out } = await whiteScreen(app);
+    const look: LowerThirdLook = { ...DEFAULT_LOWER_THIRD_LOOK, bandOpacity: 0 };
+    const motion = ltMotion29('gold-sparks');
+    if (!motion) throw new Error('Expected gold-sparks');
+    // The red: gold-sparks' pose holds its panel at 0.9, and the floor alone, painted that solid, leaves the words
+    // under 4.5:1 (3.75:1 over white).
+    const floor = groundUnder(look, 0) ?? [];
+    expect(layersReadOverAnything29(look.text, floor)).toBe(true);
+    expect(
+      layersReadOverAnything29(
+        look.text,
+        floor.map((l) => ({ ...l, alpha: l.alpha * 0.9 })),
+      ),
+    ).toBe(false);
+    const { layer } = await upAt(
+      app,
+      win,
+      out,
+      {
+        id: 'placeholder-painted-floor',
+        lines: ['Placeholder name', 'Placeholder role'],
+        look,
+        where: 'both',
+        animation: 'gold-sparks',
+      },
+      motion.inMs + 1500,
+    );
+    // With the words and the overlay hidden, the panel's own colour over the white slide: the colour most of the words'
+    // boxes show (an ornament or a face is a few of them).
+    const boxes = await layer.locator('[data-lt-line]').evaluateAll((lines) =>
+      lines.map((line) => {
+        const r = line.getBoundingClientRect();
+        return { x: r.x, y: r.y, width: r.width, height: r.height };
+      }),
+    );
+    expect(boxes.length).toBe(2);
+    await layer.evaluate((root) => {
+      for (const part of root.querySelectorAll<HTMLElement | SVGElement>(
+        '[data-lt-line], svg[data-lt-motion29]',
+      ))
+        part.style.visibility = 'hidden';
+    });
+    await out.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(null)))),
+    );
+    const { at } = await screenPixels(out);
+    const counts = new Map<string, number>();
+    let total = 0;
+    for (const box of boxes)
+      for (let y = box.y + 1; y < box.y + box.height - 1; y += 2)
+        for (let x = box.x + 1; x < box.x + box.width - 1; x += 2) {
+          const hex = hexOf(at(x, y));
+          counts.set(hex, (counts.get(hex) ?? 0) + 1);
+          total++;
+        }
+    const [panel, seen] = [...counts].sort((a, b) => b[1] - a[1])[0] ?? ['#ffffff', 0];
+    const ratio = contrastRatio(look.text, panel);
+    test.info().annotations.push({
+      type: 'painted floor',
+      description: `gold-sparks at the slider’s minimum: the panel over white ${panel} (${String(seen)} of ${String(total)} samples); the words at ${ratio.toFixed(2)}:1 on it (the floor alone, painted 0.9: 3.75:1)`,
+    });
+    expect(seen / total, 'the panel, most of the words’ boxes').toBeGreaterThan(0.5);
+    expect(ratio).toBeGreaterThanOrEqual(WORDS_CONTRAST_MIN);
+  } finally {
     await app.close();
   }
 });
