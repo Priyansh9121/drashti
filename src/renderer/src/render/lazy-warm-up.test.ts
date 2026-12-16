@@ -112,6 +112,28 @@ describe('the GPU warm-up, a chunk of its own (sc-pstart)', () => {
     expect([...new Set(asked)].sort()).toEqual(['designs', 'drawing', 'warm-up']);
   });
 
+  it("the LIVE picture's: marked as warming from its first render, never drawn, while its chunk comes", async () => {
+    // As when it was part of the page (alpha.28): the opening holds while the LIVE picture warms up, read from this mark
+    // (OpeningAtStart.tsx). With none there before its chunk, it let go before the warm-up began (sc-warm-2: a computer
+    // without a graphics chip, opening-timing.spec.ts:549 on CI's Windows, "held 668 ms (all ready)").
+    const lazy = await page();
+    expect(renderToStaticMarkup(createElement(lazy.WarmUp, props('live')))).toBe(
+      '<div hidden="" data-warm-up="coming"></div>',
+    );
+    // An output's and the stream's: nothing until then, as before.
+    expect(renderToStaticMarkup(createElement(lazy.WarmUp, props('stream')))).toBe('');
+    const loaded = lazy.loadWarmUpFor('live');
+    stepFrame();
+    await settle();
+    stepFrame();
+    await settle();
+    runIdle();
+    await loaded;
+    expect(renderToStaticMarkup(createElement(lazy.WarmUp, props('live')))).toBe(
+      '<i data-warm-up="live"></i>',
+    );
+  });
+
   it('its chunk not there: the warm-up is over (an error); the window draws the show, or hears it stop', async () => {
     warmUpFails = true;
     const lazy = await page();
