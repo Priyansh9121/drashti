@@ -133,11 +133,12 @@ describe('a video input’s kept picture never holds up its page', () => {
     expect(video.callbacks.size).toBe(1);
   });
 
-  it('while a keep is still being taken, no other starts and the frames go on (a GPU that never answers)', () => {
+  it('while a keep is still being taken, under 3 s, no other starts and the frames go on (a GPU slow to answer)', () => {
     const { video } = keeping();
     video.frame(0);
     const asked = asks.length;
-    for (const now of [1000, 2500, 4000, 9000]) {
+    // From 3 s it lapses: the next case.
+    for (const now of [1000, 2500, 2999]) {
       video.frame(now);
       expect(video.callbacks.size).toBe(1);
     }
@@ -208,5 +209,61 @@ describe('a video input’s kept picture never holds up its page', () => {
     expect(canvas.shown).toHaveLength(0);
     video.frame(1000);
     expect(asks.length).toBeGreaterThan(0);
+  });
+
+  it('a keep not answered in 3 s lapses: the next frame asks again, and a lapsed copy that comes is let go unseen', async () => {
+    const said = (['log', 'info', 'warn', 'error', 'debug'] as const).map((level) =>
+      vi.spyOn(console, level).mockImplementation(() => undefined),
+    );
+    const { video, canvas } = keeping();
+    video.frame(0);
+    const lapsed = asks.splice(0);
+    expect(lapsed.length).toBeGreaterThan(0);
+    video.frame(2999);
+    expect(asks).toHaveLength(0);
+    video.frame(3000);
+    // Asked again, as at the first (nothing kept yet), and the frames go on.
+    expect(asks).toHaveLength(lapsed.length);
+    expect(video.callbacks.size).toBe(1);
+    // The lapsed copies come at last: let go, never shown, and the ask now live is still awaited.
+    const late = lapsed.map((ask, i) => {
+      const bitmap = new FakeBitmap(`late${String(i + 1)}`);
+      ask.resolve(bitmap);
+      return bitmap;
+    });
+    await new Promise((done) => setImmediate(done));
+    expect(canvas.shown).toHaveLength(0);
+    for (const bitmap of late) expect(bitmap.closed).toBe(true);
+    video.frame(4500);
+    expect(asks).toHaveLength(lapsed.length);
+    const [kept] = await answer('a');
+    expect(canvas.shown).toHaveLength(1);
+    // A GPU that never answers again: every 3 s the next frame asks once more, each lapsed copy is let go when it
+    // comes, and only the live one counts; nothing is logged, however many frames.
+    for (let now = 5000; now <= 20000; now += 250) video.frame(now);
+    expect(asks).toHaveLength(6);
+    const answered = await answer('b');
+    for (const bitmap of answered.slice(0, -1)) expect(bitmap.closed).toBe(true);
+    expect(answered.at(-1)?.closed).toBe(false);
+    expect(canvas.shown).toHaveLength(2);
+    expect(canvas.shown[1]).toBe(kept);
+    for (const spy of said) expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('a canvas that cannot be handed copies (it holds another kind of context) lets each go, none left over', async () => {
+    const { video, canvas, stop } = keeping();
+    canvas.getContext = () => null;
+    video.frame(0);
+    const first = await answer('a');
+    video.frame(1000);
+    const second = await answer('b');
+    const made = [...first, ...second];
+    expect(canvas.shown).toHaveLength(0);
+    // Not resized either: that would clear what its own context holds.
+    expect(canvas.width).toBe(0);
+    // Each let go as it would have been shown; the newest as the keep stops.
+    for (const bitmap of made.slice(0, -1)) expect(bitmap.closed).toBe(true);
+    stop();
+    for (const bitmap of made) expect(bitmap.closed).toBe(true);
   });
 });

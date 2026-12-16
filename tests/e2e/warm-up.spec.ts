@@ -699,7 +699,9 @@ test(`${FIRST_DRAW}: an output`, async () => {
 });
 
 test(`${FIRST_DRAW}: the stream’s page`, async () => {
-  test.setTimeout(180_000);
+  // Its 24 looks below each draw the stream's page's whole warm-up again: on Windows' software compositor 5.7-12 s a
+  // look (GitHub job 153184491117, wu6), 24 of them past 180 s before the warm-up's own look began.
+  test.setTimeout(360_000);
   const { app, win } = await launchHeld();
   // A screen set up first, as in the one test: the same windows drawing as the stream's page opens.
   await setUpScreen(win);
