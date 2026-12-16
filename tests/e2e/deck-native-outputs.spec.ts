@@ -17,12 +17,13 @@ import {
   operatorReady,
   outputPage,
   outputPages,
-  outputReady,
   type PageGlobals,
   setUpScreen,
   testDisplays,
   windowShowing,
 } from './helpers';
+import { WARMING_STALE_MS } from '../../src/main/outputs/heartbeat';
+import { readyWithin, STRICT, vmCapTimed, type Waits, waitsFor } from './ci-virtual-mac';
 import { launchMain, launchNode, pairNode } from './nodes';
 import { expectPhoneRefuses } from './phone-refuses';
 import { canvasPixels, near } from './pixels';
@@ -99,7 +100,11 @@ async function importOutputDeck(win: Page, wipe: 'u' | 'l' = 'u'): Promise<strin
   }
 }
 
-async function outputFor(app: ElectronApplication, screen: string): Promise<Page> {
+/** A wait timed: said in a DECK-NATIVE-OUTPUTS-VM-CAP line past its strict bound on CI's virtual Mac (O41). */
+const timed = vmCapTimed('DECK-NATIVE-OUTPUTS-VM-CAP');
+
+/** The output showing a screen, ready: within outputReady's own bound, strict, unless `waits` are CI's virtual Mac's. */
+async function outputFor(app: ElectronApplication, screen: string, waits: Waits = STRICT): Promise<Page> {
   let found: Page | undefined;
   await expect
     .poll(async () => {
@@ -109,8 +114,9 @@ async function outputFor(app: ElectronApplication, screen: string): Promise<Page
     })
     .toBe(true);
   if (!found) throw new Error('The test output did not open.');
-  await outputReady(found);
-  return found;
+  const page = found;
+  await timed(waits, `screen ${screen}: ready`, WARMING_STALE_MS, () => readyWithin(page, waits));
+  return page;
 }
 
 // A Pro Mode phone (alpha.23, QA23-PHONE-1, the owner's "Only PPT and PDF"): the PowerPoint put up from its playlist
@@ -388,6 +394,8 @@ test('a node and the key and fill draw a native click at the same held frame', a
     const node = await launchNode({ DRASHTI_TEST_CLOCK_HOLD: '1' });
     try {
       const nodeId = await pairNode(main, node);
+      // Strict, as everywhere; CI's virtual Mac alone waits longer for its five pages warming up at once (O41).
+      const waits = await waitsFor(main.win);
       const id = await importOutputDeck(main.win);
       const hallId = await setUpScreen(main.win, 'Placeholder Hall', 0);
       await expect
@@ -425,11 +433,11 @@ test('a node and the key and fill draw a native click at the same held frame', a
         { hallId, nodeId, pairDisplays },
       );
       expect(pair.map((screen) => screen.feed)).toEqual(['fill', 'key']);
-      const hall = await outputFor(main.app, hallId);
-      const fill = await outputFor(main.app, pair[0]?.id ?? '');
-      const key = await outputFor(main.app, pair[1]?.id ?? '');
+      const hall = await outputFor(main.app, hallId, waits);
+      const fill = await outputFor(main.app, pair[0]?.id ?? '', waits);
+      const key = await outputFor(main.app, pair[1]?.id ?? '', waits);
       const nodeOut = await outputPage(node.app);
-      await outputReady(nodeOut);
+      await timed(waits, 'the node’s screen: ready', WARMING_STALE_MS, () => readyWithin(nodeOut, waits));
 
       await dispatch(main.win, { type: 'goLive', presentationId: id, slideIndex: 0 });
       await expect(target(nodeOut, 3)).toHaveCSS('opacity', '0');

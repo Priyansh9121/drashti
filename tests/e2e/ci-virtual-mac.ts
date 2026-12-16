@@ -1,0 +1,82 @@
+import type { Page } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { cpus } from 'node:os';
+import { WARMING_STALE_MS } from '../../src/main/outputs/heartbeat';
+import { outputReady } from './helpers';
+
+/*
+ * CI's virtual Mac's allowance for pages warming up at once, shared (the lead's rulings of 17 Dec 2026: O40 for
+ * bh-outputs.spec.ts :380, where it began, cd0cc4fe43; O41 for deck-native-outputs.spec.ts :385 and deck-show.spec.ts
+ * :853). Strict everywhere else, as before.
+ */
+
+/**
+ * CI's virtual Mac, and nowhere else (the lead's ruling of 17 Dec 2026, O40, in the shape of warm-hurry C,
+ * ui29-warm-hurry.spec.ts): GitHub's macOS runner is a virtual machine, its graphics chip Apple's paravirtual device and
+ * its processor "Apple M1 (Virtual)". There, two hall screens and the stream's page warming up at once ran past their
+ * 8 s cap, to 30-52 s (pc4m job 153482528571, green; FINAL job 153561000729, red), so past this spec's waits; every
+ * real Mac draws them in about 2 s (this Mac: 1.7-2.0 s, and capped at 8.1-8.9 s on its slow cores alone). Both are
+ * asked: a real Mac's graphics chip is never paravirtual, and its processor never says (Virtual).
+ */
+export function onCiVirtualMac(renderer: string, processor: string): boolean {
+  return /\bApple Paravirtual device\b/u.test(renderer) && processor.endsWith('(Virtual)');
+}
+
+/** What the operator page's graphics chip calls itself (WebGL's unmasked renderer); empty where it will not say. */
+export const rendererOf = (win: Page) =>
+  win.evaluate(() => {
+    const gl = document.createElement('canvas').getContext('webgl');
+    const info = gl?.getExtension('WEBGL_debug_renderer_info');
+    const said = gl && info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    return said;
+  });
+
+/**
+ * How long a screen's waits run. Strict everywhere (Main's own allowance for a page warming up, then 20 s to draw), as
+ * every test has them; on CI's virtual Mac alone (onCiVirtualMac), each to that allowance and as long again, and said in
+ * a VM-CAP line (vmCapTimed) whenever one runs past the strict bound.
+ */
+export interface Waits {
+  readyMs: number;
+  drawMs: number;
+  vm: { renderer: string; processor: string } | null;
+}
+export const STRICT: Waits = { readyMs: WARMING_STALE_MS, drawMs: 20_000, vm: null };
+export const VM_WAIT_MS = 2 * WARMING_STALE_MS;
+
+export async function waitsFor(win: Page): Promise<Waits> {
+  const renderer = await rendererOf(win);
+  const processor = cpus()[0]?.model ?? '';
+  return process.platform === 'darwin' && onCiVirtualMac(renderer, processor)
+    ? { readyMs: VM_WAIT_MS, drawMs: VM_WAIT_MS, vm: { renderer, processor } }
+    : STRICT;
+}
+
+/**
+ * A wait timed: said in a `<tag>` line (each spec's own, e.g. BH-OUTPUTS-VM-CAP) when CI's virtual Mac's allowance
+ * carried it past the strict bound.
+ */
+export function vmCapTimed(
+  tag: string,
+): (waits: Waits, what: string, strictMs: number, wait: () => Promise<unknown>) => Promise<void> {
+  return async (waits, what, strictMs, wait) => {
+    const at = Date.now();
+    await wait();
+    const ms = Date.now() - at;
+    if (waits.vm && ms > strictMs)
+      console.info(`${tag} ${JSON.stringify({ what, ms, strictMs, ...waits.vm })}`);
+  };
+}
+
+/**
+ * A screen ready (fonts in, warm-up over) within its waits: outputReady's own bound (Main's allowance) where strict,
+ * that allowance and as long again on CI's virtual Mac.
+ */
+export function readyWithin(page: Page, waits: Waits): Promise<void> {
+  return waits.readyMs > WARMING_STALE_MS
+    ? expect(page.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', {
+        timeout: waits.readyMs,
+      })
+    : outputReady(page);
+}
