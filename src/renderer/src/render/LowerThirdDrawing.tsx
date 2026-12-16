@@ -1796,6 +1796,12 @@ export function LowerThirdView(props: LowerThirdViewProps) {
     toDrawing,
   );
   const now = props.frozenAt ?? engineNow();
+  // The Movement at the newest Take, kept for its holds: a switch part-way through neither drops one held (Calm to
+  // Bold, a template and a tiered one) nor brings back one already gone (sc-trproof's review of 2967c73d3f, finding 3).
+  const newestTake = chain?.[0]?.at ?? null;
+  const [latched, latch] = useState({ at: newestTake, movement: environment.movement });
+  if (latched.at !== newestTake) latch({ at: newestTake, movement: environment.movement });
+  const holdMovement = latched.at === newestTake ? latched.movement : environment.movement;
   // Where a template takes over or is taken over (no handover: HANDOVER §10b), each one taken stays whole and still
   // under the one that took it until that one's in is over, then goes at once (heldUnder29). Going at once at the Take
   // let the picture behind show through: a flash over a bright one. Calm, either way round: flash-29-calm,
@@ -1807,7 +1813,7 @@ export function LowerThirdView(props: LowerThirdViewProps) {
     !environment.frozen &&
     !props.reduced &&
     outgoing.id !== incoming.id &&
-    (environment.movement === 'calm'
+    (holdMovement === 'calm'
       ? isTemplateStyle29(outgoing.look.style) || isTemplateStyle29(incoming.look.style)
       : isTemplateStyle29(outgoing.look.style) && isTemplateStyle29(incoming.look.style)) &&
     resolveLowerThirdTier(outgoing).drawing !== 'alpha28' &&
@@ -1816,7 +1822,7 @@ export function LowerThirdView(props: LowerThirdViewProps) {
     showsOn(incoming.where, props.place);
   const inLength = (incoming: LowerThirdLayer) =>
     liveLength29(incoming, animationById(incoming.animation), 'in', 0, {
-      movement: environment.movement,
+      movement: holdMovement,
       tier: lowerThirdLiveTier(incoming),
       drawing: resolveLowerThirdTier(incoming).drawing,
     });
