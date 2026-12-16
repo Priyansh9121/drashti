@@ -1,6 +1,12 @@
 import { join } from 'node:path';
-import { performanceArg, performanceModeFor, type PerformanceMode } from '../../shared/capability-profile';
+import {
+  gpuArg,
+  performanceArg,
+  performanceModeFor,
+  type PerformanceMode,
+} from '../../shared/capability-profile';
 import { packaged, sw } from '../switches';
+import { renderingGpuNow } from './rendering-gpu';
 
 export const preloadPath = (): string => join(__dirname, '../preload/index.js');
 
@@ -20,9 +26,19 @@ export function performanceMode(): PerformanceMode {
 }
 
 /**
+ * A page's arguments on how to draw: Main's word, and on an 'auto' page, once Chromium's GPU info has said (a Mac's:
+ * rendering-gpu.ts), the GPU Chromium draws with.
+ */
+function performanceArguments(): string[] {
+  const mode = performanceMode();
+  const gpu = mode === 'auto' ? renderingGpuNow() : null;
+  return gpu ? [performanceArg(mode), gpuArg(gpu.kind)] : [performanceArg(mode)];
+}
+
+/**
  * webPreferences shared by every window: isolated, sandboxed, no Node; and no Developer Tools in a packaged Drashti
  * (the owner's item 9, ELEC1-A), whatever opens them. A development run keeps them. Each page is told how to draw
- * (its argument, read by the preload onto <html>: preload/performance-mode.ts).
+ * (its arguments, read by the preload onto <html>: preload/performance-mode.ts).
  */
 export function secureWebPreferences(): Electron.WebPreferences {
   return {
@@ -37,6 +53,6 @@ export function secureWebPreferences(): Electron.WebPreferences {
     webviewTag: false,
     spellcheck: false,
     devTools: !packaged(),
-    additionalArguments: [performanceArg(performanceMode())],
+    additionalArguments: performanceArguments(),
   };
 }

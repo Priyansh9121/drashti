@@ -1,6 +1,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { gpuKindOf } from '../../src/shared/capability-profile';
 import type { TransitionKind } from '../../src/shared/model';
 import { PHASE2_TRANSITIONS } from '../../src/shared/phase2-transition-registry';
 import { TRANSITION_REWORKS, isTransitionRework } from '../../src/shared/transition-reworks-29';
@@ -41,12 +42,60 @@ test.use({ screenshot: 'off', trace: 'off', video: 'off' });
 const NEW22 = PHASE2_TRANSITIONS.filter((item) => !isTransitionRework(item.kind));
 const GL = NEW22.filter((item) => 'shader' in item);
 const FADE_MS = 500;
+/** The least pixel change from p 0.1 to 0.3 that shows a GL transition's picture moving on the GPU, not frozen. */
+const MOVE_FLOOR = 0.5;
+/**
+ * gl-noise's floor where WebGL draws in software (GitHub's Windows runners): its field hashes with
+ * fract(sin(…) * 43758.5453) (output-effect-shaders.ts), whose values follow the renderer's sin precision, so a software
+ * renderer draws another field, less of which crosses between those moments (0.33 and 0.34 there, against 0.73–0.76 on
+ * an Apple M5; gl-ripple 0.72 there, 0.73–0.74 here). The lead's ruling of 16 Dec: only gl-noise, only there. A frozen
+ * frame reads 0.
+ */
+const SOFTWARE_NOISE_FLOOR = 0.2;
 const words = [
   'Placeholder first slide\nપહેલી સ્લાઇડ',
   'Placeholder second slide\nબીજી સ્લાઇડ',
   'Placeholder third slide\nત્રીજી સ્લાઇડ',
 ] as const;
 const root = (page: Page) => page.locator('[data-layer="slide"]').first();
+
+/**
+ * What WebGL draws with on this page, read as the capability probe reads it (render/capability.ts): a context Chromium
+ * refuses where WebGL would be drawn in software, else the plain one, named by WEBGL_debug_renderer_info; classed by the
+ * app's own gpuKindOf (shared/capability-profile.ts). The tests pin the capable profile, so the page itself never says.
+ */
+async function webglRenderer(page: Page): Promise<{ name: string; software: boolean }> {
+  const reading = await page.evaluate(() => {
+    const read = (strict: boolean) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1;
+      canvas.height = 1;
+      const gl = canvas.getContext(
+        'webgl',
+        strict ? { failIfMajorPerformanceCaveat: true, antialias: false, depth: false } : undefined,
+      );
+      if (!gl) return null;
+      try {
+        const info = gl.getExtension('WEBGL_debug_renderer_info');
+        const text = (name: number | undefined) =>
+          name === undefined ? '' : String(gl.getParameter(name) ?? '');
+        return {
+          renderer: text(info?.UNMASKED_RENDERER_WEBGL),
+          vendor: text(info?.UNMASKED_VENDOR_WEBGL),
+          caveat: !strict,
+        };
+      } finally {
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+      }
+    };
+    return read(true) ?? read(false);
+  });
+  if (!reading) throw new Error('No WebGL context on this screen');
+  return {
+    name: `${reading.renderer || 'renderer masked'} (${reading.vendor || 'vendor masked'})`,
+    software: reading.caveat || gpuKindOf(reading.renderer, reading.vendor) === 'software',
+  };
+}
 
 /** One background picture and one logo for every slide, as a song's slides share them; the words differ. */
 async function richSlides(win: Page, folder: string): Promise<{ id: string; logo: string }> {
@@ -395,6 +444,8 @@ test('the 22 non-rework transitions play frame by frame on audience and program 
     const pages = [audience, program];
     await setMovement(app, 'bold');
     for (const page of pages) await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const webgl = await webglRenderer(audience);
+    console.log(`TRPROOF webgl ${webgl.software ? 'software' : 'chip'}: ${webgl.name}`);
 
     for (const item of NEW22) {
       const ms = item.durationMs;
@@ -429,12 +480,18 @@ test('the 22 non-rework transitions play frame by frame on audience and program 
             .toEqual({ name: shader, display: '' });
           expect((await sample(audience)).motion.words.in?.opacity, item.kind).toBe('0');
           const before = pixels[0];
+          const floor = webgl.software && item.kind === 'gl-noise' ? SOFTWARE_NOISE_FLOOR : MOVE_FLOOR;
+          if (before && floor !== MOVE_FLOOR)
+            test.info().annotations.push({
+              type: `${item.kind} move floor ${String(floor)}`,
+              description: `software WebGL, ${webgl.name}: gl-noise's sin hash (fract(sin(…) * 43758.5453)) follows the renderer's sin precision, so it draws another noise field`,
+            });
           if (before)
             await expect
               .poll(async () => difference(await signature(audience), before), {
                 message: `${item.kind} moves on the GPU`,
               })
-              .toBeGreaterThan(0.5);
+              .toBeGreaterThan(floor);
           pixels.push(await signature(audience));
         }
         if (shader && index === 1) {

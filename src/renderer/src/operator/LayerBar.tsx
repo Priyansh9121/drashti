@@ -136,15 +136,25 @@ const BAR_BUTTON =
  * says what is up, so it answers the pointer with nothing (a lit Black-out or Wallpaper had brightened, a lit clear,
  * Clear all and Put it back had taken another fill or edge). The clears' tooltips still answer it.
  */
+/**
+ * A dimmed button's words: the bar's own faint words, taken where the bar says them (BAR_FAINT, on its section), never
+ * the button's own --color-faint, which a control pointed at, pressed or focused takes up to its zone's words
+ * (styles/app.css, "A control or row in a state"). So the Wallpaper and Black-out off, and a clear or Clear all with
+ * nothing up, keep their words pointed at (bar-looks.spec.ts, a25 item 28: Simple Mode's went from the faint words to
+ * the zone's). Pro Mode's arranged bar says its dimmed words itself (arrangement-bottom.css).
+ */
+const DIMMED_WORDS = 'text-(--bar-faint)';
+/** The bar's faint words, said once on its section for its dimmed buttons (DIMMED_WORDS). */
+const BAR_FAINT = '[--bar-faint:var(--color-faint)]';
 /** Nothing of it up: dimmed (Session 55), its edge the appearance's own (Session 44: Black and White's divider). */
-const DIMMED = 'border-layer-edge bg-transparent text-faint';
+const DIMMED = `border-layer-edge bg-transparent ${DIMMED_WORDS}`;
 /**
  * The Wallpaper or Black-out off (alpha.24, the a25 list's item 33): dimmed too, but pressable, with no fill, so its
  * edge is all that marks it out from the bar: the controls' edge (field: 3:1 against every surface rules.ts measures;
  * in Depth 5.4:1 dark, 3.1:1 light on the ground), not the divider (1.17-1.49:1). A dimmed clear or Clear all, which
  * cannot be pressed, keeps the divider's.
  */
-const COVER_OFF = 'border-field bg-transparent text-faint';
+const COVER_OFF = `border-field bg-transparent ${DIMMED_WORDS}`;
 /** Its layer up: lit, as LIVE's edge. */
 const LIT = 'border-live-edge bg-layer text-fg';
 /** A cover on (the Wallpaper, Black-out): LIVE's red fill and its contrasting edge against the bar. */
@@ -556,7 +566,10 @@ export function LayerBar({
       {/* It scrolls sideways only in a window narrower than Drashti allows (larger text): a last guard. */}
       <section
         aria-label="Show controls"
-        className="flex shrink-0 items-center gap-1 overflow-x-auto border-t border-line bg-panel py-1 pr-3 pl-1.5 min-[1280px]:gap-1.5"
+        className={cx(
+          'flex shrink-0 items-center gap-1 overflow-x-auto border-t border-line bg-panel py-1 pr-3 pl-1.5 min-[1280px]:gap-1.5',
+          BAR_FAINT,
+        )}
         data-testid={simple ? 'simple-buttons' : 'layer-bar'}
         data-zone="bar"
         data-arrangement-bottom={inArrangement ? 'true' : undefined}

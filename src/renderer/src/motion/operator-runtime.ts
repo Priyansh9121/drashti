@@ -33,6 +33,12 @@ export interface OperatorRequest {
   ambient?: boolean;
   pointerOnly?: boolean;
   cause: 'pointer' | 'keyboard' | 'state';
+  /**
+   * Once started, it plays whole through a show change: the 800 ms quiet window after one refuses its start but never
+   * ends it part-way (M1-10's roll, A096: a background clip's engine messages land every few seconds). Off, Reduced,
+   * a key, a hidden window and a covered target still end it at once, as they end every effect.
+   */
+  wholeThroughShow?: boolean;
   safe: () => boolean;
 }
 export interface OwnedOperatorEffect {
@@ -74,9 +80,17 @@ export function createOperatorRuntime(port: OperatorPort) {
   // sync or cancelAll); only a box moving out of view waits for the next check (alpha.29 sc-panim: the per-frame check
   // kept a 4x-slow main thread ~12% busy for as long as a show was live in Lively).
   let check: number | null = null;
-  const modeNow = (): Exclude<OperatorMode, 'off'> | null => {
+  // quiet: the 800 ms after a show change counts against it (every start, and every effect but a whole one under way).
+  const modeNow = (quiet = true): Exclude<OperatorMode, 'off'> | null => {
     const f = port.facts();
-    if (disposed || f.mode === 'off' || f.reduced || !f.opened || !f.visible || !(f.sinceShow > 800))
+    if (
+      disposed ||
+      f.mode === 'off' ||
+      f.reduced ||
+      !f.opened ||
+      !f.visible ||
+      (quiet && !(f.sinceShow > 800))
+    )
       return null;
     return f.mode === 'lively' && f.chip ? 'lively' : 'calm';
   };
@@ -117,9 +131,12 @@ export function createOperatorRuntime(port: OperatorPort) {
   };
   const sync = () => {
     const mode = modeNow();
-    for (const lease of [...active.values()])
-      if (!mode || mode !== lease.mode || !allowed(lease.request, mode) || !lease.effect?.visible())
+    const underWay = modeNow(false);
+    for (const lease of [...active.values()]) {
+      const now = lease.request.wholeThroughShow ? underWay : mode;
+      if (!now || now !== lease.mode || !allowed(lease.request, now) || !lease.effect?.visible())
         release(lease);
+    }
   };
   const watch = () => {
     if (frame !== null || active.size === 0) return;
@@ -185,7 +202,7 @@ export function createOperatorRuntime(port: OperatorPort) {
       lease.effect.cancel();
       return true;
     }
-    const afterCreate = modeNow();
+    const afterCreate = modeNow(!request.wholeThroughShow);
     if (!afterCreate || afterCreate !== mode || !allowed(request, afterCreate) || !lease.effect.visible()) {
       release(lease);
       return true;
