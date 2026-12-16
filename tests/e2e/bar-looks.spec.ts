@@ -14,9 +14,22 @@ import { launchApp, OWN_APPEARANCE, operatorPage, operatorReady, setUpScreen } f
  * Placeholder slides only.
  */
 
-/** The Wallpaper's and Black-out's test ids, Pro Mode's and Simple Mode's. */
-const COVERS = ['wallpaper-button', 'blackout-button'] as const;
+/**
+ * The covers' test ids, Pro Mode's and Simple Mode's. alpha.29 (lead-approved, 16 Dec, the ruling on a27-bar-centre :85
+ * extended here): Pro Mode's arranged bar has no Wallpaper cover by design (design-zones/BUILD-SPEC.md 0a: "?, Help,
+ * then Black-out in the end cell. Legacy and Simple retain Wallpaper"; LayerBar.tsx draws it outside the arrangement
+ * only). Its Wallpaper is the left column's Wallpaper row (WallpaperRow.tsx), no cover, so Pro's cover is Black-out, and
+ * the bar holding no Wallpaper is pinned wherever Pro's covers are read. Simple Mode keeps both.
+ */
+const COVERS = ['blackout-button'] as const;
 const SIMPLE_COVERS = ['simple-wallpaper', 'simple-blackout'] as const;
+
+/** Pro Mode's arranged bar holds no Wallpaper cover (above). */
+const noWallpaperInBar = (win: Page, where: string) =>
+  expect(
+    win.getByTestId('layer-bar').locator('[data-testid="wallpaper-button"]'),
+    `${where}: no Wallpaper cover in Pro Mode's arranged bar`,
+  ).toHaveCount(0);
 
 /** A colour the page computed ("rgb(…)", "rgba(…)" or "color(srgb …)") as red, green and blue 0-255 and its alpha. */
 function parse(colour: string): [number, number, number, number] {
@@ -110,6 +123,7 @@ test('the Wallpaper and Black-out, off: an edge at 3:1 against the bar, in Depth
     await turnComputer(app, source);
     await expect(html).toHaveAttribute('data-appearance', id);
     await expect(html).toHaveAttribute('data-window-look', 'depth');
+    await noWallpaperInBar(win, `Depth ${source}, Pro Mode`);
     await coversStandOut(win, COVERS, `Depth ${source}, Pro Mode`);
   }
   // Every appearance by name: Depth too since alpha.25 (livelooks), the bar in its zone's own surface as before (Depth
@@ -122,6 +136,7 @@ test('the Wallpaper and Black-out, off: an edge at 3:1 against the bar, in Depth
     expect(chosen, a.name).toMatchObject({ ok: true });
     await expect(html, a.name).toHaveAttribute('data-appearance', a.id);
     await expect(html, a.name).toHaveAttribute('data-window-look', 'depth');
+    await noWallpaperInBar(win, a.name);
     await coversStandOut(win, COVERS, a.name);
   }
   // Simple Mode, following the computer again: Depth, light and dark.
@@ -191,8 +206,10 @@ test('no button along the bar changes its look while pointed at, in any state: t
       await expect(win.getByTestId('simple-buttons')).toBeVisible();
     }
     const bar = win.getByTestId(simple ? 'simple-buttons' : 'layer-bar');
-    const [wallpaper, blackout] = (simple ? SIMPLE_COVERS : COVERS).map((id) => win.getByTestId(id));
-    if (!wallpaper || !blackout) throw new Error('no covers');
+    // Pro Mode: Black-out its one cover, no Wallpaper in its bar (COVERS above); Simple Mode: both.
+    const blackout = win.getByTestId(simple ? 'simple-blackout' : 'blackout-button');
+    const wallpaper = simple ? win.getByTestId('simple-wallpaper') : null;
+    if (!simple) await noWallpaperInBar(win, mode);
     // Off (nothing up but a slide): the Wallpaper and Black-out dimmed, Clear all and the slide's clear lit.
     await slideUp();
     const clearSlide = simple
@@ -203,18 +220,19 @@ test('no button along the bar changes its look while pointed at, in any state: t
       ? win.getByTestId('simple-clear-all')
       : bar.getByRole('button', { name: /^Clear all/u });
     await expect(clearAll).toBeEnabled();
-    for (const [button, what] of [
-      [wallpaper, 'the Wallpaper off'],
+    const off: (readonly [Locator, string])[] = [
+      ...(wallpaper ? [[wallpaper, 'the Wallpaper off'] as const] : []),
       [blackout, 'Black-out off'],
       [clearAll, 'Clear all, something up'],
       [clearSlide, 'the slide’s clear, lit'],
-    ] as const)
-      await samePointedAt(win, button, `${mode}, ${what}`);
+    ];
+    for (const [button, what] of off) await samePointedAt(win, button, `${mode}, ${what}`);
     // On: in LIVE's red, saying so; pointed at, the same red (it brightened).
-    for (const [button, what] of [
-      [wallpaper, 'the Wallpaper on'],
+    const on: (readonly [Locator, string])[] = [
+      ...(wallpaper ? [[wallpaper, 'the Wallpaper on'] as const] : []),
       [blackout, 'Black-out on'],
-    ] as const) {
+    ];
+    for (const [button, what] of on) {
       await button.click();
       await expect(button, `${mode}, ${what}`).toHaveAttribute('data-lit', 'true');
       await samePointedAt(win, button, `${mode}, ${what}`);

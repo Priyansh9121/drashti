@@ -9,6 +9,7 @@ import {
   maxEffectsAllowed,
   webglReading,
 } from './capability';
+import { MAX_EFFECT_POWER_PREFERENCE } from '../../../shared/capability-profile';
 import { setDrawsWithoutChip } from './chipless';
 import { createOutputEffectSession, type OutputEffectBackend } from './output-effect-session';
 
@@ -28,6 +29,8 @@ interface Page {
   dataset: Record<string, string | undefined>;
   /** Each context asked for: whether it was the strict one (failIfMajorPerformanceCaveat). */
   asked: boolean[];
+  /** Each context's power preference. */
+  preferences: (string | undefined)[];
   lost: number;
 }
 
@@ -38,6 +41,8 @@ interface Page {
 function page(o: {
   mode?: string;
   chip?: string;
+  /** Main's word on the GPU Chromium draws with (data-perf-gpu). */
+  gpu?: string;
   strict?: string | null;
   plain?: string | null;
   cores?: number;
@@ -46,7 +51,8 @@ function page(o: {
   const dataset: Record<string, string | undefined> = {};
   if (o.mode !== undefined) dataset['perfMode'] = o.mode;
   if (o.chip !== undefined) dataset['chip'] = o.chip;
-  const state: Page = { dataset, asked: [], lost: 0 };
+  if (o.gpu !== undefined) dataset['perfGpu'] = o.gpu;
+  const state: Page = { dataset, asked: [], preferences: [], lost: 0 };
   const gl = (renderer: string) => ({
     getExtension(name: string) {
       if (name === 'WEBGL_debug_renderer_info')
@@ -66,9 +72,13 @@ function page(o: {
     createElement: () => ({
       width: 0,
       height: 0,
-      getContext(_kind: string, options?: { failIfMajorPerformanceCaveat?: boolean }) {
+      getContext(
+        _kind: string,
+        options?: { failIfMajorPerformanceCaveat?: boolean; powerPreference?: string },
+      ) {
         const strict = options?.failIfMajorPerformanceCaveat === true;
         state.asked.push(strict);
+        state.preferences.push(options?.powerPreference);
         const renderer = strict ? o.strict : o.plain;
         return renderer === null || renderer === undefined ? null : gl(renderer);
       },
@@ -243,5 +253,41 @@ describe('the one output-effect session (every Max GPU effect)', () => {
       expect(factory).toHaveBeenCalledTimes(made ? 1 : 0);
       session?.dispose();
     }
+  });
+});
+
+describe('the GPU a Max effect draws on (B011: an Intel Mac with an AMD GPU)', () => {
+  it('the probe asks the Max effects’ own power preference, strict and plain alike', () => {
+    const p = page({ mode: 'auto', chip: 'yes', strict: null, plain: RENDERERS.uhd630 });
+    expect(capabilityNow().profile).toBe('minimal');
+    expect(p.asked).toEqual([true, false]);
+    expect(p.preferences).toEqual([MAX_EFFECT_POWER_PREFERENCE, MAX_EFFECT_POWER_PREFERENCE]);
+  });
+
+  it('WebGL names the GPU: Main’s word changes nothing', () => {
+    page({ mode: 'auto', chip: 'yes', gpu: 'discrete', strict: RENDERERS.uhd630 });
+    expect(capabilityNow()).toEqual({ profile: 'light', why: 'intel-graphics' });
+    forgetWebglReading();
+    page({ mode: 'auto', chip: 'yes', gpu: 'intel-integrated', strict: RENDERERS.m1 });
+    expect(capabilityNow()).toEqual({ profile: 'capable', why: 'apple' });
+  });
+
+  it('WebGL names none (a masked renderer): Main’s word from Chromium’s GPU info decides', () => {
+    page({ mode: 'auto', chip: 'yes', gpu: 'intel-integrated', strict: '' });
+    expect(capabilityNow()).toEqual({ profile: 'light', why: 'intel-graphics' });
+    expect(maxEffectsAllowed()).toBe(false);
+    forgetWebglReading();
+    page({ mode: 'auto', chip: 'yes', gpu: 'discrete', strict: '' });
+    expect(capabilityNow()).toEqual({ profile: 'capable', why: 'discrete' });
+    forgetWebglReading();
+    // A word Main never gives is no word.
+    page({ mode: 'auto', chip: 'yes', gpu: 'radeon', strict: '' });
+    expect(capabilityNow()).toEqual({ profile: 'capable', why: 'unknown' });
+  });
+
+  it('a pinned page reads neither', () => {
+    const p = page({ mode: 'capable', chip: 'yes', gpu: 'intel-integrated', strict: RENDERERS.uhd630 });
+    expect(capabilityNow().profile).toBe('capable');
+    expect(p.asked).toEqual([]);
   });
 });

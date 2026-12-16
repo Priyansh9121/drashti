@@ -26,9 +26,11 @@ export const PACE_WORDS: Record<Phase2Pace | 'other', { en: string; gu: string }
 /** The control's name, in English and in Gujarati. */
 export const PACE_NAME = { en: 'Pace', gu: 'ગતિ' } as const;
 
-/** A choice as it reads in the list: "Quick (ઝડપી)", as "Doors (Dwaar)" names its kind. */
-export const paceChoiceWords = (pace: Phase2Pace | 'other'): string =>
-  `${PACE_WORDS[pace].en} (${PACE_WORDS[pace].gu})`;
+/** A choice as it reads in the list: "Quick (ઝડપી)", as "Doors (Dwaar)" names its kind; 'pace' is its name. */
+export const paceChoiceWords = (pace: Phase2Pace | 'other' | 'pace'): string => {
+  const words = pace === 'pace' ? PACE_NAME : PACE_WORDS[pace];
+  return `${words.en} (${words.gu})`;
+};
 
 /** Whether a transition offers a pace. */
 export const offersPace = (transition: { kind: string } | null | undefined): boolean =>
@@ -40,17 +42,30 @@ export function PaceSelect<T extends { kind: string; durationMs: number }>({
   onChange,
   testId,
   className,
+  compact = false,
+  disabled,
 }: {
   transition: T;
   onChange: (transition: T) => void;
   testId: string;
   className?: string;
+  /**
+   * The slide editor's Motion group (E071): named on itself, "Pace (ગતિ)", where no Field's label names it, and each
+   * choice its English word, as every word of that group is, its Gujarati told on the pointer. At 1024 × 645 the
+   * group has room on its one row for "Steady" beside the seconds, not for "Steady (મધ્યમ)" (about 40 px more).
+   */
+  compact?: boolean;
+  disabled?: boolean;
 }) {
   const pace = phase2PaceOf(transition);
+  const words = (p: Phase2Pace | 'other'): string => (compact ? PACE_WORDS[p].en : paceChoiceWords(p));
   return (
     <Select
       className={className}
       data-testid={testId}
+      aria-label={compact ? paceChoiceWords('pace') : undefined}
+      title={compact ? paceChoiceWords(pace ?? 'other') : undefined}
+      disabled={disabled}
       value={pace ?? 'other'}
       onChange={(e) => {
         const chosen = PHASE2_PACES.find((p) => p === e.target.value);
@@ -59,12 +74,12 @@ export function PaceSelect<T extends { kind: string; durationMs: number }>({
     >
       {PHASE2_PACES.map((p) => (
         <option key={p} value={p}>
-          {paceChoiceWords(p)}
+          {words(p)}
         </option>
       ))}
       {pace === null && (
         <option value="other" disabled>
-          {paceChoiceWords('other')}
+          {words('other')}
         </option>
       )}
     </Select>

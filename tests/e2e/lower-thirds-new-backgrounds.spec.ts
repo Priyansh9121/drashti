@@ -7,6 +7,7 @@ import {
   MOTION_PERIOD_MS,
   motionPieces,
 } from '../../src/shared/lower-third-styles';
+import { lowerThirdTakeoverLength } from '../../src/shared/lower-third-live';
 import { DEFAULT_LOWER_THIRD_LOOK, type LowerThirdLook } from '../../src/shared/lower-thirds';
 import type { PageGlobals } from './helpers';
 import { launchApp, operatorPage, operatorReady, outputPage, outputReady, setUpScreen } from './helpers';
@@ -49,8 +50,16 @@ test('every moving background added since alpha.17 draws on a hall screen as it 
     // before it with a handover; with the clock held before the Take that handover has not begun, and the one going is
     // drawn whole beside it until the clock passes it, marked as the one going (data-lt-replacement-role="from").
     const layer = out.locator('[data-testid="lower-third-layer"]:not([data-lt-replacement-role="from"])');
+    const going = out.locator('[data-testid="lower-third-layer"][data-lt-replacement-role="from"]');
+    // Each Take waits until the handover into the one before has run (Bold, Pro: its length, on the wall clock the
+    // engine's Takes are timed by), so each is a plain handover from the one before. A Take within a handover carries
+    // that handover on instead, and nine within one reach the engine's cap; ui29-lt-takeover-screen pins the rapid Take.
+    const handoverMs = lowerThirdTakeoverLength({ tier: 'pro', movement: 'bold' });
+    let previous: { motion: string; at: number } | null = null;
     for (const motion of added) {
       const look: LowerThirdLook = { ...DEFAULT_LOWER_THIRD_LOOK, accent: '#ff9900', motion };
+      const after = previous ? previous.at + handoverMs + 50 : 0;
+      await expect.poll(() => Date.now() >= after, { intervals: [25] }).toBe(true);
       // Held before it goes up, so it waits at its start; then up, in place of the one before.
       await holdClock(app, Date.now() - 60_000);
       const shown = await dispatch(win, {
@@ -64,8 +73,24 @@ test('every moving background added since alpha.17 draws on a hall screen as it 
         },
       });
       expect(shown, motion).toMatchObject({ ok: true });
-      const shownAt = (await engineState(win)).layers.lowerThird?.shownAt ?? 0;
+      const state = await engineState(win);
+      const shownAt = state.layers.lowerThird?.shownAt ?? 0;
       expect(shownAt, motion).toBeGreaterThan(0);
+      // The handover, pinned: exactly one going, the one before, until the clock passes the Take.
+      const take = state.lowerThirdTakeover ?? null;
+      if (previous === null) await expect(going, `${motion}: nothing going`).toHaveCount(0);
+      else {
+        const before = previous.motion;
+        expect(take?.toId, `${motion}: taken over ${before}`).toBe(`placeholder-new-background-${motion}`);
+        expect(take?.from.id, `${motion}: taken over ${before}`).toBe(`placeholder-new-background-${before}`);
+        expect(
+          (take?.at ?? 0) - previous.at,
+          `${motion}: after the handover into ${before}`,
+        ).toBeGreaterThanOrEqual(handoverMs);
+        await expect(going, `${motion}: one going`).toHaveCount(1);
+        await expect(going, `${motion}: ${before} going`).toHaveAttribute('data-lt-motion', before);
+        await expect(going).toHaveAttribute('data-lt-id', `placeholder-new-background-${before}`);
+      }
       await expect(layer).toHaveAttribute('data-lt-motion', motion);
       const asked = motionPieces(motion, look);
       const pieces = layer.locator('[data-lt-piece][data-lt-panel="0"]');
@@ -122,6 +147,12 @@ test('every moving background added since alpha.17 draws on a hall screen as it 
         seen.push(JSON.stringify(drawn));
       }
       expect(seen[1], `${motion} moves`).not.toBe(seen[0]);
+      // The clock is past the Take's handover here: the one before is gone.
+      await expect(
+        going,
+        `${motion}: ${previous?.motion ?? 'nothing'} gone once the clock passes the takeover`,
+      ).toHaveCount(0);
+      previous = { motion, at: take?.at ?? shownAt };
     }
     await dispatch(win, { type: 'hideLowerThird' });
   } finally {

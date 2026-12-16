@@ -20,9 +20,11 @@ import {
 } from './operator-runtime';
 import {
   createOperatorPaint,
+  operatorPaintStyle,
   operatorTargetSafe,
   operatorTargetVisible,
   type OperatorPaintKind,
+  type OperatorPaintStyle,
 } from './operator-paint';
 
 type M1Item = Exclude<OperatorItem, 'D-01' | 'D-02'>;
@@ -41,6 +43,20 @@ interface PaintPlan {
   detached?: boolean;
   exitBox?: { rect: DOMRect; colour: string; edge: string; radius: string };
   existingPaint?: HTMLSpanElement;
+  /** Played with other plays of one event (playTogether): the batch, and what it read for this plan ahead. */
+  batch?: Batch;
+  ahead?: { safe: boolean; inputs?: PaintInput[]; style?: OperatorPaintStyle };
+}
+/** One channel's frames, curve and time, as a paint is animated with them. */
+interface PaintInput {
+  channel: OperatorChannel;
+  frames: (string | number)[];
+  ease: [number, number, number, number] | ((progress: number) => number);
+  duration: number;
+}
+interface Batch {
+  plans: PaintPlan[];
+  read: boolean;
 }
 
 /** Operator entry only: the audience's Look, Movement and rendering never enter this module. */
@@ -78,6 +94,32 @@ export function installOperatorMotion(doc: Document): () => void {
     const number = Number.parseFloat(value);
     return Number.isFinite(number) ? number * (value.endsWith('ms') ? 1 : 1000) : 0;
   };
+  const paintInputs = (plan: PaintPlan): PaintInput[] =>
+    plan.channels.map((channel) => {
+      const frames = plan.frames
+        ? [...plan.frames(channel)]
+        : channel.keyframes.map((key) => {
+            const value =
+              typeof key.value === 'string'
+                ? key.value.replace(/var\((--[\w-]+)\)/gu, (_, token: string) =>
+                    win.getComputedStyle(plan.host).getPropertyValue(token).trim(),
+                  )
+                : key.value;
+            return value;
+          });
+      if (plan.previous) frames[0] = plan.previous[channel.property];
+      const rawEase = win.getComputedStyle(plan.host).getPropertyValue(channel.easingToken).trim();
+      const curve = /^cubic-bezier\(([^)]+)\)$/u.exec(rawEase);
+      const numbers = curve?.[1]?.split(',').map(Number);
+      const spring = channel.easingToken === 'spring-snappy';
+      const ease = spring
+        ? operatorSpringProgress
+        : numbers?.length === 4
+          ? ([...(numbers as [number, number, number, number])] as [number, number, number, number])
+          : ([0.23, 1, 0.32, 1] as [number, number, number, number]);
+      const duration = spring ? OPERATOR_SPRING_DURATION_MS : ms(channel.durationToken, plan.host);
+      return { channel, frames, ease, duration };
+    });
   const mode = (): OperatorMode =>
     root.dataset['interfaceMotion'] === 'off' || reduce.matches
       ? 'off'
@@ -131,35 +173,11 @@ export function installOperatorMotion(doc: Document): () => void {
       }
       // Every channel's frames, curve and time are read before the paint is made: read after it, each read made the
       // page work out its styles again for the new node (alpha.29 sc-panim). They read only the host's own tokens and
-      // box, which the paint does not change.
-      const inputs = plan.channels.map((channel) => {
-        const frames = plan.frames
-          ? [...plan.frames(channel)]
-          : channel.keyframes.map((key) => {
-              const value =
-                typeof key.value === 'string'
-                  ? key.value.replace(/var\((--[\w-]+)\)/gu, (_, token: string) =>
-                      win.getComputedStyle(plan.host).getPropertyValue(token).trim(),
-                    )
-                  : key.value;
-              return value;
-            });
-        if (plan.previous) frames[0] = plan.previous[channel.property];
-        const rawEase = win.getComputedStyle(plan.host).getPropertyValue(channel.easingToken).trim();
-        const curve = /^cubic-bezier\(([^)]+)\)$/u.exec(rawEase);
-        const numbers = curve?.[1]?.split(',').map(Number);
-        const spring = channel.easingToken === 'spring-snappy';
-        const ease = spring
-          ? operatorSpringProgress
-          : numbers?.length === 4
-            ? ([...(numbers as [number, number, number, number])] as [number, number, number, number])
-            : ([0.23, 1, 0.32, 1] as [number, number, number, number]);
-        const duration = spring ? OPERATOR_SPRING_DURATION_MS : ms(channel.durationToken, plan.host);
-        return { channel, frames, ease, duration };
-      });
+      // box, which the paint does not change. A plan played together with others had them read with the others'.
+      const inputs = plan.ahead?.inputs ?? paintInputs(plan);
       const paint = plan.existingPaint
         ? ownToggleKnob(plan.existingPaint)
-        : createOperatorPaint(host, plan.kind);
+        : createOperatorPaint(host, plan.kind, plan.ahead?.style);
       const animations: AnimationPlaybackControlsWithThen[] = [];
       paintByKey.set(request.key, paint.node);
       plan.change?.(paint.node);
@@ -223,13 +241,14 @@ export function installOperatorMotion(doc: Document): () => void {
     }
     return key;
   };
-  const play = (
+  /** The plan of every channel group a play makes, read one group at a time as its request is asked for. */
+  const prepare = function* (
     item: M1Item,
     host: HTMLElement,
     trigger: string,
     kind: OperatorPaintKind = 'face',
     options: Partial<PaintPlan> & { target?: string; state?: boolean } = {},
-  ) => {
+  ): Generator<{ request: OperatorRequest; plan: PaintPlan }> {
     const activeMode = mode();
     if (activeMode === 'off') return;
     const all = operatorChannels(item, activeMode, trigger);
@@ -266,10 +285,55 @@ export function installOperatorMotion(doc: Document): () => void {
         ambient: item === 'M1-11',
         pointerOnly: item === 'M1-01' || item === 'M1-02' || item === 'M1-12',
         cause: options.state ? 'state' : cause(),
-        safe: () => !disposed && operatorTargetSafe(host, plan.surface) && operatorTargetVisible(host),
+        safe: () => {
+          // While a batch is played, what it read before any of its paints was made (readAhead).
+          if (plan.batch && together === plan.batch) return readAhead(plan.batch, plan);
+          return !disposed && operatorTargetSafe(host, plan.surface) && operatorTargetVisible(host);
+        },
       };
       plans.set(request, plan);
-      runtime.play(request);
+      yield { request, plan };
+    }
+  };
+  const play = (...args: Parameters<typeof prepare>) => {
+    for (const { request } of prepare(...args)) runtime.play(request);
+  };
+  /*
+   * Plays of one event, each read before any is painted (sc-panim round 5, A226). Played one by one, the second play's
+   * reads of its tokens, box and style came after the first play's paint was made, and each made the page work out its
+   * styles or layout again: about five forced passes a Lively row hover. Here every play's plan is made first; then,
+   * the first time the runtime asks whether one of them is safe (it has passed every other gate by then), every
+   * plan's safety, frames, curve, time and host style are read at once, before any paint is made, and each paint is
+   * made from them. Its look is the same: a paint changes nothing these reads see (the host's tokens, box, colours and
+   * visibility), and its host's own position is kept apart (operatorPaintStyle).
+   */
+  let together: Batch | null = null;
+  const readAhead = (batch: Batch, plan: PaintPlan): boolean => {
+    if (!batch.read) {
+      batch.read = true;
+      for (const each of batch.plans) {
+        const safe =
+          !disposed && operatorTargetSafe(each.host, each.surface) && operatorTargetVisible(each.host);
+        each.ahead = safe
+          ? {
+              safe,
+              inputs: paintInputs(each),
+              style: each.exitBox || each.existingPaint ? undefined : operatorPaintStyle(each.host),
+            }
+          : { safe };
+      }
+    }
+    return plan.ahead?.safe ?? false;
+  };
+  const playTogether = (...plays: Parameters<typeof prepare>[]) => {
+    const prepared = plays.flatMap((args) => [...prepare(...args)]);
+    const batch: Batch = { plans: prepared.map(({ plan }) => plan), read: false };
+    for (const plan of batch.plans) plan.batch = batch;
+    together = batch;
+    try {
+      for (const { request } of prepared) runtime.play(request);
+    } finally {
+      together = null;
     }
   };
   const aura = () => {
@@ -393,15 +457,23 @@ export function installOperatorMotion(doc: Document): () => void {
         row.contains(event.relatedTarget))
     )
       return;
-    play('M1-02', row, 'pointer-enter', 'face', { target: 'card-face' });
-    play('M1-02', row, 'pointer-enter', 'light', {
-      target: 'card-light',
-      frame: (paint) => {
-        const box = row.getBoundingClientRect();
-        const p = Math.max(0, Math.min(1, (pointerX - box.left) / box.width));
-        paint.style.transform = `translateX(${String(-12 + 24 * p)}px)`;
-      },
-    });
+    playTogether(
+      ['M1-02', row, 'pointer-enter', 'face', { target: 'card-face' }],
+      [
+        'M1-02',
+        row,
+        'pointer-enter',
+        'light',
+        {
+          target: 'card-light',
+          frame: (paint) => {
+            const box = row.getBoundingClientRect();
+            const p = Math.max(0, Math.min(1, (pointerX - box.left) / box.width));
+            paint.style.transform = `translateX(${String(-12 + 24 * p)}px)`;
+          },
+        },
+      ],
+    );
   };
   const pointerOut = (event: Event) => {
     const row = source(event)?.closest<HTMLElement>('[data-testid="presentation-row"]');
@@ -413,7 +485,7 @@ export function installOperatorMotion(doc: Document): () => void {
         row.contains(event.relatedTarget)
       )
     )
-      play('M1-02', row, 'pointer-leave', 'face', { target: 'card-face' });
+      playTogether(['M1-02', row, 'pointer-leave', 'face', { target: 'card-face' }]);
   };
   const pointerMove = (event: Event) => {
     if (!(event instanceof win.PointerEvent)) return;
