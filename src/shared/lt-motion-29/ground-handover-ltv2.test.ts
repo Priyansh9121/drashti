@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { reviewedLowerThird, type ReviewedPose } from '../lower-third-29';
+import { reviewedPose } from '../lower-third-29-frame';
 import type {
   LtBox29,
   LtMotion29,
@@ -11,12 +12,15 @@ import type {
 } from './contract';
 import { sampleLtBox29, sampleLtFromBox29 } from './conformance';
 import { LT_HANDOVER_OVERLAP_PX_29, ltGroundCut29 } from './ground-handover';
+import { ltGroundKept29, ltGroundOnce29, ltGroundOnceOn29, ltPlateLook29 } from './ground-once';
 import { ltMotion29 } from './index';
 
 /*
  * sc-ltv2, sweep A108/A116: one reading ground, never laid twice. A model of what a frame draws for its reading grounds
- * (the native panel, and the overlay's nodes in a ground ink), point-sampled on a grid of band pixels.
+ * (the native panel, and the overlay's nodes in a ground ink), point-sampled on a grid of band pixels. The view draws
+ * each frame through its pass that lays a ground once (ground-once.ts), here on a square plate of one flat colour.
  */
+const SQUARE = ltPlateLook29('band', { background: 'G', borderRadius: 0 }, 'G', false);
 
 const motionOf = (id: string): LtMotion29 => {
   const motion = ltMotion29(id);
@@ -67,7 +71,7 @@ interface Layer {
 }
 
 /** The native panel: the band's box posed (translate, scale about its origin; no turn in these items) and clipped. */
-function panelLayer(pose: ReviewedPose, box: LtBox29, from: number): Layer {
+function panelLayer(pose: ReviewedPose, box: LtBox29, from: number, cut = ''): Layer {
   const w = box.width;
   const h = box.height;
   const sx = (pose.s ?? 1) * (pose.sx ?? 1);
@@ -80,6 +84,7 @@ function panelLayer(pose: ReviewedPose, box: LtBox29, from: number): Layer {
   const ty = (pose.y ?? 0) * box.px;
   const own = { x: 0, y: 0, width: w, height: h };
   const clip = clipOf(pose.cl, own);
+  const passed = clipOf(cut, own);
   return {
     name: 'native panel',
     op: pose.op ?? 1,
@@ -88,7 +93,7 @@ function panelLayer(pose: ReviewedPose, box: LtBox29, from: number): Layer {
       // Back into the panel's own box.
       const lx = (x - tx - cx) / sx + cx;
       const ly = (y - ty - cy) / sy + cy;
-      return lx >= 0 && lx <= w && ly >= 0 && ly <= h && clip(lx, ly);
+      return lx >= 0 && lx <= w && ly >= 0 && ly <= h && clip(lx, ly) && passed(lx, ly);
     },
   };
 }
@@ -116,17 +121,45 @@ function nodeLayer(node: LtNode29, paint: LtNodeFrame29 | LtNode29['rest']): Lay
 const VISIBLE = 0.02;
 const ground = (n: LtNode29) => n.fill === 'ground' || n.fill === 'fromGround';
 
-/** The reading grounds a frame draws, bottom first (the native panel under the overlay; the overlay in scene order). */
-function layersOf(motion: LtMotion29, phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): Layer[] {
+/**
+ * The reading grounds a frame draws, bottom first (the native panel under the overlay; the overlay in scene order),
+ * through the view's pass where it draws one (`once`).
+ */
+function layersOf(
+  motion: LtMotion29,
+  phase: LtMotionPhase29,
+  ms: number,
+  ctx: LtMotionContext29,
+  once = true,
+): Layer[] {
   const f = motion.frame(phase, ms, ctx);
   const landed = reviewedLowerThird(motion.id)?.pose(1);
   const out: Layer[] = [];
   const panel = f.native?.panel ?? landed?.panel;
-  if (panel) out.push(panelLayer(panel, ctx.box, f.nativeFromInk?.panel ?? 0));
   const frames = new Map((f.nodes ?? []).map((n) => [n.id, n]));
-  for (const node of motion.scene(ctx)) {
+  const scene = motion.scene(ctx);
+  const paint = (node: LtNode29) => ({ ...node.rest, ...frames.get(node.id) });
+  const inks = phase === 'takeover' ? (f.nativeFromInk?.panel ?? 0) : 0;
+  const pass =
+    once && ltGroundOnceOn29(motion.id, phase, ctx.movement, ctx.reduced)
+      ? ltGroundOnce29({
+          box: ctx.box,
+          scene,
+          paint: (id) => {
+            const node = scene.find((n) => n.id === id);
+            return node ? paint(node) : undefined;
+          },
+          plate: panel ? { pose: reviewedPose(panel), ink: inks } : undefined,
+          look: SQUARE,
+          kept: ltGroundKept29(motion.id),
+          oneInk: phase !== 'takeover',
+        })
+      : null;
+  if (panel) out.push(panelLayer(panel, ctx.box, inks, pass?.plate ?? ''));
+  for (const node of scene) {
     if (!ground(node)) continue;
-    const layer = nodeLayer(node, { ...node.rest, ...frames.get(node.id) });
+    const cut = pass?.nodes.get(node.id);
+    const layer = nodeLayer(node, { ...paint(node), ...(cut !== undefined && { clipPath: cut }) });
     if (layer) out.push(layer);
   }
   return out;
@@ -258,7 +291,7 @@ describe('a ground is laid once (sweep A108, A116)', () => {
           })),
         };
         const now = layersOf({ ...motion, frame: () => f }, c.phase, ms, ctx);
-        const before = layersOf({ ...motion, frame: () => uncut }, c.phase, ms, ctx);
+        const before = layersOf({ ...motion, frame: () => uncut }, c.phase, ms, ctx, false);
         let differ = 0;
         for (const [x, y] of cells(ctx.box)) {
           const a = opaqueAt(now, x, y);

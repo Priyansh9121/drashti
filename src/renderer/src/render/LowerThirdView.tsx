@@ -68,6 +68,8 @@ import {
   type LtBox29,
   type LtMotion29,
   type LtMotionContext29,
+  type LtMotionFrame29,
+  type LtMotionPhase29,
   type LtNode29,
 } from '../../../shared/lt-motion-29/contract';
 import {
@@ -81,8 +83,10 @@ import {
   ltTakeoverFromWords29,
   forgetLtPaint29,
   ltDrawnAs29,
+  ltOwnPaints29,
   measureLtBox29,
   paintLtFrame29,
+  paintLtGroundCuts29,
   paintLtLogoHole29,
   paintLtNativeInks29,
   readLtMotionTargets29,
@@ -91,6 +95,16 @@ import {
   type LtTakeoverShare29,
 } from './lt-motion-overlay-29';
 import { ltReplacesReviewedOrnament29 } from '../../../shared/lt-max-volumes-29';
+import {
+  LT_NO_PLATE_29,
+  ltFromPlateCut29,
+  ltGroundKept29,
+  ltGroundOnce29,
+  ltGroundOnceOn29,
+  ltPlateLook29,
+  type LtGroundOnce29,
+  type LtPlateLook29,
+} from '../../../shared/lt-motion-29/ground-once';
 import { useLtMotionVolume29, type LtVolumeLayer29 } from './lt-motion-volume-29';
 import { ltLineClip29 } from './lt-line-clip-29';
 
@@ -218,6 +232,10 @@ interface Live29 {
   scene: readonly LtNode29[];
   /** A Max item's GPU volumes (lt-motion-volume-29.tsx), painted with its overlay. */
   volume: { readonly current: LtVolumeLayer29 | null };
+  /** Its look's plate (ground-once.ts): one solid fill or not, its corners and border. */
+  plate: LtPlateLook29;
+  /** Its reviewed item's still frame, as last painted: the landed poses a takeover's frame lays its own on. */
+  still?: AnimationFrame;
 }
 
 /** How a lower third is drawn: what it is doing, its animation, how many units its words have, and its length. */
@@ -426,6 +444,52 @@ function lineClipped(frame: AnimationFrame, box: LtBox29): AnimationFrame {
   };
 }
 
+/** This frame's grounds laid once (ground-once.ts): from the overlay's own paint, the plate's pose and its look. */
+function groundOnce(
+  targets: PaintTargets,
+  overlay: LtMotionTargets29,
+  own: Live29,
+  phase: LtMotionPhase29,
+  base: AnimationFrame,
+  frame: LtMotionFrame29,
+  taking: boolean,
+): LtGroundOnce29 | null {
+  const paints = ltOwnPaints29(overlay, ltDrawnAs29(own.motion.id, own.ctx), phase);
+  if (!paints) return null;
+  // Anything drawn on the plate under the overlay (a moving background's pieces, a light, an ornament): not flat.
+  const drawnOn =
+    targets.pieces.length > 0 ||
+    targets.light.length > 0 ||
+    targets.liveOrnament !== null ||
+    targets.liveRay !== null ||
+    targets.vectorPaths.length > 0;
+  const look = drawnOn ? { ...own.plate, flat: false } : own.plate;
+  return ltGroundOnce29({
+    box: own.ctx.box,
+    scene: own.scene,
+    paint: (id) => paints.get(id),
+    // Its fill is mixed with the outgoing look's only in a takeover it draws (paintLtNativeInks29).
+    plate: targets.panel
+      ? { pose: base.panel ?? REST, ink: taking ? (frame.nativeFromInk?.panel ?? 0) : 0 }
+      : undefined,
+    look,
+    kept: ltGroundKept29(own.motion.id),
+    oneInk: !taking,
+  });
+}
+
+/** The outgoing plate's cut under the incoming band's grounds at `ms` into the takeover (ground-once.ts). */
+function fromPlateCut(
+  share: LtTakeoverShare29,
+  ms: number,
+  now: number,
+  pose: AnimationFrame['box'],
+): string | undefined {
+  const from = share.context(now)?.from;
+  if (!from) return undefined;
+  return ltFromPlateCut29(share.covers(ms, now), from, pose);
+}
+
 function paintBandParts(
   targets: PaintTargets,
   {
@@ -556,11 +620,12 @@ function paintBandParts(
         logo: fade(base.logo ?? base.panel, faces.words, offset),
       }
     : base;
-  paintFrame(targets, animation, frame, faces !== null);
+  if (own && phase === 'still') own.still = live.frame;
   const overlay = targets.motion29;
+  // A change of item, phase, movement or reduced paints its nodes back to rest first; an out starts from what is on
+  // screen. A phase the item does not draw hides the overlay, and the next one it draws starts afresh (finding 4, A188).
+  // Its nodes are painted before the band's faces: the plate's cut below reads them.
   if (overlay) {
-    // A change of item, phase, movement or reduced paints its nodes back to rest first; an out starts from what is on
-    // screen. A phase the item does not draw hides the overlay, and the next one it draws starts afresh (finding 4, A188).
     if (ownFrame && own && owned)
       paintLtFrame29(overlay, ownFrame, {
         as: ltDrawnAs29(own.motion.id, own.ctx),
@@ -568,6 +633,38 @@ function paintBandParts(
         nodes: own.scene,
       });
     else forgetLtPaint29(overlay);
+  }
+  // A reading ground laid once (ground-once.ts): where the overlay is drawn whole with the band (its own phases, or a
+  // takeover it draws), Bold's in, out and takeover, and the items the owner chose to ground once at rest.
+  const once: LtGroundOnce29 | null =
+    overlay &&
+    own &&
+    owned &&
+    ownFrame &&
+    (faces === null || owned.phase === 'takeover') &&
+    ltGroundOnceOn29(own.motion.id, owned.phase, own.ctx.movement, own.ctx.reduced)
+      ? groundOnce(targets, overlay, own, owned.phase, base, ownFrame, faces !== null)
+      : null;
+  // The outgoing band's plate in a Bold takeover its successor draws: cut away under the incoming band's grounds.
+  const fromCut =
+    replacement?.role === 'from' &&
+    replacement.share29 &&
+    faces &&
+    movement === 'bold' &&
+    !reduced &&
+    targets.panel
+      ? fromPlateCut(replacement.share29, now - replacement.at, now, base.panel ?? REST)
+      : undefined;
+  const plateClip = once?.plate ?? fromCut;
+  paintFrame(
+    targets,
+    animation,
+    plateClip === undefined ? frame : { ...frame, panel: { ...(frame.panel ?? REST), clip: plateClip } },
+    faces !== null,
+  );
+  if (overlay) {
+    // Each ground node's cut, every frame (each back to its own where none).
+    paintLtGroundCuts29(overlay, once?.nodes ?? null);
     // Drawn only in the phases the item owns (its scene stands for the reviewed item's own parts there); an outgoing
     // one's overlay goes with its ground.
     const alpha = ownFrame ? (faces?.plate ?? 1) : 0;
@@ -949,12 +1046,47 @@ function LowerThirdPicture({
     takeover: replacement && share29 ? { role: replacement.role, share: share29 } : null,
   });
   const live29 = useRef<Live29 | null>(null);
+  // Its look's plate, where a ground laid once needs it (ground-once.ts): the panel's own shape as the look draws it.
+  const look29Plate = shown?.look;
+  const style29 = look29Plate ? styleDrawing(look29Plate, (canvas.height * look29Plate.size) / 100) : null;
+  // A sweep's colour is its moving pieces: its panel's own fill is transparent (panelCss, below).
+  const sweep29 = motionIsFill(reviewed && movement === 'calm' ? 'none' : (look29Plate?.motion ?? 'none'));
+  const plate29 =
+    look29Plate && style29 && motion29
+      ? ltPlateLook29(
+          style29.fill,
+          sweep29 ? { ...style29.shape, background: 'transparent' } : style29.shape,
+          lookFill29(look29Plate.band, look29Plate.bandOpacity, look29Plate.text),
+          style29.accent !== null,
+        )
+      : LT_NO_PLATE_29;
   useLayoutEffect(() => {
     live29.current =
       motion29 && ctx29 && scene29
-        ? { motion: motion29, ctx: ctx29, scene: scene29, volume: volume29.layer }
+        ? { motion: motion29, ctx: ctx29, scene: scene29, volume: volume29.layer, plate: plate29 }
         : null;
-    if (replacement?.role === 'to' && share29) share29.setCtx(ctx29);
+    if (replacement?.role === 'to' && share29) {
+      share29.setCtx(ctx29);
+      // Its grounds, for the outgoing picture's plate cut (ground-once.ts).
+      share29.setGround(
+        motion29 && ctx29 && scene29
+          ? {
+              scene: scene29,
+              paints: () => {
+                const overlay = targetsRef.current?.motion29;
+                return overlay ? ltOwnPaints29(overlay, ltDrawnAs29(motion29.id, ctx29), 'takeover') : null;
+              },
+              plate: (native) => {
+                const still = live29.current?.still;
+                return still ? (mergeReviewedNative29(still, native).panel ?? REST) : null;
+              },
+              // A look drawn line by line (or words alone) has no plate: plate29 says so.
+              look: plate29,
+              kept: ltGroundKept29(motion29.id),
+            }
+          : null,
+      );
+    }
   });
   const px29 = canvas.height / 1080;
   const words29 = shown ? shownLines(shown.lines).join('\n') : '';
