@@ -122,12 +122,19 @@ async function screenPixels(out: Page) {
 test('An alpha.29 motion’s ribbon face behind the words keeps them at 4.5:1 over a white slide: capped over their ink, whole outside it (D159)', async () => {
   test.setTimeout(180_000);
   // A screen with no graphics chip: ribbon-wave's flat twin, its sheet over the band's panel. (With a chip, a Max item's
-  // volumes draw the sheet behind every reading ground, the panel's floor over it, and its flat faces are hidden.)
-  const { app } = await launchApp({
-    DRASHTI_WINDOWED_OUTPUTS: '1',
-    DRASHTI_TEST_CLOCK_HOLD: '1',
-    DRASHTI_TEST_GPU_COMPOSITING: 'disabled_software',
-  });
+  // volumes draw the sheet behind every reading ground, the panel's floor over it, and its flat faces are hidden.) At
+  // device scale 1, as GitHub's Mac and Windows runners draw: the words' ink is measured on the screen's own pixels, and
+  // a Retina Mac's finer raster finds more of the face over it (at size 5, 32 pixels here and 15 at scale 1).
+  const { app } = await launchApp(
+    {
+      DRASHTI_WINDOWED_OUTPUTS: '1',
+      DRASHTI_TEST_CLOCK_HOLD: '1',
+      DRASHTI_TEST_GPU_COMPOSITING: 'disabled_software',
+    },
+    undefined,
+    {},
+    ['--force-device-scale-factor=1'],
+  );
   try {
     const { win, out } = await whiteScreen(app);
     // The screen at 1280 × 720, two thirds of the stage: the strip of words over the face is some pixels tall.
@@ -138,7 +145,9 @@ test('An alpha.29 motion’s ribbon face behind the words keeps them at 4.5:1 ov
       }
     });
     await expect.poll(() => out.evaluate(() => [innerWidth, innerHeight].join('x'))).toBe('1280x720');
-    const look: LowerThirdLook = { ...DEFAULT_LOWER_THIRD_LOOK, accent: AMBER };
+    // Words at size 7 (of 2-12): the strip of vowel signs over the face is some 80 screen pixels, well past the 20 the
+    // read needs at any scale (79 at scale 1, 54 on a Retina Mac).
+    const look: LowerThirdLook = { ...DEFAULT_LOWER_THIRD_LOOK, accent: AMBER, size: 7 };
     const motion = ltMotion29('ribbon-wave');
     if (!motion) throw new Error('Expected ribbon-wave');
     // The role's vowel signs rise past its line box, above its own ground and onto the ribbon's sheet (the BAND
