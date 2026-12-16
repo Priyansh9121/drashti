@@ -22,6 +22,7 @@ import type { Movement } from '../../src/shared/looks';
 import { ltMotion29 } from '../../src/shared/lt-motion-29';
 import type { TransitionKind } from '../../src/shared/model';
 import { device, NETWORK_ENV, networkOn, pairByQr, pairingCode, type Device } from './devices';
+import { longestStill } from './flash-gpu-end';
 import type { PageGlobals } from './helpers';
 import {
   importAndGetIds,
@@ -168,6 +169,8 @@ class Recorder {
   private since = 0;
   /** The part recorded (css pixels of the page), when only part of it: taken where it is as each recording starts. */
   private box: { x: number; y: number; width: number; height: number } | null = null;
+  /** The last frame drawnSince looked at, and whether it was lit (not black). */
+  private judged: { frame: Frame; lit: boolean } | null = null;
   private constructor(
     private readonly cdp: CDPSession,
     private readonly part: Locator | null,
@@ -202,6 +205,18 @@ class Recorder {
     this.on = true;
     this.before = this.last;
     this.since = Date.now() / 1000;
+  }
+  /**
+   * Whether the screen has drawn what it shows since `since` (s): its last frame was captured since then, is not black,
+   * and no new frame has come for `stillMs` (polled: flashTransitions' `drawnBefore`). A renderer stalled for seconds
+   * draws nothing, then black and what it had before, then what it shows now (GA29f's Windows runner, 17 Dec).
+   */
+  drawnSince(since: number, stillMs: number): boolean {
+    const last = this.last;
+    if (!last) return false;
+    if (this.judged?.frame !== last)
+      this.judged = { frame: last, lit: lightOfFrame(last.png, (w) => this.cropOf(last, w)).mean > 0.005 };
+    return this.judged.lit && last.t >= since && Date.now() - last.arrived * 1000 >= stillMs;
   }
   /** The recorded part, in a frame's own pixels. */
   private cropOf(frame: Frame, pngWidth: number): Crop | null {
@@ -278,11 +293,20 @@ export interface Measure {
   /** The frame's light at the recording's first and last frame: the screen before, and as it settled. */
   start: number;
   end: number;
+  /** The longest the screen went with no frame, from the recording's start to its last frame (ms; flash-gpu-end.ts). */
+  stallMs: number;
   fails: string[];
 }
 
 /** The recording on a 60-a-second grid (the frame shown at each moment), measured as flash-pixels.spec.ts does. */
-function measured(rec: { at: number[]; lights: Light[]; from: number; to: number }): Measure {
+function measured(rec: {
+  at: number[];
+  lights: Light[];
+  from: number;
+  to: number;
+  since: number;
+  arrivals: readonly { t: number }[];
+}): Measure {
   const { at, lights } = rec;
   const first = lights[0];
   if (!first || at.length === 0)
@@ -298,6 +322,7 @@ function measured(rec: { at: number[]; lights: Light[]; from: number; to: number
       high: 0,
       start: 0,
       end: 0,
+      stallMs: Infinity,
       fails: ['no frame was recorded'],
     };
   const t0 = at[0] ?? 0;
@@ -350,6 +375,10 @@ function measured(rec: { at: number[]; lights: Light[]; from: number; to: number
     high: Math.round(Math.max(...means) * 1000) / 1000,
     start: Math.round(first.mean * 1000) / 1000,
     end: Math.round((lights.at(-1) ?? first).mean * 1000) / 1000,
+    stallMs: longestStill(
+      rec.since,
+      rec.arrivals.map((a) => a.t),
+    ),
     fails,
   };
 }
@@ -763,7 +792,8 @@ const shownSeen = (page: Page) =>
  * must say it draws for a kind at a movement (its kind and length): checked on every run. `durationMs` is the length
  * asked of each (100 unless given: the policy draws each kind at its own shortest). `shown`, when given, is a selector
  * every recorded screen must have shown (see watchShown) in at least one of each kind's runs. `before`, when given, runs
- * once the screens are up, before anything else.
+ * once the screens are up, before anything else. `drawnBefore`: before each run's Take, each screen must have drawn the
+ * slide before in its own frames (Recorder.drawnSince), not only in its page, within 20 s.
  */
 export async function flashTransitions(
   kinds: readonly TransitionKind[],
@@ -778,6 +808,7 @@ export async function flashTransitions(
     durationMs = 100,
     shown,
     before,
+    drawnBefore = false,
   }: {
     movements?: readonly Movement[];
     repeats?: number;
@@ -790,6 +821,7 @@ export async function flashTransitions(
     shown?: string;
     /** Run once the screens are up, before anything is made or recorded (a spec's own look at them: it may skip). */
     before?: (surfaces: readonly { name: string; page: Page }[], app: ElectronApplication) => Promise<void>;
+    drawnBefore?: boolean;
   } = {},
 ): Promise<void> {
   const { app, win, surfaces, close } = await screens(setup);
@@ -838,14 +870,24 @@ export async function flashTransitions(
         for (const kind of kinds)
           for (const pair of pairs) {
             const [from, to] = PAIRS[pair];
+            const label = `${movement} ${kind}, ${pair}${repeats > 1 ? `, run ${String(run)}` : ''}`;
             await setTransition(win, id, { kind: 'cut', durationMs: 0 });
+            const cutAt = Date.now() / 1000;
             await goLive(win, id, from);
             await still();
             await letTimePass(win, 250, 'the screens rest on the slide before');
+            if (drawnBefore)
+              for (const s of surfaces)
+                await expect
+                  .poll(() => s.rec.drawnSince(cutAt, 500), {
+                    message: `${label}: the ${s.name} drew the slide before within 20 s`,
+                    timeout: 20_000,
+                    intervals: [25],
+                  })
+                  .toBe(true);
             await setTransition(win, id, { kind, durationMs });
             if (drawn) await watchDrawn(first.page);
             if (shown) for (const s of surfaces) await watchShown(s.page, shown);
-            const label = `${movement} ${kind}, ${pair}${repeats > 1 ? `, run ${String(run)}` : ''}`;
             results[label] = await recordBoth(
               surfaces,
               label,
