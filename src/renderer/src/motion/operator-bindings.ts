@@ -474,11 +474,21 @@ export function installOperatorMotion(doc: Document): () => void {
   // The HTML element a pointer event is on. A press on an icon lands on its svg (or a path in it), and the button it is
   // drawn in is the one pressed: its face, and a show control's quiet window (sc-specs3, 16 Dec: a header button pressed
   // on its icon painted nothing, and a show control pressed on its icon was no show press).
-  const source = (event: Event): HTMLElement | null => {
-    let node = event.target instanceof win.Element ? event.target : null;
+  const htmlOf = (start: Element | null): HTMLElement | null => {
+    let node = start;
     while (node && !(node instanceof win.HTMLElement)) node = node.parentElement;
     return node instanceof win.HTMLElement ? node : null;
   };
+  const source = (event: Event): HTMLElement | null =>
+    htmlOf(event.target instanceof win.Element ? event.target : null);
+  // The HTML element a pointer is let go over: the one under its place, never its target alone. A touch's or a pen's
+  // pointer is captured by the element it went down on (Chromium's implicit capture), so its pointerup is that
+  // element's wherever it is lifted (sc-review-2's L4, the lead's fix, 16 Dec: a finger slid off a card, choosing
+  // nothing, still waited for that card's write).
+  const letGoOver = (event: Event): HTMLElement | null =>
+    event instanceof win.PointerEvent
+      ? htmlOf(doc.elementFromPoint(event.clientX, event.clientY))
+      : source(event);
   const pointerDown = (event: Event) => {
     gesture = { kind: 'pointer', at: win.performance.now() };
     runtime.cancelAll((request) => request.item === 'M1-03' || request.item === 'M1-12');
@@ -519,7 +529,8 @@ export function installOperatorMotion(doc: Document): () => void {
   };
   const pointerUp = (event: Event) => {
     gesture = { kind: 'pointer', at: win.performance.now() };
-    bandCause.pointerUp(source(event), event.type === 'pointercancel');
+    const cancelled = event.type === 'pointercancel';
+    bandCause.pointerUp(cancelled ? null : letGoOver(event), cancelled);
     if (pressed) play('M1-01', pressed, 'pointer-release');
     pressed = null;
   };

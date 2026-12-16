@@ -390,3 +390,106 @@ describe('D-02 in the page: the press’s own ends', () => {
     expect(p.swept(block)).toBe(0);
   });
 });
+
+/*
+ * sc-review-2's L2 and L3 (SC-REVIEW-2-NIGHT.md, the lead's fix for alpha.29, 16 Dec): a card chooses as it is let go
+ * on it (its click), so the press's write starts there, and its 3 s count with it; a press that chooses nothing (let go
+ * off its card, or cancelled) leaves the press before it waiting for its own write.
+ */
+describe('D-02 in the page: the choice is made as the press is let go on its card', () => {
+  const night = html('night', 'black', 'b');
+  const banded = html('console', 'own-band', 'a');
+
+  it('L2: a press held 2.2 s, its write landing 900 ms after it is let go, sweeps: the 3 s count from the release', () => {
+    const p = page(night);
+    const block = {};
+    const card = p.layout('console');
+    p.cause.pointerDown(card, 0);
+    p.at(2_200);
+    p.cause.pointerUp(card, false);
+    p.at(3_100);
+    p.write(banded, [block]);
+    expect(p.swept(block)).toBe(1);
+  });
+
+  it('L2: a press held past 3 s while the page changes sweeps as its write lands; 3.1 s after the release it does not', () => {
+    for (const [landed, sweeps] of [
+      [3_900, 1],
+      [6_700, 0],
+    ] as const) {
+      const p = page(night);
+      const block = {};
+      const card = p.layout('console');
+      p.cause.pointerDown(card, 0);
+      // The page changes under the held pointer (its hover, a clock): each change asks whether the press still waits.
+      for (const at of [1_000, 3_200, 3_500]) {
+        p.at(at);
+        p.cause.changed();
+      }
+      p.at(3_600);
+      p.cause.pointerUp(card, false);
+      p.at(landed);
+      p.cause.changed();
+      p.write(banded, [block]);
+      expect(p.swept(block), `landing at ${String(landed)} ms`).toBe(sweeps);
+    }
+  });
+
+  it('L3: the same card pressed again while its write is pending, let go off it or cancelled, keeps the first press’s sweep', () => {
+    for (const [off, cancelled] of [
+      ['elsewhere', false],
+      ['nowhere', false],
+      ['card', true],
+    ] as const) {
+      const p = page(night);
+      const block = {};
+      const card = p.layout('console');
+      p.cause.pointerDown(card, 0);
+      p.cause.pointerUp(card, false);
+      p.at(300);
+      p.cause.pointerDown(card, 0);
+      p.at(500);
+      p.cause.pointerUp(off === 'elsewhere' ? p.elsewhere : off === 'nowhere' ? null : card, cancelled);
+      p.at(900);
+      p.write(banded, [block]);
+      expect(p.swept(block), `${off}${cancelled ? ', cancelled' : ''}`).toBe(1);
+    }
+  });
+
+  it('L3: another card pressed and let go off it keeps the first press’s sweep too, on its own 3 s from its own release', () => {
+    for (const [landed, sweeps] of [
+      [900, 1],
+      [3_200, 0],
+    ] as const) {
+      const p = page(night);
+      const block = {};
+      const first = p.layout('console');
+      p.cause.pointerDown(first, 0);
+      p.at(100);
+      p.cause.pointerUp(first, false);
+      p.at(2_000);
+      const other = p.appearance('black-band');
+      p.cause.pointerDown(p.words(other), 0);
+      p.at(2_500);
+      p.cause.pointerUp(p.elsewhere, false);
+      p.at(landed);
+      p.write(banded, [block]);
+      expect(p.swept(block), `landing at ${String(landed)} ms`).toBe(sweeps);
+    }
+  });
+
+  it('a second press let go on its card is the choice: the first press’s write landing then is not the pointer’s', () => {
+    const p = page(night);
+    const block = {};
+    const first = p.layout('console');
+    p.cause.pointerDown(first, 0);
+    p.cause.pointerUp(first, false);
+    p.at(300);
+    const other = p.layout('stack');
+    p.cause.pointerDown(other, 0);
+    p.cause.pointerUp(other, false);
+    p.at(900);
+    p.write(banded, [block]);
+    expect(p.swept(block)).toBe(0);
+  });
+});

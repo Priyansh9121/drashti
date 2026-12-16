@@ -65,10 +65,14 @@ export function sweepOncePerChange<Host extends object>(
  * - the next choice pressed replaces it, and a choice made by the keyboard or one that names no value sweeps nothing
  *   (Follow the computer: the appearance it draws is the computer's, said only once it is chosen);
  * - the choice failing, or its window closing, drops it (operator-bindings.ts, from the window's own DOM);
- * - a press that chooses nothing drops it: one let go off its card or cancelled (choiceCause), and a press not with the
- *   primary button (a right-click) makes none;
- * - a press not landed within PRESS_CEILING_MS is dropped (sc-maxgpu's review, the lead's fix, 16 Dec): a held write
- *   took 600 to 900 ms, and a press the write never came for (the menu's own choice of that value later) is no one's.
+ * - a press is the choice as it is let go on its card, where the card's click chooses it and its write starts
+ *   (choiceCause; sc-review-2's L2 and L3, the lead's fix, 16 Dec): a press let go off its card or cancelled chooses
+ *   nothing, and the press before it still waits for its own write; a press not with the primary button (a right-click)
+ *   makes none;
+ * - a press not landed within PRESS_CEILING_MS of being let go is dropped (sc-maxgpu's review, the lead's fix, 16 Dec):
+ *   a held write took 600 to 900 ms, and a press the write never came for (the menu's own choice of that value later)
+ *   is no one's. The count starts as the press is let go, never as it went down: a card held 2 s before its click, and
+ *   its write 900 ms late, still sweeps.
  * The press is used up by the write it lands on: that write sweeps the blocks shown then, and every later write of the
  * same look (the grid's own, and a draw that changes nothing minutes later: the window shown again, the chip or Motion
  * told) is not the pointer's, so a block not shown as the press landed is passed, never swept later.
@@ -179,7 +183,8 @@ export interface ChoiceNode {
  * D-02's cause in the page (operator-bindings.ts): the choices pressed in the Appearance window, by the pointer and by
  * the keys, matched to the writes on <html> (`data`, its live dataset) by causeByChoice, with the window each was
  * pressed in and that window's notice then. `drawn` at each write says whether it sweeps. A pointer's press is its
- * primary button's (a mouse's left, a touch or a pen's tip: button 0), and it chooses only if let go on its card.
+ * primary button's (a mouse's left, a touch or a pen's tip: button 0), and it chooses as it is let go on its card
+ * (`pointerUp` with the element under the pointer there): the card's click chooses it then, and its write starts.
  */
 export function choiceCause(
   data: Readonly<Record<string, string | undefined>>,
@@ -222,10 +227,12 @@ export function choiceCause(
   return {
     pointerDown: (element, button) => {
       held = button === 0 ? element.closest(CHOICE_CARD) : null;
-      if (held) chosen(held, true);
     },
+    // The choice is made as the press is let go on its card, not as it went down (sc-review-2's L2 and L3, the lead's
+    // fix, 16 Dec): the 3 s a press waits for its write count from there, a card held 2 s before its click included,
+    // and a press let go off its card or cancelled chooses nothing, leaving the press before it waiting for its write.
     pointerUp: (element, cancelled) => {
-      if (held && (cancelled || element?.closest(CHOICE_CARD) !== held)) cause.dropped();
+      if (held && !cancelled && element?.closest(CHOICE_CARD) === held) chosen(held, true);
       held = null;
     },
     key: (element, key) => {
