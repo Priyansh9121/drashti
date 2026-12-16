@@ -27,6 +27,8 @@ import {
   setUpScreen,
   testDisplays,
 } from './helpers';
+import { WARMING_STALE_MS } from '../../src/main/outputs/heartbeat';
+import { onCiVirtualMac, readyWithin, STRICT, vmCapTimed, type Waits, waitsFor } from './ci-virtual-mac';
 import { logLines } from './log-lines';
 import { testFfmpeg } from './stream-helpers';
 import { backgroundTiming, type Copy, dispatch, inStep } from './time-bar-helpers';
@@ -145,6 +147,9 @@ async function videoUp(win: Page): Promise<string> {
 
 const pictureOf = (mediaId: string) => `[data-layer="background"] video[data-media-id="${mediaId}"]`;
 
+/** A wait timed: said in a BH-OUTPUTS-VM-CAP line when CI's virtual Mac's allowance carried it past the strict bound. */
+const timed = vmCapTimed('BH-OUTPUTS-VM-CAP');
+
 /**
  * A screen shows the show: ready (fonts in, warm-up over), the video drawn in its pixels and its scene's own markup,
  * and every screen named in step with the clock. Returns how long each took from `from` (ms), for the evidence.
@@ -155,20 +160,25 @@ async function drawsTheVideo(
   what: string,
   copies: Copy[],
   from: number,
+  waits: Waits = STRICT,
 ): Promise<{ readyMs: number; videoMs: number; warmUp: string }> {
-  await outputReady(page);
+  await timed(waits, `${what}: ready`, WARMING_STALE_MS, () => readyWithin(page, waits));
   const readyMs = Date.now() - from;
   // Its scene's own look each frame (hall-looks.ts), installed once a page: a recording under way is kept.
   const installed = await page.evaluate(
     () => typeof (globalThis as { hallLook?: unknown }).hallLook === 'function',
   );
   if (!installed) await installLooks(page, OUT);
-  await expect
-    .poll(() => domLook(page), { timeout: 20_000, message: `${what}: its scene draws the video` })
-    .toBe('VIDEO');
-  await expect
-    .poll(() => shown(page, OUT), { timeout: 20_000, message: `${what}: its pixels are the video's` })
-    .toBe('VIDEO');
+  await timed(waits, `${what}: its scene draws the video`, STRICT.drawMs, () =>
+    expect
+      .poll(() => domLook(page), { timeout: waits.drawMs, message: `${what}: its scene draws the video` })
+      .toBe('VIDEO'),
+  );
+  await timed(waits, `${what}: its pixels are the video's`, STRICT.drawMs, () =>
+    expect
+      .poll(() => shown(page, OUT), { timeout: waits.drawMs, message: `${what}: its pixels are the video's` })
+      .toBe('VIDEO'),
+  );
   const videoMs = Date.now() - from;
   await inStep(copies, () => backgroundTiming(win), what);
   return { readyMs, videoMs, warmUp: (await said(page))?.warmUp ?? 'gone' };
@@ -377,12 +387,33 @@ test('a hall screen turned off and on again six times while a video plays, three
   }
 });
 
+test('the allowance for three pages warming at once is CI’s virtual Mac’s alone: its graphics chip and its processor, never a real Mac’s', () => {
+  const vm = 'ANGLE (Apple, ANGLE Metal Renderer: Apple Paravirtual device, Unspecified Version)';
+  expect(onCiVirtualMac(vm, 'Apple M1 (Virtual)'), 'CI’s virtual Mac').toBe(true);
+  expect(onCiVirtualMac(vm, 'Apple M5'), 'a real Mac’s processor').toBe(false);
+  const real = 'ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)';
+  expect(onCiVirtualMac(real, 'Apple M1 (Virtual)'), 'a real Mac’s graphics chip').toBe(false);
+  expect(onCiVirtualMac(real, 'Apple M5'), 'a real Mac').toBe(false);
+  const intel = 'ANGLE (Intel Inc., Intel(R) UHD Graphics 630, OpenGL 4.1)';
+  expect(onCiVirtualMac(intel, 'Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz'), 'an Intel Mac').toBe(false);
+  const near = 'ANGLE (Apple, ANGLE Metal Renderer: Apple Paravirtual devices, Unspecified Version)';
+  expect(onCiVirtualMac(near, 'Apple M1 (Virtual)'), 'another name that begins the same').toBe(false);
+  expect(onCiVirtualMac('', 'Apple M1 (Virtual)'), 'a chip that will not say').toBe(false);
+  expect(STRICT, 'strict everywhere else: as before').toEqual({
+    readyMs: WARMING_STALE_MS,
+    drawMs: 20_000,
+    vm: null,
+  });
+});
+
 test('a second hall screen opened while the first still warms up, and the stream’s page then too: each draws the video, ready and in step; the second loaded again draws it again at once', async () => {
   test.setTimeout(300_000);
   const { app, win, userData } = await start();
   try {
     const mediaId = await videoUp(win);
     const picture = pictureOf(mediaId);
+    // Strict, as everywhere; CI's virtual Mac alone waits longer for the three pages warming up at once (onCiVirtualMac).
+    const waits = await waitsFor(win);
     const from = Date.now();
     const firstId = await setUpScreen(win, 'Main Hall', 1);
     const first = await pageOf(app, firstId, 'Main Hall');
@@ -401,11 +432,16 @@ test('a second hall screen opened while the first still warms up, and the stream
       { name: 'Main Hall', page: first, selector: picture },
       { name: 'Side Hall', page: second, selector: picture },
     ];
-    const a = await drawsTheVideo(win, first, 'Main Hall', copies, from);
-    const b = await drawsTheVideo(win, second, 'Side Hall', copies, secondAt);
-    await expect
-      .poll(() => shown(stream, PROGRAM), { timeout: 20_000, message: 'the stream’s page draws the video' })
-      .toBe('VIDEO');
+    const a = await drawsTheVideo(win, first, 'Main Hall', copies, from, waits);
+    const b = await drawsTheVideo(win, second, 'Side Hall', copies, secondAt, waits);
+    await timed(waits, 'the stream’s page draws the video', STRICT.drawMs, () =>
+      expect
+        .poll(() => shown(stream, PROGRAM), {
+          timeout: waits.drawMs,
+          message: 'the stream’s page draws the video',
+        })
+        .toBe('VIDEO'),
+    );
     // Its video plays on (the stream's own timing is the stream specs'): two looks a second apart, moved on.
     const streamTime = () =>
       stream.evaluate((s) => document.querySelector<HTMLVideoElement>(s)?.currentTime ?? -1, picture);
@@ -430,7 +466,7 @@ test('a second hall screen opened while the first still warms up, and the stream
     // with no warm-up of its own (ui29-warm-reload.spec.ts), and Main Hall never stops.
     const reloadAt = Date.now();
     await second.reload();
-    const again = await drawsTheVideo(win, second, 'Side Hall loaded again', copies, reloadAt);
+    const again = await drawsTheVideo(win, second, 'Side Hall loaded again', copies, reloadAt, waits);
     expect(again.warmUp, 'Side Hall loaded again: no warm-up left').toBe('done');
     expect(await shown(first, OUT), 'Main Hall while Side Hall loads again').toBe('VIDEO');
     expect(openOutputs(app), 'one window a screen, loaded again').toHaveLength(2);

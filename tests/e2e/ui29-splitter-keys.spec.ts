@@ -2,6 +2,7 @@ import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { PageGlobals } from './helpers';
 import { launchApp, operatorPage, operatorReady } from './helpers';
+import { sizeOperatorWindow } from './window-size';
 
 /*
  * K25 (alpha.29 bug hunt, 17 Dec; bh-opui, the K22 class): a column splitter dragged by the mouse keeps the keyboard,
@@ -36,6 +37,9 @@ async function setUp(): Promise<{ app: ElectronApplication; win: Page; first: st
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
+  // Wide enough that a 12 px drag and a step move both columns either way: in CI's least windows (1008 on Windows,
+  // 1024 on the Mac) the live column opens at its least, 300, and the drag, which narrows it, could not move it.
+  await sizeOperatorWindow(app, win, { width: 1280, height: 645 });
   const first = await win.evaluate(
     async () => (await (globalThis as PageGlobals).drashti.library.listPresentations())[0]?.id ?? '',
   );

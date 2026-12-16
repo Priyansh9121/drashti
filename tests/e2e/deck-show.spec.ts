@@ -38,6 +38,8 @@ import {
   testDisplays,
   windowShowing,
 } from './helpers';
+import { WARMING_STALE_MS } from '../../src/main/outputs/heartbeat';
+import { readyWithin, STRICT, vmCapTimed, type Waits, waitsFor } from './ci-virtual-mac';
 import { launchMain, launchNode, pairNode } from './nodes';
 import {
   deckVideoValues,
@@ -72,8 +74,14 @@ const dispatch = (win: Page, command: Record<string, unknown>) =>
 const step = async (win: Page) => (await state(win)).layers.slide?.step ?? null;
 const stepAt = async (win: Page) => (await state(win)).layers.slide?.stepAt ?? 0;
 
-/** The output showing a screen, ready to draw the show. */
-async function outputFor(app: ElectronApplication, screenId: string): Promise<Page> {
+/** A wait timed: said in a DECK-SHOW-VM-CAP line past its strict bound on CI's virtual Mac (O41). */
+const timed = vmCapTimed('DECK-SHOW-VM-CAP');
+
+/**
+ * The output showing a screen, ready to draw the show: within outputReady's own bound, strict, unless `waits` are CI's
+ * virtual Mac's.
+ */
+async function outputFor(app: ElectronApplication, screenId: string, waits: Waits = STRICT): Promise<Page> {
   let found: Page | undefined;
   await expect
     .poll(async () => {
@@ -83,8 +91,9 @@ async function outputFor(app: ElectronApplication, screenId: string): Promise<Pa
     })
     .toBe(true);
   if (!found) throw new Error(`no output for ${screenId}`);
-  await outputReady(found);
-  return found;
+  const page = found;
+  await timed(waits, `screen ${screenId}: ready`, WARMING_STALE_MS, () => readyWithin(page, waits));
+  return page;
 }
 
 /**
@@ -857,6 +866,8 @@ test('a node and key and fill draw the same step as Main’s screen at held mome
   const node = await launchNode({ DRASHTI_TEST_CLOCK_HOLD: '1' });
   try {
     const nodeId = await pairNode(main, node);
+    // Strict, as everywhere; CI's virtual Mac alone waits longer for its five pages warming up at once (O41).
+    const waits = await waitsFor(main.win);
     const files = await makeDeckFiles(main.win);
     const id = await writeDeck(main.win, 'Placeholder node deck', standInDecks(files));
     // Main's own screen, and the node's second display in the same group.
@@ -902,13 +913,14 @@ test('a node and key and fill draw the same step as Main’s screen at held mome
       }
       return (await d.screens.get()).groups.find((g) => g.id === group?.id)?.screens.map((s) => s.id) ?? [];
     }, on);
-    const mainOut = await outputFor(main.app, screenId);
-    const fill = await outputFor(main.app, pair[0] ?? '');
-    const key = await outputFor(main.app, pair[1] ?? '');
+    const mainOut = await outputFor(main.app, screenId, waits);
+    const fill = await outputFor(main.app, pair[0] ?? '', waits);
+    const key = await outputFor(main.app, pair[1] ?? '', waits);
     let nodeOut: Page | undefined;
     await expect.poll(() => (nodeOut = outputPages(node.app)[0]) !== undefined).toBe(true);
     if (!nodeOut) throw new Error('no node output');
-    await outputReady(nodeOut);
+    const nodePage = nodeOut;
+    await timed(waits, 'the node’s screen: ready', WARMING_STALE_MS, () => readyWithin(nodePage, waits));
     // The stream's picture too (C review), as flash-pixels.spec.ts holds it: its page from the Stream panel.
     await main.win.getByTestId('open-stream').click();
     const program = await windowShowing(main.app, (p) => p.url().includes('stream.html'), 'stream');
