@@ -1,6 +1,8 @@
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { BUILT_IN } from '../../src/shared/appearance/appearances';
+import consoleCatalogue from '../../src/shared/appearance/catalogues/console.json';
+import { combinationAppearance } from '../../src/shared/appearance/combination-appearance';
+import { parseDraftCatalogue } from '../../src/shared/appearance/draft-combination-schema';
 import type { PageGlobals } from './helpers';
 import { launchApp, OWN_APPEARANCE, operatorPage, operatorReady, setUpScreen } from './helpers';
 
@@ -14,9 +16,30 @@ import { launchApp, OWN_APPEARANCE, operatorPage, operatorReady, setUpScreen } f
  * Placeholder slides only.
  */
 
-/** The Wallpaper's and Black-out's test ids, Pro Mode's and Simple Mode's. */
-const COVERS = ['wallpaper-button', 'blackout-button'] as const;
+/**
+ * The covers' test ids, Pro Mode's and Simple Mode's. alpha.29 (lead-approved, 16 Dec, the ruling on a27-bar-centre :85
+ * extended here): Pro Mode's arranged bar has no Wallpaper cover by design (design-zones/BUILD-SPEC.md 0a: "?, Help,
+ * then Black-out in the end cell. Legacy and Simple retain Wallpaper"; LayerBar.tsx draws it outside the arrangement
+ * only). Its Wallpaper is the left column's Wallpaper row (WallpaperRow.tsx), no cover, so Pro's cover is Black-out, and
+ * the bar holding no Wallpaper is pinned wherever Pro's covers are read. Simple Mode keeps both.
+ */
+const COVERS = ['blackout-button'] as const;
 const SIMPLE_COVERS = ['simple-wallpaper', 'simple-blackout'] as const;
+
+/**
+ * Every colour set chosen by name: the Console catalogue's sets, as the appearance menu lists them (lead-approved, 16
+ * Dec, as appearance-professional reads them since a80e420e0). Choosing is by the catalogue now: the strict catalogue
+ * service's choose() takes only the arrangement's own list (appearance-service.ts, bc490edcf), so the built-in list's
+ * legacy combinations (combos.ts, Sinhasan and the rest) are no longer chosen by name.
+ */
+const SETS = parseDraftCatalogue(consoleCatalogue).combinations.map(combinationAppearance);
+
+/** Pro Mode's arranged bar holds no Wallpaper cover (above). */
+const noWallpaperInBar = (win: Page, where: string) =>
+  expect(
+    win.getByTestId('layer-bar').locator('[data-testid="wallpaper-button"]'),
+    `${where}: no Wallpaper cover in Pro Mode's arranged bar`,
+  ).toHaveCount(0);
 
 /** A colour the page computed ("rgb(…)", "rgba(…)" or "color(srgb …)") as red, green and blue 0-255 and its alpha. */
 function parse(colour: string): [number, number, number, number] {
@@ -96,7 +119,8 @@ const turnComputer = (app: ElectronApplication, source: 'light' | 'dark') =>
   }, source);
 
 test('the Wallpaper and Black-out, off: an edge at 3:1 against the bar, in Depth light and dark (Pro and Simple Mode) and in every appearance chosen by name', async () => {
-  test.setTimeout(150_000);
+  // A second for each of the catalogue's sets on top of the 150 s (the built-in list had fewer to choose).
+  test.setTimeout(150_000 + 1_000 * SETS.length);
   // Follow the computer (CI's Black job would start every other Drashti in Black, chosen by name).
   const { app } = await launchApp(OWN_APPEARANCE);
   const win = await operatorPage(app);
@@ -110,11 +134,13 @@ test('the Wallpaper and Black-out, off: an edge at 3:1 against the bar, in Depth
     await turnComputer(app, source);
     await expect(html).toHaveAttribute('data-appearance', id);
     await expect(html).toHaveAttribute('data-window-look', 'depth');
+    await noWallpaperInBar(win, `Depth ${source}, Pro Mode`);
     await coversStandOut(win, COVERS, `Depth ${source}, Pro Mode`);
   }
-  // Every appearance by name: Depth too since alpha.25 (livelooks), the bar in its zone's own surface as before (Depth
-  // keeps the bar's own colours).
-  for (const a of BUILT_IN) {
+  // Every colour set by name (SETS above): Depth too since alpha.25 (livelooks), the bar in its zone's own surface as
+  // before (Depth keeps the bar's own colours).
+  expect(SETS.length, 'the Console catalogue lists its sets').toBeGreaterThan(0);
+  for (const a of SETS) {
     const chosen = await win.evaluate(
       (id) => (globalThis as PageGlobals).drashti.appearance.choose(id),
       a.id,
@@ -122,6 +148,7 @@ test('the Wallpaper and Black-out, off: an edge at 3:1 against the bar, in Depth
     expect(chosen, a.name).toMatchObject({ ok: true });
     await expect(html, a.name).toHaveAttribute('data-appearance', a.id);
     await expect(html, a.name).toHaveAttribute('data-window-look', 'depth');
+    await noWallpaperInBar(win, a.name);
     await coversStandOut(win, COVERS, a.name);
   }
   // Simple Mode, following the computer again: Depth, light and dark.
@@ -191,8 +218,10 @@ test('no button along the bar changes its look while pointed at, in any state: t
       await expect(win.getByTestId('simple-buttons')).toBeVisible();
     }
     const bar = win.getByTestId(simple ? 'simple-buttons' : 'layer-bar');
-    const [wallpaper, blackout] = (simple ? SIMPLE_COVERS : COVERS).map((id) => win.getByTestId(id));
-    if (!wallpaper || !blackout) throw new Error('no covers');
+    // Pro Mode: Black-out its one cover, no Wallpaper in its bar (COVERS above); Simple Mode: both.
+    const blackout = win.getByTestId(simple ? 'simple-blackout' : 'blackout-button');
+    const wallpaper = simple ? win.getByTestId('simple-wallpaper') : null;
+    if (!simple) await noWallpaperInBar(win, mode);
     // Off (nothing up but a slide): the Wallpaper and Black-out dimmed, Clear all and the slide's clear lit.
     await slideUp();
     const clearSlide = simple
@@ -203,18 +232,19 @@ test('no button along the bar changes its look while pointed at, in any state: t
       ? win.getByTestId('simple-clear-all')
       : bar.getByRole('button', { name: /^Clear all/u });
     await expect(clearAll).toBeEnabled();
-    for (const [button, what] of [
-      [wallpaper, 'the Wallpaper off'],
+    const off: (readonly [Locator, string])[] = [
+      ...(wallpaper ? [[wallpaper, 'the Wallpaper off'] as const] : []),
       [blackout, 'Black-out off'],
       [clearAll, 'Clear all, something up'],
       [clearSlide, 'the slide’s clear, lit'],
-    ] as const)
-      await samePointedAt(win, button, `${mode}, ${what}`);
+    ];
+    for (const [button, what] of off) await samePointedAt(win, button, `${mode}, ${what}`);
     // On: in LIVE's red, saying so; pointed at, the same red (it brightened).
-    for (const [button, what] of [
-      [wallpaper, 'the Wallpaper on'],
+    const on: (readonly [Locator, string])[] = [
+      ...(wallpaper ? [[wallpaper, 'the Wallpaper on'] as const] : []),
       [blackout, 'Black-out on'],
-    ] as const) {
+    ];
+    for (const [button, what] of on) {
       await button.click();
       await expect(button, `${mode}, ${what}`).toHaveAttribute('data-lit', 'true');
       await samePointedAt(win, button, `${mode}, ${what}`);

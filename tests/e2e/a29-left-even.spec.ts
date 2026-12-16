@@ -29,6 +29,10 @@ import { sizeOperatorWindow } from './window-size';
  * for the owner's look: a 74 px rail would even it). Its Wallpaper row is even. The divider there stands on the list's
  * last pixel, its target wholly in the list's room, so the chips keep every pixel (SC-RUN1-LEFT-REPORT.md).
  *
+ * Where scrollbars take room (Windows, a Mac set to show them), a scroller's track is its list's, inside the list's
+ * 8 px: a row in it ends 8 px from the line and that track's width more, read live from the scroller (0 where
+ * scrollbars overlay, as on the owner's Mac), as a25-narrow-playlist-names and a28-ui-live-size allow for it.
+ *
  * Every arrangement with the left column, at 1024 × 645, 1280 × 720 and 1512 × 982. Placeholder names only.
  */
 
@@ -72,7 +76,8 @@ const ON = 16;
 const PLAYLIST = 'Placeholder 01';
 
 interface Read {
-  parts: { what: string; start: number | null; end: number | null }[];
+  /** `track`: the room the scrollbars of the boxes it scrolls in take at its end (px), 0 where they overlay. */
+  parts: { what: string; start: number | null; end: number | null; track?: number }[];
   faults: string[];
 }
 
@@ -89,6 +94,17 @@ const read = (win: Page, railed: boolean, over: 'list' | 'library' | 'flow' = 'l
         return b.width > 0 && b.height > 0 ? b : null;
       };
       const parts: Read['parts'] = [];
+      /** The room the scrollbars take at the end of the column's boxes an element scrolls in (0 where they overlay). */
+      const track = (el: Element) => {
+        let room = 0;
+        for (let at = el.parentElement; at && column.contains(at); at = at.parentElement) {
+          const s = getComputedStyle(at);
+          if (!(at instanceof HTMLElement) || !/(auto|scroll)/u.test(s.overflowY)) continue;
+          room +=
+            at.offsetWidth - at.clientWidth - parseFloat(s.borderLeftWidth) - parseFloat(s.borderRightWidth);
+        }
+        return room;
+      };
       const part = (
         what: string,
         first: Element | null | undefined,
@@ -96,8 +112,8 @@ const read = (win: Page, railed: boolean, over: 'list' | 'library' | 'flow' = 'l
       ) => {
         const a = seen(first);
         const b = seen(last);
-        if (!a || !b) return;
-        parts.push({ what, start: a.left - c.left, end: c.right - b.right });
+        if (!a || !b || !last) return;
+        parts.push({ what, start: a.left - c.left, end: c.right - b.right, track: track(last) });
       };
       /** What is in a box: inside its border and padding. */
       const inner = (what: string, el: Element | null | undefined) => {
@@ -108,6 +124,7 @@ const read = (win: Page, railed: boolean, over: 'list' | 'library' | 'flow' = 'l
           what,
           start: b.left + parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft) - c.left,
           end: c.right - (b.right - parseFloat(s.borderRightWidth) - parseFloat(s.paddingRight)),
+          track: track(el),
         });
       };
       const lastOn = (what: string, strip: Element | null | undefined) => {
@@ -287,14 +304,17 @@ const choose = async (win: Page, id: string) => {
   );
 };
 
-/** Each part at INSET from both ends, or the end beside the rail at INSET + GUTTER (its Wallpaper row not). */
+/**
+ * Each part at INSET from both ends, or the end beside the rail at INSET + GUTTER (its Wallpaper row not), and a part
+ * in a scroller that much from its scrollbar's track where the track takes room.
+ */
 const uneven = (parts: Read['parts'], railed: boolean) => {
-  const end = (what: string) => (railed && what !== 'the Wallpaper row' ? INSET + GUTTER : INSET);
+  const end = (p: Read['parts'][number]) =>
+    (railed && p.what !== 'the Wallpaper row' ? INSET + GUTTER : INSET) + (p.track ?? 0);
   return parts.flatMap((p) =>
-    (p.start !== null && Math.abs(p.start - INSET) > 1) ||
-    (p.end !== null && Math.abs(p.end - end(p.what)) > 1)
+    (p.start !== null && Math.abs(p.start - INSET) > 1) || (p.end !== null && Math.abs(p.end - end(p)) > 1)
       ? [
-          `${p.what}: ${p.start === null ? '' : `${p.start.toFixed(1)} px from the start, `}${p.end === null ? '?' : p.end.toFixed(1)} px from the end`,
+          `${p.what}: ${p.start === null ? '' : `${p.start.toFixed(1)} px from the start, `}${p.end === null ? '?' : p.end.toFixed(1)} px from the end${p.track ? ` (its scrollbars ${p.track.toFixed(1)} px)` : ''}`,
         ]
       : [],
   );

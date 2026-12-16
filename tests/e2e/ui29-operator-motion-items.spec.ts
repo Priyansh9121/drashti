@@ -182,22 +182,15 @@ const editorFacts = (ed: Page) =>
     forced: matchMedia('(forced-colors: active)').matches,
   }));
 /**
- * The editor window's own show clock, read only. Its knob owner's observation has no sinceShow (the operator's has),
- * so it is read from the show-changed module the editor page preloads, the one instance its owner reads, by the name
- * the build keeps.
+ * The editor window's own show clock, read only, as its knob owner reads it: its observation's sinceShow
+ * (editor-toggle-bindings.ts), never a function found in a built chunk by a name minifying could change (C099).
  */
 const editorSinceShow = (ed: Page) =>
-  ed.evaluate(async () => {
-    const href = document.querySelector<HTMLLinkElement>(
-      'link[rel="modulepreload"][href*="/show-changed-"]',
-    )?.href;
-    if (!href) return Number.NaN;
-    const loaded = (await import(href)) as Record<string, unknown>;
-    const since = Object.values(loaded).find(
-      (v): v is () => number => typeof v === 'function' && v.name === 'sinceShowChanged',
-    );
-    return since ? since() : Number.NaN;
-  });
+  ed.evaluate((key) => {
+    const observe = Reflect.get(document.documentElement, Symbol.for(key)) as
+      (() => { sinceShow?: number }) | undefined;
+    return observe?.().sinceShow ?? Number.NaN;
+  }, EDITOR_OWNER);
 /** Every gate the Inspector's knob owner reads from the switch itself (editor-toggle-bindings.ts, read). */
 const knobGates = (toggle: Locator) =>
   toggle.evaluate((button) => {
@@ -814,6 +807,9 @@ for (const c of CASES)
           cutAndPlayedAgain.push(played.evidence.calls.map((call) => [call.paintKind, call.status]));
           played = await playOnce(c, ctx, run);
         }
+        // A096: a roll under way plays whole through a show change; one due in the quiet window is skipped, never cut.
+        if (c.againWhenCutByShow)
+          expect(cutAndPlayedAgain, 'a roll under way is never cut by a show change').toEqual([]);
         const { before, after, during, evidence } = played;
         const own = ownOf(evidence);
         const silent = mode === 'off' || c.silentIn?.includes(mode);
@@ -1010,14 +1006,10 @@ test('D-01: the slide editor’s Inspector knob glides, ends and respects Calm a
         const checked = await toggle.getAttribute('aria-checked');
         // When the switch's state flips, on the calls' clock (the knob follows a press only within 500 ms of it), and
         // what the knob owner reads at the press and at the flip: kept for the report when nothing glides.
-        await toggle.evaluate(async (button) => {
-          const href = document.querySelector<HTMLLinkElement>(
-            'link[rel="modulepreload"][href*="/show-changed-"]',
-          )?.href;
-          const loaded = href ? ((await import(href)) as Record<string, unknown>) : {};
-          const since = Object.values(loaded).find(
-            (v): v is () => number => typeof v === 'function' && v.name === 'sinceShowChanged',
-          );
+        await toggle.evaluate((button, key) => {
+          const observe = Reflect.get(document.documentElement, Symbol.for(key)) as
+            (() => { sinceShow?: number }) | undefined;
+          const since = () => observe?.().sinceShow ?? null;
           const knobOf = () => button.querySelector('[data-toggle-track] > span');
           const at = {
             press: null as Record<string, unknown> | null,
@@ -1045,7 +1037,7 @@ test('D-01: the slide editor’s Inspector knob glides, ends and respects Calm a
           window.addEventListener(
             'pointerdown',
             () => {
-              Reflect.set(at, 'sinceShowAtPress', since?.() ?? null);
+              Reflect.set(at, 'sinceShowAtPress', since());
             },
             { capture: true, once: true },
           );
@@ -1066,7 +1058,7 @@ test('D-01: the slide editor’s Inspector knob glides, ends and respects Calm a
             watch.disconnect();
           });
           watch.observe(button, { attributes: true, attributeFilter: ['aria-checked'] });
-        });
+        }, EDITOR_OWNER);
         before = validOwner(
           await beginEvidence(ed, [toggle], ['pointerdown'], 'button[role="switch"]', EDITOR_OWNER),
           EDITOR_OWNER,
@@ -1210,6 +1202,8 @@ interface Ghost {
   box: number[];
   /** The leaving surface's box at the pointer's press, rounded as the owner rounds it. */
   surfaceBox: number[] | null;
+  /** The same box exactly: left, top, right, bottom. */
+  surfaceRect: number[] | null;
   /** Its own animations running in the first frame after it was made. */
   runningAtFirstFrame: number | null;
   /** When it was made, the frames in which it was in the page, and the first frame it was gone (the calls' clock). */
@@ -1218,8 +1212,8 @@ interface Ghost {
   goneAt: number | null;
   /** The leaving surface as drawn at the pointer's press, with the window's own colours then. */
   surfaceDrawn: SurfaceDrawn | null;
-  /** What the ghost painted in its first frame: its own box, and its face (the paint inside it). */
-  painted: { ghost: Drawn & { text: string }; face: Drawn } | null;
+  /** What the ghost painted in its first frame: its own box, and its face (the paint inside it, which draws the edge). */
+  painted: { ghost: Drawn & { text: string; rect: number[] }; face: Drawn & { rect: number[] } } | null;
   /** Where interface motion was switched Off in that frame: when, and the page one frame later. */
   offAt?: number;
   afterOff?: { connected: boolean; activeTransient: number; paintNodes: number };
@@ -1236,6 +1230,7 @@ type SurfaceDrawn = Drawn & { appearance: string | null; windowFill: string; win
 interface GhostWatch {
   ghosts: Ghost[];
   pressBox: number[] | null;
+  pressRect: number[] | null;
   pressDrawn: SurfaceDrawn | null;
   stop: () => void;
 }
@@ -1258,7 +1253,17 @@ async function watchGhosts(page: Page, surface: string, offAtFirstFrame = false)
           ? (fn as () => { activeTransient: number; paintNodes: number })()
           : null;
       };
-      const state: GhostWatch = { ghosts: [], pressBox: null, pressDrawn: null, stop: () => undefined };
+      const state: GhostWatch = {
+        ghosts: [],
+        pressBox: null,
+        pressRect: null,
+        pressDrawn: null,
+        stop: () => undefined,
+      };
+      const edges = (node: Element) => {
+        const rect = node.getBoundingClientRect();
+        return [rect.left, rect.top, rect.right, rect.bottom];
+      };
       const drawn = (node: Element): Drawn => {
         const seen = getComputedStyle(node);
         return {
@@ -1281,6 +1286,7 @@ async function watchGhosts(page: Page, surface: string, offAtFirstFrame = false)
         });
         const box = surface?.getBoundingClientRect();
         state.pressBox = box ? [box.left, box.top, box.width, box.height].map(Math.round) : null;
+        state.pressRect = surface ? edges(surface) : null;
         const page = getComputedStyle(document.body);
         state.pressDrawn = surface
           ? {
@@ -1307,10 +1313,12 @@ async function watchGhosts(page: Page, surface: string, offAtFirstFrame = false)
               focusable: node.querySelectorAll('button, a, input, select, textarea, [tabindex]').length,
               position: node.style.position,
               pointerEvents: node.style.pointerEvents,
+              // As the owner styled it, read as the surface's box is: in whole pixels.
               box: [node.style.left, node.style.top, node.style.width, node.style.height].map((v) =>
-                Number.parseFloat(v),
+                Math.round(Number.parseFloat(v)),
               ),
               surfaceBox: state.pressBox,
+              surfaceRect: state.pressRect,
               runningAtFirstFrame: null,
               surfaceDrawn: state.pressDrawn,
               painted: null,
@@ -1334,8 +1342,8 @@ async function watchGhosts(page: Page, surface: string, offAtFirstFrame = false)
               const face = node.querySelector('[data-operator-motion-paint]');
               if (node.isConnected && face)
                 ghost.painted = {
-                  ghost: { ...drawn(node), text: getComputedStyle(node).color },
-                  face: drawn(face),
+                  ghost: { ...drawn(node), text: getComputedStyle(node).color, rect: edges(node) },
+                  face: { ...drawn(face), rect: edges(face) },
                 };
               if (!off || !node.isConnected || ghost.runningAtFirstFrame === 0) return;
               document.documentElement.dataset['interfaceMotion'] = 'off';
@@ -1459,6 +1467,31 @@ async function wearColourSet(win: Page, base: 'dark' | 'light'): Promise<{ id: s
   return { id: pick.id, lightness };
 }
 /**
+ * The ghost's edge lands where the surface's edge was: its face (the paint that draws the edge) has the surface's box,
+ * as the surface was drawn at the press, each side within 0.5 px. Its own box does too.
+ */
+function edgeOnItsSurface(ghost: Ghost | undefined): void {
+  const surface = ghost?.surfaceRect;
+  const painted = ghost?.painted;
+  expect(surface, 'the surface’s box was read at the press').toBeTruthy();
+  expect(painted, 'the ghost was read in its first frame').toBeTruthy();
+  if (!surface || !painted) return;
+  const sides = ['left', 'top', 'right', 'bottom'];
+  const off = (rect: number[]) =>
+    Object.fromEntries(sides.map((side, i) => [side, Math.abs((rect[i] ?? Number.NaN) - (surface[i] ?? 0))]));
+  const within = Object.fromEntries(sides.map((side) => [side, true]));
+  const near = (rect: number[]) =>
+    Object.fromEntries(Object.entries(off(rect)).map(([side, d]) => [side, d <= 0.5]));
+  expect(
+    near(painted.face.rect),
+    `the ghost’s edge is the surface’s, each side within 0.5 px: ${JSON.stringify({ surface, edge: painted.face.rect })}`,
+  ).toEqual(within);
+  expect(
+    near(painted.ghost.rect),
+    `the ghost’s box is the surface’s, each side within 0.5 px: ${JSON.stringify({ surface, ghost: painted.ghost.rect })}`,
+  ).toEqual(within);
+}
+/**
  * The ghost is drawn for its whole close, not one frame: its one animation runs its full declared time to its end,
  * the ghost is in the page in more than one frame, and it stays there from when it is made until that time has passed.
  */
@@ -1528,7 +1561,7 @@ async function closeRun(
   run: MotionRun,
   label: string,
   opts: {
-    item: 'M1-07' | 'M1-09';
+    item: 'M1-07' | 'M1-08' | 'M1-09';
     surface: string;
     watch: Locator[];
     offAtFirstFrame?: boolean;
@@ -1644,6 +1677,7 @@ test('M1-07: a menu’s pointer close leaves a ghost that goes within a frame of
         wordlessGhostAtItsSurface(r.ghosts[0]);
         paintsItsSurface(r.ghosts[0]);
         runsItsWholeClose(r.ghosts[0], r.own);
+        edgeOnItsSurface(r.ghosts[0]);
         expect(r.ghosts[0]?.surfaceDrawn?.appearance).toBe(dark.id);
         darkGhost = r.ghosts[0];
         expect(r.own.map((call) => call.properties.join('+'))).toEqual(['opacity']);
@@ -1667,6 +1701,7 @@ test('M1-07: a menu’s pointer close leaves a ghost that goes within a frame of
     wordlessGhostAtItsSurface(lit.ghosts[0]);
     paintsItsSurface(lit.ghosts[0]);
     runsItsWholeClose(lit.ghosts[0], lit.own);
+    edgeOnItsSurface(lit.ghosts[0]);
     expect(lit.ghosts[0]?.surfaceDrawn?.appearance).toBe(light.id);
     expect(
       lit.own.map((call) => call.status),
@@ -1793,6 +1828,7 @@ test('M1-09: a phone’s chat leaves by the pointer as a wordless ghost at its c
         wordlessGhostAtItsSurface(r.ghosts[0]);
         paintsItsSurface(r.ghosts[0]);
         runsItsWholeClose(r.ghosts[0], r.own);
+        edgeOnItsSurface(r.ghosts[0]);
         expect(r.ghosts[0]?.surfaceDrawn?.appearance).toBe(dark.id);
         darkGhost = r.ghosts[0];
         expect(r.own.map((call) => call.properties.join('+'))).toEqual(['opacity']);
@@ -1814,11 +1850,78 @@ test('M1-09: a phone’s chat leaves by the pointer as a wordless ghost at its c
     wordlessGhostAtItsSurface(lit.ghosts[0]);
     paintsItsSurface(lit.ghosts[0]);
     runsItsWholeClose(lit.ghosts[0], lit.own);
+    edgeOnItsSurface(lit.ghosts[0]);
     expect(lit.ghosts[0]?.surfaceDrawn?.appearance).toBe(light.id);
     expect(
       lit.own.map((call) => call.status),
       'the ghost plays to its end',
     ).toEqual(['finished']);
+    expect(lit.ghosts[0]?.painted?.ghost.fill, 'the light set paints its own fill').not.toBe(
+      darkGhost?.painted?.ghost.fill,
+    );
+  } finally {
+    await app.close();
+  }
+});
+
+test('M1-08: a dialog’s pointer close leaves a wordless ghost drawn as its panel was, its edge on the panel’s edge', async () => {
+  test.setTimeout(180_000);
+  const { app, win } = await launchMotionApp();
+  try {
+    await openLibrary(win);
+    const newWords = win.getByTestId('library-tools').getByRole('button', { name: 'New…' });
+    const editor = win.getByTestId('words-editor');
+    // The words editor (a centred dialog, edged all round), opened by the pointer and left to stand still: its own
+    // arrival and the owner's open are over before the press, so the panel is where it is drawn.
+    const open = async () => {
+      await newWords.click();
+      await expect(editor).toBeVisible();
+      await expect.poll(async () => (await stillness(editor)).running).toBe(0);
+    };
+    // Its own close: the pointer on Cancel (nothing was changed, so it asks nothing).
+    const cancel = async () => {
+      await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await expect(editor).toHaveCount(0);
+    };
+    const dialogClose = {
+      item: 'M1-08' as const,
+      surface: '[data-testid="words-editor"]',
+      watch: [newWords],
+      act: cancel,
+    };
+    const bold = (r: CloseRun, set: string) => {
+      expect(r.ghosts).toHaveLength(1);
+      wordlessGhostAtItsSurface(r.ghosts[0]);
+      paintsItsSurface(r.ghosts[0]);
+      runsItsWholeClose(r.ghosts[0], r.own);
+      edgeOnItsSurface(r.ghosts[0]);
+      expect(r.ghosts[0]?.surfaceDrawn?.appearance).toBe(set);
+      expect(r.own.map((call) => call.properties.join('+'))).toEqual(['opacity']);
+      expect(r.after.factoryStarts).toBeGreaterThan(r.before.factoryStarts);
+    };
+    // The four runs in a dark colour set; Bold again in a light one.
+    const dark = await wearColourSet(win, 'dark');
+    let darkGhost: Ghost | undefined;
+    for (const run of MOTION_RUNS) {
+      await applyRun(win, run);
+      await open();
+      const r = await closeRun(win, run, `${run.label} (${dark.id})`, dialogClose);
+      const mode = ownerMode(run);
+      if (mode === 'lively') {
+        bold(r, dark.id);
+        darkGhost = r.ghosts[0];
+        expect(frameVerdict(r.faults.frames), 'operatorFrameFaults').toEqual([]);
+      } else if (mode === 'calm') {
+        // M1-08 has no close channel in Calm.
+        expect(r.ghosts).toEqual([]);
+        expect(r.own).toEqual([]);
+      } else startsNothing(r);
+    }
+    const light = await wearColourSet(win, 'light');
+    await applyRun(win, BOLD);
+    await open();
+    const lit = await closeRun(win, BOLD, `Bold (${light.id})`, dialogClose);
+    bold(lit, light.id);
     expect(lit.ghosts[0]?.painted?.ghost.fill, 'the light set paints its own fill').not.toBe(
       darkGhost?.painted?.ghost.fill,
     );
