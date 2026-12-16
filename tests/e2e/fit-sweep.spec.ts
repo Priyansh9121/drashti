@@ -767,6 +767,11 @@ test('the rarer windows and dialogs (Ready?, stage layouts and a template, Updat
     );
     await each(studio, 'the Lower Thirds studio, Templates', async () => {
       await studio.getByTestId('studio-templates').click();
+      // The gallery itself, not the dialog that says it is loading: alpha.29 loads the gallery on demand
+      // (LazyTemplatePicker.tsx), so pressed before its chunk is in, the same-named loading dialog is shown, then
+      // replaced by the gallery's own, a new node, which can land mid-sweep (O36, pc7w 49821378602: axe found
+      // nothing to include). Only the gallery has its collections.
+      await expect(studio.getByRole('group', { name: 'Template collections' })).toBeVisible();
       // The templates' own dialog, over the studio (the studio under its dim is swept above).
       await sweep(
         app,
