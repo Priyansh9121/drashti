@@ -223,6 +223,68 @@ describe('a cue and the pages Main lists for it (F1)', () => {
   });
 });
 
+/*
+ * bh-cuemain N2 (alpha.29, K4): a paired computer's screen was waited for as soon as it was showing, while its computer
+ * still copied the cue's file. Its first frame cannot come before the whole file is there (node-app.ts waits for the
+ * copy, and drops its word until then), so a playlist's crossfade into a large video never armed: every hall screen held
+ * the outgoing video's last frame, silent, until that one computer had copied it, and a manual Go was refused. Q60-44
+ * (the owner's answer A): the video plays on everywhere else. Its screen keeps its picture and joins at the engine's
+ * clock once the file is there, as any page opened mid-video does.
+ */
+
+/** A paired screen whose computer says it is still copying the cue's file (`copying`, N2). */
+const copyingScreen = { nodeId: 'n1', screenId: 'remote', enabled: true, showing: true, copying: true };
+
+describe('a paired computer still copying the cue’s file (N2)', () => {
+  it('is not waited for: its screen is not among the cue’s pages, the other paired screens are', () => {
+    const ids = cueParticipants(
+      hall({
+        nodeScreens: [copyingScreen, { nodeId: 'n2', screenId: 'remote-off', enabled: true, showing: true }],
+      }),
+    );
+    expect(ids).not.toContain('node:n1:remote');
+    expect(ids).toContain('node:n2:remote-off');
+  });
+
+  it('holds no cue: with every page on this computer ready, the cue is ready (Go, the crossfade arms)', () => {
+    const lists = new MemoryPlaylistSource();
+    lists.set('pl', [
+      {
+        id: 'a',
+        kind: 'media',
+        mediaId: 'first',
+        media: 'video',
+        label: 'Placeholder first',
+        whenEnds: 'next',
+      },
+      {
+        id: 'b',
+        kind: 'media',
+        mediaId: 'large',
+        media: 'video',
+        label: 'Placeholder large',
+        whenEnds: 'freeze',
+      },
+    ]);
+    const pages = hall({ program: null, streamSound: null, nodeScreens: [copyingScreen] });
+    const engine = new ShowEngine(makeSource(), new RecordingTransport(), () => 10_000, lists, {
+      schedule: () => () => undefined,
+      mediaLength: () => 10_000,
+      mediaKind: () => 'video',
+      mediaMarkers: () => ({ startMs: 500, endMs: 8000, markers: [] }),
+      videoCueParticipants: () => cueParticipants(pages),
+    });
+    engine.dispatch({ type: 'cueVideo', mediaId: 'large', playlist: { playlistId: 'pl', itemId: 'b' } });
+    const cue = engine.current.videoCue;
+    if (!cue) throw new Error('No cue');
+    for (const p of ['picture:1', 'sound:2', 'picture:3', 'picture:4'])
+      engine.reportVideoCue(cue.id, p, true);
+    const now = engine.current.videoCue;
+    expect(now?.required, 'the copying computer’s screen').not.toContain('node:n1:remote');
+    expect(now && videoCueReady(now), 'every page here said its first frame').toBe(true);
+  });
+});
+
 describe('CueAcks', () => {
   it('says again only this cue’s words for listed pages not counted ready, and lets the older cues’ go', () => {
     const acks = new CueAcks();
