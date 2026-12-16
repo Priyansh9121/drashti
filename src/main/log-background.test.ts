@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import type * as Fs from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -119,7 +119,7 @@ describe('the log written in the background (B016)', () => {
     expect(said).toEqual(Array.from({ length: 30 }, (_, i) => `[info] placeholder ${String(i)}`));
   });
 
-  it('at the end, writes at once what is left, in order; a write still going is in the file once', async () => {
+  it('at the end, writes at once what is left, in order; a write still going may add its lines again, never lose them', async () => {
     const dir = folder();
     startLogFile(dir, { background: true });
     disk.busy = true;
@@ -129,13 +129,31 @@ describe('the log written in the background (B016)', () => {
     flushLog();
     const atTheEnd = textOf(dir);
     expect(linesOf(atTheEnd).slice(1)).toEqual(['[info] placeholder a', '[info] placeholder b']);
-    // The write that was going lands after: the same lines, once.
+    // The write that was going (the file's first line and placeholder a, said in one turn), if it reaches the disk
+    // after all, adds its own lines once more: nothing else.
     free();
     await logSettled();
-    expect(textOf(dir)).toBe(atTheEnd);
+    const [first = '', a = ''] = atTheEnd.split('\n');
+    expect(textOf(dir)).toBe(`${atTheEnd}${first}\n${a}\n`);
   });
 
-  it('a write that fails never stops the lines after it', async () => {
+  it('never writes over another Drashti’s lines in the same file (a second one started on this data folder: F1)', async () => {
+    const dir = folder();
+    startLogFile(dir, { background: true });
+    log.info('placeholder one');
+    await logSettled();
+    // The other Drashti's line, at the file's end as appendFileSync puts it, then this one's next.
+    appendFileSync(join(dir, 'drashti.log'), 'placeholder from the other one\n');
+    log.info('placeholder two');
+    await logSettled();
+    expect(linesOf(textOf(dir)).slice(1)).toEqual([
+      '[info] placeholder one',
+      'from the other one',
+      '[info] placeholder two',
+    ]);
+  });
+
+  it('a write that fails never stops the lines after it, and leaves no gap in the file', async () => {
     const dir = folder();
     startLogFile(dir, { background: true });
     disk.failing = 1;
@@ -145,6 +163,7 @@ describe('the log written in the background (B016)', () => {
     await logSettled();
     expect(textOf(dir)).toContain('[info] placeholder after');
     expect(textOf(dir)).not.toContain('placeholder lost');
+    expect(textOf(dir)).not.toContain('\0');
   });
 
   it('writes each line at once unless asked (the end-to-end tests read the log as Drashti runs)', () => {
