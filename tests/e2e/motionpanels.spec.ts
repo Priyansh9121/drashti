@@ -27,9 +27,22 @@ interface MotionRecord {
   target: string;
   unsafe: boolean;
 }
+/** What moved, named for a failure's attachment: never compared, only read when a stillness check fails. */
+interface Named {
+  tag: string;
+  classes: string;
+  /** The nearest testid and role at or above it (in its own tree: a closed root's copy names its host instead). */
+  testid: string | null;
+  role: string | null;
+  /** The keyframes' properties (WAAPI), or a CSS animation's or transition's name. */
+  keyframes: string[];
+  host: string | null;
+}
 interface Probe {
   motionpanels: {
     records: MotionRecord[];
+    named: Named[];
+    describe: (target: Element, keyframes: string[]) => Named;
     exits: { kind: string; inert: boolean; clipped: boolean }[];
     lastShow: number;
   };
@@ -38,18 +51,36 @@ interface Probe {
 /** Watch from inside the renderer, including animations that finish before a CI click returns. */
 async function watch(win: Page) {
   const record = await win.evaluateHandle(() => {
+    const near = (target: Element, attribute: string) =>
+      target.closest(`[${attribute}]`)?.getAttribute(attribute) ?? null;
+    const describe = (target: Element, keyframes: string[]): Named => {
+      const root = target.getRootNode();
+      const host = root instanceof ShadowRoot ? root.host : null;
+      return {
+        tag: target.tagName,
+        classes: typeof target.className === 'string' ? target.className : '',
+        testid: near(target, 'data-testid'),
+        role: near(target, 'role'),
+        keyframes,
+        host: host
+          ? `${host.tagName}${host instanceof HTMLElement && host.dataset['leavingHost'] ? ` (leaving ${host.dataset['leavingHost']})` : ''}`
+          : null,
+      };
+    };
     const probe = {
       lastShow: performance.now(),
       records: [] as MotionRecord[],
+      named: [] as Named[],
+      describe,
       exits: [] as { kind: string; inert: boolean; clipped: boolean }[],
     };
     (globalThis as unknown as Probe).motionpanels = probe;
     (globalThis as PageGlobals).drashti.engine.onMessage(() => {
       probe.lastShow = performance.now();
     });
-    const record = (target: Element, name: string) => {
+    const record = (target: Element, name: string): boolean => {
       // The normal, unseen startup warm-up is independent of structural motion under test.
-      if (target.closest('[data-warm-up], [data-chip-warm-up]')) return;
+      if (target.closest('[data-warm-up], [data-chip-warm-up]')) return false;
       probe.records.push({
         name,
         target:
@@ -62,10 +93,17 @@ async function watch(win: Page) {
           target.closest('[data-show-control], body.output, [data-a11y-picture]') !== null ||
           target.querySelector('[data-show-control], [data-a11y-picture]') !== null,
       });
+      return true;
     };
     const animate = Reflect.get(Element.prototype, 'animate');
     Element.prototype.animate = function (keyframes, options) {
-      record(this, 'waapi');
+      if (record(this, 'waapi')) {
+        const frames: object[] = Array.isArray(keyframes) ? keyframes : keyframes ? [keyframes] : [];
+        const properties = [...new Set(frames.flatMap((frame) => Object.keys(frame)))].filter(
+          (key) => !['offset', 'easing', 'composite'].includes(key),
+        );
+        probe.named.push(describe(this, properties));
+      }
       return animate.call(this, keyframes, options);
     };
     new MutationObserver((changes) => {
@@ -88,7 +126,38 @@ const records = (win: Page) => win.evaluate(() => (globalThis as unknown as Prob
 const clear = (win: Page) =>
   win.evaluate(() => {
     (globalThis as unknown as Probe).motionpanels.records = [];
+    (globalThis as unknown as Probe).motionpanels.named = [];
   });
+/**
+ * Only when a stillness check is about to fail: an attachment naming what moved (motionpanels :330's two DIVs on the Mac,
+ * 16 Dec, named by nothing in its record). Each animation started since the last clear, and each running now (WAAPI,
+ * CSS animation or transition): its tag, classes, nearest testid and role, and keyframes. It changes no check.
+ */
+async function nameWhatMoved(win: Page, at: string, moved: readonly MotionRecord[]): Promise<void> {
+  if (moved.length === 0) return;
+  const named = await win.evaluate(() => {
+    const probe = (globalThis as unknown as Probe).motionpanels;
+    const running = document.getAnimations().flatMap((animation) => {
+      const effect = animation.effect;
+      const target = effect instanceof KeyframeEffect ? effect.target : null;
+      if (!target || !(effect instanceof KeyframeEffect)) return [];
+      const names =
+        animation instanceof CSSAnimation
+          ? [`@keyframes ${animation.animationName}`]
+          : animation instanceof CSSTransition
+            ? [`transition ${animation.transitionProperty}`]
+            : [...new Set(effect.getKeyframes().flatMap((frame) => Object.keys(frame)))].filter(
+                (key) => !['offset', 'computedOffset', 'easing', 'composite'].includes(key),
+              );
+      return [{ ...probe.describe(target, names), playState: animation.playState }];
+    });
+    return { started: probe.named, running };
+  });
+  await test.info().attach(`${at}: what moved`, {
+    body: JSON.stringify(named, null, 2),
+    contentType: 'application/json',
+  });
+}
 
 interface Made {
   kind: string;
@@ -321,12 +390,22 @@ test('idle library rows settle after membership changes; hovered rows and scroll
     }, added);
     await expect(win.locator(`[data-structure-row="${added}"]`)).toHaveCount(0);
     const after = await records(win);
+    await nameWhatMoved(
+      win,
+      'after the removal',
+      after.filter((r) => r.name === 'waapi' && r.target !== 'settle'),
+    );
     expect(after.filter((r) => r.name === 'waapi' && r.target !== 'settle')).toEqual([]);
     await clear(win);
     await list.evaluate((el) => {
       el.scrollTop += 80;
     });
     await letTimePass(win, 250, 'scrolling draws a new virtual slice without row arrivals');
+    await nameWhatMoved(
+      win,
+      'after the scroll',
+      (await records(win)).filter((r) => r.name === 'waapi'),
+    );
     expect((await records(win)).filter((r) => r.name === 'waapi')).toEqual([]);
     expect((await records(win)).filter((r) => r.unsafe)).toEqual([]);
   } finally {

@@ -7,7 +7,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, u
 import type { CSSProperties, ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import type { LowerThirdLayer, LowerThirdTakeover } from '../../../shared/engine/state';
-import { drawnTakeover29 } from './lower-third-takeover-chain-29';
+import { drawnTakeover29, heldUnder29 } from './lower-third-takeover-chain-29';
 import { outAnimationOf, unitCount } from './lower-third-units';
 import type { AnimationFrame, LowerThirdAnimation } from '../../../shared/lower-third-animations';
 import { animationById, cutIntoUnits as cut, REST } from '../../../shared/lower-third-animations';
@@ -25,6 +25,7 @@ import {
   motionWordsInks,
   motionWordsShare,
   groundUnder,
+  paintedLook29,
   type StyleDrawing,
   styleDrawing,
 } from '../../../shared/lower-third-styles';
@@ -100,6 +101,7 @@ import {
   type LtWordsCap29,
 } from './lt-motion-overlay-29';
 import { inkFrom29, inkReach29, paddedInk29, useWordsInk29, wordsInkMask29 } from './words-ink-29';
+import { ltPaintedPanel29 } from './lt-painted-panel-29';
 import { ltReplacesReviewedOrnament29 } from '../../../shared/lt-max-volumes-29';
 import { useLtMotionVolume29, type LtVolumeLayer29 } from './lt-motion-volume-29';
 
@@ -915,6 +917,9 @@ function LowerThirdPicture({
   const ctx29: LtMotionContext29 | null =
     motion29 && box29 ? { box: box29, movement, reduced: reduced29 } : null;
   const scene29 = motion29 && ctx29 ? motion29.scene(ctx29) : null;
+  // How solid the band's panel is painted at rest (a reviewed item's pose may hold it at 0.85 or 0.9; 0 where it paints
+  // none): the band's floor and the caps over its words take the ground as painted (lt-painted-panel-29.ts).
+  const painted29 = ltPaintedPanel29(reviewedRest, motion29, ctx29, scene29);
   // A Max item's GPU volumes on the band (its flat twin is the Pro version), painted by the frame loop below.
   const volume29 = useLtMotionVolume29({
     motion: motion29,
@@ -1202,7 +1207,9 @@ function LowerThirdPicture({
   const look = shown.look;
   const size = (canvas.height * look.size) / 100;
   const justify = look.align === 'left' ? 'flex-start' : look.align === 'right' ? 'flex-end' : 'center';
-  const style = styleDrawing(look, size);
+  // The band's fills as solid as its panel needs, painted at rest, to hold its words at the floor (paintedLook29).
+  const drawnLook = paintedLook29(look, painted29);
+  const style = styleDrawing(drawnLook, size);
   const accent = style.accent ?? (nativeDesigned ? designRule(look, style, size) : null);
   const motionPiecesCss = motionPieces(motion, look);
   // A choreography's flare, inside its panel (alpha.28): light or colour crossing it, or a frame round it.
@@ -1310,7 +1317,7 @@ function LowerThirdPicture({
   const stacked = ink29
     ? stackedWordsShares29(
         look.text,
-        inked.map((r, i) => (r ? groundUnder(look, i) : null)),
+        inked.map((r, i) => (r ? groundUnder(drawnLook, i, painted29) : null)),
         stack,
       )
     : null;
@@ -1789,46 +1796,46 @@ export function LowerThirdView(props: LowerThirdViewProps) {
     toDrawing,
   );
   const now = props.frozenAt ?? engineNow();
-  // Hidden while the handover into it ran here: both go out together, from as they are (no jump), then neither.
+  // Where a template takes over or is taken over (no handover: HANDOVER §10b), each one taken stays whole and still
+  // under the one that took it until that one's in is over, then goes at once (heldUnder29). Going at once at the Take
+  // let the picture behind show through: a flash over a bright one. Calm, either way round: flash-29-calm,
+  // lt29-orthogonal-weave 4 swings a second. Bold, template over template: flash-29-bright and flash-29-screens,
+  // lt29-open-interval 3, the limit with no margin, on the hall, the stream and a key (the lead's rulings of 16 Dec 2026:
+  // a photosensitivity limit outranks the look). Bold keeps "A goes at once, B plays its in" between a template and a
+  // tiered lower third; Reduce motion has no in to wait for.
+  const holds = (outgoing: LowerThirdLayer, incoming: LowerThirdLayer) =>
+    !environment.frozen &&
+    !props.reduced &&
+    outgoing.id !== incoming.id &&
+    (environment.movement === 'calm'
+      ? isTemplateStyle29(outgoing.look.style) || isTemplateStyle29(incoming.look.style)
+      : isTemplateStyle29(outgoing.look.style) && isTemplateStyle29(incoming.look.style)) &&
+    resolveLowerThirdTier(outgoing).drawing !== 'alpha28' &&
+    resolveLowerThirdTier(incoming).drawing !== 'alpha28' &&
+    showsOn(outgoing.where, props.place) &&
+    showsOn(incoming.where, props.place);
+  const inLength = (incoming: LowerThirdLayer) =>
+    liveLength29(incoming, animationById(incoming.animation), 'in', 0, {
+      movement: environment.movement,
+      tier: lowerThirdLiveTier(incoming),
+      drawing: resolveLowerThirdTier(incoming).drawing,
+    });
+  const heldAt = (at: number) =>
+    into && chain && drawn === null ? heldUnder29(chain, into, holds, inLength, at) : [];
+  // Hidden while the handover into it ran here, or while one was held under it: all go out together, from as they are
+  // (no jump), then none.
+  const heldAtHide = leaving && props.frozenAt === undefined ? heldAt(leaving.at) : [];
   const pairOutAt =
     leaving &&
-    drawn &&
     !environment.frozen &&
     props.frozenAt === undefined &&
-    leaving.at - drawn.at < takeoverMs
+    ((drawn && leaving.at - drawn.at < takeoverMs) || heldAtHide.length > 0)
       ? leaving.at
       : null;
   const pairOut = pairOutAt !== null && now < pairOutAt + PAIR_OUT_MS;
-  // Calm, where a template takes over or is taken over (no handover: HANDOVER §10b): A stays whole and still under B
-  // until B's in is over, then goes at once. Going at once, before B's fade, let the picture behind show through, a
-  // flash over a bright one (flash-29-calm, lt29-orthogonal-weave: 4 swings a second; the lead's ruling of 16 Dec
-  // 2026). Bold keeps "A goes at once, B plays its in"; Reduce motion has no in to wait for.
-  const under =
-    to !== null &&
-    state?.toId === to.id &&
-    drawn === null &&
-    environment.movement === 'calm' &&
-    !environment.frozen &&
-    !props.reduced &&
-    state.from.id !== to.id &&
-    (isTemplateStyle29(state.from.look.style) || isTemplateStyle29(to.look.style)) &&
-    resolveLowerThirdTier(state.from).drawing !== 'alpha28' &&
-    toDrawing !== 'alpha28' &&
-    showsOn(state.from.where, props.place) &&
-    showsOn(to.where, props.place)
-      ? {
-          layer: state.from,
-          until:
-            to.shownAt +
-            liveLength29(to, animationById(to.animation), 'in', 0, {
-              movement: 'calm',
-              tier,
-              drawing: toDrawing,
-            }),
-        }
-      : null;
-  const underNow = under !== null && now < under.until;
-  const underUntil = underNow ? under.until : null;
+  const heldNow = to !== null ? heldAt(now) : [];
+  const held = pairOut ? heldAtHide : heldNow;
+  const heldUntil = pairOut || heldNow.length === 0 ? null : Math.min(...heldNow.map((h) => h.until));
   const incoming29 = eligible || pairOut ? layerMotion29(into, tier, toDrawing) : null;
   const outgoing = drawn?.from;
   const share29 = useMemo<LtTakeoverShare29 | undefined>(
@@ -1841,17 +1848,17 @@ export function LowerThirdView(props: LowerThirdViewProps) {
   const active =
     (eligible || pairOut) && drawn !== null && !environment.frozen && now - drawn.at < takeoverMs;
   useLayoutEffect(() => {
-    if (underUntil === null || props.frozenAt !== undefined) return;
+    if (heldUntil === null || props.frozenAt !== undefined) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const settle = () => {
-      const left = underUntil - engineNow();
+      const left = heldUntil - engineNow();
       if (left <= 0) redraw();
       // eslint-disable-next-line no-restricted-syntax -- decides no frame: only asks for a drawing once B's in (the engine's time) is over
       else timer = setTimeout(settle, left + 1);
     };
     settle();
     return () => clearTimeout(timer);
-  }, [underUntil, props.frozenAt]);
+  }, [heldUntil, props.frozenAt]);
   useLayoutEffect(() => {
     const element = pair.current;
     if (pairOutAt === null || !element) return;
@@ -1933,7 +1940,7 @@ export function LowerThirdView(props: LowerThirdViewProps) {
   return (
     <div
       ref={pair}
-      data-lt-replacement-pair={eligible || pairOut ? '' : undefined}
+      data-lt-replacement-pair={(eligible || pairOut) && drawn ? '' : undefined}
       data-lt-pair-out={pairOut ? '' : undefined}
       style={{
         position: 'absolute',
@@ -1951,9 +1958,8 @@ export function LowerThirdView(props: LowerThirdViewProps) {
           replacement={{ role: 'from', at: drawn.at, tier, ms: takeoverMs, share29 }}
         />
       )}
-      {!active && underNow && (
-        <LowerThirdPicture key={under.layer.id} {...props} layer={under.layer} off={null} />
-      )}
+      {!active &&
+        held.map((h) => <LowerThirdPicture key={h.layer.id} {...props} layer={h.layer} off={null} />)}
       <LowerThirdPicture
         key={into?.id}
         {...props}

@@ -19,6 +19,7 @@ import {
   type PageGlobals,
 } from './helpers';
 import { dispatch, row as liveRow } from './time-bar-helpers';
+import { caseWindowFilled } from './ui29-operator-motion-guards';
 import { makeTestVideo } from './test-media';
 import {
   EDITOR_OWNER,
@@ -28,6 +29,7 @@ import {
   approvedChannels,
   beginEvidence,
   endEvidence,
+  evidenceSoFar,
   guardFaults,
   isReduced,
   launchMotionApp,
@@ -558,16 +560,44 @@ const CASES: ItemCase[] = [
       const elapsed = liveRow(win, 'background').getByTestId('time-bar-elapsed');
       // What the owner knew as it judged each second: this observer, made after the owner's own, runs just after it
       // in the same moment, so its show clock and start count are the ones the owner's roll was judged on.
+      // With it, what the owner's roll reads as it judges a second (operator-bindings.ts roll, operatorTargetVisible):
+      // the words, an opaque ground under them, the box left in the window, the page's hidden flag and the paint budget
+      // in use. GitHub's Windows runner refused every second with none of its reasons in the log (round A3).
       await elapsed.evaluate((node, key) => {
         const read = Reflect.get(document.documentElement, Symbol.for(key)) as () => {
           sinceShow?: number;
           factoryStarts: number;
+          activeTransient: number;
+          mode: string;
         };
-        const ticks: { sinceShow: number; factoryStarts: number }[] = [];
+        const ground = () => {
+          for (let around: HTMLElement | null = node as HTMLElement; around; around = around.parentElement) {
+            const colour = getComputedStyle(around).backgroundColor;
+            if (colour !== 'transparent' && !/^rgba\([^)]*,\s*0\)$/u.test(colour)) return colour;
+          }
+          return null;
+        };
+        const shown = () => {
+          const r = node.getBoundingClientRect();
+          const w = Math.min(innerWidth, r.right) - Math.max(0, r.left);
+          const h = Math.min(innerHeight, r.bottom) - Math.max(0, r.top);
+          return `${String(Math.round(Math.max(0, w)))}x${String(Math.round(Math.max(0, h)))} of ${String(Math.round(r.width))}x${String(Math.round(r.height))} in ${String(innerWidth)}x${String(innerHeight)}`;
+        };
+        const ticks: Record<string, unknown>[] = [];
         (Reflect.get(globalThis, 'opmoTickWatch') as MutationObserver | undefined)?.disconnect();
         const watch = new MutationObserver(() => {
           const o = read();
-          ticks.push({ sinceShow: o.sinceShow ?? Number.NaN, factoryStarts: o.factoryStarts });
+          ticks.push({
+            sinceShow: o.sinceShow ?? Number.NaN,
+            factoryStarts: o.factoryStarts,
+            words: node.textContent,
+            connected: node.isConnected,
+            hidden: document.hidden,
+            shown: shown(),
+            ground: ground(),
+            activeTransient: o.activeTransient,
+            mode: o.mode,
+          });
         });
         watch.observe(node, { characterData: true, childList: true, subtree: true });
         Reflect.set(globalThis, 'opmoTickWatch', watch);
@@ -585,7 +615,17 @@ const CASES: ItemCase[] = [
         // second, the ticker stood down, and the next second is the one to watch. Any other refusal fails below.
         // A second its observer missed (the words node made anew) is not judged: the next one is.
         if (!seen) continue;
-        if (seen.factoryStarts > starts || seen.sinceShow > 800) return;
+        if (seen.factoryStarts > starts) return;
+        if (seen.sinceShow > 800) {
+          // Refused outside the quiet window: the verdict below fails it; this says what the roll read.
+          const refused = await win.evaluate(() => Reflect.get(globalThis, 'opmoTicks') as unknown[]);
+          console.log('OPMO_M110_REFUSED', JSON.stringify({ run: run.label, ticks: refused }));
+          test.info().annotations.push({
+            type: `M1-10 refused (${run.label})`,
+            description: JSON.stringify(refused.at(-1)),
+          });
+          return;
+        }
         starts = seen.factoryStarts;
       }
     },
@@ -794,6 +834,27 @@ const CASES: ItemCase[] = [
   },
 ];
 
+/** How long the evidence waits, at most, for enough frames to judge a case (caseWindowFilled). */
+const FRAMES_WAIT_MS = 3000;
+/**
+ * Keeps the evidence going until its frames are enough to judge the case (the lead, 16 Dec): from its press, as the
+ * frame guard takes it, to its approved set length. A runner that drew no frame for a while (GitHub's Mac runner,
+ * round A3) is waited for; past FRAMES_WAIT_MS the record is judged as it stands, and fails as before. Where the frames
+ * are already enough, as on a runner that draws every frame, it returns at once.
+ */
+async function framesToJudge(c: ItemCase, ctx: Ctx, run: MotionRun): Promise<void> {
+  const mode = ownerMode(run);
+  const setMs = c.setMs(mode === 'off' ? [] : await c.declared(ctx, mode));
+  const until = Date.now() + FRAMES_WAIT_MS;
+  for (;;) {
+    const e = await evidenceSoFar(ctx.page);
+    // The case window's press as guardFaults takes it.
+    const pressAt = e.presses.find((press) => press.type === c.pressType)?.at ?? e.frames[0] ?? Number.NaN;
+    if (caseWindowFilled(e.frames, pressAt, setMs) || Date.now() > until) return;
+    await letTimePass(ctx.page, 50, 'the runner draws again before its frames are judged');
+  }
+}
+
 async function playOnce(c: ItemCase, ctx: Ctx, run: MotionRun) {
   const { page, key, win } = ctx;
   const mode = ownerMode(run);
@@ -831,6 +892,7 @@ async function playOnce(c: ItemCase, ctx: Ctx, run: MotionRun) {
       await letTimePass(page, 400, 'nothing may start in Reduced or where the mode has no channel');
     }
     await ownerIdle(page, key);
+    await framesToJudge(c, ctx, run);
   } finally {
     evidence = await endEvidence(page, key);
   }
@@ -2193,6 +2255,111 @@ test('D-02: a Layout written with no press on its card never sweeps, even just a
           `${run.label}, the write held ${String(ms)} ms: no press on a card started it, so no sweep`,
         ).toEqual([]);
       }
+  } finally {
+    await app.close();
+  }
+});
+
+/**
+ * From its next press the page draws no frame for `first` ms, then one frame, then none for `rest` ms more, while its
+ * timers run on: each requestAnimationFrame callback is held (its id kept, so a cancel still cancels), and every
+ * callback due in that one frame runs in it. GitHub's Mac runner drew M1-07's record so: none for 234 ms, one, the end.
+ */
+const stallFrames = (page: Page, first: number, rest: number) =>
+  page.evaluate(
+    ({ firstMs, restMs }) => {
+      const nativeFrame = window.requestAnimationFrame.bind(window);
+      const nativeCancel = window.cancelAnimationFrame.bind(window);
+      const inner = new Map<number, number>();
+      let next = 1;
+      let until = Number.NEGATIVE_INFINITY;
+      let more = restMs;
+      let lone = Number.NaN;
+      window.addEventListener(
+        'pointerdown',
+        () => {
+          until = performance.now() + firstMs;
+        },
+        { capture: true, once: true },
+      );
+      window.requestAnimationFrame = (callback) => {
+        const id = next++;
+        const held = (time: number) => {
+          if (time !== lone && performance.now() < until) {
+            inner.set(id, nativeFrame(held));
+            return;
+          }
+          if (time !== lone && more > 0 && until > Number.NEGATIVE_INFINITY) {
+            lone = time;
+            until = performance.now() + more;
+            more = 0;
+          }
+          inner.delete(id);
+          callback(time);
+        };
+        inner.set(id, nativeFrame(held));
+        return id;
+      };
+      window.cancelAnimationFrame = (id) => {
+        const now = inner.get(id);
+        if (now !== undefined) nativeCancel(now);
+        inner.delete(id);
+      };
+    },
+    { firstMs: first, restMs: rest },
+  );
+
+/*
+ * A runner that draws no frame for a while is waited for (the lead, 16 Dec). GitHub's Mac runner (round A3) drew none
+ * for 234 ms across M1-07's press, one, and then the evidence ended, so its case window held one frame and was judged
+ * missing. Here the page draws none for 400 ms from the press, longer than M1-07's 160 ms, then one, then none for
+ * 1.2 s, while its timers run: the owner is idle at that one frame, as there. The evidence holds on for frames to judge
+ * once the page draws again; the bar is unchanged, and what no frame showed is judged as not seen.
+ */
+test('M1-07: a runner that draws one frame in 1.6 s from the press is waited for, so its case window is never empty', async () => {
+  test.setTimeout(120_000);
+  const m107 = CASES.find((c) => c.item === 'M1-07');
+  const bold = MOTION_RUNS[0];
+  if (!m107 || !bold) throw new Error('no M1-07 case or Bold run');
+  const { app, win } = await launchMotionApp(m107.env);
+  try {
+    const ctx: Ctx = { app, win, page: win, key: OPERATOR_OWNER, state: {} };
+    await m107.setup?.(ctx);
+    await applyRun(win, bold);
+    const stalled: ItemCase = {
+      ...m107,
+      trigger: async (c, run) => {
+        await stallFrames(win, 400, 1200);
+        await m107.trigger(c, run);
+      },
+    };
+    const { before, after, evidence } = await playOnce(stalled, ctx, bold);
+    const declared = await m107.declared(ctx, 'lively');
+    const faults = guardFaults({
+      name: 'M1-07 Bold, one frame in 1.6 s from its press',
+      run: bold,
+      before,
+      after,
+      evidence,
+      declared,
+      pressType: m107.pressType,
+      setMs: m107.setMs(declared),
+    });
+    const pressAt = evidence.presses.find((p) => p.type === m107.pressType)?.at ?? Number.NaN;
+    console.log(
+      'OPMO_STALL',
+      JSON.stringify({
+        frames: faults.sample.record.frames.map((f) => Math.round(f - pressAt)),
+        faults: faults.frames,
+      }),
+    );
+    expect(
+      evidence.frames.filter((at) => at >= pressAt).length,
+      'frames from the press, once the page draws again',
+    ).toBeGreaterThanOrEqual(2);
+    expect(faults.frames, 'the case window is judged on its frames, never missing').not.toContain(
+      'missing or invalid case window',
+    );
   } finally {
     await app.close();
   }

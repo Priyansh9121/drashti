@@ -556,3 +556,61 @@ describe('a tooltip as the window opens (motion.spec :684: the window opens sett
     expect(arrivals.asked).toEqual([{ kind: 'pop', moving: true }]);
   });
 });
+
+/*
+ * A tooltip its owner says when to show (shows): the top bar's live line, whose tooltip says the sound's name only
+ * while the sound's part beside the line has given way (sc-trproof's review of b332d42842). Read from the store only
+ * as it opened and on a resize, it outlasted the sound's part coming back, and never came as the part gave way under a
+ * resting pointer.
+ */
+describe('a tooltip its owner says when to show (shows: the top bar’s live line)', () => {
+  beforeEach(() => {
+    props = {
+      content: 'Live: Audio · Placeholder audio',
+      side: 'bottom',
+      className: 'flex min-w-0',
+      shows: true,
+      children: button('Live: Audio'),
+    };
+    draw();
+  });
+  const says = (shows: boolean) => {
+    props = { ...props, shows };
+    draw();
+  };
+
+  it('goes as its owner says it no longer shows, the pointer resting on its element', () => {
+    hover();
+    expect(open()).toBe(true);
+    says(false);
+    expect(open()).toBe(false);
+  });
+
+  it('is there as its owner says it shows, under a pointer that came to rest while it did not', () => {
+    says(false);
+    hover();
+    expect(open()).toBe(false);
+    says(true);
+    expect(open()).toBe(true);
+  });
+
+  it('comes and goes with its owner’s word while the pointer rests, and not for a pointer that has left', () => {
+    hover();
+    says(false);
+    says(true);
+    expect(open()).toBe(true);
+    says(false);
+    leave();
+    wait(GRACE_MS);
+    says(true);
+    expect(open()).toBe(false);
+  });
+
+  it('on the keyboard’s focus too: shut while its owner says no, there as it says yes', () => {
+    says(false);
+    focus();
+    expect(open()).toBe(false);
+    says(true);
+    expect(open()).toBe(true);
+  });
+});

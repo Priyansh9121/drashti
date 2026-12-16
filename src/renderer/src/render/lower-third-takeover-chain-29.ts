@@ -51,3 +51,39 @@ export function drawnTakeover29(
   }
   return drawn;
 }
+
+/** One a screen keeps drawn whole under the one that took it over, until (engine time) that one's in is over. */
+export interface HeldUnder29 {
+  layer: LowerThirdLayer;
+  until: number;
+}
+
+/**
+ * The ones a screen keeps drawn whole and still under the one that took each over, at engine time `at`, from the Takes
+ * into `into` (most recent first, as drawnTakeover29 reads them), by this screen's own rules: whether one is held under
+ * the one taking it over here (`holds`), and how long that one's in is here (`inLength`). Oldest first, so each is drawn
+ * under the one over it. Each goes at once when the one that took it is in.
+ *
+ * Where a template takes over or is taken over there is no handover (HANDOVER §10b). Going at once at the Take, before
+ * the new one's in, let the picture behind show through: a flash over a bright one (the lead's rulings of 16 Dec 2026).
+ */
+export function heldUnder29(
+  takeovers: readonly LowerThirdTakeover[],
+  into: LowerThirdLayer,
+  holds: (from: LowerThirdLayer, to: LowerThirdLayer) => boolean,
+  inLength: (to: LowerThirdLayer) => number,
+  at: number,
+): HeldUnder29[] {
+  const held: HeldUnder29[] = [];
+  for (let i = takeovers.length - 1; i >= 0; i--) {
+    const take = takeovers[i];
+    const to = i === 0 ? into : takeovers[i - 1]?.from;
+    // Not joined here (as drawnTakeover29), the one up itself, or one already held: none drawn twice.
+    if (take?.toId !== to?.id || !take || !to || take.from.id === into.id) continue;
+    if (held.some((h) => h.layer.id === take.from.id) || !holds(take.from, to)) continue;
+    const length = inLength(to);
+    const until = take.at + (Number.isFinite(length) && length > 0 ? length : 0);
+    if (at < until) held.push({ layer: take.from, until });
+  }
+  return held;
+}

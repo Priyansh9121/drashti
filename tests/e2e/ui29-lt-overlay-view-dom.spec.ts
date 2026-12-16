@@ -121,18 +121,24 @@ async function openProbe(
 
 const at = (file: string) => JSON.stringify(join(process.cwd(), 'src', file));
 
-/** The probe page's own script: mount a lower third, read its overlay's nodes, and (A188) a stand-in motion. */
+/**
+ * The probe page's own script: mount a lower third, read its overlay's nodes, and (A188) a stand-in motion. The view's
+ * drawing is a chunk of its own (render/lower-third-drawing-load.ts, sc-pstart), and the 48 alpha.29 motions register
+ * as it loads: the page loads it before it mounts or stands a motion in, as a screen has it before its first Take.
+ */
 const ENTRY = `import React from 'react';
 import {flushSync} from 'react-dom';
 import {createRoot} from 'react-dom/client';
 import {LowerThirdView} from ${at('renderer/src/render/LowerThirdView.tsx')};
 import {DEFAULT_LOWER_THIRD_LOOK} from ${at('shared/lower-thirds.ts')};
 import {registerLtMotion29,unregisterLtMotion29} from ${at('shared/lt-motion-29/contract.ts')};
+import {loadLowerThirdDrawing} from ${at('renderer/src/render/lower-third-drawing-load.ts')};
 const settle=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
 const canvas={width:960,height:540};
 const roots=new Map();
 /** A lower third on its own picture, held at frozenAt (a picture of one moment, as a thumbnail is). */
 globalThis.mount=async(name,layer,frozenAt)=>{
+ await loadLowerThirdDrawing();
  let root=roots.get(name);
  if(!root){const host=document.createElement('div');host.dataset.probe=name;host.style.cssText='position:relative;width:960px;height:540px;overflow:hidden';document.body.append(host);root=createRoot(host);roots.set(name,root)}
  flushSync(()=>root.render(<LowerThirdView layer={layer} off={null} canvas={canvas} place="hall" frozenAt={frozenAt}/>));
@@ -149,8 +155,13 @@ globalThis.faceArrived=()=>new Promise(resolve=>{
 }).then(()=>document.fonts.ready).then(settle).then(settle);
 /** The default look in a style, in a font of the studio's (or Drashti's own, with none). */
 globalThis.lookOf=(style,font)=>({...DEFAULT_LOWER_THIRD_LOOK,style,...(font?{font}:{})});
-/** A stand-in alpha.29 motion for plate-shutter: its in moves its one node across; its still gives opacity only. */
-globalThis.standIn=()=>{
+/**
+ * A stand-in alpha.29 motion for plate-shutter: its in moves its one node across; its still gives opacity only. In
+ * place of the real one once the drawing has registered it (one registered sooner would make that registration fail,
+ * and with it the drawing's load: nothing drawn).
+ */
+globalThis.standIn=async()=>{
+ await loadLowerThirdDrawing();
  unregisterLtMotion29('plate-shutter');
  registerLtMotion29({id:'plate-shutter',kind:'rework',sha256:'placeholder',owns:['in','still','out'],inMs:400,outMs:300,takeoverMs:0,loopMs:0,
   scene:()=>[{id:'probe',part:'p0',kind:'rect',fill:'accent',rest:{x:0,y:0,width:40,height:10}}],
@@ -218,11 +229,9 @@ test('the view paints an overlay’s nodes back to rest when its phase changes (
     interface Probe {
       mount(name: string, layer: unknown, frozenAt: number): Promise<void>;
       paintOf(name: string, id: string): { transform: string; opacity: string; x: string | null } | null;
-      standIn(): void;
+      standIn(): Promise<void>;
     }
-    await page.evaluate(() => {
-      (globalThis as unknown as Probe).standIn();
-    });
+    await page.evaluate(() => (globalThis as unknown as Probe).standIn());
     const layer = {
       id: 'placeholder',
       lines: ['Placeholder name', 'Placeholder role'],
