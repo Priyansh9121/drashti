@@ -36,7 +36,14 @@ const drawsShow = (hall: Page) =>
     .catch(() => false);
 
 test('a hall screen opened while a cue waits says it ready as it warms up: Go is never held for its warm-up', async () => {
-  const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_FAKE_DEVICES: '1' });
+  // As on a computer with a graphics chip (O39), as bh-outputs.spec.ts and stream-warm.spec.ts start: where Chromium
+  // draws without one (CI's Windows) a hall screen has no warm-up of its own (WU-1, warm-up.spec.ts) and draws the show
+  // at once, so there is no warm-up here to say the cue through.
+  const { app } = await launchApp({
+    DRASHTI_WINDOWED_OUTPUTS: '1',
+    DRASHTI_TEST_FAKE_DEVICES: '1',
+    DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
+  });
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
