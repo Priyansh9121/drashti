@@ -125,6 +125,8 @@ test('the background video: a click on its bar moves it in step on two screens a
   // A drag, as an ordinary player (Session 56, the owner's words: "Drag LIVE's time bar ... like an ordinary player";
   // until then nothing moved until it was let go, once): the time under the finger shows, and every copy follows the
   // finger, waiting there paused (the sound silent); let go, it plays on from there, and nothing moves it after.
+  // In sight first (clickAlong's way): at a squeeze LIVE's bar room is shorter than its row (the lead's split B).
+  await bar.scrollIntoViewIfNeeded();
   const box = await bar.boundingBox();
   if (!box) throw new Error('the bar is not drawn');
   await win.mouse.move(box.x + box.width * 0.2, box.y + box.height / 2);
@@ -508,7 +510,8 @@ for (const engine of ['chromium', 'webkit'] as Engine[]) {
       await inStep(copies, () => backgroundTiming(win), 'clicked halfway along in the window');
 
       // Moved to the window (was the phone's drag): the time under the finger shows, and on letting go it plays on
-      // from there.
+      // from there. In sight first (clickAlong's way): at a squeeze LIVE's bar room is shorter than its row (split B).
+      await bar.scrollIntoViewIfNeeded();
       const box = await bar.boundingBox();
       if (!box) throw new Error('the bar is not drawn');
       await win.mouse.move(box.x + box.width * 0.1, box.y + box.height / 2);
@@ -727,8 +730,10 @@ test('two things playing in LIVE’s one-bar room: Tab reaches the second row’
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
-  // CI's operator window, about 1024 × 645.
-  await win.setViewportSize({ width: 1024, height: 645 });
+  // 1024 wide, as CI's operator window, and tall enough for LIVE to keep the room's one row: at CI's 1024 × 645, with
+  // the background, the box video and Background's skips up, the lead's split (B, 16 Dec) gives the room 13 px of its
+  // 68 so the tool keeps its header and a notice (operator/live-tool-split.ts); B gives it its whole row from ~757 high.
+  await win.setViewportSize({ width: 1024, height: 800 });
   const dir = mkdtempSync(join(tmpdir(), 'drashti-time-bar-two-'));
   const file = await makeTestVideo(win, join(dir, 'Placeholder ending clip.webm'), { seconds: 14, hue: 120 });
   const boxFile = await makeTestVideo(win, join(dir, 'Placeholder box clip.webm'), { seconds: 10, hue: 200 });
@@ -823,5 +828,33 @@ test('two things playing in LIVE’s one-bar room: Tab reaches the second row’
   await expect(second).toHaveAttribute('data-paused', 'true');
   await letTimePass(win, 200, 'a frame or more after the click');
   expect(await room.evaluate((el) => el.scrollTop), 'the room after a click').toBe(35);
+
+  // At CI's own window, 1024 × 645, the lead's split as designed (B, 558d131ab9; its unit pins
+  // live-tool-split.test.ts:109 and :206): LIVE keeps its picture and Go, the tool its header and a notice, and the room
+  // scrolls in what is left. With the box video up that is 13 px of the row's 68 (:109), shorter than the slider's 28,
+  // so the room is a scroller shorter than one row. With the background alone (its skips under Go) it is 36 (:206): the
+  // slider, brought into sight as an operator scrolls to it, shows whole there and takes a drag.
+  await win.setViewportSize({ width: 1024, height: 645 });
+  const scrolls = () => room.evaluate((el) => el.scrollHeight > el.clientHeight);
+  const rowHeight = await bg.evaluate((el) => el.getBoundingClientRect().height);
+  await expect.poll(scrolls, { message: '1024 × 645, the box video up: the room scrolls' }).toBe(true);
+  expect(await room.evaluate((el) => el.clientHeight), 'the room, shorter than one row').toBeLessThan(
+    rowHeight,
+  );
+  await dispatch(win, { type: 'hidePip' });
+  await expect(room.getByTestId('time-bar-row')).toHaveCount(1);
+  await expect.poll(scrolls, { message: '1024 × 645, the background alone: still a scroller' }).toBe(true);
+  const slider = bg.getByRole('slider', { name: 'Time of the background video', exact: true });
+  await slider.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() => inRoom(slider), { message: '1024 × 645: the slider, brought into sight' })
+    .toBe('whole');
+  const box = await slider.boundingBox();
+  if (!box) throw new Error('the background’s slider is not drawn');
+  await win.mouse.move(box.x + box.width * 0.2, box.y + box.height / 2);
+  await win.mouse.down();
+  await win.mouse.move(box.x + box.width * 0.4, box.y + box.height / 2, { steps: 6 });
+  await expect(slider, '1024 × 645: a drag takes').toHaveAttribute('data-held', /^\d+$/u);
+  await win.mouse.up();
   await app.close();
 });

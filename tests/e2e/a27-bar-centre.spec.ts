@@ -28,6 +28,51 @@ async function help(win: Page, on: boolean): Promise<void> {
   else await expect(win.locator('html')).toHaveAttribute('data-keys-hidden', '');
 }
 
+/**
+ * The window at `width`, and the operator's columns laid out for it, before anything is read (lead-approved, 16 Dec).
+ * Pro Mode's arranged grid takes its width from the window's resize event (ArrangementGrid.tsx: useSyncExternalStore on
+ * innerWidth), which comes a frame after the window is resized, and lays its columns out from it. GitHub's Mac read
+ * the bar in that frame (run 49657544787, 26e20bbe4c): at 1280 Clear all's room was 212 px, 1024's first column less
+ * 12, then 246 with the box up, 1280's. So: the window's width the one asked, the grid's own width
+ * (`data-window-width`) the same, the first column's box what the grid gives it for that width
+ * (`--arrangement-first-column`), then two frames for the bar. It read :85's Pro bar in that frame too (job
+ * 153118595923, 616294a05e): at 1920 Clear all was 208 px with Help off, a first column of 224 (1024's) less 16, and
+ * 242 with Help on, whose re-render laid the grid out again. Simple Mode's columns (Layout.tsx Columns) take the width
+ * from that event alone and say the width they are laid out for the same way (`data-window-width`, as window-size.ts's
+ * columnsLaidOutFor reads it): its bar is read once they say this one.
+ */
+async function sizedAndLaidOut(win: Page, width: number, simple = false): Promise<void> {
+  await win.setViewportSize({ width, height: 720 });
+  await expect
+    .poll(
+      () =>
+        win.evaluate((simple) => {
+          if (simple)
+            return {
+              window: window.innerWidth,
+              columns: [...document.querySelectorAll('[data-window-width]')].map((el) =>
+                Number(el.getAttribute('data-window-width')),
+              ),
+            };
+          const grid = document.querySelector<HTMLElement>('[data-testid="arrangement-grid"]');
+          const first = document.querySelector('[data-testid="column-left"]')?.getBoundingClientRect().width;
+          const given = Number.parseFloat(grid?.style.getPropertyValue('--arrangement-first-column') ?? '');
+          return {
+            window: window.innerWidth,
+            grid: Number(grid?.dataset['windowWidth']),
+            firstColumn: first !== undefined && Math.abs(first - given) <= 0.5,
+          };
+        }, simple),
+      `${String(width)}: the ${simple ? 'columns' : 'grid'} laid out for the window`,
+    )
+    .toEqual(
+      simple ? { window: width, columns: [width] } : { window: width, grid: width, firstColumn: true },
+    );
+  await win.evaluate(
+    () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+  );
+}
+
 /** Each cover off, and Clear all: its box, its seen icon and words' middle against the box's, and its key's place. */
 const covers = (win: Page, ids: readonly string[]) =>
   win.evaluate((ids) => {
@@ -110,7 +155,7 @@ for (const simple of [false, true])
       const soft = expect.configure({ soft: true });
       const records = [];
       for (const width of WIDTHS) {
-        await win.setViewportSize({ width, height: 720 });
+        await sizedAndLaidOut(win, width, simple);
         if (!simple) {
           await expect(
             win.getByTestId('layer-bar').locator('[data-testid="wallpaper-button"]'),
@@ -184,7 +229,7 @@ for (const simple of [false, true])
       await help(win, true);
       const spares: { width: number; spare: number }[] = [];
       for (const width of WIDTHS) {
-        await win.setViewportSize({ width, height: 720 });
+        await sizedAndLaidOut(win, width, simple);
         const bar = win.getByTestId(simple ? 'simple-buttons' : 'layer-bar');
         expect(
           await bar.evaluate((b) => b.scrollWidth - b.clientWidth),
@@ -287,7 +332,7 @@ for (const simple of [false, true])
       const keyGap = simple ? 3.5 : 2.5;
       const records = [];
       for (const width of WIDTHS) {
-        await win.setViewportSize({ width, height: 720 });
+        await sizedAndLaidOut(win, width, simple);
         await help(win, false);
         const [rest] = await covers(win, [lit]);
         await help(win, true);
@@ -329,7 +374,7 @@ for (const simple of [false, true])
         contentType: 'application/json',
       });
       for (const width of WIDTHS) {
-        await win.setViewportSize({ width, height: 720 });
+        await sizedAndLaidOut(win, width, simple);
         const bar = win.getByTestId(simple ? 'simple-buttons' : 'layer-bar');
         expect(
           await bar.evaluate((b) => b.scrollWidth - b.clientWidth),
@@ -347,37 +392,6 @@ for (const simple of [false, true])
  * now changes nothing in the bar: no button's box moves, at any width, and none is lit by it. A placeholder picture
  * goes in the box, nothing else.
  */
-/**
- * The window at `width`, and the arranged grid laid out for it, before anything is read (lead-approved, 16 Dec). The
- * grid takes its width from the window's resize event (ArrangementGrid.tsx: useSyncExternalStore on innerWidth), which
- * comes a frame after the window is resized, and lays its columns out from it. GitHub's Mac read the bar in that frame
- * (run 49657544787, 26e20bbe4c): at 1280 Clear all's room was 212 px, 1024's first column less 12, then 246 with the
- * box up, 1280's. So: the window's width the one asked, the grid's own width (`data-window-width`) the same, the first
- * column's box what the grid gives it for that width (`--arrangement-first-column`), then two frames for the bar.
- */
-async function sizedAndLaidOut(win: Page, width: number): Promise<void> {
-  await win.setViewportSize({ width, height: 720 });
-  await expect
-    .poll(
-      () =>
-        win.evaluate(() => {
-          const grid = document.querySelector<HTMLElement>('[data-testid="arrangement-grid"]');
-          const first = document.querySelector('[data-testid="column-left"]')?.getBoundingClientRect().width;
-          const given = Number.parseFloat(grid?.style.getPropertyValue('--arrangement-first-column') ?? '');
-          return {
-            window: window.innerWidth,
-            grid: Number(grid?.dataset['windowWidth']),
-            firstColumn: first !== undefined && Math.abs(first - given) <= 0.5,
-          };
-        }),
-      `${String(width)}: the grid laid out for the window`,
-    )
-    .toEqual({ window: width, grid: width, firstColumn: true });
-  await win.evaluate(
-    () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
-  );
-}
-
 test('Pro Mode: the box going up moves no button of the bar at any width, and lights none (Picture in Picture left the bar, alpha.28 P7)', async () => {
   const { app } = await launchApp();
   try {
