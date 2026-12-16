@@ -22,7 +22,7 @@ import {
 } from './output-effect-session';
 import { TemplateVectorPlane29 } from './template-vector-29';
 import { useReviewedEnvironment } from './lower-third-29-environment';
-import { effectsChip } from './capability';
+import { useEffectsChip } from './capability';
 import { leaveThenRelease } from './gpu-release';
 import { loadThreeBackends, threeBackendsNow, type ThreeBackends } from './three-effects';
 
@@ -118,6 +118,38 @@ export function templateVolumeAt29(
   };
 }
 
+/**
+ * A Max template's kernel spec: its volumes in its reference box, in the look's accent, each resting at its anchor's
+ * own z, as an item's volumes do (the templates' layer drew every anchor at z 0 before, B143).
+ */
+export function templateVolumeSpec29(design: TemplateDesign29, accent: string): MaxOrnamentSpec | null {
+  const gpu = design.gpu;
+  return gpu
+    ? maxVolumeSpec29(design.id, gpu.sceneGraph, {
+        reference: { width: design.scene.width, height: design.scene.height },
+        accent,
+        anchorDepth: true,
+        seed: gpu.fixedSeed,
+        triangleBudget: gpu.triangleBudget,
+      })
+    : null;
+}
+
+/**
+ * A Max template's volume frame at its clock's moment. Its alpha is applied once, by the scene root's CSS opacity
+ * (template-paint-29.ts), which this layer's canvas is inside, as the flat paint is: multiplied into each volume's
+ * opacity again, the volumes would fade as alpha squared (B158).
+ */
+export function templateVolumeFrame29(
+  spec: MaxOrnamentSpec,
+  volumes: readonly TemplateVolume29[],
+  phase: TemplatePhase29,
+  frame: TemplateSceneFrame29,
+  reduced: boolean,
+): OrnamentFrame {
+  return maxVolumeFrame29(spec, volumes, { ...templateVolumeAt29(phase, frame, reduced), alpha: 1 });
+}
+
 /** The backend's largest drawing buffer side (max-ornament-backend.ts refuses a larger frame). */
 const MOST_PX = 8192;
 
@@ -170,21 +202,11 @@ export function MaxTemplateVolumeLayer29({
   const wrap = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const gpu = design.gpu;
-  const spec = useMemo(
-    () =>
-      gpu
-        ? maxVolumeSpec29(design.id, gpu.sceneGraph, {
-            reference: { width: design.scene.width, height: design.scene.height },
-            accent,
-            seed: gpu.fixedSeed,
-            triangleBudget: gpu.triangleBudget,
-          })
-        : null,
-    [design, gpu, accent],
-  );
-  // The screens' own word on a graphics chip (render/chipless.ts, as the output-effect transitions read it), and a
-  // capable computer (render/capability.ts): a weak one plays the Pro version, its reason 'no-gpu' as without a chip.
-  const chip = effectsChip();
+  const spec = useMemo(() => templateVolumeSpec29(design, accent), [design, accent]);
+  // The screens' own word on a graphics chip (render/chipless.ts, as the output-effect transitions read it), subscribed:
+  // told 'no chip' once this layer is up, it shows its Pro version at once. And a capable computer
+  // (render/capability.ts): a weak one plays the Pro version, its reason 'no-gpu' as without a chip.
+  const chip = useEffectsChip();
   const route: MaxVolumeRoute29 = maxVolumeRoute29({
     gpu,
     tier: options.tier,
@@ -273,7 +295,7 @@ export function MaxTemplateVolumeLayer29({
     const paint = (next: TemplateSceneFrame29) => {
       const at = now.current;
       const mode = host.paint(
-        maxVolumeFrame29(spec, gpu.sceneGraph, templateVolumeAt29(at.phase, next, at.reduced)),
+        templateVolumeFrame29(spec, gpu.sceneGraph, at.phase, next, at.reduced),
         at.size,
       );
       element.dataset['lt29MaxDrawn'] = String(host.drawn);
@@ -360,7 +382,7 @@ export function createLtMotionVolumeHost29(
       ...(options.text === undefined ? {} : { text: options.text }),
       ...(options.ground === undefined ? {} : { ground: options.ground }),
     },
-    // An item's anchors rest at their own z (the templates' layer keeps its reviewed look without it).
+    // An item's anchors rest at their own z, as the templates' do (templateVolumeSpec29).
     anchorDepth: true,
     seed: options.seed ?? 29,
     triangleBudget: options.triangleBudget ?? 18000,

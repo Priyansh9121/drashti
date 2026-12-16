@@ -51,18 +51,55 @@ export interface OperatorPaint {
   remove: () => void;
 }
 
-const hosts = new WeakMap<HTMLElement, { count: number; position: string; isolation: string }>();
-/** Called only after the runtime's Reduced, safety, visibility and budget gates. It never copies native words. */
-export function createOperatorPaint(host: HTMLElement, kind: OperatorPaintKind): OperatorPaint {
+const hosts = new WeakMap<
+  HTMLElement,
+  { count: number; position: string; isolation: string; madeRelative: boolean }
+>();
+
+/** What a paint copies from its host's computed style. */
+export type OperatorPaintStyle = Pick<
+  CSSStyleDeclaration,
+  'position' | 'borderRadius' | 'backgroundColor' | 'borderColor' | 'color' | 'font'
+>;
+
+/**
+ * The host's style as a paint made now or a moment later will copy it, read ahead so that several paints of one event
+ * are all read before any is made (sc-panim round 5, A226). Its position is the host's own: where an earlier paint holds
+ * the host and made it relative, that paint may be gone by the time the next is made, so the host's own is static.
+ */
+export function operatorPaintStyle(host: HTMLElement): OperatorPaintStyle {
+  const view = host.ownerDocument.defaultView;
+  if (!view) throw new Error('Operator paint needs its active window');
+  const { position, borderRadius, backgroundColor, borderColor, color, font } = view.getComputedStyle(host);
+  return {
+    position: hosts.get(host)?.madeRelative ? 'static' : position,
+    borderRadius,
+    backgroundColor,
+    borderColor,
+    color,
+    font,
+  };
+}
+
+/**
+ * Called only after the runtime's Reduced, safety, visibility and budget gates. It never copies native words. With
+ * `read`, the host's style read ahead (operatorPaintStyle): it reads nothing then.
+ */
+export function createOperatorPaint(
+  host: HTMLElement,
+  kind: OperatorPaintKind,
+  read?: OperatorPaintStyle,
+): OperatorPaint {
   const doc = host.ownerDocument;
   const view = doc.defaultView;
   if (!view) throw new Error('Operator paint needs its active window');
-  const style = view.getComputedStyle(host);
+  const style = read ?? view.getComputedStyle(host);
   let lease = hosts.get(host);
   if (!lease) {
-    lease = { count: 0, position: host.style.position, isolation: host.style.isolation };
+    const madeRelative = style.position === 'static';
+    lease = { count: 0, position: host.style.position, isolation: host.style.isolation, madeRelative };
     hosts.set(host, lease);
-    if (style.position === 'static') host.style.position = 'relative';
+    if (madeRelative) host.style.position = 'relative';
     host.style.isolation = 'isolate';
   }
   lease.count++;

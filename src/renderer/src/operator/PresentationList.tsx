@@ -440,7 +440,9 @@ export function PresentationList({ platform }: { platform: string }) {
                 position: 'absolute',
                 top: layout.offsets[i],
                 left: 8,
-                right: 8,
+                // 8 px from the list's end; the arranged playlists' column, whose body keeps those 8 px where its
+                // divider's target straddles the line, sets 0 (arrangement-left.css).
+                right: 'var(--presentation-row-end, 8px)',
                 height: heights[i],
               } as const;
               if (row.kind === 'heading') {

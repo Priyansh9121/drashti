@@ -2,6 +2,11 @@
  * hairline-centre (LT-ANIMATION-LIFECYCLES-29.json, item sha256 cace46a1…). Owns out / still / takeover.
  * out: scaleY (two colour halves close into the retained hairline); takeover: splitHeightMorph (the hairline
  * persists, the incoming plate halves grow above and below it); loop: bilateralDash (a tiny reflected dash).
+ *
+ * The takeover's halves are the incoming plate itself (A031): its native panel, clipped to the halves' outer edges, so
+ * it ends as the landed plate with nothing to hand over. The overlay halves keep their geometry (the morph the tests
+ * pin) and draw nothing then: drawn over the plate, a see-through ground would double, and they would leave a plate
+ * the still has none of at the takeover's end.
  */
 import { HAIRLINE_DASH_LENGTH } from '../lower-third-lifecycle-hairline-centre-29';
 import { ltSample29, type LtNode29, type LtNodePaint29 } from './contract';
@@ -11,6 +16,7 @@ import {
   lcaDashFade,
   lcaFromAt,
   lcaLineMorph,
+  lcaPoseAt,
   lerp,
   registerLca,
   LCA_GROUND_IN_KEYS,
@@ -92,7 +98,7 @@ const item: LcaItem = {
       ],
     };
   },
-  takeover: ({ v, fade, cut }, g, from) => {
+  takeover: ({ v, fade, cut }, g, from, landed) => {
     const m = lcaLineMorph(g, from, v);
     // The halves start where the outgoing band is drawn (ctx.from x, y; its hairline, ly, already stands there) and
     // are carried home with the hairline, kept inside this band as it travels.
@@ -100,16 +106,27 @@ const item: LcaItem = {
     const ly = lerp(from ? from.lineY : g.lineY, g.lineY, v);
     const topEdge = Math.max(at.y, ly - g.lineY * v);
     const bottomEdge = Math.min(g.H + at.y, ly + g.t + (g.H - g.lineY - g.t) * v);
+    const accent = { x: m.x, y: m.y, sx: m.sx, org: m.org, op: 1, kind: 'line' } as const;
+    // The hairline is the outgoing one at first and this look's once home (B107).
+    const inks = { accent: 1 - v };
+    if (cut) return { native: { accent }, inks, nodes: [] };
+    // The plate grows from the hairline: shown between the halves' outer edges, whole once they reach the band's.
+    // It travels with them (at), so its clip is taken in its own box.
+    const pct = (px: number) => `${((100 * px) / g.H).toFixed(4)}%`;
+    const top = topEdge - at.y;
+    const bottom = bottomEdge - at.y;
+    const whole = top <= 0 && bottom >= g.H;
+    const plate = {
+      op: landed.panel * fade,
+      ...(whole ? {} : { cl: `inset(${pct(top)} 0 ${pct(g.H - bottom)} 0)` }),
+    };
     return {
-      native: { accent: { x: m.x, y: m.y, sx: m.sx, org: m.org, op: 1, kind: 'line' } },
-      // The hairline is the outgoing one at first and this look's once home (B107).
-      inks: { accent: 1 - v },
-      nodes: cut
-        ? []
-        : [
-            { id: 'upper', ...upper(g, topEdge, ly, at.x), opacity: fade },
-            { id: 'lower', ...upper(g, ly + g.t, bottomEdge, at.x), opacity: fade },
-          ],
+      native: { accent, panel: lcaPoseAt(plate, at, g.px) },
+      inks,
+      nodes: [
+        { id: 'upper', ...upper(g, topEdge, ly, at.x), opacity: 0 },
+        { id: 'lower', ...upper(g, ly + g.t, bottomEdge, at.x), opacity: 0 },
+      ],
     };
   },
   loop: (v, dim) => {

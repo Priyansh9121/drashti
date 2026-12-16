@@ -72,7 +72,8 @@ const fixedLiveRects = (win: Page) =>
  * (arrangement-columns.ts `liveMax`; arrangement-columns.test.tsx: [224, '1fr', 400] at 1024); its least stays 300. The
  * splitters lie over the columns with no room of their own (arrangement-grid.css `.arrangement-divider`), so the three
  * columns fill the window and each divider's 25 px target is 24 px over the column before it and its 1 px line the next
- * column's first pixel (as a25-motionpanels-column-reset.spec.ts reads them since 497cf2c05).
+ * column's first pixel (as a25-motionpanels-column-reset.spec.ts reads them since 497cf2c05), but the playlists': its
+ * line the same, its target 24 px, 8 px over the playlists and 16 px on (option 2, the lead's ruling of 16 Dec).
  */
 for (const mode of ['pro', 'simple'] as const) {
   for (const size of [
@@ -159,11 +160,10 @@ for (const mode of ['pro', 'simple'] as const) {
               rightWidth: columnWidth,
               columnMinima: [true, true, true],
               // Each divider: a 25 px grab area, 24 px over the column before it, 1 px of its own (ui/splitter-targets.css).
-              // Pro Mode: the same 25 and 24, its 1 px line over the next column, which touches the one before (above).
-              targets: [
-                [25, 24, pro ? 0 : 1],
-                [25, 24, pro ? 0 : 1],
-              ],
+              // Pro Mode: the same 25 and 24, its 1 px line over the next column, which touches the one before (above);
+              // but the playlists' divider is 24 px across its line, 8 px over the playlists, whose body ends 8 px
+              // short of it, and 16 px on (the lead's ruling of 16 Dec, option 2: arrangement-grid.css, a29-left-even).
+              targets: [pro ? [24, 8, 0] : [25, 24, 1], [25, 24, pro ? 0 : 1]],
               fillsViewport: true,
               noSidewaysScroll: true,
             });

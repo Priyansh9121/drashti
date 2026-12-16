@@ -7,6 +7,7 @@ import { arrangementGrid } from './arrangement-grid';
 import { AudioGroup } from '../music/AudioGroup';
 import { MarkerJumps } from '../markers/MarkersDialog';
 import { PlayingBars } from '../markers/PlayingBars';
+import { showFocusedControl } from '../markers/bar-room';
 import { ResumeOffers } from '../markers/ResumeOffers';
 import { SoundDeskConnected } from '../sound/SoundDeskConnected';
 import { Header } from './Header';
@@ -102,8 +103,18 @@ export function ArrangementLiveTools({
                     details={
                       <>
                         <PlayingBars excludeAudio className="px-3 pt-2" under={<VideoCueStrip />} />
-                        <ResumeOffers />
-                        <MarkerJumps />
+                        {/* The rows after Go and Cancel, in alpha.28's order: at a squeeze they scroll in their share
+                            of LIVE, under Go, as the bar's room does over it (use-live-tool-split.ts; the lead's B). */}
+                        <div
+                          data-live-lower=""
+                          data-testid="live-lower-rows"
+                          onFocus={(event) => {
+                            showFocusedControl(event.currentTarget, event.target);
+                          }}
+                        >
+                          <ResumeOffers />
+                          <MarkerJumps />
+                        </div>
                       </>
                     }
                   />

@@ -61,6 +61,8 @@ describe('H6 long show timeline', () => {
     // MkvWriter makes live encoder INPUT with unknown-sized clusters. The encoder's OUTPUT has known
     // sizes (the contract MkvSplitter reads). Packetize the generated timeline as that output does.
     let pending: Buffer[] = [];
+    // A cluster's ID, made once: it was made again for each of the 648,002 blocks this row adds.
+    const clusterId = Buffer.from([0x1f, 0x43, 0xb6, 0x75]);
     const flush = () => {
       if (pending.length === 0) return;
       const cluster = Buffer.concat(pending);
@@ -71,7 +73,7 @@ describe('H6 long show timeline', () => {
       pending = [];
     };
     const add = (parts: Buffer[]) => {
-      if (parts[0]?.equals(Buffer.from([0x1f, 0x43, 0xb6, 0x75]))) flush();
+      if (parts[0]?.equals(clusterId)) flush();
       pending.push(...parts);
     };
     const end = 3 * 60 * 60 * 30;

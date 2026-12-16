@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { useRef, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import type { ArrangementId } from '../../../shared/appearance/arrangements';
 import { PlaylistLayoutDefault } from '../playlists/PlaylistLayout';
 import { Splitter } from '../ui/Splitter';
@@ -9,11 +9,12 @@ import {
 } from './arrangement-columns';
 import { arrangementGrid } from './arrangement-grid';
 import { popPlaceRef } from './pop-place';
+import { useLiveToolSplit } from './use-live-tool-split';
 import './arrangement-grid.css';
 import './arrangement-playlists.css';
 
 /** How much more than its own start a slot after the list's divider keeps clear (arrangement-grid.css). */
-const AFTER_LIST_START = 12;
+const AFTER_LIST_START = 4;
 
 export interface ArrangementSlots {
   readonly top: ReactNode;
@@ -75,8 +76,8 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
       }),
     );
   /**
-   * A divider after the playlists' column keeps its target past its line, so the list is even at both ends
-   * (arrangement-grid.css).
+   * A divider after the playlists' column keeps its target across its line, 8 px back over the list's body and 16 px
+   * on, so the list is even at both ends (arrangement-grid.css, arrangement-left.css).
    * Not where the tool rail meets the line (R, T): its 58 px chips, the owner's approved geometry, leave no room past
    * the line, so the list keeps the divider's room at its end there (the lead's ruling of 16 Dec).
    */
@@ -84,6 +85,26 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
     const after = afterLeft(divider);
     return after.size > 0 && !after.has('rail');
   };
+  /**
+   * Where what follows a divider's line starts on the boundary's own pixel, the divider stands one back, on the last
+   * pixel of the column before, its 24 px target wholly in the 24 px that column keeps empty there, so no control
+   * past the line loses a pixel to it: the tool rail after the list (R, T), whose chips run across its whole width,
+   * the playlists after a divider (D, O, Q), whose open playlist's rows run across theirs, and the column that starts
+   * with the tools' grid (C, J), whose chips start on its first pixel (arrangement-grid.css).
+   */
+  const lineBack = (divider: (typeof columns.dividers)[number]) =>
+    afterLeft(divider).has('rail') ||
+    grid.areas.some((row) => {
+      const cells = row.split(' ');
+      const before = cells[divider.boundaryIndex - 1];
+      const next = cells[divider.boundaryIndex];
+      return (
+        (before !== 'left' && next === 'left') ||
+        (grid.tools === 'grid' && before !== 'right' && next === 'right')
+      );
+    });
+  /** The list's body ends short of the line where a divider's target straddles it (arrangement-left.css). */
+  const beforeLine = onColumnResize && columns.dividers.some(pastLine) ? '' : undefined;
   const gutter = (area: string) =>
     onColumnResize &&
     columns.dividers.some(
@@ -163,6 +184,7 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
         data-zone="left"
         data-testid="column-left"
         data-arrangement-gutter={gutter('left')}
+        data-arrangement-before-line={beforeLine}
         style={{ gridArea: 'left' }}
       >
         {slots.left}
@@ -222,6 +244,8 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
           </div>
           {grid.soundArea === 'desk' ? null : desk}
         </div>
+        {/* LIVE over the tool slot in this one column: the lead's split of their room (live-tool-split.ts). */}
+        {grid.side ? null : <LiveToolSplit />}
       </div>
       {grid.soundArea === 'desk' ? desk : null}
       <div
@@ -265,10 +289,11 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
             data-arrangement-divider={divider.column}
             data-zone={divider.zone}
             data-arrangement-past-line={pastLine(divider) ? '' : undefined}
+            data-arrangement-line-back={lineBack(divider) ? '' : undefined}
             style={{
               // Ek's legacy zone-card rule is relative; this overlay must stay outside the grid's tracks.
               position: 'absolute',
-              left: divider.position,
+              left: divider.position - (lineBack(divider) ? 1 : 0),
               ...(divider.rowStart === 2 && !hasAlerts && !hasQuickBar
                 ? {
                     top: grid.topHeight,
@@ -301,4 +326,14 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
         ))}
     </div>
   );
+}
+
+/**
+ * The lead's split of the right column between LIVE and the tool slot (use-live-tool-split.ts), heard from a hidden mark
+ * in that column: the grid itself keeps no hooks of its own but the window's width.
+ */
+function LiveToolSplit() {
+  const mark = useRef<HTMLSpanElement>(null);
+  useLiveToolSplit(mark);
+  return <span ref={mark} hidden data-live-tool-split="" />;
 }

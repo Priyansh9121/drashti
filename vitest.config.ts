@@ -14,10 +14,15 @@ import { unitTempEnv } from './scripts/temp-root.mjs';
 // hashing, and beside the other workers the first stretch read 17.6 ms where the second, twice the work, read 20.9
 // (gate run 46835193826, macos-latest; also once on the shared Mac at load average 20). Its check stays 1.4 times.
 // scrub()'s worst-shaped lines are timed by their work too (X09 S1), away from the other workers.
+// The fetch scripts' download rows run on the wall clock: a stand-in server sends a part every 50 ms against a 0.25 s
+// limit with no bytes. Beside the other workers on a loaded Mac (load average 33 on 10 cores), the process stalled for
+// more than that between two parts, so the first try ended and the second found the server done: a 404 (the full unit
+// run on 787dd7a636, sc-unitfast), and once before its 20 s timeout. Its limits and every row stay the same.
 const SERIAL_TESTS = [
   'src/main/db/library-list.test.ts',
   'src/main/db/search-budget.test.ts',
   'src/main/log-scrub-speed.test.ts',
+  'src/main/release-checks/fetch-download.test.ts',
   'src/main/testing/work-time.test.ts',
   'src/shared/appearance/derive.test.ts',
 ];
