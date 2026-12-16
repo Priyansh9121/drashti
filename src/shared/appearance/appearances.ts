@@ -218,7 +218,21 @@ export interface Appearance {
 }
 
 /** The family an appearance is shown in. */
-export const familyOf = (a: Appearance): string => a.displayGroup ?? a.family ?? OWN_FAMILY;
+/**
+ * A catalogue's family in words, as the window's headings, its search and View › Appearance show it (D092): applied
+ * here, where it is shown, so an Appearance keeps its catalogue's own family (combinationAppearance, the slug). Most
+ * catalogues name their families in words ("Deep night"); nine give some as slugs ("deep-night", "mono-accent"),
+ * Night's for its ninety sets, which the window drew as they were. A slug's hyphens become spaces and its first letter
+ * a capital, so it reads as the others do; a family already in words is kept as written. The catalogue's own bytes
+ * (and their checker receipts) are unchanged.
+ */
+export const familyWords = (family: string): string =>
+  /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u.test(family)
+    ? `${family.charAt(0).toUpperCase()}${family.slice(1).replaceAll('-', ' ')}`
+    : family;
+
+export const familyOf = (a: Appearance): string =>
+  a.displayGroup ?? (a.family === undefined ? OWN_FAMILY : familyWords(a.family));
 
 /**
  * Drawn on Black's or White's own ground: Black, White and their colour combos (alpha.28, combos.ts). Their window,
