@@ -368,10 +368,21 @@ describe('the columns’ room in Depth (U03): the splitter’s reserve and Depth
   });
 
   it('every padding and margin a stylesheet gives these elements is one rule in Depth’s plain scope, as read above', () => {
+    // alpha.29 (f1417cb0bd): one more, inside it: below 700 px tall Simple Mode's Record cell keeps its end padding 0.
+    // Its one rule's subject is that cell (column-right's live-still), none of the elements read here: the check
+    // below still fails on any padding or margin it would set on them, and the block may hold nothing else.
     expect(
       [...depthCss.matchAll(/@[^{;]+/gu)].map((m) => m[0].trim()),
-      'look-depth.css’s at-rules: the one every rule lies in',
-    ).toEqual(['@media not (forced-colors: active)']);
+      'look-depth.css’s at-rules: the one every rule lies in, and the Record cell’s below 700 px tall',
+    ).toEqual(['@media not (forced-colors: active)', '@media (max-height: 699px)']);
+    const short = /@media \(max-height: 699px\) \{([^{}]*)\{([^{}]*)\}\s*\}/u.exec(strip('styles/look-depth.css'));
+    expect(
+      [short?.[1]?.replace(/\s+/gu, ' ').trim(), short?.[2]?.replace(/\s+/gu, ' ').trim()],
+      'the rule below 700 px tall: Record’s cell, its end padding alone',
+    ).toEqual([
+      `${SCOPE} [data-testid='column-right'] [data-testid='live-still'] :has(> :is([data-testid='start-recording'], [data-testid='stop-recording']))`,
+      'padding-inline-end: 0;',
+    ]);
     const problems: string[] = [];
     const arranged: string[] = [];
     // The rules setting each side of each element's padding and margin: a rule once however many of its spellings name
