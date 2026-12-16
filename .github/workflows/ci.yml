@@ -67,8 +67,12 @@ jobs:
           node-version: 22
       - name: Log the runner CPU (no identity)
         run: node scripts/ci-hardware.mjs
-      # The pinned gitleaks finds a planted token and prints it redacted, then the real scan.
-      - run: node scripts/secret-scan.mjs --self-check
+      # The pinned gitleaks finds a planted token and prints it redacted, then the real scan. The self-check also
+      # downloads gitleaks the first time: a GitHub 504 there is tried again here (O46, as O34's Electron fetch), and
+      # four failed tries still fail the gate. The download's checksum is checked every time.
+      - name: Secret scan self-check (gitleaks downloaded, a GitHub 504 tried again)
+        shell: bash
+        run: for i in 1 2 3 4; do node scripts/secret-scan.mjs --self-check && exit 0; echo "Self-check try $i failed; retrying"; sleep 20; done; exit 1
       - run: node scripts/secret-scan.mjs
 
   checks:
