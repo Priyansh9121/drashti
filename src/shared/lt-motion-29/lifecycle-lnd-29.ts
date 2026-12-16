@@ -60,8 +60,10 @@ export function wordGround(line: LtRect29, box: LtBox29): LtRect29 {
 }
 
 /**
- * The outgoing band in this band's pixels. LtBox29 carries no origin; lower thirds stand on one bottom edge
- * (LowerThirdView: position absolute, bottom) and start at one left edge, so the two bands share bottom-left.
+ * The outgoing band in this band's pixels: `band` and `name` where it is drawn, `box` in its own pixels (its lines
+ * from its own top-left, as a measured band's are). The view hands it over placed (ltBoxIn29: from.x/from.y, its
+ * rects already moved there), so it is placed once, there (sweep A107). A band given with no place stands on this
+ * band's bottom-left (lower thirds stand on one bottom edge and start at one left edge).
  */
 export interface LndFrom {
   readonly band: LtRect29;
@@ -69,13 +71,31 @@ export interface LndFrom {
   readonly box: LtBox29;
 }
 export function outgoing(ctx: LtMotionContext29): LndFrom {
-  const box = ctx.from ?? ctx.box;
-  const dy = ctx.box.height - box.height;
+  const from = ctx.from ?? ctx.box;
+  const placed = from.x !== undefined || from.y !== undefined;
+  const x = placed ? (from.x ?? 0) : 0;
+  const y = placed ? (from.y ?? 0) : ctx.box.height - from.height;
+  const box = placed ? ownPixels(from, x, y) : from;
   const name = nameRect(box);
   return {
-    band: rect(0, dy, box.width, box.height),
-    name: rect(name.x, name.y + dy, name.width, name.height),
+    band: rect(x, y, box.width, box.height),
+    name: rect(name.x + x, name.y + y, name.width, name.height),
     box,
+  };
+}
+
+/** A placed band in its own pixels: its rects moved back by its place, and no place of its own. */
+function ownPixels(box: LtBox29, x: number, y: number): LtBox29 {
+  const back = (r: LtRect29): LtRect29 => rect(r.x - x, r.y - y, r.width, r.height);
+  return {
+    width: box.width,
+    height: box.height,
+    px: box.px,
+    lines: box.lines.map((line) => ({
+      rect: back(line.rect),
+      words: line.words.map(back),
+      graphemes: line.graphemes.map(back),
+    })),
   };
 }
 

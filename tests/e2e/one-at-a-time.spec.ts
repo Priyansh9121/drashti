@@ -221,6 +221,10 @@ test('Pro Mode: Black-out and the Wallpaper take a playing video off the screen,
 
 /** Drag the bar from `from` to `to` (fractions of its width) and hold it there; returns where it is held (ms). */
 async function dragAndHold(win: Page, bar: Locator, from: number, to: number): Promise<number> {
+  // Brought into sight first, as an operator scrolls to it: at a squeeze LIVE's bar room is shorter than its row, the
+  // slider (the row's second line) under its fold (the lead's split B, 558d131ab9: 36 px of 68 at CI's Mac window,
+  // 1024 × 645, with Background's skips up; its unit pin live-tool-split.test.ts:206).
+  await bar.scrollIntoViewIfNeeded();
   const box = await bar.boundingBox();
   if (!box) throw new Error('the bar is not drawn');
   const y = box.y + box.height / 2;

@@ -1,7 +1,8 @@
 /**
  * Pure helpers shared by the two rw1b items (sidebar-push, sidebar-glint): authored part -> band rect, the calm
- * and reduced time rules, and the projected 3D plane. No DOM, clock or Math.random.
+ * and reduced time rules, the projected 3D plane and the takeover's native panel. No DOM, clock or Math.random.
  */
+import { reviewedLowerThird, type ReviewedPoseFrame } from '../lower-third-29';
 import type { LtBox29, LtMotionContext29, LtRect29 } from './contract';
 
 /** One authored normalised part (JSON parts[].x/y/width/height). */
@@ -12,11 +13,14 @@ export interface Part29 {
   readonly height: number;
 }
 
-/** Authored normalised part -> band pixels. */
+/**
+ * Authored normalised part -> band pixels. An outgoing band (ctx.from) carries its place in x, y (the incoming band's
+ * pixels), so its parts stand where it is drawn; ctx.box has none (0, 0).
+ */
 export function partRect(part: Part29, box: LtBox29): LtRect29 {
   return {
-    x: part.x * box.width,
-    y: part.y * box.height,
+    x: part.x * box.width + (box.x ?? 0),
+    y: part.y * box.height + (box.y ?? 0),
     width: part.width * box.width,
     height: part.height * box.height,
   };
@@ -29,6 +33,27 @@ export const lerpRect = (a: LtRect29, b: LtRect29, t: number): LtRect29 => ({
   width: lerp(a.width, b.width, t),
   height: lerp(a.height, b.height, t),
 });
+
+/**
+ * Takeover: the reviewed item's own panel (its landed pose, which a frame without the slot keeps) is drawn from the
+ * start, so it stands where the outgoing band is drawn (ctx.from x, y; a native face's x/y are authored px: band px /
+ * px) and eases to its own place as `morph` goes 0 -> 1. Empty with no offset, so a takeover from this band's own
+ * place keeps its native exactly as it was.
+ */
+export function fromPanel(
+  id: string,
+  ctx: LtMotionContext29,
+  morph: number,
+): Pick<ReviewedPoseFrame, 'panel'> {
+  const away = 1 - Math.min(1, Math.max(0, morph));
+  const x = ((ctx.from?.x ?? 0) / ctx.box.px) * away;
+  const y = ((ctx.from?.y ?? 0) / ctx.box.px) * away;
+  if (x === 0 && y === 0) return {};
+  const panel = reviewedLowerThird(id)?.pose(1).panel ?? {};
+  return {
+    panel: { ...panel, ...(x !== 0 && { x: (panel.x ?? 0) + x }), ...(y !== 0 && { y: (panel.y ?? 0) + y }) },
+  };
+}
 
 /** The reviewed calm rule: an ornament never paints brighter than this (JSON calm.maxOrnamentOpacity). */
 export const LT_CALM_ORNAMENT_MAX_29 = 0.1;

@@ -30,6 +30,7 @@ import {
   lerp,
   ltCalmFade29,
   ltDepthK29,
+  ltFromPanel29,
   ltGpuKeys29,
   ltKeys29,
   ltKeysAt29,
@@ -149,6 +150,32 @@ function layout(box: LtBox29): FrameLayout {
     focal: GOLD_THREAD_FOCAL_PX_1080 * px,
     vx: GOLD_THREAD_VANISH_29.x * W,
     vy: GOLD_THREAD_VANISH_29.y * H,
+  };
+}
+
+/**
+ * The outgoing band's frame where that band is drawn: ctx.from carries its top-left (x, y) in this band's pixels.
+ * Flat twin only: the GPU volumes keep layout() (they take the band's place from its unit space).
+ */
+function fromLayout(from: LtBox29): FrameLayout {
+  const L = layout(from);
+  const dx = from.x ?? 0;
+  const dy = from.y ?? 0;
+  return {
+    ...L,
+    x0: L.x0 + dx,
+    y0: L.y0 + dy,
+    x1: L.x1 + dx,
+    y1: L.y1 + dy,
+    g0: L.g0 + dx,
+    g1: L.g1 + dx,
+    yLine: L.yLine + dy,
+    bx0: L.bx0 + dx,
+    by0: L.by0 + dy,
+    bx1: L.bx1 + dx,
+    by1: L.by1 + dy,
+    vx: L.vx + dx,
+    vy: L.vy + dy,
   };
 }
 
@@ -403,7 +430,8 @@ export function goldThreadGeometry29(
   from: LtBox29 | undefined,
 ): GoldThreadGeometry29 {
   const own = layout(box);
-  const L = state.morph < 1 ? mixLayout(layout(from ?? box), own, clamp01(state.morph)) : own;
+  // A takeover starts on the outgoing contour where it is drawn, and eases to this band's with the morph.
+  const L = state.morph < 1 ? mixLayout(from ? fromLayout(from) : own, own, clamp01(state.morph)) : own;
   const k = ltDepthK29(L.focal, state.depthPx * L.px);
   const visible = railIntervals(L, state.railBuild, state.gapLength);
   const faces = railFaces(L, pieces(L, visible), k);
@@ -504,6 +532,8 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
       role: { op: state.role },
       // The rail frame replaces the reviewed 'thread' vector: progress 0 draws nothing.
       lottie: 0,
+      // Takeover: the reading ground starts where the outgoing band is and eases home with the remap.
+      ...(phase === 'takeover' ? ltFromPanel29(GOLD_THREAD_ID_29, ctx, state.morph) : {}),
     },
     nodes:
       phase === 'takeover'

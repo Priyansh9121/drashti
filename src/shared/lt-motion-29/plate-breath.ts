@@ -95,13 +95,16 @@ export function plateBreathRingPath(box: LtBox29, depth: number): string {
   return `M0 0 H${n2(w)} V${n2(h)} H0 Z M0 ${n2(d)} V${n2(h - d)} H${n2(w - d)} V${n2(d)} Z`;
 }
 
-/** singleContourBreath(v): the bounds go straight from old to new, swollen outward by sin(pi v) on every side. */
+/**
+ * singleContourBreath(v): the bounds go straight from old to new, swollen outward by sin(pi v) on every side. The
+ * old bounds stand at the outgoing band's place (ctx.from x, y), the new at 0, 0.
+ */
 export function plateBreathContour(from: LtBox29, to: LtBox29, v: number, px: number) {
   const swell = PLATE_BREATH_SWELL_PX1080 * px * Math.sin(Math.PI * clamp01(v));
   return {
     swell,
-    x: 0 - swell,
-    y: 0 - swell,
+    x: lerp(from.x ?? 0, to.x ?? 0, v) - swell,
+    y: lerp(from.y ?? 0, to.y ?? 0, v) - swell,
     width: lerp(from.width, to.width, v) + 2 * swell,
     height: lerp(from.height, to.height, v) + 2 * swell,
     rx: PLATE_BREATH_RADIUS_PX1080 * px + swell,

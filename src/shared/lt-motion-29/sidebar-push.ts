@@ -17,6 +17,7 @@ import {
 } from './contract';
 import {
   clipToBand,
+  fromPanel,
   hingedPlane,
   LT_CALM_IN_MS_29,
   LT_CALM_LOOP_MS_29,
@@ -105,13 +106,18 @@ interface State {
   sheenOp: number;
   /** Takeover only: the outgoing look's share of the fixed edge's colour (it morphs from the outgoing edge). */
   p0FromInk?: number;
+  /** Takeover only: how far the plane still stands toward the outgoing band's place (ctx.from x, y), band px. */
+  p1Off?: readonly [number, number];
 }
 
 const planePoints = (ctx: LtMotionContext29, s: State): string => {
   const full = partRect(SIDEBAR_PUSH_PARTS.p1, ctx.box);
   const rect = { ...s.p1Rect, x: full.x + full.width * (1 - s.p1ScaleX), width: full.width * s.p1ScaleX };
   const perspective = (full.width * SIDEBAR_PUSH_PERSPECTIVE_PX) / SIDEBAR_PUSH_PERSPECTIVE_PLANE_PX;
-  return pointsAttr(clipToBand(hingedPlane(rect, s.p1Deg, perspective), ctx.box));
+  const plane = clipToBand(hingedPlane(rect, s.p1Deg, perspective), ctx.box);
+  // Takeover: the plane, clipped as at home, moves whole with its hinge from where the outgoing band is drawn.
+  const off = s.p1Off;
+  return pointsAttr(off ? plane.map(([x, y]) => [x + off[0], y + off[1]] as const) : plane);
 };
 
 function landed(ctx: LtMotionContext29): State {
@@ -188,9 +194,18 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
     // from the outgoing look's with it.
     const edge = ltSample29(K.edgeBoundsMorph, t);
     s.p0FromInk = Math.min(1, Math.max(0, 1 - edge));
-    if (ctx.from) s.p0Rect = lerpRect(partRect(SIDEBAR_PUSH_PARTS.p0, ctx.from), s.p0Rect, edge);
+    if (ctx.from) {
+      s.p0Rect = lerpRect(partRect(SIDEBAR_PUSH_PARTS.p0, ctx.from), s.p0Rect, edge);
+      // The plane is this item's own, but it is drawn from the start: it turns on the edge, so it comes with it.
+      s.p1Off = [(ctx.from.x ?? 0) * (1 - edge), (ctx.from.y ?? 0) * (1 - edge)];
+    }
     const w = ltSample29(K.toWords, t);
-    return { native: words(w, w), nodes: nodes(ctx, s), fromWords: ltSample29(K.fromWords, t) };
+    // The native panel (its landed pose, drawn from the start) comes from the outgoing band's place with the edge.
+    return {
+      native: { ...words(w, w), ...fromPanel(SIDEBAR_PUSH_ID, ctx, edge) },
+      nodes: nodes(ctx, s),
+      fromWords: ltSample29(K.fromWords, t),
+    };
   }
   // still: the on-air loop, ornament only
   if (ctx.reduced) return { native: words(1, 1), nodes: nodes(ctx, s) };

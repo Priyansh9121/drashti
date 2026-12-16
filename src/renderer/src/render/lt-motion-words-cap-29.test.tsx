@@ -218,11 +218,17 @@ describe('an alpha.29 motion’s ornaments over the words’ ink (D159)', () => 
     }
   });
 
-  it('keeps the logo’s cut with the words’ mask, on the same group', () => {
+  it('keeps the logo’s cut with the words’ mask, on the same group: its words’ mask taken inside the cut', () => {
     const html = overlay('ribbon-left', cap('ribbon-left'), { x: 0, y: 0, width: 120, height: 120 });
     for (const group of groups(html)) expect(group.mask).not.toBeNull();
-    expect(html).toMatch(/<g data-lt29-logo-cut="" clip-path="url\(#cut\)" mask="url\(#cut-words-/u);
-    expect(html).toContain('<clipPath id="cut"');
+    expect(html).toMatch(
+      /<g data-lt29-logo-cut="" mask="url\(#cut-words-[\d-]+-cut\)" data-lt29-words-cap="/u,
+    );
+    expect(html).toMatch(
+      /<mask id="cut-words-[\d-]+-cut" [^>]*><rect [^>]*fill="#fff"><\/rect>(?:<rect [^>]*fill="#000"[^>]*><\/rect>)+<use href="#cut-hole"><\/use><\/mask>/u,
+    );
+    expect(html).toContain('<mask id="cut"');
+    expect(html).toMatch(/<rect data-lt29-logo-hole="" [^>]*id="cut-hole"><\/rect>/u);
   });
 });
 
