@@ -220,7 +220,7 @@ function hallWarmedWhole(userData: string): boolean {
   return logLines(userData).some(
     (line) =>
       /Warm-up of output ".+": drew everything in /u.test(line) ||
-      / drew the rest of its warm-up at once, then its frames, before the show/u.test(line),
+      line.includes(' drew the rest of its warm-up at once, then its frames, before the show'),
   );
 }
 
