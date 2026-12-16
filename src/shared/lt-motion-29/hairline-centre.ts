@@ -14,7 +14,9 @@ import {
   keys,
   lcaDash,
   lcaDashFade,
+  lcaFromAt,
   lcaLineMorph,
+  lcaPoseAt,
   lerp,
   registerLca,
   LCA_GROUND_IN_KEYS,
@@ -39,8 +41,8 @@ export const HAIRLINE_CENTRE_LOOP = keys([
   [12000, 0],
 ]);
 
-const upper = (g: LcaGeo, top: number, bottom: number): LtNodePaint29 => ({
-  x: 0,
+const upper = (g: LcaGeo, top: number, bottom: number, x = 0): LtNodePaint29 => ({
+  x,
   y: top,
   width: g.W,
   height: Math.max(0, bottom - top),
@@ -98,25 +100,32 @@ const item: LcaItem = {
   },
   takeover: ({ v, fade, cut }, g, from, landed) => {
     const m = lcaLineMorph(g, from, v);
+    // The halves start where the outgoing band is drawn (ctx.from x, y; its hairline, ly, already stands there) and
+    // are carried home with the hairline, kept inside this band as it travels.
+    const at = lcaFromAt(from, v);
     const ly = lerp(from ? from.lineY : g.lineY, g.lineY, v);
-    const topEdge = Math.max(0, ly - g.lineY * v);
-    const bottomEdge = Math.min(g.H, ly + g.t + (g.H - g.lineY - g.t) * v);
+    const topEdge = Math.max(at.y, ly - g.lineY * v);
+    const bottomEdge = Math.min(g.H + at.y, ly + g.t + (g.H - g.lineY - g.t) * v);
     const accent = { x: m.x, y: m.y, sx: m.sx, org: m.org, op: 1, kind: 'line' } as const;
-    if (cut) return { native: { accent }, nodes: [] };
+    // The hairline is the outgoing one at first and this look's once home (B107).
+    const inks = { accent: 1 - v };
+    if (cut) return { native: { accent }, inks, nodes: [] };
     // The plate grows from the hairline: shown between the halves' outer edges, whole once they reach the band's.
+    // It travels with them (at), so its clip is taken in its own box.
     const pct = (px: number) => `${((100 * px) / g.H).toFixed(4)}%`;
-    const whole = topEdge <= 0 && bottomEdge >= g.H;
+    const top = topEdge - at.y;
+    const bottom = bottomEdge - at.y;
+    const whole = top <= 0 && bottom >= g.H;
+    const plate = {
+      op: landed.panel * fade,
+      ...(whole ? {} : { cl: `inset(${pct(top)} 0 ${pct(g.H - bottom)} 0)` }),
+    };
     return {
-      native: {
-        accent,
-        panel: {
-          op: landed.panel * fade,
-          ...(whole ? {} : { cl: `inset(${pct(topEdge)} 0 ${pct(g.H - bottomEdge)} 0)` }),
-        },
-      },
+      native: { accent, panel: lcaPoseAt(plate, at, g.px) },
+      inks,
       nodes: [
-        { id: 'upper', ...upper(g, topEdge, ly), opacity: 0 },
-        { id: 'lower', ...upper(g, ly + g.t, bottomEdge), opacity: 0 },
+        { id: 'upper', ...upper(g, topEdge, ly, at.x), opacity: 0 },
+        { id: 'lower', ...upper(g, ly + g.t, bottomEdge, at.x), opacity: 0 },
       ],
     };
   },

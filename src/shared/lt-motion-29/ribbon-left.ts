@@ -12,6 +12,7 @@ import {
 import {
   LCB_TRACE_PX,
   clamp01,
+  fromAt,
   keysOf,
   lerp,
   lineGround,
@@ -139,14 +140,29 @@ const def: LcbDef = {
   takeoverGeom(value, ctx, rest) {
     // surfaceExchange: one seam travels left to right; left of it the incoming surface, right of it the outgoing
     // one, so the visible plate is handed over without either moving.
+    // The plate (both surfaces and the seam) starts where the outgoing band is drawn (ctx.from x, y) and is carried
+    // home with the track; the kit moves the native faces by the same amount. The seam's y, which this phase does not
+    // write otherwise, is written all through a takeover from a band drawn off this one vertically (the view keeps a
+    // field's last paint), so it lands exactly home.
     const { box } = ctx;
     const seam = clamp01(value);
     const x = box.width * seam;
+    const at = fromAt(ctx, value);
+    const offY = (ctx.from?.y ?? 0) !== 0;
     return {
       panel: { cl: `inset(0 0 0 ${pct(seam)})` },
+      // Right of the seam, the native plate is the outgoing surface: the outgoing look's ground until it is all
+      // handed over (B107).
+      inks: { panel: seam >= 1 ? 0 : 1 },
       nodes: [
-        { id: 'toPanel', x: 0, y: 0, width: x, height: box.height, opacity: rest.panel?.op ?? 1 },
-        { id: 'seam', x1: x, x2: x, opacity: seam > 0 && seam < 1 ? 1 : 0 },
+        { id: 'toPanel', x: at.x, y: at.y, width: x, height: box.height, opacity: rest.panel?.op ?? 1 },
+        {
+          id: 'seam',
+          x1: x + at.x,
+          x2: x + at.x,
+          ...(offY && { y1: at.y, y2: box.height + at.y }),
+          opacity: seam > 0 && seam < 1 ? 1 : 0,
+        },
       ],
     };
   },

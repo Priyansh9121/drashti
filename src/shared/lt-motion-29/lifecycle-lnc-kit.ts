@@ -78,6 +78,39 @@ export const lncFromBox = (ctx: LtMotionContext29): LtBox29 => ctx.from ?? ctx.b
 
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
+
+/**
+ * What is left at morph value v of the outgoing band's place (ctx.from x, y: its top-left in this band's pixels, a
+ * lift glide included): all of it at v 0, none at v 1; 0, 0 without ctx.from. Geometry built from ctx.from's measured
+ * lines already stands there; geometry built from a band's width and height (or from 0, 0) adds this.
+ */
+export function lncFromShift(ctx: LtMotionContext29, v: number): { x: number; y: number } {
+  return { x: lerp(ctx.from?.x ?? 0, 0, v), y: lerp(ctx.from?.y ?? 0, 0, v) };
+}
+
+/**
+ * A native face held at the outgoing band's place and eased to its own with v: pose x, y in authored px (band px /
+ * px). Only the keys that are not 0, so a takeover with no outgoing place paints the face as before.
+ */
+export function lncFromPose(ctx: LtMotionContext29, v: number) {
+  const shift = lncFromShift(ctx, v);
+  return {
+    ...(shift.x !== 0 && { x: shift.x / ctx.box.px }),
+    ...(shift.y !== 0 && { y: shift.y / ctx.box.px }),
+  };
+}
+
+/**
+ * The outgoing band's top-left for a part that stands where it is drawn (the outgoing plate, sized from ctx.from)
+ * and whose frame otherwise gives no x, y (its rest is 0, 0): only the keys that are not 0, so a takeover with no
+ * outgoing place paints the part as before.
+ */
+export function lncFromPlace(from: LtBox29) {
+  const x = from.x ?? 0;
+  const y = from.y ?? 0;
+  return { ...(x !== 0 && { x }), ...(y !== 0 && { y }) };
+}
+
 /** Fixed-precision number for SVG strings (pure and stable). */
 export const n2 = (n: number) => {
   const r = Math.round(n * 100) / 100;

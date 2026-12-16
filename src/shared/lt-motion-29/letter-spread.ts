@@ -25,6 +25,7 @@ import type { LtMotionFrame29, LtMotionPhase29, LtNode29, LtNodeFrame29 } from '
 import {
   calmOrReduced,
   clamp01,
+  fromPlacePose,
   keys29,
   landedNative,
   lerp,
@@ -76,18 +77,24 @@ export interface LetterSpreadGuide {
   readonly outerR: number;
 }
 
+/**
+ * An outgoing band (ctx.from) gives its guides at its own place: its measured lines already stand there, and its band
+ * edges are at its x (left) and x + width (right).
+ */
 export function letterSpreadGuides(box: LtBox29): LetterSpreadGuide[] {
   const gap = LETTER_SPREAD_GUIDE_GAP_PX * box.px;
   const edge = LETTER_SPREAD_EDGE_INSET_PX * box.px;
+  const left = box.x ?? 0;
+  const right = left + box.width;
   return box.lines.slice(0, 2).map(({ rect }) => {
-    const innerL = Math.max(0, rect.x - gap);
-    const innerR = Math.min(box.width, rect.x + rect.width + gap);
+    const innerL = Math.max(left, rect.x - gap);
+    const innerR = Math.min(right, rect.x + rect.width + gap);
     return {
       y: rect.y + rect.height / 2,
-      outerL: Math.min(edge, innerL),
+      outerL: Math.min(left + edge, innerL),
       innerL,
       innerR,
-      outerR: Math.max(box.width - edge, innerR),
+      outerR: Math.max(right - edge, innerR),
     };
   });
 }
@@ -224,16 +231,34 @@ function takeover(ms: number, ctx: LtMotionContext29): LtMotionFrame29 {
   const value = calmOrReduced(ctx) ? 1 : ltSample29(LETTER_SPREAD_TAKEOVER_KEYS, ms);
   const to = letterSpreadGuides(ctx.box);
   const from = ctx.from ? letterSpreadGuides(ctx.from) : to;
+  // A line the outgoing band has no guides for starts as this one's, at the outgoing band's place (ctx.from x, y).
+  const fx = ctx.from?.x ?? 0;
+  const fy = ctx.from?.y ?? 0;
+  const placed = (g: LetterSpreadGuide): LetterSpreadGuide => ({
+    y: g.y + fy,
+    outerL: g.outerL + fx,
+    innerL: g.innerL + fx,
+    innerR: g.innerR + fx,
+    outerR: g.outerR + fx,
+  });
   // The guides start on the outgoing extents: their colour goes from the outgoing look's with them.
   const fromInk = Math.min(1, Math.max(0, 1 - value));
   return {
-    native: { ...NATIVE, panel: { op: 1 }, name: { op: words.to }, role: { op: words.to } },
+    // The ground starts where the outgoing band is drawn and comes to its own place with the guides.
+    native: {
+      ...NATIVE,
+      panel: { op: 1, ...fromPlacePose(ctx, value) },
+      name: { op: words.to },
+      role: { op: words.to },
+    },
     nodes: [
       ...to.flatMap((g, line) =>
-        guidePaint(lerpGuide(from[line] ?? g, g, value), line, 0, LETTER_SPREAD_GUIDE_OPACITY).map((n) => ({
-          ...n,
-          fromInk,
-        })),
+        guidePaint(lerpGuide(from[line] ?? placed(g), g, value), line, 0, LETTER_SPREAD_GUIDE_OPACITY).map(
+          (n) => ({
+            ...n,
+            fromInk,
+          }),
+        ),
       ),
       { id: 'p2', opacity: 0 },
     ],

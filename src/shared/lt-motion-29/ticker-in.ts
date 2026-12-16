@@ -3,6 +3,7 @@
  * stationary role words. Only the empty flap planes rotate (rotateXdeg, drawn as projected polygon points); words
  * never move and are never drawn here.
  */
+import { reviewedLowerThird, type ReviewedPoseFrame } from '../lower-third-29';
 import { paintHighlight29, morphRects29, type Rect29 } from '../lower-third-rework-painters-29-rw3';
 import {
   ltLoopMs29,
@@ -181,7 +182,7 @@ function paint(
   st: State,
   name: number,
   role: number,
-  opts: { calmGain?: number; fromWords?: number },
+  opts: { calmGain?: number; fromWords?: number; shift?: { x: number; y: number } },
 ): LtMotionFrame29 {
   const { box } = ctx;
   const calm = ctx.movement === 'calm' && !ctx.reduced;
@@ -190,9 +191,13 @@ function paint(
   const persp = box.px * TICKER_FLAP_PERSPECTIVE_PX;
   const toW = roleWords(box);
   const cells = ctx.from && st.seam < 1 ? morphRects29(st.seam, roleWords(ctx.from), toW) : toW;
-  const up = TICKER_IN_GEOMETRY.upperY * box.height;
-  const mid = TICKER_IN_GEOMETRY.midY * box.height;
-  const low = TICKER_IN_GEOMETRY.lowerEndY * box.height;
+  // Takeover: the flap rows and the midline start where the outgoing band is (ctx.from x, y) and ease home with the
+  // seams. The cells' x already comes from ctx.from's words (translated by it), so the flaps take only the rows' y.
+  const sx = opts.shift?.x ?? 0;
+  const sy = opts.shift?.y ?? 0;
+  const up = TICKER_IN_GEOMETRY.upperY * box.height + sy;
+  const mid = TICKER_IN_GEOMETRY.midY * box.height + sy;
+  const low = TICKER_IN_GEOMETRY.lowerEndY * box.height + sy;
   const nodes: LtNodeFrame29[] = [];
   toW.forEach((_, i) => {
     const c = cells[i] ?? toW[i];
@@ -211,8 +216,18 @@ function paint(
     );
   });
   const hl = paintHighlight29(st.hl);
+  const seam = seamLine(box, st.p2sx);
   nodes.push(
-    { id: 'p2', ...seamLine(box, st.p2sx), dashArray: '1 1', dashOffset: 0, opacity: op(st.p2op) },
+    {
+      id: 'p2',
+      x1: seam.x1 + sx,
+      y1: seam.y1 + sy,
+      x2: seam.x2 + sx,
+      y2: seam.y2 + sy,
+      dashArray: '1 1',
+      dashOffset: 0,
+      opacity: op(st.p2op),
+    },
     {
       id: 'p2-h',
       ...seamLine(box, 1),
@@ -225,6 +240,29 @@ function paint(
     native: { name: { op: name }, role: { op: role }, accent: { op: 0 }, flare: { op: 0 } },
     nodes,
     ...(opts.fromWords === undefined ? {} : { fromWords: opts.fromWords }),
+  };
+}
+
+/**
+ * Takeover: the native plate (the reviewed entry's own, left landed) starts where the outgoing band is, `shift` band
+ * px away (a native face's x/y are authored px). While nothing moves the faces are as they are, with no plate added.
+ */
+function plateFrom(
+  native: ReviewedPoseFrame | undefined,
+  shift: { x: number; y: number },
+  px: number,
+): ReviewedPoseFrame | undefined {
+  const panel = reviewedLowerThird('ticker-in')?.pose(1).panel;
+  const dx = shift.x / px;
+  const dy = shift.y / px;
+  if (!panel || (dx === 0 && dy === 0)) return native;
+  return {
+    ...native,
+    panel: {
+      ...panel,
+      ...(dx !== 0 && { x: (panel.x ?? 0) + dx }),
+      ...(dy !== 0 && { y: (panel.y ?? 0) + dy }),
+    },
   };
 }
 
@@ -278,11 +316,17 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
       seam: S(K.takeover.seams, ms),
     };
     const to = S(K.takeover.to, ms);
-    const painted = paint(ctx, st, to, to, { fromWords: S(K.takeover.from, ms) });
+    // How far the outgoing band (ctx.from x, y) still is from this one, eased out with the seams' morph.
+    const shift = { x: (ctx.from?.x ?? 0) * (1 - st.seam), y: (ctx.from?.y ?? 0) * (1 - st.seam) };
+    const painted = paint(ctx, st, to, to, { fromWords: S(K.takeover.from, ms), shift });
     // The flaps start on the outgoing role's cells: their colour goes from the outgoing look's accent with them.
     const fromInk = Math.min(1, Math.max(0, 1 - st.seam));
     const flap = /^p[01]-\d+$/u;
-    return { ...painted, nodes: (painted.nodes ?? []).map((n) => (flap.test(n.id) ? { ...n, fromInk } : n)) };
+    return {
+      ...painted,
+      native: plateFrom(painted.native, shift, ctx.box.px),
+      nodes: (painted.nodes ?? []).map((n) => (flap.test(n.id) ? { ...n, fromInk } : n)),
+    };
   }
   // still: ornament loop only; Reduced and Calm-less-than-loop hold the landed frame.
   if (ctx.reduced) return landed(ctx);

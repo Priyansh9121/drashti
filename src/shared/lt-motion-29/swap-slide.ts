@@ -2,6 +2,7 @@
  * swap-slide (LT-R29 "Crossing weave", rework): a vertical and a horizontal open rule cross at an off-centre flat
  * joint under two stationary word grounds. The words fade where the rules cross; nothing here draws words.
  */
+import { reviewedLowerThird, type ReviewedPoseFrame } from '../lower-third-29';
 import {
   morphRect29,
   paintBranch29,
@@ -88,16 +89,19 @@ interface Geo {
   joint: Rect29;
   stroke: number;
 }
+/** The parts in this band's pixels (an outgoing band, ctx.from, carries its offset in x, y). */
 function geoOf(box: LtBox29): Geo {
   const { p0, p1, p2 } = SWAP_SLIDE_GEOMETRY;
-  const vx = (p0.x + p0.width / 2) * box.width;
-  const hy = (p1.y + p1.height / 2) * box.height;
+  const ox = box.x ?? 0;
+  const oy = box.y ?? 0;
+  const vx = ox + (p0.x + p0.width / 2) * box.width;
+  const hy = oy + (p1.y + p1.height / 2) * box.height;
   return {
-    v: { x1: vx, y1: p0.y * box.height, x2: vx, y2: (p0.y + p0.height) * box.height },
-    h: { x1: p1.x * box.width, y1: hy, x2: (p1.x + p1.width) * box.width, y2: hy },
+    v: { x1: vx, y1: oy + p0.y * box.height, x2: vx, y2: oy + (p0.y + p0.height) * box.height },
+    h: { x1: ox + p1.x * box.width, y1: hy, x2: ox + (p1.x + p1.width) * box.width, y2: hy },
     joint: {
-      x: p2.x * box.width,
-      y: p2.y * box.height,
+      x: ox + p2.x * box.width,
+      y: oy + p2.y * box.height,
       width: p2.width * box.width,
       height: p2.height * box.height,
     },
@@ -199,7 +203,7 @@ function paint(
   st: State,
   name: number,
   role: number,
-  opts: { calmGain?: number; fromWords?: number },
+  opts: { calmGain?: number; fromWords?: number; shift?: { x: number; y: number } },
 ): LtMotionFrame29 {
   const calm = ctx.movement === 'calm' && !ctx.reduced;
   const gain = opts.calmGain ?? 1;
@@ -207,8 +211,21 @@ function paint(
   const g = geoOf(ctx.box);
   const fromJoint = ctx.from ? geoOf(ctx.from).joint : g.joint;
   const joint = morphRect29(st.joint, fromJoint, g.joint);
-  const v = { ...g.v, y2: g.v.y1 + (g.v.y2 - g.v.y1) * st.grow0 };
-  const h = { ...g.h, x2: g.h.x1 + (g.h.x2 - g.h.x1) * st.grow1 };
+  // Takeover: the rules cross at the joint, so they start where the outgoing band is and ride its morph home.
+  const sx = opts.shift?.x ?? 0;
+  const sy = opts.shift?.y ?? 0;
+  const v = {
+    x1: g.v.x1 + sx,
+    y1: g.v.y1 + sy,
+    x2: g.v.x2 + sx,
+    y2: g.v.y1 + sy + (g.v.y2 - g.v.y1) * st.grow0,
+  };
+  const h = {
+    x1: g.h.x1 + sx,
+    y1: g.h.y1 + sy,
+    x2: g.h.x1 + sx + (g.h.x2 - g.h.x1) * st.grow1,
+    y2: g.h.y2 + sy,
+  };
   const drawn = st.draw < 1;
   const e0 = st.erase0;
   const e1 = st.erase1;
@@ -237,6 +254,29 @@ function paint(
     native: { name: { op: name }, role: { op: role }, accent: { op: 0 }, flare: { op: 0 } },
     nodes,
     ...(opts.fromWords === undefined ? {} : { fromWords: opts.fromWords }),
+  };
+}
+
+/**
+ * Takeover: the native plate (the reviewed entry's own, left landed) starts where the outgoing band is, `shift` band
+ * px away (a native face's x/y are authored px). While nothing moves the faces are as they are, with no plate added.
+ */
+function plateFrom(
+  native: ReviewedPoseFrame | undefined,
+  shift: { x: number; y: number },
+  px: number,
+): ReviewedPoseFrame | undefined {
+  const panel = reviewedLowerThird('swap-slide')?.pose(1).panel;
+  const dx = shift.x / px;
+  const dy = shift.y / px;
+  if (!panel || (dx === 0 && dy === 0)) return native;
+  return {
+    ...native,
+    panel: {
+      ...panel,
+      ...(dx !== 0 && { x: (panel.x ?? 0) + dx }),
+      ...(dy !== 0 && { y: (panel.y ?? 0) + dy }),
+    },
   };
 }
 
@@ -284,10 +324,16 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
     }
     const st = { ...LANDED, joint: S(K.takeover.joint, ms), draw: S(K.takeover.draw, ms) };
     const to = S(K.takeover.to, ms);
-    const painted = paint(ctx, st, to, to, { fromWords: S(K.takeover.from, ms) });
+    // How far the outgoing band (ctx.from x, y) still is from this one, eased out with the joint's morph.
+    const shift = { x: (ctx.from?.x ?? 0) * (1 - st.joint), y: (ctx.from?.y ?? 0) * (1 - st.joint) };
+    const painted = paint(ctx, st, to, to, { fromWords: S(K.takeover.from, ms), shift });
     // The joint starts as the outgoing one: its colour goes from the outgoing look's accent with it.
     const fromInk = Math.min(1, Math.max(0, 1 - st.joint));
-    return { ...painted, nodes: (painted.nodes ?? []).map((n) => (n.id === 'p2' ? { ...n, fromInk } : n)) };
+    return {
+      ...painted,
+      native: plateFrom(painted.native, shift, ctx.box.px),
+      nodes: (painted.nodes ?? []).map((n) => (n.id === 'p2' ? { ...n, fromInk } : n)),
+    };
   }
   if (ctx.reduced) return landed(ctx);
   const t = calm

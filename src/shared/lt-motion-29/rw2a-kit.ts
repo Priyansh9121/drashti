@@ -3,7 +3,7 @@
  * data by lt-rework-*-29.ts, transcribed verbatim) sampled through ltSample29, the calm and reduced clocks, and the
  * native pose every item writes. Pure: no DOM, no clock, no randomness.
  */
-import type { ReviewedPoseFrame } from '../lower-third-29';
+import { reviewedLowerThird, type ReviewedPose, type ReviewedPoseFrame } from '../lower-third-29';
 import { ltDashNum29 } from '../lt-dash-29';
 import type { ReworkDesign29, ReworkTrack29 } from '../lt-rework-tracks-29';
 import { ltLoopMs29, ltSample29, type LtMotionContext29, type LtMotionPhase29 } from './contract';
@@ -99,9 +99,51 @@ export function rwWords29(design: ReworkDesign29, clock: RwClock29): RwWords29 {
   };
 }
 
-/** The native faces: the item's parts replace the reviewed accent/flare (op 0); the words follow their tracks. */
-export function rwNative29(words: RwWords29): ReviewedPoseFrame {
-  return { accent: { op: 0 }, flare: { op: 0 }, name: { op: words.name }, role: { op: words.role } };
+/**
+ * The native faces: the item's parts replace the reviewed accent/flare (op 0); the words follow their tracks. The
+ * panel is left to the reviewed landed one, unless a takeover moves it (rwPanelAway29).
+ */
+export function rwNative29(words: RwWords29, panel?: ReviewedPose): ReviewedPoseFrame {
+  return {
+    accent: { op: 0 },
+    flare: { op: 0 },
+    ...(panel && { panel }),
+    name: { op: words.name },
+    role: { op: words.role },
+  };
+}
+
+export interface RwAway29 {
+  readonly x: number;
+  readonly y: number;
+}
+/** No takeover offset: every part at its own place. */
+export const RW_HOME_29: RwAway29 = { x: 0, y: 0 };
+/**
+ * A takeover's offset toward the outgoing band (ctx.from x/y, a lift glide included), in band px: all of it while the
+ * item's morph is 0, none once it reaches 1. No from, or one at 0, 0: no offset.
+ */
+export function rwAway29(ctx: LtMotionContext29, morph: number): RwAway29 {
+  const k = 1 - Math.min(1, Math.max(0, morph));
+  return { x: (ctx.from?.x ?? 0) * k, y: (ctx.from?.y ?? 0) * k };
+}
+/** A rest place (x, y) moved by a takeover offset: only the axes that move, so no offset adds no key. */
+export function rwMoved29(at: RwAway29, away: RwAway29): { x?: number; y?: number } {
+  return { ...(away.x !== 0 && { x: at.x + away.x }), ...(away.y !== 0 && { y: at.y + away.y }) };
+}
+/**
+ * The reviewed landed panel (the one these items leave in place) moved by a takeover offset, in authored px (band px /
+ * px). Undefined without an offset, so the panel stays the landed one, as it was.
+ */
+export function rwPanelAway29(id: string, ctx: LtMotionContext29, away: RwAway29): ReviewedPose | undefined {
+  if (away.x === 0 && away.y === 0) return undefined;
+  const panel = reviewedLowerThird(id)?.pose(1).panel;
+  if (!panel) return undefined;
+  return {
+    ...panel,
+    ...(away.x !== 0 && { x: (panel.x ?? 0) + away.x / ctx.box.px }),
+    ...(away.y !== 0 && { y: (panel.y ?? 0) + away.y / ctx.box.px }),
+  };
 }
 
 /** SVG path text for a polyline, same format as pathMorph29. */

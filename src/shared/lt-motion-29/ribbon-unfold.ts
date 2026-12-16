@@ -13,6 +13,7 @@ import {
 import {
   LCB_TRACE_PX,
   clamp01,
+  fromAt,
   keysOf,
   lerp,
   lineGround,
@@ -112,22 +113,32 @@ const def: LcbDef = {
   takeoverGeom(value, ctx, rest) {
     // edgeUnfold: the leading edge (the native bar) stays fixed; the incoming plane unfolds from the narrow edge
     // width to full width over the old ground, which already sits under both word runs.
+    // Bar, old ground, plane and fold edge start where the outgoing band is drawn (ctx.from x, y) and are carried
+    // home with the track; the kit moves the native faces by the same amount. The edge's y, which this phase does not
+    // write otherwise, is written all through a takeover from a band drawn off this one vertically (the view keeps a
+    // field's last paint), so it lands exactly home.
     const { width, height } = ctx.box;
+    const at = fromAt(ctx, value);
+    const offY = (ctx.from?.y ?? 0) !== 0;
     return {
       accent: { op: 1, kind: 'bar' },
+      // The native ground is the old one, the plane unfolding over it: the outgoing look's ground until the plane
+      // covers it; the leading edge is the outgoing one at first, this look's at the end (B107).
+      inks: { panel: value >= 1 ? 0 : 1, accent: 1 - clamp01(value) },
       nodes: [
         {
           id: 'toPanel',
-          x: 0,
-          y: 0,
+          x: at.x,
+          y: at.y,
           width: width * lerp(RIBBON_EDGE_SX, 1, value),
           height,
           opacity: rest.panel?.op ?? 1,
         },
         {
           id: 'edge',
-          x1: width * lerp(RIBBON_EDGE_SX, 1, value),
-          x2: width * lerp(RIBBON_EDGE_SX, 1, value),
+          x1: width * lerp(RIBBON_EDGE_SX, 1, value) + at.x,
+          x2: width * lerp(RIBBON_EDGE_SX, 1, value) + at.x,
+          ...(offY && { y1: at.y, y2: height + at.y }),
           opacity: value >= 1 ? 0 : RIBBON_UNFOLD_EDGE_OPACITY,
         },
       ],

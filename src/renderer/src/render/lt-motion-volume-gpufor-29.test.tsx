@@ -188,6 +188,25 @@ describe('3. a takeover remaps from the outgoing item’s volumes, moved into th
     expect(taking.rec.frames[2]).not.toEqual(plain.rec.frames[0]);
   });
 
+  it('a host kept across its picture’s roles asks afresh at a later takeover, never from the one before', () => {
+    const near = ltPreviousVolumes29(motionOf('beam-gl'), { ...ctx.box, x: 60, y: -30 }, ctx.box);
+    const far = ltPreviousVolumes29(motionOf('beam-gl'), { ...ctx.box, x: -90, y: 40 }, ctx.box);
+    const said = [near, far];
+    const previous = vi.fn(() => said.shift() ?? null);
+    const kept = layerOf('beam-gl', { previous });
+    const once = layerOf('beam-gl', { previous: () => far });
+    const paint = (one: typeof kept, phase: 'still' | 'takeover', ms: number) =>
+      one.layer?.paint({ owned: { phase, ms }, overlay: one.overlay, alpha: 1, transform: '' });
+    paint(kept, 'takeover', 0);
+    paint(kept, 'still', 400);
+    paint(kept, 'takeover', 0);
+    paint(once, 'takeover', 0);
+    expect(previous).toHaveBeenCalledTimes(2);
+    // The second takeover draws from what it was told then, as a host made for it alone does.
+    expect(kept.rec.frames.at(-1)).toEqual(once.rec.frames[0]);
+    expect(kept.rec.frames.at(-1)).not.toEqual(kept.rec.frames[0]);
+  });
+
   it('the share: the outgoing picture says its item and look; the incoming one reads them with the measured band', () => {
     const share = createLtTakeoverShare29(motionOf('beam-gl'));
     share.setCtx(ctx);

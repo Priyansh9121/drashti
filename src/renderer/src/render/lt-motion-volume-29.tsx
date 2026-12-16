@@ -204,7 +204,12 @@ export function createLtVolumeLayer29(
       }
       const taking = owned?.phase === 'takeover';
       if (taking && !previous) previous = options.previous?.() ?? null;
-      if (!taking) shares.clear();
+      if (!taking) {
+        // Asked afresh at a later takeover's frames: a host lives on across its picture's roles.
+        previous = null;
+        outgoing = null;
+        shares.clear();
+      }
       if (owned && mode === 'max')
         mode = host.paint(owned.phase, owned.ms, lengths, options.size, {
           previous: previous ?? undefined,
@@ -291,8 +296,14 @@ export function useLtMotionVolume29(input: {
   const replaced = band && scene ? ltVolumeReplacedNodes29(scene, band.volumes).join(' ') : '';
   // The latest scene, for a takeover's ink sources when the host is made (its node ids are `replaced`'s, by content).
   const latestScene = useRef(scene);
+  // The picture's takeover now (its role and share), read at the host's frames: a role that changes (this picture
+  // taken off: 'from') never makes the host again, so the picture keeps one GPU context and its linked programs for
+  // its whole life (sc-takeover's GL probe: taken off, it made a new context and linked four programs in the Take's own
+  // task, only to play its exit).
+  const latestTakeover = useRef({ share, role });
   useLayoutEffect(() => {
     latestScene.current = scene;
+    latestTakeover.current = { share, role };
   });
   const route = ltVolumeRoute29({
     volumes: ltHasVolumes29(motion),
@@ -350,13 +361,16 @@ export function useLtMotionVolume29(input: {
       },
       movement,
       reduced,
-      ...(share && role === 'to'
-        ? {
-            previous: () => ltTakeoverPrevious29(share),
-            outgoing: () => ltTakeoverColours29(share),
-            ...(latestScene.current ? { inks: ltVolumeInkSources29(latestScene.current, band.volumes) } : {}),
-          }
-        : {}),
+      // Asked only at the takeover's frames, which only the incoming picture ('to') plays.
+      previous: () => {
+        const now = latestTakeover.current;
+        return now.share && now.role === 'to' ? ltTakeoverPrevious29(now.share) : null;
+      },
+      outgoing: () => {
+        const now = latestTakeover.current;
+        return now.share && now.role === 'to' ? ltTakeoverColours29(now.share) : null;
+      },
+      ...(latestScene.current ? { inks: ltVolumeInkSources29(latestScene.current, band.volumes) } : {}),
       onPro() {
         if (live) setFailedFor(id);
       },
@@ -403,8 +417,6 @@ export function useLtMotionVolume29(input: {
     ink,
     text,
     ground,
-    share,
-    role,
     movement,
     reduced,
     three,
