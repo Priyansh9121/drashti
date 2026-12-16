@@ -32,6 +32,26 @@ afterEach(async () => {
   await rm(directory, { recursive: true, force: true });
 });
 
+/**
+ * Waits, at most 1 s, until the file system's clock is past `ctimeNs`. Windows stamps a file's times at its system
+ * clock's tick (about 15.6 ms), so a write in the same tick as an earlier stat keeps that stat's ctime. A scratch file
+ * on the same volume, in its own folder outside the media folder the trims scan, is written until its ctime is newer.
+ */
+async function clockPast(ctimeNs: bigint): Promise<void> {
+  const folder = await mkdtemp(join(tmpdir(), 'drashti-ctime-tick-'));
+  try {
+    const scratch = join(folder, 'tick'),
+      deadline = Date.now() + 1000;
+    do {
+      await writeFile(scratch, randomUUID());
+      if (lstatSync(scratch, { bigint: true }).ctimeNs > ctimeNs) return;
+      await new Promise((resolve) => setTimeout(resolve, 2));
+    } while (Date.now() < deadline);
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+}
+
 async function fixture() {
   const media = new MediaRepo(db),
     playlists = new PlaylistRepo(db);
@@ -544,6 +564,7 @@ describe('audio Trim operation ownership', () => {
     vi.spyOn(x.deps, 'hash').mockImplementationOnce(async (file, signal) => {
       const before = lstatSync(file, { bigint: true }),
         hashed = await hash(file, signal);
+      await clockPast(before.ctimeNs);
       await writeFile(file, Buffer.alloc(Number(before.size), 42));
       utimesSync(file, fixed, fixed);
       const after = lstatSync(file, { bigint: true });
