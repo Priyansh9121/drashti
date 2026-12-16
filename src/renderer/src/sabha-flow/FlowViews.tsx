@@ -254,7 +254,9 @@ export function FlowReadList({
                   pressed.current = e.currentTarget;
                 }}
                 onBlur={(e) => {
-                  if (pressed.current === e.currentTarget) pressed.current = null;
+                  // Not as the window loses the focus (K26): Cmd+Tab to the stream or the chat, or another Drashti
+                  // window, blurs it too, and on the way back the same row has the keyboard again, still pressed.
+                  if (pressed.current === e.currentTarget && document.hasFocus()) pressed.current = null;
                 }}
                 onKeyDown={
                   edits

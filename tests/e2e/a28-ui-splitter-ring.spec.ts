@@ -3,8 +3,8 @@ import { launchApp, operatorPage, operatorReady } from './helpers';
 
 /*
  * The live column's divider after a mouse drag (alpha.28 UI, ui29 R4; the owner's blue box): the drag keeps the focus
- * on the divider, so its arrow keys still work, but draws no focus ring, which only a keyboard focus shows
- * (:focus-visible over :focus). Tab onto it and the ring is there.
+ * on the divider (its arrows stay the show's, Next and Previous slide, until the keyboard reaches it: K25), but draws
+ * no focus ring, which only a keyboard focus shows (:focus-visible over :focus). Tab onto it and the ring is there.
  */
 
 test('a mouse drag of the live column divider leaves no focus ring; Tab onto it shows one', async () => {

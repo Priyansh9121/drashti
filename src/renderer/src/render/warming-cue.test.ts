@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CuedVideo, VideoCue } from '../../../shared/video-cue';
-import { cueSaidWhileWarming, streamCueWord } from './warming-cue';
+import { cueSaidWhileWarming, keyedCovered, streamCueWord } from './warming-cue';
 
 /*
  * audm (alpha.29, 16 Dec; the owner: "don't remove quality, no bugs"): with no hall screen the stream's page warms its
@@ -92,5 +92,21 @@ describe('streamCueWord', () => {
       early: { cueId: 'cue-2', withdrawn: false },
       say: true,
     });
+  });
+});
+
+describe('keyedCovered (K27)', () => {
+  it('a key and fill group’s screen under Blackout or the Wallpaper draws none of a cue', () => {
+    expect(keyedCovered('keyfill', { blackout: true, wallpaper: false })).toBe(true);
+    expect(keyedCovered('keyfill', { blackout: false, wallpaper: true })).toBe(true);
+    expect(keyedCovered('keyfill', { blackout: true, wallpaper: true })).toBe(true);
+  });
+
+  it('fail-safe: no cover, or any other role, says a cue with its own first frame, as before', () => {
+    expect(keyedCovered('keyfill', { blackout: false, wallpaper: false })).toBe(false);
+    for (const role of ['audience', 'stage', 'stream', 'other', null, undefined] as const)
+      expect(keyedCovered(role, { blackout: true, wallpaper: true }), String(role)).toBe(false);
+    expect(keyedCovered('keyfill', null)).toBe(false);
+    expect(keyedCovered('keyfill', undefined)).toBe(false);
   });
 });
