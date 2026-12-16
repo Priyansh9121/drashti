@@ -51,6 +51,13 @@ const warmUpFails = (): string | undefined => (packaged() ? undefined : sw('DRAS
  */
 const translated = (): boolean => app.runningUnderARM64Translation;
 
+/**
+ * Whether pages draw the show at once, never warming up (translated, or the test switch; a held warm-up's test modes
+ * still warm): an output's warm-up then takes no turn among the others (O47, sc-review-2), as it never says an end.
+ */
+export const pagesSkipWarmUp = (): boolean =>
+  !holdWarmUp() && !gpuSaidLate() && (translated() || skipWarmUp());
+
 /** Load one of our HTML pages into a window, from Vite in dev or from disk. */
 export function loadPage(
   win: BrowserWindow,
