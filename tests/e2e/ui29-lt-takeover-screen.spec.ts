@@ -51,7 +51,9 @@ const TRACE_CATEGORIES = [
  * - a Pro or Max lower third taken over a landed one (not one of the 48 alpha.29 motions): both drawn on one clock,
  *   A's words going as B's come (never both whole, never neither), then B alone, landed; 600 ms in Bold, 250 in Calm;
  * - a Standard one taken: no handover; A goes at once and B fades in (250 ms);
- * - a template, either way round: A goes at once and B plays its in (HANDOVER §10b);
+ * - a template, either way round: no handover (HANDOVER §10b). Template over template (Bold): A stays whole and still
+ *   under B's own in, then goes at once (the lead's ruling of 16 Dec 2026, flash-29-bright). A template and a tiered one,
+ *   either way round: A goes at once and B plays its in;
  * - the screens read no Reduce motion (lower-third-29-environment.ts): a Pro takeover is the same under it;
  * - a Take part-way through a handover (a rapid Take): the handover carries on from the one going, into the new one, on
  *   its clock; the one half come in goes at once (its words not yet drawn); never three drawn;
@@ -288,6 +290,37 @@ const expectCut = (frames: Frame[], a: string, b: string, what: string, fade: bo
     expect(span, `${what}: B's in is about 250 ms`).toBeLessThan(450);
     expect(span, `${what}: B's in is about 250 ms`).toBeGreaterThan(120);
   }
+  expectSettled(frames, a, b, what);
+};
+
+/**
+ * A template over a template (Bold), as any template takes over or is taken over on Calm: no handover; A stays whole
+ * and still under B while B plays its own in (`inMs`, from `shownAt` on the engine's clock), then goes at once. Never a
+ * frame of B's in without A under it: going at once at the Take let the picture behind show through, a flash over a
+ * bright one (flash-29-bright: lt29-open-interval 3 swings a second, the limit; the lead's ruling of 16 Dec 2026).
+ */
+const expectHeld = (frames: Frame[], a: string, b: string, what: string, inMs: number, shownAt: number) => {
+  // Each picture's own role (roles() of two with none is ',').
+  expect(frames.filter((f) => f.pictures.some((p) => p.role !== '')).length, `${what}: no handover`).toBe(0);
+  const first = frames.findIndex((f) => of(f, b) !== undefined);
+  expect(first, `${what}: B drawn`).toBeGreaterThanOrEqual(0);
+  const ins = frames.slice(first).filter((f) => of(f, b)?.phase === 'in');
+  expect(ins.length, `${what}: B plays its in`).toBeGreaterThan(2);
+  for (const f of ins)
+    expect(of(f, a), `${what}: A under B's in (${JSON.stringify(f.pictures)})`).toBeDefined();
+  for (const f of frames.filter((f) => of(f, a) !== undefined)) {
+    expect(of(f, a)?.phase, `${what}: A held, never its out`).toBe('still');
+    expect(of(f, a)?.words, `${what}: A whole while held`).toBeGreaterThan(0.99);
+    if (of(f, b))
+      expect(
+        f.pictures.findIndex((p) => p.id === a),
+        `${what}: A under B`,
+      ).toBeLessThan(f.pictures.findIndex((p) => p.id === b));
+  }
+  expect(
+    frames.filter((f) => f.now > shownAt + inMs + 100 && of(f, a) !== undefined).length,
+    `${what}: A gone once B's in (${String(inMs)} ms) is over`,
+  ).toBe(0);
   expectSettled(frames, a, b, what);
 };
 
@@ -560,24 +593,30 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
       );
       expectHandover(frames, a, b, what, 600, shownAt);
     }
-    // Templates, either way round (Bold): A goes at once, B plays its in.
+    // Templates (Bold). Template over template: A held under B's own in, then gone (expectHeld; the lead's ruling of
+    // 16 Dec 2026, flash-29-bright: was A at once). A template and a tiered one, either way round: A goes at once, B
+    // plays its in.
     await first(templateInput(t1, id(), 'Placeholder template one'));
-    for (const [input, what] of [
+    for (const [input, what, held] of [
       [
         templateInput(t2, `takeover-${String(n++)}`, 'Placeholder template two'),
         `template ${t2.id} over ${t1.id}`,
+        t2.motion.plan.in.ms,
       ],
       [
         inputOf(`takeover-${String(n++)}`, pro1, 'Placeholder after template'),
         `${pro1} over template ${t2.id}`,
+        null,
       ],
       [
         templateInput(t1, `takeover-${String(n++)}`, 'Placeholder template three'),
         `template ${t1.id} over ${pro1}`,
+        null,
       ],
     ] as const) {
-      const { frames, a, b } = await take(input, 2200, `Bold, ${what}`);
-      expectCut(frames, a, b, `Bold, ${what}`, false);
+      const { frames, a, b, shownAt } = await take(input, 2200, `Bold, ${what}`);
+      if (held === null) expectCut(frames, a, b, `Bold, ${what}`, false);
+      else expectHeld(frames, a, b, `Bold, ${what}`, held, shownAt);
       expect(
         frames.filter((f) => f.pictures.some((p) => p.template === 'takeover')).length,
         `${what}: never a template's takeover`,

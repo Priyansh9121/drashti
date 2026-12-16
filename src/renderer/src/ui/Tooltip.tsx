@@ -62,6 +62,7 @@ export function Tooltip({
   side = 'top',
   describes = true,
   onlyWhen,
+  shows,
   fill = false,
   pointer = true,
   className,
@@ -78,6 +79,13 @@ export function Tooltip({
    * It is given the box around its element (a playlist row's: whether its name ends in "…").
    */
   onlyWhen?: (anchor: HTMLElement | null) => boolean;
+  /**
+   * Shown only while this is true, as its owner draws it (undefined: as ever): it goes as this turns false while it
+   * stands open, and is there as this turns true under a pointer resting on its element past its moment, or the
+   * keyboard's focus (the top bar's live line, with the sound's name while the sound's part has given way: sc-trproof's
+   * review of b332d42842, as onlyWhen read the store only as it opened and on a resize).
+   */
+  shows?: boolean | undefined;
   /** Its element fills the flex row it is in (a list's row, w-full), rather than sitting inline at its own width. */
   fill?: boolean;
   /**
@@ -115,6 +123,8 @@ export function Tooltip({
     holds.current = onlyWhen;
   });
   const watched = onlyWhen !== undefined;
+  // Open, as the pointer or the keyboard left it, and drawn while its owner says it shows.
+  const visible = open && shows !== false;
 
   const clear = useCallback(() => {
     if (timer.current !== null) window.clearTimeout(timer.current);
@@ -164,10 +174,10 @@ export function Tooltip({
     return () => {
       if (node?.classList.contains('motionui-tooltip')) leaveTransient(node, 'pop');
     };
-  }, [open]);
+  }, [visible]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!visible) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       hide();
@@ -176,11 +186,11 @@ export function Tooltip({
     return () => {
       window.removeEventListener('keydown', onKey, true);
     };
-  }, [open, hide]);
+  }, [visible, hide]);
 
   // While it is open: the pointer followed from its element onto its words and off them, and a press on them.
   useEffect(() => {
-    if (!open) return;
+    if (!visible) return;
     const covers = (x: number, y: number) => onIt(boxOf(anchor.current), boxOf(tip.current), x, y);
     const mine = held.current ? { owner: anchor, release: hide, covers } : null;
     if (mine) pointed = mine;
@@ -202,14 +212,14 @@ export function Tooltip({
       window.removeEventListener('pointerdown', onPress, true);
       if (mine && pointed === mine) pointed = null;
     };
-  }, [open, clear, hide, linger]);
+  }, [visible, clear, hide, linger]);
 
   // Shown only while onlyWhen holds, it goes when that stops as it stands open: the row it is in is widened and the
   // words come back (review N6 of s60-rail). The box around its element is watched, which changes with them, and only
   // while it is open: on a resize, never every frame.
   useEffect(() => {
     const node = anchor.current;
-    if (!open || !watched || !node) return;
+    if (!visible || !watched || !node) return;
     const resized = new ResizeObserver(() => {
       if (holds.current?.(anchor.current) === false) hide();
     });
@@ -217,10 +227,10 @@ export function Tooltip({
     return () => {
       resized.disconnect();
     };
-  }, [open, watched, hide]);
+  }, [visible, watched, hide]);
 
   useLayoutEffect(() => {
-    if (!open) return;
+    if (!visible) return;
     const box = anchor.current?.getBoundingClientRect();
     const own = tip.current?.getBoundingClientRect();
     if (!box || !own) return;
@@ -232,7 +242,7 @@ export function Tooltip({
     );
     const y = below ? box.bottom + 6 : box.top - own.height - 6;
     setPlace({ x, y, below });
-  }, [open, side, content]);
+  }, [visible, side, content]);
 
   useLayoutEffect(() => {
     if (place && !quietly) arriveTransient(tip.current, 'pop', afterOpening.current);
@@ -248,7 +258,7 @@ export function Tooltip({
     show(false);
   };
 
-  const child = describes && open ? cloneElement(children, { 'aria-describedby': id }) : children;
+  const child = describes && visible ? cloneElement(children, { 'aria-describedby': id }) : children;
   return (
     <span
       ref={anchor}
@@ -287,7 +297,7 @@ export function Tooltip({
       onBlur={hide}
     >
       {child}
-      {open &&
+      {visible &&
         createPortal(
           <div
             ref={tip}

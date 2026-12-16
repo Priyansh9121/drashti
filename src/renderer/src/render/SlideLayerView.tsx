@@ -21,6 +21,7 @@ import { CanvasClip, OwnLayers } from './canvas-clip';
 import { type Reveal, type SlideText, SlideView } from './SlideView';
 import type { TimerState } from '../../../shared/timers';
 import { clockHeld, engineNow, onClockJump } from './clock';
+import { WarmDrawing } from './warm-drawing';
 import { SlideMovementContext, SlideTimersContext } from './slide-timers';
 import { linesReveal, type UnitFrame, wordsReveal } from './reveal';
 import { deckSlideAt, nativeStepTiming, stepTiming } from '../../../shared/deck-show';
@@ -673,9 +674,32 @@ function Zoomed({
   const t = layer.transition;
   const span = !still && t?.kind === 'zoom' ? zoomSpan(t) : 0;
   const shownAt = layer.shownAt;
+  const warm = useContext(WarmDrawing);
   useLayoutEffect(() => {
     const el = ref.current;
-    if (span <= 0 || !el || typeof el.animate !== 'function') return;
+    if (span <= 0 || !el) return;
+    if (warm) {
+      // A warm-up's drawing (render/warm-drawing.ts): the zoom where it is at the clock's moment, as the animation below
+      // draws it there (linear), and again at every moment the clock is paused at; no animation, for no slide was shown.
+      // A layer of its own, as a screen's running zoom is, so the GPU makes what a zoom's frames ask for (sc-run1's
+      // review of 3d340dbcfb: painted, it warmed the slide's raster at a scale instead). Let go, the clock moves nothing:
+      // the warm-up's last frames are what it drew (no repaint as it ends).
+      el.style.willChange = 'transform';
+      const draw = () => {
+        const at = Math.min(span, Math.max(0, engineNow() - shownAt));
+        el.style.transform = `scale(${String(1 + ((SLOW_ZOOM_SCALE - 1) * at) / span)})`;
+      };
+      draw();
+      const off = onClockJump(() => {
+        if (clockHeld()) draw();
+      });
+      return () => {
+        off();
+        el.style.transform = '';
+        el.style.willChange = '';
+      };
+    }
+    if (typeof el.animate !== 'function') return;
     // eslint-disable-next-line no-restricted-syntax -- seeked to the engine's time below and at every clock jump (keep), paused when held
     const zoom = el.animate([{ transform: 'scale(1)' }, { transform: `scale(${String(SLOW_ZOOM_SCALE)})` }], {
       duration: span,
@@ -697,7 +721,7 @@ function Zoomed({
       off();
       zoom.cancel();
     };
-  }, [span, shownAt]);
+  }, [span, shownAt, warm]);
   if (span <= 0) return <>{children}</>;
   return (
     <div ref={ref} data-zoom="" style={{ position: 'absolute', inset: 0, transformOrigin: '50% 50%' }}>

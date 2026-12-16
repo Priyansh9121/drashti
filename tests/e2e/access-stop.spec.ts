@@ -339,15 +339,105 @@ async function inTheTopBarStates(win: Page, what: string): Promise<void> {
   expect(place, what).toEqual({ inStates: true, last: true, afterLive: true });
 }
 
+/** A pointer event the page saw: when (ms on its clock), what, and where (numbers only, never what is under it). */
+interface PointerSeen {
+  t: number;
+  type: string;
+  x: number;
+  y: number;
+}
+
+/**
+ * The page's own record of where the pointer went (installed once a page): each pointermove, pointerover and pointerout
+ * on the window, numbers only. Returns how many are recorded so far.
+ */
+const pointerRecordFrom = (win: Page) =>
+  win.evaluate(() => {
+    const g = globalThis as unknown as { drashtiPointerSeen?: PointerSeen[] };
+    if (!g.drashtiPointerSeen) {
+      const seen: PointerSeen[] = [];
+      g.drashtiPointerSeen = seen;
+      for (const type of ['pointermove', 'pointerover', 'pointerout'])
+        window.addEventListener(
+          type,
+          (e) => {
+            const p = e as PointerEvent;
+            seen.push({ t: Math.round(performance.now()), type, x: p.clientX, y: p.clientY });
+            if (seen.length > 500) seen.shift();
+          },
+          true,
+        );
+    }
+    return g.drashtiPointerSeen.length;
+  });
+
+/** What the page recorded from `from` on, and the line's box now. */
+const pointerRecordSince = (line: Locator, from: number) =>
+  line.evaluate((el, at) => {
+    const g = globalThis as unknown as { drashtiPointerSeen?: PointerSeen[] };
+    const r = el.getBoundingClientRect();
+    return {
+      box: { left: r.left, top: r.top, right: r.right, bottom: r.bottom },
+      seen: (g.drashtiPointerSeen ?? []).slice(at),
+    };
+  }, from);
+
 /**
  * The whole line in its tooltip where the mouse rests on it: the window's own since alpha.28.1 (the top bar's states have
  * no system tooltip, audit topbar S3), the system's (title) before.
+ *
+ * A pointer resting on the line shows it within the limit, or this fails. On Windows, where CI runs Drashti as an
+ * operator would (not quiet: its windows take the system's mouse), Chromium may move its pointer to where the system's
+ * cursor is as windows change: then, and only then, the page's own record shows the pointer off the line by no move of
+ * this test's, and the test rests it there again (access-stop:544, A3 W1, Simple Mode at 1024 after the window shrank
+ * from 1410). Each such move is said in the output, and a failure attaches the record (numbers only).
  */
 async function wholeLineInItsTooltip(win: Page, line: Locator, what: string): Promise<void> {
   // Hidden from screen readers (its words are the line's own already: describes={false}), so found by its role attribute.
   const tip = win.locator('[role="tooltip"]');
-  await line.hover();
-  await expect(tip, `${what}: its tooltip`).toHaveText(LINE);
+  const start = await pointerRecordFrom(win);
+  try {
+    for (let rests = 1; ; rests++) {
+      const from = await pointerRecordFrom(win);
+      await line.hover();
+      // After the test's own move onto it, any pointer move off the line's box is not the test's: it waits only.
+      const outcome = async () => {
+        if ((await tip.count()) > 0) return 'shown';
+        const { box, seen } = await pointerRecordSince(line, from);
+        const off = seen.find(
+          (p) =>
+            p.type === 'pointermove' &&
+            (p.x < box.left - 0.5 || p.x > box.right + 0.5 || p.y < box.top - 0.5 || p.y > box.bottom + 0.5),
+        );
+        return off
+          ? `moved off the line to ${String(off.x)},${String(off.y)} at ${String(off.t)} ms`
+          : 'resting';
+      };
+      let said = 'resting';
+      await expect
+        .poll(
+          async () => {
+            said = await outcome();
+            return said === 'shown' || said.startsWith('moved') ? 'answered' : said;
+          },
+          { message: `${what}: its tooltip, the pointer resting on the line`, timeout: 20_000 },
+        )
+        .toBe('answered');
+      if (said === 'shown') break;
+      console.log(
+        `${what}: the pointer ${said}, by no move of the test's; rested on the line again (${String(rests)})`,
+      );
+      expect(rests, `${what}: the pointer kept being moved off the line`).toBeLessThan(3);
+    }
+    await expect(tip, `${what}: its tooltip`).toHaveText(LINE);
+  } catch (error) {
+    const { box, seen } = await pointerRecordSince(line, start);
+    await test.info().attach(`pointer record, ${what}`, {
+      body: JSON.stringify({ line: box, seen }, null, 1),
+      contentType: 'application/json',
+    });
+    throw error;
+  }
   // Off it, onto the top bar's own edge, where nothing has a tooltip.
   await win.mouse.move(1, 1);
   await expect(tip, `${what}: its tooltip gone`).toHaveCount(0);
