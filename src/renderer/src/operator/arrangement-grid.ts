@@ -1,6 +1,6 @@
 import type { ArrangementId } from '../../../shared/appearance/arrangements';
 import type { ApprovedArrangementId } from '../../../shared/appearance/arrangement-registration';
-import type { PlaylistLayout } from '../playlists/PlaylistLayout';
+import type { PlaylistLayout } from '../playlists/playlist-layout-geometry';
 
 export type ArrangementToolPlacement = 'topbar' | 'rail' | 'grid';
 export type ArrangementSlidePresentation = 'cards' | 'filmstrip' | 'cues';
