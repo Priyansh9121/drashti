@@ -30,7 +30,7 @@ import {
 } from './capture';
 import { useProgram } from './program-store';
 import { ProgramView } from './ProgramView';
-import { cueSaidWhileWarming } from './warming-cue';
+import { cueSaidWhileWarming } from '../render/warming-cue';
 import { reportRenderError } from '../ui/render-errors';
 import { HOLD_WARM_UP, NO_GPU_ENDS_HOLD, SKIP_WARM_UP } from '../render/warm-up-mode';
 import { setDrawsWithoutChip } from '../render/chipless';
@@ -151,7 +151,7 @@ function Program() {
   if (context?.picture && fontsReady && !ready && !began) setBegan(true);
   // A cue that comes while this page draws its warm-up in place of the show is said ready at once (audm, alpha.29): the
   // page is black until then and joins the show where the engine's clock is, so the hall's Go never waits for it
-  // (./warming-cue.ts). With a hall screen warmed up here there is no warm-up of its own: its first frame says it.
+  // (render/warming-cue.ts). With a hall screen warmed up here there is no warm-up of its own: its first frame says it.
   const warming = Boolean(context?.picture && fontsReady && !ready);
   const cueWhileWarming = cueSaidWhileWarming(state?.videoCue, warming);
   useEffect(() => {

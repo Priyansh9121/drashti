@@ -7,7 +7,8 @@ import { cueSaidWhileWarming } from './warming-cue';
  * GPU up itself (design.md, X21) and draws the show only after (program/main.tsx), black meanwhile. A cue waited for
  * this page's first frame all that while, so a playlist's crossfade was held for the whole warm-up (8 s capped on a busy
  * Mac, over 20 s on GitHub's). While it warms up, the page says the cue ready at once: it shows none of it yet, and
- * joins the show where the engine's clock is once warm (render/playback.ts).
+ * joins the show where the engine's clock is once warm (render/playback.ts). A hall screen opened mid-show warms up the
+ * same way and says it the same way (bh-cue-main F2, output/main.tsx; e2e: ui29-cue-hall-warming.spec.ts).
  */
 
 const background = {
