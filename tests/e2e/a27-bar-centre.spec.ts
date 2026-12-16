@@ -347,6 +347,37 @@ for (const simple of [false, true])
  * now changes nothing in the bar: no button's box moves, at any width, and none is lit by it. A placeholder picture
  * goes in the box, nothing else.
  */
+/**
+ * The window at `width`, and the arranged grid laid out for it, before anything is read (lead-approved, 16 Dec). The
+ * grid takes its width from the window's resize event (ArrangementGrid.tsx: useSyncExternalStore on innerWidth), which
+ * comes a frame after the window is resized, and lays its columns out from it. GitHub's Mac read the bar in that frame
+ * (run 49657544787, 26e20bbe4c): at 1280 Clear all's room was 212 px, 1024's first column less 12, then 246 with the
+ * box up, 1280's. So: the window's width the one asked, the grid's own width (`data-window-width`) the same, the first
+ * column's box what the grid gives it for that width (`--arrangement-first-column`), then two frames for the bar.
+ */
+async function sizedAndLaidOut(win: Page, width: number): Promise<void> {
+  await win.setViewportSize({ width, height: 720 });
+  await expect
+    .poll(
+      () =>
+        win.evaluate(() => {
+          const grid = document.querySelector<HTMLElement>('[data-testid="arrangement-grid"]');
+          const first = document.querySelector('[data-testid="column-left"]')?.getBoundingClientRect().width;
+          const given = Number.parseFloat(grid?.style.getPropertyValue('--arrangement-first-column') ?? '');
+          return {
+            window: window.innerWidth,
+            grid: Number(grid?.dataset['windowWidth']),
+            firstColumn: first !== undefined && Math.abs(first - given) <= 0.5,
+          };
+        }),
+      `${String(width)}: the grid laid out for the window`,
+    )
+    .toEqual({ window: width, grid: width, firstColumn: true });
+  await win.evaluate(
+    () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+  );
+}
+
 test('Pro Mode: the box going up moves no button of the bar at any width, and lights none (Picture in Picture left the bar, alpha.28 P7)', async () => {
   const { app } = await launchApp();
   try {
@@ -375,7 +406,7 @@ test('Pro Mode: the box going up moves no button of the bar at any width, and li
     const soft = expect.configure({ soft: true });
     const before = new Map<number, Awaited<ReturnType<typeof look>>>();
     for (const width of WIDTHS) {
-      await win.setViewportSize({ width, height: 720 });
+      await sizedAndLaidOut(win, width);
       const now = await look();
       expect(
         now.map((b) => b.name).join(' | '),
@@ -402,7 +433,7 @@ test('Pro Mode: the box going up moves no button of the bar at any width, and li
       .toBe(true);
     const records = [];
     for (const width of WIDTHS) {
-      await win.setViewportSize({ width, height: 720 });
+      await sizedAndLaidOut(win, width);
       const up = await look();
       records.push({ width, up });
       soft(up, `${String(width)}: the bar with the box up as without`).toEqual(before.get(width));

@@ -1,6 +1,8 @@
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { BUILT_IN } from '../../src/shared/appearance/appearances';
+import consoleCatalogue from '../../src/shared/appearance/catalogues/console.json';
+import { combinationAppearance } from '../../src/shared/appearance/combination-appearance';
+import { parseDraftCatalogue } from '../../src/shared/appearance/draft-combination-schema';
 import type { PageGlobals } from './helpers';
 import { launchApp, OWN_APPEARANCE, operatorPage, operatorReady, setUpScreen } from './helpers';
 
@@ -23,6 +25,14 @@ import { launchApp, OWN_APPEARANCE, operatorPage, operatorReady, setUpScreen } f
  */
 const COVERS = ['blackout-button'] as const;
 const SIMPLE_COVERS = ['simple-wallpaper', 'simple-blackout'] as const;
+
+/**
+ * Every colour set chosen by name: the Console catalogue's sets, as the appearance menu lists them (lead-approved, 16
+ * Dec, as appearance-professional reads them since a80e420e0). Choosing is by the catalogue now: the strict catalogue
+ * service's choose() takes only the arrangement's own list (appearance-service.ts, bc490edcf), so the built-in list's
+ * legacy combinations (combos.ts, Sinhasan and the rest) are no longer chosen by name.
+ */
+const SETS = parseDraftCatalogue(consoleCatalogue).combinations.map(combinationAppearance);
 
 /** Pro Mode's arranged bar holds no Wallpaper cover (above). */
 const noWallpaperInBar = (win: Page, where: string) =>
@@ -109,7 +119,8 @@ const turnComputer = (app: ElectronApplication, source: 'light' | 'dark') =>
   }, source);
 
 test('the Wallpaper and Black-out, off: an edge at 3:1 against the bar, in Depth light and dark (Pro and Simple Mode) and in every appearance chosen by name', async () => {
-  test.setTimeout(150_000);
+  // A second for each of the catalogue's sets on top of the 150 s (the built-in list had fewer to choose).
+  test.setTimeout(150_000 + 1_000 * SETS.length);
   // Follow the computer (CI's Black job would start every other Drashti in Black, chosen by name).
   const { app } = await launchApp(OWN_APPEARANCE);
   const win = await operatorPage(app);
@@ -126,9 +137,10 @@ test('the Wallpaper and Black-out, off: an edge at 3:1 against the bar, in Depth
     await noWallpaperInBar(win, `Depth ${source}, Pro Mode`);
     await coversStandOut(win, COVERS, `Depth ${source}, Pro Mode`);
   }
-  // Every appearance by name: Depth too since alpha.25 (livelooks), the bar in its zone's own surface as before (Depth
-  // keeps the bar's own colours).
-  for (const a of BUILT_IN) {
+  // Every colour set by name (SETS above): Depth too since alpha.25 (livelooks), the bar in its zone's own surface as
+  // before (Depth keeps the bar's own colours).
+  expect(SETS.length, 'the Console catalogue lists its sets').toBeGreaterThan(0);
+  for (const a of SETS) {
     const chosen = await win.evaluate(
       (id) => (globalThis as PageGlobals).drashti.appearance.choose(id),
       a.id,
