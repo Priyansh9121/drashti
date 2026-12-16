@@ -2023,7 +2023,10 @@ export function LowerThirdView(props: LowerThirdViewProps) {
   const now = props.frozenAt ?? engineNow();
   // The Movement at the newest Take, kept for its holds: a switch part-way through neither drops one held (Calm to
   // Bold, a template and a tiered one) nor brings back one already gone (sc-trproof's review of 2967c73d3f, finding 3).
-  const newestTake = chain?.[0]?.at ?? null;
+  // A Take time that is not finite is none to it: a NaN never equals itself, so the latch below was set again on every
+  // draw, a loop React ends only by throwing (sc-review-2's N1).
+  const newestAt = chain?.[0]?.at;
+  const newestTake = typeof newestAt === 'number' && Number.isFinite(newestAt) ? newestAt : null;
   const [latched, latch] = useState({ at: newestTake, movement: environment.movement });
   if (latched.at !== newestTake) latch({ at: newestTake, movement: environment.movement });
   const holdMovement = latched.at === newestTake ? latched.movement : environment.movement;

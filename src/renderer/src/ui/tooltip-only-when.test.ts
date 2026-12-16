@@ -671,6 +671,20 @@ describe('a tooltip whose enter React never said (access-stop:634 on Windows)', 
     expect(open()).toBe(false);
   });
 
+  it('a press before any enter or move on its element puts it away for good too, until the pointer leaves (sc-review-2’s nit on 80aaf55ec7)', () => {
+    // The pointer is on its element as it presses: its moves after the press are no first move, and bring no tip.
+    press();
+    moveOn(240);
+    wait(10_000);
+    expect(open()).toBe(false);
+    leave();
+    moveOn();
+    wait(449);
+    expect(open()).toBe(false);
+    wait(1);
+    expect(open()).toBe(true);
+  });
+
   it('after the pointer has left, a move back on with no enter shows it again, its moment after', () => {
     hover();
     leave();
