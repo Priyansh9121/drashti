@@ -89,6 +89,11 @@ function setup(crossfadeMs = 2000, markers: PlaybackMarker[] = []) {
       participants = [...participants, 'new-page'];
       engine.videoCuePageJoined('new-page');
     },
+    /** A page gone (its window closed, or no longer waited for): Main tells the engine, as index.ts does. */
+    removePage: (page: string) => {
+      participants = participants.filter((p) => p !== page);
+      engine.videoCuePageJoined('');
+    },
   };
 }
 
@@ -145,6 +150,81 @@ it('holds on the current video when the next first frame failed, with no cut or 
   x.advance(25_000);
   expect(x.engine.current.live.playlist?.itemId).toBe('a');
   expect(x.engine.current.videoCue?.error).toBeTruthy();
+});
+
+/*
+ * N1 (BH-CUEMAIN, the owner's "fix the real bugs"): a page's decoder lost to a GPU-process restart says the next row's
+ * first frame failed, then its retry says it came (BackgroundMedia's F17: false, then true). One failed answer pinned the
+ * automatic cue's error, so the crossfade never armed and the hall held the outgoing video's end until the operator
+ * acted. An automatic cue's failure is over once every page it waits for has said ready since; a page that never
+ * recovers keeps it in error, and a manual cue keeps its error until Cancel (video-cue.test.ts).
+ */
+it('a page whose next first frame failed, then came (a GPU-process restart’s retry): the automatic crossfade arms and goes at its own moment (N1)', () => {
+  const x = setup();
+  x.play();
+  const cue = x.engine.current.videoCue;
+  if (!cue) throw new Error('No cue');
+  x.engine.reportVideoCue(cue.id, 'hall', false);
+  expect(x.engine.current.videoCue?.error, 'the failure is said').toBeTruthy();
+  x.advance(12_000);
+  x.ready();
+  expect(x.engine.current.videoCue?.error, 'over once every page said ready').toBeUndefined();
+  x.advance(14_500);
+  expect(x.engine.current.videoCrossfade).toMatchObject({ at: 15_500, durationMs: 2000 });
+  x.advance(17_500);
+  expect(x.engine.current.videoCrossfade).toBeNull();
+  expect(x.engine.current.live.playlist?.itemId).toBe('b');
+});
+
+it('two pages whose first frame failed, one come back: the error stays and nothing arms until the other comes too (N1)', () => {
+  const x = setup();
+  x.play();
+  const cue = x.engine.current.videoCue;
+  if (!cue) throw new Error('No cue');
+  x.engine.reportVideoCue(cue.id, 'hall', false);
+  x.engine.reportVideoCue(cue.id, 'audio', false);
+  x.engine.reportVideoCue(cue.id, 'hall', true);
+  expect(x.engine.current.videoCue?.error, 'the sound player has not come back').toBeTruthy();
+  x.advance(14_600);
+  expect(x.engine.current.videoCrossfade, 'not armed while a page is still failed').toBeFalsy();
+  x.engine.reportVideoCue(cue.id, 'audio', true);
+  expect(x.engine.current.videoCue?.error).toBeUndefined();
+  x.advance(14_600);
+  expect(
+    x.engine.current.videoCrossfade,
+    'ready under a second before: at once, at its own moment',
+  ).toMatchObject({
+    at: 15_500,
+    durationMs: 2000,
+  });
+});
+
+it('a page whose first frame failed and never comes keeps the automatic cue in error, every other page ready: the hall holds (N1)', () => {
+  const x = setup();
+  x.play();
+  const cue = x.engine.current.videoCue;
+  if (!cue) throw new Error('No cue');
+  x.engine.reportVideoCue(cue.id, 'hall', false);
+  x.engine.reportVideoCue(cue.id, 'audio', true);
+  x.advance(25_000);
+  expect(x.engine.current.videoCue?.error).toBeTruthy();
+  expect(x.engine.current.videoCrossfade).toBeFalsy();
+  expect(x.engine.current.live.playlist?.itemId).toBe('a');
+});
+
+it('a page whose first frame failed, then gone (its window closed): no longer waited for, the crossfade goes on the pages left (N1, a22-review-x86 S1)', () => {
+  const x = setup();
+  x.play();
+  const cue = x.engine.current.videoCue;
+  if (!cue) throw new Error('No cue');
+  x.engine.reportVideoCue(cue.id, 'hall', false);
+  x.engine.reportVideoCue(cue.id, 'audio', true);
+  x.advance(12_000);
+  expect(x.engine.current.videoCue?.error).toBeTruthy();
+  x.removePage('hall');
+  expect(x.engine.current.videoCue?.error).toBeUndefined();
+  x.advance(14_500);
+  expect(x.engine.current.videoCrossfade).toMatchObject({ at: 15_500, durationMs: 2000 });
 });
 
 it('Pause and Play hold and reanchor both source clocks and the same curve', () => {

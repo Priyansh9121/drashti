@@ -188,7 +188,14 @@ import { seedLibrary, seedOptions } from './db/seed';
 import { removeUntouchedPlaceholders } from './library/placeholders';
 import { removeUpgradeCopies } from './library/upgrade-copies';
 import { ShowEngine } from './engine/show-engine';
-import { CueAcks, cuePagesChanged, cueParticipants, type CuePage } from './engine/cue-participants';
+import {
+  CueAcks,
+  cuePagesChanged,
+  cueParticipants,
+  type CuePage,
+  pageCueWord,
+} from './engine/cue-participants';
+import { cueReadyWord } from './engine/cue-ready-word';
 import { runEngineCommand } from './ipc/engine-ipc';
 import {
   handle,
@@ -6832,16 +6839,16 @@ function start(): void {
       windowReads.readable(name);
     };
   handle(IPC.engine.videoCueReady, (event, cueId, kind, ready) => {
-    if (typeof cueId !== 'string' || cueId.length > 128 || typeof ready !== 'boolean') return null;
+    const word = cueReadyWord(ready);
+    if (typeof cueId !== 'string' || cueId.length > 128 || word === null) return null;
     const picture =
       fromOperator(event) ||
       manager.screenIdFor(event.sender.id) !== undefined ||
       streaming.isProgram(event.sender);
     const sound = event.sender.id === audioWindow?.webContents.id || streaming.isStreamSound(event.sender);
     if ((kind === 'picture' && picture) || (kind === 'sound' && sound)) {
-      // Kept as well: a page not listed now (Stopped, given up on) that is listed again has it said again (F1).
-      cueAcks.heard(cueId, `${kind}:${event.sender.id}`, ready);
-      engine.reportVideoCue(cueId, `${kind}:${event.sender.id}`, ready);
+      // Kept as well (F1), and told to the engine; a ready said early taken back (U4): the stream's page warm before Go.
+      pageCueWord(engine, cueAcks, cueId, `${kind}:${event.sender.id}`, word);
     }
     return null;
   });
@@ -8765,6 +8772,8 @@ function start(): void {
         return;
       const participant = `node:${nodeId}:${report.screenId}`;
       if (report.state === 'loading') engine.videoCuePageJoined(participant);
+      // A ready its hall page said before it drew the cue, taken back (U4): not ready, and no failure.
+      else if (report.state === 'withdrawn') engine.withdrawVideoCue(report.cueId, participant);
       else engine.reportVideoCue(report.cueId, participant, report.state === 'ready');
     },
     cannotPlay: (node, report) => {
