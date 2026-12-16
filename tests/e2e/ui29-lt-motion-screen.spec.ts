@@ -309,6 +309,20 @@ test('every alpha.29 lower-third motion comes in, settles, loops on air and goes
         },
         { ms: 0, at: 0 },
       );
+      // Read one value: what each frame read, from the first with both drawn, for whoever looks next (no check reads
+      // it). sc-maxint's red on the stack (1 of 2, "Received: 1") left no frame to tell a stall from words never painted.
+      const read = JSON.stringify(both[0]?.outgoingWords ?? '');
+      if (going === 1 && first >= 0)
+        await test.info().attach(`${taking.id} takeover: the outgoing words, frame by frame`, {
+          body: JSON.stringify(
+            frames.slice(first, last + 2).map((f) => ({
+              ms: Math.round(f.t - (frames[first]?.t ?? f.t)),
+              roles: f.roles,
+              outgoingWords: f.outgoingWords,
+            })),
+          ),
+          contentType: 'application/json',
+        });
       if (going === 1 && first >= 0 && stall.ms >= goingMs - 2 * ONE_FRAME_MS)
         test.info().annotations.push({
           type: 'stall',
@@ -318,7 +332,7 @@ test('every alpha.29 lower-third motion comes in, settles, loops on air and goes
         expect(
           going,
           what(
-            `takeover: the outgoing words go (worst gap ${String(stall.ms)} ms of their ${String(goingMs)} ms going)`,
+            `takeover: the outgoing words go (each frame read ${read}; worst gap ${String(stall.ms)} ms of their ${String(goingMs)} ms going)`,
           ),
         ).toBeGreaterThan(1);
       const settled = frames.at(-1);
