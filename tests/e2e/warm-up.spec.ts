@@ -113,13 +113,59 @@ async function expectSaid(userData: string, said: RegExp): Promise<void> {
 const LIVE_SKIPPED =
   'Warm-up: skipped, no graphics chip (gpu_compositing disabled_software), for the LIVE picture';
 
+/**
+ * The longest one look at a page may take: a screenshot, or a read or change of its warm-up. Those have no limit of
+ * their own (playwright.config.ts sets no actionTimeout), so a hang in one was only ever the test's own timeout, naming
+ * no page and no step: :539 on GitHub's Windows, both tries (A3 W2, job 153117649788; win4 before it). Now it fails
+ * at 30 s, naming both (the lead's diagnostic change, 16 Dec). No expectation is changed.
+ */
+const LOOK_MS = 30_000;
+
+/** A page by what it is, from its address. */
+function pageName(page: Page): string {
+  const url = page.url();
+  if (url.includes('stream.html')) return 'the stream’s page';
+  if (url.includes('output.html')) return 'an output';
+  if (url.includes('index.html')) return 'the operator window (the LIVE picture)';
+  return url || 'a page with no address yet';
+}
+
+/**
+ * A look at `page`, given LOOK_MS to answer: past it, it fails naming its page and step, as does any failure of its
+ * own. A look taking a second or more is said in the test's output, so a slow run says where it was slow.
+ */
+async function within<T>(page: Page, step: string, look: Promise<T>): Promise<T> {
+  const what = `${pageName(page)}: ${step}`;
+  const started = Date.now();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`${what}: no answer in ${String(LOOK_MS / 1000)} s`));
+    }, LOOK_MS);
+  });
+  try {
+    return await Promise.race([look, late]);
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith(what)) throw error;
+    throw new Error(`${what}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+  } finally {
+    clearTimeout(timer);
+    const took = Date.now() - started;
+    if (took >= 1000) console.log(`warm-up.spec: ${what} took ${(took / 1000).toFixed(1)} s`);
+  }
+}
+
 /** A page's warm-up marks for a trace (render/WarmUp.tsx), in the order they came. */
 const warmUpMarks = (page: Page) =>
-  page.evaluate(() =>
-    performance
-      .getEntriesByType('mark')
-      .map((m) => m.name)
-      .filter((name) => name.startsWith('drashti-warm-up')),
+  within(
+    page,
+    'reading its warm-up marks',
+    page.evaluate(() =>
+      performance
+        .getEntriesByType('mark')
+        .map((m) => m.name)
+        .filter((name) => name.startsWith('drashti-warm-up')),
+    ),
   );
 
 /** The Lower Thirds studio's font families (Session 55, Part 16), bundled with Drashti. */
@@ -133,16 +179,23 @@ const STUDIO_FAMILIES = LOWER_THIRD_FONT_CHOICES.filter((c) => c.bundled === 'st
  * screen longer, PERF-1).
  */
 const studioFonts = (page: Page) =>
-  page.evaluate((families) => {
-    const by: Record<string, number> = {};
-    for (const face of Array.from(document.fonts))
-      if (families.includes(face.family.replace(/["']/gu, ''))) by[face.status] = (by[face.status] ?? 0) + 1;
-    return by;
-  }, STUDIO_FAMILIES);
+  within(
+    page,
+    'reading the studio’s fonts',
+    page.evaluate((families) => {
+      const by: Record<string, number> = {};
+      for (const face of Array.from(document.fonts))
+        if (families.includes(face.family.replace(/["']/gu, '')))
+          by[face.status] = (by[face.status] ?? 0) + 1;
+      return by;
+    }, STUDIO_FAMILIES),
+  );
 
 /** The brightest any pixel is (0 to 255, any channel) in the whole page, decoded in Node. */
 async function brightest(page: Page): Promise<number> {
-  const decoded = decodePng(await page.screenshot({ scale: 'css' }));
+  const decoded = decodePng(
+    await within(page, 'a screenshot of the whole page', page.screenshot({ scale: 'css', timeout: LOOK_MS })),
+  );
   let max = 0;
   for (let i = 0; i < decoded.rgba.length; i += 4)
     max = Math.max(max, decoded.rgba[i] ?? 0, decoded.rgba[i + 1] ?? 0, decoded.rgba[i + 2] ?? 0);
@@ -163,46 +216,75 @@ async function brightest(page: Page): Promise<number> {
  */
 async function differenceFromBlack(page: Page, scope: string, exact = false): Promise<number> {
   const selector = `${scope} [data-warm-up]`;
-  const clip = await page.locator(selector).first().boundingBox();
+  const clip = await within(
+    page,
+    `the warm-up's box in ${scope}`,
+    page.locator(selector).first().boundingBox({ timeout: LOOK_MS }),
+  );
   if (!clip) throw new Error('the warm-up has no visible box');
   // The LIVE picture in twelve frames, each against the black (its corners varied from frame to frame on CI's Mac).
   const drawnPngs: Buffer[] = [];
-  for (let frame = 0; frame < (scope === '[data-testid="live-preview"]' ? 12 : 1); frame++)
-    drawnPngs.push(await page.screenshot({ scale: 'css', clip }));
-  const opacity = await page.evaluate((scope) => {
-    const tree = document.querySelector(scope)?.querySelector('[data-warm-up]')?.shadowRoot;
-    const drawing = tree?.querySelector<HTMLElement>('[data-warm-drawing]');
-    if (!drawing) throw new Error('no warm-up drawing for the black reference');
-    // Preserve layout/layer geometry: display:none changes Windows' rounded-border sampling.
-    const ui = [
-      ...(document.querySelector(scope)?.querySelectorAll<HTMLElement>('[data-warm-ui-drawing]') ?? []),
-    ];
-    const before = { scene: drawing.style.opacity, ui: ui.map((el) => el.style.opacity) };
-    drawing.style.opacity = '0';
-    for (const el of ui) el.style.opacity = '0';
-    if (getComputedStyle(drawing).opacity !== '0' || ui.some((el) => getComputedStyle(el).opacity !== '0'))
-      throw new Error('the reference still draws a scene');
-    return before;
-  }, scope);
+  const frames = scope === '[data-testid="live-preview"]' ? 12 : 1;
+  for (let frame = 0; frame < frames; frame++)
+    drawnPngs.push(
+      await within(
+        page,
+        `the warm-up's screenshot, frame ${String(frame + 1)} of ${String(frames)}`,
+        page.screenshot({ scale: 'css', clip, timeout: LOOK_MS }),
+      ),
+    );
+  const opacity = await within(
+    page,
+    'hiding the warm-up’s drawing for the black reference',
+    page.evaluate((scope) => {
+      const tree = document.querySelector(scope)?.querySelector('[data-warm-up]')?.shadowRoot;
+      const drawing = tree?.querySelector<HTMLElement>('[data-warm-drawing]');
+      if (!drawing) throw new Error('no warm-up drawing for the black reference');
+      // Preserve layout/layer geometry: display:none changes Windows' rounded-border sampling.
+      const ui = [
+        ...(document.querySelector(scope)?.querySelectorAll<HTMLElement>('[data-warm-ui-drawing]') ?? []),
+      ];
+      const before = { scene: drawing.style.opacity, ui: ui.map((el) => el.style.opacity) };
+      drawing.style.opacity = '0';
+      for (const el of ui) el.style.opacity = '0';
+      if (getComputedStyle(drawing).opacity !== '0' || ui.some((el) => getComputedStyle(el).opacity !== '0'))
+        throw new Error('the reference still draws a scene');
+      return before;
+    }, scope),
+  );
   let black: ReturnType<typeof decodePng>;
   let blackPng: Buffer;
   let corners: Set<number> | null = null;
   try {
-    blackPng = await page.screenshot({ scale: 'css', clip });
+    blackPng = await within(
+      page,
+      'the black reference’s screenshot',
+      page.screenshot({ scale: 'css', clip, timeout: LOOK_MS }),
+    );
     black = decodePng(blackPng);
     if (scope === '[data-testid="live-preview"]' && !exact) {
       // The box alone: the warm-up's black group and its final cover hidden too.
-      const inner = await page.evaluate((scope) => {
-        const box = document.querySelector<HTMLElement>(scope);
-        const host = box?.querySelector<HTMLElement>('[data-warm-up]');
-        const final = host?.parentElement?.querySelector<HTMLElement>('[data-warm-final-cover]');
-        if (!box || !host || !final) throw new Error('no LIVE box, warm-up group or final cover');
-        host.style.visibility = 'hidden';
-        final.style.visibility = 'hidden';
-        const css = getComputedStyle(box);
-        return parseFloat(css.borderTopLeftRadius) - parseFloat(css.borderTopWidth);
-      }, scope);
-      const alone = decodePng(await page.screenshot({ scale: 'css', clip }));
+      const inner = await within(
+        page,
+        'hiding the warm-up for the LIVE box alone',
+        page.evaluate((scope) => {
+          const box = document.querySelector<HTMLElement>(scope);
+          const host = box?.querySelector<HTMLElement>('[data-warm-up]');
+          const final = host?.parentElement?.querySelector<HTMLElement>('[data-warm-final-cover]');
+          if (!box || !host || !final) throw new Error('no LIVE box, warm-up group or final cover');
+          host.style.visibility = 'hidden';
+          final.style.visibility = 'hidden';
+          const css = getComputedStyle(box);
+          return parseFloat(css.borderTopLeftRadius) - parseFloat(css.borderTopWidth);
+        }, scope),
+      );
+      const alone = decodePng(
+        await within(
+          page,
+          'the LIVE box alone’s screenshot',
+          page.screenshot({ scale: 'css', clip, timeout: LOOK_MS }),
+        ),
+      );
       // Its antialiased corner pixels: in a square of the box's inner corner (and 2 px more) at each corner of the
       // warm-up's box, those the box alone draws neither black nor its border's or the page's full colour.
       const side = Math.ceil(inner) + 2;
@@ -225,27 +307,35 @@ async function differenceFromBlack(page: Page, scope: string, exact = false): Pr
     }
   } finally {
     if (scope === '[data-testid="live-preview"]')
-      await page.evaluate((scope) => {
-        const host = document.querySelector(scope)?.querySelector<HTMLElement>('[data-warm-up]');
-        if (host) host.style.visibility = '';
-        const final = host?.parentElement?.querySelector<HTMLElement>('[data-warm-final-cover]');
-        if (final) final.style.visibility = '';
-      }, scope);
-    await page.evaluate(
-      ({ scope, opacity }) => {
-        const tree = document.querySelector(scope)?.querySelector('[data-warm-up]')?.shadowRoot;
-        const drawing = tree?.querySelector<HTMLElement>('[data-warm-drawing]');
-        if (!drawing) throw new Error('no warm-up drawing to restore');
-        drawing.style.opacity = opacity.scene;
-        const ui = [
-          ...(document.querySelector(scope)?.querySelectorAll<HTMLElement>('[data-warm-ui-drawing]') ?? []),
-        ];
-        if (ui.length !== opacity.ui.length) throw new Error('the same UI warm-up drawing is restored');
-        ui.forEach((el, i) => {
-          el.style.opacity = opacity.ui[i] ?? '';
-        });
-      },
-      { scope, opacity },
+      await within(
+        page,
+        'showing the warm-up again',
+        page.evaluate((scope) => {
+          const host = document.querySelector(scope)?.querySelector<HTMLElement>('[data-warm-up]');
+          if (host) host.style.visibility = '';
+          const final = host?.parentElement?.querySelector<HTMLElement>('[data-warm-final-cover]');
+          if (final) final.style.visibility = '';
+        }, scope),
+      );
+    await within(
+      page,
+      'restoring the warm-up’s drawing',
+      page.evaluate(
+        ({ scope, opacity }) => {
+          const tree = document.querySelector(scope)?.querySelector('[data-warm-up]')?.shadowRoot;
+          const drawing = tree?.querySelector<HTMLElement>('[data-warm-drawing]');
+          if (!drawing) throw new Error('no warm-up drawing to restore');
+          drawing.style.opacity = opacity.scene;
+          const ui = [
+            ...(document.querySelector(scope)?.querySelectorAll<HTMLElement>('[data-warm-ui-drawing]') ?? []),
+          ];
+          if (ui.length !== opacity.ui.length) throw new Error('the same UI warm-up drawing is restored');
+          ui.forEach((el, i) => {
+            el.style.opacity = opacity.ui[i] ?? '';
+          });
+        },
+        { scope, opacity },
+      ),
     );
   }
   if (exact) {
@@ -306,22 +396,26 @@ async function differenceFromBlack(page: Page, scope: string, exact = false): Pr
  * shadow tree is open only while the test switch keeps it drawn (closed, nothing finds it).
  */
 const scenesIn = (page: Page, scope: string) =>
-  page.evaluate((scope) => {
-    const tree = document.querySelector(scope)?.querySelector('[data-warm-up]')?.shadowRoot;
-    return [...(tree?.querySelectorAll<HTMLElement>('[data-warm-scene]') ?? [])].map((s) => {
-      const layer = s.querySelector<HTMLElement>('[data-layer="slide"]');
-      return {
-        key: s.dataset['warmScene'] ?? '',
-        kind: layer?.dataset['transition'] ?? '',
-        deckEffect: layer?.dataset['deckEffect'] ?? '',
-        fade: Number(layer?.dataset['fade'] ?? Number.NaN),
-        apart: s.querySelector('[data-words-apart]')?.getAttribute('data-words-apart') ?? '',
-        lowerThird: s.querySelector('[data-testid="lower-third"]') !== null,
-        messages: s.querySelector('[data-layer="messages"]') !== null,
-        ticker: s.querySelector('[data-layer="ticker"]') !== null,
-      };
-    });
-  }, scope);
+  within(
+    page,
+    'reading the warm-up’s scenes',
+    page.evaluate((scope) => {
+      const tree = document.querySelector(scope)?.querySelector('[data-warm-up]')?.shadowRoot;
+      return [...(tree?.querySelectorAll<HTMLElement>('[data-warm-scene]') ?? [])].map((s) => {
+        const layer = s.querySelector<HTMLElement>('[data-layer="slide"]');
+        return {
+          key: s.dataset['warmScene'] ?? '',
+          kind: layer?.dataset['transition'] ?? '',
+          deckEffect: layer?.dataset['deckEffect'] ?? '',
+          fade: Number(layer?.dataset['fade'] ?? Number.NaN),
+          apart: s.querySelector('[data-words-apart]')?.getAttribute('data-words-apart') ?? '',
+          lowerThird: s.querySelector('[data-testid="lower-third"]') !== null,
+          messages: s.querySelector('[data-layer="messages"]') !== null,
+          ticker: s.querySelector('[data-layer="ticker"]') !== null,
+        };
+      });
+    }, scope),
+  );
 
 /** How each kind's words move on a Bold screen while it runs (a Calm one: only line by line and word by word). */
 const BOLD_APART: Record<string, string> = {
@@ -422,43 +516,48 @@ async function expectWarmUp(
   expect(scenes.map((x) => x.key)).not.toContain('idle');
   // The wide Cover's own shade must reach the compositor without the old outer brightness(0), which flattened
   // its RGBA pass and left a new pipeline for the first Cover on air (X12 wide). The cover stays above every scene.
-  const hiding = await page.evaluate((scope) => {
-    const host = document.querySelector(scope)?.querySelector<HTMLElement>('[data-warm-up]');
-    const tree = host?.shadowRoot;
-    const wide = tree?.querySelector<HTMLElement>('[data-warm-scene="deck-cover-wide/calm/off-grid"]');
-    const cover = tree?.querySelector<HTMLElement>('[data-warm-cover]');
-    const final = host?.parentElement?.querySelector<HTMLElement>('[data-warm-final-cover]');
-    const drawing = tree?.querySelector<HTMLElement>('[data-warm-drawing]');
-    const pulse = tree?.querySelector<HTMLElement>('[data-warm-pulse]');
-    const filters: string[] = [];
-    for (let el = wide?.parentElement; el; el = el.parentElement) filters.push(getComputedStyle(el).filter);
-    if (host) filters.push(getComputedStyle(host).filter);
-    return {
-      wide: wide !== null && wide !== undefined,
-      filters,
-      isolation: host ? getComputedStyle(host).isolation : null,
-      groupOpacity: host ? getComputedStyle(host).opacity : null,
-      drawingClip: drawing ? getComputedStyle(drawing).overflow : null,
-      drawingZ: drawing ? Number(getComputedStyle(drawing).zIndex) : Number.NaN,
-      pulseZ: pulse ? Number(getComputedStyle(pulse).zIndex) : Number.NaN,
-      coverZ: cover ? Number(getComputedStyle(cover).zIndex) : Number.NaN,
-      opacity: cover ? getComputedStyle(cover).opacity : null,
-      background: cover ? getComputedStyle(cover).backgroundColor : null,
-      finalOpacity: final ? getComputedStyle(final).opacity : null,
-      finalBackground: final ? getComputedStyle(final).backgroundColor : null,
-      finalOutside: !!host && !!final && final.parentElement === host.parentElement,
-      finalAbove:
-        !!host && !!final && Number(getComputedStyle(final).zIndex) > Number(getComputedStyle(host).zIndex),
-      coversEdges:
-        !!host &&
-        !!cover &&
-        cover.getBoundingClientRect().left < host.getBoundingClientRect().left &&
-        cover.getBoundingClientRect().top < host.getBoundingClientRect().top &&
-        cover.getBoundingClientRect().right > host.getBoundingClientRect().right &&
-        cover.getBoundingClientRect().bottom > host.getBoundingClientRect().bottom,
-      above: !!wide && !!cover && !!(wide.compareDocumentPosition(cover) & Node.DOCUMENT_POSITION_FOLLOWING),
-    };
-  }, scope);
+  const hiding = await within(
+    page,
+    'reading the warm-up’s covers',
+    page.evaluate((scope) => {
+      const host = document.querySelector(scope)?.querySelector<HTMLElement>('[data-warm-up]');
+      const tree = host?.shadowRoot;
+      const wide = tree?.querySelector<HTMLElement>('[data-warm-scene="deck-cover-wide/calm/off-grid"]');
+      const cover = tree?.querySelector<HTMLElement>('[data-warm-cover]');
+      const final = host?.parentElement?.querySelector<HTMLElement>('[data-warm-final-cover]');
+      const drawing = tree?.querySelector<HTMLElement>('[data-warm-drawing]');
+      const pulse = tree?.querySelector<HTMLElement>('[data-warm-pulse]');
+      const filters: string[] = [];
+      for (let el = wide?.parentElement; el; el = el.parentElement) filters.push(getComputedStyle(el).filter);
+      if (host) filters.push(getComputedStyle(host).filter);
+      return {
+        wide: wide !== null && wide !== undefined,
+        filters,
+        isolation: host ? getComputedStyle(host).isolation : null,
+        groupOpacity: host ? getComputedStyle(host).opacity : null,
+        drawingClip: drawing ? getComputedStyle(drawing).overflow : null,
+        drawingZ: drawing ? Number(getComputedStyle(drawing).zIndex) : Number.NaN,
+        pulseZ: pulse ? Number(getComputedStyle(pulse).zIndex) : Number.NaN,
+        coverZ: cover ? Number(getComputedStyle(cover).zIndex) : Number.NaN,
+        opacity: cover ? getComputedStyle(cover).opacity : null,
+        background: cover ? getComputedStyle(cover).backgroundColor : null,
+        finalOpacity: final ? getComputedStyle(final).opacity : null,
+        finalBackground: final ? getComputedStyle(final).backgroundColor : null,
+        finalOutside: !!host && !!final && final.parentElement === host.parentElement,
+        finalAbove:
+          !!host && !!final && Number(getComputedStyle(final).zIndex) > Number(getComputedStyle(host).zIndex),
+        coversEdges:
+          !!host &&
+          !!cover &&
+          cover.getBoundingClientRect().left < host.getBoundingClientRect().left &&
+          cover.getBoundingClientRect().top < host.getBoundingClientRect().top &&
+          cover.getBoundingClientRect().right > host.getBoundingClientRect().right &&
+          cover.getBoundingClientRect().bottom > host.getBoundingClientRect().bottom,
+        above:
+          !!wide && !!cover && !!(wide.compareDocumentPosition(cover) & Node.DOCUMENT_POSITION_FOLLOWING),
+      };
+    }, scope),
+  );
   expect(hiding.wide, `${what}: a full-picture wide Cover`).toBe(true);
   expect(
     hiding.filters.every((filter) => filter === 'none'),
@@ -485,46 +584,54 @@ async function expectWarmUp(
   // The audience sees none of it. Keep the geometry and the exact frame if the cover ever fails.
   const light = await differenceFromBlack(page, scope, exact);
   if (light !== 0) {
-    const geometry = await page.evaluate((scope) => {
-      const host = document.querySelector(scope)?.querySelector<HTMLElement>('[data-warm-up]');
-      const tree = host?.shadowRoot;
-      const box = (el: HTMLElement | null | undefined) => {
-        if (!el) return null;
-        const css = getComputedStyle(el);
-        const rect = el.getBoundingClientRect();
-        return {
-          rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
-          width: css.width,
-          height: css.height,
-          display: css.display,
-          position: css.position,
-          transform: css.transform,
-          opacity: css.opacity,
-          filter: css.filter,
-          isolation: css.isolation,
-          zIndex: css.zIndex,
-          mixBlendMode: css.mixBlendMode,
-          background: css.backgroundColor,
+    const geometry = await within(
+      page,
+      'reading the covers’ geometry',
+      page.evaluate((scope) => {
+        const host = document.querySelector(scope)?.querySelector<HTMLElement>('[data-warm-up]');
+        const tree = host?.shadowRoot;
+        const box = (el: HTMLElement | null | undefined) => {
+          if (!el) return null;
+          const css = getComputedStyle(el);
+          const rect = el.getBoundingClientRect();
+          return {
+            rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+            width: css.width,
+            height: css.height,
+            display: css.display,
+            position: css.position,
+            transform: css.transform,
+            opacity: css.opacity,
+            filter: css.filter,
+            isolation: css.isolation,
+            zIndex: css.zIndex,
+            mixBlendMode: css.mixBlendMode,
+            background: css.backgroundColor,
+          };
         };
-      };
-      return {
-        viewport: { width: innerWidth, height: innerHeight, scale: devicePixelRatio },
-        host: box(host),
-        parent: box(host?.parentElement),
-        drawing: box(tree?.querySelector<HTMLElement>('[data-warm-drawing]')),
-        pulse: box(tree?.querySelector<HTMLElement>('[data-warm-pulse]')),
-        cover: box(tree?.querySelector<HTMLElement>('[data-warm-cover]')),
-        scenes: [...(tree?.querySelectorAll<HTMLElement>('[data-warm-scene]') ?? [])]
-          .slice(0, 4)
-          .map((el) => ({ key: el.dataset['warmScene'], ...box(el) })),
-      };
-    }, scope);
+        return {
+          viewport: { width: innerWidth, height: innerHeight, scale: devicePixelRatio },
+          host: box(host),
+          parent: box(host?.parentElement),
+          drawing: box(tree?.querySelector<HTMLElement>('[data-warm-drawing]')),
+          pulse: box(tree?.querySelector<HTMLElement>('[data-warm-pulse]')),
+          cover: box(tree?.querySelector<HTMLElement>('[data-warm-cover]')),
+          scenes: [...(tree?.querySelectorAll<HTMLElement>('[data-warm-scene]') ?? [])]
+            .slice(0, 4)
+            .map((el) => ({ key: el.dataset['warmScene'], ...box(el) })),
+        };
+      }, scope),
+    );
     await test.info().attach('warm-up-cover-geometry', {
       body: JSON.stringify({ what, light, geometry }, null, 2),
       contentType: 'application/json',
     });
     await test.info().attach('warm-up-covered-frame', {
-      body: await page.screenshot({ scale: 'css' }),
+      body: await within(
+        page,
+        'the covered frame’s screenshot',
+        page.screenshot({ scale: 'css', timeout: LOOK_MS }),
+      ),
       contentType: 'image/png',
     });
   }
@@ -533,11 +640,26 @@ async function expectWarmUp(
 
 async function streamPage(app: ElectronApplication): Promise<Page> {
   const isStream = (p: Page) => p.url().includes('stream.html');
-  return app.windows().find(isStream) ?? app.waitForEvent('window', { predicate: isStream });
+  return (
+    app.windows().find(isStream) ??
+    app.waitForEvent('window', { predicate: isStream, timeout: LOOK_MS }).catch((error: unknown) => {
+      throw new Error(
+        `the stream’s page: its window, not open in ${String(LOOK_MS / 1000)} s: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    })
+  );
 }
 
-test('before a screen first draws the show it draws every kind in both Movements part-way, unseen: an output, the LIVE picture and the stream’s page', async () => {
-  test.setTimeout(180_000);
+/**
+ * Until 16 Dec this was one test for the three pages (:539), and on GitHub's Windows it ran out of its 180 s with no
+ * step's own wait failing first, naming nothing (A3 W2, job 153117649788; win4 before it). Now one test a page, each
+ * with that page's checks and expectations as they were, so a timeout names its page (the lead's diagnostic split).
+ */
+const FIRST_DRAW =
+  'before a screen first draws the show it draws every kind in both Movements part-way, unseen';
+
+/** Drashti as that test launched it, its operator window ready. */
+async function launchHeld(): Promise<{ app: ElectronApplication; win: Page }> {
   // Kept drawn even where Main says Chromium draws without a graphics chip (Session 57): a test asked to look at it.
   const { app } = await launchApp({
     ...HOLD,
@@ -547,7 +669,23 @@ test('before a screen first draws the show it draws every kind in both Movements
   });
   const win = await operatorPage(app);
   await operatorReady(win);
+  return { app, win };
+}
+
+test(`${FIRST_DRAW}: the LIVE picture`, async () => {
+  test.setTimeout(180_000);
+  const { app, win } = await launchHeld();
   await expectWarmUp(win, '[data-testid="live-preview"]', 'the LIVE picture');
+  // None of the Lower Thirds studio's fonts is asked for while it starts (Session 55).
+  expect(Object.keys(await studioFonts(win)), 'the LIVE picture’s start: the studio’s fonts').toEqual([
+    'unloaded',
+  ]);
+  await app.close();
+});
+
+test(`${FIRST_DRAW}: an output`, async () => {
+  test.setTimeout(180_000);
+  const { app, win } = await launchHeld();
   await setUpScreen(win);
   const out = await outputPage(app);
   await expectWarmUp(out, '[data-testid="output-root"]', 'an output');
@@ -557,10 +695,16 @@ test('before a screen first draws the show it draws every kind in both Movements
   expect(await brightest(out), 'the whole output').toBe(0);
   // Its own Noto fonts are in, and none of the Lower Thirds studio's is asked for while it starts (Session 55).
   expect(Object.keys(await studioFonts(out)), 'an output’s start: the studio’s fonts').toEqual(['unloaded']);
-  expect(Object.keys(await studioFonts(win)), 'the LIVE picture’s start: the studio’s fonts').toEqual([
-    'unloaded',
-  ]);
-  await win.getByTestId('open-stream').click();
+  await app.close();
+});
+
+test(`${FIRST_DRAW}: the stream’s page`, async () => {
+  test.setTimeout(180_000);
+  const { app, win } = await launchHeld();
+  // A screen set up first, as in the one test: the same windows drawing as the stream's page opens.
+  await setUpScreen(win);
+  await outputPage(app);
+  await win.getByTestId('open-stream').click({ timeout: LOOK_MS });
   const program = await streamPage(app);
   await expect(program.locator('[data-testid="program-root"] [data-warm-up="during"]')).toHaveCount(1, {
     timeout: 30_000,
