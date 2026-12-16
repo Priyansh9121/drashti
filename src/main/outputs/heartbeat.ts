@@ -453,8 +453,12 @@ export class OutputHeartbeat {
     // Warming up as it says, WARMING_LONGEST_MS from its load at most (sc-secrev W1).
     const warm = this.warmingNow(s, now);
     const drawing = !warm && paintedRev >= 0 && (late === null || late < BEHIND_MS);
-    if (!drawing || (gap !== null && gap > this.staleLimit(s))) s.drewAt = null;
-    if (drawing) {
+    // The grace from its warm-up's end only defers the judgement (sc-secrev K1): it has drawn the show (its streak, the
+    // keep rule, being back) only once in time by the change's own clock, so one that never paints is still kept.
+    const owed = this.lateBy(s, true);
+    const drew = drawing && (owed === null || owed < BEHIND_MS);
+    if (!drew || (gap !== null && gap > this.staleLimit(s))) s.drewAt = null;
+    if (drew) {
       s.drewAt ??= now;
       s.drew = true;
     }
@@ -470,7 +474,7 @@ export class OutputHeartbeat {
       };
     else if (drawing) this.behindEnds(screenId, 'drew again by itself, seen at its next report', s);
     // Held for the owner (QA23-HEARTBEAT-1, A): one kept as it is is back by itself at its first report drawing the show.
-    if (drawing && this.kept.delete(screenId)) this.deps.back?.(screenId);
+    if (drew && this.kept.delete(screenId)) this.deps.back?.(screenId);
     // Said to keep restarting: no longer once it has drawn the show and kept reporting for longer than the longest grace
     // (review S1), so a page that paints after each reload and stops again stays said. Its count is kept, so a page
     // that stops again soon is said to at once.
@@ -561,14 +565,17 @@ export class OutputHeartbeat {
    * changes are recorded, each judged BEHIND_MS after it came, as before.
    *
    * One made while the page warmed up is judged from its first report that it no longer warms, or from
-   * WARMING_LONGEST_MS after its load if that came first (sc-warm, sc-secrev W1: see above).
+   * WARMING_LONGEST_MS after its load if that came first (sc-warm, sc-secrev W1: see above). That only defers the
+   * judgement: by its own clock (`ownClock`), as whether it has drawn the show is read (sc-secrev K1).
    */
-  private lateBy(s: Seen): number | null {
+  private lateBy(s: Seen, ownClock = false): number | null {
     if (s.reportAt === null || s.paintedRev < 0 || s.paintedRev >= this.deps.engineRev()) return null;
     let first: { rev: number; at: number } | null = null;
     for (const [rev, at] of this.revAt)
       if (rev > s.paintedRev && (first === null || rev < first.rev)) first = { rev, at };
     if (first === null) return null;
+    // By the change's own clock (sc-secrev K1): whether it has drawn the show, never deferred.
+    if (ownClock) return s.reportAt - first.at;
     return s.reportAt - Math.max(first.at, this.warmedFrom(s) ?? first.at);
   }
 

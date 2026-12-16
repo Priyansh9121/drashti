@@ -1562,3 +1562,72 @@ describe('a page’s report is heard only with a painted revision that is a fini
     ]);
   });
 });
+
+describe('a page that warms up, says it is done and never paints is still kept after RESTARTS_TOLD restarts in a row (sc-secrev K1)', () => {
+  /*
+   * sc-secrev's K1 on 97d4d79209 (SC-SECREV-REPORT-14): its first report that it no longer warms was in time by the grace
+   * from its warm-up's end, so it counted as having drawn the show, and a page that never painted was restarted every
+   * ~61 s for good instead of being kept as it is (QA23-HEARTBEAT-1, A). The grace defers the judgement only; it has
+   * drawn the show only once in time by the change's own clock. On W1's path (warming for good, its 120 s over) too.
+   * Main decided it warms up; the show changes every 5 s; Drashti's watchdog loads a restarted page again 1 s after.
+   */
+  function loads(warmsFor: (sinceLoad: number) => boolean, painted: () => number = () => 0): void {
+    const reload: { at: number | null } = { at: null };
+    let loadedAt = 0;
+    beat = new OutputHeartbeat({
+      now: () => now,
+      engineRev: () => rev,
+      judged: () => (kept.length > 0 ? [] : ['hall']),
+      warmsUp: () => true,
+      stuck: (screenId, reason, inARow) => {
+        stuck.push({ screenId, reason, at: now, inARow });
+        reload.at = now + 1000;
+      },
+      keep: (screenId, reason, restarts) => kept.push({ screenId, reason, restarts, at: now }),
+    });
+    beat.opened('hall');
+    while (now < 15 * 60_000 && kept.length === 0) {
+      now += 1000;
+      if (now % 5000 === 0) beat.changed(++rev);
+      if (reload.at !== null && now >= reload.at) {
+        reload.at = null;
+        loadedAt = now;
+        beat.opened('hall');
+      }
+      const sinceLoad = now - loadedAt;
+      if (reload.at === null && sinceLoad % 2000 === 0) beat.report('hall', painted(), warmsFor(sinceLoad));
+      beat.check();
+    }
+  }
+
+  it('warming up 20 s at each load, then never painting: kept after RESTARTS_TOLD restarts (sc-secrev’s case)', () => {
+    loads((sinceLoad) => sinceLoad < 20_000);
+    expect(stuck).toHaveLength(RESTARTS_TOLD);
+    expect(kept).toHaveLength(1);
+  });
+
+  it('warming up 6 s at each load, then never painting: kept after RESTARTS_TOLD restarts', () => {
+    loads((sinceLoad) => sinceLoad < 6000);
+    expect(stuck).toHaveLength(RESTARTS_TOLD);
+    expect(kept).toHaveLength(1);
+  });
+
+  it('saying it warms up for good, its painted revision stuck: kept after RESTARTS_TOLD restarts (W1’s 120 s)', () => {
+    loads(() => true);
+    expect(stuck).toHaveLength(RESTARTS_TOLD);
+    expect(kept).toHaveLength(1);
+  });
+
+  it('one that paints within 2 s of its warm-up’s end is never restarted, as 97d4d79209 made it', () => {
+    let painting = false;
+    loads(
+      (sinceLoad) => {
+        painting = sinceLoad >= 22_000;
+        return sinceLoad < 20_000;
+      },
+      () => (painting ? rev : 0),
+    );
+    expect(stuck).toEqual([]);
+    expect(kept).toEqual([]);
+  });
+});
