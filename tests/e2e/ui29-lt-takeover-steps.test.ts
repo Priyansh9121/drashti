@@ -3,6 +3,7 @@ import { lowerThirdTakeoverFrame, lowerThirdTakeoverLength } from '../../src/sha
 import {
   HIDE_FADE_MS,
   isStall,
+  drawnPastEnd,
   LATE_MS,
   meetsWholeAtStart,
   stallsOver,
@@ -131,5 +132,28 @@ describe('A whole at a handover’s start, on the engine’s clock (takeover-scr
     expect(passes(20, 600, 1)).toBe(true);
     // Bold's words wait to 270 ms: to 120 ms late they are whole, at least 0.95.
     expect(wholeAtStart(100, 600)?.min).toBeCloseTo(0.95, 5);
+  });
+});
+
+describe('a Take with under 50 ms of its handover left (takeover-screen :328, j3m replayed)', () => {
+  // CI's Mac, the 48 motions taken over, Calm (250 ms): two Takes reached the hall 200 and 206 ms late. Each drew what
+  // was left of its handover on the clock (bothMs 49.4 and 32.7), then B alone.
+  const SHOWN = 1_000_000;
+  const end = SHOWN + 250;
+  const drawn = (late: number, count: number, step: number) =>
+    Array.from({ length: count }, (_, i) => ({ now: SHOWN + late + i * step }));
+  const cornerBrackets = drawn(200, 4, 49.4 / 3);
+  const sidebarRise = drawn(206, 3, 32.7 / 2);
+
+  it('as recorded: more than two frames (red at "at most two"), none past the end', () => {
+    expect(cornerBrackets.length).toBeGreaterThan(2);
+    expect(sidebarRise.length).toBeGreaterThan(2);
+    expect(drawnPastEnd(cornerBrackets, end)).toEqual([]);
+    expect(drawnPastEnd(sidebarRise, end)).toEqual([]);
+  });
+
+  it('a handover drawn on past its end is still caught', () => {
+    expect(drawnPastEnd(drawn(200, 8, 16.7), end).map(Math.round)).toEqual([50, 67]);
+    expect(drawnPastEnd(drawn(230, 12, 16.7), end).length).toBeGreaterThan(0);
   });
 });

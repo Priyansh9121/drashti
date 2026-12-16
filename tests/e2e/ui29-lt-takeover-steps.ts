@@ -80,3 +80,14 @@ export const wholeAtStart = (
 /** Whether A's words at a handover's first frame meet `bar` (wholeAtStart). */
 export const meetsWholeAtStart = (words: number, bar: { min: number; over: boolean }): boolean =>
   bar.over ? words > bar.min : words >= bar.min;
+
+/** How long after a handover's end a screen may still draw it: two frames (the stamp's own lag). */
+export const OVER_BY_MS = 34;
+
+/**
+ * The frames that drew a handover (each frame's clock time `now`) after its end `end` on the engine's clock, past
+ * OVER_BY_MS: in ms after the end. A screen that got the Take with under 50 ms left draws only what is left of it,
+ * as many frames as fit (3 or 4 at 60 Hz), never past its end.
+ */
+export const drawnPastEnd = (both: readonly { now: number }[], end: number): number[] =>
+  both.filter((f) => f.now > end + OVER_BY_MS).map((f) => f.now - end);
