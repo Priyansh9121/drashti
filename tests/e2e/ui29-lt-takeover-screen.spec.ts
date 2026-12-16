@@ -223,18 +223,7 @@ async function firstUse(
         },
       );
       // A few of its frames at rest, as each measured Take watches it.
-      await page.evaluate(
-        () =>
-          new Promise<void>((done) => {
-            let k = 0;
-            const tick = () => {
-              k += 1;
-              if (k >= 12) done();
-              else requestAnimationFrame(tick);
-            };
-            requestAnimationFrame(tick);
-          }),
-      );
+      await drawnFrames(page, 12);
       takes += 1;
     }
   }
@@ -244,6 +233,69 @@ async function firstUse(
   });
   console.info(
     `TAKEOVER-FIRST-USE ${JSON.stringify({ scope: scope || 'screen', takes, ms: Date.now() - from })}`,
+  );
+}
+
+/** Until `page` has drawn `count` frames (12: about 200 ms at 60 Hz). */
+async function drawnFrames(page: Page, count: number): Promise<void> {
+  await page.evaluate(
+    (n) =>
+      new Promise<void>((done) => {
+        let k = 0;
+        const tick = () => {
+          k += 1;
+          if (k >= n) done();
+          else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }),
+    count,
+  );
+}
+
+/**
+ * The untimed first use of a handover cut part-way (L11b, as firstUse; sc-takeover-2's review of L11): `a` landed alone,
+ * `b` taken over it, then 12 frames (about 200 ms) into that handover either `then` taken (a rapid Take) or the lower
+ * third hidden (both going out together), each mix only those blocks draw; then cleared. Nothing judged.
+ */
+async function firstUsePartWay(
+  app: ElectronApplication,
+  win: Page,
+  out: Page,
+  movement: 'bold' | 'calm',
+  [a, b, then]: readonly [Input, Input, Input | 'hide'],
+  page: Page,
+  scope: string,
+): Promise<void> {
+  const from = Date.now();
+  const layer = page.locator(`${scope} [data-testid="lower-third-layer"]`.trim());
+  const shown = page.locator(`${scope} [data-lt-id]`.trim());
+  await setMovement(app, movement);
+  await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', movement);
+  await dispatch(win, { type: 'hideLowerThird' });
+  await expect(layer).toHaveCount(0, { timeout: 15_000 });
+  await dispatch(win, { type: 'showLowerThird', lowerThird: a });
+  await expect(
+    page.locator(`${scope} [data-lt-id="${a.id}"]`.trim()),
+    `first use: ${a.id} lands`,
+  ).toHaveAttribute('data-lt-phase', 'still', { timeout: 15_000 });
+  await expect(shown, `first use: ${a.id} alone`).toHaveCount(1, { timeout: 15_000 });
+  await dispatch(win, { type: 'showLowerThird', lowerThird: b });
+  await drawnFrames(page, 12);
+  if (then === 'hide') await dispatch(win, { type: 'hideLowerThird' });
+  else {
+    await dispatch(win, { type: 'showLowerThird', lowerThird: then });
+    await expect(
+      page.locator(`${scope} [data-lt-id="${then.id}"]`.trim()),
+      `first use: ${then.id} lands`,
+    ).toHaveAttribute('data-lt-phase', 'still', { timeout: 15_000 });
+    await expect(shown, `first use: ${then.id} alone`).toHaveCount(1, { timeout: 15_000 });
+    await drawnFrames(page, 12);
+    await dispatch(win, { type: 'hideLowerThird' });
+  }
+  await expect(layer).toHaveCount(0, { timeout: 15_000 });
+  console.info(
+    `TAKEOVER-FIRST-USE ${JSON.stringify({ scope: scope || 'screen', partWay: then === 'hide' ? 'hide' : 'rapid', ms: Date.now() - from })}`,
   );
 }
 
@@ -521,7 +573,7 @@ const expectHeld = (frames: Frame[], a: string, b: string, what: string, inMs: n
 test('a lower third taken over another on a hall screen: Pro and Max hand over (Bold 600 ms, Calm 250 ms), Standard and templates do not, Reduce motion changes nothing there, a rapid Take carries the handover on, a hide mid-handover takes both out together, and each of the 48 alpha.29 motions takes over in Bold and Calm', async () => {
   const motions = ltMotionIds29();
   // And the first use of each look it measures (firstUse): about 4 s a Take on GitHub's Mac.
-  test.setTimeout(240_000 + motions.length * 10_000 + (2 * motions.length + 20) * 4_000);
+  test.setTimeout(240_000 + motions.length * 10_000 + (2 * motions.length + 25) * 4_000);
   const isMotion29 = (id: string) => ltMotion29(id) !== undefined;
   const tierOf = (animation: string) =>
     resolveLowerThirdTier({ look: DEFAULT_LOWER_THIRD_LOOK, animation }).tier;
@@ -717,6 +769,9 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
       out,
       '',
     );
+    // And its handovers cut part-way (firstUsePartWay): the rapid Take and the hide 200 ms in, in Bold.
+    await firstUsePartWay(app, win, out, 'bold', [once(pro1), once(pro2), once(pro1)], out, '');
+    await firstUsePartWay(app, win, out, 'bold', [once(pro1), once(pro2), 'hide'], out, '');
 
     // Bold: a Pro over a Pro, a choreography over a Pro, a Pro over it, a Max over a Pro, and a Pro over the Max.
     await room('bold');
@@ -1240,6 +1295,20 @@ test('the operator’s audience thumbnail (ScreenCards) draws the same handover:
           inputOf(`card-first-use-${movement}-b`, b, 'Placeholder first use'),
         ],
       })),
+      win,
+      '[data-testid="projector-preview"]',
+    );
+    // And its hide part-way through a Bold handover (firstUsePartWay), as drawn in the card.
+    await firstUsePartWay(
+      app,
+      win,
+      out,
+      'bold',
+      [
+        inputOf('card-first-use-hide-a', b, 'Placeholder first use'),
+        inputOf('card-first-use-hide-b', a, 'Placeholder first use'),
+        'hide',
+      ],
       win,
       '[data-testid="projector-preview"]',
     );

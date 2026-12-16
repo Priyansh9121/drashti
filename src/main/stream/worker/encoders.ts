@@ -162,14 +162,17 @@ export function tryEncoder(
   });
 }
 
-/** The first encoder that works here, in order of preference. */
+/** The first encoder that works here, in order of preference; never one `without` names (they kept stopping). */
 export async function pickEncoder(
   ffmpeg: string,
   platform: NodeJS.Platform,
   preset: StreamPreset,
   only?: string,
+  without: readonly string[] = [],
 ): Promise<EncoderChoice | null> {
-  const candidates = encoderCandidates(platform).filter((c) => !only || c.name === only);
+  const candidates = encoderCandidates(platform).filter(
+    (c) => (!only || c.name === only) && !without.includes(c.name),
+  );
   for (const c of candidates) if (await tryEncoder(ffmpeg, c.name, preset)) return c;
   return null;
 }

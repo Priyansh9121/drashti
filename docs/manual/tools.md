@@ -10,7 +10,7 @@ The tools a sabha needs now and then each have a tool button, with the others (t
 
 **How:**
 
-1. Under **LIVE**, press the tool's button (**Video inputs**, say). Rest the mouse on a button to see its name.
+1. Press the tool’s button (**Video inputs**, say). Rest the mouse on a button to see its name.
 2. Press the tool's button.
 3. Press its button or its heading again to close it.
 4. Or choose the tool from **Tools** in the menu bar.
@@ -25,7 +25,7 @@ The tools a sabha needs now and then each have a tool button, with the others (t
 
 **How:**
 
-1. Under **LIVE**, press the **Lower Thirds** button.
+1. Press the **Lower Thirds** button.
 2. Press **Show** beside a lower third to put it up.
 3. Press the same button, now **Hide**, to take it off.
 4. **Studio** or **New…** opens the studio to make one; so does **Lower Thirds** along the bottom.
@@ -134,7 +134,7 @@ The 48, as the studio lists them:
 
 **How:**
 
-1. Under **LIVE**, press **Video inputs**, then **Add a Video Input…**
+1. Press **Video inputs**, then **Add a Video Input…**
 2. Choose the input by its small live picture, and give it a name, such as "Input 1".
 3. Press **Add to Media**. Nothing goes up yet.
 4. In **Media**, click it to put it up.
@@ -189,7 +189,7 @@ The camera address, certificate and phone trust must be supplied before setup; D
 
 **How:**
 
-1. Under **LIVE**, press **QR code**, then **QR code…**
+1. Press **QR code**, then **QR code…**
 2. Paste a link or type words under **Link or words** (300 letters at most).
 3. For a logo in the middle, press **Choose a Picture…** and choose it: a PNG or JPEG, such as the mandir's logo from the setup kit. Drashti remembers it. **Logo in the middle** turns it on or off.
 4. Check the code. For a slide with the code alone, untick **Words under the code**.
@@ -208,7 +208,7 @@ The camera address, certificate and phone trust must be supplied before setup; D
 **How:**
 
 1. Plug the controller in.
-2. Under **LIVE**, press **MIDI controller**, then **MIDI controller…**, and choose the device.
+2. Press **MIDI controller**, then **MIDI controller…**, and choose the device.
 3. For each action, press **Learn**, then the pad.
 4. Close it. The pads work in Simple Mode too.
 
@@ -222,7 +222,7 @@ The camera address, certificate and phone trust must be supplied before setup; D
 
 **How:**
 
-1. Under **LIVE**, press **OSC control**, then **OSC control…**
+1. Press **OSC control**, then **OSC control…**
 2. Set the **UDP port**, and list each sender's address under **Allowed sender addresses**.
 3. Turn on **Enable OSC control**, then **Save OSC settings**.
 4. **OSC on** shows in the header; **Turn OSC off** closes it.

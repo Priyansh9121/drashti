@@ -592,8 +592,11 @@ export interface DrashtiBridge {
     pathFor(file: File): string;
   };
   engine: {
-    /** A matching first decoded cue frame or sound, reported by a trusted participant. */
-    videoCueReady(cueId: string, kind: 'picture' | 'sound', ready: boolean): Promise<null>;
+    /**
+     * A matching first decoded cue frame or sound, reported by a trusted participant; or `'withdrawn'`: a ready said
+     * before this page drew the cue (the stream's page during its warm-up) taken back, not ready and no failure (U4).
+     */
+    videoCueReady(cueId: string, kind: 'picture' | 'sound', ready: boolean | 'withdrawn'): Promise<null>;
     /**
      * Listen for engine messages (snapshots and patches). Register before
      * calling subscribe() so nothing is missed. Returns an unsubscribe function.

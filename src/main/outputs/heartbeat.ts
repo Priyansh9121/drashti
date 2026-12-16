@@ -507,6 +507,34 @@ export class OutputHeartbeat {
       this.untell(screenId);
   }
 
+  /** When the computer went to sleep (Electron's powerMonitor 'suspend'), until it woke. */
+  private asleepAt: number | null = null;
+
+  /** The computer goes to sleep (ALPHA30-DEFERRED #13): from now until it wakes, no page's limits run. */
+  asleep(): void {
+    this.asleepAt = this.deps.now();
+  }
+
+  /**
+   * The computer woke (Electron's 'resume'; ALPHA30-DEFERRED #13, alpha.29): the limits still running pause for the time
+   * it slept, the 120 s a page warming up is judged as warming (WARMING_LONGEST_MS) and the 180 s one with no first frame
+   * yet has for it (FIRST_FRAME_LONGEST_MS). Before, a page warming up or with no first frame as the computer slept was
+   * judged, and restarted, as soon as the grace a stall starts again ended on waking. Its time awake is kept, so a limit
+   * already over is not given more; a stall of the main process alone still counts (secrev 18 T1: the pages ran
+   * through it). One that loaded or began to warm up while it slept (a dark wake) is judged from the wake, never later
+   * (sc-rvmaxk-2, secrev of #13). Main's next check may come before or after this.
+   */
+  awake(): void {
+    if (this.asleepAt === null) return;
+    const now = this.deps.now();
+    const sleptMs = Math.max(0, now - this.asleepAt);
+    this.asleepAt = null;
+    for (const s of this.seen.values()) {
+      if (s.warming) s.warmingSince = Math.min(now, s.warmingSince + sleptMs);
+      if (s.paintedRev < 0) s.loadedAt = Math.min(now, s.loadedAt + sleptMs);
+    }
+  }
+
   /** Look at every judged output once (every CHECK_EVERY_MS). */
   check(): void {
     const now = this.deps.now();

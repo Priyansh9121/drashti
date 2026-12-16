@@ -19,9 +19,11 @@ export interface StyleRule {
 
 const ROOT = new URL('../../renderer/src/', import.meta.url);
 
-/** Every style sheet of the window, by its path under src/renderer/src. */
+/** Every style sheet of the window, by its path under src/renderer/src, with `/` on every system. */
 export const windowStyleSheets = (): { file: string; css: string }[] =>
   (readdirSync(ROOT, { recursive: true }) as string[])
+    // Windows' readdirSync names them with `\` (reh2: ui29-live-frame-border found no operator/live-corners.css there).
+    .map((path) => path.replaceAll('\\', '/'))
     .filter((path) => path.endsWith('.css'))
     .map((path) => ({ file: path, css: readFileSync(new URL(path, ROOT), 'utf8') }));
 

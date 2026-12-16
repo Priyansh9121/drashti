@@ -167,6 +167,6 @@ export const nodeVideoCueSchema: z.ZodType<NodeVideoCueReport> = z
   .object({
     cueId: z.string().min(1).max(128),
     screenId: z.string().min(1).max(128),
-    state: z.enum(['ready', 'loading', 'failed']),
+    state: z.enum(['ready', 'loading', 'failed', 'withdrawn']),
   })
   .strict();

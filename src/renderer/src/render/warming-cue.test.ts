@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CuedVideo, VideoCue } from '../../../shared/video-cue';
-import { cueSaidWhileWarming } from './warming-cue';
+import { cueSaidWhileWarming, streamCueWord } from './warming-cue';
 
 /*
  * audm (alpha.29, 16 Dec; the owner: "don't remove quality, no bugs"): with no hall screen the stream's page warms its
@@ -47,5 +47,50 @@ describe('cueSaidWhileWarming', () => {
     ).toBeNull();
     expect(cueSaidWhileWarming(null, true)).toBeNull();
     expect(cueSaidWhileWarming(undefined, true)).toBeNull();
+  });
+});
+
+/*
+ * bh-video (alpha.29; the same in alpha.27 and .28): Main waits for the stream's page for every cue, and only a Scene
+ * says a cue's first frame. In the Camera layout with nothing full frame (a slide's words, Blackout, the Wallpaper) the
+ * page drew no Scene and never said it, so the cue held for good. Drawing none of it, the page says it ready at once.
+ * U4 (review-2's window on 332cf1fc74): drawing it again before a Go, it takes that ready back, so Go waits for its own
+ * first frame instead of cutting the stream in late by its priming time.
+ */
+describe('streamCueWord', () => {
+  const waiting = cue();
+
+  it('says a waiting cue ready at once while the page draws none of it, once', () => {
+    const now = streamCueWord(null, waiting, true);
+    expect(now).toEqual({ early: { cueId: 'cue-1', withdrawn: false }, say: true });
+    expect(streamCueWord(now.early, waiting, true)).toEqual({ early: now.early, say: null });
+  });
+
+  it('takes that ready back once the page draws the cue, once', () => {
+    const now = streamCueWord({ cueId: 'cue-1', withdrawn: false }, waiting, false);
+    expect(now).toEqual({ early: { cueId: 'cue-1', withdrawn: true }, say: 'withdrawn' });
+    expect(streamCueWord(now.early, waiting, false)).toEqual({ early: now.early, say: null });
+  });
+
+  it('says it ready again should the page stop drawing it, its own first frame not come', () => {
+    expect(streamCueWord({ cueId: 'cue-1', withdrawn: true }, waiting, true)).toEqual({
+      early: { cueId: 'cue-1', withdrawn: false },
+      say: true,
+    });
+  });
+
+  it('a page drawing the cue from the start says nothing here: its own first frame says it, as before', () => {
+    expect(streamCueWord(null, waiting, false)).toEqual({ early: null, say: null });
+  });
+
+  it('forgets a cue gone (Go given), replaced or failed, and never says a failed cue ready', () => {
+    const said = { cueId: 'cue-1', withdrawn: false };
+    expect(streamCueWord(said, null, false)).toEqual({ early: null, say: null });
+    expect(streamCueWord(said, cue({ id: 'cue-2' }), false)).toEqual({ early: null, say: null });
+    expect(streamCueWord(said, cue({ error: 'Failed' }), true)).toEqual({ early: null, say: null });
+    expect(streamCueWord(said, cue({ id: 'cue-2' }), true)).toEqual({
+      early: { cueId: 'cue-2', withdrawn: false },
+      say: true,
+    });
   });
 });

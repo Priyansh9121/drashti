@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, net, protocol, shell } from 'electron';
+import { app, BrowserWindow, dialog, net, powerMonitor, protocol, shell } from 'electron';
 import {
   controllerArea,
   controllerRequestSchema,
@@ -8,6 +8,7 @@ import {
 import type { Installer } from '../update/installer';
 import { UpdateService } from '../update/update-service';
 import { electronUpdateFetch } from '../update/electron-fetch';
+import { nodeCueWord } from '../engine/cue-ready-word';
 import { basename, join } from 'node:path';
 import { EngineMirror } from '../../shared/engine/mirror';
 import { MainAccess } from './main-access';
@@ -609,8 +610,19 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
   const heartbeatTimer = setInterval(() => {
     heartbeat.check();
   }, CHECK_EVERY_MS);
+  // The computer asleep: none of that time counts against a page's limits (ALPHA30-DEFERRED #13), as on Main.
+  const asleep = (): void => {
+    heartbeat.asleep();
+  };
+  const awake = (): void => {
+    heartbeat.awake();
+  };
+  powerMonitor.on('suspend', asleep);
+  powerMonitor.on('resume', awake);
   deps.atQuit('output heartbeat', () => {
     clearInterval(heartbeatTimer);
+    powerMonitor.off('suspend', asleep);
+    powerMonitor.off('resume', awake);
   });
   const manager = new OutputManager({
     listDisplays,
@@ -1148,18 +1160,17 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
 
   // The output page's own requests: the show, its screen, and how it draws.
   handle(IPC.engine.videoCueReady, (event, cueId, kind, ready) => {
-    const screenId = manager.screenIdFor(event.sender.id);
     const cue = snapshot().state.videoCue;
-    if (
-      kind !== 'picture' ||
-      typeof cueId !== 'string' ||
-      typeof ready !== 'boolean' ||
-      !screenId ||
-      cue?.id !== cueId
-    )
-      return null;
-    if (!cache.has(cue.background.mediaId)) return null;
-    client?.send({ type: 'video-cue', report: { cueId, screenId, state: ready ? 'ready' : 'failed' } });
+    // Read as Main reads its own pages' word, a ready taken back (U4) included (engine/cue-ready-word.ts).
+    const report = nodeCueWord({
+      kind,
+      cueId,
+      ready,
+      screenId: manager.screenIdFor(event.sender.id),
+      cue: cue ? { id: cue.id, mediaId: cue.background.mediaId } : null,
+      cached: (mediaId) => cache.has(mediaId),
+    });
+    if (report) client?.send({ type: 'video-cue', report });
     return null;
   });
   handle(IPC.engine.subscribe, (event) => {

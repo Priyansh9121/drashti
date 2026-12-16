@@ -1862,7 +1862,7 @@ export interface InvokeContract {
   [IPC.links.setMaxHeight]: { args: [height: number]; result: LinkResult };
   [IPC.links.setPlaylist]: { args: [playlistId: string]; result: LinkResult };
   [IPC.engine.videoCueReady]: {
-    args: [cueId: string, kind: 'picture' | 'sound', ready: boolean];
+    args: [cueId: string, kind: 'picture' | 'sound', ready: boolean | 'withdrawn'];
     result: null;
   };
   [IPC.engine.subscribe]: { args: []; result: EngineSnapshotMessage };

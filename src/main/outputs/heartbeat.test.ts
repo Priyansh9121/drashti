@@ -1785,3 +1785,129 @@ describe('a page that warms up again in its load is judged from when that warm-u
     expect(stuck.map((s) => s.reason)).toEqual(['painted revision 0 of 1, 4 s after the change']);
   });
 });
+
+describe('the computer asleep (Electron’s suspend, then resume) does not count against a page’s WARMING_LONGEST_MS or FIRST_FRAME_LONGEST_MS (ALPHA30-DEFERRED #13)', () => {
+  /*
+   * sc-run3's LOW finding on sc-warm's join 0cf236b06b (the owner: "fix the real bugs … this goes in 29 only"): time the
+   * computer slept counted against the 120 s a page is judged as warming up and the 180 s it has for its first frame,
+   * so a page warming up, or with no first frame yet, as the computer slept was judged behind, or with no first frame,
+   * as soon as the grace a stall starts again ended on waking, and restarted. Main now says when the computer sleeps and
+   * wakes (asleep, awake): the limits still running pause for the time it slept. A stall of the main process alone still
+   * counts against them (secrev 18 T1, above: the pages ran through it), and a limit already over is not given more.
+   */
+  const ASLEEP_MS = 10 * 60_000;
+
+  /** Time passes, a check every second and reports every 2 s, until one more output is stuck (at most `ms`): when. */
+  function reportingUntilStuck(ms: number, painted: () => number, warming: boolean): number {
+    const before = stuck.length;
+    for (let t = 0; t < ms && stuck.length === before; t += CHECK_EVERY_MS)
+      run(CHECK_EVERY_MS, { hall: painted }, warming);
+    return now;
+  }
+
+  it('warming up 60 s with a change made at 10 s, asleep 10 min: judged from WARMING_LONGEST_MS awake, not at its grace’s end', () => {
+    run(10_000, { hall: () => 0 }, true);
+    rev++;
+    beat.changed(rev);
+    run(50_000, { hall: () => 0 }, true);
+    beat.asleep();
+    now += ASLEEP_MS;
+    // Woken: Electron's resume before Main's next check.
+    beat.awake();
+    run(50_000, { hall: () => 0 }, true);
+    expect(stuck, 'not judged within its 120 s awake').toEqual([]);
+    // As without the sleep, 4 s past its 120 s (WARMING_LONGEST_MS + 4000 above), the time asleep not counted.
+    expect(reportingUntilStuck(4 * WARMING_LONGEST_MS, () => 0, true)).toBe(
+      ASLEEP_MS + WARMING_LONGEST_MS + 4000,
+    );
+    expect(stuck.map((s) => s.reason)).toEqual(['painted revision 0 of 1, 4 s after the change']);
+  });
+
+  it('no first frame 100 s, asleep 10 min: judged FIRST_FRAME_LONGEST_MS awake from its load, not at its grace’s end', () => {
+    rev = 1;
+    beat.changed(rev);
+    run(100_000, { hall: () => -1 }, false);
+    beat.asleep();
+    now += ASLEEP_MS;
+    // Woken: Main's check first this time, then Electron's resume.
+    beat.check();
+    beat.awake();
+    run(70_000, { hall: () => -1 }, false);
+    expect(stuck, 'not judged within its 180 s awake').toEqual([]);
+    expect(reportingUntilStuck(4 * FIRST_FRAME_LONGEST_MS, () => -1, false)).toBe(
+      ASLEEP_MS + FIRST_FRAME_LONGEST_MS,
+    );
+    expect(stuck.map((s) => s.reason)).toEqual(['no first frame 180 s after its load']);
+  });
+
+  it('a limit already over as it slept is not given more: warmed up and painting, it is judged as any page', () => {
+    run(10_000, { hall: () => 0 }, true);
+    run(20_000, { hall: () => rev }, false);
+    beat.asleep();
+    now += ASLEEP_MS;
+    beat.awake();
+    run(20_000, { hall: () => rev }, false);
+    rev++;
+    beat.changed(rev);
+    const changed = now;
+    // Painting nothing more: behind as any page (BEHIND_MS, its second check), the sleep changing nothing.
+    expect(reportingUntilStuck(60_000, () => rev - 1, false) - changed).toBeLessThan(10_000);
+  });
+
+  it('Main and a node each tell the heartbeat when the computer sleeps and wakes (Electron’s powerMonitor)', () => {
+    const node = readFileSync(join(__dirname, '..', 'node-mode', 'node-app.ts'), 'utf8');
+    const index = readFileSync(join(__dirname, '..', 'index.ts'), 'utf8');
+    expect(index).toMatch(/powerMonitor\.on\('suspend', \(\) => \{\n\s+heartbeat\.asleep\(\);/u);
+    expect(index).toMatch(/powerMonitor\.on\('resume', \(\) => \{\n\s+heartbeat\.awake\(\);/u);
+    expect(node).toMatch(/const asleep = \(\): void => \{\n\s+heartbeat\.asleep\(\);/u);
+    expect(node).toMatch(/const awake = \(\): void => \{\n\s+heartbeat\.awake\(\);/u);
+    expect(node).toContain("powerMonitor.on('suspend', asleep);");
+    expect(node).toContain("powerMonitor.on('resume', awake);");
+  });
+
+  it('woken with no word that it slept (no suspend heard), or a second time: nothing is moved', () => {
+    run(10_000, { hall: () => 0 }, true);
+    rev++;
+    beat.changed(rev);
+    run(50_000, { hall: () => 0 }, true);
+    beat.awake();
+    beat.asleep();
+    beat.awake();
+    beat.awake();
+    // As without any sleep: 4 s past its 120 s from its load.
+    expect(reportingUntilStuck(4 * WARMING_LONGEST_MS, () => 0, true)).toBe(WARMING_LONGEST_MS + 4000);
+  });
+
+  it('a stall of the main process with no suspend heard (secrev 18 T1’s case) still counts against WARMING_LONGEST_MS: the pages ran through it', () => {
+    run(10_000, { hall: () => 0 }, true);
+    rev++;
+    beat.changed(rev);
+    run(50_000, { hall: () => 0 }, true);
+    // Twenty seconds with no check at all (a stall), and no suspend or resume: one check, every grace started again.
+    now += 20_000;
+    beat.check();
+    // As without the stall: 4 s past its 120 s from its load, the stall counted.
+    expect(reportingUntilStuck(4 * WARMING_LONGEST_MS, () => 0, true)).toBe(WARMING_LONGEST_MS + 4000);
+    expect(stuck.map((s) => s.reason)).toEqual(['painted revision 0 of 1, 4 s after the change']);
+  });
+
+  it('a page reloaded while the computer slept (a dark wake), warming up with no first frame: its 120 s and its 180 s run from the wake, never past it', () => {
+    rev = 1;
+    beat.changed(rev);
+    run(10_000, { hall: () => -1 }, true);
+    beat.asleep();
+    // Six minutes into the sleep the page loads again and says it warms up; two minutes more asleep.
+    now += 6 * 60_000;
+    beat.opened('hall');
+    beat.report('hall', -1, true);
+    now += 2 * 60_000;
+    beat.awake();
+    const woke = now;
+    // Warming up WARMING_LONGEST_MS from the wake, then judged by FIRST_FRAME_LONGEST_MS from it (sc-rvmaxk-2's nit:
+    // the whole sleep added to a load begun in it put both past the wake by the six minutes).
+    expect(reportingUntilStuck(4 * FIRST_FRAME_LONGEST_MS, () => -1, true)).toBe(
+      woke + FIRST_FRAME_LONGEST_MS,
+    );
+    expect(stuck.map((s) => s.reason)).toEqual(['no first frame 180 s after its load']);
+  });
+});

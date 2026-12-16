@@ -188,7 +188,14 @@ import { seedLibrary, seedOptions } from './db/seed';
 import { removeUntouchedPlaceholders } from './library/placeholders';
 import { removeUpgradeCopies } from './library/upgrade-copies';
 import { ShowEngine } from './engine/show-engine';
-import { CueAcks, cuePagesChanged, cueParticipants, type CuePage } from './engine/cue-participants';
+import {
+  CueAcks,
+  cuePagesChanged,
+  cueParticipants,
+  type CuePage,
+  pageCueWord,
+} from './engine/cue-participants';
+import { cueReadyWord } from './engine/cue-ready-word';
 import { runEngineCommand } from './ipc/engine-ipc';
 import {
   handle,
@@ -413,7 +420,7 @@ import { createOperatorWindow } from './windows/operator-window';
 import { gpuInfoUpdated } from './windows/rendering-gpu';
 import { performanceMode } from './windows/web-preferences';
 import { diagnosticsMarked, markedTitle } from './windows/diagnostics-mark';
-import { StopList, stopTimes } from './lifecycle';
+import { StopList, stopAtSessionEnd, stopTimes } from './lifecycle';
 import { killAllLetGo } from './system/let-go';
 import { hearRenderErrors } from './render-errors-ipc';
 import {
@@ -6832,16 +6839,16 @@ function start(): void {
       windowReads.readable(name);
     };
   handle(IPC.engine.videoCueReady, (event, cueId, kind, ready) => {
-    if (typeof cueId !== 'string' || cueId.length > 128 || typeof ready !== 'boolean') return null;
+    const word = cueReadyWord(ready);
+    if (typeof cueId !== 'string' || cueId.length > 128 || word === null) return null;
     const picture =
       fromOperator(event) ||
       manager.screenIdFor(event.sender.id) !== undefined ||
       streaming.isProgram(event.sender);
     const sound = event.sender.id === audioWindow?.webContents.id || streaming.isStreamSound(event.sender);
     if ((kind === 'picture' && picture) || (kind === 'sound' && sound)) {
-      // Kept as well: a page not listed now (Stopped, given up on) that is listed again has it said again (F1).
-      cueAcks.heard(cueId, `${kind}:${event.sender.id}`, ready);
-      engine.reportVideoCue(cueId, `${kind}:${event.sender.id}`, ready);
+      // Kept as well (F1), and told to the engine; a ready said early taken back (U4): the stream's page warm before Go.
+      pageCueWord(engine, cueAcks, cueId, `${kind}:${event.sender.id}`, word);
     }
     return null;
   });
@@ -8765,6 +8772,8 @@ function start(): void {
         return;
       const participant = `node:${nodeId}:${report.screenId}`;
       if (report.state === 'loading') engine.videoCuePageJoined(participant);
+      // A ready its hall page said before it drew the cue, taken back (U4): not ready, and no failure.
+      else if (report.state === 'withdrawn') engine.withdrawVideoCue(report.cueId, participant);
       else engine.reportVideoCue(report.cueId, participant, report.state === 'ready');
     },
     cannotPlay: (node, report) => {
@@ -9586,8 +9595,13 @@ function start(): void {
   stops.add('drop folder', () => {
     dropFolder.stop();
   });
+  // The computer asleep: the outputs' heartbeat counts none of that time against a page's limits (ALPHA30-DEFERRED #13).
+  powerMonitor.on('suspend', () => {
+    heartbeat.asleep();
+  });
   // After the computer sleeps, the folder may have changed with no word of it.
   powerMonitor.on('resume', () => {
+    heartbeat.awake();
     dropFolder.rescan();
     // The stream's encoder watchdog never counts a sleep as an encoder stuck (alpha.27 encwatch).
     stream.resumed();
@@ -11073,6 +11087,24 @@ function start(): void {
   /** The operator window's own listeners: the first one's, and one made again after a refused quit (review S3). */
   const watchOperatorWindow = (win: BrowserWindow) => {
     watchdog.watch(win.webContents, 'operator');
+    // Windows shut down, restarted or signed out with Drashti open (bh-review S3): no will-quit comes, only this, so
+    // the quit is marked clean here and everything stops as at a quit (an update waits: Windows would end its
+    // installer half-way); the next start puts no show back.
+    stopAtSessionEnd(
+      win,
+      {
+        holdUpdate: () => {
+          updates.holdForNextQuit();
+        },
+        markClean: () => {
+          liveWriter.markClean();
+        },
+      },
+      stops,
+      (line) => {
+        log.info(line);
+      },
+    );
     // Audience and Stage's question on an output over the controls is the window's (Session 51): as the window loads
     // again, or its page stops, the question goes from the outputs too, never left there.
     win.webContents.on('did-start-loading', () => {
