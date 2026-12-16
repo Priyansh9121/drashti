@@ -11,6 +11,9 @@ import { type CSSProperties, useEffect, useLayoutEffect, useRef } from 'react';
 /** How often the kept picture is taken from the live one. */
 const KEEP_MS = 1000;
 
+/** How long a keep may stay unanswered (a GPU that never answers) before it lapses and the next frame asks again. */
+const LAPSE_MS = 3000;
+
 export function KeptVideo({
   stream,
   live,
@@ -80,8 +83,9 @@ export function KeptVideo({
  * presented is asked for (createImageBitmap) and handed to `shown` when it comes: the page never draws the video itself,
  * so it never waits on the GPU for a still picture (alpha.29, the lead's ruling of 16 Dec: on GitHub's Mac a 2D canvas
  * drawn from the camera there and then waited 6 to 8 s as the stream began its capture, and the watchdog killed the
- * hall's screen as stuck). While one copy is still coming no other is asked for, and the video's frames go on. What
- * shows is as before: the first copy at once, then the copy taken a second before the newest, at the video's size.
+ * hall's screen as stuck). While one copy is still coming no other is asked for, and the video's frames go on; one not
+ * come in 3 s lapses, so the next frame asks again, and the lapsed copy is let go unseen if it ever comes. What shows
+ * is as before: the first copy at once, then the copy taken a second before the newest, at the video's size.
  */
 export function keepLastFrames(
   video: HTMLVideoElement,
@@ -94,14 +98,21 @@ export function keepLastFrames(
   let handle = 0;
   let on = true;
   let taking = false;
+  // Which ask is live: a lapsed one's copies are let go when they come.
+  let asking = 0;
   const show = (frame: ImageBitmap) => {
+    const pen = shown.getContext('bitmaprenderer');
+    // A canvas holding another kind of context cannot be handed it (nor resized, which would clear it): let go.
+    if (!pen) {
+      frame.close();
+      return;
+    }
     if (shown.width !== frame.width) shown.width = frame.width;
     if (shown.height !== frame.height) shown.height = frame.height;
     // Handed over, never drawn: no pixel of it is read back on this page.
-    shown.getContext('bitmaprenderer')?.transferFromImageBitmap(frame);
+    pen.transferFromImageBitmap(frame);
   };
   const took = (frames: ImageBitmap[]) => {
-    taking = false;
     if (!on) {
       for (const f of frames) f.close();
       return;
@@ -116,20 +127,31 @@ export function keepLastFrames(
   const copy = (now: number) => {
     // Ended: the video now shows black, and the copies keep what came before.
     if (!on || track?.readyState === 'ended') return;
+    // Unanswered for LAPSE_MS: it lapses, quietly (this runs each frame), and this frame may ask again.
+    if (taking && now - last >= LAPSE_MS) {
+      taking = false;
+      asking++;
+    }
     if (!taking && !track?.muted && now - last >= KEEP_MS && video.videoWidth > 0) {
       last = now;
       taking = true;
+      const mine = ++asking;
       // The first time two copies of the frame: one shown at once, one kept to show next.
       const asks = newest === null ? 2 : 1;
       void Promise.allSettled(Array.from({ length: asks }, () => createImageBitmap(video))).then(
         (answers) => {
           const frames = answers.flatMap((a) => (a.status === 'fulfilled' ? [a.value] : []));
+          // Lapsed meanwhile: let go unseen, and the ask now live is left be.
+          if (mine !== asking) {
+            for (const f of frames) f.close();
+            return;
+          }
+          taking = false;
           if (frames.length === asks) {
             took(frames);
             return;
           }
           // Not given (the frame went meanwhile): nothing kept from this one, and the next second asks again.
-          taking = false;
           for (const f of frames) f.close();
         },
       );

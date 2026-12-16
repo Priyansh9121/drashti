@@ -106,7 +106,8 @@ const liveWarmedUp = (win: Page) =>
 
 test('opening the Stream panel mid-show makes no new kind of drawing in any page’s tiles: the operator window’s warm-up made them', async () => {
   test.setTimeout(180_000);
-  const { app, userData } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' });
+  // An extra display for a second hall screen, should the first one's warm-up end otherwise than drawing everything.
+  const { app, userData } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_EXTRA_DISPLAYS: '1' });
   const out = test.info().outputDir;
   const startFile = join(out, 'start-trace.json');
   const openFile = join(out, 'open-trace.json');
@@ -136,17 +137,15 @@ test('opening the Stream panel mid-show makes no new kind of drawing in any page
     const hall = await outputPage(app);
     await expect(hall.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 60_000 });
     // The stream's page then draws with no warm-up of its own (X21's first part), what it draws with made by the hall
-    // screen's: at a new CI Mac's first start that warm-up can end at its longest, and its page loaded again draws
-    // everything (stream-warm.spec.ts).
+    // screen's: at a new CI Mac's first start that warm-up can end at its longest, and a second hall screen, set up
+    // once the first one's has ended, draws with what the first made and draws everything (stream-warm.spec.ts). A hall
+    // screen's page loaded again draws the show with no warm-up of its own (sc-warm's reload rule), so never that.
     const ends = () => hallWarmUps(userData);
     await expect.poll(() => ends().length, { timeout: 60_000 }).toBeGreaterThanOrEqual(1);
     const chipless = ends().some(chiplessLine);
     if (!chipless && !ends().some((line) => line.includes(': drew everything in '))) {
-      await hall.reload();
+      await setUpScreen(win, 'Side Hall', 1);
       await expect.poll(() => ends().length, { timeout: 60_000 }).toBeGreaterThanOrEqual(2);
-      await expect(hall.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', {
-        timeout: 60_000,
-      });
     }
     await goLive(win, id, 0);
     await expect(hall.locator('[data-layer="slide"] [data-slide]')).toHaveCount(1, { timeout: 20_000 });

@@ -152,8 +152,8 @@ const SETTLE_MS = 300;
 /** Held at an end point: further from it than this (one frame at 60 Hz), it is put exactly there. */
 const HOLD_TOLERANCE = 1 / 60;
 /**
- * An armed cue already where it waits (s): Chromium keeps media time in whole µs, and a held cue's one more seek
- * (render/cue-presentation.ts, RESEEK_STEP_S) leaves it 2 µs past its trim, in the same frame.
+ * An armed cue already where it waits (s): Chromium keeps media time in whole µs, and a held cue's asks again for its
+ * frame (render/cue-presentation.ts, RESEEK_STEP_S) leave it at its trim or 2 µs past, in the same frame.
  */
 const SAME_PLACE_S = 0.000_01;
 /** How far before an end point (seconds) the stop is aimed, half a frame. */

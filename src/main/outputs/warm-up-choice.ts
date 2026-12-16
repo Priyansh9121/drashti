@@ -70,7 +70,24 @@ export function warmUpEndOf(raw: unknown): OutputWarmUpEnd | null {
   )
     return null;
   const why = WHYS.find((w) => w === r['why']);
-  return { how, ms: Math.min(Math.max(0, Math.round(ms)), 3_600_000), at, ...(why ? { why } : {}) };
+  // At its cap, the rest of it drawn at once (sc-warm): heard only as true, and only with 'cap'.
+  const atOnce = how === 'cap' && r['atOnce'] === true;
+  return {
+    how,
+    ms: Math.min(Math.max(0, Math.round(ms)), 3_600_000),
+    at,
+    ...(why ? { why } : {}),
+    ...(atOnce ? { atOnce: true as const } : {}),
+  };
+}
+
+/**
+ * Said once after an output's warm-up end when its cap came with scenes still to draw (render/WarmUp.tsx: its cap never
+ * ends it unpainted, sc-warm): the rest drawn at once, then its frames once each, before the show. A line of its own,
+ * so its end's words stay as they are read (warm-up.spec.ts, p-deck.ts); never "Warm-up:" or "Warm-up of".
+ */
+export function warmUpAtOnceLine(name: string): string {
+  return `At its longest, ${name} drew the rest of its warm-up at once, then its frames, before the show`;
 }
 
 /**
