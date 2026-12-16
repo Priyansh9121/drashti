@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, net, protocol, shell } from 'electron';
+import { app, BrowserWindow, dialog, net, powerMonitor, protocol, shell } from 'electron';
 import {
   controllerArea,
   controllerRequestSchema,
@@ -610,8 +610,19 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
   const heartbeatTimer = setInterval(() => {
     heartbeat.check();
   }, CHECK_EVERY_MS);
+  // The computer asleep: none of that time counts against a page's limits (ALPHA30-DEFERRED #13), as on Main.
+  const asleep = (): void => {
+    heartbeat.asleep();
+  };
+  const awake = (): void => {
+    heartbeat.awake();
+  };
+  powerMonitor.on('suspend', asleep);
+  powerMonitor.on('resume', awake);
   deps.atQuit('output heartbeat', () => {
     clearInterval(heartbeatTimer);
+    powerMonitor.off('suspend', asleep);
+    powerMonitor.off('resume', awake);
   });
   const manager = new OutputManager({
     listDisplays,
