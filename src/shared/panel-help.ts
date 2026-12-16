@@ -104,7 +104,7 @@ export const PANEL_HELP = {
     feature: 'Wallpapers',
     doc: 'operator',
     text: 'The pictures the hall sees whenever nothing is up: click one to use it, and click it again to use none (black). Drop pictures here, from the computer or from Media, or press Import…; pictures dropped on a wallpaper go round in it, each fading into the next. Its right-click menu has Edit wallpaper… (their order, seconds and fade), Rename… and Delete…, each with Undo.',
-    guide: '**Wallpapers.** Under the playlists',
+    guide: '**Wallpapers** are the pictures the hall sees',
   },
   sabhaflow: {
     title: 'Sabha flow',
