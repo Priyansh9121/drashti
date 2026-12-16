@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import '../render/fonts.css';
 import '../styles/app.css';
 import { groupLookIn } from '../../../shared/looks';
+import { programPicture } from '../../../shared/program';
 import type { ProgramContext } from '../../../shared/stream';
 import { connectEngine, useEngine } from '../engine/engine-store';
 import { holdClock } from '../render/clock';
@@ -149,14 +150,6 @@ function Program() {
   }, [chipless]);
   const ready = fontsReady && (warmed || (toldNoGpu && (!began || stopped)));
   if (context?.picture && fontsReady && !ready && !began) setBegan(true);
-  // A cue that comes while this page draws its warm-up in place of the show is said ready at once (audm, alpha.29): the
-  // page is black until then and joins the show where the engine's clock is, so the hall's Go never waits for it
-  // (render/warming-cue.ts). With a hall screen warmed up here there is no warm-up of its own: its first frame says it.
-  const warming = Boolean(context?.picture && fontsReady && !ready);
-  const cueWhileWarming = cueSaidWhileWarming(state?.videoCue, warming);
-  useEffect(() => {
-    if (cueWhileWarming) reportVideoCue(cueWhileWarming, 'picture', true);
-  }, [cueWhileWarming]);
   // Its warm-up over: an encoder that came meanwhile waits for the show from now (capture.ts warmUpOver; sc-warm,
   // stream-pictures.spec.ts:346: a recording begun as this page comes up gives it its encoder before its warm-up begins).
   useEffect(() => {
@@ -227,6 +220,23 @@ function Program() {
   }, [showDrawn]);
   // Drashti stopped (Session 54): the stream's picture fades to black with the screens.
   const stop = useStopFade(state?.stopped);
+  // A cue this page draws none of is said ready at once, as during its warm-up (render/warming-cue.ts): the page shows
+  // none of it and joins the show where the engine's clock is once it draws it, so the hall's Go never waits for it. Its
+  // warm-up drawn in place of the show (audm, alpha.29), the Camera layout with nothing full frame (bh-video K19: a
+  // slide's words, Blackout, the Wallpaper: only a Scene's BackgroundMedia says a first frame, and it draws none), or no
+  // picture wanted of it. With a hall screen warmed up here there is no warm-up of its own: its first frame says it.
+  const picture = state && context ? programPicture(state, context.layout, languages) : null;
+  const drawsCue = Boolean(
+    ready &&
+    context?.picture &&
+    !stop.black &&
+    picture &&
+    (picture.kind === 'scene' || picture.full !== null),
+  );
+  const cueUndrawn = cueSaidWhileWarming(state?.videoCue, Boolean(context) && fontsReady && !drawsCue);
+  useEffect(() => {
+    if (cueUndrawn) reportVideoCue(cueUndrawn, 'picture', true);
+  }, [cueUndrawn]);
   return (
     <div
       className="relative h-full w-full bg-black"
