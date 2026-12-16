@@ -637,11 +637,19 @@ export function stopPreview(): void {
   update();
 }
 
-/** Nothing is being encoded: frames and sound stop going to the worker. */
+/**
+ * Nothing is being encoded: frames and sound stop going to the worker. Its wait for the show, and its having waited it
+ * out, go with it (as video out's do): the next encoder waits from its own coming.
+ */
 export function stopEncoder(): void {
   if (encoder) say('the encoder stops');
   encoder?.close();
   encoder = null;
+  if (showWait) {
+    clearTimeout(showWait);
+    showWait = null;
+  }
+  waitedOut = false;
   update();
 }
 

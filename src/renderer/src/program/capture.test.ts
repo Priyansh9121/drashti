@@ -674,6 +674,95 @@ describe('the stream starts from the first frame that shows the show (Session 58
     );
   });
 
+  // sc-review-2 (16 Dec 19:21): the encoder's wait and its "waited out" are its own, as video out's are (stopVideoOut).
+  // A stream stopped while it waited left its wait running for the next, and one that had waited out made the next take
+  // the page at once, whatever was on it.
+  function heldWaits() {
+    const real = globalThis.setTimeout;
+    const realClear = globalThis.clearTimeout;
+    const waits: { run: () => void; cleared: boolean }[] = [];
+    vi.stubGlobal(
+      'setTimeout',
+      vi.fn((run: () => void, ms?: number) => {
+        if (ms === 15_000) {
+          waits.push({ run, cleared: false });
+          return 1_000_000 + waits.length;
+        }
+        return real(run, ms);
+      }),
+    );
+    vi.stubGlobal(
+      'clearTimeout',
+      vi.fn((id?: number) => {
+        const wait = typeof id === 'number' ? waits[id - 1_000_001] : undefined;
+        if (wait) wait.cleared = true;
+        else realClear(id);
+      }),
+    );
+    return waits;
+  }
+
+  it('leaves no wait behind when its encoder stops: the next one waits 15 s from its own coming', async () => {
+    const first = new GeneratedTrack(4, 2);
+    const second = new GeneratedTrack(4, 2);
+    const unexpected = new GeneratedTrack(4, 2);
+    const p = await platform([first, second, unexpected], { onScreen: false });
+    p.capture.setCaptureSize({ width: 4, height: 2 });
+    const waits = heldWaits();
+    const firstPort = new EncoderPort();
+    p.deliver(firstPort);
+    await expect.poll(() => first.processorStarted).toBe(true);
+    expect(waits).toHaveLength(1);
+    // The stream stopped before the show came on screen: its wait goes with it.
+    p.capture.stopEncoder();
+    first.finishReader();
+    await expect.poll(() => p.ended(1, 0)).toBe(true);
+    expect(waits[0]?.cleared, 'the stopped encoder’s wait').toBe(true);
+    // A new stream: a wait of its own, from its own coming.
+    const secondPort = new EncoderPort();
+    p.deliver(secondPort);
+    await expect.poll(() => second.processorStarted).toBe(true);
+    expect(waits, 'the new encoder’s own wait').toHaveLength(2);
+    expect(
+      p.lines.filter((line) => line === '[program] the encoder waits for the show to be on screen'),
+    ).toHaveLength(2);
+    second.frame(6);
+    await expect.poll(() => p.body.dataset['frames']).toBe('1');
+    expect(videoBytes(secondPort)).toEqual([]);
+    waits[1]?.run();
+    await expect.poll(() => videoBytes(secondPort)).toEqual([Array<number>(32).fill(6)]);
+    expect(videoBytes(firstPort)).toEqual([]);
+  });
+
+  it('takes the page as it is only for the encoder that waited out: a stream started after it waits for the show again', async () => {
+    const first = new GeneratedTrack(4, 2);
+    const second = new GeneratedTrack(4, 2);
+    const unexpected = new GeneratedTrack(4, 2);
+    const p = await platform([first, second, unexpected], { onScreen: false });
+    p.capture.setCaptureSize({ width: 4, height: 2 });
+    const waits = heldWaits();
+    const firstPort = new EncoderPort();
+    p.deliver(firstPort);
+    await expect.poll(() => first.processorStarted).toBe(true);
+    first.frame(5);
+    await expect.poll(() => p.body.dataset['frames']).toBe('1');
+    waits[0]?.run();
+    await expect.poll(() => videoBytes(firstPort)).toEqual([Array<number>(32).fill(5)]);
+    p.capture.stopEncoder();
+    first.finishReader();
+    await expect.poll(() => p.ended(1, 1)).toBe(true);
+    // The show still not on screen: the next stream waits for it, as the first did.
+    const secondPort = new EncoderPort();
+    p.deliver(secondPort);
+    await expect.poll(() => second.processorStarted).toBe(true);
+    expect(waits, 'the new encoder waits for the show again').toHaveLength(2);
+    second.frame(6);
+    await expect.poll(() => p.body.dataset['frames']).toBe('2');
+    expect(videoBytes(secondPort)).toEqual([]);
+    waits[1]?.run();
+    await expect.poll(() => videoBytes(secondPort)).toEqual([Array<number>(32).fill(6)]);
+  });
+
   it('gives an encoder that comes once the show is on screen the newest frame at once, as before', async () => {
     const track = new GeneratedTrack(4, 2);
     const unexpected = new GeneratedTrack(4, 2);
