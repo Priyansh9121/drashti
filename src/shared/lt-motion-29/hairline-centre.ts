@@ -102,6 +102,8 @@ const item: LcaItem = {
     const bottomEdge = Math.min(g.H + at.y, ly + g.t + (g.H - g.lineY - g.t) * v);
     return {
       native: { accent: { x: m.x, y: m.y, sx: m.sx, org: m.org, op: 1, kind: 'line' } },
+      // The hairline is the outgoing one at first and this look's once home (B107).
+      inks: { accent: 1 - v },
       nodes: cut
         ? []
         : [

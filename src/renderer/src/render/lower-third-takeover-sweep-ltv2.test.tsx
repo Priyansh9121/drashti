@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { LowerThirdLayer, LowerThirdTakeover } from '../../../shared/engine/state';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../../shared/lower-thirds';
 import { LowerThirdView } from './LowerThirdView';
+import { ltLookInks29 } from './lt-motion-overlay-29';
 
 /*
  * sc-ltv2 (sweep A178): while an item draws its own takeover, the outgoing words stay above the incoming ground until
@@ -23,12 +24,14 @@ const from: LowerThirdLayer = {
   look: DEFAULT_LOWER_THIRD_LOOK,
   shownAt: 1000,
 };
+/** The incoming look: another band colour, so each look's inks are told apart. */
+const INCOMING_LOOK = { ...DEFAULT_LOWER_THIRD_LOOK, band: '#123456', accent: '#22c55e' };
 const layer = (animation: string): LowerThirdLayer => ({
   id: 'new',
   animation,
   lines: ['Saved incoming words', 'શ્રી સ્વામિનારાયણ'],
   where: 'both',
-  look: DEFAULT_LOWER_THIRD_LOOK,
+  look: INCOMING_LOOK,
   shownAt: 2000,
 });
 const takeover: LowerThirdTakeover = { from, at: 2000, toId: 'new' };
@@ -69,5 +72,21 @@ describe('an item drawing its own takeover shares one stacking with the band it 
     const html = draw('ribbon-left', 5000);
     expect(html).not.toContain('data-lt-replacement-role');
     expect(styleOf(html, 'data-testid="lower-third-layer"')).toContain('isolation:isolate');
+  });
+});
+
+describe("the incoming band's native faces can draw in the outgoing look (B107)", () => {
+  it("while it draws its own takeover, the incoming band carries the outgoing look's inks; once landed, none", () => {
+    const outgoing = ltLookInks29(DEFAULT_LOWER_THIRD_LOOK);
+    const to = styleOf(draw('ribbon-left'), 'data-lt-replacement-role="to"');
+    expect(to).toContain(`--lt29-from-ground:${outgoing.ground}`);
+    expect(to).toContain(`--lt29-from-accent:${outgoing.accent}`);
+    expect(outgoing.ground).not.toBe(ltLookInks29(INCOMING_LOOK).ground);
+    expect(styleOf(draw('ribbon-left'), 'data-lt-replacement-role="from"')).not.toContain(
+      '--lt29-from-ground',
+    );
+    expect(styleOf(draw('ribbon-left', 5000), 'data-testid="lower-third-layer"')).not.toContain(
+      '--lt29-from-ground',
+    );
   });
 });

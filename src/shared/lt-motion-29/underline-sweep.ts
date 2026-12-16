@@ -115,6 +115,8 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
         role: { ...base.role, op: toWords },
       },
       fromWords: ltSample29(LCC_WORDS_FROM, t),
+      // The line is the outgoing underline at first and this look's once home (B107; a calm crossfade: this look's).
+      ...(!ctx.reduced && ctx.movement !== 'calm' && { nativeFromInk: { accent: 1 - value } }),
       nodes: [{ id: 'p0', opacity: 0 }],
     };
   }

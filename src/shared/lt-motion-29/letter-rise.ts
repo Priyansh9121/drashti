@@ -213,6 +213,8 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
     const opacity = v >= 1 ? 0 : BASELINE_OPACITY * Math.sin(Math.PI * clamp01(v));
     return {
       native: fromPlace(lnaNative(landed, 1, words.to, words.to), ctx, v),
+      // The panel stands for the outgoing band's at first: its ground, easing to this look's with the rise (B107).
+      nativeFromInk: { panel: 1 - clamp01(v) },
       fromWords: words.from,
       nodes: baselines.map((b) => {
         const o = baselineOrigin(b, counts[b.line] ?? 0, ctx.from);

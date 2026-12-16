@@ -120,6 +120,8 @@ export interface LcbGeom {
   readonly accent?: ReviewedPose;
   readonly flare?: ReviewedPose;
   readonly nodes?: readonly LtNodeFrame29[];
+  /** Takeover only: the native faces' share of the outgoing look's colour (LtMotionFrame29.nativeFromInk). */
+  readonly inks?: LtMotionFrame29['nativeFromInk'];
 }
 export interface LcbDash {
   readonly id: string;
@@ -281,6 +283,7 @@ export function lcbFrame(
       native: facesAt(native(rest, geom, to, to), fromAt(ctx, value), ctx.box.px > 0 ? ctx.box.px : 1),
       nodes: nodeFrames(def, ctx, geom.nodes ?? []),
       fromWords: ltSample29(LCB_WORDS_FROM, ms),
+      ...(geom.inks && { nativeFromInk: geom.inks }),
     };
   }
   if (phase === 'still') {

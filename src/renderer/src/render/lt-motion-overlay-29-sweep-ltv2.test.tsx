@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { lookFill29 } from '../../../shared/lower-third-band-floor-29';
 import { sampleLtContext29 } from '../../../shared/lt-motion-29/conformance';
 import { underlineInkMotion } from '../../../shared/lt-motion-29/underline-ink';
 import { ltLineClip29 } from './lt-line-clip-29';
@@ -10,7 +11,11 @@ import {
   LtMotionOverlay29,
   LtMotionOverlayView29,
   ltLogoCutPath29,
+  ltLookInks29,
+  ltPanelInk29,
+  ltSlotInk29,
   paintLtLogoHole29,
+  paintLtNativeInks29,
   paintLtNode29,
   type LtMotionTargets29,
   type LtPaintable29,
@@ -231,5 +236,87 @@ describe("the logo cut takes the logo's own pose each frame (sweep B109)", () =>
     let cut = 0;
     for (let x = 0.5; x < 400; x += 1) for (let y = 0.5; y < 200; y += 1) if (!masked(x, y)) cut++;
     expect(cut).toBe(12_000);
+  });
+});
+
+describe("a native face standing for the outgoing band is drawn in the outgoing look's colour (B107)", () => {
+  it("the accent's and flare's slot ink: the outgoing accent at 1, a mix between, its own ('') at 0 or absent", () => {
+    expect(ltSlotInk29(1)).toBe('var(--lt29-from-accent)');
+    expect(ltSlotInk29(0.25)).toBe('color-mix(in srgb, var(--lt29-from-accent) 25%, var(--lt29-accent))');
+    expect(ltSlotInk29(0)).toBe('');
+    expect(ltSlotInk29(undefined)).toBe('');
+  });
+
+  it("the panel's fill: the outgoing ground at 1, mixed with its own fill between; a gradient or image keeps its own", () => {
+    expect(ltPanelInk29('rgba(10, 20, 30, 0.85)', 1)).toBe('var(--lt29-from-ground)');
+    expect(ltPanelInk29('rgba(10, 20, 30, 0.85)', 0.5)).toBe(
+      'color-mix(in srgb, var(--lt29-from-ground) 50%, rgba(10, 20, 30, 0.85))',
+    );
+    expect(ltPanelInk29('rgba(10, 20, 30, 0.85)', 0)).toBe('');
+    expect(ltPanelInk29('linear-gradient(red, blue)', 1)).toBe('');
+    expect(ltPanelInk29('url(x.png)', 1)).toBe('');
+    expect(ltPanelInk29('', 1)).toBe('');
+  });
+
+  it("the outgoing ground is drawn as that look's own panel is: never under its words' floor", () => {
+    const look = { band: '#9ca3af', bandOpacity: 0.35, accent: '#22c55e', text: '#ffffff' };
+    expect(ltLookInks29(look).ground).toBe(lookFill29(look.band, look.bandOpacity, look.text));
+    // Where the floor binds, more solid than the slider alone (the panel the outgoing picture drew).
+    expect(parseInt(ltLookInks29(look).ground.slice(7), 16)).toBeGreaterThan(Math.round(0.35 * 255));
+  });
+
+  it('the CSS draws every native accent and flare in its slot ink, else the accent', () => {
+    const css = Object.values(
+      import.meta.glob<string>('./lower-third-29.css', { query: '?raw', import: 'default', eager: true }),
+    )[0];
+    if (css === undefined) throw new Error('lower-third-29.css');
+    expect(css).not.toMatch(/:\s*var\(--lt29-accent\)/u);
+    expect(css.match(/var\(--lt29-slot-ink, var\(--lt29-accent\)\)/gu)).toHaveLength(5);
+  });
+
+  /** A face as the page has it: its inline style and attributes. */
+  const face = (background = '') => {
+    const props = new Map<string, string>();
+    const attributes = new Map<string, string>();
+    return {
+      style: {
+        background,
+        getPropertyValue: (name: string) => props.get(name) ?? '',
+        setProperty: (name: string, value: string) => void props.set(name, value),
+        removeProperty: (name: string) => {
+          props.delete(name);
+          return '';
+        },
+      },
+      getAttribute: (name: string) => attributes.get(name) ?? null,
+      setAttribute: (name: string, value: string) => void attributes.set(name, value),
+      removeAttribute: (name: string) => void attributes.delete(name),
+      props,
+    };
+  };
+
+  it("paints each face's share, and gives each its own back once a frame says none", () => {
+    const accent = face();
+    const flare = face();
+    const shape = face('rgba(10, 20, 30, 0.85)');
+    const targets = {
+      accent: accent as unknown as HTMLElement,
+      flare: flare as unknown as HTMLElement,
+      panelShape: shape as unknown as HTMLElement,
+    };
+    paintLtNativeInks29(targets, { panel: 1, accent: 0.5 });
+    expect(accent.props.get('--lt29-slot-ink')).toBe(ltSlotInk29(0.5));
+    expect(flare.props.has('--lt29-slot-ink')).toBe(false);
+    expect(shape.style.background).toBe('var(--lt29-from-ground)');
+    paintLtNativeInks29(targets, { panel: 0.4 });
+    expect(shape.style.background).toBe(ltPanelInk29('rgba(10, 20, 30, 0.85)', 0.4));
+    expect(accent.props.has('--lt29-slot-ink')).toBe(false);
+    paintLtNativeInks29(targets, undefined);
+    expect(shape.style.background).toBe('rgba(10, 20, 30, 0.85)');
+    expect(shape.getAttribute('data-lt29-own-fill')).toBeNull();
+    // No face at all (a look without one): nothing to paint.
+    expect(() =>
+      paintLtNativeInks29({ accent: null, flare: null, panelShape: null }, { panel: 1 }),
+    ).not.toThrow();
   });
 });

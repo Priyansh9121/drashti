@@ -13,6 +13,7 @@ import {
   type LtKey29,
   type LtMotion29,
   type LtMotionContext29,
+  type LtMotionFrame29,
   type LtNode29,
   type LtNodeFrame29,
   type LtNodePaint29,
@@ -220,6 +221,8 @@ export const lcaDashFade = (v: number, max: number) => max * Math.min(1, v * 8, 
 export interface LcaPiece {
   readonly native?: ReviewedPoseFrame;
   readonly nodes?: readonly LtNodeFrame29[];
+  /** Takeover only: the native faces' share of the outgoing look's colour (LtMotionFrame29.nativeFromInk). */
+  readonly inks?: LtMotionFrame29['nativeFromInk'];
 }
 export interface LcaTakeover {
   /** Geometry progress (the JSON track), 1 for a calm crossfade or a reduced cut. */
@@ -303,7 +306,11 @@ export function makeLcaMotion(item: LcaItem, sha256: string): LtMotion29 {
           lcaFromAt(from, v),
           g.px,
         );
-        return { ...finish(ctx, piece, { name: { op: to }, role: { op: to } }), fromWords: out };
+        return {
+          ...finish(ctx, piece, { name: { op: to }, role: { op: to } }),
+          fromWords: out,
+          ...(piece.inks && !cut && !calm && { nativeFromInk: piece.inks }),
+        };
       }
       if (phase === 'still') {
         if (ctx.reduced) return finish(ctx, {}, {});

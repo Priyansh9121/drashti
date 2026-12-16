@@ -32,6 +32,7 @@ import {
   at,
   authoredMs,
   centreX,
+  clamp01,
   emOf,
   highlightDash,
   keysOf,
@@ -238,6 +239,8 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29) {
     const placed = { ...g, lineX1: g.lineX1 + lift.x, lineX2: g.lineX2 + lift.x, lineY: g.lineY + lift.y };
     return {
       native: panelAt(ID, native, lift, ctx.box.px),
+      // The panel stands for the outgoing band's at first: its ground, easing to this look's with the morph (B107).
+      nativeFromInk: { panel: 1 - clamp01(morph) },
       fromWords,
       nodes: paint(placed, { ...LANDED, cell: { kind: 'rects', rects }, cellOp: at(K.toCell, t) }, 1),
     };

@@ -24,7 +24,8 @@ import type {
   LtRect29,
 } from '../../../shared/lt-motion-29/contract';
 import type { LT_FROM_INKS_29 } from '../../../shared/lt-motion-29/contract';
-import { DEFAULT_ACCENT, hexAlpha } from '../../../shared/lower-third-styles';
+import { DEFAULT_ACCENT } from '../../../shared/lower-third-styles';
+import { lookFill29 } from '../../../shared/lower-third-band-floor-29';
 import type { LowerThirdLook } from '../../../shared/lower-thirds';
 import type { ArrivalFilter } from './font-arrivals';
 import { facesChange, familiesIn, fontFamilyFor } from './fonts';
@@ -70,7 +71,12 @@ export const LT_INK_PAIRS_29: Readonly<
 const colour = (value: string | null | undefined): value is ColourInk29 =>
   typeof value === 'string' && Object.prototype.hasOwnProperty.call(LT_INK_PAIRS_29, value);
 
-/** A look's reading ground, accent and text colour, as the view sets --lt29-ground, -accent and -text for it. */
+/**
+ * A look's reading ground, accent and text colour, as the view sets --lt29-ground, -accent and -text for it: the
+ * ground as solid as the slider says and never under the floor its words read at (lookFill29), exactly as that look's
+ * own panel is drawn (sweep B107: the outgoing ground was the raw slider alpha, lighter than its panel where the floor
+ * binds).
+ */
 export interface LtLookInks29 {
   readonly ground: string;
   readonly accent: string;
@@ -80,7 +86,7 @@ export function ltLookInks29(
   look: Pick<LowerThirdLook, 'band' | 'bandOpacity' | 'accent' | 'text'>,
 ): LtLookInks29 {
   return {
-    ground: hexAlpha(look.band, look.bandOpacity),
+    ground: lookFill29(look.band, look.bandOpacity, look.text),
     accent: look.accent ?? DEFAULT_ACCENT,
     text: look.text,
   };
@@ -105,6 +111,64 @@ export function ltFromInkMix29(value: ColourInk29, share: number): string {
   if (p >= 100) return LT_MOTION_INKS_29[from];
   if (p <= 0) return LT_MOTION_INKS_29[own];
   return `color-mix(in srgb, ${LT_MOTION_INKS_29[from]} ${String(p)}%, ${LT_MOTION_INKS_29[own]})`;
+}
+/**
+ * A native accent's or flare's colour with `share` of it the outgoing look's accent (LtMotionFrame29.nativeFromInk):
+ * the value of its --lt29-slot-ink (lower-third-29.css), '' (this look's own) at 0.
+ */
+export function ltSlotInk29(share: number | undefined): string {
+  return share === undefined || !(share > 0) ? '' : ltFromInkMix29('accent', share);
+}
+/**
+ * A native panel's fill with `share` of it the outgoing look's ground: its own solid fill (`own`, as the look draws
+ * it) mixed with the outgoing ground. '' (its own, as drawn) at 0, and for a fill that is not one colour (a gradient
+ * or an image), which keeps its own.
+ */
+export function ltPanelInk29(own: string, share: number | undefined): string {
+  if (share === undefined || !(share > 0) || own === '' || /gradient|url\(/iu.test(own)) return '';
+  const p = Math.round(Math.min(1, share) * 1000) / 10;
+  return p >= 100
+    ? LT_MOTION_INKS_29.fromGround
+    : `color-mix(in srgb, ${LT_MOTION_INKS_29.fromGround} ${String(p)}%, ${own})`;
+}
+/** The native faces a takeover recolours (LowerThirdView's paint targets): the accent, the flare and the panel's shape. */
+export interface LtNativeInkTargets29 {
+  readonly accent: HTMLElement | null;
+  readonly flare: HTMLElement | null;
+  /** The panel's own shape, whose background is its fill. */
+  readonly panelShape: HTMLElement | null;
+}
+/**
+ * The native accent's and flare's --lt29-slot-ink (lower-third-29.css), and the panel shape's fill, with the item's share
+ * of the outgoing look's colour (LtMotionFrame29.nativeFromInk); each back to its own where the share is absent or 0.
+ * The panel's own fill is the one React drew, kept aside (data-lt29-own-fill) while it is mixed. Writes only a change.
+ */
+export function paintLtNativeInks29(
+  targets: LtNativeInkTargets29,
+  shares: LtMotionFrame29['nativeFromInk'] | undefined,
+): void {
+  for (const [element, share] of [
+    [targets.accent, shares?.accent],
+    [targets.flare, shares?.flare],
+  ] as const) {
+    if (!element) continue;
+    const ink = ltSlotInk29(share);
+    if (element.style.getPropertyValue('--lt29-slot-ink') === ink) continue;
+    if (ink) element.style.setProperty('--lt29-slot-ink', ink);
+    else element.style.removeProperty('--lt29-slot-ink');
+  }
+  const shape = targets.panelShape;
+  if (!shape) return;
+  const kept = shape.getAttribute('data-lt29-own-fill');
+  const own = kept ?? shape.style.background;
+  const ink = ltPanelInk29(own, shares?.panel);
+  if (ink) {
+    if (kept === null) shape.setAttribute('data-lt29-own-fill', own);
+    if (shape.style.background !== ink) shape.style.background = ink;
+  } else if (kept !== null) {
+    shape.style.background = kept;
+    shape.removeAttribute('data-lt29-own-fill');
+  }
 }
 const ink = (value: LtInk29 | undefined) => (!value || value === 'none' ? 'none' : LT_MOTION_INKS_29[value]);
 

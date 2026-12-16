@@ -151,6 +151,9 @@ const def: LcbDef = {
     const offY = (ctx.from?.y ?? 0) !== 0;
     return {
       panel: { cl: `inset(0 0 0 ${pct(seam)})` },
+      // Right of the seam, the native plate is the outgoing surface: the outgoing look's ground until it is all
+      // handed over (B107).
+      inks: { panel: seam >= 1 ? 0 : 1 },
       nodes: [
         { id: 'toPanel', x: at.x, y: at.y, width: x, height: box.height, opacity: rest.panel?.op ?? 1 },
         {

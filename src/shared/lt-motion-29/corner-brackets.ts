@@ -153,7 +153,10 @@ const def: LcbDef = {
     const ax = lerp(a.x, b.x, value);
     const ay = lerp(a.y, b.y, value);
     const { size, stroke } = corners(box);
+    // The brackets and the panel are the outgoing band's at first (where it is drawn), this band's at the end (B107).
+    const k = 1 - clamp01(value);
     return {
+      inks: { panel: k, accent: k, flare: k },
       accent: { op: 1, kind: 'bracket-tl', cl: armClip('tl', size, stroke, ax, ay) },
       flare: { op: 1, kind: 'bracket-br', cl: armClip('br', size, stroke, ax, ay) },
     };

@@ -74,12 +74,14 @@ import {
   createLtTakeoverShare29,
   ltBandOrigin29,
   ltFontArrivals29,
+  ltFromInkStyle29,
   ltMotionAt29,
   ltTakeoverContext29,
   ltTakeoverFromWords29,
   measureLtBox29,
   paintLtFrame29,
   paintLtLogoHole29,
+  paintLtNativeInks29,
   readLtMotionTargets29,
   sameLtBox29,
   type LtMotionTargets29,
@@ -254,6 +256,8 @@ interface PaintTargets {
   units: PaintPart[];
   accent: HTMLElement | null;
   panel: HTMLElement | null;
+  /** The panel's own shape (its fill), for a takeover that draws it in the outgoing look's ground. */
+  panelShape: HTMLElement | null;
   flare: HTMLElement | null;
   /** The logo's square (alpha.28). */
   logo: HTMLElement | null;
@@ -294,6 +298,7 @@ function readPaintTargets(
     units: indexedParts(band, 'data-lt-unit'),
     accent: band.querySelector<HTMLElement>('[data-lt-accent]'),
     panel: designed ? band.querySelector<HTMLElement>('[data-lt-design-panel]') : null,
+    panelShape: designed ? band.querySelector<HTMLElement>('[data-lt-design-panel] > [data-lt-shape]') : null,
     flare: designed ? band.querySelector<HTMLElement>('[data-lt-flare]') : null,
     logo: designed ? band.querySelector<HTMLElement>('[data-lt-logo]') : null,
     light: designed ? Array.from(band.querySelectorAll<HTMLVideoElement>('video[data-lt-light-clip]')) : [],
@@ -571,6 +576,8 @@ function paintBandParts(
     nodes: ownFrame?.nodes,
   });
   if (!faces && !animation.composition && targets.accent) paintLowerThirdPose(targets.accent.style, REST);
+  // An incoming item's native faces standing for the outgoing band's parts: in the outgoing look's colour (B107).
+  paintLtNativeInks29(targets, faces && replacement?.role === 'to' ? ownFrame?.nativeFromInk : undefined);
   for (const word of targets.wordFaces) {
     word.style.opacity = faces ? String(faces.words) : '';
     word.style.transform = offset;
@@ -1234,6 +1241,10 @@ function LowerThirdPicture({
               '--lt29-ground': lookFill29(look.band, look.bandOpacity, look.text),
               '--lt29-text': look.text,
             } as CSSProperties)
+          : {}),
+        // The outgoing look's inks for its native faces too, while it draws its own takeover (its overlay has them).
+        ...(replacing && replacement.role === 'to' && replacement.share29?.fromInks
+          ? ltFromInkStyle29(replacement.share29.fromInks)
           : {}),
         position: 'absolute',
         left: 0,

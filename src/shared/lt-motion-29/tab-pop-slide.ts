@@ -143,6 +143,8 @@ const item: LcaItem = {
     const y = Math.min(g.H - seamH, Math.max(0, frac * g.H - seamH / 2)) + at.y;
     return {
       native: { panel: { op: 0 }, accent: lcaPoseAt({ op: 1, kind: 'tab' }, at, g.px) },
+      // The tab and its seam are the outgoing ones at first and this look's once home (B107).
+      inks: { accent: 1 - clamp01(v) },
       nodes: [
         {
           id: 'ground',
@@ -156,6 +158,7 @@ const item: LcaItem = {
           ...(offX && { x: -TAB_SEAM_WIDTH_PX * g.px + at.x }),
           y,
           opacity: Math.sin(Math.PI * clamp01(v)),
+          fromInk: 1 - clamp01(v),
         },
       ],
     };

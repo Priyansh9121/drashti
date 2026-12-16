@@ -115,6 +115,9 @@ const def: LcbDef = {
     const at = fromAt(ctx, value);
     return {
       accent: { sy: ruleH / height, org: '50% 100%', op: 1, kind: 'bar' },
+      // The native ground is the outgoing one (what the new one does not cover yet): the outgoing look's ground until
+      // it is covered; the rule is the outgoing one at first and this look's once it has its height (B107).
+      inks: { panel: open >= 1 ? 0 : 1, accent: 1 - open },
       panel: {
         cl: `polygon(0% 0%, 100% 0%, 100% 100%, ${pct(open)} 100%, ${pct(open)} ${pct(1 - hr)}, 0% ${pct(1 - hr)})`,
       },

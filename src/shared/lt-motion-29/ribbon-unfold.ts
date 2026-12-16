@@ -122,6 +122,9 @@ const def: LcbDef = {
     const offY = (ctx.from?.y ?? 0) !== 0;
     return {
       accent: { op: 1, kind: 'bar' },
+      // The native ground is the old one, the plane unfolding over it: the outgoing look's ground until the plane
+      // covers it; the leading edge is the outgoing one at first, this look's at the end (B107).
+      inks: { panel: value >= 1 ? 0 : 1, accent: 1 - clamp01(value) },
       nodes: [
         {
           id: 'toPanel',
