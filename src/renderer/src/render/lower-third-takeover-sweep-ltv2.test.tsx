@@ -145,4 +145,14 @@ describe("the outgoing band's WebGL face goes under the incoming band with its o
     expect(inPanel.style.zIndex).toBe('');
     expect(carried.gpuFace.style.zIndex).toBe('0');
   });
+
+  it('taken back to while it is replaced (the same element in the one keyed list): its WebGL face back at 1 (F1-a)', () => {
+    // sc-review-2's F1-a: a quick Take back to the outgoing Max GL item keeps its element, so a face lowered while it
+    // was replaced stayed at 0, under its own overlay (1), for the rest of its time up.
+    const targets = { accent: part(''), flare: part(''), gpuFace: part('1'), panel };
+    stackOutgoingOrnaments29(targets, '0');
+    expect(targets.gpuFace.style.zIndex).toBe('0');
+    stackOutgoingOrnaments29(targets, '');
+    expect(targets.gpuFace.style.zIndex).toBe('1');
+  });
 });

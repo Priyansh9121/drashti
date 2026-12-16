@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { HIDE_FADE_MS, isStall, WORDS_STEP, wordsStepLimit } from './ui29-lt-takeover-steps';
+import { lowerThirdTakeoverFrame, lowerThirdTakeoverLength } from '../../src/shared/lower-third-live';
+import {
+  HIDE_FADE_MS,
+  isStall,
+  LATE_MS,
+  meetsWholeAtStart,
+  stallsOver,
+  stepsOver,
+  wholeAtStart,
+  WORDS_STEP,
+  wordsGoing,
+  wordsStepLimit,
+  wordsSteps,
+} from './ui29-lt-takeover-steps';
 
 const FRAME_MS = 17;
 
@@ -19,5 +32,104 @@ describe('a hide part-way into a handover: how far the words may move a step', (
   it('the fade’s own move across a stall is not', () => {
     for (const ms of [35, 40, 60, 100])
       expect(ms / HIDE_FADE_MS, `${String(ms)} ms`).toBeLessThan(wordsStepLimit(ms, FRAME_MS));
+  });
+});
+
+describe('the one taken over: when its words go, on the handover’s own clock', () => {
+  it('Calm (250 ms) from the start, over all of it; Bold (600 ms) whole to 45% of it, gone at its end', () => {
+    for (const movement of ['bold', 'calm'] as const) {
+      const ms = lowerThirdTakeoverLength({ tier: 'max', movement });
+      const going = wordsGoing(ms);
+      const words = (t: number) => lowerThirdTakeoverFrame(t, { tier: 'max', movement }).from.words;
+      expect(words(going.from), movement).toBe(1);
+      expect(words(going.from + 1), movement).toBeLessThan(1);
+      expect(words(going.from + going.ms), movement).toBe(0);
+    }
+  });
+});
+
+describe('a stall over the going (takeover-screen :327, reh1 mac-R12 replayed)', () => {
+  // Bold, slide-left-quick over lt28-golden-streak: the hall drew the handover from 41 ms on, a frame each 16.7 ms to
+  // 208 ms with A whole and B's words not yet come, then one frame 397 ms long (no script), then B alone and whole.
+  const SHOWN = 1_000_000;
+  const frame = (ms: number, a: number) => ({ t: ms, now: SHOWN + ms, a, b: 1 - a });
+  const drawn = Array.from({ length: 11 }, (_, i) => frame(41 + i * 16.7, 1));
+  const going = wordsGoing(600);
+  const from = SHOWN + going.from;
+  const stepsOf = (frames: ReturnType<typeof frame>[], one: 'a' | 'b') =>
+    wordsSteps(frames.map((f) => ({ t: f.t, now: f.now, words: f[one] })));
+
+  it('as recorded: one value each on the frames with both (red as "> 2 values"); each step by its time passes', () => {
+    const recorded = [...drawn, frame(41 + 10 * 16.7 + 397, 0)];
+    expect(new Set(drawn.map((f) => f.a)).size).toBe(1);
+    expect(new Set(drawn.map((f) => f.b)).size).toBe(1);
+    for (const one of ['a', 'b'] as const) {
+      const steps = stepsOf(recorded, one);
+      expect(stallsOver(steps, from, from + going.ms, FRAME_MS), one).toHaveLength(1);
+      expect(stepsOver(steps, FRAME_MS, going.ms), one).toEqual([]);
+    }
+  });
+
+  it('a stall over the going, then the words snapped on time: caught by the snap’s step', () => {
+    const snapped = [...drawn, frame(400, 1), frame(417, 0)];
+    for (const one of ['a', 'b'] as const) {
+      const steps = stepsOf(snapped, one);
+      expect(stallsOver(steps, from, from + going.ms, FRAME_MS), one).toHaveLength(1);
+      expect(
+        stepsOver(steps, FRAME_MS, going.ms).map((s) => s.ms),
+        one,
+      ).toEqual([17]);
+    }
+  });
+
+  it('no stall over the going (on time, or a stall before it): judged as before, three values or more', () => {
+    const snapOnTime = [
+      ...Array.from({ length: 24 }, (_, i) => frame(41 + i * 17, 1)),
+      frame(41 + 24 * 17, 0),
+    ];
+    const stallBefore = [
+      frame(41, 1),
+      frame(220, 1),
+      ...Array.from({ length: 12 }, (_, i) => frame(237 + i * 17, 1)),
+    ];
+    for (const frames of [snapOnTime, stallBefore])
+      expect(stallsOver(stepsOf(frames, 'a'), from, from + going.ms, FRAME_MS)).toEqual([]);
+  });
+});
+
+describe('A whole at a handover’s start, on the engine’s clock (takeover-screen :892, the recorded reds replayed)', () => {
+  const calm = { tier: 'max', movement: 'calm' } as const;
+  const passes = (late: number, ms: number, words: number) => {
+    const bar = wholeAtStart(late, ms);
+    return bar !== null && meetsWholeAtStart(words, bar);
+  };
+
+  it('CI j2m, the Screens card, Calm, 50 ms late: 0.896, the clock’s own; red at the flat 0.9, a pass now', () => {
+    expect(lowerThirdTakeoverFrame(50, calm).from.words).toBeCloseTo(0.896, 3);
+    expect(0.896).toBeLessThan(0.9);
+    expect(passes(50, 250, 0.896)).toBe(true);
+  });
+
+  it('locally (tk4), the Screens card, Calm, 97 ms late: 0.66519, the clock’s own; a pass now', () => {
+    expect(lowerThirdTakeoverFrame(97, calm).from.words).toBeCloseTo(0.66519, 4);
+    expect(passes(97, 250, 0.66519)).toBe(true);
+  });
+
+  it('over 120 ms late (150 ms; a busy Mac’s 511 ms, Bold, read 0.18): too late, failed as the Take’s lateness', () => {
+    expect(wholeAtStart(LATE_MS, 250)).not.toBeNull();
+    expect(wholeAtStart(150, 250)).toBeNull();
+    expect(wholeAtStart(511, 600)).toBeNull();
+    expect(lowerThirdTakeoverFrame(511, { tier: 'max', movement: 'bold' }).from.words).toBeCloseTo(0.18, 2);
+  });
+
+  it('A cut at the Take (0 at the start) fails at any lateness judged; on time it is over 0.9, as before', () => {
+    for (const late of [0, 30, 48, 49, 97, LATE_MS])
+      for (const ms of [250, 600])
+        expect(passes(late, ms, 0), `${String(late)} ms, ${String(ms)}`).toBe(false);
+    expect(wholeAtStart(20, 250)).toEqual({ min: 0.9, over: true, left: 1 });
+    expect(passes(20, 250, 0.9)).toBe(false);
+    expect(passes(20, 600, 1)).toBe(true);
+    // Bold's words wait to 270 ms: to 120 ms late they are whole, at least 0.95.
+    expect(wholeAtStart(100, 600)?.min).toBeCloseTo(0.95, 5);
   });
 });
