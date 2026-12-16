@@ -127,7 +127,8 @@ export function cuePagesChanged(
 /**
  * A page's word on a cue's first frame (engine:video-cue-ready), kept for CueAcks (F1) and told to the engine. A ready said
  * early and taken back (U4: the stream's page, warm before Go, its own first frame still to come) is not ready, and no
- * failure (engine.withdrawVideoCue).
+ * failure (engine.withdrawVideoCue); its word is forgotten as a failure's is, so F1 never says it again for that page
+ * listed again (sc-rvmaxk-2's merge rule).
  */
 export function pageCueWord(
   engine: Pick<ShowEngine, 'reportVideoCue' | 'withdrawVideoCue'>,
@@ -136,7 +137,7 @@ export function pageCueWord(
   participant: string,
   word: boolean | 'withdrawn',
 ): void {
-  if (word !== 'withdrawn') acks.heard(cueId, participant, word);
+  acks.heard(cueId, participant, word === true);
   if (word === 'withdrawn') engine.withdrawVideoCue(cueId, participant);
   else engine.reportVideoCue(cueId, participant, word);
 }

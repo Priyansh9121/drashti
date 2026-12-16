@@ -8,7 +8,7 @@ import { makeSource, RecordingTransport } from './testing';
  * U4 (review-2's window on 332cf1fc74, alpha.29): the stream's page says a cue ready at once while it draws its GPU
  * warm-up in place of the show (audm). Warm before Go, its BackgroundMedia then primes the cue's real first frame, but the
  * early ready was still counted, so a Go cut the stream in late by that priming time. The page now takes its early ready
- * back as its warm-up ends (program/warming-cue.ts cueToWithdraw): not ready and no failure, so Go waits for its own
+ * back once it draws the cue (render/warming-cue.ts streamCueWord): not ready and no failure, so Go waits for its own
  * first frame, a playlist's crossfade included.
  */
 
