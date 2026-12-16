@@ -1,6 +1,7 @@
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { CHOREOGRAPHIES } from '../../src/shared/lower-third-choreographies';
+import { lowerThirdTakeoverFrame, lowerThirdTakeoverLength } from '../../src/shared/lower-third-live';
 import { LOWER_THIRD_ANIMATIONS } from '../../src/shared/lower-third-animations';
 import { TEMPLATE_DESIGNS_29 } from '../../src/shared/lower-third-template-data-29';
 import { isTemplateAnimation29 } from '../../src/shared/lower-third-template-registration-29';
@@ -78,6 +79,11 @@ interface Picture {
   words: number;
   /** Whether it is the very element marked as the one up before the Take (the same picture, never drawn anew). */
   marked: boolean;
+  /**
+   * Its WebGL face's z-index ([data-lt-gpu-face], computed) while it shares one stacking with the band it hands over to
+   * (its root keeps none of its own: an item drawing its own takeover, A178); else ''.
+   */
+  gpuZ: string;
 }
 interface Frame {
   /** performance.now() at the frame. */
@@ -117,6 +123,7 @@ const watch = (out: Page, ms: number, scope = ''): Promise<Frame[]> =>
               .flatMap((line) => [...line.querySelectorAll('*')])
               .filter((e) => e.childElementCount === 0 && e.textContent.trim() !== '');
             const faces = leaves.length > 0 ? leaves : lines;
+            const gpu = root.querySelector('[data-lt-gpu-face]');
             return {
               id: root.dataset['ltId'] ?? '',
               role: root.dataset['ltReplacementRole'] ?? '',
@@ -124,6 +131,7 @@ const watch = (out: Page, ms: number, scope = ''): Promise<Frame[]> =>
               template: root.dataset['ltTemplatePhase'] ?? '',
               words: faces.length === 0 ? 0 : Math.max(...faces.map(alpha)),
               marked: root === (globalThis as { ltMarked?: Element | null }).ltMarked,
+              gpuZ: gpu && getComputedStyle(root).isolation !== 'isolate' ? getComputedStyle(gpu).zIndex : '',
             };
           }),
         });
@@ -256,6 +264,33 @@ const expectOnClock = (frames: Frame[], b: string, what: string, ms: number, sho
   return true;
 };
 
+/** How late a screen may get the Take and still have A's words judged at the handover's start. */
+const LATE_MS = 120;
+
+/**
+ * A whole at the start, on the engine's clock (the lead's ruling of 16 Dec 2026). A screen that got the Take late draws
+ * only the rest of the handover (expectOnClock), so its first frame shows A's words as far gone as the handover is by
+ * then: Calm's go from the start, under 0.9 by 48 ms (the Screens card's first frame 50 ms late on CI's Mac read 0.896,
+ * exactly the clock's). Within 48 ms: over 0.9. To 120 ms late: at least what the clock leaves of them, less 0.05 (a
+ * frame is stamped at or after it is drawn, so no further gone). Later than that the Take itself came too late.
+ */
+const expectWholeAtStart = (first: Frame, a: string, what: string, ms: number, shownAt: number) => {
+  const late = round(Math.max(0, first.now - shownAt));
+  expect(late, `${what}: the Take reached the screen ${String(late)} ms late`).toBeLessThanOrEqual(LATE_MS);
+  const words = of(first, a)?.words ?? 0;
+  if (late <= 48) {
+    expect(words, `${what}: A whole at the start`).toBeGreaterThan(0.9);
+    return;
+  }
+  const movement = ms === 250 ? 'calm' : 'bold';
+  expect(lowerThirdTakeoverLength({ tier: 'max', movement }), `${what}: a ${movement} handover`).toBe(ms);
+  const left = lowerThirdTakeoverFrame(late, { tier: 'max', movement }).from.words;
+  expect(
+    words,
+    `${what}: A whole at the start, as the clock leaves it ${String(late)} ms late (${String(round(left))})`,
+  ).toBeGreaterThanOrEqual(left - 0.05);
+};
+
 /** A Pro or Max handover: both on one clock, A's words going as B's come, then B alone. */
 const expectHandover = (frames: Frame[], a: string, b: string, what: string, ms: number, shownAt: number) => {
   if (!expectOnClock(frames, b, what, ms, shownAt)) {
@@ -266,6 +301,7 @@ const expectHandover = (frames: Frame[], a: string, b: string, what: string, ms:
   expect(both.length, `${what}: both drawn on one clock`).toBeGreaterThan(2);
   const first = frames.findIndex((f) => of(f, b) !== undefined);
   expect(roles(frames[first] ?? NONE), `${what}: B's first frame is the handover's`).toBe('from,to');
+  expectWholeAtStart(both[0] ?? NONE, a, what, ms, shownAt);
   expect(
     frames.slice(first).filter((f) => f.pictures.some((p) => p.phase === 'in' || p.phase === 'out')).length,
     `${what}: neither plays an in or an out`,
@@ -274,7 +310,6 @@ const expectHandover = (frames: Frame[], a: string, b: string, what: string, ms:
   expectWords(both, a, b, what);
   expect(new Set(both.map((f) => round(words(f, a)))).size, `${what}: A's words go`).toBeGreaterThan(2);
   expect(new Set(both.map((f) => round(words(f, b)))).size, `${what}: B's words come`).toBeGreaterThan(2);
-  expect(words(both[0] ?? NONE, a), `${what}: A whole at the start`).toBeGreaterThan(0.9);
   expectSettled(frames, a, b, what);
 };
 
@@ -790,6 +825,21 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
             `${what}: neither plays an in or an out`,
           ).toBe(0);
           expectWords(both, a, b, what);
+          // The outgoing band's WebGL face (beam-gl, particles-gl, ribbon-gl) under B with its other ornaments, while B
+          // draws its own takeover over it in the stacking they share: at 1 it drew over B's plate until it faded
+          // (sc-rvmaxk-2's review of the LT merge, F1).
+          expect(
+            [
+              ...new Set(
+                both.flatMap((f) =>
+                  f.pictures
+                    .filter((p) => p.role === 'from' && !['', '0'].includes(p.gpuZ))
+                    .map((p) => p.gpuZ),
+                ),
+              ),
+            ],
+            `${what}: A's WebGL face under B`,
+          ).toEqual([]);
           expectSettled(frames, a, b, what);
         } catch (error) {
           problems.push(error instanceof Error ? (error.message.split('\n')[0] ?? what) : what);
@@ -931,6 +981,32 @@ test('the operator’s audience thumbnail (ScreenCards) draws the same handover:
         'still',
         { timeout: 10_000 },
       );
+    // The LIVE picture's GPU warm-up in this same window (LivePreview, LazyWarmUp: its chunk, the drawing and the
+    // designs, once the window has drawn and is idle, then a lower third of every kind): warming while it is there.
+    const liveWarming = () => win.locator('[data-testid="live-preview"] [data-warm-up]').count();
+    // Over before any handover is watched in the card, as a hall screen's own warm-up is before its handovers. Not
+    // waited for, it ran into the first one: a Take stops it and the window then waits for its last step, and its
+    // drawing held this window's frames on CI's Mac (focus-review), so the card's first handover came 1.9 s late with
+    // one frame drawn in 1.5 s (GitHub j2m, 16 Dec 2026) while the hall's came on time. As motionpanels-warm-pipelines
+    // waits: its end (or cut) mark where there is a graphics chip, then nothing of it left.
+    await expect(win.locator('html')).toHaveAttribute('data-chip', /^(yes|no)$/u);
+    if ((await win.locator('html').getAttribute('data-chip')) === 'yes')
+      await expect
+        .poll(
+          () =>
+            win.evaluate(() =>
+              performance
+                .getEntriesByType('mark')
+                .some(
+                  (entry) =>
+                    entry.name === 'drashti-warm-up:live-end' || entry.name === 'drashti-warm-up:live-cut',
+                ),
+            ),
+          { message: 'the LIVE picture warmed up', timeout: 60_000 },
+        )
+        .toBe(true);
+    await expect.poll(() => win.getByTestId('panel-warm-up').count(), { timeout: 60_000 }).toBe(0);
+    await expect.poll(liveWarming, { timeout: 60_000 }).toBe(0);
     for (const movement of ['bold', 'calm'] as const) {
       await setMovement(app, movement);
       await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', movement);
@@ -938,19 +1014,22 @@ test('the operator’s audience thumbnail (ScreenCards) draws the same handover:
       const ms = movement === 'bold' ? 600 : 250;
       await dispatch(win, { type: 'hideLowerThird' });
       await expect(card.getByTestId('lower-third-layer')).toHaveCount(0, { timeout: 5_000 });
+      const warmingAtA = await liveWarming();
       await dispatch(win, {
         type: 'showLowerThird',
         lowerThird: inputOf(`card-${movement}-a`, a, 'Placeholder one'),
       });
       await landed(`card-${movement}-a`);
+      const warmingAtB = await liveWarming();
       await dispatch(win, {
         type: 'showLowerThird',
         lowerThird: inputOf(`card-${movement}-b`, b, 'Placeholder two'),
       });
       const frames = await watch(win, ms + 900, '[data-testid="projector-preview"]');
       const at = await shownAt();
+      const liveWarmUp = { atA: warmingAtA, atB: warmingAtB, after: await liveWarming() };
       console.info(
-        `TAKEOVER-CARD ${JSON.stringify({ what, ...summary(frames, `card-${movement}-a`, `card-${movement}-b`, 0, at) })}`,
+        `TAKEOVER-CARD ${JSON.stringify({ what, ...summary(frames, `card-${movement}-a`, `card-${movement}-b`, 0, at), liveWarmUp })}`,
       );
       expectHandover(frames, `card-${movement}-a`, `card-${movement}-b`, what, ms, at);
     }
