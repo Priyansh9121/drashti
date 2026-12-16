@@ -123,3 +123,20 @@ export function cuePagesChanged(
   }
   for (const participant of acks.sayAgain(cue)) engine.reportVideoCue(cue.id, participant, true);
 }
+
+/**
+ * A page's word on a cue's first frame (engine:video-cue-ready), kept for CueAcks (F1) and told to the engine. A ready said
+ * early and taken back (U4: the stream's page, warm before Go, its own first frame still to come) is not ready, and no
+ * failure (engine.withdrawVideoCue).
+ */
+export function pageCueWord(
+  engine: Pick<ShowEngine, 'reportVideoCue' | 'withdrawVideoCue'>,
+  acks: CueAcks,
+  cueId: string,
+  participant: string,
+  word: boolean | 'withdrawn',
+): void {
+  if (word !== 'withdrawn') acks.heard(cueId, participant, word);
+  if (word === 'withdrawn') engine.withdrawVideoCue(cueId, participant);
+  else engine.reportVideoCue(cueId, participant, word);
+}

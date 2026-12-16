@@ -641,6 +641,24 @@ export class ShowEngine {
     }
   }
 
+  /**
+   * A ready said before the page drew the cue, taken back (U4, review-2's window on 332cf1fc74): the stream's page says
+   * a cue ready at once while it draws its warm-up, and once warm before Go its own first frame is still to come, so a Go
+   * on that early ready cut the stream in late by its priming time. Not ready, and no failure: Go waits for it again.
+   */
+  withdrawVideoCue(cueId: string, participant: string): CommandResult {
+    const cue = this.state.videoCue;
+    if (cue?.id !== cueId || !cue.ready.includes(participant) || this.state.stopped) return this.unchanged();
+    this.bookkeeping = true;
+    try {
+      return this.atOnce(() =>
+        this.apply([{ type: 'videoCue/set', cue: { ...cue, ready: cue.ready.filter((p) => p !== participant) } }]),
+      );
+    } finally {
+      this.bookkeeping = false;
+    }
+  }
+
   /** A page reloaded: its previous decoded frame no longer exists. */
   videoCuePageJoined(participant: string): void {
     const cue = this.state.videoCue;
