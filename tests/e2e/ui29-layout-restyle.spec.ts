@@ -142,14 +142,22 @@ test('a Bold change of Layout restyles the operator page once, not twice (D-02 L
     const most = page.elements / 2;
     const frames = page.frames.map((t) => t * 1000 + offset);
 
-    const changes = page.writes.map(([at, to], index) => {
-      const written = at * 1000 + offset;
-      // The task that drew the change: the one the page heard the write in (its observer runs as that task ends), the
-      // last to start before the write, if it ran up to it (2 ms of rounding).
-      const latest = tasks
-        .filter((t) => (t.ts ?? 0) <= written)
-        .reduce<TraceEvent | undefined>((best, t) => ((t.ts ?? 0) > (best?.ts ?? -1) ? t : best), undefined);
-      const task = latest && (latest.ts ?? 0) + (latest.dur ?? 0) >= written - 2000 ? latest : undefined;
+    // Each write as the trace marked it: the page's observer marks it as the task that drew it ends.
+    const marked = events
+      .filter((e) => e.pid === pid && e.name?.startsWith('layout-restyle-write-') && e.ts !== undefined)
+      .map((e) => e.ts ?? 0)
+      .sort((a, b) => a - b);
+    expect(marked, 'each change of Layout is marked in the trace').toHaveLength(page.writes.length);
+    const changes = page.writes.map(([, to], index) => {
+      const written = marked[index] ?? 0;
+      // The task that drew the change: the longest that ran up to its mark (2 ms of rounding). Tasks of no length start
+      // on the same microsecond as the mark, so the longest is taken, never the last to start.
+      const task = tasks
+        .filter((t) => (t.ts ?? 0) <= written && (t.ts ?? 0) + (t.dur ?? 0) >= written - 2000)
+        .reduce<TraceEvent | undefined>(
+          (best, t) => ((t.dur ?? 0) > (best?.dur ?? -1) ? t : best),
+          undefined,
+        );
       const from = task?.ts ?? written;
       const until = from + (task?.dur ?? 0);
       const whole = restyles.filter(
