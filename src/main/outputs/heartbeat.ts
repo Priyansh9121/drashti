@@ -75,6 +75,11 @@
  * A page is judged as warming up, so never behind, at most WARMING_LONGEST_MS from its load, whatever it says (sc-secrev
  * W1: a page waits for its fonts without a limit, and says it warms until it draws, so one whose fonts never came was
  * never judged behind). Its silence is judged as before.
+ *
+ * A page that warms up again in its load (sc-run3fix: a stage screen made an audience one, its window open, warms its GPU
+ * up then, black, saying so with the revision it painted before) is judged from when that warm-up began, at most
+ * WARMING_LONGEST_MS from then, and that warm-up's end is counted as its load's is: from its load, a slide taken as it
+ * warmed up 10 minutes in restarted it, black again.
  */
 
 import { REPORTED_VIDEOS_MAX, type ReportedVideo } from '../../shared/screens';
@@ -90,10 +95,11 @@ export const REPORT_STALE_MS = 6000;
 export const WARMING_STALE_MS = 30_000;
 /**
  * A page is judged as warming up, so never behind its show, at most this long from its load, whatever it says (sc-secrev
- * W1): a page reports that it is warming until it draws, and waits for its fonts without a limit, so one whose fonts
- * never came was never judged behind. From then it is judged as any page, a change made before then from then. Its
- * silence is judged as before (WARMING_STALE_MS while it says it warms). Over eight times a slow computer's longest
- * warm-up (its cap, 8 s, and its settle, 6 s), and past every warm-up the tests keep longer.
+ * W1), or from when it began to warm up again in its load (sc-run3fix): a page reports that it is warming until it
+ * draws, and waits for its fonts without a limit, so one whose fonts never came was never judged behind. From then it
+ * is judged as any page, a change made before then from then. Its silence is judged as before (WARMING_STALE_MS while
+ * it says it warms). Over eight times a slow computer's longest warm-up (its cap, 8 s, and its settle, 6 s), and past
+ * every warm-up the tests keep longer.
  */
 export const WARMING_LONGEST_MS = 120_000;
 /**
@@ -156,6 +162,11 @@ interface Seen {
   paintedRev: number;
   /** Still warming up its GPU, unseen (Session 27): it runs, and draws the show only once done. */
   warming: boolean;
+  /**
+   * When its warm-up began (sc-run3fix): its load, or its first report that it warms up again after a warm-up that ended
+   * in this load. Judged as warming up WARMING_LONGEST_MS from then at most.
+   */
+  warmingSince: number;
   /**
    * When its first report that it no longer warms came, after it warmed up (sc-warm): a change made before is judged
    * from then. Null while it warms, and for a page that never did.
@@ -336,6 +347,7 @@ export class OutputHeartbeat {
       paintedRev: -1,
       // Warming as Main or the node decided it would, until a page of it first reports (sc-warm).
       warming: !this.heard.has(screenId) && (this.deps.warmsUp?.(screenId) ?? false),
+      warmingSince: this.deps.now(),
       warmedAt: null,
       drewAt: null,
       drew: false,
@@ -433,6 +445,7 @@ export class OutputHeartbeat {
       reportAt: null,
       paintedRev: -1,
       warming: false,
+      warmingSince: now,
       warmedAt: null,
       drewAt: null,
       drew: false,
@@ -444,6 +457,12 @@ export class OutputHeartbeat {
     const gap = s.reportAt === null ? null : now - s.reportAt;
     s.reportAt = now;
     s.paintedRev = paintedRev;
+    // Warming up again after a warm-up that ended in this load (sc-run3fix: a stage screen made an audience one): judged
+    // as warming from now, and this warm-up's end counted. Its load's warm-up is judged from its load, as before.
+    if (!s.warming && warming && s.warmedAt !== null) {
+      s.warmingSince = now;
+      s.warmedAt = null;
+    }
     // Its first report that it no longer warms (sc-warm): a change made before is judged from now.
     if (s.warming && !warming) s.warmedAt ??= now;
     s.warming = warming;
@@ -456,7 +475,7 @@ export class OutputHeartbeat {
     // A page reports -1 until its first frame (review R2-S1): that is not drawing. why() and lateBy() are untouched, so no
     // judgement changes.
     const late = this.lateBy(s);
-    // Warming up as it says, WARMING_LONGEST_MS from its load at most (sc-secrev W1).
+    // Warming up as it says, WARMING_LONGEST_MS from its warm-up's start at most (sc-secrev W1, sc-run3fix).
     const warm = this.warmingNow(s, now);
     const drawing = !warm && paintedRev >= 0 && (late === null || late < BEHIND_MS);
     // The grace from its warm-up's end only defers the judgement (sc-secrev K1): it has drawn the show (its streak, the
@@ -497,7 +516,7 @@ export class OutputHeartbeat {
     // say meanwhile proves nothing. Every output starts its grace again.
     if (late) {
       // Not whether it drew the show since its last restart (review SA1): a stall says nothing of that. Nor whether it
-      // was behind its show, nor its videos (a-heartlog, measuring only).
+      // was behind its show, nor its videos (a-heartlog, measuring only). Nor since when it warms up (sc-run3fix).
       for (const [screenId, was] of [...this.seen]) {
         this.fresh(screenId);
         const s = this.seen.get(screenId);
@@ -505,6 +524,7 @@ export class OutputHeartbeat {
           s.drew = was.drew;
           s.videos = was.videos;
           s.behind = was.behind;
+          s.warmingSince = was.warmingSince;
           s.warmedAt = was.warmedAt;
           s.loadedAt = was.loadedAt;
         }
@@ -571,8 +591,8 @@ export class OutputHeartbeat {
    * changes are recorded, each judged BEHIND_MS after it came, as before.
    *
    * One made while the page warmed up is judged from its first report that it no longer warms, or from
-   * WARMING_LONGEST_MS after its load if that came first (sc-warm, sc-secrev W1: see above). That only defers the
-   * judgement: by its own clock (`ownClock`), as whether it has drawn the show is read (sc-secrev K1).
+   * WARMING_LONGEST_MS after its warm-up began if that came first (sc-warm, sc-secrev W1, sc-run3fix: see above). That
+   * only defers the judgement: by its own clock (`ownClock`), as whether it has drawn the show is read (sc-secrev K1).
    */
   private lateBy(s: Seen, ownClock = false): number | null {
     if (s.reportAt === null || s.paintedRev < 0 || s.paintedRev >= this.deps.engineRev()) return null;
@@ -585,17 +605,20 @@ export class OutputHeartbeat {
     return s.reportAt - Math.max(first.at, this.warmedFrom(s) ?? first.at);
   }
 
-  /** Judged as warming up (never behind): as its page says, WARMING_LONGEST_MS from its load at most (sc-secrev W1). */
+  /**
+   * Judged as warming up (never behind): as its page says, WARMING_LONGEST_MS from its warm-up's start at most (sc-secrev
+   * W1; sc-run3fix: its load, or when it began to warm up again in it).
+   */
   private warmingNow(s: Seen, now: number): boolean {
-    return s.warming && now - s.loadedAt < WARMING_LONGEST_MS;
+    return s.warming && now - s.warmingSince < WARMING_LONGEST_MS;
   }
 
   /**
    * When it was no longer judged as warming up (sc-warm, sc-secrev W1): its first report that it no longer warms, or
-   * WARMING_LONGEST_MS from its load, whichever came first; null for a page that never warmed up.
+   * WARMING_LONGEST_MS from its warm-up's start (sc-run3fix), whichever came first; null for a page that never warmed up.
    */
   private warmedFrom(s: Seen): number | null {
-    const longest = s.loadedAt + WARMING_LONGEST_MS;
+    const longest = s.warmingSince + WARMING_LONGEST_MS;
     if (s.warmedAt !== null) return Math.min(s.warmedAt, longest);
     return s.warming ? longest : null;
   }
