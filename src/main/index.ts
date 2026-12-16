@@ -47,6 +47,7 @@ import {
   screen as electronScreen,
   session,
   systemPreferences,
+  webContents as allContents,
 } from 'electron';
 import {
   existsSync,
@@ -187,6 +188,7 @@ import { seedLibrary, seedOptions } from './db/seed';
 import { removeUntouchedPlaceholders } from './library/placeholders';
 import { removeUpgradeCopies } from './library/upgrade-copies';
 import { ShowEngine } from './engine/show-engine';
+import { CueAcks, cuePagesChanged, cueParticipants, type CuePage } from './engine/cue-participants';
 import { runEngineCommand } from './ipc/engine-ipc';
 import {
   handle,
@@ -2292,6 +2294,11 @@ function start(): void {
   };
   // The stream page's frame grid, told while a cue waits (S5, a21-s5): a manual Go is placed on its frames.
   let streamFrames: (FrameGrid & { told: number }) | null = null;
+  /** Each page's last word on a cue's first frame: said again for a page listed again without loading again (F1). */
+  const cueAcks = new CueAcks();
+  /** A page as a cue's list sees it (engine/cue-participants.ts): none once its window is destroyed. */
+  const cuePage = (contents: Electron.WebContents | null | undefined): CuePage | null =>
+    contents && !contents.isDestroyed() ? { contentsId: contents.id, crashed: contents.isCrashed() } : null;
   const engine = new ShowEngine(
     playable,
     new FanoutTransport([transport, networkTransport, nodesTransport]),
@@ -2311,11 +2318,9 @@ function start(): void {
           : simpleNow() && simpleModeRefuses(command, state, simpleChosen())
             ? simpleRefusalText(simpleAccess())
             : null,
+      // The pages a cue waits for (engine/cue-participants.ts): a page that can say nothing is not waited for, its
+      // renderer gone, a hall screen Stopped, the sound player given up on (bh-cuemain F1, alpha.29).
       videoCueParticipants: () => {
-        const ids: string[] = [];
-        if (operatorWindow && !operatorWindow.isDestroyed())
-          ids.push(`picture:${operatorWindow.webContents.id}`);
-        if (audioWindow && !audioWindow.isDestroyed()) ids.push(`sound:${audioWindow.webContents.id}`);
         const groups = screenRepo.groups();
         const audience = new Set(
           screenRepo
@@ -2323,23 +2328,48 @@ function start(): void {
             .filter((s) => groups.find((g) => g.id === s.groupId)?.role !== 'stage')
             .map((s) => s.id),
         );
-        for (const entry of manager.windows())
-          if (audience.has(entry.screenId) && !entry.window.isDestroyed())
-            ids.push(`picture:${entry.window.webContentsId}`);
+        const stopped = new Set(
+          manager
+            .status()
+            .filter((s) => s.state === 'stopped')
+            .map((s) => s.screenId),
+        );
         const remote = new Set(
           nodeService
             ?.screenStatus()
             .filter((s) => s.state === 'showing')
             .map((s) => s.screenId) ?? [],
         );
-        for (const screen of screenRepo.screens())
-          if (screen.nodeId && screen.enabled && audience.has(screen.id) && remote.has(screen.id))
-            ids.push(`node:${screen.nodeId}:${screen.id}`);
-        const program = streaming.programContents();
-        if (program && !program.isDestroyed()) ids.push(`picture:${program.id}`);
-        const sound = streaming.soundContents();
-        if (sound && !sound.isDestroyed()) ids.push(`sound:${sound.id}`);
-        return ids;
+        const sound = audioWindow && !audioWindow.isDestroyed() ? cuePage(audioWindow.webContents) : null;
+        return cueParticipants({
+          operator:
+            operatorWindow && !operatorWindow.isDestroyed() ? cuePage(operatorWindow.webContents) : null,
+          sound: sound && { ...sound, givenUp: audioOutput.status.playerStopped === true },
+          outputs: manager
+            .windows()
+            .filter((entry) => !entry.window.isDestroyed())
+            .map((entry) => ({
+              screenId: entry.screenId,
+              contentsId: entry.window.webContentsId,
+              crashed: allContents.fromId(entry.window.webContentsId)?.isCrashed() ?? false,
+              stopped: stopped.has(entry.screenId),
+            })),
+          audience,
+          nodeScreens: screenRepo.screens().flatMap((screen) =>
+            screen.nodeId
+              ? [
+                  {
+                    nodeId: screen.nodeId,
+                    screenId: screen.id,
+                    enabled: screen.enabled,
+                    showing: remote.has(screen.id),
+                  },
+                ]
+              : [],
+          ),
+          program: cuePage(streaming.programContents()),
+          streamSound: cuePage(streaming.soundContents()),
+        });
       },
       videoGoFrames: () => {
         const program = streaming.programContents();
@@ -3400,6 +3430,14 @@ function start(): void {
     // The sound player given up on, or tried again (x53, the owner's Q60-50 (2) A): the red notice says so, or goes.
     if (e.window === SOUND_PLAYER && (e.kind === 'gave-up' || e.kind === 'retried'))
       audioOutput.setPlayerStopped(e.kind === 'gave-up');
+    // A page gone down, given up on or tried again (bh-cuemain F1, alpha.29): a waiting cue no longer waits for one that
+    // can say nothing, or waits again for one tried again, on Main's next turn once Chromium says it crashed (as
+    // a22-review-x86 S1 does for the stream's pages). A page gone down said its frame with it.
+    if (e.kind === 'crashed' && 'id' in page && typeof page.id === 'number') cueAcks.forgetPage(page.id);
+    if (e.kind === 'crashed' || e.kind === 'gave-up' || e.kind === 'retried')
+      setImmediate(() => {
+        cuePagesChanged(engine, cueAcks);
+      });
     // That window's own screen (S1-1): a window replaced or closed meanwhile is no screen's.
     const screenId = screenOfOutput(page);
     if (screenId === undefined) return;
@@ -3582,7 +3620,8 @@ function start(): void {
       ? []
       : ['stage'],
     onChange: () => {
-      engine.videoCuePageJoined('');
+      // A screen Stopped or back among them (F1): what a page listed again said is said again.
+      cuePagesChanged(engine, cueAcks);
       // LIVE's "Not on the screen" lines name the screens as they are now (a22-halldrop).
       liveLines.screensChanged();
       // A hall screen stopped, or back (events out: Session 28).
@@ -6799,13 +6838,17 @@ function start(): void {
       manager.screenIdFor(event.sender.id) !== undefined ||
       streaming.isProgram(event.sender);
     const sound = event.sender.id === audioWindow?.webContents.id || streaming.isStreamSound(event.sender);
-    if ((kind === 'picture' && picture) || (kind === 'sound' && sound))
+    if ((kind === 'picture' && picture) || (kind === 'sound' && sound)) {
+      // Kept as well: a page not listed now (Stopped, given up on) that is listed again has it said again (F1).
+      cueAcks.heard(cueId, `${kind}:${event.sender.id}`, ready);
       engine.reportVideoCue(cueId, `${kind}:${event.sender.id}`, ready);
+    }
     return null;
   });
   handle(IPC.engine.subscribe, (event) =>
     windowReads.read('engine', () => {
       transport.add(event.sender);
+      cueAcks.forgetPage(event.sender.id);
       engine.videoCuePageJoined(`picture:${event.sender.id}`);
       engine.videoCuePageJoined(`sound:${event.sender.id}`);
       return engine.snapshot();
