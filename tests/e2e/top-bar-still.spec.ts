@@ -202,6 +202,12 @@ test('the sound’s part beside the line gives way wholly before any tool folds,
     await win.setViewportSize(size);
     await expect(bar.text, where).toHaveText('Nothing live');
     const atRest = await settledRead(win, size, () => barBoxes(win), `${where}: the top bar settled`);
+    // The line is one part whatever the sound does, never drawn anew (sc-trproof's review of b332d42842: aria-live
+    // read it all again, and a resting pointer lost its tip): this same node is the line after the audio comes and goes.
+    await bar.text.evaluate((el) => {
+      el.setAttribute('data-test-same-line', '');
+    });
+    const sameLine = win.locator('[data-test-same-line]');
     expect(
       (
         await dispatch(win, {
@@ -212,6 +218,7 @@ test('the sound’s part beside the line gives way wholly before any tool folds,
       `${where}: the audio up`,
     ).toBe(true);
     await expect(bar.text, where).toHaveText('Live: Audio');
+    await expect(sameLine, `${where}: the audio up, the line not drawn anew`).toHaveText('Live: Audio');
     await settle(win);
     const up = await foldBar(win);
     expect(topBarFaults(up), `${where}: the audio up, the top bar as measured`).toEqual([]);
@@ -231,6 +238,10 @@ test('the sound’s part beside the line gives way wholly before any tool folds,
       true,
     );
     await expect(bar.text, where).toHaveText('Nothing live');
+    await expect(sameLine, `${where}: the audio off, the line not drawn anew`).toHaveText('Nothing live');
+    await bar.text.evaluate((el) => {
+      el.removeAttribute('data-test-same-line');
+    });
     await settle(win);
     expect(await barBoxes(win), `${where}: the audio off, nothing in the top bar moved`).toEqual(atRest);
     expect(topBarFaults(await foldBar(win)), `${where}: the audio off, the top bar as measured`).toEqual([]);
