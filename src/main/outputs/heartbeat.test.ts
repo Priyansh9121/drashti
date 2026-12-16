@@ -1539,3 +1539,26 @@ describe('a page is judged as warming up, never behind, at most WARMING_LONGEST_
     expect(warmingUntilStuck(4 * WARMING_LONGEST_MS) - loaded).toBe(WARMING_LONGEST_MS + 4000);
   });
 });
+
+describe('a page’s report is heard only with a painted revision that is a finite number (sc-secrev W2)', () => {
+  it('NaN, Infinity and anything not a number say nothing; -1 (no first frame yet) and 0 are heard as before', () => {
+    const heard: unknown[][] = [];
+    const fake = { report: (...args: unknown[]) => heard.push(args) };
+    for (const paintedRev of [
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      Number.NEGATIVE_INFINITY,
+      '3',
+      null,
+      undefined,
+    ])
+      hearReport(fake, 'hall', { paintedRev, warming: false });
+    expect(heard).toEqual([]);
+    hearReport(fake, 'hall', { paintedRev: -1, warming: true });
+    hearReport(fake, 'hall', { paintedRev: 0 });
+    expect(heard).toEqual([
+      ['hall', -1, true, null],
+      ['hall', 0, false, null],
+    ]);
+  });
+});

@@ -633,13 +633,14 @@ export class OutputHeartbeat {
 
 /**
  * A page's 2-second report as Main and a node hear it (sc-warm): its painted revision, its word that it is still warming
- * its GPU up, and its videos (videosIn), into `beat`. A report without a painted revision says nothing.
+ * its GPU up, and its videos (videosIn), into `beat`. A report without a finite painted revision says nothing.
  */
 export function hearReport(
   beat: Pick<OutputHeartbeat, 'report'>,
   screenId: string,
   r: { paintedRev?: unknown; warming?: unknown; videos?: unknown },
 ): void {
-  if (typeof r.paintedRev !== 'number') return;
+  // A finite number only (sc-secrev W2): NaN or Infinity would be judged as no revision at all, or as every one.
+  if (typeof r.paintedRev !== 'number' || !Number.isFinite(r.paintedRev)) return;
   beat.report(screenId, r.paintedRev, r.warming === true, videosIn(r.videos));
 }
