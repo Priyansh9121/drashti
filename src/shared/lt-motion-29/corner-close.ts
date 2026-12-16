@@ -19,11 +19,15 @@ import {
   rwClock29,
   rwDraw29,
   rwErase29,
+  rwAway29,
   rwHas29,
+  rwMoved29,
   rwNative29,
+  rwPanelAway29,
   rwPathText29,
   rwValue29,
   rwWords29,
+  RW_HOME_29,
 } from './rw2a-kit';
 import { ltOutFromLoop29 } from './out-from-loop';
 
@@ -45,12 +49,17 @@ const P0 = part('p0');
 const P1 = part('p1');
 const P2 = part('p2');
 
-/** The open contour, in band pixels: starts and ends at the open top-right corner. */
+/**
+ * The open contour, in band pixels: starts and ends at the open top-right corner. An outgoing band (ctx.from) carries
+ * its place in x, y, so its contour stands where it is drawn.
+ */
 export function cornerCloseContour29(box: LtBox29): readonly Pt29[] {
-  const L = P2.x * box.width;
-  const T = P2.y * box.height;
-  const R = (P2.x + P2.width) * box.width;
-  const B = (P2.y + P2.height) * box.height;
+  const x = box.x ?? 0;
+  const y = box.y ?? 0;
+  const L = x + P2.x * box.width;
+  const T = y + P2.y * box.height;
+  const R = x + (P2.x + P2.width) * box.width;
+  const B = y + (P2.y + P2.height) * box.height;
   return [
     [R, T],
     [L, T],
@@ -122,6 +131,8 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29) {
   let planes: LtNodeFrame29[];
   let contour: LtNodeFrame29;
   let highlight: LtNodeFrame29 = { id: 'p2-hl', opacity: 0 };
+  // Takeover: how far the planes and the panel still stand at the outgoing band's place.
+  let away = RW_HOME_29;
 
   if (clock.phase === 'in') {
     planes = [plane('p0', v('p0', 'scaleX'), 1), plane('p1', v('p1', 'scaleX'), 1)];
@@ -134,11 +145,19 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29) {
     contour = { id: 'p2', d: rest, opacity: cap(1), ...rwErase29(v('p2', 'eraseProgress')) };
   } else if (clock.phase === 'takeover') {
     const from = ctx.from ? cornerCloseContour29(ctx.from) : to;
-    planes = [
-      plane('p0', v('to.p0', 'scaleX'), CORNER_CLOSE_PLANE_OPACITY_29),
-      plane('p1', v('to.p1', 'scaleX'), CORNER_CLOSE_PLANE_OPACITY_29),
-    ];
     const morph = v('shared.contour', 'pathMorph');
+    // The planes (and the panel) start where the outgoing band is drawn (ctx.from x/y) and move home with the contour.
+    away = rwAway29(ctx, morph);
+    planes = [
+      {
+        ...plane('p0', v('to.p0', 'scaleX'), CORNER_CLOSE_PLANE_OPACITY_29),
+        ...rwMoved29(planeRect(box, P0), away),
+      },
+      {
+        ...plane('p1', v('to.p1', 'scaleX'), CORNER_CLOSE_PLANE_OPACITY_29),
+        ...rwMoved29(planeRect(box, P1), away),
+      },
+    ];
     // The contour starts as the outgoing one: its colour goes from the outgoing look's accent with it.
     contour = {
       id: 'p2',
@@ -164,7 +183,7 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29) {
     }
   }
   return {
-    native: rwNative29(words),
+    native: rwNative29(words, rwPanelAway29(design.id, ctx, away)),
     nodes: [...planes, contour, highlight],
     ...(clock.phase === 'takeover' ? { fromWords: words.from } : {}),
   };

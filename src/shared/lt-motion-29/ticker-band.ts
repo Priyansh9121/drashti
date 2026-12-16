@@ -23,6 +23,7 @@ import type { LtMotionFrame29, LtMotionPhase29, LtNode29, LtNodeFrame29, LtRect2
 import {
   calmOrReduced,
   emOf,
+  fromPlacePose,
   keys29,
   landedNative,
   lerp,
@@ -116,10 +117,18 @@ export function tickerBandOutGeometry(box: LtBox29, value: number) {
   };
 }
 
-/** roleBandContourMorph at a takeover value: the band between the two measured role contours. */
+/**
+ * roleBandContourMorph at a takeover value: the band between the two measured role contours. The outgoing one stands
+ * where the outgoing band is drawn (its measured role line does); an outgoing band with no role starts the band as
+ * this one's contour at its place (from x, y).
+ */
 export function tickerBandMorph(box: LtBox29, from: LtBox29 | undefined, value: number): TickerBandRect {
   const to = tickerBandRect(box);
-  const start = from && lineRect(from, 1) ? tickerBandRect(from) : to;
+  const start = !from
+    ? to
+    : lineRect(from, 1)
+      ? tickerBandRect(from)
+      : { ...to, x: to.x + (from.x ?? 0), y: to.y + (from.y ?? 0) };
   return { ...lerpRect(start, to, value), rx: lerp(start.rx, to.rx, value) };
 }
 
@@ -191,7 +200,14 @@ function takeover(ms: number, ctx: LtMotionContext29): LtMotionFrame29 {
   const value = calmOrReduced(ctx) ? 1 : ltSample29(TICKER_BAND_TAKEOVER_KEYS, ms);
   const band = tickerBandMorph(ctx.box, ctx.from, value);
   return {
-    native: { ...NATIVE, panel: { op: 1 }, name: { op: words.to }, role: { ...NATIVE.role, op: words.to } },
+    // The ground is shared by both bands: it starts where the outgoing band is drawn (ctx.from x, y) and comes to its
+    // own place with the band's contour (Calm and Reduced cut to it).
+    native: {
+      ...NATIVE,
+      panel: { op: 1, ...fromPlacePose(ctx, value) },
+      name: { op: words.to },
+      role: { ...NATIVE.role, op: words.to },
+    },
     // The overlay band stays opaque under both word runs (the native band fades with the incoming role face). It
     // starts as the outgoing role's band: its colour goes from the outgoing look's with the contour (Calm and
     // Reduced cut to this item's own, colour too).

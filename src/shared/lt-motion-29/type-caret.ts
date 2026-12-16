@@ -24,6 +24,7 @@ import type { LtMotionFrame29, LtMotionPhase29, LtNode29, LtNodeFrame29, LtRect2
 import {
   calmOrReduced,
   emOf,
+  fromPlacePose,
   keys29,
   landedNative,
   lerp,
@@ -225,7 +226,9 @@ function takeover(ms: number, ctx: LtMotionContext29): LtMotionFrame29 {
   if (calmOrReduced(ctx)) return { native, nodes: HIDDEN, fromWords: words.from };
   const seam = typeCaretSeam(ctx.box, ctx.from, ltSample29(TYPE_CARET_TAKEOVER_KEYS, ms));
   return {
-    native,
+    // The ground is shared by both bands: it starts where the outgoing band is drawn (ctx.from x, y) and moves to its
+    // own place with the seam, so the seam joins its start edge there.
+    native: { ...native, panel: { op: 1, ...fromPlacePose(ctx, seam.move) } },
     nodes: [
       HIDE_EDGE,
       // The seam starts as the outgoing caret: its colour goes from the outgoing look's accent as it moves to this

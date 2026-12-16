@@ -160,3 +160,26 @@ export function lccHull(points: readonly LccPoint[]): LccPoint[] {
 
 /** The plate: the whole band (the native panel fills it). */
 export const lccPlate = (box: LtBox29): LtRect29 => ({ x: 0, y: 0, width: box.width, height: box.height });
+
+/** -0 as 0, so a shift that has run out never writes a signed zero. */
+const plainZero = (n: number) => (n === 0 ? 0 : n);
+
+/**
+ * Takeover: how far the outgoing band (ctx.from x/y, its top-left in this band's pixels, a lift glide included) still
+ * is from this band at morph value t: all of it at 0, none at 1. No ctx.from, or one at 0, 0: 0, 0.
+ */
+export function lccFromShift(ctx: LtMotionContext29, t: number): LccPoint {
+  const rest = 1 - t;
+  return { x: plainZero((ctx.from?.x ?? 0) * rest), y: plainZero((ctx.from?.y ?? 0) * rest) };
+}
+
+/**
+ * A native face moved by `shift` band px (its x/y are authored px, so shift / px). A face that does not move is
+ * returned as it is, and an axis that does not move gains no key.
+ */
+export function lccShiftPose(pose: ReviewedPose, shift: LccPoint, px: number): ReviewedPose {
+  const dx = shift.x / px;
+  const dy = shift.y / px;
+  if (dx === 0 && dy === 0) return pose;
+  return { ...pose, ...(dx !== 0 && { x: (pose.x ?? 0) + dx }), ...(dy !== 0 && { y: (pose.y ?? 0) + dy }) };
+}

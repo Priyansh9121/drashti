@@ -4,7 +4,7 @@
  */
 import { LT_REWORK_DATA_29_RW1, LT_REWORK_SOURCE_SHA256_29 } from '../lt-rework-data-29-rw1';
 import type { LtReworkPart29, LtReworkItem29 } from '../lt-rework-types-29-rw1';
-import type { ReviewedPoseFrame } from '../lower-third-29';
+import { reviewedLowerThird, type ReviewedPose, type ReviewedPoseFrame } from '../lower-third-29';
 import {
   ltLoopMs29,
   ltSample29,
@@ -103,11 +103,51 @@ export function lerpRect(a: LtRect29, b: LtRect29, t: number): LtRect29 {
   };
 }
 
-/** An authored part's normalised rect, mapped onto the band in band pixels. */
+/** A shift in band pixels. */
+export interface Rw1aLift {
+  readonly x: number;
+  readonly y: number;
+}
+
+/**
+ * Takeover: a part drawn for the outgoing band starts where that band is drawn (ctx.from x/y: its top-left in this
+ * band's pixels, a lift glide included) and eases to its own place with the item's morph value (0: the outgoing
+ * place, 1: its own). Every other phase, and a ctx.from at 0, 0, gives no shift.
+ */
+export function rw1aLift(phase: Rw1aPhase | 'landed', ctx: LtMotionContext29, morph: number): Rw1aLift {
+  if (phase !== 'takeover') return { x: 0, y: 0 };
+  const k = 1 - clamp01(morph);
+  return { x: k * (ctx.from?.x ?? 0), y: k * (ctx.from?.y ?? 0) };
+}
+
+export const liftRect = (r: LtRect29, d: Rw1aLift): LtRect29 => ({ ...r, x: r.x + d.x, y: r.y + d.y });
+
+/**
+ * Takeover: the reviewed item's own panel (its landed pose, which a frame without the slot keeps) is drawn from the
+ * start, so it stands where the outgoing band is drawn, shifted by the lift (band px; a native face's x/y are authored
+ * px: band px / px). Only a non-zero shift sets the slot (undefined otherwise), so a takeover from this band's own
+ * place keeps the faces exactly as they were.
+ */
+export function rw1aPanelAt(id: string, d: Rw1aLift, px: number): ReviewedPose | undefined {
+  const dx = d.x / px;
+  const dy = d.y / px;
+  const panel = reviewedLowerThird(id)?.pose(1).panel;
+  if (!panel || !((panel.op ?? 1) > 0) || (dx === 0 && dy === 0)) return undefined;
+  return {
+    ...panel,
+    ...(dx !== 0 && { x: (panel.x ?? 0) + dx }),
+    ...(dy !== 0 && { y: (panel.y ?? 0) + dy }),
+  };
+}
+
+/**
+ * An authored part's normalised rect, mapped onto the band in band pixels. An outgoing band (ctx.from) carries its
+ * place in x, y (its top-left in this band's pixels), so its parts stand where it is drawn.
+ */
 export function partRect(part: LtReworkPart29, box: LtBox29): LtRect29 {
   return {
-    x: part.x * box.width,
-    y: part.y * box.height,
+    x: (box.x ?? 0) + part.x * box.width,
+    y: (box.y ?? 0) + part.y * box.height,
     width: part.width * box.width,
     height: part.height * box.height,
   };
@@ -151,13 +191,23 @@ export function rw1aTakeoverWords(id: string, ms: number): LtMotionFrame29 {
   return { native: rw1aNative(to, to), fromWords: rw1aValue(id, 'takeover', 'from.words', 'opacity', ms) };
 }
 
-/** Compose a motion's frame from its node painter. */
+/** The authored takeover track whose value is the item's morph (0: the outgoing place, 1: its own). */
+export interface Rw1aMorphTrack {
+  readonly target: string;
+  readonly property: string;
+}
+
+/**
+ * Compose a motion's frame from its node painter. A takeover's native panel starts where the outgoing band is drawn
+ * (ctx.from x/y) and eases home with the item's morph track (the one its painter moves the outgoing parts with).
+ */
 export function rw1aFrame(
   id: string,
   phase: LtMotionPhase29,
   ms: number,
   ctx: LtMotionContext29,
   paint: (phase: Rw1aPhase | 'landed', t: Rw1aTime, ctx: LtMotionContext29) => readonly LtNodeFrame29[],
+  morph: Rw1aMorphTrack,
 ): LtMotionFrame29 {
   const t = rw1aTime(id, phase, ms, ctx);
   if (phase === 'in') {
@@ -167,7 +217,14 @@ export function rw1aFrame(
   if (phase === 'out') return { native: rw1aWords(id, 'out', t.ms), nodes: paint('out', t, ctx) };
   if (phase === 'takeover') {
     if (ctx.reduced) return { native: rw1aNative(1, 1), nodes: paint('landed', t, ctx), fromWords: 0 };
-    return { ...rw1aTakeoverWords(id, t.ms), nodes: paint('takeover', t, ctx) };
+    const words = rw1aTakeoverWords(id, t.ms);
+    const v = rw1aValue(id, 'takeover', morph.target, morph.property, t.ms);
+    const panel = rw1aPanelAt(id, rw1aLift('takeover', ctx, v), ctx.box.px);
+    return {
+      ...words,
+      ...(panel && { native: { ...words.native, panel } }),
+      nodes: paint('takeover', t, ctx),
+    };
   }
   return { native: rw1aNative(), nodes: paint(ctx.reduced ? 'landed' : 'loop', t, ctx) };
 }

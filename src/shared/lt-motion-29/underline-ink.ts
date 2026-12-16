@@ -107,6 +107,8 @@ export function inkPath(points: readonly Point[]): string {
   };
   return `M${p(0)} C${p(1)} ${p(2)} ${p(3)} C${p(4)} ${p(5)} ${p(6)}`;
 }
+const placedPoints = (points: readonly Point[], x: number, y: number): readonly Point[] =>
+  points.map(([px, py]) => [px + x, py + y] as const);
 const morphPoints = (a: readonly Point[], b: readonly Point[], t: number): readonly Point[] =>
   b.map((pb, i) => {
     const pa = a[i] ?? pb;
@@ -170,7 +172,9 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
       };
     const v = ltSample29(UNDERLINE_INK_TAKEOVER_KEYS, ms);
     const own = inkPoints(ctx.box);
-    const from = ctx.from ? inkPoints(ctx.from) : own;
+    // The outgoing ink where the outgoing band is drawn: inkPoints is in a band's own pixels, so it moves by the
+    // outgoing band's place (ctx.from's x/y, D3).
+    const from = ctx.from ? placedPoints(inkPoints(ctx.from), ctx.from.x ?? 0, ctx.from.y ?? 0) : own;
     return {
       native: lnaNative(landed, 1, words.to, words.to, { lottie: 0 }),
       fromWords: words.from,
@@ -211,6 +215,8 @@ function scene(ctx: LtMotionContext29): readonly LtNode29[] {
       fill: 'none',
       stroke: 'accent',
       strokeWidth,
+      // The native vector's ink stroke ends round (native-vector-ornament-29); its copy ends as it does.
+      linecap: 'round',
       rest: { d, opacity: 0, dashArray: '1 0', dashOffset: 0 },
     },
     // The on-air highlight that follows the same open path.

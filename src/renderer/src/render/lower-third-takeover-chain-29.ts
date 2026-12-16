@@ -75,15 +75,21 @@ export function heldUnder29(
   at: number,
 ): HeldUnder29[] {
   const held: HeldUnder29[] = [];
-  for (let i = takeovers.length - 1; i >= 0; i--) {
+  // Newest first: one taken more than once keeps the hold of its newest Take, drawn as it was then. Its oldest hold
+  // ended part-way through the newest in (a weave, A B A B 250 ms apart: A went 0.1 s into it, the flash itself;
+  // sc-trproof's review of 2967c73d3f). A Take not joined to the one after it ends the reading (drawnTakeover29 reads
+  // only from there on), and the one up is never held.
+  const seen = new Set<string>([into.id]);
+  for (let i = 0; i < takeovers.length; i++) {
     const take = takeovers[i];
     const to = i === 0 ? into : takeovers[i - 1]?.from;
-    // Not joined here (as drawnTakeover29), the one up itself, or one already held: none drawn twice.
-    if (take?.toId !== to?.id || !take || !to || take.from.id === into.id) continue;
-    if (held.some((h) => h.layer.id === take.from.id) || !holds(take.from, to)) continue;
+    if (take?.toId !== to?.id || !take || !to) break;
+    if (seen.has(take.from.id)) continue;
+    seen.add(take.from.id);
+    if (!holds(take.from, to)) continue;
     const length = inLength(to);
     const until = take.at + (Number.isFinite(length) && length > 0 ? length : 0);
-    if (at < until) held.push({ layer: take.from, until });
+    if (at < until) held.unshift({ layer: take.from, until });
   }
   return held;
 }

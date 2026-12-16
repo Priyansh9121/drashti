@@ -267,9 +267,11 @@ describe('beam-gl (Sheared volume, Max) on the GPU: the full design', () => {
 
   it('leaves the Pro flat twin and the words exactly as they were', () => {
     // The digest of every scene and frame on three bands in Bold, Calm, Reduced and a takeover: with sc-ltv2's D4
-    // takeover fromInk (a lead-approved change), and without it exactly the digest from 5356992e5.
-    expect(maxcTwinPrint29(beamGl29)).toBe('2de2a1c2a01c93f2:1163378');
-    expect(maxcTwinPrint29(maxcWithoutFromInk29(beamGl29))).toBe('7d7636cc8cf128e6:1134314');
+    // takeover fromInk, and without it; both since sc-ltv2's D3 (a takeover starts where the outgoing band is drawn,
+    // ctx.from x/y). Both lead-approved. A takeover from an outgoing band at this band's own place is exactly as
+    // before D3.
+    expect(maxcTwinPrint29(beamGl29)).toBe('1cc9080fc9566a48:1167389');
+    expect(maxcTwinPrint29(maxcWithoutFromInk29(beamGl29))).toBe('f3b3a1abf34ba5a8:1138325');
     expect(beamGl29.frame('in', 560, bold).native).toEqual({
       name: { op: 1 },
       role: { op: 1 },

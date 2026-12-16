@@ -538,7 +538,10 @@ export function summary(results: Results) {
   return { hall: sum(of('hall')), stream: sum(of('stream')) };
 }
 
-/** A lower third shown, kept on air for `onAir` ms, taken over by a second for `takeover` ms, then hidden. */
+/**
+ * A lower third shown, kept on air for `onAir` ms, taken over by a second for `takeover` ms, then hidden. `again`: a
+ * third taken over the second that long into its takeover (a rapid Take), then `takeover` ms before the hide.
+ */
 async function lowerThirdRun(
   win: Page,
   surfaces: readonly Surface[],
@@ -546,6 +549,7 @@ async function lowerThirdRun(
   a: LowerThirdInput & { id: string },
   b: LowerThirdInput & { id: string },
   times: { onAir: number; takeover: number; out: number },
+  again: { input: LowerThirdInput & { id: string }; afterMs: number } | null = null,
 ) {
   return recordBoth(surfaces, label, async (mark) => {
     await letTimePass(win, 150, 'recorded still before it comes in');
@@ -554,6 +558,11 @@ async function lowerThirdRun(
     await letTimePass(win, times.onAir, 'its in, and on air through its loop');
     mark('takeover');
     await dispatch(win, { type: 'showLowerThird', lowerThird: b });
+    if (again) {
+      await letTimePass(win, again.afterMs, 'the takeover, part-way');
+      mark('takeover again');
+      await dispatch(win, { type: 'showLowerThird', lowerThird: again.input });
+    }
     await letTimePass(win, times.takeover, 'the takeover, drawn in real time');
     mark('hide');
     await dispatch(win, { type: 'hideLowerThird' });
@@ -715,6 +724,10 @@ export interface LtItem {
   id: string;
   input: (lines: readonly string[], logo: string) => LowerThirdInput;
   times: LtTimes;
+  /** What takes it over: by default, a second of its own. */
+  next?: (lines: readonly string[], logo: string) => LowerThirdInput;
+  /** A third, of the second's kind, taken over the second this long into its takeover (a rapid Take). */
+  againAfterMs?: number;
 }
 
 /** What a lower third is drawn over on the hall: nothing (black), or a bright picture. The stream: always black. */
@@ -773,13 +786,18 @@ export async function flashLowerThirds(
         ...item.input(lines, logo),
         id: `flash29-${String(n++)}`,
       });
+      const next = (lines: readonly string[]) => ({
+        ...(item.next ?? item.input)(lines, logo),
+        id: `flash29-${String(n++)}`,
+      });
       results[item.id] = await lowerThirdRun(
         win,
         surfaces,
         item.id,
         shown(LINES_A),
-        shown(LINES_B),
+        next(LINES_B),
         movement === 'calm' ? CALM_TIMES : item.times,
+        item.againAfterMs === undefined ? null : { input: next(LINES_A), afterMs: item.againAfterMs },
       );
     }
   } finally {

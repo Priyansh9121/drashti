@@ -12,12 +12,14 @@ import {
 } from './contract';
 import {
   lerpRect,
+  liftRect,
   partRect,
   rectPaint,
   rw1aCap,
   rw1aFrame,
   rw1aItem,
   rw1aLengths,
+  rw1aLift,
   rw1aPart,
   rw1aValue,
   scaleYRect,
@@ -27,6 +29,8 @@ import {
 import { ltOutFromLoop29 } from './out-from-loop';
 
 const ID = 'split-stagger';
+/** The takeover track that eases the outgoing parts and the native panel from the outgoing band's place home. */
+const MORPH = { target: 'shared.overlap', property: 'edgeProgress' } as const;
 /** Not in the JSON: corner radius of the two round-rect grounds (x box.px) and their edge outline (x box.px). */
 export const SPLIT_STAGGER_GROUND_RX_PX = 8;
 export const SPLIT_STAGGER_GROUND_EDGE_PX = 1;
@@ -85,6 +89,7 @@ function paint(phase: Rw1aPhase | 'landed', t: Rw1aTime, ctx: LtMotionContext29)
   let lightProg = 0;
   let lightOp = 0;
   let jointFromInk: number | undefined;
+  let edge = 1;
   if (phase === 'in') {
     sy0 = rw1aValue(ID, 'in', 'p0', 'scaleY', t.ms);
     sy1 = rw1aValue(ID, 'in', 'p1', 'scaleY', t.ms);
@@ -95,7 +100,8 @@ function paint(phase: Rw1aPhase | 'landed', t: Rw1aTime, ctx: LtMotionContext29)
     op0 = rw1aValue(ID, 'out', 'p0', 'opacity', t.ms);
     op1 = op0;
   } else if (phase === 'takeover') {
-    const edge = rw1aValue(ID, 'takeover', 'shared.overlap', 'edgeProgress', t.ms);
+    edge = rw1aValue(ID, 'takeover', MORPH.target, MORPH.property, t.ms);
+    // partRect places the outgoing joint where the outgoing band is drawn (ctx.from x/y).
     jointRect = lerpRect(partRect(rw1aPart(ID, 'p2'), ctx.from ?? box), joint, edge);
     // The joint starts as the outgoing one: its colour goes from the outgoing look's accent with it.
     jointFromInk = Math.min(1, Math.max(0, 1 - edge));
@@ -108,9 +114,12 @@ function paint(phase: Rw1aPhase | 'landed', t: Rw1aTime, ctx: LtMotionContext29)
   const len = joint.width * SPLIT_STAGGER_LIGHT_LENGTH;
   const lx = joint.x + lightProg * (joint.width - len);
   const ly = joint.y + joint.height / 2;
+  // Takeover: the grounds are drawn from its first frame, so they are pressed where the outgoing band is drawn
+  // (ctx.from x/y) and ease here with the joint's exchange.
+  const lift = rw1aLift(phase, ctx, edge);
   return [
-    { id: 'p0', ...rectPaint(scaleYRect(p0, sy0, 0.5)), opacity: cap(op0) },
-    { id: 'p1', ...rectPaint(scaleYRect(p1, sy1, 0.5)), opacity: cap(op1) },
+    { id: 'p0', ...rectPaint(liftRect(scaleYRect(p0, sy0, 0.5), lift)), opacity: cap(op0) },
+    { id: 'p1', ...rectPaint(liftRect(scaleYRect(p1, sy1, 0.5), lift)), opacity: cap(op1) },
     {
       id: 'p2',
       ...rectPaint(jointRect),
@@ -129,7 +138,7 @@ export const splitStagger29: LtMotion29 = ltOutFromLoop29({
   owns: ['in', 'out', 'still', 'takeover'],
   ...rw1aLengths(ID),
   scene,
-  frame: (phase, ms, ctx) => rw1aFrame(ID, phase, ms, ctx, paint),
+  frame: (phase, ms, ctx) => rw1aFrame(ID, phase, ms, ctx, paint, MORPH),
 });
 
 registerLtMotion29(splitStagger29);

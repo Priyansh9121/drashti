@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createOperatorPaint,
   operatorPaintStyle,
+  operatorShowPress,
   operatorTargetSafe,
   operatorTargetVisible,
 } from './operator-paint';
@@ -234,5 +235,32 @@ describe('operator paint preserves the existing control geometry, words and sour
     expect(s.host.style['position']).toBe('absolute');
     paint.remove();
     expect(s.host.style['position']).toBe('absolute');
+  });
+});
+
+/*
+ * A press on a show control quiets operator motion for a moment (operator-bindings.ts pointerDown); one on a disabled
+ * control presses nothing and quiets nothing, on its words or on its icon (sc-maxgpu's review, finding 3: a press on a
+ * disabled control's icon now reaches its button, as source() walks an svg up to it).
+ */
+describe('a press on a show control', () => {
+  const element = (is: string[], parent: { closest(selector: string): unknown } | null = null) => ({
+    closest(selector: string): unknown {
+      const parts = selector.split(',').map((part) => part.trim());
+      return parts.some((part) => is.includes(part)) ? this : (parent?.closest(selector) ?? null);
+    },
+  });
+
+  it('is a show press on its words or its icon, and none on a disabled one, words and icon alike', () => {
+    const next = element(['button', '[data-show-control]']);
+    const off = element(['button', '[data-show-control]', ':disabled']);
+    const picture = element(['[data-a11y-picture]']);
+    // An icon pressed is its button (source() walks an svg, a g, a use or a path up to it); words are a span in it.
+    expect(operatorShowPress(next)).toBe('show');
+    expect(operatorShowPress(element(['span'], next))).toBe('show');
+    expect(operatorShowPress(picture)).toBe('show');
+    expect(operatorShowPress(off)).toBe('disabled');
+    expect(operatorShowPress(element(['span'], off))).toBe('disabled');
+    expect(operatorShowPress(element(['div']))).toBeNull();
   });
 });
