@@ -111,8 +111,8 @@ describe('one warm-up at a time across this app’s output pages (O47)', () => {
     const again = made();
     again.warm.decide(1, NAME, 'audience');
     again.warm.decide(2, NAME, 'audience');
-    // Another page loading again lets no one go.
-    again.warm.loading(2);
+    // Another page loading again, not waiting, lets no one go.
+    again.warm.loading(3);
     expect(again.released).toEqual([]);
     // Main hears no first load (Electron says it inside loadFile, before its listener: sc-rvmaxk-2 L1), so the first
     // load it hears is the page loaded again.
@@ -205,6 +205,94 @@ describe('one warm-up at a time across this app’s output pages (O47)', () => {
     warm.ended({ how: 'drawn' }, 1);
     expect(released).toEqual([[2], [3]]);
     expect(warm.decide(3, NAME, 'audience')).toBe('skips');
+  });
+
+  it('a waiting page loaded again (the dashboard’s Reload, the watchdog) is let go at once with its context, taking no turn (F1)', () => {
+    const { warm, released, timers } = made();
+    expect(warm.decide(1, NAME, 'audience')).toBe('warms');
+    expect(warm.decide(2, NAME, 'keyfill')).toBe('waits');
+    expect(warm.decide(3, NAME, 'keyfill')).toBe('waits');
+    // Loaded again while another warms: let go (Main sends its context, it rejoins the cue), never drawn with none.
+    warm.loading(2);
+    expect(released).toEqual([[2]]);
+    expect(warm.waits(2)).toBe(false);
+    // Its answer: its own warm-up, which a page loaded again never draws (LOADED_AGAIN), kept, with no turn.
+    expect(warm.decide(2, NAME, 'keyfill')).toBe('warms');
+    expect(warm.decide(2, NAME, 'keyfill')).toBe('warms');
+    expect(timers).toHaveLength(1);
+    // Page 1 still warming: page 3 still waits, and page 1's end lets only it go.
+    expect(warm.decide(3, NAME, 'keyfill')).toBe('waits');
+    warm.ended({ how: 'cut' }, 1);
+    expect(released).toEqual([[2], [3]]);
+    expect(warm.waits(2)).toBe(false);
+  });
+
+  it('a page let go as loaded again is never given a turn after: the first ends short, and the next new page warms at once (F1)', () => {
+    const { warm, released, timers } = made();
+    warm.decide(1, NAME, 'audience');
+    warm.decide(2, NAME, 'audience');
+    warm.loading(2);
+    warm.ended({ how: 'cut' }, 1);
+    // No one waiting: page 2 took no turn, so nothing holds a new page for 30 s.
+    expect(released).toEqual([[2]]);
+    expect(warm.decide(2, NAME, 'audience')).toBe('warms');
+    expect(timers).toHaveLength(1);
+    expect(warm.decide(4, NAME, 'audience')).toBe('warms');
+    expect(timers).toHaveLength(2);
+    expect(warm.decide(5, NAME, 'audience')).toBe('waits');
+  });
+
+  it('a waiting page stays waiting until let go: decided again, or loaded afresh as a new page (its page failed to load), it still waits (F1)', () => {
+    const { warm, released } = made();
+    warm.decide(1, NAME, 'audience');
+    expect(warm.decide(2, NAME, 'audience')).toBe('waits');
+    expect(warm.decide(2, NAME, 'audience')).toBe('waits');
+    // load-failures.ts loads its page afresh: it warms up as a new page, so it is not let go as one loaded again.
+    warm.afresh(2);
+    warm.loading(2);
+    expect(released).toEqual([]);
+    expect(warm.waits(2)).toBe(true);
+    expect(warm.decide(2, NAME, 'audience')).toBe('waits');
+    // A page given its answer, loaded afresh, is decided again as a new page: it waits for its turn.
+    warm.ended({ how: 'cut' }, 1);
+    expect(released).toEqual([[2]]);
+    expect(warm.decide(2, NAME, 'audience')).toBe('warms');
+    expect(warm.decide(3, NAME, 'audience')).toBe('waits');
+    warm.afresh(3);
+    warm.loading(3);
+    warm.afresh(2);
+    warm.loading(2);
+    // Page 2's turn was over as it loaded afresh: page 3 let go and warms; page 2, its answer forgotten, waits.
+    expect(released).toEqual([[2], [3]]);
+    expect(warm.decide(3, NAME, 'audience')).toBe('warms');
+    expect(warm.decide(2, NAME, 'audience')).toBe('waits');
+  });
+
+  it('a stage screen’s page given the audience’s job while a hall warms is decided at once, never left on its stage picture (F2)', () => {
+    const { warm, released, timers } = made();
+    expect(warm.decide(1, NAME, 'audience')).toBe('warms');
+    expect(warm.decide(5, NAME, 'stage')).toBe('warms');
+    // Turned to the audience (or key and fill) while page 1 warms: its new job's context at once, no turn of its own.
+    expect(warm.decide(5, NAME, 'audience')).toBe('warms');
+    expect(warm.waits(5)).toBe(false);
+    expect(timers).toHaveLength(1);
+    expect(warm.decide(5, NAME, 'audience')).toBe('warms');
+    // A page never on screen still waits; page 1's end lets only it go.
+    expect(warm.decide(6, NAME, 'audience')).toBe('waits');
+    warm.ended({ how: 'drawn' }, 1);
+    expect(released).toEqual([[6]]);
+  });
+
+  it('a stage screen’s page given the audience’s job with none warming, or once one drew whole, is decided as before (F2)', () => {
+    const none = made();
+    none.warm.decide(5, NAME, 'stage');
+    expect(none.warm.decide(5, NAME, 'audience')).toBe('warms');
+    expect(none.warm.decide(6, NAME, 'audience')).toBe('waits');
+    const drawn = made();
+    drawn.warm.decide(1, NAME, 'audience');
+    drawn.warm.ended({ how: 'drawn' }, 1);
+    drawn.warm.decide(5, NAME, 'stage');
+    expect(drawn.warm.decide(5, NAME, 'audience')).toBe('skips');
   });
 
   it('a stage screen’s page neither waits nor holds the others', () => {
