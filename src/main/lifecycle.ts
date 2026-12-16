@@ -95,3 +95,46 @@ export class StopList {
     return failed;
   }
 }
+
+/** A window's end-of-session event, as a BrowserWindow gives it (Windows only). */
+export interface SessionEndSource {
+  once(event: 'session-end', listener: () => void): unknown;
+}
+
+/** What Drashti does first as Windows ends the session, before the quit's stops. */
+export interface SessionEndSteps {
+  /** An update set to install at quit waits for the next quit: Windows would end its installer half-way. */
+  holdUpdate: () => void;
+  /** The clean-quit mark, written to the disk at once (the live writer's markClean). */
+  markClean: () => void;
+}
+
+/**
+ * Windows ends the session with Drashti open (shut down, restart, sign out; bh-review S3, alpha.29): Electron sends no
+ * before-quit or will-quit then, only the window's 'session-end', and Windows ends the process soon after. Before,
+ * the clean-quit mark was never written, so a start within RECOVERY_MAX_AGE_MS (two services in a day, the computer
+ * shut down between them) took it for a crash and put the last show back on the screens, its sound in the hall.
+ * The mark comes first, as it is the one thing the next start reads (markClean writes it to the disk at once), then
+ * everything stops as at a quit; the list runs once, so a will-quit after it changes nothing.
+ */
+export function stopAtSessionEnd(
+  win: SessionEndSource,
+  steps: SessionEndSteps,
+  stops: StopList,
+  log: (line: string) => void,
+): void {
+  win.once('session-end', () => {
+    log('Windows is ending the session (shut down, restart or sign out): Drashti stops as at a quit');
+    for (const [what, step] of [
+      ['An update could not be held for the next quit', steps.holdUpdate],
+      ['The clean-quit mark could not be written', steps.markClean],
+    ] as const) {
+      try {
+        step();
+      } catch (error) {
+        log(`${what} as Windows ended the session: ${String(error)}`);
+      }
+    }
+    stops.run();
+  });
+}

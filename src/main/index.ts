@@ -411,7 +411,7 @@ import { createOperatorWindow } from './windows/operator-window';
 import { gpuInfoUpdated } from './windows/rendering-gpu';
 import { performanceMode } from './windows/web-preferences';
 import { diagnosticsMarked, markedTitle } from './windows/diagnostics-mark';
-import { StopList, stopTimes } from './lifecycle';
+import { StopList, stopAtSessionEnd, stopTimes } from './lifecycle';
 import { killAllLetGo } from './system/let-go';
 import { hearRenderErrors } from './render-errors-ipc';
 import {
@@ -10996,6 +10996,24 @@ function start(): void {
   /** The operator window's own listeners: the first one's, and one made again after a refused quit (review S3). */
   const watchOperatorWindow = (win: BrowserWindow) => {
     watchdog.watch(win.webContents, 'operator');
+    // Windows shut down, restarted or signed out with Drashti open (bh-review S3): no will-quit comes, only this, so
+    // the quit is marked clean here and everything stops as at a quit (an update waits: Windows would end its
+    // installer half-way); the next start puts no show back.
+    stopAtSessionEnd(
+      win,
+      {
+        holdUpdate: () => {
+          updates.holdForNextQuit();
+        },
+        markClean: () => {
+          liveWriter.markClean();
+        },
+      },
+      stops,
+      (line) => {
+        log.info(line);
+      },
+    );
     // Audience and Stage's question on an output over the controls is the window's (Session 51): as the window loads
     // again, or its page stops, the question goes from the outputs too, never left there.
     win.webContents.on('did-start-loading', () => {
