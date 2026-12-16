@@ -11,21 +11,29 @@ import { dispatch, snapshot } from './time-bar-helpers';
 import { cueFacts, cueReady } from './video-cue-helpers';
 
 /*
- * K24, sc-midjoin (alpha.29, 16 Dec; pc1m on CI's Mac, audio-no-sound-track.spec.ts:234, 1 run of 4): a playlist's
- * next video was never said ready by picture:2 for 19.7 s, and the hall sat on the last frame of the video before it,
- * paused at its end, where it should have crossed to the next one. sc-run3-2's reading: a page whose show is first
- * drawn in the middle of a crossfade joins it as a pair (render/BackgroundMedia.tsx, joinPair), and the cue after it
- * is then refused (render/background-slots.ts: pairDone, cue). Made to happen every time here. With no hall screen
- * the stream's page warms up itself, black meanwhile, and says a cue ready at once while it does
- * (render/warming-cue.ts). Its warm-up is held (DRASHTI_TEST_GPU_SAID=late, as warm-up.spec.ts does) and ends when Main
- * tells it that it draws without a graphics chip. That word comes a second into the crossfade, so the page's show is
+ * K24, sc-midjoin (alpha.29, 16 Dec; pc1m on CI's Mac, audio-no-sound-track.spec.ts:234, 1 run of 4): a playlist's next
+ * video was never said ready by picture:2 for 19.7 s, and the hall sat on the last frame of the video before it, paused
+ * at its end, where it should have crossed to the next one. sc-run3-2's reading: a page whose show is first drawn in
+ * the middle of a crossfade joins it as a pair (render/BackgroundMedia.tsx, joinPair), and the cue after it is then
+ * refused (render/background-slots.ts: pairDone, cue). Made to happen every time here. With no hall screen the stream's
+ * page warms up itself, black meanwhile, and says a cue ready at once while it does (render/warming-cue.ts). Its
+ * warm-up is held (DRASHTI_TEST_GPU_SAID=late, as warm-up.spec.ts does) and ends when Main tells it that it draws
+ * without a graphics chip. That word comes a quarter of a second into the crossfade (TOLD_MS), so the page's show is
  * first drawn there. Then: does the stream's page show the video it joined, moving; does it prepare the next one; does
  * the playlist cross to it; and what does the stream's own picture show, frame by frame (its page captured as
  * program/capture.ts captures it).
  */
 
-const SECONDS = 16;
-const CROSSFADE_MS = 6000;
+/**
+ * The crossfade the stream's page is first drawn in: the longest a playlist takes (playlist-playback.ts, 10 s). Its
+ * page, told a second in, was first drawn 8.5 s into it on CI's 4-CPU Windows (GA29f's Black 3/3, 17 Dec), past the 6 s
+ * it had been: the crossfade over before the page drew, nothing of it was tested. Now told sooner (TOLD_MS), too.
+ */
+const CROSSFADE_MS = 10_000;
+/** How far into the crossfade the stream's page is told to draw (ms): still mid-way when it first does. */
+const TOLD_MS = 250;
+/** Each video's length: twice the crossfade (a crossfade takes at most half of each video) and the 4 s between them. */
+const SECONDS = (2 * CROSSFADE_MS) / 1000 + 4;
 /** How long the stream's page may take to say the next cue ready once it is cued (the lead's bar). */
 const CUE_READY_MS = 5000;
 /** Each test video's flat colour, hsl(hue 60% 35%) as test-media.ts makes it: first, second, third. */
@@ -346,9 +354,12 @@ test('the stream’s page, its show first drawn in the middle of a playlist’s 
     if (!fade) throw new Error('No engine crossfade');
     expect(fade.durationMs).toBe(CROSSFADE_MS);
     from = fade.at;
-    // A second into the crossfade the page is told: its warm-up ends there and its show is first drawn mid-way.
+    // TOLD_MS into the crossfade the page is told: its warm-up ends there and its show is first drawn mid-way.
     await expect
-      .poll(() => Date.now() >= fade.at + 1000, { timeout: 10_000, message: 'a second into the crossfade' })
+      .poll(() => Date.now() >= fade.at + TOLD_MS, {
+        timeout: 10_000,
+        message: `${String(TOLD_MS)} ms into the crossfade`,
+      })
       .toBe(true);
     await app.evaluate(() => {
       (globalThis as { drashtiTestGpuSaid?: () => void }).drashtiTestGpuSaid?.();

@@ -14,6 +14,8 @@ import {
   readSound,
   soundSeconds,
 } from './av-sync';
+import type { Waits } from './ci-virtual-mac';
+import { waitsFor } from './ci-virtual-mac';
 import type { PageGlobals } from './helpers';
 import {
   importAndGetIds,
@@ -53,6 +55,9 @@ test.skip(!ffmpeg && !process.env['CI'], 'FFmpeg is not fetched here: run node s
 
 /** How far from where it should be a beep may come (s): the hall's 0.05 s plus one recorded frame (1/30 s). */
 const LIMIT = 0.05 + 1 / 30;
+/** A gap between flashes that is a picture held (s), and the flashes after it that may come late (CI's virtual Mac). */
+const HELD_S = 1.5;
+const AFTER_HELD = 3;
 /** The GL Max items taken and hidden while recording: each makes its own GPU volumes (ui29-lt-max-volume.spec.ts). */
 const GL_MAX = ['ribbon-gl', 'beam-gl', 'particles-gl'] as const;
 
@@ -127,7 +132,14 @@ interface Recorded {
   pictureEnd: number;
   soundEnd: number;
   missingFrames: number;
-  evidence: Record<string, unknown> & { beepGapsMs: string; flashGapsMs: string; offsetsMs: string };
+  /** CI's virtual Mac, or null everywhere else (ci-virtual-mac.ts). */
+  vm: Waits['vm'];
+  evidence: Record<string, unknown> & {
+    beepGapsMs: string;
+    flashGapsMs: string;
+    offsetsMs: string;
+    steps: string[];
+  };
 }
 
 /** Records the stream's own sound and picture through the load, and reads the recording back (printed as evidence). */
@@ -144,6 +156,7 @@ async function recordThroughLoad(which: string): Promise<Recorded> {
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
+    const { vm } = await waitsFor(win);
     const [id = ''] = await importAndGetIds(win, [file]);
     expect(id).not.toBe('');
     await app.evaluate(({ dialog }, into) => {
@@ -277,8 +290,12 @@ async function recordThroughLoad(which: string): Promise<Recorded> {
     const from = phases.steady;
     const to = frames.at(-1)?.t ?? 0;
     const flashes = flashTimes(frames).filter((t) => t > from && t < to - 0.5);
-    const beeps = beepTimes(sound).filter((t) => t > from && t < to - 0.5);
-    const offsets = beepAfterFlash(flashes, beeps);
+    // Each flash judged is paired with the recording's own beeps, all of them: a beep comes up to ~0.08 s after its
+    // flash, so a flash just inside the stretch's end has its beep just outside it (GA29f's Windows Black 3/3, 17 Dec:
+    // 12 of 13 flashes paired, each beep a second after the one before). The beeps judged stay those in the stretch.
+    const heard = beepTimes(sound);
+    const beeps = heard.filter((t) => t > from && t < to - 0.5);
+    const offsets = beepAfterFlash(flashes, heard);
     const middle = median(offsets) ?? 9;
     // Where each track ends on the recording's own clock, and the pictures it holds (one each 1/30 s when none is lost).
     const first = frames[0]?.t ?? 0;
@@ -306,7 +323,7 @@ async function recordThroughLoad(which: string): Promise<Recorded> {
       contentType: 'application/json',
     });
     const span = Math.floor(to - 0.5 - from);
-    return { flashes, beeps, offsets, middle, span, pictureEnd, soundEnd, missingFrames, evidence };
+    return { flashes, beeps, offsets, middle, span, pictureEnd, soundEnd, missingFrames, vm, evidence };
   } finally {
     await app.close();
   }
@@ -335,19 +352,41 @@ test(`the stream’s recording keeps every second of its own sound ${LOAD} (bh-s
 
 test(`the stream’s recorded picture keeps each second with its sound ${LOAD} (bh-streamsound)`, async () => {
   test.setTimeout(300_000);
-  const { flashes, offsets, middle, evidence } = await recordThroughLoad('picture');
+  const { flashes, offsets, middle, missingFrames, vm, evidence } = await recordThroughLoad('picture');
   // Every flash, each a second after the one before, and each beep with its own flash.
-  expect(
-    gapsOf(flashes).filter((g) => Math.abs(g - 1) > LIMIT),
-    `each flash a second after the one before (ms between flashes: ${evidence.flashGapsMs})`,
-  ).toEqual([]);
+  const gaps = gapsOf(flashes);
+  const apart = gaps.filter((g) => Math.abs(g - 1) > LIMIT);
+  const each = `each flash a second after the one before (ms between flashes: ${evidence.flashGapsMs})`;
+  // CI's virtual Mac alone (the lead's rulings of 17 Dec 2026, O41's precedent; ci-virtual-mac.ts): there the stream's
+  // page drew no new picture for 3-4 s while the hall screen warmed up on its paravirtual graphics chip (ready 7-10 s
+  // after it opened, 0.3 s on CI's Windows), its sound whole and no picture missing, and caught up late: two beeps
+  // 100 ms off the median, the second and third flashes after such a held picture (GA29f, job 153723672442). There the
+  // flashes' gaps, and the beeps of the first AFTER_HELD flashes after a held picture (a gap over HELD_S), are said in
+  // a STREAMSOUND-VM-CAP line, not failed; strict everywhere else, and every other check strict there too.
+  const capped = vm !== null && apart.length > 0;
+  const caughtUp = new Set(
+    capped
+      ? gaps.flatMap((g, i) => (g > HELD_S ? Array.from({ length: AFTER_HELD }, (_, k) => i + 1 + k) : []))
+      : [],
+  );
+  const away = offsets.flatMap((o, i) =>
+    Math.abs(o - middle) > LIMIT ? [{ i, ms: Math.round(o * 1000) }] : [],
+  );
+  if (capped) {
+    const at = (what: string) => Number(evidence.steps.find((s) => s.endsWith(` ${what}`))?.split(' ')[0]);
+    const hallReadyMs = at('hall screen ready') - at('hall screen opened');
+    const afterHeldMs = away.filter(({ i }) => caughtUp.has(i)).map(({ ms }) => ms);
+    console.info(
+      `STREAMSOUND-VM-CAP ${JSON.stringify({ what: each, hallReadyMs, missingFrames, afterHeldMs, ...vm })}`,
+    );
+  } else expect(apart, each).toEqual([]);
   expect(offsets.length, `flashes with their beeps (${String(flashes.length)} flashes)`).toBe(flashes.length);
   expect(
     Math.abs(middle),
     `the recording’s sound with its picture (each, ms: ${evidence.offsetsMs})`,
   ).toBeLessThanOrEqual(LIMIT);
   expect(
-    offsets.filter((o) => Math.abs(o - middle) > LIMIT).map((o) => Math.round(o * 1000)),
+    away.filter(({ i }) => !caughtUp.has(i)).map(({ ms }) => ms),
     `each beep within ${String(Math.round(LIMIT * 1000))} ms of the median (${String(Math.round(middle * 1000))} ms)`,
   ).toEqual([]);
 });
