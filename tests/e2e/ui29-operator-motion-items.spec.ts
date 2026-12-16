@@ -837,6 +837,51 @@ async function playOnce(c: ItemCase, ctx: Ctx, run: MotionRun) {
   return { before, after, during, evidence };
 }
 
+/*
+ * The page a run had, where a runner's own speed can decide the verdict (D-02's band sweep, M1-10's roll; the lead, 16
+ * Dec): annotated on each run, so a CI result shows the page it was measured on. Only noted, never judged here.
+ * Chromium's own gpu_compositing beside the app's chip word, which launchMotionApp pins (DRASHTI_TEST_GPU_COMPOSITING),
+ * and the frames the frame guard counts in the run's window (operatorFrameFaults: pressAt <= at < until).
+ */
+const NOTED_PAGES: readonly OperatorItem[] = ['D-02', 'M1-10'];
+async function runPageNote(
+  app: ElectronApplication,
+  win: Page,
+  mode: string | undefined,
+  sample: {
+    record: { frames: readonly number[] };
+    windows: readonly { pressAt: number; until: number }[];
+    periodMs: number;
+  },
+): Promise<string> {
+  const compositing = await app.evaluate(({ app: a }) => a.getGPUFeatureStatus().gpu_compositing);
+  const chip = await win.evaluate(() => document.documentElement.dataset['chip'] ?? '(none)');
+  const window = sample.windows[0];
+  const frames = window ? sample.record.frames.filter((at) => at >= window.pressAt && at < window.until) : [];
+  const gaps = frames.slice(1).map((at, i) => at - (frames[i] ?? at));
+  const ms = (n: number) => (Number.isFinite(n) ? `${n.toFixed(1)} ms` : 'none');
+  return [
+    `mode ${mode ?? '(none)'}`,
+    `chip ${chip}`,
+    `gpu_compositing ${compositing}`,
+    `${String(frames.length)} frames in its window`,
+    `median gap ${ms(sample.periodMs)}`,
+    `largest gap ${ms(gaps.length > 0 ? Math.max(...gaps) : Number.NaN)}`,
+  ].join(', ');
+}
+/** Chromium's renderer, read from Main once a test, after its runs (on Windows 'complete' starts a collection). */
+async function rendererNote(app: ElectronApplication): Promise<string> {
+  return app.evaluate(async ({ app: a }) => {
+    const read = a.getGPUInfo('complete') as Promise<{
+      auxAttributes?: { glRenderer?: string; softwareRendering?: boolean };
+    }>;
+    const info = await Promise.race([read, new Promise<null>((done) => setTimeout(() => done(null), 5000))]);
+    if (!info) return 'not answered within 5 s';
+    const aux = info.auxAttributes ?? {};
+    const name = aux.glRenderer?.trim() ?? '';
+    return `${name === '' ? '(unnamed)' : name}${aux.softwareRendering ? ', software rendering' : ''}`;
+  });
+}
 for (const c of CASES)
   test(`${c.item}: ${c.title} (Bold, Calm, saved Reduced, system Reduced)`, async () => {
     test.setTimeout(c.timeout ?? 150_000);
@@ -892,6 +937,11 @@ for (const c of CASES)
             at: own[0]?.startedAt ?? evidence.frames[0] ?? Number.NaN,
           });
         const faults = guardFaults(feed);
+        if (NOTED_PAGES.includes(c.item))
+          test.info().annotations.push({
+            type: `page (${run.label})`,
+            description: await runPageNote(app, win, before.mode, faults.sample),
+          });
         report.push({ run: run.label, before, after, during, evidence, faults });
         await keep(`${c.item}-${run.label}`, { before, after, during, evidence, faults, cutAndPlayedAgain });
         console.log(
@@ -989,6 +1039,11 @@ for (const c of CASES)
       }
     } finally {
       console.log('OPMO_REPORT', c.item, JSON.stringify(report.map((r) => [r['run'], r['faults']])));
+      if (NOTED_PAGES.includes(c.item))
+        test.info().annotations.push({
+          type: 'renderer',
+          description: await rendererNote(app).catch((error: unknown) => `not read: ${String(error)}`),
+        });
       await app.close();
     }
   });
