@@ -1,3 +1,5 @@
+import type { EngineState } from '../../../shared/engine/state';
+import type { ScreenRole } from '../../../shared/screens';
 import type { VideoCue } from '../../../shared/video-cue';
 
 /**
@@ -48,4 +50,18 @@ export function streamCueWord(
   if (mine !== null && !mine.withdrawn)
     return { early: { cueId: mine.cueId, withdrawn: true }, say: 'withdrawn' };
   return { early: mine, say: null };
+}
+
+/**
+ * A key and fill group's screen under Blackout or the Wallpaper (K27, alpha.29: K19's hall twin): render/Scene.tsx draws
+ * nothing of the show there (`off`), so none of a cue, and its first frame never came: Go refused until Cancel. Such a
+ * screen says a cue ready at once, as during its warm-up (output/main.tsx). Only that role and only under a cover: any
+ * other screen, or this one with no cover, says it with its own first frame, as before. (A key and fill pair draws no
+ * background unless its Look is changed, looks.ts roleLook: it primes a cued video unseen, only to say that frame.)
+ */
+export function keyedCovered(
+  role: ScreenRole | null | undefined,
+  state: Pick<EngineState, 'blackout' | 'wallpaper'> | null | undefined,
+): boolean {
+  return role === 'keyfill' && (state?.blackout === true || state?.wallpaper === true);
 }
