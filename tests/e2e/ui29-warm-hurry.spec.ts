@@ -108,6 +108,45 @@ async function hallPicturesLate(app: ElectronApplication): Promise<void> {
   }, PICTURES_LATE_MS);
 }
 
+/**
+ * The untimed first start before a measured one (the lead's ruling of 17 Dec 2026, option A; as L11 for G1). A page's
+ * warm-up draws every scene, and each paint mix's first draw makes a GPU pipeline on the GPU process's main thread
+ * (G1, traced: 0.6 s for one mix here). macOS keeps those in its Metal cache for this app, from one start to the next.
+ * A new CI Mac starts with that cache empty: its first warm-up makes all of them, and its frames come late past its
+ * cap (warm-hurry :148 cold on pc4m 49810345034: "stopped at its longest, 8.8 s"; the next start drew everything),
+ * as stream-warm.spec.ts:64 says of its first hall screen. So the app starts once first, its warm-up ends however it
+ * ends, nothing judged, and it closes; the measured start then draws with those pipelines made, as any computer's
+ * start after its first does, and every check of it is as before.
+ */
+async function startedOnceBefore(
+  env: Record<string, string>,
+  open: (app: ElectronApplication, win: Page) => Promise<{ page: Page; root: string }>,
+): Promise<void> {
+  const from = Date.now();
+  const { app, userData } = await launchApp(env);
+  let warmUp: string | null | undefined;
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const { page, root } = await open(app, win);
+    // Its warm-up over, however it ended (drawn, at its cap, or none): only so the next start finds the pipelines made.
+    await expect(page.locator(root), 'the first start: its warm-up over').toHaveAttribute(
+      'data-warm-up',
+      /^(?:done|not-needed|skipped)$/u,
+      { timeout: 60_000 },
+    );
+    warmUp = await page.locator(root).getAttribute('data-warm-up');
+  } finally {
+    await app.close().catch(() => undefined);
+  }
+  // How that first start ended, from its own log (a hall screen's end line): at its cap here and drawn everything in
+  // the measured start says the cache was made and kept; at its cap in both says it was not (sc-run3-2's review).
+  const ends = hallEnds(userData, /(?:drew everything in|stopped at its longest,) \d+\.\d s/u).map((line) =>
+    line.replace(/^.*Warm-up of /u, ''),
+  );
+  console.info(`WARM-HURRY-FIRST-START ${JSON.stringify({ ms: Date.now() - from, warmUp, ends })}`);
+}
+
 const seenOf = (page: Page) =>
   page.evaluate(
     () => (globalThis as { warmSeen?: Seen }).warmSeen ?? { steps: [], atOnce: false, partWay: 0 },
@@ -146,7 +185,11 @@ const hurriedLines = (userData: string) =>
   );
 
 test('a hall screen whose page is never idle still draws its warm-up whole, all of it in at once, before it draws the show', async () => {
-  test.setTimeout(150_000);
+  test.setTimeout(240_000);
+  await startedOnceBefore({ ...WITH_A_CHIP, DRASHTI_WINDOWED_OUTPUTS: '1' }, async (app, win) => {
+    await setUpScreen(win);
+    return { page: await outputPage(app), root: OUTPUT };
+  });
   const { app, userData } = await launchApp({ ...WITH_A_CHIP, DRASHTI_WINDOWED_OUTPUTS: '1' });
   try {
     await idleMomentsNeverCome(app);
@@ -193,7 +236,15 @@ test('a hall screen whose warm-up’s pictures load only after its cap still pai
 });
 
 test('the stream page whose page is never idle still draws its warm-up whole, all of it in at once, before it draws the show', async () => {
-  test.setTimeout(150_000);
+  test.setTimeout(240_000);
+  await startedOnceBefore({ ...WITH_A_CHIP, DRASHTI_TEST_FAKE_DEVICES: '1' }, async (app, win) => {
+    await win.getByTestId('open-stream').click();
+    const isStream = (p: Page) => p.url().includes('stream.html');
+    return {
+      page: app.windows().find(isStream) ?? (await app.waitForEvent('window', { predicate: isStream })),
+      root: STREAM,
+    };
+  });
   const { app } = await launchApp({ ...WITH_A_CHIP, DRASHTI_TEST_FAKE_DEVICES: '1' });
   try {
     await idleMomentsNeverCome(app);
