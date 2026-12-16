@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { PRO_TOOL_IDS } from './tool-dock-state';
-import { toolChipCaption, toolRailKey, toolRailPartition } from './tool-rail-layout';
+import {
+  pointerMarkStays,
+  toolbarTakes,
+  toolChipCaption,
+  toolRailKey,
+  toolRailPartition,
+} from './tool-rail-layout';
 
 describe('canonical tool rail layout decisions', () => {
   it.each([
@@ -49,5 +55,38 @@ describe('canonical tool rail layout decisions', () => {
     ['Escape', null],
   ] as const)('normalizes %s without a show command', (key, expected) => {
     expect(toolRailKey(key)).toBe(expected);
+  });
+});
+
+/*
+ * K31 (bh-opui, 17 Dec; the K22 and K25 class): alpha.29's tools toolbar took ← and → too (toolRailKey), so a tool
+ * clicked mid-sabha kept them, and → was no longer Next slide as it was in alpha.28. A tool a pointer focused leaves
+ * them to the show until the keyboard leaves it; reached by Tab, the toolbar roves with them. ↑, ↓, Home and End as
+ * before.
+ */
+describe('the tools toolbar leaves ← and → to the show after a click (K31)', () => {
+  it('a pointer-focused tool leaves ← and → to the window; reached by Tab they rove; ↑, ↓, Home and End stay', () => {
+    for (const key of ['ArrowLeft', 'ArrowRight']) {
+      expect(toolbarTakes(key, true), `${key} after a click`).toBe(false);
+      expect(toolbarTakes(key, false), `${key} reached by Tab`).toBe(true);
+    }
+    for (const key of ['ArrowUp', 'ArrowDown', 'Home', 'End']) {
+      expect(toolbarTakes(key, true), `${key} after a click`).toBe(true);
+      expect(toolbarTakes(key, false), `${key} reached by Tab`).toBe(true);
+    }
+  });
+  it('the click mark stays as the window loses the focus or a dialog takes it, and goes elsewhere in the window', () => {
+    const within = (part: string) => ({
+      closest: (selector: string) => (selector.split(', ').includes(part) ? {} : null),
+    });
+    const inDialog = within('[aria-modal="true"]');
+    const inMenu = within('[role="menu"]');
+    const elsewhere = { closest: () => null };
+    expect(pointerMarkStays(elsewhere, false), 'Cmd+Tab away').toBe(true);
+    expect(pointerMarkStays(null, false), 'Cmd+Tab away, nothing focused').toBe(true);
+    expect(pointerMarkStays(inDialog, true), 'into the keys sheet').toBe(true);
+    expect(pointerMarkStays(inMenu, true), 'into More’s menu').toBe(true);
+    expect(pointerMarkStays(elsewhere, true), 'Tab or a click elsewhere').toBe(false);
+    expect(pointerMarkStays(null, true), 'a click on nothing focusable').toBe(false);
   });
 });
