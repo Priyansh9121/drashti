@@ -15,3 +15,37 @@ import type { VideoCue } from '../../../shared/video-cue';
 export function cueSaidWhileWarming(cue: VideoCue | null | undefined, warming: boolean): string | null {
   return warming && cue && !cue.error ? cue.id : null;
 }
+
+/** A cue this page said ready while it drew none of it, and whether it has taken that back since (U4). */
+export type EarlyReady = { cueId: string; withdrawn: boolean } | null;
+
+/**
+ * What the stream's page says now of the waiting cue, `undrawn` while it draws none of it: its warm-up (above), or the
+ * Camera layout with no picture full frame (a slide's words over the camera, Blackout, the Wallpaper: shared/program.ts
+ * programPicture), or no picture wanted of it at all. Only a Scene's BackgroundMedia says a cue's first frame, and Main
+ * waits for this page for every cue (index.ts videoCueParticipants), so a page that drew none of it held the cue for good:
+ * a cued video's Go refused until Cancel (bh-video K19, alpha.29; the same in alpha.27 and alpha.28). Drawing none of
+ * it, the page says it ready at once, the rule of its warm-up: it shows none of it, and joins the show where the
+ * engine's clock is once it draws it.
+ *
+ * Drawing it again, before a Go (U4, review-2's window on 332cf1fc74), it takes that ready back: its BackgroundMedia,
+ * mounted with the Scene in the same commit, says its own first frame once primed (never at once: a slot is new), so a
+ * Go waits for the picture this page draws instead of cutting the stream in late by that priming time. Drawing none of it
+ * again first, it says it ready again. A cue gone (a Go given), replaced or failed is forgotten.
+ */
+export function streamCueWord(
+  early: EarlyReady,
+  cue: VideoCue | null | undefined,
+  undrawn: boolean,
+): { early: EarlyReady; say: 'withdrawn' | true | null } {
+  const waiting = cue && !cue.error ? cue.id : null;
+  const mine = early !== null && early.cueId === waiting ? early : null;
+  const said = cueSaidWhileWarming(cue, undrawn);
+  if (said !== null)
+    return mine === null || mine.withdrawn
+      ? { early: { cueId: said, withdrawn: false }, say: true }
+      : { early: mine, say: null };
+  if (mine !== null && !mine.withdrawn)
+    return { early: { cueId: mine.cueId, withdrawn: true }, say: 'withdrawn' };
+  return { early: mine, say: null };
+}
