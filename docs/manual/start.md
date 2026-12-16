@@ -4,7 +4,7 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 
 ## The window at a glance
 
-**What it is.** The operator window, where you run the show. Since alpha.29 it comes in twenty arrangements, A to T, each with the same parts in its own places (**Settings and appearance › Arrangement**). In every one: along the top, **Drashti** (back to **Today**), the day's date (the calendar), what is live, then **Stream**, **Phones**, **Picture in Picture**, the number of screens showing and **Screens**, **Audience** and **Stage**. Then the **Library** and **Sabha flow** buttons, the **Playlists** and the **Wallpaper** button; the open playlist; **LIVE**, **Back** and **Next**, the **Sound** strip, and the named tool buttons: **Audio**, the **Stage screen**, **Messages**, **Chat**, **Timers** and one for each tool (**Lower Thirds**, **QR code** and more). The arrangement puts the tool buttons in the top bar, in a rail down the side or in a grid above LIVE. Press one to open that tool’s panel, one at a time; none is open when Drashti starts. Along the bottom: the show controls, then **Help** and **Black-out**. Notices come as cards at the foot of the LIVE column.
+**What it is.** The operator window, where you run the show. Since alpha.29 it comes in twenty arrangements, A to T, each with the same parts in its own places (**Settings and appearance › Arrangement**). In every one: along the top, **Drashti** (back to **Today**), the day's date (the calendar), what is live, then **Stream**, **Phones**, **Picture in Picture**, the number of screens showing and **Screens**, **Audience** and **Stage**. Then the **Library** and **Sabha flow** buttons, the **Playlists** and the **Wallpaper** button; the open playlist; **LIVE**, **Back** and **Next**, the **Sound** strip, and the named tool buttons: **Audio**, the **Stage screen**, **Messages**, **Chat**, **Timers** and one for each tool (**Lower Thirds**, **QR code** and more). The arrangement puts the tool buttons in the top bar, in a rail down the side or in a grid above LIVE. Press one to open that tool’s panel, one at a time; none is open when Drashti starts. Along the bottom: the show controls, then **Help** and **Black-out**. Notices come as status cards.
 
 **When you would use it.** Every time you run a sabha.
 
@@ -79,14 +79,14 @@ Drashti puts slides, pictures, videos and sound on the hall's screens. This manu
 
 ## Notices and the screens' count
 
-**What it is.** Since alpha.29 there is no status bar along the bottom: what it said is in the places you look anyway. In the top bar, the number before **Screens** is how many screens are showing; it turns yellow or red when a screen is in trouble, and a click on it opens the screens dashboard. With no internet, after about 2 minutes **No access list · 14 days** shows last in the top bar's states, with the days left (the hours in the last day, the minutes in the last hour); rest the mouse on it (or let a screen reader read it) for the whole line, **Can’t reach the access list: Drashti keeps working for … more.** Everything else comes as a card at the foot of the LIVE column, under an open tool: **Audience off** or **Stage off** with **Turn on**, a new or missing screen with **Change…** or **Set up Stage screen…**, **Audio muted** or **Video muted**, imports, downloads, backups and updates. The **Sound** button beside the levels says where the sound goes, with a yellow ⚠ when its output is not connected. **Help** is in the bar along the bottom, before **Black-out**, and Drashti's version is in **Help › About Drashti**.
+**What it is.** Since alpha.29 there is no status bar along the bottom: what it said is in the places you look anyway. In the top bar, the number before **Screens** is how many screens are showing; it turns yellow or red when a screen is in trouble, and a click on it opens the screens dashboard. With no internet, after about 2 minutes **No access list · 14 days** shows last in the top bar's states, with the days left (the hours in the last day, the minutes in the last hour); rest the mouse on it (or let a screen reader read it) for the whole line, **Can’t reach the access list: Drashti keeps working for … more.** Everything else comes as a status card: **Audience off** or **Stage off** with **Turn on**, a new or missing screen with **Change…** or **Set up Stage screen…**, **Audio muted** or **Video muted**, imports, downloads, backups and updates. The **Sound** button beside the levels says where the sound goes, with a yellow ⚠ when its output is not connected. **Help** is in the bar along the bottom, before **Black-out**, and Drashti's version is in **Help › About Drashti**.
 
 **When you would use it.** Whenever you want to know at a glance that all is well.
 
 **How:**
 
 1. Look at the number before **Screens** in the top bar: how many screens are showing.
-2. A yellow or red card at the foot of the LIVE column says what to look at.
+2. A yellow or red status card says what to look at.
 3. Click the number to open the screens dashboard.
 4. Press **Turn on** on an **Audience off** or **Stage off** card to bring those screens back.
 
