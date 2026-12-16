@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { ElectronApplication, Page } from '@playwright/test';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { shortcutText } from '../../src/shared/keymap';
 import type { PageGlobals } from './helpers';
@@ -849,9 +849,117 @@ const standingBoxes = (win: Page) =>
     [...STANDING],
   );
 
+/*
+ * A cue's pages as Main lists them, followed from cue time (the lead's O43 ruling, 17 Dec). Since K1 and F1 (alpha.29)
+ * a cue's `required` and `ready` follow its pages (cue-participants.ts): a hall screen the watchdog gives up on is left
+ * out, and one loaded again says its first frame again. On CI's loaded Mac VM a hall screen did so while notices were
+ * read (QM 49871413732: picture:5 left out and listed again, and loaded again), and the whole cue compared failed. Other
+ * pages may come and go, each change logged as one A25-853-RELIST line; the stream's page may not. It stays listed and
+ * ready from cue time to Go (U4's guard: its take-back of an early ready refused the one Go, FINAL 49832364033 Mac 1).
+ * Every videoCue Main sends the operator window is kept, so a ready taken back and said again between reads is seen.
+ */
+interface CuePages {
+  readonly id: string;
+  readonly required: readonly string[];
+  readonly ready: readonly string[];
+}
+
+/** The stream's page as a cue names it: `picture:` and its webContents' id. */
+const streamParticipant = async (app: ElectronApplication) =>
+  `picture:${String(
+    await app.evaluate(
+      ({ webContents }) =>
+        webContents.getAllWebContents().find((w) => /\/stream\.html(?:[?#]|$)/u.test(w.getURL()))?.id ?? -1,
+    ),
+  )}`;
+
+/** From now on, every videoCue Main sends this window, kept as its pages (each call starts afresh). */
+const followCuePages = (win: Page) =>
+  win.evaluate(async () => {
+    type Seen = { id: string; required: string[]; ready: string[] } | null;
+    const g = globalThis as PageGlobals & { a25CuePages?: Seen[]; a25CuePagesStop?: () => void };
+    g.a25CuePagesStop?.();
+    const seen: Seen[] = [];
+    g.a25CuePages = seen;
+    let cue: unknown;
+    let seeded = false;
+    const keep = () => {
+      const c = cue as Seen;
+      seen.push(c ? { id: c.id, required: [...c.required], ready: [...c.ready] } : null);
+    };
+    // As shared/engine/patch.ts applies a patch: each op replaces the value at its path (plain objects only).
+    const setAt = (target: unknown, path: readonly string[], value: unknown): unknown => {
+      const [head, ...rest] = path;
+      if (head === undefined) return value;
+      const base =
+        typeof target === 'object' && target !== null && !Array.isArray(target)
+          ? (target as Record<string, unknown>)
+          : {};
+      return { ...base, [head]: setAt(base[head], rest, value) };
+    };
+    g.a25CuePagesStop = g.drashti.engine.onMessage((message) => {
+      if (message.kind === 'snapshot') {
+        cue = message.state.videoCue;
+        seeded = true;
+        keep();
+        return;
+      }
+      if (!seeded) return;
+      let changed = false;
+      for (const op of message.ops) {
+        if (op.path.length === 0) cue = (op.value as { videoCue?: unknown } | null)?.videoCue ?? null;
+        else if (op.path[0] === 'videoCue') cue = setAt(cue, op.path.slice(1), op.value);
+        else continue;
+        changed = true;
+      }
+      if (changed) keep();
+    });
+    cue = (await g.drashti.engine.snapshot()).state.videoCue;
+    seeded = true;
+    keep();
+  });
+
+/**
+ * Every cue seen since followCuePages, and `now`, against `cue` at cue time: any page come or gone is logged as one line,
+ * and the stream's page is as it was then, listed and ready, in each of them (U4's guard).
+ */
+async function cuePagesKept(
+  win: Page,
+  cue: CuePages,
+  stream: string,
+  variant: string,
+  now: CuePages | null | undefined,
+): Promise<void> {
+  const seen = [
+    ...(await win.evaluate(() => (globalThis as { a25CuePages?: (CuePages | null)[] }).a25CuePages ?? [])),
+    now ?? null,
+  ];
+  const lists = (key: 'required' | 'ready') => {
+    const each = seen.map((c) => c?.[key] ?? []);
+    const came = [...new Set(each.flat())].filter((p) => !cue[key].includes(p));
+    const went = cue[key].filter((p) => each.some((list) => !list.includes(p)));
+    return { came, went, line: `${key} +[${came.join(', ')}] -[${went.join(', ')}]` };
+  };
+  const required = lists('required');
+  const ready = lists('ready');
+  const other = seen.some((c) => c?.id !== cue.id);
+  if (other || [required, ready].some((l) => l.came.length + l.went.length > 0))
+    console.log(
+      `A25-853-RELIST ${variant}: ${required.line}; ${ready.line}${other ? '; the cue itself changed' : ''}`,
+    );
+  const word = (c: CuePages | null) =>
+    c?.id === cue.id ? { listed: c.required.includes(stream), ready: c.ready.includes(stream) } : null;
+  for (const c of seen)
+    expect(
+      word(c),
+      `the stream's page listed and ready from cue time, as at cue time (U4's guard): ${variant}`,
+    ).toEqual(word(cue));
+}
+
 for (const tool of EXPECTED_LIVE_TOOLS)
   test(`stacked long notices keep Go fixed and reachable by pointer and keyboard, with usable LIVE and every notice reachable (${tool.name} selected)`, async () => {
     const { app, win, hall, ids } = await setupVideoCue();
+    const stream = await streamParticipant(app);
     const longNotice = 'Placeholder notice with a deliberately long explanation for the operator. '.repeat(
       12,
     );
@@ -880,6 +988,9 @@ for (const tool of EXPECTED_LIVE_TOOLS)
           const before = await snapshot(win);
           const cue = before.videoCue;
           if (!cue) throw new Error('No ready manual cue');
+          expect(cue.required, "the stream's page takes part in the cue").toContain(stream);
+          const variant = `${tool.name}, ${String(size.width)}x${String(size.height)}, ${input}`;
+          await followCuePages(win);
           const go = win.getByRole('button', { name: 'Go cued video', exact: true });
           // alpha.29 (above): LIVE is the grid's live slot, the notices' place the tool slot's own.
           const grid = win.getByTestId('arrangement-grid');
@@ -1013,7 +1124,10 @@ for (const tool of EXPECTED_LIVE_TOOLS)
           );
           expect((await geometry()).receivesPointer).toBe(true);
           const unchanged = await snapshot(win);
-          expect(unchanged.videoCue).toEqual(cue);
+          // Reading notices changes nothing of the cue. Its pages may change on their own (K1/F1, above): logged, and
+          // never the stream's page (the lead's O43 ruling, 17 Dec).
+          await cuePagesKept(win, cue, stream, `${variant}, reading notices`, unchanged.videoCue);
+          expect({ ...unchanged.videoCue, required: cue.required, ready: cue.ready }).toEqual(cue);
           expect(unchanged.layers, 'reading notices never changes the hall').toEqual(before.layers);
           // The pending video remains held on the actual hall page until this deliberate Go.
           await expect(hall.locator(`video[data-cue-id="${cue.id}"]`)).toHaveCount(1);
@@ -1022,6 +1136,10 @@ for (const tool of EXPECTED_LIVE_TOOLS)
               .locator(`video[data-cue-id="${cue.id}"]`)
               .evaluate((video) => (video as HTMLVideoElement).paused),
           ).toBe(true);
+          // The one Go given once every page has the cue's first frame again (a hall screen loaded again says it again),
+          // the stream's page ready throughout (the lead's O43 ruling).
+          await cueReady(win);
+          await cuePagesKept(win, cue, stream, `${variant}, before Go`, (await snapshot(win)).videoCue);
           if (input === 'pointer')
             await win.mouse.click(fixed.x + fixed.width / 2, fixed.y + fixed.height / 2);
           else {
