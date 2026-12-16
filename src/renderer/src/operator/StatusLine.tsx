@@ -17,6 +17,7 @@ import type { BackgroundLayer, Layers, LiveCursor, SlideLayer } from '../../../s
 import { lastStep, stepOf } from '../../../shared/deck-show';
 import type { MediaSummary, PlaylistItemInfo } from '../../../shared/playlists';
 import { boxName } from './pip-store';
+import { useTopBarSoundHidden } from './top-bar-fold';
 import { repeatPlaylistOf } from '../../../shared/repeat';
 
 /** A deck's slide's click, in words, after "slide N of M" (Session 54, C2): "click 1 of 2", "2 clicks to come". */
@@ -247,6 +248,16 @@ export function LiveStatus() {
     <Badge className={BADGE_IN_ROOM}>Off</Badge>
   );
   const held = onAir ? <Badge className={BADGE_IN_ROOM}>Off</Badge> : <LiveBadge className={BADGE_IN_ROOM} />;
+  // In the arranged top bar a live line (anything but "Nothing live") shortens before tools fold, keeping at least the
+  // room "Nothing live" takes, its full words in its title (top-bar-fold.ts; the lead's ruling of 16 Dec 2026).
+  const line = (
+    <Truncate
+      text={text}
+      className={cx('font-medium', !onAir && 'text-muted')}
+      data-testid="live-text"
+      data-top-shortens={text === NOTHING_LIVE ? undefined : NOTHING_LIVE}
+    />
+  );
   return (
     <div className="flex min-w-0 items-center gap-2 text-sm" data-testid="live-status" aria-live="polite">
       <span className="inline-grid shrink-0" data-live-badge-room="">
@@ -255,24 +266,34 @@ export function LiveStatus() {
           {held}
         </span>
       </span>
-      {/* In the arranged top bar a live line (anything but "Nothing live") shortens before tools fold, keeping at least
-          the room "Nothing live" takes, its full words in its title (top-bar-fold.ts; the lead's ruling of 16 Dec 2026). */}
-      <Truncate
-        text={text}
-        className={cx('font-medium', !onAir && 'text-muted')}
-        data-testid="live-text"
-        data-top-shortens={text === NOTHING_LIVE ? undefined : NOTHING_LIVE}
-      />
+      {/* With the sound's part beside it given way (top-bar-fold.ts), the line's own tooltip has the sound's name after
+          its words: the window's own, as the states' (audit topbar S3), shown only then. */}
+      {audio !== null ? (
+        <Tooltip
+          content={`${text} · ${audio || 'Audio'}`}
+          side="bottom"
+          className="flex min-w-0"
+          onlyWhen={() => useTopBarSoundHidden.getState().hidden}
+        >
+          {line}
+        </Tooltip>
+      ) : (
+        line
+      )}
       {blackout && <Badge tone="live">Black-out</Badge>}
       {audio !== null && (
-        // The window's own tooltip, not the system's (alpha.28 UI pass, P1: audit topbar S3), its wrapper shrinking
-        // as the sound's name did before it had one.
-        <Tooltip content="On the audio layer" side="bottom" className="flex min-w-0">
-          <span className="flex min-w-0 items-center gap-1 text-xs text-muted" data-testid="audio-status">
-            <Music size={13} aria-hidden="true" className="shrink-0" />
-            <Truncate text={audio || 'Audio'} data-top-shortens={NOTHING_LIVE} />
-          </span>
-        </Tooltip>
+        // In the arranged top bar the sound's part gives way wholly before any tool folds, its name then in the line's own
+        // tooltip and still read with the line by screen readers (data-header-sound-hidden; top-bar-fold.ts; the lead's
+        // ruling of 16 Dec 2026), so the audio going live moves no chip. The window's own tooltip, not the system's
+        // (alpha.28 UI pass, P1: audit topbar S3), its wrapper shrinking as the sound's name did before it had one.
+        <span className="flex min-w-0" data-top-sound="">
+          <Tooltip content="On the audio layer" side="bottom" className="flex min-w-0">
+            <span className="flex min-w-0 items-center gap-1 text-xs text-muted" data-testid="audio-status">
+              <Music size={13} aria-hidden="true" className="shrink-0" />
+              <Truncate text={audio || 'Audio'} data-top-shortens={NOTHING_LIVE} />
+            </span>
+          </Tooltip>
+        </span>
       )}
     </div>
   );
