@@ -19,7 +19,7 @@
 
 ## A display plugged in
 
-**What it is.** Drashti uses a projector or screen the moment it is plugged in, asking nothing: the first extra screen shows the audience picture; the next shows the stage. A card at the foot of the LIVE column says **New screen set up**, with **Change…**; rest the mouse on it for the whole line. The display with these controls is never taken.
+**What it is.** Drashti uses a projector or screen the moment it is plugged in, asking nothing: the first extra screen shows the audience picture; the next shows the stage. A status card says **New screen set up**, with **Change…**; rest the mouse on it for the whole line. The display with these controls is never taken.
 
 **When you would use it.** Every time a projector is plugged in.
 
@@ -55,7 +55,7 @@
 
 1. Press **Audience** (or **Cmd+1**), or **Stage** (or **Cmd+2**).
 2. Drashti asks first while those screens show something: press **Turn off**.
-3. A card at the foot of the LIVE column says **Audience off** or **Stage off**, with **Turn on**.
+3. A status card says **Audience off** or **Stage off**, with **Turn on**.
 4. **Audience** is on again every time Drashti starts. **Stage** starts off in a new library, then as it was left.
 5. Stage on with no screen set to Stage says **No Stage screen** on a status card: press **Set up Stage screen…** there, then **Stage** beside the display that shows the stage.
 

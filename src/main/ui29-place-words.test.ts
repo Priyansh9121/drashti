@@ -3,9 +3,9 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /*
- * Where the alpha.29 redesign put things, in the words people read: the status bar went (what it said is a card
- * under LIVE, the screens' count is in the top bar), the tool buttons left the LIVE column (only a tool's panel
- * opens there), and Pro Mode's Wallpaper button is under the playlists. No sentence may send anyone to the old place.
+ * Where the alpha.29 redesign put things, in the words people read: the status bar went (what it said is on status
+ * cards, the screens' count is in the top bar), and the tool buttons left the LIVE column. A tool's panel, the status
+ * cards and the Wallpaper button stand in different places in different arrangements, so no sentence gives them one.
  */
 
 const app = join(__dirname, '..', '..');
@@ -67,7 +67,9 @@ describe('words that say where a control is', () => {
   });
 
   it('no guide puts the status cards under LIVE: some arrangements have them beside it or under the slides', () => {
-    expect(found(guides, [/\bcards? under \**LIVE/iu])).toEqual([]);
+    expect(found(guides, [/\bcards? under \**LIVE/iu, /\bcards? at the foot of the LIVE column/iu])).toEqual(
+      [],
+    );
   });
 
   it('no guide looks for a tool’s button under LIVE or in the right column', () => {

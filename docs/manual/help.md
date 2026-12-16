@@ -135,7 +135,7 @@ On a Mac with one display, if a screen's picture covers the controls as Drashti 
 1. Open the screens dashboard: click the number of screens showing, before **Screens** in the top bar.
 2. Press **Reload** on that screen.
 3. Or press **Try again** on the red notice. Drashti also tries a stopped screen after 2 minutes, then every 10 minutes.
-4. If a card at the foot of the LIVE column says **Audience off**, press **Turn on** on it.
+4. If a status card says **Audience off**, press **Turn on** on it.
 
 A picture that repeatedly fails to draw stops that screen the same way; it comes back as soon as it draws again. If a notice names a video taken off after repeated failures, see **LIVE, Back and Next › When a video cannot play**.
 

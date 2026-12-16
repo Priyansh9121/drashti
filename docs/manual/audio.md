@@ -85,7 +85,7 @@ This does not crop a new copy. For framing and blurred fill saved for the next s
 
 ## Muting
 
-**What it is.** The switch beside each level. Green **Sound on** plays; red **Muted** silences it at once. A card at the foot of the LIVE column says **Audio muted** or **Video muted** while it is.
+**What it is.** The switch beside each level. Green **Sound on** plays; red **Muted** silences it at once. A status card says **Audio muted** or **Video muted** while it is.
 
 **When you would use it.** When a video's own sound should not reach the hall, or the music must stop for a moment without losing its place.
 
