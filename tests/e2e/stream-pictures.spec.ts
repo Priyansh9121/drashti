@@ -16,6 +16,7 @@ import {
   windowShowing,
 } from './helpers';
 import { engineState, goLive, holdClock, makeSlides } from './placeholder-slides';
+import { waitsFor } from './ci-virtual-mac';
 import { streamPage, testFfmpeg } from './stream-helpers';
 
 /*
@@ -387,6 +388,24 @@ test('the stream’s page told it draws without a graphics chip after its warm-u
   );
   await setUpScreen(win);
   const hall = await outputPage(app);
+  // On CI's virtual Mac alone (O22, the lead's ruling of 17 Dec 2026, class 2; waitsFor, ci-virtual-mac.ts): its
+  // stream's page took past the encoder's 15 s to show the show (QM 49871413732, FINAL's Mac 4/5), and the encoder took
+  // the page's own black then (capture.ts; the same in alpha.28, ALPHA30-DEFERRED). There the page is opened, and its
+  // warm-up begun, before the recording, said in a STREAM-PICTURES-VM-CAP line; the frames' check below is the same
+  // everywhere. "Begun", not "over": its warm-up is held until it is told, after the recording.
+  const waits = await waitsFor(win);
+  if (waits.vm) {
+    const asked = Date.now();
+    await win.getByTestId('open-stream').click();
+    const opened = await streamPage(app);
+    await expect(opened.locator('[data-testid="program-root"] [data-warm-up="during"]')).toHaveCount(1, {
+      timeout: 60_000,
+    });
+    const ms = Date.now() - asked;
+    console.info(
+      `STREAM-PICTURES-VM-CAP ${JSON.stringify({ what: 'stream page warming before Record', ms, ...waits.vm })}`,
+    );
+  }
   await record(app, win);
   const program = await streamPage(app);
   // The stream's page warming up: drawing its scenes.
