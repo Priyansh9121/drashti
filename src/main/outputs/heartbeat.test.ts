@@ -14,6 +14,7 @@ import {
   STARTING_HEARD_MS,
   WARMING_STALE_MS,
   graceAfter,
+  hearReport,
   videosIn,
 } from './heartbeat';
 import type { ReportedVideo } from '../../shared/screens';
@@ -1320,5 +1321,124 @@ describe('a page whose videos are healthy gets a second check before it is resta
     expect(stuck).toEqual([]);
     playing(2000, () => frozen);
     expect(stuck.map((s) => s.at)).toEqual([changedAt + 5000]);
+  });
+});
+
+describe('an output warming up on a slow computer is not restarted for it (sc-warm; GitHub’s Mac, run 49657544787)', () => {
+  /*
+   * There a hall screen's warm-up held its page's main thread for 6-15 s. A node's outputs were judged at the 6 s limit
+   * (its report path left out the page's word that it was warming), and an output that had sent no report yet at the
+   * 15 s grace (Main's own, its warm-up begun before its first report) was restarted then: killed, loaded again, and
+   * warming up again. An output Main has decided warms up is judged as warming until it says otherwise; a page that says
+   * it is warming is judged so on a node as on Main; and a page hung for good is still restarted past 30 s.
+   */
+  const withWarmUps = (warms: boolean) => {
+    beat = new OutputHeartbeat({
+      now: () => now,
+      engineRev: () => rev,
+      judged: () => judged,
+      stuck: (screenId, reason, inARow) => stuck.push({ screenId, reason, at: now, inARow }),
+      warmsUp: () => warms,
+    });
+    beat.opened('hall');
+  };
+
+  it('an output Main decided warms up, never heard from, is not restarted at the 15 s grace, only past 30 s', () => {
+    withWarmUps(true);
+    const opened = now;
+    run(25_000);
+    expect(stuck).toEqual([]);
+    expect(untilStuck() - opened).toBe(WARMING_STALE_MS + 1000);
+    expect(stuck.map((s) => s.reason)).toEqual(['no report for 31 s']);
+  });
+
+  it('its first report says how it is: a page that says it no longer warms up is judged at 6 s again', () => {
+    withWarmUps(true);
+    run(20_000, { hall: () => rev });
+    const last = now;
+    expect(untilStuck() - last).toBe(REPORT_STALE_MS + 1000);
+    expect(stuck.map((s) => s.reason)).toEqual(['no report for 7 s']);
+  });
+
+  it('an output that skips its warm-up (no graphics chip), never heard from, is restarted at the 15 s grace as before', () => {
+    withWarmUps(false);
+    const opened = now;
+    expect(untilStuck() - opened).toBe(OPEN_GRACE_MS);
+    expect(stuck.map((s) => s.reason)).toEqual(['no report for 15 s']);
+  });
+
+  it('loaded again once it has reported, it is judged as before: a page loaded again draws the show at once and says so', () => {
+    withWarmUps(true);
+    run(20_000, { hall: () => rev });
+    beat.opened('hall');
+    const opened = now;
+    expect(untilStuck() - opened).toBe(OPEN_GRACE_MS);
+    expect(stuck.map((s) => s.reason)).toEqual(['no report for 15 s']);
+  });
+
+  it('loaded again before it ever reported (it crashed as it warmed up), it is judged as warming still', () => {
+    withWarmUps(true);
+    run(10_000);
+    beat.opened('hall');
+    const opened = now;
+    run(25_000);
+    expect(stuck).toEqual([]);
+    expect(untilStuck() - opened).toBe(WARMING_STALE_MS + 1000);
+  });
+
+  it('a window made again for the screen starts afresh: judged as warming until a page of it reports', () => {
+    withWarmUps(true);
+    run(20_000, { hall: () => rev });
+    beat.closed('hall');
+    beat.opened('hall');
+    const opened = now;
+    run(25_000);
+    expect(stuck).toEqual([]);
+    expect(untilStuck() - opened).toBe(WARMING_STALE_MS + 1000);
+  });
+
+  it('a page’s report as Main and a node hear it: one that says it is warming is not restarted 6 s after it, only past 30 s', () => {
+    make();
+    run(4000);
+    hearReport(beat, 'hall', { paintedRev: -1, warming: true });
+    const last = now;
+    run(25_000);
+    expect(stuck).toEqual([]);
+    expect(untilStuck() - last).toBe(WARMING_STALE_MS + 1000);
+    // Its word and its videos go with it, read as Main's own path has always read them; anything else is not known.
+    const heard: unknown[][] = [];
+    const fake = { report: (...args: unknown[]) => heard.push(args) };
+    const playing = { readyState: 4, paused: false, at: 1, decoded: 30 };
+    hearReport(fake, 'hall', { paintedRev: 3, warming: true, videos: [playing] });
+    hearReport(fake, 'hall', { paintedRev: 4, warming: 'yes', videos: 'none' });
+    expect(heard).toEqual([
+      ['hall', 3, true, [playing]],
+      ['hall', 4, false, null],
+    ]);
+  });
+
+  it('Main and a node both hear each page’s report through hearReport (a node left out its word that it was warming)', () => {
+    const node = readFileSync(join(__dirname, '..', 'node-mode', 'node-app.ts'), 'utf8');
+    const index = readFileSync(join(__dirname, '..', 'index.ts'), 'utf8');
+    for (const [name, source] of [
+      ['node-app.ts', node],
+      ['index.ts', index],
+    ] as const) {
+      expect(source.split('heartbeat.report(').length, `${name}: heartbeat.report( called directly`).toBe(1);
+      expect(source, `${name}: hearReport(heartbeat, screenId, r)`).toContain(
+        'hearReport(heartbeat, screenId, r)',
+      );
+    }
+  });
+
+  it('Main and a node each tell the heartbeat whether their outputs warm up', () => {
+    const node = readFileSync(join(__dirname, '..', 'node-mode', 'node-app.ts'), 'utf8');
+    const index = readFileSync(join(__dirname, '..', 'index.ts'), 'utf8');
+    expect(index).toMatch(
+      /new OutputHeartbeat\(\{[\s\S]{0,4000}?\n\s+warmsUp: \(\) => !warmUps\.drawsWithoutChip\(\),/u,
+    );
+    expect(node).toMatch(
+      /new OutputHeartbeat\(\{[\s\S]{0,4000}?\n\s+warmsUp: \(\) => !deps\.warmUps\.drawsWithoutChip\(\),/u,
+    );
   });
 });

@@ -420,7 +420,7 @@ import {
   OutputHeartbeat,
   REPORT_STALE_MS,
   TEST_GRACES,
-  videosIn,
+  hearReport,
 } from './outputs/heartbeat';
 import { judgedOutputs } from './outputs/judged-outputs';
 import { deckClipsIn } from './outputs/deck-clip-starting';
@@ -3289,6 +3289,8 @@ function start(): void {
   const heartbeat = new OutputHeartbeat({
     now: Date.now,
     engineRev: () => engine.rev,
+    // An output warms its GPU up as it opens with a graphics chip (sc-warm): judged as warming until it first reports.
+    warmsUp: () => !warmUps.drawsWithoutChip(),
     // Showing, or stopped and tried again since (a retry that hangs is noticed too); never a page
     // that has crashed and waits for the watchdog (outputs/judged-outputs.ts, a node's too).
     judged: () => judgedOutputs(manager.status(), (id) => outputWindows.get(id)),
@@ -8905,7 +8907,7 @@ function start(): void {
       localReports.set(screenId, { droppedFrames: r.droppedFrames, paintedRev: r.paintedRev, missingFonts });
       // A font found missing (or there now): the dashboard says so.
       if (missingFonts.join('|') !== before) nodes.localOutputsChanged();
-      heartbeat.report(screenId, r.paintedRev, r.warming === true, videosIn(r.videos));
+      hearReport(heartbeat, screenId, r);
       // A deck's step clip with no first frame there yet (alpha.28, the owner's "Measure, then show"): LIVE says it is
       // starting on that screen while its report says so, from 2 s after its step went up (outputs/deck-clip-starting.ts).
       const deckClipLog = liveLines.deckClipsHeard(

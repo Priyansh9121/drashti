@@ -195,6 +195,9 @@ function useFrameReports(refreshHz: number, drawing: boolean) {
         .catch(() => undefined);
     };
     reportNow = send;
+    // The first at once, as the page loads (sc-warm): Main hears it is warming up before its warm-up's first commit,
+    // which on a slow computer can hold the page for seconds, so it is judged as warming, never restarted for it.
+    send();
     // eslint-disable-next-line no-restricted-syntax -- reports every 2 s: draws nothing
     const report = setInterval(send, 2000);
     return () => {
