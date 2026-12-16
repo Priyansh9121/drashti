@@ -81,7 +81,12 @@ export function WarmUp(props: Props) {
       live = false;
     };
   }, [module, page]);
-  if (!module || failed) return null;
+  if (failed) return null;
+  // The LIVE picture's, while its chunk comes: marked as warming from its first render, as it was when it was part of
+  // the page (alpha.28), so the opening holds for it (OpeningAtStart.tsx reads this mark). Unmarked, the opening let go
+  // in that gap, before the warm-up began, wherever the window drew two frames on time by then (sc-warm-2: a computer
+  // without a graphics chip, opening-timing.spec.ts:549 on CI's Windows). Hidden: nothing drawn, laid out or read out.
+  if (!module) return page === 'live' ? <div hidden data-warm-up="coming" /> : null;
   const Loaded = module.WarmUp;
   return <Loaded {...props} />;
 }
