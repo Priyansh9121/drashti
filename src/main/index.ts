@@ -93,7 +93,7 @@ import { addToFolderParts, freeName, makeFolderPlaylist } from './playlists/fold
 import { syncFolderAudios } from './music/folder-audios';
 import { idSchema } from '../shared/model-schema';
 import { z } from 'zod';
-import type { OutputContext, ScreensSaid } from '../shared/screens';
+import type { OutputContext, ScreenRole, ScreensSaid } from '../shared/screens';
 import { missingFontsIn } from '../shared/screens';
 import { drawnGeometry } from '../shared/screen-geometry';
 import { NO_STAGE_SCREEN, type ScreenSwitch, stageDevicesPaired, switchFor } from '../shared/screen-switches';
@@ -457,6 +457,7 @@ import { openingLightFor } from '../shared/opening-light';
 import { applyStreamSessionSecurity, createProgramWindow, STREAM_PARTITION } from './stream/program-window';
 import { createStreamSoundWindow } from './stream/stream-sound-window';
 import { StreamPageWarmUp } from './stream/stream-warm';
+import { OutputsWarmedHere } from './outputs/outputs-warm';
 import { applyCaptureRules } from './stream/capture-rules';
 import { PipPlaces } from './pip/pip-places';
 import { PipLayoutsLibrary } from './pip/pip-layouts';
@@ -816,6 +817,8 @@ app.on('child-process-gone', (_event, details) => {
   if (details.type !== 'GPU' || quitting) return;
   cannotPlay.gpuGone();
   liveLines.gpuStopped();
+  // What the outputs' warm-ups made went with it: an output opened from now warms up again (outputs/outputs-warm.ts).
+  outputsWarmed.gpuGone();
   log.warn(
     `The GPU process stopped (${details.reason}); its features now: ${JSON.stringify(app.getGPUFeatureStatus())}`,
   );
@@ -838,6 +841,14 @@ const warmUps = new WarmUpChoices({
   log: (line) => {
     log.info(line);
   },
+});
+/**
+ * No warm-up of its own for an output once a hall screen here has drawn its warm-up whole since the GPU process last
+ * started (bh-outputs, the lead's ruling of 16 Dec: X21 extended to the outputs, outputs/outputs-warm.ts): a projector
+ * turned on again, a screen moved, or a Stage screen given the Audience job draws the show at once, not black 3-7 s.
+ */
+const outputsWarmed = new OutputsWarmedHere((line) => {
+  log.info(line);
 });
 /**
  * Tests only (never a packaged Drashti; warm-up.spec.ts): with DRASHTI_TEST_GPU_SAID=late, Chromium's word reaches
@@ -3128,6 +3139,18 @@ function start(): void {
   let hallTold = '';
   /** Whether a screen's picture is being adjusted in Screens (x27): its grid. The screens service's, once it is made. */
   let adjustingScreen: (screenId: string) => boolean = () => false;
+  /**
+   * An output's warm-up facts: no warm-up where Chromium draws without a graphics chip (Session 57); else none of its
+   * own once a hall screen here has drawn its warm-up whole since the GPU process last started (outputs/outputs-warm.ts),
+   * decided once a page.
+   */
+  const outputWarmUpFact = (screenId: string, role: ScreenRole): { noGpu?: true; warmedHere?: true } => {
+    const win = outputWindows.get(screenId);
+    const name = outputNames.get(screenId) ?? 'an output';
+    const fact = warmUpFact(warmUps, win, name, role);
+    if (fact.noGpu === true || !win || win.isDestroyed() || win.webContents.isDestroyed()) return fact;
+    return outputsWarmed.skips(win.webContents.id, name, role) ? { warmedHere: true } : fact;
+  };
   const contextFor = (screenId: string): OutputContext | null => {
     const s = screenRepo.screen(screenId);
     if (!s) return null;
@@ -3156,8 +3179,9 @@ function start(): void {
       // A stage layout's audience picture box (Session 50): the first audience group's picture, said off with
       // Audience off (Session 51; the switch's reconcile sends every output its context again).
       hall: hallHere(),
-      // No warm-up where Chromium draws without a graphics chip (Session 57).
-      ...warmUpFact(warmUps, outputWindows.get(screenId), outputNames.get(screenId) ?? 'an output', role),
+      // No warm-up where Chromium draws without a graphics chip (Session 57); none of its own once a hall screen here
+      // has drawn its warm-up whole at this start (outputs/outputs-warm.ts).
+      ...outputWarmUpFact(screenId, role),
       // Its picture's geometry (x27): a key and fill pair's key draws its fill's. The grid while it is adjusted.
       geometry: drawnGeometry(
         s,
@@ -3516,6 +3540,7 @@ function start(): void {
       window.on('closed', () => {
         liveLines.windowClosed(config.id);
         warmUps.forget(h.webContentsId);
+        outputsWarmed.forget(h.webContentsId);
         keepsFailing.forget(outputKey(h.webContentsId));
         if (outputWindows.get(config.id) === window) {
           outputWindows.delete(config.id);
@@ -8887,8 +8912,10 @@ function start(): void {
       log.info(warmUpEndLine(name, warmUpEnd));
       // Which path it took at its cap: the rest drawn at once (sc-warm), on a line of its own.
       if (warmUpEnd.atOnce) log.info(warmUpAtOnceLine(name));
-      // One drawn whole: the stream's page opened from now on draws without a warm-up of its own (Session 60, X21).
+      // One drawn whole: the stream's page opened from now on draws without a warm-up of its own (Session 60, X21), and
+      // so does an output (outputs/outputs-warm.ts).
       streamPageWarmUp.hallEnded(warmUpEnd.how);
+      outputsWarmed.ended(warmUpEnd);
     }
     // Its page's first painted frame, once per page: the start's last phase line (Sessions 31–36, PERF-1).
     const first = r?.firstPaint;

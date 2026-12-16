@@ -271,6 +271,14 @@ export interface OutputContext {
    */
   noGpu?: true;
   /**
+   * A hall screen on this computer has drawn its warm-up whole since the GPU process last started (bh-outputs, the
+   * lead's ruling of 16 Dec: X21 extended to the outputs, main/outputs/outputs-warm.ts): what the page draws with is
+   * made, so it draws the show at once, with no warm-up of its own (a projector turned on again, a screen moved, a Stage
+   * screen given the Audience job: 3-7 s of black before). Read as its warm-up would begin: one begun goes on. Left out:
+   * it warms up as before.
+   */
+  warmedHere?: true;
+  /**
    * Its picture's geometry (x27, shared/screen-geometry.ts), on its whole picture: a key and fill pair's key draws its
    * fill's, so the two stay pixel-aligned. Null or left out: nothing set, drawn exactly as before.
    */
