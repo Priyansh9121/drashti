@@ -1,7 +1,13 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ToolRailPlacement } from './tool-dock-navigation';
-import { toolChipCaption, toolRailKey, toolRailPartition } from './tool-rail-layout';
+import {
+  pointerMarkStays,
+  toolbarTakes,
+  toolChipCaption,
+  toolRailKey,
+  toolRailPartition,
+} from './tool-rail-layout';
 import { useTopBarFolds } from './top-bar-fold';
 import { ChevronDown } from '../ui/icons';
 import './tool-rail-placement.css';
@@ -252,6 +258,18 @@ function PlacedToolRail({
   const byTool = new Map(running.map((status) => [status.toolId, status]));
   const buttons = useRef(new Map<ToolId, HTMLButtonElement>());
   const more = useRef<HTMLButtonElement>(null);
+  // The tool (or More) a pointer pressed, while it keeps that focus: ← and → there are the show's (toolbarTakes, K31).
+  const pressed = useRef<HTMLElement | null>(null);
+  const pointerMark = {
+    onPointerDown: (event: { currentTarget: HTMLElement }) => {
+      pressed.current = event.currentTarget;
+    },
+    onBlur: (event: { currentTarget: HTMLElement; relatedTarget: EventTarget | null }) => {
+      const to = event.relatedTarget instanceof Element ? event.relatedTarget : null;
+      if (pressed.current === event.currentTarget && !pointerMarkStays(to, document.hasFocus()))
+        pressed.current = null;
+    },
+  };
   const menu = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   // Where the open menu is drawn: in More's own landmark (the top bar's header), so its folded tools are where the
@@ -353,6 +371,7 @@ function PlacedToolRail({
   const toolbarKeys = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing)
       return;
+    if (!toolbarTakes(event.key, pressed.current !== null && pressed.current === event.target)) return;
     // More is a menu button in a toolbar laid along the top bar: Down opens its menu at the first folded tool and Up at
     // the last (WAI-ARIA's menu button; SC-SCOPE row 5); Left and Right still go along the toolbar.
     if (hasMore && event.target === more.current && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
@@ -444,6 +463,7 @@ function PlacedToolRail({
             // A closed folded tool returns focus to its visible More trigger, never a hidden menu item.
             registerTrigger(id, folded && !expanded ? more.current : node);
           }}
+          {...pointerMark}
           onFocus={(event) => {
             onFocusTool(id);
             if (placement === 'rail') {
@@ -456,7 +476,9 @@ function PlacedToolRail({
               }
             }
           }}
-          onClick={() => {
+          onClick={(event) => {
+            // A folded tool clicked shuts the menu onto More: the click's mark goes with the keyboard (K31).
+            if (folded && pressed.current === event.currentTarget) pressed.current = more.current;
             if (folded) close(true);
             onSelect(id);
           }}
@@ -530,6 +552,7 @@ function PlacedToolRail({
             aria-expanded={expanded}
             aria-controls={menuId}
             tabIndex={foldedFocus ? 0 : -1}
+            {...pointerMark}
             ref={(node) => {
               more.current = node;
               if (!expanded) for (const id of overflow) registerTrigger(id, node);
