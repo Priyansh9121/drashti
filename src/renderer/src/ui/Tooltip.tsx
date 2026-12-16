@@ -20,6 +20,12 @@ import { arriveTransient, leaveTransient } from './transient-motion';
  * The keyboard a dialog gives as it opens or closes (ui/quiet-focus.ts) shows no tooltip: its words would sit over the
  * dialog's first line, or pop up under the opener as Esc closes it. One that describes is still linked, out of sight,
  * so a screen reader is told the same; the pointer coming onto it, or the user's own focus, shows it as ever.
+ *
+ * The pointer coming onto it is its enter, or its first move on it where React said no enter. When the element under a
+ * resting pointer is taken away (Pro Mode's top bar as Simple Mode comes), Chromium sends no pointerout for it, and the
+ * next pointerover names a parent of it still in the page as where the pointer came from. React leaves its enter to
+ * that pointerout, so it never comes (access-stop:634 on Windows, more13w's pointer record: a pointerover and a
+ * pointermove on the line, no pointerout, no tooltip).
  */
 
 const DELAY_MS = 450;
@@ -109,6 +115,9 @@ export function Tooltip({
   const lingering = useRef(false);
   // The pointer on its element, under the words of the tip the pointer opened: it takes over once off them.
   const waiting = useRef(false);
+  // The pointer on its element since its enter (or its first move on it, where React said no enter) until it leaves:
+  // a press or Esc puts the tip away, and a move on it after them does not bring it back.
+  const inside = useRef(false);
   // What showed it (the pointer coming onto its element, or the keyboard) came after the window opened (ui/motion.ts,
   // data-opened). The window opens settled: a tip begun while it was opening is simply there, though its moment is up
   // after (motion.spec :684: Started again in Lively under a resting pointer, the Lower Thirds tip moved just after).
@@ -269,6 +278,7 @@ export function Tooltip({
       onPointerEnter={
         pointer
           ? (e) => {
+              inside.current = true;
               enter(e.clientX, e.clientY);
             }
           : undefined
@@ -276,13 +286,16 @@ export function Tooltip({
       onPointerMove={
         pointer
           ? (e) => {
-              if (waiting.current) enter(e.clientX, e.clientY);
+              if (inside.current && !waiting.current) return;
+              inside.current = true;
+              enter(e.clientX, e.clientY);
             }
           : undefined
       }
       onPointerLeave={
         pointer
           ? () => {
+              inside.current = false;
               waiting.current = false;
               held.current = false;
               if (open) linger();

@@ -155,10 +155,14 @@ test('a hall screen whose page is never idle still draws its warm-up whole, all 
     const out = await outputPage(app);
     await expect(out.locator(OUTPUT)).toHaveAttribute('data-warm-up', 'done', { timeout: 60_000 });
     paintedEverything('a hall screen', await seenOf(out), { sliced: false, atOnce: false });
-    // Main's log: drawn everything, the end the stream's page counts (stream-warm.spec.ts); not hurried.
-    await expect
-      .poll(() => hallEnds(userData, /drew everything in \d+\.\d s/u), { timeout: 15_000 })
-      .toHaveLength(1);
+    // Main's log: one end, not hurried. Drawn everything (the end the stream's page counts) where the computer has a
+    // graphics chip of its own, as CI's Mac does; a computer pretending to have one (CI's Windows draws in software) may
+    // end it at its longest (8.1 s on GitHub's Windows, wmw 49734631817), as stream-warm.spec.ts:72's rule allows (the
+    // lead's ruling, 16 Dec 18:54, option A).
+    const ends = () => hallEnds(userData, /(?:drew everything in|stopped at its longest,) \d+\.\d s/u);
+    await expect.poll(ends, { timeout: 15_000 }).toHaveLength(1);
+    if (process.platform === 'darwin')
+      expect(hallEnds(userData, /drew everything in \d+\.\d s/u), ends().join('\n')).toHaveLength(1);
     expect(hurriedLines(userData), 'Main’s log: not hurried').toHaveLength(0);
   } finally {
     await app.close().catch(() => undefined);
