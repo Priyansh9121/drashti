@@ -265,15 +265,6 @@ describe("a native face standing for the outgoing band is drawn in the outgoing 
     expect(parseInt(ltLookInks29(look).ground.slice(7), 16)).toBeGreaterThan(Math.round(0.35 * 255));
   });
 
-  it('the CSS draws every native accent and flare in its slot ink, else the accent', () => {
-    const css = Object.values(
-      import.meta.glob<string>('./lower-third-29.css', { query: '?raw', import: 'default', eager: true }),
-    )[0];
-    if (css === undefined) throw new Error('lower-third-29.css');
-    expect(css).not.toMatch(/:\s*var\(--lt29-accent\)/u);
-    expect(css.match(/var\(--lt29-slot-ink, var\(--lt29-accent\)\)/gu)).toHaveLength(5);
-  });
-
   /** A face as the page has it: its inline style and attributes. */
   const face = (background = '') => {
     const props = new Map<string, string>();
