@@ -415,7 +415,14 @@ export function installOperatorMotion(doc: Document): () => void {
         origin: '50% 50%',
       });
   };
-  const source = (event: Event) => (event.target instanceof win.HTMLElement ? event.target : null);
+  // The HTML element a pointer event is on. A press on an icon lands on its svg (or a path in it), and the button it is
+  // drawn in is the one pressed: its face, and a show control's quiet window (sc-specs3, 16 Dec: a header button pressed
+  // on its icon painted nothing, and a show control pressed on its icon was no show press).
+  const source = (event: Event): HTMLElement | null => {
+    let node = event.target instanceof win.Element ? event.target : null;
+    while (node && !(node instanceof win.HTMLElement)) node = node.parentElement;
+    return node instanceof win.HTMLElement ? node : null;
+  };
   const pointerDown = (event: Event) => {
     gesture = { kind: 'pointer', at: win.performance.now() };
     runtime.cancelAll((request) => request.item === 'M1-03' || request.item === 'M1-12');
