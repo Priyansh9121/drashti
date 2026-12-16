@@ -36,15 +36,42 @@ const BACKGROUNDS = [
   ),
   ...Array.from({ length: 256 }, (_, v) => [v, v, v] as const),
 ].map((rgb) => `#${rgb.map((c) => c.toString(16).padStart(2, '0')).join('')}`);
+/**
+ * Each of BACKGROUNDS under `layers` (bottom first) as drawn, each colour once. Every background is drawn through every
+ * layer; one that comes out a colour another already did reads the same, so it is read once. Kept per set of layers.
+ */
+const drawnOver = new Map<string, readonly string[]>();
+const composites = (layers: readonly BandLayer29[]): readonly string[] => {
+  const key = layers.map(({ colour, alpha }) => `${colour} ${String(alpha)}`).join(', ');
+  let drawn = drawnOver.get(key);
+  if (!drawn) {
+    const top = layers.at(-1);
+    drawn = top
+      ? [...new Set(composites(layers.slice(0, -1)).map((under) => over(top.colour, top.alpha, under)))]
+      : [...new Set(BACKGROUNDS)];
+    drawnOver.set(key, drawn);
+  }
+  return drawn;
+};
+/** Whether `words` read on `colour`, kept: the same two colours meet again and again. */
+const readOn = new Map<string, boolean>();
+const readsOn = (words: string, colour: string): boolean => {
+  const key = `${words} ${colour}`;
+  let reads = readOn.get(key);
+  if (reads === undefined) {
+    reads = contrastRatio(words, colour) >= WORDS_CONTRAST_MIN;
+    readOn.set(key, reads);
+  }
+  return reads;
+};
 /** Whether `words` read over `layers` (bottom first) over every one of BACKGROUNDS. */
-const readsOverAll = (words: string, layers: readonly BandLayer29[]) =>
-  BACKGROUNDS.every(
-    (bg) =>
-      contrastRatio(
-        words,
-        layers.reduce((under, { colour, alpha }) => over(colour, alpha, under), bg),
-      ) >= WORDS_CONTRAST_MIN,
+const readsOverAll = (words: string, layers: readonly BandLayer29[]) => {
+  // The layers under the last one are the band's own, read again and again: their composites are kept.
+  const top = layers.at(-1);
+  return composites(top ? layers.slice(0, -1) : layers).every((under) =>
+    readsOn(words, top ? over(top.colour, top.alpha, under) : under),
   );
+};
 /** A "#rrggbbaa" colour's alpha. */
 const alphaOf = (fill: string) => parseInt(fill.slice(7, 9), 16) / 255;
 
@@ -255,22 +282,24 @@ describe('light and the second colour passing behind the words', () => {
               if (share === 1) continue;
               capped += 1;
               const most = strongest(motion, l);
+              const mixes = mixesOf(motion, l);
               // Given way only where the pieces at full strength would take the words under the floor...
               expect(
-                mixesOf(motion, l).every((colour) =>
+                mixes.every((colour) =>
                   layersReadOverAnything29(l.text, [...ground, { colour, alpha: most }]),
                 ),
                 what,
               ).toBe(false);
               // ...and at what they keep, every ink and mix reads over every picture.
-              for (const colour of mixesOf(motion, l))
+              for (const colour of mixes)
                 expect(
                   readsOverAll(l.text, [...ground, { colour, alpha: most * share }]),
                   `${what}: ${colour}`,
                 ).toBe(true);
             }
     expect(capped).toBeGreaterThan(100);
-  });
+    // Its own bound: it reads every case over every picture (22.7 s on a loaded Mac before its reads were kept).
+  }, 60_000);
 
   it('the band at its floor leaves no room: there the pieces keep none of their strength behind the words', () => {
     for (const motion of ['sparkles', 'shine', 'stars', 'streaks'] as const)
