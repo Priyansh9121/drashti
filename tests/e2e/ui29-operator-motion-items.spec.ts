@@ -3,7 +3,9 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { OperatorItem } from '../../src/renderer/src/motion/operator-runtime';
+import { arrangementChoiceCommand } from '../../src/shared/appearance/combination-selection';
 import { CHAT_API } from '../../src/shared/chat';
+import { IPC } from '../../src/shared/ipc';
 import { apiCall, NETWORK_ENV, networkOn, pairToken } from './devices';
 import {
   chooseMenuItem,
@@ -217,6 +219,30 @@ const knobGates = (toggle: Locator) =>
       owner: document.documentElement.dataset['editorToggleMotion'] !== undefined,
     };
   });
+/** The centre of a button's own words (its first text), where a press lands on the button itself. */
+const onItsWords = (button: Locator) =>
+  button.evaluate((node) => {
+    const text = [...node.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim());
+    if (!text) return null;
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    const box = range.getBoundingClientRect();
+    const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    return document.elementFromPoint(at.x, at.y) === node ? at : null;
+  });
+/**
+ * The centre of a button's first icon, where a press lands on the svg (or a path in it), inside the button: a case
+ * pressed there presses the icon, as an operator's pointer often does. Null where a press there lands elsewhere.
+ */
+const atItsIcon = (button: Locator) =>
+  button.evaluate((node) => {
+    const icon = node.querySelector('svg');
+    if (!icon) return null;
+    const box = icon.getBoundingClientRect();
+    const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const hit = document.elementFromPoint(at.x, at.y);
+    return hit instanceof SVGElement && node.contains(hit) ? at : null;
+  });
 const CASES: ItemCase[] = [
   {
     item: 'M1-01',
@@ -246,6 +272,37 @@ const CASES: ItemCase[] = [
     },
     declared: table('M1-01', ['pointer-press', 'pointer-release']),
     // Press then release retarget one face; Calm has the press only.
+    match: 'subset',
+    setMs: longest,
+  },
+  {
+    item: 'M1-01',
+    title: 'Button face spring on an icon-only button pressed on its icon (the Phones button)',
+    // A press on an icon lands on its svg (or a path in it), and the button it is drawn in is the one pressed (sc-specs3,
+    // 16 Dec: the header's icon-only buttons painted nothing pressed at their centre, only at a corner).
+    own: '[data-testid="open-network"]',
+    kinds: ['face'],
+    pressType: 'pointerdown',
+    env: NETWORK_ENV,
+    arm: async ({ win }) => {
+      const network = win.getByTestId('open-network');
+      await expect(win.getByTestId('network-panel')).toHaveCount(0);
+      await expect(network).toHaveAttribute('data-variant', /./u);
+      await neutral(win);
+      expect(await atItsIcon(network), 'the press lands on the button’s icon').not.toBeNull();
+      return [network];
+    },
+    trigger: async ({ win }) => {
+      await win.getByTestId('open-network').locator('svg').first().click();
+    },
+    settled: async ({ win }) => {
+      await expect(win.getByTestId('network-panel')).toBeVisible();
+    },
+    reset: async ({ win }) => {
+      await win.getByRole('button', { name: 'Close phones and tablets' }).click();
+      await expect(win.getByTestId('network-panel')).toHaveCount(0);
+    },
+    declared: table('M1-01', ['pointer-press', 'pointer-release']),
     match: 'subset',
     setMs: longest,
   },
@@ -782,7 +839,107 @@ async function playOnce(c: ItemCase, ctx: Ctx, run: MotionRun) {
   return { before, after, during, evidence };
 }
 
-for (const c of CASES)
+/*
+ * The page a run had, where a runner's own speed can decide the verdict (D-02's band sweep, M1-10's roll; the lead, 16
+ * Dec): annotated on each run, so a CI result shows the page it was measured on. Only noted, never judged here.
+ * Chromium's own gpu_compositing beside the app's chip word, which launchMotionApp pins (DRASHTI_TEST_GPU_COMPOSITING),
+ * and the frames the frame guard counts in the run's window (operatorFrameFaults: pressAt <= at < until).
+ */
+const NOTED_PAGES: readonly OperatorItem[] = ['D-02', 'M1-10'];
+async function runPageNote(
+  app: ElectronApplication,
+  win: Page,
+  mode: string | undefined,
+  sample: {
+    record: { frames: readonly number[] };
+    windows: readonly { pressAt: number; until: number }[];
+    periodMs: number;
+  },
+): Promise<string> {
+  const compositing = await app.evaluate(({ app: a }) => a.getGPUFeatureStatus().gpu_compositing);
+  const chip = await win.evaluate(() => document.documentElement.dataset['chip'] ?? '(none)');
+  const window = sample.windows[0];
+  const frames = window ? sample.record.frames.filter((at) => at >= window.pressAt && at < window.until) : [];
+  const gaps = frames.slice(1).map((at, i) => at - (frames[i] ?? at));
+  const ms = (n: number) => (Number.isFinite(n) ? `${n.toFixed(1)} ms` : 'none');
+  return [
+    `mode ${mode ?? '(none)'}`,
+    `chip ${chip}`,
+    `gpu_compositing ${compositing}`,
+    `${String(frames.length)} frames in its window`,
+    `median gap ${ms(sample.periodMs)}`,
+    `largest gap ${ms(gaps.length > 0 ? Math.max(...gaps) : Number.NaN)}`,
+  ].join(', ');
+}
+/** Chromium's renderer, read from Main once a test, after its runs (on Windows 'complete' starts a collection). */
+async function rendererNote(app: ElectronApplication): Promise<string> {
+  return app.evaluate(async ({ app: a }) => {
+    const read = a.getGPUInfo('complete') as Promise<{
+      auxAttributes?: { glRenderer?: string; softwareRendering?: boolean };
+    }>;
+    const info = await Promise.race([read, new Promise<null>((done) => setTimeout(() => done(null), 5000))]);
+    if (!info) return 'not answered within 5 s';
+    const aux = info.auxAttributes ?? {};
+    const name = aux.glRenderer?.trim() ?? '';
+    return `${name === '' ? '(unnamed)' : name}${aux.softwareRendering ? ', software rendering' : ''}`;
+  });
+}
+/**
+ * Main holds the operator window's appearance:changed for the time holdFor last set (0: sent at once), as an older
+ * computer's write lands late: Main keeps the choice and tells every window before <html> is drawn. sc-opmo's probe (16
+ * Dec) held it 600 and 900 ms on a Mac, and D-02's sweep, its cause read from a gesture 500 ms old at most, was skipped.
+ */
+async function holdAppearanceWrites(app: ElectronApplication, win: Page): Promise<void> {
+  await app.evaluate(
+    ({ BrowserWindow }, [url, changed]) => {
+      const own = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL() === url);
+      if (!own) throw new Error('no operator window');
+      const contents = own.webContents;
+      const send = contents.send.bind(contents);
+      Reflect.set(globalThis, '__opmoAppearanceHold', 0);
+      contents.send = (channel: string, ...args: unknown[]) => {
+        const ms = Number(Reflect.get(globalThis, '__opmoAppearanceHold') ?? 0);
+        if (channel === changed && ms > 0) setTimeout(() => send(channel, ...args), ms);
+        else send(channel, ...args);
+      };
+    },
+    [win.url(), IPC.appearance.changed] as const,
+  );
+}
+const holdFor = (app: ElectronApplication, ms: number) =>
+  app.evaluate((_electron, hold) => {
+    Reflect.set(globalThis, '__opmoAppearanceHold', hold);
+  }, ms);
+
+/*
+ * D-02 with its write landing late (the lead's design B, 16 Dec): Main holds the Layout's write 600 and 900 ms after the
+ * press, and the sweep plays exactly as the D-02 case approves it (Bold's slide and fade, staggered; Calm's crossfade;
+ * nothing in Reduced). Its cause is the press itself, matched to the write it started, never a clock.
+ */
+const D02 = CASES.find((c) => c.item === 'D-02');
+if (!D02) throw new Error('no D-02 case');
+const HELD_D02: ItemCase[] = [600, 900].map((ms) => ({
+  ...D02,
+  title: `${D02.title}, its write landing ${String(ms)} ms after the press`,
+  setup: async (ctx) => {
+    await D02.setup?.(ctx);
+    await holdAppearanceWrites(ctx.app, ctx.win);
+  },
+  trigger: async (ctx, run) => {
+    await holdFor(ctx.app, ms);
+    try {
+      const pressed = Date.now();
+      await D02.trigger(ctx, run);
+      // The evidence holds the late write: the sweep starts as <html> lands.
+      await expect(ctx.win.locator('html')).toHaveAttribute('data-arrangement', ctx.state['next'] ?? '');
+      expect(Date.now() - pressed, 'the Layout’s write landed late').toBeGreaterThanOrEqual(ms);
+    } finally {
+      await holdFor(ctx.app, 0);
+    }
+  },
+}));
+
+for (const c of [...CASES, ...HELD_D02])
   test(`${c.item}: ${c.title} (Bold, Calm, saved Reduced, system Reduced)`, async () => {
     test.setTimeout(c.timeout ?? 150_000);
     const { app, win } = await launchMotionApp(c.env);
@@ -837,6 +994,11 @@ for (const c of CASES)
             at: own[0]?.startedAt ?? evidence.frames[0] ?? Number.NaN,
           });
         const faults = guardFaults(feed);
+        if (NOTED_PAGES.includes(c.item))
+          test.info().annotations.push({
+            type: `page (${run.label})`,
+            description: await runPageNote(app, win, before.mode, faults.sample),
+          });
         report.push({ run: run.label, before, after, during, evidence, faults });
         await keep(`${c.item}-${run.label}`, { before, after, during, evidence, faults, cutAndPlayedAgain });
         console.log(
@@ -934,6 +1096,11 @@ for (const c of CASES)
       }
     } finally {
       console.log('OPMO_REPORT', c.item, JSON.stringify(report.map((r) => [r['run'], r['faults']])));
+      if (NOTED_PAGES.includes(c.item))
+        test.info().annotations.push({
+          type: 'renderer',
+          description: await rendererNote(app).catch((error: unknown) => `not read: ${String(error)}`),
+        });
       await app.close();
     }
   });
@@ -1925,6 +2092,98 @@ test('M1-08: a dialog’s pointer close leaves a wordless ghost drawn as its pan
     expect(lit.ghosts[0]?.painted?.ghost.fill, 'the light set paints its own fill').not.toBe(
       darkGhost?.painted?.ghost.fill,
     );
+  } finally {
+    await app.close();
+  }
+});
+
+/*
+ * A show control pressed on its icon is a show press, as one pressed on its words is (sc-specs3, 16 Dec): the press
+ * starts the show's quiet window at once (operator-bindings.ts showPressedAt), so nothing starts as the show changes.
+ * The press is held, so the show does not change before the owner is read: only the press itself can have started it.
+ */
+test('a show control pressed on its icon is a show press, as one pressed on its words is (Next’s chevron)', async () => {
+  test.setTimeout(90_000);
+  const { app, win } = await launchMotionApp();
+  try {
+    const problem = await win.evaluate(async () => {
+      const d = (globalThis as PageGlobals).drashti;
+      const id = (await d.library.listPresentations()).find((p) => p.name === 'Language test slides')?.id;
+      if (!id) return 'no placeholder presentation';
+      await d.engine.dispatch({ type: 'goLive', presentationId: id, slideIndex: 0 });
+      return '';
+    });
+    expect(problem).toBe('');
+    const next = win.getByTestId('show-next');
+    await expect(next).toBeEnabled();
+    await expect(next).toHaveAttribute('data-show-control', '');
+    for (const [where, at] of [
+      ['its words', await onItsWords(next)],
+      ['its icon', await atItsIcon(next)],
+    ] as const) {
+      if (!at) throw new Error(`a press at Next's centre of ${where} lands elsewhere`);
+      await win.mouse.move(2, 2);
+      await expect.poll(async () => (await owner(win)).sinceShow ?? 0, where).toBeGreaterThan(800);
+      await win.mouse.move(at.x, at.y);
+      await win.mouse.down();
+      const held = (await owner(win)).sinceShow ?? Number.NaN;
+      await win.mouse.up();
+      expect(held, `Next pressed on ${where} starts the show's quiet window`).toBeLessThan(500);
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+/*
+ * The other half of D-02's cause (the lead's design B, 16 Dec): a write no press on a card started never sweeps, even
+ * just after a pointer gesture, as a Layout drawn late, or one told by Main for its own reasons, must not be mistaken for
+ * the operator's. The pointer moves over the Appearance window, pressing nothing, and the page then writes the Layout
+ * with the band itself (as Main's own write would land), at once and held 900 ms.
+ */
+test('D-02: a Layout written with no press on its card never sweeps, even just after a pointer gesture, held or not', async () => {
+  test.setTimeout(150_000);
+  const { app, win } = await launchMotionApp();
+  try {
+    const ctx: Ctx = { app, win, page: win, key: OPERATOR_OWNER, state: {} };
+    await D02.setup?.(ctx);
+    await holdAppearanceWrites(app, win);
+    const [first = '', second = ''] = (ctx.state['pair'] ?? '').split(' ');
+    const write = async (id: string, ms: number) => {
+      await holdFor(app, ms);
+      try {
+        const said = await win.evaluate(
+          (command) => (globalThis as PageGlobals).drashti.appearance.choose(command),
+          arrangementChoiceCommand(id as Parameters<typeof arrangementChoiceCommand>[0]),
+        );
+        expect(said).toMatchObject({ ok: true });
+        await expect(win.locator('html')).toHaveAttribute('data-arrangement', id);
+      } finally {
+        await holdFor(app, 0);
+      }
+    };
+    const box = await appearanceDialog(win).boundingBox();
+    if (!box) throw new Error('the Appearance window has no box');
+    for (const run of MOTION_RUNS.filter((r) => !isReduced(r)))
+      for (const ms of [0, 900]) {
+        await applyRun(win, run);
+        await write(second, 0);
+        await expect.poll(async () => (await owner(win)).sinceShow ?? 0).toBeGreaterThan(800);
+        await ownerIdle(win);
+        await beginEvidence(win, [], [], D02.own);
+        // A pointer gesture: the pointer moves within the window's own edge, over no card.
+        await win.mouse.move(box.x + 6, box.y + 6);
+        await win.mouse.move(box.x + 8, box.y + 8);
+        await write(first, ms);
+        await letTimePass(win, 600, 'a sweep would start as <html> lands');
+        await ownerIdle(win);
+        const evidence = await endEvidence(win);
+        expect(await bandHeight(win), 'the band is shown').toBeGreaterThan(0);
+        expect(
+          evidence.calls.filter((call) => call.own),
+          `${run.label}, the write held ${String(ms)} ms: no press on a card started it, so no sweep`,
+        ).toEqual([]);
+      }
   } finally {
     await app.close();
   }

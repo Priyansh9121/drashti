@@ -1,0 +1,151 @@
+import type { Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { contrastRatio } from '../../src/shared/contrast';
+import { expectNoSeriousA11yIssues } from './a11y';
+import { importAndGetIds, launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { makeTestVideo } from './test-media';
+import { sizeOperatorWindow } from './window-size';
+
+/*
+ * A warning's, a danger's and a success's words (text-warning-fg, -danger-fg, -success-fg) outside the left column,
+ * in a colour set (styles/app.css). Windows' and GitHub's Macs' White runs found a warning's words at 1.16:1 in LIVE's
+ * column, #14171c on its #000000: the import's line (operator-ui:175), the background video's times in its last
+ * seconds (skips:124), LIVE's lines for a missing font and a missing background file (fonts-missing:53,
+ * missing-background-file:57), and Simple Mode at 1280 × 720 (simple-sabha:55). A set makes those words the left
+ * zone's, for its wash and the left zone; now in every other zone they are the zone's own, on its title strip its
+ * band's, and on the window's washes the window's.
+ *
+ * Here, in White and in Black, in Pro Mode and in Simple Mode at 1280 × 720, with a background video held in its last
+ * seconds (its times in the warning's words under LIVE): every such word in sight reads at 4.5:1 or more on what is
+ * drawn under it (each box's own background, from the words up), and axe finds nothing serious in the window.
+ */
+
+const dispatch = (win: Page, command: unknown) =>
+  win.evaluate((c) => (globalThis as PageGlobals).drashti.engine.dispatch(c as never), command);
+
+interface Drawn {
+  where: string;
+  words: string;
+  ground: string;
+  layers: number;
+  image: boolean;
+}
+
+/** Every warning's, danger's and success's words in sight: their colour and the colour under them. */
+const statusWords = (win: Page): Promise<Drawn[]> =>
+  win.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) throw new Error('No colour resolver');
+    const read = (colour: string) => {
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = colour;
+      ctx.fillRect(0, 0, 1, 1);
+      const [r = 0, g = 0, b = 0, a = 0] = ctx.getImageData(0, 0, 1, 1).data;
+      return { rgb: [r, g, b], alpha: a / 255 };
+    };
+    const hex = (rgb: number[]) => `#${rgb.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+    const out: Drawn[] = [];
+    for (const el of document.querySelectorAll<HTMLElement>(
+      '.text-warning-fg, .text-danger-fg, .text-success-fg',
+    )) {
+      // Words, not an icon alone (an icon's 3:1 is measured with its control's).
+      if (!el.textContent.trim()) continue;
+      const box = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      if (
+        box.width === 0 ||
+        box.height === 0 ||
+        style.visibility !== 'visible' ||
+        Number(style.opacity) === 0
+      )
+        continue;
+      // Words hidden from a screen reader are still read by eye (the time bar's times): only what is not drawn is left out.
+      if (el.closest('[hidden], [inert]')) continue;
+      const layers: { rgb: number[]; alpha: number }[] = [];
+      let image = false;
+      for (let at: HTMLElement | null = el; at; at = at.parentElement) {
+        const s = getComputedStyle(at);
+        if (s.backgroundImage !== 'none') image = true;
+        const paint = read(s.backgroundColor);
+        if (paint.alpha === 0) continue;
+        layers.push(paint);
+        if (paint.alpha === 1) break;
+      }
+      let ground = [0, 0, 0];
+      for (const layer of layers.reverse())
+        ground = layer.rgb.map((v, i) => v * layer.alpha + (ground[i] ?? 0) * (1 - layer.alpha));
+      const zone = el.closest<HTMLElement>('[data-zone]')?.dataset['zone'] ?? 'no zone';
+      out.push({
+        where: `${zone}: ${el.dataset['testid'] ?? el.tagName.toLowerCase()} “${el.textContent.trim().slice(0, 40)}”`,
+        words: hex(read(style.color).rgb),
+        ground: hex(ground),
+        layers: layers.length,
+        image,
+      });
+    }
+    return out;
+  });
+
+for (const appearance of ['white', 'black'] as const)
+  for (const mode of ['pro', 'simple'] as const)
+    test(`${appearance}, ${mode === 'pro' ? 'Pro' : 'Simple'} Mode at 1280 × 720: a warning's, a danger's and a success's words read wherever they are drawn`, async () => {
+      test.setTimeout(120_000);
+      const { app } = await launchApp();
+      try {
+        const win = await operatorPage(app);
+        await operatorReady(win);
+        await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
+        expect(
+          await win.evaluate(
+            (choice) => (globalThis as PageGlobals).drashti.appearance.choose(choice),
+            appearance,
+          ),
+        ).toEqual({ ok: true });
+        await expect(win.locator('html')).toHaveAttribute('data-appearance', appearance);
+        // A background video held in its last seconds: its times under LIVE in the warning's words.
+        const dir = mkdtempSync(join(tmpdir(), 'drashti-zone-words-'));
+        const file = await makeTestVideo(win, join(dir, 'Placeholder ending clip.webm'), {
+          seconds: 14,
+          hue: 120,
+        });
+        const [mediaId = ''] = await importAndGetIds(win, [file]);
+        await dispatch(win, {
+          type: 'setBackground',
+          background: { kind: 'media', mediaId, media: 'video', fit: 'fill', loop: false },
+        });
+        if (mode === 'simple') {
+          await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+          await expect(win.getByTestId('simple-mode')).toBeVisible();
+        }
+        const left = win.locator('[data-testid="time-bar-left"]:visible').first();
+        await expect(left).toBeVisible({ timeout: 15_000 });
+        await dispatch(win, { type: 'pausePlaying', playing: { layer: 'background' } });
+        await dispatch(win, { type: 'moveTo', playing: { layer: 'background' }, toMs: 9000 });
+        await expect(left).toHaveClass(/text-warning-fg/u);
+        await win.evaluate(
+          () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+        );
+        const drawn = await statusWords(win);
+        expect(
+          drawn.some((d) => d.where.includes('time-bar-left')),
+          `${appearance} ${mode}: the video's time left is read`,
+        ).toBe(true);
+        const under = drawn
+          .filter((d) => !d.image && d.layers > 0)
+          .map((d) => ({ ...d, ratio: contrastRatio(d.words, d.ground) }))
+          .filter((d) => d.ratio < 4.5)
+          .map((d) => `${d.where}: ${d.words} on ${d.ground} ${d.ratio.toFixed(2)}:1`);
+        expect(under, `${appearance} ${mode}: status words under 4.5:1`).toEqual([]);
+        await expectNoSeriousA11yIssues(
+          win,
+          `${appearance}, ${mode} at 1280 × 720, a video in its last seconds`,
+        );
+      } finally {
+        await app.close();
+      }
+    });

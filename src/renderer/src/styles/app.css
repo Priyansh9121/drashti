@@ -1084,6 +1084,60 @@ body
   --zone-words-now: var(--window-words);
 }
 /*
+ * A warning's, a danger's and a success's words (text-warning-fg, -danger-fg, -success-fg) outside the left column, in
+ * a colour set. A set makes each the left zone's words (combination-appearance.ts), for its wash, the left zone's
+ * surface, and the left zone itself. Drawn straight on another zone they fell under 4.5:1 on its grounds: in 974 of the
+ * 2,000 sets on LIVE's column (White's #14171c on its #000000 LIVE, 1.16:1: operator-ui:175, fonts-missing:53,
+ * missing-background-file:57, skips:124 and simple-sabha:55 on Windows and GitHub's Macs), in 1,016 on the middle, 900
+ * on the desk, 817 on the top, 376 on the bar, 363 on the side. So there each is the zone's own words, as in the left it
+ * is the left's: 4.5:1 or more on every ground of its zone (shared/appearance/set-words.ts setGrounds) in all 2,000
+ * sets, and on a title strip the band's own words. On one of the window's washes, in any zone, each is the window's,
+ * the words the set made for it; a wash shown only as the pointer is on it (a danger button's) counts too. With no set,
+ * each falls back to the window's, as before. src/main/zone-status-words.test.ts measures each;
+ * tests/e2e/ui29-zone-status-words.spec.ts reads them as the window draws them, in Pro and Simple Mode.
+ */
+:root {
+  --window-warning-fg: var(--color-warning-fg);
+  --window-danger-fg: var(--color-danger-fg);
+  --window-success-fg: var(--color-success-fg);
+}
+:is(
+  [data-zone='middle'],
+  [data-zone='right'],
+  [data-zone='bar'],
+  [data-zone='top'],
+  [data-zone='desk'],
+  [data-zone='side']
+) {
+  --color-warning-fg: var(--zone-words-now, var(--window-warning-fg));
+  --color-danger-fg: var(--zone-words-now, var(--window-danger-fg));
+  --color-success-fg: var(--zone-words-now, var(--window-success-fg));
+}
+:is([data-zone='right'], [data-zone='bar'], [data-zone='top'], [data-zone='desk'], [data-zone='side'])
+  [data-strip] {
+  --color-warning-fg: var(--zone-on-band-now, var(--window-warning-fg));
+  --color-danger-fg: var(--zone-on-band-now, var(--window-danger-fg));
+  --color-success-fg: var(--zone-on-band-now, var(--window-success-fg));
+}
+[data-zone='middle'] [data-strip] {
+  --color-warning-fg: var(--zone-middle-on-band, var(--window-warning-fg));
+  --color-danger-fg: var(--zone-middle-on-band, var(--window-danger-fg));
+  --color-success-fg: var(--zone-middle-on-band, var(--window-success-fg));
+}
+:is(
+    [data-zone='middle'],
+    [data-zone='right'],
+    [data-zone='bar'],
+    [data-zone='top'],
+    [data-zone='desk'],
+    [data-zone='side']
+  )
+  :is([class*='bg-warning-bg'], [class*='bg-danger-bg'], [class*='bg-success-bg'], [class*='bg-next-wash']) {
+  --color-warning-fg: var(--window-warning-fg);
+  --color-danger-fg: var(--window-danger-fg);
+  --color-success-fg: var(--window-success-fg);
+}
+/*
  * A press in a colour set (the lead's batch 4): where a zone's words would fall under 4.5:1 on its press (a light base
  * lifting a dark zone toward its white words: three sets), the press takes less of them, still more than its hover's,
  * so it still reads as pressed (--set-press-depth-<zone>, --set-press-rekha-<zone>, shared/appearance/set-words.ts). Every

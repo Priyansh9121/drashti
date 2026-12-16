@@ -600,24 +600,45 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
 
     // Hidden 200 ms into a handover (Bold): both, as they are drawn, go out together (a 180 ms fade on the engine's
     // clock, the handover running on under it), then no lower third at all. Neither plays its own out after it, neither
-    // goes at once, and the words drawn never jump (the one half come in is never drawn whole). Nothing stuck. The
-    // words either side of the hide are logged for the report (console: TAKEOVER-HIDE).
+    // goes at once, and the words drawn never jump (the one half come in is never drawn whole). Nothing stuck. One watch
+    // runs across the hide, sent 200 ms in, so each step judged is one the screen drew: a step over a stall of more than
+    // two frames is noted as a stall, not judged as a jump, and too few steps either side of the hide to judge (under
+    // five) fails, so a page that stalls cannot pass unjudged. The words either side of the hide are logged for the
+    // report (console: TAKEOVER-HIDE).
     {
       const what = `Bold, hidden 200 ms into a handover (${pro2} over ${pro1})`;
       await first(inputOf(id(), pro1, 'Placeholder hide one'));
-      const one = await take(inputOf(id(), pro2, 'Placeholder hide two'), 200, `${what}, the handover`);
-      expect(
-        one.frames.some((f) => roles(f) === 'from,to'),
-        `${what}: the handover is running`,
-      ).toBe(true);
-      await dispatch(win, { type: 'hideLowerThird' });
-      const going = await watch(out, 1200);
+      const a = up?.id ?? '';
+      const input = inputOf(id(), pro2, 'Placeholder hide two');
+      const b = input.id;
+      await expect(out.locator(`[data-lt-id="${a}"]`), `${what}: A landed`).toHaveAttribute(
+        'data-lt-phase',
+        'still',
+      );
+      await dispatch(win, { type: 'showLowerThird', lowerThird: input });
+      const [frames] = await Promise.all([
+        watch(out, 1400),
+        (async () => {
+          // eslint-disable-next-line no-restricted-syntax -- part-way into the handover on purpose
+          await new Promise((go) => setTimeout(go, 200));
+          await dispatch(win, { type: 'hideLowerThird' });
+        })(),
+      ]);
       up = null as Input | null;
       const offAt = await win.evaluate(
         async () =>
           (await (globalThis as PageGlobals).drashti.engine.snapshot()).state.lowerThirdOff?.at ?? 0,
       );
       expect(offAt, `${what}: hidden`).toBeGreaterThan(0);
+      const firstB = frames.findIndex((f) => of(f, b) !== undefined);
+      expect(firstB, `${what}: B drawn`).toBeGreaterThanOrEqual(0);
+      const hid = frames.findIndex((f) => f.now >= offAt);
+      expect(hid, `${what}: B drawn before the hide, and the hide watched`).toBeGreaterThan(firstB);
+      expect(
+        frames.slice(firstB, hid).some((f) => roles(f) === 'from,to'),
+        `${what}: the handover is running`,
+      ).toBe(true);
+      const going = frames.slice(hid);
       const gone = going.findIndex((f) => f.pictures.length === 0);
       expect(gone, `${what}: then gone`).toBeGreaterThan(0);
       const fading = going.slice(0, gone);
@@ -638,19 +659,48 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
       expect(going[gone]?.now ?? 0, `${what}: not cut short`).toBeGreaterThanOrEqual(
         offAt + 180 - ONE_FRAME_MS,
       );
-      // No jump: from the last frame before the hide on, each one's words move by at most a fade's step a frame.
-      const seen = [one.frames.at(-1) ?? NONE, ...fading];
-      for (const id of [one.a, one.b])
-        for (const [i, f] of seen.slice(1).entries())
+      // No jump: from B's first frame to the last before gone, each one's words move by at most 0.3 a step the screen
+      // drew. A step over a stall (more than two frames) is not one: noted, not judged.
+      const seen = frames.slice(firstB, hid + gone);
+      const stalls: { afterMs: number; ms: number }[] = [];
+      let judgedBefore = 0;
+      let judgedAfter = 0;
+      for (const [i, f] of seen.slice(1).entries()) {
+        const was = seen[i] ?? NONE;
+        const step = f.t - was.t;
+        if (step > 2 * ONE_FRAME_MS) {
+          stalls.push({ afterMs: round(was.now - offAt), ms: round(step) });
+          continue;
+        }
+        if (f.now < offAt) judgedBefore++;
+        else judgedAfter++;
+        for (const one of [a, b])
           expect(
-            Math.abs((of(f, id)?.words ?? 0) - (of(seen[i] ?? NONE, id)?.words ?? 0)),
-            `${what}: ${id}'s words never jump (${JSON.stringify(f.pictures)})`,
+            Math.abs((of(f, one)?.words ?? 0) - (of(was, one)?.words ?? 0)),
+            `${what}: ${one}'s words never jump (${JSON.stringify(f.pictures)})`,
           ).toBeLessThan(0.3);
+      }
+      for (const stall of stalls)
+        test.info().annotations.push({
+          type: 'stall',
+          description: `${what}: no frame for ${String(stall.ms)} ms from ${String(stall.afterMs)} ms after the hide, not judged as a jump`,
+        });
+      expect(
+        judgedBefore,
+        `${what}: steps drawn before the hide, to judge the words by`,
+      ).toBeGreaterThanOrEqual(5);
+      expect(
+        judgedAfter,
+        `${what}: steps drawn after the hide, to judge the words by`,
+      ).toBeGreaterThanOrEqual(5);
       console.info(
         `TAKEOVER-HIDE ${JSON.stringify({
           what,
           fadingFrames: fading.length,
-          wordsAtHide: one.frames.at(-1)?.pictures.map((p) => ({ id: p.id, words: round(p.words) })),
+          judgedBefore,
+          judgedAfter,
+          stalls,
+          wordsAtHide: frames[hid - 1]?.pictures.map((p) => ({ id: p.id, words: round(p.words) })),
           wordsAfter: fading[0]?.pictures.map((p) => ({ id: p.id, words: round(p.words) })),
           goneAfterHideMs: round((going[gone]?.now ?? 0) - offAt),
         })}`,

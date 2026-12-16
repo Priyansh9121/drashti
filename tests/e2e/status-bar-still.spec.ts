@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { answerAgain, stopAnswering } from './access';
 import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { topBar, topBarFaults } from './top-bar-fold';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
 /*
@@ -13,10 +14,11 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
  * Stage's line, what is muted) or in the top bar's states (the access line). So none of the steady ones moves, to the
  * hundredth of a pixel, as anything comes or goes: Stage off going as Stage goes on (until alpha.24 Sound and Help moved
  * 162.66 px), Audience off coming (183.52 px), Stage's line, a kind muted, Help on and off, "No access list" coming and
- * going; and no control in the top bar or the strip moves as the access line comes and goes; in Pro and Simple Mode, at
- * CI's 1024 × 645 and at 1410 × 900. And every control that was the bar's is a 24 px target at least, its focus ring
- * whole inside the window and every part that clips it (the bar's 24 px controls lost the ring's bottom 2.5 px to the
- * window's edge). Placeholder words only.
+ * going; and no control in the top bar or the strip moves as the access line comes and goes but the top bar's tools,
+ * which fold into More for it exactly as the bar's measured rule has it (alpha.29; expectOnlyTheFold); in Pro and
+ * Simple Mode, at CI's 1024 × 645 and at 1410 × 900. And every control that was the bar's is a 24 px target at least,
+ * its focus ring whole inside the window and every part that clips it (the bar's 24 px controls lost the ring's bottom
+ * 2.5 px to the window's edge). Placeholder words only.
  */
 
 /** Stage off at the start, as an installed Drashti starts (stage-switch.spec.ts), and no display set to Stage. */
@@ -84,6 +86,46 @@ const fixedControls = (win: Page) =>
       }
     return out;
   });
+
+/** A control's line from fixedControls: its name, and its box as drawn. */
+function controlLine(line: string): { id: string; x: number; y: string; w: number; h: string } {
+  const at = line.lastIndexOf(': ');
+  const [place = '', size = ''] = line.slice(at + 2).split(' ');
+  const [x = '', y = ''] = place.split(',');
+  const [w = '', h = ''] = size.split('×');
+  return { id: line.slice(0, at), x: Number.parseFloat(x), y, w: Number.parseFloat(w), h };
+}
+const isTool = (id: string) => id.startsWith('tool-rail-') || id === 'tool-more';
+
+/**
+ * The top bar and the strip as "No access list" comes or goes, against how they were (`first`). The top bar folds its
+ * tools into More for the line, and brings them back as it goes, exactly as its measured rule has it for what the bar
+ * now holds (top-bar-fold.ts; ./top-bar-fold.ts topBarFaults: the fewest the floor needs, from the last, never one
+ * alone): so the lead's ruling of 16 Dec 2026, after CI's Mac and Windows parts on 26e20bbe4c found QR code, MIDI and
+ * OSC folded at 1410 × 900 and the tools 120 px along (decision C; the rule, 9f117c0018, came after this spec's "none
+ * moves"). The tools stay at the toolbar's end, which holds still: each tool still in the bar is where that end, less a
+ * chip for it and each one after it (More last), puts it, to the hundredth of a pixel, its size the same; More takes the
+ * last one's room. Every other control does not move, to the hundredth of a pixel.
+ */
+async function expectOnlyTheFold(win: Page, first: string[], where: string): Promise<void> {
+  const now = await settled(() => fixedControls(win), where);
+  const bar = await topBar(win);
+  expect(topBarFaults(bar), `${where}: the top bar folded as measured`).toEqual([]);
+  const tools = first.map(controlLine).filter((c) => isTool(c.id));
+  const expected = first.filter((line) => !isTool(controlLine(line).id));
+  const last = tools.at(-1);
+  if (last) {
+    const end = last.x + last.w;
+    const items = [...bar.chips, ...(bar.folded.length > 0 ? ['tool-more'] : [])];
+    const placed = items.map(
+      (id, k) =>
+        `${id}: ${(end - last.w * (items.length - k)).toFixed(2)},${last.y} ${last.w.toFixed(2)}×${last.h}`,
+    );
+    const at = first.findIndex((line) => isTool(controlLine(line).id));
+    expected.splice(at, 0, ...placed);
+  }
+  expect(now, `${where}: only the tools the bar folds or brings back move`).toEqual(expected);
+}
 
 /** The same at two looks a second apart: the window once its parts have come (each as its store connects). */
 async function settled(read: () => Promise<string[]>, what: string): Promise<string[]> {
@@ -217,11 +259,11 @@ for (const mode of ['pro', 'simple'] as const)
         const steady = await steadyParts(win);
         stopAnswering(list);
         await expect(win.getByTestId('access-offline-notice'), where).toBeVisible({ timeout: 30_000 });
-        expect(await settled(() => fixedControls(win), `${where}, No access list`), where).toEqual(first);
+        await expectOnlyTheFold(win, first, `${where}, No access list`);
         expect(await steadyParts(win), where).toEqual(steady);
         answerAgain(list);
         await expect(win.getByTestId('access-offline-notice'), where).toHaveCount(0, { timeout: 30_000 });
-        expect(await settled(() => fixedControls(win), `${where}, the list answers`), where).toEqual(first);
+        await expectOnlyTheFold(win, first, `${where}, the list answers`);
         expect(await steadyParts(win), where).toEqual(steady);
       }
     } finally {
@@ -295,9 +337,29 @@ for (const mode of ['pro', 'simple'] as const)
         const where = `${mode === 'pro' ? 'Pro' : 'Simple'} Mode at ${String(size.width)} × ${String(size.height)}`;
         await expect(win.locator('[data-header]').getByTestId('screens-summary'), where).toBeVisible();
         // From the screens' count by the keyboard, once round the window: every stop that was the bar's.
-        await win.getByTestId('screens-summary').focus();
+        const count = win.getByTestId('screens-summary');
+        await count.focus();
         await win.keyboard.press('Shift+Tab');
+        // Where the screens' count is the page's first stop (Simple Mode), Shift+Tab takes the focus out of the page and
+        // Electron hands it back to the page's last stop a moment later (4 to 85 ms: a round trip through the main
+        // process). A Tab in that moment lands first, on the count, and the late hand-back then takes it to the last
+        // stop, so the walk began there and ended at once (sc-more round 9, SC-MORE9-318-wrap-probe.log: 3 of 3 with the
+        // keys sent together; seen under load, here and on CI's Mac). So the focus has landed before Tab, and the walk starts at the
+        // count (Tab from the last stop is handed back the same way: toBeFocused waits for it).
+        await expect
+          .poll(
+            () =>
+              win.evaluate(() => {
+                const at = document.activeElement;
+                return (
+                  at !== null && at !== document.body && at.getAttribute('data-testid') !== 'screens-summary'
+                );
+              }),
+            { message: `${where}: Shift+Tab from the screens' count lands on the stop before it` },
+          )
+          .toBe(true);
         await win.keyboard.press('Tab');
+        await expect(count, `${where}: the walk starts at the screens' count`).toBeFocused();
         const seen: string[] = [];
         const problems: string[] = [];
         for (let i = 0; i < 300; i++) {

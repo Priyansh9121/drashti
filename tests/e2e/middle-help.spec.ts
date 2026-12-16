@@ -240,7 +240,10 @@ for (const size of [CI_WINDOW, OWNERS_WINDOW])
 
 /**
  * Where the keyboard's ring round the focused control is cut by a box round it that clips (one that scrolls, or hides
- * what is outside it): each such side, by how much. The ring is its outline, drawn its offset outside it.
+ * what is outside it): each such side, by how much. The ring is its outline, drawn its offset outside it: 2 px out as
+ * the window draws it, or inside the control where the box round it gives none (alpha.29: the playlists' column's rows
+ * before a straddling line, arrangement-left.css, as LIVE's). It is shown where it is drawn at least 2 px wide, inside
+ * or out, as a27-ui-top-lines' rings are read (the lead's ruling of 16 Dec), and its cuts are read from its outer edge.
  */
 const ringCuts = (win: Page) =>
   win.evaluate(() => {
@@ -276,7 +279,10 @@ const ringCuts = (win: Page) =>
     return {
       name:
         el.getAttribute('aria-label') ?? el.getAttribute('data-testid') ?? el.textContent.trim().slice(0, 40),
-      ring: el.matches(':focus-visible') && style.outlineStyle !== 'none' && out > 0,
+      ring:
+        el.matches(':focus-visible') &&
+        style.outlineStyle !== 'none' &&
+        (Number.parseFloat(style.outlineWidth) || 0) >= 2,
       cuts,
     };
   });

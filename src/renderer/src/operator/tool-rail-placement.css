@@ -26,10 +26,19 @@
   line-height: 12px;
 }
 /* The top bar's chips are 50 px tall in its 54 px (y = 2): a ring drawn 2 px out of a chip ran 2 px past the window's
-   top. Inside the chip there, as LIVE's controls keep theirs (app.css), over its 2 px padding, so no chip moves or
-   grows (focus-keeper.spec.ts, SC-SPECS2 class (a)). */
+   top. Inside the chip there, as LIVE's controls keep theirs (app.css), so no chip moves or grows (focus-keeper.spec.ts,
+   SC-SPECS2 class (a)). The top slot's 2 px line lies over the bar's last 2 px, right under a chip's foot, so a ring
+   2 px in had its bottom side on that line: the top zone's ring is under 3:1 against it in 813 of the 900 top-bar sets,
+   1.00:1 at worst. Now it is 4 px in, as the rail's is (D209): the bar's ground on both its sides (header-ring: 4.76:1
+   or more there in all 2,000 sets) and 2 px of it between the ring and the line. The chip keeps its 60 x 50 box; its
+   30 px icon and 12 px caption have 4 px ends and no gap, 4 + 30 + 12 + 4 = 50 (src/main/top-bar-ring.test.ts,
+   tests/e2e/ui29-topbar-ring.spec.ts). */
+.placed-tools[data-tool-placement='topbar'] :is(.placed-tool-trigger, .placed-tool-more) {
+  gap: 0;
+  padding-block: 4px;
+}
 .placed-tools[data-tool-placement='topbar'] :is(.placed-tool-trigger, .placed-tool-more):focus-visible {
-  outline-offset: -2px;
+  outline-offset: -4px;
 }
 /* The tool rail (the nine 'rail' arrangements) is the top zone's too, but outside the header, so its ring was the
    window's accent (a set's left zone's selected edge) on the top zone's ground: under 3:1 in 366 of the 900 rail

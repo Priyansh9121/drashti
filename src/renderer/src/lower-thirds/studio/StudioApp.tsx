@@ -21,7 +21,7 @@ import {
 } from './backdrop';
 import { StudioPreview } from './StudioPreview';
 import { AnimationTab, BackgroundTab, StyleTab, TimingTab, WordsTab } from './StudioTabs';
-import { TemplatePicker } from './TemplatePicker';
+import { TemplatePicker } from './LazyTemplatePicker';
 import {
   askedToClose,
   askWords,

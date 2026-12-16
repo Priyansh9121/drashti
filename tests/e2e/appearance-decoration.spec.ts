@@ -197,10 +197,13 @@ async function noBand(win: Page, a: Appearance) {
  *   Stream). Its length is the room the tools leave, so it is held by that end, not as a width: at 1280 the tools fold
  *   QR, MIDI and OSC into More (below 1440, eb8aa9072), which is still the owner's question (SC-SPECS-REPORT.md, needs
  *   owner a11y-keyboard:179), so no width here says whether 1280 folds.
- * - under: the left column's section right under the header (54), from the window's edge (0), its list column 258 wide
- *   at 1280 (arrangement-columns.ts; 6883eeb92, 96a5ae10b) with its last 24 px kept for the divider's target
- *   (arrangement-grid.css `padding-inline-end: 24px`), so 234; 588 tall, the window's 720 less the header's 54, the
- *   wall row's 36 and the bottom strip's 42 (arrangement-grid.ts rows 54 · 1fr · 36 · 42).
+ * - under: the left column's section right under the header (54), from the window's edge (0), its list column's whole
+ *   258 at 1280 (arrangement-columns.ts; 6883eeb92, 96a5ae10b). It was 234 while the column kept its last 24 px for
+ *   the divider's target (arrangement-grid.css `padding-inline-end: 24px`); since 7fcb0cb5f3 (the lead's ruling of 16
+ *   Dec, option 2) the column keeps no gutter where it ends at its line, and the section's own 8 px end (its padding,
+ *   inside its box: arrangement-left.css) stands under the target, so the section is the column's full width. 588
+ *   tall, the window's 720 less the header's 54, the wall row's 36 and the bottom strip's 42 (arrangement-grid.ts rows
+ *   54 · 1fr · 36 · 42).
  */
 const PLACES = {
   header: [0, 0, 1280, 54],
@@ -209,7 +212,7 @@ const PLACES = {
   screens: [1171, 11, 60, 32],
   live: [213, 16, 22],
   liveEnd: 8,
-  under: [0, 54, 234, 588],
+  under: [0, 54, 258, 588],
 } as const;
 
 /*

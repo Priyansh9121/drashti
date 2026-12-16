@@ -243,6 +243,12 @@ interface LtTile {
   parts: string[];
 }
 
+/** A real-time pass's clock: held at the moment a cover is found (for its pixel evidence), then let go. */
+interface Freeze {
+  hold(): Promise<void>;
+  release(): Promise<void>;
+}
+
 /** The probe for one test's lower thirds: notes each moment on each screen, finds, and says what fails. */
 function lowerThirdNotes(lines: () => readonly string[]) {
   const findings: LtFinding[] = [];
@@ -255,7 +261,7 @@ function lowerThirdNotes(lines: () => readonly string[]) {
     pass: string,
     ms: number,
     look: LowerThirdLook,
-    held: boolean,
+    held: boolean | Freeze,
     settled: { logo: boolean } | null,
   ) => {
     const t = tile(`${id} | ${surface.name} ${pass}`);
@@ -267,8 +273,15 @@ function lowerThirdNotes(lines: () => readonly string[]) {
     for (const part of look.parts) if (!t.parts.includes(part)) t.parts.push(part);
     const base = { id, surface: surface.name, pass, phase: look.phase, ms };
     for (const symbol of look.symbols) findings.push({ ...base, symbol });
-    const shown = held ? look.covers.filter((cover) => cover.shown > 0.01) : [];
-    const pixels = shown.length > 0 ? await pixelsUnder(surface.page, shown) : [];
+    // In real time (a Freeze), the clock is held where a shown cover was found, for its pixel evidence, then let go.
+    const shown = held !== false ? look.covers.filter((cover) => cover.shown > 0.01) : [];
+    let pixels: Pixels[] = [];
+    if (shown.length > 0 && typeof held !== 'boolean') {
+      await held.hold();
+      await settle(surface.page);
+      pixels = await pixelsUnder(surface.page, shown);
+      await held.release();
+    } else if (shown.length > 0) pixels = await pixelsUnder(surface.page, shown);
     for (const cover of look.covers) {
       const finding: LtFinding = { ...base, cover };
       const p = pixels[shown.indexOf(cover)];
@@ -338,13 +351,15 @@ test('BASICS 12: every alpha.29 lower-third motion keeps its words and the user 
     if (!motion) throw new Error(`${id}: no LtMotion29 is registered`);
     return motion;
   });
-  test.setTimeout(150_000 + motions.length * 40_000);
+  test.setTimeout(150_000 + motions.length * 55_000);
   const { app } = await launchApp({
     DRASHTI_WINDOWED_OUTPUTS: '1',
     DRASHTI_TEST_CLOCK_HOLD: '1',
     DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
   });
   const probe = lowerThirdNotes(() => LINES);
+  /** Real-time runs taken again because a phase was not sampled (each said in the report). */
+  const liveRuns: string[] = [];
   let surfaces: Surface[] = [];
   try {
     const win = await operatorPage(app);
@@ -427,26 +442,53 @@ test('BASICS 12: every alpha.29 lower-third motion keeps its words and the user 
       const { inLen, outLen } = lengths(motion);
       await holdClock(app, null);
       await dispatch(win, { type: 'showLowerThird', lowerThird: inputOf(motion.id, true) });
+      // A cover found in real time: the clock held at that moment for its pixel evidence, then running again.
+      const freeze: Freeze = {
+        hold: async () => {
+          await holdClock(app, Date.now());
+        },
+        release: async () => {
+          await holdClock(app, null);
+        },
+      };
       const look = async (ms: number) => {
         const looks = await Promise.all(surfaces.map((s) => s.page.evaluate(lookAtLowerThird, [...LINES])));
         for (const [i, s] of surfaces.entries()) {
           const l = looks[i];
-          if (l) await probe.note(motion.id, s, 'bold live, logo', ms, l, false, null);
+          if (l) await probe.note(motion.id, s, 'bold live, logo', ms, l, freeze, null);
         }
       };
       const start = Date.now();
       while (Date.now() - start < inLen + 1800) await look(Date.now() - start);
       await dispatch(win, { type: 'hideLowerThird' });
       const off = Date.now();
-      while (Date.now() - off < outLen + 300) await look(off - Date.now());
+      // At least one look once it is hidden: a slow page answer must not leave its out unsampled.
+      do await look(off - Date.now());
+      while (Date.now() - off < outLen + 300);
       await layers(0);
+    };
+    /** Its in, on air and out each sampled in real time on both screens: run again (up to 3 times) until they are. */
+    const liveEveryPhase = async (motion: LtMotion29) => {
+      for (let run = 1; run <= 3; run++) {
+        await live(motion);
+        const missed = surfaces.filter(
+          (s) =>
+            !['in', 'still', 'out'].every((phase) =>
+              probe.tiles[`${motion.id} | ${s.name} bold live, logo`]?.phases.includes(phase),
+            ),
+        );
+        if (missed.length === 0) return;
+        liveRuns.push(
+          `${motion.id} run ${String(run)}: a phase not sampled on ${missed.map((s) => s.name).join(', ')}`,
+        );
+      }
     };
     for (const motion of motions) {
       await moveAll(app, surfaces, 'bold');
       for (const s of surfaces) await s.page.emulateMedia({ reducedMotion: 'no-preference' });
       await held(motion, 'bold held', false, false);
       await held(motion, 'bold held, logo', true, false);
-      await live(motion);
+      await liveEveryPhase(motion);
       await moveAll(app, surfaces, 'calm');
       await held(motion, 'calm held, logo', true, true, true);
       await moveAll(app, surfaces, 'bold');
@@ -465,12 +507,13 @@ test('BASICS 12: every alpha.29 lower-third motion keeps its words and the user 
       ),
       tiles: probe.tiles,
       findings: probe.findings,
+      liveRuns,
     };
     save();
     await app.close();
   }
-  // No empty pass: every motion was drawn on both screens, its words probed in, on air and out, its overlay and the
-  // logo seen.
+  // No empty pass: every motion was drawn on both screens, its words probed in, on air and out (in real time too),
+  // its overlay and the logo seen.
   expect(ids.length, 'motions checked').toBeGreaterThan(0);
   if (asked.length === 0 && !process.env['UI29_ORN_SLICE'])
     expect(ids.length, 'motions checked').toBeGreaterThanOrEqual(48);
@@ -483,6 +526,10 @@ test('BASICS 12: every alpha.29 lower-third motion keeps its words and the user 
       );
       expect(t?.overlay, `${id} (${surface}): its overlay svg[data-lt-motion29] drawn`).toBe(true);
       expect(t?.logo, `${id} (${surface}): the logo probed`).toBe(true);
+      expect(
+        probe.tiles[`${id} | ${surface} bold live, logo`]?.phases ?? [],
+        `${id} (${surface}): in, on air and out probed in real time`,
+      ).toEqual(expect.arrayContaining(['in', 'still', 'out']));
     }
   expect(
     probe.failing().map(probe.say),
@@ -491,6 +538,14 @@ test('BASICS 12: every alpha.29 lower-third motion keeps its words and the user 
 });
 
 const PLACEHOLDER_LINES = ['Placeholder name', 'ભૂમિકા · Placeholder role', 'Placeholder detail'] as const;
+/** Very long words in each of a template's lines: a name, role and detail as long as a real one can run. */
+const LONG_LINES = [
+  'Placeholder Sadguru Shastri Narayanswarupdasji Placeholder Maharaj Placeholder',
+  'ભૂમિકા · Placeholder role that runs on across the whole band of the screen · નમૂનો',
+  'Placeholder detail that also runs much longer than any placeholder line before it',
+] as const;
+/** A one-line input: words in the template's first line only, its other lines left empty. */
+const ONE_LINE = ['Placeholder name'] as const;
 
 interface TemplateTile {
   /** alpha.29: one of the 200; alpha.28: one of the 22 designs with a choreography; saved: the rest of the 108. */
@@ -531,7 +586,7 @@ test('BASICS 12: every lower-third template (the 200 alpha.29, the 108 saved, th
     asked.length > 0
       ? TEMPLATE_TILES.filter((t) => asked.includes(t.id) || asked.includes(`${t.source}:${t.id}`))
       : sliced(TEMPLATE_TILES);
-  test.setTimeout(150_000 + chosen.length * 20_000);
+  test.setTimeout(150_000 + chosen.length * 30_000);
   const { app } = await launchApp({
     DRASHTI_WINDOWED_OUTPUTS: '1',
     DRASHTI_TEST_CLOCK_HOLD: '1',
@@ -561,12 +616,12 @@ test('BASICS 12: every lower-third template (the 200 alpha.29, the 108 saved, th
     const [logo] = await importAndGetIds(win, [file]);
     if (!logo) throw new Error('the placeholder logo was not added to the library');
     let n = 0;
-    /** The template as saved, with placeholder words in its own lines, on both screens. */
-    const inputOf = (t: TemplateTile, withLogo: boolean) => {
+    /** The template as saved, with these words in its own lines (a line it leaves empty stays so), on both screens. */
+    const inputOf = (t: TemplateTile, withLogo: boolean, words: readonly string[] = PLACEHOLDER_LINES) => {
       const saved = lowerThirdInputSchema.parse(t.input);
       const input = lowerThirdInputSchema.parse({
         ...saved,
-        lines: saved.lines.map((l, i) => (l.trim() === '' ? '' : (PLACEHOLDER_LINES[i] ?? ''))),
+        lines: saved.lines.map((l, i) => (l.trim() === '' ? '' : (words[i] ?? ''))),
         where: 'both',
         ...(withLogo ? { logo: { media: logo } } : {}),
       });
@@ -580,8 +635,9 @@ test('BASICS 12: every lower-third template (the 200 alpha.29, the 108 saved, th
       withLogo: boolean,
       movement: Movement,
       plan: { ins: number[]; still: number[]; outs: number[]; at600?: boolean },
+      words: readonly string[] = PLACEHOLDER_LINES,
     ) => {
-      const input = inputOf(t, withLogo);
+      const input = inputOf(t, withLogo, words);
       const { tier, inLen, outLen } = templateLengths(input, movement);
       const m = (meta[key(t)] ??= { tier, bold: [0, 0], calm: [0, 0] });
       m[movement] = [inLen, outLen];
@@ -614,30 +670,44 @@ test('BASICS 12: every lower-third template (the 200 alpha.29, the 108 saved, th
     // UI29_TEMPLATE_FINE=1: every twentieth of each in and out (for a closer look at a few templates).
     const fine = process.env['UI29_TEMPLATE_FINE'] === '1';
     const steps = Array.from({ length: 20 }, (_, i) => (i + 1) / 20);
+    // UI29_TEMPLATE_PASSES=new: only the very long and the one-line words (16 Dec 2026, the lead's cut for a local
+    // run whose other passes ran over every template before); the suite's run sets nothing and runs every pass.
+    const onlyNew = process.env['UI29_TEMPLATE_PASSES'] === 'new';
     for (const s of surfaces) await s.page.emulateMedia({ reducedMotion: 'no-preference' });
     // Bold: each template through its in, on air (its loop under way) and out, with the logo; and without it.
     await moveAll(app, surfaces, 'bold');
     for (const t of chosen) {
-      await held(t, 'bold, logo', true, 'bold', {
-        ins: fine ? steps : [0.2, 0.4, 0.6, 0.8, 1],
-        still: [300, 1500, 4000],
-        outs: fine ? steps : [0.2, 0.5, 0.8],
-        at600: true,
-      });
-      await held(t, 'bold', false, 'bold', {
-        ins: fine ? steps : [0.5],
-        still: [300, 1500],
-        outs: fine ? steps : [0.5],
-      });
+      if (!onlyNew) {
+        await held(t, 'bold, logo', true, 'bold', {
+          ins: fine ? steps : [0.2, 0.4, 0.6, 0.8, 1],
+          still: [300, 1500, 4000],
+          outs: fine ? steps : [0.2, 0.5, 0.8],
+          at600: true,
+        });
+        await held(t, 'bold', false, 'bold', {
+          ins: fine ? steps : [0.5],
+          still: [300, 1500],
+          outs: fine ? steps : [0.5],
+        });
+      }
+      // Very long words in every line, and words in one line only: each with the logo.
+      for (const [pass, words] of [
+        ['bold long, logo', LONG_LINES],
+        ['bold one line, logo', ONE_LINE],
+      ] as const)
+        await held(t, pass, true, 'bold', { ins: [0.5, 1], still: [300, 1500], outs: [0.5] }, words);
     }
     // Calm (the screens follow the room's Calm: 250 in, 180 out): a few moments, with the logo.
-    await moveAll(app, surfaces, 'calm');
-    for (const t of chosen)
-      await held(t, 'calm, logo', true, 'calm', { ins: [0.5], still: [300], outs: [0.5] });
+    if (!onlyNew) {
+      await moveAll(app, surfaces, 'calm');
+      for (const t of chosen)
+        await held(t, 'calm, logo', true, 'calm', { ins: [0.5], still: [300], outs: [0.5] });
+    }
   } finally {
     report['templates'] = {
       tiles: chosen.length,
       slice: process.env['UI29_ORN_SLICE'] ?? null,
+      passes: process.env['UI29_TEMPLATE_PASSES'] ?? 'all',
       ids: chosen.map((t) => `${t.source}:${t.id}`),
       surfaces: await Promise.all(
         surfaces.map(async (s) => ({
@@ -655,16 +725,24 @@ test('BASICS 12: every lower-third template (the 200 alpha.29, the 108 saved, th
   expect(chosen.length, 'templates checked').toBeGreaterThan(0);
   if (asked.length === 0 && !process.env['UI29_ORN_SLICE'])
     expect(chosen.length, 'templates checked').toBe(TEMPLATE_TILES.length);
+  const onlyNew = process.env['UI29_TEMPLATE_PASSES'] === 'new';
   for (const t of chosen)
     for (const surface of ['hall', 'stream']) {
       const k = `${t.source}:${t.id}`;
-      const p = probe.tiles[`${k} | ${surface} bold, logo`];
-      const [inLen, outLen] = meta[k]?.bold ?? [0, 0];
-      expect(p?.words ?? 0, `${k} (${surface}): words probed`).toBeGreaterThan(0);
-      expect(p?.phases ?? [], `${k} (${surface}): in, on air and out probed`).toEqual(
-        expect.arrayContaining([...(inLen > 0 ? ['in'] : []), 'still', ...(outLen > 0 ? ['out'] : [])]),
-      );
-      expect(p?.logo, `${k} (${surface}): the logo probed`).toBe(true);
+      if (!onlyNew) {
+        const p = probe.tiles[`${k} | ${surface} bold, logo`];
+        const [inLen, outLen] = meta[k]?.bold ?? [0, 0];
+        expect(p?.words ?? 0, `${k} (${surface}): words probed`).toBeGreaterThan(0);
+        expect(p?.phases ?? [], `${k} (${surface}): in, on air and out probed`).toEqual(
+          expect.arrayContaining([...(inLen > 0 ? ['in'] : []), 'still', ...(outLen > 0 ? ['out'] : [])]),
+        );
+        expect(p?.logo, `${k} (${surface}): the logo probed`).toBe(true);
+      }
+      for (const pass of ['bold long, logo', 'bold one line, logo']) {
+        const q = probe.tiles[`${k} | ${surface} ${pass}`];
+        expect(q?.words ?? 0, `${k} (${surface}, ${pass}): words probed`).toBeGreaterThan(0);
+        expect(q?.phases ?? [], `${k} (${surface}, ${pass}): on air probed`).toContain('still');
+      }
     }
   expect(
     probe.failing().map(probe.say),
@@ -696,6 +774,8 @@ const lengthOf = (kind: TransitionKind): number =>
 /** The declared word-entry readable time, as a part of a rework's length (latestReadableMs, TRANSITION-WORD-ENTRY-18-r2). */
 const REWORK_READABLE = 0.5;
 const WORDS = ['Name · Role\nનામ · ભૂમિકા', 'Line · Name\nભૂમિકા · નામ'] as const;
+/** A kirtan's two slides sharing a refrain line: refrain-hold draws itself only there (catalogue-motion.ts). */
+const REFRAIN_WORDS = ['Name · Role\nShared refrain · ભજન', 'Line · Name\nShared refrain · ભજન'] as const;
 
 test('BASICS 12: every transition leaves the incoming words fully clear at its end and in the hold (a rework from its readable time), on the hall and the stream', async () => {
   const asked = listed('UI29_TRANSITION_KINDS');
@@ -724,6 +804,28 @@ test('BASICS 12: every transition leaves the incoming words fully clear at its e
       })),
       { kind: 'cut', durationMs: 0 },
     );
+    const refrainId = await makeSlides(
+      win,
+      'Placeholder ornaments 12 kirtan',
+      REFRAIN_WORDS.map((text, index) => ({
+        words: text,
+        wordsColor: '#ffffff',
+        background: index === 1 ? '#182b43' : '#2e1825',
+      })),
+      { kind: 'cut', durationMs: 0 },
+    );
+    const marked = await win.evaluate(
+      (id) =>
+        (globalThis as PageGlobals).drashti.kirtans.setDetails(id, {
+          category: 'Kirtan',
+          kavi: null,
+          raag: null,
+          occasions: [],
+          audioMediaId: null,
+        }),
+      refrainId,
+    );
+    expect(marked.ok, 'the refrain deck marked a kirtan').toBe(true);
     await setUpScreen(win);
     const out = await outputPage(app);
     await outputReady(out);
@@ -739,14 +841,17 @@ test('BASICS 12: every transition leaves the incoming words fully clear at its e
     for (const s of surfaces) await s.page.emulateMedia({ reducedMotion: 'no-preference' });
     for (const kind of kinds) {
       const d = lengthOf(kind);
+      // refrain-hold between a kirtan's two slides that share a refrain line, where it draws itself; elsewhere it is
+      // drawn as Focus pull (catalogue-motion.ts), as every other kind's deck would draw it.
+      const [deck, words] = kind === 'refrain-hold' ? [refrainId, REFRAIN_WORDS] : [id, WORDS];
       await holdClock(app, null);
-      await setTransition(win, id, { kind: 'cut', durationMs: 0 });
-      expect((await goLive(win, id, 0)).ok).toBe(true);
+      await setTransition(win, deck, { kind: 'cut', durationMs: 0 });
+      expect((await goLive(win, deck, 0)).ok).toBe(true);
       for (const s of surfaces) {
-        await expect(s.page.locator('[data-layer="slide"]').first()).toHaveText(WORDS[0]);
+        await expect(s.page.locator('[data-layer="slide"]').first()).toHaveText(words[0]);
         await expect(s.page.locator('[data-fading="true"]')).toHaveCount(0);
       }
-      await setTransition(win, id, { kind, durationMs: d });
+      await setTransition(win, deck, { kind, durationMs: d });
       const rework = reworkMs.has(kind);
       const from = rework ? REWORK_READABLE * d : d;
       const span = (a: number) => [
@@ -762,7 +867,7 @@ test('BASICS 12: every transition leaves the incoming words fully clear at its e
         ['B→A', 0],
       ] as const) {
         await holdClock(app, 0);
-        expect((await goLive(win, id, to)).ok).toBe(true);
+        expect((await goLive(win, deck, to)).ok).toBe(true);
         const at = (await engineState(win)).layers.slide?.shownAt;
         if (at === undefined) throw new Error(`${kind} ${dir}: no transition clock`);
         for (const ms of [...moments, 'hold' as const]) {
@@ -836,6 +941,12 @@ test('BASICS 12: every transition leaves the incoming words fully clear at its e
         tiles[`${kind} | ${surface}`]?.words ?? 0,
         `${kind} (${surface}): incoming words probed`,
       ).toBeGreaterThan(0);
+  if (kinds.includes('refrain-hold'))
+    for (const surface of ['hall', 'stream'])
+      expect(
+        tiles[`refrain-hold | ${surface}`]?.drawn ?? [],
+        `refrain-hold (${surface}): its own drawing`,
+      ).toContain('refrain-hold');
   expect(
     failing.map(say),
     'incoming words not fully clear at the end, in the hold or from a rework’s readable time',
