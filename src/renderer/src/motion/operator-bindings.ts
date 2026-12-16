@@ -270,6 +270,8 @@ export function installOperatorMotion(doc: Document): () => void {
         delayMs: Math.max(...channels.map((t) => t.delayMs)),
         ambient: item === 'M1-11',
         pointerOnly: item === 'M1-01' || item === 'M1-02' || item === 'M1-12',
+        // A roll's second is decided as it turns: skipped in the quiet window after a show change, whole once begun.
+        wholeThroughShow: item === 'M1-10',
         cause: options.state ? 'state' : cause(),
         safe: () => !disposed && operatorTargetSafe(host, plan.surface) && operatorTargetVisible(host),
       };
