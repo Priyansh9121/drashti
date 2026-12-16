@@ -85,21 +85,31 @@ async function pixelsWithout(out: Page, layer: Locator, hide: string) {
 
 test('A run of ornaments under both the logo’s cut and the words’ cap: none under the logo, the share over the words’ ink, all of it elsewhere (B109, D159)', async () => {
   test.setTimeout(180_000);
-  // No graphics chip: ribbon-wave's flat twin, its solid faces over the band's panel (as the D159 test).
-  const { app } = await launchApp({
-    DRASHTI_WINDOWED_OUTPUTS: '1',
-    DRASHTI_TEST_CLOCK_HOLD: '1',
-    DRASHTI_TEST_GPU_COMPOSITING: 'disabled_software',
-  });
+  // No graphics chip: ribbon-wave's flat twin, its solid faces over the band's panel (as the D159 test). At device scale
+  // 1, as GitHub's Mac and Windows runners draw (the D159 test's da5ad2b3b5): the reads below step one CSS pixel at a
+  // time, so a Retina Mac's raster is not what CI sees (1280 × 720 at size 5 read 40 over the words' ink at scale 2 and
+  // 20 at scale 1, Windows's own 150 / 20 / 548).
+  const { app } = await launchApp(
+    {
+      DRASHTI_WINDOWED_OUTPUTS: '1',
+      DRASHTI_TEST_CLOCK_HOLD: '1',
+      DRASHTI_TEST_GPU_COMPOSITING: 'disabled_software',
+    },
+    undefined,
+    {},
+    ['--force-device-scale-factor=1'],
+  );
   try {
     const { win, out } = await whiteScreen(app);
+    // The screen at 960 × 540, half the stage: it fits the 1024 × 768 display of GitHub's Mac runner, which holds a
+    // 1280 × 720 one to 645 high (the D159 test's a803debcea).
     await app.evaluate(({ BrowserWindow }) => {
       for (const w of BrowserWindow.getAllWindows()) {
         const url = w.webContents.getURL();
-        if (url.includes('output.html') && !url.includes('identify=')) w.setContentSize(1280, 720);
+        if (url.includes('output.html') && !url.includes('identify=')) w.setContentSize(960, 540);
       }
     });
-    await expect.poll(() => out.evaluate(() => [innerWidth, innerHeight].join('x'))).toBe('1280x720');
+    await expect.poll(() => out.evaluate(() => [innerWidth, innerHeight].join('x'))).toBe('960x540');
     const dir = mkdtempSync(join(tmpdir(), 'drashti-logo-words-cap-'));
     const file = await drawPicture(
       win,
@@ -112,7 +122,9 @@ test('A run of ornaments under both the logo’s cut and the words’ cap: none 
     );
     const [logo] = await importAndGetIds(win, [file]);
     if (!logo) throw new Error('the placeholder logo was not added to the library');
-    const look: LowerThirdLook = { ...DEFAULT_LOWER_THIRD_LOOK, accent: AMBER };
+    // Words at size 10 (of 2-12), as the D159 test's: at scale 1 and 960 × 540, 495 face pixels under the logo's square,
+    // 107 over the words' ink and 2199 elsewhere (size 8: 280 / 28 / 1063), each well past the 20 the reads need.
+    const look: LowerThirdLook = { ...DEFAULT_LOWER_THIRD_LOOK, accent: AMBER, size: 10 };
     const motion = ltMotion29('ribbon-wave');
     if (!motion) throw new Error('Expected ribbon-wave');
     await holdClock(app, Date.now() - 60_000);
