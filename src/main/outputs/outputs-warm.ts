@@ -83,14 +83,14 @@ export class OutputsWarmedHere {
   private warming: { pageId: number; stop: () => void } | null = null;
   /** The pages waiting for it, in the order they were first decided (O47): their names, for the log. */
   private readonly waiting = new Map<number, string>();
-  /** The pages that have begun loading (O47): a second load is its page loaded again. */
-  private readonly loaded = new Set<number>();
   /** Told the pages let go (O47): Main sends each its context again, so it is decided. */
   private release: (pageIds: number[]) => void = () => undefined;
 
   constructor(
     private readonly log: (line: string) => void,
     private readonly after: After = afterTimeout,
+    /** Whether pages warm up at all here (O47): where they draw at once (translated), none takes a turn. */
+    private readonly pagesWarmUp: () => boolean = () => true,
   ) {}
 
   /** Main's way to send the pages let go their context again (O47). */
@@ -105,7 +105,11 @@ export class OutputsWarmedHere {
    */
   ended(end: Pick<OutputWarmUpEnd, 'how' | 'atOnce'>, pageId?: number): void {
     const counts = pageId === undefined || this.began.get(pageId) === this.gpu;
-    if (counts && (end.how === 'drawn' || (end.how === 'cap' && end.atOnce === true))) this.drew = 'hall';
+    if (counts && (end.how === 'drawn' || (end.how === 'cap' && end.atOnce === true))) {
+      this.drew = 'hall';
+      // Drawn whole (one whose turn ran out included): every page waiting draws at once now.
+      this.letGo();
+    }
     if (pageId === undefined || this.warming?.pageId === pageId) this.over();
   }
 
@@ -114,7 +118,11 @@ export class OutputsWarmedHere {
    * nothing. A hall screen's own whole warm-up, if there was one, stays the one the log names.
    */
   streamSaid(word: unknown): void {
-    if (word === STREAM_WARM_UP_WHOLE && this.drew === null) this.drew = 'stream';
+    if (word === STREAM_WARM_UP_WHOLE && this.drew === null) {
+      this.drew = 'stream';
+      // Every page waiting draws at once now (O47).
+      this.letGo();
+    }
   }
 
   /**
@@ -143,10 +151,10 @@ export class OutputsWarmedHere {
   decide(pageId: number, name: string, role: ScreenRole): OutputWarmUpDecision {
     const kept = this.kept.get(pageId);
     if (kept !== undefined) return kept ? 'skips' : 'warms';
-    if (role === 'stage') return 'warms';
+    if (role === 'stage' || !this.pagesWarmUp()) return 'warms';
     const by = this.drew;
+    // Never one waiting here: whatever draws whole lets every page waiting go (letGo).
     if (by) {
-      this.waiting.delete(pageId);
       this.kept.set(pageId, true);
       this.log(outputNoWarmUpLine(name, by));
       return 'skips';
@@ -179,14 +187,11 @@ export class OutputsWarmedHere {
   }
 
   /**
-   * Output page `pageId` began loading (O47): its first load is nothing; a second is its page loaded again (the
-   * watchdog, the dashboard's Reload), which draws no warm-up and says no end, so one warming lets the others go.
+   * Output page `pageId` began loading again (O47): the watchdog, the dashboard's Reload, after a crash. Its page then
+   * draws no warm-up and says no end, so one warming lets the others go. Main hears no first load (Electron says it
+   * inside loadFile, before its listener: sc-rvmaxk-2 L1), and a page is decided only after that.
    */
   loading(pageId: number): void {
-    if (!this.loaded.has(pageId)) {
-      this.loaded.add(pageId);
-      return;
-    }
     if (this.warming?.pageId === pageId) this.over();
   }
 
@@ -199,7 +204,6 @@ export class OutputsWarmedHere {
   forget(pageId: number): void {
     this.kept.delete(pageId);
     this.began.delete(pageId);
-    this.loaded.delete(pageId);
     this.waiting.delete(pageId);
     if (this.warming?.pageId === pageId) this.over();
   }
@@ -209,6 +213,11 @@ export class OutputsWarmedHere {
     if (!this.warming) return;
     this.warming.stop();
     this.warming = null;
+    this.letGo();
+  }
+
+  /** The pages waiting are let go (O47): Main sends each its context again, and each is decided then. */
+  private letGo(): void {
     const waiting = [...this.waiting.keys()];
     this.waiting.clear();
     if (waiting.length > 0) this.release(waiting);

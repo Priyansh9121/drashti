@@ -630,7 +630,7 @@ import { addressesFromFile, localInterfaceAddresses } from './network/addresses'
 import { phoneNames, PhoneTlsStore } from './network/phone-tls';
 import { previewSource } from './network/preview-source';
 import { sharedSoundFile } from './network/shared-sound';
-import { devServerUrl, rendererDir } from './windows/renderer';
+import { devServerUrl, pagesSkipWarmUp, rendererDir } from './windows/renderer';
 import { pageAlive, sendToPage } from './windows/send';
 import { quietTests, startQuietTests } from './windows/quiet';
 import { readRole, startingRole, writeRole } from './role';
@@ -867,9 +867,14 @@ const warmUps = new WarmUpChoices({
  * started (bh-outputs, the lead's ruling of 16 Dec: X21 extended to the outputs, outputs/outputs-warm.ts): a projector
  * turned on again, a screen moved, or a Stage screen given the Audience job draws the show at once, not black 3-7 s.
  */
-const outputsWarmed = new OutputsWarmedHere((line) => {
-  log.info(line);
-});
+const outputsWarmed = new OutputsWarmedHere(
+  (line) => {
+    log.info(line);
+  },
+  undefined,
+  // Pages that draw at once, never warming up (translated, a test switch), take no turn (O47, sc-review-2).
+  () => !pagesSkipWarmUp(),
+);
 /**
  * Tests only (never a packaged Drashti; warm-up.spec.ts): with DRASHTI_TEST_GPU_SAID=late, Chromium's word reaches
  * the outputs only when a test calls drashtiTestGpuSaid, every page's warm-up kept drawn till then
@@ -3209,8 +3214,14 @@ function start(): void {
     const name = outputNames.get(screenId) ?? 'an output';
     const fact = warmUpFact(warmUps, win, name, role);
     if (fact.noGpu === true || !win || win.isDestroyed() || win.webContents.isDestroyed()) return fact;
-    // One warm-up at a time across this app's pages (O47): one decided while another warms waits, with no context.
+    // One warm-up at a time across this app's pages (O47): one decided while another warms waits, with no context,
+    // and leaves a waiting cue's pages (as a Stopped one does, cuePagesChanged) on Main's next turn.
+    const waitedBefore = outputsWarmed.waits(win.webContents.id);
     const decision = outputsWarmed.decide(win.webContents.id, name, role);
+    if (decision === 'waits' && !waitedBefore)
+      setImmediate(() => {
+        cuePagesChanged(engine, cueAcks);
+      });
     return decision === 'waits' ? 'waits' : decision === 'skips' ? { warmedHere: true } : fact;
   };
   const contextFor = (screenId: string): OutputContext | null => {
@@ -3365,6 +3376,10 @@ function start(): void {
       const context = contextFor(screenId);
       if (context) sendToPage(win, IPC.output.context, context);
     }
+    // Back among a waiting cue's pages, on Main's next turn (cuePagesChanged).
+    setImmediate(() => {
+      cuePagesChanged(engine, cueAcks);
+    });
   });
   // An output open before Chromium said how it draws is sent its context again once it skips its warm-up (Session 57).
   followOutputs(warmUps, outputWindows, outputNames, (screenId, win) => {

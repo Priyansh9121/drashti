@@ -11,7 +11,7 @@ import { OutputsWarmedHere, WARM_UP_WAIT_MS } from './outputs-warm';
 
 const NAME = 'output "Placeholder Hall"';
 
-function made() {
+function made(pagesWarmUp = true) {
   const lines: string[] = [];
   const released: number[][] = [];
   const timers: { ms: number; fn: () => void; stopped: boolean }[] = [];
@@ -24,6 +24,7 @@ function made() {
         timer.stopped = true;
       };
     },
+    () => pagesWarmUp,
   );
   warm.onRelease((pageIds) => released.push(pageIds));
   /** The time limit of the warm-up now running, run out. */
@@ -108,11 +109,13 @@ describe('one warm-up at a time across this app’s output pages (O47)', () => {
 
   it('the warming page loads again (the watchdog, Reload: no warm-up and no end then) or crashes: the waiters are let go', () => {
     const again = made();
-    again.warm.loading(1);
     again.warm.decide(1, NAME, 'audience');
     again.warm.decide(2, NAME, 'audience');
-    // Its first load is no end.
+    // Another page loading again lets no one go.
+    again.warm.loading(2);
     expect(again.released).toEqual([]);
+    // Main hears no first load (Electron says it inside loadFile, before its listener: sc-rvmaxk-2 L1), so the first
+    // load it hears is the page loaded again.
     again.warm.loading(1);
     expect(again.released).toEqual([[2]]);
     expect(again.warm.decide(2, NAME, 'audience')).toBe('warms');
@@ -170,6 +173,38 @@ describe('one warm-up at a time across this app’s output pages (O47)', () => {
     warm.ended({ how: 'cut' }, 7);
     expect(released).toEqual([]);
     expect(warm.decide(2, NAME, 'audience')).toBe('waits');
+  });
+
+  it('where pages draw at once, never warming up (translated, a test switch), none takes a turn and none waits', () => {
+    const { warm, released } = made(false);
+    expect(warm.decide(1, NAME, 'audience')).toBe('warms');
+    expect(warm.decide(2, NAME, 'keyfill')).toBe('warms');
+    expect(warm.decide(3, NAME, 'keyfill')).toBe('warms');
+    expect(warm.waits(2)).toBe(false);
+    expect(released).toEqual([]);
+  });
+
+  it('the stream’s page says its warm-up drew whole while a hall warms: every page waiting is let go and draws at once', () => {
+    const { warm, released } = made();
+    warm.decide(1, NAME, 'audience');
+    warm.decide(2, NAME, 'audience');
+    warm.streamSaid('whole');
+    expect(released).toEqual([[2]]);
+    expect(warm.waits(2)).toBe(false);
+    expect(warm.decide(2, NAME, 'audience')).toBe('skips');
+    expect(warm.waits(2)).toBe(false);
+  });
+
+  it('a page whose turn ran out ends drawn whole later: the pages waiting on the next are let go and draw at once', () => {
+    const { warm, released, runOut } = made();
+    warm.decide(1, NAME, 'audience');
+    warm.decide(2, NAME, 'audience');
+    runOut();
+    expect(warm.decide(2, NAME, 'audience')).toBe('warms');
+    expect(warm.decide(3, NAME, 'audience')).toBe('waits');
+    warm.ended({ how: 'drawn' }, 1);
+    expect(released).toEqual([[2], [3]]);
+    expect(warm.decide(3, NAME, 'audience')).toBe('skips');
   });
 
   it('a stage screen’s page neither waits nor holds the others', () => {
