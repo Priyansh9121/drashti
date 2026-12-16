@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bandSweepLook, sweepOncePerChange } from './operator-band-sweep';
+import { bandSweepLook, causeByChoice, pressedChoice, sweepOncePerChange } from './operator-band-sweep';
 
 /*
  * D-02 starts once for one Layout change (sc-opmo's finding 6: it started at 0, 3 and 122 ms in Bold, twice in Calm).
@@ -123,5 +123,94 @@ describe('D-02’s sweep, once for each change of look', () => {
       bandSweepLook({ arrangement: 'a', appearance: 'b' }),
     );
     expect(bandSweepLook({})).toBe('||||');
+  });
+});
+
+/*
+ * Whose change it was (the lead's design B, 16 Dec): a change is the pointer's only where <html> lands on the value a
+ * pointer's press on a choice was to write, however late the write lands; any other change is not, and a press is
+ * dropped by <html> landing elsewhere, by the next choice, or by its choice failing or its window closing.
+ */
+describe('D-02’s cause: the change the pressed choice was to write', () => {
+  const away = html('night', 'black');
+  const back = html('console', 'own-band');
+  const onLayout = (layout: string, at: ReturnType<typeof html> = away) =>
+    pressedChoice({ layout, appearance: null }, at);
+  /** Each write's cause, as the binding hears them, after `press` (the choice pressed, if any). */
+  function causes(
+    press: ReturnType<typeof pressedChoice> | undefined,
+    writes: ReturnType<typeof html>[],
+  ): boolean[] {
+    const by = causeByChoice(bandSweepLook(away));
+    if (press !== undefined) by.pressed(press);
+    return writes.map((w) => by.drawn(bandSweepLook(w), w));
+  }
+
+  it('a press on a Layout is to write that Layout, and on an appearance that appearance', () => {
+    expect(onLayout('console')).toEqual({ key: 'arrangement', expect: 'console', from: 'night' });
+    expect(pressedChoice({ layout: null, appearance: 'own-band' }, away)).toEqual({
+      key: 'appearance',
+      expect: 'own-band',
+      from: 'black',
+    });
+  });
+
+  it('a press on the chosen card, on Follow the computer or on a card with no value writes nothing it can be matched to', () => {
+    expect(onLayout('night')).toBeNull();
+    expect(pressedChoice({ layout: null, appearance: 'black' }, away)).toBeNull();
+    expect(pressedChoice({ layout: null, appearance: 'follow' }, away)).toBeNull();
+    expect(pressedChoice({ layout: '', appearance: null }, away)).toBeNull();
+  });
+
+  it('the write the press started is the pointer’s however late it lands, after any number of writes that change nothing', () => {
+    // The grid's own data-arrangement and other draws first, <html> unchanged; then <html> lands on the pressed Layout.
+    expect(causes(onLayout('console'), [away, away, away, back, back])).toEqual([
+      false,
+      false,
+      false,
+      true,
+      true,
+    ]);
+  });
+
+  it('a press is used up once: the next change, even to the same value again, is not the pointer’s', () => {
+    expect(causes(onLayout('console'), [back, away, back])).toEqual([true, false, false]);
+  });
+
+  it('a write no press started is never the pointer’s', () => {
+    expect(causes(undefined, [back, away, back])).toEqual([false, false, false]);
+  });
+
+  it('<html> landing on another value drops the press, so a later write of the pressed value is not the pointer’s', () => {
+    expect(causes(onLayout('console'), [html('wide', 'black'), back])).toEqual([false, false]);
+  });
+
+  it('a change of another part of the look keeps the press, and the Layout landing later is the pointer’s', () => {
+    expect(
+      causes(onLayout('console'), [
+        { ...away, base: 'light' },
+        { ...back, base: 'light' },
+      ]),
+    ).toEqual([false, true]);
+  });
+
+  it('the next choice replaces the press, a keyboard’s or one that writes nothing as much as a pointer’s', () => {
+    const by = causeByChoice(bandSweepLook(away));
+    by.pressed(onLayout('console'));
+    by.pressed(null);
+    expect(by.drawn(bandSweepLook(back), back)).toBe(false);
+    // Pressed the night Layout, then the wide one: <html> landing on night is the first press's, now replaced.
+    by.pressed(onLayout('night', back));
+    by.pressed(onLayout('wide', back));
+    expect(by.drawn(bandSweepLook(away), away)).toBe(false);
+  });
+
+  it('a choice that fails, or whose window closes, is dropped', () => {
+    const by = causeByChoice(bandSweepLook(away));
+    by.pressed(onLayout('console'));
+    expect(by.pending()).toBe(true);
+    by.dropped();
+    expect(by.pending()).toBe(false);
+    expect(by.drawn(bandSweepLook(back), back)).toBe(false);
   });
 });

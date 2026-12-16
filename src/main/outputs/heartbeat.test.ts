@@ -5,6 +5,7 @@ import {
   BEHIND_MS,
   BEHIND_STARTING_MS,
   CHECK_EVERY_MS,
+  FIRST_FRAME_LONGEST_MS,
   OPEN_GRACE_MS,
   OutputHeartbeat,
   REPORT_STALE_MS,
@@ -12,6 +13,7 @@ import {
   RESTARTS_FORGET_MS,
   RESTARTS_TOLD,
   STARTING_HEARD_MS,
+  WARMING_LONGEST_MS,
   WARMING_STALE_MS,
   graceAfter,
   hearReport,
@@ -1440,5 +1442,254 @@ describe('an output warming up on a slow computer is not restarted for it (sc-wa
     expect(node).toMatch(
       /new OutputHeartbeat\(\{[\s\S]{0,4000}?\n\s+warmsUp: \(\) => !deps\.warmUps\.drawsWithoutChip\(\),/u,
     );
+  });
+});
+
+describe('a change made while a page warmed up is judged from its first report that it no longer warms (sc-warm; GitHub’s Mac, run 49657544787)', () => {
+  /*
+   * There screen-languages' Extra display 2 warmed up 9.3 s and settled, two other outputs warming up beside it on the
+   * slow GPU; the show changed meanwhile. Its first frame came 0.3 s before its next report, and that report was 5.3 s
+   * after a change made while it warmed: found behind its show, restarted, killed and loaded again. A change made while
+   * a page warms starts its 3 s at the page's first report that it no longer warms; a page that then does not paint it is
+   * still restarted 3 s on; a change made after is judged as before.
+   */
+  /** Warming past the grace (reports at 2 s, 4 s ... 24 s), the show changing at 16 s: then its first report not warming. */
+  function changedWhileWarming(): { changed: number; warmed: number } {
+    run(16_000, { hall: () => 0 }, true);
+    rev++;
+    beat.changed(rev);
+    const changed = now;
+    run(8_000, { hall: () => 0 }, true);
+    run(2_000, { hall: () => 0 });
+    return { changed, warmed: now };
+  }
+
+  it('its first report not warming, 10 s after the change, is not behind; painted 2 s on, it is never restarted', () => {
+    const { changed, warmed } = changedWhileWarming();
+    expect(warmed - changed).toBe(10_000);
+    expect(stuck).toEqual([]);
+    run(30_000, { hall: () => rev });
+    expect(stuck).toEqual([]);
+    expect(said).toEqual([]);
+  });
+
+  it('a page that then does not paint it is restarted 3 s after that report (its next report past it)', () => {
+    const { warmed } = changedWhileWarming();
+    expect(untilStuck(20_000, { hall: () => 0 }) - warmed).toBe(4000);
+    expect(stuck.map((s) => s.reason)).toEqual(['painted revision 0 of 1, 4 s after the change']);
+  });
+
+  it('a change made after it warmed up is judged as before: restarted at its first report 3 s or more after it', () => {
+    run(16_000, { hall: () => 0 }, true);
+    run(12_000, { hall: () => rev });
+    const frozen = rev;
+    rev++;
+    beat.changed(rev);
+    const changed = now;
+    expect(untilStuck(20_000, { hall: () => frozen }) - changed).toBe(4000);
+    expect(stuck.map((s) => s.reason)).toEqual(['painted revision 0 of 1, 4 s after the change']);
+  });
+});
+
+describe('a page is judged as warming up, never behind, at most WARMING_LONGEST_MS from its load, whatever it says (sc-secrev W1)', () => {
+  /*
+   * A page reports `warming: !drawing`, and waits for its fonts without a limit: one whose fonts never came would say it
+   * is warming for good, and was never judged behind (on Main since Session 27; on a node too since cdf97beb2c). From
+   * WARMING_LONGEST_MS after its page loaded it is judged behind as any page: a change made before then from then.
+   * Its silence is judged as before (30 s while it says it is warming): a silent page was never hidden.
+   */
+  /** Time passes, reports every 2 s saying it is still warming up, painting nothing, until it is stuck (at most `ms`). */
+  function warmingUntilStuck(ms: number): number {
+    const before = stuck.length;
+    for (let t = 0; t < ms && stuck.length === before; t += CHECK_EVERY_MS)
+      run(CHECK_EVERY_MS, { hall: () => 0 }, true);
+    return now;
+  }
+
+  it('saying it warms up for good, a change made at 10 s is judged from WARMING_LONGEST_MS: restarted 4 s after', () => {
+    run(10_000, { hall: () => 0 }, true);
+    rev++;
+    beat.changed(rev);
+    expect(warmingUntilStuck(4 * WARMING_LONGEST_MS)).toBe(WARMING_LONGEST_MS + 4000);
+    expect(stuck.map((s) => s.reason)).toEqual(['painted revision 0 of 1, 4 s after the change']);
+  });
+
+  it('within WARMING_LONGEST_MS of its load a page that says it warms up is never judged behind, as before', () => {
+    for (let i = 0; i < 110; i++) {
+      rev++;
+      beat.changed(rev);
+      run(1000, { hall: () => 0 }, true);
+    }
+    expect(now).toBeLessThan(WARMING_LONGEST_MS);
+    expect(stuck).toEqual([]);
+  });
+
+  it('its silence is judged as before: saying it warms up, silent past 30 s, it is stuck, before and after that time', () => {
+    run(WARMING_LONGEST_MS + 10_000, { hall: () => 0 }, true);
+    const last = now;
+    expect(stuck).toEqual([]);
+    expect(untilStuck() - last).toBe(WARMING_STALE_MS + 1000);
+  });
+
+  it('loaded again, its time starts afresh from its load', () => {
+    run(50_000, { hall: () => 0 }, true);
+    beat.opened('hall');
+    const loaded = now;
+    rev++;
+    beat.changed(rev);
+    expect(warmingUntilStuck(4 * WARMING_LONGEST_MS) - loaded).toBe(WARMING_LONGEST_MS + 4000);
+  });
+});
+
+describe('a page’s report is heard only with a painted revision that is a finite number (sc-secrev W2)', () => {
+  it('NaN, Infinity and anything not a number say nothing; -1 (no first frame yet) and 0 are heard as before', () => {
+    const heard: unknown[][] = [];
+    const fake = { report: (...args: unknown[]) => heard.push(args) };
+    for (const paintedRev of [
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      Number.NEGATIVE_INFINITY,
+      '3',
+      null,
+      undefined,
+    ])
+      hearReport(fake, 'hall', { paintedRev, warming: false });
+    expect(heard).toEqual([]);
+    hearReport(fake, 'hall', { paintedRev: -1, warming: true });
+    hearReport(fake, 'hall', { paintedRev: 0 });
+    expect(heard).toEqual([
+      ['hall', -1, true, null],
+      ['hall', 0, false, null],
+    ]);
+  });
+});
+
+describe('a page that warms up, says it is done and never paints is still kept after RESTARTS_TOLD restarts in a row (sc-secrev K1)', () => {
+  /*
+   * sc-secrev's K1 on 97d4d79209 (SC-SECREV-REPORT-14): its first report that it no longer warms was in time by the grace
+   * from its warm-up's end, so it counted as having drawn the show, and a page that never painted was restarted every
+   * ~61 s for good instead of being kept as it is (QA23-HEARTBEAT-1, A). The grace defers the judgement only; it has
+   * drawn the show only once in time by the change's own clock. On W1's path (warming for good, its 120 s over) too.
+   * Main decided it warms up; the show changes every 5 s; Drashti's watchdog loads a restarted page again 1 s after.
+   */
+  function loads(warmsFor: (sinceLoad: number) => boolean, painted: () => number = () => 0): void {
+    const reload: { at: number | null } = { at: null };
+    let loadedAt = 0;
+    beat = new OutputHeartbeat({
+      now: () => now,
+      engineRev: () => rev,
+      judged: () => (kept.length > 0 ? [] : ['hall']),
+      warmsUp: () => true,
+      stuck: (screenId, reason, inARow) => {
+        stuck.push({ screenId, reason, at: now, inARow });
+        reload.at = now + 1000;
+      },
+      keep: (screenId, reason, restarts) => kept.push({ screenId, reason, restarts, at: now }),
+    });
+    beat.opened('hall');
+    while (now < 15 * 60_000 && kept.length === 0) {
+      now += 1000;
+      if (now % 5000 === 0) beat.changed(++rev);
+      if (reload.at !== null && now >= reload.at) {
+        reload.at = null;
+        loadedAt = now;
+        beat.opened('hall');
+      }
+      const sinceLoad = now - loadedAt;
+      if (reload.at === null && sinceLoad % 2000 === 0) beat.report('hall', painted(), warmsFor(sinceLoad));
+      beat.check();
+    }
+  }
+
+  it('warming up 20 s at each load, then never painting: kept after RESTARTS_TOLD restarts (sc-secrev’s case)', () => {
+    loads((sinceLoad) => sinceLoad < 20_000);
+    expect(stuck).toHaveLength(RESTARTS_TOLD);
+    expect(kept).toHaveLength(1);
+  });
+
+  it('warming up 6 s at each load, then never painting: kept after RESTARTS_TOLD restarts', () => {
+    loads((sinceLoad) => sinceLoad < 6000);
+    expect(stuck).toHaveLength(RESTARTS_TOLD);
+    expect(kept).toHaveLength(1);
+  });
+
+  it('saying it warms up for good, its painted revision stuck: kept after RESTARTS_TOLD restarts (W1’s 120 s)', () => {
+    loads(() => true);
+    expect(stuck).toHaveLength(RESTARTS_TOLD);
+    expect(kept).toHaveLength(1);
+  });
+
+  it('one that paints within 2 s of its warm-up’s end is never restarted, as 97d4d79209 made it', () => {
+    let painting = false;
+    loads(
+      (sinceLoad) => {
+        painting = sinceLoad >= 22_000;
+        return sinceLoad < 20_000;
+      },
+      () => (painting ? rev : 0),
+    );
+    expect(stuck).toEqual([]);
+    expect(kept).toEqual([]);
+  });
+});
+
+describe('a page with no first frame is judged FIRST_FRAME_LONGEST_MS after its load (sc-secrev W1)', () => {
+  /*
+   * sc-secrev's second finding on W1 (0f3b4084c2): a page records what it painted only once it draws (usePaintTiming),
+   * so one whose fonts never came reports no first frame (-1) for good, saying it warms: no change is ever found behind
+   * it, and W1's 120 s never judged it. 180 s, not 120: R2-S1 keeps a page reporting -1 for 2 minutes after its reload
+   * unjudged. Main decided it warms up; the show changes every 5 s; Drashti's watchdog loads a restarted page again 1 s
+   * after.
+   */
+  function loads(warmsMs: number | null, mirror = false): void {
+    const reload: { at: number | null } = { at: null };
+    let loadedAt = 0;
+    if (mirror) rev = -1;
+    beat = new OutputHeartbeat({
+      now: () => now,
+      engineRev: () => rev,
+      judged: () => (kept.length > 0 ? [] : ['hall']),
+      warmsUp: () => true,
+      stuck: (screenId, reason, inARow) => {
+        stuck.push({ screenId, reason, at: now, inARow });
+        reload.at = now + 1000;
+      },
+      keep: (screenId, reason, restarts) => kept.push({ screenId, reason, restarts, at: now }),
+    });
+    beat.opened('hall');
+    while (now < 20 * 60_000 && kept.length === 0) {
+      now += 1000;
+      // A node's mirror before its first snapshot has no revision at all.
+      if (!mirror && now % 5000 === 0) beat.changed(++rev);
+      if (reload.at !== null && now >= reload.at) {
+        reload.at = null;
+        loadedAt = now;
+        beat.opened('hall');
+      }
+      const sinceLoad = now - loadedAt;
+      const warming = warmsMs === null || sinceLoad < warmsMs;
+      if (reload.at === null && sinceLoad % 2000 === 0) beat.report('hall', warming ? -1 : rev, warming);
+      beat.check();
+    }
+  }
+
+  it('warming for good with no first frame: restarted FIRST_FRAME_LONGEST_MS after each load, then kept', () => {
+    loads(null);
+    expect(stuck).toHaveLength(RESTARTS_TOLD);
+    expect(stuck[0]?.at).toBe(FIRST_FRAME_LONGEST_MS);
+    expect(stuck[0]?.reason).toBe('no first frame 180 s after its load');
+    expect(kept).toHaveLength(1);
+  });
+
+  it('warming 115 s, then painting every change: never restarted', () => {
+    loads(115_000);
+    expect(stuck).toEqual([]);
+    expect(kept).toEqual([]);
+  });
+
+  it('a node’s page before its mirror’s first snapshot (no revision yet, -1) is not judged for it', () => {
+    loads(null, true);
+    expect(stuck).toEqual([]);
+    expect(kept).toEqual([]);
   });
 });
