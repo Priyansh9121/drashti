@@ -189,9 +189,12 @@ export const WARM_UP_LONGEST_MS = CAP_MS + SETTLE_MS;
  * paused at the moment they are drawn at, so the last turned draws what the first did; and each scene is drawn again
  * only when what it draws changes. Its frames, its pauses of the clock and its ends are as before, once all of it is
  * in and turned; and as before it is over before the opening hands the window over, so the operator's first Take finds
- * the GPU warm. A hall screen's and the stream page's come in and turn the same way (GitHub's Mac, run 49657544787: put
- * in at once, a hall screen's held its page's main thread for 6-15 s, so it sent no report and Drashti's own watchdog
- * took it as hung, killed it and loaded it again); only the LIVE picture's marks each slice, its pages' marks as before.
+ * the GPU warm. A hall screen's and the stream page's come in and turn all at once, as before (the lead's call): nothing
+ * of theirs is seen until they are over. A few at a time, a hall screen's ended at its cap on GitHub's Mac (8.8 s and
+ * 10.2 s, mac-C07), so the stream's page then warmed up too; all at once, a second hall screen there drew everything in
+ * 2.0-3.6 s (stream-warm.spec.ts), and sc-takeover's A/B drew everything sooner (3.0-3.6 s against 3.3-5.5 s). Their
+ * page's main thread, held meanwhile (6-15 s on GitHub's Mac, run 49657544787: the watchdog took a hall screen as hung),
+ * is given 30 s while it warms up (cdf97beb2c).
  */
 /** How long each slice aims to take (ms, on this computer's clock: a length of time, never when a frame is drawn). */
 export const SLICE_TARGET_MS = 8;
@@ -1571,15 +1574,17 @@ export function WarmUp({
   });
   // The moment it draws its scenes as before at, set as its drawing comes in (E188).
   const [before, setBefore] = useState(0);
-  // This page's scenes, and how many are in (they come in at idle moments, a few at a time: E188).
+  // This page's scenes, and how many are in (the LIVE picture's come in at idle moments, a few at a time: E188; a hall
+  // screen's and the stream page's all at once, as before).
   const scenes = useMemo(() => warmScenes().filter((s) => s.pages?.includes(page) ?? true), [page]);
   const [mounted, setMounted] = useState(0);
   // And how many of them are drawn part-way (turned a few at a time too: E188), and whether all of them are: they turn
   // at idle moments as its step part-way begins, its frames after.
   const [turned, setTurned] = useState(0);
   const [turnedAll, setTurnedAll] = useState(false);
-  // Turning part-way, a few scenes at a time, before its frames.
-  const turning = step.phase === 'during' && !turnedAll;
+  // The LIVE picture's turning part-way, a few scenes at a time, before its frames (a hall screen's and the stream
+  // page's turn all at once, in that step's first commit).
+  const turning = page === 'live' && step.phase === 'during' && !turnedAll;
   const done = useRef(onDone);
   const ended = useRef(onEnded);
   const stopped = useRef(onStopped);
@@ -1705,17 +1710,18 @@ export function WarmUp({
       if (!live || finished.current) return;
       // For a trace (the Performance check's): what the GPU made while it warmed up.
       performance.mark(mark);
-      // Its drawing comes in a few scenes at a time first (E188).
+      // The LIVE picture's drawing comes in a few scenes at a time first (E188); a hall screen's and the stream page's
+      // all at once, drawn as before from this commit.
       const moment = engineNow();
       setBefore(moment);
-      setStep({ phase: 'mounting', at: moment });
+      setStep({ phase: page === 'live' ? 'mounting' : 'before', at: moment });
     });
     return () => {
       live = false;
     };
   }, [pictures, mark, page]);
-  // Its drawing in, at idle moments, a few scenes at a time (E188): each slice put in at once (flushSync), unpainted
-  // (its drawing hidden meanwhile: see below); then its frames, as before.
+  // The LIVE picture's drawing in, at idle moments, a few scenes at a time (E188): each slice put in at once
+  // (flushSync), unpainted (its drawing hidden meanwhile: see below); then its frames, as before.
   useEffect(() => {
     if (step.phase !== 'mounting' || finished.current) return;
     if (hurry) {
@@ -1744,15 +1750,16 @@ export function WarmUp({
       },
     });
   }, [step.phase, scenes.length, mark, page, hurry]);
-  // Then its scenes turned part-way at one moment, a few at a time too (E188): the page's clock paused at that moment
-  // first, so a scene turned late draws it as one turned first does; then its frames, the clock still paused there.
+  // Then the LIVE picture's scenes turned part-way at one moment, a few at a time too (E188): the page's clock paused at
+  // that moment first, so a scene turned late draws it as one turned first does; then its frames, the clock still
+  // paused there.
   useEffect(() => {
     if (!turning || finished.current) return;
     let handedOn = false;
     pauseClock(step.at);
     if (hurry) {
       // At its cap: all the rest turned at once, the clock paused at its moment first; its frames next, still paused.
-      if (page === 'live') performance.mark(`${mark}-turned`);
+      performance.mark(`${mark}-turned`);
       // eslint-disable-next-line react-hooks/set-state-in-effect -- at its cap: the rest turned, in the same commit as its frames
       setTurnedAll(true);
       return;
@@ -1765,12 +1772,12 @@ export function WarmUp({
           setTurned(n);
         });
         // For a trace: each slice turned (not one that ended the warm-up as it turned: its end is its last mark).
-        if (page === 'live' && !finished.current) performance.mark(`${mark}-turn`);
+        if (!finished.current) performance.mark(`${mark}-turn`);
       },
       done: () => {
         handedOn = true;
         // For a trace: all of it turned, its frames next.
-        if (page === 'live') performance.mark(`${mark}-turned`);
+        performance.mark(`${mark}-turned`);
         setTurnedAll(true);
       },
     });
@@ -1884,7 +1891,7 @@ export function WarmUp({
         drewFrame,
         live: warming,
         keep,
-        // Part-way next: its scenes turn a few at a time first (E188, turnedAll).
+        // Part-way next: the LIVE picture's scenes turn a few at a time first (E188, turnedAll).
         ready: () => {
           setStep({ phase: 'during', at: engineNow() });
         },
