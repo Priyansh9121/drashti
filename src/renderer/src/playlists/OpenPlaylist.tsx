@@ -1519,7 +1519,9 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
               ? ''
               : item.hint === null
                 ? 'border-dashed border-line-strong!'
-                : 'border-dashed border-warning/70! bg-warning-bg/60';
+                : // Its name in the warning's words, on the warning's own wash: at 60% the wash let the middle show
+                  // through, and those words fell under 4.5:1 there in 242 of the 2,000 colour sets (2.94:1).
+                  'border-dashed border-warning/70! bg-warning-bg';
           const move = (step: -1 | 1, on: 'item' | 'up' | 'down') => {
             // Membership uses the new gate. Only this explicit old Up/Down action retains chipless feedback.
             focusFrom.current = { id: item.id, on };
