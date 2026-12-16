@@ -116,12 +116,12 @@ const seenOf = (page: Page) =>
 /**
  * Drawn whole, then part-way, for frames, before it let go: painted before the show was drawn. `sliced`: its scenes
  * went in a few at a time first (the LIVE picture's); else all at once, with its first step drawn. `atOnce`: at its
- * cap, the rest of it drawn at once.
+ * cap, the rest of it drawn at once ('either': it may or may not have been).
  */
 function paintedEverything(
   what: string,
   seen: Seen,
-  { sliced, atOnce }: { sliced: boolean; atOnce: boolean },
+  { sliced, atOnce }: { sliced: boolean; atOnce: boolean | 'either' },
 ): void {
   const steps = seen.steps.join(' → ');
   const at = (step: string) => seen.steps.indexOf(step);
@@ -131,7 +131,8 @@ function paintedEverything(
   expect(at('during'), `${what}: drawn part-way, all of it turned (${steps})`).toBeGreaterThan(at('before'));
   expect(at('settle'), `${what}: let go after that (${steps})`).toBeGreaterThan(at('during'));
   expect(seen.partWay, `${what}: frames drawn part-way`).toBeGreaterThanOrEqual(2);
-  expect(seen.atOnce, `${what}: the rest of it drawn at once, at its cap`).toBe(atOnce);
+  if (atOnce !== 'either')
+    expect(seen.atOnce, `${what}: the rest of it drawn at once, at its cap`).toBe(atOnce);
 }
 
 /** Main's log lines that say how a hall screen's warm-up ended (Session 58, WU-2), and that it was hurried. */
@@ -203,7 +204,14 @@ test('the stream page whose page is never idle still draws its warm-up whole, al
     const program =
       app.windows().find(isStream) ?? (await app.waitForEvent('window', { predicate: isStream }));
     await expect(program.locator(STREAM)).toHaveAttribute('data-warm-up', 'done', { timeout: 60_000 });
-    paintedEverything('the stream page', await seenOf(program), { sliced: false, atOnce: false });
+    // Drawn everything, never the rest at once at its cap, where the computer has a graphics chip of its own, as CI's
+    // Mac does; a computer pretending to have one (CI's Windows draws in software) may come to its cap first and draw
+    // the rest at once (whw 49760516332), as stream-warm.spec.ts:72's rule and :147 allow (the lead's rulings, 16 Dec
+    // 18:54, option A, and 20:55 for this test). Its steps and part-way frames as ever.
+    paintedEverything('the stream page', await seenOf(program), {
+      sliced: false,
+      atOnce: process.platform === 'darwin' ? false : 'either',
+    });
   } finally {
     await app.close().catch(() => undefined);
   }
