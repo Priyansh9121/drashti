@@ -200,21 +200,6 @@ async function arrivesStill(el: Locator): Promise<void> {
   ).toBe(0);
 }
 
-function safeExit(record: Exit): void {
-  expect(record.closed).toBe(true);
-  expect(record.inert).toBe(true);
-  expect(record.hidden).toBe('true');
-  expect(record.timings.length).toBeGreaterThan(0);
-  for (const timing of record.timings) {
-    // Which surface's exit, which animation, on what: gate3's Mac run said only 150 > 120.
-    const what = `${record.surface} ${timing.name} on ${timing.on}`;
-    expect(timing.ms, what).toBeGreaterThan(0);
-    expect(timing.ms, what).toBeLessThanOrEqual(120);
-    expect(timing.delay, what).toBe(0);
-    expect(timing.easing, what).toBe('cubic-bezier(0.32, 0, 0.67, 0)');
-  }
-}
-
 test('Calm tooltips, menus, notices and sheets arrive and leave within budget without moving the show controls', async () => {
   // With a graphics chip on every runner (chipforce, the lead's 20:45 plan): the Library sheet's exit is a fold's fade,
   // made only with one (fold.ts), and CI's Windows draws without one, so there it was never made nor timed. The chip is
@@ -336,97 +321,15 @@ test('a transient containing, inside, or itself a show control stays completely 
   }
 });
 
-test('switching Off removes a menu exit already running inside a closed shadow root', async () => {
-  const { app } = await launchApp();
-  try {
-    const win = await operatorPage(app);
-    await operatorReady(win);
-    await openLibrary(win);
-    await watchExits(win, true);
-    await win.getByTestId('presentation-list').getByRole('button').first().click({ button: 'right' });
-    await expect(win.getByRole('menu')).toBeVisible();
-    await win.keyboard.press('Escape');
-    await expect.poll(async () => (await exits(win)).find((r) => r.surface === 'pop')?.stopped).toBe(true);
-    await expect(win.locator('[data-leaving-host]')).toHaveCount(0);
-  } finally {
-    await app.close();
-  }
-});
-
-test('chat arrives calmly, its exit stays private, and Off or reduced motion leaves chat and tooltips still', async () => {
-  const { app } = await launchApp(NETWORK_ENV);
-  try {
-    const win = await operatorPage(app);
-    await operatorReady(win);
-    await sizeOperatorWindow(app, win, CI_WINDOW);
-    // Entrances move only once the window has opened (the startup guard); a slow runner can be later than the chat.
-    await expect(win.locator('html')).toHaveAttribute('data-opened', '');
-    const { port } = await networkOn(win);
-    const token = await pairToken(win, port, 'remote', 'Placeholder phone');
-    expect(
-      (
-        await apiCall(port, CHAT_API.name, {
-          method: 'POST',
-          token,
-          body: { name: 'Placeholder Sender' },
-        })
-      ).status,
-    ).toBe(200);
-    const send = async (text: string) => {
-      expect((await apiCall(port, CHAT_API.send, { method: 'POST', token, body: { text } })).status).toBe(
-        200,
-      );
-    };
-    await watchExits(win);
-    const focus = win.getByTestId('blackout-button');
-    await focus.focus();
-    const before = await focus.boundingBox();
-    await send('Placeholder calm chat');
-    const chat = win.getByTestId('chat-pop');
-    await expect(chat).toBeVisible();
-    await arrives(chat.locator('.motionui-visual').first(), 180);
-    await expect(focus).toBeFocused();
-    expect(await focus.boundingBox()).toEqual(before);
-    await win.getByTestId('chat-pop-dismiss').click();
-    await expect(chat).toHaveCount(0);
-    await expect.poll(async () => (await exits(win)).some((r) => r.surface === 'chat')).toBe(true);
-    const record = (await exits(win)).find((r) => r.surface === 'chat');
-    if (!record) throw new Error('Chat exit was not observed');
-    safeExit(record);
-    expect(record.private).toBe(true);
-    expect(record.bounded).toBe(true);
-    await expect(win.locator('[data-leaving-host]')).toHaveCount(0);
-
-    for (const mode of ['off', 'reduced'] as const) {
-      const motion: 'off' | 'lively' = mode === 'off' ? 'off' : 'lively';
-      expect(
-        await win.evaluate(
-          (m: 'calm' | 'lively' | 'off') => (globalThis as PageGlobals).drashti.appearance.setMotion(m),
-          motion,
-        ),
-      ).toEqual({ ok: true });
-      await expect(win.locator('html')).toHaveAttribute('data-interface-motion', motion);
-      if (mode === 'reduced') await win.emulateMedia({ reducedMotion: 'reduce' });
-      const count = (await exits(win)).length;
-      await send(`Placeholder ${mode} chat`);
-      await expect(chat).toBeVisible();
-      expect(await style(chat)).toMatchObject({ name: 'none', transition: '0s' });
-      await win.getByTestId('chat-pop-dismiss').click();
-      await expect(chat).toHaveCount(0);
-      await focus.hover();
-      await win.getByRole('button', { name: 'Screens', exact: true }).hover();
-      const tip = win.locator('[role="tooltip"].motionui-tooltip');
-      await expect(tip).toBeVisible();
-      expect(await style(tip)).toMatchObject({ name: 'none', transition: '0s' });
-      await win.keyboard.press('Escape');
-      await expect(tip).toHaveCount(0);
-      await expect(win.locator('[data-leaving-host]')).toHaveCount(0);
-      expect((await exits(win)).length, mode).toBe(count);
-    }
-  } finally {
-    await app.close();
-  }
-});
+// C084, retired with the owner's own yes (16 Dec 2026, in sc-opmo's session; asked by the lead at 11:27). Both judged
+// alpha.28's leaving copy, a clone of the surface in a closed shadow root, which alpha.29's operator motion replaced
+// with a paint-only ghost (847a5be00; motion.ts leave() → leaveOperatorPaint). Their rules are kept, at least as
+// strictly, on the native routes in ui29-operator-motion-items.spec.ts:
+// - 'switching Off removes a menu exit already running inside a closed shadow root': its M1-07 case (a menu's pointer
+//   close leaves a ghost that goes within a frame of Off; Escape makes none).
+// - 'chat arrives calmly, its exit stays private, and Off or reduced motion leaves chat and tooltips still': its M1-09
+//   case (the chat takes no focus and moves nothing as it comes; focus stays on Black-out; its close is a wordless,
+//   inert ghost at its card; in Off and reduced motion the chat and a tooltip arrive still, and no ghost is made).
 
 test('secondary desktop exits retain their original timing, curve and animation', async () => {
   const { app } = await launchApp();
