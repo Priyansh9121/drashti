@@ -3,7 +3,15 @@ import { expect, test } from '@playwright/test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { importAndGetIds, launchApp, operatorPage, operatorReady, outputPage, setUpScreen } from './helpers';
+import {
+  importAndGetIds,
+  launchApp,
+  operatorPage,
+  operatorReady,
+  outputPage,
+  outputReady,
+  setUpScreen,
+} from './helpers';
 import { drawPicture, goLive, makeSlides, plain } from './placeholder-slides';
 
 /*
@@ -113,7 +121,7 @@ test('a hall screen never shows a slide before its pictures can be drawn: the fi
   );
   await setUpScreen(win);
   const hall = await outputPage(app);
-  await expect(hall.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+  await outputReady(hall);
   await watchFrames(hall);
   const lines: string[] = [];
   let shownBad = 0;
@@ -158,7 +166,7 @@ test('a hall screen never shows a slide before its pictures can be drawn: the fi
   // 1.5 s late again, never showing the slide without it (h-review L8: firstShowing on a hall screen).
   await hall.addInitScript(frameWatcher);
   await hall.reload();
-  await expect(hall.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+  await outputReady(hall);
   await whole(hall, words[4] ?? '');
   const again = await framesSince(hall, 0);
   expect(again.length, 'the reloaded screen drew frames').toBeGreaterThan(0);

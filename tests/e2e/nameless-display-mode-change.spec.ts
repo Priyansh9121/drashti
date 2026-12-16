@@ -5,7 +5,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { PageGlobals } from './helpers';
-import { importAndGetIds, launchApp, letTimePass, operatorPage, operatorReady } from './helpers';
+import { importAndGetIds, launchApp, letTimePass, operatorPage, operatorReady, outputReady } from './helpers';
 import { makeClip, openNewPlaylist, OUT, row, SCREENS, shown, wallpaperAndPicture } from './hall-looks';
 import { sampler } from './keeps-failing';
 
@@ -62,7 +62,7 @@ async function screenPage(app: ElectronApplication, screenId: string): Promise<P
     )
     .toBe(true);
   if (!found) throw new Error('no output page');
-  await expect(found.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+  await outputReady(found);
   return found;
 }
 

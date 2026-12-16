@@ -339,12 +339,18 @@ async function inTheTopBarStates(win: Page, what: string): Promise<void> {
   expect(place, what).toEqual({ inStates: true, last: true, afterLive: true });
 }
 
-/** A pointer event the page saw: when (ms on its clock), what, and where (numbers only, never what is under it). */
+/**
+ * A pointer event the page saw: when (ms on its clock), what, and where (numbers only, never what is under it), with
+ * whether it was on the line: `on` 1 where its target is in the line, 0 elsewhere; `to`, for pointerover and pointerout,
+ * where it went or came from: 1 the line, 0 elsewhere in the page, -1 out of the page (no related target).
+ */
 interface PointerSeen {
   t: number;
   type: string;
   x: number;
   y: number;
+  on: number;
+  to: number;
 }
 
 /**
@@ -362,7 +368,17 @@ const pointerRecordFrom = (win: Page) =>
           type,
           (e) => {
             const p = e as PointerEvent;
-            seen.push({ t: Math.round(performance.now()), type, x: p.clientX, y: p.clientY });
+            const inLine = (node: EventTarget | null) =>
+              node instanceof Element && node.closest('[data-testid="access-offline-notice"]') !== null;
+            const related = p.relatedTarget;
+            seen.push({
+              t: Math.round(performance.now()),
+              type,
+              x: p.clientX,
+              y: p.clientY,
+              on: inLine(p.target) ? 1 : 0,
+              to: type === 'pointermove' ? 0 : related === null ? -1 : inLine(related) ? 1 : 0,
+            });
             if (seen.length > 500) seen.shift();
           },
           true,
@@ -371,13 +387,31 @@ const pointerRecordFrom = (win: Page) =>
     return g.drashtiPointerSeen.length;
   });
 
-/** What the page recorded from `from` on, and the line's box now. */
+/** The line's element as rested on: the rest's number, kept on the element itself (a property; nothing is drawn). */
+interface RestedOn {
+  drashtiRested?: number;
+}
+
+/** Marks the line's element with the rest's number, before the pointer rests on it. */
+const markRested = (line: Locator, rests: number) =>
+  line.evaluate((el, n) => {
+    (el as unknown as RestedOn).drashtiRested = n;
+  }, rests);
+
+/**
+ * What the page recorded from `from` on, and the line's box now, with what a failure says besides (numbers only):
+ * `rested`, the rest the line's element now was marked for (0: an element drawn since, the line drawn anew under the
+ * pointer, which only the app could have done); `hidden`, 1 where the page is hidden; `focus`, 1 where it has the focus.
+ */
 const pointerRecordSince = (line: Locator, from: number) =>
   line.evaluate((el, at) => {
     const g = globalThis as unknown as { drashtiPointerSeen?: PointerSeen[] };
     const r = el.getBoundingClientRect();
     return {
       box: { left: r.left, top: r.top, right: r.right, bottom: r.bottom },
+      rested: (el as unknown as RestedOn).drashtiRested ?? 0,
+      hidden: document.visibilityState === 'hidden' ? 1 : 0,
+      focus: document.hasFocus() ? 1 : 0,
       seen: (g.drashtiPointerSeen ?? []).slice(at),
     };
   }, from);
@@ -390,7 +424,13 @@ const pointerRecordSince = (line: Locator, from: number) =>
  * operator would (not quiet: its windows take the system's mouse), Chromium may move its pointer to where the system's
  * cursor is as windows change: then, and only then, the page's own record shows the pointer off the line by no move of
  * this test's, and the test rests it there again (access-stop:544, A3 W1, Simple Mode at 1024 after the window shrank
- * from 1410). Each such move is said in the output, and a failure attaches the record (numbers only).
+ * from 1410). Off the line is a move to outside its box, or the pointer leaving it (a pointerout from the line to
+ * elsewhere or out of the page, with no move: the system's mouse leaving the window). Each such move is said in the
+ * output, and a failure prints the record (numbers only) as well as attaching it, so CI's log has it, with whether the
+ * line is still the element rested on (a line drawn anew under a resting pointer is the app's fault, not the system's)
+ * and whether the page was hidden or without the focus. Windows' "resting" at Simple Mode 1024 (wv1, reh1, more13w)
+ * was neither: the record showed the pointer come onto the line, and React never said its enter, as Pro Mode's top bar
+ * under the resting pointer had gone (the app's fault, Tooltip.tsx).
  */
 async function wholeLineInItsTooltip(win: Page, line: Locator, what: string): Promise<void> {
   // Hidden from screen readers (its words are the line's own already: describes={false}), so found by its role attribute.
@@ -398,7 +438,10 @@ async function wholeLineInItsTooltip(win: Page, line: Locator, what: string): Pr
   const start = await pointerRecordFrom(win);
   try {
     for (let rests = 1; ; rests++) {
+      // Rested again from off it (the top bar's own edge), so the page hears the pointer come onto the line anew.
+      if (rests > 1) await win.mouse.move(1, 1);
       const from = await pointerRecordFrom(win);
+      await markRested(line, rests);
       await line.hover();
       // After the test's own move onto it, any pointer move off the line's box is not the test's: it waits only.
       const outcome = async () => {
@@ -406,11 +449,15 @@ async function wholeLineInItsTooltip(win: Page, line: Locator, what: string): Pr
         const { box, seen } = await pointerRecordSince(line, from);
         const off = seen.find(
           (p) =>
-            p.type === 'pointermove' &&
-            (p.x < box.left - 0.5 || p.x > box.right + 0.5 || p.y < box.top - 0.5 || p.y > box.bottom + 0.5),
+            (p.type === 'pointermove' &&
+              (p.x < box.left - 0.5 ||
+                p.x > box.right + 0.5 ||
+                p.y < box.top - 0.5 ||
+                p.y > box.bottom + 0.5)) ||
+            (p.type === 'pointerout' && p.on === 1 && p.to !== 1),
         );
         return off
-          ? `moved off the line to ${String(off.x)},${String(off.y)} at ${String(off.t)} ms`
+          ? `moved off the line (${off.type}${off.to === -1 ? ', out of the page' : ''}) to ${String(off.x)},${String(off.y)} at ${String(off.t)} ms`
           : 'resting';
       };
       let said = 'resting';
@@ -431,11 +478,10 @@ async function wholeLineInItsTooltip(win: Page, line: Locator, what: string): Pr
     }
     await expect(tip, `${what}: its tooltip`).toHaveText(LINE);
   } catch (error) {
-    const { box, seen } = await pointerRecordSince(line, start);
-    await test.info().attach(`pointer record, ${what}`, {
-      body: JSON.stringify({ line: box, seen }, null, 1),
-      contentType: 'application/json',
-    });
+    const { box, rested, hidden, focus, seen } = await pointerRecordSince(line, start);
+    const record = JSON.stringify({ line: box, rested, hidden, focus, seen });
+    console.log(`${what}: the pointer record (numbers only): ${record}`);
+    await test.info().attach(`pointer record, ${what}`, { body: record, contentType: 'application/json' });
     throw error;
   }
   // Off it, onto the top bar's own edge, where nothing has a tooltip.

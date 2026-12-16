@@ -12,6 +12,7 @@ import {
   openSection,
   operatorPage,
   outputPages,
+  outputReady,
   setUpScreen,
   type PageGlobals,
 } from './helpers';
@@ -57,7 +58,7 @@ test('the Standard stage makes a long slide’s words smaller until its last lin
     .toEqual(['audience', 'stage']);
   const [one, two] = outputPages(app) as [Page, Page];
   const stage = (await roleOf(one)) === 'stage' ? one : two;
-  await expect(stage.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+  await outputReady(stage);
   const current = stage.getByTestId('stage-current');
   const lastLineInside = () =>
     current.evaluate((box) => {

@@ -10,12 +10,14 @@ import {
   operatorPage,
   operatorReady,
   outputPage,
+  outputReady,
   type PageGlobals,
   setUpScreen,
   windowShowing,
 } from './helpers';
 import { goLive, makeSlides } from './placeholder-slides';
 import { mediaUrl } from '../../src/shared/media';
+import { WARMING_STALE_MS } from '../../src/main/outputs/heartbeat';
 
 /*
  * X19, L7: loaded is not decoded. Hold Next's preload just before its native decode starts, then press Next once
@@ -410,13 +412,15 @@ for (const place of ['hall', 'stream'] as const) {
         await recordHall(app);
         await setUpScreen(win);
         page = await outputPage(app);
-        await expect(page.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready');
+        await outputReady(page);
         pixelsBy = await captureHall(app, page);
       } else {
         await win.evaluate(() => (globalThis as PageGlobals).drashti.stream.setLayout('slides'));
         await win.getByTestId('open-stream').click();
         page = await windowShowing(app, (p) => p.url().includes('stream.html'), 'stream');
-        await expect(page.getByTestId('program-root')).toHaveAttribute('data-fonts', 'ready');
+        await expect(page.getByTestId('program-root')).toHaveAttribute('data-fonts', 'ready', {
+          timeout: WARMING_STALE_MS,
+        });
         pixelsBy = await captureStream(page);
       }
       const frames = () =>
@@ -529,13 +533,15 @@ for (const place of ['hall', 'stream'] as const) {
       await recordHall(app);
       await setUpScreen(win);
       page = await outputPage(app);
-      await expect(page.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready');
+      await outputReady(page);
       pixelsBy = await captureHall(app, page);
     } else {
       await win.evaluate(() => (globalThis as PageGlobals).drashti.stream.setLayout('slides'));
       await win.getByTestId('open-stream').click();
       page = await windowShowing(app, (p) => p.url().includes('stream.html'), 'stream');
-      await expect(page.getByTestId('program-root')).toHaveAttribute('data-fonts', 'ready');
+      await expect(page.getByTestId('program-root')).toHaveAttribute('data-fonts', 'ready', {
+        timeout: WARMING_STALE_MS,
+      });
       pixelsBy = await captureStream(page);
     }
     const frames = () =>

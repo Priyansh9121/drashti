@@ -21,6 +21,7 @@ import {
 } from './helpers';
 import { streamPage } from './stream-helpers';
 import { makeTestVideo } from './test-media';
+import { WARMING_STALE_MS } from '../../src/main/outputs/heartbeat';
 
 const ENV = { ...NO_PLACEHOLDERS, DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_EXTRA_DISPLAYS: '1' };
 const run = async (win: Page, command: EngineCommand) => {
@@ -106,7 +107,7 @@ test('stored SRT captions follow the hall and stream video clocks through play, 
     await win.evaluate(() => (globalThis as PageGlobals).drashti.stream.watchPreview(true));
     const program = await streamPage(app);
     await expect(program.getByTestId('program-root')).toHaveAttribute('data-fonts', 'ready', {
-      timeout: 20_000,
+      timeout: WARMING_STALE_MS,
     });
     await win.evaluate(async () => {
       const d = (globalThis as PageGlobals).drashti;
