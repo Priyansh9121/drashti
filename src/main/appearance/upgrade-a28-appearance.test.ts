@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { APPEARANCE_FILE } from './appearance-file';
 import { createBundledAppearanceService, type ComputerTheme } from './appearance-service';
 import { BUILD_CHECKED_CATALOGUES, BUNDLED_CATALOGUE_TEXTS } from './bundled-catalogue-texts';
+import legacy from './legacy-appearance-ids.v1.json';
 
 /*
  * bh-upgrade (alpha.29 bug hunt): an owner upgrading alpha.28 -> alpha.29 loses nothing of how this computer's
@@ -126,6 +127,46 @@ describe('alpha.28 -> alpha.29: this computer’s appearance file (bh-upgrade)',
           { choice: service.choice, shown: service.shown().id },
           evidence('own-choice-lost', { id, dark, choice: service.choice, shown: service.shown().id }),
         ).toEqual({ choice: id, shown: id });
+      }
+  });
+
+  it('Black and White stay chosen, and every retired built-in opens on Follow the computer (the release notes’ line)', () => {
+    // Every alpha.28 id, read alone, is in appearance-arrangement.test.ts; here the whole service, for Black, White
+    // and a few retired ones (one service per row is slow).
+    expect(legacy.baseline).toBe('d516cc4d0a39c50de81651aee58fbd55379af1d5');
+    const retired = legacy.ids.filter((id) => id !== 'black' && id !== 'white');
+    for (const id of ['black', 'white', 'diya', ...retired.slice(0, 3)])
+      for (const dark of [false, true]) {
+        const before = alpha28File(id, 'saral', 'calm', true);
+        const { service, onDisk } = upgraded(before, dark);
+        const kept = id === 'black' || id === 'white';
+        expect(service.choice, evidence('built-in', { id, dark })).toBe(kept ? id : 'follow');
+        expect(service.shown().id).toBe(kept ? id : dark ? 'black' : 'white');
+        expect(onDisk()).toBe(before);
+      }
+  });
+
+  it('a file alpha.29 already kept (it has colourState) is read by its colourState, never by the old choice beside it', () => {
+    // The own appearance kept from alpha.28 (BH-UP-1) is only for a file with no colourState: one alpha.29 wrote says
+    // itself what each arrangement shows, and its old `choice` field never overrides that.
+    for (const selection of [{ mode: 'system' }, { mode: 'chosen', id: 'black' }] as const)
+      for (const dark of [false, true]) {
+        const before = JSON.stringify(
+          {
+            ...(JSON.parse(alpha28File('own-abc123', 'saral', 'calm', true)) as Record<string, unknown>),
+            arrangement: 'console',
+            colourState: { version: 1, selections: { console: selection } },
+          },
+          null,
+          2,
+        );
+        const { service, onDisk } = upgraded(before, dark);
+        const expected = selection.mode === 'chosen' ? selection.id : 'follow';
+        expect(service.choice, evidence('colour-state-overridden', { selection, dark })).toBe(expected);
+        expect(service.shown().id).toBe(
+          selection.mode === 'chosen' ? selection.id : dark ? 'black' : 'white',
+        );
+        expect(onDisk()).toBe(before);
       }
   });
 
