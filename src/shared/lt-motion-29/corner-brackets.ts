@@ -145,14 +145,18 @@ const def: LcbDef = {
   },
   takeoverGeom(value, ctx) {
     // bracketContourMorph: both corners stay anchored where they are; only the arm lengths go from the outgoing
-    // word-ground contour (ctx.from, else this item's own) to the incoming one.
+    // word-ground contour (ctx.from, else this item's own) to the incoming one. The kit carries the brackets and the
+    // panel from where the outgoing band is drawn (ctx.from x, y) to this band's own place with the same track.
     const { box } = ctx;
     const a = arms(ctx.from ?? box);
     const b = arms(box);
     const ax = lerp(a.x, b.x, value);
     const ay = lerp(a.y, b.y, value);
     const { size, stroke } = corners(box);
+    // The brackets and the panel are the outgoing band's at first (where it is drawn), this band's at the end (B107).
+    const k = 1 - clamp01(value);
     return {
+      inks: { panel: k, accent: k, flare: k },
       accent: { op: 1, kind: 'bracket-tl', cl: armClip('tl', size, stroke, ax, ay) },
       flare: { op: 1, kind: 'bracket-br', cl: armClip('br', size, stroke, ax, ay) },
     };

@@ -12,6 +12,7 @@ import {
 import {
   LCB_TRACE_PX,
   clamp01,
+  fromAt,
   keysOf,
   lerp,
   lineGround,
@@ -109,16 +110,22 @@ const def: LcbDef = {
     const hr = Math.min(1, ruleH / height);
     const open = clamp01(value);
     const restOp = rest.panel?.op ?? 1;
+    // Rule and grounds start where the outgoing band is drawn (ctx.from x, y) and are carried home with the track;
+    // the kit moves the native faces by the same amount.
+    const at = fromAt(ctx, value);
     return {
       accent: { sy: ruleH / height, org: '50% 100%', op: 1, kind: 'bar' },
+      // The native ground is the outgoing one (what the new one does not cover yet): the outgoing look's ground until
+      // it is covered; the rule is the outgoing one at first and this look's once it has its height (B107).
+      inks: { panel: open >= 1 ? 0 : 1, accent: 1 - open },
       panel: {
         cl: `polygon(0% 0%, 100% 0%, 100% 100%, ${pct(open)} 100%, ${pct(open)} ${pct(1 - hr)}, 0% ${pct(1 - hr)})`,
       },
       nodes: [
         {
           id: 'toPanel',
-          x: 0,
-          y: height * (1 - hr),
+          x: at.x,
+          y: height * (1 - hr) + at.y,
           width: width * open,
           height: height * hr,
           opacity: restOp,

@@ -254,7 +254,7 @@ function takeover(ms: number, ctx: LtMotionContext29): LtMotionFrame29 {
   const grow = clamp01((v - NAME_FIRST_REMAPPED_VALUE) / (1 - NAME_FIRST_REMAPPED_VALUE));
   const from = outgoing(ctx);
   const own = nameExtent(from.box);
-  const fromExtent = rect(own.x, own.y + from.band.y, own.width, own.height);
+  const fromExtent = rect(own.x + from.band.x, own.y + from.band.y, own.width, own.height);
   const target = nameExtent(box);
   const ground = grow > 0 ? lerpRect(target, bandRect(box), grow) : lerpRect(from.band, target, remap);
   const contour = grow > 0 ? lerpRect(target, accentLine(box), grow) : lerpRect(fromExtent, target, remap);

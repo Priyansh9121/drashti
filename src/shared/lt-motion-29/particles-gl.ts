@@ -317,10 +317,16 @@ function loopState(ms: number, box: Size, periodMs: number): State {
   };
 }
 
-/** Takeover: the same seeded points remap from the outgoing band's current to this one's; the current holds. */
-function takeoverState(ms: number, box: Size, from: Size): State {
+/**
+ * Takeover: the same seeded points remap from the outgoing band's current, where that band is drawn (its place:
+ * ctx.from carries its top-left x, y in this band's pixels), to this one's; the current holds. Flat twin only: the GPU
+ * takes the outgoing band's place from its unit space.
+ */
+function takeoverState(ms: number, box: Size, from: Size & Partial<Pt>): State {
   const geo = geoOf(box);
   const was = geoOf(from);
+  const dx = from.x ?? 0;
+  const dy = from.y ?? 0;
   const m = ltSample29(T.takeover.pointsContourMapMorph, ms);
   return {
     points: (s, layer) => {
@@ -329,8 +335,8 @@ function takeoverState(ms: number, box: Size, from: Size): State {
       const p = gathered(s, a);
       const q = gathered(s, z);
       return {
-        x: lerp(p.x, q.x, m),
-        y: lerp(p.y, q.y, m),
+        x: lerp(p.x + dx, q.x, m),
+        y: lerp(p.y + dy, q.y, m),
         r: lerp(a.r, z.r, m),
         op: REST * LAYER[layer].opacity,
       };
@@ -369,10 +375,13 @@ function paint(state: State, box: Size, cap = 1, alpha = 1): LtNodeFrame29[] {
   ];
 }
 
-/** Words move only through native name/role; the reviewed gl particles and accent line are replaced. */
-function native(name: number, role: number, panel: number): ReviewedPoseFrame {
+/**
+ * Words move only through native name/role; the reviewed gl particles and accent line are replaced. A takeover's
+ * reading ground starts where the outgoing band is (place, fromPlace).
+ */
+function native(name: number, role: number, panel: number, place: Partial<Pt> = {}): ReviewedPoseFrame {
   return {
-    panel: { op: round(panel) },
+    panel: { op: round(panel), ...place },
     accent: { op: 0 },
     flare: { op: 0 },
     name: { op: round(name) },
@@ -383,6 +392,18 @@ function native(name: number, role: number, panel: number): ReviewedPoseFrame {
 /** The reading ground follows its words (it never travels with the ornament). */
 const words = (name: number, role: number) =>
   native(name, role, PARTICLES_GL_PANEL_OPACITY_29 * Math.max(name, role));
+/**
+ * Where a takeover's reading ground stands, in authored px (band px / px): at morph 0 the outgoing band's place
+ * (ctx.from's top-left), easing to its own (no offset) at 1. Only the keys that are not 0, so a takeover from this
+ * band's own place keeps the panel exactly as it was.
+ */
+function fromPlace(ctx: LtMotionContext29, morph: number): Partial<Pt> {
+  const px = ctx.box.px > 0 ? ctx.box.px : 1;
+  const away = 1 - Math.min(1, Math.max(0, morph));
+  const x = round(((ctx.from?.x ?? 0) / px) * away);
+  const y = round(((ctx.from?.y ?? 0) / px) * away);
+  return { ...(x === 0 ? {} : { x }), ...(y === 0 ? {} : { y }) };
+}
 
 /** Calm keeps no construction: it crossfades to and from the current's first frame, capped at 0.1. */
 function calmFrame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMotionFrame29 {
@@ -440,10 +461,12 @@ export function particlesGlFrame29(
     case 'takeover': {
       const incoming = ltSample29(T.takeover.toWords, ms);
       // The seeded points start on the outgoing current: their colour goes from the outgoing look's with the
-      // remap. The axis (p2) is the incoming's own, faded in.
-      const fromInk = Math.min(1, Math.max(0, 1 - ltSample29(T.takeover.pointsContourMapMorph, ms)));
+      // remap. The axis (p2) is the incoming's own, faded in. The reading ground starts where the outgoing band is
+      // and eases to its own place with the same remap.
+      const morph = ltSample29(T.takeover.pointsContourMapMorph, ms);
+      const fromInk = Math.min(1, Math.max(0, 1 - morph));
       return {
-        native: native(incoming, incoming, PARTICLES_GL_PANEL_OPACITY_29),
+        native: native(incoming, incoming, PARTICLES_GL_PANEL_OPACITY_29, fromPlace(ctx, morph)),
         nodes: paint(takeoverState(ms, box, ctx.from ?? box), box).map((node) =>
           node.id === 'p2' ? node : { ...node, fromInk },
         ),

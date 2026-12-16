@@ -14,6 +14,7 @@ import {
 import {
   LT_MOTION_INKS_29,
   forgetLtPaint29,
+  ltClipOnFillBox29,
   ltDrawnAs29,
   paintLtFrame29,
   type LtMotionTargets29,
@@ -71,7 +72,8 @@ function mounted(node: LtNode29): Node {
       transformOrigin: rest.origin ?? 'center',
       strokeDasharray: rest.dashArray ?? '',
       strokeDashoffset: rest.dashOffset === undefined ? '' : String(rest.dashOffset),
-      clipPath: rest.clipPath ?? '',
+      // restStyle takes a clip on the node's fill box (A216).
+      clipPath: rest.clipPath === undefined ? '' : ltClipOnFillBox29(rest.clipPath),
       fill: ink(node.fill),
       stroke: ink(node.stroke),
     },
@@ -168,6 +170,28 @@ describe("a change of phase paints an overlay's nodes back to rest first", () =>
     expect(nodeOf(overlay, 'm').style.strokeDashoffset).toBe('0.3');
     expect(nodeOf(overlay, 'n').style.transform).toBe('');
     expect(nodeOf(overlay, 'n').style.opacity).toBe('0.9');
+  });
+
+  it("a stroked node's clip stays on its fill box when a change of phase paints it back to rest", () => {
+    // type-both's p0/p1: the in clips them, the still gives no clip, so the reset's rest clip is what shows (A216).
+    const clipped: LtNode29 = {
+      id: 'c',
+      part: 'p0',
+      kind: 'rect',
+      fill: 'ground',
+      stroke: 'accent',
+      rest: { x: 0, y: 0, width: 10, height: 10, opacity: 1, clipPath: 'inset(0 0 0 0%)' },
+    };
+    const overlay = overlayOf([clipped]);
+    const as = { as: AS, nodes: [clipped] };
+    expect(nodeOf(overlay, 'c').style.clipPath).toBe('inset(0 0 0 0%) fill-box');
+    paintLtFrame29(overlay, { nodes: [{ id: 'c', clipPath: 'inset(0 0 0 40%)' }] }, { ...as, phase: 'in' });
+    expect(nodeOf(overlay, 'c').style.clipPath).toBe('inset(0 0 0 40%) fill-box');
+    paintLtFrame29(overlay, { nodes: [{ id: 'c', opacity: 1 }] }, { ...as, phase: 'still' });
+    expect(nodeOf(overlay, 'c').style.clipPath).toBe('inset(0 0 0 0%) fill-box');
+    // The rest's raw clip is what a frame is compared with: giving it again writes nothing new.
+    paintLtFrame29(overlay, { nodes: [{ id: 'c', clipPath: 'inset(0 0 0 0%)' }] }, { ...as, phase: 'still' });
+    expect(nodeOf(overlay, 'c').style.clipPath).toBe('inset(0 0 0 0%) fill-box');
   });
 
   it('a change of item, movement or reduced flag is a change too, and an out after one starts from the rest', () => {

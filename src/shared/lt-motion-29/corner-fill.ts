@@ -27,6 +27,7 @@ import {
   dashOpacity,
   lccClamp01,
   lccClipToRect,
+  lccFromShift,
   lccHull,
   lccKeys,
   lccLanded,
@@ -36,6 +37,7 @@ import {
   lccPoints,
   lccRectPoly,
   lccReviewedInMs,
+  lccShiftPose,
   lccTakeoverValue,
   lccTime,
   type LccPoint,
@@ -152,21 +154,23 @@ function frame(phase: LtMotionPhase29, ms: number, ctx: LtMotionContext29): LtMo
     const value = lccTakeoverValue(TAKEOVER, t, ctx);
     const from = lccPlate(ctx.from ?? ctx.box);
     // One expanding union: the outgoing plate morphing into the incoming one, joined by the hull of the incoming
-    // plate growing from the shared anchor corner (0, 0).
+    // plate growing from the shared anchor corner. The anchor starts at the outgoing band's corner (ctx.from x, y)
+    // and eases to this band's (0, 0) with the union; the native plate and accent come along from there with it.
+    const anchor = lccFromShift(ctx, value);
     const corners = [
       ...lccRectPoly({
-        x: 0,
-        y: 0,
+        x: anchor.x,
+        y: anchor.y,
         width: lccLerp(from.width, plate.width, value),
         height: lccLerp(from.height, plate.height, value),
       }),
-      ...lccRectPoly({ x: 0, y: 0, width: plate.width * value, height: plate.height * value }),
+      ...lccRectPoly({ x: anchor.x, y: anchor.y, width: plate.width * value, height: plate.height * value }),
     ];
     const toWords = ltSample29(LCC_WORDS_TO, t);
     return {
       native: {
-        panel: base.panel,
-        accent: base.accent,
+        panel: lccShiftPose(base.panel, anchor, ctx.box.px),
+        accent: lccShiftPose(base.accent, anchor, ctx.box.px),
         name: { ...base.name, op: toWords },
         role: { ...base.role, op: toWords },
       },

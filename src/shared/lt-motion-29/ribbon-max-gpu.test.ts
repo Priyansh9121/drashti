@@ -104,24 +104,26 @@ function twinDigest(motion: LtMotion29, box: LtBox29): string {
 }
 
 /**
- * Measured at 5356992e5 (before any change of this branch), with this same test code. sc-ltv2's D4 takeover fromInk
- * (a lead-approved change) is the twin's one change since: without it, the twin is still exactly this.
+ * Measured at 5356992e5 (before any change of this branch), with this same test code, but for sc-ltv2's D3 (a takeover
+ * starts where the outgoing band is drawn: ctx.from x/y, here 40, -30; lead-approved). sc-ltv2's D4 takeover fromInk
+ * (lead-approved) is the twin's other change: without it, the twin is exactly this. A takeover from an outgoing band
+ * at this band's own place is exactly as before D3.
  */
 const TWIN_AT_BASE: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  'ribbon-gl': { sample: '1a354edd47aec0:3318', narrow: '1df114897f89e5:3318', hidpi: '05b5c7bd6006a4:3318' },
+  'ribbon-gl': { sample: '1b4fe73955d3a5:3318', narrow: '014d9856caa577:3318', hidpi: '1631c3df7bb383:3318' },
   'ribbon-wave': {
-    sample: '04432add6ecaed:3318',
-    narrow: '1c1ae5cb069e34:3318',
-    hidpi: '17e47d19c1d179:3318',
+    sample: '05fc4e7189566c:3318',
+    narrow: '1425bc94f8bd63:3318',
+    hidpi: '0d0027ab907064:3318',
   },
 };
-/** The twin with sc-ltv2's D4 takeover fromInk on the shared parts, measured at 8ac265b463. */
+/** The twin with sc-ltv2's D4 takeover fromInk on the shared parts, measured at 8ac265b463, and moved by D3 since. */
 const TWIN_WITH_FROM_INK: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  'ribbon-gl': { sample: '1e44a8c0b0d7a8:3318', narrow: '112a7ba21af731:3318', hidpi: '1df3e765aca3c3:3318' },
+  'ribbon-gl': { sample: '008c1fcf8d9d9d:3318', narrow: '064367fc4b98a3:3318', hidpi: '14222873fdc51e:3318' },
   'ribbon-wave': {
-    sample: '12225b61e76283:3318',
-    narrow: '138ec921c413e2:3318',
-    hidpi: '08b8c493a86917:3318',
+    sample: '0fd57cd29a2dcd:3318',
+    narrow: '0eecad9a13feb7:3318',
+    hidpi: '0c75fc12e3e89e:3318',
   },
 };
 

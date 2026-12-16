@@ -313,9 +313,12 @@ describe('no ornament under the logo (D8.4)', () => {
     );
     expect([...html.matchAll(/data-lt29-node="([^"]+)"/gu)].map((m) => m[1])).toEqual(nodes.map((n) => n.id));
     expect(nodes.filter((n) => inCut(html, n.id)).map((n) => n.id)).toEqual(['rule', 'light', 'edge']);
-    expect(html.match(/<g data-lt29-logo-cut="" clip-path="url\(#cut-test\)">/gu)).toHaveLength(2);
+    expect(html.match(/<g data-lt29-logo-cut="" mask="url\(#cut-test\)">/gu)).toHaveLength(2);
     expect(html).toContain(
-      `<clipPath id="cut-test" clipPathUnits="userSpaceOnUse"><path d="${ltLogoCutPath29(logo)}" clip-rule="evenodd"></path></clipPath>`,
+      '<mask id="cut-test" maskUnits="userSpaceOnUse" x="-100000" y="-100000" width="200000" height="200000">' +
+        '<rect x="-100000" y="-100000" width="200000" height="200000" fill="white"></rect>' +
+        '<rect data-lt29-logo-hole="" x="40" y="20" width="120" height="100" fill="black" ' +
+        'style="transform-box:fill-box;transform-origin:50% 50%"></rect></mask>',
     );
     // No logo: the same groups (a logo measured later never remounts a node), and no cut.
     const bare = renderToStaticMarkup(
@@ -323,8 +326,8 @@ describe('no ornament under the logo (D8.4)', () => {
     );
     expect(nodes.filter((n) => inCut(bare, n.id)).map((n) => n.id)).toEqual(['rule', 'light', 'edge']);
     expect(bare.match(/<g data-lt29-logo-cut="">/gu)).toHaveLength(2);
-    expect(bare).not.toContain('clip-path');
-    expect(bare).not.toContain('clipPath');
+    expect(bare).not.toContain('mask');
+    expect(bare).not.toContain('data-lt29-logo-hole');
   });
 
   it('the overlay draws a registered item with its ornaments in cut groups, its plate outside them', () => {
