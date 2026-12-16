@@ -648,6 +648,17 @@ test('a slow search for the encoder is not taken for no picture: on air from the
   const win = await operatorPage(app);
   await operatorReady(win);
   await setUp(app, win, port, dir, false);
+  // The stream's page's warm-up over first, untimed (O42, FINAL's Mac, 17 Dec): its page gives the encoder no frame
+  // until its show is on screen (capture.ts), and on a slow computer a warm-up still going 5 s after the search ended
+  // was taken for no picture too. What this test measures is the search alone.
+  const program = await streamPage(app);
+  await expect(program.getByTestId('program-root')).toHaveAttribute(
+    'data-warm-up',
+    /^(done|not-needed|skipped)$/u,
+    {
+      timeout: 60_000,
+    },
+  );
   await win.evaluate(async () => {
     await (globalThis as PageGlobals).drashti.stream.goLive({ confirmed: true });
   });
