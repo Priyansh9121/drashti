@@ -2,7 +2,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { buttonClass } from '../ui/Button';
 import { Loader, Mic, Radio, ScreenShare, Settings, X } from '../ui/icons';
-import { warmStripKinds } from './strip-kinds-warm-up';
+import {
+  STRIP_KIND_IDLE_MS,
+  warmStripKinds,
+  type StripCanvas,
+  type StripKindsHost,
+} from './strip-kinds-warm-up';
 
 /*
  * The Stream panel's own drawing, warmed unseen with the LIVE picture's warm-up (Session 60, X21's second part; the
@@ -184,6 +189,40 @@ function stripCanvas(width: number, height: number, space: PredefinedColorSpace)
   return pen ? { pen, source: canvas } : null;
 }
 
+/**
+ * A drawn canvas handed to the graphics chip without waiting for it: a picture of it is made (its drawing sent on), then
+ * let go. Never a pixel read back, which would wait for all the chip has to draw first (strip-kinds-warm-up.ts).
+ */
+function sendToChip({ source }: StripCanvas): void {
+  if (typeof createImageBitmap !== 'function') return;
+  void createImageBitmap(source).then(
+    (picture) => {
+      picture.close();
+    },
+    () => undefined,
+  );
+}
+
+/** The page's canvases, frames and idle moments (each with its cancel), for the strip's passes. */
+const stripHost: StripKindsHost = {
+  canvas: stripCanvas,
+  send: sendToChip,
+  frame: (step) => {
+    const id = requestAnimationFrame(step);
+    return () => {
+      cancelAnimationFrame(id);
+    };
+  },
+  idle: (step) => {
+    // Where the page has no idle callback (Chromium always has one; a test's page may not), the next frame instead.
+    if (typeof requestIdleCallback !== 'function') return stripHost.frame(step);
+    const id = requestIdleCallback(step, { timeout: STRIP_KIND_IDLE_MS });
+    return () => {
+      cancelIdleCallback(id);
+    };
+  },
+};
+
 export function PanelWarmUp() {
   const root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -194,18 +233,8 @@ export function PanelWarmUp() {
     const { dx, dy } = onWholePixels(box.left, box.top, window.devicePixelRatio);
     if (dx !== 0 || dy !== 0) el.style.transform = `translate(${String(dx)}px, ${String(dy)}px)`;
   }, []);
-  // The panels' title strip's kinds of drawing, in canvases no one sees (strip-kinds-warm-up.ts).
-  useEffect(
-    () =>
-      warmStripKinds({
-        canvas: stripCanvas,
-        frame: (step) => requestAnimationFrame(step),
-        cancel: (id) => {
-          cancelAnimationFrame(id);
-        },
-      }),
-    [],
-  );
+  // The panels' title strip's kinds of drawing, in canvases no one sees, at idle moments (strip-kinds-warm-up.ts).
+  useEffect(() => warmStripKinds(stripHost), []);
   return (
     <div
       ref={root}

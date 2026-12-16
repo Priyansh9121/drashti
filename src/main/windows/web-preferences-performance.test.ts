@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { forgetRenderingGpu, readRenderingGpu } from './rendering-gpu';
 import { performanceMode, secureWebPreferences } from './web-preferences';
 
 /*
@@ -18,6 +19,7 @@ vi.mock('../switches', () => ({
 afterEach(() => {
   run.packaged = false;
   run.switches = {};
+  forgetRenderingGpu();
 });
 
 describe('how Main tells each page to draw', () => {
@@ -69,6 +71,35 @@ describe('how Main tells each page to draw', () => {
     expect(honouredPackaged('DRASHTI_PERF_MODE', false)).toBe(false);
     expect(honouredPackaged('DRASHTI_TEST_PERFORMANCE', true)).toBe(false);
     expect(honouredPackaged('DRASHTI_TEST_PERFORMANCE', false)).toBe(false);
+  });
+
+  it('an auto page made once Chromium’s GPU info has said is told the GPU Chromium draws with; a pinned one never (B011)', async () => {
+    await readRenderingGpu({
+      platform: 'darwin',
+      gpuInfo: () =>
+        Promise.resolve({
+          gpuDevice: [
+            { active: false, vendorId: 0x1002, deviceId: 0x7340, gpuPreference: 3 },
+            { active: true, vendorId: 0x8086, deviceId: 0x3e9b, gpuPreference: 2 },
+          ],
+        }),
+      log: () => undefined,
+    });
+    run.packaged = true;
+    expect(secureWebPreferences().additionalArguments).toEqual([
+      '--drashti-performance=auto',
+      '--drashti-gpu=intel-integrated',
+    ]);
+    for (const [mode, switches] of [
+      ['capable', { DRASHTI_SELFTEST: 'performance' }],
+      ['light', { DRASHTI_SELFTEST: 'performance', DRASHTI_PERF_MODE: 'light' }],
+    ] as const) {
+      run.switches = switches;
+      expect(secureWebPreferences().additionalArguments, mode).toEqual([`--drashti-performance=${mode}`]);
+    }
+    run.packaged = false;
+    run.switches = {};
+    expect(secureWebPreferences().additionalArguments).toEqual(['--drashti-performance=capable']);
   });
 
   it('keeps every page isolated and sandboxed', () => {

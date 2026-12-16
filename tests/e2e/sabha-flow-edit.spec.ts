@@ -321,16 +321,56 @@ test('Sabha flow: in the left column (1280 × 900) each row reads in one or two 
     const rows = panel.getByTestId('flow-row');
     await expect(rows).toHaveCount(5, { timeout: 30_000 });
     // The left column's list: under 20rem, so each row's ⋯ alone. alpha.29 (the Console arrangement: 6883eeb92 grid,
-    // 96a5ae10b sizing): the list column is 258 at 1280 (design-zones/BUILD-SPEC.md §2; arrangement-grid.ts `console`
-    // [[224, 258], '1fr', [300, 340]]), less its splitter's 24 px gutter (arrangement-grid.css `padding-inline-end:
-    // 24px`) and the read list's 6 px edges (FlowViews.tsx `px-1.5`): 222 px where scrollbars take no room, and never
-    // more; alpha.28's was 256 (its 316 column less 48 and 12). The least keeps alpha.28's 16 px under that for the
-    // body's steady scrollbar (256 − 240): 206. (Lead-approved, 16 Dec: SC-SPECS2B-REPORT.md's proposal for this test.)
-    const width = await panel
-      .getByRole('list', { name: 'Sabha flow items' })
-      .evaluate((list) => list.getBoundingClientRect().width);
-    expect(width, 'the list in the left column').toBeGreaterThanOrEqual(206);
-    expect(width, 'the list in the left column').toBeLessThanOrEqual(222);
+    // 96a5ae10b sizing): the list column (arrangement-grid.ts `console` [[224, 258], '1fr', [300, 340]]) less its
+    // gutter and the read list's 6 px edges (FlowViews.tsx `px-1.5`), read from the window as it is laid out, not
+    // pinned: the lead's ruling for sabha-flow-edit:310 (16 Dec 2026). 222 was 258 − 24 − 12 where scrollbars take no
+    // room, until 7fcb0cb5f3 gave the list's column its 24 px back for an 8 px end at its line; Windows' list was 236
+    // there. The gutter is what every box between the column and the list keeps from it, each by name: the splitter's
+    // gutter where the slot has one (arrangement-grid.css), the 8 px end at the line and the Sabha flow's reach back
+    // over it (arrangement-left.css), and a scroller's scrollbar where scrollbars take room (the body's steady one,
+    // SabhaFlowPanel.tsx). The list is that width exactly: nothing else takes from it.
+    const fit = await panel.getByRole('list', { name: 'Sabha flow items' }).evaluate((list) => {
+      const px = (v: string) => Number.parseFloat(v) || 0;
+      const slot = list.closest<HTMLElement>('[data-testid="column-left"]');
+      const edges = list.parentElement;
+      if (!slot || !edges) throw new Error('the Sabha flow list is not in the left column');
+      const kept: string[] = [];
+      let gutter = 0;
+      for (let el: HTMLElement | null = edges.parentElement; el; el = el === slot ? null : el.parentElement) {
+        const st = getComputedStyle(el);
+        const border = px(st.borderLeftWidth) + px(st.borderRightWidth);
+        const parts: [string, number][] = [
+          ['padding', px(st.paddingLeft) + px(st.paddingRight)],
+          ['border', border],
+          // A scroller's scrollbar, where scrollbars take room.
+          ['scrollbar', el.offsetWidth - el.clientWidth - border],
+          // A box laid over the column (the Sabha flow's space): its insets, its reach back over the line's end.
+          ['inset', st.position === 'absolute' ? px(st.left) + px(st.right) : 0],
+        ];
+        const name = el.dataset['testid'] ?? el.classList.item(0) ?? el.tagName.toLowerCase();
+        for (const [what, n] of parts) {
+          if (n === 0) continue;
+          gutter += n;
+          kept.push(`${name} ${what} ${String(n)}`);
+        }
+      }
+      const style = getComputedStyle(edges);
+      return {
+        column: slot.getBoundingClientRect().width,
+        gutter,
+        kept,
+        start: px(style.paddingLeft),
+        end: px(style.paddingRight),
+        width: list.getBoundingClientRect().width,
+      };
+    });
+    const { width } = fit;
+    expect(fit.end, 'the read list’s edges, the same at both ends').toBe(fit.start);
+    const want = fit.column - fit.gutter - 2 * fit.start;
+    expect(
+      Math.abs(width - want),
+      `the list in the left column, ${String(width)} px: its column's ${String(fit.column)} less ${fit.kept.join(', ') || 'nothing'} and 2 × ${String(fit.start)}`,
+    ).toBeLessThanOrEqual(0.5);
     expect(width, 'the list in the left column').toBeLessThan(320);
     const rest = await rowLines(rows);
     expect(rest).toHaveLength(5);
@@ -366,10 +406,10 @@ test('Sabha flow: in the left column (1280 × 900) each row reads in one or two 
 });
 
 /*
- * alpha.29's narrower left column (the lead's ruling for sabha-flow-edit:296, 16 Dec 2026): its list is 222 px at
- * 1280 × 900 by design (258 column − 24 gutter − 2 × 6), and there a row may take two lines, never three. A row cut
- * short ends there and has its whole words in its title. Counted as the eye sees them: the lines inside the row's own
- * clipping boxes, not those laid out past them.
+ * alpha.29's narrower left column (the lead's ruling for sabha-flow-edit:296, 16 Dec 2026): its list is its column
+ * less its gutter and 2 × 6 at 1280 × 900 (the test above reads it), and there a row may take two lines, never
+ * three. A row cut short ends there and has its whole words in its title. Counted as the eye sees them: the lines
+ * inside the row's own clipping boxes, not those laid out past them.
  */
 test('Sabha flow: in alpha.29’s narrower left column (1280 × 900) each row shows at most two lines, and a row cut short has its whole words in its title', async () => {
   const { english } = await writeFlows({ english: ENGLISH });

@@ -99,11 +99,11 @@ function MovingChoice({ on, shown }: { on: boolean; shown: Appearance | null }) 
         label="Moving"
         data-testid="appearance-moving"
       />
+      {/* Since alpha.29 no colour set moves (the live appearances went with the old ones: appearance-moving.spec.ts;
+          docs/manual/settings.md, "Moving appearances"), D092. */}
       <p className="text-xs text-muted" data-testid="appearance-moving-words">
-        {shown?.moving ? `${name} moves: ${shown.moving.words}.` : `${name} is still.`} A live appearance
-        moves in the header and the band, with a slow light behind the left column and the middle. LIVE and
-        the show’s controls stay still. It stays still without a graphics chip, while streaming or recording
-        on a computer with four cores or fewer, and when this computer is set to reduce motion.
+        {shown?.moving ? `${name} moves: ${shown.moving.words}.` : `${name} is still.`} Since alpha.29 every
+        colour set is still, so the window does not move in it. LIVE and the show’s controls stay still.
       </p>
     </section>
   );
@@ -217,6 +217,12 @@ function AppearanceSheet({ view }: { view: AppearanceView | null }) {
   const starred = new Set(view?.favourites ?? []);
   const hasCatalogue = all.some((choice) => choice.family === CORE_DISPLAY_GROUP);
   const families = [...new Set(all.flatMap((choice) => (choice.family === null ? [] : [choice.family])))];
+  // The search names three of this arrangement's own families (D092), never families of the appearances alpha.29 took
+  // away, nor Default, Favourites or Your own, which are not families of its colour sets.
+  const named = families
+    .filter((family) => family !== CORE_DISPLAY_GROUP && family !== OWN_FAMILY)
+    .slice(0, 3);
+  const searchHint = named.length > 0 ? `A name or a family: ${named.join(', ')}…` : 'A name or a family…';
   // The approved ten stay first; a starred core retains its star without duplicating its radio.
   const ordinary = all.filter(
     (choice) => choice.family !== CORE_DISPLAY_GROUP && !starred.has(choice.id) && found(choice),
@@ -345,7 +351,7 @@ function AppearanceSheet({ view }: { view: AppearanceView | null }) {
               aria-label="Find an appearance"
               data-testid="appearance-search"
               className="w-full pl-7"
-              placeholder="A name or a family: Dusk, Jewels, Festivals…"
+              placeholder={searchHint}
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);

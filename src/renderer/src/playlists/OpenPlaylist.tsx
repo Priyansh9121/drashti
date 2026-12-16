@@ -726,13 +726,15 @@ function GroupNote({ row }: { row: Extract<MiddleRow, { kind: 'group' }> }) {
  * Add files…'s and From a Link…'s words in the open playlist's header, wherever its one row has room for them beside a
  * name (alpha.24, hdrwrap): From a Link…'s go first, then Add files…'s; each says its name to a screen reader and its
  * title on hover either way. The row's inside is at least 364 px (the narrowest middle, 400 px in a 1008- or 1024-wide
- * window, less the 24 its divider keeps and the row's own 12 at its start: alpha.28, the owner's "A" below).
+ * window, less the 24 its divider keeps and the row's own 12 at its start: alpha.28, the owner's "A" below), 360 in
+ * Pro's arrangements, whose slot after the playlists keeps 4 px (option 2, 75cd460cf4).
  * Pro Mode: the icon 16, the name at its least 96 (6rem), View 28 (one icon since J1, 8 Dec 2026), Add files… about 95
- * (32 alone), From a Link… 113 (32), Find 28, the ? 24, ⋯ 28, × 28 and eight 6 px gaps: with both words about 504 px
- * (from 35rem), with Add files…'s alone 423 (from 29.5rem), with neither 360; each threshold leaves about a tenth to
- * spare. Simple Mode has no Find, ?, ⋯ or ×: Add files… always says its words, and its day playlist's name (about 166
- * px at its longest, "Sabha, 30 Sept 2026") has 169 beside the icon, View, Add files… and From a Link…'s icon at 364;
- * From a Link… says its words from 29.5rem, where the name still has 196 beside them.
+ * (32 alone), From a Link… 113 (32), Find 28, the ? 20 (its compact room, its target still 24: 16 Dec 2026), ⋯ 28, × 28
+ * and eight 6 px gaps: with both words about 500 px (from 35rem), with Add files…'s alone 419 (from 29.5rem), with
+ * neither 356, 4 to spare at 360 (with the ?'s 24 it had none, playlist-head.spec.ts); each threshold leaves about a
+ * tenth to spare. Simple Mode has no Find, ?, ⋯ or ×: Add files… always says its words, and its day playlist's name
+ * (about 166 px at its longest, "Sabha, 30 Sept 2026") has 169 beside the icon, View, Add files… and From a Link…'s
+ * icon at 364; From a Link… says its words from 29.5rem, where the name still has 196 beside them.
  */
 const addFilesWords = (simple: boolean) => (simple ? undefined : 'hidden @[29.5rem]/playlist-head:inline');
 const fromLinkWords = (simple: boolean) =>
@@ -831,8 +833,10 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
     wantSlides(wanted === '' ? [] : wanted.split(' '));
   }, [wanted]);
   // What is this? (Sessions 31–36): its ? in the playlist's header row, its words under it; its room held while Help is
-  // off (alpha.24, middlehelp), so Help coming or going moves none of the header's buttons.
-  const help = useWhatIsThis('playlist', { keepRoom: true });
+  // off (alpha.24, middlehelp), so Help coming or going moves none of the header's buttons. The compact room, 20 px, its
+  // target still 24 (as the Sabha flow's): in Pro at 1024 × 645 with a side column at its most the row keeps 4 px to
+  // spare, its name the 100 px it had before option 2's 4 px after the playlists (the lead's ruling of 16 Dec 2026).
+  const help = useWhatIsThis('playlist', { keepRoom: true, compact: true });
   const markedSet = new Set(marked);
   // The rows (Session 55): each presentation's slides under its name, read as the playlist shows them; a Repeat Slides
   // playlist's steps from its own slides.

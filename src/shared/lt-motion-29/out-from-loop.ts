@@ -109,17 +109,24 @@ export function ltOutCarry29(
   const live = fieldsOf(motion.frame('still', loopMsAtOut, ctx));
   const changed = new Map<string, Set<string>>();
   const shown = new Set<string>();
+  // Each live scope's keys are read once, and a key found changed is not compared again: the same sets, in the same
+  // order, as comparing every key at every moment, for less work in an out's first frame (A059).
+  const scopes = [...live].map(([scope, fields]) => {
+    const own = Object.keys(fields);
+    return { scope, fields, compared: own.filter((key) => key !== 'id'), known: new Set(own) };
+  });
   for (const [scope, fields] of live) if (shownBy(scope, fields)) shown.add(scope);
   for (let i = 1; i < LOOP_SAMPLES; i++) {
     const there = fieldsOf(motion.frame('still', loopMsAtOut + (i * period) / LOOP_SAMPLES, ctx));
-    for (const [scope, fields] of live) {
+    for (const { scope, fields, compared, known } of scopes) {
       const other = there.get(scope) ?? {};
       let keys = changed.get(scope);
-      for (const key in fields) if (key !== 'id' && fields[key] !== other[key]) (keys ??= new Set()).add(key);
-      for (const key in other) if (!(key in fields)) (keys ??= new Set()).add(key);
+      for (const key of compared)
+        if (!keys?.has(key) && fields[key] !== other[key]) (keys ??= new Set()).add(key);
+      for (const key in other) if (!known.has(key) && !(key in fields)) (keys ??= new Set()).add(key);
       if (keys) changed.set(scope, keys);
     }
-    for (const [scope, fields] of there) if (shownBy(scope, fields)) shown.add(scope);
+    for (const [scope, fields] of there) if (!shown.has(scope) && shownBy(scope, fields)) shown.add(scope);
   }
   // A part moves when any of its nodes does: every shown node of it carries its opacity (a light the loop moves at a
   // constant opacity, a relay's dark points). Only what the loop shows carries: an overlay copy the still keeps hidden

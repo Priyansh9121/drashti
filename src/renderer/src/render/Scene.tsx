@@ -682,8 +682,9 @@ const SceneBody = memo(function SceneBody({
                   // The Takes into it: a rapid Take carries a running handover on; a hide during one takes both out.
                   takeovers={state.lowerThirdTakeovers ?? null}
                   canvas={canvas}
-                  // Under Black-out's cover (drawn below, at once and opaque): a still one's loop waits (sc-pout).
-                  covered={(state.blackout || heldCover === 'blackout') && !keyed}
+                  // Under Black-out's or the Wallpaper's cover (each drawn below, at once and opaque, over the layers): a
+                  // still one's loop waits (sc-pout). Only the Wallpaper's own pictures fade, one into the next.
+                  covered={(state.blackout || state.wallpaper || heldCover !== null) && !keyed}
                   // The room's Movement, as the preview and every other layer here (owner ruling 15 Dec 2026).
                   movement={look.movement}
                   place={matte === null ? place : 'stream'}

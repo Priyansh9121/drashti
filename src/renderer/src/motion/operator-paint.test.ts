@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { createOperatorPaint, operatorTargetSafe, operatorTargetVisible } from './operator-paint';
+import {
+  createOperatorPaint,
+  operatorPaintStyle,
+  operatorTargetSafe,
+  operatorTargetVisible,
+} from './operator-paint';
 
 function scene() {
   class Node {
@@ -181,5 +186,53 @@ describe('operator paint preserves the existing control geometry, words and sour
     clip.clientWidth = 10;
     clip.clientHeight = 10;
     expect(operatorTargetVisible(s.element(s.host))).toBe(false);
+  });
+
+  it('makes a paint from its host style read ahead without reading the style again (sc-panim round 5, A226)', () => {
+    const s = scene();
+    const view = s.doc.defaultView;
+    const read = view.getComputedStyle;
+    const ahead = operatorPaintStyle(s.element(s.host));
+    let reads = 0;
+    view.getComputedStyle = (node) => {
+      reads++;
+      return read(node);
+    };
+    const face = createOperatorPaint(s.element(s.host), 'face', {
+      ...ahead,
+      backgroundColor: 'rgb(1, 2, 3)',
+    });
+    const light = createOperatorPaint(s.element(s.host), 'light', ahead);
+    expect(reads).toBe(0);
+    expect(face.node.style.backgroundColor).toBe('rgb(1, 2, 3)');
+    expect(light.node.style.backgroundColor).toBe('rgb(30, 30, 30)');
+    expect(s.host.style['position']).toBe('relative');
+    face.remove();
+    light.remove();
+    expect(s.host.style).toMatchObject({ position: '', isolation: '' });
+  });
+
+  it('reads a host held relative by an earlier paint as its own static, as that paint may go first (A226)', () => {
+    const s = scene();
+    const earlier = createOperatorPaint(s.element(s.host), 'face');
+    const ahead = operatorPaintStyle(s.element(s.host));
+    expect(ahead.position).toBe('static');
+    earlier.remove();
+    expect(s.host.style['position']).toBe('');
+    const next = createOperatorPaint(s.element(s.host), 'face', ahead);
+    expect(s.host.style['position']).toBe('relative');
+    next.remove();
+    expect(s.host.style).toMatchObject({ position: '', isolation: '' });
+  });
+
+  it('keeps a host’s own position when it is read ahead (A226)', () => {
+    const s = scene();
+    s.host.style['position'] = 'absolute';
+    const ahead = operatorPaintStyle(s.element(s.host));
+    expect(ahead.position).toBe('absolute');
+    const paint = createOperatorPaint(s.element(s.host), 'face', ahead);
+    expect(s.host.style['position']).toBe('absolute');
+    paint.remove();
+    expect(s.host.style['position']).toBe('absolute');
   });
 });

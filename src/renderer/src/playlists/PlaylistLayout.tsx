@@ -6,8 +6,9 @@ import { MenuButton } from '../ui/Menu';
 import { readPersisted, usePersistentState, writePersisted } from '../ui/persist';
 import type { FilmstripPresentation } from './filmstrip';
 
-export const PLAYLIST_LAYOUTS = ['list', 'grid', 'cards'] as const;
-export type PlaylistLayout = (typeof PLAYLIST_LAYOUTS)[number];
+import { PLAYLIST_LAYOUTS, type PlaylistLayout } from './playlist-layout-geometry';
+
+export { PLAYLIST_LAYOUTS, type PlaylistLayout };
 const DefaultLayout = createContext<PlaylistLayout>('list');
 const DefaultPreviewWidth = createContext(208);
 const DefaultFilmstrip = createContext<FilmstripPresentation>(null);

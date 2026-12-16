@@ -58,13 +58,17 @@ export function SoundLevels({
   // Below 700 px tall the two levels share one row (alpha.28, ui29 P4e, the owner's "Compact LIVE block", 10 Dec): the
   // LIVE block keeps its whole 16:9 picture and still stands in CI's 1024 × 645 and Windows' 1008 × 681, 140 px left
   // under it (LiveColumn's LIVE_REST_MIN_PX). Each switch is then its icon and colour alone and each percent is said,
-  // not shown: both stay in the accessibility tree (a28-ui-live-size.spec.ts).
+  // not shown: both stay in the accessibility tree (a28-ui-live-size.spec.ts). Where Simple Mode's strip (its "strip"
+  // container, SimpleApp.tsx) is under the 252 px they need side by side (12 + 124 + 8 + 96 + 12: a scrollbar's room
+  // beside the LIVE column at its least, Windows' 17 px or a Mac's classic 11), they go one under the other, 4 px apart,
+  // their sliders on one line as above 700 px tall, so neither ever lies over the other (operator-fit on GitHub
+  // Windows, run 49657591120); where they fit, one row as before.
   return (
     <div
       role="group"
       aria-label="Sound levels"
       // Its top and bottom give where LIVE's room is short (LiveColumn.tsx GIVE_SLOTS).
-      className="space-y-1.5 px-3 pt-[calc(0.5rem_-_var(--live-give-levels-top,0px))] pb-[calc(0.5rem_-_var(--live-give-levels-bottom,0px))] [@media(max-height:699px)]:grid [@media(max-height:699px)]:grid-cols-[minmax(0,31fr)_minmax(0,24fr)] [@media(max-height:699px)]:gap-2 [@media(max-height:699px)]:space-y-0"
+      className="space-y-1.5 px-3 pt-[calc(0.5rem_-_var(--live-give-levels-top,0px))] pb-[calc(0.5rem_-_var(--live-give-levels-bottom,0px))] [@media(max-height:699px)]:grid [@media(max-height:699px)]:grid-cols-[minmax(0,31fr)_minmax(0,24fr)] [@media(max-height:699px)]:gap-2 [@media(max-height:699px)]:space-y-0 [@media(max-height:699px)]:@max-[252px]/strip:grid-cols-1 [@media(max-height:699px)]:@max-[252px]/strip:gap-y-1"
       data-testid="sound-levels"
       data-live-give="levels-top levels-bottom"
     >
@@ -77,12 +81,15 @@ export function SoundLevels({
           // room, so both sliders start on one line. Below 700 px tall, the rows side by side, Video needs none, and
           // each half is as its row needs at least (Audio 124 px: Sound, its name, a 24 px slider and its mute, 4 px
           // apart; Video 96), 31 : 24, 8 px between: both fit beside Simple Mode's Record in the LIVE column at its least
-          // (232 px for the two, operator-fit).
+          // (232 px for the two, operator-fit) where no scrollbar takes room; where one does, one under the other.
           lead={
             !showOutput ? null : kind === 'audio' ? (
               <SoundStatus onOpen={onOpenSound} />
             ) : (
-              <span aria-hidden="true" className="h-6 w-6 shrink-0 [@media(max-height:699px)]:hidden" />
+              <span
+                aria-hidden="true"
+                className="h-6 w-6 shrink-0 [@media(max-height:699px)]:hidden [@media(max-height:699px)]:@max-[252px]/strip:block"
+              />
             )
           }
         />

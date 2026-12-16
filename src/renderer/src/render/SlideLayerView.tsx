@@ -27,7 +27,7 @@ import { deckSlideAt, nativeStepTiming, stepTiming } from '../../../shared/deck-
 import { DECK_FIRST_FRAME } from './DeckStep';
 import { NativeDeckMotion } from './NativeDeckElement';
 import { drawsWithoutChip } from './chipless';
-import { effectsChip } from './capability';
+import { useDrawsWithoutChip, useEffectsChip } from './capability';
 import { ScreenPictures } from './picture-looks';
 import { drawnSlideTransition } from './catalogue-motion';
 import { catalogueFrame, paintCatalogueLayers } from './catalogue-paint';
@@ -256,6 +256,11 @@ export interface Paint {
    */
   backingIn?: string;
   backingOut?: string;
+  /**
+   * Whether the page draws without a graphics chip, as its layer has it (subscribed, B159), so a frame's paint agrees
+   * with the devicePerCanvas and backings its layer read with it. Left out: the page's word now (render/chipless.ts).
+   */
+  chipless?: boolean;
   /** A deck's own Morph's paired shapes, each as the going slide and the coming one draw it (alpha.28). */
   morphPairs?: readonly { from: SlideElement; to: SlideElement }[];
 }
@@ -268,9 +273,12 @@ function paintUnits(els: Layers, how: Paint, p: number): void {
           (line) => line.dataset['revealEmpty'] === undefined,
         )
       : [];
+  // Only what changed is written (sc-pout, E197): at any frame most lines and words are not yet moving, or are done.
   const place = (el: HTMLElement, f: UnitFrame, scale: number) => {
-    el.style.opacity = String(f.opacity);
-    el.style.top = f.rise === 0 ? '' : `${String(f.rise * scale)}px`;
+    const opacity = String(f.opacity);
+    const top = f.rise === 0 ? '' : `${String(f.rise * scale)}px`;
+    if (el.style.opacity !== opacity) el.style.opacity = opacity;
+    if (el.style.top !== top) el.style.top = top;
   };
   const fresh = lines(els.wordsIn);
   if (how.move === 'lines') {
@@ -296,7 +304,10 @@ function paintUnits(els: Layers, how: Paint, p: number): void {
       place(w, r.in(li, wi, t), how.scaleIn);
     });
   });
-  if (els.wordsOut) els.wordsOut.style.opacity = String(r.out(t));
+  if (els.wordsOut) {
+    const opacity = String(r.out(t));
+    if (els.wordsOut.style.opacity !== opacity) els.wordsOut.style.opacity = opacity;
+  }
 }
 
 /**
@@ -326,13 +337,14 @@ export function paintLayers(els: Layers, how: Paint, p: number): void {
     : kind === null
       ? null
       : transitionFrame(kind, p, movement);
+  // Only what changed is written (sc-pout, E197): across a dissolve, only the opacities change.
   const set = (el: HTMLDivElement | null, opacity: string, transform: string, clip = '') => {
     if (!el) return;
-    el.style.opacity = opacity;
-    el.style.transform = transform;
-    el.style.clipPath = clip;
+    if (el.style.opacity !== opacity) el.style.opacity = opacity;
+    if (el.style.transform !== transform) el.style.transform = transform;
+    if (el.style.clipPath !== clip) el.style.clipPath = clip;
   };
-  const chipless = drawsWithoutChip();
+  const chipless = how.chipless ?? drawsWithoutChip();
   // Without a graphics chip, a deck's own Push, Cover or Uncover alone (X11): each slide it moves is a layer of its own
   // while it moves, by a 3D translation in whole device pixels, so nothing is painted or rastered again as it crosses
   // (drawn again each frame, a moving slide cost the hall's screen, the stream's page and LIVE most of two cores while
@@ -406,8 +418,10 @@ export function paintLayers(els: Layers, how: Paint, p: number): void {
     out: new Set(pairs.map((pair) => pair.from.id)),
   });
   paintMorphPairs(els.pairs ?? null, pairs, morph ? morphMove(p) : null);
-  if (els.out) els.out.style.zIndex = native?.deckEffect === 'uncover' || morph?.above === 'out' ? '1' : '';
-  if (els.black) els.black.style.opacity = frame ? String(frame.black) : '0';
+  const outAbove = native?.deckEffect === 'uncover' || morph?.above === 'out' ? '1' : '';
+  if (els.out && els.out.style.zIndex !== outAbove) els.out.style.zIndex = outAbove;
+  const blackOpacity = frame ? String(frame.black) : '0';
+  if (els.black && els.black.style.opacity !== blackOpacity) els.black.style.opacity = blackOpacity;
   if (kind !== null && how.catalogue && !native) {
     paintCatalogueLayers(els, how.catalogue, p, how, how.catalogueDurationMs);
     return;
@@ -851,6 +865,10 @@ export function SlideLayerView({
     query.addEventListener('change', changed);
     return () => query.removeEventListener('change', changed);
   }, []);
+  // The page's word on a graphics chip, subscribed (B159): told otherwise while this layer is up, it renders again at
+  // once, its transitions' GPU effects and its moves without a chip (X11) following, not only at its next render.
+  const chipless = useDrawsWithoutChip();
+  const chip = useEffectsChip();
   if (seen !== layer) {
     setSeen(layer);
     setShowing((prev) => nextShowing(prev, layer, engineNow(), leaving, picturesFirst));
@@ -870,12 +888,12 @@ export function SlideLayerView({
   // Its slides as layers of their own, rastered once (x27): a screen warped out of square with a graphics chip.
   const ownLayers = useContext(OwnLayers);
   const backings = useMemo(() => {
-    const backed = drawsWithoutChip() && slides === 'designed';
+    const backed = chipless && slides === 'designed';
     return {
       in: on && backed ? slideBacking(on.slide, screen) : null,
       out: off && backed ? slideBacking(off.slide, screen) : null,
     };
-  }, [on, off, slides, screen]);
+  }, [on, off, slides, screen, chipless]);
 
   // Start the fade once the new slide's pictures and videos can be drawn: at shownAt if they
   // already could (every screen at the same point), else when they can.
@@ -945,7 +963,7 @@ export function SlideLayerView({
       movement,
       prefersReducedMotion: reduced,
       sharedRefrain: commonRefrain.length > 0,
-      gpuAvailable: surfaceScope !== 'operator' && effectsChip() && !effectFailures.gpu,
+      gpuAvailable: surfaceScope !== 'operator' && chip && !effectFailures.gpu,
       failedKinds: effectFailures.kinds,
     },
   });
@@ -1003,12 +1021,14 @@ export function SlideLayerView({
     // Without a graphics chip, where a deck's own move lands on whole device pixels (X11), and each slide's backing (a
     // picture's once it is drawn): read once as it starts.
     const k =
-      drawsWithoutChip() && native !== undefined && !native.over
-        ? devicePerCanvas(rootRef.current, width)
-        : undefined;
+      chipless && native !== undefined && !native.over ? devicePerCanvas(rootRef.current, width) : undefined;
     const backingIn = k === undefined ? undefined : drawnBacking(backings.in, inRef.current);
     const backingOut = k === undefined ? undefined : drawnBacking(backings.out, outRef.current);
+    // Its last frame drawn: nothing more to draw, whatever the clock does after.
+    let over = false;
     const tick = () => {
+      cancelAnimationFrame(frame);
+      if (over) return;
       const now = engineNow();
       const p = fadeAt({ ms, start }, now);
       paintLayers(
@@ -1042,11 +1062,13 @@ export function SlideLayerView({
           ...(backingIn === undefined ? {} : { backingIn }),
           ...(backingOut === undefined ? {} : { backingOut }),
           ...(morphing ? { morphPairs: morphing.shapes } : {}),
+          chipless,
         },
         p,
       );
       rootRef.current?.setAttribute('data-fade', p.toFixed(3));
       if (p >= 1) {
+        over = true;
         setShowing((s) => {
           if (s.fade?.start !== start) return s;
           const done = { on: s.on, off: null, fade: null };
@@ -1054,10 +1076,15 @@ export function SlideLayerView({
         });
         return;
       }
+      // The clock held or paused (a test; the GPU's warm-up, which draws every transition part-way at once: sc-warm
+      // E188): every frame would draw this one again, so none is asked for until the clock moves.
+      if (clockHeld()) return;
       frame = requestAnimationFrame(tick);
     };
     tick();
+    const off = onClockJump(tick);
     return () => {
+      off();
       cancelAnimationFrame(frame);
     };
   }, [
@@ -1082,6 +1109,7 @@ export function SlideLayerView({
     outY,
     outWidth,
     outHeight,
+    chipless,
   ]);
 
   // After every render, before it is painted: where the transition is now (the frames between renders set
@@ -1097,7 +1125,7 @@ export function SlideLayerView({
       return;
     }
     const k =
-      fading && drawsWithoutChip() && native !== undefined && !native.over
+      fading && chipless && native !== undefined && !native.over
         ? devicePerCanvas(rootRef.current, width)
         : undefined;
     const backingIn = k === undefined ? undefined : drawnBacking(backings.in, inRef.current);
@@ -1133,6 +1161,7 @@ export function SlideLayerView({
         ...(backingIn === undefined ? {} : { backingIn }),
         ...(backingOut === undefined ? {} : { backingOut }),
         ...(morphing ? { morphPairs: morphing.shapes } : {}),
+        chipless,
       },
       start !== null ? fadeAt({ ms, start }, engineNow()) : 0,
     );
@@ -1423,7 +1452,7 @@ export function SlideLayerView({
               outgoing={wordsOutRef}
               size={canvas}
               scope={surfaceScope}
-              gpu={effectsChip() && !effectFailures.gpu}
+              gpu={chip && !effectFailures.gpu}
               reducedPreview={reduced}
               onFailure={effectFailure}
             />
@@ -1440,7 +1469,7 @@ export function SlideLayerView({
               outgoingOrnaments={ornamentsOutRef}
               size={canvas}
               scope={surfaceScope}
-              gpu={effectsChip() && !effectFailures.gpu}
+              gpu={chip && !effectFailures.gpu}
               reducedPreview={reduced}
               onFailure={shaderFailure}
             />
