@@ -23,7 +23,7 @@ import {
   windowShowing,
 } from './helpers';
 import { WARMING_STALE_MS } from '../../src/main/outputs/heartbeat';
-import { readyWithin, STRICT, vmCapTimed, type Waits, waitsFor } from './ci-virtual-mac';
+import { allowTestTime, readyWithin, STRICT, vmCapTimed, type Waits, waitsFor } from './ci-virtual-mac';
 import { launchMain, launchNode, pairNode } from './nodes';
 import { expectPhoneRefuses } from './phone-refuses';
 import { canvasPixels, near } from './pixels';
@@ -101,7 +101,8 @@ async function importOutputDeck(win: Page, wipe: 'u' | 'l' = 'u'): Promise<strin
 }
 
 /** A wait timed: said in a DECK-NATIVE-OUTPUTS-VM-CAP line past its strict bound on CI's virtual Mac (O41). */
-const timed = vmCapTimed('DECK-NATIVE-OUTPUTS-VM-CAP');
+const VM_CAP = 'DECK-NATIVE-OUTPUTS-VM-CAP';
+const timed = vmCapTimed(VM_CAP);
 
 /** The output showing a screen, ready: within outputReady's own bound, strict, unless `waits` are CI's virtual Mac's. */
 async function outputFor(app: ElectronApplication, screen: string, waits: Waits = STRICT): Promise<Page> {
@@ -396,6 +397,8 @@ test('a node and the key and fill draw a native click at the same held frame', a
       const nodeId = await pairNode(main, node);
       // Strict, as everywhere; CI's virtual Mac alone waits longer for its five pages warming up at once (O41).
       const waits = await waitsFor(main.win);
+      // There alone, its own timeout grows by the four ready waits' extra (the hall, the fill, the key, the node's screen).
+      allowTestTime(VM_CAP, waits, 4);
       const id = await importOutputDeck(main.win);
       const hallId = await setUpScreen(main.win, 'Placeholder Hall', 0);
       await expect

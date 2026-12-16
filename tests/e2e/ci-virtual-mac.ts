@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { cpus } from 'node:os';
 import { WARMING_STALE_MS } from '../../src/main/outputs/heartbeat';
 import { outputReady } from './helpers';
@@ -67,6 +67,19 @@ export function vmCapTimed(
     if (waits.vm && ms > strictMs)
       console.info(`${tag} ${JSON.stringify({ what, ms, strictMs, ...waits.vm })}`);
   };
+}
+
+/**
+ * The running test's own timeout on CI's virtual Mac alone (O41's residual): its strict timeout and, for each of its
+ * `readyWaits` the allowance widens, that wait's extra again (VM_WAIT_MS - WARMING_STALE_MS), said in a `<tag>` line;
+ * strict everywhere else, as before.
+ */
+export function allowTestTime(tag: string, waits: Waits, readyWaits: number): void {
+  if (!waits.vm) return;
+  const strictMs = test.info().timeout;
+  const ms = strictMs + readyWaits * (VM_WAIT_MS - WARMING_STALE_MS);
+  test.setTimeout(ms);
+  console.info(`${tag} ${JSON.stringify({ what: 'test timeout', ms, strictMs, ...waits.vm })}`);
 }
 
 /**
