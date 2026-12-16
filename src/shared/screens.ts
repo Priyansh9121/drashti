@@ -376,12 +376,15 @@ export function slowVideoIn(raw: unknown): SlowVideoReport | null {
  * How an output's warm-up ended (render/WarmUp.tsx): drew everything, stopped at its longest, its window hidden, a
  * scene that failed as it drew, or cut short (`why`: it was told it draws without a graphics chip, or it became a stage
  * screen); how long it took (ms), and when it ended (the page's clock, ms since the epoch: one page's end, said once).
+ * `atOnce`: at its longest with scenes still to draw, it drew the rest at once, then its frames once each (its cap
+ * never ends it unpainted: sc-warm); with 'cap' only.
  */
 export interface OutputWarmUpEnd {
   how: 'drawn' | 'cap' | 'unseen' | 'error' | 'cut';
   ms: number;
   at: number;
   why?: 'no-gpu' | 'stage' | 'other';
+  atOnce?: true;
 }
 
 /** A report's missing fonts as checked: names only, a few, each short (a page is never trusted). */
