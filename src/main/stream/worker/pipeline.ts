@@ -99,6 +99,13 @@ export const PLACE_BOUND_MS = 30_000;
 /** How long a connection's FFmpeg's last words are waited for once it has exited (its reason is read from them). */
 const WORDS_AFTER_EXIT_MS = 2000;
 /**
+ * A hardware encoder that stops this many times within EARLY_EXITS_MS, each before it gave a picture, is left for the
+ * next that works here, x264 in software at the end (bh-review, 16 Dec: one that failed at every start, its sessions
+ * taken by another app, a driver reset or the computer back from sleep, was started again every second for good).
+ */
+export const EARLY_EXITS = 3;
+export const EARLY_EXITS_MS = 60_000;
+/**
  * An FFmpeg let go (letGo): how long one that may still finish (its input ended) has before it is asked to end
  * (SIGTERM), and how long it then has before it is killed (SIGKILL). FFmpeg's SIGTERM only sets a flag, which one
  * wedged (an encoder in the GPU, a connection in a write that never returns) never reads: encwatch2 (reviewer27's
@@ -321,6 +328,11 @@ export class StreamPipeline {
   private preset: StreamPreset | null = null;
   private encoder: EncoderChoice | null = null;
   private encoderName: string | null = null;
+  private platform: NodeJS.Platform = process.platform;
+  /** When the current encoder choice stopped before giving a picture (Date.now), within EARLY_EXITS_MS. */
+  private earlyExits: number[] = [];
+  /** The encoders left for kept stopping (switchEncoder): never chosen again by this worker. */
+  private readonly leftEncoders: string[] = [];
   private encodeProcess: ChildProcessWithoutNullStreams | null = null;
   /** FFmpegs let go that have not gone yet (letGo): whether each was asked to end, how to ask it, and its timers. */
   private readonly letGone = new Map<
@@ -488,6 +500,7 @@ export class StreamPipeline {
     this.ffmpeg = options.ffmpeg;
     this.caFile = options.caFile;
     this.preset = options.preset;
+    this.platform = options.platform;
     this.encoderName = options.encoder;
     this.statusTimer ??= setInterval(() => {
       this.tick();
@@ -611,13 +624,20 @@ export class StreamPipeline {
     this.watching((w) => {
       w.encoderStarted();
     });
+    /** Whether this encoder gave a picture (a cluster): one that stops after that is started again, never left. */
+    let gave = false;
     // This encoder's own reader: what an encoder that has been replaced still writes reaches nobody.
     const splitter = new MkvSplitter(
       (header) => {
         if (this.encodeProcess === child) this.header = header;
       },
       (cluster) => {
-        if (this.encodeProcess === child) this.toConsumers(cluster);
+        if (this.encodeProcess !== child) return;
+        if (!gave) {
+          gave = true;
+          this.earlyExits = [];
+        }
+        this.toConsumers(cluster);
       },
     );
     child.stdout.on('data', (chunk: Buffer) => {
@@ -658,6 +678,10 @@ export class StreamPipeline {
     };
     /** Stream says so at once; the recording waits for the next encoder, which starts in a second. */
     const startAgain = () => {
+      if (!gave && this.keepsStopping(encoder)) {
+        this.switchEncoder(encoder);
+        return;
+      }
       this.error = 'The encoder stopped. Trying to start it again.';
       this.holdRecording();
       this.reconnectForNewEncoder();
@@ -688,6 +712,53 @@ export class StreamPipeline {
     this.silenceTimer ??= setInterval(() => {
       this.fillSilence();
     }, 50);
+  }
+
+  /** This stop, before a picture: whether `encoder` (hardware) has now stopped EARLY_EXITS times in EARLY_EXITS_MS. */
+  private keepsStopping(encoder: EncoderChoice): boolean {
+    if (!encoder.hardware) return false;
+    const now = Date.now();
+    this.earlyExits = [...this.earlyExits.filter((at) => now - at < EARLY_EXITS_MS), now];
+    return this.earlyExits.length >= EARLY_EXITS;
+  }
+
+  /**
+   * `failed` kept stopping before giving a picture (keepsStopping): never started again here, and the next encoder that
+   * works takes its place, found as at the start (a test encode each), x264 at the end. Until then the stream and the
+   * recording wait as for any stop. The status then names the new one: the panel's "Encoder:" line, and the name the
+   * service gives every later start (stream-service fromWorker), so End then Go live, or a new worker, uses it too.
+   */
+  private switchEncoder(failed: EncoderChoice): void {
+    this.earlyExits = [];
+    this.leftEncoders.push(failed.name);
+    this.encoder = null;
+    this.error = `${failed.label} keeps stopping. Drashti is switching to another encoder.`;
+    this.log(
+      'warn',
+      `${failed.label} stopped ${String(EARLY_EXITS)} times before giving a picture: finding another`,
+    );
+    this.holdRecording();
+    this.reconnectForNewEncoder();
+    this.report();
+    const preset = this.preset;
+    if (!preset) return;
+    // A search that cannot run (FFmpeg not started at all) finds none, as one whose every test encode fails.
+    void pickEncoder(this.ffmpeg, this.platform, preset, undefined, this.leftEncoders)
+      .catch(() => null)
+      .then((next) => {
+        if (this.stopping || this.encoder) return;
+        this.encoder = next;
+        if (next) {
+          this.encoderName = next.name;
+          this.error = `${failed.label} kept stopping. Drashti switched to ${next.label}.`;
+          this.log('info', `Encoder: ${next.label}`);
+        } else {
+          this.error = 'No H.264 encoder works on this computer, so it cannot stream or record.';
+          this.log('warn', this.error);
+        }
+        this.report();
+        this.maybeStartEncoder();
+      });
   }
 
   /** `planned`: the Program changed size (S17), the one restart that is no failure. */
