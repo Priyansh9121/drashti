@@ -149,7 +149,7 @@ test('Behind the preview: Wallpaper by default (the hall’s wallpaper, or “No
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
-    await audienceScreen(app, win);
+    const { page: hall } = await audienceScreen(app, win);
     const { wallId, videoId } = await wallpaperAndVideo(win, dir);
 
     // A new install: Wallpaper, with none chosen yet: plain dark, and says so.
@@ -179,6 +179,15 @@ test('Behind the preview: Wallpaper by default (the hall’s wallpaper, or “No
     await expect(preview.getByTestId('studio-backdrop-words')).toHaveCount(0);
 
     // Live: the hall screen's picture (the wallpaper, nothing being up), then the video once it is up.
+    await hallShows(
+      hall,
+      'shows the wallpaper',
+      (selector) =>
+        [...document.querySelectorAll<HTMLImageElement>(selector)].some(
+          (img) => img.complete && img.naturalWidth > 0,
+        ),
+      `[data-wallpaper="${wallpaper}"] [data-testid="wallpaper-picture"][data-wallpaper-role="current"][data-media-id="${wallId}"] img`,
+    );
     await choose(studio, 'Live');
     await expect(preview).toHaveAttribute('data-backdrop', 'live');
     const still = preview.getByTestId('studio-live-picture');
@@ -193,6 +202,15 @@ test('Behind the preview: Wallpaper by default (the hall’s wallpaper, or “No
     // With a hall screen here, nothing changes: no copy.
     expect((await liveWork(app))?.copy, 'no copy with a hall screen here').toBeNull();
     await videoUp(win, videoId);
+    await hallShows(
+      hall,
+      'plays the video',
+      (selector) =>
+        [...document.querySelectorAll<HTMLVideoElement>(selector)].some(
+          (v) => v.readyState >= 2 && !v.paused && v.currentTime > 0,
+        ),
+      `video[data-media-id="${videoId}"]`,
+    );
     await expect
       .poll(async () => ORANGE(await liveColour(studio)), {
         message: 'Live follows: the video',
@@ -232,6 +250,21 @@ test('Behind the preview: Wallpaper by default (the hall’s wallpaper, or “No
     await app.close();
   }
 });
+
+/**
+ * The hall screen itself shows this now, before Live is judged (the lead's ruling, 17 Dec, GA29h Mac 3/5 job
+ * 153857362222: the job's first test on CI's virtual Mac, ✘ in 46.3 s, then ✓ on its retry). Live's still is the hall
+ * screen's own picture (studio-live.ts), so a hall screen still warming up to draw it, cold at a job's start on the
+ * virtual Mac's paravirtual graphics chip, used up Live's own wait. Its own bound and message; Live's are unchanged.
+ */
+async function hallShows(hall: Page, what: string, shown: (selector: string) => boolean, selector: string) {
+  await expect
+    .poll(() => hall.evaluate(shown, selector), {
+      message: `the hall screen itself ${what}`,
+      timeout: 30_000,
+    })
+    .toBe(true);
+}
 
 /** Live's copy, closed: none open. */
 const noCopy = (app: ElectronApplication, what: string) =>
