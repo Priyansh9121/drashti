@@ -772,6 +772,9 @@ export function createLtTakeoverShare29(
   let to: LtOrigin29 | null = null;
   let ctx: LtMotionContext29 | null = null;
   const glides: Record<'from' | 'to', LiftGlide | null> = { from: null, to: null };
+  // The view's clock at its latest frame: a reader with no clock of its own (the GPU's previous volumes, asked at the
+  // takeover's first frame, just after the view's) gets the outgoing band where it is drawn then, its glide included.
+  let seen: number | undefined;
   return {
     motion,
     fromInks: fromLook ? ltLookInks29(fromLook) : null,
@@ -788,10 +791,15 @@ export function createLtTakeoverShare29(
       glides[role] = glide;
     },
     context: (now) => {
+      if (now !== undefined) seen = now;
+      const at = now ?? seen;
       if (!ctx) return null;
       if (!from) return ctx;
-      const at = ltGlidedOrigin29(from.origin, glides.from, now);
-      return { ...ctx, from: ltBoxIn29(from.box, at, ltGlidedOrigin29(to ?? from.origin, glides.to, now)) };
+      const origin = ltGlidedOrigin29(from.origin, glides.from, at);
+      return {
+        ...ctx,
+        from: ltBoxIn29(from.box, origin, ltGlidedOrigin29(to ?? from.origin, glides.to, at)),
+      };
     },
   };
 }
