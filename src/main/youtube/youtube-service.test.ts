@@ -55,15 +55,40 @@ const fakeStorage = (available = true): SecureStorage => ({
   decryptString: (b) => Buffer.from([...b].map((x) => x ^ 0x5a)).toString('utf8'),
 });
 
+/**
+ * Each wait below is for a round trip to the stand-in on this computer: 10 s, not vi.waitFor's own 1 s. A loaded Mac
+ * took 3.3 s over one sign-in, and the wait ran out with the answer still on its way. The test's own limit is 20 s.
+ */
+const ROUND_TRIP = { timeout: 10_000 };
+
 let dir: string;
 let db: Db;
 let standIn: GoogleStandIn;
+/** The services made in this test, and the work still running for them: each browser visit and each sign-in's answer. */
+const services: YouTubeService[] = [];
+const running: Promise<unknown>[] = [];
+
+/** Waits until nothing is left running, each answer's own next steps included. */
+async function settled(): Promise<void> {
+  for (;;) {
+    await new Promise((done) => setImmediate(done));
+    const left = running.splice(0);
+    if (left.length === 0) return;
+    await Promise.allSettled(left);
+  }
+}
+
 beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), 'drashti-youtube-'));
   db = openDatabase(':memory:');
   standIn = await googleStandIn({ ingestion: LISTENER });
 });
 afterEach(async () => {
+  // A sign-in still running when its test ended (a test that failed during it) is cancelled, and its answer waited
+  // for, before the stand-in and the library close. A late answer writing to a closed library was an unhandled error,
+  // and an unhandled error fails the whole unit run.
+  for (const youtube of services.splice(0)) youtube.cancelSignIn();
+  await settled();
   await standIn.close();
   db.close();
   rmSync(dir, { recursive: true, force: true });
@@ -154,7 +179,7 @@ function make(
     // The person, in the computer's own browser.
     openBrowser: (url) => {
       opened.push(url);
-      if (!options.away) void standIn.browse(url);
+      if (!options.away) running.push(standIn.browse(url));
       return Promise.resolve();
     },
     changed: (s) => statuses.push(s),
@@ -169,6 +194,16 @@ function make(
       };
     },
   });
+  // Each sign-in's answer as the service takes it, kept so the teardown can wait for it: it writes the channel to the
+  // library last.
+  const service = youtube as unknown as { answered: (...args: never[]) => Promise<void> };
+  const answered = service.answered.bind(youtube);
+  vi.spyOn(service, 'answered').mockImplementation((...args) => {
+    const handled = answered(...args);
+    running.push(handled);
+    return handled;
+  });
+  services.push(youtube);
   return {
     youtube,
     stream,
@@ -188,7 +223,10 @@ function make(
 async function signedIn(m: Made): Promise<void> {
   expect(m.youtube.setClient(STANDIN_CLIENT_ID, STANDIN_CLIENT_SECRET)).toMatchObject({ ok: true });
   expect(await m.youtube.signIn()).toMatchObject({ ok: true, status: { signingIn: true } });
-  await vi.waitFor(() => expect(m.youtube.status().signedIn).toEqual({ channel: STANDIN_CHANNEL }));
+  await vi.waitFor(
+    () => expect(m.youtube.status().signedIn).toEqual({ channel: STANDIN_CHANNEL }),
+    ROUND_TRIP,
+  );
 }
 
 /** The profile in use. */
@@ -239,7 +277,7 @@ describe('signing in', () => {
     m.youtube.setClient(STANDIN_CLIENT_ID, STANDIN_CLIENT_SECRET);
     standIn.consent = 'deny';
     await m.youtube.signIn();
-    await vi.waitFor(() => expect(m.youtube.status().message).toBe(YOUTUBE_WORDS.denied));
+    await vi.waitFor(() => expect(m.youtube.status().message).toBe(YOUTUBE_WORDS.denied), ROUND_TRIP);
     expect(m.youtube.status()).toMatchObject({ signedIn: null, signingIn: false });
     // A person who never finishes: Cancel.
     const away = make({ away: true });
@@ -250,7 +288,7 @@ describe('signing in', () => {
     await away.youtube.signIn();
     expect(away.opened).toHaveLength(1);
     away.youtube.cancelSignIn();
-    await vi.waitFor(() => expect(away.youtube.status().signingIn).toBe(false));
+    await vi.waitFor(() => expect(away.youtube.status().signingIn).toBe(false), ROUND_TRIP);
     expect(away.youtube.status()).toMatchObject({ signedIn: null, message: null });
   });
 
@@ -470,12 +508,12 @@ describe('on air, and the end', () => {
     m.youtube.streamChanged(status('live'));
     expect(m.timers.map((t) => t.ms)).toEqual([STATE_FIRST_MS]);
     m.timers[0]?.run();
-    await vi.waitFor(() => expect(m.timers.map((t) => t.ms)).toEqual([STATE_UNTIL_LIVE_MS]));
+    await vi.waitFor(() => expect(m.timers.map((t) => t.ms)).toEqual([STATE_UNTIL_LIVE_MS]), ROUND_TRIP);
     expect(m.youtube.status().linkedState).toBe('upcoming');
     // YouTube hears the stream and starts the broadcast by itself.
     standIn.streamArrived(m.keys.get(profile) ?? '');
     m.timers[0]?.run();
-    await vi.waitFor(() => expect(m.youtube.status().linkedState).toBe('live'));
+    await vi.waitFor(() => expect(m.youtube.status().linkedState).toBe('live'), ROUND_TRIP);
     expect(m.timers.map((t) => t.ms)).toEqual([STATE_LIVE_MS]);
     m.youtube.streamChanged(status('off'));
     expect(m.timers).toEqual([]);
@@ -497,8 +535,11 @@ describe('on air, and the end', () => {
     expect(m.youtube.status().linkedState).toBe('live');
     standIn.mode = 'answer';
     m.youtube.streamEnded(profile);
-    await vi.waitFor(() => expect(broadcast?.lifeCycleStatus).toBe('complete'));
-    await vi.waitFor(() => expect(m.youtube.status()).toMatchObject({ linkedState: 'ended', message: null }));
+    await vi.waitFor(() => expect(broadcast?.lifeCycleStatus).toBe('complete'), ROUND_TRIP);
+    await vi.waitFor(
+      () => expect(m.youtube.status()).toMatchObject({ linkedState: 'ended', message: null }),
+      ROUND_TRIP,
+    );
   });
 
   it('a broadcast that never went live has nothing to end there', async () => {
