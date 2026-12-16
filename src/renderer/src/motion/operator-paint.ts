@@ -193,3 +193,16 @@ export function createOperatorPaint(
     },
   };
 }
+
+/**
+ * A press on a show control or the accessible picture (operator-bindings.ts pointerDown), on its words or its icon:
+ * 'show' where it presses one, which quiets operator motion for a moment; 'disabled' where that control is disabled, as
+ * it presses nothing (sc-maxgpu's review, finding 3: Chromium still sends a disabled button its pointerdown); null
+ * where it is on neither.
+ */
+export function operatorShowPress(target: {
+  closest(selector: string): unknown;
+}): 'show' | 'disabled' | null {
+  if (!target.closest('[data-show-control], [data-a11y-picture]')) return null;
+  return target.closest(':disabled') ? 'disabled' : 'show';
+}

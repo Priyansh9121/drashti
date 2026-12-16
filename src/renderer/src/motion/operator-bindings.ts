@@ -11,7 +11,7 @@ import {
 } from './operator-spring';
 import { ownToggleKnob, toggleKnobFrames } from './operator-toggle';
 import { OPERATOR_NOTICE_SELECTOR, operatorNoticeHost } from './operator-notice';
-import { bandSweepLook, causeByChoice, pressedChoice, sweepOncePerChange } from './operator-band-sweep';
+import { bandSweepLook, choiceCause, sweepOncePerChange } from './operator-band-sweep';
 import {
   createOperatorRuntime,
   type OperatorItem,
@@ -21,6 +21,7 @@ import {
 import {
   createOperatorPaint,
   operatorPaintStyle,
+  operatorShowPress,
   operatorTargetSafe,
   operatorTargetVisible,
   type OperatorPaintKind,
@@ -29,21 +30,6 @@ import {
 
 type M1Item = Exclude<OperatorItem, 'D-01' | 'D-02'>;
 
-/** A Layout's card, or an appearance's, in the Appearance window (D-02's cause). */
-const CHOICE_CARD = '[data-arrangement-choice], [data-testid="appearance-choice"][data-choice]';
-const APPEARANCE_WINDOW = '[data-testid="appearance-dialog"]';
-const APPEARANCE_PROBLEM = '[data-testid="appearance-problem"]';
-/** The keys that choose a card: its group's arrows, Home and End (ui/radio.ts), and Enter and Space on the card. */
-const CHOOSING_KEYS = new Set([
-  'ArrowUp',
-  'ArrowDown',
-  'ArrowLeft',
-  'ArrowRight',
-  'Home',
-  'End',
-  'Enter',
-  ' ',
-]);
 /** Read-only, document-local lifecycle evidence. The collector must still observe every other engine/context. */
 export const OPERATOR_MOTION_OBSERVATION = Symbol.for('drashti.operator-motion.observation');
 interface PaintPlan {
@@ -94,13 +80,8 @@ export function installOperatorMotion(doc: Document): () => void {
   const toggleFrom = new WeakMap<HTMLElement, DOMRect>();
   const bandSwept = sweepOncePerChange<HTMLElement>(bandSweepLook(root.dataset));
   // D-02's cause (the lead's design B): the choice pressed, matched to the write it starts on <html> however late it
-  // lands (operator-band-sweep.ts causeByChoice), with the window it was pressed in and that window's notice then.
-  const bandCause = causeByChoice(bandSweepLook(root.dataset));
-  let choiceWindow: { dialog: Element | null; problem: Element | null; said: string | null } = {
-    dialog: null,
-    problem: null,
-    said: null,
-  };
+  // lands (operator-band-sweep.ts choiceCause), with the window it was pressed in and that window's notice then.
+  const bandCause = choiceCause(root.dataset, () => win.performance.now());
   let gesture: { kind: 'pointer' | 'keyboard'; at: number } = { kind: 'keyboard', at: -Infinity };
   let pressed: HTMLElement | null = null;
   let markerFrom: DOMRect | null = null;
@@ -447,45 +428,19 @@ export function installOperatorMotion(doc: Document): () => void {
     while (node && !(node instanceof win.HTMLElement)) node = node.parentElement;
     return node instanceof win.HTMLElement ? node : null;
   };
-  /**
-   * A Layout's or an appearance's card chosen in the Appearance window: by the pointer, the write it starts on <html> is
-   * the pointer's when it lands; by a key, it replaces any press before it and sweeps nothing, as a keyboard's choice.
-   */
-  const choicePressed = (element: HTMLElement, pointer: boolean) => {
-    const card = element.closest(CHOICE_CARD);
-    if (!card) return;
-    const dialog = card.closest(APPEARANCE_WINDOW);
-    const problem = dialog?.querySelector(APPEARANCE_PROBLEM) ?? null;
-    choiceWindow = { dialog, problem, said: problem?.textContent ?? null };
-    bandCause.pressed(
-      pointer
-        ? pressedChoice(
-            {
-              layout: card.getAttribute('data-arrangement-choice'),
-              appearance: card.getAttribute('data-choice'),
-            },
-            root.dataset,
-          )
-        : null,
-    );
-  };
-  /** A pressed choice that failed (its window says a new problem) or whose window closed is no one's write. */
-  const choiceGone = () => {
-    if (!bandCause.pending()) return;
-    const { dialog, problem, said } = choiceWindow;
-    const now = dialog?.querySelector(APPEARANCE_PROBLEM) ?? null;
-    if ((dialog && !dialog.isConnected) || (now && (now !== problem || now.textContent !== said)))
-      bandCause.dropped();
-  };
   const pointerDown = (event: Event) => {
     gesture = { kind: 'pointer', at: win.performance.now() };
     runtime.cancelAll((request) => request.item === 'M1-03' || request.item === 'M1-12');
     const element = source(event);
     if (!element) return;
-    choicePressed(element, true);
-    if (element.closest('[data-show-control], [data-a11y-picture]')) {
-      showPressedAt = win.performance.now();
-      runtime.sync();
+    bandCause.pointerDown(element, event instanceof win.MouseEvent ? event.button : 0);
+    const show = operatorShowPress(element);
+    if (show) {
+      // A disabled show control presses nothing, on its words or its icon: no quiet window.
+      if (show === 'show') {
+        showPressedAt = win.performance.now();
+        runtime.sync();
+      }
       return;
     }
     anchor = element.closest('button')?.getBoundingClientRect() ?? null;
@@ -510,8 +465,9 @@ export function installOperatorMotion(doc: Document): () => void {
     }
     aura();
   };
-  const pointerUp = () => {
+  const pointerUp = (event: Event) => {
     gesture = { kind: 'pointer', at: win.performance.now() };
+    bandCause.pointerUp(source(event), event.type === 'pointercancel');
     if (pressed) play('M1-01', pressed, 'pointer-release');
     pressed = null;
   };
@@ -566,8 +522,7 @@ export function installOperatorMotion(doc: Document): () => void {
   const keyboard = (event: Event) => {
     gesture = { kind: 'keyboard', at: win.performance.now() };
     const element = source(event);
-    if (element && event instanceof win.KeyboardEvent && CHOOSING_KEYS.has(event.key))
-      choicePressed(element, false);
+    if (element && event instanceof win.KeyboardEvent) bandCause.key(element, event.key);
     pressed = null;
     clearQuiet();
     runtime.cancelAll();
@@ -593,7 +548,7 @@ export function installOperatorMotion(doc: Document): () => void {
   const recordValue = (node: HTMLElement) => {
     values.set(node, node.textContent);
   };
-  /** `byPointer`: the change this write belongs to is the one a pointer's press on a choice started (bandCause). */
+  /** `byPointer`: this write is the one a pointer's press on a choice started, landing (bandCause): its one sweep. */
   const sweep = (byPointer: boolean) => {
     // Apply the existing 3-target/345ms budget before constructing each paint-only band face.
     const activeMode = mode();
@@ -739,7 +694,7 @@ export function installOperatorMotion(doc: Document): () => void {
   doc.querySelectorAll<HTMLElement>('[data-testid$="-elapsed"]').forEach(recordValue);
   const observer = new win.MutationObserver((records) => {
     sync();
-    choiceGone();
+    bandCause.changed();
     const addedRows = new Set<HTMLElement>();
     // A commit's records mostly share a few targets (a list's rows under one parent): each target's ancestors are
     // looked up once per batch, not once per record (alpha.29 sc-panim: this callback ran 10-26 ms a commit at 4x CPU).
@@ -758,7 +713,7 @@ export function installOperatorMotion(doc: Document): () => void {
         if (record.attributeName === 'data-band-sweep' || record.attributeName === 'data-arrangement') {
           const look = bandSweepLook(root.dataset);
           bandSwept.drawn(look);
-          sweep(bandCause.drawn(look, root.dataset));
+          sweep(bandCause.drawn(look));
         }
         if (record.attributeName === 'aria-checked' && target.getAttribute('role') === 'switch') {
           const checked = target.getAttribute('aria-checked') === 'true';
