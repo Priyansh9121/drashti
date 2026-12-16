@@ -44,6 +44,12 @@ test.beforeAll(() => {
 /** A silent run this long or longer is a gap a hall hears (sound-audiodrop.spec.ts's, unchanged). */
 const GAP_MS = 250;
 const SAMPLE_MS = 50;
+/**
+ * Fewer samples than this judged and the watch did not run long enough to judge. The sampler asks every SAMPLE_MS,
+ * but on GitHub's 3-CPU Mac it ran every 70-100 ms (GA29f): a test judging a short window watches on until it holds
+ * this many (the sleep and wake below), rather than for a fixed while.
+ */
+const WATCHED_MIN = 60;
 /** The sound jumping this far against the clock (forward or back) is a skip a hall hears. */
 const SKIP_S = 0.5;
 /** Main is told there is a graphics chip (as CI's Mac says): every hall screen and the stream's page warm up. */
@@ -362,7 +368,7 @@ async function expectPlayedOn(
     contentType: 'application/json',
   });
   const said = `${what}: ${JSON.stringify({ gaps: evidence.gaps, jumps: skips, moves, marks })}`;
-  expect(samples.length, `${what}: the watch ran`).toBeGreaterThan(60);
+  expect(samples.length, `${what}: the watch ran`).toBeGreaterThan(WATCHED_MIN);
   expect(samples.filter((s) => s.ctxTime >= 0).length, `${what}: its real context was watched`).toBe(
     samples.length,
   );
@@ -722,6 +728,19 @@ test('the hall sound comes back by itself when the computer wakes, and plays on 
     marks['back'] = back;
     expect(back - wake, 'the sound back after the wake (ms)').toBeLessThan(WAKE_MS);
     await letTimePass(audio, 4000, 'the sound playing after the wake');
+    // At least 4 s, and on until more than WATCHED_MIN samples were taken since it came back: on a slow computer the
+    // sampler runs slower, and 4 s held only 39-45 of them (GA29f, 89-101 ms each), the sound itself unbroken.
+    await expect
+      .poll(
+        () =>
+          audio.evaluate((from) => {
+            const all = (globalThis as WatchWindow).bhWatch.samples;
+            const start = all[0]?.at ?? 0;
+            return all.filter((s) => s.at - start >= from).length;
+          }, back),
+        { timeout: 15_000, message: 'samples taken since the sound came back' },
+      )
+      .toBeGreaterThan(WATCHED_MIN);
     // Judged from the moment it was heard again (its return within WAKE_MS asserted above).
     await expectPlayedOn(audio, 'after a sleep and wake', marks, back);
   } finally {
