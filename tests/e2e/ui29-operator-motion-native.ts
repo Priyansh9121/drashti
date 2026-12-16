@@ -174,6 +174,60 @@ export interface NativeEvidence {
   /** The owner's observation in the frame the evidence ended (null without an owner's key), and when, on the calls' clock. */
   ownerAtEnd: OwnerObservation | null;
   endedAt: number;
+  /** The page's own frames and visibility beside the record's (pageGaps). */
+  page: PageDraws;
+}
+
+/**
+ * The page's own frames and visibility, beside the record's (the lead, 16 Dec): a frame loop of its own on the page's
+ * requestAnimationFrame as the evidence began (before any test holds it), and a sample every 100 ms, and at each
+ * visibility change, of document.hidden, the window's data-window-visible and its focus. Where the record has no
+ * frame for 750 ms, they say whether the page drew nothing or the record missed it (pageGaps).
+ */
+export interface PageDraws {
+  frames: number[];
+  /** [at, hidden (1 or 0), data-window-visible ('' without one), focused (1 or 0)]. */
+  samples: [number, number, string, number][];
+}
+
+/** A stretch of the evidence with no recorded frame, and what the page itself did in it. */
+export interface PageGap {
+  from: number;
+  to: number;
+  ms: number;
+  /** The page's own frames inside it: none, the page drew nothing; some, the record missed them. */
+  pageFrames: number;
+  samples: number;
+  hidden: number;
+  unfocused: number;
+  windowVisible: string[];
+}
+
+/**
+ * Each stretch of `minMs` or more with no recorded frame, from the evidence's first frame to its end, with the page's
+ * own frames and visibility samples inside it (a runner's stall, or a record that missed what the page drew).
+ */
+export function pageGaps(e: Pick<NativeEvidence, 'frames' | 'endedAt' | 'page'>, minMs = 750): PageGap[] {
+  const marks = [...e.frames, e.endedAt];
+  const gaps: PageGap[] = [];
+  for (let i = 1; i < marks.length; i++) {
+    const from = marks[i - 1] ?? 0;
+    const to = marks[i] ?? 0;
+    if (to - from < minMs) continue;
+    const inside = (at: number) => at > from && at < to;
+    const samples = e.page.samples.filter(([at]) => inside(at));
+    gaps.push({
+      from,
+      to,
+      ms: Math.round(to - from),
+      pageFrames: e.page.frames.filter(inside).length,
+      samples: samples.length,
+      hidden: samples.filter(([, hidden]) => hidden === 1).length,
+      unfocused: samples.filter(([, , , focused]) => focused === 0).length,
+      windowVisible: [...new Set(samples.map(([, , visible]) => visible))],
+    });
+  }
+  return gaps;
 }
 
 interface Collector {
@@ -194,6 +248,7 @@ interface Collector {
   compared: number;
   raf: number | null;
   animations: { animation: Animation; target: Element }[];
+  page: PageDraws;
   restore: () => void;
 }
 
@@ -274,6 +329,7 @@ export async function beginEvidence(
         compared: 0,
         raf: null,
         animations: [],
+        page: { frames: [], samples: [] },
         restore: () => undefined,
       };
       w.opmoEvidence = c;
@@ -489,7 +545,31 @@ export async function beginEvidence(
       for (const type of ['scroll', 'resize', 'load']) window.addEventListener(type, moved, true);
       document.fonts.addEventListener('loadingdone', moved);
       c.raf = requestAnimationFrame(tick);
+      // The page's own frames and visibility beside the record (PageDraws): its own loop on the page's frame callback
+      // as it is now, before any test holds it, doing nothing a frame could throw on.
+      const pageFrame = window.requestAnimationFrame.bind(window);
+      const pageCancel = window.cancelAnimationFrame.bind(window);
+      let pageRaf = 0;
+      const drawn = (at: number) => {
+        c.page.frames.push(epoch(at));
+        pageRaf = pageFrame(drawn);
+      };
+      pageRaf = pageFrame(drawn);
+      const sample = () => {
+        c.page.samples.push([
+          epoch(performance.now()),
+          document.hidden ? 1 : 0,
+          document.documentElement.dataset['windowVisible'] ?? '',
+          document.hasFocus() ? 1 : 0,
+        ]);
+      };
+      sample();
+      const sampling = window.setInterval(sample, 100);
+      document.addEventListener('visibilitychange', sample);
       c.restore = () => {
+        pageCancel(pageRaf);
+        window.clearInterval(sampling);
+        document.removeEventListener('visibilitychange', sample);
         layout.disconnect();
         for (const type of ['scroll', 'resize', 'load']) window.removeEventListener(type, moved, true);
         document.fonts.removeEventListener('loadingdone', moved);
@@ -525,11 +605,13 @@ export async function watchTargets(page: Page, targets: Locator[]): Promise<void
  * caught half-way by the round trip from the test; after 3 s it ends anyway, and the idle checks after it say so.
  */
 /** The evidence as it stands, while it goes on: its frames, presses and calls so far. */
-export async function evidenceSoFar(page: Page): Promise<Pick<NativeEvidence, 'frames' | 'presses'>> {
+export async function evidenceSoFar(
+  page: Page,
+): Promise<Pick<NativeEvidence, 'frames' | 'presses' | 'calls'>> {
   return page.evaluate(() => {
     const c = (globalThis as typeof globalThis & { opmoEvidence?: Collector }).opmoEvidence;
     if (!c) throw new Error('sc-opmo evidence was never started');
-    return { frames: [...c.frames], presses: [...c.presses] };
+    return { frames: [...c.frames], presses: [...c.presses], calls: [...c.calls] };
   });
 }
 
@@ -604,6 +686,7 @@ export async function endEvidence(page: Page, key?: string): Promise<NativeEvide
         })),
       ownerAtEnd: observe(),
       endedAt: performance.timeOrigin + performance.now(),
+      page: c.page,
     };
   }, key ?? null);
 }
