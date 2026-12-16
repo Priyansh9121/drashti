@@ -42,16 +42,18 @@ test.use({ screenshot: 'off', trace: 'off', video: 'off' });
 const NEW22 = PHASE2_TRANSITIONS.filter((item) => !isTransitionRework(item.kind));
 const GL = NEW22.filter((item) => 'shader' in item);
 const FADE_MS = 500;
-/** The least pixel change from p 0.1 to 0.3 that shows a GL transition's picture moving on the GPU, not frozen. */
+/** The least pixel change from p 0.1 that shows a GL transition's picture moving on the GPU, on every GPU. */
 const MOVE_FLOOR = 0.5;
 /**
- * gl-noise's floor where WebGL draws in software (GitHub's Windows runners): its field hashes with
- * fract(sin(…) * 43758.5453) (output-effect-shaders.ts), whose values follow the renderer's sin precision, so a software
- * renderer draws another field, less of which crosses between those moments (0.33 and 0.34 there, against 0.73–0.76 on
- * an Apple M5; gl-ripple 0.72 there, 0.73–0.74 here). The lead's ruling of 16 Dec: only gl-noise, only there. A frozen
- * frame reads 0.
+ * The moment a GL transition's move is read at, against p 0.1: 0.3, but gl-noise 0.5. gl-noise's field hashes with
+ * fract(sin(…) * 43758.5453) (output-effect-shaders.ts), whose large arguments each GPU reduces with its own precision,
+ * so each GPU draws its own noise field. By 0.3 its threshold (1.24p − 0.12) reaches only that field's low tail, and
+ * whether that lies on the words is luck: 0.73–0.76 on an Apple M5, 0.33 on Windows' software WebGL, 0.18–0.20 on
+ * GitHub's paravirtual Mac. By 0.5 about half of any field has crossed (0.90 here), and its words settle only at 0.6,
+ * so the shader still draws. One floor on every GPU: the lead's ruling of 16 Dec (SC-TRPROOF-REPORT-5, option A).
+ * A frozen frame reads 0.
  */
-const SOFTWARE_NOISE_FLOOR = 0.2;
+const moveMoment = (kind: TransitionKind): number => (kind === 'gl-noise' ? 0.5 : 0.3);
 const words = [
   'Placeholder first slide\nપહેલી સ્લાઇડ',
   'Placeholder second slide\nબીજી સ્લાઇડ',
@@ -454,6 +456,7 @@ test('the 22 non-rework transitions play frame by frame on audience and program 
 
       // Frame by frame: each held moment is drawn the same on both screens, moves on, and comes back identical.
       const moments = [0.1, 0.3, 0.5];
+      const moveIndex = moments.indexOf(moveMoment(item.kind));
       const first: Awaited<ReturnType<typeof sample>>[][] = [];
       const pixels: number[][] = [];
       for (const [index, p] of moments.entries()) {
@@ -473,25 +476,19 @@ test('the 22 non-rework transitions play frame by frame on audience and program 
         expect(frames[0]?.pictures.in, item.kind).toBeCloseTo(frames[1]?.pictures.in ?? -1, 6);
         if (!shader) expect(shared(frames[0]), item.kind).toEqual(shared(frames[1]));
         first.push(frames);
-        if (shader && index < 2) {
+        if (shader && (index < 2 || index === moveIndex)) {
           // The audience's words and ornaments are drawn by the shader while it runs (until its word clock settles).
           await expect
             .poll(async () => (await sample(audience)).shader, { message: `${item.kind} draws on the GPU` })
             .toEqual({ name: shader, display: '' });
           expect((await sample(audience)).motion.words.in?.opacity, item.kind).toBe('0');
           const before = pixels[0];
-          const floor = webgl.software && item.kind === 'gl-noise' ? SOFTWARE_NOISE_FLOOR : MOVE_FLOOR;
-          if (before && floor !== MOVE_FLOOR)
-            test.info().annotations.push({
-              type: `${item.kind} move floor ${String(floor)}`,
-              description: `software WebGL, ${webgl.name}: gl-noise's sin hash (fract(sin(…) * 43758.5453)) follows the renderer's sin precision, so it draws another noise field`,
-            });
-          if (before)
+          if (before && index === moveIndex)
             await expect
               .poll(async () => difference(await signature(audience), before), {
                 message: `${item.kind} moves on the GPU`,
               })
-              .toBeGreaterThan(floor);
+              .toBeGreaterThan(MOVE_FLOOR);
           pixels.push(await signature(audience));
         }
         if (shader && index === 1) {
@@ -540,7 +537,7 @@ test('the 22 non-rework transitions play frame by frame on audience and program 
       const settle = difference(last, await signature(audience));
       expect.soft(settle, `${item.kind} settled by its end`).toBeLessThanOrEqual(6);
       console.log(
-        `TRPROOF ${item.kind} ${String(ms)}ms${shader ? ` gl=${shader} move=${difference(pixels[0] ?? [], pixels[1] ?? []).toFixed(2)}` : ''} clearPoints=${points.join('/')} endVsHold=${settle.toFixed(2)}`,
+        `TRPROOF ${item.kind} ${String(ms)}ms${shader ? ` gl=${shader} move=${difference(pixels[0] ?? [], pixels[moveIndex] ?? []).toFixed(2)} at=${String(moments[moveIndex])}` : ''} clearPoints=${points.join('/')} endVsHold=${settle.toFixed(2)}`,
       );
     }
   } finally {
