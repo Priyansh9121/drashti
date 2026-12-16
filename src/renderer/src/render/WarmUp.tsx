@@ -1412,7 +1412,7 @@ export function NativeWarmUpLayer({
   uiStructure,
 }: {
   page: WarmPage;
-  phase: 'pictures' | 'mounting' | 'before' | 'turning' | 'during' | 'settle';
+  phase: 'pictures' | 'mounting' | 'before' | 'during' | 'settle';
   uiParent: HTMLElement | null;
   canvas: Size;
   chipless: boolean;
@@ -1424,7 +1424,7 @@ export function NativeWarmUpLayer({
   return (
     page === 'live' &&
     uiParent &&
-    (phase === 'before' || phase === 'turning' || phase === 'during' || (phase === 'settle' && !chipless)) &&
+    (phase === 'before' || phase === 'during' || (phase === 'settle' && !chipless)) &&
     createPortal(
       <Fragment key={`${String(canvas.width)}x${String(canvas.height)}`}>
         {/* Its last step keeps the painted wide copy's own alone (a28-fix-cover-pipelines: settleNativeCover). */}
@@ -1543,21 +1543,25 @@ export function WarmUp({
   onEnded?: (how: WarmUpEnd, ms: number) => void;
   onStopped?: () => void;
 }) {
-  // Its step, the moment it draws its scenes part-way at (`at`), and the moment it draws them as before at (`before`).
+  // Its step, and the moment it draws its scenes part-way at (`at`).
   const [step, setStep] = useState<{
-    phase: 'pictures' | 'mounting' | 'before' | 'turning' | 'during' | 'settle';
+    phase: 'pictures' | 'mounting' | 'before' | 'during' | 'settle';
     at: number;
-    before: number;
   }>({
     phase: 'pictures',
     at: 0,
-    before: 0,
   });
+  // The moment it draws its scenes as before at, set as its drawing comes in (E188).
+  const [before, setBefore] = useState(0);
   // This page's scenes, and how many are in (the LIVE picture's come in at idle moments, a few at a time: E188).
   const scenes = useMemo(() => warmScenes().filter((s) => s.pages?.includes(page) ?? true), [page]);
   const [mounted, setMounted] = useState(0);
-  // And how many of them are drawn part-way (turned a few at a time too: E188).
+  // And how many of them are drawn part-way (turned a few at a time too: E188), and whether all of them are: the LIVE
+  // picture's turn at idle moments as its step part-way begins, its frames after; an output's all at once, as before.
   const [turned, setTurned] = useState(0);
+  const [turnedAll, setTurnedAll] = useState(page !== 'live');
+  // Turning part-way, a few scenes at a time, before its frames.
+  const turning = step.phase === 'during' && !turnedAll;
   const done = useRef(onDone);
   const ended = useRef(onEnded);
   const stopped = useRef(onStopped);
@@ -1663,8 +1667,9 @@ export function WarmUp({
       // For a trace (the Performance check's): what the GPU made while it warmed up.
       performance.mark(mark);
       // The LIVE picture's drawing comes in a few scenes at a time first (E188); an output's, all at once as before.
-      const before = engineNow();
-      setStep({ phase: page === 'live' ? 'mounting' : 'before', at: before, before });
+      const moment = engineNow();
+      setBefore(moment);
+      setStep({ phase: page === 'live' ? 'mounting' : 'before', at: moment });
     });
     return () => {
       live = false;
@@ -1695,7 +1700,7 @@ export function WarmUp({
   // Then its scenes turned part-way at one moment, a few at a time too (E188): the page's clock paused at that moment
   // first, so a scene turned late draws it as one turned first does; then its frames, the clock still paused there.
   useEffect(() => {
-    if (step.phase !== 'turning' || finished.current) return;
+    if (!turning || finished.current) return;
     let handedOn = false;
     pauseClock(step.at);
     const stop = atIdleMoments({
@@ -1712,7 +1717,7 @@ export function WarmUp({
         handedOn = true;
         // For a trace: all of it turned, its frames next.
         performance.mark(`${mark}-turned`);
-        setStep((s) => (s.phase === 'turning' ? { ...s, phase: 'during' } : s));
+        setTurnedAll(true);
       },
     });
     return () => {
@@ -1720,7 +1725,7 @@ export function WarmUp({
       // Its frames keep the clock paused there; anything else lets it go (ended, or taken away).
       if (!handedOn) pauseClock(null);
     };
-  }, [step.phase, step.at, scenes.length, mark]);
+  }, [turning, step.at, scenes.length, mark]);
   // Then frame by frame: the slides before for two frames; then every change part-way, the page's clock
   // paused so the GPU draws it all once (not again at every frame), until the frames come on time; again once
   // every picture in it is decoded where the screen draws it; again a moment on (what is drawn again in part);
@@ -1756,7 +1761,7 @@ export function WarmUp({
     if (
       step.phase === 'pictures' ||
       step.phase === 'mounting' ||
-      step.phase === 'turning' ||
+      turning ||
       (finished.current && step.phase !== 'settle')
     )
       return;
@@ -1811,10 +1816,9 @@ export function WarmUp({
         drewFrame,
         live: warming,
         keep,
+        // Part-way next: the LIVE picture's scenes turn a few at a time first (E188, turnedAll); an output's all at once.
         ready: () => {
-          // The LIVE picture's scenes turn part-way a few at a time first (E188); an output's all at once, as before.
-          const at = engineNow();
-          setStep((s) => ({ ...s, phase: page === 'live' ? 'turning' : 'during', at }));
+          setStep({ phase: 'during', at: engineNow() });
         },
         // Tests only: a frame already queued by the browser can be delivered after the cut. A packaged page never holds.
         ...(hold
@@ -1883,7 +1887,7 @@ export function WarmUp({
       clearTimeout(settleCap);
       pauseClock(null);
     };
-  }, [step, tree, finish, page, uiParent, hold]);
+  }, [step, turning, tree, finish, page, uiParent, hold]);
   const urlOf = useCallback(
     (id: string, attempt?: number) => pictures[id] ?? mediaUrl(id, attempt),
     [pictures],
@@ -1896,7 +1900,7 @@ export function WarmUp({
     <>
       <div
         ref={host}
-        data-warm-up={step.phase}
+        data-warm-up={turning ? 'turning' : step.phase}
         aria-hidden="true"
         // The drawing stays opaque to the GPU; the last black layer hides it (see above).
         style={{
@@ -1929,7 +1933,7 @@ export function WarmUp({
                       // never painted or made into the compositor's layers again as each slice is put in, every one
                       // already in again each time (0.03 s a frame at the end here, slowed 4x). Drawn whole for its
                       // frames.
-                      ...(step.phase === 'mounting' || step.phase === 'turning'
+                      ...(step.phase === 'mounting' || turning
                         ? { contentVisibility: 'hidden' as const }
                         : {}),
                     }}
@@ -1964,11 +1968,9 @@ export function WarmUp({
                       <WarmScenes
                         list={scenes}
                         count={step.phase === 'mounting' ? mounted : scenes.length}
-                        turned={
-                          step.phase === 'turning' ? turned : step.phase === 'during' ? scenes.length : 0
-                        }
+                        turned={turning ? turned : step.phase === 'during' ? scenes.length : 0}
                         at={step.at}
-                        before={step.before}
+                        before={before}
                         canvas={canvas}
                         scaling={scaling}
                         matte={matte}
