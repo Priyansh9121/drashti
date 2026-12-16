@@ -91,3 +91,78 @@ export const OVER_BY_MS = 34;
  */
 export const drawnPastEnd = (both: readonly { now: number }[], end: number): number[] =>
   both.filter((f) => f.now > end + OVER_BY_MS).map((f) => f.now - end);
+
+/** A long animation frame on the screen's page as the spec records it: its start and length on performance.now(). */
+export interface LongFrame {
+  start: number;
+  duration: number;
+  renderMs?: number;
+  scripts?: string;
+}
+
+/** A frame as stallNote reads it: its performance time `t`, the engine's clock `now`, and what it drew. */
+export interface DrawnFrame {
+  t: number;
+  now: number;
+  drew: string;
+}
+
+const isLongFrame = (x: unknown): x is LongFrame =>
+  typeof x === 'object' &&
+  x !== null &&
+  typeof (x as LongFrame).start === 'number' &&
+  typeof (x as LongFrame).duration === 'number';
+const whole = (n: number): string => String(Math.round(n));
+/** `n` ms after `label` on the engine's clock, or before it. */
+const when = (n: number, label: string): string =>
+  n < 0 ? `${whole(-n)} ms before ${label}` : `${whole(n)} ms after ${label}`;
+
+/**
+ * For a failure's message only (the lead's ruling of 16 Dec 2026, takeover-screen :414: every bar as it was, the stall
+ * named): each stall of more than two frames among `frames` (isStall), the longest first, at most two. How long the
+ * screen drew no frame, when (from `from.at`, the engine's clock), against the window judged (`window`, `ms` long from
+ * `from.at`: the handover, the hide's fade, B's in; none at 0), each long animation frame on the page over it (its
+ * length, whether a script ran in it, its render; none, the page was not what held it), and the frames either side (what
+ * each drew, and whether the watch ended there). '' where the screen drew every frame on time.
+ */
+export const stallNote = (
+  frames: readonly DrawnFrame[],
+  long: readonly unknown[],
+  from: { at: number; label: string },
+  window: { ms: number; label: string },
+  frameMs: number,
+): string => {
+  const longs = long.filter(isLongFrame);
+  const stalls = frames
+    .slice(1)
+    .map((f, i) => ({ i, was: frames[i] ?? f, f }))
+    .filter(({ was, f }) => isStall(f.t - was.t, frameMs))
+    .sort((x, y) => y.f.t - y.was.t - (x.f.t - x.was.t))
+    .slice(0, 2);
+  if (stalls.length === 0) return '';
+  const said = stalls.map(({ i, was, f }) => {
+    const after = was.now - from.at;
+    const until = f.now - from.at;
+    const against =
+      window.ms <= 0
+        ? ''
+        : until <= 0
+          ? `, before ${window.label}`
+          : after >= window.ms
+            ? `, after ${window.label}`
+            : `, over ${window.label}`;
+    const there = longs.filter((l) => l.start < f.t && l.start + l.duration > was.t);
+    const page =
+      there.length === 0
+        ? 'no long frame on the page over it'
+        : there
+            .map(
+              (l) =>
+                `a long frame of ${whole(l.duration)} ms, ${l.scripts ? `script ${l.scripts.slice(0, 120)}` : 'no script'}, render ${whole(l.renderMs ?? 0)} ms`,
+            )
+            .join(', ');
+    const more = frames.length - i - 2;
+    return `no frame for ${whole(f.t - was.t)} ms, ${when(after, from.label)} to ${when(until, from.label)}${against}; ${page}; ${String(i + 1)} frame(s) before it, the last ${was.drew}; then ${f.drew}, ${more === 0 ? "the watch's last frame" : `and ${String(more)} frame(s) more`}`;
+  });
+  return ` [a stall: ${said.join('. ')}]`;
+};
