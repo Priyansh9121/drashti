@@ -1810,7 +1810,7 @@ function edgeOnItsSurface(ghost: Ghost | undefined): void {
     `the ghost’s box is the surface’s, each side within 0.5 px: ${JSON.stringify({ surface, ghost: painted.ghost.rect })}`,
   ).toEqual(within);
 }
-/** The frame a moment fell in: the last frame the evidence drew at or before it (the moment itself if none was). */
+/** The frame a moment fell in: the last frame recorded at or before it (the moment itself if none was). */
 function frameOf(at: number, frames: readonly number[]): number {
   const before = frames.filter((frame) => frame <= at);
   return before.length > 0 ? Math.max(...before) : at;
@@ -1820,7 +1820,7 @@ function frameOf(at: number, frames: readonly number[]): number {
  * the ghost is in the page in more than one frame, and it stays there from when it is made until that time has passed.
  *
  * With `frames` (M1-08's dialog close; the lead's ruling, 16 Dec evening), both times are measured from the frame each
- * began in, the last frame the evidence drew at or before the call (and the ghost's making), not from the call itself:
+ * began in, the last frame recorded at or before the call (and at or before the ghost's making), not from the call:
  * an animation called part way into a frame runs on its timeline from that frame. Job opmo-65, Bold White: the close
  * was called 6.8 ms into its frame and ran 150.6 ms from that frame, 143.8 ms from the call. The bar is unchanged.
  * Without `frames` (M1-07, M1-09) both are measured from the call, as before.
