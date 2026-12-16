@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { DEFAULT_LOWER_THIRD_LOOK, lowerThirdInputSchema } from '../../src/shared/lower-thirds';
-import { ltMotion29 } from '../../src/shared/lt-motion-29';
+import { ltHasVolumes29 } from '../../src/shared/lt-max-volumes-29';
+import { ltMotion29, ltMotionIds29 } from '../../src/shared/lt-motion-29';
 import type { PageGlobals } from './helpers';
 import { launchApp, operatorPage, operatorReady, outputPage, setUpScreen } from './helpers';
 import { setMovement } from './placeholder-slides';
@@ -9,15 +10,18 @@ import { webglChip } from './ui29-perf-profile';
 import { join } from 'node:path';
 
 /*
- * A GL lower third on a hall screen that is ready (its fonts loaded, its warm-up done), on air without a held frame:
- * the first GL takeover after ready, the one after it that takes it off, and the same item taken again. Each holds no
- * frame of 100 ms or more (a long animation frame, a gap between the page's frames, or a task on its main thread), and
- * links no shader program on the screen while it is on air: its programs are ready before it is taken.
+ * A GL lower third on a hall screen that is ready (its fonts loaded, its warm-up done), and the Takes that put it on and
+ * take it off. Each judged Take holds no frame of 100 ms or more (a long animation frame, a gap between the page's
+ * frames, or a task on its main thread) and links no shader program on the screen while it is on air.
  *
  * Until now each GL item's Take made a new WebGL context in the Take's own task and linked its programs there, waiting
  * on the GPU for each (three's shader checks): the screen held a frame for 68 to 142 ms on a quiet computer, and 213 to
  * 521 ms in the hall chain under load (beam-gl over hairline-type, every run of sc-takeover's A/B, 16 Dec 2026), its
  * second Take too; the Take that takes it off made its context and programs again, only to play its exit.
+ * - Taken off, every GL item: the picture keeps its one context and programs to play its exit
+ *   (render/lt-motion-volume-29.tsx).
+ * - Taken on, the first after ready and the same item again: known on alpha.29, and marked so (the lead, 16 Dec 2026);
+ *   its fix, renderers kept warm per page, is alpha.30's, and this is its gate (SC-TAKEOVER-GL-FIRST-DRAW.md).
  *
  * Each Take's long animation frames, long tasks, longest gap between frames, the WebGL contexts made and the programs
  * linked are logged (GL-TAKE). Where the item does not draw its GPU volumes (no graphics chip: its Pro version) nothing
@@ -45,9 +49,11 @@ const TRACE_CATEGORIES = [
 
 /**
  * A GL item (its own GPU volumes, a Max one), and the alpha.29 Pro one it is taken over, as in the hall chain: an
- * alpha.29 one going, so the GL one's own takeover draws from it (its takeover share).
+ * alpha.29 one going, so the GL one's own takeover draws from it (its takeover share). Every GL item (each mounts its
+ * volumes the same way) is taken off.
  */
 const GL = 'beam-gl';
+const GL_ITEMS = ltMotionIds29().filter((id) => ltHasVolumes29(ltMotion29(id)));
 const PRO = 'hairline-type';
 /** A frame this long or longer holds the screen where the audience sees it. */
 const LONG_MS = 100;
@@ -81,6 +87,8 @@ interface Probe {
 }
 
 interface Seen {
+  /** The lower third taken. */
+  animation: string;
   frames: { at: number; ms: number }[];
   tasks: { at: number; ms: number }[];
   /** The longest gap between two of the page's frames, and when it ended. */
@@ -92,7 +100,17 @@ interface Seen {
   drawn: number;
 }
 
-test('a GL lower third on a ready hall screen, the first GL takeover after ready, the Take that takes it off and the same one again, holds no frame of 100 ms or more and links no shader program on air', async () => {
+interface Hall {
+  /** Takes `animation` over what is on air and watches it until its handover is over (logged: GL-TAKE). */
+  take: (animation: string, what: string) => Promise<Seen>;
+  /** Whether the GL item drew its GPU volumes on this Take; where not, notes it (nothing GL to judge). */
+  onAir: (seen: Seen) => boolean;
+  /** The screen's warm-up, as it said when ready. */
+  warmUp: string;
+}
+
+/** A hall screen, ready, in Bold, with the alpha.29 Pro one on air, every Take on it watched. */
+async function onReadyHall(body: (hall: Hall) => Promise<void>): Promise<void> {
   const motion = ltMotion29(GL);
   expect(motion?.owns, `${GL}: its own takeover`).toContain('takeover');
   const takeoverMs = motion?.takeoverMs ?? 600;
@@ -226,7 +244,7 @@ test('a GL lower third on a ready hall screen, the first GL takeover after ready
         };
       }, input.id);
       console.info(`GL-TAKE ${JSON.stringify({ what, ...seen })}`);
-      return seen;
+      return { animation, ...seen };
     };
 
     const before = inputOf('gl-take-before', PRO, 'Placeholder before');
@@ -234,33 +252,62 @@ test('a GL lower third on a ready hall screen, the first GL takeover after ready
     await expect(out.locator(`[data-lt-id="${before.id}"]`)).toHaveAttribute('data-lt-phase', 'still', {
       timeout: 10_000,
     });
-    const takes = [
-      [await take(GL, `${GL} over ${PRO}`), `the first GL takeover after ready (${GL} over ${PRO})`],
-      [await take(PRO, `${PRO} over ${GL}`), `the Take that takes it off (${PRO} over ${GL})`],
-      [await take(GL, `${GL} over ${PRO}, again`), `the same GL item taken again (${GL} over ${PRO})`],
-    ] as const;
-    const [first] = takes;
     // Without a graphics chip (or where the screen refuses a Max effect) it plays its Pro version: nothing GL on air.
-    if (first[0].volume !== 'max' || first[0].drawn === 0) {
+    const onAir = (seen: Seen) => {
+      if (seen.volume === 'max' && seen.drawn > 0) return true;
       test.info().annotations.push({
         type: 'no GL on air',
-        description: `${GL} drew ${first[0].volume} (${String(first[0].drawn)} GPU frames; WebGL names ${renderer || 'no GPU'}, chip ${String(chip)}, warm-up ${warmUp ?? 'unset'}): no GL first draw to judge`,
+        description: `${seen.animation} drew ${seen.volume} (${String(seen.drawn)} GPU frames; WebGL names ${renderer || 'no GPU'}, chip ${String(chip)}, warm-up ${warmUp ?? 'unset'}): no GL to judge`,
       });
-      return;
-    }
-    for (const [seen, what] of takes) {
-      const made = `WebGL contexts made ${JSON.stringify(seen.contexts)}, programs linked at ${JSON.stringify(seen.links)}`;
-      expect(
-        {
-          frames: seen.frames.filter((f) => f.ms >= LONG_MS),
-          tasks: seen.tasks.filter((f) => f.ms >= LONG_MS),
-          gap: seen.gap.ms >= LONG_MS ? [seen.gap] : [],
-        },
-        `${what}: no frame of ${String(LONG_MS)} ms or more (warm-up ${warmUp ?? 'unset'}; ${made})`,
-      ).toEqual({ frames: [], tasks: [], gap: [] });
-      expect(seen.links, `${what}: no shader program linked on air (${made})`).toEqual([]);
-    }
+      return false;
+    };
+    await body({ take, onAir, warmUp: warmUp ?? 'unset' });
   } finally {
     await app.close();
   }
+}
+
+/** No frame of 100 ms or more, and no shader program linked, while the Take ran. */
+const judge = (seen: Seen, what: string, warmUp: string) => {
+  const made = `WebGL contexts made ${JSON.stringify(seen.contexts)}, programs linked at ${JSON.stringify(seen.links)}`;
+  expect(
+    {
+      frames: seen.frames.filter((f) => f.ms >= LONG_MS),
+      tasks: seen.tasks.filter((f) => f.ms >= LONG_MS),
+      gap: seen.gap.ms >= LONG_MS ? [seen.gap] : [],
+    },
+    `${what}: no frame of ${String(LONG_MS)} ms or more (warm-up ${warmUp}; ${made})`,
+  ).toEqual({ frames: [], tasks: [], gap: [] });
+  expect(seen.links, `${what}: no shader program linked on air (${made})`).toEqual([]);
+};
+
+test('each GL lower third taken off a ready hall screen plays its exit on the context it has: none made, no shader program linked, no frame of 100 ms or more', async () => {
+  expect(GL_ITEMS, 'the GL items (beam-gl, particles-gl, ribbon-gl among them)').toEqual(
+    expect.arrayContaining([GL, 'particles-gl', 'ribbon-gl']),
+  );
+  await onReadyHall(async ({ take, onAir, warmUp }) => {
+    for (const item of GL_ITEMS) {
+      const on = await take(item, `${item} over ${PRO}`);
+      const off = await take(PRO, `${PRO} over ${item}`);
+      if (!onAir(on)) continue;
+      const what = `the Take that takes it off (${PRO} over ${item})`;
+      judge(off, what, warmUp);
+      expect(off.contexts, `${what}: no WebGL context made`).toEqual([]);
+    }
+  });
+});
+
+test('a GL lower third taken over on a ready hall screen, the first after ready and the same one again, holds no frame of 100 ms or more and links no shader program on air (alpha.30)', async () => {
+  await onReadyHall(async ({ take, onAir, warmUp }) => {
+    const first = await take(GL, `${GL} over ${PRO}`);
+    await take(PRO, `${PRO} over ${GL}`);
+    const again = await take(GL, `${GL} over ${PRO}, again`);
+    if (!onAir(first)) return;
+    // Known on alpha.29 (the lead, 16 Dec 2026): each Take that puts a GL item on makes its own context and links its
+    // programs in the Take's own task. Its fix, renderers kept warm per page, is alpha.30's: until then this fails, and
+    // once it passes it is red, so the mark comes off with the fix.
+    test.fail(true, 'alpha.30: renderers kept warm per page (SC-TAKEOVER-GL-FIRST-DRAW.md)');
+    judge(first, `the first GL takeover after ready (${GL} over ${PRO})`, warmUp);
+    judge(again, `the same GL item taken again (${GL} over ${PRO})`, warmUp);
+  });
 });
