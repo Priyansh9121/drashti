@@ -24,6 +24,24 @@ export const COLUMN_SPLITTER_SPACE = 1;
 const STEP = 16;
 const BIG_STEP = 64;
 
+/**
+ * Whether a key pressed on a splitter is its own (K25, bh-opui, 17 Dec; the K22 class, a control a click focused
+ * keeping a show key). A drag leaves the splitter focused, with no ring (ui29 R4). There its arrows (← and →, or ↑ and
+ * ↓ on one between rows) are the window's: Next and Previous slide, Shift with them Next and Previous item. An operator
+ * who widens a column mid-sabha and then presses → for Next moved the column and not the slide. On a splitter the
+ * keyboard reached (Tab) the arrows resize, as before. With Cmd, Ctrl or Alt a key is never a splitter's: ⌘↩ (Ctrl+Enter
+ * on Windows), Go cued video, put the column's width back instead.
+ */
+export function splitterTakes(
+  e: { key: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean },
+  dragged: boolean,
+  orientation: 'vertical' | 'horizontal',
+): boolean {
+  if (e.metaKey || e.ctrlKey || e.altKey) return false;
+  const arrows = orientation === 'vertical' ? ['ArrowLeft', 'ArrowRight'] : ['ArrowUp', 'ArrowDown'];
+  return !(dragged && arrows.includes(e.key));
+}
+
 export function Splitter({
   value,
   onChange,
@@ -60,14 +78,17 @@ export function Splitter({
   className?: string;
 } & DataAttributes) {
   const drag = useRef<{ from: number; start: number } | null>(null);
+  // Focused by a drag, until the focus leaves it (splitterTakes).
+  const dragged = useRef(false);
   const clamp = (n: number) => Math.round(Math.min(max, Math.max(min, n)));
   const at = (e: PointerEvent) => (orientation === 'vertical' ? e.clientX : e.clientY);
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     e.preventDefault();
+    dragged.current = true;
     e.currentTarget.setPointerCapture(e.pointerId);
-    // Focused so its arrow keys work after the drag, but with no ring: only a keyboard focus shows one (ui29 R4).
+    // Focused, with no ring: only a keyboard focus shows one (ui29 R4). Its arrows stay the window's (splitterTakes).
     e.currentTarget.focus({ focusVisible: false });
     drag.current = { from: at(e), start: value };
   };
@@ -85,6 +106,7 @@ export function Splitter({
     else onChange(Math.round(defaultValue));
   };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!splitterTakes(e, dragged.current, orientation)) return;
     const step = e.shiftKey ? BIG_STEP : STEP;
     const less = orientation === 'vertical' ? 'ArrowLeft' : 'ArrowUp';
     const more = orientation === 'vertical' ? 'ArrowRight' : 'ArrowDown';
@@ -117,6 +139,9 @@ export function Splitter({
       onPointerCancel={onPointerUp}
       onDoubleClick={reset}
       onKeyDown={onKeyDown}
+      onBlur={() => {
+        dragged.current = false;
+      }}
       className={cx(
         'group relative z-10 shrink-0 touch-none',
         vertical
