@@ -682,6 +682,13 @@ const pageHidden = (page: Page, hidden: boolean) =>
     document.dispatchEvent(new Event('visibilitychange'));
   }, hidden);
 
+/*
+ * Shown again on a held clock, a page draws only when its clock moves: since sc-warm's adff9dac38 a transition's frames
+ * rest while the clock stands still (held by a test, paused by the warm-up, which ends with a jump), where a live
+ * screen's running clock draws every frame. So the cases below hold the clock again at the same moment, one frame each
+ * poll: the first finds the canvas its binding gave back and asks for a fresh one, a later one draws on it.
+ */
+
 test('a GL transition draws its shader again when sought back or shown again, and a real context loss takes the Fade', async ({
   browserName: _browserName,
 }, info) => {
@@ -714,11 +721,22 @@ test('a GL transition draws its shader again when sought back or shown again, an
       return item;
     };
     const shaderDisplay = async () => (await sample(audience)).shader?.display ?? 'none';
-    /** The audience's words and ornaments drawn by the shader now. */
-    const drawing = async (kind: TransitionKind, shader: string, label: string) => {
+    /** The audience's words and ornaments drawn by the shader now (`frame`: one more frame at the held moment). */
+    const drawing = async (
+      kind: TransitionKind,
+      shader: string,
+      label: string,
+      frame?: () => Promise<unknown>,
+    ) => {
       await expect(root(audience), label).toHaveAttribute('data-transition', kind);
       await expect
-        .poll(async () => (await sample(audience)).shader, { message: label })
+        .poll(
+          async () => {
+            await frame?.();
+            return (await sample(audience)).shader;
+          },
+          { message: label },
+        )
         .toEqual({ name: shader, display: '' });
       expect((await sample(audience)).motion.words.in?.opacity, label).toBe('0');
     };
@@ -765,7 +783,9 @@ test('a GL transition draws its shader again when sought back or shown again, an
     await pageHidden(audience, true);
     await expect.poll(shaderDisplay, { message: 'ripple hidden: context given back' }).toBe('none');
     await pageHidden(audience, false);
-    await drawing(ripple.kind, ripple.shader, 'ripple shown again');
+    await drawing(ripple.kind, ripple.shader, 'ripple shown again', () =>
+      holdClock(app, at + ripple.durationMs * 0.1),
+    );
     await expect
       .poll(async () => difference(await signature(audience), shown), {
         message: 'ripple draws the same moment again',
@@ -856,12 +876,16 @@ test('a rework draws again when shown again mid-transition, and a real context l
     expect(items.map((row) => row.kind)).toEqual(['soft-cut', 'barn-doors-v', 'zoom-through']);
     for (const item of items) {
       const scene = 'scene' in item;
-      /** Drawn by its own surface now: the GPU scene's canvas shown, or the SVG rework's shapes. */
-      const drawing = async (label: string) => {
+      /** Drawn by its own surface now: the GPU scene's canvas shown, or the SVG rework's shapes (`frame`: as above). */
+      const drawing = async (label: string, frame?: () => Promise<unknown>) => {
+        const now = async () => {
+          await frame?.();
+          return rework();
+        };
         await expect(root(audience), label).toHaveAttribute('data-transition', item.kind);
-        await expect.poll(async () => (await rework()).kind, { message: label }).toBe(item.kind);
-        if (scene) await expect.poll(async () => (await rework()).canvas, { message: label }).toBe('');
-        else await expect.poll(async () => (await rework()).commands, { message: label }).toBeGreaterThan(0);
+        await expect.poll(async () => (await now()).kind, { message: label }).toBe(item.kind);
+        if (scene) await expect.poll(async () => (await now()).canvas, { message: label }).toBe('');
+        else await expect.poll(async () => (await now()).commands, { message: label }).toBeGreaterThan(0);
       };
       const at = await begin(app, win, id, item.kind, item.durationMs, [audience]);
       await holdClock(app, at + item.durationMs * 0.3);
@@ -872,7 +896,7 @@ test('a rework draws again when shown again mid-transition, and a real context l
         .poll(rework, { message: `${item.kind} hidden: its surface given back` })
         .toEqual({ kind: item.kind, canvas: 'none', commands: 0 });
       await pageHidden(audience, false);
-      await drawing(`${item.kind} shown again`);
+      await drawing(`${item.kind} shown again`, () => holdClock(app, at + item.durationMs * 0.3));
       await expect
         .poll(async () => difference(await signature(audience), shown), {
           message: `${item.kind} draws the same moment again`,
