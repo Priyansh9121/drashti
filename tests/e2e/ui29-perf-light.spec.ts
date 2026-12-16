@@ -11,17 +11,13 @@ import {
   settled,
   volumeTemplateId,
   warm,
-  webglChip,
 } from './ui29-perf-profile';
 
 /*
  * A light computer (alpha.29, sc-plow; render/capability.ts): with a graphics chip, every Max effect on a hall screen
  * plays its Pro version once Main says the computer is light: a Max template's GPU volumes and an alpha.28 Max light's
  * clips. Pinned capable (every other test, and as before), they draw. The words are the same either way. Pinned
- * profiles only, so this holds on any computer (CI's two-to-four-core runners among them). A Max light's clips need
- * more than the profile: WebGL naming a graphics chip (alpha.28's rule, render/max-light-allowed.ts). Where it names
- * none (CI's Windows runners draw WebGL in software) the light plays its Pro version pinned capable too, and the test
- * says so.
+ * profiles only, so this holds on any computer (CI's two-to-four-core runners among them).
  */
 test('a light computer plays every Max effect as its Pro version, a capable one as before, the words the same', async () => {
   test.setTimeout(300_000);
@@ -53,22 +49,15 @@ test('a light computer plays every Max effect as its Pro version, a capable one 
       await dispatch(win, { type: 'hideLowerThird' });
       await expect(out.locator('[data-lt-template]')).toHaveCount(0, { timeout: 20_000 });
 
-      // An alpha.28 Max lower third: its light's clips over the panel, or its Pro version (always without a chip).
-      const { renderer, chip } = await webglChip(out);
-      const clips = pin === 'capable' && chip ? 3 : 0;
-      if (pin === 'capable' && !chip)
-        test.info().annotations.push({
-          type: 'no graphics chip',
-          description: `WebGL names ${renderer || 'no GPU'}: the Max light plays its Pro version, capable or not`,
-        });
+      // An alpha.28 Max lower third: its light's clips over the panel, or its Pro version.
       const input = maxLightInput('light');
       await warm(win, out, input);
       await dispatch(win, { type: 'showLowerThird', lowerThird: input });
       await expect(out.locator(LOWER_THIRD)).toContainText('Placeholder name', { timeout: 20_000 });
       await settled(out);
-      await expect(out.locator(LIGHT_CLIPS), `WebGL: ${renderer}`).toHaveCount(clips);
+      await expect(out.locator(LIGHT_CLIPS)).toHaveCount(pin === 'capable' ? 3 : 0);
       const light = await ltSeen(out);
-      expect(light.light, JSON.stringify({ ...light, renderer })).toBe(clips);
+      expect(light.light, JSON.stringify(light)).toBe(pin === 'capable' ? 3 : 0);
       await dispatch(win, { type: 'hideLowerThird' });
       await expect(out.locator(LOWER_THIRD)).toHaveCount(0, { timeout: 20_000 });
       seen.push({ light: light.text, volume });
