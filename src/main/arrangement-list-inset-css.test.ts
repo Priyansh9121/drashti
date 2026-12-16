@@ -105,6 +105,23 @@ describe('the playlists’ column, even at both ends in Pro', () => {
     });
   });
 
+  it('a row that runs to its scroller’s end keeps its keyboard ring inside it, whole, as LIVE’s does', () => {
+    // The window's ring is 2 px wide and 2 px out (app.css): at a scroller's end it lost its 4 px end side (sc-specs3's
+    // C027, 16 Dec). 2 px in, the whole of it is the row's own, its ground the row's (the lead's ruling).
+    const app = readFileSync(join(__dirname, '..', 'renderer', 'src', 'styles', 'app.css'), 'utf8');
+    expect(app).toMatch(
+      /:focus-visible \{\s*outline: 2px solid var\(--color-accent\);\s*outline-offset: 2px;/u,
+    );
+    expect(
+      rule(
+        left,
+        `${BODY} :is([data-testid='playlist-tree'], .playlist-empty, [data-testid='playlist-folders'] > ul, [data-testid='presentation-list']) :focus-visible`,
+      ),
+    ).toEqual({ 'outline-offset': '-2px' });
+    // The open playlist's queue rows run their scroller's whole width in every arrangement, R, T and D too.
+    expect(rule(left, '.arrangement-playlist-queue :focus-visible')).toEqual({ 'outline-offset': '-2px' });
+  });
+
   it('the banded strips and the sheets over the list reach back over the body’s end, edge to edge, what is on them 8 px in', () => {
     // The playlists', the Library sheet's, the folders' and the Sabha flow's strips, and the open playlist's band:
     // each its column's own, in no scroller.

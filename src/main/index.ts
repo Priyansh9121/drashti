@@ -420,7 +420,7 @@ import {
   OutputHeartbeat,
   REPORT_STALE_MS,
   TEST_GRACES,
-  videosIn,
+  hearReport,
 } from './outputs/heartbeat';
 import { judgedOutputs } from './outputs/judged-outputs';
 import { deckClipsIn } from './outputs/deck-clip-starting';
@@ -653,8 +653,12 @@ const userDataOverride = sw('DRASHTI_USER_DATA_DIR');
 const homeData = app.getPath('userData');
 if (userDataOverride) app.setPath('userData', userDataOverride);
 else if (perfTest) app.setPath('userData', mkdtempSync(join(tmpdir(), 'drashti-perf-')));
-// The log goes to a rotating file in the data folder too (see log.ts), from the start.
-startLogFile(join(app.getPath('userData'), 'logs'));
+// Tests only (never a packaged Drashti): every line into the test's own folder as well, kept when it fails (alpha.21).
+const testLogCopy = packaged() ? undefined : sw('DRASHTI_TEST_LOG_COPY');
+// The log goes to a rotating file in the data folder too (see log.ts), from the start, written in the background
+// (B016): a busy disk never holds up the main process, which carries every slide change and lower third. The
+// end-to-end tests read it as Drashti runs (each keeping a copy of it), so theirs is written at once.
+startLogFile(join(app.getPath('userData'), 'logs'), { background: testLogCopy === undefined });
 // This install's own id (alpha.21, logs for 100+ installs (b)), kept in the data folder; each new log file names it,
 // with the version, the system and this computer, at its head.
 const install = installId(app.getPath('userData'));
@@ -687,8 +691,6 @@ tellRequests({
 });
 /** The log files of a period's days, oldest first (Save Diagnostics and Report a Problem, alpha.21 logs (c)). */
 const periodLogFiles = (period: LogPeriod, now: number) => logFilesOf(periodDays(period, now));
-// Tests only (never a packaged Drashti): every line into the test's own folder as well, kept when it fails (alpha.21).
-const testLogCopy = packaged() ? undefined : sw('DRASHTI_TEST_LOG_COPY');
 if (testLogCopy) startLogCopy(testLogCopy);
 log.info(phaseLine('the main process running'));
 log.info(
@@ -3289,6 +3291,8 @@ function start(): void {
   const heartbeat = new OutputHeartbeat({
     now: Date.now,
     engineRev: () => engine.rev,
+    // An output warms its GPU up as it opens with a graphics chip (sc-warm): judged as warming until it first reports.
+    warmsUp: () => !warmUps.drawsWithoutChip(),
     // Showing, or stopped and tried again since (a retry that hangs is noticed too); never a page
     // that has crashed and waits for the watchdog (outputs/judged-outputs.ts, a node's too).
     judged: () => judgedOutputs(manager.status(), (id) => outputWindows.get(id)),
@@ -8905,7 +8909,7 @@ function start(): void {
       localReports.set(screenId, { droppedFrames: r.droppedFrames, paintedRev: r.paintedRev, missingFonts });
       // A font found missing (or there now): the dashboard says so.
       if (missingFonts.join('|') !== before) nodes.localOutputsChanged();
-      heartbeat.report(screenId, r.paintedRev, r.warming === true, videosIn(r.videos));
+      hearReport(heartbeat, screenId, r);
       // A deck's step clip with no first frame there yet (alpha.28, the owner's "Measure, then show"): LIVE says it is
       // starting on that screen while its report says so, from 2 s after its step went up (outputs/deck-clip-starting.ts).
       const deckClipLog = liveLines.deckClipsHeard(

@@ -273,7 +273,8 @@
 .today-step[data-done] .today-step-n {
   border-color: var(--color-success);
   background: var(--color-success-bg);
-  color: var(--color-success-fg);
+  /* On the success's wash, in any column: the window's success words, the ones made for it (styles/app.css). */
+  color: var(--window-success-fg, var(--color-success-fg));
 }
 .today-step-body {
   display: flex;

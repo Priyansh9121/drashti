@@ -480,13 +480,19 @@ test('Now and Next up fit: a Video row with long words as Next up, at the window
   await expect(
     win.getByRole('separator', { name: 'Resize the Sabha flow and the playlists', exact: true }),
   ).toHaveCount(0);
+  // Sideways, the whole column is the left slot's own room (its gutter left out, where it has one): since 7fcb0cb5f3
+  // the space reaches back over the 8 px end its parent keeps at the line (arrangement-left.css), so its parent is no
+  // longer the column's width; up and down, its parent is still all the room the buttons and playlists had.
   expect(
     await panel.evaluate((el) => {
       const own = el.getBoundingClientRect();
       const room = el.parentElement?.getBoundingClientRect();
-      return room
-        ? [own.x - room.x, own.y - room.y, own.width - room.width, own.height - room.height].map(Math.round)
-        : null;
+      const slot = el.closest<HTMLElement>('[data-testid="column-left"]');
+      if (!room || !slot) return null;
+      const s = getComputedStyle(slot);
+      const left = slot.getBoundingClientRect().left + slot.clientLeft + parseFloat(s.paddingLeft);
+      const width = slot.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+      return [own.x - left, own.y - room.y, own.width - width, own.height - room.height].map(Math.round);
     }),
   ).toEqual([0, 0, 0, 0]);
   await body.evaluate((el) => {
