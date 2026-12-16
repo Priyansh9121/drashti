@@ -22,6 +22,7 @@ import {
 import { dispatch, row as liveRow } from './time-bar-helpers';
 import { caseWindowFilled } from './ui29-operator-motion-guards';
 import { makeTestVideo } from './test-media';
+import { casePressAt, ownCalls } from './ui29-operator-motion-press';
 import {
   EDITOR_OWNER,
   MOTION_RUNS,
@@ -916,23 +917,6 @@ const CASES: ItemCase[] = [
     setMs: (declared) => longest(declared) + 4 * 40,
   },
 ];
-
-/** A case's own calls: on its own hosts, and only of its paint kinds where it names them. */
-const ownCalls = (c: ItemCase, calls: readonly NativeCall[]) =>
-  calls.filter(
-    (call) => call.own && (!c.kinds || (call.paintKind !== null && c.kinds.includes(call.paintKind))),
-  );
-
-/**
- * A case's press as guardFaults takes it: its press event's, or a state-started motion's first own factory (the 'state'
- * press the case loop adds once the evidence ends); else, as there, the first frame (a roll refused, Reduced).
- */
-const casePressAt = (c: ItemCase, e: Pick<NativeEvidence, 'frames' | 'presses' | 'calls'>) =>
-  (c.pressType === 'state'
-    ? ownCalls(c, e.calls)[0]?.startedAt
-    : e.presses.find((press) => press.type === c.pressType)?.at) ??
-  e.frames[0] ??
-  Number.NaN;
 
 /**
  * Where the record has no frame for 750 ms, a note of the page's own frames and visibility in that stretch (the lead,
