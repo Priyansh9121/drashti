@@ -5,7 +5,7 @@ import { ltMotion29, ltMotionIds29 } from '../../src/shared/lt-motion-29';
 import { sampleLtContext29 } from '../../src/shared/lt-motion-29/conformance';
 import type { LtMotion29 } from '../../src/shared/lt-motion-29/contract';
 import type { PageGlobals } from './helpers';
-import { launchApp, operatorPage, operatorReady, outputPage, setUpScreen } from './helpers';
+import { launchApp, operatorPage, operatorReady, outputPage, outputReady, setUpScreen } from './helpers';
 import { holdClock, setMovement } from './placeholder-slides';
 
 /*
@@ -199,7 +199,7 @@ test('every alpha.29 lower-third motion comes in, settles, loops on air and goes
     await operatorReady(win);
     await setUpScreen(win);
     const out = await outputPage(app);
-    await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+    await outputReady(out);
     let n = 0;
     const run = async (motion: LtMotion29, movement: 'bold' | 'calm') => {
       const what = (phase: string) => `${motion.id} (${movement}), ${phase}`;
@@ -425,7 +425,7 @@ test('Calm on a screen: the items get Calm and raw ms since landing (their own 2
     await operatorReady(win);
     await setUpScreen(win);
     const out = await outputPage(app);
-    await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+    await outputReady(out);
     await setMovement(app, 'calm');
     await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', 'calm');
     let n = 100;

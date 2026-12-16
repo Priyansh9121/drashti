@@ -8,6 +8,7 @@ import { launchApp, operatorPage, operatorReady, outputPage, setUpScreen } from 
 import { setMovement } from './placeholder-slides';
 import { webglChip } from './ui29-perf-profile';
 import { join } from 'node:path';
+import { WARMING_STALE_MS } from '../../src/main/outputs/heartbeat';
 
 /*
  * A GL lower third on a hall screen that is ready (its fonts loaded, its warm-up done), and the Takes that put it on and
@@ -125,7 +126,7 @@ async function onReadyHall(body: (hall: Hall) => Promise<void>): Promise<void> {
     const out = await outputPage(app);
     const root = out.getByTestId('output-root');
     // Ready: its fonts loaded and its warm-up done (or none to do), as Main waits for before it shows the show.
-    await expect(root).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+    await expect(root).toHaveAttribute('data-fonts', 'ready', { timeout: WARMING_STALE_MS });
     const warmUp = await root.getAttribute('data-warm-up');
     const { renderer, chip } = await webglChip(out);
     await setMovement(app, 'bold');

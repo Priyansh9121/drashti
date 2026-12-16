@@ -369,7 +369,7 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
     await operatorReady(win);
     await setUpScreen(win);
     const out = await outputPage(app);
-    await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+    await outputReady(out);
     // Every seek of a Max light's clip, counted per Take (a clip seeked back each frame stalls a cold decoder).
     await out.evaluate(() => {
       const page = globalThis as { ltLightSeeks?: number };

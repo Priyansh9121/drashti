@@ -5,7 +5,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { cocoaRtf, pp6Presentation } from '../../src/main/import/testing/pp6-fixtures';
 import type { PageGlobals } from './helpers';
-import { importAndGetIds, launchApp, openLibrary, operatorPage, outputPage, setUpScreen } from './helpers';
+import {
+  importAndGetIds,
+  launchApp,
+  openLibrary,
+  operatorPage,
+  outputPage,
+  outputReady,
+  setUpScreen,
+} from './helpers';
 import { makeTestImage, makeTestVideo } from './test-media';
 
 /*
@@ -126,7 +134,7 @@ test('slide backgrounds play on the background layer of a real output', async ()
 
   await setUpScreen(win);
   const output = await outputPage(app);
-  await expect(output.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+  await outputReady(output);
   const go = (slideIndex: number) =>
     win.evaluate(
       ({ presentationId, slideIndex }) =>
@@ -273,7 +281,7 @@ test('images and videos placed on slides draw on the outputs; thumbnails show st
 
   await setUpScreen(win);
   const output = await outputPage(app);
-  await expect(output.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+  await outputReady(output);
   const go = (slideIndex: number) =>
     win.evaluate(
       ({ presentationId, slideIndex }) =>

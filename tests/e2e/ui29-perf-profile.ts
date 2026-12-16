@@ -8,7 +8,7 @@ import { TEMPLATE_DESIGNS_29 } from '../../src/shared/lower-third-template-data-
 import { resolveLowerThirdTier } from '../../src/shared/lower-third-tier-29';
 import { DEFAULT_LOWER_THIRD_LOOK, lowerThirdInputSchema } from '../../src/shared/lower-thirds';
 import type { PageGlobals } from './helpers';
-import { launchApp, operatorPage, operatorReady, outputPage, setUpScreen } from './helpers';
+import { launchApp, operatorPage, operatorReady, outputPage, outputReady, setUpScreen } from './helpers';
 import { setMovement } from './placeholder-slides';
 
 /*
@@ -62,7 +62,7 @@ export async function hall(env: Record<string, string>) {
   await operatorReady(win);
   await setUpScreen(win);
   const out = await outputPage(app);
-  await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+  await outputReady(out);
   await setMovement(app, 'bold');
   await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', 'bold');
   return { app, win, out };

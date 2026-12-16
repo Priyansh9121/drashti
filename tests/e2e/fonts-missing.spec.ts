@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { cocoaRtf, pp6Presentation } from '../../src/main/import/testing/pp6-fixtures';
 import { expectNoSeriousA11yIssues } from './a11y';
-import { importAndGetIds, outputPage, type PageGlobals, setUpScreen } from './helpers';
+import { importAndGetIds, outputPage, outputReady, type PageGlobals, setUpScreen } from './helpers';
 import { launchMain, launchNode, pairNode } from './nodes';
 
 /*
@@ -58,7 +58,7 @@ test('a font not on this computer is marked on Main’s output, said beside LIVE
   const id = await inMissingFont(win);
   await setUpScreen(win);
   const out = await outputPage(app);
-  await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+  await outputReady(out);
   await goLive(win, id);
   const box = out.locator(`[data-layer="slide"] [data-missing-font="${FONT}"]`);
   await expect(box).toHaveCount(1);

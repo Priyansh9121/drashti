@@ -10,6 +10,7 @@ import {
   operatorPage,
   operatorReady,
   outputPage,
+  outputReady,
   type PageGlobals,
   setUpScreen,
   windowShowing,
@@ -137,7 +138,7 @@ async function setUp(
   const ids = await importAndGetIds(win, files);
   await setUpScreen(win);
   const hall = await outputPage(app);
-  await expect(hall.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+  await outputReady(hall);
   await win.getByTestId('open-stream').click();
   const program = await windowShowing(app, (p) => p.url().includes('stream.html'), 'stream');
   await expect(program.getByTestId('program-root')).toBeVisible();
