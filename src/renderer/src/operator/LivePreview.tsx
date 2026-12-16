@@ -8,7 +8,7 @@ import { PlacedInParent } from '../render/Placed';
 import { Scene } from '../render/Scene';
 import { type PipBand, PIP_NO_BAND } from '../render/pip';
 import { SceneBoundary } from '../render/SceneBoundary';
-import { WarmUp } from '../render/WarmUp';
+import { WarmUp } from '../render/LazyWarmUp';
 import { pauseClock } from '../render/clock';
 import { useFirstGroupLook, useScreens } from '../screens/screens-store';
 import { LANG_NAMES } from '../../../shared/themes';
