@@ -1,20 +1,43 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { engineNow, onClockJump } from './clock';
 
-/** The engine's time now, redrawn every `everyMs`, and at once when the clock jumps (held, or its offset set). */
-export function useNow(everyMs = 1000): number {
+/**
+ * The engine's time now, redrawn every `everyMs`, and at once when the clock jumps (held, or its offset set).
+ *
+ * With `shows` (what the caller draws at a time, as text): still read every `everyMs`, but drawn again only when what
+ * it shows changes (sc-pout, E198), so a running timer is drawn once a second, as soon after its second turns as
+ * before, not ten times. With `moves` false nothing it shows changes by itself (a stopped timer): nothing is read until
+ * the clock jumps or its own new drawing (its timer started) says it moves.
+ */
+export function useNow(everyMs = 1000, shows?: (now: number) => string, moves = true): number {
   const [now, setNow] = useState(() => engineNow());
+  // The time last drawn, and what is drawn from a time (each drawing's own).
+  const drawn = useRef(now);
+  const read = useRef(shows);
   useEffect(() => {
-    const tick = () => {
-      setNow(engineNow());
+    read.current = shows;
+  });
+  useEffect(() => {
+    const draw = (at: number) => {
+      drawn.current = at;
+      setNow(at);
     };
+    const tick = () => {
+      const at = engineNow();
+      const what = read.current;
+      if (what && what(at) === what(drawn.current)) return;
+      draw(at);
+    };
+    const off = onClockJump(() => {
+      draw(engineNow());
+    });
+    if (!moves) return off;
     // eslint-disable-next-line no-restricted-syntax -- only asks for a new drawing: the time it draws is the engine's (engineNow)
     const t = setInterval(tick, everyMs);
-    const off = onClockJump(tick);
     return () => {
       clearInterval(t);
       off();
     };
-  }, [everyMs]);
+  }, [everyMs, moves]);
   return now;
 }
