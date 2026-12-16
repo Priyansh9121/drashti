@@ -47,6 +47,7 @@ import {
   screen as electronScreen,
   session,
   systemPreferences,
+  webContents as allContents,
 } from 'electron';
 import {
   existsSync,
@@ -93,7 +94,7 @@ import { addToFolderParts, freeName, makeFolderPlaylist } from './playlists/fold
 import { syncFolderAudios } from './music/folder-audios';
 import { idSchema } from '../shared/model-schema';
 import { z } from 'zod';
-import type { OutputContext, ScreensSaid } from '../shared/screens';
+import type { OutputContext, ScreenRole, ScreensSaid } from '../shared/screens';
 import { missingFontsIn } from '../shared/screens';
 import { drawnGeometry } from '../shared/screen-geometry';
 import { NO_STAGE_SCREEN, type ScreenSwitch, stageDevicesPaired, switchFor } from '../shared/screen-switches';
@@ -187,6 +188,7 @@ import { seedLibrary, seedOptions } from './db/seed';
 import { removeUntouchedPlaceholders } from './library/placeholders';
 import { removeUpgradeCopies } from './library/upgrade-copies';
 import { ShowEngine } from './engine/show-engine';
+import { CueAcks, cuePagesChanged, cueParticipants, type CuePage } from './engine/cue-participants';
 import { runEngineCommand } from './ipc/engine-ipc';
 import {
   handle,
@@ -457,6 +459,7 @@ import { openingLightFor } from '../shared/opening-light';
 import { applyStreamSessionSecurity, createProgramWindow, STREAM_PARTITION } from './stream/program-window';
 import { createStreamSoundWindow } from './stream/stream-sound-window';
 import { StreamPageWarmUp } from './stream/stream-warm';
+import { OutputsWarmedHere } from './outputs/outputs-warm';
 import { applyCaptureRules } from './stream/capture-rules';
 import { PipPlaces } from './pip/pip-places';
 import { PipLayoutsLibrary } from './pip/pip-layouts';
@@ -816,6 +819,8 @@ app.on('child-process-gone', (_event, details) => {
   if (details.type !== 'GPU' || quitting) return;
   cannotPlay.gpuGone();
   liveLines.gpuStopped();
+  // What the outputs' warm-ups made went with it: an output opened from now warms up again (outputs/outputs-warm.ts).
+  outputsWarmed.gpuGone();
   log.warn(
     `The GPU process stopped (${details.reason}); its features now: ${JSON.stringify(app.getGPUFeatureStatus())}`,
   );
@@ -838,6 +843,14 @@ const warmUps = new WarmUpChoices({
   log: (line) => {
     log.info(line);
   },
+});
+/**
+ * No warm-up of its own for an output once a hall screen here has drawn its warm-up whole since the GPU process last
+ * started (bh-outputs, the lead's ruling of 16 Dec: X21 extended to the outputs, outputs/outputs-warm.ts): a projector
+ * turned on again, a screen moved, or a Stage screen given the Audience job draws the show at once, not black 3-7 s.
+ */
+const outputsWarmed = new OutputsWarmedHere((line) => {
+  log.info(line);
 });
 /**
  * Tests only (never a packaged Drashti; warm-up.spec.ts): with DRASHTI_TEST_GPU_SAID=late, Chromium's word reaches
@@ -2281,6 +2294,11 @@ function start(): void {
   };
   // The stream page's frame grid, told while a cue waits (S5, a21-s5): a manual Go is placed on its frames.
   let streamFrames: (FrameGrid & { told: number }) | null = null;
+  /** Each page's last word on a cue's first frame: said again for a page listed again without loading again (F1). */
+  const cueAcks = new CueAcks();
+  /** A page as a cue's list sees it (engine/cue-participants.ts): none once its window is destroyed. */
+  const cuePage = (contents: Electron.WebContents | null | undefined): CuePage | null =>
+    contents && !contents.isDestroyed() ? { contentsId: contents.id, crashed: contents.isCrashed() } : null;
   const engine = new ShowEngine(
     playable,
     new FanoutTransport([transport, networkTransport, nodesTransport]),
@@ -2300,11 +2318,9 @@ function start(): void {
           : simpleNow() && simpleModeRefuses(command, state, simpleChosen())
             ? simpleRefusalText(simpleAccess())
             : null,
+      // The pages a cue waits for (engine/cue-participants.ts): a page that can say nothing is not waited for, its
+      // renderer gone, a hall screen Stopped, the sound player given up on (bh-cuemain F1, alpha.29).
       videoCueParticipants: () => {
-        const ids: string[] = [];
-        if (operatorWindow && !operatorWindow.isDestroyed())
-          ids.push(`picture:${operatorWindow.webContents.id}`);
-        if (audioWindow && !audioWindow.isDestroyed()) ids.push(`sound:${audioWindow.webContents.id}`);
         const groups = screenRepo.groups();
         const audience = new Set(
           screenRepo
@@ -2312,23 +2328,48 @@ function start(): void {
             .filter((s) => groups.find((g) => g.id === s.groupId)?.role !== 'stage')
             .map((s) => s.id),
         );
-        for (const entry of manager.windows())
-          if (audience.has(entry.screenId) && !entry.window.isDestroyed())
-            ids.push(`picture:${entry.window.webContentsId}`);
+        const stopped = new Set(
+          manager
+            .status()
+            .filter((s) => s.state === 'stopped')
+            .map((s) => s.screenId),
+        );
         const remote = new Set(
           nodeService
             ?.screenStatus()
             .filter((s) => s.state === 'showing')
             .map((s) => s.screenId) ?? [],
         );
-        for (const screen of screenRepo.screens())
-          if (screen.nodeId && screen.enabled && audience.has(screen.id) && remote.has(screen.id))
-            ids.push(`node:${screen.nodeId}:${screen.id}`);
-        const program = streaming.programContents();
-        if (program && !program.isDestroyed()) ids.push(`picture:${program.id}`);
-        const sound = streaming.soundContents();
-        if (sound && !sound.isDestroyed()) ids.push(`sound:${sound.id}`);
-        return ids;
+        const sound = audioWindow && !audioWindow.isDestroyed() ? cuePage(audioWindow.webContents) : null;
+        return cueParticipants({
+          operator:
+            operatorWindow && !operatorWindow.isDestroyed() ? cuePage(operatorWindow.webContents) : null,
+          sound: sound && { ...sound, givenUp: audioOutput.status.playerStopped === true },
+          outputs: manager
+            .windows()
+            .filter((entry) => !entry.window.isDestroyed())
+            .map((entry) => ({
+              screenId: entry.screenId,
+              contentsId: entry.window.webContentsId,
+              crashed: allContents.fromId(entry.window.webContentsId)?.isCrashed() ?? false,
+              stopped: stopped.has(entry.screenId),
+            })),
+          audience,
+          nodeScreens: screenRepo.screens().flatMap((screen) =>
+            screen.nodeId
+              ? [
+                  {
+                    nodeId: screen.nodeId,
+                    screenId: screen.id,
+                    enabled: screen.enabled,
+                    showing: remote.has(screen.id),
+                  },
+                ]
+              : [],
+          ),
+          program: cuePage(streaming.programContents()),
+          streamSound: cuePage(streaming.soundContents()),
+        });
       },
       videoGoFrames: () => {
         const program = streaming.programContents();
@@ -3128,6 +3169,18 @@ function start(): void {
   let hallTold = '';
   /** Whether a screen's picture is being adjusted in Screens (x27): its grid. The screens service's, once it is made. */
   let adjustingScreen: (screenId: string) => boolean = () => false;
+  /**
+   * An output's warm-up facts: no warm-up where Chromium draws without a graphics chip (Session 57); else none of its
+   * own once a hall screen here has drawn its warm-up whole since the GPU process last started (outputs/outputs-warm.ts),
+   * decided once a page.
+   */
+  const outputWarmUpFact = (screenId: string, role: ScreenRole): { noGpu?: true; warmedHere?: true } => {
+    const win = outputWindows.get(screenId);
+    const name = outputNames.get(screenId) ?? 'an output';
+    const fact = warmUpFact(warmUps, win, name, role);
+    if (fact.noGpu === true || !win || win.isDestroyed() || win.webContents.isDestroyed()) return fact;
+    return outputsWarmed.skips(win.webContents.id, name, role) ? { warmedHere: true } : fact;
+  };
   const contextFor = (screenId: string): OutputContext | null => {
     const s = screenRepo.screen(screenId);
     if (!s) return null;
@@ -3156,8 +3209,9 @@ function start(): void {
       // A stage layout's audience picture box (Session 50): the first audience group's picture, said off with
       // Audience off (Session 51; the switch's reconcile sends every output its context again).
       hall: hallHere(),
-      // No warm-up where Chromium draws without a graphics chip (Session 57).
-      ...warmUpFact(warmUps, outputWindows.get(screenId), outputNames.get(screenId) ?? 'an output', role),
+      // No warm-up where Chromium draws without a graphics chip (Session 57); none of its own once a hall screen here
+      // has drawn its warm-up whole at this start (outputs/outputs-warm.ts).
+      ...outputWarmUpFact(screenId, role),
       // Its picture's geometry (x27): a key and fill pair's key draws its fill's. The grid while it is adjusted.
       geometry: drawnGeometry(
         s,
@@ -3376,6 +3430,14 @@ function start(): void {
     // The sound player given up on, or tried again (x53, the owner's Q60-50 (2) A): the red notice says so, or goes.
     if (e.window === SOUND_PLAYER && (e.kind === 'gave-up' || e.kind === 'retried'))
       audioOutput.setPlayerStopped(e.kind === 'gave-up');
+    // A page gone down, given up on or tried again (bh-cuemain F1, alpha.29): a waiting cue no longer waits for one that
+    // can say nothing, or waits again for one tried again, on Main's next turn once Chromium says it crashed (as
+    // a22-review-x86 S1 does for the stream's pages). A page gone down said its frame with it.
+    if (e.kind === 'crashed' && 'id' in page && typeof page.id === 'number') cueAcks.forgetPage(page.id);
+    if (e.kind === 'crashed' || e.kind === 'gave-up' || e.kind === 'retried')
+      setImmediate(() => {
+        cuePagesChanged(engine, cueAcks);
+      });
     // That window's own screen (S1-1): a window replaced or closed meanwhile is no screen's.
     const screenId = screenOfOutput(page);
     if (screenId === undefined) return;
@@ -3516,6 +3578,7 @@ function start(): void {
       window.on('closed', () => {
         liveLines.windowClosed(config.id);
         warmUps.forget(h.webContentsId);
+        outputsWarmed.forget(h.webContentsId);
         keepsFailing.forget(outputKey(h.webContentsId));
         if (outputWindows.get(config.id) === window) {
           outputWindows.delete(config.id);
@@ -3557,7 +3620,8 @@ function start(): void {
       ? []
       : ['stage'],
     onChange: () => {
-      engine.videoCuePageJoined('');
+      // A screen Stopped or back among them (F1): what a page listed again said is said again.
+      cuePagesChanged(engine, cueAcks);
       // LIVE's "Not on the screen" lines name the screens as they are now (a22-halldrop).
       liveLines.screensChanged();
       // A hall screen stopped, or back (events out: Session 28).
@@ -6774,13 +6838,17 @@ function start(): void {
       manager.screenIdFor(event.sender.id) !== undefined ||
       streaming.isProgram(event.sender);
     const sound = event.sender.id === audioWindow?.webContents.id || streaming.isStreamSound(event.sender);
-    if ((kind === 'picture' && picture) || (kind === 'sound' && sound))
+    if ((kind === 'picture' && picture) || (kind === 'sound' && sound)) {
+      // Kept as well: a page not listed now (Stopped, given up on) that is listed again has it said again (F1).
+      cueAcks.heard(cueId, `${kind}:${event.sender.id}`, ready);
       engine.reportVideoCue(cueId, `${kind}:${event.sender.id}`, ready);
+    }
     return null;
   });
   handle(IPC.engine.subscribe, (event) =>
     windowReads.read('engine', () => {
       transport.add(event.sender);
+      cueAcks.forgetPage(event.sender.id);
       engine.videoCuePageJoined(`picture:${event.sender.id}`);
       engine.videoCuePageJoined(`sound:${event.sender.id}`);
       return engine.snapshot();
@@ -8887,8 +8955,10 @@ function start(): void {
       log.info(warmUpEndLine(name, warmUpEnd));
       // Which path it took at its cap: the rest drawn at once (sc-warm), on a line of its own.
       if (warmUpEnd.atOnce) log.info(warmUpAtOnceLine(name));
-      // One drawn whole: the stream's page opened from now on draws without a warm-up of its own (Session 60, X21).
+      // One drawn whole: the stream's page opened from now on draws without a warm-up of its own (Session 60, X21), and
+      // so does an output (outputs/outputs-warm.ts).
       streamPageWarmUp.hallEnded(warmUpEnd.how);
+      outputsWarmed.ended(warmUpEnd);
     }
     // Its page's first painted frame, once per page: the start's last phase line (Sessions 31–36, PERF-1).
     const first = r?.firstPaint;

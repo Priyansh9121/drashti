@@ -197,7 +197,9 @@ export function Menu({
       tabIndex={-1}
       onKeyDown={move}
       style={{ position: 'fixed', left: place.x, top: place.y }}
-      className="z-50 min-w-48 rounded-lg border border-line-strong bg-panel-2 p-1 shadow-overlay"
+      // Never taller than the window (the text at 200%, a short window): it scrolls inside itself, kept 4 px in from
+      // the window's edges as it is placed (above), and the arrows bring each choice into sight (bh-opui, 16 Dec).
+      className="z-50 max-h-[calc(100vh_-_8px)] min-w-48 overflow-y-auto rounded-lg border border-line-strong bg-panel-2 p-1 shadow-overlay"
     >
       {entries.map((entry, index) => {
         // A switch shows its tick where an icon goes.

@@ -315,7 +315,17 @@ function Output() {
   // Tests only: the clock held at one moment, so two screens can be compared (Session 26d).
   useEffect(() => window.drashti.output.onTestClock(holdClock), []);
   const stage = context?.role === 'stage';
-  const ready = fontsReady && (warmed || stage || (toldNoGpu && (!began || stopped)));
+  // None of its own once a hall screen here has drawn its warm-up whole since the GPU process last started (Main's
+  // warmedHere: bh-outputs, the lead's ruling of 16 Dec, X21 extended to the outputs, main/outputs/outputs-warm.ts): a
+  // projector turned on again, a screen moved, or a Stage screen given the Audience job draws the show at once, never
+  // black 3-7 s while it warms up. Read as its warm-up would begin (never as a stage screen, which draws none): one begun
+  // goes on. A test that keeps the warm-up drawn still sees it.
+  const [warmedHere, setWarmedHere] = useState(false);
+  const takesWarmedHere =
+    !warmedHere && !warmed && !began && !stage && !HOLD_WARM_UP && context?.warmedHere === true;
+  if (takesWarmedHere) setWarmedHere(true);
+  const drawsAtOnce = warmedHere || takesWarmedHere;
+  const ready = fontsReady && (warmed || drawsAtOnce || stage || (toldNoGpu && (!began || stopped)));
   if (context && fontsReady && !ready && !began) setBegan(true);
   // A cue that comes while this screen draws its warm-up in place of the show (below) is said ready at once
   // (bh-cue-main F2, alpha.29; as the stream's page since audm): it is black until then and joins the show where the
@@ -397,7 +407,10 @@ function Output() {
       data-movement={look.movement}
       // Ready to draw the show: its fonts loaded, and the GPU warmed up (WarmUp), or none to warm (Session 57).
       data-fonts={ready ? 'ready' : 'loading'}
-      data-warm-up={stage ? 'none' : warmed ? 'done' : noGpu ? 'skipped' : 'warming'}
+      // None of its own once a hall screen here drew its warm-up whole (warmedHere): 'not-needed', as the stream's page.
+      data-warm-up={
+        stage ? 'none' : warmed ? 'done' : drawsAtOnce ? 'not-needed' : noGpu ? 'skipped' : 'warming'
+      }
       // Its geometry (x27), once its context has brought one: none said when nothing is set.
       data-geometry={nothingSet(geometry) ? undefined : 'set'}
       data-grid={context?.grid === true ? 'on' : undefined}
