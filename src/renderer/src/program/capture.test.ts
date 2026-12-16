@@ -543,6 +543,8 @@ describe('the stream starts from the first frame that shows the show (Session 58
     const unexpected = new GeneratedTrack(4, 2);
     const p = await platform([track, unexpected], { onScreen: false });
     p.capture.setCaptureSize({ width: 4, height: 2 });
+    // The page's warm-up already over (O22: while it still goes, the 15 s never run out).
+    warmUpOver(p.capture);
     const real = globalThis.setTimeout;
     const waits: { run: () => void; ms: number }[] = [];
     vi.stubGlobal(
@@ -801,6 +803,8 @@ describe('the stream starts from the first frame that shows the show (Session 58
     const unexpected = new GeneratedTrack(4, 2);
     const p = await platform([first, second, unexpected], { onScreen: false });
     p.capture.setCaptureSize({ width: 4, height: 2 });
+    // The page's warm-up already over (O22: while it still goes, the 15 s never run out).
+    warmUpOver(p.capture);
     const waits = heldWaits();
     const firstPort = new EncoderPort();
     p.deliver(firstPort);
@@ -833,6 +837,8 @@ describe('the stream starts from the first frame that shows the show (Session 58
     const unexpected = new GeneratedTrack(4, 2);
     const p = await platform([first, second, unexpected], { onScreen: false });
     p.capture.setCaptureSize({ width: 4, height: 2 });
+    // The page's warm-up already over (O22: while it still goes, the 15 s never run out).
+    warmUpOver(p.capture);
     const waits = heldWaits();
     const firstPort = new EncoderPort();
     p.deliver(firstPort);
