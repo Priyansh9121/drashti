@@ -11,7 +11,7 @@ import type {
 import { undoRemoval, useUndo } from '../library/undo';
 import { FlowNowNext } from './FlowNowNext';
 import { itemChange, itemColumns, NEEDS_NUMBER } from './FlowItemDialog';
-import { type FlowListEdits, FlowReadList, rowMenu } from './FlowViews';
+import { type FlowListEdits, FlowReadList, rowMenu, rowKey } from './FlowViews';
 import {
   canAddItem,
   EDIT_NOT_MADE,
@@ -347,6 +347,33 @@ describe('the read list’s Edit, More and Add item (Pro Mode)', () => {
     }
     for (const row of pro.match(/<button[^>]*data-testid="flow-row"[^>]*>/gu) ?? [])
       expect(row).toMatch(/class="[^"]*\bflex-1\b/u);
+  });
+
+  it('F2 on a row edits it where the keyboard put the focus, and is Clear slide’s where a click did (bh-review)', () => {
+    const key = (
+      name: string,
+      over: Partial<Record<'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'repeat', boolean>> = {},
+    ) => ({
+      key: name,
+      altKey: false,
+      ctrlKey: false,
+      metaKey: false,
+      shiftKey: false,
+      repeat: false,
+      ...over,
+    });
+    // A click marks a row Now; the F2 after it clears the slide on the screens, never a dialog over the show.
+    expect(rowKey(key('F2'), true)).toBeNull();
+    // Reached by the keyboard (Tab, or the page's own move): F2 edits it, as before.
+    expect(rowKey(key('F2'), false)).toBe('edit');
+    expect(rowKey(key('F2', { shiftKey: true }), false)).toBeNull();
+    expect(rowKey(key('F2', { repeat: true }), false)).toBeNull();
+    // Delete and Backspace are no show keys here: they remove the row, however it was focused, as before.
+    for (const pressed of [false, true]) {
+      expect(rowKey(key('Delete'), pressed)).toBe('remove');
+      expect(rowKey(key('Backspace'), pressed)).toBe('remove');
+    }
+    expect(rowKey(key('Enter'), false)).toBeNull();
   });
 
   it('a row’s menu: Edit…, Add item above…, Add item below… (at the row, after it) and Remove', () => {
