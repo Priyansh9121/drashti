@@ -38,10 +38,13 @@ import { dispatch } from './time-bar-helpers';
  *
  * A generated video flashes white and beeps at the same instant each second (stream-lip-sync.spec.ts's source). The
  * stream's own sound only is recorded at the weak preset while all that happens (recordThroughLoad), and the recording
- * is read back with the bundled FFmpeg, judged from the moment the stream's two pages are in step. Its SOUND: every
- * beep is there, each a second after the one before (a lost or doubled stretch of sound moves the next beep); the sound
- * track ends with the picture track (sound lost or added drifts the two apart); the encoder took a picture for every
- * 1/30 s of sound. (Its picture with its sound, through the same load: BH-STREAMSOUND-REPORT.md, B-SS1.)
+ * is read back with the bundled FFmpeg, judged from the moment the stream's two pages are in step. Two tests, each its
+ * own recording:
+ * - Its SOUND: every beep is there, each a second after the one before (a lost or doubled stretch of sound moves the
+ *   next beep); the sound track ends with the picture track (sound lost or added drifts the two apart); the encoder
+ *   took a picture for every 1/30 s of sound.
+ * - Its PICTURE with its sound: every flash is there, each a second after the one before, and each beep with its flash
+ *   (stream-lip-sync's limit: the hall's 0.05 s plus one recorded frame).
  * Every reading is printed (P_EVIDENCE_V1), so a red on CI says where and by how much.
  */
 
@@ -328,4 +331,23 @@ test(`the stream’s recording keeps every second of its own sound ${LOAD} (bh-s
   ).toBeLessThanOrEqual(0.2);
   // The encoder took a picture for every 1/30 s of sound (pipeline.ts: one frame for every 1/fps s of sound).
   expect(missingFrames, 'pictures the recording is missing').toBe(0);
+});
+
+test(`the stream’s recorded picture keeps each second with its sound ${LOAD} (bh-streamsound)`, async () => {
+  test.setTimeout(300_000);
+  const { flashes, offsets, middle, evidence } = await recordThroughLoad('picture');
+  // Every flash, each a second after the one before, and each beep with its own flash.
+  expect(
+    gapsOf(flashes).filter((g) => Math.abs(g - 1) > LIMIT),
+    `each flash a second after the one before (ms between flashes: ${evidence.flashGapsMs})`,
+  ).toEqual([]);
+  expect(offsets.length, `flashes with their beeps (${String(flashes.length)} flashes)`).toBe(flashes.length);
+  expect(
+    Math.abs(middle),
+    `the recording’s sound with its picture (each, ms: ${evidence.offsetsMs})`,
+  ).toBeLessThanOrEqual(LIMIT);
+  expect(
+    offsets.filter((o) => Math.abs(o - middle) > LIMIT).map((o) => Math.round(o * 1000)),
+    `each beep within ${String(Math.round(LIMIT * 1000))} ms of the median (${String(Math.round(middle * 1000))} ms)`,
+  ).toEqual([]);
 });
