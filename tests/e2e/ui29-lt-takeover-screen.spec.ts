@@ -21,6 +21,7 @@ import {
 } from './helpers';
 import { setMovement } from './placeholder-slides';
 import {
+  drawnPastEnd,
   isStall,
   LATE_MS,
   meetsWholeAtStart,
@@ -244,7 +245,8 @@ const ONE_FRAME_MS = 17;
  * is when A goes, measured as it goes, not by the last frame painted with it: a screen that painted no frame in the
  * handover's last moments (a stall: CI's Mac painted none for 52–154 ms there, no script running) has not cut it short.
  * A screen that got it late draws only the rest of it, as it draws only the rest of an in; one that got it with under
- * 50 ms left draws B landed at once (two frames of it at most). Returns whether there was a handover left to draw.
+ * 50 ms left draws what is left (3 or 4 frames at 60 Hz: CI's Mac drew 4 over 49 ms, 200 ms late into a Calm one, j3m),
+ * never past its end (drawnPastEnd). Returns whether there was a handover left to draw.
  */
 const expectOnClock = (frames: Frame[], b: string, what: string, ms: number, shownAt: number): boolean => {
   expect(shownAt, `${what}: B's shownAt`).toBeGreaterThan(0);
@@ -255,9 +257,9 @@ const expectOnClock = (frames: Frame[], b: string, what: string, ms: number, sho
   const both = frames.filter((f) => roles(f) === 'from,to');
   if ((firstB?.now ?? 0) >= end - 50) {
     expect(
-      both.length,
-      `${what}: got ${String(late)} ms late, so at most two frames left`,
-    ).toBeLessThanOrEqual(2);
+      drawnPastEnd(both, end).map(round),
+      `${what}: got ${String(late)} ms late, so only what was left of it, over by its end`,
+    ).toEqual([]);
     return false;
   }
   const last = both.at(-1)?.now ?? 0;
