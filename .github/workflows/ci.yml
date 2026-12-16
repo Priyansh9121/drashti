@@ -130,6 +130,15 @@ jobs:
           key: ffmpeg-ci-linux-x64-${{ steps.ci-ffmpeg-pin.outputs.sha256 }}
       - name: Native caption protocol and generated fixture contracts (no model or runtime downloads)
         run: node --experimental-strip-types --experimental-loader ./scripts/node-types-loader.mjs --test scripts/indic-*-contract.test.mjs scripts/fetch-indic.test.mjs scripts/indic-fixture.test.mjs scripts/indic-crt.test.mjs
+      # alpha.29 (O34, lead, 17 Dec): Electron's binary is fetched on its first use (electron's index.js runs its
+      # install.js when node_modules/electron/dist lacks it), and FINAL's Windows Black part 2 lost a test's first try
+      # to a GitHub 504 on that download. Fetched here first, before anything starts Electron, up to four tries; the
+      # step never fails the job (if every try fails, the first use fetches it, as before). require('electron')
+      # resolves the same node_modules/electron (pnpm's hoisted layout) that Playwright's launch reads.
+      - name: Fetch the Electron binary before the tests (a GitHub 504 retried here, never in a test)
+        shell: bash
+        continue-on-error: true
+        run: for i in 1 2 3 4; do node -e "require('electron')" && break; echo "Electron fetch try $i failed; retrying"; sleep 20; done
       - name: Unit tests (inside Electron's Node)
         run: pnpm test
 
@@ -181,7 +190,7 @@ jobs:
       # playlist-drag's first test, and one test more before it moves that 6-test file whole into part 3 (checked:
       # the rules still hold). Preserve all these safety rules when reweighting. Five Macs use this account's
       # concurrent Mac allowance; a Release dry run waits until one finishes.
-      # alpha.29 GA29 FINAL (sc-relprep, 17 Dec 03:42): 397:540:567:457:464 (v5), for FINAL ca082990cc (2,468 tests).
+      # alpha.29 GA29 FINAL (sc-relprep, 17 Dec 04:30): 397:540:567:457:464 (v5c), for FINAL 2f2573097e (2,468 tests).
       # There every edge stays mid-file in a file of 6 or more tests (appearance-professional, lower-thirds-panel,
       # quit-network, stream-live), only allowed rules break, each within its end (help-switch 110.0, help-targets
       # 112.2, phone-swipes 106.2, phone-targets 106.4, help-targets accepted by the lead), and the longest part other
@@ -312,6 +321,11 @@ jobs:
         with:
           path: ${{ steps.ort.outputs.path }}
           key: ${{ steps.ort.outputs.key }}
+      # Electron's binary fetched before anything starts Electron: why, at the checks job's step (above).
+      - name: Fetch the Electron binary before the tests (a GitHub 504 retried here, never in a test)
+        shell: bash
+        continue-on-error: true
+        run: for i in 1 2 3 4; do node -e "require('electron')" && break; echo "Electron fetch try $i failed; retrying"; sleep 20; done
       # The unit tests' temporary folders on the runner's own temp folder (D: on Windows), not %TEMP% on the system
       # disk C:. 3 Dec (gate2 and gate3): about 335 s into this step, the Windows tests that write scratch files there
       # stalled together for about 50 s, while the tests that only compute ran on. The same reason Linux's unit tests
@@ -926,6 +940,11 @@ jobs:
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
         run: node scripts/disk-note.mjs "before the end-to-end tests"
+      # Electron's binary fetched before anything starts Electron: why, at the checks job's step (above).
+      - name: Fetch the Electron binary before the tests (a GitHub 504 retried here, never in a test)
+        shell: bash
+        continue-on-error: true
+        run: for i in 1 2 3 4; do node -e "require('electron')" && break; echo "Electron fetch try $i failed; retrying"; sleep 20; done
       - name: End-to-end tests, part ${{ matrix.part }} of ${{ env.E2E_PARTS }} (Playwright + Electron)
         shell: bash
         env:
@@ -1069,6 +1088,11 @@ jobs:
       - name: Every end-to-end test is in exactly one part (scripts/e2e-parts.mjs)
         if: matrix.part == 1
         run: node scripts/e2e-parts.mjs --check
+      # Electron's binary fetched before anything starts Electron: why, at the checks job's step (above).
+      - name: Fetch the Electron binary before the tests (a GitHub 504 retried here, never in a test)
+        shell: bash
+        continue-on-error: true
+        run: for i in 1 2 3 4; do node -e "require('electron')" && break; echo "Electron fetch try $i failed; retrying"; sleep 20; done
       - name: End-to-end tests in Black, part ${{ matrix.part }} of 3 (Playwright + Electron)
         shell: bash
         env:

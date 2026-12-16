@@ -2,6 +2,7 @@ import type { ElectronApplication, Page } from '@playwright/test';
 import { warmsUp } from '../../src/main/outputs/warm-up-choice';
 import {
   MAX_EFFECT_POWER_PREFERENCE,
+  maxDrawsOn,
   readCapability,
   type CapabilityInputs,
   type WebGlReading,
@@ -63,16 +64,40 @@ export async function chipOf(app: ElectronApplication): Promise<CapabilityInputs
   return warmsUp(await app.evaluate(({ app: electron }) => electron.getGPUFeatureStatus())) ? 'yes' : 'no';
 }
 
+/** This computer's cores and memory as a page reads them (render/capability.ts readThisComputer). */
+export interface PageMachine {
+  cores?: number;
+  memoryGb?: number;
+}
+
+/** A page's cores and memory, read as render/capability.ts reads them (navigator's own words, where it has them). */
+export function machineOf(page: Page): Promise<PageMachine> {
+  return page.evaluate<PageMachine>(() => {
+    const facts = navigator as { hardwareConcurrency?: number; deviceMemory?: number };
+    return {
+      ...(typeof facts.hardwareConcurrency === 'number' ? { cores: facts.hardwareConcurrency } : {}),
+      ...(typeof facts.deviceMemory === 'number' ? { memoryGb: facts.deviceMemory } : {}),
+    };
+  });
+}
+
+/** A machine's words, for the log. */
+export const machineName = (machine: PageMachine): string =>
+  `${machine.cores === undefined ? 'cores unknown' : `${String(machine.cores)} cores`}, ${machine.memoryGb === undefined ? 'memory unknown' : `${String(machine.memoryGb)} GB`}`;
+
 /**
- * Why a packaged Drashti would draw no WebGL here, by the product's own rule (readCapability: its profile minimal, from
- * no chip, WebGL only with a performance caveat, or WebGL drawn in software), or null where it would. Main's word on the
- * GPU from Chromium's GPU info (gpuSaid) is left out: a Mac's only, it counts only where WebGL's renderer is masked,
- * and reading it makes Chromium say its GPU info again (main/windows/rendering-gpu.ts).
+ * Why a packaged Drashti would draw no GL transition here, by the product's own rule: its profile (readCapability) not
+ * capable, where the Max effects, these kinds' WebGL among them, are not drawn (maxDrawsOn; render/output-effect-session.ts
+ * makes no session, and each plays its Fade). Said as `<profile> (<reasons>)`, or null where it would draw them. Main's
+ * word on the GPU from Chromium's GPU info (gpuSaid) is left out: a Mac's only, it counts only where WebGL's renderer is
+ * masked, and reading it makes Chromium say its GPU info again (main/windows/rendering-gpu.ts). Leaving it out only ever
+ * narrows the skip: where it would count, it can only add a reason (Intel graphics: light), never take one away.
  */
-export function packagedDrawsNoWebGl(
+export function packagedDrawsNoGl(
   chip: CapabilityInputs['chip'],
   reading: WebGlReading | null,
+  machine: PageMachine,
 ): string | null {
-  const { profile, reasons } = readCapability({ chip, webgl: reading });
-  return profile === 'minimal' ? reasons.join(' ') : null;
+  const { profile, reasons } = readCapability({ chip, webgl: reading, ...machine });
+  return maxDrawsOn(profile) ? null : `${profile} (${reasons.join(' ')})`;
 }
