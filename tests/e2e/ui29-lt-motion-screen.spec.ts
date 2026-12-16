@@ -83,6 +83,23 @@ const watch = (out: Page, ms: number): Promise<Seen[]> =>
 const ONE_FRAME_MS = 17;
 
 /**
+ * How long the outgoing words take to go in `motion`'s own handover (Bold): from the last ms its takeover frame holds
+ * them whole (fromWords) to the handover's end (an LCA item: 300 of its 600 ms, LCA_WORDS_FROM). Where its frame does
+ * not say (the general faces carry them), the whole handover.
+ */
+const wordsGoingMs = (motion: LtMotion29): number => {
+  const ctx = sampleLtContext29();
+  let held = 0;
+  for (let ms = 0; ms <= motion.takeoverMs; ms += 5) {
+    const words = motion.frame('takeover', ms, ctx).fromWords;
+    if (words === undefined) return motion.takeoverMs;
+    if (words < 1) break;
+    held = ms;
+  }
+  return motion.takeoverMs - held;
+};
+
+/**
  * A takeover frame by frame: when (performance.now()), the pictures drawn, the incoming overlay's paint and the
  * outgoing words' opacity.
  */
@@ -277,25 +294,32 @@ test('every alpha.29 lower-third motion comes in, settles, loops on air and goes
         what('takeover: the incoming nodes move'),
       ).toBeGreaterThan(2);
       // The outgoing words can hold, then go late in the handover (an LCA item's hold 300 ms of its 600: LCA_WORDS_FROM).
-      // A stall of more than two frames among the frames with both drawn can skip all of their going: then they are not
-      // judged, and the stall is noted (they still go with their picture: one is left, below).
+      // Only a stall as long as their whole going, less two frames (a read can show the paint of the frame before),
+      // can skip every frame of it: then they are not judged, and the stall is noted (they still go with their
+      // picture: one is left, below). Any shorter gap leaves a frame inside their going, so they are judged as before.
       const going = new Set(both.map((f) => f.outgoingWords)).size;
-      const stall = both.reduce(
-        (worst, f, i) => {
-          const gap = i > 0 ? f.t - (both[i - 1]?.t ?? f.t) : 0;
-          return gap > worst.ms ? { ms: Math.round(gap), at: i } : worst;
+      const goingMs = wordsGoingMs(taking);
+      // Every gap from the first frame with both drawn to the first frame after the last one (the going's end).
+      const first = frames.findIndex((f) => f.roles === 'from,to');
+      const last = frames.findLastIndex((f) => f.roles === 'from,to');
+      const stall = frames.slice(first, last + 2).reduce(
+        (worst, f, i, span) => {
+          const gap = i > 0 ? f.t - (span[i - 1]?.t ?? f.t) : 0;
+          return gap > worst.ms ? { ms: Math.round(gap), at: first + i } : worst;
         },
         { ms: 0, at: 0 },
       );
-      if (going === 1 && stall.ms > 2 * ONE_FRAME_MS)
+      if (going === 1 && first >= 0 && stall.ms >= goingMs - 2 * ONE_FRAME_MS)
         test.info().annotations.push({
           type: 'stall',
-          description: `${what('takeover: the outgoing words go')}: not judged, a ${String(stall.ms)} ms stall at frame ${String(stall.at)} of the ${String(both.length)} with both drawn (outgoing words ${both[0]?.outgoingWords ?? ''})`,
+          description: `${what('takeover: the outgoing words go')}: not judged, a ${String(stall.ms)} ms stall at frame ${String(stall.at)} (their going is ${String(goingMs)} ms; ${String(both.length)} frames with both drawn, outgoing words ${both[0]?.outgoingWords ?? ''})`,
         });
       else
         expect(
           going,
-          what(`takeover: the outgoing words go (worst gap ${String(stall.ms)} ms)`),
+          what(
+            `takeover: the outgoing words go (worst gap ${String(stall.ms)} ms of their ${String(goingMs)} ms going)`,
+          ),
         ).toBeGreaterThan(1);
       const settled = frames.at(-1);
       expect(settled?.roles, what('takeover: one is left')).toBe('');
