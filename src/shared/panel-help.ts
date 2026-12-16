@@ -160,7 +160,7 @@ export const PANEL_HELP = {
     feature: 'Audio playlists',
     doc: 'operator',
     text: 'Audio playlists to play before the sabha, listed here: + makes one or imports sounds, and sounds dragged onto one go in. Play starts a list, and a click or a drag along its time bar moves in its track, as Back 15 s and Forward 15 s do (small icons in the row with Play and Pause). Clear audio along the bottom, or F5, stops whatever sound is playing; under a video with sound, or a slide’s or a deck’s own sound, the music steps aside (the switch below the lists), and each video and sound plays at an even loudness (right-click one to play it as it is).',
-    guide: '**Audio.** In the right column',
+    guide: '**Audio.** The **Audio** tool button',
   },
   // Each tool's own section under LIVE (alpha.22: More tools went), in their order there.
   videoinputs: {
@@ -169,7 +169,7 @@ export const PANEL_HELP = {
     feature: 'Video inputs',
     doc: 'operator',
     text: 'A camera or capture input on this computer (the video mixer’s USB output, say), named once and then one click away in Media. Press Add a Video Input…, choose it by its small live picture and give it a name; nothing goes up until you click it in Media.',
-    guide: 'the **Video inputs** tool under LIVE',
+    guide: 'the **Video inputs** tool button',
   },
   pip: {
     title: 'Picture in Picture',
