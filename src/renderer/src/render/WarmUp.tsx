@@ -1420,71 +1420,6 @@ export function atIdleMoments({
   };
 }
 
-/*
- * A hall screen's and the stream page's scenes are painted a batch a frame, and turned part-way a batch a frame (sc-a11y-2,
- * the lead's F1, 16 Dec): all of them in one frame, the GPU process (one for every window) made ~280 render passes'
- * pipelines in it, and drew no other window for up to 1.05 s, the operator window included, while an output opened and
- * went live with a video (ui29-freeze-probe.spec.ts: alpha.28's 9 transition kinds against alpha.29's 48 made it ~1 s
- * from ≤ 0.25 s). Each batch is drawn in a frame of its own, the next asked for only as the page's next frame begins
- * (which waits for the GPU), so the GPU makes each batch's pipelines between the other windows' frames. Every scene is
- * still painted, then turned, before its frames, as before.
- */
-/** How many scenes a hall screen's or the stream page's warm-up paints (or turns part-way) in one frame. */
-export const WARM_PAINT_BATCH = 16;
-
-/**
- * Makes `total` things so a batch of `size` a frame: `put(n)` makes the first n of them so, at once, in a frame; the
- * next batch in the next. Once `sooner` says so (a slow computer's warm-up: see WarmUp), each batch is twice the last, so
- * the rest comes in a few frames, never all in one. `done` once all of them are, unless `wanted` said no first; the stop
- * it gives back ends it where it is. `frame` and `cancel` are the browser's (tests give their own).
- */
-export function inFrames({
-  total,
-  size,
-  put,
-  done,
-  wanted,
-  sooner = () => false,
-  frame = (tick) => requestAnimationFrame(tick),
-  cancel = (handle) => {
-    cancelAnimationFrame(handle);
-  },
-}: {
-  total: number;
-  size: number;
-  put: (n: number) => void;
-  done: () => void;
-  wanted: () => boolean;
-  /** True once each batch should be twice the last (a slow computer's warm-up: see WarmUp). */
-  sooner?: () => boolean;
-  frame?: (tick: () => void) => number;
-  cancel?: (handle: number) => void;
-}): () => void {
-  let live = true;
-  let handle = 0;
-  let made = 0;
-  let batch = Math.max(1, Math.floor(size));
-  const tick = () => {
-    if (!live || !wanted()) return;
-    made = Math.min(total, made + batch);
-    put(made);
-    // Ended as that batch went in (a scene of it that failed as it drew: Session 57): nothing more, nor its done.
-    if (!wanted()) return;
-    if (made >= total) {
-      live = false;
-      done();
-      return;
-    }
-    if (sooner()) batch *= 2;
-    handle = frame(tick);
-  };
-  handle = frame(tick);
-  return () => {
-    live = false;
-    cancel(handle);
-  };
-}
-
 /** The existing native LIVE portal, under the same phase gate and parent. */
 export function NativeWarmUpLayer({
   page,
@@ -1650,10 +1585,6 @@ export function WarmUp({
   // The LIVE picture's turning part-way, a few scenes at a time, before its frames (a hall screen's and the stream
   // page's turn all at once, in that step's first commit).
   const turning = page === 'live' && step.phase === 'during' && !turnedAll;
-  // A hall screen's and the stream page's: how many of its scenes are painted, and how many turned part-way, a batch a
-  // frame (WARM_PAINT_BATCH: all in one frame, the GPU drew no other window for up to a second).
-  const [painted, setPainted] = useState(0);
-  const [turnedHere, setTurnedHere] = useState(0);
   const done = useRef(onDone);
   const ended = useRef(onEnded);
   const stopped = useRef(onStopped);
@@ -1683,14 +1614,6 @@ export function WarmUp({
   const hurried = useRef(false);
   // Whether a frame of it part-way has been drawn: from then on, its cap ends it at once.
   const drewPartWay = useRef(false);
-  // A hall screen's and the stream page's scenes still being painted (its step as before), or turned part-way (its step
-  // part-way), a batch a frame; at its cap, the rest at once, as the LIVE picture's (see hurry).
-  const painting = page !== 'live' && !hurry && step.phase === 'before' && painted < scenes.length;
-  const turningHere = page !== 'live' && !hurry && step.phase === 'during' && turnedHere < scenes.length;
-  // On a slow computer, once it has warmed up for half its cap, each batch is twice the last (sc-warm-2's guard, the lead's
-  // 2x), so the rest comes in a few frames: never a hurry (no at-once, nor Main's line), and its frames part-way still
-  // come before its cap, as they did; a quick one's batches stay the same size from first to last.
-  const batchedLong = useCallback(() => lengthClock() - began.current >= CAP_MS / 2, []);
   const finish = useCallback(
     (how: 'drawn' | 'cap' | 'unseen' | 'error' | 'cut', atLast = false) => {
       // A test's held warm-up ends only when stopped (DRASHTI_TEST_GPU_SAID=late: until told).
@@ -1864,52 +1787,6 @@ export function WarmUp({
       if (!handedOn) pauseClock(null);
     };
   }, [turning, step.at, scenes.length, mark, page, hurry]);
-  // A hall screen's and the stream page's scenes painted as before, a batch a frame (WARM_PAINT_BATCH); its frames as
-  // before once all of them are.
-  useEffect(() => {
-    if (!painting || finished.current) return;
-    return inFrames({
-      total: scenes.length,
-      size: WARM_PAINT_BATCH,
-      sooner: batchedLong,
-      wanted: () => !finished.current,
-      put: (n) => {
-        flushSync(() => {
-          setPainted(n);
-        });
-        // What is in is drawn from its frames: as it ends, its last step lets go of it (Session 58, h-black2).
-        drewFrame.current = true;
-      },
-      // All of it painted: `painting` ends, and its frames as before begin.
-      done: () => undefined,
-    });
-  }, [painting, scenes.length, batchedLong]);
-  // Then turned part-way, a batch a frame too, the page's clock paused at its moment first (so a scene turned last draws
-  // that moment as one turned first does); its frames part-way next, the clock still paused there.
-  useEffect(() => {
-    if (!turningHere || finished.current) return;
-    let handedOn = false;
-    pauseClock(step.at);
-    const stop = inFrames({
-      total: scenes.length,
-      size: WARM_PAINT_BATCH,
-      sooner: batchedLong,
-      wanted: () => !finished.current,
-      put: (n) => {
-        // The last batch hands the paused clock on to its frames.
-        if (n >= scenes.length) handedOn = true;
-        flushSync(() => {
-          setTurnedHere(n);
-        });
-      },
-      done: () => undefined,
-    });
-    return () => {
-      stop();
-      // Its frames keep the clock paused there; anything else lets it go (ended, or taken away).
-      if (!handedOn) pauseClock(null);
-    };
-  }, [turningHere, step.at, scenes.length, batchedLong]);
   // Hurried at its cap (see finish): a step that draws no frame for MAX_MS (a window that draws none), or pictures
   // that never load, end it as its cap always did.
   useEffect(() => {
@@ -1953,14 +1830,11 @@ export function WarmUp({
   useEffect(() => {
     // Nothing more once it has ended (but its last step): a scene that failed as its step was drawn (Session 57) ends
     // it before this step's frames would begin, so the clock it let go stays free for the show.
-    // Nor while its drawing comes in or turns part-way (E188; a hall screen's and the stream page's, a batch a frame):
-    // its frames begin once all of it is in and turned.
+    // Nor while its drawing comes in or turns part-way (E188): its frames begin once all of it is in and turned.
     if (
       step.phase === 'pictures' ||
       step.phase === 'mounting' ||
       turning ||
-      painting ||
-      turningHere ||
       (finished.current && step.phase !== 'settle')
     )
       return;
@@ -2091,7 +1965,7 @@ export function WarmUp({
       clearTimeout(settleCap);
       pauseClock(null);
     };
-  }, [step, turning, painting, turningHere, tree, finish, page, uiParent, hold, hurry]);
+  }, [step, turning, tree, finish, page, uiParent, hold, hurry]);
   const urlOf = useCallback(
     (id: string, attempt?: number) => pictures[id] ?? mediaUrl(id, attempt),
     [pictures],
@@ -2104,9 +1978,7 @@ export function WarmUp({
     <>
       <div
         ref={host}
-        // A hall screen's and the stream page's scenes still painted, or turned, a batch a frame: 'painting' and 'turning'
-        // (as the LIVE picture's turning), so 'before' and 'during' still say all of it is in, and turned.
-        data-warm-up={turning || turningHere ? 'turning' : painting ? 'painting' : step.phase}
+        data-warm-up={turning ? 'turning' : step.phase}
         // Hurried at its cap: the rest of it drawn at once (see finish).
         data-warm-up-rest={hurry ? 'at-once' : undefined}
         aria-hidden="true"
@@ -2175,16 +2047,8 @@ export function WarmUp({
                     <MediaUrls.Provider value={urlOf}>
                       <WarmScenes
                         list={scenes}
-                        count={step.phase === 'mounting' ? mounted : painting ? painted : scenes.length}
-                        turned={
-                          turning
-                            ? turned
-                            : turningHere
-                              ? turnedHere
-                              : step.phase === 'during'
-                                ? scenes.length
-                                : 0
-                        }
+                        count={step.phase === 'mounting' ? mounted : scenes.length}
+                        turned={turning ? turned : step.phase === 'during' ? scenes.length : 0}
                         at={step.at}
                         before={before}
                         canvas={canvas}
