@@ -8,6 +8,7 @@ import { playbackPosition } from '../../src/shared/media';
 import type { PageGlobals } from './helpers';
 import { importAndGetIds, launchApp, letTimePass, operatorPage, operatorReady } from './helpers';
 import { streamSoundPage, testFfmpeg } from './stream-helpers';
+import { pEvidencePrint } from './p-evidence';
 import { makeTestVideo } from './test-media';
 import { audioPage, backgroundTiming, dispatch, snapshot } from './time-bar-helpers';
 import { cueReady } from './video-cue-helpers';
@@ -290,15 +291,20 @@ test('A crossfade from a video with no sound track into one with sound, and back
     // Into the one with sound.
     await crossfadeOn(win, pages);
     for (const { name, page } of pages) {
-      await expect
-        .poll(
-          async () => {
-            const h = await heard(page, tone);
-            return h.found && h.src !== null && h.paused === false;
-          },
-          { message: `${name}: the sound plays` },
-        )
-        .toBe(true);
+      try {
+        await expect
+          .poll(
+            async () => {
+              const h = await heard(page, tone);
+              return h.found && h.src !== null && h.paused === false;
+            },
+            { message: `${name}: the sound plays` },
+          )
+          .toBe(true);
+      } catch (error) {
+        await soundPagesNote(win, pages);
+        throw error;
+      }
       await expect
         .poll(async () => (await meter(page)) ?? -100, { message: `${name}: its meter hears it` })
         .toBeGreaterThan(-60);
@@ -480,3 +486,37 @@ test('A video WITH a sound track is never let go, whatever its container: its so
     await app.close();
   }
 });
+
+/**
+ * Where a sound page's player of a file did not play in time (reh1 mac-R04, 16 Dec: CI's Mac only, both tries; never
+ * seen on Windows, on alpha.28's Mac or on the dev Mac): a P_EVIDENCE_V1 line for each sound page, with each of its
+ * players as it was then (its key's start, whether it holds its file, paused, ready and network states, error, time, its
+ * sound tracks and crossfade gain), and the engine's background and crossfade. Evidence only: the test has failed by
+ * then, and nothing here throws into it or changes what it checks.
+ */
+async function soundPagesNote(win: Page, pages: { name: string; page: Page }[]): Promise<void> {
+  const engine = await snapshot(win).catch(() => null);
+  pEvidencePrint('sound-pages', {
+    kind: 'engine',
+    background: JSON.stringify(engine?.layers.background ?? null).slice(0, 600),
+    crossfade: JSON.stringify(engine?.videoCrossfade ?? null).slice(0, 400),
+  });
+  for (const { name, page } of pages) {
+    const players = await page
+      .evaluate(() =>
+        [...document.querySelectorAll<HTMLMediaElement>('audio')].slice(0, 6).map((a) => ({
+          key: (a.dataset['key'] ?? '').slice(0, 80),
+          file: a.getAttribute('src') !== null,
+          p: a.paused,
+          r: a.readyState,
+          n: a.networkState,
+          e: a.error?.code ?? null,
+          t: Math.round(a.currentTime * 100) / 100,
+          tracks: (a as HTMLMediaElement & { audioTracks?: { length: number } }).audioTracks?.length ?? null,
+          gain: a.dataset['crossfadeGain'] ?? null,
+        })),
+      )
+      .catch((error: unknown) => String(error).slice(0, 120));
+    pEvidencePrint('sound-pages', { kind: 'page', page: name, players });
+  }
+}
