@@ -38,13 +38,16 @@ export interface SlideMotionPolicy {
   requiresKirtan?: boolean;
 }
 
-/** Pure selection only: audience renderers remain the sole writers of their frame styles. */
+/**
+ * Pure selection only: audience renderers remain the sole writers of their frame styles. Calm, like Reduced, draws a
+ * Fade (alpha.29's final Calm policy: a Calm Look draws Pro and Max as Fade), so a kirtan's word by word fades in Calm
+ * as its Line cascade does.
+ */
 export function resolveSlideMotion<Kind extends string>(
   requested: Kind,
   policy: SlideMotionPolicy,
 ): Kind | 'dissolve' | 'focus-pull' | 'lines' {
-  if (policy.prefersReducedMotion || policy.mode === 'reduced') return 'dissolve';
-  if (policy.mode === 'calm') return 'focus-pull';
+  if (policy.prefersReducedMotion || policy.mode === 'reduced' || policy.mode === 'calm') return 'dissolve';
   if (policy.kirtan && (policy.wordByWord || requested === 'words' || requested === 'crash-zoom'))
     return 'lines';
   if (policy.requiresKirtan && !policy.kirtan) return 'focus-pull';

@@ -1,23 +1,37 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import {
+  closeLibrary,
+  closePlaylistIfOpen,
+  launchApp,
+  openLibrary,
+  operatorPage,
+  operatorReady,
+  type PageGlobals,
+} from './helpers';
 import { sizeOperatorWindow } from './window-size';
 
 /*
  * alpha.29, Pro Mode's arrangements: the playlists' column is even at its two ends, 8 px in from the window's edge (or
  * the column before it) and 8 px from the divider's line, the approved mock's list head (ui29 design-zones/
- * mock.src.html `.lhead`, padding 6px 8px) and the Wallpaper row under it. Until now its parts stopped 32 px short of
- * the divider, the divider's 24 px grab area kept empty at the column's end (arrangement-grid.css), with nothing to
- * match it at the start (SC-SPECS2-REPORT.md; the lead's ruling of 16 Dec, option 2). The divider keeps a target at
- * least 24 × 24 px, now just past its line, the line its first pixel: the list's scroller runs to the column's end,
- * its scrollbar along the line, and the next column's start keeps clear of controls. A press on any control beside it
- * still reaches that control, and no scrollbar there lies under it. Enough placeholder playlists to scroll the list.
+ * mock.src.html `.lhead`, 8 px) and the Wallpaper row under it. Until 7fcb0cb5f3 its parts stopped 32 px short of the
+ * divider, the divider's 24 px grab area kept empty at the column's end (arrangement-grid.css), with nothing to match it
+ * at the start (SC-SPECS2-REPORT.md; the lead's ruling of 16 Dec, option 2). The divider keeps a target at least
+ * 24 × 24 px. It straddles its line: 8 px back over the list, whose body ends 8 px short of the line with nothing to
+ * press or scroll there (its scrollers' scrollbars off the line), and 16 px on, over the next column's start, which
+ * keeps that clear, so the middle gives up only 4 px (the lead's ruling of 16 Dec: option 2 in alpha.29). A press on any
+ * control beside it still reaches that control, and no scrollbar there lies under it: the playlists, the open
+ * playlist's rows, and the Library sheet and the Sabha flow's space over them.
  *
  * Not Inner spine (R) and Paired bays (T), where the tool rail meets the line: its 58 px chips run across its whole
  * width, the owner's approved geometry (arrangement-qt.fixture.json), which leaves no room past the line, so the list
  * keeps the divider's 24 px at its end there, 8 px in and 32 px from the line (the lead's ruling of 16 Dec, an item
- * for the owner's look: a 74 px rail would even it). Its Wallpaper row is even. The divider's target there takes the
- * chips' first pixel, as before (SC-RUN1-LEFT-REPORT.md), so their presses are not read here.
+ * for the owner's look: a 74 px rail would even it). Its Wallpaper row is even. The divider there stands on the list's
+ * last pixel, its target wholly in the list's room, so the chips keep every pixel (SC-RUN1-LEFT-REPORT.md).
+ *
+ * Where scrollbars take room (Windows, a Mac set to show them), a scroller's track is its list's, inside the list's
+ * 8 px: a row in it ends 8 px from the line and that track's width more, read live from the scroller (0 where
+ * scrollbars overlay, as on the owner's Mac), as a25-narrow-playlist-names and a28-ui-live-size allow for it.
  *
  * Every arrangement with the left column, at 1024 × 645, 1280 × 720 and 1512 × 982. Placeholder names only.
  */
@@ -56,135 +70,255 @@ const INSET = 8;
 /** Where the rail meets the list's line, the divider's room at the list's end (arrangement-grid.css). */
 const RAIL_AFTER_LIST: readonly string[] = ['inner-spine', 'paired-bays'];
 const GUTTER = 24;
+/** The divider's target over the list's end and on past its line (arrangement-grid.css). */
+const REACH = 8;
+const ON = 16;
+const PLAYLIST = 'Placeholder 01';
 
 interface Read {
-  parts: { what: string; start: number | null; end: number | null }[];
+  /** `track`: the room the scrollbars of the boxes it scrolls in take at its end (px), 0 where they overlay. */
+  parts: { what: string; start: number | null; end: number | null; track?: number }[];
   faults: string[];
 }
 
 /** The column's parts, by their distance from its two ends, and every divider on its edges, pressed along its length. */
-const read = (win: Page, railed: boolean) =>
-  win.evaluate((railed): Read => {
-    const column = document.querySelector('[data-testid="column-left"]');
-    if (!column) throw new Error('no left column');
-    const c = column.getBoundingClientRect();
-    const seen = (el: Element | null | undefined) => {
-      if (!el) return null;
-      const b = el.getBoundingClientRect();
-      return b.width > 0 && b.height > 0 ? b : null;
-    };
-    const parts: Read['parts'] = [];
-    const part = (
-      what: string,
-      first: Element | null | undefined,
-      last: Element | null | undefined = first,
-    ) => {
-      const a = seen(first);
-      const b = seen(last);
-      if (!a || !b) return;
-      parts.push({ what, start: a.left - c.left, end: c.right - b.right });
-    };
-    part(
-      'the Library and Sabha flow pills',
-      column.querySelector('[data-testid="library-button"]'),
-      column.querySelector('[data-testid="sabha-flow-button"]'),
-    );
-    part('the playlist row', column.querySelector('[data-testid="playlist-node"]'));
-    const strip = column.querySelector('[data-testid="playlists"] [data-strip]');
-    const lastButton = strip ? [...strip.querySelectorAll('button')].filter((b) => seen(b)).at(-1) : null;
-    const lastBox = seen(lastButton);
-    if (lastBox)
-      parts.push({ what: 'Playlists and New: its last button', start: null, end: c.right - lastBox.right });
-    const wall = document.querySelector('[data-arrangement-slot="wallpaper"]');
-    const w = seen(wall);
-    // The Wallpaper row under the column, where the arrangement puts it there.
-    if (w && Math.abs(w.left - c.left) < 1 && Math.abs(w.right - c.right) < 1)
-      parts.push({
-        what: 'the Wallpaper row',
-        start: (seen(wall?.querySelector('[data-testid="wallpaper-button"]'))?.left ?? NaN) - w.left,
-        end: w.right - (seen(wall?.querySelector('[data-testid="wallpaper-choose"]'))?.right ?? NaN),
-      });
-
-    const faults: string[] = [];
-    const CONTROLS =
-      'button, a[href], input:not([type="hidden"]), select, textarea, [role="button"], [role="tab"], [role="option"], [role="treeitem"], [role="slider"], [role="switch"], [role="checkbox"], [role="radio"], [role="combobox"], [data-testid="playlist-node"]';
-    const named = (el: Element) =>
-      el.getAttribute('data-testid') ?? el.getAttribute('aria-label') ?? el.tagName.toLowerCase();
-    /** The part of a box its scrolling ancestors let show. */
-    const shown = (el: Element) => {
-      const b = el.getBoundingClientRect();
-      let { left, right, top, bottom } = b;
-      for (let at = el.parentElement; at; at = at.parentElement) {
-        const s = getComputedStyle(at);
-        if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
-        const a = at.getBoundingClientRect();
-        left = Math.max(left, a.left);
-        right = Math.min(right, a.right);
-        top = Math.max(top, a.top);
-        bottom = Math.min(bottom, a.bottom);
-      }
-      return { left, right, top, bottom: Math.min(bottom, innerHeight) };
-    };
-    for (const divider of document.querySelectorAll('[data-arrangement-divider]')) {
-      const line = divider.getBoundingClientRect().left;
-      // A divider on the column's edges: after it (the list's end) or before it (the list's start).
-      if (Math.abs(line - c.right) > 1 && Math.abs(line - c.left) > 1) continue;
-      const target = divider.querySelector('[role="separator"]');
-      const name = target?.getAttribute('aria-label') ?? 'a divider';
-      const r = target?.getBoundingClientRect();
-      if (!target || !r) {
-        faults.push(`${name}: no target`);
-        continue;
-      }
-      if (r.width < 24 - 0.5 || r.height < 24 - 0.5)
-        faults.push(
-          `${name}: its target is ${r.width.toFixed(1)} × ${r.height.toFixed(1)} px, below 24 × 24`,
-        );
-      if (r.left > line + 0.5 || r.right < line + 0.5)
-        faults.push(`${name}: its target is not across its line`);
-      for (let y = Math.max(r.top, 0) + 4; y <= Math.min(r.bottom, innerHeight) - 4; y += 16)
-        for (const x of [r.left + 0.5, (r.left + r.right) / 2, r.right - 0.5]) {
-          const hit = document.elementFromPoint(x, y);
-          if (!hit || !(hit === target || target.contains(hit)))
-            faults.push(
-              `${name}: a press at x ${(x - line).toFixed(1)} from its line lands on ${hit ? named(hit) : 'nothing'}`,
-            );
-        }
-      // A scroller's scrollbar along the line (the list's own runs to the column's end): none under the target. An
-      // 11 px track, the customised one a25-ui1-depth-targets.spec.ts gives (an overlay scrollbar draws there too).
-      for (const el of document.querySelectorAll('*')) {
-        const style = getComputedStyle(el);
-        if (!/(auto|scroll)/u.test(style.overflowY) || el.scrollHeight <= el.clientHeight + 1) continue;
+const read = (win: Page, railed: boolean, over: 'list' | 'library' | 'flow' = 'list') =>
+  win.evaluate(
+    ({ railed, over, REACH, ON }): Read => {
+      const column = document.querySelector('[data-testid="column-left"]');
+      if (!column) throw new Error('no left column');
+      const c = column.getBoundingClientRect();
+      const seen = (el: Element | null | undefined) => {
+        if (!el) return null;
         const b = el.getBoundingClientRect();
-        if (b.width === 0 || b.bottom <= r.top || b.top >= r.bottom) continue;
-        const over = Math.min(b.right, r.right) - Math.max(b.right - 11, r.left);
-        if (over > 0.5)
-          faults.push(`${name}: its target covers ${named(el)}'s scrollbar (${over.toFixed(1)} px)`);
+        return b.width > 0 && b.height > 0 ? b : null;
+      };
+      const parts: Read['parts'] = [];
+      /** The room the scrollbars take at the end of the column's boxes an element scrolls in (0 where they overlay). */
+      const track = (el: Element) => {
+        let room = 0;
+        for (let at = el.parentElement; at && column.contains(at); at = at.parentElement) {
+          const s = getComputedStyle(at);
+          if (!(at instanceof HTMLElement) || !/(auto|scroll)/u.test(s.overflowY)) continue;
+          room +=
+            at.offsetWidth - at.clientWidth - parseFloat(s.borderLeftWidth) - parseFloat(s.borderRightWidth);
+        }
+        return room;
+      };
+      const part = (
+        what: string,
+        first: Element | null | undefined,
+        last: Element | null | undefined = first,
+      ) => {
+        const a = seen(first);
+        const b = seen(last);
+        if (!a || !b || !last) return;
+        parts.push({ what, start: a.left - c.left, end: c.right - b.right, track: track(last) });
+      };
+      /** What is in a box: inside its border and padding. */
+      const inner = (what: string, el: Element | null | undefined) => {
+        const b = seen(el);
+        if (!el || !b) return;
+        const s = getComputedStyle(el);
+        parts.push({
+          what,
+          start: b.left + parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft) - c.left,
+          end: c.right - (b.right - parseFloat(s.borderRightWidth) - parseFloat(s.paddingRight)),
+          track: track(el),
+        });
+      };
+      const lastOn = (what: string, strip: Element | null | undefined) => {
+        const box = seen(strip ? [...strip.querySelectorAll('button')].filter((b) => seen(b)).at(-1) : null);
+        if (box) parts.push({ what, start: null, end: c.right - box.right });
+      };
+      if (over === 'list') {
+        part(
+          'the Library and Sabha flow pills',
+          column.querySelector('[data-testid="library-button"]'),
+          column.querySelector('[data-testid="sabha-flow-button"]'),
+        );
+        part('the playlist row', column.querySelector('[data-testid="playlist-node"]'));
+        lastOn(
+          'Playlists and New: its last button',
+          column.querySelector('[data-testid="playlists"] [data-strip]'),
+        );
+        inner('a row of the open playlist', column.querySelector('.arrangement-playlist-queue li > button'));
+      } else if (over === 'library') {
+        lastOn(
+          'the Library sheet’s Close',
+          column.querySelector('[data-testid="library-sheet"] [data-strip]'),
+        );
+        part(
+          'a row of the library',
+          column.querySelector('[data-testid="presentation-list"] [data-structure-row] > *'),
+        );
+      } else {
+        const strip = column.querySelector('[data-testid="sabha-flow"] > header');
+        lastOn('the Sabha flow’s Close', strip);
+        const first = seen(strip ? [...strip.children].find((child) => seen(child)) : null);
+        if (first)
+          parts.push({
+            what: 'the Sabha flow’s strip, its first part',
+            start: first.left - c.left,
+            end: null,
+          });
       }
-      // Beside the rail (R, T) the target takes the chips' first pixel, as before: not read here.
-      if (railed && Math.abs(line - c.right) <= 1) continue;
-      for (const el of document.querySelectorAll(CONTROLS)) {
-        if (divider.contains(el) || el.closest('[inert], [aria-hidden="true"], [hidden]')) continue;
-        const s = shown(el);
-        if (s.right - s.left < 1 || s.bottom - s.top < 1) continue;
-        if (s.bottom <= r.top || s.top >= r.bottom) continue;
-        // Within the divider's reach either side of its line, a press anywhere on the control's near edge.
-        if (s.right < line - 40 || s.left > line + 40) continue;
-        const xs = [s.left + 0.5, s.right - 0.5, (s.left + s.right) / 2];
-        for (let y = Math.max(s.top, r.top) + 1; y <= Math.min(s.bottom, r.bottom) - 1; y += 4)
-          for (const x of xs) {
+      const wall = document.querySelector('[data-arrangement-slot="wallpaper"]');
+      const w = seen(wall);
+      // The Wallpaper row under the column, where the arrangement puts it there (read with the list, not the sheets).
+      if (over === 'list' && w && Math.abs(w.left - c.left) < 1 && Math.abs(w.right - c.right) < 1)
+        parts.push({
+          what: 'the Wallpaper row',
+          start: (seen(wall?.querySelector('[data-testid="wallpaper-button"]'))?.left ?? NaN) - w.left,
+          end: w.right - (seen(wall?.querySelector('[data-testid="wallpaper-choose"]'))?.right ?? NaN),
+        });
+
+      const faults: string[] = [];
+      const CONTROLS =
+        'button, a[href], input:not([type="hidden"]), select, textarea, [role="button"], [role="tab"], [role="option"], [role="treeitem"], [role="slider"], [role="switch"], [role="checkbox"], [role="radio"], [role="combobox"], [data-testid="playlist-node"]';
+      const named = (el: Element) =>
+        el.getAttribute('data-testid') ?? el.getAttribute('aria-label') ?? el.tagName.toLowerCase();
+      /** The part of a box its scrolling ancestors let show. */
+      const shown = (el: Element) => {
+        const b = el.getBoundingClientRect();
+        let { left, right, top, bottom } = b;
+        for (let at = el.parentElement; at; at = at.parentElement) {
+          const s = getComputedStyle(at);
+          if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+          const a = at.getBoundingClientRect();
+          left = Math.max(left, a.left);
+          right = Math.min(right, a.right);
+          top = Math.max(top, a.top);
+          bottom = Math.min(bottom, a.bottom);
+        }
+        return { left, right, top, bottom: Math.min(bottom, innerHeight) };
+      };
+      for (const divider of document.querySelectorAll('[data-arrangement-divider]')) {
+        const line = divider.getBoundingClientRect().left;
+        // A divider on the column's edges: after it (the list's end) or before it (the list's start).
+        if (Math.abs(line - c.right) > 1 && Math.abs(line - c.left) > 1) continue;
+        const target = divider.querySelector('[role="separator"]');
+        const name = target?.getAttribute('aria-label') ?? 'a divider';
+        const r = target?.getBoundingClientRect();
+        if (!target || !r) {
+          faults.push(`${name}: no target`);
+          continue;
+        }
+        if (r.width < 24 - 0.5 || r.height < 24 - 0.5)
+          faults.push(
+            `${name}: its target is ${r.width.toFixed(1)} × ${r.height.toFixed(1)} px, below 24 × 24`,
+          );
+        if (r.left > line + 0.5 || r.right < line + 0.5)
+          faults.push(`${name}: its target is not across its line`);
+        // After the list (not beside the rail): 8 px back over it, 16 px on.
+        if (
+          !railed &&
+          Math.abs(line - c.right) <= 1 &&
+          (Math.abs(line - r.left - REACH) > 0.5 || Math.abs(r.right - line - ON) > 0.5)
+        )
+          faults.push(
+            `${name}: its target runs ${(r.left - line).toFixed(1)} to +${(r.right - line).toFixed(1)} px from its line, not -${String(REACH)} to +${String(ON)}`,
+          );
+        for (let y = Math.max(r.top, 0) + 4; y <= Math.min(r.bottom, innerHeight) - 4; y += 16)
+          for (const x of [r.left + 0.5, (r.left + r.right) / 2, r.right - 0.5]) {
             const hit = document.elementFromPoint(x, y);
-            if (hit && (hit === target || target.contains(hit))) {
+            if (!hit || !(hit === target || target.contains(hit)))
               faults.push(
-                `${named(el)} loses a press at x ${(x - line).toFixed(1)} from the line to ${name}`,
+                `${name}: a press at x ${(x - line).toFixed(1)} from its line lands on ${hit ? named(hit) : 'nothing'}`,
               );
-              break;
-            }
           }
+        // A scroller's scrollbar along the line (the list's own runs to the column's end): none under the target. An
+        // 11 px track, the customised one a25-ui1-depth-targets.spec.ts gives (an overlay scrollbar draws there too).
+        for (const el of document.querySelectorAll('*')) {
+          const style = getComputedStyle(el);
+          if (!/(auto|scroll)/u.test(style.overflowY) || el.scrollHeight <= el.clientHeight + 1) continue;
+          const b = el.getBoundingClientRect();
+          if (b.width === 0 || b.bottom <= r.top || b.top >= r.bottom) continue;
+          const over = Math.min(b.right, r.right) - Math.max(b.right - 11, r.left);
+          if (over > 0.5)
+            faults.push(`${name}: its target covers ${named(el)}'s scrollbar (${over.toFixed(1)} px)`);
+        }
+        for (const el of document.querySelectorAll(CONTROLS)) {
+          if (divider.contains(el) || el.closest('[inert], [aria-hidden="true"], [hidden]')) continue;
+          const s = shown(el);
+          if (s.right - s.left < 1 || s.bottom - s.top < 1) continue;
+          if (s.bottom <= r.top || s.top >= r.bottom) continue;
+          // Within the divider's reach either side of its line, a press anywhere on the control's near edge.
+          if (s.right < line - 40 || s.left > line + 40) continue;
+          const xs = [s.left + 0.5, s.right - 0.5, (s.left + s.right) / 2];
+          for (let y = Math.max(s.top, r.top) + 1; y <= Math.min(s.bottom, r.bottom) - 1; y += 4)
+            for (const x of xs) {
+              const hit = document.elementFromPoint(x, y);
+              if (hit && (hit === target || target.contains(hit))) {
+                faults.push(
+                  `${named(el)} loses a press at x ${(x - line).toFixed(1)} from the line to ${name}`,
+                );
+                break;
+              }
+            }
+        }
+      }
+      return { parts, faults: [...new Set(faults)] };
+    },
+    { railed, over, REACH, ON },
+  );
+
+/** Placeholder playlists, enough to scroll the list, the first with enough rows to scroll it open. */
+async function placeholders(win: Page) {
+  await win.evaluate(async (first) => {
+    const d = (globalThis as PageGlobals).drashti;
+    const words = await d.library.newFromWords(
+      'Placeholder words',
+      Array.from({ length: 6 }, (_, i) => `Placeholder slide ${String(i + 1)}`).join('\n\n'),
+    );
+    if (!words.ok) throw new Error(words.message);
+    for (let i = 1; i <= 40; i++) {
+      const name = i === 1 ? first : `Placeholder ${String(i).padStart(2, '0')}`;
+      const made = await d.playlists.create(name, null, false);
+      if (!made.ok) throw new Error(made.message);
+      if (i === 1) {
+        const added = await d.playlists.addItems(
+          made.ids[0] ?? '',
+          null,
+          Array.from({ length: 30 }, () => ({ kind: 'presentation' as const, presentationId: words.id })),
+        );
+        if (!added.ok) throw new Error(added.message);
       }
     }
-    return { parts, faults: [...new Set(faults)] };
-  }, railed);
+  }, PLAYLIST);
+  await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
+  await expect(win.locator('.arrangement-playlist-queue li > button').first()).toBeVisible();
+}
+
+const choose = async (win: Page, id: string) => {
+  expect(
+    await win.evaluate(
+      (choice) => (globalThis as PageGlobals).drashti.appearance.choose(choice),
+      `arrangement:${id}`,
+    ),
+  ).toEqual({ ok: true });
+  await expect(win.getByTestId('arrangement-grid')).toHaveAttribute('data-arrangement', id);
+  await expect(win.getByTestId('playlist-node').first()).toBeVisible();
+  await win.evaluate(
+    () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  );
+};
+
+/**
+ * Each part at INSET from both ends, or the end beside the rail at INSET + GUTTER (its Wallpaper row not), and a part
+ * in a scroller that much from its scrollbar's track where the track takes room.
+ */
+const uneven = (parts: Read['parts'], railed: boolean) => {
+  const end = (p: Read['parts'][number]) =>
+    (railed && p.what !== 'the Wallpaper row' ? INSET + GUTTER : INSET) + (p.track ?? 0);
+  return parts.flatMap((p) =>
+    (p.start !== null && Math.abs(p.start - INSET) > 1) || (p.end !== null && Math.abs(p.end - end(p)) > 1)
+      ? [
+          `${p.what}: ${p.start === null ? '' : `${p.start.toFixed(1)} px from the start, `}${p.end === null ? '?' : p.end.toFixed(1)} px from the end${p.track ? ` (its scrollbars ${p.track.toFixed(1)} px)` : ''}`,
+        ]
+      : [],
+  );
+};
 
 test('alpha.29 Pro: the playlists’ column is even, 8 px at both ends, in every arrangement at 1024, 1280 and 1512, and the divider beside it keeps a 24 px target that takes no press from a control', async () => {
   test.setTimeout(300_000);
@@ -192,53 +326,98 @@ test('alpha.29 Pro: the playlists’ column is even, 8 px at both ends, in every
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
-    await win.evaluate(async () => {
-      for (let i = 1; i <= 40; i++) {
-        const name = `Placeholder ${String(i).padStart(2, '0')}`;
-        const made = await (globalThis as PageGlobals).drashti.playlists.create(name, null, false);
-        if (!made.ok) throw new Error(made.message);
-      }
-    });
-    await win.getByTestId('playlist-node').first().click();
+    await placeholders(win);
     for (const size of SIZES) {
       await sizeOperatorWindow(app, win, size);
       for (const id of ARRANGEMENTS) {
         const at = `${id} at ${String(size.width)} × ${String(size.height)}`;
-        expect(
-          await win.evaluate(
-            (choice) => (globalThis as PageGlobals).drashti.appearance.choose(choice),
-            `arrangement:${id}`,
-          ),
-        ).toEqual({ ok: true });
-        await expect(win.getByTestId('arrangement-grid')).toHaveAttribute('data-arrangement', id);
-        await expect(win.getByTestId('playlist-node').first()).toBeVisible();
-        await win.evaluate(
-          () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
-        );
+        await choose(win, id);
         const railed = RAIL_AFTER_LIST.includes(id);
         const got = await read(win, railed);
         const whats = got.parts.map((p) => p.what);
         expect(whats, at).toContain('the Library and Sabha flow pills');
         expect(whats, at).toContain('the playlist row');
         expect(whats, at).toContain('Playlists and New: its last button');
-        // The list's end beside the rail keeps the divider's room; its Wallpaper row does not reach the divider.
-        const end = (what: string) => (railed && what !== 'the Wallpaper row' ? INSET + GUTTER : INSET);
-        const uneven = got.parts.flatMap((p) =>
-          (p.start !== null && Math.abs(p.start - INSET) > 1) ||
-          (p.end !== null && Math.abs(p.end - end(p.what)) > 1)
-            ? [
-                `${p.what}: ${p.start === null ? '' : `${p.start.toFixed(1)} px from the start, `}${p.end === null ? '?' : p.end.toFixed(1)} px from the end`,
-              ]
-            : [],
-        );
+        expect(whats, at).toContain('a row of the open playlist');
         // Soft, so one arrangement's faults do not hide the next's.
         expect
           .soft(
-            uneven,
+            uneven(got.parts, railed),
             `${at}: the column's parts, ${String(INSET)} px in at both ends${railed ? ' (32 at its end beside the rail)' : ''}`,
           )
           .toEqual([]);
         expect.soft(got.faults, `${at}: the dividers on its edges`).toEqual([]);
+      }
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+test('alpha.29 Pro: the Library sheet and the Sabha flow’s space over the playlists keep 8 px at both ends, and the divider beside them takes no press from their controls nor their scrollbars', async () => {
+  test.setTimeout(180_000);
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await placeholders(win);
+    for (const size of SIZES.slice(0, 2)) {
+      await sizeOperatorWindow(app, win, size);
+      for (const id of ['console', 'cross-desk', 'inner-spine']) {
+        const at = `${id} at ${String(size.width)} × ${String(size.height)}`;
+        await choose(win, id);
+        const railed = RAIL_AFTER_LIST.includes(id);
+        await win.getByTestId('library-button').click();
+        await expect(win.getByTestId('presentation-row').first()).toBeVisible();
+        const library = await read(win, railed, 'library');
+        expect(
+          library.parts.map((p) => p.what),
+          at,
+        ).toEqual(['the Library sheet’s Close', 'a row of the library']);
+        expect.soft(uneven(library.parts, railed), `${at}: the Library sheet`).toEqual([]);
+        expect.soft(library.faults, `${at}: the Library sheet, the dividers on its edges`).toEqual([]);
+        await win.getByTestId('library-close').click();
+        await expect(win.getByTestId('library-sheet')).toBeHidden();
+        await win.getByTestId('sabha-flow-button').click();
+        await expect(win.getByTestId('sabha-flow-close')).toBeVisible();
+        const flow = await read(win, railed, 'flow');
+        expect(
+          flow.parts.map((p) => p.what),
+          at,
+        ).toEqual(['the Sabha flow’s Close', 'the Sabha flow’s strip, its first part']);
+        // Its strip is 8 px in where the target straddles the line; elsewhere its own 6 px, as it was.
+        if (!railed && id !== 'mirror')
+          expect.soft(uneven(flow.parts, false), `${at}: the Sabha flow's space`).toEqual([]);
+        expect.soft(flow.faults, `${at}: the Sabha flow's space, the dividers on its edges`).toEqual([]);
+        await win.getByTestId('sabha-flow-close').click();
+        await expect(win.getByTestId('sabha-flow')).toBeHidden();
+      }
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+test('alpha.29 Pro: with a presentation’s slides in the middle, the divider after the playlists takes no press from a slide, its filmstrip too (Big live, Video watch)', async () => {
+  test.setTimeout(180_000);
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await placeholders(win);
+    await closePlaylistIfOpen(win);
+    await openLibrary(win);
+    await win.getByTestId('presentation-row').filter({ hasText: 'Placeholder words' }).click();
+    await closeLibrary(win);
+    await expect(win.getByTestId('slide-grid')).toBeVisible();
+    for (const size of SIZES.slice(0, 2)) {
+      await sizeOperatorWindow(app, win, size);
+      for (const id of ['console', 'big-live', 'video-watch', 'cross-desk']) {
+        const at = `${id} at ${String(size.width)} × ${String(size.height)}, slides in the middle`;
+        await choose(win, id);
+        await expect(win.getByTestId('slide-thumb').first()).toBeVisible();
+        const got = await read(win, RAIL_AFTER_LIST.includes(id));
+        expect.soft(got.faults, `${at}: the dividers on the list's edges`).toEqual([]);
       }
     }
   } finally {

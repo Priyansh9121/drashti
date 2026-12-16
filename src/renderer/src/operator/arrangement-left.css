@@ -25,6 +25,69 @@
   padding: 4px 8px;
 }
 
+/*
+ * Where the playlists' column ends at its divider's line (Pro: every arrangement but D, R and T), that divider's target
+ * straddles the line, 8 px back over the list (arrangement-grid.css; the lead's ruling of 16 Dec, option 2 in alpha.29).
+ * The list's body ends there, 8 px short of the line, so nothing to press or scroll lies under the target: its
+ * controls, its rows and its scrollers' scrollbars stop short of it. Its parts give up their own 8 px end for the
+ * body's, so they still read 8 px from the line, as the mock's list head; the library's rows, which the list places
+ * itself, likewise (PresentationList.tsx). The banded strips and the sheets over the list reach back over the 8 px,
+ * edge to edge as the mock's bands run: they are not controls, and what is on them stays 8 px in. The Sabha flow's
+ * strip, 6 px in elsewhere, is 8 here, its Close clear of the target; the folders' line runs to the edge, its
+ * splitter's box in the body.
+ */
+[data-arrangement-before-line] .arrangement-list-column > [data-left-column] {
+  padding-inline-end: 8px;
+}
+
+[data-arrangement-before-line]
+  .arrangement-list-column
+  :is(
+    .arrangement-list-head,
+    [data-testid='playlist-tree'],
+    .playlist-empty,
+    [data-testid='playlist-folders'] > ul,
+    [data-testid='library-drop'] > div
+  ),
+[data-arrangement-before-line] .arrangement-list-column .arrangement-playlist-queue li > button {
+  padding-inline-end: 0;
+}
+
+[data-arrangement-before-line] .arrangement-list-column [data-testid='presentation-list'] {
+  --presentation-row-end: 0px;
+}
+
+[data-arrangement-before-line]
+  .arrangement-list-column
+  :is(
+    [data-testid='playlists'],
+    [data-testid='library-sheet'],
+    [data-testid='playlist-folders'],
+    [data-testid='sabha-flow']
+  )
+  > [data-strip],
+[data-arrangement-before-line] .arrangement-list-column .arrangement-list-band {
+  margin-inline-end: -8px;
+}
+
+[data-arrangement-before-line]
+  .arrangement-list-column
+  :is([data-testid='library-sheet'], [data-testid='sabha-flow']) {
+  inset-inline-end: -8px;
+  padding-inline-end: 8px;
+}
+
+[data-arrangement-before-line] .arrangement-list-column [data-testid='sabha-flow'] > header[data-strip] {
+  padding-inline: 8px;
+}
+
+[data-arrangement-before-line]
+  .arrangement-list-column
+  [role='separator'][aria-orientation='horizontal']
+  > span {
+  inset-inline-end: -8px;
+}
+
 .arrangement-list-head > button {
   min-width: 0;
   height: 28px;

@@ -49,6 +49,12 @@ describe('catalogue slide motion selection', () => {
       expect(resolveTransitionKind(kind, { movement: 'calm', kirtan: true })).toBe('dissolve');
   });
 
+  it("makes a kirtan's word by word a Fade in Calm, as its Line cascade is", async () => {
+    const { resolveTransitionKind } = await selection();
+    for (const kind of ['word-rise', 'words', 'crash-zoom', 'line-cascade'] as const)
+      expect(resolveTransitionKind(kind, { movement: 'calm', kirtan: true }), kind).toBe('dissolve');
+  });
+
   it('maps both word-by-word kinds and Crash zoom on a kirtan to the new Line cascade', async () => {
     const { resolveTransitionKind } = await selection();
     for (const kind of ['word-rise', 'words', 'crash-zoom'] as const) {

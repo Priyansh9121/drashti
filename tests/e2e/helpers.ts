@@ -104,9 +104,19 @@ export async function launchApp(
   const userData = userDataDir ?? mkdtempSync(join(tmpdir(), 'drashti-e2e-'));
   const version = extraEnv['DRASHTI_TEST_VERSION'];
   const lock = await letInBeforeStart(userData, version ? { version, ...access } : access);
+  // A run with classic scrollbars (C014): DRASHTI_E2E_CLASSIC_SCROLLBARS=1 asks AppKit for them in this process only,
+  // as the BASICS launcher's classic11 runs do (ui29-arrangement-helpers.ts launchQaApp); the Mac's own setting stays
+  // as it is. Only a Mac has that request, and no CSS scrollbar stands in for it.
+  const classic = process.env['DRASHTI_E2E_CLASSIC_SCROLLBARS'] === '1';
+  if (classic && process.platform !== 'darwin')
+    throw new Error('DRASHTI_E2E_CLASSIC_SCROLLBARS asks AppKit for classic scrollbars: this Mac only');
   const app = await electron.launch({
     // Another build of Drashti can be run instead (an earlier commit's, for audience-pixels.spec.ts).
-    args: [...chromiumArgs, process.env['DRASHTI_E2E_APP_DIR'] ?? '.'],
+    args: [
+      ...chromiumArgs,
+      process.env['DRASHTI_E2E_APP_DIR'] ?? '.',
+      ...(classic ? ['-AppleShowScrollBars', 'Always'] : []),
+    ],
     env: appEnv({
       DRASHTI_USER_DATA_DIR: userData,
       DRASHTI_NO_QUIT_CONFIRM: '1',
@@ -488,18 +498,21 @@ const SLOW_START_MS = 10_000;
  * setImmediate, never a Node timer (alpha.24, a24-nature-hang): the evaluate runs on a V8 interrupt, and a timer made
  * there, in the middle of Node's own timer code, could leave Main's event loop spinning for good
  * (src/main/e2e-main-evaluate.test.ts).
+ * An id the application menu has not got throws: a choice that was never made is never taken for one (C049).
  */
 export async function chooseMenuItem(app: ElectronApplication, id: string): Promise<void> {
-  await app.evaluate(
+  const found = await app.evaluate(
     ({ Menu }, item) =>
-      new Promise<void>((resolve) => {
+      new Promise<boolean>((resolve) => {
         setImmediate(() => {
-          Menu.getApplicationMenu()?.getMenuItemById(item)?.click();
-          resolve();
+          const menuItem = Menu.getApplicationMenu()?.getMenuItemById(item) ?? null;
+          menuItem?.click();
+          resolve(menuItem !== null);
         });
       }),
     id,
   );
+  if (!found) throw new Error(`The application menu has no item "${id}"`);
 }
 
 /** Stop the app dead, as a crash or power cut would: the whole process tree, with no chance to quit cleanly. */

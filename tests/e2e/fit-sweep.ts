@@ -124,6 +124,27 @@ function problemsIn(root: Element, sideways: readonly string[]): string[] {
     return { l, t, r: l + el.clientWidth, b: t + el.clientHeight };
   };
   const scrolls = (o: string) => o === 'auto' || o === 'scroll';
+  /**
+   * The one cut ruled in (the lead's ruling for sabha-flow-now-next:420, 16 Dec 2026, after sabha-flow-edit:296's): a
+   * Sabha flow row's words clamped to two lines (FlowViews.tsx `line-clamp-2`, dd5ed145bd), the row's title holding its
+   * whole words as shown, and what it hides lying below its second line only. Now, Next up, Back and Next are never
+   * rows; any other clamp, a title short of the words, a third line kept, or a cut at the top stays a fault.
+   */
+  const ruledRowClamp = (a: HTMLElement, box: Box, edge: Box) => {
+    const row = a.parentElement;
+    if (!row || a.tagName !== 'SPAN' || row.getAttribute('data-testid') !== 'flow-row') return false;
+    if (row.closest('[data-testid="flow-now"], [data-testid="flow-next"]')) return false;
+    const as = getComputedStyle(a);
+    if (as.webkitLineClamp !== '2') return false;
+    const line = parseFloat(as.lineHeight);
+    if (!(line > 0) || Math.abs(a.clientHeight - 2 * line) > 1) return false;
+    const words = (text: string) => text.replace(/\s+/gu, ' ').trim();
+    const copy = a.cloneNode(true) as HTMLElement;
+    for (const unseen of copy.querySelectorAll('.sr-only')) unseen.remove();
+    if (words(copy.textContent) === '' || words(row.getAttribute('title') ?? '') !== words(copy.textContent))
+      return false;
+    return box.t >= edge.t - 0.5 && box.b > edge.b + 0.5;
+  };
 
   const everything = [root, ...root.querySelectorAll('*')].filter(
     (el): el is HTMLElement => el instanceof HTMLElement && !el.closest('[data-a11y-picture]'),
@@ -201,7 +222,12 @@ function problemsIn(root: Element, sideways: readonly string[]): string[] {
         box = { ...box, l: Math.max(box.l, edge.l), r: Math.min(box.r, edge.r) };
       }
       if (as.overflowY !== 'visible') {
-        if (!scrolls(as.overflowY) && !byEllipsis && (box.t < edge.t - 0.5 || box.b > edge.b + 0.5))
+        if (
+          !scrolls(as.overflowY) &&
+          !byEllipsis &&
+          (box.t < edge.t - 0.5 || box.b > edge.b + 0.5) &&
+          !ruledRowClamp(a, box, edge)
+        )
           say(`${label(el)} is cut at its top or bottom by ${label(a)}`);
         box = { ...box, t: Math.max(box.t, edge.t), b: Math.min(box.b, edge.b) };
       }

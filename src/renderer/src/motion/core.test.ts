@@ -36,10 +36,11 @@ describe('motion policy and interruption', () => {
     expect(events).toEqual(['cancel']);
   });
 
-  it('uses Focus pull for Calm, Fade for Reduced and the computer preference, and lines for kirtan words', async () => {
+  it('uses Fade for Calm, Reduced and the computer preference, and lines for kirtan words', async () => {
     const { resolveSlideMotion, motionModeFromInterface, interfaceMotionFromMode } = await motion();
     expect(resolveSlideMotion('whip-pan', { mode: 'bold' })).toBe('whip-pan');
-    expect(resolveSlideMotion('whip-pan', { mode: 'calm' })).toBe('focus-pull');
+    expect(resolveSlideMotion('whip-pan', { mode: 'calm' })).toBe('dissolve');
+    expect(resolveSlideMotion('words', { mode: 'calm', kirtan: true })).toBe('dissolve');
     expect(resolveSlideMotion('doors', { mode: 'reduced' })).toBe('dissolve');
     expect(resolveSlideMotion('doors', { mode: 'bold', prefersReducedMotion: true })).toBe('dissolve');
     expect(resolveSlideMotion('words', { mode: 'bold', kirtan: true })).toBe('lines');

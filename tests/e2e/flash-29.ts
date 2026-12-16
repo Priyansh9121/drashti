@@ -1,9 +1,10 @@
-import { expect, type CDPSession, type ElectronApplication, type Page } from '@playwright/test';
+import { expect, type CDPSession, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { luminance, saturatedRed, swings } from '../../src/shared/flash';
 import type { TemplateDesign29 } from '../../src/shared/lower-third-template-types-29';
+import type { LowerThirdTemplate } from '../../src/shared/lower-third-templates';
 import {
   DEFAULT_LOWER_THIRD_LOOK,
   lowerThirdInputSchema,
@@ -12,6 +13,7 @@ import {
 import type { Movement } from '../../src/shared/looks';
 import { ltMotion29 } from '../../src/shared/lt-motion-29';
 import type { TransitionKind } from '../../src/shared/model';
+import { device, NETWORK_ENV, networkOn, pairByQr, pairingCode, type Device } from './devices';
 import type { PageGlobals } from './helpers';
 import {
   importAndGetIds,
@@ -20,7 +22,10 @@ import {
   operatorPage,
   operatorReady,
   outputPage,
+  outputPages,
   setUpScreen,
+  testDisplays,
+  windowShowing,
 } from './helpers';
 import {
   drawPicture,
@@ -33,6 +38,7 @@ import {
 } from './placeholder-slides';
 import { decodePng } from './png-decode';
 import { streamPage } from './stream-helpers';
+import { sizeOperatorWindow } from './window-size';
 
 /*
  * Flash safety of what alpha.29 adds, on the built app's own screens in real time (the flash-29-*.spec.ts specs): the
@@ -70,6 +76,13 @@ export function chosen<T>(all: readonly T[], name: (item: T) => string): T[] {
 const dispatch = (win: Page, command: unknown) =>
   win.evaluate((c) => (globalThis as PageGlobals).drashti.engine.dispatch(c as never), command);
 
+/** A frame as the screencast sent it: when (s), its picture, and the page's width in css pixels then. */
+interface Frame {
+  t: number;
+  png: Buffer;
+  cssWidth: number;
+}
+
 /** One frame's light: over the frame, each quarter, each ninth, and the share of saturated red. */
 interface Light {
   mean: number;
@@ -77,8 +90,22 @@ interface Light {
   ninth: number[];
   red: number;
 }
-function lightOfFrame(png: Buffer): Light {
-  const { width, height, rgba } = decodePng(png);
+/** A part of a frame, in its pixels: what a surface recorded inside a page shows (an operator's or phone's picture). */
+interface Crop {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+function lightOfFrame(png: Buffer, cropFor: (pngWidth: number) => Crop | null = () => null): Light {
+  const decoded = decodePng(png);
+  const crop = cropFor(decoded.width);
+  const x0 = crop ? Math.max(0, Math.round(crop.x)) : 0;
+  const y0 = crop ? Math.max(0, Math.round(crop.y)) : 0;
+  const width = crop ? Math.max(1, Math.min(decoded.width - x0, Math.round(crop.width))) : decoded.width;
+  const height = crop ? Math.max(1, Math.min(decoded.height - y0, Math.round(crop.height))) : decoded.height;
+  const at = (x: number, y: number) => ((y + y0) * decoded.width + x + x0) * 4;
+  const { rgba } = decoded;
   let sum = 0;
   let red = 0;
   const q = [0, 0, 0, 0];
@@ -87,7 +114,7 @@ function lightOfFrame(png: Buffer): Light {
   const gn = Array.from({ length: 9 }, () => 0);
   for (let y = 0; y < height; y++)
     for (let x = 0; x < width; x++) {
-      const o = (y * width + x) * 4;
+      const o = at(x, y);
       const r = rgba[o] ?? 0;
       const gr = rgba[o + 1] ?? 0;
       const b = rgba[o + 2] ?? 0;
@@ -115,28 +142,50 @@ function lightOfFrame(png: Buffer): Light {
  * recording starts from the last frame drawn before it (the screen as it was), put just before its first new one.
  */
 class Recorder {
-  private frames: { t: number; png: Buffer }[] = [];
-  private last: { t: number; png: Buffer } | null = null;
-  private before: { t: number; png: Buffer } | null = null;
+  private frames: Frame[] = [];
+  private last: Frame | null = null;
+  private before: Frame | null = null;
   private on = false;
-  private constructor(private readonly cdp: CDPSession) {
+  /** The part recorded (css pixels of the page), when only part of it: taken where it is as each recording starts. */
+  private box: { x: number; y: number; width: number; height: number } | null = null;
+  private constructor(
+    private readonly cdp: CDPSession,
+    private readonly part: Locator | null,
+  ) {
     cdp.on('Page.screencastFrame', (f) => {
-      const frame = { t: f.metadata.timestamp ?? Date.now() / 1000, png: Buffer.from(f.data, 'base64') };
+      const frame = {
+        t: f.metadata.timestamp ?? Date.now() / 1000,
+        png: Buffer.from(f.data, 'base64'),
+        cssWidth: f.metadata.deviceWidth,
+      };
       if (this.on) this.frames.push(frame);
       this.last = frame;
       void cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => undefined);
     });
   }
   /** Listening before the screencast starts: a frame left unanswered would stop it. */
-  static async of(page: Page): Promise<Recorder> {
-    const recorder = new Recorder(await page.context().newCDPSession(page));
-    await recorder.cdp.send('Page.startScreencast', { format: 'png', ...FRAME, everyNthFrame: 1 });
+  static async of(page: Page, part: Locator | null = null): Promise<Recorder> {
+    const recorder = new Recorder(await page.context().newCDPSession(page), part);
+    // A part of a page at its own pixels, at most 1280 wide: an operator's or phone's picture is small.
+    const frame = part ? { maxWidth: 1280, maxHeight: 1280 } : FRAME;
+    await recorder.cdp.send('Page.startScreencast', { format: 'png', ...frame, everyNthFrame: 1 });
     return recorder;
   }
-  start(): void {
+  async start(): Promise<void> {
+    if (this.part) {
+      await expect(this.part).toBeVisible();
+      this.box = await this.part.boundingBox();
+      if (!this.box) throw new Error('the recorded part of the page is not on it');
+    }
     this.frames = [];
     this.on = true;
     this.before = this.last;
+  }
+  /** The recorded part, in a frame's own pixels. */
+  private cropOf(frame: Frame, pngWidth: number): Crop | null {
+    if (!this.box) return null;
+    const k = pngWidth / Math.max(1, frame.cssWidth);
+    return { x: this.box.x * k, y: this.box.y * k, width: this.box.width * k, height: this.box.height * k };
   }
   /** The frames since start, each measured; the recording's own start and end times (ms). */
   stop(
@@ -148,10 +197,10 @@ class Recorder {
     this.frames = [];
     const first = frames[0];
     if (this.before && (!first || this.before.t < first.t))
-      frames.unshift({ t: first ? first.t - 1 / FPS : this.before.t, png: this.before.png });
+      frames.unshift({ ...this.before, t: first ? first.t - 1 / FPS : this.before.t });
     return {
       at: frames.map((f) => f.t),
-      lights: frames.map((f) => lightOfFrame(f.png)),
+      lights: frames.map((f) => lightOfFrame(f.png, (w) => this.cropOf(f, w))),
       from,
       to,
       pngs: frames.map((f) => f.png),
@@ -254,9 +303,63 @@ function measured(rec: { at: number[]; lights: Light[]; from: number; to: number
 }
 
 interface Surface {
-  name: 'hall' | 'stream';
+  /** The hall, the stream, or another screen a setup records: a key and fill pair, the operator's, a phone's. */
+  name: string;
   page: Page;
   rec: Recorder;
+  /** Its page's root, which says the movement it draws (data-movement), where it has one. */
+  root?: Locator;
+}
+
+/**
+ * Where a run records, besides the hall's output and the stream's Program (each Bold or Calm as the run asks; the chip
+ * on). None set: the hall at 1920 × 1080 and the stream, both with no preference for reduced motion.
+ */
+export interface ScreenSetup {
+  /** The hall's screen drawn at this size (its window as ever, 960 × 540: it is scaled to fit). */
+  canvas?: { width: number; height: number };
+  /** Every recorded page asks for reduced motion, as a computer set to reduce motion asks of each of its windows. */
+  reduced?: boolean;
+  /** The operator window at this size; its LIVE picture recorded ('operator'). */
+  operator?: { width: number; height: number };
+  /** A phone (Chromium, a Pixel 7's screen) paired as a remote; its live picture recorded ('phone'). */
+  phone?: boolean;
+  /** A key and fill pair in place of the hall ('fill' and 'key'), on the main display and a copy of it. */
+  keyFill?: boolean;
+}
+
+/** The output page drawing `screenId`'s screen. */
+async function outputOf(app: ElectronApplication, screenId: string): Promise<Page> {
+  let found: Page | undefined;
+  await expect
+    .poll(async () => {
+      for (const p of outputPages(app))
+        if ((await p.getByTestId('output-root').getAttribute('data-screen')) === screenId) found = p;
+      return found !== undefined;
+    })
+    .toBe(true);
+  if (!found) throw new Error(`no output for ${screenId}`);
+  return found;
+}
+
+/** A key and fill pair on every test display (the main one and its copy): its fill's and its key's output pages. */
+async function keyFillPair(app: ElectronApplication, win: Page): Promise<{ fill: Page; key: Page }> {
+  const on = (await testDisplays(win)).map((x) => x.id);
+  const made = await win.evaluate(async (on) => {
+    const d = (globalThis as PageGlobals).drashti;
+    const group = await d.screens.createGroup('Placeholder switcher');
+    if (!group.ok) throw new Error(group.message);
+    const id = group.snapshot.groups.find((g) => g.name === 'Placeholder switcher')?.id ?? '';
+    const role = await d.screens.setGroupRole(id, 'keyfill');
+    if (!role.ok) throw new Error(role.message);
+    for (const display of on) {
+      const used = await d.screens.assignDisplay(id, display, { coverOperator: true });
+      if (!used.ok) throw new Error(used.message);
+    }
+    return (await d.screens.get()).groups.find((g) => g.id === id)?.screens ?? [];
+  }, on);
+  expect(made.map((x) => x.feed)).toEqual(['fill', 'key']);
+  return { fill: await outputOf(app, made[0]?.id ?? ''), key: await outputOf(app, made[1]?.id ?? '') };
 }
 
 async function openStream(win: Page, app: ElectronApplication): Promise<Page> {
@@ -273,11 +376,7 @@ async function openStream(win: Page, app: ElectronApplication): Promise<Page> {
 
 async function moveAll(app: ElectronApplication, surfaces: readonly Surface[], movement: Movement) {
   await setMovement(app, movement);
-  for (const s of surfaces)
-    await expect(s.page.getByTestId(s.name === 'hall' ? 'output-root' : 'program-root')).toHaveAttribute(
-      'data-movement',
-      movement,
-    );
+  for (const s of surfaces) if (s.root) await expect(s.root).toHaveAttribute('data-movement', movement);
 }
 
 /** Every measure of a part, kept as JSON when UI29_FLASH_OUT names a file. */
@@ -298,7 +397,7 @@ async function recordBoth(
 ): Promise<Record<string, Measure>> {
   const marks: { what: string; t: number }[] = [];
   const from = Date.now();
-  for (const s of surfaces) s.rec.start();
+  for (const s of surfaces) await s.rec.start();
   await run((what) => marks.push({ what, t: Date.now() / 1000 }));
   const to = Date.now();
   const out: Record<string, Measure> = {};
@@ -325,24 +424,83 @@ async function recordBoth(
   return out;
 }
 
-/** The app with the hall's output and the stream's Program open, both recording; the chip on. */
-async function screens() {
+/**
+ * The app with the hall's output (or a key and fill pair) and the stream's Program open, and what `setup` adds, each
+ * recording; the chip on. `close` stops the recordings, the phone and the app.
+ */
+async function screens(setup: ScreenSetup = {}) {
   const { app } = await launchApp({
     DRASHTI_WINDOWED_OUTPUTS: '1',
     DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
+    ...(setup.keyFill ? { DRASHTI_EXTRA_DISPLAYS: '1' } : {}),
+    ...(setup.phone ? NETWORK_ENV : {}),
   });
   const win = await operatorPage(app);
   await operatorReady(win);
-  await setUpScreen(win);
-  const out = await outputPage(app);
-  await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+  const pages: { name: string; page: Page; root?: Locator; part?: Locator }[] = [];
+  if (setup.keyFill) {
+    const { fill, key } = await keyFillPair(app, win);
+    for (const [name, page] of [
+      ['fill', fill],
+      ['key', key],
+    ] as const)
+      pages.push({ name, page, root: page.getByTestId('output-root') });
+  } else {
+    const screenId = await setUpScreen(win);
+    const canvas = setup.canvas;
+    if (canvas) {
+      const done = await win.evaluate(
+        ({ id, canvas }) =>
+          (globalThis as PageGlobals).drashti.screens.updateScreen(id, {
+            canvasWidth: canvas.width,
+            canvasHeight: canvas.height,
+          }),
+        { id: screenId, canvas },
+      );
+      expect(done.ok, 'the hall drawn at its new size').toBe(true);
+    }
+    const out = await outputPage(app);
+    if (canvas)
+      await expect(out.getByTestId('scene')).toHaveAttribute(
+        'data-canvas',
+        `${String(canvas.width)}x${String(canvas.height)}`,
+      );
+    pages.push({ name: 'hall', page: out, root: out.getByTestId('output-root') });
+  }
+  for (const p of pages)
+    await expect(p.page.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', {
+      timeout: 20_000,
+    });
   const program = await openStream(win, app);
-  for (const p of [out, program]) await p.emulateMedia({ reducedMotion: 'no-preference' });
-  const surfaces: Surface[] = [
-    { name: 'hall', page: out, rec: await Recorder.of(out) },
-    { name: 'stream', page: program, rec: await Recorder.of(program) },
-  ];
-  return { app, win, surfaces };
+  pages.push({ name: 'stream', page: program, root: program.getByTestId('program-root') });
+  if (setup.operator) {
+    await sizeOperatorWindow(app, win, setup.operator);
+    pages.push({ name: 'operator', page: win, part: win.getByTestId('live-preview') });
+  }
+  let phone: Device | null = null;
+  if (setup.phone) {
+    const { base } = await networkOn(win);
+    phone = await device('chromium');
+    await pairByQr(phone.page, base, await pairingCode(win, 'remote', 'Placeholder phone'), '/remote');
+    await expect(phone.page.getByTestId('remote-live')).toBeVisible({ timeout: 30_000 });
+    pages.push({ name: 'phone', page: phone.page, part: phone.page.getByTestId('remote-live') });
+  }
+  const surfaces: Surface[] = [];
+  for (const p of pages) {
+    await p.page.emulateMedia({ reducedMotion: setup.reduced ? 'reduce' : 'no-preference' });
+    surfaces.push({
+      name: p.name,
+      page: p.page,
+      root: p.root,
+      rec: await Recorder.of(p.page, p.part ?? null),
+    });
+  }
+  const close = async () => {
+    for (const s of surfaces) await s.rec.close();
+    await phone?.close();
+    await app.close();
+  };
+  return { app, win, surfaces, close };
 }
 
 export type Results = Record<string, Record<string, Measure>>;
@@ -403,20 +561,70 @@ async function lowerThirdRun(
 const LINES_A = ['Placeholder name', 'ભૂમિકા · Placeholder role', 'Placeholder detail'] as const;
 const LINES_B = ['Placeholder other', 'ભૂમિકા · Placeholder next', 'Placeholder more'] as const;
 
+/** The pairs of slides a transition runs between (flash-pixels' pictures): their places in the deck. */
+export type TransitionPair = 'dark to bright' | 'red to grey';
+const PAIRS: Readonly<Record<TransitionPair, readonly [number, number]>> = {
+  'dark to bright': [0, 1],
+  'red to grey': [2, 3],
+};
+
+/** What a page's slide layers said they draw while a transition ran: each "kind ms" seen (data-transition{,-ms}). */
+const watchDrawn = (page: Page) =>
+  page.evaluate(() => {
+    const g = globalThis as unknown as { flashDrawn?: Set<string>; flashWatch?: MutationObserver };
+    g.flashWatch?.disconnect();
+    const seen = new Set<string>();
+    g.flashDrawn = seen;
+    const note = (el: Element) => {
+      const kind = el.getAttribute('data-transition');
+      if (el.getAttribute('data-fading') === 'true' && kind)
+        seen.add(`${kind} ${el.getAttribute('data-transition-ms') ?? '?'}`);
+    };
+    g.flashWatch = new MutationObserver((records) => {
+      for (const r of records) {
+        if (r.target instanceof Element && r.target.matches('[data-layer="slide"]')) note(r.target);
+        for (const n of r.addedNodes)
+          if (n instanceof Element)
+            for (const el of [n, ...n.querySelectorAll('[data-layer="slide"]')])
+              if (el.matches('[data-layer="slide"]')) note(el);
+      }
+    });
+    g.flashWatch.observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['data-fading', 'data-transition', 'data-transition-ms'],
+    });
+  });
+const drawnSeen = (page: Page) =>
+  page.evaluate(() => [
+    ...((globalThis as unknown as { flashDrawn?: Set<string> }).flashDrawn ?? new Set<string>()),
+  ]);
+
 /**
- * Every kind given at the slide editor's shortest (0.1 s; alpha.29's policy decides what is drawn), Calm and Bold:
- * dark to bright (with words) and saturated red to grey, on the hall and the stream's Slides layout.
- */
-/**
- * Each kind from each pair of slides, as the audience sees it at each movement. `repeats` runs each more than once (the
- * label then ends in its run); a run's frames are recorded from before it starts until after it settles.
+ * Each kind from each pair of slides (both, unless `pairs` says), as the audience sees it at each movement, on the
+ * screens `setup` gives. `repeats` runs each more than once (the label then ends in its run); a run's frames are
+ * recorded from before it starts until after it settles. `drawn`, when given, is what the first screen's slide layer
+ * must say it draws for a kind at a movement (its kind and length): checked on every run.
  */
 export async function flashTransitions(
   kinds: readonly TransitionKind[],
   results: Results,
-  { movements = ['calm', 'bold'], repeats = 1 }: { movements?: readonly Movement[]; repeats?: number } = {},
+  {
+    movements = ['calm', 'bold'],
+    repeats = 1,
+    pairs = ['dark to bright', 'red to grey'],
+    setup = {},
+    drawn,
+  }: {
+    movements?: readonly Movement[];
+    repeats?: number;
+    pairs?: readonly TransitionPair[];
+    setup?: ScreenSetup;
+    drawn?: (kind: TransitionKind, movement: Movement) => { kind: TransitionKind; ms: number };
+  } = {},
 ): Promise<void> {
-  const { app, win, surfaces } = await screens();
+  const { app, win, surfaces, close } = await screens(setup);
   try {
     const dir = mkdtempSync(join(tmpdir(), 'drashti-flash29-'));
     const files = await Promise.all(
@@ -451,19 +659,20 @@ export async function flashTransitions(
           timeout: 10_000,
         });
     };
+    const first = surfaces[0];
+    if (!first) throw new Error('no screen is recorded');
     for (const movement of movements) {
       await moveAll(app, surfaces, movement);
       for (let run = 1; run <= repeats; run++)
         for (const kind of kinds)
-          for (const [pair, from, to] of [
-            ['dark to bright', 0, 1],
-            ['red to grey', 2, 3],
-          ] as const) {
+          for (const pair of pairs) {
+            const [from, to] = PAIRS[pair];
             await setTransition(win, id, { kind: 'cut', durationMs: 0 });
             await goLive(win, id, from);
             await still();
             await letTimePass(win, 250, 'the screens rest on the slide before');
             await setTransition(win, id, { kind, durationMs: 100 });
+            if (drawn) await watchDrawn(first.page);
             const label = `${movement} ${kind}, ${pair}${repeats > 1 ? `, run ${String(run)}` : ''}`;
             results[label] = await recordBoth(surfaces, label, async (mark) => {
               await letTimePass(win, 150, 'recorded still before the transition');
@@ -473,59 +682,72 @@ export async function flashTransitions(
               await still();
               await letTimePass(win, 400, 'recorded past its end');
             });
+            if (drawn) {
+              const want = drawn(kind, movement);
+              expect(await drawnSeen(first.page), `${label}: what the ${first.name} drew`).toEqual([
+                `${want.kind} ${String(want.ms)}`,
+              ]);
+            }
           }
     }
   } finally {
-    for (const s of surfaces) await s.rec.close();
-    await app.close();
+    await close();
   }
 }
 
-/**
- * Each reviewed alpha.29 lower-third motion, Bold, the chip on (a Max item draws its GPU faces): in, on air through a
- * loop, a takeover by a second lower third of the same motion, out.
- */
-export async function flashMotions(ids: readonly string[], results: Results): Promise<void> {
-  const { app, win, surfaces } = await screens();
-  try {
-    await moveAll(app, surfaces, 'bold');
-    let n = 0;
-    const input = (animation: string, lines: readonly string[]) => ({
-      ...lowerThirdInputSchema.parse({
-        lines: lines.slice(0, 2),
-        look: DEFAULT_LOWER_THIRD_LOOK,
-        where: 'both',
-        animation,
-      }),
-      id: `flash29-${String(n++)}`,
-    });
-    for (const id of ids) {
-      const motion = ltMotion29(id);
-      if (!motion) throw new Error(`${id}: no LtMotion29 is registered`);
-      const inLen = motion.owns.includes('in') ? motion.inMs : 1200;
-      const outLen = motion.owns.includes('out') ? motion.outMs : 1200;
-      const loop = motion.loopMs > 0 ? Math.min(motion.loopMs, 3000) : 1500;
-      results[id] = await lowerThirdRun(win, surfaces, id, input(id, LINES_A), input(id, LINES_B), {
-        onAir: inLen + loop,
-        takeover: 1500,
-        out: outLen + 300,
-      });
-    }
-  } finally {
-    for (const s of surfaces) await s.rec.close();
-    await app.close();
-  }
+/** The lengths a lower third's run waits through: on air (its in and more), its takeover, its out (and more). */
+interface LtTimes {
+  onAir: number;
+  takeover: number;
+  out: number;
+}
+/** Calm draws every lower third as its landed pose, faded in over 250 ms, out over 180, its takeover over 250. */
+const CALM_TIMES: LtTimes = { onAir: 250 + 300, takeover: 250 + 300, out: 180 + 300 };
+
+/** A lower third to run: its name in the results, what is shown (its lines given; the logo's library id), how long. */
+export interface LtItem {
+  id: string;
+  input: (lines: readonly string[], logo: string) => LowerThirdInput;
+  times: LtTimes;
+}
+
+/** What a lower third is drawn over on the hall: nothing (black), or a bright picture. The stream: always black. */
+export type Behind = 'black' | 'bright';
+
+/** A bright picture (235, 235, 215: light about 0.8) live on the hall; the stream's Camera layout stays black. */
+async function brightBehind(win: Page, surfaces: readonly Surface[]): Promise<void> {
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-flash29-bright-'));
+  const [bright] = await importAndGetIds(win, [
+    await drawPicture(win, join(dir, 'Placeholder bright behind.png'), [...plain('235,235,215')]),
+  ]);
+  if (!bright) throw new Error('the bright picture was not added to the library');
+  const id = await makeSlides(win, 'Placeholder bright behind', [{ picture: bright }], {
+    kind: 'cut',
+    durationMs: 0,
+  });
+  await goLive(win, id, 0);
+  for (const s of surfaces)
+    if (s.name !== 'stream')
+      await expect(s.page.locator('[data-layer="slide"]').first()).toBeVisible({ timeout: 10_000 });
+  await letTimePass(win, 500, 'the bright picture settles behind');
 }
 
 /**
- * Each alpha.29 template, Bold, the chip on, with a logo: in, the loop's active part (each loop moves only at the start
- * of its period, then rests until the next), the takeover by a second lower third of the same template (its own plan),
- * out.
+ * Each lower third shown, taken over by a second of its own, and hidden, on the screens `setup` gives, at
+ * `movement` (Calm: Calm's lengths), over `behind` on the hall; each with a logo (an item's input may leave it out).
  */
-export async function flashTemplates(designs: readonly TemplateDesign29[], results: Results): Promise<void> {
-  const { app, win, surfaces } = await screens();
+export async function flashLowerThirds(
+  items: readonly LtItem[],
+  results: Results,
+  {
+    movement = 'bold',
+    setup = {},
+    behind = 'black',
+  }: { movement?: Movement; setup?: ScreenSetup; behind?: Behind } = {},
+): Promise<void> {
+  const { app, win, surfaces, close } = await screens(setup);
   try {
-    await moveAll(app, surfaces, 'bold');
+    await moveAll(app, surfaces, movement);
     const dir = mkdtempSync(join(tmpdir(), 'drashti-flash29-logo-'));
     const file = await drawPicture(
       win,
@@ -538,28 +760,182 @@ export async function flashTemplates(designs: readonly TemplateDesign29[], resul
     );
     const [logo] = await importAndGetIds(win, [file]);
     if (!logo) throw new Error('the placeholder logo was not added to the library');
+    if (behind === 'bright') await brightBehind(win, surfaces);
     let n = 0;
-    for (const d of designs) {
-      const saved = lowerThirdInputSchema.parse(d.template.input);
-      const input = (lines: readonly string[]) => ({
-        ...lowerThirdInputSchema.parse({
-          ...saved,
-          lines: saved.lines.map((l, i) => (l.trim() === '' ? '' : (lines[i] ?? ''))),
-          where: 'both',
-          logo: { media: logo },
-        }),
-        id: `flash29-tpl-${String(n++)}`,
+    for (const item of items) {
+      const shown = (lines: readonly string[]) => ({
+        ...item.input(lines, logo),
+        id: `flash29-${String(n++)}`,
       });
-      const plan = d.motion.plan;
-      const loop = plan.loop ? plan.loop.periodMs * plan.loop.activeFraction : 0;
-      results[d.id] = await lowerThirdRun(win, surfaces, d.id, input(LINES_A), input(LINES_B), {
+      results[item.id] = await lowerThirdRun(
+        win,
+        surfaces,
+        item.id,
+        shown(LINES_A),
+        shown(LINES_B),
+        movement === 'calm' ? CALM_TIMES : item.times,
+      );
+    }
+  } finally {
+    await close();
+  }
+}
+
+/** Each reviewed alpha.29 lower-third motion: in, on air through a loop (up to 3 s), its takeover, out. No logo. */
+export function motionItems(ids: readonly string[]): LtItem[] {
+  return ids.map((id) => {
+    const motion = ltMotion29(id);
+    if (!motion) throw new Error(`${id}: no LtMotion29 is registered`);
+    const inLen = motion.owns.includes('in') ? motion.inMs : 1200;
+    const outLen = motion.owns.includes('out') ? motion.outMs : 1200;
+    const loop = motion.loopMs > 0 ? Math.min(motion.loopMs, 3000) : 1500;
+    return {
+      id,
+      input: (lines) =>
+        lowerThirdInputSchema.parse({
+          lines: lines.slice(0, 2),
+          look: DEFAULT_LOWER_THIRD_LOOK,
+          where: 'both',
+          animation: id,
+        }),
+      times: { onAir: inLen + loop, takeover: 1500, out: outLen + 300 },
+    };
+  });
+}
+
+/** A saved input with the run's lines in its lines' places (a line it leaves empty stays empty) and the logo. */
+const withLines = (savedInput: unknown) => {
+  const saved = lowerThirdInputSchema.parse(savedInput);
+  return (lines: readonly string[], logo: string) =>
+    lowerThirdInputSchema.parse({
+      ...saved,
+      lines: saved.lines.map((l, i) => (l.trim() === '' ? '' : (lines[i] ?? ''))),
+      where: 'both',
+      logo: { media: logo },
+    });
+};
+
+/**
+ * Each alpha.29 template, with a logo: in, the loop's active part (each loop moves only at the start of its period,
+ * then rests until the next), the takeover by a second lower third of the same template (its own plan), out.
+ */
+export function templateItems(designs: readonly TemplateDesign29[]): LtItem[] {
+  return designs.map((d) => {
+    const plan = d.motion.plan;
+    const loop = plan.loop ? plan.loop.periodMs * plan.loop.activeFraction : 0;
+    return {
+      id: d.id,
+      input: withLines(d.template.input),
+      times: {
         onAir: plan.in.ms + loop + 300,
         takeover: (plan.takeover?.ms ?? 600) + 300,
         out: plan.out.ms + 300,
-      });
+      },
+    };
+  });
+}
+
+/**
+ * Each of the 108 templates saved before alpha.29, as saved, with a logo. One drawn with a reviewed motion runs for
+ * its lengths, as motionItems does; any other 1.8 s on air (its in, and a loop's start), 1 s of takeover, 1.3 s out.
+ */
+export function savedItems(templates: readonly LowerThirdTemplate[]): LtItem[] {
+  return templates.map((t) => {
+    const motion = ltMotion29(lowerThirdInputSchema.parse(t.input).animation);
+    const times = motion
+      ? {
+          onAir: (motion.owns.includes('in') ? motion.inMs : 1200) + Math.min(motion.loopMs || 1500, 3000),
+          takeover: 1500,
+          out: (motion.owns.includes('out') ? motion.outMs : 1200) + 300,
+        }
+      : { onAir: 1800, takeover: 1000, out: 1300 };
+    return { id: t.id, input: withLines(t.input), times };
+  });
+}
+
+/** The reviewed motions, Bold, over black: the flash-29-lower-thirds suite. */
+export const flashMotions = (ids: readonly string[], results: Results) =>
+  flashLowerThirds(motionItems(ids), results);
+
+/** The alpha.29 templates, Bold, over black, with a logo: the flash-29-templates suite. */
+export const flashTemplates = (designs: readonly TemplateDesign29[], results: Results) =>
+  flashLowerThirds(templateItems(designs), results);
+
+/** What the Lower Thirds Studio previews: a reviewed motion (its Animation tab) or a template (its gallery). */
+export type StudioPick = { motion: string } | { template: string; name: string };
+
+/**
+ * The Lower Thirds Studio's preview, recorded alone, through one whole round of each pick: it comes in, is held, goes
+ * out, and after a gap plays again (StudioPreview.tsx). Over its Dark and Light backdrops; Calm (the operator's
+ * interface Calm: the preview's Calm) and Bold (Lively, the chip on). A round is at most its in and out (1.5 s each,
+ * Calm 250 and 180), held up to 3.5 s, and the gap of 0.7 s: each recorded for 7 s, Calm for 3 s.
+ */
+export async function flashStudio(picks: readonly StudioPick[], results: Results): Promise<void> {
+  const { app } = await launchApp({
+    DRASHTI_WINDOWED_OUTPUTS: '1',
+    DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
+  });
+  let rec: Recorder | null = null;
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    expect(
+      await win.evaluate(() => (globalThis as PageGlobals).drashti.lowerThirds.studio(null)),
+    ).toMatchObject({ ok: true });
+    const studio = await windowShowing(
+      app,
+      (p) => p.url().includes('lower-thirds.html'),
+      'the Lower Thirds studio',
+    );
+    await expect(studio.getByTestId('lt-studio')).toBeVisible({ timeout: 30_000 });
+    await studio.emulateMedia({ reducedMotion: 'no-preference' });
+    const preview = studio.getByTestId('lower-third-preview');
+    rec = await Recorder.of(studio, preview);
+    const surfaces: Surface[] = [{ name: 'studio', page: studio, rec }];
+    const choose = async (pick: StudioPick) => {
+      if ('motion' in pick) {
+        await studio.getByRole('tab', { name: 'Animation' }).click();
+        const row = studio
+          .getByTestId('lower-third-design')
+          .and(studio.locator(`[data-id="${pick.motion}"]`));
+        await row.scrollIntoViewIfNeeded();
+        await row.click();
+        await expect(row).toHaveAttribute('aria-pressed', 'true');
+        await expect(preview.locator(`svg[data-lt-motion29="${pick.motion}"]`)).toHaveCount(1);
+      } else {
+        await studio.getByTestId('studio-templates').click();
+        const picker = studio.getByRole('dialog', { name: 'Lower third templates' });
+        await picker.getByRole('button', { name: 'All templates', exact: true }).click();
+        await picker.getByRole('searchbox', { name: 'Find a template' }).fill(pick.name);
+        await picker.locator(`[data-testid="studio-template"][data-template="${pick.template}"]`).click();
+        await expect(picker).toBeHidden();
+      }
+      await expect(preview).toHaveAttribute('data-playing', 'true');
+    };
+    for (const movement of ['calm', 'bold'] as const) {
+      const motion: 'lively' | 'calm' = movement === 'bold' ? 'lively' : 'calm';
+      expect(
+        await win.evaluate((m) => (globalThis as PageGlobals).drashti.appearance.setMotion(m), motion),
+      ).toEqual({ ok: true });
+      await expect(studio.locator('html')).toHaveAttribute('data-interface-motion', motion);
+      for (const backdrop of ['Dark', 'Light'] as const) {
+        await studio
+          .getByRole('radiogroup', { name: 'Behind the preview' })
+          .getByRole('radio', { name: backdrop })
+          .click();
+        await expect(preview).toHaveAttribute('data-backdrop', backdrop.toLowerCase());
+        for (const pick of picks) {
+          await choose(pick);
+          const id = 'motion' in pick ? pick.motion : pick.template;
+          const label = `${movement} ${id} over ${backdrop}`;
+          results[label] = await recordBoth(surfaces, label, async () => {
+            await letTimePass(studio, movement === 'bold' ? 7000 : 3000, 'a whole round of the preview');
+          });
+        }
+      }
     }
   } finally {
-    for (const s of surfaces) await s.rec.close();
+    await rec?.close();
     await app.close();
   }
 }

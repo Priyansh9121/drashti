@@ -262,6 +262,48 @@ describe('the approved operator layer owns paint without delaying existing state
     },
   );
 
+  it('plays a roll that has started whole through a show change, and refuses one due in the quiet window (A096)', () => {
+    const h = harness();
+    const fire = <T>(map: Map<number, T>, run: (entry: T) => void) => {
+      for (const [key, entry] of [...map]) {
+        map.delete(key);
+        run(entry);
+      }
+    };
+    const roll = (extra: Partial<OperatorRequest> = {}) =>
+      h.request({ item: 'M1-10', cause: 'state', durationMs: 240, wholeThroughShow: true, ...extra });
+    expect(h.runtime.play(roll())).toBe(true);
+    // A show change lands as the roll plays: it plays on, to its own end.
+    h.facts.sinceShow = 0;
+    h.runtime.sync();
+    expect(required(h.effects[0]).cancelled).toBe(0);
+    expect(h.runtime.observation().activeTransient).toBe(1);
+    fire(h.timers, (t) => t.callback());
+    // It reached its own end (a roll released early has no timer left to finish it); the release after an end cancels
+    // the finished effect as it does every effect's, so only finished is read here.
+    expect(required(h.effects[0]).finished).toBe(1);
+    expect(h.runtime.observation().activeTransient).toBe(0);
+    // The next second turns inside the quiet window: no roll starts (no factory), the digits change at once.
+    const starts = h.runtime.observation().factoryStarts;
+    expect(h.runtime.play(roll({ key: {} }))).toBe(false);
+    expect(h.runtime.observation().factoryStarts).toBe(starts);
+    // Off, Reduced and a hidden window still end a roll at once, as they end every motion.
+    for (const patch of [{ mode: 'off' as const }, { reduced: true }, { visible: false }]) {
+      h.facts.sinceShow = 900;
+      expect(h.runtime.play(roll({ key: {} }))).toBe(true);
+      const effect = required(h.effects.at(-1));
+      Object.assign(h.facts, patch);
+      h.runtime.sync();
+      expect(effect.cancelled, JSON.stringify(patch)).toBe(1);
+      Object.assign(h.facts, { mode: 'lively', reduced: false, visible: true });
+    }
+    // Any other effect is still ended by a show change.
+    expect(h.runtime.play(h.request())).toBe(true);
+    h.facts.sinceShow = 0;
+    h.runtime.sync();
+    expect(required(h.effects.at(-1)).cancelled).toBe(1);
+  });
+
   it('releases offscreen/unmounted paint and cannot restart after disposal', () => {
     const h = harness();
     expect(h.runtime.play(h.request())).toBe(true);

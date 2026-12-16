@@ -428,14 +428,20 @@ function sources(dir: string): string[] {
   });
 }
 
-/** Each line of code (not a comment) of the source files, with where it is. */
+/**
+ * Each line of code (not a comment) of the source files, with where it is. The tree is read once for the file, the
+ * same lines for each row that reads it (two rows read every source file under src), and each file's place is worked
+ * out once, not again for each of its lines.
+ */
+let codeLinesRead: readonly { path: string; line: string; at: string }[] | undefined;
 const codeLines = () =>
-  sources(src).flatMap((path) =>
-    readFileSync(path, 'utf8')
+  (codeLinesRead ??= sources(src).flatMap((path) => {
+    const where = relative(src, path);
+    return readFileSync(path, 'utf8')
       .split('\n')
-      .map((line, i) => ({ path, line, at: `${relative(src, path)}:${String(i + 1)} ${line.trim()}` }))
-      .filter(({ line }) => !/^\s*(\/\/|\*|\/\*|\{\/\*)/u.test(line)),
-  );
+      .map((line, i) => ({ path, line, at: `${where}:${String(i + 1)} ${line.trim()}` }))
+      .filter(({ line }) => !/^\s*(\/\/|\*|\/\*|\{\/\*)/u.test(line));
+  }));
 
 /**
  * A line of code naming F12, or 1 or 2 as a key: in a string, alone or after modifiers, as an accelerator or a
@@ -451,6 +457,8 @@ const NAMES_THEM = [
   /\.(?:keyCode|which)\s*[!=]==?\s*(?:123|49|50)\b|\b(?:123|49|50)\s*[!=]==?\s*[\w.]+\.(?:keyCode|which)\b/u,
   /['"`](?:(?:Shift|Alt|Mod|Ctrl|Cmd|Meta)-)+[12]['"`]/u,
 ];
+/** Any of them, as one compiled pattern: every line of src is read against it once, not six times. */
+const NAMES_ANY = new RegExp(NAMES_THEM.map((names) => `(?:${names.source})`).join('|'), 'u');
 
 describe('one press, one action: the menus never answer a key the page answers (Sessions 50 and 51)', () => {
   it('has the operators’ keys in the keymap: F5 to F8, F12 for the Logo, Mod+1 and Mod+2 for the Audience and Stage screens', () => {
@@ -567,7 +575,15 @@ describe('one press, one action: the menus never answer a key the page answers (
   });
 
   it('the code check reads every way a line can name F12, or 1 or 2 as a key', () => {
-    const names = (line: string) => NAMES_THEM.some((n) => n.test(line));
+    // Each pattern alone, and the one compiled pattern the code check reads every line with.
+    const names = (line: string) => {
+      const any = NAMES_ANY.test(line);
+      expect(
+        NAMES_THEM.some((n) => n.test(line)),
+        line,
+      ).toBe(any);
+      return any;
+    };
     for (const line of [
       "if (e.key === 'F12') toggle();",
       "{ label: 'Logo', accelerator: 'Shift+F12' }",
@@ -595,7 +611,7 @@ describe('one press, one action: the menus never answer a key the page answers (
   it('no window’s own key handler answers F12, or 1 or 2 with Cmd or Ctrl: only the keymap names them', () => {
     const keymap = join(src, 'shared', 'keymap.ts');
     const found = codeLines()
-      .filter(({ path, line }) => path !== keymap && NAMES_THEM.some((names) => names.test(line)))
+      .filter(({ path, line }) => path !== keymap && NAMES_ANY.test(line))
       .map(({ at }) => at);
     expect(found).toEqual([]);
   });

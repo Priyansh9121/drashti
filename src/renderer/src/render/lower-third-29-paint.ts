@@ -66,21 +66,29 @@ export function paintReviewedWords(targets: ReviewedPaintTargets, frame: Animati
   if (!reviewed) return;
   for (const { inner, mask, index } of targets.words) {
     const pose = reviewed.words(index);
-    paintLowerThirdPose(inner.style, { ...pose, clip: '' });
+    paintLowerThirdPose(inner.style, pose, false);
     if (mask.style.clipPath !== pose.clip) mask.style.clipPath = pose.clip;
   }
+  // Only what changed is written (sc-pout): a data attribute written, even to the same value, is a change the page's
+  // styles are checked against.
   for (const [element, pose] of [
     [targets.accent, reviewed.parts.accent],
     [targets.flare, reviewed.parts.flare],
   ] as const) {
     if (!element) continue;
-    element.dataset['lt29Kind'] = pose?.kind ?? '';
-    if (pose?.kind?.startsWith('glint'))
-      element.style.setProperty('--lt29-glint', `${String(pose.xp ?? pose.yp ?? 0)}%`);
+    const kind = pose?.kind ?? '';
+    if (element.dataset['lt29Kind'] !== kind) element.dataset['lt29Kind'] = kind;
+    if (pose?.kind?.startsWith('glint')) {
+      const glint = `${String(pose.xp ?? pose.yp ?? 0)}%`;
+      if (element.style.getPropertyValue('--lt29-glint') !== glint)
+        element.style.setProperty('--lt29-glint', glint);
+    }
   }
   if (targets.caret) {
     const caret = reviewed.parts.caret;
-    targets.caret.style.opacity = String(caret?.op ?? 0);
-    targets.caret.style.transform = `translateX(${String(caret?.left ?? 0)}%)`;
+    const opacity = String(caret?.op ?? 0);
+    const transform = `translateX(${String(caret?.left ?? 0)}%)`;
+    if (targets.caret.style.opacity !== opacity) targets.caret.style.opacity = opacity;
+    if (targets.caret.style.transform !== transform) targets.caret.style.transform = transform;
   }
 }

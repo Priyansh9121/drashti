@@ -53,17 +53,29 @@ export async function columnsLaidOutFor(win: Page, width: number): Promise<void>
 }
 
 /**
- * The live column (`getByRole('complementary', { name: 'Live' })`) from its top: what scrolls in it, which since
- * alpha.21 is inside it (LiveColumn: the part under a still LIVE block, or, in a window too short for one, all of it
- * above the notices' place at its foot), scrolled back up.
+ * The live column (`getByRole('complementary', { name: 'Live' })`) from its top: what scrolls in it, scrolled back up.
+ * - Simple Mode's LiveColumn: since alpha.21 it is inside it (the part under a still LIVE block, or, in a window too
+ *   short for one, all of it above the notices' place at its foot).
+ * - Pro Mode's arranged LIVE (alpha.29, ArrangementLive.tsx; 2d2aa5976, d10581c36): its live slot, and the grid's tool
+ *   slot under it, which holds the open tool's drawer and its own scroller (ToolDock.tsx), as the tools under LIVE were
+ *   in the column before the grid. The arranged LIVE is not their parent, so they are reached through the grid
+ *   (C049: this helper had reached only the arranged LIVE itself there).
  */
 export async function liveColumnToTop(live: Locator): Promise<void> {
   await live.evaluate((column) => {
+    const scrollers =
+      '[data-testid="live-scroll"], [data-testid="live-rest"], [data-testid="tool-rail-scroll"], [data-testid="tool-drawer-scroll"]';
+    const grid = column.matches('[data-testid="arrangement-live"]')
+      ? column.closest('[data-testid="arrangement-grid"]')
+      : null;
+    const slots = grid
+      ? [...grid.querySelectorAll('[data-arrangement-slot="live"], [data-arrangement-slot="tool"]')]
+      : [];
     for (const part of [
       column,
-      ...column.querySelectorAll(
-        '[data-testid="live-scroll"], [data-testid="live-rest"], [data-testid="tool-rail-scroll"], [data-testid="tool-drawer-scroll"]',
-      ),
+      ...column.querySelectorAll(scrollers),
+      ...slots,
+      ...slots.flatMap((slot) => [...slot.querySelectorAll(scrollers)]),
     ])
       part.scrollTop = 0;
   });

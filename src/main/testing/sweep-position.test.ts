@@ -337,6 +337,9 @@ describe('the position sweep read back from a recording', () => {
     );
   });
 
+  // Its own timeout: this row makes and reads seven recordings of 33 to 37 s at 48 kHz (some four minutes of sound,
+  // each sample computed and every window's sweep read), the work itself; it took 19.3 s of the default 20 under a full
+  // unit run on a loaded Mac (load average 33 on 10 cores). Nothing in it waits on a clock.
   it('passes over a fade past the end of a recording cut short, never one that lies inside it (S5, trial6 244, trial7 255)', () => {
     // CI's Windows under the full suite: x264 at 13-16 fps, the encoder 11-13 s behind when the stream ended and stopped
     // 9.4 s later, so the recording lost its last seconds and round 3's fade (recording 43.7 s, fade 3 at 44.1-46.1 s).
@@ -440,7 +443,7 @@ describe('the position sweep read back from a recording', () => {
       expect(heardFades(readAt(37, [missing]), inputs, { liveAskedAt: -60_000 })).toEqual({
         error: `the recording shows 2 crossfades of sounds 0+1, for 3 fades asked: read without the last fade, its fades disagree by ${seconds} s on when the recording began`,
       });
-  });
+  }, 60_000);
 
   it('counts a crossfade only where both sounds are heard window after window, never a few clicks (QFP-6)', () => {
     // CI's Windows (a22-fadeprep-1125-105151-7516): a sound's start or stop is a click that lifts both bands over their

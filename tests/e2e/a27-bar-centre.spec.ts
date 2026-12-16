@@ -97,13 +97,30 @@ for (const simple of [false, true])
       }
       await win.evaluate(() => document.fonts.ready.then(() => undefined));
       const clearAll = simple ? '[data-testid="simple-clear-all"]' : '[data-bar-room="clear-all"] > button';
-      const ids = (simple ? ['simple-wallpaper', 'simple-blackout'] : ['wallpaper-button', 'blackout-button'])
+      // alpha.29 (lead-approved, 16 Dec): Pro Mode's arranged bar has no Wallpaper cover by design (design-zones/
+      // BUILD-SPEC.md 0a: "?, Help, then Black-out in the end cell. Legacy and Simple retain Wallpaper"; LayerBar.tsx
+      // draws it outside the arrangement only). Its Wallpaper is the left column's Wallpaper row (WallpaperRow.tsx), no
+      // cover, so Pro's centred covers are Black-out and Clear all, and the bar holding none is pinned at every width.
+      const ids = (simple ? ['simple-wallpaper', 'simple-blackout'] : ['blackout-button'])
         .map((id) => `[data-testid="${id}"]`)
         .concat([clearAll]);
+      // Clear all's key beside its words: the least gap less half a pixel. In Pro Mode's arranged strip a button's
+      // words and key are 3 px apart (arrangement-bottom.css, 6d21cc92d), as :236 reads it (82c9d286f); Simple's 4.
+      const keyGap = simple ? 3.5 : 2.5;
       const soft = expect.configure({ soft: true });
       const records = [];
       for (const width of WIDTHS) {
         await win.setViewportSize({ width, height: 720 });
+        if (!simple) {
+          await expect(
+            win.getByTestId('layer-bar').locator('[data-testid="wallpaper-button"]'),
+            `${String(width)}: no Wallpaper cover in Pro Mode's arranged bar`,
+          ).toHaveCount(0);
+          await expect(
+            win.locator('[data-zone="left"] [data-testid="wallpaper-button"]'),
+            `${String(width)}: the one Wallpaper, the left column's row`,
+          ).toHaveCount(1);
+        }
         await help(win, false);
         const off = await covers(win, ids);
         await help(win, true);
@@ -126,7 +143,7 @@ for (const simple of [false, true])
             soft(
               shown?.key?.gap ?? 0,
               `${String(width)} ${c.id}: the key clear of the words`,
-            ).toBeGreaterThanOrEqual(3.5);
+            ).toBeGreaterThanOrEqual(keyGap);
             soft(
               Math.abs(shown?.key?.whole ?? 99),
               `${String(width)} ${c.id}: icon, words and key centred together`,
@@ -173,9 +190,18 @@ for (const simple of [false, true])
           await bar.evaluate((b) => b.scrollWidth - b.clientWidth),
           `${String(width)}: no sideways scroll`,
         ).toBe(0);
-        const ends = await bar.evaluate((b) => {
+        const ends = await bar.evaluate((b, simple) => {
           const seen = (el: Element) => el.getBoundingClientRect().width > 0;
-          const panels = [...document.querySelectorAll('[data-depth-column-content]')]
+          // The panels above the bar: Depth's inner viewports in Simple Mode (Layout.tsx); in Pro Mode the Console
+          // grid's three columns (ArrangementGrid.tsx, 6883eeb92), which Depth's viewport is not in (as
+          // appearance-professional reads them; lead-approved, 16 Dec).
+          const panels = [
+            ...document.querySelectorAll(
+              simple
+                ? '[data-depth-column-content]'
+                : ['left', 'middle', 'right'].map((zone) => `[data-testid="column-${zone}"]`).join(', '),
+            ),
+          ]
             .filter(seen)
             .map((el) => el.getBoundingClientRect());
           // The columns' own left edge: the left column's box, not what it holds, which starts 24 px in from it where
@@ -196,7 +222,7 @@ for (const simple of [false, true])
             last: Math.max(...panels.map((r) => r.right)) - Math.max(...parts.map((r) => r.right)),
             padding: [style.paddingLeft, style.paddingRight],
           };
-        });
+        }, simple);
         expect(ends.panels, `${String(width)}: the panels above the bar`).toBeGreaterThan(0);
         // alpha.28 UI (Direction A): the columns are full-bleed, so the bar's start sits its 4 px in from theirs, and
         // its end its 12 px.
@@ -321,6 +347,37 @@ for (const simple of [false, true])
  * now changes nothing in the bar: no button's box moves, at any width, and none is lit by it. A placeholder picture
  * goes in the box, nothing else.
  */
+/**
+ * The window at `width`, and the arranged grid laid out for it, before anything is read (lead-approved, 16 Dec). The
+ * grid takes its width from the window's resize event (ArrangementGrid.tsx: useSyncExternalStore on innerWidth), which
+ * comes a frame after the window is resized, and lays its columns out from it. GitHub's Mac read the bar in that frame
+ * (run 49657544787, 26e20bbe4c): at 1280 Clear all's room was 212 px, 1024's first column less 12, then 246 with the
+ * box up, 1280's. So: the window's width the one asked, the grid's own width (`data-window-width`) the same, the first
+ * column's box what the grid gives it for that width (`--arrangement-first-column`), then two frames for the bar.
+ */
+async function sizedAndLaidOut(win: Page, width: number): Promise<void> {
+  await win.setViewportSize({ width, height: 720 });
+  await expect
+    .poll(
+      () =>
+        win.evaluate(() => {
+          const grid = document.querySelector<HTMLElement>('[data-testid="arrangement-grid"]');
+          const first = document.querySelector('[data-testid="column-left"]')?.getBoundingClientRect().width;
+          const given = Number.parseFloat(grid?.style.getPropertyValue('--arrangement-first-column') ?? '');
+          return {
+            window: window.innerWidth,
+            grid: Number(grid?.dataset['windowWidth']),
+            firstColumn: first !== undefined && Math.abs(first - given) <= 0.5,
+          };
+        }),
+      `${String(width)}: the grid laid out for the window`,
+    )
+    .toEqual({ window: width, grid: width, firstColumn: true });
+  await win.evaluate(
+    () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+  );
+}
+
 test('Pro Mode: the box going up moves no button of the bar at any width, and lights none (Picture in Picture left the bar, alpha.28 P7)', async () => {
   const { app } = await launchApp();
   try {
@@ -349,7 +406,7 @@ test('Pro Mode: the box going up moves no button of the bar at any width, and li
     const soft = expect.configure({ soft: true });
     const before = new Map<number, Awaited<ReturnType<typeof look>>>();
     for (const width of WIDTHS) {
-      await win.setViewportSize({ width, height: 720 });
+      await sizedAndLaidOut(win, width);
       const now = await look();
       expect(
         now.map((b) => b.name).join(' | '),
@@ -376,7 +433,7 @@ test('Pro Mode: the box going up moves no button of the bar at any width, and li
       .toBe(true);
     const records = [];
     for (const width of WIDTHS) {
-      await win.setViewportSize({ width, height: 720 });
+      await sizedAndLaidOut(win, width);
       const up = await look();
       records.push({ width, up });
       soft(up, `${String(width)}: the bar with the box up as without`).toEqual(before.get(width));

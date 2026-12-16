@@ -2,10 +2,11 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { DEFAULT_LOWER_THIRD_LOOK, lowerThirdInputSchema } from '../../src/shared/lower-thirds';
 import { ltMotion29, ltMotionIds29 } from '../../src/shared/lt-motion-29';
+import { sampleLtContext29 } from '../../src/shared/lt-motion-29/conformance';
 import type { LtMotion29 } from '../../src/shared/lt-motion-29/contract';
 import type { PageGlobals } from './helpers';
 import { launchApp, operatorPage, operatorReady, outputPage, setUpScreen } from './helpers';
-import { setMovement } from './placeholder-slides';
+import { holdClock, setMovement } from './placeholder-slides';
 
 /*
  * The alpha.29 lower-third motions (src/shared/lt-motion-29) on a real screen: each registered item, shown under its
@@ -25,6 +26,10 @@ interface Seen {
   nodes: string;
   /** The native faces' paint (words, accent, flare, panel). */
   native: string;
+  /** The reviewed accent's paint alone (its bar, tab or underline). */
+  accent: string;
+  /** The design panel's and its line grounds' paint alone. */
+  panel: string;
   /** The layer's words. */
   words: string;
 }
@@ -40,7 +45,7 @@ const watch = (out: Page, ms: number): Promise<Seen[]> =>
       const root = document.querySelector<HTMLElement>('[data-testid="lower-third-layer"]');
       const svg = root?.querySelector<SVGSVGElement>('svg[data-lt-motion29]');
       if (!root) {
-        seen.push({ phase: 'none', shown: '', nodes: '', native: '', words: '' });
+        seen.push({ phase: 'none', shown: '', nodes: '', native: '', accent: '', panel: '', words: '' });
         continue;
       }
       const nodes = svg
@@ -60,11 +65,14 @@ const watch = (out: Page, ms: number): Promise<Seen[]> =>
       ]
         .map(paint)
         .join(' | ');
+      const styles = (selector: string) => [...root.querySelectorAll(selector)].map(paint).join(' | ');
       seen.push({
         phase: root.dataset['ltPhase'] ?? '',
         shown: svg?.style.opacity ?? 'no-overlay',
         nodes,
         native,
+        accent: styles('[data-lt-reviewed-accent]'),
+        panel: styles('[data-lt-design-panel], [data-lt-design-line]'),
         words: root.textContent,
       });
     }
@@ -118,7 +126,21 @@ const ids = (): string[] => {
   return asked.length > 0 ? asked : [...registered];
 };
 
-const distinct = (frames: Seen[], key: 'nodes' | 'native') => new Set(frames.map((f) => f[key])).size;
+const distinct = (frames: Seen[], key: 'nodes' | 'native' | 'accent' | 'panel') =>
+  new Set(frames.map((f) => f[key])).size;
+
+/**
+ * The native faces an item's own phase moves where it moves no overlay node (B146), each checked on its own:
+ * plate-breath's loop swells its accent bar; tab-pop-slide's out contracts its panel and squeezes its tab;
+ * underline-sweep's out sweeps its underline back.
+ */
+const NATIVE_PARTS: Readonly<
+  Record<string, { phase: 'still' | 'out'; parts: readonly ('accent' | 'panel')[] }>
+> = {
+  'plate-breath': { phase: 'still', parts: ['accent'] },
+  'tab-pop-slide': { phase: 'out', parts: ['panel', 'accent'] },
+  'underline-sweep': { phase: 'out', parts: ['accent'] },
+};
 
 test('every alpha.29 lower-third motion comes in, settles, loops on air and goes out on a screen (Bold), one in Calm, and (LT29_MOTION_TAKEOVER=1) a takeover', async () => {
   const list = ids();
@@ -180,6 +202,13 @@ test('every alpha.29 lower-third motion comes in, settles, loops on air and goes
             Math.max(distinct(stills, 'nodes'), distinct(stills, 'native')),
             what('still: its on-air loop moves the picture over 1.5 s'),
           ).toBeGreaterThan(1);
+          const own = NATIVE_PARTS[motion.id];
+          if (own?.phase === 'still')
+            for (const part of own.parts)
+              expect(
+                distinct(stills, part),
+                what(`still (native ${part}): its loop moves it`),
+              ).toBeGreaterThan(1);
         }
       }
 
@@ -201,6 +230,10 @@ test('every alpha.29 lower-third motion comes in, settles, loops on air and goes
           Math.max(distinct(outs, 'nodes'), distinct(outs, 'native')),
           what('out: the picture moves as it goes'),
         ).toBeGreaterThan(1);
+      const native = NATIVE_PARTS[motion.id];
+      if (movement === 'bold' && native?.phase === 'out')
+        for (const part of native.parts)
+          expect(distinct(outs, part), what(`out (native ${part}): it moves as it goes`)).toBeGreaterThan(1);
       expect(going.at(-1)?.phase, what('out: the layer is gone')).toBe('none');
       await expect(out.locator('svg[data-lt-motion29]'), what('the overlay is gone')).toHaveCount(0);
     };
@@ -253,6 +286,100 @@ test('every alpha.29 lower-third motion comes in, settles, loops on air and goes
     }
     const calm = motions[0];
     if (calm) await run(calm, 'calm');
+  } finally {
+    await app.close();
+  }
+});
+
+/** The layer at the moment the screen's clock is held at: its phase and each overlay node's opacity. */
+const heldAt = async (app: Parameters<typeof holdClock>[0], out: Page, at: number) => {
+  expect(await holdClock(app, at), 'a screen holds the clock').toBeGreaterThan(0);
+  return out.evaluate(async () => {
+    for (let i = 0; i < 3; i++) await new Promise((go) => requestAnimationFrame(go));
+    const root = document.querySelector<HTMLElement>('[data-testid="lower-third-layer"]');
+    const nodes = [...(root?.querySelectorAll<SVGElement>('svg[data-lt-motion29] [data-lt29-node]') ?? [])];
+    return {
+      phase: root?.dataset['ltPhase'] ?? 'none',
+      paint: nodes.map((n) => [...n.attributes].map((a) => `${a.name}=${a.value}`).join(' ')).join(' | '),
+      opacity: Object.fromEntries(
+        nodes.map((n) => [
+          n.getAttribute('data-lt29-node') ?? '',
+          n.style.opacity === '' ? 1 : Number(n.style.opacity),
+        ]),
+      ),
+    };
+  });
+};
+
+test('Calm on a screen: the items get Calm and raw ms since landing (their own 24 s loop, no wrap at 12 s), ornaments at most 0.1, in 250 and out 180 on the engine clock', async () => {
+  // A139, A180 and A253 of the alpha.29 sweep. plate-shutter (its own Calm), swap-cross (LT-RW4's kit) and
+  // hairline-type (rw1a): each wraps its Calm still on 24 000 ms itself and caps its ornaments at 0.1.
+  const CALM_IDS = ['plate-shutter', 'swap-cross', 'hairline-type'];
+  test.setTimeout(150_000);
+  const calm = sampleLtContext29({ movement: 'calm' });
+  const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_CLOCK_HOLD: '1' });
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await setUpScreen(win);
+    const out = await outputPage(app);
+    await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+    await setMovement(app, 'calm');
+    await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', 'calm');
+    let n = 100;
+    for (const id of CALM_IDS) {
+      const motion = ltMotion29(id);
+      if (!motion) throw new Error(`${id}: no LtMotion29 is registered`);
+      expect(motion.owns, `${id}: owns its still`).toContain('still');
+      await dispatch(win, { type: 'showLowerThird', lowerThird: inputOf(id, n++) });
+      await expect(out.getByTestId('lower-third-layer')).toHaveAttribute('data-lt-phase', 'still', {
+        timeout: 5_000,
+      });
+      const shownAt = await win.evaluate(
+        async () =>
+          (await (globalThis as PageGlobals).drashti.engine.snapshot()).state.layers.lowerThird?.shownAt ?? 0,
+      );
+      expect(shownAt, `${id}: shownAt`).toBeGreaterThan(0);
+      // Calm's in is 250 ms whatever the item's own (A180).
+      expect((await heldAt(app, out, shownAt + 240)).phase, `${id}: still coming in at 240 ms`).toBe('in');
+      expect((await heldAt(app, out, shownAt + 260)).phase, `${id}: landed at 260 ms`).toBe('still');
+      // The still loop on raw ms since landing (A139): 12 s on is not where it began, 24 s on is (its own period).
+      const base = shownAt + 2_000;
+      const at0 = await heldAt(app, out, base);
+      const at12 = await heldAt(app, out, base + 12_000);
+      const at24 = await heldAt(app, out, base + 24_000);
+      for (const held of [at0, at12, at24]) expect(held.phase, `${id}: on air`).toBe('still');
+      expect(at12.paint, `${id}: 12 s on, the loop has not wrapped`).not.toBe(at0.paint);
+      expect(at24.paint, `${id}: 24 s on, the loop is where it began`).toBe(at0.paint);
+      // Calm reaches the item (A253): every node's opacity is the item's Calm frame's, its ornaments at most 0.1.
+      for (const [held, since] of [
+        [at0, base - shownAt - 250],
+        [at12, base + 12_000 - shownAt - 250],
+      ] as const) {
+        const own = motion.frame('still', since, calm);
+        for (const node of own.nodes ?? []) {
+          const drawn = held.opacity[node.id];
+          if (drawn === undefined || node.opacity === undefined) continue;
+          expect(drawn, `${id}: ${node.id}'s Calm opacity at ${String(since)} ms`).toBeCloseTo(
+            node.opacity,
+            2,
+          );
+        }
+      }
+      console.info(`LT-CALM-LOOP ${JSON.stringify({ id, at0: at0.opacity, at12: at12.opacity })}`);
+      // Calm's out is 180 ms (A180): out at 170 ms, gone at 190 ms, on the engine's clock.
+      expect(await holdClock(app, null)).toBeGreaterThan(0);
+      await dispatch(win, { type: 'hideLowerThird' });
+      const offAt = await win.evaluate(
+        async () =>
+          (await (globalThis as PageGlobals).drashti.engine.snapshot()).state.lowerThirdOff?.at ?? 0,
+      );
+      expect(offAt, `${id}: hidden`).toBeGreaterThan(0);
+      expect((await heldAt(app, out, offAt + 170)).phase, `${id}: going at 170 ms`).toBe('out');
+      expect((await heldAt(app, out, offAt + 190)).phase, `${id}: gone at 190 ms`).toBe('none');
+      expect(await holdClock(app, null)).toBeGreaterThan(0);
+      await expect(out.getByTestId('lower-third-layer')).toHaveCount(0, { timeout: 5_000 });
+    }
   } finally {
     await app.close();
   }

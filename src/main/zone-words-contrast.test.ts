@@ -120,9 +120,12 @@ function fills(entry: DraftCombination, zone: string, surface: string, words: st
 }
 
 /**
- * Where a zone's own text, white already, falls short on a fill a light base lifts toward it (a pressed control):
- * nothing in the words can go further, so these are the fills' to change (the report says how). Each is held to what
- * it measures now.
+ * Where a zone's own text, white already, falls short on a fill a light base lifts toward it (a pressed control), on
+ * the Layouts' own press formulas as `fills` writes them (Depth's press 14% of the words, Rekha's strong hover and
+ * press 12%): nothing in the words can go further, so batch 3 held each to what it measured on them. Since batch 4
+ * (fad93211e9) these sets' presses take less of the words where needed (`--set-press-depth-<zone>`,
+ * `--set-press-rekha-<zone>`, app.css), so the window no longer draws these three fills; set-marks-contrast.test.ts
+ * measures the presses as drawn. These pins stay on the formulas they name (D020).
  */
 const WHITE_ON_A_LIFTED_FILL: Readonly<Record<string, number>> = {
   'companion-desk/companion-desk-first-light-relay side: Rekha’s strong hover and press': 4.49,

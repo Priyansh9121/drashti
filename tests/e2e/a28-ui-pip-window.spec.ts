@@ -281,9 +281,11 @@ test('the bottom bar has no Picture in Picture (P7): Lower Thirds is an opener m
       // (11 Dec 2026; look-depth.css, look-depth.test.ts, a27-bar-centre.spec.ts), P7's pr-3 in the others
       // (bar-openers.test.ts). Black-out never meets the edge, and the bar never scrolls.
       // alpha.29: Pro Mode's arranged bottom strip (6d21cc92d "Arrange the bottom strip while preserving show
-      // actions") keeps 6 px at each end, the same in every look: arrangement-bottom.css, `padding: 4px 6px` on
-      // `[data-testid='layer-bar'][data-zone='bar'][data-arrangement-bottom='true']`, which outranks look-depth.css's;
-      // build/ui29-bottom.md: "the strip's 6 px side insets". Its last button, Black-out, ends there.
+      // actions") sets its own ends, the same in every look (arrangement-bottom.css on
+      // `[data-testid='layer-bar'][data-zone='bar'][data-arrangement-bottom='true']`, which outranks look-depth.css's).
+      // 6d21cc92d made them 6 px; the lead ruled (16 Dec) that the owner's "Yes, 12 px" wins, as 6 px has no design
+      // source: 4 px at the start, 12 px at the end, so this is the owner's 12 px again. Its last button, Black-out, ends
+      // there.
       const ends = await win.evaluate(() => {
         const section = document.querySelector<HTMLElement>('[data-testid="layer-bar"]');
         const blackout = document.querySelector<HTMLElement>('[data-testid="blackout-button"]');
@@ -295,7 +297,7 @@ test('the bottom bar has no Picture in Picture (P7): Lower Thirds is an opener m
           scrolls: section.scrollWidth > section.clientWidth,
         };
       });
-      expect(ends, at).toEqual({ arranged: true, padding: '6px', gap: 6, scrolls: false });
+      expect(ends, at).toEqual({ arranged: true, padding: '12px', gap: 12, scrolls: false });
     }
   } finally {
     await app.close();

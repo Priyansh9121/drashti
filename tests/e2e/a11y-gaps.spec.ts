@@ -125,6 +125,12 @@ test('in forced colours (a Windows contrast theme) the chosen tab and the focus 
 
 // P1 Direction A keeps one divider between full-bleed columns. As in appearance-professional (434ad1d50),
 // Pure White must keep that line at 3:1 against BOTH adjacent native column surfaces.
+// alpha.29 (ARR-CONSOLE): Pro Mode's columns are the Console arrangement's grid (68105b6ba, 6883eeb92), so the lines are
+// the grid's splitters, laid over the columns at their boundary (ArrangementGrid.tsx `data-arrangement-divider` "list",
+// between the left and middle columns, and "live", between the middle and right; 96a5ae10b), no longer each zone's next
+// sibling, as appearance-professional and :305 here read them. The right column paints nothing of its own: its LIVE slot
+// straight inside it is its paint (as :83 reads it, 986e18f23), so that slot is the right neighbour's ground. Every line
+// still stands 3:1 off both its columns, the stricter half of the lead's D227 rule (A29-OPEN-ITEMS-SWEEP.md).
 test('Depth P1 Direction A: White divider lines meet 3:1 against both neighbours', async () => {
   const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: 'white' });
   try {
@@ -144,11 +150,17 @@ test('Depth P1 Direction A: White divider lines meet 3:1 against both neighbours
       const columns = ['left', 'middle', 'right'].map((zone) => {
         const column = document.querySelector(`[data-testid="column-${zone}"]`);
         if (!column) throw new Error(`Missing ${zone} column`);
-        return column;
+        if (zone !== 'right') return column;
+        const live = column.querySelector(':scope > [data-arrangement-slot="live"]');
+        if (!live) throw new Error("Missing the right column's LIVE slot");
+        return live;
       });
-      return ['left', 'middle'].flatMap((zone, i) => {
-        const line = document.querySelector(`[data-zone="${zone}"] + [role="separator"] > span`);
-        if (!line) throw new Error(`Missing ${zone} divider line`);
+      return ['list', 'live'].flatMap((divider, i) => {
+        const zone = ['left', 'middle'][i] ?? '';
+        const line = document.querySelector(
+          `[data-arrangement-divider="${divider}"] > [role="separator"] > span`,
+        );
+        if (!line) throw new Error(`Missing ${divider} divider line`);
         return [columns[i], columns[i + 1]].map((column) => {
           if (!column) throw new Error('Missing divider neighbour');
           const backgrounds: string[] = [];
@@ -166,7 +178,7 @@ test('Depth P1 Direction A: White divider lines meet 3:1 against both neighbours
           ctx.fillRect(0, 0, 1, 1);
           return {
             divider: zone,
-            neighbour: column.getAttribute('data-testid'),
+            neighbour: column.closest('[data-testid^="column-"]')?.getAttribute('data-testid') ?? null,
             ground: neighbour,
             line: pixel(),
           };

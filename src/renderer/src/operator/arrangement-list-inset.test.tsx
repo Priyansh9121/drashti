@@ -7,12 +7,23 @@ import { arrangementChoices, arrangementGrid } from './arrangement-grid';
 
 /*
  * alpha.29 Pro: the playlists' column is even at both ends, 8 px (the approved mock's list head). The divider after it
- * no longer keeps a 24 px empty end in it (the lead's ruling of 16 Dec, option 2): its target lies past the line, and
- * the slot after the line keeps its start clear instead (arrangement-grid.css). Every arrangement, at 1024, 1280, 1512.
+ * no longer keeps a 24 px empty end in it (the lead's ruling of 16 Dec, option 2): its target straddles the line, 8 px
+ * back over the list's body, which ends 8 px short of the line (arrangement-left.css), and 16 px on, over the start of
+ * the slot after the line, which keeps that clear (arrangement-grid.css). Every arrangement, at 1024, 1280, 1512.
  * Not Inner spine (R) and Paired bays (T), where the tool rail meets the line: its 58 px chips are the owner's approved
- * geometry (arrangement-qt.fixture.json), so the list keeps the divider's room there (the lead's ruling of 16 Dec).
+ * geometry (arrangement-qt.fixture.json), so the list keeps the divider's room there (the lead's ruling of 16 Dec), and
+ * the divider stands on the list's last pixel, its target wholly in that room, off the chips; so do the dividers just
+ * before the list (D, O, Q), whose open playlist's rows start on the boundary's pixel.
  */
 const RAIL_AFTER_LIST = ['inner-spine', 'paired-bays'];
+/** The dividers on the list's edges whose next column starts a control on the boundary's pixel: one pixel back. */
+const ONE_BACK = [
+  'inner-spine list',
+  'paired-bays list',
+  'mirror list',
+  'cross-desk list',
+  'stage-cues live',
+];
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -78,6 +89,9 @@ describe('the playlists’ column keeps no divider room of its own', () => {
         const others = ['middle', grid.liveArea, 'side', 'desk', 'rail'].filter(
           (area) => !after.has(area) && grid.areas.some((row) => row.split(' ').includes(area)),
         );
+        // The list's body ends 8 px short of the line wherever the target straddles it.
+        if (after.size > 0) expect(left).toContain('data-arrangement-before-line=""');
+        else expect(left).not.toContain('data-arrangement-before-line');
         for (const area of after)
           expect(host(markup, area, grid.side, grid.liveArea), `${area} after the list`).toContain(
             'data-arrangement-after-list=""',
@@ -94,10 +108,36 @@ describe('the playlists’ column keeps no divider room of its own', () => {
         for (const tag of dividers.filter((line) => line.includes('data-arrangement-past-line')))
           expect(tag).toContain('data-zone="left"');
         // The chat card's place takes the middle's clear start back, so the card stays centred on the whole middle
-        // (chat-pop.spec.ts), as it takes back the divider's end (arrangement-grid.css).
+        // (chat-pop.spec.ts), as it takes back the divider's end (arrangement-grid.css): 4 px, all the middle gives.
         const place = /<div[^>]*data-testid="pop-place"[^>]*>/u.exec(markup)?.[0] ?? '';
-        if (after.has('middle')) expect(place).toContain('margin-inline-start:-12px');
+        if (after.has('middle')) expect(place).toContain('margin-inline-start:-4px');
         else expect(place).not.toContain('margin-inline-start');
+        // The dividers on the list's edges stand on their boundary's pixel, but where what follows the line starts on
+        // that pixel: the rail after the list (R, T), the list after a divider (D, O, Q). There one stands one back, on
+        // the last pixel of the column before, its target in the 24 px that column keeps empty, so no control past
+        // the line loses a pixel.
+        for (const divider of columns.dividers) {
+          const edge = grid.areas.some((row) => {
+            const cells = row.split(' ');
+            return (
+              (cells[divider.boundaryIndex - 1] === 'left') !== (cells[divider.boundaryIndex] === 'left')
+            );
+          });
+          if (!edge) continue;
+          const tag = new RegExp(`<div[^>]*data-arrangement-divider="${divider.column}"[^>]*>`, 'u').exec(
+            markup,
+          )?.[0];
+          const back = grid.areas.some((row) => {
+            const cells = row.split(' ');
+            const before = cells[divider.boundaryIndex - 1];
+            const next = cells[divider.boundaryIndex];
+            return (before === 'left' && next === 'rail') || (before !== 'left' && next === 'left');
+          });
+          expect(back, `${divider.column} one back`).toBe(ONE_BACK.includes(`${id} ${divider.column}`));
+          expect(tag, divider.column).toContain(`left:${String(divider.position - (back ? 1 : 0))}px`);
+          if (back) expect(tag, divider.column).toContain('data-arrangement-line-back=""');
+          else expect(tag, divider.column).not.toContain('data-arrangement-line-back');
+        }
       });
 
   // Inner spine (R) and Paired bays (T): the tool rail straight after the list, its chips across its whole 58 px. It
@@ -123,5 +163,6 @@ describe('the playlists’ column keeps no divider room of its own', () => {
     const markup = renderToStaticMarkup(createElement(ArrangementGrid, { arrangement: 'console', slots }));
     expect(markup).not.toContain('data-arrangement-after-list');
     expect(markup).not.toContain('data-arrangement-gutter');
+    expect(markup).not.toContain('data-arrangement-before-line');
   });
 });

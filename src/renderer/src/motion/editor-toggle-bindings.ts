@@ -115,6 +115,9 @@ export function installEditorToggleMotion(doc: Document): () => void {
   const observation = () => ({
     ...controller.observation(),
     scope: 'editor Inspector D-01 only',
+    // The editor's own show clock, as the knob's gate reads it (the operator's observation has its own): a test reads
+    // it here, never from a built chunk by a function's name (C099).
+    sinceShow: sinceShowChanged(),
     recentInput: recentInput(),
     systemReduced: reduce.matches,
     paintNodes: doc.querySelectorAll('[data-testid="inspector"] [data-operator-motion-paint="knob"]').length,
