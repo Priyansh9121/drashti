@@ -6,6 +6,7 @@ import {
   drawnPastEnd,
   LATE_MS,
   meetsWholeAtStart,
+  stallNote,
   stallsOver,
   stepsOver,
   wholeAtStart,
@@ -155,5 +156,49 @@ describe('a Take with under 50 ms of its handover left (takeover-screen :328, j3
   it('a handover drawn on past its end is still caught', () => {
     expect(drawnPastEnd(drawn(200, 8, 16.7), end).map(Math.round)).toEqual([50, 67]);
     expect(drawnPastEnd(drawn(230, 12, 16.7), end).length).toBeGreaterThan(0);
+  });
+});
+
+describe('a stall named in a failure’s message (takeover-screen :414, tk2m replayed)', () => {
+  // CI's Mac, the 48 motions taken over, Calm: letter-drop over hairline-type got the Take 114 ms late, drew 3 frames
+  // with both, then none for 1737.9 ms (a 1741 ms long frame on the page, no script, render 12 ms), and the watch ended
+  // on the next: "B alone at the end" failed with no frame after A.
+  const SHOWN = 1_000_000;
+  const T0 = 160_000;
+  const frame = (t: number, drew: string) => ({ t: T0 + t, now: SHOWN + 114 + Math.round(t), drew });
+  const both = 'A (from) 0.55 + B (to) 0.45';
+  const letterDrop = [frame(0, both), frame(16.7, both), frame(33.4, both), frame(1771.3, 'B 1')];
+  const loaf = { start: T0 + 30, duration: 1741, renderMs: 12, scripts: '' };
+  const take = { at: SHOWN, label: 'the Take' };
+  const calm = { ms: 250, label: 'its 250 ms handover' };
+
+  it('names its length, when, over the handover, the long frame with no script, and the frames either side', () => {
+    const note = stallNote(letterDrop, [loaf], take, calm, FRAME_MS);
+    expect(note).toBe(
+      " [a stall: no frame for 1738 ms, 147 ms after the Take to 1885 ms after the Take, over its 250 ms handover; a long frame of 1741 ms, no script, render 12 ms; 3 frame(s) before it, the last A (from) 0.55 + B (to) 0.45; then B 1, the watch's last frame]",
+    );
+  });
+
+  it('a script that ran there, a stall with no long frame on the page, and one after the window', () => {
+    const scripted = stallNote(
+      letterDrop,
+      [{ ...loaf, scripts: 'FrameRequestCallback :1700' }],
+      take,
+      calm,
+      FRAME_MS,
+    );
+    expect(scripted).toContain('a long frame of 1741 ms, script FrameRequestCallback :1700, render 12 ms');
+    expect(stallNote(letterDrop, ['none: no long-animation-frame here'], take, calm, FRAME_MS)).toContain(
+      'no long frame on the page over it',
+    );
+    const late = [frame(300, 'B 1'), frame(317, 'B 1'), frame(700, 'B 1'), frame(717, 'B 1')];
+    expect(stallNote(late, [], take, calm, FRAME_MS)).toContain(
+      'after its 250 ms handover; no long frame on the page over it; 2 frame(s) before it, the last B 1; then B 1, and 1 frame(s) more',
+    );
+  });
+
+  it('nothing where the screen drew every frame on time (two frames at most a step)', () => {
+    const onTime = Array.from({ length: 30 }, (_, i) => frame(i * 2 * FRAME_MS, both));
+    expect(stallNote(onTime, [loaf], take, calm, FRAME_MS)).toBe('');
   });
 });
