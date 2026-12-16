@@ -19,6 +19,10 @@ import { unitTempEnv } from './scripts/temp-root.mjs';
 // limit with no bytes. Beside the other workers on a loaded Mac (load average 33 on 10 cores), the process stalled for
 // more than that between two parts, so the first try ended and the second found the server done: a 404 (the full unit
 // run on 787dd7a636, sc-unitfast), and once before its 20 s timeout. Its limits and every row stay the same.
+// The lower-third motions' frame bound times each frame() against 2 ms, the least of its tries. Beside the other
+// workers on a 4-vCPU Ubuntu runner, ribbon-wave's first Calm out from mid-loop (its carry works out 32 still frames)
+// stayed over it through every pass (reh1 win-R03, Xeon 8370C), where the same tree passed on 20 other runners, the
+// slower ones only after its later passes. Its bound and every frame it times stay the same.
 const SERIAL_TESTS = [
   'src/main/db/library-list.test.ts',
   'src/main/db/search-budget.test.ts',
@@ -26,6 +30,7 @@ const SERIAL_TESTS = [
   'src/main/release-checks/fetch-download.test.ts',
   'src/main/testing/work-time.test.ts',
   'src/shared/appearance/derive.test.ts',
+  'src/shared/lt-motion-29/frame-cost.test.ts',
 ];
 
 /**
