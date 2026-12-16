@@ -8,7 +8,7 @@ import {
 import type { Installer } from '../update/installer';
 import { UpdateService } from '../update/update-service';
 import { electronUpdateFetch } from '../update/electron-fetch';
-import { nodeCueWord } from '../engine/cue-ready-word';
+import { cueReadyWord, nodeCueWord } from '../engine/cue-ready-word';
 import { basename, join } from 'node:path';
 import { EngineMirror } from '../../shared/engine/mirror';
 import { MainAccess } from './main-access';
@@ -1186,6 +1186,13 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
       cached: (mediaId) => cache.has(mediaId),
     });
     if (report) client?.send({ type: 'video-cue', report });
+    // Dropped while the cue's file is copying: a ready is said for this screen as it lands (node-cue-copying.ts, K30).
+    else
+      cueCopying.dropped(
+        cueId,
+        manager.screenIdFor(event.sender.id),
+        kind === 'picture' ? cueReadyWord(ready) : null,
+      );
     return null;
   });
   handle(IPC.engine.subscribe, (event) => {
@@ -1193,12 +1200,15 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
     (shared ? controllerTransport : transport).add(event.sender);
     const screenId = manager.screenIdFor(event.sender.id);
     const cue = snapshot().state.videoCue;
-    // Loaded again: waited for afresh; still copying the cue's file: not waited for until its first frame (N2).
-    if (screenId && cue)
+    // Loaded again: waited for afresh; still copying the cue's file: not waited for until its first frame (N2), and a
+    // ready its page said before is gone with it (K30).
+    if (screenId && cue) {
+      cueCopying.dropped(cue.id, screenId, false);
       client?.send({
         type: 'video-cue',
         report: { cueId: cue.id, screenId, state: subscribedWord(cache.has(cue.background.mediaId)) },
       });
+    }
     return snapshot(!shared);
   });
   handle(IPC.engine.snapshot, (event) =>

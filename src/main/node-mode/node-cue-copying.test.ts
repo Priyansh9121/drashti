@@ -62,6 +62,53 @@ describe('NodeCueCopying', () => {
     expect(gone.landed('large', ['s1'])).toEqual([]);
   });
 
+  it('K30: a ready a page said while the cue’s file was copying is said as it lands; loading for one that never said it', () => {
+    const words = new NodeCueCopying();
+    words.changed({ id: 'c1', mediaId: 'large' }, held(), ['s1', 's2']);
+    words.dropped('c1', 's1', true);
+    expect(words.landed('large', ['s1', 's2'])).toEqual([
+      { cueId: 'c1', screenId: 's1', state: 'ready' },
+      { cueId: 'c1', screenId: 's2', state: 'loading' },
+    ]);
+    expect(words.landed('large', ['s1', 's2']), 'said once').toEqual([]);
+  });
+
+  it('K30: a kept ready is forgotten when taken back or its page loads again; kept through Main’s whole state', () => {
+    const words = new NodeCueCopying();
+    words.changed({ id: 'c1', mediaId: 'large' }, held(), ['s1', 's2', 's3', 's4']);
+    for (const s of ['s1', 's2', 's3', 's4']) words.dropped('c1', s, true);
+    words.dropped('c1', 's1', false);
+    words.dropped('c1', 's2', 'withdrawn');
+    words.dropped('c1', 's3', null);
+    words.dropped('c2', 's4', false);
+    words.dropped('c1', undefined, false);
+    words.dropped('c1', 's5', true);
+    words.dropped(7, 's6', true);
+    expect(
+      words.changed({ id: 'c1', mediaId: 'large' }, held(), ['s1'], true),
+      'Main started again',
+    ).toHaveLength(1);
+    expect(words.landed('large', ['s1', 's2', 's3', 's4', 's6']).map((w) => w.state)).toEqual([
+      'loading',
+      'loading',
+      'ready',
+      'ready',
+      'loading',
+    ]);
+  });
+
+  it('K30: a ready for a cue whose file is here, or kept for a cue gone, never says ready later', () => {
+    const here = new NodeCueCopying();
+    here.changed({ id: 'c1', mediaId: 'large' }, held('large'), ['s1']);
+    here.dropped('c1', 's1', true);
+    expect(here.landed('large', ['s1'])).toEqual([]);
+    const next = new NodeCueCopying();
+    next.changed({ id: 'c1', mediaId: 'large' }, held(), ['s1']);
+    next.dropped('c1', 's1', true);
+    next.changed({ id: 'c2', mediaId: 'large' }, held(), ['s1']);
+    expect(next.landed('large', ['s1'])).toEqual([{ cueId: 'c2', screenId: 's1', state: 'loading' }]);
+  });
+
   it('a page subscribing while a cue waits: loading with the file here, copying without it', () => {
     expect(subscribedWord(true)).toBe('loading');
     expect(subscribedWord(false)).toBe('copying');
@@ -103,5 +150,17 @@ describe('node-app.ts tells Main these words (its wiring, read from its source)'
     const subscribe = part(app, 'handle(IPC.engine.subscribe,', 'handle(IPC.engine.snapshot,');
     expect(subscribe, 'the subscribe handler').not.toBe('');
     expect(subscribe).toContain('state: subscribedWord(cache.has(cue.background.mediaId))');
+  });
+
+  it('K30: a page’s dropped picture word kept for the copy’s landing; a page loaded again forgets it', () => {
+    const word = part(app, 'handle(IPC.engine.videoCueReady,', 'handle(IPC.engine.subscribe,');
+    expect(word, 'the videoCueReady handler').not.toBe('');
+    expect(word).toMatch(
+      /if \(report\) client\?\.send\(\{ type: 'video-cue', report \}\);\s+(\/\/[^\n]*\n\s+)?else\s+cueCopying\.dropped\(\s*cueId,\s*manager\.screenIdFor\(event\.sender\.id\),\s*kind === 'picture' \? cueReadyWord\(ready\) : null,?\s*\);/u,
+    );
+    const subscribe = part(app, 'handle(IPC.engine.subscribe,', 'handle(IPC.engine.snapshot,');
+    expect(subscribe).toMatch(
+      /if \(screenId && cue\) \{\s+cueCopying\.dropped\(cue\.id, screenId, false\);/u,
+    );
   });
 });
