@@ -77,6 +77,26 @@ const tokenColour = (win: Page, className: string, property: 'backgroundColor' |
     },
     { className, property },
   );
+/** A class's colour where `beside` stands: a probe in its parent, so the colours of its zone (app.css [data-zone]). */
+const tokenColourBeside = (
+  win: Page,
+  beside: string,
+  className: string,
+  property: 'backgroundColor' | 'borderTopColor',
+) =>
+  win.evaluate(
+    ({ beside, className, property }) => {
+      const at = document.querySelector(beside)?.parentElement;
+      if (!at) throw new Error(`Nothing at ${beside}`);
+      const probe = document.createElement('div');
+      probe.className = className;
+      at.append(probe);
+      const colour = getComputedStyle(probe)[property];
+      probe.remove();
+      return colour;
+    },
+    { beside, className, property },
+  );
 
 async function changesAtOnce(
   win: Page,
@@ -119,8 +139,15 @@ test('Black-out, the slide clear and the live border change in the same frame, i
   await thumb.click();
   await expect.poll(() => seen(win)).not.toBeNull();
   expect(await seen(win)).toEqual({
-    // LIVE's frame (Session 60: live-edge, LIVE's own red in Black and White).
-    colour: await tokenColour(win, 'border-2 border-live-edge', 'borderTopColor'),
+    // LIVE's frame (Session 60: live-edge, LIVE's own red in Black and White), in the colours of the zone the row is in:
+    // since a11y batch 4 (fad93211e9) LIVE's marks are each zone's own, `--set-live-edge-<zone>` at 3:1 on it
+    // (app.css [data-zone]; set-words.ts liveMarks), and the body's, where this probe stood, is the left zone's.
+    colour: await tokenColourBeside(
+      win,
+      '[data-testid="slide-thumb"][aria-current="true"]',
+      'border-2 border-live-edge',
+      'borderTopColor',
+    ),
     running: 0,
   });
   const slideClear = win.getByRole('button', { name: 'Clear slide (on screen)' });
