@@ -8,6 +8,7 @@ import { ltMotion29 } from '../../src/shared/lt-motion-29';
 import { sampleLtContext29 } from '../../src/shared/lt-motion-29/conformance';
 import type { PageGlobals } from './helpers';
 import { launchApp, operatorPage, operatorReady, outputPage, outputReady, setUpScreen } from './helpers';
+import { pEvidencePrint } from './p-evidence';
 import { setMovement } from './placeholder-slides';
 
 /*
@@ -201,6 +202,23 @@ interface Readback {
    * reads, `blank` the first ones with no pixel there, in `frames` drawn frames.
    */
   dots: { frames: number; checked: number; blank: string[] };
+  /**
+   * The page's own frames from the watch's start (before the show) to its stop, never judged: printed only where too few
+   * frames were caught, so such a red says whether the page drew no frames (starved) or the canvas was up only briefly.
+   * Times are ms from the watch's start; `gaps` are stretches of 100 ms or more with no page frame.
+   */
+  page?: {
+    frames: number;
+    first: number;
+    last: number;
+    gaps: [number, number][];
+    canvasAt: number;
+    stillAt: number;
+    drawnAtStill: number;
+    hidden: number;
+    samples: number;
+    stopAt: number;
+  };
 }
 /**
  * Reads the Max canvas back every frame from before an item is shown until the returned stop is called. A readback
@@ -218,12 +236,31 @@ const watchMax = async (out: Page): Promise<() => Promise<Readback>> => {
     copy.height = 180;
     const ctx = copy.getContext('2d', { willReadFrequently: true });
     const seen: Readback = { best: 0, frames: 0, dots: { frames: 0, checked: 0, blank: [] } };
+    const t0 = performance.now();
+    const since = (t: number) => Math.round(t - t0);
+    const page = {
+      frames: 0,
+      first: -1,
+      last: -1,
+      gaps: [] as [number, number][],
+      canvasAt: -1,
+      stillAt: -1,
+      drawnAtStill: -1,
+      hidden: 0,
+      samples: 0,
+      stopAt: -1,
+    };
+    const sampler = setInterval(() => {
+      page.samples++;
+      if (document.hidden) page.hidden++;
+    }, 100);
     const full = document.createElement('canvas');
     const at = full.getContext('2d', { willReadFrequently: true });
     let lastDrawn = 0;
     const observer = new ResizeObserver(() => {
       const canvas = document.querySelector<HTMLCanvasElement>('[data-lt29-max-canvas]');
       if (!ctx || !canvas || canvas.width === 0 || canvas.height === 0) return;
+      if (page.canvasAt < 0) page.canvasAt = since(performance.now());
       seen.frames++;
       ctx.clearRect(0, 0, copy.width, copy.height);
       ctx.drawImage(canvas, 0, 0, copy.width, copy.height);
@@ -272,8 +309,26 @@ const watchMax = async (out: Page): Promise<() => Promise<Readback>> => {
     });
     observer.observe(probe);
     let on = true;
-    const tick = () => {
+    const tick = (at?: number) => {
       if (!on) return;
+      if (at !== undefined) {
+        const t = since(at);
+        if (page.last >= 0 && t - page.last >= 100 && page.gaps.length < 12)
+          page.gaps.push([page.last, t - page.last]);
+        if (page.first < 0) page.first = t;
+        page.last = t;
+        page.frames++;
+        if (page.stillAt < 0) {
+          const layer = document.querySelector('[data-testid="lower-third-layer"]');
+          if (layer?.getAttribute('data-lt-phase') === 'still') {
+            page.stillAt = t;
+            page.drawnAtStill = Number(
+              document.querySelector<HTMLCanvasElement>('[data-lt29-max-canvas]')?.dataset['lt29MaxDrawn'] ??
+                -1,
+            );
+          }
+        }
+      }
       probe.style.width = probe.style.width === '1px' ? '2px' : '1px';
       requestAnimationFrame(tick);
     };
@@ -282,7 +337,9 @@ const watchMax = async (out: Page): Promise<() => Promise<Readback>> => {
       on = false;
       observer.disconnect();
       probe.remove();
-      return seen;
+      clearInterval(sampler);
+      page.stopAt = since(performance.now());
+      return { ...seen, page };
     };
   });
   return () =>
@@ -350,6 +407,25 @@ test('the six reviewed Max items draw their GPU volumes behind the reading groun
       await outputReady(out);
       await setMovement(app, 'bold');
       await expect(out.getByTestId('output-root')).toHaveAttribute('data-movement', 'bold');
+      // One GL Max item shown and taken off first, untimed (the lead, 16 Dec, as for motion-screen:188; :95 shows its
+      // own once first too). A GL lower third's first Take on a screen makes its GPU context and links its programs in
+      // the Take's own task: alpha.29's known issue in the release notes, ui29-lt-gl-first-draw.spec.ts:321 marked to
+      // fail until alpha.30's renderers kept warm per page. On GitHub's Mac (lt6m 49751751017) the first item after
+      // ready, gold-sparks, caught 3 frames of its assembly, and particles-gl 4 on the retry. A setup step only: every
+      // item below is judged exactly as before; one still short prints its page's frames (lt-max-volume-page).
+      await dispatch(win, {
+        type: 'showLowerThird',
+        lowerThird: { ...reviewedInput(REVIEWED_MAX[0], 0), id: 'warm' },
+      });
+      await expect(out.getByTestId('lower-third-layer'), 'the warm show settles').toHaveAttribute(
+        'data-lt-phase',
+        'still',
+        { timeout: 20_000 },
+      );
+      await dispatch(win, { type: 'hideLowerThird' });
+      await expect(out.getByTestId('lower-third-layer'), 'the warm show goes').toHaveCount(0, {
+        timeout: 20_000,
+      });
       for (const motion of motions) {
         const what = (part: string) => `${motion.id} (${chip}): ${part}`;
         const band = ltBandVolumes29(motion, sampleLtContext29().box);
@@ -388,6 +464,15 @@ test('the six reviewed Max items draw their GPU volumes behind the reading groun
           expect(seen.volumes, what(report)).toBe(band?.volumes.length ?? 0);
           if (motion.gpuFor)
             expect(seen.volumes, what(report)).toBe(motion.gpuFor(sampleLtContext29().box).length);
+          // Too few caught: the page's own frames from show to still, printed (not judged) so the red names itself.
+          if (assembly.frames <= 5)
+            pEvidencePrint('lt-max-volume-page', {
+              item: motion.id,
+              chip,
+              caught: assembly.frames,
+              drawn: seen.canvas?.drawn ?? null,
+              page: assembly.page ?? null,
+            });
           expect(assembly.frames, what(report)).toBeGreaterThan(5);
           expect(assembly.best, what(`a frame of the canvas has volume pixels ${report}`)).toBeGreaterThan(0);
           // A hidden dot never means a blank: in the frames the host drew, its pixels are where the dots were.
