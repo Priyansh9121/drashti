@@ -7,10 +7,10 @@ import type * as WarmUpModule from './WarmUp';
 /*
  * The GPU warm-up (WarmUp.tsx) as a chunk of its own (sc-pstart, for the owner's older Intel Macs): it draws a lower
  * third of every kind, so it brought every motion, the templates' list and the tiers' table into the start of each
- * window it warms up (tests/e2e/page-weight.spec.ts). Here, with the same props, it is drawn once that chunk, the lower
- * third's drawing and the templates' designs are there, all three asked for together: at once for an output and the
- * stream (their warm-up is their start), once the operator window has drawn and is idle for the LIVE picture (as its
- * designs were, the lead's ruling of 16 Dec). Nothing is drawn until then; the window waits for the warm-up as it did.
+ * window it warms up (tests/e2e/page-weight.spec.ts). Here, with the same props, it is drawn once that chunk is there,
+ * the lower third's drawing and the templates' designs asked for with it: at once for an output and the stream (their
+ * warm-up is their start), once the operator window has drawn and is idle for the LIVE picture (as its designs were,
+ * the lead's ruling of 16 Dec). Nothing is drawn until then; the window waits for the warm-up as it did.
  * Should its chunk not load, the warm-up is over (an error, as one of its scenes failing ends it), so the show draws.
  */
 type Props = ComponentProps<typeof WarmUpModule.WarmUp>;
@@ -32,13 +32,16 @@ function loadWarmUp(): Promise<typeof WarmUpModule> {
   return loading;
 }
 
-/** The warm-up's chunk with what it draws from: the lower third's drawing and the designs (their failures its own). */
+/**
+ * The warm-up's chunk, with what it draws from asked for at the same moment: the lower third's drawing and the designs
+ * (their failures are the warm-up's own to meet, as before). It is drawn once its own chunk is there: its first step
+ * makes and decodes its placeholder pictures while those two load, and waits for both before it draws (WarmUp.tsx), as
+ * it did when it was part of the page, so the LIVE picture's warm-up begins no later than it must.
+ */
 function loadAll(): Promise<typeof WarmUpModule> {
-  return Promise.all([
-    loadWarmUp(),
-    loadLowerThirdDrawing().catch(() => undefined),
-    loadTemplateDesigns29().catch(() => undefined),
-  ]).then(([module]) => module);
+  void loadLowerThirdDrawing().catch(() => undefined);
+  void loadTemplateDesigns29().catch(() => undefined);
+  return loadWarmUp();
 }
 
 /** The warm-up's chunk with what it draws from, for this page: at once, or (the LIVE picture's) once drawn and idle. */
