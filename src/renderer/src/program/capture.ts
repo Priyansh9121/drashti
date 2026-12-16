@@ -98,15 +98,6 @@ const SHOW_WAIT_MS = 15_000;
 let showWaitFrom = 'the encoder came';
 /** Whether the page's warm-up is over (warmUpOver): the waits for the show start again from then, once. */
 let warmUpOverYet = false;
-/**
- * The longest the page's warm-up goes on (render/WarmUp.tsx WARM_UP_LONGEST_MS: its cap and its last step), kept here
- * so the capture loads none of the warm-up's chunk (capture.test.ts holds the two equal). The encoder's SHOW_WAIT_MS
- * run out while the warm-up still goes (O22: CI's Mac, the stream's page's warm-up over 16.5 s after the encoder came),
- * it waits this much longer for the warm-up's end, never taking the page's own black; at the end, SHOW_WAIT_MS from then.
- */
-const WARM_UP_LONGEST_MS = 14_000;
-/** Whether the encoder's wait was made longer once for a warm-up still going (armShowWait). */
-let showWaitLonger = false;
 /** Whether the newest frame was taken as captured once the show was on screen (`shown`, in capture()). */
 let latestShown = false;
 const HOLD_MAX_MS = 1000;
@@ -519,24 +510,6 @@ function armShowWait(): void {
   showWait = setTimeout(() => {
     showWait = null;
     if (onScreen || !encoder) return;
-    // The page still warming up (O22): its own black never goes; the warm-up's end starts the wait again (warmUpOver).
-    if (!warmUpOverYet && !showWaitLonger) {
-      showWaitLonger = true;
-      say(
-        `the show was not on screen ${String(SHOW_WAIT_MS / 1000)} s after ${showWaitFrom}, the page’s warm-up still going: the encoder waits for its end, ${String(WARM_UP_LONGEST_MS / 1000)} s at most`,
-      );
-      // eslint-disable-next-line no-restricted-syntax -- capture's plumbing: the longest the encoder waits for the warm-up's end, never a frame drawn
-      showWait = setTimeout(() => {
-        showWait = null;
-        if (onScreen || !encoder) return;
-        waitedOut = true;
-        say(
-          `the page’s warm-up still not over ${String(WARM_UP_LONGEST_MS / 1000)} s later: it takes the page as it is`,
-        );
-        handOver();
-      }, WARM_UP_LONGEST_MS);
-      return;
-    }
     waitedOut = true;
     say(
       `the show was not on screen ${String(SHOW_WAIT_MS / 1000)} s after ${showWaitFrom}: it takes the page as it is`,
@@ -677,7 +650,6 @@ export function stopEncoder(): void {
     showWait = null;
   }
   waitedOut = false;
-  showWaitLonger = false;
   update();
 }
 
