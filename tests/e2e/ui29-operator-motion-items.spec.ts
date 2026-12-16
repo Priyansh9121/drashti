@@ -22,6 +22,7 @@ import {
 import { dispatch, row as liveRow } from './time-bar-helpers';
 import { caseWindowFilled } from './ui29-operator-motion-guards';
 import { makeTestVideo } from './test-media';
+import { casePressAt, ownCalls } from './ui29-operator-motion-press';
 import {
   EDITOR_OWNER,
   MOTION_RUNS,
@@ -37,11 +38,13 @@ import {
   owner,
   ownerIdle,
   ownerMode,
+  pageGaps,
   validOwner,
   type MotionRun,
   type NativeCall,
   type NativeEvidence,
   type OwnerObservation,
+  type PageGap,
 } from './ui29-operator-motion-native';
 
 /*
@@ -915,6 +918,29 @@ const CASES: ItemCase[] = [
   },
 ];
 
+/**
+ * Where the record has no frame for 750 ms, a note of the page's own frames and visibility in that stretch (the lead,
+ * 16 Dec; GitHub's Mac runner drew none of D-02's held sweeps): none, the page drew nothing; some, the record missed
+ * them. Times are from the record's first frame.
+ */
+function noteGaps(name: string, evidence: NativeEvidence): PageGap[] {
+  const gaps = pageGaps(evidence);
+  const first = evidence.frames[0] ?? 0;
+  if (gaps.length > 0)
+    console.log(
+      'OPMO_GAP',
+      JSON.stringify({
+        name,
+        gaps: gaps.map((gap) => ({
+          ...gap,
+          from: Math.round(gap.from - first),
+          to: Math.round(gap.to - first),
+        })),
+      }),
+    );
+  return gaps;
+}
+
 /** How long the evidence waits, at most, for enough frames to judge a case (caseWindowFilled). */
 const FRAMES_WAIT_MS = 3000;
 /**
@@ -929,8 +955,8 @@ async function framesToJudge(c: ItemCase, ctx: Ctx, run: MotionRun): Promise<voi
   const until = Date.now() + FRAMES_WAIT_MS;
   for (;;) {
     const e = await evidenceSoFar(ctx.page);
-    // The case window's press as guardFaults takes it.
-    const pressAt = e.presses.find((press) => press.type === c.pressType)?.at ?? e.frames[0] ?? Number.NaN;
+    // The case window's press as guardFaults takes it: a state-started motion's is its own start, not the first frame.
+    const pressAt = casePressAt(c, e);
     if (caseWindowFilled(e.frames, pressAt, setMs) || Date.now() > until) return;
     await letTimePass(ctx.page, 50, 'the runner draws again before its frames are judged');
   }
@@ -1102,10 +1128,7 @@ for (const c of [...CASES, ...HELD_D02])
       for (const run of MOTION_RUNS) {
         await applyRun(win, run);
         const mode = ownerMode(run);
-        const ownOf = (e: NativeEvidence) =>
-          e.calls.filter(
-            (call) => call.own && (!c.kinds || (call.paintKind !== null && c.kinds.includes(call.paintKind))),
-          );
+        const ownOf = (e: NativeEvidence) => ownCalls(c, e.calls);
         let played = await playOnce(c, ctx, run);
         const cutAndPlayedAgain: unknown[] = [];
         while (
@@ -1170,6 +1193,7 @@ for (const c of [...CASES, ...HELD_D02])
             faults,
           }),
         );
+        noteGaps(`${c.item} ${run.label}`, evidence);
         // The native end state the trigger reached, checked once its evidence is kept.
         await c.settled(ctx, run);
         // Every call this run made, of any item, is paint alone on transform/opacity, never a show control.
@@ -1810,7 +1834,7 @@ function edgeOnItsSurface(ghost: Ghost | undefined): void {
     `the ghost’s box is the surface’s, each side within 0.5 px: ${JSON.stringify({ surface, ghost: painted.ghost.rect })}`,
   ).toEqual(within);
 }
-/** The frame a moment fell in: the last frame the evidence drew at or before it (the moment itself if none was). */
+/** The frame a moment fell in: the last frame recorded at or before it (the moment itself if none was). */
 function frameOf(at: number, frames: readonly number[]): number {
   const before = frames.filter((frame) => frame <= at);
   return before.length > 0 ? Math.max(...before) : at;
@@ -1820,7 +1844,7 @@ function frameOf(at: number, frames: readonly number[]): number {
  * the ghost is in the page in more than one frame, and it stays there from when it is made until that time has passed.
  *
  * With `frames` (M1-08's dialog close; the lead's ruling, 16 Dec evening), both times are measured from the frame each
- * began in, the last frame the evidence drew at or before the call (and the ghost's making), not from the call itself:
+ * began in, the last frame recorded at or before the call (and at or before the ghost's making), not from the call:
  * an animation called part way into a frame runs on its timeline from that frame. Job opmo-65, Bold White: the close
  * was called 6.8 ms into its frame and ran 150.6 ms from that frame, 143.8 ms from the call. The bar is unchanged.
  * Without `frames` (M1-07, M1-09) both are measured from the call, as before.
@@ -2463,6 +2487,78 @@ test('M1-07: a runner that draws one frame in 1.6 s from the press is waited for
     expect(faults.frames, 'the case window is judged on its frames, never missing').not.toContain(
       'missing or invalid case window',
     );
+  } finally {
+    await app.close();
+  }
+});
+
+/*
+ * A state-started motion is waited for from its own start (sc-maxgpu-2, 16 Dec). GitHub's Mac runner (reh1 mac-R12) drew
+ * D-02's held cases so: its frames stopped 221 to 666 ms into the evidence, and the sweep began as the late write
+ * landed, 975 to 1150 ms in, so no frame of the evidence lay past the sweep's start. The wait for frames took the first
+ * frame for the press (the 'state' press is added only once the evidence ends) and was content at once. Here the page
+ * draws no frame from the press until past the sweep, then one, then none for 1.2 s, while its timers run: the owner is
+ * idle before that one frame, as there. The evidence holds on for frames from the sweep's own start; the bar is
+ * unchanged, and what no frame showed is judged as not seen.
+ */
+test('D-02: a late write’s sweep drawn in no frame is waited for from its own start, so its case window is never empty', async () => {
+  test.setTimeout(120_000);
+  const held = HELD_D02[0];
+  const bold = MOTION_RUNS[0];
+  if (!held || !bold) throw new Error('no held D-02 case or Bold run');
+  const { app, win } = await launchMotionApp(held.env);
+  try {
+    const ctx: Ctx = { app, win, page: win, key: OPERATOR_OWNER, state: {} };
+    await held.setup?.(ctx);
+    await applyRun(win, bold);
+    const stalled: ItemCase = {
+      ...held,
+      trigger: async (c, run) => {
+        await stallFrames(win, 1500, 1200);
+        await held.trigger(c, run);
+      },
+    };
+    const { before, after, evidence } = await playOnce(stalled, ctx, bold);
+    const declared = await held.declared(ctx, 'lively');
+    // As the case loop presses a state-started motion: by its first own factory, the sweep's start.
+    const startAt = ownCalls(held, evidence.calls)[0]?.startedAt ?? Number.NaN;
+    evidence.presses.unshift({ type: 'state', at: startAt });
+    const faults = guardFaults({
+      name: 'D-02 Bold, its write held 600 ms, no frame drawn from the press until past the sweep',
+      run: bold,
+      before,
+      after,
+      evidence,
+      declared,
+      pressType: held.pressType,
+      setMs: held.setMs(declared),
+    });
+    console.log(
+      'MAXGPU_STALL',
+      JSON.stringify({
+        frames: faults.sample.record.frames.map((f) => Math.round(f - startAt)),
+        faults: faults.frames,
+      }),
+    );
+    expect(Number.isFinite(startAt), 'the sweep started as its late write landed').toBe(true);
+    expect(
+      evidence.frames.filter((at) => at >= startAt).length,
+      'frames from the sweep’s start, once the page draws again',
+    ).toBeGreaterThanOrEqual(2);
+    expect(faults.frames, 'the case window is judged on its frames, never missing').not.toContain(
+      'missing or invalid case window',
+    );
+    // The stretches with no recorded frame are noted with the page's own frames: here the page drew on, visible, and
+    // only the record's frames were held, so each note says the record missed them.
+    const gaps = noteGaps('D-02 Bold, its write held 600 ms, frames held from the press', evidence);
+    expect(gaps.length, 'the stall is noted').toBeGreaterThan(0);
+    for (const gap of gaps) {
+      expect(
+        gap.pageFrames,
+        `the page's own frames in ${String(gap.ms)} ms the record missed`,
+      ).toBeGreaterThan(0);
+      expect(gap.hidden, 'the page was visible through it').toBe(0);
+    }
   } finally {
     await app.close();
   }

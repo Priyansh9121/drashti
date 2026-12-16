@@ -5,6 +5,7 @@ import { launchApp, operatorPage, operatorReady } from './helpers';
 import { selectLiveTool } from './live-tools';
 import { expectTopBarFold } from './top-bar-fold';
 import { editorClosed, openEditor } from './tool-window';
+import { columnsLaidOutFor } from './window-size';
 
 /*
  * A running tool's mark is no control (alpha.28). Until ui29 P4c the running tools had a line of rooms above the tools,
@@ -149,6 +150,10 @@ test('a tool running: only its own button holds its mark, unseen, no control, dr
       const at = `${String(width)} px`;
       await win.setViewportSize({ width, height: 800 });
       await expect.poll(() => win.evaluate(() => window.innerWidth)).toBe(width);
+      // And the operator's columns laid out for it before the marks are read (window-size.ts, columnsLaidOutFor): they
+      // take the width from the resize event, which a slow Mac brings late (the a27-bar-centre family: :85 on GitHub's
+      // Mac, job 153118595923, read 1024's columns at 1920).
+      await columnsLaidOutFor(win, width);
       const now = await marks(win);
       expect(
         now.filter((b) => b.mark !== null).map((b) => b.id),

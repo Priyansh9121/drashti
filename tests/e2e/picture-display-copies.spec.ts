@@ -21,6 +21,7 @@ import {
   operatorPage,
   operatorReady,
   outputPage,
+  outputReady,
   setUpScreen,
   type PageGlobals,
 } from './helpers';
@@ -134,7 +135,7 @@ test('an oversized imported still is ready with its display source, while the or
     expect(await importAndGetIds(win, [large.file])).toEqual([id]);
     await setUpScreen(win);
     const out = await outputPage(app);
-    await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+    await outputReady(out);
     const presentation = await makeSlides(win, 'Placeholder display source', [{ picture: id }], {
       kind: 'cut',
       durationMs: 0,
@@ -347,9 +348,7 @@ test('a large picture imported during a hall dissolve keeps its order: no import
     await recordDisplayCost(app);
     await setUpScreen(win);
     const out = await outputPage(app);
-    await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', {
-      timeout: 20_000,
-    });
+    await outputReady(out);
     const operatorPid = await app.evaluate(
       ({ BrowserWindow }, url) =>
         BrowserWindow.getAllWindows()
@@ -646,7 +645,7 @@ test('a node receives and decodes the ready display file with its own hash', asy
     );
     expect(assigned.ok).toBe(true);
     const out = await outputPage(node.app);
-    await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', { timeout: 20_000 });
+    await outputReady(out);
     const dir = mkdtempSync(join(tmpdir(), 'drashti-display-node-'));
     const original = picture(join(dir, 'Placeholder node alpha.png'));
     const [id = ''] = await importAndGetIds(main.win, [original.file]);
