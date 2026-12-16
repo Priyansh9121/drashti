@@ -57,7 +57,7 @@ import { blankQuoted } from '../log-commands';
 import { type LogPeriod, periodText } from '../../shared/log-period';
 import { handle } from '../ipc/handle';
 import { hearRenderErrors } from '../render-errors-ipc';
-import { CHECK_EVERY_MS, OutputHeartbeat, TEST_GRACES } from '../outputs/heartbeat';
+import { CHECK_EVERY_MS, OutputHeartbeat, TEST_GRACES, hearReport } from '../outputs/heartbeat';
 import { HEARTBEAT_KEEPS_A_PAGE } from '../../shared/screens-summary';
 import { judgedOutputs } from '../outputs/judged-outputs';
 import { keepsRestartingLine, keptLine, restartsWords } from '../outputs/heartbeat-words';
@@ -560,6 +560,8 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
   const heartbeat = new OutputHeartbeat({
     now: Date.now,
     engineRev: () => mirror.rev,
+    // An output warms its GPU up as it opens with a graphics chip (sc-warm): judged as warming until it first reports.
+    warmsUp: () => !deps.warmUps.drawsWithoutChip(),
     judged: () => judgedOutputs(manager.status(), (id) => outputWindows.get(id)),
     ...(heartbeatFast ? { graces: TEST_GRACES } : {}),
     stuck: (screenId, reason, inARow) => {
@@ -1206,7 +1208,8 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
         paintedRev: r.paintedRev,
         missingFonts: missingFontsIn(r.missingFonts),
       });
-      heartbeat.report(screenId, r.paintedRev);
+      // As Main hears it (sc-warm): its word that it is still warming up, and its videos, with it.
+      hearReport(heartbeat, screenId, r);
       // Reporting from a page loaded since it was given up on: it draws again.
       if (loadedSinceStopped.has(screenId)) manager.setStopped(screenId, false);
     }

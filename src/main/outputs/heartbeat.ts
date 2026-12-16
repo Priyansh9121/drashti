@@ -56,6 +56,15 @@
  * drawing stopped as its video started, its page idle, and a restart did not
  * cure it): a page found behind its show is said once, as that ends, with how
  * long it was behind, how it ended, and its videos. It judges nothing.
+ *
+ * A page warming its GPU up on a slow computer is not restarted for it (sc-warm; GitHub's Mac, run 49657544787: a
+ * screen's warm-up held its page's main thread for 6-15 s, and Drashti's own watchdog killed it and loaded it again,
+ * to warm up again). An output Main or a node has decided warms up (its graphics chip: outputs/warm-up-choice.ts) is
+ * judged as warming from when its window opens until its first report says otherwise: WARMING_STALE_MS, not the grace
+ * and REPORT_STALE_MS. Once a page of it has reported, a page loaded again in its window is judged as before (it draws
+ * the show at once, with no warm-up of its own, and says at once how it is). And a node hears each page's report as
+ * Main does (hearReport), its word that it is warming and its videos with it: a node's warming outputs were judged at
+ * REPORT_STALE_MS. A page hung for good is still restarted, past WARMING_STALE_MS.
  */
 
 import { REPORTED_VIDEOS_MAX, type ReportedVideo } from '../../shared/screens';
@@ -247,6 +256,12 @@ export interface HeartbeatDeps {
    * output's reports may come as far apart as a warming one's.
    */
   translated?: boolean;
+  /**
+   * Whether this computer's outputs warm their GPU up as they load (sc-warm: Chromium's word on a graphics chip,
+   * outputs/warm-up-choice.ts): then one is judged as warming from when its window opens until a page of it first
+   * reports, as that report says from then. Left out, none is.
+   */
+  warmsUp?(screenId: string): boolean;
   /** The e2e tests' shorter graces (DRASHTI_TEST_HEARTBEAT_FAST, never when packaged; review SA4). */
   graces?: { openMs: number; maxMs: number };
   /**
@@ -267,6 +282,8 @@ export class OutputHeartbeat {
   private readonly kept = new Set<string>();
   /** When each recent engine revision happened. */
   private readonly revAt = new Map<number, number>();
+  /** The outputs a page of which has reported since their window opened (sc-warm): judged as warming no longer. */
+  private readonly heard = new Set<string>();
   /** When each output's page last said its video had no first frame yet, and the show's revision then (a-watchdog). */
   private readonly startingAt = new Map<string, { at: number; rev: number }>();
   private checkedAt: number | null = null;
@@ -285,7 +302,8 @@ export class OutputHeartbeat {
       since: this.deps.now(),
       reportAt: null,
       paintedRev: -1,
-      warming: false,
+      // Warming as Main or the node decided it would, until a page of it first reports (sc-warm).
+      warming: !this.heard.has(screenId) && (this.deps.warmsUp?.(screenId) ?? false),
       drewAt: null,
       drew: false,
       videos: null,
@@ -314,6 +332,7 @@ export class OutputHeartbeat {
   closed(screenId: string): void {
     this.behindEnds(screenId, 'its window closed');
     this.seen.delete(screenId);
+    this.heard.delete(screenId);
     this.startingAt.delete(screenId);
     this.restarts.delete(screenId);
     this.kept.delete(screenId);
@@ -391,6 +410,7 @@ export class OutputHeartbeat {
     s.reportAt = now;
     s.paintedRev = paintedRev;
     s.warming = warming;
+    this.heard.add(screenId);
     s.videosBefore = s.videos;
     s.videos = videos;
     this.seen.set(screenId, s);
@@ -555,4 +575,17 @@ export class OutputHeartbeat {
       ? `painted revision ${s.paintedRev} of ${this.deps.engineRev()}, ${Math.round(behind / 1000)} s after the change`
       : null;
   }
+}
+
+/**
+ * A page's 2-second report as Main and a node hear it (sc-warm): its painted revision, its word that it is still warming
+ * its GPU up, and its videos (videosIn), into `beat`. A report without a painted revision says nothing.
+ */
+export function hearReport(
+  beat: Pick<OutputHeartbeat, 'report'>,
+  screenId: string,
+  r: { paintedRev?: unknown; warming?: unknown; videos?: unknown },
+): void {
+  if (typeof r.paintedRev !== 'number') return;
+  beat.report(screenId, r.paintedRev, r.warming === true, videosIn(r.videos));
 }

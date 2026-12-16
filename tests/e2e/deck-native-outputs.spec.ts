@@ -31,6 +31,19 @@ import { phoneAsks, phoneShowsLive, playlistOf } from './pro-phone';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
 const CLOCK = { DRASHTI_TEST_CLOCK_HOLD: '1', DRASHTI_TEST_DECK_CONVERTER: '1' };
+
+/**
+ * The screens draw in sRGB, the colour space a deck's pure red and green are worked out in, whatever the computer's own
+ * screen is: a Display P3 Mac read the red slide back as 234,51,35 (alpha.28's local F13, h28-failures.md:382; C066).
+ * As transition-pixels.spec.ts and editor-design-motion.spec.ts pin it; the application's own defaults stay.
+ */
+async function launchInSrgb(env: Record<string, string>) {
+  const launched = await launchApp(env, undefined, {}, ['--force-color-profile=srgb']);
+  expect(
+    await launched.app.evaluate(({ app }) => app.commandLine.getSwitchValue('force-color-profile')),
+  ).toBe('srgb');
+  return launched;
+}
 const FADE_MS = 400;
 const WIPE_MS = 1600;
 const MIDDLE = { x: 960, y: 540 };
@@ -482,7 +495,7 @@ function fourThreePushDeck(opaque = false): Buffer {
 }
 
 test('Back part-way through a deck’s own Push shows a slide whole, never the Push part-way (TX-1)', async () => {
-  const { app } = await launchApp({ ...CLOCK, DRASHTI_WINDOWED_OUTPUTS: '1' });
+  const { app } = await launchInSrgb({ ...CLOCK, DRASHTI_WINDOWED_OUTPUTS: '1' });
   const dir = await mkdtemp(join(tmpdir(), 'drashti-back-push-'));
   try {
     const win = await operatorPage(app);
@@ -529,7 +542,7 @@ test('Back part-way through a deck’s own Push shows a slide whole, never the P
 });
 
 test('a 4:3 deck’s Push on a 16:9 hall moves its slides by the slide’s width inside the slide, the bars staying black (Q58-16)', async () => {
-  const { app } = await launchApp({ ...CLOCK, DRASHTI_WINDOWED_OUTPUTS: '1' });
+  const { app } = await launchInSrgb({ ...CLOCK, DRASHTI_WINDOWED_OUTPUTS: '1' });
   const dir = await mkdtemp(join(tmpdir(), 'drashti-four-three-'));
   try {
     const win = await operatorPage(app);
@@ -585,7 +598,7 @@ test('without a graphics chip a deck’s moving slide known opaque is backed in 
   // one whose own background is an opaque colour backed by it in its own place (the stream's page: 1920 x 1080, whole
   // device pixels), so the compositor draws nothing under it. The bars beside a 4:3 slide stay black; a slide that can
   // be seen through (no background, a shape of its colour on it) is never backed.
-  const { app } = await launchApp({
+  const { app } = await launchInSrgb({
     ...CLOCK,
     DRASHTI_TEST_GPU_COMPOSITING: 'disabled_software',
     DRASHTI_WINDOWED_OUTPUTS: '1',
