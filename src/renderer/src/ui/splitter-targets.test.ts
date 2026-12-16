@@ -195,3 +195,60 @@ describe('splitters: target geometry keeps the original resize behavior', () => 
     },
   );
 });
+
+/*
+ * K25 (bh-opui, 17 Dec; the K22 class): a drag leaves the splitter focused (ui29 R4), and its arrows there were the
+ * splitter's, so → after widening a column mid-sabha moved the column, not the slide. Now a splitter a drag focused
+ * leaves its arrows (Shift with them too: Next and Previous item) to the window's keys until the focus leaves it; one
+ * the keyboard reached resizes with them, as above. With Cmd, Ctrl or Alt no key is a splitter's (⌘↩, Go cued video,
+ * put the width back).
+ */
+describe('splitters: a drag leaves the show its keys (K25)', () => {
+  it.each([
+    ['vertical', 'ArrowRight', 'ArrowLeft'],
+    ['horizontal', 'ArrowDown', 'ArrowUp'],
+  ] as const)(
+    '%s: after a drag, %s and %s are the window’s until the focus leaves it',
+    (orientation, more, less) => {
+      const { handlers, changed, key, pointer } = handle(orientation);
+      handlers.onPointerDown(pointer(0, 0));
+      handlers.onPointerUp(pointer(0, 0));
+      changed.mockClear();
+      for (const [name, shift] of [
+        [more, false],
+        [less, false],
+        [more, true],
+        [less, true],
+      ] as const) {
+        const event = key(name, shift);
+        handlers.onKeyDown(event);
+        expect(event.preventDefault, `${name}${shift ? ' with Shift' : ''}`).not.toHaveBeenCalled();
+        expect(event.stopPropagation, `${name}${shift ? ' with Shift' : ''}`).not.toHaveBeenCalled();
+      }
+      expect(changed).not.toHaveBeenCalled();
+      // Home, End and Enter are no show keys: still the splitter's.
+      handlers.onKeyDown(key('End'));
+      expect(changed).toHaveBeenLastCalledWith(620);
+      // The keyboard's again once the focus has left it (Tab away, and back).
+      (handlers as unknown as { onBlur: () => void }).onBlur();
+      const back = key(more);
+      handlers.onKeyDown(back);
+      expect(back.preventDefault).toHaveBeenCalledOnce();
+      expect(changed).toHaveBeenLastCalledWith(396);
+      handlers.onKeyDown(key(less));
+      expect(changed).toHaveBeenLastCalledWith(364);
+    },
+  );
+
+  it('with Cmd, Ctrl or Alt, no key is a splitter’s, however it was focused (⌘↩ is Go cued video)', () => {
+    const { handlers, changed, key } = handle();
+    for (const mod of ['metaKey', 'ctrlKey', 'altKey'] as const)
+      for (const name of ['Enter', 'ArrowRight', 'Home']) {
+        const event = Object.assign(key(name), { [mod]: true });
+        handlers.onKeyDown(event);
+        expect(event.preventDefault, `${mod} ${name}`).not.toHaveBeenCalled();
+        expect(event.stopPropagation, `${mod} ${name}`).not.toHaveBeenCalled();
+      }
+    expect(changed).not.toHaveBeenCalled();
+  });
+});
