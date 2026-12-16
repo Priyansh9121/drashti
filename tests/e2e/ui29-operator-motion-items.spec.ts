@@ -217,6 +217,30 @@ const knobGates = (toggle: Locator) =>
       owner: document.documentElement.dataset['editorToggleMotion'] !== undefined,
     };
   });
+/** The centre of a button's own words (its first text), where a press lands on the button itself. */
+const onItsWords = (button: Locator) =>
+  button.evaluate((node) => {
+    const text = [...node.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim());
+    if (!text) return null;
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    const box = range.getBoundingClientRect();
+    const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    return document.elementFromPoint(at.x, at.y) === node ? at : null;
+  });
+/**
+ * The centre of a button's first icon, where a press lands on the svg (or a path in it), inside the button: a case
+ * pressed there presses the icon, as an operator's pointer often does. Null where a press there lands elsewhere.
+ */
+const atItsIcon = (button: Locator) =>
+  button.evaluate((node) => {
+    const icon = node.querySelector('svg');
+    if (!icon) return null;
+    const box = icon.getBoundingClientRect();
+    const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const hit = document.elementFromPoint(at.x, at.y);
+    return hit instanceof SVGElement && node.contains(hit) ? at : null;
+  });
 const CASES: ItemCase[] = [
   {
     item: 'M1-01',
@@ -246,6 +270,37 @@ const CASES: ItemCase[] = [
     },
     declared: table('M1-01', ['pointer-press', 'pointer-release']),
     // Press then release retarget one face; Calm has the press only.
+    match: 'subset',
+    setMs: longest,
+  },
+  {
+    item: 'M1-01',
+    title: 'Button face spring on an icon-only button pressed on its icon (the Phones button)',
+    // A press on an icon lands on its svg (or a path in it), and the button it is drawn in is the one pressed (sc-specs3,
+    // 16 Dec: the header's icon-only buttons painted nothing pressed at their centre, only at a corner).
+    own: '[data-testid="open-network"]',
+    kinds: ['face'],
+    pressType: 'pointerdown',
+    env: NETWORK_ENV,
+    arm: async ({ win }) => {
+      const network = win.getByTestId('open-network');
+      await expect(win.getByTestId('network-panel')).toHaveCount(0);
+      await expect(network).toHaveAttribute('data-variant', /./u);
+      await neutral(win);
+      expect(await atItsIcon(network), 'the press lands on the button’s icon').not.toBeNull();
+      return [network];
+    },
+    trigger: async ({ win }) => {
+      await win.getByTestId('open-network').locator('svg').first().click();
+    },
+    settled: async ({ win }) => {
+      await expect(win.getByTestId('network-panel')).toBeVisible();
+    },
+    reset: async ({ win }) => {
+      await win.getByRole('button', { name: 'Close phones and tablets' }).click();
+      await expect(win.getByTestId('network-panel')).toHaveCount(0);
+    },
+    declared: table('M1-01', ['pointer-press', 'pointer-release']),
     match: 'subset',
     setMs: longest,
   },
@@ -1925,6 +1980,44 @@ test('M1-08: a dialog’s pointer close leaves a wordless ghost drawn as its pan
     expect(lit.ghosts[0]?.painted?.ghost.fill, 'the light set paints its own fill').not.toBe(
       darkGhost?.painted?.ghost.fill,
     );
+  } finally {
+    await app.close();
+  }
+});
+
+/*
+ * A show control pressed on its icon is a show press, as one pressed on its words is (sc-specs3, 16 Dec): the press
+ * starts the show's quiet window at once (operator-bindings.ts showPressedAt), so nothing starts as the show changes.
+ * The press is held, so the show does not change before the owner is read: only the press itself can have started it.
+ */
+test('a show control pressed on its icon is a show press, as one pressed on its words is (Next’s chevron)', async () => {
+  test.setTimeout(90_000);
+  const { app, win } = await launchMotionApp();
+  try {
+    const problem = await win.evaluate(async () => {
+      const d = (globalThis as PageGlobals).drashti;
+      const id = (await d.library.listPresentations()).find((p) => p.name === 'Language test slides')?.id;
+      if (!id) return 'no placeholder presentation';
+      await d.engine.dispatch({ type: 'goLive', presentationId: id, slideIndex: 0 });
+      return '';
+    });
+    expect(problem).toBe('');
+    const next = win.getByTestId('show-next');
+    await expect(next).toBeEnabled();
+    await expect(next).toHaveAttribute('data-show-control', '');
+    for (const [where, at] of [
+      ['its words', await onItsWords(next)],
+      ['its icon', await atItsIcon(next)],
+    ] as const) {
+      if (!at) throw new Error(`a press at Next's centre of ${where} lands elsewhere`);
+      await win.mouse.move(2, 2);
+      await expect.poll(async () => (await owner(win)).sinceShow ?? 0, where).toBeGreaterThan(800);
+      await win.mouse.move(at.x, at.y);
+      await win.mouse.down();
+      const held = (await owner(win)).sinceShow ?? Number.NaN;
+      await win.mouse.up();
+      expect(held, `Next pressed on ${where} starts the show's quiet window`).toBeLessThan(500);
+    }
   } finally {
     await app.close();
   }
