@@ -180,3 +180,89 @@ describe('Windows ends the session with Drashti open (bh-review S3)', () => {
     expect(wired, evidence('not-wired', { mentioned: at >= 0 })).toBe(true);
   });
 });
+
+/*
+ * K21's final review (sc-rvmaxk-2, 17 Dec): Windows also sends 'session-end' when it only asks Drashti to close, as
+ * Restart Manager does when an installer or Windows servicing needs one of its files (reasons ['close-app']), and the
+ * session goes on. K21 then stopped everything (the outputs closed, the hall dark) and Drashti never quit, so a dead
+ * operator window stayed; alpha.28, with no handler, kept the show on. Electron 44.4.5's electron.d.ts:
+ * WindowSessionEndEvent.reasons, each 'shutdown', 'close-app', 'critical' or 'logoff'.
+ */
+describe('Windows only asks Drashti to close (close-app, K21 final review)', () => {
+  /** stopAtSessionEnd on a stand-in window, each step and stop written down in the order it came. */
+  function handled() {
+    const order: string[] = [];
+    const said: string[] = [];
+    const stops = new StopList((name) => order.push(`failed ${name}`));
+    stops.add('the outputs', () => order.push('outputs closed'));
+    const operatorWindow = new EventEmitter();
+    stopAtSessionEnd(
+      operatorWindow,
+      {
+        holdUpdate: () => order.push('hold update'),
+        markClean: () => order.push('mark'),
+        flushLog: () => order.push('log to the disk'),
+      },
+      stops,
+      (line) => said.push(line),
+    );
+    return { order, said, stops, operatorWindow };
+  }
+
+  it('close-app alone stops nothing (no update held, no mark, the outputs on), as alpha.28, and says so', () => {
+    const { order, said, stops, operatorWindow } = handled();
+    operatorWindow.emit('session-end', { reasons: ['close-app'] });
+    expect(order, evidence('close-app-stopped', { order, said })).toEqual([]);
+    expect(stops.done).toBe(false);
+    expect(said).toEqual([
+      'Windows asked Drashti to close (close-app: an installer or Windows servicing needs one of its files), but the session goes on, and so does the show',
+    ]);
+  });
+
+  it('a real end after a close-app is still handled, once: everything stops as at a quit, the log to the disk last', () => {
+    const { order, stops, operatorWindow } = handled();
+    operatorWindow.emit('session-end', { reasons: ['close-app'] });
+    operatorWindow.emit('session-end', { reasons: ['shutdown'] });
+    expect(order).toEqual(['hold update', 'mark', 'outputs closed', 'log to the disk']);
+    expect(stops.done).toBe(true);
+    operatorWindow.emit('session-end', { reasons: ['shutdown'] });
+    expect(order).toEqual(['hold update', 'mark', 'outputs closed', 'log to the disk']);
+  });
+
+  it.each([
+    { reasons: ['shutdown'] },
+    { reasons: ['logoff'] },
+    { reasons: ['critical'] },
+    { reasons: ['close-app', 'critical'] },
+    { reasons: ['close-app', 'logoff'] },
+    { reasons: ['close-app', 'a reason Electron may add later'] },
+    { reasons: [] },
+    { reasons: undefined },
+  ])('reasons $reasons: everything stops as now, the log to the disk last', ({ reasons }) => {
+    const { order, said, stops, operatorWindow } = handled();
+    operatorWindow.emit('session-end', { reasons });
+    expect(order, evidence('real-end', { reasons, order, said })).toEqual([
+      'hold update',
+      'mark',
+      'outputs closed',
+      'log to the disk',
+    ]);
+    expect(stops.done).toBe(true);
+    expect(said).toEqual([
+      'Windows is ending the session (shut down, restart or sign out): Drashti stops as at a quit',
+    ]);
+  });
+
+  it('Main hands it the log’s flush, so the lines reach the disk before Windows ends the process', () => {
+    const main = readFileSync(join(__dirname, '..', 'index.ts'), 'utf8');
+    const start = main.indexOf('const watchOperatorWindow = (win: BrowserWindow) => {');
+    expect(start, 'watchOperatorWindow not found in src/main/index.ts').toBeGreaterThan(0);
+    const body = main.slice(start, main.indexOf('\n  };', start));
+    const at = body.indexOf('stopAtSessionEnd(');
+    const call = at < 0 ? '' : body.slice(at, body.indexOf('\n    );', at));
+    const wired =
+      /^import \{[^}]*\bflushLog\b[^}]*\} from '\.\/log';$/mu.test(main) &&
+      /markClean: \(\) => \{\s*liveWriter\.markClean\(\);\s*\},\s*flushLog,\s*\},\s*stops,/u.test(call);
+    expect(wired, evidence('flush-not-wired', { mentioned: at >= 0 })).toBe(true);
+  });
+});
