@@ -1,5 +1,6 @@
 import {
   expect,
+  test,
   type CDPSession,
   type ElectronApplication,
   type Locator,
@@ -8,7 +9,7 @@ import {
 } from '@playwright/test';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { WARMING_STALE_MS } from '../../src/main/outputs/heartbeat';
 import { luminance, saturatedRed, swings } from '../../src/shared/flash';
 import type { TemplateDesign29 } from '../../src/shared/lower-third-template-types-29';
@@ -23,6 +24,7 @@ import { ltMotion29 } from '../../src/shared/lt-motion-29';
 import type { TransitionKind } from '../../src/shared/model';
 import { device, NETWORK_ENV, networkOn, pairByQr, pairingCode, type Device } from './devices';
 import { longestStill } from './flash-gpu-end';
+import { ltGoneWaitMs, ltStallLine, type Chip } from './flash-lt-stall';
 import type { PageGlobals } from './helpers';
 import {
   importAndGetIds,
@@ -47,6 +49,7 @@ import {
 } from './placeholder-slides';
 import { decodePng } from './png-decode';
 import { streamPage } from './stream-helpers';
+import { chipOf } from './webgl-reading';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -644,7 +647,9 @@ async function screens(setup: ScreenSetup = {}) {
     await phone?.close();
     await app.close();
   };
-  return { app, win, surfaces, close };
+  // Read once, untimed: with no graphics chip a lower third may take longer to be gone (flash-lt-stall.ts).
+  const chip: Chip = await chipOf(app);
+  return { app, win, surfaces, close, chip };
 }
 
 export type Results = Record<string, Record<string, Measure>>;
@@ -682,6 +687,7 @@ export function summary(results: Results) {
  */
 async function lowerThirdRun(
   win: Page,
+  chip: Chip,
   surfaces: readonly Surface[],
   label: string,
   a: LowerThirdInput & { id: string },
@@ -705,8 +711,18 @@ async function lowerThirdRun(
     mark('hide');
     await dispatch(win, { type: 'hideLowerThird' });
     await letTimePass(win, times.out, 'its out, drawn in real time');
-    for (const s of surfaces)
-      await expect(s.page.getByTestId('lower-third-layer')).toHaveCount(0, { timeout: 10_000 });
+    // Gone from each screen within 10 s; with no chip only, within Main's warming allowance, said (LT-STALL).
+    const info = test.info();
+    for (const s of surfaces) {
+      const waited = Date.now();
+      await expect(s.page.getByTestId('lower-third-layer')).toHaveCount(0, { timeout: ltGoneWaitMs(chip) });
+      const where = `${basename(info.file)}:${String(info.line)}`;
+      const stall = ltStallLine(where, label, s.name, chip, Date.now() - waited);
+      if (stall) {
+        console.log(stall);
+        info.annotations.push({ type: 'LT-STALL', description: stall });
+      }
+    }
     await letTimePass(win, 300, 'recorded past its end');
   });
 }
@@ -979,7 +995,7 @@ export async function flashLowerThirds(
     behind = 'black',
   }: { movement?: Movement; setup?: ScreenSetup; behind?: Behind } = {},
 ): Promise<void> {
-  const { app, win, surfaces, close } = await screens(setup);
+  const { app, win, surfaces, close, chip } = await screens(setup);
   try {
     await moveAll(app, surfaces, movement);
     const dir = mkdtempSync(join(tmpdir(), 'drashti-flash29-logo-'));
@@ -1007,6 +1023,7 @@ export async function flashLowerThirds(
       });
       results[item.id] = await lowerThirdRun(
         win,
+        chip,
         surfaces,
         item.id,
         shown(LINES_A),
