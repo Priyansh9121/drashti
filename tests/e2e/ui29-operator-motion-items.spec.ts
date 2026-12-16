@@ -1819,20 +1819,21 @@ function frameOf(at: number, frames: readonly number[]): number {
  * The ghost is drawn for its whole close, not one frame: its one animation runs its full declared time to its end,
  * the ghost is in the page in more than one frame, and it stays there from when it is made until that time has passed.
  *
- * With `frames` (M1-08's dialog close; the lead's ruling, 16 Dec evening), both times are measured from the frame each
- * began in, the last frame recorded at or before the call (and at or before the ghost's making), not from the call:
- * an animation called part way into a frame runs on its timeline from that frame. Job opmo-65, Bold White: the close
- * was called 6.8 ms into its frame and ran 150.6 ms from that frame, 143.8 ms from the call. The bar is unchanged.
- * Without `frames` (M1-07, M1-09) both are measured from the call, as before.
+ * Both times are measured from the frame each began in, the last frame recorded at or before the call (and at or
+ * before the ghost's making), not from the call: an animation called part way into a frame runs on its timeline from
+ * that frame. The bar is unchanged. The lead's rulings, 16 Dec: M1-08's dialog close in the evening (job opmo-65,
+ * Bold White: called 6.8 ms into its frame, it ran 150.6 ms from that frame and 143.8 ms from the call), then M1-07's
+ * menu and M1-09's chat at 20:05 (j6w 49752144501, M1-07 Bold: called 6.9 ms into its frame, it ran 94.9 ms from it and
+ * 88.0 ms from the call; its ghost stood 95.8 ms from its frame and 86.9 ms from its making).
  */
-function runsItsWholeClose(ghost: Ghost | undefined, own: NativeCall[], frames?: readonly number[]): void {
+function runsItsWholeClose(ghost: Ghost | undefined, own: NativeCall[], frames: readonly number[]): void {
   expect(own, 'one close animation').toHaveLength(1);
   const call = own[0];
   expect(ghost, 'a ghost').toBeDefined();
   if (!ghost || !call) return;
   const full = call.durationMs ?? Number.POSITIVE_INFINITY;
-  const began = frames ? frameOf(call.startedAt, frames) : call.startedAt;
-  const made = frames ? frameOf(ghost.madeAt, frames) : ghost.madeAt;
+  const began = frameOf(call.startedAt, frames);
+  const made = frameOf(ghost.madeAt, frames);
   const times = JSON.stringify({
     call: call.startedAt,
     began,
@@ -1843,13 +1844,13 @@ function runsItsWholeClose(ghost: Ghost | undefined, own: NativeCall[], frames?:
   expect(call.status, 'the close runs to its end').toBe('finished');
   expect(
     (call.endedAt ?? 0) - began,
-    `the close runs its full time${frames ? ' from its first frame' : ''}: ${times}`,
+    `the close runs its full time from its first frame: ${times}`,
   ).toBeGreaterThanOrEqual(full - 1);
   expect(ghost.framesShown, 'the ghost is drawn in more than one frame').toBeGreaterThanOrEqual(2);
   expect(ghost.goneAt, 'the ghost leaves the page after').not.toBeNull();
   expect(
     (ghost.goneAt ?? 0) - made,
-    `the ghost stands for the whole close${frames ? ' from the frame it was made in' : ''}: ${times}`,
+    `the ghost stands for the whole close from the frame it was made in: ${times}`,
   ).toBeGreaterThanOrEqual(full - 1);
 }
 /** How many times, at most, a close is played again when its runner drew too few frames to judge its ghost. */
@@ -2070,7 +2071,7 @@ test('M1-07: a menu’s pointer close leaves a ghost that goes within a frame of
         expect(r.ghosts).toHaveLength(1);
         wordlessGhostAtItsSurface(r.ghosts[0]);
         paintsItsSurface(r.ghosts[0]);
-        runsItsWholeClose(r.ghosts[0], r.own);
+        runsItsWholeClose(r.ghosts[0], r.own, r.evidence.frames);
         edgeOnItsSurface(r.ghosts[0]);
         expect(r.ghosts[0]?.surfaceDrawn?.appearance).toBe(dark.id);
         darkGhost = r.ghosts[0];
@@ -2096,7 +2097,7 @@ test('M1-07: a menu’s pointer close leaves a ghost that goes within a frame of
     expect(lit.ghosts).toHaveLength(1);
     wordlessGhostAtItsSurface(lit.ghosts[0]);
     paintsItsSurface(lit.ghosts[0]);
-    runsItsWholeClose(lit.ghosts[0], lit.own);
+    runsItsWholeClose(lit.ghosts[0], lit.own, lit.evidence.frames);
     edgeOnItsSurface(lit.ghosts[0]);
     expect(lit.ghosts[0]?.surfaceDrawn?.appearance).toBe(light.id);
     expect(
@@ -2238,7 +2239,7 @@ test('M1-09: a phone’s chat leaves by the pointer as a wordless ghost at its c
         expect(r.ghosts).toHaveLength(1);
         wordlessGhostAtItsSurface(r.ghosts[0]);
         paintsItsSurface(r.ghosts[0]);
-        runsItsWholeClose(r.ghosts[0], r.own);
+        runsItsWholeClose(r.ghosts[0], r.own, r.evidence.frames);
         edgeOnItsSurface(r.ghosts[0]);
         expect(r.ghosts[0]?.surfaceDrawn?.appearance).toBe(dark.id);
         darkGhost = r.ghosts[0];
@@ -2262,7 +2263,7 @@ test('M1-09: a phone’s chat leaves by the pointer as a wordless ghost at its c
     expect(lit.ghosts).toHaveLength(1);
     wordlessGhostAtItsSurface(lit.ghosts[0]);
     paintsItsSurface(lit.ghosts[0]);
-    runsItsWholeClose(lit.ghosts[0], lit.own);
+    runsItsWholeClose(lit.ghosts[0], lit.own, lit.evidence.frames);
     edgeOnItsSurface(lit.ghosts[0]);
     expect(lit.ghosts[0]?.surfaceDrawn?.appearance).toBe(light.id);
     expect(
@@ -2590,7 +2591,7 @@ test('M1-07: a close whose runner draws no frame through its ghost is played aga
     ).toHaveLength(r.replays ?? 0);
     expect(r.ghosts).toHaveLength(1);
     wordlessGhostAtItsSurface(r.ghosts[0]);
-    runsItsWholeClose(r.ghosts[0], r.own);
+    runsItsWholeClose(r.ghosts[0], r.own, r.evidence.frames);
     expect(frameVerdict(r.faults.frames), 'operatorFrameFaults').toEqual([]);
   } finally {
     await app.close();
