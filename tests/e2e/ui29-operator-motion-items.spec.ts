@@ -1729,25 +1729,47 @@ function edgeOnItsSurface(ghost: Ghost | undefined): void {
     `the ghost’s box is the surface’s, each side within 0.5 px: ${JSON.stringify({ surface, ghost: painted.ghost.rect })}`,
   ).toEqual(within);
 }
+/** The frame a moment fell in: the last frame the evidence drew at or before it (the moment itself if none was). */
+function frameOf(at: number, frames: readonly number[]): number {
+  const before = frames.filter((frame) => frame <= at);
+  return before.length > 0 ? Math.max(...before) : at;
+}
 /**
  * The ghost is drawn for its whole close, not one frame: its one animation runs its full declared time to its end,
  * the ghost is in the page in more than one frame, and it stays there from when it is made until that time has passed.
+ *
+ * With `frames` (M1-08's dialog close; the lead's ruling, 16 Dec evening), both times are measured from the frame each
+ * began in, the last frame the evidence drew at or before the call (and the ghost's making), not from the call itself:
+ * an animation called part way into a frame runs on its timeline from that frame. Job opmo-65, Bold White: the close
+ * was called 6.8 ms into its frame and ran 150.6 ms from that frame, 143.8 ms from the call. The bar is unchanged.
+ * Without `frames` (M1-07, M1-09) both are measured from the call, as before.
  */
-function runsItsWholeClose(ghost: Ghost | undefined, own: NativeCall[]): void {
+function runsItsWholeClose(ghost: Ghost | undefined, own: NativeCall[], frames?: readonly number[]): void {
   expect(own, 'one close animation').toHaveLength(1);
   const call = own[0];
   expect(ghost, 'a ghost').toBeDefined();
   if (!ghost || !call) return;
   const full = call.durationMs ?? Number.POSITIVE_INFINITY;
+  const began = frames ? frameOf(call.startedAt, frames) : call.startedAt;
+  const made = frames ? frameOf(ghost.madeAt, frames) : ghost.madeAt;
+  const times = JSON.stringify({
+    call: call.startedAt,
+    began,
+    ended: call.endedAt,
+    made: ghost.madeAt,
+    gone: ghost.goneAt,
+  });
   expect(call.status, 'the close runs to its end').toBe('finished');
-  expect((call.endedAt ?? 0) - call.startedAt, 'the close runs its full time').toBeGreaterThanOrEqual(
-    full - 1,
-  );
+  expect(
+    (call.endedAt ?? 0) - began,
+    `the close runs its full time${frames ? ' from its first frame' : ''}: ${times}`,
+  ).toBeGreaterThanOrEqual(full - 1);
   expect(ghost.framesShown, 'the ghost is drawn in more than one frame').toBeGreaterThanOrEqual(2);
   expect(ghost.goneAt, 'the ghost leaves the page after').not.toBeNull();
-  expect((ghost.goneAt ?? 0) - ghost.madeAt, 'the ghost stands for the whole close').toBeGreaterThanOrEqual(
-    full - 1,
-  );
+  expect(
+    (ghost.goneAt ?? 0) - made,
+    `the ghost stands for the whole close${frames ? ' from the frame it was made in' : ''}: ${times}`,
+  ).toBeGreaterThanOrEqual(full - 1);
 }
 /** A surface standing still: no CSS animation or transition of its own, and nothing running in it. */
 const stillness = (el: Locator) =>
@@ -2131,7 +2153,7 @@ test('M1-08: a dialog’s pointer close leaves a wordless ghost drawn as its pan
       expect(r.ghosts).toHaveLength(1);
       wordlessGhostAtItsSurface(r.ghosts[0]);
       paintsItsSurface(r.ghosts[0]);
-      runsItsWholeClose(r.ghosts[0], r.own);
+      runsItsWholeClose(r.ghosts[0], r.own, r.evidence.frames);
       edgeOnItsSurface(r.ghosts[0]);
       expect(r.ghosts[0]?.surfaceDrawn?.appearance).toBe(set);
       expect(r.own.map((call) => call.properties.join('+'))).toEqual(['opacity']);
