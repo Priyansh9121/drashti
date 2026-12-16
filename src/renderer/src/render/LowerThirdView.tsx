@@ -1631,6 +1631,36 @@ export function LowerThirdView(props: LowerThirdViewProps) {
       ? leaving.at
       : null;
   const pairOut = pairOutAt !== null && now < pairOutAt + PAIR_OUT_MS;
+  // Calm, where a template takes over or is taken over (no handover: HANDOVER §10b): A stays whole and still under B
+  // until B's in is over, then goes at once. Going at once, before B's fade, let the picture behind show through, a
+  // flash over a bright one (flash-29-calm, lt29-orthogonal-weave: 4 swings a second; the lead's ruling of 16 Dec
+  // 2026). Bold keeps "A goes at once, B plays its in"; Reduce motion has no in to wait for.
+  const under =
+    to !== null &&
+    state?.toId === to.id &&
+    drawn === null &&
+    environment.movement === 'calm' &&
+    !environment.frozen &&
+    !props.reduced &&
+    state.from.id !== to.id &&
+    (isTemplateStyle29(state.from.look.style) || isTemplateStyle29(to.look.style)) &&
+    resolveLowerThirdTier(state.from).drawing !== 'alpha28' &&
+    toDrawing !== 'alpha28' &&
+    showsOn(state.from.where, props.place) &&
+    showsOn(to.where, props.place)
+      ? {
+          layer: state.from,
+          until:
+            to.shownAt +
+            liveLength29(to, animationById(to.animation), 'in', 0, {
+              movement: 'calm',
+              tier,
+              drawing: toDrawing,
+            }),
+        }
+      : null;
+  const underNow = under !== null && now < under.until;
+  const underUntil = underNow ? under.until : null;
   const incoming29 = eligible || pairOut ? layerMotion29(into, tier, toDrawing) : null;
   const outgoing = drawn?.from;
   const share29 = useMemo<LtTakeoverShare29 | undefined>(
@@ -1642,6 +1672,18 @@ export function LowerThirdView(props: LowerThirdViewProps) {
   );
   const active =
     (eligible || pairOut) && drawn !== null && !environment.frozen && now - drawn.at < takeoverMs;
+  useLayoutEffect(() => {
+    if (underUntil === null || props.frozenAt !== undefined) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const settle = () => {
+      const left = underUntil - engineNow();
+      if (left <= 0) redraw();
+      // eslint-disable-next-line no-restricted-syntax -- decides no frame: only asks for a drawing once B's in (the engine's time) is over
+      else timer = setTimeout(settle, left + 1);
+    };
+    settle();
+    return () => clearTimeout(timer);
+  }, [underUntil, props.frozenAt]);
   useLayoutEffect(() => {
     const element = pair.current;
     if (pairOutAt === null || !element) return;
@@ -1740,6 +1782,9 @@ export function LowerThirdView(props: LowerThirdViewProps) {
           off={null}
           replacement={{ role: 'from', at: drawn.at, tier, ms: takeoverMs, share29 }}
         />
+      )}
+      {!active && underNow && (
+        <LowerThirdPicture key={under.layer.id} {...props} layer={under.layer} off={null} />
       )}
       <LowerThirdPicture
         key={into?.id}
