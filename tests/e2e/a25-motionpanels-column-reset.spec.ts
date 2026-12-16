@@ -373,7 +373,16 @@ for (const mode of ['pro', 'simple'] as const) {
         await widthIs(win, 300, pro);
         await storedIs(300);
         if (reset === 'Enter') await splitter.press('Enter');
-        else await splitter.dblclick();
+        else {
+          await splitter.dblclick();
+          // K25 (bh-opui, 17 Dec; the lead's ruling O35): a splitter a press focused, a double-click's too, leaves its
+          // arrows to the show (→ Next slide, Shift+→ Next item) until the focus leaves it. Shift+ArrowRight below is
+          // the splitter's, so the keyboard is given back first, as an operator would: Tab away and back.
+          await win.keyboard.press('Tab');
+          await expect(splitter).not.toBeFocused();
+          await win.keyboard.press('Shift+Tab');
+          await expect(splitter).toBeFocused();
+        }
         // U02 (the lead's ruling A, 2 Dec): the default is stored, and shown whole (no allowed window clamps it now).
         await widthIs(win, at.at1024, pro);
         await storedIs(null);
