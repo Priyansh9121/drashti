@@ -2,11 +2,14 @@ import { expect, type Page, test } from '@playwright/test';
 import { launchApp, letTimePass, operatorPage, operatorReady, outputPage, setUpScreen } from './helpers';
 
 /*
- * The GPU warm-up on a slower computer (sc-warm, E188; render/WarmUp.tsx). As Drashti starts, the LIVE picture, each
- * hall screen and the stream's page draw every kind of the show's drawing, unseen, so the GPU has made what the show
- * needs. While a warm-up held its page's clock still, the slides' transitions and the backgrounds' dissolves it draws
- * part-way each asked for a frame every frame, about 400 a frame, to draw the same again: on every page that warms up,
- * for as long as a test keeps it drawn. Now those stand still with the clock.
+ * The LIVE picture's GPU warm-up on a slower computer (sc-warm, E188; render/WarmUp.tsx). As Drashti starts, the LIVE
+ * picture draws every kind of the show's drawing, unseen, so the GPU has made what the first Take needs. Put in all at
+ * once, its scenes took the operator window's main thread for 0.9 s here (3.6 s with it slowed 4x, an older Intel Mac)
+ * and every frame was dropped meanwhile, and again as they all turned part-way at once. And while a warm-up held its
+ * page's clock still, the slides' transitions and the backgrounds' dissolves it draws part-way each asked for a frame
+ * every frame, about 400 a frame, to draw the same again: on every page that warms up (a hall screen's, the stream
+ * page's), for as long as a test keeps it drawn. Now the LIVE picture's drawing comes in, and turns part-way, at idle
+ * moments a few scenes at a time, and those stand still with the clock everywhere.
  * A test switch keeps the warm-up drawn, to look at; a graphics chip as Chromium says, or none.
  */
 
@@ -48,6 +51,43 @@ async function framesAsked(
     scope,
   );
 }
+
+test('the LIVE picture’s warm-up puts its drawing in, and turns it part-way, at idle moments, a few scenes at a time, before its frames', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp({ ...HOLD, ...WITH_A_CHIP });
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await expect(win.locator(`${LIVE} [data-warm-up="during"]`)).toHaveCount(1, { timeout: 30_000 });
+    const seen = await win.evaluate((live) => {
+      const marks = (name: string) => performance.getEntriesByName(name).map((e) => e.startTime);
+      const tree = document.querySelector(live)?.querySelector('[data-warm-up]')?.shadowRoot;
+      return {
+        began: marks('drashti-warm-up:live'),
+        slices: marks('drashti-warm-up:live-slice'),
+        turns: marks('drashti-warm-up:live-turn'),
+        scenes: tree?.querySelectorAll('[data-warm-scene]').length ?? 0,
+      };
+    }, LIVE);
+    // Its drawing begun once (its mark, for a trace), then put in over several idle moments, in order.
+    expect(seen.began, 'the warm-up’s drawing begun').toHaveLength(1);
+    expect(seen.slices.length, 'slices put in').toBeGreaterThan(1);
+    expect(seen.slices.length, 'never more slices than scenes').toBeLessThanOrEqual(seen.scenes);
+    expect(seen.slices[0] ?? 0, 'the first slice after it began').toBeGreaterThanOrEqual(
+      seen.began[0] ?? Infinity,
+    );
+    expect([...seen.slices].sort((a, b) => a - b)).toEqual(seen.slices);
+    // Then turned part-way over several idle moments too, once all of it was in.
+    expect(seen.turns.length, 'slices turned').toBeGreaterThan(1);
+    expect(seen.turns.length, 'never more turned slices than scenes').toBeLessThanOrEqual(seen.scenes);
+    expect(seen.turns[0] ?? 0, 'the first turned after the last put in').toBeGreaterThan(
+      seen.slices.at(-1) ?? Infinity,
+    );
+    expect([...seen.turns].sort((a, b) => a - b)).toEqual(seen.turns);
+  } finally {
+    await app.close();
+  }
+});
 
 test('while the LIVE picture’s warm-up holds the clock still, the transitions and dissolves it draws ask for no frames', async () => {
   test.setTimeout(120_000);
