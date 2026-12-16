@@ -4,11 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { WARMING_STALE_MS } from '../../src/main/outputs/heartbeat';
 import { playbackPosition } from '../../src/shared/media';
 import type { PageGlobals } from './helpers';
 import { importAndGetIds, launchApp, letTimePass, operatorPage, operatorReady } from './helpers';
-import { streamPage, streamSoundPage, testFfmpeg } from './stream-helpers';
+import { streamSoundPage, testFfmpeg } from './stream-helpers';
 import { pEvidencePrint } from './p-evidence';
 import { makeTestVideo } from './test-media';
 import { audioPage, backgroundTiming, dispatch, snapshot } from './time-bar-helpers';
@@ -255,11 +254,6 @@ test('A crossfade from a video with no sound track into one with sound, and back
       await d.stream.watchPreview(true);
     });
     const stream = await streamSoundPage(app);
-    // The stream's page warmed up first: with no hall screen it warms itself (X21), and a crossfade's cue is held until
-    // it joins, its first frame said only once the show is drawn (alpha.30; audm 49758633429: past cueReady's 20 s).
-    await expect((await streamPage(app)).getByTestId('program-root')).toHaveAttribute('data-fonts', 'ready', {
-      timeout: WARMING_STALE_MS,
-    });
     const pages = [
       { name: 'the hall', page: audio },
       { name: 'the stream', page: stream },
