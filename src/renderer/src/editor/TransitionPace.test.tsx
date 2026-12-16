@@ -4,7 +4,7 @@ import { deckFromJson, deckToJson } from '../../../shared/deck-schema';
 import type { DeckSlide } from '../../../shared/deck';
 import { phase2PaceOf, withPhase2Pace } from '../../../shared/phase2-transition-registry';
 import { withSlideTransition, withStepTransition } from './DeckTransitions';
-import { offersPace, PACE_NAME, PACE_WORDS, PaceField, paceChoiceWords } from './TransitionPace';
+import { offersPace, PACE_NAME, PACE_WORDS, PaceField, PaceSelect, paceChoiceWords } from './TransitionPace';
 
 /*
  * The pace beside a transition's seconds (alpha.29, scope row 6): Quick, Steady and Slow in English and Gujarati,
@@ -65,5 +65,33 @@ describe('the transition pace control', () => {
     expect(read?.drashti).toEqual({ transition: { kind: 'gl-ripple', durationMs: 600 }, mode: 'instead' });
     expect(phase2PaceOf(read?.drashti?.transition)).toBe('quick');
     expect(phase2PaceOf(read?.stepTransitions?.[1]?.transition)).toBe('slow');
+  });
+});
+
+describe('the pace in the slide editor’s Motion group (E071)', () => {
+  const compact = (durationMs: number) =>
+    renderToStaticMarkup(
+      <PaceSelect
+        compact
+        transition={{ kind: 'clock-wipe', durationMs }}
+        onChange={noop}
+        testId="motion-transition-pace"
+      />,
+    );
+
+  it('names itself in English and Gujarati, each choice its English word, its Gujarati on the pointer', () => {
+    const html = compact(1440);
+    expect(html).toContain('aria-label="Pace (ગતિ)"');
+    expect(html).toContain('title="Slow (ધીમી)"');
+    expect(html).toMatch(/<option value="slow" selected="">Slow<\/option>/u);
+    expect(html).toContain('<option value="quick">Quick</option>');
+    expect(html).toContain('<option value="steady">Steady</option>');
+    expect(html).not.toContain('value="other"');
+  });
+
+  it('reads as Other, not to be chosen, while its seconds are none of the three', () => {
+    const html = compact(1000);
+    expect(html).toContain('title="Other (અન્ય)"');
+    expect(html).toMatch(/<option value="other" disabled="" selected="">Other<\/option>/u);
   });
 });

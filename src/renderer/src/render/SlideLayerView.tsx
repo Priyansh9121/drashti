@@ -27,7 +27,7 @@ import { deckSlideAt, nativeStepTiming, stepTiming } from '../../../shared/deck-
 import { DECK_FIRST_FRAME } from './DeckStep';
 import { NativeDeckMotion } from './NativeDeckElement';
 import { drawsWithoutChip } from './chipless';
-import { effectsChip } from './capability';
+import { useDrawsWithoutChip, useEffectsChip } from './capability';
 import { ScreenPictures } from './picture-looks';
 import { drawnSlideTransition } from './catalogue-motion';
 import { catalogueFrame, paintCatalogueLayers } from './catalogue-paint';
@@ -256,6 +256,11 @@ export interface Paint {
    */
   backingIn?: string;
   backingOut?: string;
+  /**
+   * Whether the page draws without a graphics chip, as its layer has it (subscribed, B159), so a frame's paint agrees
+   * with the devicePerCanvas and backings its layer read with it. Left out: the page's word now (render/chipless.ts).
+   */
+  chipless?: boolean;
   /** A deck's own Morph's paired shapes, each as the going slide and the coming one draw it (alpha.28). */
   morphPairs?: readonly { from: SlideElement; to: SlideElement }[];
 }
@@ -332,7 +337,7 @@ export function paintLayers(els: Layers, how: Paint, p: number): void {
     el.style.transform = transform;
     el.style.clipPath = clip;
   };
-  const chipless = drawsWithoutChip();
+  const chipless = how.chipless ?? drawsWithoutChip();
   // Without a graphics chip, a deck's own Push, Cover or Uncover alone (X11): each slide it moves is a layer of its own
   // while it moves, by a 3D translation in whole device pixels, so nothing is painted or rastered again as it crosses
   // (drawn again each frame, a moving slide cost the hall's screen, the stream's page and LIVE most of two cores while
@@ -851,6 +856,10 @@ export function SlideLayerView({
     query.addEventListener('change', changed);
     return () => query.removeEventListener('change', changed);
   }, []);
+  // The page's word on a graphics chip, subscribed (B159): told otherwise while this layer is up, it renders again at
+  // once, its transitions' GPU effects and its moves without a chip (X11) following, not only at its next render.
+  const chipless = useDrawsWithoutChip();
+  const chip = useEffectsChip();
   if (seen !== layer) {
     setSeen(layer);
     setShowing((prev) => nextShowing(prev, layer, engineNow(), leaving, picturesFirst));
@@ -870,12 +879,12 @@ export function SlideLayerView({
   // Its slides as layers of their own, rastered once (x27): a screen warped out of square with a graphics chip.
   const ownLayers = useContext(OwnLayers);
   const backings = useMemo(() => {
-    const backed = drawsWithoutChip() && slides === 'designed';
+    const backed = chipless && slides === 'designed';
     return {
       in: on && backed ? slideBacking(on.slide, screen) : null,
       out: off && backed ? slideBacking(off.slide, screen) : null,
     };
-  }, [on, off, slides, screen]);
+  }, [on, off, slides, screen, chipless]);
 
   // Start the fade once the new slide's pictures and videos can be drawn: at shownAt if they
   // already could (every screen at the same point), else when they can.
@@ -945,7 +954,7 @@ export function SlideLayerView({
       movement,
       prefersReducedMotion: reduced,
       sharedRefrain: commonRefrain.length > 0,
-      gpuAvailable: surfaceScope !== 'operator' && effectsChip() && !effectFailures.gpu,
+      gpuAvailable: surfaceScope !== 'operator' && chip && !effectFailures.gpu,
       failedKinds: effectFailures.kinds,
     },
   });
@@ -1003,9 +1012,7 @@ export function SlideLayerView({
     // Without a graphics chip, where a deck's own move lands on whole device pixels (X11), and each slide's backing (a
     // picture's once it is drawn): read once as it starts.
     const k =
-      drawsWithoutChip() && native !== undefined && !native.over
-        ? devicePerCanvas(rootRef.current, width)
-        : undefined;
+      chipless && native !== undefined && !native.over ? devicePerCanvas(rootRef.current, width) : undefined;
     const backingIn = k === undefined ? undefined : drawnBacking(backings.in, inRef.current);
     const backingOut = k === undefined ? undefined : drawnBacking(backings.out, outRef.current);
     const tick = () => {
@@ -1042,6 +1049,7 @@ export function SlideLayerView({
           ...(backingIn === undefined ? {} : { backingIn }),
           ...(backingOut === undefined ? {} : { backingOut }),
           ...(morphing ? { morphPairs: morphing.shapes } : {}),
+          chipless,
         },
         p,
       );
@@ -1082,6 +1090,7 @@ export function SlideLayerView({
     outY,
     outWidth,
     outHeight,
+    chipless,
   ]);
 
   // After every render, before it is painted: where the transition is now (the frames between renders set
@@ -1097,7 +1106,7 @@ export function SlideLayerView({
       return;
     }
     const k =
-      fading && drawsWithoutChip() && native !== undefined && !native.over
+      fading && chipless && native !== undefined && !native.over
         ? devicePerCanvas(rootRef.current, width)
         : undefined;
     const backingIn = k === undefined ? undefined : drawnBacking(backings.in, inRef.current);
@@ -1133,6 +1142,7 @@ export function SlideLayerView({
         ...(backingIn === undefined ? {} : { backingIn }),
         ...(backingOut === undefined ? {} : { backingOut }),
         ...(morphing ? { morphPairs: morphing.shapes } : {}),
+        chipless,
       },
       start !== null ? fadeAt({ ms, start }, engineNow()) : 0,
     );
@@ -1423,7 +1433,7 @@ export function SlideLayerView({
               outgoing={wordsOutRef}
               size={canvas}
               scope={surfaceScope}
-              gpu={effectsChip() && !effectFailures.gpu}
+              gpu={chip && !effectFailures.gpu}
               reducedPreview={reduced}
               onFailure={effectFailure}
             />
@@ -1440,7 +1450,7 @@ export function SlideLayerView({
               outgoingOrnaments={ornamentsOutRef}
               size={canvas}
               scope={surfaceScope}
-              gpu={effectsChip() && !effectFailures.gpu}
+              gpu={chip && !effectFailures.gpu}
               reducedPreview={reduced}
               onFailure={shaderFailure}
             />

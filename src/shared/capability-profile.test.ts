@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  gpuArg,
+  gpuDevicesOf,
+  gpuKindFrom,
   gpuKindOf,
+  gpuKindOfDevice,
   maxDrawsOn,
+  renderingGpuOf,
   performanceArg,
   performanceModeFor,
   performanceModeFrom,
@@ -231,5 +236,248 @@ describe('Main’s word to each page', () => {
     expect(read).toBe(0);
     expect(profileFor('auto', reading)).toBe('minimal');
     expect(read).toBe(1);
+  });
+});
+
+/*
+ * Which GPU draws (B011: an Intel Mac with an AMD GPU). Chromium's GPU info (app.getGPUInfo('complete'), as a Mac's
+ * Main reads it), as each Mac gives it. Apple silicon's is this M5's own, verbatim (Electron 44, 16 Dec 2026); the
+ * Intel Macs' are built to the same shape from Chromium's source (gpu_info.cc, EnumerateGPUDevice: gpuPreference a
+ * number, 2 low-power and 3 high-performance where there are two GPUs, 0 where one; the GPU it draws with marked
+ * active and named by its own renderer string), with each GPU's real PCI IDs.
+ */
+const INTEL = 0x8086;
+const AMD = 0x1002;
+const APPLE = 0x106b;
+const UHD_630 = 0x3e9b;
+const RADEON_PRO_5500M = 0x7340;
+const IRIS_PLUS_G7 = 0x8a51;
+const RADEON_PRO_580X = 0x67df;
+
+const drawing = (renderer: string, vendor: string) => ({
+  deviceString: renderer,
+  vendorString: `Google Inc. (${vendor})`,
+  driverVendor: vendor,
+});
+
+const GPU_INFO = {
+  /** MacBook Air 2020: Intel only. */
+  intelOnly: {
+    gpuDevice: [
+      {
+        active: true,
+        vendorId: INTEL,
+        deviceId: IRIS_PLUS_G7,
+        gpuPreference: 0,
+        ...drawing(GL.irisMetalMac.renderer, 'Intel'),
+      },
+    ],
+    machineModelName: 'MacBookAir',
+    machineModelVersion: '9.1',
+  },
+  /** 16" MacBook Pro 2019, Chromium drawing on the Intel (as it does unless its driver-bug list says otherwise). */
+  intelAmdIntelActive: {
+    gpuDevice: [
+      {
+        active: true,
+        vendorId: INTEL,
+        deviceId: UHD_630,
+        gpuPreference: 2,
+        ...drawing(GL.uhd630Mac.renderer, 'Intel'),
+      },
+      { active: false, vendorId: AMD, deviceId: RADEON_PRO_5500M, gpuPreference: 3 },
+    ],
+    machineModelName: 'MacBookPro',
+    machineModelVersion: '16.1',
+  },
+  /**
+   * The same Mac with an external display: the AMD drives the screens and is listed first ('basic' marks it active),
+   * while Chromium's GPU process still draws on the Intel and marks that one.
+   */
+  intelAmdScreensOnAmd: {
+    gpuDevice: [
+      { active: false, vendorId: AMD, deviceId: RADEON_PRO_5500M, gpuPreference: 3 },
+      {
+        active: true,
+        vendorId: INTEL,
+        deviceId: UHD_630,
+        gpuPreference: 2,
+        ...drawing(GL.uhd630Mac.renderer, 'Intel'),
+      },
+    ],
+    machineModelName: 'MacBookPro',
+    machineModelVersion: '16.1',
+  },
+  /** The same Mac, Chromium drawing on the AMD (its FORCE_HIGH_PERFORMANCE_GPU workaround). */
+  intelAmdAmdActive: {
+    gpuDevice: [
+      {
+        active: true,
+        vendorId: AMD,
+        deviceId: RADEON_PRO_5500M,
+        gpuPreference: 3,
+        ...drawing('ANGLE (AMD, ANGLE Metal Renderer: AMD Radeon Pro 5500M, Unspecified Version)', 'AMD'),
+      },
+      { active: false, vendorId: INTEL, deviceId: UHD_630, gpuPreference: 2 },
+    ],
+    machineModelName: 'MacBookPro',
+    machineModelVersion: '16.1',
+  },
+  /** 27" iMac 2019: AMD only. */
+  amdOnly: {
+    gpuDevice: [
+      {
+        active: true,
+        vendorId: AMD,
+        deviceId: RADEON_PRO_580X,
+        gpuPreference: 0,
+        ...drawing('ANGLE (AMD, ANGLE Metal Renderer: AMD Radeon Pro 580X, Unspecified Version)', 'AMD'),
+      },
+    ],
+    machineModelName: 'iMac',
+    machineModelVersion: '19.1',
+  },
+  /** Apple silicon: this M5's own, verbatim. */
+  appleSilicon: {
+    gpuDevice: [
+      {
+        active: true,
+        deviceId: 0,
+        deviceString: 'ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Version 27.2.1 (Build 26B131))',
+        driverVendor: 'Apple',
+        driverVersion: '27.2.1',
+        gpuPreference: 0,
+        vendorId: 4203,
+        vendorString: 'Google Inc. (Apple)',
+      },
+    ],
+    machineModelName: 'Mac',
+    machineModelVersion: '17.3',
+  },
+} as const;
+
+/** WebGL that names no GPU (a masked renderer): only Main's word on it can say. */
+const MASKED: WebGlReading = { renderer: '', vendor: 'WebKit', caveat: false };
+
+describe('which GPU draws, by Chromium’s GPU info (B011)', () => {
+  it('Intel only: Intel’s integrated graphics, light', () => {
+    const gpu = renderingGpuOf(GPU_INFO.intelOnly);
+    expect(gpu).toEqual({ kind: 'intel-integrated', vendorId: INTEL, deviceId: IRIS_PLUS_G7, of: 1 });
+    expect(readCapability({ chip: 'yes', webgl: MASKED, gpuSaid: gpu?.kind, cores: 8, memoryGb: 8 })).toEqual(
+      {
+        profile: 'light',
+        gpu: 'intel-integrated',
+        reasons: ['intel-graphics'],
+      },
+    );
+  });
+
+  it('Intel and AMD, Chromium drawing on the Intel: light, whichever GPU drives the screens', () => {
+    for (const info of [GPU_INFO.intelAmdIntelActive, GPU_INFO.intelAmdScreensOnAmd]) {
+      const gpu = renderingGpuOf(info);
+      expect(gpu).toEqual({ kind: 'intel-integrated', vendorId: INTEL, deviceId: UHD_630, of: 2 });
+      expect(
+        readCapability({ chip: 'yes', webgl: MASKED, gpuSaid: gpu?.kind, cores: 12, memoryGb: 16 }).profile,
+      ).toBe('light');
+    }
+  });
+
+  it('Intel and AMD, Chromium drawing on the AMD: capable, every Max effect as the owner made it', () => {
+    const gpu = renderingGpuOf(GPU_INFO.intelAmdAmdActive);
+    expect(gpu).toEqual({ kind: 'discrete', vendorId: AMD, deviceId: RADEON_PRO_5500M, of: 2 });
+    expect(
+      readCapability({ chip: 'yes', webgl: MASKED, gpuSaid: gpu?.kind, cores: 12, memoryGb: 16 }),
+    ).toEqual({
+      profile: 'capable',
+      gpu: 'discrete',
+      reasons: [],
+    });
+  });
+
+  it('AMD only: capable', () => {
+    const gpu = renderingGpuOf(GPU_INFO.amdOnly);
+    expect(gpu).toEqual({ kind: 'discrete', vendorId: AMD, deviceId: RADEON_PRO_580X, of: 1 });
+    expect(
+      readCapability({ chip: 'yes', webgl: MASKED, gpuSaid: gpu?.kind, cores: 8, memoryGb: 16 }).profile,
+    ).toBe('capable');
+  });
+
+  it('Apple silicon (this M5’s own GPU info): capable, drawing exactly as before', () => {
+    const gpu = renderingGpuOf(GPU_INFO.appleSilicon);
+    expect(gpu).toEqual({ kind: 'apple', vendorId: APPLE, deviceId: 0, of: 1 });
+    expect(
+      readCapability({ chip: 'yes', webgl: MASKED, gpuSaid: gpu?.kind, cores: 10, memoryGb: 16 }).profile,
+    ).toBe('capable');
+  });
+
+  it('Chromium’s IDs and the renderer it draws with agree on every Mac', () => {
+    for (const [name, info] of Object.entries(GPU_INFO)) {
+      const active = gpuDevicesOf(info).find((d) => d.active);
+      expect(active, name).toBeDefined();
+      expect(renderingGpuOf(info)?.kind, name).toBe(gpuKindOf(active?.deviceString ?? ''));
+    }
+  });
+
+  it('WebGL’s word comes first: it names the GPU a context was really made on', () => {
+    // A context made on the Intel, whatever Main read: light.
+    expect(on(GL.uhd630Mac, { gpuSaid: 'discrete' }).profile).toBe('light');
+    // A context made on the AMD (a context Chromium put there), whatever Main read: capable.
+    expect(on(GL.radeonMac, { gpuSaid: 'intel-integrated' }).profile).toBe('capable');
+    // No context at all: Main's word.
+    expect(readCapability({ chip: 'yes', webgl: null, gpuSaid: 'intel-integrated' }).profile).toBe('light');
+    // Neither knows: nothing makes the computer weaker.
+    expect(readCapability({ chip: 'yes', webgl: MASKED, cores: 10, memoryGb: 8 })).toEqual({
+      profile: 'capable',
+      gpu: 'unknown',
+      reasons: [],
+    });
+  });
+
+  it('none marked active: the only GPU, or of several the low-power one; nothing where nothing is known', () => {
+    const unmarked = (info: { gpuDevice: readonly object[] }) => ({
+      gpuDevice: info.gpuDevice.map((d) => ({ ...d, active: false })),
+    });
+    expect(renderingGpuOf(unmarked(GPU_INFO.amdOnly))?.kind).toBe('discrete');
+    expect(renderingGpuOf(unmarked(GPU_INFO.intelAmdAmdActive))?.deviceId).toBe(UHD_630);
+    expect(
+      renderingGpuOf({
+        gpuDevice: [
+          { vendorId: AMD, deviceId: 1 },
+          { vendorId: 0x10de, deviceId: 2 },
+        ],
+      }),
+    ).toBeNull();
+    for (const junk of [
+      null,
+      undefined,
+      'gpu',
+      7,
+      [],
+      {},
+      { gpuDevice: 'x' },
+      { gpuDevice: [null, { vendorId: '0x8086' }] },
+    ])
+      expect(renderingGpuOf(junk)).toBeNull();
+  });
+
+  it('names each GPU by its PCI vendor: Intel’s Arc cards and software by their names', () => {
+    const kind = (vendorId: number, deviceString = '') => gpuKindOfDevice({ vendorId, deviceString });
+    expect(kind(INTEL, 'Intel(R) UHD Graphics 630')).toBe('intel-integrated');
+    expect(kind(INTEL, 'Intel(R) Arc(TM) A770 Graphics')).toBe('discrete');
+    expect(kind(AMD)).toBe('discrete');
+    expect(kind(0x10de)).toBe('discrete');
+    expect(kind(APPLE)).toBe('apple');
+    expect(kind(0x1414, 'Microsoft Basic Render Driver')).toBe('software');
+    expect(kind(0x1ae0, GL.swiftShaderVulkan.renderer)).toBe('software');
+    expect(kind(0x1ae0, 'Google Pixel')).toBe('unknown');
+    expect(kind(0x15ad)).toBe('unknown');
+  });
+
+  it('Main’s word on the GPU reaches a page as its own argument, and nothing else does', () => {
+    for (const k of ['software', 'intel-integrated', 'apple', 'discrete', 'unknown'] as const)
+      expect(gpuKindFrom(['electron', '--drashti-performance=auto', gpuArg(k)])).toBe(k);
+    expect(gpuKindFrom(['--drashti-performance=auto'])).toBeNull();
+    expect(gpuKindFrom(['--drashti-gpu=amd'])).toBeNull();
+    expect(gpuKindFrom(['--drashti-gpus=apple'])).toBeNull();
   });
 });
