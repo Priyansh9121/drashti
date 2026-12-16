@@ -282,6 +282,74 @@ async function drawnAtOnce(page: Page, warmedBefore: boolean, what: string) {
   return values;
 }
 
+/**
+ * A page's own warm-up on the wall clock (its marks, render/WarmUp.tsx): from its scenes going in to its end, and how it
+ * ended; and when it first drew the show (its paint log). No warm-up of its own: began null.
+ */
+const warmUpSpan = (page: Page) =>
+  page.evaluate(() => {
+    const base = 'drashti-warm-up:output';
+    const at = (name: string) => {
+      const m = performance.getEntriesByName(name, 'mark')[0];
+      return m ? Math.round(performance.timeOrigin + m.startTime) : null;
+    };
+    const first = (globalThis as { drashtiPaintLog?: { wallAt: number }[] }).drashtiPaintLog?.[0];
+    const ended = at(`${base}-end`) ?? at(`${base}-cut`);
+    const how = ['cap', 'cut', 'unseen', 'error'].find((h) => at(`${base}-${h}`) !== null);
+    return {
+      began: at(base),
+      ended,
+      how: how ?? (ended === null ? null : 'drawn'),
+      shown: first ? Math.round(first.wallAt) : null,
+    };
+  });
+
+/**
+ * Screens opened together, or one while another warms up: one warm-up at a time (O47). One page warms up ('done'); the
+ * others wait for its end. Once it drew whole, every other draws at once ('not-needed', no warm-up of its own); cut or
+ * stopped short, the next warms up only after its end. Never two warm-ups at once, and a page that waited draws the show
+ * only after the first warm-up's end.
+ */
+async function oneAtATime(screens: { name: string; page: Page; warmUp: string }[], what: string) {
+  const spans = await Promise.all(
+    screens.map(async (s) => ({ name: s.name, warmUp: s.warmUp, ...(await warmUpSpan(s.page)) })),
+  );
+  const warmed = spans
+    .filter((s) => s.warmUp === 'done')
+    .sort((a, b) => (a.began ?? Infinity) - (b.began ?? Infinity));
+  expect(warmed.length, `${what}: one page warms up first`).toBeGreaterThanOrEqual(1);
+  for (const s of warmed) {
+    expect(s.began, `${what}: ${s.name}'s warm-up began`).not.toBeNull();
+    expect(s.ended, `${what}: ${s.name}'s warm-up ended`).not.toBeNull();
+  }
+  // Never two at once: each warm-up begins only after the one before it ended.
+  warmed.forEach((s, i) => {
+    const before = i > 0 ? warmed[i - 1] : undefined;
+    if (before)
+      expect(
+        s.began ?? -Infinity,
+        `${what}: ${s.name}'s warm-up begins after ${before.name}'s ended`,
+      ).toBeGreaterThanOrEqual(before.ended ?? Infinity);
+  });
+  const [firstWarmed] = warmed;
+  const firstEnd = firstWarmed?.ended ?? Infinity;
+  if (firstWarmed?.how === 'drawn')
+    expect(
+      spans.map((s) => s.warmUp).sort(),
+      `${what}: the first drew whole, so exactly one page warmed up and every other drew at once`,
+    ).toEqual(['done', ...spans.slice(1).map(() => 'not-needed')]);
+  for (const s of spans.filter((x) => x.warmUp !== 'done')) {
+    expect(s.warmUp, `${what}: ${s.name} drew at once`).toBe('not-needed');
+    expect(s.began, `${what}: ${s.name}: no warm-up of its own`).toBeNull();
+    expect(s.shown, `${what}: ${s.name} drew the show`).not.toBeNull();
+    expect(
+      s.shown ?? -Infinity,
+      `${what}: ${s.name} drew the show only after the first warm-up ended`,
+    ).toBeGreaterThanOrEqual(firstEnd);
+  }
+  return spans;
+}
+
 async function start() {
   const launched = await launchApp(ENV);
   const win = await operatorPage(launched.app);
@@ -312,8 +380,16 @@ test('a hall screen turned off and on again six times while a video plays, three
       openedAt,
     );
     evidence('Side Hall at first', sideFirst);
-    // The first screens of a start warm up as before (opened together, before any warm-up ended).
-    expect([first.warmUp, sideFirst.warmUp], 'the first screens’ own warm-ups').toEqual(['done', 'done']);
+    // The first screens of a start, opened together: one warm-up at a time (O47), one warms up, the other waits for it.
+    evidence('the first screens, one warm-up at a time', {
+      spans: await oneAtATime(
+        [
+          { name: 'Main Hall', page: stay, warmUp: first.warmUp },
+          { name: 'Side Hall', page: side, warmUp: sideFirst.warmUp },
+        ],
+        'the first screens',
+      ),
+    });
 
     for (let round = 1; round <= 6; round++) {
       // Rounds 4 to 6 turn it off again while its warm-up (or its page) has not ended: Main closes a page mid-warm-up.
@@ -451,15 +527,22 @@ test('a second hall screen opened while the first still warms up, and the stream
       .toBeGreaterThan(0.5);
     expect(openOutputs(app), 'one window a screen').toHaveLength(2);
     expect(await states(win), 'Screens says').toMatchObject({ [firstId]: 'showing', [secondId]: 'showing' });
-    // Both screens' warm-ups over, none left warming.
-    for (const page of [first, second])
-      expect((await said(page))?.warmUp, 'each screen’s warm-up over').toBe('done');
+    // Both screens' warm-ups over, none left warming, one at a time (O47): Side Hall, asked for while Main Hall warms,
+    // waits for its end.
+    const together = await oneAtATime(
+      [
+        { name: 'Main Hall', page: first, warmUp: (await said(first))?.warmUp ?? 'gone' },
+        { name: 'Side Hall', page: second, warmUp: (await said(second))?.warmUp ?? 'gone' },
+      ],
+      'opened while the first warms',
+    );
     evidence('opened while the first warms', {
       firstWhenAsked,
       secondWhenAsked,
       first: a,
       second: b,
       streamReadyMs,
+      together,
       operator: await operatorGaps(win, from, Date.now()),
     });
     // Side Hall's page loaded again mid-video, as Main's watchdog loads a failing screen: the video again, in step,
@@ -468,6 +551,7 @@ test('a second hall screen opened while the first still warms up, and the stream
     await second.reload();
     const again = await drawsTheVideo(win, second, 'Side Hall loaded again', copies, reloadAt, waits);
     expect(again.warmUp, 'Side Hall loaded again: no warm-up left').toBe('done');
+    expect(await warmUpBegun(second), 'Side Hall loaded again: no warm-up of its own').toBe(false);
     expect(await shown(first, OUT), 'Main Hall while Side Hall loads again').toBe('VIDEO');
     expect(openOutputs(app), 'one window a screen, loaded again').toHaveLength(2);
     evidence('Side Hall loaded again', { ...again, operator: await operatorGaps(win, reloadAt, Date.now()) });
