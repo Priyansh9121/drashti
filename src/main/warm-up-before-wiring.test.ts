@@ -68,8 +68,11 @@ describe('the production WarmUp wires the tested lifecycle ports to its existing
       'drewFrame',
       'live: warming',
       'keep',
-      "ready: () => { setStep({ phase: 'during', at: engineNow() }); }",
+      "ready: () => { const at = engineNow(); pauseClock(at); setStep({ phase: 'during', at }); }",
     ]);
+    const ready = passed[3] ?? '';
+    expect(ready.indexOf('pauseClock(at)')).toBeGreaterThanOrEqual(0);
+    expect(ready.indexOf('pauseClock(at)')).toBeLessThan(ready.indexOf('setStep('));
     expect(passed).toHaveLength(5);
     expect(passed[4]).toContain('...(hold ? { frame: (tick: FrameRequestCallback) =>');
     expect(passed[4]).toContain("new CustomEvent('drashti-test-warm-up-before-frame'");
