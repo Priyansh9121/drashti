@@ -36,6 +36,7 @@ import {
 } from './ui29-lt-takeover-steps';
 import { webglChip } from './ui29-perf-profile';
 import { join } from 'node:path';
+import { skipOnCiEpyc7763 } from './software-gl-crash-runner';
 
 /**
  * LT_TAKEOVER_TRACE=<folder>, for diagnosis only: a Chromium trace (the GPU process, the compositor and the screen's
@@ -583,6 +584,7 @@ const expectHeld = (frames: Frame[], a: string, b: string, what: string, inMs: n
 };
 
 test('a lower third taken over another on a hall screen: Pro and Max hand over (Bold 600 ms, Calm 250 ms), Standard and templates do not, Reduce motion changes nothing there, a rapid Take carries the handover on, a hide mid-handover takes both out together, and each of the 48 alpha.29 motions takes over in Bold and Calm', async () => {
+  skipOnCiEpyc7763('ui29-lt-takeover-screen, Pro, Max and the 48 motions');
   const motions = ltMotionIds29();
   // And the first use of each look it measures (firstUse): about 4 s a Take on GitHub's Mac.
   test.setTimeout(240_000 + motions.length * 10_000 + (2 * motions.length + 25) * 4_000);

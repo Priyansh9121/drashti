@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { LT_GONE_MS, LT_GONE_NO_CHIP_MS, ltGoneWaitMs, ltStallLine } from '../../tests/e2e/flash-lt-stall';
+import {
+  drewAndStill,
+  LT_DRAWN_BEFORE_MS,
+  LT_GONE_MS,
+  LT_GONE_NO_CHIP_MS,
+  ltGoneWaitMs,
+  ltNoAnswerLine,
+  ltStallLine,
+} from '../../tests/e2e/flash-lt-stall';
 
 describe('how long a flash-29 lower third may take to be gone after its out (the lead’s ruling, 17 Dec)', () => {
   it('waits up to Main’s warming allowance with no graphics chip, and 10 s everywhere else', () => {
@@ -17,5 +25,29 @@ describe('how long a flash-29 lower third may take to be gone after its out (the
     );
     expect(ltStallLine('flash-29-calm.spec.ts:21', 'tier 1', 'stream', 'no', LT_GONE_MS)).toBeNull();
     expect(ltStallLine('flash-29-calm.spec.ts:21', 'tier 1', 'stream', 'yes', 0)).toBeNull();
+  });
+});
+
+describe('before each lower third, each screen has drawn and is still (O72: GA29l’s Windows flash-29-calm:39)', () => {
+  it('waits for a first frame, black or not, then 500 ms with no new one, up to 20 s', () => {
+    expect(LT_DRAWN_BEFORE_MS).toBe(20_000);
+    // Never drew: a renderer stalled from the start.
+    expect(drewAndStill(null, 50_000, 500)).toBe(false);
+    // Drew, and still drawing.
+    expect(drewAndStill(10_000, 10_499, 500)).toBe(false);
+    expect(drewAndStill(10_000, 10_500, 500)).toBe(true);
+    // A screen at rest sends no new frame: its last, long ago, is what it shows.
+    expect(drewAndStill(10_000, 90_000, 500)).toBe(true);
+  });
+});
+
+describe('a gone wait that ends with no answer from its page (O72, evidence only: GA29l’s flash-29-reduced:68)', () => {
+  it('says the page answered nothing, and when its last frame came', () => {
+    expect(ltNoAnswerLine('flash-29-reduced.spec.ts:68', 'tier 2', 'hall', 'no', 30_012, 31_870)).toBe(
+      'P_EVIDENCE_V1 LT-STALL flash-29-reduced.spec.ts:68 tier 2 on the hall: no answer 30012 ms after its out, its last frame 31870 ms ago, chip no',
+    );
+    expect(ltNoAnswerLine('flash-29-calm.spec.ts:39', 'tier 1', 'stream', 'no', 30_000, null)).toBe(
+      'P_EVIDENCE_V1 LT-STALL flash-29-calm.spec.ts:39 tier 1 on the stream: no answer 30000 ms after its out, no frame ever, chip no',
+    );
   });
 });

@@ -27,6 +27,7 @@ import {
   setTransition,
 } from './placeholder-slides';
 import { sizeOperatorWindow } from './window-size';
+import { skipOnCiEpyc7763 } from './software-gl-crash-runner';
 
 /*
  * Native proof for the 22 new slide transitions that are not reworks (SC-SCOPE row 11): the 15 CSS ones and the 7
@@ -548,6 +549,7 @@ test('the 22 non-rework transitions play frame by frame on audience and program 
 test('Calm keeps only the Standard tier, and each screen’s own Reduced takes the 500 ms Fade', async ({
   browserName: _browserName,
 }, info) => {
+  skipOnCiEpyc7763('ui29-transitions-22, Calm and Reduced');
   test.setTimeout(420_000);
   const data = info.outputPath('retained-policy-user-data');
   const pictures = info.outputPath('generated-pictures');

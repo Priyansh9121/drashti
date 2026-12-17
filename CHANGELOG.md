@@ -2,6 +2,25 @@
 
 Each version, newest first. A version's section is what Help › Check for Updates… and its release page show, so it is written for the people who run Drashti, in plain words: only "- " lists, no other formatting, and at most 4,000 characters. Changes not released yet wait under Unreleased, at the top; a release gives them their version's heading.
 
+## 1.0.0-alpha.29 (17 Dec 2026)
+
+- Untried on show hardware: test before going live.
+- Appearance › Arrangement: 20 ways to arrange Pro Mode, A to T: Console and paper (the default), Night studio, Daylight bands, Mirror, Slides first, Studio, Big LIVE, Cue list, Companion desk, Reading desk, Media workbench, Laptop deck, Lyrics desk, Video watch, Stage cues, Room to read, Cross desk, Inner spine, Broadcast bridge and Paired bays. Every feature stays; only places change. Saral, Ek and Rekha stay; Simple Mode keeps its layout.
+- Appearance › Colours: each Arrangement has 100 or more colour sets of its own; Black or White by default, as the computer is dark or light. Retired alpha.28 appearances (all except Black, White and your own) open on Follow the computer; choose a new one in View › Appearance.
+- No status bar: what it showed moved to existing places.
+- With a top bar, a narrow window gives way in order: words become icons, a long live line shortens, the network badge keeps only its icon and count, a live sound's name goes into a tooltip, then tools move into More. Nothing live and the on-air words are never cut.
+- Chat keeps messages whole in every Arrangement.
+- Appearance › Motion (Bold, Calm, Reduced): panels, tabs, lists and settings switches glide into place; a closing menu or chat fades out. The show's controls, slide pictures and live picture never move.
+- Slide transitions: 67, 57 of them new, such as Iris, Doors (Dwaar), Whip pan and Dolly zoom. 7 draw on the graphics chip (a Fade without one); 40 of the new ones have a Pace.
+- Lower Thirds: 200 new templates (30 Standard, 170 Pro and Max), each with its own look and movement, placeholder words and room for your logo. alpha.28's 108 join the same tiers under plain names; search still finds old names. How solid the band is now works on the new 200 too, never too faint to read.
+- Lower-third tiers: Standard is still, fading in over 250 ms, out over 180 ms. Pro and Max move coming in, on air and going out; Max draws in 3D on a graphics chip (as Pro without one). Words can be read within 0.6 s; they and your logo always sit above the decoration.
+- 48 lower-third animations, 25 reworked and 23 new, each with its own in, out and on-air loop, chosen in the Studio. On screens a lower third follows the room's Calm or Bold, as the preview does.
+- A Pro or Max lower third hands over from the one it replaces, unless a template is involved: then the old one stays under until the new one is in (on Bold, two templates only).
+- Flashing: every new transition, lower-third animation and template was checked on screens and stream. None flashes over 3 times a second; those drawn on the graphics chip end without a white frame.
+- An older Drashti's open phone or tablet page shows a new template as a plain box with a fade.
+- Go is no longer refused under Black-out or the Wallpaper (key and fill, Camera layout); F2 and → ← stay the show's after a flow row click, column drag or window switch; a Windows shutdown isn't taken for a crash.
+- Known issues: after a 15 s jump on a slow computer a video can stand ~1 s then hurry, and two screens on one 4K video can part a moment. Taking a 3D (GL) Max lower third can stall a screen ~0.2 s. Some 4K/HEVC videos can stutter or drift from sound; crossfade sound is unsettled. On a Mac a window opened just after start can be late, and the first time some lower-third looks are drawn, every screen can pause (under 1 s on most Macs): take each lower third once after installing. A hall screen first opened mid-show can pause every window ~1 s or more: open all screens before the show. Gujarati captions (Trial) can start late or miss speech. Chat QR phones and those off the secure address use plain HTTP: private Wi-Fi only. Programs you run can read Drashti’s private files and stream key: keep this computer for the show. Links in .ppt/.key/.pptx decks can stay; conversions still read local files. The alpha.25 backup (drashti.sqlite.v94.bak) may hold a stream key once saved in an address.
+
 ## 1.0.0-alpha.28 (13 Dec 2026)
 
 - Untried on show hardware: test before going live.

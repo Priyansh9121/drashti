@@ -134,6 +134,15 @@ jobs:
           key: ffmpeg-ci-linux-x64-${{ steps.ci-ffmpeg-pin.outputs.sha256 }}
       - name: Native caption protocol and generated fixture contracts (no model or runtime downloads)
         run: node --experimental-strip-types --experimental-loader ./scripts/node-types-loader.mjs --test scripts/indic-*-contract.test.mjs scripts/fetch-indic.test.mjs scripts/indic-fixture.test.mjs scripts/indic-crt.test.mjs
+      # alpha.29 (O34, lead, 17 Dec): Electron's binary is fetched on its first use (electron's index.js runs its
+      # install.js when node_modules/electron/dist lacks it), and FINAL's Windows Black part 2 lost a test's first try
+      # to a GitHub 504 on that download. Fetched here first, before anything starts Electron, up to four tries; the
+      # step never fails the job (if every try fails, the first use fetches it, as before). require('electron')
+      # resolves the same node_modules/electron (pnpm's hoisted layout) that Playwright's launch reads.
+      - name: Fetch the Electron binary before the tests (a GitHub 504 retried here, never in a test)
+        shell: bash
+        continue-on-error: true
+        run: for i in 1 2 3 4; do node -e "require('electron')" && break; echo "Electron fetch try $i failed; retrying"; sleep 20; done
       - name: Unit tests (inside Electron's Node)
         run: pnpm test
 
@@ -185,8 +194,43 @@ jobs:
       # playlist-drag's first test, and one test more before it moves that 6-test file whole into part 3 (checked:
       # the rules still hold). Preserve all these safety rules when reweighting. Five Macs use this account's
       # concurrent Mac allowance; a Release dry run waits until one finishes.
-      E2E_PARTS: ${{ matrix.os == 'macos-latest' && '5' || '3' }}
-      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '407:637:445:495:292' || '' }}
+      # alpha.29 GA29 FINAL (sc-relprep, 17 Dec 04:30): 397:540:567:457:464 (v5c), for FINAL 2f2573097e (2,468 tests).
+      # There every edge stays mid-file in a file of 6 or more tests (appearance-professional, lower-thirds-panel,
+      # quit-network, stream-live), only allowed rules break, each within its end (help-switch 110.0, help-targets
+      # 112.2, phone-swipes 106.2, phone-targets 106.4, help-targets accepted by the lead), and the longest part other
+      # than part 4 (first-use and reach passes, accepted) is ~206 min in the C7 model; ~259 at 16 Dec's CI Mac speed.
+      # Tests that can join, of 8 checked per place: part 1 2; part 2 before help 0; part 2 after help 2; part 3 0; part
+      # 4 before stream-panel-warm 0; part 4 late 0; part 5 0; flash-29 0; a place at 0 needs a new search. At this
+      # speed no five-part split keeps every rule; ten parts do (alpha.30). Mode P: a CI Mac slows each app start past
+      # ~470 tests in one job (sc-run3-2), so every timing-sensitive spec runs within the first 450 of its part; part 5
+      # runs long instead (accepted by the lead). Chosen by
+      # N/reports/ui29/build/relprep7-split/a29-weights-sim-final14.py over that listing
+      # (lead-1216-tools/a29-final-weights15.sh).
+      # alpha.29 (O74, 17 Dec): GA29i's and GA29m's Mac part 3 each failed phone-swipes and phone-targets in WebKit, both
+      # tries, 121-136 min into the job (GA29m's page answered once each ~15.7 s: this slow stretch, not the app). With
+      # 2,469 tests no five weights keep the rules above: placing the five named by 95 put chat-* ~180 min into part 1,
+      # and keeping chat-*, one-at-a-time and secelectron starting by 90 as well needed a ~283 min part. So on a Mac
+      # (E2E_FIRST) every spec these rules name runs first, then (O74b) every other spec that drives WebKit, each list
+      # Playwright's own project ahead of the rest (playwright.config.ts FIRST_ON_MAC, WEBKIT_ON_MAC; e2e-first.test.ts
+      # holds every WebKit spec to them). Windows and local runs keep the one project. The weights then place them early
+      # and balance the parts.
+      # alpha.29 O76 (17 Dec): ten Mac parts. GA29m's Mac 5/5 still went red: every red came after ~100 min
+      # (lt-gl-first-draw 102, lt-takeover 115-118, operator-motion-items 125-130, stream-camera-cue 137,
+      # sound-under-load 142, video-cue-primed 165, video-cue-still 180), whatever ran there. And Playwright groups a
+      # part's tests again for its run (index.js:6539, by worker hash in the order each is first seen), so a part
+      # holding flash-29-* runs those 19 files (another worker hash: their test.use) first, ~70 min, and its other files
+      # after. So no Mac job now runs to ~95 min: ~790 min of Mac tests in ten parts (part 1 ~37 min of them, the others
+      # ~76-86), in two waves of five (this account's five Macs at once), about as long in all as five parts were.
+      # Weighed on the Mac time of each spec file (GA29m's five parts, else GA29i's, else an earlier Mac's; a file
+      # measured in the slow stretch keeps that slow time), in Playwright 1.63's cut and that second grouping
+      # (S/lead-notes/o76-ten-mac/sim10.py, an exact search over every cut): parts end ~59/79/87/88/88/88/88/88/88/89
+      # min (part 1 after its ~22 min of units and installers); the rule-named specs run in parts 1-2 (victims by ~41,
+      # slow-window and video specs and warm-up by ~59), every WebKit spec by ~67; part 10 runs flash-29-* and the ui29
+      # transition specs first and its 11 other files from ~74. Checked with `playwright test --list --shard=i/10`
+      # (every part the very files the model cut) and e2e-parts.mjs --check.
+      E2E_PARTS: ${{ matrix.os == 'macos-latest' && '10' || '3' }}
+      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '117:265:270:319:244:333:255:325:253:88' || '' }}
+      E2E_FIRST: ${{ matrix.os == 'macos-latest' && '1' || '' }}
     steps:
       # alpha.27 (macp9, P10): CI's Mac kept awake for the whole job. Nobody touches the runner, so its idle time counts
       # up from login, and any display or system sleep its image is set for comes at a fixed time into the job. The Mac's
@@ -304,6 +348,11 @@ jobs:
         with:
           path: ${{ steps.ort.outputs.path }}
           key: ${{ steps.ort.outputs.key }}
+      # Electron's binary fetched before anything starts Electron: why, at the checks job's step (above).
+      - name: Fetch the Electron binary before the tests (a GitHub 504 retried here, never in a test)
+        shell: bash
+        continue-on-error: true
+        run: for i in 1 2 3 4; do node -e "require('electron')" && break; echo "Electron fetch try $i failed; retrying"; sleep 20; done
       # The unit tests' temporary folders on the runner's own temp folder (D: on Windows), not %TEMP% on the system
       # disk C:. 3 Dec (gate2 and gate3): about 335 s into this step, the Windows tests that write scratch files there
       # stalled together for about 50 s, while the tests that only compute ran on. The same reason Linux's unit tests
@@ -494,7 +543,7 @@ jobs:
           TMP: ${{ runner.temp }}
         run: node scripts/disk-note.mjs "before the end-to-end tests"
       # Session 58 (the owner: a faster gate, without running less): on each system the suite runs in parts side by side
-      # (E2E_PARTS above: the Mac's five since alpha.28, Windows' three), by Playwright's --shard (whole spec files:
+      # (E2E_PARTS above: the Mac's ten since alpha.29, Windows' three), by Playwright's --shard (whole spec files:
       # fullyParallel is off); this job takes part 1, app-parts (below) the others. First, the check that the parts hold
       # every test of the whole suite, each spec in exactly one part (scripts/e2e-parts.mjs). Session 55 split the Mac
       # in two first, so neither part ran into the stall CI's Mac falls into from about 1 h 50 min on.
@@ -779,7 +828,7 @@ jobs:
   # Mac stalled on video). The same runs as the jobs above, but not a quick check; no unit tests and no packaging (the
   # job above does both). The release gate counts every part (scripts/release-gate.mjs).
   app-parts:
-    name: End-to-end, part ${{ matrix.part }} of ${{ matrix.os == 'macos-latest' && '5' || '3' }} (${{ matrix.os }})
+    name: End-to-end, part ${{ matrix.part }} of ${{ matrix.os == 'macos-latest' && '10' || '3' }} (${{ matrix.os }})
     needs: [secrets, checks]
     if: >-
       github.event_name == 'pull_request' ||
@@ -790,20 +839,31 @@ jobs:
       fail-fast: false
       matrix:
         os: ${{ fromJSON(inputs.os == 'windows' && '["windows-latest"]' || inputs.os == 'macos' && '["macos-latest"]' || '["macos-latest","windows-latest"]') }}
-        part: [2, 3, 4, 5]
-        # The Mac's suite in five parts, Windows' in three (alpha.27's four, alpha.28's five: why at the app job's
-        # E2E_PARTS).
+        part: [2, 3, 4, 5, 6, 7, 8, 9, 10]
+        # The Mac's suite in ten parts, Windows' in three (alpha.27's four, alpha.28's five, alpha.29's ten: why at the
+        # app job's E2E_PARTS).
         exclude:
           - os: windows-latest
             part: 4
           - os: windows-latest
             part: 5
+          - os: windows-latest
+            part: 6
+          - os: windows-latest
+            part: 7
+          - os: windows-latest
+            part: 8
+          - os: windows-latest
+            part: 9
+          - os: windows-latest
+            part: 10
     runs-on: ${{ matrix.os }}
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-      # The parts as in the app job (why there): the same two lines.
-      E2E_PARTS: ${{ matrix.os == 'macos-latest' && '5' || '3' }}
-      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '407:637:445:495:292' || '' }}
+      # The parts as in the app job (why there): the same three lines.
+      E2E_PARTS: ${{ matrix.os == 'macos-latest' && '10' || '3' }}
+      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '117:265:270:319:244:333:255:325:253:88' || '' }}
+      E2E_FIRST: ${{ matrix.os == 'macos-latest' && '1' || '' }}
     steps:
       # alpha.27 (macp9, P10): CI's Mac kept awake for the whole job. Nobody touches the runner, so its idle time counts
       # up from login, and any display or system sleep its image is set for comes at a fixed time into the job. The Mac's
@@ -918,6 +978,11 @@ jobs:
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
         run: node scripts/disk-note.mjs "before the end-to-end tests"
+      # Electron's binary fetched before anything starts Electron: why, at the checks job's step (above).
+      - name: Fetch the Electron binary before the tests (a GitHub 504 retried here, never in a test)
+        shell: bash
+        continue-on-error: true
+        run: for i in 1 2 3 4; do node -e "require('electron')" && break; echo "Electron fetch try $i failed; retrying"; sleep 20; done
       - name: End-to-end tests, part ${{ matrix.part }} of ${{ env.E2E_PARTS }} (Playwright + Electron)
         shell: bash
         env:
@@ -976,7 +1041,7 @@ jobs:
       (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/phase1')) ||
       (github.event_name == 'workflow_dispatch' && inputs.os != 'macos' && inputs.specs == '' &&
       !inputs.screenshots && inputs.unit == '' && inputs.pixels_base == '')
-    # Session 58: in three parts side by side, as Windows' jobs above (the Mac's are five since alpha.28).
+    # Session 58: in three parts side by side, as Windows' jobs above (the Mac's are ten since alpha.29).
     strategy:
       fail-fast: false
       matrix:
@@ -1061,6 +1126,11 @@ jobs:
       - name: Every end-to-end test is in exactly one part (scripts/e2e-parts.mjs)
         if: matrix.part == 1
         run: node scripts/e2e-parts.mjs --check
+      # Electron's binary fetched before anything starts Electron: why, at the checks job's step (above).
+      - name: Fetch the Electron binary before the tests (a GitHub 504 retried here, never in a test)
+        shell: bash
+        continue-on-error: true
+        run: for i in 1 2 3 4; do node -e "require('electron')" && break; echo "Electron fetch try $i failed; retrying"; sleep 20; done
       - name: End-to-end tests in Black, part ${{ matrix.part }} of 3 (Playwright + Electron)
         shell: bash
         env:

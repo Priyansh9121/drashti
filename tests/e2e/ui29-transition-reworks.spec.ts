@@ -12,6 +12,7 @@ import {
   type PageGlobals,
 } from './helpers';
 import { engineState, goLive, holdClock, makeSlides, setMovement, setTransition } from './placeholder-slides';
+import { skipOnCiEpyc7763 } from './software-gl-crash-runner';
 import { sizeOperatorWindow } from './window-size';
 
 // Allocated source candidate only. No image/trace/video capture, retries, timing/performance or full Basics claim.
@@ -114,6 +115,7 @@ for (const appearance of ['white', 'black'])
     test(`all18 native r2 structures seek on audience/program, ${appearance} ${size.width}`, async ({
       browserName: _browserName,
     }, info) => {
+      skipOnCiEpyc7763(`ui29-transition-reworks, ${appearance} ${size.width}`);
       const data = info.outputPath('retained-user-data');
       mkdirSync(data, { recursive: true });
       const { app } = await launchApp(
