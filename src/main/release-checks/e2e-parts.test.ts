@@ -120,16 +120,17 @@ describe('the end-to-end suite in parts (Session 58)', () => {
     expect(partsHere({})).toBe(PARTS);
     expect(partsHere({ E2E_PARTS: '' })).toBe(PARTS);
     expect(partsHere({ E2E_PARTS: '4' })).toBe(4);
-    for (const bad of ['1', '9', '3.5', 'four', ' '])
+    for (const bad of ['1', '11', '3.5', 'four', ' '])
       expect(() => partsHere({ E2E_PARTS: bad })).toThrow(/E2E_PARTS/u);
   });
 
   it('ci.yml runs every part on every system, checks the parts first, and the gate counts each', () => {
     expect(PARTS).toBe(3);
-    expect(MAC_PARTS).toBe(5);
+    expect(MAC_PARTS).toBe(10);
     const parts = Array.from({ length: PARTS }, (_, i) => i + 1);
     const macParts = Array.from({ length: MAC_PARTS }, (_, i) => i + 1);
-    // How many parts and their weights (alpha.27, macspeed27; alpha.28, a28-ci-five): the Mac five, by measured time;
+    // How many parts and their weights (alpha.27, macspeed27; alpha.28, a28-ci-five; alpha.29, O76): the Mac ten, by
+    // measured time;
     // Windows three, equal.
     const count = `E2E_PARTS: \${{ matrix.os == 'macos-latest' && '${String(MAC_PARTS)}' || '${String(PARTS)}' }}`;
     const weights =

@@ -213,16 +213,23 @@ jobs:
       # (E2E_FIRST) every spec these rules name runs first, then (O74b) every other spec that drives WebKit, each list
       # Playwright's own project ahead of the rest (playwright.config.ts FIRST_ON_MAC, WEBKIT_ON_MAC; e2e-first.test.ts
       # holds every WebKit spec to them). Windows and local runs keep the one project. The weights then place them early
-      # and balance the parts, on GA29m's measured Mac time of each spec file (GA29i's, or an earlier Mac's, where GA29m
-      # has none) in Playwright 1.63's order and cut: the rule-named specs run ~22-60 min into part 1 (victims by 41,
-      # video and slow-window specs by 57, warm-up by 60), WebKit specs to ~92 in part 1 and 3-21 in part 2 (screenshots,
-      # simple-phone, stage-display, stage-timers, time-bar), and the parts end ~92/184/185/181/184 min (part 1 after its
-      # ~22 min of units and installers). Every WebKit spec by 105 instead gives 181, by 110 gives 180 but stage-timers
-      # ends ~108. The same model gave GA29m's own split 152/154/174/130/216 against 153.6/151.4/176.3/117.3/(still
-      # running past 210). Checked with `playwright test --list --shard=i/5` on that listing. Model and data:
-      # S/lead-notes/o74-weights.
-      E2E_PARTS: ${{ matrix.os == 'macos-latest' && '5' || '3' }}
-      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '253:608:652:600:356' || '' }}
+      # and balance the parts.
+      # alpha.29 O76 (17 Dec): ten Mac parts. GA29m's Mac 5/5 still went red: every red came after ~100 min
+      # (lt-gl-first-draw 102, lt-takeover 115-118, operator-motion-items 125-130, stream-camera-cue 137,
+      # sound-under-load 142, video-cue-primed 165, video-cue-still 180), whatever ran there. And Playwright groups a
+      # part's tests again for its run (index.js:6539, by worker hash in the order each is first seen), so a part
+      # holding flash-29-* runs those 19 files (another worker hash: their test.use) first, ~70 min, and its other files
+      # after. So no Mac job now runs to ~95 min: ~790 min of Mac tests in ten parts (part 1 ~37 min of them, the others
+      # ~76-86), in two waves of five (this account's five Macs at once), about as long in all as five parts were.
+      # Weighed on the Mac time of each spec file (GA29m's five parts, else GA29i's, else an earlier Mac's; a file
+      # measured in the slow stretch keeps that slow time), in Playwright 1.63's cut and that second grouping
+      # (S/lead-notes/o76-ten-mac/sim10.py, an exact search over every cut): parts end ~59/79/87/88/88/88/88/88/88/89
+      # min (part 1 after its ~22 min of units and installers); the rule-named specs run in parts 1-2 (victims by ~41,
+      # slow-window and video specs and warm-up by ~59), every WebKit spec by ~67; part 10 runs flash-29-* and the ui29
+      # transition specs first and its 11 other files from ~74. Checked with `playwright test --list --shard=i/10`
+      # (every part the very files the model cut) and e2e-parts.mjs --check.
+      E2E_PARTS: ${{ matrix.os == 'macos-latest' && '10' || '3' }}
+      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '117:265:270:319:244:333:255:325:253:88' || '' }}
       E2E_FIRST: ${{ matrix.os == 'macos-latest' && '1' || '' }}
     steps:
       # alpha.27 (macp9, P10): CI's Mac kept awake for the whole job. Nobody touches the runner, so its idle time counts
@@ -536,7 +543,7 @@ jobs:
           TMP: ${{ runner.temp }}
         run: node scripts/disk-note.mjs "before the end-to-end tests"
       # Session 58 (the owner: a faster gate, without running less): on each system the suite runs in parts side by side
-      # (E2E_PARTS above: the Mac's five since alpha.28, Windows' three), by Playwright's --shard (whole spec files:
+      # (E2E_PARTS above: the Mac's ten since alpha.29, Windows' three), by Playwright's --shard (whole spec files:
       # fullyParallel is off); this job takes part 1, app-parts (below) the others. First, the check that the parts hold
       # every test of the whole suite, each spec in exactly one part (scripts/e2e-parts.mjs). Session 55 split the Mac
       # in two first, so neither part ran into the stall CI's Mac falls into from about 1 h 50 min on.
@@ -821,7 +828,7 @@ jobs:
   # Mac stalled on video). The same runs as the jobs above, but not a quick check; no unit tests and no packaging (the
   # job above does both). The release gate counts every part (scripts/release-gate.mjs).
   app-parts:
-    name: End-to-end, part ${{ matrix.part }} of ${{ matrix.os == 'macos-latest' && '5' || '3' }} (${{ matrix.os }})
+    name: End-to-end, part ${{ matrix.part }} of ${{ matrix.os == 'macos-latest' && '10' || '3' }} (${{ matrix.os }})
     needs: [secrets, checks]
     if: >-
       github.event_name == 'pull_request' ||
@@ -832,20 +839,30 @@ jobs:
       fail-fast: false
       matrix:
         os: ${{ fromJSON(inputs.os == 'windows' && '["windows-latest"]' || inputs.os == 'macos' && '["macos-latest"]' || '["macos-latest","windows-latest"]') }}
-        part: [2, 3, 4, 5]
-        # The Mac's suite in five parts, Windows' in three (alpha.27's four, alpha.28's five: why at the app job's
-        # E2E_PARTS).
+        part: [2, 3, 4, 5, 6, 7, 8, 9, 10]
+        # The Mac's suite in ten parts, Windows' in three (alpha.27's four, alpha.28's five, alpha.29's ten: why at the
+        # app job's E2E_PARTS).
         exclude:
           - os: windows-latest
             part: 4
           - os: windows-latest
             part: 5
+          - os: windows-latest
+            part: 6
+          - os: windows-latest
+            part: 7
+          - os: windows-latest
+            part: 8
+          - os: windows-latest
+            part: 9
+          - os: windows-latest
+            part: 10
     runs-on: ${{ matrix.os }}
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       # The parts as in the app job (why there): the same three lines.
-      E2E_PARTS: ${{ matrix.os == 'macos-latest' && '5' || '3' }}
-      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '253:608:652:600:356' || '' }}
+      E2E_PARTS: ${{ matrix.os == 'macos-latest' && '10' || '3' }}
+      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '117:265:270:319:244:333:255:325:253:88' || '' }}
       E2E_FIRST: ${{ matrix.os == 'macos-latest' && '1' || '' }}
     steps:
       # alpha.27 (macp9, P10): CI's Mac kept awake for the whole job. Nobody touches the runner, so its idle time counts
@@ -1024,7 +1041,7 @@ jobs:
       (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/phase1')) ||
       (github.event_name == 'workflow_dispatch' && inputs.os != 'macos' && inputs.specs == '' &&
       !inputs.screenshots && inputs.unit == '' && inputs.pixels_base == '')
-    # Session 58: in three parts side by side, as Windows' jobs above (the Mac's are five since alpha.28).
+    # Session 58: in three parts side by side, as Windows' jobs above (the Mac's are ten since alpha.29).
     strategy:
       fail-fast: false
       matrix:

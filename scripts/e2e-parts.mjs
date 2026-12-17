@@ -14,17 +14,18 @@ import { fileURLToPath } from 'node:url';
 export const PARTS = 3;
 /**
  * The Mac's suite runs in more (alpha.27, macspeed27: its parts were the gate's longest jobs; five since alpha.28,
- * a28-ci-five, to shorten the jobs and place known slow-window failures early); ci.yml's E2E_PARTS.
+ * a28-ci-five, to shorten the jobs and place known slow-window failures early; ten since alpha.29, O76, so that no Mac
+ * job reaches the slow stretch every CI Mac falls into from ~100 min on); ci.yml's E2E_PARTS.
  */
-export const MAC_PARTS = 5;
+export const MAC_PARTS = 10;
 
 /** The parts this run's system uses: ci.yml's E2E_PARTS where it gives one, else PARTS. */
 export function partsHere(env = process.env) {
   const given = env['E2E_PARTS'];
   if (given === undefined || given === '') return PARTS;
   const n = Number(given);
-  if (!Number.isInteger(n) || n < 2 || n > 8)
-    throw new Error(`E2E_PARTS="${given}" must be a whole number 2-8`);
+  if (!Number.isInteger(n) || n < 2 || n > 10)
+    throw new Error(`E2E_PARTS="${given}" must be a whole number 2-10`);
   return n;
 }
 
