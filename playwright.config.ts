@@ -4,10 +4,14 @@ import { defineConfig, type PlaywrightTestConfig } from '@playwright/test';
  * The specs ci.yml's Mac parts run first (alpha.29, O74, 17 Dec): every CI Mac job slows from about 2 h in (WebKit's
  * pages drew once each ~15.7 s), and these are the ones its rules name: the five that failed past 95 min (stage-screen,
  * phone-swipes, phone-targets, help-switch, help-targets), the chat, one-at-a-time and secelectron specs that must start
- * by 90 min, the known slow-window failures and video-cue-still (by ~60) and the GPU warm-up specs (by ~63). Weights
+ * by 90 min, the known slow-window failures and video-cue-still (by ~60) and two GPU warm-up specs (by ~63). Weights
  * alone could no longer place them all with 2,469 tests in five parts, so on a Mac (E2E_FIRST, ci.yml) they are a
  * project of their own listed before the rest: all in part 1, from its first e2e minute (~22) to ~60, whatever the
- * suite grows to. Windows and every local run keep the one unnamed project.
+ * suite grows to. Windows and every local run keep the one unnamed project. warm-up.spec.ts is not one of them (O77,
+ * GA29o): run first, ~7 min into part 2's fresh Mac, its stream's page drew its warm-up all at once so late (past the
+ * 6 s its scenes' transitions allow before the page's clock is paused, WarmUp.tsx) that some scenes took none, both
+ * tries; it passed where it ran before, among the rest (GA29m, 3 h 24 min in). A known alpha.29 weakness, fixed in
+ * alpha.30: a hall screen's or the stream page's warm-up drawn all at once on a starved page warms only part of it.
  */
 export const FIRST_ON_MAC = [
   'chat-group',
@@ -29,7 +33,6 @@ export const FIRST_ON_MAC = [
   'video-input',
   'video-no-picture',
   'video-shape',
-  'warm-up',
 ] as const;
 
 /**
