@@ -289,5 +289,9 @@ export async function pOpeningSoundRead(
   }
 }
 
-/** Group 1's own file (video-cue-cost:222, S5): cueReady() in video-cue-helpers.ts is shared with other files. */
-export const P1_FILES = ['tests/e2e/video-cue-cost.spec.ts'];
+/**
+ * Group 1's own file (video-cue-cost:222, S5): cueReady() in video-cue-helpers.ts is shared with other files. And
+ * a25-ui3-followups (O58, the lead's ruling of 17 Dec 2026): its :537 timed out in cueReady on CI's virtual Mac with no
+ * word of which page had not answered.
+ */
+export const P1_FILES = ['tests/e2e/video-cue-cost.spec.ts', 'tests/e2e/a25-ui3-followups.spec.ts'];
