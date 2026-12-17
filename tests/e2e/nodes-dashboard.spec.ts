@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { SIMPLE_MODE_REFUSAL } from '../../src/shared/mode';
 import { expectNoSeriousA11yIssues } from './a11y';
 import type { PageGlobals } from './helpers';
-import { importAndGetIds, outputPage, setUpScreen } from './helpers';
+import { importAndGetIds, outputPage, outputReady, setUpScreen } from './helpers';
 import { launchMain, launchNode, nodeCode, pairNode } from './nodes';
 
 /*
@@ -69,6 +69,9 @@ test('the dashboard: pictures, status, Identify, the warning when a node goes, a
         }),
       id,
     );
+    // Warmed up first (O59/O60): a node's screen draws the show only after its own warm-up, which on CI's virtual Mac
+    // outlasted this check's 20 s. outputReady allows a warm-up its stale time, as deck-show and picture-looks do.
+    await outputReady(nodeOut);
     await expect(nodeOut.locator('[data-layer="slide"]')).toContainText('Placeholder on every screen');
 
     // The dashboard, from the status bar: both computers, each display with its picture.
