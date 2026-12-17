@@ -20,9 +20,9 @@ import { makeSource, RecordingTransport } from './testing';
 const HOLD = 2000;
 const END = 17_500;
 
-function setup(crossfadeMs = 2000) {
+function setup(crossfadeMs = 2000, pages = ['hall', 'audio']) {
   let now = 10_000;
-  let participants = ['hall', 'audio'];
+  let participants = pages;
   const fadeMs = { v: crossfadeMs };
   const waits: { at: number; run: () => void; canceled: boolean }[] = [];
   const lists = new MemoryPlaylistSource();
@@ -351,5 +351,84 @@ describe('an automatic crossfade whose cue a page never readies holds the hall a
     x.engine.refreshEnds();
     x.advance(END + HOLD + 500);
     cutIn(x, ['hall'], true);
+  });
+});
+
+/*
+ * bh-soak's M-1 (the lead's ruling, 17 Dec: bh-outputs' grace-then-go folded into K24c). A sound page, the audio window's
+ * or the stream's, says ready only on its first frame and has no start watch: one whose element never has its first data
+ * says nothing, ever. A picture page waits for its trimmed frame until its start watch says no, up to 30 s from the cue's
+ * prepare (here 40,000). Either way the hall goes on 2 s past the end, told once, never black, and what the page says
+ * after that does not touch b. Pages as Main names them (cue-participants.ts): picture:<id>, sound:<id>.
+ */
+describe('a sound page with no start watch, or a slow picture page, holds the hall no longer (M-1, K24c)', () => {
+  it('(A) the sound page never answers: b cuts in 2 s past the end; its ready after makes no second crossfade', () => {
+    const x = setup(2000, ['picture:1', 'sound:2']);
+    x.say('picture:1', true);
+    x.advance(END + HOLD - 1);
+    holding(x, 'the sound page silent, 2 s past the end less a millisecond');
+    x.advance(END + HOLD);
+    expect(x.live(), 'b at the bound').toBe('b');
+    x.advance(END + HOLD + 500);
+    expect(x.say('sound:2', true), 'a ready for a cue gone changes nothing').toMatchObject({
+      changed: false,
+    });
+    cutIn(x, ['sound:2'], false);
+  });
+
+  it('(A) the stream’s sound page never answers, while streaming: the same', () => {
+    const x = setup(2000, ['picture:1', 'picture:4', 'sound:2', 'sound:5']);
+    x.say('picture:1', true);
+    x.say('picture:4', true);
+    x.say('sound:2', true);
+    x.advance(END + HOLD - 1);
+    holding(x, 'the stream’s sound page silent, 2 s past the end less a millisecond');
+    x.advance(END + HOLD);
+    x.advance(END + HOLD + 500);
+    expect(x.say('sound:5', true)).toMatchObject({ changed: false });
+    cutIn(x, ['sound:5'], false);
+  });
+
+  it('(A, control) every page ready in time: the crossfade at 15,500 exactly, as before', () => {
+    const x = setup(2000, ['picture:1', 'sound:2']);
+    x.say('picture:1', true);
+    x.say('sound:2', true);
+    x.advance(15_500);
+    expect(x.engine.current.videoCrossfade).toMatchObject({ at: 15_500, durationMs: 2000 });
+    x.advance(60_000);
+    expect(x.live()).toBe('b');
+    expect(x.fades(), 'one crossfade').toHaveLength(1);
+    expect(x.cuts, 'nothing told').toEqual([]);
+    expect(x.black(), 'never black').toEqual([]);
+  });
+
+  it('(B) a picture page silent until its 30 s “no”, after the cut: b cuts in 2 s past the end and stays on every screen', () => {
+    const x = setup(2000, ['picture:1', 'picture:3', 'sound:2']);
+    x.say('picture:1', true);
+    x.say('sound:2', true);
+    x.advance(END + HOLD - 1);
+    holding(x, 'one picture page silent, 2 s past the end less a millisecond');
+    x.advance(END + HOLD);
+    expect(x.live(), 'b at the bound').toBe('b');
+    expect(x.cuts, 'told at the cut').toHaveLength(1);
+    x.advance(40_000);
+    expect(x.say('picture:3', false), 'no failure path for a cue gone (no N1)').toMatchObject({
+      changed: false,
+    });
+    expect(x.engine.current.videoCue, 'nothing to fail').toBeFalsy();
+    cutIn(x, ['picture:3'], false);
+  });
+
+  it('(B, control) the same page saying no before the bound: N1’s failure is said, the hold, then the cut', () => {
+    const x = setup(2000, ['picture:1', 'picture:3', 'sound:2']);
+    x.say('picture:1', true);
+    x.say('sound:2', true);
+    x.advance(END + 1000);
+    x.say('picture:3', false);
+    expect(x.engine.current.videoCue?.error, 'the failure is said').toBeTruthy();
+    x.advance(END + HOLD - 1);
+    holding(x, 'failed inside the hold, 2 s past the end less a millisecond');
+    x.advance(END + HOLD);
+    cutIn(x, ['picture:3'], true);
   });
 });
