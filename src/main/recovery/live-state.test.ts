@@ -64,7 +64,7 @@ beforeEach(() => {
   files = { state: join(dir, 'live-state.json'), cleanMark: join(dir, 'live-state.clean') };
 });
 afterEach(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 async function saved(writer: LiveStateWriter, state: EngineState) {
@@ -895,7 +895,7 @@ describe('restart recovery', () => {
     await saved(writer, second);
     expect(writer.savedState).toBe(second);
     // A save that fails leaves the file as it was, and with it what a crash would put back.
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     await saved(writer, live({ withBackground: false }));
     expect(writer.savedState).toBe(second);
     writer.stop();

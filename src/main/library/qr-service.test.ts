@@ -29,7 +29,8 @@ const LINK = 'https://example.org/placeholder-sabha';
 const folders: string[] = [];
 
 afterEach(() => {
-  for (const f of folders.splice(0)) rmSync(f, { recursive: true, force: true });
+  for (const f of folders.splice(0))
+    rmSync(f, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 function setup(answers: { picture?: string | null; save?: string | null } = {}) {

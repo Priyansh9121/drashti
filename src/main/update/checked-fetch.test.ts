@@ -58,7 +58,7 @@ it('U01: follows approved HTTPS release redirects manually and retains Range and
     expect(readFileSync(dest)).toEqual(body);
     expect(calls).toEqual([root, asset]);
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });
 it('U01: checks a later CDN redirect before connecting and cancels the redirect body', async () => {

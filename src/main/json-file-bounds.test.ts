@@ -20,7 +20,7 @@ const BOUND = 16 * 1024 * 1024;
 
 let dir = '';
 afterEach(() => {
-  if (dir) rmSync(dir, { recursive: true, force: true });
+  if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   dir = '';
 });
 const folder = () => (dir = mkdtempSync(join(tmpdir(), 'drashti-json-bounds-')));

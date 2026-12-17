@@ -106,7 +106,7 @@ describe('the captions engine decodes on a clean Windows (Session 58, X2b)', () 
       const down = () => Promise.resolve(new Response('', { status: 503 }));
       await expect(fetchModel(pin, dir, down, pause)).rejects.toThrow('could not be downloaded (503)');
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 });

@@ -50,7 +50,8 @@ const folder = () => {
   return dir;
 };
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0))
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 function deckFile(bytes: Buffer): string {
   const file = join(folder(), 'Placeholder deck.pptx');

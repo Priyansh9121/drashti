@@ -31,7 +31,7 @@ beforeEach(() => {
   mkdirSync(join(dir, 'media'));
 });
 afterEach(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 /** A PNG's headers saying this size (and alpha, colour type 6); enough for the size to be read. */

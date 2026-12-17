@@ -7,7 +7,7 @@ import { NodeStore } from './node-state';
 
 let dir = '';
 afterEach(() => {
-  if (dir) rmSync(dir, { recursive: true, force: true });
+  if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const at = new Date(2026, 9, 10, 5, 36);

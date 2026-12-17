@@ -94,6 +94,6 @@ it('leaves a slide whose picture fill can’t be copied to its baked slide, neve
     expect(prepared?.pages.get(1)?.needsStill).toBe(true);
     expect(prepared?.exact).toBe(false);
   } finally {
-    await rm(root, { force: true, recursive: true });
+    await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });

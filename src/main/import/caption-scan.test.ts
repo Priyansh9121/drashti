@@ -17,6 +17,6 @@ it('treats caption sidecars as part of their video in a folder or a multiple-fil
     expect((await scanPaths([caption, video])).files.map((f) => basename(f.path))).toEqual(['Sample.mp4']);
     expect((await scanPaths([other])).files.map((f) => basename(f.path))).toEqual(['Other.srt']);
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });

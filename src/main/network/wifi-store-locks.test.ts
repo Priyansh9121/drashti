@@ -87,7 +87,7 @@ afterEach(() => {
   if (platform) Object.defineProperty(process, 'platform', platform);
   trouble.next = { rename: [], unlink: [] };
   trouble.always = { rename: null, unlink: null };
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 const steps = (): Record<Step, number> => ({ ...trouble.calls });
 

@@ -40,7 +40,7 @@ afterEach(() => {
 function library(computer: ProxyComputer, kept: unknown = null) {
   const dir = mkdtempSync(join(tmpdir(), 'drashti-proxy-saves-'));
   cleanup.push(() => {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
   const rows = new Map<string, DetailsRow>();
   /** One more 1080p video in Media, its file on disk. */

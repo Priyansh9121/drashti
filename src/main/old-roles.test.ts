@@ -20,7 +20,7 @@ import { isOldRolesFile, removeOldRoles } from './old-roles';
 
 let dir = '';
 afterEach(() => {
-  if (dir) rmSync(dir, { recursive: true, force: true });
+  if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 /** A placeholder in the form roles.json kept a PIN's hash in: made-up bytes, never a real PIN's hash. */

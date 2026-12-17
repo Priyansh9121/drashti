@@ -192,7 +192,8 @@ async function asked() {
   dir.current = w.folder;
   const close = () => {
     restart();
-    for (const folder of [w.folder, from.folder, into]) rmSync(folder, { recursive: true, force: true });
+    for (const folder of [w.folder, from.folder, into])
+      rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   };
   return { dir: w.folder, folder: made.folder, backup: basename(made.folder), close };
 }
@@ -245,7 +246,7 @@ function inWalOnly(file: string, name: string) {
       db.close();
     }
   } finally {
-    rmSync(scratch, { recursive: true, force: true });
+    rmSync(scratch, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 }
 
@@ -665,7 +666,7 @@ describe('a restore stopped while putting the backup in place is finished at the
   it('a library with no Media folder, stopped after the backup’s media went in: that media never goes into the kept copy', async () => {
     const x = await asked();
     try {
-      rmSync(join(x.dir, 'Media'), { recursive: true, force: true });
+      rmSync(join(x.dir, 'Media'), { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
       fail.at = MOVES[2]?.[1]() ?? null;
       stopped(2);
       expect(fail.hit, 'stopped at the Trim records, after the media went in').toBe(1);
@@ -714,7 +715,7 @@ describe('a restore stopped while putting the backup in place is finished at the
       expect(existsSync(join(w.folder, JOURNAL)), 'removed at that start').toBe(false);
       expect(names(join(w.folder, LIBRARY_FILE))).toEqual([PREVIOUS]);
     } finally {
-      rmSync(w.folder, { recursive: true, force: true });
+      rmSync(w.folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 

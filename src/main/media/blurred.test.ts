@@ -23,7 +23,7 @@ beforeEach(() => {
   writeFileSync(join(dir, 'bb', `${SHA_B}.png`), 'placeholder photo B');
 });
 afterEach(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const FILES: Record<string, { sha256: string; path: string }> = {
@@ -118,7 +118,7 @@ describe('blurred copies (Session 55, Part 5, D)', () => {
     } finally {
       delete FILES['climbs'];
       delete FILES['linked'];
-      rmSync(outside, { recursive: true, force: true });
+      rmSync(outside, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 

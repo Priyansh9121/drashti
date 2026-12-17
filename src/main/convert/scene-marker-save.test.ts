@@ -23,7 +23,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   db.close();
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 it('appends selected scenes with the recipe and retains current named markers and trim points', () => {
   const result = withSceneMarkers(db, media, 'm', [2500, 2500, 200], () => {

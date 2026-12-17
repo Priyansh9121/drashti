@@ -20,7 +20,8 @@ function required<T>(value: T | undefined): T {
 /** Each setup's own data folder, removed after each test. */
 const dirs: string[] = [];
 afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of dirs.splice(0))
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const PAGE_LIVE = 11;

@@ -53,7 +53,7 @@ beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'drashti-opening-service-'));
 });
 afterEach(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 /** What plays with nothing chosen: the default photo alone. */

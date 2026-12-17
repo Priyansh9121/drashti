@@ -73,7 +73,7 @@ afterEach(() => {
   watch.spoilCopy = false;
   watch.spoilFresh = false;
   vi.mocked(chmodSync).mockClear();
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 /** A version-1 library with one row: the next open upgrades it and keeps `.v1.bak` beside it. */

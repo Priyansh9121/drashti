@@ -21,7 +21,7 @@ beforeEach(() => {
 afterEach(() => {
   for (const service of services.splice(0)) service.close();
   db.close();
-  rmSync(directory, { recursive: true, force: true });
+  rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 function fixture(free = 100 * 1024 ** 3) {

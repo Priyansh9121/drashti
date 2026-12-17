@@ -112,7 +112,7 @@ describe('the package from CI’s cache is checked as a download is', () => {
     lines = [];
   });
   afterEach(() => {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
   const keep = (body: string) => {
     mkdirSync(dirname(archive), { recursive: true });

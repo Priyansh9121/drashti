@@ -12,7 +12,7 @@ beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'drashti-video-inputs-'));
 });
 afterEach(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const INPUT_1: VideoInput = {
@@ -50,7 +50,7 @@ describe('the video inputs file', () => {
       JSON.stringify({ version: 1, inputs: [{ ...INPUT_1, name: '' }] }),
       JSON.stringify({ version: 2, inputs: [] }),
     ]) {
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
       dir = mkdtempSync(join(tmpdir(), 'drashti-video-inputs-'));
       writeFileSync(join(dir, VIDEO_INPUTS_FILE), damaged);
       const said: string[] = [];

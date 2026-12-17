@@ -138,7 +138,7 @@ async function copyService(computer: ProxyComputer) {
   const { ProxyService } = await vi.importActual<typeof ProxyServiceModule>('./proxy-service');
   const dir = mkdtempSync(join(tmpdir(), 'drashti-test-computer-'));
   cleanup.push(() => {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
   writeFileSync(join(dir, 'source.mp4'), 'placeholder source');
   const row = (path: string, sha256: string): DetailsRow => ({

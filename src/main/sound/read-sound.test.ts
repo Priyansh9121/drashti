@@ -123,7 +123,7 @@ describe('a video’s points past the black and silence at its start and end', (
 const ffmpeg = testFfmpeg({ linux: true });
 const dir = mkdtempSync(join(tmpdir(), 'drashti-read-sound-'));
 afterAll(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const make = (args: string[]) => {

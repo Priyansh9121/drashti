@@ -93,6 +93,6 @@ it('does not publish or relink an oversized converted picture until its display 
     release({ ok: false, message: 'Test finished.' });
     service?.close();
     db.close();
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 }, 30_000);

@@ -169,7 +169,7 @@ describe('trusted session media repoints', () => {
       expect(resolveMediaRepoint(db, 'placeholder-a')).toBe('placeholder-a');
     } finally {
       if (db.open) db.close();
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 

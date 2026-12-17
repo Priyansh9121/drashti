@@ -148,7 +148,7 @@ describe('lower-third backgrounds across alpha.17 and alpha.18', () => {
       }
     } finally {
       library.close();
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 });

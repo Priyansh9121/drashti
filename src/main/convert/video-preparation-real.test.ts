@@ -17,7 +17,7 @@ let service: ConvertService;
 const cleanup: (() => void)[] = [];
 afterEach(() => {
   for (const close of cleanup.splice(0).reverse()) close();
-  if (dir) rmSync(dir, { recursive: true, force: true });
+  if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 function start(alpha = false) {
   dir = mkdtempSync(join(tmpdir(), 'drashti-prepare-real-'));

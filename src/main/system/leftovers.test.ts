@@ -11,7 +11,7 @@ import { type ChildEntry, Leftovers, parsePs, parseWindows, type ProcessFacts } 
 
 let dir = '';
 afterEach(() => {
-  if (dir) rmSync(dir, { recursive: true, force: true });
+  if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const FFMPEG = '/Applications/Drashti.app/Contents/Resources/ffmpeg/ffmpeg';

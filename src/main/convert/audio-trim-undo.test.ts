@@ -29,7 +29,7 @@ beforeEach(async () => {
 afterEach(async () => {
   for (const service of services.splice(0)) service.close();
   db.close();
-  await rm(directory, { recursive: true, force: true });
+  await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 /**
@@ -48,7 +48,7 @@ async function clockPast(ctimeNs: bigint): Promise<void> {
       await new Promise((resolve) => setTimeout(resolve, 2));
     } while (Date.now() < deadline);
   } finally {
-    await rm(folder, { recursive: true, force: true });
+    await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 }
 

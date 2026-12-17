@@ -10,7 +10,8 @@ const KEY = 'p1-' + SHA.slice(0, 32) + '-1920x1080';
 const URL = 'drashti-media://media/' + KEY;
 const dirs: string[] = [];
 afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of dirs.splice(0))
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 function setup() {
   const dir = mkdtempSync(join(tmpdir(), 'drashti-display-source-'));

@@ -84,6 +84,6 @@ it.each(['pptx'] as const)('reports old fonts from the theme and runs of a %s de
     ).toEqual(['Gopika', 'Kruti Dev 010']);
   } finally {
     db.close();
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });

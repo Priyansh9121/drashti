@@ -27,7 +27,7 @@ import {
  */
 const where = mkdtempSync(join(tmpdir(), 'drashti-comparison-run6-'));
 afterAll(() => {
-  rmSync(where, { recursive: true, force: true });
+  rmSync(where, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 /** A new folder of `where` for one deck. */
 const folder = (name: string) => {

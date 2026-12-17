@@ -97,7 +97,7 @@ const ffmpeg = testFfmpeg({ linux: true }, join(__dirname, '..', '..', '..'));
 const work = mkdtempSync(join(tmpdir(), 'drashti-trim-'));
 
 afterAll(() => {
-  rmSync(work, { recursive: true, force: true });
+  rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 describe.skipIf(!ffmpegHere(ffmpeg))('with the real FFmpeg', () => {

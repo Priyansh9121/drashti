@@ -8,7 +8,8 @@ import { hashDisplayFile } from './display-file-hash';
 
 const dirs: string[] = [];
 afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of dirs.splice(0))
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 function fixture() {
   const dir = mkdtempSync(join(tmpdir(), 'drashti-display-hash-'));

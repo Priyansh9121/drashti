@@ -81,6 +81,6 @@ it.each([
       else expect(slide?.deck).toMatchObject({ deckAdvanceMs: advanceMs, steps: [], media: [] });
     }
   } finally {
-    await rm(work, { recursive: true, force: true });
+    await rm(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });

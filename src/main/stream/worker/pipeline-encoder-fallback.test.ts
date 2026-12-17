@@ -124,7 +124,7 @@ async function run(
         child.stdout.destroy();
         child.stderr.destroy();
       }
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     },
   };
 }

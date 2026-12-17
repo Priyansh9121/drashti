@@ -143,7 +143,7 @@ describe('a Wi-Fi Save or Forget asked again when its turn comes (sec27c SHOULD-
       expect(await invoke(IPC.wifiJoin.forget)).toEqual({ ok: true, details: null });
       expect(await kept()).toBeNull();
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 
@@ -158,7 +158,7 @@ describe('a Wi-Fi Save or Forget asked again when its turn comes (sec27c SHOULD-
       expect(await kept(), 'nothing kept').toBeNull();
       expect(answer).toEqual({ ok: false, message: SIMPLE_MODE_REFUSAL });
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 
@@ -174,7 +174,7 @@ describe('a Wi-Fi Save or Forget asked again when its turn comes (sec27c SHOULD-
       expect(await kept(), 'the details are still kept').toEqual(details);
       expect(answer).toEqual({ ok: false, message: SIMPLE_MODE_REFUSAL });
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 
@@ -189,7 +189,7 @@ describe('a Wi-Fi Save or Forget asked again when its turn comes (sec27c SHOULD-
       expect(await kept(), 'nothing kept').toBeNull();
       expect(answer).toEqual({ ok: false, message: 'Only the operator window can change Wi-Fi details.' });
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 
@@ -205,7 +205,7 @@ describe('a Wi-Fi Save or Forget asked again when its turn comes (sec27c SHOULD-
       expect(await kept(), 'nothing kept').toBeNull();
       expect(answer).toEqual({ ok: false, message: STOPPED_REFUSAL });
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 
@@ -221,7 +221,7 @@ describe('a Wi-Fi Save or Forget asked again when its turn comes (sec27c SHOULD-
       expect(await kept(), 'the details are still kept').toEqual(details);
       expect(answer).toEqual({ ok: false, message: STOPPED_REFUSAL });
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 
@@ -238,7 +238,7 @@ describe('a Wi-Fi Save or Forget asked again when its turn comes (sec27c SHOULD-
       expect(await kept(), 'the details are still kept').toEqual(details);
       expect(answer).toEqual({ ok: false, message: 'Only the operator window can change Wi-Fi details.' });
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 
@@ -254,7 +254,7 @@ describe('a Wi-Fi Save or Forget asked again when its turn comes (sec27c SHOULD-
       expect(await next, 'the next one goes ahead').toEqual({ ok: true, details });
       expect(await kept()).toEqual(details);
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 
@@ -277,7 +277,7 @@ describe('a Wi-Fi Save or Forget asked again when its turn comes (sec27c SHOULD-
         'no temporary copy left',
       ).toEqual([]);
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 
@@ -290,7 +290,7 @@ describe('a Wi-Fi Save or Forget asked again when its turn comes (sec27c SHOULD-
       expect(await kept(), 'the details are still kept').toEqual(details);
       expect(answer).toEqual({ ok: false, message: SIMPLE_MODE_REFUSAL });
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 
@@ -306,7 +306,7 @@ describe('a Wi-Fi Save or Forget asked again when its turn comes (sec27c SHOULD-
       expect(await kept(), 'nothing kept').toBeNull();
       expect(answer).toEqual({ ok: false, message: 'Only the operator window can change Wi-Fi details.' });
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 
@@ -322,7 +322,7 @@ describe('a Wi-Fi Save or Forget asked again when its turn comes (sec27c SHOULD-
       expect(await kept(), 'the details are still kept').toEqual(details);
       expect(answer).toEqual({ ok: false, message: 'Only the operator window can change Wi-Fi details.' });
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 
@@ -340,7 +340,7 @@ describe('a Wi-Fi Save or Forget asked again when its turn comes (sec27c SHOULD-
       expect(await kept(), 'nothing kept').toBeNull();
       expect(answer).toEqual({ ok: false, message: SIMPLE_ACCESS_LOCKED_REFUSAL });
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 
@@ -357,7 +357,7 @@ describe('a Wi-Fi Save or Forget asked again when its turn comes (sec27c SHOULD-
       expect(await kept(), 'the details are still kept').toEqual(details);
       expect(answer).toEqual({ ok: false, message: SIMPLE_ACCESS_LOCKED_REFUSAL });
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 });

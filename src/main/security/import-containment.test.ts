@@ -15,7 +15,11 @@ import { pp6Playlist, pp6Presentation, cocoaRtf } from '../import/testing/pp6-fi
 
 const fixtures: string[] = [];
 afterEach(async () => {
-  await Promise.all(fixtures.splice(0).map((root) => rm(root, { recursive: true, force: true })));
+  await Promise.all(
+    fixtures
+      .splice(0)
+      .map((root) => rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })),
+  );
 });
 
 async function fixture() {

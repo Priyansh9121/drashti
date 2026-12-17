@@ -88,7 +88,7 @@ function world() {
       .map((name) => ({ name, rows: rows(join(scheduled, name, 'drashti.sqlite')) }));
   const close = () => {
     if (db.open) db.close();
-    rmSync(base, { recursive: true, force: true });
+    rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   };
   return { base, userData, mediaDir, drive, scheduled, db, add, media, run, restorable, close };
 }

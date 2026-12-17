@@ -40,7 +40,7 @@ function library() {
   mkdirSync(work, { recursive: true });
   cleanup.push(() => {
     db.close();
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
   return { dir, db, work };
 }

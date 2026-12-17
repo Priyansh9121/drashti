@@ -190,7 +190,7 @@ describe('Prepare translations’ engine', () => {
       await expect(gone.translate('a b', 'en', 'gu')).rejects.toMatchObject({ code: 'model-changed' });
       gone.stop();
     } finally {
-      rmSync(disk, { recursive: true, force: true });
+      rmSync(disk, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 

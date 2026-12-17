@@ -34,7 +34,7 @@ function setup() {
     pictureSha,
     close: () => {
       if (db.open) db.close();
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     },
   };
 }

@@ -130,7 +130,7 @@ describe('BatchWriter', () => {
     expect(db.prepare('SELECT name FROM presentations').pluck().all()).toEqual(['Placeholder']);
     other.close();
     db.close();
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
 
   it('does nothing when there is nothing to commit', () => {
@@ -223,7 +223,7 @@ describe('BatchWriter: while it holds the write lock (Session 58)', () => {
     other.exec('ROLLBACK');
     other.close();
     db.close();
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
 });
 

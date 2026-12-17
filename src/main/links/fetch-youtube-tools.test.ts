@@ -34,7 +34,7 @@ const SHA256 = /^[0-9a-f]{64}$/u;
 let temp: string | null = null;
 const tempDir = () => (temp = mkdtempSync(join(tmpdir(), 'drashti-tools-test-')));
 afterEach(() => {
-  if (temp) rmSync(temp, { recursive: true, force: true });
+  if (temp) rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   temp = null;
 });
 

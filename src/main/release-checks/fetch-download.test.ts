@@ -120,7 +120,7 @@ afterEach(async () => {
   });
   await Promise.allSettled(started);
   log.mockRestore();
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 /** How a download ended within the row's bound: done, failed with its message, or still waiting. */

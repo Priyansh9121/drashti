@@ -43,7 +43,8 @@ const temp = (name: string) => {
 };
 afterEach(() => {
   unresolved.clear();
-  for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of made.splice(0))
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 /** A folder link (a junction on Windows, which needs no special rights). */
 const linkFolder = (target: string, at: string) => {

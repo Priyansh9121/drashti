@@ -38,7 +38,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   log.mockRestore();
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 /** A stand-in fetch giving each answer in turn: a response, or an error it throws. */

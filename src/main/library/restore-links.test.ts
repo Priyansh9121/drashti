@@ -40,7 +40,8 @@ const temp = (name: string) => {
 };
 
 afterEach(() => {
-  for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of made.splice(0))
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 /** A folder link (a junction on Windows, which needs no special rights). */
@@ -168,7 +169,7 @@ describe('PATH-2: a backup’s shared media pool', () => {
   /** A scheduled backup's shape: no Media of its own, a note naming the pool and a list of the files it needs. */
   async function pooled(pool: string) {
     const { folder, current } = await madeBackup();
-    rmSync(join(folder, MEDIA), { recursive: true, force: true });
+    rmSync(join(folder, MEDIA), { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     const note = JSON.parse(readFileSync(join(folder, NOTE), 'utf8')) as Record<string, unknown>;
     writeFileSync(join(folder, NOTE), JSON.stringify({ ...note, media: true, mediaPool: pool }));
     writeFileSync(join(folder, MANIFEST), JSON.stringify({ files: ['secret.txt'] }));

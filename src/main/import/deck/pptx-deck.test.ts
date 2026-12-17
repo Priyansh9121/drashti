@@ -26,7 +26,7 @@ import { usingTimings, writeTimedCopy } from './timed-copy';
 
 const dir = mkdtempSync(join(tmpdir(), 'drashti-deck-'));
 afterAll(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 const media = placeholderDeckMedia();
 const trial = join(dir, 'Placeholder trial.pptx');

@@ -57,7 +57,7 @@ beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'drashti-narrow-'));
 });
 afterEach(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const modeOf = (file: string) => (lstatSync(file).mode & 0o777).toString(8);

@@ -69,7 +69,8 @@ const roots: string[] = [];
 afterEach(() => {
   spawned.length = 0;
   asked.length = 0;
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0))
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const quickLookFails = (): Promise<PicturesResult> =>

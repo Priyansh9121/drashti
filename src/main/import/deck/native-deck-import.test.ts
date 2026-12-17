@@ -34,7 +34,7 @@ async function importPlaceholder(unsupported: boolean, morph?: { name?: string; 
     return { summary, slides };
   } finally {
     db.close();
-    await rm(root, { force: true, recursive: true });
+    await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 }
 

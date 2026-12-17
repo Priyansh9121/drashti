@@ -122,7 +122,7 @@ describe.skipIf(!ffmpegHere(ffmpeg))('with the FFmpeg under test', () => {
     writeFileSync(join(dir, 'list.mov'), 'ffconcat version 1.0\nfile private.ts\n');
   });
   afterAll(() => {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
 
   it('makes no preview or device picture of another file named by a list with a picture’s or a video’s name', async () => {

@@ -100,7 +100,7 @@ it('puts an automatic conversion back in the queue if a show starts as its encod
   } finally {
     service.close();
     db.close();
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });
 
@@ -206,7 +206,7 @@ it.each(['video background', 'selected input'] as const)(
     } finally {
       service.close();
       db.close();
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   },
   10_000,
@@ -276,7 +276,7 @@ it('lets a saved copy opt into the show gate while legacy saves still run', asyn
   } finally {
     service.close();
     db.close();
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 }, 10_000);
 
@@ -335,7 +335,7 @@ it('holds a save the operator asked for only while saveBusy says why, never for 
   } finally {
     service.close();
     db.close();
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 }, 10_000);
 
@@ -402,7 +402,7 @@ it('still holds a save the operator asked for whatever the stream check says, wh
   } finally {
     service.close();
     db.close();
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 }, 15_000);
 
@@ -491,7 +491,7 @@ it.each(['video background', 'selected input'] as const)(
     } finally {
       service.close();
       db.close();
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   },
   10_000,

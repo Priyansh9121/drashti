@@ -36,7 +36,7 @@ describe('where the window for Zoom opens', () => {
       writeFileSync(file, 'not json');
       expect(readPlace(file)).toBeNull();
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 });

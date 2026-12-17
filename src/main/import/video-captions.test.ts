@@ -16,7 +16,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   if (db.open) db.close();
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const TEXT = '1\n00:00:01,000 --> 00:00:02,000\nFirst placeholder\n';

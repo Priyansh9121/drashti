@@ -101,7 +101,7 @@ let dirs: string[] = [];
 afterEach(() => {
   probed.length = 0;
   served.clear();
-  for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
+  for (const dir of dirs) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   dirs = [];
 });
 

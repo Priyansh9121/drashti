@@ -18,7 +18,8 @@ const temp = (name: string) => {
   return dir;
 };
 afterEach(() => {
-  for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of made.splice(0))
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 /** A folder link (a junction on Windows, which needs no special rights). */
 const linkFolder = (target: string, at: string) => {
@@ -81,7 +82,7 @@ describe('what a check says when a backup’s media is not inside it', () => {
     });
     db.close();
     const folder = saved.folder;
-    rmSync(join(folder, MEDIA), { recursive: true, force: true });
+    rmSync(join(folder, MEDIA), { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     const note = JSON.parse(readFileSync(join(folder, NOTE), 'utf8')) as Record<string, unknown>;
     writeFileSync(join(folder, NOTE), JSON.stringify({ ...note, media: true, mediaPool: '../Media' }));
     writeFileSync(join(folder, MANIFEST), JSON.stringify({ files: [] }));

@@ -85,7 +85,8 @@ beforeEach(() => {
   seen.steps.length = 0;
 });
 afterEach(() => {
-  for (const d of made.splice(0)) rmSync(d, { recursive: true, force: true });
+  for (const d of made.splice(0))
+    rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 /** Restart recovery's two files (recovery/live-state.ts), in this row's folder. */

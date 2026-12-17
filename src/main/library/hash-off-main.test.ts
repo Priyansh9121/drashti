@@ -34,7 +34,8 @@ beforeEach(() => {
   threads.exits.length = 0;
 });
 afterEach(() => {
-  for (const d of made.splice(0)) rmSync(d, { recursive: true, force: true });
+  for (const d of made.splice(0))
+    rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 const fileOf = (data: Buffer) => {
   const d = mkdtempSync(join(tmpdir(), 'drashti-hash-off-main-'));

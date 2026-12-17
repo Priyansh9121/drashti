@@ -78,6 +78,6 @@ it('shows each paragraph of a paragraph build from its own click, never before, 
     expect(drawn(3)).toEqual(['Placeholder first point: hidden', 'Placeholder second point: shown']);
     expect(drawn(4)).toBe('');
   } finally {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });

@@ -64,7 +64,7 @@ describe('pictures from the computer in Edit slides', () => {
       expect(pictures.choose).toHaveBeenCalledTimes(2);
       expect(pictures.importFile.mock.calls).toEqual([[path], [path]]);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 
@@ -88,7 +88,7 @@ describe('pictures from the computer in Edit slides', () => {
       expect(pictures.choose).not.toHaveBeenCalled();
       expect(pictures.importFile).not.toHaveBeenCalled();
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 

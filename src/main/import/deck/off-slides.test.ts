@@ -18,7 +18,7 @@ import { plannedLength, powerPointPlan } from './plan';
 
 const dir = mkdtempSync(join(tmpdir(), 'drashti-off-slides-'));
 afterAll(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 describe('a deck decided slide by slide', () => {

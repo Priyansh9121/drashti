@@ -33,7 +33,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   // Every connection is closed by its test first (Windows keeps open files).
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 /** The library as alpha.25 left it, with a snapshot of every table taken before this build opens it. */

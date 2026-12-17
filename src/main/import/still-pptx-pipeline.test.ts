@@ -73,6 +73,6 @@ it('draws a still deck itself on Windows too, PowerPoint there but never asked (
     expect(new ImportRepo(db).report(run.id)?.items[0]).toMatchObject({ outcome: 'imported' });
   } finally {
     db.close();
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });

@@ -33,6 +33,6 @@ it.each([
       'second clip bytes',
     ]);
   } finally {
-    rmSync(folder, { recursive: true, force: true });
+    rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });
