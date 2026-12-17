@@ -243,6 +243,45 @@ it('a playlist crossfade whose page is still priming at the bound goes all the s
   expect(s.told).toEqual([GO_WENT_PRIMING]);
 });
 
+it('a page whose first frame never comes: the held Go goes at the bound, once, the video on air until then, the operator told once (alpha.30, the lead’s condition)', () => {
+  const s = setup();
+  s.engine.dispatch({ type: 'playItem', playlistId: 'pl', itemId: 'a' });
+  const playing = s.engine.current.layers.background;
+  if (playing?.kind !== 'media' || playing.mediaId !== 'first') throw new Error('Nothing on air');
+  const id = repriming(s);
+  s.engine.dispatch({ type: 'goVideoCue', cueId: id });
+  for (let t = 10_100; t < 10_000 + GO_WAITS_FOR_PRIMING_MS; t += 100) {
+    s.advance(t);
+    expect(
+      s.engine.current.layers.background,
+      `never black meanwhile: the video on air stays (${String(t)})`,
+    ).toBe(playing);
+  }
+  s.advance(10_000 + GO_WAITS_FOR_PRIMING_MS);
+  const gone = s.engine.current.layers.background;
+  expect(gone?.kind === 'media' && gone.cueId === id, 'gone at the bound').toBe(true);
+  expect(s.engine.current.videoCrossfade, 'cut from the video on air, as any Go').toMatchObject({
+    from: { mediaId: 'first' },
+  });
+  // Its frame after all, too late, and time going on: nothing goes again, nothing more is told.
+  s.engine.reportVideoCue(id, 'stream', true);
+  s.advance(10_000 + GO_WAITS_FOR_PRIMING_MS + 5000);
+  expect(s.engine.current.layers.background, 'once').toBe(gone);
+  expect(s.told).toEqual([GO_WENT_PRIMING]);
+});
+
+it('a Go held when the engine is disposed (Drashti quitting) never goes, and nothing is told (alpha.30, sc-rvmaxk-2)', () => {
+  const s = setup();
+  const id = repriming(s);
+  s.engine.dispatch({ type: 'goVideoCue', cueId: id });
+  s.engine.dispose();
+  s.advance(10_000 + GO_WAITS_FOR_PRIMING_MS + 5000);
+  expect(s.engine.current.layers.background, 'never applied after dispose').toBeNull();
+  s.engine.reportVideoCue(id, 'stream', true);
+  expect(s.engine.current.layers.background, 'nor on a late frame').toBeNull();
+  expect(s.told).toEqual([]);
+});
+
 it('a withdrawal for another cue, or from a page not counted ready, changes nothing (U4)', () => {
   const { engine } = setup();
   engine.dispatch({ type: 'cueVideo', mediaId: 'second' });

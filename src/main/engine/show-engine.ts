@@ -4442,6 +4442,10 @@ export class ShowEngine {
     this.startWait = null;
     this.cueWait?.cancel();
     this.cueWait = null;
+    // A Go held for a page re-priming (alpha.30) never goes once disposed: nothing moves on by itself at quit.
+    this.heldGo?.cancel();
+    this.heldGo = null;
+    this.priming = null;
     this.fadeWait?.cancel();
     this.fadeWait = null;
     this.zeroWait?.cancel();
