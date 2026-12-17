@@ -26,3 +26,7 @@ English is spoken by CI's Windows runner at run time and never stored.
 original indic-nlp-library 0.92, the IndicTrans2 models' tokenizer decode and the trial's clock-spacing repair)
 gave for generated inputs: x74's placeholder sentences and words, and random characters. It holds no model and no
 real text; every character above ASCII is written as `\uXXXX`. The Translation… engine's port is checked against it.
+
+`crash-ips/Electron-sigbus.ips` is a placeholder macOS crash report (an .ips: a JSON head line, then the report's
+JSON) in the shape macOS 26 writes, for tests/e2e/crash-ips.ts's unit (src/main/e2e-crash-ips.test.ts). Its process,
+paths, ids, addresses and frames are made up; it comes from no real crash.
