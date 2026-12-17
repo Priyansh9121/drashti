@@ -51,6 +51,7 @@ function setup() {
       mediaLength: () => 10_000,
       mediaMarkers: () => ({ startMs: 500, endMs: 8000, markers: [] }),
       videoCueParticipants: () => pages,
+      crossfadeCut: ({ text }) => told.push(text),
       tellOperator: (text) => {
         told.push(text);
       },
@@ -227,7 +228,37 @@ it('a playlist crossfade armed on an early ready, taken back before its Go: it w
   expect(engine.current.videoCrossfade).toMatchObject({ at: 15_500, durationMs: 2000 });
 });
 
-it('a playlist crossfade whose page is still priming at the bound goes all the same, the operator told (alpha.30)', () => {
+it('an automatic crossfade never enters private priming: hold the outgoing through its outer bound, then cut once', () => {
+  const s = setup();
+  s.engine.dispatch({ type: 'playItem', playlistId: 'pl', itemId: 'a' });
+  const outgoing = s.engine.current.layers.background;
+  const cue = s.engine.current.videoCue;
+  if (!cue?.automatic) throw new Error('No automatic cue');
+  s.engine.reportVideoCue(cue.id, 'hall', true);
+  s.engine.reportVideoCue(cue.id, 'stream', true);
+  s.advance(12_000);
+  s.engine.withdrawVideoCue(cue.id, 'stream');
+  // Lead ruling 17 Dec 22:33 supersedes the old 16,500 crossfade expectation:
+  // that expectation transitioned into a video whose first frame still did not exist.
+  // Inputs and both timing constants stay unchanged; manual Go keeps its separate bound.
+  for (const at of [16_499, 16_500, 17_500, 19_499]) {
+    s.advance(at);
+    expect(s.engine.current.videoCrossfade, `no transition into priming at ${at}`).toBeFalsy();
+    expect(s.engine.current.layers.background).toEqual(outgoing);
+    expect(s.told).toEqual([]);
+  }
+  s.advance(19_500);
+  expect(s.engine.current.videoCrossfade).toBeFalsy();
+  // K24c uses the existing step/cut path, not a scheduled crossfade: it starts at the cut decision.
+  // The late ready-frame crossfade below separately preserves its 120 ms transport lead.
+  expect(s.engine.current.layers.background).toMatchObject({ mediaId: 'second', startedAt: 19_500 });
+  expect(s.told).toHaveLength(1);
+  expect(s.told[0]).toContain('came in with a cut');
+  s.advance(25_000);
+  expect(s.told).toHaveLength(1);
+});
+
+it('an automatic held Go receives its frame at 17,000: decide then and retain the existing 120 ms transport lead', () => {
   const s = setup();
   s.engine.dispatch({ type: 'playItem', playlistId: 'pl', itemId: 'a' });
   const cue = s.engine.current.videoCue;
@@ -236,11 +267,13 @@ it('a playlist crossfade whose page is still priming at the bound goes all the s
   s.engine.reportVideoCue(cue.id, 'stream', true);
   s.advance(12_000);
   s.engine.withdrawVideoCue(cue.id, 'stream');
-  s.advance(14_500 + GO_WAITS_FOR_PRIMING_MS - 1);
-  expect(s.engine.current.videoCrossfade, 'held from its Go').toBeFalsy();
-  s.advance(14_500 + GO_WAITS_FOR_PRIMING_MS);
-  expect(s.engine.current.videoCrossfade).toMatchObject({ durationMs: 2000 });
-  expect(s.told).toEqual([GO_WENT_PRIMING]);
+  s.advance(17_000);
+  expect(s.engine.current.videoCrossfade).toBeFalsy();
+  s.engine.reportVideoCue(cue.id, 'stream', true);
+  // Lead ruling 22:38: 17,000 is the decision time; 17,120 is the unchanged transport lead.
+  expect(s.now()).toBe(17_000);
+  expect(s.engine.current.videoCrossfade).toMatchObject({ at: 17_120, durationMs: 2000 });
+  expect(s.told).toEqual([]);
 });
 
 it('a page whose first frame never comes: the held Go goes at the bound, once, the video on air until then, the operator told once (alpha.30, the lead’s condition)', () => {

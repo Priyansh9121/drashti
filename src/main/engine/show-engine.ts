@@ -729,6 +729,17 @@ export class ShowEngine {
     const held = this.heldGo;
     if (!held) return;
     const cue = this.state.videoCue;
+    // An automatic Go must never enter a page's private priming. Its early Go-wait timer is not
+    // the outgoing video's end: keep waiting for a frame, or let K24c cut at that end's outer bound.
+    // A pressed Go retains its separate two-second bound (lead ruling, 17 Dec 22:33).
+    if (
+      cue?.id === held.cueId &&
+      !this.state.stopped &&
+      cue.automatic &&
+      !held.pressed &&
+      this.primingFor(cue).length > 0
+    )
+      return;
     if (cue?.id === held.cueId && !this.state.stopped && !ranOut) {
       const required = [...new Set(this.options.videoCueParticipants?.() ?? cue.required)];
       if (this.primingFor(cue).length > 0 || (!cue.error && !videoCueReady({ ...cue, required }))) return;
