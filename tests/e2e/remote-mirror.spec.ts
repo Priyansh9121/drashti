@@ -402,7 +402,10 @@ test('from a phone, refused in words; from the operator window as before: media 
     await dispatch(win, { type: 'pauseMusic' });
     await expect.poll(async () => (await layers(win)).audio?.pausedAtMs).not.toBeUndefined();
     await expectPhoneRefuses(fromPhone, 'POST', '/api/v1/music/play', { playlistId: music }, 'media');
-    expect(await play()).toMatchObject({ ok: true });
+    // The window's Play for the playlist it shows, live and paused, plays it on (MusicPanel.tsx: isShownPlaying, so
+    // resumeMusic), never music.play, which starts a playlist from where it was cleared or from its first track (O57:
+    // with a first track of 4 s, that start ran on to the second inside this wait, and passed).
+    await dispatch(win, { type: 'resumeMusic' });
     await expect
       .poll(async () => {
         const audio = (await layers(win)).audio;
