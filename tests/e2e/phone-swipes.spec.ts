@@ -4,6 +4,7 @@ import { device, type Engine, networkOn, NETWORK_ENV, pairByQr, pairingCode } fr
 import { holdStill, launchApp, letTimePass, operatorPage, operatorReady, type PageGlobals } from './helpers';
 import { addPhoneDeck } from './phone-deck';
 import { setUpPlaceholderShow } from './placeholder-show';
+import { webkitStep } from './webkit-step';
 
 /*
  * Swipes on the phone's live picture (Session 55, Part 9): the finger moving left is Next and moving right is Back,
@@ -136,28 +137,30 @@ async function fingers(
   // The same swipe's own time here (the event's timeStamp, from the page's clock at the first touch), as in Chrome's
   // engine: a loaded runner's slow round trips never stretch it past the phone's 1 s.
   const fire = (type: string, step: number, t0: number | null, ms: number) =>
-    p.getByTestId('remote-live').evaluate(
-      (el, { starts, dx, dy, steps, step, type, t0, ms }) => {
-        const first = t0 ?? performance.now();
-        starts.forEach((start, id) => {
-          const clientX = start.x + ((dx[id] ?? 0) * step) / steps;
-          const clientY = start.y + ((dy[id] ?? 0) * step) / steps;
-          const target = document.elementFromPoint(clientX, clientY) ?? el;
-          const event = new PointerEvent(type, {
-            pointerId: 100 + id,
-            pointerType: 'touch',
-            isPrimary: id === 0,
-            clientX,
-            clientY,
-            bubbles: true,
-            cancelable: true,
+    webkitStep(p, engine, `a finger's ${type}, step ${String(step)}`, () =>
+      p.getByTestId('remote-live').evaluate(
+        (el, { starts, dx, dy, steps, step, type, t0, ms }) => {
+          const first = t0 ?? performance.now();
+          starts.forEach((start, id) => {
+            const clientX = start.x + ((dx[id] ?? 0) * step) / steps;
+            const clientY = start.y + ((dy[id] ?? 0) * step) / steps;
+            const target = document.elementFromPoint(clientX, clientY) ?? el;
+            const event = new PointerEvent(type, {
+              pointerId: 100 + id,
+              pointerType: 'touch',
+              isPrimary: id === 0,
+              clientX,
+              clientY,
+              bubbles: true,
+              cancelable: true,
+            });
+            Object.defineProperty(event, 'timeStamp', { value: first + ms });
+            target.dispatchEvent(event);
           });
-          Object.defineProperty(event, 'timeStamp', { value: first + ms });
-          target.dispatchEvent(event);
-        });
-        return first;
-      },
-      { starts, dx, dy, steps: STEPS, step, type, t0, ms },
+          return first;
+        },
+        { starts, dx, dy, steps: STEPS, step, type, t0, ms },
+      ),
     );
   const t0 = await fire('pointerdown', 0, null, 0);
   for (let step = 1; step <= STEPS; step++) {
@@ -440,29 +443,35 @@ for (const engine of ['chromium', 'webkit'] as const satisfies readonly Engine[]
       await upAt(deck.deckId, 1);
       await expect.poll(() => slideNow(win)).toBe(1);
       await expect(p.getByTestId('remote-next-button')).toBeVisible();
-      finalTapDiagnostic = await observeFinalTap(p);
+      finalTapDiagnostic = await webkitStep(p, engine, 'the final tap’s watch set up', () =>
+        observeFinalTap(p),
+      );
       const m = await middle(p);
       const reach = Math.round(m.width * 0.4);
 
       // The pill that says so, on the picture's middle the moment it shows (alpha.27, ui-phones12: it sat half its height
       // low). Measured as it comes: it goes again after 450 ms.
-      await p.evaluate(() => {
-        const at = globalThis as { swipedOff?: number };
-        const seen = new MutationObserver(() => {
-          const pill = document.querySelector('[data-testid="remote-swiped"]');
-          const live = document.querySelector('[data-testid="remote-live"]');
-          if (!pill || !live) return;
-          seen.disconnect();
-          const a = pill.getBoundingClientRect();
-          const b = live.getBoundingClientRect();
-          at.swipedOff = (a.top + a.bottom) / 2 - (b.top + b.bottom) / 2;
-        });
-        seen.observe(document.body, { childList: true, subtree: true });
-      });
+      await webkitStep(p, engine, 'the swipe’s pill watched for', () =>
+        p.evaluate(() => {
+          const at = globalThis as { swipedOff?: number };
+          const seen = new MutationObserver(() => {
+            const pill = document.querySelector('[data-testid="remote-swiped"]');
+            const live = document.querySelector('[data-testid="remote-live"]');
+            if (!pill || !live) return;
+            seen.disconnect();
+            const a = pill.getBoundingClientRect();
+            const b = live.getBoundingClientRect();
+            at.swipedOff = (a.top + a.bottom) / 2 - (b.top + b.bottom) / 2;
+          });
+          seen.observe(document.body, { childList: true, subtree: true });
+        }),
+      );
       // The finger moving left: Next.
       await fingers(p, engine, [{ x: m.x + reach / 2, y: m.y }], [-reach], [0]);
       await expect.poll(() => slideNow(win)).toBe(2);
-      const pillOff = await p.evaluate(() => (globalThis as { swipedOff?: number }).swipedOff ?? null);
+      const pillOff = await webkitStep(p, engine, 'the swipe’s pill read', () =>
+        p.evaluate(() => (globalThis as { swipedOff?: number }).swipedOff ?? null),
+      );
       expect(pillOff, 'the swipe’s pill was measured as it showed').not.toBeNull();
       expect(
         Math.abs(pillOff ?? 0),
@@ -487,18 +496,20 @@ for (const engine of ['chromium', 'webkit'] as const satisfies readonly Engine[]
       // A drag mostly up or down: the page's own scroll, never a swipe. It stops before the finger lifts, so the page
       // stays where the finger left it: a fling would stay, unseen, in a headless Chromium (CI's Windows never moved
       // the page on), and Chrome on Windows takes the next touch, the tap below, as stopping it, with no click.
-      const rested = await restBeforeLift(p, () =>
-        fingers(p, engine, [{ x: m.x, y: m.y + 40 }], [-30], [-120], { stop: true }),
+      const rested = await webkitStep(p, engine, 'a drag up that stops, its rest read', () =>
+        restBeforeLift(p, () => fingers(p, engine, [{ x: m.x, y: m.y + 40 }], [-30], [-120], { stop: true })),
       );
       if (engine === 'chromium')
         expect(
           rested,
           'the finger rests 80 ms or more before it lifts: a drag that stops',
         ).toBeGreaterThanOrEqual(80);
-      const left = await liveTop(p);
+      const left = await webkitStep(p, engine, 'the live picture’s top', () => liveTop(p));
       // A moment for anything that would have gone through.
       await holdStill(
-        async () => (await slideNow(win)) === 1 && (await liveTop(p)) === left,
+        async () =>
+          (await slideNow(win)) === 1 &&
+          (await webkitStep(p, engine, 'the live picture’s top, held', () => liveTop(p))) === left,
         700,
         'two fingers and vertical gestures never turn the page, and the page stays where the finger left it (no fling)',
       );
@@ -510,7 +521,10 @@ for (const engine of ['chromium', 'webkit'] as const satisfies readonly Engine[]
       await p.getByTestId('remote-next-button').click();
       await expect.poll(() => slideNow(win)).toBe(2);
       // And a tap on the picture still looks closer.
-      await finalTapDiagnostic.evaluate((monitor) => monitor.markFinalTap());
+      const diagnostic = finalTapDiagnostic;
+      await webkitStep(p, engine, 'the final tap marked', () =>
+        diagnostic.evaluate((monitor) => monitor.markFinalTap()),
+      );
       await p.getByTestId('remote-live').tap();
       await expect(p.getByTestId('viewer')).toBeVisible();
       await p.getByTestId('viewer-close').click();
@@ -532,7 +546,10 @@ for (const engine of ['chromium', 'webkit'] as const satisfies readonly Engine[]
     } finally {
       try {
         if (finalTapDiagnostic && !p.isClosed()) {
-          const report = await finalTapDiagnostic.evaluate((monitor) => monitor.finish()).catch(() => null);
+          const diagnostic = finalTapDiagnostic;
+          const report = await webkitStep(p, engine, 'the final-tap diagnostic read', () =>
+            diagnostic.evaluate((monitor) => monitor.finish()),
+          ).catch(() => null);
           console.log(
             'Phone final-tap diagnostic',
             JSON.stringify(report ? { engine, ...report } : { engine, unavailable: 'collection-failed' }),
