@@ -42,17 +42,21 @@ export function useArrangementSelection(): ArrangementSelection {
   return { arrangement, chooseArrangement };
 }
 
+const snapshotProblem = 'Drashti couldn’t read the appearances. Close this and open it again.';
 let refreshTicket = 0;
 async function refresh(): Promise<void> {
   const ticket = ++refreshTicket;
   try {
     const view = await window.drashti.appearance.view();
     if (ticket !== refreshTicket) return;
-    useAppearance.setState({ view });
+    useAppearance.setState((state) => ({
+      view,
+      problem: state.problem === snapshotProblem ? null : state.problem,
+    }));
   } catch {
     if (ticket !== refreshTicket) return;
     useAppearance.setState({
-      problem: 'Drashti couldn’t read the appearances. Close this and open it again.',
+      problem: snapshotProblem,
     });
   }
 }
