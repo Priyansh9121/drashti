@@ -6,7 +6,8 @@ import { readNativeFeedback, readNativeTraceFile } from '../../../tests/e2e/disp
 
 const directories: string[] = [];
 afterEach(() => {
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of directories.splice(0))
+    rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const before = { name: 'before', wallAt: 10_000 };

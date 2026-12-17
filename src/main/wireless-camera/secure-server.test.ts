@@ -16,7 +16,8 @@ const clients: WebSocket[] = [];
 afterEach(async () => {
   for (const client of clients.splice(0)) client.terminate();
   for (const server of servers.splice(0)) await server.stop();
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of directories.splice(0))
+    rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 async function fixture(escapedAssets = false, defaultBind = false) {
   const directory = mkdtempSync(join(tmpdir(), 'drashti-camera-'));

@@ -108,7 +108,8 @@ async function asked(cuts?: string) {
   requestRestore(w.dir, made.folder);
   const close = () => {
     refuse.at = null;
-    for (const folder of [w.dir, from.dir, into]) rmSync(folder, { recursive: true, force: true });
+    for (const folder of [w.dir, from.dir, into])
+      rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   };
   return { dir: w.dir, close };
 }

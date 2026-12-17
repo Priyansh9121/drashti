@@ -108,7 +108,7 @@ beforeAll(() => {
 });
 
 afterAll(() => {
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const get = (url: string, init?: RequestInit) => handleMediaRequest(new Request(url, init), deps);

@@ -131,7 +131,7 @@ describe('every helper by its full path, and Windows’ own folder only when it 
       writeFileSync(join(work, 'placeholder.pptx'), 'placeholder deck');
       await deckOnWindows({ input: join(work, 'placeholder.pptx') }, work);
     } finally {
-      rmSync(work, { recursive: true, force: true });
+      rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
     return {
       reg,

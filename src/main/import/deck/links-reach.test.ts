@@ -17,7 +17,7 @@ import { deadLinks, isRemoteTarget, NO_FILE, withoutOutsideLinks, withoutRemoteL
 
 const dir = mkdtempSync(join(tmpdir(), 'drashti-links-reach-'));
 afterAll(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const HOST = ['placeholder', 'host'].join('-');

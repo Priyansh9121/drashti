@@ -55,6 +55,6 @@ it('draws a still deck typed in an old font with no picture converter, naming th
     ).toEqual(['Kruti Dev 010']);
   } finally {
     db.close();
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });

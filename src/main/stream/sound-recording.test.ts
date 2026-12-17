@@ -38,7 +38,7 @@ describe('Record sound from generated input', () => {
         await rec.stop();
       }),
     );
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     vi.useRealTimers();
   });
 
@@ -202,7 +202,7 @@ describe('Record sound’s sound input (Session 58, X2: the alpha.16 review’s 
         await rec.stop();
       }),
     );
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
 
   function setup(overrides: Partial<ConstructorParameters<typeof SoundRecording>[0]> = {}) {

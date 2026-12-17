@@ -51,7 +51,8 @@ const roots: string[] = [];
 afterEach(() => {
   convert.mockReset();
   bake.mockReset();
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0))
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 /** Quick Look's stand-in: one picture per shown slide (it leaves skipped slides out, as macOS 27's does). */

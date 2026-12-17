@@ -28,7 +28,7 @@ async function setup() {
   const remove = () => db.prepare("UPDATE media SET deleted_at = 'placeholder-delete' WHERE id = ?").run(id);
   const close = () => {
     db.close();
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   };
   return { dir, db, media, mediaDir, source, id, recovered, onRecovered, run, remove, close };
 }

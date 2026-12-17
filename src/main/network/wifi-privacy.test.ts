@@ -112,7 +112,7 @@ describe('Wi-Fi details stay outside the library, exports, backups and diagnosti
       expect(library).not.toContain(details.password);
     } finally {
       db.close();
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 });

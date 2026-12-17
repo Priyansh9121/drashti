@@ -57,7 +57,7 @@ describe('the pages’ files', () => {
     const files = listWebFiles(dir);
     expect([...files.keys()].sort()).toEqual(['/', '/assets/remote-abc123.js', '/pair', '/remote']);
     expect(files.get('/assets/remote-abc123.js')?.immutable).toBe(true);
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 
     for (const bad of [
       '/../drashti.sqlite',

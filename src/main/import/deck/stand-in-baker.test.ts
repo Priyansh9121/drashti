@@ -51,7 +51,7 @@ describe.skipIf(!ffmpegHere(ffmpeg))('the stand-in movie', () => {
       );
     } finally {
       process.off('warning', heard);
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 });

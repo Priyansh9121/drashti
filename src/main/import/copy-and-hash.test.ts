@@ -21,7 +21,8 @@ function fixture(content = Buffer.from('Placeholder original file bytes')) {
   return { source, partial, content };
 }
 afterEach(() => {
-  for (const dir of folders.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of folders.splice(0))
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 describe('copying and hashing an unpublished import file', () => {

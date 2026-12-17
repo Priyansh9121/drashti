@@ -294,7 +294,7 @@ describe('The Next item key inside a playlist’s crossfade sent but not begun (
       });
     } finally {
       await server.stop();
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 

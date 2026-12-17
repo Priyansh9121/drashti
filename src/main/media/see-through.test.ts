@@ -93,7 +93,7 @@ describe('a picture file on disk that can draw no see-through pixel (X11)', () =
     dir = mkdtempSync(join(tmpdir(), 'drashti-see-through-'));
   });
   afterEach(() => {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
 
   it('read from its first bytes; a file that is not there is not known', async () => {

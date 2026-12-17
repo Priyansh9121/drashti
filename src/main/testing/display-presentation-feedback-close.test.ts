@@ -35,7 +35,8 @@ beforeEach(() => {
   streams.splice(0);
 });
 afterEach(() => {
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of directories.splice(0))
+    rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 function saved(text: string): string {

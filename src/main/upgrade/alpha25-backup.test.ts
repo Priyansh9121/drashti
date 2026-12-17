@@ -41,7 +41,7 @@ beforeEach(() => {
   base = mkdtempSync(join(tmpdir(), 'drashti-a25-backup-'));
 });
 afterEach(() => {
-  rmSync(base, { recursive: true, force: true });
+  rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const hooks: PooledHooks = {

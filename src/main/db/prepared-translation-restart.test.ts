@@ -69,6 +69,6 @@ it('keeps checked prepared words across a real SQLite close/reopen, while old pr
     expect(new DbSlideSource(repo).order(old)?.slides[0]?.slide.elements).toEqual([]);
   } finally {
     db.close();
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });

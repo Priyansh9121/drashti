@@ -25,7 +25,7 @@ beforeEach(async () => {
 afterEach(async () => {
   for (const service of services.splice(0)) service.close();
   db.close();
-  await rm(directory, { recursive: true, force: true });
+  await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 async function audioRow() {

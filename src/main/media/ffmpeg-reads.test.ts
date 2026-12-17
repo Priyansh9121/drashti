@@ -282,7 +282,7 @@ describe.skipIf(!ffmpegHere(ffmpeg))('with the FFmpeg under test', () => {
     edged(['-c:v', 'mpeg4', '-c:a', 'aac'], join(dir, 'video.mp4'));
   });
   afterAll(() => {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
 
   it('reads no other file named by a list with a video’s name', async () => {

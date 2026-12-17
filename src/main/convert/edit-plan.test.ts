@@ -118,7 +118,7 @@ describe.runIf(available)('one prepared video, original untouched', () => {
     before = hash(source);
   });
   afterAll(() => {
-    if (dir) rmSync(dir, { recursive: true, force: true });
+    if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
 
   it('uses source-time trim, requested speed and the chosen audio without changing its pitch', () => {

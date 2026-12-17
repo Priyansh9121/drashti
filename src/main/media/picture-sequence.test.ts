@@ -137,7 +137,7 @@ describe.skipIf(!ffmpegHere(ffmpeg))('a picture named as a numbered sequence (th
     });
   });
   afterAll(() => {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
 
   it('is read as itself, never as the files its name numbers, and never turned down for its %', async () => {

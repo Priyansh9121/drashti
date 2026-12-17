@@ -22,7 +22,7 @@ async function readBullets(words: string) {
     if (!slide || text.kind !== 'text' || !text.runs) throw new Error('The editable words are missing.');
     return { runs: text.runs.filter((run) => run.text !== '\n'), issues: slide.issues };
   } finally {
-    rmSync(work, { recursive: true, force: true });
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 }
 

@@ -60,7 +60,7 @@ async function inWorld(run: (w: World) => Promise<void>): Promise<void> {
     await run(w);
   } finally {
     faults.rename = false;
-    await rm(w.root, { recursive: true, force: true });
+    await rm(w.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 }
 async function originalsUnchanged(w: World): Promise<void> {

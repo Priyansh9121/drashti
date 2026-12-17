@@ -23,7 +23,8 @@ const temp = (name: string) => {
   return dir;
 };
 afterEach(() => {
-  for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of made.splice(0))
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 /** A media folder with one file of the library's, and a smaller copy being made in it as the copies' service does. */

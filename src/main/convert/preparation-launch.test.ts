@@ -6,7 +6,8 @@ import { afterEach, expect, it } from 'vitest';
 import { preparationLaunch, PRIORITY_FAILURE_EXIT } from './preparation-launch';
 const cleanup: string[] = [];
 afterEach(() => {
-  for (const dir of cleanup.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of cleanup.splice(0))
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1' };
 it('retains a native Windows executable and argv for its verified setter path', () => {

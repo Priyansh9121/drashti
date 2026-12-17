@@ -29,7 +29,7 @@ beforeEach(async () => {
 afterEach(async () => {
   for (const s of services.splice(0)) s.stop();
   expect(warnings.splice(0)).toEqual([]);
-  await rm(root, { recursive: true, force: true });
+  await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const put = async (relative: string, content: string) => {

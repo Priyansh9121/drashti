@@ -242,7 +242,7 @@ describe('the manual beside the app', () => {
         message: 'The manual is missing from Drashti’s folder: install Drashti again.',
       });
     } finally {
-      rmSync(empty, { recursive: true, force: true });
+      rmSync(empty, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 });
@@ -301,7 +301,7 @@ describe('the manual on paper', () => {
       expect(printRequestAllowed('data:image/png;base64,AAAA', allowed)).toBe(false);
       expect(printRequestAllowed('not a url', allowed)).toBe(false);
     } finally {
-      rmSync(folder, { recursive: true, force: true });
+      rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 });

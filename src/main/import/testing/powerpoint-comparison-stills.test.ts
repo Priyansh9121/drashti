@@ -29,7 +29,7 @@ beforeAll(async () => {
   dark = await writeStillsDeck(dir, STILLS_DARK);
 });
 afterAll(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const PX = 12_192_000 / 1280; // EMU a pixel of Drashti's 1280-wide slide
@@ -157,7 +157,7 @@ describe('the shrink stills (PF-4b)', () => {
     file = await writeStillsDeck(where, STILLS_SHRINK);
   });
   afterAll(() => {
-    rmSync(where, { recursive: true, force: true });
+    rmSync(where, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
 
   it('saves each box’s shrink as PowerPoint does, and Drashti reads it, its sizes, line spacings and bullets', async () => {
@@ -229,7 +229,7 @@ describe('run 5’s stills', () => {
     tables = await writeStillsDeck(where, STILLS_RUN5_TABLES);
   });
   afterAll(() => {
-    rmSync(where, { recursive: true, force: true });
+    rmSync(where, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
   const xmlOf = async (file: string, index: number) =>
     (await readZipEntries(file, (name) => name === `ppt/slides/slide${String(index + 1)}.xml`))

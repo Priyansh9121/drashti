@@ -10,7 +10,7 @@ const live: { copies: DisplayCopies; dir: string }[] = [];
 afterEach(() => {
   for (const item of live.splice(0)) {
     item.copies.close();
-    rmSync(item.dir, { recursive: true, force: true });
+    rmSync(item.dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });
 

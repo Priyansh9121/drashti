@@ -41,7 +41,8 @@ const temp = () => {
   return dir;
 };
 afterEach(() => {
-  for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of temps.splice(0))
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 const copyFixture = () => {
   const dir = temp();

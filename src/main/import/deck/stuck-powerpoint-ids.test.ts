@@ -25,7 +25,7 @@ const dir = mkdtempSync(join(tmpdir(), 'drashti-stuck-powerpoint-'));
 const standIns: ChildProcess[] = [];
 afterAll(() => {
   for (const child of standIns) child.kill('SIGKILL');
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 /** A process that waits: a stuck PowerPoint, or the program that has a quit PowerPoint's id now. */

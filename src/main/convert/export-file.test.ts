@@ -145,7 +145,7 @@ describe('Export… of a finished audio copy', () => {
   });
 });
 afterEach(async () => {
-  await rm(dir, { recursive: true, force: true });
+  await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 describe('Export… of a finished video (alpha.22)', () => {

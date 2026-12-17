@@ -192,7 +192,7 @@ describe('P8’s wait: the relaunched start’s answer on HEVC, its GPU process 
 describe('P8’s evidence: the newest start’s log copy in the test’s folder', () => {
   let dir: string | null = null;
   afterEach(() => {
-    if (dir) rmSync(dir, { recursive: true, force: true });
+    if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     dir = null;
   });
 

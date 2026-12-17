@@ -84,7 +84,8 @@ const placeholderImage = (index: number) => ({
 });
 afterEach(() => {
   vi.useRealTimers();
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0))
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 describe('PPTX source utility lifecycle', () => {

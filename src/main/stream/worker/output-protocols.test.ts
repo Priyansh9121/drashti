@@ -52,7 +52,7 @@ describe('a stream connection’s output (security PROC-1)', () => {
       mkv = made.stdout;
     });
     afterAll(() => {
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     });
 
     /** Run a connection's FFmpeg on the Matroska; its exit code and what it said. */

@@ -161,7 +161,7 @@ it.each(['legacy', 'current'] as const)(
       }
       expect(rowAudioLive(after.current, 'reset-audio', 'sound')).toBe(true);
     } finally {
-      rmSync(directory, { recursive: true, force: true });
+      rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   },
 );

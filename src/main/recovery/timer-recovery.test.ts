@@ -23,7 +23,7 @@ beforeEach(() => {
   files = { state: join(dir, 'live-state.json'), cleanMark: join(dir, 'live-state.clean') };
 });
 afterEach(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const SAVED_AT = new Date('2026-09-01T10:00:00.000Z');

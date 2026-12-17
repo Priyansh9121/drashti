@@ -47,7 +47,7 @@ vi.mock('node:fs', async (original) => {
 const temp = mkdtempSync(join(tmpdir(), 'drashti-print-test-'));
 afterAll(() => {
   vi.mocked(fs.rmSync).mockRestore();
-  fs.rmSync(temp, { recursive: true, force: true });
+  fs.rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const page = (): PrintPage => ({

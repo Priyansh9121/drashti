@@ -95,7 +95,7 @@ afterEach(() => {
   if (platform) Object.defineProperty(process, 'platform', platform);
   trouble.next = { rmSync: [], renameSync: [], rm: [] };
   trouble.always = { rmSync: null, renameSync: null, rm: null };
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 /** Words, made when the test runs: nothing here is a real secret, or looks like one. */

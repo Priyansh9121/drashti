@@ -43,7 +43,8 @@ const roots: string[] = [];
 afterEach(() => {
   convert.mockReset();
   bake.mockReset();
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0))
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 /** A generated 1×1 picture of its own colour, nothing real. */

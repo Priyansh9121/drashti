@@ -53,7 +53,7 @@ describe('H6 full disk during a recording write', () => {
     } finally {
       pipeline.stop();
       await finished(out);
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 });
@@ -93,7 +93,7 @@ describe('H6 full disk while opening a recording file', () => {
         disk.failOpen = false;
         pipeline.stop();
         if (out) await finished(out);
-        rmSync(dir, { recursive: true, force: true });
+        rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
       }
     });
   }

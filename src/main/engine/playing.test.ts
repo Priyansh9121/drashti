@@ -775,7 +775,7 @@ describe('automatic imports keep the points of a file already playing', () => {
         expect(restored.engine.current.videoFiles?.['clipped']).not.toHaveProperty('boxMarks');
       }
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 

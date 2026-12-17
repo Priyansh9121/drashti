@@ -57,7 +57,7 @@ beforeEach(async () => {
 afterEach(() => {
   for (const w of worlds.splice(0)) {
     w.db.close();
-    rmSync(w.dir, { recursive: true, force: true });
+    rmSync(w.dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });
 const stage = (store: MediaStore, file: string, size = LARGE) =>

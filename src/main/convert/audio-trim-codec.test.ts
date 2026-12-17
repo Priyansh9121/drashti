@@ -135,7 +135,7 @@ describe('the actual audio Trim encoder plan', () => {
         expect(readFileSync(source)).toEqual(sourceBytes);
         expect(createHash('sha256').update(readFileSync(source)).digest('hex')).toBe(sourceSha);
       } finally {
-        rmSync(directory, { recursive: true, force: true });
+        rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
       }
     },
   );

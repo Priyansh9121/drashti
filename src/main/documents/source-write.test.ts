@@ -39,7 +39,7 @@ describe('prepared-source hidden-media writes', () => {
       if (importer.inTransaction) importer.exec('ROLLBACK');
       importer.close();
       main.close();
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 

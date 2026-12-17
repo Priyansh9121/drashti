@@ -33,7 +33,7 @@ let root: string;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'drashti-wifi-'));
 });
-afterEach(() => rmSync(root, { recursive: true, force: true }));
+afterEach(() => rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
 
 describe('remembered Wi-Fi on this OS user’s computer', () => {
   it('reads nothing on a fresh computer, survives a new store, and forgets the file and any temporary copy', async () => {

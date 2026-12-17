@@ -30,7 +30,7 @@ describe('extracted PDF file Undo', () => {
       expect(await readFile(path, 'utf8')).toBe('Placeholder externally changed');
       expect(await history.show('unknown', false)).toBe(false);
     } finally {
-      await rm(root, { recursive: true, force: true });
+      await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 });

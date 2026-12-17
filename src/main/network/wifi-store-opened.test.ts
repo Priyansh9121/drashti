@@ -102,7 +102,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   swap.opened = null;
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 describe('the remembered Wi-Fi record is checked, changed and read as the file opened (sec27c NIT-1)', () => {

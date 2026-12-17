@@ -27,7 +27,7 @@ const NOW = new Date('2026-12-10T01:00:00Z');
 
 let dir = '';
 afterEach(() => {
-  if (dir) rmSync(dir, { recursive: true, force: true });
+  if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   dir = '';
 });
 

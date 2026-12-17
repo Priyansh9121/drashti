@@ -1146,7 +1146,7 @@ describe.skipIf(!ffmpegHere(FFMPEG))('YouTube (Session 25c), with the fake yt-dl
         h.service.close();
         // Detach the fixture junction before recursively removing its sibling targets.
         if (lstatSync(alias, { throwIfNoEntry: false })) unlinkSync(alias);
-        rmSync(root, { recursive: true, force: true });
+        rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
       }
     },
   );

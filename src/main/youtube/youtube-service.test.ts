@@ -91,7 +91,7 @@ afterEach(async () => {
   await settled();
   await standIn.close();
   db.close();
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 interface Made {

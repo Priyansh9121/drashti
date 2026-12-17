@@ -18,7 +18,7 @@ afterEach(async () => {
 });
 function fixture(firstStartGate?: Promise<void>) {
   const directory = mkdtempSync(join(tmpdir(), 'drashti-camera-runtime-'));
-  cleanups.push(() => rmSync(directory, { recursive: true, force: true }));
+  cleanups.push(() => rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
   mkdirSync(join(directory, 'assets'));
   writeFileSync(join(directory, 'camera.html'), '<title>Generated camera test</title>');
   const identity = makeAuthority();

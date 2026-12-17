@@ -184,7 +184,7 @@ describe('the change waiting, kept on disk until it is answered (Session 51, S3-
     file = join(dir, 'keep-screens.json');
   });
   afterEach(() => {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
   /** A removal that fails, as a file held open for a moment on Windows can make it. */
   const lockedRemove = (path: string) => {
@@ -290,7 +290,7 @@ describe('the next start, with a change left waiting (Session 51, S3-2)', () => 
     file = join(dir, 'keep-screens.json');
   });
   afterEach(() => {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
   /** The start's own: what went back, what it says to the operator and in the log. */
   const start = (options: { goBack?: (changes: ScreensChange[]) => void; otherLibrary?: boolean } = {}) => {

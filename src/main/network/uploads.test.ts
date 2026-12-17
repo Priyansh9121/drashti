@@ -68,7 +68,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await uploads.stop();
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 /** A picture's bytes: a JPEG's header, then placeholder bytes. */

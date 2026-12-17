@@ -45,7 +45,7 @@ beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), 'drashti-caption-clean-'));
 });
 afterEach(() => {
-  rmSync(folder, { recursive: true, force: true });
+  rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 function setup(o: { words?: CaptionWord[]; testWords?: string[]; hash?: (key: string) => string } = {}) {

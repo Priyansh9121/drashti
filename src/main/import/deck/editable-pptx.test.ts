@@ -16,7 +16,8 @@ import { readEditablePptx } from './editable-pptx';
 
 const roots: string[] = [];
 afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0))
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 function source(bytes: Buffer) {
   const root = mkdtempSync(join(tmpdir(), 'drashti-editable-pptx-'));

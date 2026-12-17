@@ -14,7 +14,7 @@ let dir = '';
 const open: Db[] = [];
 afterEach(() => {
   for (const db of open.splice(0)) db.close();
-  if (dir) rmSync(dir, { recursive: true, force: true });
+  if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 function twoConnections(): { db: Db; other: Db } {

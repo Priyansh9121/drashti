@@ -35,7 +35,7 @@ beforeEach(() => {
 afterEach(() => {
   refuse.chmod = false;
   vi.mocked(chmodSync).mockClear();
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 /** A version-1 library with one row, beside nothing: the next open upgrades it and makes `.v1.bak`. */

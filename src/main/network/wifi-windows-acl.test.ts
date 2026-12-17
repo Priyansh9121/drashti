@@ -136,7 +136,7 @@ describe('remembered Wi-Fi: the protect’s PowerShell limit (D26)', () => {
     });
     afterEach(() => {
       if (platform) Object.defineProperty(process, 'platform', platform);
-      rmSync(data, { recursive: true, force: true });
+      rmSync(data, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     });
 
     it.each([

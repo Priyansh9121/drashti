@@ -61,7 +61,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   disk.refuse = false;
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const modeOf = (path: string) => (lstatSync(path).mode & 0o777).toString(8);

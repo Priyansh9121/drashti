@@ -213,7 +213,7 @@ describe('the Stream panel’s profiles and keys', () => {
       expect(stream.profilesView()).toMatchObject({ activeId: profile.id, keyStorage: { available: true } });
       expect(asked).toBe(0);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 });

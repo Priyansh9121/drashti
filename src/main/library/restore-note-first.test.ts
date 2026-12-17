@@ -165,7 +165,8 @@ async function asked() {
   const restore = (now: Date) => applyPendingRestore(w.dir, { schema: LATEST_VERSION, app: '1.0.0', now });
   const close = () => {
     restart();
-    for (const folder of [w.dir, from.dir, into]) rmSync(folder, { recursive: true, force: true });
+    for (const folder of [w.dir, from.dir, into])
+      rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   };
   return { dir: w.dir, restore, close };
 }
@@ -370,7 +371,7 @@ describe('a restore stopped at any step keeps the library from before recoverabl
   it('control: a library from before with no Media folder: its kept copy’s note says it has no media, as ever', async () => {
     const x = await asked();
     try {
-      rmSync(join(x.dir, 'Media'), { recursive: true, force: true });
+      rmSync(join(x.dir, 'Media'), { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
       expect(x.restore(new Date(2026, 9, 2, 8, 0))).toMatchObject({ restored: true, media: true });
       const [kept] = keptBackups(x.dir);
       const note = JSON.parse(readFileSync(join(kept ?? '', NOTE), 'utf8')) as { media?: boolean };

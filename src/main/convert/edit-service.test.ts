@@ -14,7 +14,7 @@ beforeEach(() => {
 afterEach(() => {
   service?.close();
   service = null;
-  rmSync(directory, { recursive: true, force: true });
+  rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 function setup() {
   const source = join(directory, 'Placeholder.mp4');

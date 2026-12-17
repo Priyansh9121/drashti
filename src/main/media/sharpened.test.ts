@@ -34,7 +34,7 @@ beforeEach(() => {
   writeFileSync(join(dir, 'bb', `${SHA_B}.png`), 'placeholder picture B');
 });
 afterEach(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const jpeg = (fill: number) => Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, fill, fill, 0xff, 0xd9]);
@@ -333,7 +333,7 @@ describe('sharpened copies', () => {
       expect(t.jobs.map((j) => j.type)).toEqual(['image/png']);
       expect(copiesOnDisk()).toEqual([`${SHA_B}-50.png`]);
     } finally {
-      rmSync(outside, { recursive: true, force: true });
+      rmSync(outside, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 });

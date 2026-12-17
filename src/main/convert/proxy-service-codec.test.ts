@@ -64,7 +64,7 @@ afterEach(() => {
 function library(header: { info: MediaInfo; words: string }) {
   const dir = mkdtempSync(join(tmpdir(), 'drashti-codec-copy-'));
   cleanup.push(() => {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
   writeFileSync(join(dir, 'source.webm'), 'placeholder source');
   const rows = new Map<string, DetailsRow>();

@@ -41,7 +41,7 @@ let server: NetworkServer | null = null;
 afterEach(async () => {
   await server?.stop();
   server = null;
-  if (dir) rmSync(dir, { recursive: true, force: true });
+  if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 // A certificate pinned below (no name check here: phone-tls.test.ts checks the names a phone sees).

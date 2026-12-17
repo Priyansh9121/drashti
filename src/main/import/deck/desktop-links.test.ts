@@ -42,7 +42,7 @@ vi.mock('../stand-in-converter', async (original) => {
 
 const root = mkdtempSync(join(tmpdir(), 'drashti-desktop-links-'));
 afterAll(() => {
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 beforeEach(() => {
   handed.length = 0;

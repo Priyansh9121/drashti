@@ -41,7 +41,10 @@ for (const { name, setup } of SETUPS)
     const transitions: Results = {};
     const lowerThirds: Results = {};
     try {
-      await flashTransitions(kinds, transitions, { pairs: ['dark to bright'], setup });
+      // Each Take once every screen has drawn the slide before in its own frames (O69, as flash-29-gpu-end's O7): a
+      // renderer stalled at the start (GA29k's Windows Black, a key and fill pair) sent none on the fill, the key and
+      // the stream, so the first transition had nothing to judge. A screen that never draws still fails, by name.
+      await flashTransitions(kinds, transitions, { pairs: ['dark to bright'], setup, drawnBefore: true });
       await flashLowerThirds(items, lowerThirds, { setup });
     } finally {
       keep(name, kinds.length + items.length, { ...transitions, ...lowerThirds });

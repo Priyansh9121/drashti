@@ -23,7 +23,8 @@ const { version: NEXT } = JSON.parse(readFileSync(join(process.cwd(), 'package.j
 
 const dirs: string[] = [];
 afterEach(() => {
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  for (const d of dirs.splice(0))
+    rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const body = Buffer.alloc(40_000, 3);
