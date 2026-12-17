@@ -229,3 +229,44 @@ describe('PowerPoint animation targets on copied objects', () => {
     expect(findSlide(moved, 'a')?.elements[0]).toMatchObject(drawing);
   });
 });
+
+it.each([2, 1, 0.5])(
+  'scales pasted word effects by %s without changing inherited or disabled effects',
+  (k) => {
+    const base = text('t', { x: 50, y: 40, width: 300, height: 100 });
+    const words: TextElement = {
+      ...base,
+      style: { ...base.style, fontSize: 30, glow: { color: '#00ffcc', size: 12 } },
+      runs: [
+        {
+          text: 'Words',
+          size: 30,
+          shadow: { color: '#000000', blur: 4, x: 2, y: -3 },
+          outline: { color: '#ffffff', width: 2 },
+          glow: { color: '#ff0000', size: 6 },
+        },
+        { text: ' inherited' },
+        { text: ' disabled', shadow: false, outline: null, glow: null },
+        { text: ' soft', shadow: true },
+      ],
+    };
+    const before = structuredClone(words);
+    const source = doc({ width: 960, height: 540 }, [slide('source', [words])]);
+    const target = doc({ width: 960 * k, height: 540 * k }, [slide('target')]);
+    copyElements(source, 'source', ['t']);
+    const pasted = findSlide(pasteElements(target, 'target', { inPlace: true })?.doc ?? target, 'target')
+      ?.elements[0];
+    expect(pasted?.kind).toBe('text');
+    if (pasted?.kind !== 'text') return;
+    expect(pasted.style.fontSize).toBe(30 * k);
+    expect(pasted.style.glow?.size).toBe(12 * k);
+    expect(pasted.runs?.[0]).toMatchObject({
+      size: 30 * k,
+      shadow: { blur: 4 * k, x: 2 * k, y: -3 * k },
+      outline: { width: 2 * k },
+      glow: { size: 6 * k },
+    });
+    expect(pasted.runs?.slice(1)).toEqual(before.runs?.slice(1));
+    expect(words).toEqual(before);
+  },
+);
