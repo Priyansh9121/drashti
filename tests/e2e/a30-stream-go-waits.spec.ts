@@ -515,6 +515,10 @@ test('automatic private priming retains the outgoing hall and stream picture unt
       );
     }
     expect(bg?.kind === 'media' ? bg.startedAt : null).toBeGreaterThanOrEqual(expectedCutAt);
+    expect(
+      bg?.kind === 'media' ? bg.seek : undefined,
+      'the existing step/cut schedules no seek',
+    ).toBeUndefined();
     expect((bg?.kind === 'media' ? bg.startedAt : Infinity) - expectedCutAt).toBeLessThanOrEqual(34);
     expect(final.videoCrossfade).toBeFalsy();
     expect(notices.filter((text) => text.includes('came in with a cut'))).toHaveLength(1);
