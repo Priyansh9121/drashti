@@ -580,3 +580,38 @@ it('does not let a late first ready overtake the first overdue end callback (GO4
   expect(s.fades()).toEqual([]);
   expect(s.cuts).toHaveLength(1);
 });
+
+it.each([true, false])(
+  'decides exact outer-bound readiness in delivered event order, frame first=%s',
+  (frameFirst) => {
+    const s = setup();
+    const cue = s.engine.current.videoCue;
+    if (!cue) throw new Error('No cue');
+    s.say('hall', true);
+    s.advance(18_500);
+    s.say('audio', true);
+    s.engine.withdrawVideoCue(cue.id, 'audio');
+    s.advance(18_500);
+    s.advance(19_499);
+    holding(s, 'before equality boundary');
+    if (frameFirst) {
+      s.clockOnly(19_500);
+      s.say('audio', true);
+      s.advance(19_500);
+      expect(s.fades()).toHaveLength(1);
+      expect(s.engine.current.videoCrossfade).toMatchObject({ at: 19_620 });
+      expect(s.cuts).toEqual([]);
+    } else {
+      s.advance(19_500);
+      s.say('audio', true);
+      s.say('audio', false);
+      expect(s.fades()).toEqual([]);
+      expect(s.cuts).toHaveLength(1);
+    }
+    s.advance(22_000);
+    s.say('audio', true);
+    s.say('audio', false);
+    expect(s.cuts).toHaveLength(frameFirst ? 0 : 1);
+    expect(s.fades()).toHaveLength(frameFirst ? 1 : 0);
+  },
+);
