@@ -27,9 +27,11 @@ import {
   outputReady,
   setUpScreen,
 } from './helpers';
-import { PHASE_LEVEL, readPhaseTimes } from './lip-sync-phases';
+import { PHASE_LEVEL, readPhaseTimes, type PhaseTimes } from './lip-sync-phases';
 import { streamPage, streamSoundPage, testFfmpeg } from './stream-helpers';
+import { apartGaps, noRealGpu } from './stream-sound-nochip';
 import { dispatch } from './time-bar-helpers';
+import { chipOf, webglReadingOf } from './webgl-reading';
 
 /*
  * bh-streamsound (the owner's bug hunt, 16 Dec): the stream's own sound, as it is RECORDED, through alpha.29's new
@@ -134,6 +136,10 @@ interface Recorded {
   missingFrames: number;
   /** CI's virtual Mac, or null everywhere else (ci-virtual-mac.ts). */
   vm: Waits['vm'];
+  /** Elsewhere, no real graphics chip (stream-sound-nochip.ts): its renderer and why; null with one, and on the VM. */
+  noGpu: ReturnType<typeof noRealGpu>;
+  /** Where the recording's phase marks are, on its own clock (s). */
+  phases: PhaseTimes;
   evidence: Record<string, unknown> & {
     beepGapsMs: string;
     flashGapsMs: string;
@@ -157,6 +163,8 @@ async function recordThroughLoad(which: string): Promise<Recorded> {
     const win = await operatorPage(app);
     await operatorReady(win);
     const { vm } = await waitsFor(win);
+    // Off the VM, whether this runner has a real graphics chip (O50): read on the operator window before anything records.
+    const noGpu = vm === null ? noRealGpu(await chipOf(app), await webglReadingOf(win)) : null;
     const [id = ''] = await importAndGetIds(win, [file]);
     expect(id).not.toBe('');
     await app.evaluate(({ dialog }, into) => {
@@ -316,6 +324,7 @@ async function recordThroughLoad(which: string): Promise<Recorded> {
       soundEnd,
       soundStart: sound.start,
       missingFrames,
+      noGpu,
     };
     console.log(`P_EVIDENCE_V1 bh-streamsound ${which} ${JSON.stringify(evidence)}`);
     await test.info().attach(`stream-${which}-under-load.json`, {
@@ -323,7 +332,20 @@ async function recordThroughLoad(which: string): Promise<Recorded> {
       contentType: 'application/json',
     });
     const span = Math.floor(to - 0.5 - from);
-    return { flashes, beeps, offsets, middle, span, pictureEnd, soundEnd, missingFrames, vm, evidence };
+    return {
+      flashes,
+      beeps,
+      offsets,
+      middle,
+      span,
+      pictureEnd,
+      soundEnd,
+      missingFrames,
+      vm,
+      noGpu,
+      phases,
+      evidence,
+    };
   } finally {
     await app.close();
   }
@@ -352,7 +374,8 @@ test(`the stream’s recording keeps every second of its own sound ${LOAD} (bh-s
 
 test(`the stream’s recorded picture keeps each second with its sound ${LOAD} (bh-streamsound)`, async () => {
   test.setTimeout(300_000);
-  const { flashes, offsets, middle, missingFrames, vm, evidence } = await recordThroughLoad('picture');
+  const { flashes, offsets, middle, missingFrames, vm, noGpu, phases, evidence } =
+    await recordThroughLoad('picture');
   // Every flash, each a second after the one before, and each beep with its own flash.
   const gaps = gapsOf(flashes);
   const apart = gaps.filter((g) => Math.abs(g - 1) > LIMIT);
@@ -364,6 +387,12 @@ test(`the stream’s recorded picture keeps each second with its sound ${LOAD} (
   // flashes' gaps, and the beeps of the first AFTER_HELD flashes after a held picture (a gap over HELD_S), are said in
   // a STREAMSOUND-VM-CAP line, not failed; strict everywhere else, and every other check strict there too.
   const capped = vm !== null && apart.length > 0;
+  // A runner with no real graphics chip (O50, the lead's ruling of 17 Dec 2026, class 2; stream-sound-nochip.ts): CI's
+  // Windows, WebGL on Microsoft's Basic Render Driver. There the flashes' gaps that touch the load's change phase (the
+  // hall screen opening and warming up: held or hurried 0.9-2.1 s in GA29i, its sound whole, each beep with its flash)
+  // are said in a STREAMSOUND-NOGPU-CAP line; every gap outside it stays strict, as does every other check, and every
+  // machine with a real chip.
+  const soft = !capped && noGpu !== null ? apartGaps(flashes, phases, LIMIT) : null;
   const caughtUp = new Set(
     capped
       ? gaps.flatMap((g, i) => (g > HELD_S ? Array.from({ length: AFTER_HELD }, (_, k) => i + 1 + k) : []))
@@ -379,6 +408,14 @@ test(`the stream’s recorded picture keeps each second with its sound ${LOAD} (
     console.info(
       `STREAMSOUND-VM-CAP ${JSON.stringify({ what: each, hallReadyMs, missingFrames, afterHeldMs, ...vm })}`,
     );
+  } else if (soft && soft.inChange.length > 0) {
+    console.info(
+      `STREAMSOUND-NOGPU-CAP ${JSON.stringify({ what: each, inChange: soft.inChange, phases, missingFrames, ...noGpu })}`,
+    );
+    expect(
+      soft.outside.map((g) => g.ms),
+      `${each}, outside the load's change phase`,
+    ).toEqual([]);
   } else expect(apart, each).toEqual([]);
   expect(offsets.length, `flashes with their beeps (${String(flashes.length)} flashes)`).toBe(flashes.length);
   expect(
