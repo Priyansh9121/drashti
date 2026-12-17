@@ -1,3 +1,9 @@
+import {
+  captureU4Compositor,
+  watchU4Media,
+  type U4MediaFrame,
+  type U4Presented,
+} from './u4-compositor-evidence';
 import { expect, test } from '@playwright/test';
 import { decodePng } from './png-decode';
 import { letTimePass, type PageGlobals } from './helpers';
@@ -127,6 +133,99 @@ test('automatic private priming retains the outgoing hall and stream picture unt
   const pixels: { role: string; at: number; red: number; blue: number }[] = [];
   const decisions: { at: number; mediaId: string | null; fade: boolean }[] = [];
   let expectedCutAt: number | null = null;
+  let witnessAt: number | null = null;
+  type Capture = Awaited<ReturnType<typeof captureU4Compositor>>;
+  const captures: Capture[] = [];
+  const stopped = new Set<string>();
+  const compositorHealth: Record<string, unknown>[] = [];
+  const compositorReceipts: unknown[] = [];
+  const evidenceErrors: string[] = [];
+  const compositorPixels: {
+    role: string;
+    at: number | null;
+    receivedAt: number;
+    red: number;
+    blue: number;
+  }[] = [];
+  const retainCompositors = async () => {
+    for (const capture of captures) {
+      if (stopped.has(capture.role)) continue;
+      stopped.add(capture.role);
+      const receipt = await capture.stop();
+      compositorReceipts.push(receipt);
+      try {
+        await test.info().attach(`a30-compositor-${capture.role}`, {
+          body: JSON.stringify(receipt),
+          contentType: 'application/json',
+        });
+      } catch (error) {
+        evidenceErrors.push(`${capture.role} attachment: ${String(error)}`);
+      }
+      if (!receipt.available) {
+        compositorHealth.push(receipt);
+        continue;
+      }
+      compositorHealth.push({
+        role: receipt.role,
+        available: true,
+        received: receipt.received,
+        retained: receipt.frames.length,
+        overflow: receipt.overflow,
+        errors: receipt.errors,
+        maxArrivalGapMs: Math.max(
+          0,
+          ...receipt.frames
+            .slice(1)
+            .map((frame, i) => frame.receivedAt - (receipt.frames[i]?.receivedAt ?? frame.receivedAt)),
+        ),
+        internalCompositorFrameLoss: 'not reported by CDP; updates only, not physical scanout',
+      });
+      for (const frame of receipt.frames) {
+        try {
+          const image = decodePng(Buffer.from(frame.data, 'base64'));
+          const meta = frame.metadata as { timestamp?: unknown } | undefined;
+          const candidateAt = typeof meta?.timestamp === 'number' ? meta.timestamp * 1000 : null;
+          const at =
+            candidateAt !== null && Math.abs(candidateAt - frame.receivedAt) < 10_000 ? candidateAt : null;
+          let red = 0,
+            blue = 0;
+          for (const x of [0.25, 0.5, 0.75])
+            for (const y of [0.25, 0.5, 0.75]) {
+              const px = Math.min(
+                image.width - 1,
+                Math.max(
+                  0,
+                  Math.floor(
+                    ((receipt.root.x + receipt.root.width * x) / receipt.root.viewportWidth) * image.width,
+                  ),
+                ),
+              );
+              const py = Math.min(
+                image.height - 1,
+                Math.max(
+                  0,
+                  Math.floor(
+                    ((receipt.root.y + receipt.root.height * y) / receipt.root.viewportHeight) * image.height,
+                  ),
+                ),
+              );
+              const offset = (py * image.width + px) * 4;
+              red += image.rgba[offset] ?? 0;
+              blue += image.rgba[offset + 2] ?? 0;
+            }
+          compositorPixels.push({
+            role: capture.role,
+            at,
+            receivedAt: frame.receivedAt,
+            red: red / 9,
+            blue: blue / 9,
+          });
+        } catch (error) {
+          evidenceErrors.push(`${capture.role}: ${String(error)}`);
+        }
+      }
+    }
+  };
   try {
     const incoming = ids[1];
     if (!incoming) throw new Error('Missing incoming fixture');
@@ -178,6 +277,13 @@ test('automatic private priming retains the outgoing hall and stream picture unt
     await win.getByRole('menuitem', { name: 'Crossfade…', exact: true }).click();
     await win.getByLabel('Crossfade seconds', { exact: true }).fill('2');
     await win.getByRole('button', { name: 'Save crossfade', exact: true }).click();
+    for (const [role, page] of [
+      ['hall', hall],
+      ['stream', stream],
+    ] as const) {
+      await watchU4Media(page, ids[0] ?? '');
+      captures.push(await captureU4Compositor(app, page, role));
+    }
     expect((await dispatch(win, { type: 'playItem', playlistId: made.id, itemId: made.first })).ok).toBe(
       true,
     );
@@ -214,18 +320,36 @@ test('automatic private priming retains the outgoing hall and stream picture unt
     ).toBe(true);
     // Eight-second outgoing fixture, two-second crossfade: auto moment + fade + K24c hold.
     expectedCutAt = cue.automatic.at + cue.automatic.durationMs + 2000;
+    witnessAt = Date.now();
     for (const page of [hall, stream])
       await page.evaluate(
         ({ outgoing, until }) => {
-          const frames: { at: number; ready: boolean; opacity: number }[] = [];
+          const frames: U4MediaFrame[] = [];
           (globalThis as { a30OutgoingFrames?: typeof frames }).a30OutgoingFrames = frames;
           const tick = () => {
             if (Date.now() >= until) return;
             const video = document.querySelector<HTMLVideoElement>(`video[data-media-id="${outgoing}"]`);
+            const quality = video?.getVideoPlaybackQuality();
+            const presented = (globalThis as { a30U4LastPresented?: WeakMap<HTMLVideoElement, U4Presented> })
+              .a30U4LastPresented;
             frames.push({
               at: Date.now(),
               ready: !!video && video.readyState >= 2,
               opacity: video ? Number(getComputedStyle(video).opacity) : 0,
+              readyState: video?.readyState ?? null,
+              seeking: video?.seeking ?? null,
+              currentSrc: video?.currentSrc ?? null,
+              currentTime: video?.currentTime ?? null,
+              paused: video?.paused ?? null,
+              ended: video?.ended ?? null,
+              quality: quality
+                ? {
+                    total: quality.totalVideoFrames,
+                    dropped: quality.droppedVideoFrames,
+                    createdAt: quality.creationTime,
+                  }
+                : null,
+              presented: video ? (presented?.get(video) ?? null) : null,
             });
             requestAnimationFrame(tick);
           };
@@ -283,21 +407,98 @@ test('automatic private priming retains the outgoing hall and stream picture unt
         ),
       ),
     );
+    await retainCompositors();
+    const mediaEvents = await Promise.all(
+      [hall, stream].map((page) =>
+        page.evaluate(() => ({
+          events:
+            (globalThis as { a30OutgoingEvents?: { at: number; event: string }[] }).a30OutgoingEvents ?? [],
+          overflow: (globalThis as { a30U4EventOverflow?: number }).a30U4EventOverflow ?? 0,
+          coverage:
+            (
+              globalThis as {
+                a30U4MediaCoverage?: {
+                  installedAt: number;
+                  until: number;
+                  expiredAt: number | null;
+                  errors: string[];
+                };
+              }
+            ).a30U4MediaCoverage ?? null,
+        })),
+      ),
+    );
     const final = await snapshot(win);
     const bg = final.layers.background;
     const notices = await win.evaluate(
       () => (globalThis as { a30CutNotices?: string[] }).a30CutNotices ?? [],
     );
     await test.info().attach('a30-automatic-private-priming', {
-      body: JSON.stringify({ expectedCutAt, decisions, pixels, frameTraces, final, notices }),
+      body: JSON.stringify({
+        expectedCutAt,
+        witnessAt,
+        decisions,
+        pixels,
+        frameTraces,
+        mediaEvents,
+        compositorPixels,
+        compositorHealth,
+        evidenceErrors,
+        final,
+        notices,
+      }),
       contentType: 'application/json',
     });
+    expect(evidenceErrors, 'evidence retention/decoding must not fail quietly').toEqual([]);
+    expect(compositorHealth).toHaveLength(2);
+    for (const health of compositorHealth) {
+      expect(health['available'], `${String(health['role'])} compositor capture available`).toBe(true);
+      expect(health['overflow']).toBe(0);
+      expect(health['errors']).toEqual([]);
+      const frames = compositorPixels.filter((frame) => frame.role === health['role']);
+      expect(
+        frames.filter((frame) => frame.at === null),
+        'all compositor timestamps classified',
+      ).toEqual([]);
+      expect(
+        frames.filter(
+          (frame) =>
+            frame.at !== null && frame.at >= (witnessAt ?? Infinity) && frame.at < (expectedCutAt ?? 0),
+        ).length,
+        `${String(health['role'])} has actual in-window compositor evidence`,
+      ).toBeGreaterThan(0);
+    }
+    for (const media of mediaEvents) {
+      expect(media.overflow).toBe(0);
+      expect(media.coverage?.errors).toEqual([]);
+      expect(media.coverage?.until ?? 0, 'media watcher covers the whole hold').toBeGreaterThanOrEqual(
+        expectedCutAt,
+      );
+      if (media.coverage?.expiredAt !== null && media.coverage?.expiredAt !== undefined)
+        expect(media.coverage.expiredAt).toBeGreaterThanOrEqual(expectedCutAt);
+      expect(
+        media.events.some(
+          (event) =>
+            event.event === 'video-frame' &&
+            event.at >= (witnessAt ?? Infinity) &&
+            event.at < (expectedCutAt ?? 0),
+        ),
+        'native video presentation evidence exists in the hold',
+      ).toBe(true);
+    }
     for (const trace of frameTraces) {
       expect(trace.length).toBeGreaterThan(20);
       for (const frame of trace) {
         expect(frame.ready, `outgoing frame available at ${frame.at}`).toBe(true);
         expect(frame.opacity).toBeGreaterThan(0);
       }
+    }
+    for (const pixel of compositorPixels.filter(
+      (sample) =>
+        sample.at !== null && sample.at >= (witnessAt ?? Infinity) && sample.at < (expectedCutAt ?? 0),
+    )) {
+      expect(pixel.red + pixel.blue, `${pixel.role} compositor picture at ${pixel.at}`).toBeGreaterThan(140);
+      expect(pixel.red - pixel.blue, `${pixel.role} compositor retains outgoing red`).toBeGreaterThan(40);
     }
     expect(decisions.length).toBeGreaterThan(5);
     for (const decision of decisions.filter((sample) => sample.at < (expectedCutAt ?? 0))) {
@@ -316,6 +517,30 @@ test('automatic private priming retains the outgoing hall and stream picture unt
     expect(notices.filter((text) => text.includes('came in with a cut'))).toHaveLength(1);
   } finally {
     try {
+      await retainCompositors();
+      const mediaEvents = await Promise.all(
+        [hall, stream].map((page) =>
+          page
+            .evaluate(() => ({
+              events:
+                (globalThis as { a30OutgoingEvents?: { at: number; event: string }[] }).a30OutgoingEvents ??
+                [],
+              overflow: (globalThis as { a30U4EventOverflow?: number }).a30U4EventOverflow ?? 0,
+              coverage:
+                (
+                  globalThis as {
+                    a30U4MediaCoverage?: {
+                      installedAt: number;
+                      until: number;
+                      expiredAt: number | null;
+                      errors: string[];
+                    };
+                  }
+                ).a30U4MediaCoverage ?? null,
+            }))
+            .catch((error: unknown) => ({ unavailable: String(error) })),
+        ),
+      );
       const frameTraces = await Promise.all(
         [hall, stream].map((page) =>
           page
@@ -328,7 +553,18 @@ test('automatic private priming retains the outgoing hall and stream picture unt
         ),
       );
       await test.info().attach('a30-automatic-private-priming-partial', {
-        body: JSON.stringify({ expectedCutAt, decisions, pixels, frameTraces }),
+        body: JSON.stringify({
+          expectedCutAt,
+          witnessAt,
+          decisions,
+          pixels,
+          frameTraces,
+          mediaEvents,
+          compositorPixels,
+          compositorHealth,
+          compositorReceipts,
+          evidenceErrors,
+        }),
         contentType: 'application/json',
       });
     } finally {
