@@ -752,7 +752,7 @@ export class ShowEngine {
   /** A page reloaded: its previous decoded frame no longer exists. */
   videoCuePageJoined(participant: string): void {
     const cue = this.state.videoCue;
-    if (!cue) return;
+    if (this.disposed || !cue) return;
     const required = [...new Set(this.options.videoCueParticipants?.() ?? cue.required)];
     const ready = cue.ready.filter((p) => p !== participant && required.includes(p));
     if (sameData(required, cue.required) && sameData(ready, cue.ready)) return;

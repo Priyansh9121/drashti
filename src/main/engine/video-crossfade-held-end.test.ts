@@ -615,3 +615,23 @@ it.each([true, false])(
     expect(s.fades()).toHaveLength(frameFirst ? 1 : 0);
   },
 );
+
+it('ignores a late page reload after disposing an automatic cue', () => {
+  const s = setup();
+  const cue = s.engine.current.videoCue;
+  if (!cue) throw new Error('No cue');
+  s.say('hall', true);
+  s.advance(18_500);
+  s.say('audio', true);
+  s.engine.withdrawVideoCue(cue.id, 'audio');
+  s.advance(18_500);
+  s.engine.dispose();
+  const count = s.seen.length;
+  s.clockOnly(18_501);
+  s.engine.videoCuePageJoined('audio');
+  expect(s.seen).toHaveLength(count);
+  expect(s.activeJobs()).toEqual([]);
+  s.advance(60_000);
+  expect(s.shown()).toEqual(['first']);
+  expect(s.cuts).toEqual([]);
+});
