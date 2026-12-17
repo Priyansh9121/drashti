@@ -708,7 +708,8 @@ export class ShowEngine {
   /** The pages counted ready for this cue that are still re-priming it (withdrawVideoCue). */
   private primingFor(cue: VideoCue): string[] {
     if (this.priming?.cueId !== cue.id) return [];
-    return [...this.priming.pages].filter((p) => cue.required.includes(p) && cue.ready.includes(p));
+    const required = this.options.videoCueParticipants?.() ?? cue.required;
+    return [...this.priming.pages].filter((p) => required.includes(p) && cue.ready.includes(p));
   }
 
   /**

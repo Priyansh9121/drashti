@@ -486,3 +486,20 @@ it.each(['late', 'dispose', 'cancel', 'repeat', 'frame'] as const)(
     expect({ cuts: s.cuts.length, fades: s.fades(), shown: s.shown() }).toEqual(before);
   },
 );
+
+it('ignores a priming page that left before the outer crossfade deadline without a membership refresh (GO3)', () => {
+  const s = setup();
+  const cue = s.engine.current.videoCue;
+  if (!cue) throw new Error('No automatic cue');
+  s.say('hall', true);
+  s.advance(18_500);
+  s.say('audio', true);
+  s.engine.withdrawVideoCue(cue.id, 'audio');
+  s.advance(18_500);
+  s.advance(19_000);
+  s.setPages(['hall']);
+  s.advance(19_500);
+  expect(s.cuts).toEqual([]);
+  expect(s.fades()).toHaveLength(1);
+  expect(s.engine.current.videoCrossfade).toMatchObject({ at: 19_620, durationMs: 2000 });
+});
