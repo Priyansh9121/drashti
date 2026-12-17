@@ -7,6 +7,7 @@ import { type PlaybackClock, playbackBounds, playbackOffset, playbackPosition } 
 import { pipSwapMs } from '../../src/shared/pip';
 import { pipRect } from '../../src/renderer/src/render/pip';
 import { expectNoSeriousA11yIssues, settled } from './a11y';
+import { type Waits, vmCapTimed, waitsFor } from './ci-virtual-mac';
 import { device, NETWORK_ENV, networkOn, pairByQr, pairingCode } from './devices';
 import { expectPhoneRefuses } from './phone-refuses';
 import {
@@ -108,6 +109,90 @@ function drawn(page: Page) {
         : null,
     };
   });
+}
+
+/** How long a hall screen has to draw a Swap's end, where strict (ms). */
+const SWAP_DRAWN_MS = 5000;
+
+/** A wait timed: said in a PIP-VM-CAP line past its strict bound on CI's virtual Mac (O63). */
+const timed = vmCapTimed('PIP-VM-CAP');
+
+/** A read of the hall for the PIP-SWAP-DETAIL line: what it gave, or 'unread' (failed, or no answer in 3 s). */
+const unlessSlow = <T>(read: Promise<T>): Promise<T | 'unread'> =>
+  Promise.race([
+    read.catch((): 'unread' => 'unread'),
+    new Promise<'unread'>((done) => {
+      setTimeout(() => {
+        done('unread');
+      }, 3000);
+    }),
+  ]);
+
+/**
+ * What the hall was drawing as a Swap's end did not come in time (O63, on any computer): the box's run, the scene's
+ * box, its warm-up, each picture it has ready unseen for the swap (render/PipLayerView.tsx newPicturesDrawn), the main
+ * picture drawn, and the frames it draws in a second, so a hall that draws no frames (a starved VM) is told apart from
+ * a swap that does not go on while frames come (a fault).
+ */
+async function swapDetail(hall: Page, what: string, asked: number, vm: Waits['vm']) {
+  const ms = Date.now() - asked;
+  const page = await unlessSlow(
+    hall.evaluate(() => {
+      const mark = (selector: string, key: string) =>
+        document.querySelector<HTMLElement>(selector)?.dataset[key] ?? '';
+      return {
+        phase: mark('[data-pip-phase]', 'pipPhase'),
+        scenePip: mark('[data-testid="scene"]', 'pip'),
+        warmUp: mark('[data-testid="output-root"]', 'warmUp'),
+        unseen: [...document.querySelectorAll<HTMLVideoElement>('[data-pip-ready] video')].map((v) => ({
+          readyState: v.readyState,
+          seeking: v.seeking,
+          error: v.error?.code ?? null,
+        })),
+      };
+    }),
+  );
+  const main = await unlessSlow(drawn(hall).then((d) => d.main));
+  const framesIn1s = await unlessSlow(
+    hall.evaluate(
+      () =>
+        new Promise<number>((done) => {
+          let frames = 0;
+          let on = true;
+          const tick = () => {
+            if (!on) return;
+            frames++;
+            requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+          setTimeout(() => {
+            on = false;
+            done(frames);
+          }, 1000);
+        }),
+    ),
+  );
+  return { what, ms, main, page, framesIn1s, ...(vm ?? {}) };
+}
+
+/**
+ * The hall's main picture drawn as a Swap leaves it: within SWAP_DRAWN_MS everywhere, as before; on CI's virtual Mac
+ * alone (O63, the lead's ruling of 17 Dec 2026, class 2, O55/O56's shape: ci-virtual-mac.ts), within its allowance
+ * (waits.drawMs), said in a PIP-VM-CAP line past SWAP_DRAWN_MS. Not drawn in time, on any computer: one PIP-SWAP-DETAIL
+ * line says what the hall was drawing then, its frames in a second among it, and the test fails as before.
+ */
+async function swapDrawn(waits: Waits, hall: Page, what: string, main: string[]): Promise<void> {
+  const asked = Date.now();
+  try {
+    await timed(waits, `the hall's main picture ${what}`, SWAP_DRAWN_MS, () =>
+      expect
+        .poll(async () => (await drawn(hall)).main, { timeout: waits.vm ? waits.drawMs : SWAP_DRAWN_MS })
+        .toEqual(main),
+    );
+  } catch (error) {
+    console.info(`PIP-SWAP-DETAIL ${JSON.stringify(await swapDetail(hall, what, asked, waits.vm))}`);
+    throw error;
+  }
 }
 
 /** A picture's opacity as drawn: '' is whole. */
@@ -461,13 +546,17 @@ test('a video from Media and a video input in the box, live and silent, full onc
     loop: true,
   });
   expect((await drawn(hall)).box).toMatchObject({ source: 'media', corner: 'bottom-right', size: 'medium' });
-  // Swapped: the video fills the background's place, under the slide, and the background goes in the box.
+  // Swapped: the video fills the background's place, under the slide, and the background goes in the box. On CI's
+  // virtual Mac alone (O63), its hall drew neither Swap's end within 5 s on both tries of GA29i's Mac 3/5, every test
+  // there about twice as long as on alpha.28's: its allowance, said (swapDrawn). Strict everywhere else, as before; a
+  // Swap not drawn in time says what the hall drew then (PIP-SWAP-DETAIL), wherever it fails.
+  const waits = await waitsFor(win);
   await dispatch(win, { type: 'swapPip' });
-  await expect.poll(async () => (await drawn(hall)).main, { timeout: 5000 }).toEqual(['source', 'slide']);
+  await swapDrawn(waits, hall, 'swapped', ['source', 'slide']);
   await expect(hall.locator('[data-pip-main="source"] [data-pip-picture="media"] video')).toHaveCount(1);
   expect((await drawn(hall)).inBox).toEqual(['background']);
   await dispatch(win, { type: 'swapPip' });
-  await expect.poll(async () => (await drawn(hall)).main, { timeout: 5000 }).toEqual(['background', 'slide']);
+  await swapDrawn(waits, hall, 'swapped back', ['background', 'slide']);
 
   // A video input (the fake camera), named as Media's Video inputs name one: live, video only.
   const camera = await fakeCamera(win);
