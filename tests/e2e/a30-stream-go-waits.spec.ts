@@ -168,6 +168,8 @@ test('automatic private priming retains the outgoing hall and stream picture unt
       compositorHealth.push({
         role: receipt.role,
         available: true,
+        startFailure: receipt.startFailure,
+        localAckSettlement: 'not measured; asynchronous ACK replies may remain pending at stop',
         received: receipt.received,
         retained: receipt.frames.length,
         overflow: receipt.overflow,
@@ -453,6 +455,7 @@ test('automatic private priming retains the outgoing hall and stream picture unt
     expect(compositorHealth).toHaveLength(2);
     for (const health of compositorHealth) {
       expect(health['available'], `${String(health['role'])} compositor capture available`).toBe(true);
+      expect(health['startFailure']).toBeNull();
       expect(health['overflow']).toBe(0);
       expect(health['errors']).toEqual([]);
       const frames = compositorPixels.filter((frame) => frame.role === health['role']);

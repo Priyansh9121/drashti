@@ -198,9 +198,18 @@ export async function captureU4Compositor(app: ElectronApplication, page: Page, 
           }),
         ]);
       } catch (error) {
-        debug.removeListener('message', state.message);
-        debug.detach();
-        delete owned.a30U4Capture;
+        state.errors.push(`start: ${String(error)}`);
+        try {
+          debug.removeListener('message', state.message);
+        } catch (cleanup) {
+          state.errors.push(`start listener cleanup: ${String(cleanup)}`);
+        }
+        try {
+          if (debug.isAttached()) debug.detach();
+        } catch (cleanup) {
+          state.errors.push(`start detach: ${String(cleanup)}`);
+        }
+        // Keep accumulated frames reachable: stop() must escrow them even after start/cleanup failure.
         throw error;
       } finally {
         if (timeout) clearTimeout(timeout);
@@ -212,15 +221,15 @@ export async function captureU4Compositor(app: ElectronApplication, page: Page, 
   return {
     role,
     stop: async () => {
-      if (startFailure) return { available: false as const, role, root, error: startFailure };
       try {
         const captured = await native.evaluate(async (window: BrowserWindow) => {
           const owned = window as BrowserWindow & { a30U4Capture?: CaptureState };
           const state = owned.a30U4Capture;
           if (!state) throw new Error('U4 compositor capture state missing');
-          const debug = window.webContents.debugger;
+          let debug: BrowserWindow['webContents']['debugger'] | undefined;
           let timeout: ReturnType<typeof setTimeout> | undefined;
           try {
+            debug = window.webContents.debugger;
             await Promise.race([
               debug.sendCommand('Page.stopScreencast'),
               new Promise<never>((_resolve, reject) => {
@@ -231,9 +240,21 @@ export async function captureU4Compositor(app: ElectronApplication, page: Page, 
             state.errors.push(String(error));
           } finally {
             if (timeout) clearTimeout(timeout);
-            debug.removeListener('message', state.message);
-            if (debug.isAttached()) debug.detach();
-            delete owned.a30U4Capture;
+            try {
+              debug?.removeListener('message', state.message);
+            } catch (cleanup) {
+              state.errors.push(`listener cleanup: ${String(cleanup)}`);
+            }
+            try {
+              if (debug?.isAttached()) debug.detach();
+            } catch (cleanup) {
+              state.errors.push(`detach: ${String(cleanup)}`);
+            }
+            try {
+              delete owned.a30U4Capture;
+            } catch (cleanup) {
+              state.errors.push(`state cleanup: ${String(cleanup)}`);
+            }
           }
           return {
             frames: state.frames,
@@ -242,9 +263,9 @@ export async function captureU4Compositor(app: ElectronApplication, page: Page, 
             errors: state.errors,
           };
         });
-        return { available: true as const, role, root, ...captured };
+        return { available: true as const, role, root, startFailure, ...captured };
       } catch (error) {
-        return { available: false as const, role, root, error: String(error) };
+        return { available: false as const, role, root, startFailure, error: String(error) };
       }
     },
   };
