@@ -387,11 +387,15 @@ const now = (audio: Page) =>
     Math.round(performance.now() - ((globalThis as WatchWindow).bhWatch.samples[0]?.at ?? 0)),
   );
 
-/** Two tone videos (440 and 880 Hz), `seconds` long (8 unless said), imported: their media ids. */
-async function twoTones(win: Page, seconds = 8): Promise<string[]> {
+/** Two tone videos (440 and 880 Hz), `seconds` long (8 unless said; the second `nextSeconds`), imported: their ids. */
+async function twoTones(win: Page, seconds = 8, nextSeconds = seconds): Promise<string[]> {
   const dir = mkdtempSync(join(tmpdir(), 'drashti-bh-audio-'));
   const a = await makeTestVideo(win, join(dir, 'Placeholder low.webm'), { seconds, hue: 0, tone: 440 });
-  const b = await makeTestVideo(win, join(dir, 'Placeholder high.webm'), { seconds, hue: 240, tone: 880 });
+  const b = await makeTestVideo(win, join(dir, 'Placeholder high.webm'), {
+    seconds: nextSeconds,
+    hue: 240,
+    tone: 880,
+  });
   return importAndGetIds(win, [a, b]);
 }
 
@@ -681,13 +685,16 @@ test('with no hall screen, the sound plays on through a crossfade while the stre
   test.setTimeout(240_000);
   // No hall screen: the stream's page warms its GPU up itself (Main told there is a chip), black meanwhile, and a cue
   // that comes then is said ready at once (332cf1fc74, audm): the crossfade never waits for that warm-up. Opened
-  // mid-show, as the operator opens the stream's preview, its warm-up runs on into the crossfade (8 s videos, 2 s).
+  // mid-show, as the operator opens the stream's preview, its warm-up runs on into the crossfade (an 8 s video, 2 s).
   // The hall's chosen output meanwhile listed again and gone from the list for 1.2 s (sound-audiodrop's HDMI TV).
+  // The next video is 20 s: the watch runs on after the crossfade, and an 8 s one ended inside it under CI's load
+  // (GA29i Mac 5/5: played to 8.0 s and stopped, a 1.9 s "silence" that was its end). The first stays 8 s, so the
+  // crossfade still comes while the stream's page warms up.
   const { app } = await launchApp({ ...BASE_ENV, ...WITH_A_CHIP });
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
-    const made = await crossfadePlaylist(win, await twoTones(win));
+    const made = await crossfadePlaylist(win, await twoTones(win, 8, 20));
     const audio = await audioPage(app);
     await dispatch(win, { type: 'playItem', playlistId: made.id, itemId: made.items[0] });
     await heard(audio);
