@@ -307,17 +307,19 @@ test('A crossfade from a video with no sound track into one with sound, and back
     await win.getByLabel('Crossfade seconds', { exact: true }).fill('2');
     await win.getByRole('button', { name: 'Save crossfade', exact: true }).click();
     await dispatch(win, { type: 'playItem', playlistId: made.id, itemId: made.items[0] });
-    // The silent H.264 up: each sound page lets go of it, its meter there and reading silence.
-    for (const { name, page } of pages) {
-      await expect
-        .poll(() => heard(page, mp4), { message: `${name}: let go of the silent video` })
-        .toMatchObject({ found: true, src: null, paused: true });
-      await expect.poll(() => meter(page), { message: `${name}: its meter reads silence` }).toBe(-100);
-    }
-    // Into the one with sound.
-    await crossfadeOn(win, pages);
-    for (const { name, page } of pages) {
-      try {
+    // Any check from here that fails prints each sound page's players and the engine's crossfade first (soundPagesNote:
+    // evidence only). GA29i's Mac 2/5 failed one of them once, its run cancelled before its error text.
+    try {
+      // The silent H.264 up: each sound page lets go of it, its meter there and reading silence.
+      for (const { name, page } of pages) {
+        await expect
+          .poll(() => heard(page, mp4), { message: `${name}: let go of the silent video` })
+          .toMatchObject({ found: true, src: null, paused: true });
+        await expect.poll(() => meter(page), { message: `${name}: its meter reads silence` }).toBe(-100);
+      }
+      // Into the one with sound.
+      await crossfadeOn(win, pages);
+      for (const { name, page } of pages) {
         await expect
           .poll(
             async () => {
@@ -327,24 +329,26 @@ test('A crossfade from a video with no sound track into one with sound, and back
             { message: `${name}: the sound plays` },
           )
           .toBe(true);
-      } catch (error) {
-        await soundPagesNote(win, pages);
-        throw error;
+        await expect
+          .poll(async () => (await meter(page)) ?? -100, { message: `${name}: its meter hears it` })
+          .toBeGreaterThan(-60);
       }
       await expect
-        .poll(async () => (await meter(page)) ?? -100, { message: `${name}: its meter hears it` })
-        .toBeGreaterThan(-60);
-    }
-    await expect
-      .poll(() => offBy(win, audio, tone), { message: "the hall's sound on the engine's time" })
-      .toBeLessThan(0.15);
-    // And back, into the silent VP8.
-    await crossfadeOn(win, pages);
-    for (const { name, page } of pages) {
-      await expect
-        .poll(() => heard(page, webm), { message: `${name}: let go of the silent video` })
-        .toMatchObject({ found: true, src: null, paused: true });
-      await expect.poll(() => meter(page), { message: `${name}: its meter reads silence again` }).toBe(-100);
+        .poll(() => offBy(win, audio, tone), { message: "the hall's sound on the engine's time" })
+        .toBeLessThan(0.15);
+      // And back, into the silent VP8.
+      await crossfadeOn(win, pages);
+      for (const { name, page } of pages) {
+        await expect
+          .poll(() => heard(page, webm), { message: `${name}: let go of the silent video` })
+          .toMatchObject({ found: true, src: null, paused: true });
+        await expect
+          .poll(() => meter(page), { message: `${name}: its meter reads silence again` })
+          .toBe(-100);
+      }
+    } catch (error) {
+      await soundPagesNote(win, pages);
+      throw error;
     }
   } finally {
     await app.close();
