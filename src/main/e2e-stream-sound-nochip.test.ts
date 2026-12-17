@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+import { apartGaps, noRealGpu } from '../../tests/e2e/stream-sound-nochip';
+
+/*
+ * ui29-stream-sound-under-load's picture test on a runner with no real graphics chip (O50, the lead's ruling of 17 Dec
+ * 2026, class 2): CI's Windows draws WebGL on Microsoft's Basic Render Driver, only with a performance caveat (GA29i
+ * 153882085714 and 153882085972, gl-end's P_EVIDENCE lines), while Chromium's gpu_compositing (the warm-up's "a
+ * graphics chip") says enabled. Its flashes' gaps that touch the load's change phase are said, not failed; every other
+ * gap, and every machine with a real chip, stays strict.
+ */
+
+const LIMIT = 0.05 + 1 / 30;
+
+/** The renderers as GA29i's runners and real computers name them (flash-29-gl-end.spec.ts RENDERERS). */
+const WINDOWS_CI = {
+  renderer: 'ANGLE (Microsoft, Microsoft Basic Render Driver (0x0000008C) Direct3D11 vs_5_0 ps_5_0, D3D11)',
+  vendor: 'Google Inc. (Microsoft)',
+  caveat: true,
+};
+const SWIFTSHADER = {
+  renderer: 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)',
+  vendor: 'Google Inc. (Google)',
+  caveat: false,
+};
+const MAC_VM = {
+  renderer: 'ANGLE (Apple, ANGLE Metal Renderer: Apple Paravirtual device, Unspecified Version)',
+  vendor: 'Google Inc. (Apple)',
+  caveat: false,
+};
+const APPLE_M1 = {
+  renderer: 'ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)',
+  vendor: 'Google Inc. (Apple)',
+  caveat: false,
+};
+const NVIDIA = {
+  renderer: 'ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002503) Direct3D11 vs_5_0 ps_5_0, D3D11)',
+  vendor: 'Google Inc. (NVIDIA)',
+  caveat: false,
+};
+
+const INTEL_UHD = {
+  renderer: 'ANGLE (Intel, Intel(R) UHD Graphics 630 (0x00003E9B) Direct3D11 vs_5_0 ps_5_0, D3D11)',
+  vendor: 'Google Inc. (Intel)',
+  caveat: false,
+};
+
+/** Flash times from a first flash and the gaps after it (s). */
+const flashesFrom = (first: number, gapsMs: readonly number[]): number[] =>
+  gapsMs.reduce<number[]>((at, g) => [...at, (at.at(-1) ?? first) + g / 1000], [first]);
+
+describe('a runner with no real graphics chip, by the product’s own rule', () => {
+  it('reads CI’s Windows (Basic Render Driver) and SwiftShader as none, with why', () => {
+    expect(noRealGpu('yes', WINDOWS_CI)).toEqual({
+      renderer: WINDOWS_CI.renderer,
+      reasons: ['webgl-caveat', 'software-webgl'],
+    });
+    expect(noRealGpu('yes', SWIFTSHADER)).toEqual({
+      renderer: SWIFTSHADER.renderer,
+      reasons: ['software-webgl'],
+    });
+    expect(noRealGpu('no', APPLE_M1)).toEqual({ renderer: APPLE_M1.renderer, reasons: ['no-chip'] });
+  });
+
+  it('reads a real chip as one: the Mac VM’s paravirtual GPU, Apple silicon, a discrete card, Intel’s own graphics', () => {
+    // Intel's integrated graphics make a light computer, never a minimal one: a real chip, strict.
+    for (const reading of [MAC_VM, APPLE_M1, NVIDIA, INTEL_UHD]) expect(noRealGpu('yes', reading)).toBeNull();
+    expect(noRealGpu('yes', null)).toBeNull();
+  });
+});
+
+describe('the flashes’ gaps off by more than the limit, inside the change phase or outside it', () => {
+  it('puts GA29i’s held picture (2100 then 900 ms, as the hall opened) inside the change phase', () => {
+    // GA29i 153882085714, its retry: phases 2.6 / 6.633 / 13.1; the first flash placed just after the steady mark.
+    const flashes = flashesFrom(3.1, [1000, 1000, 1000, 2100, 900, 1000, 1000, 1000, 1000, 1000, 1000, 1000]);
+    const gaps = apartGaps(flashes, { steady: 2.6, change: 6.633, settled: 13.1 }, LIMIT);
+    expect(gaps.outside).toEqual([]);
+    expect(gaps.inChange.map((g) => g.ms)).toEqual([2100, 900]);
+    expect(gaps.inChange[0]?.from).toBeCloseTo(6.1, 6);
+  });
+
+  it('keeps a gap wholly before the change phase, or wholly after it, outside: strict', () => {
+    const phases = { steady: 2.6, change: 6.6, settled: 13 };
+    const before = apartGaps(flashesFrom(3.1, [1000, 1100, 900, 1000]), phases, LIMIT);
+    expect(before.outside.map((g) => g.ms)).toEqual([1100, 900]);
+    expect(before.inChange).toEqual([]);
+    const after = apartGaps(flashesFrom(13.2, [1000, 1150, 1000]), phases, LIMIT);
+    expect(after.outside.map((g) => g.ms)).toEqual([1150]);
+    expect(after.inChange).toEqual([]);
+  });
+
+  it('lets a gap within the limit pass anywhere, and says none when every gap is a second', () => {
+    const gaps = apartGaps(
+      flashesFrom(3, [1033, 967, 1000, 1083]),
+      { steady: 2, change: 4.5, settled: 6 },
+      LIMIT,
+    );
+    expect(gaps).toEqual({ inChange: [], outside: [] });
+  });
+});
