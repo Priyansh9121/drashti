@@ -564,7 +564,7 @@ import { startPerfStream } from './stream/perf-stream';
 import { type StreamQuitEnd, streamQuitHold } from './stream/quit-hold';
 import { confirmedSchema } from '../shared/stream-schema';
 import type { StreamStatus } from '../shared/stream';
-import type { FrameGrid } from '../shared/video-cue';
+import { CROSSFADE_HOLD_MS, type FrameGrid } from '../shared/video-cue';
 import { FanoutTransport, type EngineTransport } from '../shared/engine/transport';
 import { stateWithoutCaptions, withoutCaptions } from '../shared/engine/captions-filter';
 import { CaptionsService } from './speech/captions-service';
@@ -2408,6 +2408,18 @@ function start(): void {
         if (!streamFrames || !program || program.isDestroyed() || Date.now() - streamFrames.told > 3000)
           return null;
         return { at: streamFrames.at, periodMs: streamFrames.periodMs };
+      },
+      // A Go held for the stream re-priming its cue that went late, or was refused when it went (alpha.30).
+      tellOperator: (text) => {
+        tellOperator(text);
+      },
+      // A playlist's next row cut in, its crossfade's cue not ready 2 s after the end (K24c, alpha.30): told on LIVE,
+      // and the pages it still waited for logged.
+      crossfadeCut: ({ text, waiting, error }) => {
+        log.warn(
+          `K24c: the automatic crossfade cue was not ready ${String(CROSSFADE_HOLD_MS)} ms after the video ended, so the next row cut in; still waiting for ${waiting.join(', ') || 'none'}${error ? `; a page said: ${error}` : ''}`,
+        );
+        tellOperator(text);
       },
 
       sourceMediaId: (id) => editedPlaying.sourceId(id),

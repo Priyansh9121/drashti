@@ -6,6 +6,8 @@ import {
   type CuedVideo,
   type VideoCue,
   CROSSFADE_GO_LEAD_MS,
+  CROSSFADE_HOLD_MS,
+  crossfadeCutNotice,
   VIDEO_GO_LEAD_MS,
   videoCueReady,
   videoFadeProgress,
@@ -210,6 +212,24 @@ function pressMetadataOnly(prev: EngineState, next: EngineState): boolean {
 const FIRST_FRAME_FAILED = 'The cued video could not load its first frame: Cancel and cue it again.';
 
 /**
+ * How long a Go waits for a page re-priming its cue (alpha.30, U4's stream half back with it). The stream's page says a
+ * cue ready at once while it draws none of it (its warm-up, the Camera layout with nothing full frame:
+ * render/warming-cue.ts), and takes that back once it draws it (withdrawVideoCue): its own first frame is still to
+ * come. That page stays counted ready, so the cue stays ready and Go is never refused for it (O43, alpha.29: a refused
+ * Go at the Sabha is worse than a stream joining late); a Go pressed meanwhile waits for that first frame and goes then,
+ * every page from the one moment; so does a playlist's own Go at its time (U4). Past this, it goes all the same, as in
+ * alpha.28 and alpha.29, and the stream joins the video late by what is left of its priming (GO_WENT_PRIMING).
+ */
+export const GO_WAITS_FOR_PRIMING_MS = 2000;
+
+/**
+ * The operator's notice of a held Go that went before a page re-priming its cue was primed (alpha.30): the stream's page,
+ * or a hall screen once it takes back an early ready too (s61-a30-f2-early-ready).
+ */
+export const GO_WENT_PRIMING =
+  'Go waited 2 seconds for the stream or a screen to load the cued video: it is on the screens now, and the one still loading joins it a moment late.';
+
+/**
  * An automatic cue (a playlist's next row, its crossfade) whose first frame failed on a page is over that failure once
  * every page it waits for has said ready since (N1, BH-CUEMAIN; the owner: "fix the real bugs"). A page's decoder lost to
  * a GPU-process restart says it failed, then its retry says it came (BackgroundMedia's F17): before, that one failure
@@ -306,6 +326,14 @@ export interface EngineOptions {
   videoCueParticipants?: () => string[];
   /** The stream page's frame grid (S5, a21-s5), told while a cue waits: a manual Go is placed on its frames. */
   videoGoFrames?: () => FrameGrid | null;
+  /** A notice for the operator (alpha.30: a Go held for a page re-priming that went late, or was refused then). */
+  tellOperator?: (text: string) => void;
+  /**
+   * A playlist's next row cut in because its automatic crossfade's cue was still not ready CROSSFADE_HOLD_MS after the
+   * outgoing video's end (K24c, alpha.30): the words for the operator, and, for the log, the pages it still waited for
+   * and a page's failure, when one said its first frame failed.
+   */
+  crossfadeCut?: (said: { text: string; waiting: string[]; error: string | null }) => void;
 
   /** Logical library identity of an immutable prepared video. */
   sourceMediaId?: (mediaId: string) => string;
@@ -509,6 +537,7 @@ function withPoints<T extends PlaybackPoints>(layer: T, points: PlaybackPoints |
 }
 
 export class ShowEngine {
+  private disposed = false;
   private state: EngineState = initialEngineState();
   /** Points on the current playback clocks when an automatic import changed their library entries. */
   private readonly heldPoints: Record<PointsLayer, Map<string, HeldPoints>> = {
@@ -553,10 +582,24 @@ export class ShowEngine {
   /** The background video waited for to end (Session 55, Part 6): its key, and how to cancel the wait. */
   private startWait: { key: string; cancel: () => void } | null = null;
   private cueWait: { key: string; cancel: () => void } | null = null;
+  /** The pages that took back an early ready of a cue (withdrawVideoCue): still counted ready, re-priming it. */
+  private priming: { cueId: string; pages: Set<string> } | null = null;
+  /** A Go held for them (GO_WAITS_FOR_PRIMING_MS): its cue, pressed or the playlist's own, and how to cancel its bound. */
+  private heldGo: {
+    readonly cueId: string;
+    pressed: boolean;
+    boundAt: number;
+    readonly cancel: () => void;
+  } | null = null;
   private fadeWait: { key: string; cancel: () => void } | null = null;
   private cueStamp = 0;
   private canceledAutoFrom: string | null = null;
   private endWait: { key: string; cancel: () => void } | null = null;
+  /**
+   * The background video ended with its automatic crossfade's cue not ready (K24c): its end's key, when the hall began
+   * holding its last frame for the cue, and how to cancel the wait for the hold's end.
+   */
+  private crossfadeHold: { key: string; since: number; cancel: () => void } | null = null;
   /** The time of the change being made, read once (null between changes). */
   private at: number | null = null;
   /** The change being made only adds what is known about it (a file's length): not a change to the show. */
@@ -616,8 +659,23 @@ export class ShowEngine {
   /** A first-frame result from a trusted page; stale showing identities do nothing. */
   reportVideoCue(cueId: string, participant: string, ready: boolean): CommandResult {
     const cue = this.state.videoCue;
-    if (cue?.id !== cueId || !cue.required.includes(participant) || this.state.stopped)
+    if (this.disposed || cue?.id !== cueId || !cue.required.includes(participant) || this.state.stopped)
       return this.unchanged();
+    const end = cue.automatic ? this.videoEndFor(this.state) : null;
+    if (end?.then === 'next' && this.now() > end.at + CROSSFADE_HOLD_MS) {
+      this.videoEnded(end.key);
+      if (this.state.videoCue?.id !== cueId) return this.unchanged();
+    }
+    // Its own word, its first frame or a failure, ends its priming (alpha.30): a Go held for it goes, or is refused.
+    if (this.priming?.cueId === cueId) this.priming.pages.delete(participant);
+    try {
+      return this.reportedVideoCue(cue, participant, ready);
+    } finally {
+      this.settleHeldGo();
+    }
+  }
+
+  private reportedVideoCue(cue: VideoCue, participant: string, ready: boolean): CommandResult {
     // Bookkeeping, never the operator's change: a press read a moment before it still counts (x81's freshness check).
     this.bookkeeping = true;
     try {
@@ -644,27 +702,73 @@ export class ShowEngine {
   /**
    * A ready said before the page drew the cue, taken back (U4, review-2's window on 332cf1fc74): the stream's page says
    * a cue ready at once while it draws its warm-up, and once warm before Go its own first frame is still to come, so a Go
-   * on that early ready cut the stream in late by its priming time. Not ready, and no failure: Go waits for it again.
+   * on that early ready cut the stream in late by its priming time. In alpha.29 it was not ready any more, and a Go
+   * pressed then was refused ("still preparing": O43, the stream's half withdrawn). Now (alpha.30) it stays counted
+   * ready, the cue ready and its Go never refused for it: the page is re-priming, and the operator's Go waits for its own
+   * first frame, up to GO_WAITS_FOR_PRIMING_MS (the goVideoCue command), as is a playlist's own at its time (holdGo).
    */
   withdrawVideoCue(cueId: string, participant: string): CommandResult {
     const cue = this.state.videoCue;
     if (cue?.id !== cueId || !cue.ready.includes(participant) || this.state.stopped) return this.unchanged();
-    this.bookkeeping = true;
-    try {
-      return this.atOnce(() =>
-        this.apply([
-          { type: 'videoCue/set', cue: { ...cue, ready: cue.ready.filter((p) => p !== participant) } },
-        ]),
-      );
-    } finally {
-      this.bookkeeping = false;
+    const priming = this.priming?.cueId === cueId ? this.priming : { cueId, pages: new Set<string>() };
+    priming.pages.add(participant);
+    this.priming = priming;
+    return this.unchanged();
+  }
+
+  /** The pages counted ready for this cue that are still re-priming it (withdrawVideoCue). */
+  private primingFor(cue: VideoCue): string[] {
+    if (this.priming?.cueId !== cue.id) return [];
+    const required = this.options.videoCueParticipants?.() ?? cue.required;
+    return [...this.priming.pages].filter((p) => required.includes(p) && cue.ready.includes(p));
+  }
+
+  /**
+   * The operator's Go, held for a page re-priming its cue (alpha.30): it goes once none is and the cue is ready
+   * (`ranOut`: at the bound, or before another of the operator's commands, so they keep their order), every page from
+   * the one moment. A page loaded again meanwhile is waited for too, within the same bound; a failure is not. Gone with
+   * its cue (Cancel, another cue, Stop). Refused when it goes (a page failed or not ready, the row changed), the operator
+   * is told.
+   */
+  private settleHeldGo(ranOut = false): void {
+    const held = this.heldGo;
+    if (!held) return;
+    const cue = this.state.videoCue;
+    // An automatic Go must never enter a page's private priming. Its early Go-wait timer is not
+    // the outgoing video's end: keep waiting for a frame, or let K24c cut at that end's outer bound.
+    // A pressed Go retains its separate two-second bound (lead ruling, 17 Dec 22:33).
+    if (
+      cue?.id === held.cueId &&
+      !this.state.stopped &&
+      cue.automatic &&
+      !held.pressed &&
+      this.primingFor(cue).length > 0
+    )
+      return;
+    if (cue?.id === held.cueId && !this.state.stopped && !ranOut) {
+      const required = [...new Set(this.options.videoCueParticipants?.() ?? cue.required)];
+      if (this.primingFor(cue).length > 0 || (!cue.error && !videoCueReady({ ...cue, required }))) return;
     }
+    held.cancel();
+    this.heldGo = null;
+    if (cue?.id !== held.cueId || this.state.stopped) return;
+    const late = this.primingFor(cue).length > 0;
+    this.atOnce(() => {
+      const go = this.goVideoCue(cue.id, cue.automatic !== undefined, held.pressed);
+      if (!go.ok) {
+        // The operator's, refused only now: they are told. A playlist's own shows its failure on LIVE's cue, as before.
+        if (held.pressed) this.options.tellOperator?.(go.message);
+        return;
+      }
+      this.apply(go.actions, held.pressed ? 'goVideoCue' : null);
+      if (late) this.options.tellOperator?.(GO_WENT_PRIMING);
+    });
   }
 
   /** A page reloaded: its previous decoded frame no longer exists. */
   videoCuePageJoined(participant: string): void {
     const cue = this.state.videoCue;
-    if (!cue) return;
+    if (this.disposed || !cue) return;
     const required = [...new Set(this.options.videoCueParticipants?.() ?? cue.required)];
     const ready = cue.ready.filter((p) => p !== participant && required.includes(p));
     if (sameData(required, cue.required) && sameData(ready, cue.ready)) return;
@@ -675,6 +779,8 @@ export class ShowEngine {
     } finally {
       this.bookkeeping = false;
     }
+    // A page re-priming that is gone or loaded again is re-priming no more (primingFor): a Go held for it goes.
+    this.settleHeldGo();
   }
 
   private sameVideoMedia(first: string, second: string): boolean {
@@ -847,6 +953,47 @@ export class ShowEngine {
     };
   }
 
+  /**
+   * The operator's Go (alpha.30): on a cue a page is re-priming (withdrawVideoCue), held for its first frame (holdGo); a
+   * second press meanwhile changes nothing. Refused at once as before when the cue is not ready.
+   */
+  private pressGo(cueId: string): Resolved {
+    const cue = this.state.videoCue;
+    const go = this.goVideoCue(cueId, cue?.automatic !== undefined, true);
+    if (!go.ok || !cue || this.primingFor(cue).length === 0) return go;
+    this.holdGo(cue.id, true);
+    return NO_CHANGE;
+  }
+
+  /**
+   * A Go held for a page re-priming its cue, up to GO_WAITS_FOR_PRIMING_MS, then given (settleHeldGo): the operator's,
+   * or a playlist's own at its time (its moment kept when that page is primed by then: U4, as in alpha.29's Main).
+   */
+  private holdGo(cueId: string, pressed: boolean): void {
+    const held = this.heldGo;
+    if (held?.cueId === cueId) {
+      if (!pressed || held.pressed) return;
+      // Keep an earlier bound only while its absolute deadline is still ahead. A delayed automatic
+      // callback must not become the manual bound after promotion; repeated presses never extend it.
+      if (this.now() < held.boundAt) {
+        held.pressed = true;
+        return;
+      }
+    }
+    this.heldGo?.cancel();
+    const next = {
+      cueId,
+      pressed,
+      boundAt: this.now() + GO_WAITS_FOR_PRIMING_MS,
+      cancel: (): void => undefined,
+    };
+    this.heldGo = next;
+    next.cancel = this.wait(GO_WAITS_FOR_PRIMING_MS, () => {
+      if (this.heldGo !== next) return;
+      this.settleHeldGo(true);
+    });
+  }
+
   /** Prepare only the next playable video in the playlist's already saved playing order. */
   private automaticVideoCue(): Resolved | null {
     const state = this.state;
@@ -991,7 +1138,16 @@ export class ShowEngine {
             this.cueWait = null;
             this.atOnce(() => {
               const shown = this.goVideoCue(want.id, true);
-              if (shown.ok) this.apply(shown.actions);
+              if (!shown.ok) return;
+              // A page re-priming it (alpha.30): held for its first frame, a bounded while (holdGo), this wait kept
+              // as done meanwhile so it is not armed again.
+              const now = this.state.videoCue;
+              if (now?.id !== want.id || this.primingFor(now).length === 0) {
+                this.apply(shown.actions);
+                return;
+              }
+              this.holdGo(want.id, false);
+              this.cueWait = { key, cancel: () => undefined };
             });
           },
         ),
@@ -1027,6 +1183,18 @@ export class ShowEngine {
         (command.session !== undefined && command.session !== this.session))
     )
       return this.unchanged();
+    // The operator's Go held for a page re-priming goes before any other of their commands, so they keep their order
+    // (a slide after Go stays up); Cancel drops it, and another press of Go changes nothing (alpha.30).
+    if (this.heldGo && command.type !== 'goVideoCue' && command.type !== 'cancelVideoCue')
+      this.settleHeldGo(true);
+    try {
+      return this.dispatched(command);
+    } finally {
+      this.settleHeldGo();
+    }
+  }
+
+  private dispatched(command: EngineCommand): CommandResult {
     return this.atOnce(() => {
       const resolved = this.resolve(command);
       if (!resolved.ok) return resolved;
@@ -3207,7 +3375,7 @@ export class ShowEngine {
       case 'cueVideo':
         return this.prepareVideoCue(command.mediaId, command.playlist ?? null);
       case 'goVideoCue':
-        return this.goVideoCue(command.cueId, this.state.videoCue?.automatic !== undefined, true);
+        return this.pressGo(command.cueId);
       case 'cancelVideoCue':
         this.canceledAutoFrom = this.state.videoCue?.automatic?.from ?? null;
         return { ok: true, actions: [{ type: 'videoCue/set', cue: null }] };
@@ -4196,7 +4364,6 @@ export class ShowEngine {
     const then = this.whenEndsOf(state, bg.mediaId);
     if (then === 'loop' || then === 'freeze') return null;
     if (then === 'wallpaper' && !state.chosenWallpaper) return null;
-    const now = this.now();
     const key = JSON.stringify([
       bg.mediaId,
       bg.startedAt,
@@ -4207,12 +4374,19 @@ export class ShowEngine {
       state.chosenWallpaper ? 1 : 0,
       state.live.playlist?.itemId ?? null,
     ]);
-    return { at: now + playbackLeftMs(bg, bg.durationMs, now), key, then };
+    const span = playbackSpanMs(bg.clip, bg.durationMs);
+    const from = bg.seek ? Math.min(span.end, Math.max(span.start, bg.seek.toMs)) : span.start;
+    return { at: (bg.seek?.at ?? bg.startedAt) + span.end - from, key, then };
   }
 
   /** Wait for the background video to end (again when that changed), when something is to happen then. */
   private scheduleVideoEnd(): void {
     const found = this.videoEndFor(this.state);
+    // A hold for the crossfade (K24c) of a showing no longer waited to end is over: it crossfaded, or something else.
+    if (this.crossfadeHold && this.crossfadeHold.key !== found?.key) {
+      this.crossfadeHold.cancel();
+      this.crossfadeHold = null;
+    }
     if ((found?.key ?? null) === (this.endWait?.key ?? null)) return;
     this.endWait?.cancel();
     this.endWait = null;
@@ -4228,6 +4402,12 @@ export class ShowEngine {
    * The background video has ended (Session 55, Part 6): the next row goes up, as Next would bring it, when its row
    * says Next item and there is one; else, with a wallpaper chosen, the video goes, so nothing is up and the wallpaper
    * shows (no change of the operator's: Back, Put it back and Oops are as they were). With none chosen it holds.
+   *
+   * With the playlist's automatic crossfade into the next row still to go, its cue not ready, the hall holds the last
+   * frame for it, at most CROSSFADE_HOLD_MS from the end (K24c, alpha.30): a ready said in that time crossfades at once
+   * (scheduleVideoCue). Past it, a cue ready on the pages there now still crossfades; else the next row cuts in, as
+   * with no crossfade, and the operator is told. Before, a page that never said ready, or whose first frame failed and
+   * never came back, held the hall until the operator cancelled the cue and pressed Next.
    */
   private videoEnded(key: string): void {
     this.atOnce(() => {
@@ -4238,11 +4418,22 @@ export class ShowEngine {
         this.scheduleVideoEnd();
         return;
       }
-      if (found.then === 'next' && this.state.videoCue?.automatic) return;
+      const cue = this.state.videoCue;
+      let notReady: VideoCue | null = null;
+      if (found.then === 'next' && cue?.automatic) {
+        if (this.holdForCrossfade(found.key, found.at)) return;
+        const shown = this.primingFor(cue).length > 0 ? null : this.goVideoCue(cue.id, true);
+        if (shown?.ok) {
+          this.apply(shown.actions);
+          return;
+        }
+        notReady = cue;
+      }
       if (found.then === 'next') {
         const moved = this.step(1);
         if (moved.ok && moved.actions.length > 0) {
           this.apply(moved.actions);
+          if (notReady) this.tellCrossfadeCut(notReady);
           return;
         }
       }
@@ -4253,6 +4444,39 @@ export class ShowEngine {
       } finally {
         this.bookkeeping = false;
       }
+    });
+  }
+
+  /**
+   * The hall holds the ended video's last frame for its crossfade (K24c): true while it is held, the wait for the hold's
+   * end armed again (a timer a moment early comes back here); false once CROSSFADE_HOLD_MS has passed since the end
+   * first found its cue not ready.
+   */
+  private holdForCrossfade(key: string, endedAt: number): boolean {
+    if (this.crossfadeHold?.key !== key) {
+      this.crossfadeHold?.cancel();
+      this.crossfadeHold = { key, since: endedAt, cancel: () => undefined };
+    }
+    const hold = this.crossfadeHold;
+    hold.cancel();
+    const left = hold.since + CROSSFADE_HOLD_MS - this.now();
+    if (left <= 0) {
+      hold.cancel = () => undefined;
+      return false;
+    }
+    hold.cancel = this.wait(left, () => {
+      this.videoEnded(key);
+    });
+    return true;
+  }
+
+  /** The next row cut in, its crossfade's cue not ready in time (K24c): the operator is told, and Main logs it. */
+  private tellCrossfadeCut(cue: VideoCue): void {
+    const required = [...new Set(this.options.videoCueParticipants?.() ?? cue.required)];
+    this.options.crossfadeCut?.({
+      text: crossfadeCutNotice(cue.label),
+      waiting: required.filter((page) => !cue.ready.includes(page) || this.primingFor(cue).includes(page)),
+      error: cue.error ?? null,
     });
   }
 
@@ -4315,16 +4539,23 @@ export class ShowEngine {
 
   /** Stop waiting (the engine is going away: tests, and quitting). */
   dispose(): void {
+    this.disposed = true;
     this.startWait?.cancel();
     this.startWait = null;
     this.cueWait?.cancel();
     this.cueWait = null;
+    // A Go held for a page re-priming (alpha.30) never goes once disposed: nothing moves on by itself at quit.
+    this.heldGo?.cancel();
+    this.heldGo = null;
+    this.priming = null;
     this.fadeWait?.cancel();
     this.fadeWait = null;
     this.zeroWait?.cancel();
     this.zeroWait = null;
     this.endWait?.cancel();
     this.endWait = null;
+    this.crossfadeHold?.cancel();
+    this.crossfadeHold = null;
     this.timedWait?.cancel();
     this.timedWait = null;
     this.cancelScheduled?.();

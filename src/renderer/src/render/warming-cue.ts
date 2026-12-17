@@ -32,8 +32,10 @@ export type EarlyReady = { cueId: string; withdrawn: boolean } | null;
  *
  * Drawing it again, before a Go (U4, review-2's window on 332cf1fc74), it takes that ready back: its BackgroundMedia,
  * mounted with the Scene in the same commit, says its own first frame once primed (never at once: a slot is new), so a
- * Go waits for the picture this page draws instead of cutting the stream in late by that priming time. Drawing none of it
- * again first, it says it ready again. A cue gone (a Go given), replaced or failed is forgotten.
+ * Go waits for the picture this page draws instead of cutting the stream in late by that priming time. Main keeps the
+ * page counted ready meanwhile and holds the operator's Go for that first frame a bounded while (alpha.30, show-engine.ts
+ * GO_WAITS_FOR_PRIMING_MS): in alpha.29 it was not ready, a Go then was refused (O43), and no page called this. Drawing
+ * none of it again first, it says it ready again. A cue gone (a Go given), replaced or failed is forgotten.
  */
 export function streamCueWord(
   early: EarlyReady,

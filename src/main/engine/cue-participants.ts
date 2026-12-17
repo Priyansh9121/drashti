@@ -134,8 +134,9 @@ export function cuePagesChanged(
 
 /**
  * A page's word on a cue's first frame (engine:video-cue-ready), kept for CueAcks (F1) and told to the engine. A ready said
- * early and taken back (U4: the stream's page, warm before Go, its own first frame still to come) is not ready, and no
- * failure (engine.withdrawVideoCue); its word is forgotten as a failure's is, so F1 never says it again for that page
+ * early and taken back (U4: the stream's page, warm before Go, its own first frame still to come) is no failure: the
+ * engine keeps it counted ready, re-priming, and holds the operator's Go for its first frame a bounded while
+ * (engine.withdrawVideoCue, alpha.30). Its word is forgotten as a failure's is, so F1 never says it again for that page
  * listed again (sc-rvmaxk-2's merge rule).
  */
 export function pageCueWord(
@@ -194,8 +195,8 @@ export class NodeCopies {
 }
 
 /**
- * A paired screen's word on the cue now, as Main's node videoCue handler hears it: a ready taken back (U4) is not ready,
- * and no failure (engine.withdrawVideoCue); every other word through NodeCopies (N2).
+ * A paired screen's word on the cue now, as Main's node videoCue handler hears it: a ready taken back (U4) is no failure,
+ * re-priming (engine.withdrawVideoCue, alpha.30); every other word through NodeCopies (N2).
  */
 export function nodeScreenCueWord(
   engine: Pick<ShowEngine, 'videoCuePageJoined' | 'reportVideoCue' | 'withdrawVideoCue'>,

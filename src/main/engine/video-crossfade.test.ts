@@ -141,15 +141,48 @@ it('a cue ready under a second before its automatic crossfade goes at once, at t
   expect(x.engine.current.videoCrossfade).toMatchObject({ at: 15_500, durationMs: 2000 });
 });
 
-it('holds on the current video when the next first frame failed, with no cut or black fallback', () => {
+/**
+ * The states the screens are sent from now on in which they would show black: no video up as the background, or the
+ * blackout (K24c, the lead's ruling, 17 Dec: no black frame at any moment, before or after the hold's end).
+ */
+function blackFrom(x: ReturnType<typeof setup>) {
+  const black: string[] = [];
+  x.engine.onChange((state) => {
+    const bg = state.layers.background;
+    if (state.blackout || bg?.kind !== 'media' || bg.media !== 'video')
+      black.push(
+        `rev ${String(x.engine.rev)}: ${bg?.kind ?? 'nothing'}${state.blackout ? ', blackout' : ''}`,
+      );
+  });
+  return () => black;
+}
+
+/*
+ * K24c (alpha.30; the lead's ruling, 17 Dec: "hold to the bound, then cut"): the hall holds the outgoing video's end for
+ * its crossfade at most 2 s (CROSSFADE_HOLD_MS); before, a first frame that failed and never came held it for ever.
+ */
+it('holds on the current video when the next first frame failed, with no black fallback: 2 s past its end, then b cuts in (K24c)', () => {
   const x = setup();
   x.play();
+  const black = blackFrom(x);
   const cue = x.engine.current.videoCue;
   if (!cue) throw new Error('No cue');
   x.engine.reportVideoCue(cue.id, 'hall', false);
-  x.advance(25_000);
+  // a ends at 17,500.
+  x.advance(19_499);
   expect(x.engine.current.live.playlist?.itemId).toBe('a');
   expect(x.engine.current.videoCue?.error).toBeTruthy();
+  expect(x.engine.current.videoCrossfade).toBeFalsy();
+  expect(black(), 'no black while it holds').toEqual([]);
+  x.advance(19_500);
+  expect(x.engine.current.live.playlist?.itemId).toBe('b');
+  const bg = x.engine.current.layers.background;
+  expect(bg?.kind === 'media' ? bg.mediaId : null, 'b is up').toBe('second');
+  expect(x.engine.current.videoCrossfade, 'a cut, no crossfade').toBeFalsy();
+  expect(x.engine.current.videoCue, 'the cue is gone').toBeFalsy();
+  x.advance(25_000);
+  expect(x.engine.current.live.playlist?.itemId).toBe('b');
+  expect(black(), 'no black at any moment, before or after the cut').toEqual([]);
 });
 
 /*
@@ -199,17 +232,26 @@ it('two pages whose first frame failed, one come back: the error stays and nothi
   });
 });
 
-it('a page whose first frame failed and never comes keeps the automatic cue in error, every other page ready: the hall holds (N1)', () => {
+it('a page whose first frame failed and never comes keeps the automatic cue in error, every other page ready: the hall holds 2 s past the end, then b cuts in (N1, K24c)', () => {
   const x = setup();
   x.play();
+  const black = blackFrom(x);
   const cue = x.engine.current.videoCue;
   if (!cue) throw new Error('No cue');
   x.engine.reportVideoCue(cue.id, 'hall', false);
   x.engine.reportVideoCue(cue.id, 'audio', true);
-  x.advance(25_000);
+  x.advance(19_499);
   expect(x.engine.current.videoCue?.error).toBeTruthy();
   expect(x.engine.current.videoCrossfade).toBeFalsy();
   expect(x.engine.current.live.playlist?.itemId).toBe('a');
+  expect(black(), 'no black while it holds').toEqual([]);
+  x.advance(19_500);
+  expect(x.engine.current.live.playlist?.itemId).toBe('b');
+  expect(x.engine.current.videoCrossfade, 'a cut, no crossfade').toBeFalsy();
+  expect(x.engine.current.videoCue, 'the cue is gone').toBeFalsy();
+  x.advance(25_000);
+  expect(x.engine.current.live.playlist?.itemId).toBe('b');
+  expect(black(), 'no black at any moment, before or after the cut').toEqual([]);
 });
 
 it('a page whose first frame failed, then gone (its window closed): no longer waited for, the crossfade goes on the pages left (N1, a22-review-x86 S1)', () => {

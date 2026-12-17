@@ -40,7 +40,10 @@ it('a ready taken back is not said again when its page is listed again (F1 x U4)
   pageCueWord(engine, acks, cue.id, 'hall', true);
   pageCueWord(engine, acks, cue.id, 'stream', true);
   pageCueWord(engine, acks, cue.id, 'stream', 'withdrawn');
-  expect(engine.current.videoCue?.ready).toEqual(['hall']);
+  expect(engine.current.videoCue?.ready, 'still counted ready, re-priming (alpha.30)').toEqual([
+    'hall',
+    'stream',
+  ]);
   // The stream's page left out a moment (its renderer gone, say), then listed again, not loaded again.
   list(['hall']);
   list(['hall', 'stream']);
