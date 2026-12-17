@@ -111,6 +111,7 @@ function setup(crossfadeMs = 2000, pages = ['hall', 'audio']) {
   };
   return {
     engine,
+    seen,
     advance,
     say,
     background,
@@ -328,6 +329,19 @@ describe('an automatic crossfade whose cue a page never readies holds the hall a
     expect(x.black(), 'never black').toEqual([]);
     expect(x.engine.dispatch({ type: 'next' }).ok, 'Next goes on').toBe(true);
     expect(x.live()).toBe('b');
+  });
+
+  it('quitting while it holds: dispose() ends the hold, so nothing moves and nothing is told after (the library closes at quit)', () => {
+    const x = setup();
+    x.say('audio', true);
+    x.advance(END + 500);
+    holding(x, 'half a second past the end');
+    const sent = x.seen.length;
+    x.engine.dispose();
+    x.advance(60_000);
+    expect(x.seen.length, 'nothing applied after dispose()').toBe(sent);
+    expect(x.live(), 'still a').toBe('a');
+    expect(x.cuts, 'nothing told').toEqual([]);
   });
 
   it('many changes while it holds (pages answering, taking a ready back, listed again): told exactly once, at the cut', () => {
