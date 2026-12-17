@@ -206,8 +206,24 @@ jobs:
       # runs long instead (accepted by the lead). Chosen by
       # N/reports/ui29/build/relprep7-split/a29-weights-sim-final14.py over that listing
       # (lead-1216-tools/a29-final-weights15.sh).
+      # alpha.29 (O74, 17 Dec): GA29i's and GA29m's Mac part 3 each failed phone-swipes and phone-targets in WebKit, both
+      # tries, 121-136 min into the job (GA29m's page answered once each ~15.7 s: this slow stretch, not the app). With
+      # 2,469 tests no five weights keep the rules above: placing the five named by 95 put chat-* ~180 min into part 1,
+      # and keeping chat-*, one-at-a-time and secelectron starting by 90 as well needed a ~283 min part. So on a Mac
+      # (E2E_FIRST) every spec these rules name runs first, then (O74b) every other spec that drives WebKit, each list
+      # Playwright's own project ahead of the rest (playwright.config.ts FIRST_ON_MAC, WEBKIT_ON_MAC; e2e-first.test.ts
+      # holds every WebKit spec to them). Windows and local runs keep the one project. The weights then place them early
+      # and balance the parts, on GA29m's measured Mac time of each spec file (GA29i's, or an earlier Mac's, where GA29m
+      # has none) in Playwright 1.63's order and cut: the rule-named specs run ~22-60 min into part 1 (victims by 41,
+      # video and slow-window specs by 57, warm-up by 60), WebKit specs to ~92 in part 1 and 3-21 in part 2 (screenshots,
+      # simple-phone, stage-display, stage-timers, time-bar), and the parts end ~92/184/185/181/184 min (part 1 after its
+      # ~22 min of units and installers). Every WebKit spec by 105 instead gives 181, by 110 gives 180 but stage-timers
+      # ends ~108. The same model gave GA29m's own split 152/154/174/130/216 against 153.6/151.4/176.3/117.3/(still
+      # running past 210). Checked with `playwright test --list --shard=i/5` on that listing. Model and data:
+      # S/lead-notes/o74-weights.
       E2E_PARTS: ${{ matrix.os == 'macos-latest' && '5' || '3' }}
-      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '397:540:567:457:464' || '' }}
+      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '253:608:652:600:356' || '' }}
+      E2E_FIRST: ${{ matrix.os == 'macos-latest' && '1' || '' }}
     steps:
       # alpha.27 (macp9, P10): CI's Mac kept awake for the whole job. Nobody touches the runner, so its idle time counts
       # up from login, and any display or system sleep its image is set for comes at a fixed time into the job. The Mac's
@@ -827,9 +843,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-      # The parts as in the app job (why there): the same two lines.
+      # The parts as in the app job (why there): the same three lines.
       E2E_PARTS: ${{ matrix.os == 'macos-latest' && '5' || '3' }}
-      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '397:540:567:457:464' || '' }}
+      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '253:608:652:600:356' || '' }}
+      E2E_FIRST: ${{ matrix.os == 'macos-latest' && '1' || '' }}
     steps:
       # alpha.27 (macp9, P10): CI's Mac kept awake for the whole job. Nobody touches the runner, so its idle time counts
       # up from login, and any display or system sleep its image is set for comes at a fixed time into the job. The Mac's

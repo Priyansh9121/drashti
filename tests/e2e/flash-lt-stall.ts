@@ -33,3 +33,34 @@ export function ltStallLine(
   if (ms <= LT_GONE_MS) return null;
   return `P_EVIDENCE_V1 LT-STALL ${where} ${label} on the ${surface}: gone ${String(ms)} ms after its out (over ${String(LT_GONE_MS)}), chip ${String(chip)}`;
 }
+
+/** How long lowerThirdRun waits, before each lower third, for each screen to have drawn and be still (drewAndStill). */
+export const LT_DRAWN_BEFORE_MS = 20_000;
+
+/**
+ * Whether a screen has drawn and is still (O72): its last screencast frame came (ms; null, none ever did) at least
+ * `stillMs` before `nowMs`. What lowerThirdRun waits for before each lower third, up to LT_DRAWN_BEFORE_MS: a renderer
+ * stalled from its start sends no frame at all, and its recording then has nothing to judge (GA29l's Windows
+ * flash-29-calm:39, "no frame was recorded" on the hall and the stream). Black counts: a lower third is drawn over black.
+ */
+export function drewAndStill(lastFrameMs: number | null, nowMs: number, stillMs: number): boolean {
+  return lastFrameMs !== null && nowMs - lastFrameMs >= stillMs;
+}
+
+/**
+ * The P_EVIDENCE line for a gone wait that ended with no answer from its page at all (O72, evidence only; GA29l's
+ * Windows flash-29-reduced:68, "Received: undefined" through Main's whole warming allowance): a renderer frozen, told
+ * apart from a lower third left on its screen. `lastFrameAgoMs`: how long ago its last screencast frame came (null:
+ * none ever did).
+ */
+export function ltNoAnswerLine(
+  where: string,
+  label: string,
+  surface: string,
+  chip: Chip,
+  waitedMs: number,
+  lastFrameAgoMs: number | null,
+): string {
+  const frame = lastFrameAgoMs === null ? 'no frame ever' : `its last frame ${String(lastFrameAgoMs)} ms ago`;
+  return `P_EVIDENCE_V1 LT-STALL ${where} ${label} on the ${surface}: no answer ${String(waitedMs)} ms after its out, ${frame}, chip ${String(chip)}`;
+}

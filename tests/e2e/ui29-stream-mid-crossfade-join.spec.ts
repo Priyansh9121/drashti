@@ -9,6 +9,7 @@ import { streamPage } from './stream-helpers';
 import { makeTestVideo } from './test-media';
 import { dispatch, snapshot } from './time-bar-helpers';
 import { cueFacts, cueReady } from './video-cue-helpers';
+import { skipOnCiEpyc7763 } from './software-gl-crash-runner';
 
 /*
  * K24, sc-midjoin (alpha.29, 16 Dec; pc1m on CI's Mac, audio-no-sound-track.spec.ts:234, 1 run of 4): a playlist's next
@@ -263,6 +264,7 @@ function grid(frames: Seen[], from: number): string {
 }
 
 test('the stream’s page, its show first drawn in the middle of a playlist’s crossfade, shows that video moving, prepares the next one within 5 s, and the playlist crosses to it on the stream too (K24, sc-midjoin)', async () => {
+  skipOnCiEpyc7763('ui29-stream-mid-crossfade-join');
   test.setTimeout(240_000);
   const { app } = await launchApp({
     DRASHTI_TEST_GPU_SAID: 'late',

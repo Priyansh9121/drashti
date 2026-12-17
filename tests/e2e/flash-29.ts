@@ -24,8 +24,16 @@ import { ltMotion29 } from '../../src/shared/lt-motion-29';
 import type { TransitionKind } from '../../src/shared/model';
 import { device, NETWORK_ENV, networkOn, pairByQr, pairingCode, type Device } from './devices';
 import { longestStill } from './flash-gpu-end';
-import { ltGoneWaitMs, ltStallLine, type Chip } from './flash-lt-stall';
+import {
+  drewAndStill,
+  LT_DRAWN_BEFORE_MS,
+  ltGoneWaitMs,
+  ltNoAnswerLine,
+  ltStallLine,
+  type Chip,
+} from './flash-lt-stall';
 import type { PageGlobals } from './helpers';
+import { skipOnCiEpyc7763 } from './software-gl-crash-runner';
 import {
   importAndGetIds,
   launchApp,
@@ -220,6 +228,17 @@ class Recorder {
     if (this.judged?.frame !== last)
       this.judged = { frame: last, lit: lightOfFrame(last.png, (w) => this.cropOf(last, w)).mean > 0.005 };
     return this.judged.lit && last.t >= since && Date.now() - last.arrived * 1000 >= stillMs;
+  }
+  /**
+   * Whether the screen has drawn at all (black too) and sent no new frame for `stillMs` (flash-lt-stall.ts drewAndStill,
+   * polled before each lower third).
+   */
+  settled(stillMs: number): boolean {
+    return drewAndStill(this.last ? this.last.arrived * 1000 : null, Date.now(), stillMs);
+  }
+  /** How long ago the screen's last frame came (ms), null if none ever did: evidence only. */
+  lastFrameAgoMs(): number | null {
+    return this.last ? Math.round(Date.now() - this.last.arrived * 1000) : null;
   }
   /** The recorded part, in a frame's own pixels. */
   private cropOf(frame: Frame, pngWidth: number): Crop | null {
@@ -576,6 +595,8 @@ async function recordBoth(
  * recording; the chip on. `close` stops the recordings, the phone and the app.
  */
 async function screens(setup: ScreenSetup = {}) {
+  // Not on CI's EPYC 7763 Windows runners (O75): there, software WebGL told the chip is on crashes the screens.
+  skipOnCiEpyc7763('flash-29 screens');
   const { app } = await launchApp({
     DRASHTI_WINDOWED_OUTPUTS: '1',
     DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
@@ -695,6 +716,17 @@ async function lowerThirdRun(
   times: { onAir: number; takeover: number; out: number },
   again: { input: LowerThirdInput & { id: string }; afterMs: number } | null = null,
 ) {
+  // Each screen has drawn (black counts) and is still before the lower third comes, within 20 s: a renderer stalled from
+  // its start sends no frame at all, and its recording would have nothing to judge (GA29l's Windows flash-29-calm:39,
+  // "no frame was recorded" on both screens). The run itself is recorded and judged as before.
+  for (const s of surfaces)
+    await expect
+      .poll(() => s.rec.settled(500), {
+        message: `${label}: the ${s.name} drew before the lower third within 20 s`,
+        timeout: LT_DRAWN_BEFORE_MS,
+        intervals: [25],
+      })
+      .toBe(true);
   return recordBoth(surfaces, label, async (mark) => {
     await letTimePass(win, 150, 'recorded still before it comes in');
     mark('show');
@@ -715,8 +747,26 @@ async function lowerThirdRun(
     const info = test.info();
     for (const s of surfaces) {
       const waited = Date.now();
-      await expect(s.page.getByTestId('lower-third-layer')).toHaveCount(0, { timeout: ltGoneWaitMs(chip) });
       const where = `${basename(info.file)}:${String(info.line)}`;
+      try {
+        await expect(s.page.getByTestId('lower-third-layer')).toHaveCount(0, { timeout: ltGoneWaitMs(chip) });
+      } catch (error) {
+        // Evidence only, the wait as it was: a page that answers nothing at all (its renderer frozen, GA29l's Windows
+        // flash-29-reduced:68, "Received: undefined") is said apart from a lower third left on its screen.
+        const waitedMs = Date.now() - waited;
+        const answers = await s.page
+          .waitForFunction(() => true, undefined, { timeout: 2000 })
+          .then(
+            () => true,
+            () => false,
+          );
+        if (!answers) {
+          const line = ltNoAnswerLine(where, label, s.name, chip, waitedMs, s.rec.lastFrameAgoMs());
+          console.log(line);
+          info.annotations.push({ type: 'LT-STALL', description: line });
+        }
+        throw error;
+      }
       const stall = ltStallLine(where, label, s.name, chip, Date.now() - waited);
       if (stall) {
         console.log(stall);
@@ -975,10 +1025,20 @@ async function brightBehind(win: Page, surfaces: readonly Surface[]): Promise<vo
     kind: 'cut',
     durationMs: 0,
   });
+  const cutAt = Date.now() / 1000;
   await goLive(win, id, 0);
   for (const s of surfaces)
-    if (s.name !== 'stream')
+    if (s.name !== 'stream') {
       await expect(s.page.locator('[data-layer="slide"]').first()).toBeVisible({ timeout: 10_000 });
+      // Drawn in its own frames, not only in its page (O72: GA29l's Windows flash-29-calm:39 drew nothing at all).
+      await expect
+        .poll(() => s.rec.drawnSince(cutAt, 500), {
+          message: `the ${s.name} drew the bright picture within 20 s`,
+          timeout: LT_DRAWN_BEFORE_MS,
+          intervals: [25],
+        })
+        .toBe(true);
+    }
   await letTimePass(win, 500, 'the bright picture settles behind');
 }
 

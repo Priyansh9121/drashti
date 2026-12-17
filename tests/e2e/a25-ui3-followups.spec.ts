@@ -10,6 +10,7 @@ import { chooseMenuItem, closeLibrary, launchApp, openLibrary, operatorPage, ope
 import { settled } from './a11y';
 import { dispatch, snapshot } from './time-bar-helpers';
 import { cueReady, setupVideoCue } from './video-cue-helpers';
+import { hallContentsId, heldOnHall, pagesBack, type CuePages } from './cue-pages-back';
 import { sizeOperatorWindow } from './window-size';
 import { resolve } from 'node:path';
 
@@ -858,11 +859,6 @@ const standingBoxes = (win: Page) =>
  * ready from cue time to Go (U4's guard: its take-back of an early ready refused the one Go, FINAL 49832364033 Mac 1).
  * Every videoCue Main sends the operator window is kept, so a ready taken back and said again between reads is seen.
  */
-interface CuePages {
-  readonly id: string;
-  readonly required: readonly string[];
-  readonly ready: readonly string[];
-}
 
 /** The stream's page as a cue names it: `picture:` and its webContents' id. */
 const streamParticipant = async (app: ElectronApplication) =>
@@ -960,6 +956,13 @@ for (const tool of EXPECTED_LIVE_TOOLS)
   test(`stacked long notices keep Go fixed and reachable by pointer and keyboard, with usable LIVE and every notice reachable (${tool.name} selected)`, async () => {
     const { app, win, hall, ids } = await setupVideoCue();
     const stream = await streamParticipant(app);
+    // Once the watchdog crashes the hall's renderer and loads it again (K1/F1), Playwright keeps its page crashed for good:
+    // the same page is then read through Main's handle of its window (O73).
+    const hallId = await hallContentsId(app);
+    const hallPage = { crashed: false };
+    hall.on('crash', () => {
+      hallPage.crashed = true;
+    });
     const longNotice = 'Placeholder notice with a deliberately long explanation for the operator. '.repeat(
       12,
     );
@@ -1129,13 +1132,33 @@ for (const tool of EXPECTED_LIVE_TOOLS)
           await cuePagesKept(win, cue, stream, `${variant}, reading notices`, unchanged.videoCue);
           expect({ ...unchanged.videoCue, required: cue.required, ready: cue.ready }).toEqual(cue);
           expect(unchanged.layers, 'reading notices never changes the hall').toEqual(before.layers);
+          // A hall screen loaded again meanwhile (K1/F1) answers nothing until it has the cue's video once more: its held
+          // video is looked at once the cue lists every page it had at cue time again, each ready (O73; GA29m's Mac,
+          // "Received: undefined" through this check's 20 s). At once when no page changed.
+          await expect
+            .poll(async () => pagesBack(cue, (await snapshot(win)).videoCue), {
+              message: `every page of the cue at cue time listed and ready again: ${variant}`,
+            })
+            .toBe(true);
           // The pending video remains held on the actual hall page until this deliberate Go.
-          await expect(hall.locator(`video[data-cue-id="${cue.id}"]`)).toHaveCount(1);
-          expect(
-            await hall
-              .locator(`video[data-cue-id="${cue.id}"]`)
-              .evaluate((video) => (video as HTMLVideoElement).paused),
-          ).toBe(true);
+          if (hallPage.crashed) {
+            console.log(
+              `A25-853-HALL-RELOADED ${variant}: the hall's page read through Main's handle of its window`,
+            );
+            await expect
+              .poll(async () => (await heldOnHall(app, hallId, cue.id))?.count ?? null, {
+                message: `the hall's page holds the cue's video: ${variant}`,
+              })
+              .toBe(1);
+            expect((await heldOnHall(app, hallId, cue.id))?.paused).toEqual([true]);
+          } else {
+            await expect(hall.locator(`video[data-cue-id="${cue.id}"]`)).toHaveCount(1);
+            expect(
+              await hall
+                .locator(`video[data-cue-id="${cue.id}"]`)
+                .evaluate((video) => (video as HTMLVideoElement).paused),
+            ).toBe(true);
+          }
           // The one Go given once every page has the cue's first frame again (a hall screen loaded again says it again),
           // the stream's page ready throughout (the lead's O43 ruling).
           await cueReady(win);

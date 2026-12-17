@@ -20,6 +20,7 @@ import { waitsFor } from './ci-virtual-mac';
 import { logLines } from './log-lines';
 import { streamPage, testFfmpeg } from './stream-helpers';
 import { beforeTheSlide, waitRanOutLine } from './stream-pictures-vmwait';
+import { skipOnCiEpyc7763 } from './software-gl-crash-runner';
 
 /*
  * The stream's own frames never show a slide before its pictures are drawn (Session 58, Q57-35). The stream's page
@@ -352,6 +353,7 @@ test('the stream’s page told it draws without a graphics chip after its warm-u
     !testFfmpeg() && !process.env['CI'],
     'FFmpeg is not fetched here: run node scripts/fetch-ffmpeg.mjs',
   );
+  skipOnCiEpyc7763('stream-pictures, told no chip after its warm-up began');
   test.setTimeout(180_000);
   // Chromium's word on how it draws held back, as on a slow computer's start, and then: no graphics chip. The stream's
   // page, opened before then by the recording, warms up as with one (in software where there is none, as on CI's

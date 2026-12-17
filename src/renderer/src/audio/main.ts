@@ -132,9 +132,9 @@ const meterSpectrum = new Float32Array(1024);
 
 /**
  * Give a player's gain its level: its file's even gain, times the music's step aside for the music, times its kind's
- * level (Audio's or Video's, X33: 0 while muted).
+ * level (Audio's or Video's, X33: 0 while muted). `now`: the engine's time its caller read once for every player.
  */
-function setLevel(player: Player, musicLevel: number): void {
+function setLevel(player: Player, musicLevel: number, now: number): void {
   const c = context;
   if ((player.sound.prepared || player.sound.envelope) && !player.videoLevel && player.level && c && master) {
     player.videoLevel = c.createGain();
@@ -143,9 +143,12 @@ function setLevel(player: Player, musicLevel: number): void {
   }
   const state = useEngine.getState().state;
   const envelope = videoSoundGain(player.sound, engineNow());
+  // For the tests and diagnostics: its crossfade gain at the moment every player's is read for (as the stream's page
+  // does, a22-review-fade R2-S3), so a fade's two gains are of one moment, never split by a pause of this page's thread
+  // between two players (GA29l's Mac: the two summed to 1.013). The sound itself is untouched.
   if (player.sound.envelope) {
-    player.el.dataset['crossfadeGain'] = String(Math.round(envelope * 1e6) / 1e6);
-    player.el.dataset['crossfadeAt'] = String(engineNow());
+    player.el.dataset['crossfadeGain'] = String(Math.round(videoSoundGain(player.sound, now) * 1e6) / 1e6);
+    player.el.dataset['crossfadeAt'] = String(now);
   } else delete player.el.dataset['crossfadeGain'];
   if (player.videoLevel) applyVideoEnvelope(player.videoLevel, player.sound, engineNow());
   const value = Math.round(soundGain(player.sound, musicLevel, state) * 1000) / 1000;
@@ -171,7 +174,7 @@ function setLevel(player: Player, musicLevel: number): void {
 function applyLevels(): void {
   const now = engineNow();
   const musicLevel = aside.levelAt(musicAside(cueState.at(useEngine.getState().state, now), now), now);
-  for (const player of [...players.values(), ...fadingOut]) setLevel(player, musicLevel);
+  for (const player of [...players.values(), ...fadingOut]) setLevel(player, musicLevel, now);
   keepContextPlaying();
   document.body.dataset['aside'] = String(musicLevel < 1);
   if (meter) {
@@ -424,7 +427,7 @@ function play(state: EngineState | null): void {
     };
     // Its level before it makes a sound: the music already aside under a video playing, a file at its even loudness.
     const now = engineNow();
-    setLevel(player, aside.levelAt(musicAside(cueState.at(useEngine.getState().state, now), now), now));
+    setLevel(player, aside.levelAt(musicAside(cueState.at(useEngine.getState().state, now), now), now), now);
     const playback = startPlayback(el, {
       mediaId: sound.mediaId,
       startedAt: sound.startedAt,

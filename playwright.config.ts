@@ -1,6 +1,90 @@
-import { defineConfig } from '@playwright/test';
+import { defineConfig, type PlaywrightTestConfig } from '@playwright/test';
 
-export default defineConfig({
+/**
+ * The specs ci.yml's Mac parts run first (alpha.29, O74, 17 Dec): every CI Mac job slows from about 2 h in (WebKit's
+ * pages drew once each ~15.7 s), and these are the ones its rules name: the five that failed past 95 min (stage-screen,
+ * phone-swipes, phone-targets, help-switch, help-targets), the chat, one-at-a-time and secelectron specs that must start
+ * by 90 min, the known slow-window failures and video-cue-still (by ~60) and the GPU warm-up specs (by ~63). Weights
+ * alone could no longer place them all with 2,469 tests in five parts, so on a Mac (E2E_FIRST, ci.yml) they are a
+ * project of their own listed before the rest: all in part 1, from its first e2e minute (~22) to ~60, whatever the
+ * suite grows to. Windows and every local run keep the one unnamed project.
+ */
+export const FIRST_ON_MAC = [
+  'chat-group',
+  'chat-phone',
+  'chat-safety',
+  'help-switch',
+  'help-targets',
+  'motionpanels-warm-pipelines',
+  'one-at-a-time',
+  'phone-swipes',
+  'phone-targets',
+  'sabha-flow-follow',
+  'screen-keeps-failing',
+  'secelectron',
+  'stage-screen',
+  'stream-panel-warm',
+  'video-cue-still',
+  'video-error-comes-off',
+  'video-input',
+  'video-no-picture',
+  'video-shape',
+  'warm-up',
+] as const;
+
+/**
+ * Every other spec that drives WebKit (O74b, 17 Dec): ci.yml's rule is that WebKit specs end by 120 min, so on a Mac
+ * they are the second project, straight after FIRST_ON_MAC (one project would list its files by name, and the video
+ * and warm-up specs would slip past ~60). A spec drives WebKit when it names the 'webkit' engine (devices.ts device(),
+ * sabha-flow.ts phoneOnShow()), calls webkit.launch( or picks `? webkit :`; e2e-first.test.ts holds every such spec to
+ * one of the two lists.
+ */
+export const WEBKIT_ON_MAC = [
+  'access-devices',
+  'audience-pixels',
+  'chat-remote-keyboard',
+  'editor-motion-render',
+  'markers',
+  'network-pairing',
+  'phone-camera-page',
+  'phone-desktop',
+  'phone-files',
+  'phone-fit',
+  'phone-full-quality',
+  'phone-live-4k',
+  'phone-look',
+  'phone-pages',
+  'phone-rows',
+  'phone-wallpapers',
+  'remote',
+  'remote-mirror',
+  'remote-presenter',
+  'sabha-flow-screens',
+  'screenshots',
+  'simple-phone',
+  'stage-display',
+  'stage-timers',
+  'time-bar',
+] as const;
+
+/** With E2E_FIRST set, the same suite as three projects: FIRST_ON_MAC's specs, WEBKIT_ON_MAC's, then every other one. */
+function firstOnMac(config: PlaywrightTestConfig): PlaywrightTestConfig {
+  if (process.env['E2E_FIRST'] !== '1') return config;
+  const specs = (names: readonly string[]) => names.map((name) => `**/${name}.spec.ts`);
+  const first = specs(FIRST_ON_MAC);
+  const webkit = specs(WEBKIT_ON_MAC);
+  const ignored = [config.testIgnore ?? []].flat();
+  return {
+    ...config,
+    projects: [
+      { name: 'first', testMatch: first },
+      { name: 'webkit', testMatch: webkit },
+      { name: 'rest', testIgnore: [...ignored, ...first, ...webkit] },
+    ],
+  };
+}
+
+const suite = defineConfig({
   testDir: 'tests/e2e',
   // Route C in the app with no stand-in (alpha.23, cap-realc): alpha.22's real caption packs and the live captions
   // engine, which CI fetches in a step of its own in the "End-to-end and installers" job (ci.yml). The parts leave
@@ -55,3 +139,5 @@ export default defineConfig({
   // run's report carries them and a green run's stays small (README, "When Drashti crashes in a test").
   preserveOutput: 'failures-only',
 });
+
+export default firstOnMac(suite);
