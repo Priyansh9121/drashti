@@ -295,6 +295,8 @@ test('Main stops: the node holds its picture; Main comes back: the node catches 
     await setUpScreen(main.win, 'Placeholder Hall', 1);
     const nodeOut = await nodeScreenIn(main, node, nodeId, await groupOf(main.win, 'Placeholder Hall'));
     await dispatch(main.win, { type: 'goLive', presentationId: id, slideIndex: 2 });
+    // The node's page draws the show only after its own warm-up (O65, as O59/O60).
+    await outputReady(nodeOut);
     await expect(nodeOut.locator('[data-layer="slide"]')).toContainText('Placeholder node slide 3');
     // Main stops dead (a crash, a power cut): the node's screen keeps its picture, and its window says so.
     await expect
@@ -347,6 +349,7 @@ test('a node that restarts while Main is away shows the last picture again', asy
     await setUpScreen(main.win, 'Placeholder Hall', 1);
     const nodeOut = await nodeScreenIn(main, node, nodeId, await groupOf(main.win, 'Placeholder Hall'));
     await dispatch(main.win, { type: 'goLive', presentationId: id, slideIndex: 5 });
+    await outputReady(nodeOut);
     await expect(nodeOut.locator('[data-layer="slide"]')).toContainText('Placeholder node slide 6');
     // The node keeps the picture at most a second after it changes.
     await nodeSaved(node.userData, (state) => state.layers.slide?.slideIndex === 5);
@@ -358,6 +361,8 @@ test('a node that restarts while Main is away shows the last picture again', asy
   const again = await launchNode({}, node.userData);
   try {
     const out = await outputPage(again.app);
+    // A restarted node warms up again before it draws its saved picture.
+    await outputReady(out);
     await expect(out.locator('[data-layer="slide"]')).toContainText('Placeholder node slide 6', {
       timeout: 20_000,
     });

@@ -30,7 +30,9 @@ const LINK = 'https://www.youtube.com/watch?v=AAAAAAAAAAA';
 
 let root: string | null = null;
 afterEach(() => {
-  if (root) rmSync(root, { recursive: true, force: true });
+  // Windows may hold a file of the fake's (or its child's) for a moment after both have ended: EPERM on GA29k's
+  // Windows (job 154031163995). Retry, as the other tests that run children do (pipeline.test.ts, read-info.test.ts).
+  if (root) rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   root = null;
 });
 
