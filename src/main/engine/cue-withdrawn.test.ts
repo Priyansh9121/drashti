@@ -261,6 +261,11 @@ it('an automatic crossfade never enters private priming: hold the outgoing throu
   // K24c uses the existing step/cut path, not a scheduled crossfade: it starts at the cut decision.
   // The late ready-frame crossfade below separately preserves its 120 ms transport lead.
   expect(s.engine.current.layers.background).toMatchObject({ mediaId: 'second', startedAt: 19_500 });
+  const cut = s.engine.current.layers.background;
+  expect(
+    cut?.kind === 'media' ? cut.seek : undefined,
+    'the existing step/cut schedules no seek',
+  ).toBeUndefined();
   expect(s.told).toHaveLength(1);
   expect(s.told[0]).toContain('came in with a cut');
   s.advance(25_000);
