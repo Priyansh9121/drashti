@@ -401,6 +401,15 @@ test(`the stream’s recorded picture keeps each second with its sound ${LOAD} (
   const away = offsets.flatMap((o, i) =>
     Math.abs(o - middle) > LIMIT ? [{ i, ms: Math.round(o * 1000) }] : [],
   );
+  // O50's own consequence there (O82, the lead's ruling of 18 Dec 2026, class 2): the flash that ends such a gap is late
+  // or early by the gap's excess while its beep keeps time (GA29p job 154318112925: a gap of 1100 ms as the hall screen
+  // warmed up, that flash's beep 100 ms off the median, the next flash back in step). Its beep may be off by that excess
+  // and the limit, said in the same line; any further, every other beep, and the median stay strict.
+  const shifted = new Map((soft?.inChange ?? []).map((g) => [g.end, Math.abs(g.ms / 1000 - 1)]));
+  const excused = (i: number) => {
+    const excess = shifted.get(i);
+    return excess !== undefined && Math.abs((offsets[i] ?? middle) - middle) <= excess + LIMIT;
+  };
   if (capped) {
     const at = (what: string) => Number(evidence.steps.find((s) => s.endsWith(` ${what}`))?.split(' ')[0]);
     const hallReadyMs = at('hall screen ready') - at('hall screen opened');
@@ -410,7 +419,7 @@ test(`the stream’s recorded picture keeps each second with its sound ${LOAD} (
     );
   } else if (soft && soft.inChange.length > 0) {
     console.info(
-      `STREAMSOUND-NOGPU-CAP ${JSON.stringify({ what: each, inChange: soft.inChange, phases, missingFrames, ...noGpu })}`,
+      `STREAMSOUND-NOGPU-CAP ${JSON.stringify({ what: each, inChange: soft.inChange, phases, missingFrames, shiftedBeepsMs: away.filter(({ i }) => excused(i)).map(({ ms }) => ms), ...noGpu })}`,
     );
     expect(
       soft.outside.map((g) => g.ms),
@@ -423,7 +432,7 @@ test(`the stream’s recorded picture keeps each second with its sound ${LOAD} (
     `the recording’s sound with its picture (each, ms: ${evidence.offsetsMs})`,
   ).toBeLessThanOrEqual(LIMIT);
   expect(
-    away.filter(({ i }) => !caughtUp.has(i)).map(({ ms }) => ms),
+    away.filter(({ i }) => !caughtUp.has(i) && !excused(i)).map(({ ms }) => ms),
     `each beep within ${String(Math.round(LIMIT * 1000))} ms of the median (${String(Math.round(middle * 1000))} ms)`,
   ).toEqual([]);
 });

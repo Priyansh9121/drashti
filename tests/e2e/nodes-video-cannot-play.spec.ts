@@ -4,7 +4,8 @@ import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { PageGlobals } from './helpers';
-import { importAndGetIds, letTimePass, outputPage, outputReady, setUpScreen } from './helpers';
+import { importAndGetIds, letTimePass, outputPage, setUpScreen } from './helpers';
+import { nodeScreenReady, waitsFor } from './ci-virtual-mac';
 import {
   backgroundUp,
   dispatch,
@@ -127,8 +128,8 @@ test('a node’s screen whose video cannot play (its decoder failing as it plays
     await setUpScreen(main.win, 'Placeholder Hall', 1);
     const nodeOut = await nodeScreenIn(main, node, nodeId, await groupOf(main.win, 'Placeholder Hall'));
     const mainOut = await outputPage(main.app);
-    // The node's page draws the show only after its own warm-up (O65, as O59/O60).
-    await outputReady(nodeOut);
+    // The node's page draws the show only after its own warm-up (O65, as O59/O60; CI's virtual Mac alone, O79).
+    await nodeScreenReady(await waitsFor(main.win), nodeOut);
     // The node's page's looks, and its way to raise an element's error (hall-looks.ts).
     await installLooks(nodeOut, OUT);
     const putUpVideo = () =>

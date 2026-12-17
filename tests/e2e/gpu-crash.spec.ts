@@ -129,8 +129,11 @@ test('a GPU crash leaves a video background playing again, at the engine’s tim
   expect(at).not.toBeNull();
   expect(startedAt).not.toBeNull();
   const due = (((at?.now ?? 0) - (startedAt ?? 0)) / 1000) % (at?.duration ?? 1);
+  // Measured around the loop (O80): a looping video's end and its start are one place, so a sample taken as it wraps
+  // (GA29p: the video at 12 s of 12, due 0.163 s into its next time round) is that far off, not a whole loop.
+  const off = Math.abs((at?.time ?? 0) - due);
   expect(
-    Math.abs((at?.time ?? 0) - due),
+    Math.min(off, (at?.duration ?? 1) - off),
     `video at ${String(at?.time)} s, due at ${String(due)} s`,
   ).toBeLessThan(0.5);
 

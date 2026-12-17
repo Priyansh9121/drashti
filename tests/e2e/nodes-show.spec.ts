@@ -18,6 +18,7 @@ import {
   savedLive,
   setUpScreen,
 } from './helpers';
+import { nodeScreenReady, waitsFor } from './ci-virtual-mac';
 import { launchMain, launchNode, pairNode, type MainRun, type NodeRun } from './nodes';
 import { makeTestVideo } from './test-media';
 
@@ -141,8 +142,10 @@ test('a node’s display in a group follows slides, a dissolve and a video in st
     const groupId = await groupOf(main.win, 'Placeholder Hall');
     const mainOut = await outputPage(main.app);
     const nodeOut = await nodeScreenIn(main, node, nodeId, groupId);
-    // Both ready to draw the show (Session 27's warm-up): Main's still warming missed slide changes.
-    for (const o of [mainOut, nodeOut]) await outputReady(o);
+    // Both ready to draw the show (Session 27's warm-up): Main's still warming missed slide changes. The node's, on CI's
+    // virtual Mac alone, starved, longer (O79).
+    await outputReady(mainOut);
+    await nodeScreenReady(await waitsFor(main.win), nodeOut);
 
     // The node found its clock 4 s off and corrects it: what its windows add is near 0.
     await expect
@@ -295,8 +298,8 @@ test('Main stops: the node holds its picture; Main comes back: the node catches 
     await setUpScreen(main.win, 'Placeholder Hall', 1);
     const nodeOut = await nodeScreenIn(main, node, nodeId, await groupOf(main.win, 'Placeholder Hall'));
     await dispatch(main.win, { type: 'goLive', presentationId: id, slideIndex: 2 });
-    // The node's page draws the show only after its own warm-up (O65, as O59/O60).
-    await outputReady(nodeOut);
+    // The node's page draws the show only after its own warm-up (O65, as O59/O60; CI's virtual Mac alone, O79).
+    await nodeScreenReady(await waitsFor(main.win), nodeOut);
     await expect(nodeOut.locator('[data-layer="slide"]')).toContainText('Placeholder node slide 3');
     // Main stops dead (a crash, a power cut): the node's screen keeps its picture, and its window says so.
     await expect
@@ -343,13 +346,15 @@ test('a node that restarts while Main is away shows the last picture again', asy
   test.setTimeout(240_000);
   const main = await launchMain();
   const node = await launchNode();
+  // CI's virtual Mac's allowance (O79), asked while Main is there: the node starts again without it.
+  const waits = await waitsFor(main.win);
   try {
     const nodeId = await pairNode(main, node);
     const { id } = await setUpShow(main);
     await setUpScreen(main.win, 'Placeholder Hall', 1);
     const nodeOut = await nodeScreenIn(main, node, nodeId, await groupOf(main.win, 'Placeholder Hall'));
     await dispatch(main.win, { type: 'goLive', presentationId: id, slideIndex: 5 });
-    await outputReady(nodeOut);
+    await nodeScreenReady(waits, nodeOut);
     await expect(nodeOut.locator('[data-layer="slide"]')).toContainText('Placeholder node slide 6');
     // The node keeps the picture at most a second after it changes.
     await nodeSaved(node.userData, (state) => state.layers.slide?.slideIndex === 5);
@@ -362,7 +367,7 @@ test('a node that restarts while Main is away shows the last picture again', asy
   try {
     const out = await outputPage(again.app);
     // A restarted node warms up again before it draws its saved picture.
-    await outputReady(out);
+    await nodeScreenReady(waits, out);
     await expect(out.locator('[data-layer="slide"]')).toContainText('Placeholder node slide 6', {
       timeout: 20_000,
     });
@@ -394,7 +399,8 @@ test('a node whose link drops in the middle of a dissolve, in either order, ends
     await setUpScreen(main.win, 'Placeholder Hall', 1);
     const mainOut = await outputPage(main.app);
     const nodeOut = await nodeScreenIn(main, node, nodeId, await groupOf(main.win, 'Placeholder Hall'));
-    for (const o of [mainOut, nodeOut]) await outputReady(o);
+    await outputReady(mainOut);
+    await nodeScreenReady(await waitsFor(main.win), nodeOut);
     const dropLink = () =>
       node.app.evaluate(() => {
         (globalThis as { drashtiNode?: { dropLink(): void } }).drashtiNode?.dropLink();

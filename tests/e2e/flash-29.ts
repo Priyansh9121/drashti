@@ -57,7 +57,9 @@ import {
 } from './placeholder-slides';
 import { decodePng } from './png-decode';
 import { streamPage } from './stream-helpers';
-import { chipOf } from './webgl-reading';
+import { noRealGpu } from './stream-sound-nochip';
+import { VM_WAIT_MS, waitsFor } from './ci-virtual-mac';
+import { chipOf, webglReadingOf } from './webgl-reading';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -463,6 +465,24 @@ async function keyFillPair(app: ElectronApplication, win: Page): Promise<{ fill:
   }, on);
   expect(made.map((x) => x.feed)).toEqual(['fill', 'key']);
   return { fill: await outputOf(app, made[0]?.id ?? ''), key: await outputOf(app, made[1]?.id ?? '') };
+}
+
+/** How long each screen has to draw the slide before a Take (flashTransitions' `drawnBefore`, O69), strict. */
+const DRAWN_BEFORE_MS = 20_000;
+
+/**
+ * A runner whose screens may draw nothing for longer (O83, the lead's ruling of 18 Dec 2026, class 2): one with no real
+ * graphics chip (O50's rule, stream-sound-nochip.ts noRealGpu: CI's Windows, Microsoft's Basic Render Driver) or CI's
+ * virtual Mac (ci-virtual-mac.ts). Its renderer and why, or null: every machine with a real chip, strict.
+ */
+async function slowRenderer(
+  app: ElectronApplication,
+  win: Page,
+): Promise<{ renderer: string; why: string } | null> {
+  const { vm } = await waitsFor(win);
+  if (vm) return { renderer: vm.renderer, why: 'CI virtual Mac' };
+  const none = noRealGpu(await chipOf(app), await webglReadingOf(win));
+  return none ? { renderer: none.renderer, why: none.reasons.join(', ') } : null;
 }
 
 async function openStream(win: Page, app: ElectronApplication): Promise<Page> {
@@ -893,6 +913,11 @@ export async function flashTransitions(
   const { app, win, surfaces, close } = await screens(setup);
   try {
     if (before) await before(surfaces, app);
+    // Each screen's slide before within DRAWN_BEFORE_MS; on a slow renderer (O83) within VM_WAIT_MS, said in a
+    // FLASH29-DRAWN-CAP line past the strict bound (GA29p's Windows, job 154318112925: the stream drew none in 20 s at
+    // the first Take, its worker held 6-9 s; its retry drew it). A screen that never draws still fails, by name.
+    const slow = drawnBefore ? await slowRenderer(app, win) : null;
+    const drawnWithinMs = slow ? VM_WAIT_MS : DRAWN_BEFORE_MS;
     const dir = mkdtempSync(join(tmpdir(), 'drashti-flash29-'));
     const files = await Promise.all(
       (
@@ -943,14 +968,21 @@ export async function flashTransitions(
             await still();
             await letTimePass(win, 250, 'the screens rest on the slide before');
             if (drawnBefore)
-              for (const s of surfaces)
+              for (const s of surfaces) {
+                const askedAt = Date.now();
                 await expect
                   .poll(() => s.rec.drawnSince(cutAt, 500), {
-                    message: `${label}: the ${s.name} drew the slide before within 20 s`,
-                    timeout: 20_000,
+                    message: `${label}: the ${s.name} drew the slide before within ${String(drawnWithinMs / 1000)} s`,
+                    timeout: drawnWithinMs,
                     intervals: [25],
                   })
                   .toBe(true);
+                const ms = Date.now() - askedAt;
+                if (slow && ms > DRAWN_BEFORE_MS)
+                  console.info(
+                    `FLASH29-DRAWN-CAP ${JSON.stringify({ label, surface: s.name, ms, ...slow })}`,
+                  );
+              }
             await setTransition(win, id, { kind, durationMs });
             if (drawn) await watchDrawn(first.page);
             if (shown) for (const s of surfaces) await watchShown(s.page, shown);

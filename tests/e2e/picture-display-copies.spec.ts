@@ -25,6 +25,7 @@ import {
   setUpScreen,
   type PageGlobals,
 } from './helpers';
+import { nodeScreenReady, waitsFor } from './ci-virtual-mac';
 import { goLive, makeSlides } from './placeholder-slides';
 import { readPictureRole } from './picture-role-read';
 
@@ -645,7 +646,8 @@ test('a node receives and decodes the ready display file with its own hash', asy
     );
     expect(assigned.ok).toBe(true);
     const out = await outputPage(node.app);
-    await outputReady(out);
+    // A node's screen warms up before it draws (O59/O60); CI's virtual Mac alone, starved, longer (O79).
+    await nodeScreenReady(await waitsFor(main.win), out);
     const dir = mkdtempSync(join(tmpdir(), 'drashti-display-node-'));
     const original = picture(join(dir, 'Placeholder node alpha.png'));
     const [id = ''] = await importAndGetIds(main.win, [original.file]);

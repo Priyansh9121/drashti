@@ -3,7 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { allowTestTime, STRICT, vmCapTimed, waitsFor } from './ci-virtual-mac';
 import { freePort, setUpStream } from './stream-helpers';
+
+const ENCODER_VM_CAP = 'ENCODER-VM-CAP';
+const timed = vmCapTimed(ENCODER_VM_CAP);
 
 // Real worker and FFmpeg recovery, generated inputs, recording only. Observe every status forwarded
 // to Main so a quick recovery cannot hide whether the initial fault was ever delivered.
@@ -35,6 +39,11 @@ require(process.argv.at(-1));
     try {
       const win = await operatorPage(app);
       await operatorReady(win);
+      // CI's virtual Mac alone (O81, in O40/O41's shape): there, its processor starved (GA29p, in the minutes three other
+      // tests failed on two VMs), the stream's worker, its encoder and its first frame took the first wait below past its
+      // 20 s. Its allowance there, the test's timeout widened by as much, said in an ENCODER-VM-CAP line; strict elsewhere.
+      const waits = await waitsFor(win);
+      allowTestTime(ENCODER_VM_CAP, waits, 2);
       await app.evaluate(({ utilityProcess }, path) => {
         const fork = utilityProcess.fork.bind(utilityProcess);
         const reports: { encoding: boolean; error: string | null }[] = [];
@@ -53,16 +62,20 @@ require(process.argv.at(-1));
       expect((await win.evaluate(() => (globalThis as PageGlobals).drashti.stream.startRecording())).ok).toBe(
         true,
       );
-      await expect
-        .poll(() =>
-          app.evaluate(
+      await timed(waits, 'encoder fault reported', STRICT.drawMs, () =>
+        expect
+          .poll(
             () =>
-              (
-                globalThis as { x87EncoderReports?: { encoding: boolean; error: string | null }[] }
-              ).x87EncoderReports?.some((s) => !s.encoding && s.error?.includes('encoder')) ?? false,
-          ),
-        )
-        .toBe(true);
+              app.evaluate(
+                () =>
+                  (
+                    globalThis as { x87EncoderReports?: { encoding: boolean; error: string | null }[] }
+                  ).x87EncoderReports?.some((s) => !s.encoding && s.error?.includes('encoder')) ?? false,
+              ),
+            { timeout: waits.drawMs },
+          )
+          .toBe(true),
+      );
       const status = () => win.evaluate(() => (globalThis as PageGlobals).drashti.stream.status());
       await expect.poll(async () => (await status()).recording.file).toContain(' part 2.mkv');
       await expect.poll(async () => (await status()).recording.bytes).toBeGreaterThan(10000);

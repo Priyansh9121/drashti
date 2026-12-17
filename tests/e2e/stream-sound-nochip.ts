@@ -29,10 +29,14 @@ export function noRealGpu(
   return profile === 'minimal' ? { renderer: reading?.renderer ?? 'no WebGL context', reasons } : null;
 }
 
-/** A gap between two flashes off a second by more than the limit: where it starts (s) and how long it is (ms). */
+/**
+ * A gap between two flashes off a second by more than the limit: where it starts (s), how long it is (ms), and which
+ * flash ends it (its index among the flashes, O82).
+ */
 export interface Gap {
   from: number;
   ms: number;
+  end: number;
 }
 
 /**
@@ -50,7 +54,7 @@ export function apartGaps(
     const from = flashes[i - 1] ?? 0;
     const to = flashes[i] ?? 0;
     if (Math.abs(to - from - 1) <= limit) continue;
-    const gap = { from, ms: Math.round((to - from) * 1000) };
+    const gap = { from, ms: Math.round((to - from) * 1000), end: i };
     (from < phases.settled && to > phases.change ? inChange : outside).push(gap);
   }
   return { inChange, outside };

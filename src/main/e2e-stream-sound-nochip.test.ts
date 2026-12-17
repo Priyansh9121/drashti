@@ -78,6 +78,15 @@ describe('the flashes’ gaps off by more than the limit, inside the change phas
     expect(gaps.inChange[0]?.from).toBeCloseTo(6.1, 6);
   });
 
+  it('names the flash that ends each gap (O82): GA29p’s 1100 ms gap as the hall warmed up ends at the fifth flash', () => {
+    // GA29p 154318112925, its first try: phases 2.567 / 6.567 / 12.733, flash gaps as its STREAMSOUND-NOGPU-CAP line.
+    const flashes = flashesFrom(3.067, [1000, 1000, 1000, 1100, 933, 967, 1000, 1033, 967, 1000, 1000, 1000]);
+    const gaps = apartGaps(flashes, { steady: 2.567, change: 6.567, settled: 12.733 }, LIMIT);
+    expect(gaps.outside).toEqual([]);
+    expect(gaps.inChange.map((g) => [g.ms, g.end])).toEqual([[1100, 4]]);
+    expect(flashes[gaps.inChange[0]?.end ?? -1]).toBeCloseTo(7.167, 6);
+  });
+
   it('keeps a gap wholly before the change phase, or wholly after it, outside: strict', () => {
     const phases = { steady: 2.6, change: 6.6, settled: 13 };
     const before = apartGaps(flashesFrom(3.1, [1000, 1100, 900, 1000]), phases, LIMIT);
