@@ -24,6 +24,7 @@ import {
 import { dispatch, row as liveRow } from './time-bar-helpers';
 import { caseWindowFilled } from './ui29-operator-motion-guards';
 import { makeTestVideo } from './test-media';
+import { closeVerdict, frameOf, ghostFramesDrawn } from './opmo-ghost-guard';
 import { casePressAt, ownCalls } from './ui29-operator-motion-press';
 import {
   EDITOR_OWNER,
@@ -1850,11 +1851,6 @@ function edgeOnItsSurface(ghost: Ghost | undefined): void {
     `the ghost’s box is the surface’s, each side within 0.5 px: ${JSON.stringify({ surface, ghost: painted.ghost.rect })}`,
   ).toEqual(within);
 }
-/** The frame a moment fell in: the last frame recorded at or before it (the moment itself if none was). */
-function frameOf(at: number, frames: readonly number[]): number {
-  const before = frames.filter((frame) => frame <= at);
-  return before.length > 0 ? Math.max(...before) : at;
-}
 /**
  * The ghost is drawn for its whole close, not one frame: its one animation runs its full declared time to its end,
  * the ghost is in the page in more than one frame, and it stays there from when it is made until that time has passed.
@@ -1896,17 +1892,15 @@ function runsItsWholeClose(ghost: Ghost | undefined, own: NativeCall[], frames: 
 /** How many times, at most, a close is played again when its runner drew too few frames to judge its ghost. */
 const UNDRAWN_REPLAYS = 2;
 /**
- * The runner's own frames (the evidence's record, never the ghost's own count) from the ghost's making through the
- * close's set length. Under two, the runner drew too little to see the ghost run (job j3w, Windows: frames 68 and
- * 106 ms after the press around a 90 ms ghost; reh1 mac-R12: none through it), so nothing about its frames can be judged.
- * Where there is no ghost or no close, there is nothing to count: the run is judged as it stands.
+ * The runner's own frames in which the close's ghost is drawn, from its making until its close ends on the timeline it
+ * runs on (opmo-ghost-guard.ts ghostFramesDrawn; O66, the lead's ruling of 17 Dec). Under two, the runner drew too
+ * little to see the ghost run (job j3w, Windows: frames 68 and 106 ms after the press around a 90 ms ghost; reh1
+ * mac-R12: none through it; GA29i 153882085714, Black: two frames 62 ms apart around a ghost drawn once), so nothing
+ * about its frames can be judged. Where there is no ghost or no close, there is nothing to count: the run is judged as
+ * it stands.
  */
 function framesUnderTheGhost(r: CloseRun): number {
-  const ghost = r.ghosts[0];
-  const call = r.own[0];
-  if (!ghost || !call) return Number.POSITIVE_INFINITY;
-  const full = call.durationMs ?? 0;
-  return r.evidence.frames.filter((frame) => frame >= ghost.madeAt && frame <= ghost.madeAt + full).length;
+  return ghostFramesDrawn(r.ghosts[0], r.own[0], r.evidence.frames);
 }
 /**
  * A close whose runner drew under two frames through its ghost (one, where Off cuts the ghost in its first frame) is
@@ -1922,7 +1916,11 @@ async function drawnClose(
 ): Promise<CloseRun> {
   let r = await close('');
   let replays = 0;
-  for (let replay = 1; replay <= UNDRAWN_REPLAYS && framesUnderTheGhost(r) < need; replay++) {
+  for (
+    let replay = 1;
+    replay <= UNDRAWN_REPLAYS && closeVerdict(r.ghosts[0], r.own[0], r.evidence.frames, need) === 'replay';
+    replay++
+  ) {
     const ghost = r.ghosts[0];
     const note = JSON.stringify({
       run: r.name,
