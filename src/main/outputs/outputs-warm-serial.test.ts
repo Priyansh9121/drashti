@@ -359,6 +359,21 @@ describe('one warm-up at a time across this app’s output pages (O47)', () => {
     expect(released).toEqual([[3]]);
   });
 
+  it('a page decided as the audience’s as its window opened, then given a stage screen’s job, leaves its turn at once: the page waiting goes (GA29i)', () => {
+    const { warm, released, timers } = made();
+    expect(warm.decide(1, NAME, 'audience')).toBe('warms');
+    expect(warm.decide(2, NAME, 'audience')).toBe('waits');
+    // Its group turned to Stage before its page loaded: it will never warm up, nor say an end.
+    expect(warm.decide(1, NAME, 'stage')).toBe('warms');
+    expect(released).toEqual([[2]]);
+    expect(timers[0]?.stopped).toBe(true);
+    expect(warm.decide(2, NAME, 'audience')).toBe('warms');
+    // Its late end, if it had begun, holds no one and ends no other turn.
+    warm.ended({ how: 'cut' }, 1);
+    expect(released).toEqual([[2]]);
+    expect(warm.decide(3, NAME, 'audience')).toBe('waits');
+  });
+
   it('a stage screen’s page neither waits nor holds the others', () => {
     const { warm } = made();
     expect(warm.decide(5, NAME, 'stage')).toBe('warms');

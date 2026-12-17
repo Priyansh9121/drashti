@@ -157,6 +157,10 @@ export class OutputsWarmedHere {
    * again as that one ends). A stage screen's page draws none and holds no one: 'warms', undecided, as before.
    */
   decide(pageId: number, name: string, role: ScreenRole, group?: string): OutputWarmUpDecision {
+    // A page given a stage screen's job holds no turn (O47): it draws no warm-up, so it would never say an end. One
+    // decided as another job's as its window opened, before its page loaded, and turned to Stage then, leaves its turn
+    // now: the pages waiting go on, never black for its 30 s (GA29i, stage-hall-picture.spec.ts:518).
+    if (role === 'stage' && this.warming?.pages.has(pageId)) this.leaves(pageId);
     const kept = this.kept.get(pageId);
     if (kept !== undefined) return kept ? 'skips' : 'warms';
     if (role === 'stage' || !this.pagesWarmUp()) {
