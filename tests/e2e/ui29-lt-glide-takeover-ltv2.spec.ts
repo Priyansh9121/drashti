@@ -80,20 +80,31 @@ test('a takeover while the lower third glides up starts on the outgoing band as 
     await expect(output.getByTestId('lower-third-layer')).toHaveAttribute('data-lt-phase', 'still', {
       timeout: 10_000,
     });
-    // The screens' clock held; the band goes up and B is taken at once, while A has hardly begun its glide.
+    // The screens' clock held; the band goes up and B is taken at once, while A has hardly begun its glide. Both are
+    // sent together, never B after the band's reply: Main applies them in order as they come (runEngineCommand), so the
+    // band's time up and B's take are apart by Main's own work alone. Main stamps both on the real clock, and the glide
+    // is a quarter of a second eased out, most of it gone in its first 50 ms: a reply's round trip to this window and
+    // back (GA29i, Windows at below-normal priority) could leave less of it than the negative control needs.
     await holdClock(app, Date.now());
     await win.evaluate(async (lowerThird) => {
       const engine = (globalThis as PageGlobals).drashti.engine;
-      await engine.dispatch({
-        type: 'showMessage',
-        message: { id: 'glide-band', text: 'Placeholder message' },
-      } as never);
-      await engine.dispatch({ type: 'showLowerThird', lowerThird } as never);
+      await Promise.all([
+        engine.dispatch({
+          type: 'showMessage',
+          message: { id: 'glide-band', text: 'Placeholder message' },
+        } as never),
+        engine.dispatch({ type: 'showLowerThird', lowerThird } as never),
+      ]);
     }, inputOf('glide-b'));
     const state = await engineState(win);
     const bandUp = state.layers.messages.find((m) => m.id === 'glide-band')?.shownAt;
     const takenAt = state.lowerThirdTakeover?.at;
+    const evidence = `GLIDE-D3 ${JSON.stringify({ bandUp, takenAt, gapMs: (takenAt ?? NaN) - (bandUp ?? NaN) })}`;
+    console.info(evidence);
     if (bandUp === undefined || takenAt === undefined) throw new Error('no band or no takeover');
+    // Still a real check (the lead, 17 Dec): over 80 ms apart, too little of the glide is left on air for the negative
+    // control below, so the run fails here with the line above, never passes on a check that cannot tell.
+    expect(takenAt - bandUp, `band up and B taken too far apart: ${evidence}`).toBeLessThanOrEqual(80);
     expect(takenAt - bandUp, 'B taken early in the glide').toBeLessThan(150);
     // The takeover's first frame, on the screens' clock.
     await holdClock(app, takenAt);
@@ -107,6 +118,16 @@ test('a takeover while the lower third glides up starts on the outgoing band as 
       })
       .toBeLessThanOrEqual(TOLERANCE);
     const at = await placesOn(output);
+    // The evidence (the lead, 17 Dec): the gap, the glide (canvas px and on the screen), its scale, and how far the
+    // incoming panel stands from the outgoing band as drawn.
+    console.info(
+      `GLIDE-D3 ${JSON.stringify({
+        gapMs: takenAt - bandUp,
+        glideOnScreen: at.glide * at.scale,
+        distance: at.fromDrawn && at.toDrawn ? near(at.toDrawn, at.fromDrawn) : null,
+        ...at,
+      })}`,
+    );
     if (!at.fromDrawn || !at.toDrawn) throw new Error('a picture is missing');
     // The glide on air: the outgoing band drawn well below where it is laid out (the negative control's size).
     const glide = at.glide * at.scale;

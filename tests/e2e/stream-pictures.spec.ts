@@ -17,7 +17,9 @@ import {
 } from './helpers';
 import { engineState, goLive, holdClock, makeSlides } from './placeholder-slides';
 import { waitsFor } from './ci-virtual-mac';
+import { logLines } from './log-lines';
 import { streamPage, testFfmpeg } from './stream-helpers';
+import { beforeTheSlide, waitRanOutLine } from './stream-pictures-vmwait';
 
 /*
  * The stream's own frames never show a slide before its pictures are drawn (Session 58, Q57-35). The stream's page
@@ -360,7 +362,7 @@ test('the stream’s page told it draws without a graphics chip after its warm-u
   // early as Drashti lets them: the recording before the page is open, the dissolve as soon as the page draws the slide.
   const DARK = 54;
   const BRIGHT = 160;
-  const { app } = await launchApp({
+  const { app, userData } = await launchApp({
     DRASHTI_WINDOWED_OUTPUTS: '1',
     DRASHTI_TEST_CLOCK_HOLD: '1',
     DRASHTI_TEST_GPU_SAID: 'late',
@@ -445,7 +447,19 @@ test('the stream’s page told it draws without a graphics chip after its warm-u
   // From the dark slide's own light up to the bright one's: a frame darker than the dark slide is black, or part of a
   // picture drawn. Every frame the stream sent, from its first.
   const floor = 0.85 * (DARK / 255);
-  const off = frames.filter((f) => f.mean < floor);
+  // But on CI's virtual Mac alone, and only where Drashti's log says the encoder's wait for the show ran out (O22, the
+  // lead's ruling of 17 Dec 2026, class 2; stream-pictures-vmwait.ts): the frames before the first one at the dark
+  // slide's light are the page's own black, given as designed (capture.ts armShowWait, as in alpha.28), said in a
+  // STREAM-PICTURES-VM-CAP line. From that frame on every one is judged, as everywhere else.
+  const ranOut = waits.vm ? waitRanOutLine(logLines(userData)) : null;
+  const { excused, judged } = beforeTheSlide(frames, floor, ranOut !== null);
+  if (waits.vm && excused.length > 0) {
+    const firstSlideMs = Math.round((judged[0]?.t ?? from) - from);
+    console.info(
+      `STREAM-PICTURES-VM-CAP ${JSON.stringify({ what: 'black before the slide: the encoder took the page as it was', blackBefore: excused.length, firstSlideMs, waitLine: ranOut, ...waits.vm })}`,
+    );
+  }
+  const off = judged.filter((f) => f.mean < floor);
   expect(
     off.length,
     `frames the encoder got darker than the dark slide (${floor.toFixed(3)}) (light@ms from going live with the dissolve): ${shown(frames, from)}`,

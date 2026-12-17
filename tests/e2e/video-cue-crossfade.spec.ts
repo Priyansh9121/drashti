@@ -8,6 +8,7 @@ import type { PageGlobals } from './helpers';
 import { dispatch, snapshot } from './time-bar-helpers';
 import { setupVideoCue, cueReady } from './video-cue-helpers';
 import { decodePng } from './png-decode';
+import { streamWarmedUp } from './stream-warmed-up';
 
 const video = (page: Page, id: string) => page.locator(`video[data-media-id="${id}"]`).first();
 /** The cued video's trim (its start point): the frame Cue holds and Go starts from. */
@@ -329,6 +330,8 @@ test('Crossfade in the playlist blends both pictures and sounds without black on
     // crossfade gains to observe: the stream's sound through a crossfade is video-cue-cost.spec.ts's (its tones'
     // overlap, no underflow, no jump in a fade), with the stream's own sound mixed.
     await streamSoundPage(app);
+    // Every page's gains are read through the fade: the stream's too, so its warm-up must be over (stream-warmed-up.ts).
+    await streamWarmedUp(win, stream);
     const made = await win.evaluate(async (ids) => {
       const d = (globalThis as PageGlobals).drashti;
       const created = await d.playlists.create('Placeholder crossfade', null, false);

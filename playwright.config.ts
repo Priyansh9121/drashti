@@ -45,7 +45,11 @@ export default defineConfig({
   forbidOnly: Boolean(process.env['CI']),
   failOnFlakyTests: Boolean(process.env['CI']),
   retries: process.env['CI'] ? 1 : 0,
-  reporter: process.env['CI'] ? [['list'], ['html', { open: 'never' }]] : 'list',
+  // On CI each failed attempt is also said as it ends (FAIL_TEXT, tests/e2e/fail-text-reporter.ts): a run cancelled
+  // before the list reporter's end block (GA29i, 17 Dec) still says what failed and why.
+  reporter: process.env['CI']
+    ? [['list'], ['./tests/e2e/fail-text-reporter.ts'], ['html', { open: 'never' }]]
+    : 'list',
   use: { trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   // A test's own folder (its crash files, Session 39, among them) is kept only when it fails, so a failed
   // run's report carries them and a green run's stays small (README, "When Drashti crashes in a test").

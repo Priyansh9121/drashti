@@ -15,6 +15,7 @@ import type { DrashtiBridge } from '../../src/shared/bridge';
 import type { AccessStandIn } from '../access-standin';
 import { type AccessOptions, letInBeforeStart, sayIfFirstCheckMissed } from './access';
 import type { EngineState } from '../../src/shared/engine/state';
+import { sayCrashIps } from './crash-ips';
 import { instanceLines, logLines } from './log-lines';
 import { layoutSwitch } from './layouts';
 import { LeftRunning } from './left-running';
@@ -111,6 +112,8 @@ export async function launchApp(
   const classic = process.env['DRASHTI_E2E_CLASSIC_SCROLLBARS'] === '1';
   if (classic && process.platform !== 'darwin')
     throw new Error('DRASHTI_E2E_CLASSIC_SCROLLBARS asks AppKit for classic scrollbars: this Mac only');
+  // Its start, by this computer's clock: a crash report written since is this start's (CRASH-IPS, crash-ips.ts).
+  const launchedAt = Date.now();
   const app = await electron.launch({
     // Another build of Drashti can be run instead (an earlier commit's, for audience-pixels.spec.ts).
     args: [
@@ -155,8 +158,8 @@ export async function launchApp(
     leftRunning.started(app, running);
     app.once('close', () => leftRunning.closed(app));
   }
-  sayIfItStops(app);
-  sayIfQuittingIsSlow(app, userData);
+  sayIfItStops(app, launchedAt);
+  sayIfQuittingIsSlow(app, userData, launchedAt);
   // A first access check with no answer, said in the test's output (Session 55, question 36).
   sayIfFirstCheckMissed(app, userData);
   // The worker's own lateness while it runs (A item 19, src/main/testing/worker-lag.ts): said only past a second.
@@ -277,7 +280,7 @@ const SLOW_QUIT_MS = 20_000;
  * the test that closed it (Session 37: quit.spec's restarted Drashti had quit on SIGSEGV unseen since Session 31,
  * as the test passed). A Drashti stopped dead on purpose (killApp, killMainOnly) is never asked.
  */
-function sayIfQuittingIsSlow(app: ElectronApplication, userData: string): void {
+function sayIfQuittingIsSlow(app: ElectronApplication, userData: string, launchedAt: number): void {
   const close = app.close.bind(app);
   app.close = async () => {
     // Asked for before closing: once closed, Playwright no longer gives it.
@@ -309,6 +312,9 @@ function sayIfQuittingIsSlow(app: ElectronApplication, userData: string): void {
       clearTimeout(timer);
     }
     const crashed = child.signalCode !== null || (child.exitCode !== null && child.exitCode !== 0);
+    // Its macOS crash report said first (CRASH-IPS, at most CRASH_IPS_WAIT_MS), so the line is this test's own.
+    if (crashed && diedUnasked(app, child.exitCode, child.signalCode))
+      await sayCrashReport(app, launchedAt, child.pid);
     if (crashed && !killed.has(app) && quitCrashNoted(child.pid))
       throw new Error(
         `Drashti crashed as it quit: exit code ${String(child.exitCode)}, signal ${String(child.signalCode)}. Run again with DRASHTI_TEST_CRASH_DUMPS to keep its dump (README, "End-to-end tests").`,
@@ -345,15 +351,49 @@ function sayIfWorkerLate(app: ElectronApplication, running: TestInfo | null): vo
 const killed = new WeakSet<ElectronApplication>();
 
 /**
+ * A death on a Mac that no test asked for (not killApp's or killMainOnly's): on a signal, or with no exit code. Its
+ * crash report is then looked for (sayCrashReport).
+ */
+function diedUnasked(app: ElectronApplication, code: number | null, signal: string | null): boolean {
+  return process.platform === 'darwin' && !killed.has(app) && (signal !== null || code === null);
+}
+
+/** Each Drashti's crash report, looked for once: the death's exit and a quit after it wait on the same look. */
+const crashReports = new WeakMap<ElectronApplication, Promise<void>>();
+
+/**
+ * The crash report macOS writes of Drashti's main process (the lead's (i), 17 Dec 2026: alpha.29's CI Mac saw Main
+ * die on SIGBUS and SIGSEGV, new since alpha.28, with no stack): one CRASH-IPS line, its exception, faulting address
+ * and crashed thread's top frames, or CRASH-IPS none (crash-ips.ts). Waited for at most CRASH_IPS_WAIT_MS. Log only.
+ */
+function sayCrashReport(
+  app: ElectronApplication,
+  launchedAt: number,
+  pid: number | undefined,
+): Promise<void> {
+  let looking = crashReports.get(app);
+  if (!looking) {
+    looking = sayCrashIps({ since: launchedAt, ...(pid === undefined ? {} : { pid }) }).catch(
+      () => undefined,
+    );
+    crashReports.set(app, looking);
+  }
+  return looking;
+}
+
+/**
  * A crash says so in the test's output, with Windows' exit code (0xffff7003
  * is a crash with no crash handler: run again with DRASHTI_TEST_CRASH_DUMPS
- * to keep a dump, README "End-to-end tests").
+ * to keep a dump, README "End-to-end tests"). On a Mac, a death on a signal
+ * says its crash report too (CRASH-IPS, sayCrashReport).
  */
-function sayIfItStops(app: ElectronApplication): void {
-  app.process().once('exit', (code, signal) => {
+function sayIfItStops(app: ElectronApplication, launchedAt: number): void {
+  const child = app.process();
+  child.once('exit', (code, signal) => {
     if ((code === 0 && signal === null) || killed.has(app)) return;
     const hex = code === null ? '' : ` (0x${(code >>> 0).toString(16)})`;
     console.log(`Drashti stopped unexpectedly: exit code ${String(code)}${hex}, signal ${String(signal)}`);
+    if (diedUnasked(app, code, signal)) void sayCrashReport(app, launchedAt, child.pid);
   });
 }
 

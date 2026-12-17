@@ -1,0 +1,213 @@
+{"app_name": "Electron", "timestamp": "2026-12-17 01:23:45.00 +0000", "app_version": "44.4.5", "slice_uuid": "00000000-0000-0000-0000-000000000000", "build_version": "44.4.5", "platform": 1, "bundleID": "com.github.Electron", "share_with_app_devs": 0, "is_first_party": 0, "bug_type": "309", "os_version": "macOS 26.0 (25A354)", "roots_installed": 0, "name": "Electron", "incident_id": "00000000-0000-0000-0000-000000000001"}
+{
+  "uptime": 1000,
+  "procRole": "Foreground",
+  "version": 2,
+  "userID": 501,
+  "deployVersion": 210,
+  "modelCode": "VirtualMac2,1",
+  "pid": 4242,
+  "procName": "Electron",
+  "procPath": "/placeholder/Electron.app/Contents/MacOS/Electron",
+  "cpuType": "ARM-64",
+  "captureTime": "2026-12-17 01:23:45.0000 +0000",
+  "exception": {
+    "codes": "0x0000000000000002, 0x0000000104a8c000",
+    "rawCodes": [
+      2,
+      4373135360
+    ],
+    "type": "EXC_BAD_ACCESS",
+    "signal": "SIGBUS",
+    "subtype": "KERN_PROTECTION_FAILURE at 0x0000000104a8c000"
+  },
+  "termination": {
+    "flags": 0,
+    "code": 10,
+    "namespace": "SIGNAL",
+    "indicator": "Bus error: 10",
+    "byProc": "exc handler",
+    "byPid": 4242
+  },
+  "faultingThread": 1,
+  "threads": [
+    {
+      "id": 100,
+      "queue": "com.apple.main-thread",
+      "frames": [
+        {
+          "imageOffset": 5,
+          "imageIndex": 2
+        }
+      ]
+    },
+    {
+      "id": 101,
+      "triggered": true,
+      "name": "ThreadPoolForegroundWorker",
+      "frames": [
+        {
+          "imageOffset": 123456,
+          "symbol": "v8::internal::Heap::Scavenge()",
+          "symbolLocation": 100,
+          "imageIndex": 1
+        },
+        {
+          "imageOffset": 2000,
+          "imageIndex": 1
+        },
+        {
+          "imageOffset": 38480,
+          "symbol": "__pthread_kill",
+          "symbolLocation": 8,
+          "imageIndex": 2
+        },
+        {
+          "imageOffset": 26976,
+          "imageIndex": 3
+        },
+        {
+          "imageOffset": 777,
+          "imageIndex": 9
+        },
+        {
+          "imageOffset": 1000,
+          "imageIndex": 1
+        },
+        {
+          "imageOffset": 1001,
+          "imageIndex": 1
+        },
+        {
+          "imageOffset": 1002,
+          "imageIndex": 1
+        },
+        {
+          "imageOffset": 1003,
+          "imageIndex": 1
+        },
+        {
+          "imageOffset": 1004,
+          "imageIndex": 1
+        },
+        {
+          "imageOffset": 1005,
+          "imageIndex": 1
+        },
+        {
+          "imageOffset": 1006,
+          "imageIndex": 1
+        },
+        {
+          "imageOffset": 1007,
+          "imageIndex": 1
+        },
+        {
+          "imageOffset": 1008,
+          "imageIndex": 1
+        },
+        {
+          "imageOffset": 1009,
+          "imageIndex": 1
+        },
+        {
+          "imageOffset": 1010,
+          "imageIndex": 1
+        },
+        {
+          "imageOffset": 1011,
+          "imageIndex": 1
+        },
+        {
+          "imageOffset": 1012,
+          "imageIndex": 1
+        },
+        {
+          "imageOffset": 1013,
+          "imageIndex": 1
+        },
+        {
+          "imageOffset": 1014,
+          "imageIndex": 1
+        },
+        {
+          "imageOffset": 1015,
+          "imageIndex": 1
+        },
+        {
+          "imageOffset": 1016,
+          "imageIndex": 1
+        },
+        {
+          "imageOffset": 1017,
+          "imageIndex": 1
+        },
+        {
+          "imageOffset": 1018,
+          "imageIndex": 1
+        },
+        {
+          "imageOffset": 1019,
+          "imageIndex": 1
+        },
+        {
+          "imageOffset": 1020,
+          "imageIndex": 1
+        },
+        {
+          "imageOffset": 1021,
+          "imageIndex": 1
+        },
+        {
+          "imageOffset": 1022,
+          "imageIndex": 1
+        },
+        {
+          "imageOffset": 1023,
+          "imageIndex": 1
+        },
+        {
+          "imageOffset": 1024,
+          "imageIndex": 1
+        }
+      ]
+    }
+  ],
+  "usedImages": [
+    {
+      "source": "P",
+      "arch": "arm64",
+      "base": 4294967296,
+      "size": 49152,
+      "uuid": "00000000-0000-0000-0000-00000000000a",
+      "path": "/placeholder/Electron.app/Contents/MacOS/Electron",
+      "name": "Electron"
+    },
+    {
+      "source": "P",
+      "arch": "arm64",
+      "base": 4328521728,
+      "size": 200000000,
+      "uuid": "00000000-0000-0000-0000-00000000000b",
+      "path": "/placeholder/Electron.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework",
+      "name": "Electron Framework"
+    },
+    {
+      "source": "P",
+      "arch": "arm64e",
+      "base": 6442450944,
+      "size": 250000,
+      "uuid": "00000000-0000-0000-0000-00000000000c",
+      "path": "/usr/lib/system/libsystem_kernel.dylib",
+      "name": "libsystem_kernel.dylib"
+    },
+    {
+      "source": "P",
+      "arch": "arm64e",
+      "base": 6442700944,
+      "size": 50000,
+      "uuid": "00000000-0000-0000-0000-00000000000d",
+      "path": "/usr/lib/system/libsystem_pthread.dylib"
+    }
+  ]
+}

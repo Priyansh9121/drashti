@@ -6,6 +6,7 @@ import { NETWORK_ENV, networkOn, pairByQr, pairingCode, PHONE } from './devices'
 import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
 import { addPhoneDeck, putUpFromComputer } from './phone-deck';
 import { setUpPlaceholderShow } from './placeholder-show';
+import { WEBKIT_STEP_MS, webkitStep } from './webkit-step';
 
 /*
  * The phone pages, hardened for touch (Session 25): on an iPhone-sized screen (390 × 844, WebKit),
@@ -18,21 +19,23 @@ import { setUpPlaceholderShow } from './placeholder-show';
 
 /** Every visible control under 44 × 44 (a tick box or radio counts with its label, which takes the tap too). */
 const tooSmall = (page: Page) =>
-  page.evaluate(() =>
-    [
-      ...document.querySelectorAll<HTMLElement>(
-        'button, a[href], input:not([type="hidden"]), select, textarea, [role="tab"], [role="button"]',
-      ),
-    ]
-      .filter((el) => el.offsetParent !== null || getComputedStyle(el).position === 'fixed')
-      .map((el) => {
-        const choice = el instanceof HTMLInputElement && (el.type === 'checkbox' || el.type === 'radio');
-        const target = (choice ? el.closest('label') : null) ?? el;
-        const r = target.getBoundingClientRect();
-        return { name: (el.getAttribute('aria-label') ?? el.textContent).trim().slice(0, 30), r };
-      })
-      .filter(({ r }) => r.width < 44 || r.height < 44)
-      .map(({ name, r }) => `${name} (${String(Math.round(r.width))} × ${String(Math.round(r.height))})`),
+  webkitStep(page, 'webkit', 'controls under 44 px read', () =>
+    page.evaluate(() =>
+      [
+        ...document.querySelectorAll<HTMLElement>(
+          'button, a[href], input:not([type="hidden"]), select, textarea, [role="tab"], [role="button"]',
+        ),
+      ]
+        .filter((el) => el.offsetParent !== null || getComputedStyle(el).position === 'fixed')
+        .map((el) => {
+          const choice = el instanceof HTMLInputElement && (el.type === 'checkbox' || el.type === 'radio');
+          const target = (choice ? el.closest('label') : null) ?? el;
+          const r = target.getBoundingClientRect();
+          return { name: (el.getAttribute('aria-label') ?? el.textContent).trim().slice(0, 30), r };
+        })
+        .filter(({ r }) => r.width < 44 || r.height < 44)
+        .map(({ name, r }) => `${name} (${String(Math.round(r.width))} × ${String(Math.round(r.height))})`),
+    ),
   );
 
 /**
@@ -40,41 +43,45 @@ const tooSmall = (page: Page) =>
  * under its icon (`data-small-label`) and a state badge (`data-badge`, 11 px bold capitals everywhere).
  */
 const smallText = (page: Page) =>
-  page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('body *')]
-      .filter(
-        (el) =>
-          el.offsetParent !== null &&
-          [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim()) &&
-          el.closest('[data-small-label], [data-badge], [aria-hidden="true"]') === null &&
-          parseFloat(getComputedStyle(el).fontSize) < 16,
-      )
-      .map((el) => `${el.textContent.trim().slice(0, 30)} (${getComputedStyle(el).fontSize})`),
+  webkitStep(page, 'webkit', 'text under 16 px read', () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('body *')]
+        .filter(
+          (el) =>
+            el.offsetParent !== null &&
+            [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim()) &&
+            el.closest('[data-small-label], [data-badge], [aria-hidden="true"]') === null &&
+            parseFloat(getComputedStyle(el).fontSize) < 16,
+        )
+        .map((el) => `${el.textContent.trim().slice(0, 30)} (${getComputedStyle(el).fontSize})`),
+    ),
   );
 
 /** No double-tap zoom on the page and its controls, and no pull-to-reload. */
 const touch = (page: Page) =>
-  page.evaluate(async () => {
-    const computed: unknown = getComputedStyle(document.documentElement).overscrollBehaviorY;
-    // An engine that does not know the property (Playwright's WebKit on Windows) drops it: there the
-    // page's own stylesheet is checked for the rule instead (a real iPhone is still owed).
-    const shipped = async () => {
-      const sheets = [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')];
-      const texts = await Promise.all(sheets.map(async (l) => (await fetch(l.href)).text()));
-      return texts.some((t) =>
-        /html:has\(\s*>\s*body\.web\s*\)[^{]*\{[^}]*overscroll-behavior:\s*none/u.test(t),
-      )
-        ? 'none'
-        : 'missing';
-    };
-    return {
-      page: getComputedStyle(document.body).touchAction,
-      overscroll: typeof computed === 'string' ? computed : await shipped(),
-      controls: [
-        ...new Set([...document.querySelectorAll('button')].map((b) => getComputedStyle(b).touchAction)),
-      ],
-    };
-  });
+  webkitStep(page, 'webkit', 'touch-action and overscroll read', () =>
+    page.evaluate(async () => {
+      const computed: unknown = getComputedStyle(document.documentElement).overscrollBehaviorY;
+      // An engine that does not know the property (Playwright's WebKit on Windows) drops it: there the
+      // page's own stylesheet is checked for the rule instead (a real iPhone is still owed).
+      const shipped = async () => {
+        const sheets = [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')];
+        const texts = await Promise.all(sheets.map(async (l) => (await fetch(l.href)).text()));
+        return texts.some((t) =>
+          /html:has\(\s*>\s*body\.web\s*\)[^{]*\{[^}]*overscroll-behavior:\s*none/u.test(t),
+        )
+          ? 'none'
+          : 'missing';
+      };
+      return {
+        page: getComputedStyle(document.body).touchAction,
+        overscroll: typeof computed === 'string' ? computed : await shipped(),
+        controls: [
+          ...new Set([...document.querySelectorAll('button')].map((b) => getComputedStyle(b).touchAction)),
+        ],
+      };
+    }),
+  );
 
 const HARDENED = { page: 'manipulation', overscroll: 'none', controls: ['manipulation'] };
 
@@ -86,6 +93,9 @@ async function iphone(): Promise<Device> {
     viewport: { width: 390, height: 844 },
     bypassCSP: true,
   });
+  // A device's own limits (devices.ts device()): a click or a load WebKit never answers fails by its name (O61/O62).
+  context.setDefaultTimeout(WEBKIT_STEP_MS);
+  context.setDefaultNavigationTimeout(WEBKIT_STEP_MS);
   const page = await context.newPage();
   return {
     browser,
@@ -137,10 +147,12 @@ test('the phone pages at 390 × 844: every target 44 px or more, no double-tap z
     await page.getByTestId('remote-tab-show').click();
     expect.soft(await tall('remote-back'), 'Back').toBeGreaterThanOrEqual(64);
     expect.soft(await tall('remote-next-button'), 'Next').toBeGreaterThanOrEqual(64);
-    const actions = await page
-      .getByTestId('remote-actions')
-      .getByRole('button')
-      .evaluateAll((buttons) => buttons.map((b) => Math.round(b.getBoundingClientRect().height)));
+    const actions = await webkitStep(page, 'webkit', 'the remote’s actions’ heights read', () =>
+      page
+        .getByTestId('remote-actions')
+        .getByRole('button')
+        .evaluateAll((buttons) => buttons.map((b) => Math.round(b.getBoundingClientRect().height))),
+    );
     expect(actions, 'Clear slide, the one clear').toHaveLength(1);
     expect.soft(Math.min(...actions), 'Clear slide').toBeGreaterThanOrEqual(48);
     // A tap Drashti refuses shows a notice: its Dismiss too. The computer goes into Simple Mode while this phone has
@@ -162,7 +174,7 @@ test('the phone pages at 390 × 844: every target 44 px or more, no double-tap z
     await expect(notice).toBeVisible();
     await expect(notice).toContainText('Simple Mode is on at Drashti’s computer');
     // Measured where it settles, once it has risen in (Session 26g).
-    await settled(page);
+    await webkitStep(page, 'webkit', 'the notice settled', () => settled(page));
     expect.soft(await tooSmall(page), 'the remote with a notice').toEqual([]);
     release();
     // Heard: Simple Mode's tabs, its note (with its own Dismiss), and nothing to press on the show.
@@ -174,7 +186,7 @@ test('the phone pages at 390 × 844: every target 44 px or more, no double-tap z
       await expect(page.getByTestId(`remote-tab-${tab}`)).toHaveAttribute('aria-selected', 'true');
       // Measured where it settles, as above: Simple Mode's note rises in as it comes (CI Mac run 45670893526 read both
       // tabs 70-170 ms after it came, in its 200 ms rise, and its moving Dismiss came out a hair under 44 high).
-      await settled(page);
+      await webkitStep(page, 'webkit', `the remote's ${tab} tab settled in Simple Mode`, () => settled(page));
       expect.soft(await tooSmall(page), `the remote's ${tab} tab in Simple Mode`).toEqual([]);
       expect
         .soft(await smallText(page), `text under 16 px on the remote's ${tab} tab in Simple Mode`)
