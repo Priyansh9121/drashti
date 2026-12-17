@@ -588,7 +588,7 @@ export class ShowEngine {
   private heldGo: {
     readonly cueId: string;
     pressed: boolean;
-    boundSpent: boolean;
+    boundAt: number;
     readonly cancel: () => void;
   } | null = null;
   private fadeWait: { key: string; cancel: () => void } | null = null;
@@ -973,19 +973,23 @@ export class ShowEngine {
     const held = this.heldGo;
     if (held?.cueId === cueId) {
       if (!pressed || held.pressed) return;
-      // Keep a still-running earlier bound. Once an automatic bound spent itself while waiting
-      // for a frame, the first manual promotion needs its own bound; repeated presses never extend it.
-      if (!held.boundSpent) {
+      // Keep an earlier bound only while its absolute deadline is still ahead. A delayed automatic
+      // callback must not become the manual bound after promotion; repeated presses never extend it.
+      if (this.now() < held.boundAt) {
         held.pressed = true;
         return;
       }
     }
     this.heldGo?.cancel();
-    const next = { cueId, pressed, boundSpent: false, cancel: (): void => undefined };
+    const next = {
+      cueId,
+      pressed,
+      boundAt: this.now() + GO_WAITS_FOR_PRIMING_MS,
+      cancel: (): void => undefined,
+    };
     this.heldGo = next;
     next.cancel = this.wait(GO_WAITS_FOR_PRIMING_MS, () => {
       if (this.heldGo !== next) return;
-      next.boundSpent = true;
       this.settleHeldGo(true);
     });
   }

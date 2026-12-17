@@ -81,7 +81,16 @@ function setup() {
     pages = now;
     engine.videoCuePageJoined('');
   };
-  return { engine, advance, told, list, now: () => now };
+  return {
+    engine,
+    advance,
+    told,
+    list,
+    now: () => now,
+    stallUntil: (to: number) => {
+      now = to;
+    },
+  };
 }
 
 /** A manual cue of the second video, said ready by both pages, then taken back by the stream's (its warm-up over). */
@@ -291,6 +300,46 @@ function automaticPrivateWait(s: ReturnType<typeof setup>, at = 17_000) {
 it('manual promotion before the automatic timer expires preserves its existing earlier bound', () => {
   const s = setup();
   const cueId = automaticPrivateWait(s, 15_000);
+  expect(s.engine.dispatch({ type: 'goVideoCue', cueId }).ok).toBe(true);
+  s.advance(16_500);
+  expect(s.engine.current.videoCrossfade).toMatchObject({ at: 16_620, durationMs: 2000 });
+  expect(s.told).toEqual([GO_WENT_PRIMING]);
+});
+
+it('an overdue automatic callback cannot shorten the first manual wait after its absolute deadline', () => {
+  const s = setup();
+  const cueId = automaticPrivateWait(s, 14_500);
+  // Main was busy: its clock advanced, but the automatic 16,500 callback was not delivered yet.
+  s.stallUntil(17_000);
+  expect(s.engine.dispatch({ type: 'goVideoCue', cueId }).ok).toBe(true);
+  s.advance(17_000);
+  expect(
+    s.engine.current.videoCrossfade,
+    'the overdue automatic callback is not the manual bound',
+  ).toBeFalsy();
+  s.advance(18_999);
+  expect(s.engine.current.videoCrossfade).toBeFalsy();
+  s.advance(19_000);
+  expect(s.engine.current.videoCrossfade).toMatchObject({ at: 19_120, durationMs: 2000 });
+  expect(s.told).toEqual([GO_WENT_PRIMING]);
+});
+
+it('manual promotion at the automatic deadline gets the same bound before or after callback delivery', () => {
+  const s = setup();
+  const cueId = automaticPrivateWait(s, 14_500);
+  s.stallUntil(16_500);
+  expect(s.engine.dispatch({ type: 'goVideoCue', cueId }).ok).toBe(true);
+  s.advance(16_500);
+  expect(s.engine.current.videoCrossfade).toBeFalsy();
+  s.advance(18_500);
+  expect(s.engine.current.videoCrossfade).toMatchObject({ at: 18_620, durationMs: 2000 });
+  expect(s.told).toEqual([GO_WENT_PRIMING]);
+});
+
+it('manual promotion before an undelivered automatic deadline retains that earlier live bound', () => {
+  const s = setup();
+  const cueId = automaticPrivateWait(s, 14_500);
+  s.stallUntil(16_499);
   expect(s.engine.dispatch({ type: 'goVideoCue', cueId }).ok).toBe(true);
   s.advance(16_500);
   expect(s.engine.current.videoCrossfade).toMatchObject({ at: 16_620, durationMs: 2000 });
