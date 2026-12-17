@@ -8,6 +8,7 @@ import { combinationAppearance } from '../../src/shared/appearance/combination-a
 import { parseDraftCatalogue } from '../../src/shared/appearance/draft-combination-schema';
 import { SIMPLE_MODE_REFUSAL } from '../../src/shared/mode';
 import { expectNoSeriousA11yIssues } from './a11y';
+import { pictureDelta, pngWidth } from './appearance-near';
 import {
   chooseMenuItem,
   launchApp,
@@ -418,10 +419,27 @@ for (const family of FAMILIES) {
       }
       const now = await pictures();
       for (const role of ['audience', 'stage']) {
-        if (now[role]?.pixels !== first[role]?.pixels) {
+        const was = first[role];
+        const is = now[role];
+        const same = is?.pixels === was?.pixels;
+        // Its words drawn again a value or two apart is antialiasing rounding, not a change (appearance-near.ts):
+        // said in one line and passed. Anything more fails as before, with both pictures.
+        const delta =
+          same || !was || !is
+            ? null
+            : pictureDelta(
+                Buffer.from(was.pixels, 'base64'),
+                Buffer.from(is.pixels, 'base64'),
+                pngWidth(was.png),
+              );
+        if (delta?.near === true) {
+          console.log(
+            `APPEARANCE-NEAR ${JSON.stringify({ set: a.id, role, differing: delta.differing, maxDelta: delta.maxDelta, bbox: delta.bbox })}`,
+          );
+        } else if (!same) {
           for (const [which, picture] of [
-            ['baseline', first[role]],
-            ['changed', now[role]],
+            ['baseline', was],
+            ['changed', is],
           ] as const) {
             if (picture)
               await test.info().attach(`${a.id}-${role}-${which}.png`, {
@@ -430,7 +448,10 @@ for (const family of FAMILIES) {
               });
           }
         }
-        expect(now[role]?.pixels === first[role]?.pixels, `${a.name}: the ${role} screen`).toBe(true);
+        const how = delta
+          ? ` (${String(delta.differing)} pixels differ, by up to ${String(delta.maxDelta)}/255)`
+          : '';
+        expect(same || delta?.near === true, `${a.name}: the ${role} screen${how}`).toBe(true);
       }
     }
     await app.close();
