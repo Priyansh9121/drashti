@@ -22,7 +22,8 @@ import {
   type PageGlobals,
 } from './helpers';
 import { dispatch, row as liveRow } from './time-bar-helpers';
-import { caseWindowFilled } from './ui29-operator-motion-guards';
+import { caseWindowFilled, unseenOnlyInHoles, type QaOperatorFrames } from './ui29-operator-motion-guards';
+import { ciVirtualMacProcessor } from './ci-virtual-mac';
 import { makeTestVideo } from './test-media';
 import { closeVerdict, frameOf, ghostFramesDrawn } from './opmo-ghost-guard';
 import { casePressAt, ownCalls } from './ui29-operator-motion-press';
@@ -130,7 +131,21 @@ const cutByShow = (evidence: NativeEvidence, own: NativeCall[]) => {
  */
 const FRAME_RUN = process.env['DRASHTI_OPMO_FRAMES'] === '1';
 const TIMING = ['late by existing motion-measure rule', 'uneven by existing motion-measure rule'];
-const frameVerdict = (faults: string[]) => (FRAME_RUN ? faults : faults.filter((f) => !TIMING.includes(f)));
+const NOT_OBSERVED = 'required motion not observed';
+/**
+ * O91 (the lead's ruling of 18 Dec 2026): on CI's virtual Mac alone, a required motion not observed because the window
+ * drew no frame at all over its whole length (unseenOnlyInHoles) is not judged, said in an OPMO-VM-HOLE line. GA29s's
+ * Mac part 9 (job 154494530039): D-02 both tries and M1-05 once, M1-05 Calm's press with no frame for 1.06 s after it
+ * against its 90 ms. Every other fault, and this one with a frame in the motion's length or on any real Mac, as before.
+ */
+const frameVerdict = ({ frames, sample }: { frames: string[]; sample: QaOperatorFrames }) => {
+  const judged = FRAME_RUN ? frames : frames.filter((f) => !TIMING.includes(f));
+  if (!judged.includes(NOT_OBSERVED) || !ciVirtualMacProcessor() || !unseenOnlyInHoles(sample)) return judged;
+  console.info(
+    `OPMO-VM-HOLE ${JSON.stringify({ name: sample.name, windows: sample.windows, setMs: sample.setMs })}`,
+  );
+  return judged.filter((f) => f !== NOT_OBSERVED);
+};
 /** Each run's whole evidence, in the test's own output folder and attached to its report. */
 async function keep(name: string, value: unknown) {
   const file = test.info().outputPath(`${name.replace(/[^\w.-]+/gu, '-')}.json`);
@@ -1283,8 +1298,7 @@ for (const c of [...CASES, ...HELD_D02])
         expect(faults.motion, 'operatorMotionFaults').toEqual([]);
         expect(faults.budget, 'operatorBudgetFaults').toEqual([]);
         // A mode with no channel of this item has no motion for the frame verdict to time.
-        if (!(silent && mode !== 'off'))
-          expect(frameVerdict(faults.frames), 'operatorFrameFaults').toEqual([]);
+        if (!(silent && mode !== 'off')) expect(frameVerdict(faults), 'operatorFrameFaults').toEqual([]);
         await c.reset?.(ctx, run);
       }
     } finally {
@@ -1531,7 +1545,7 @@ test('D-01: the slide editor’s Inspector knob glides, ends and respects Calm a
       }
       expect(faults.motion, 'operatorMotionFaults').toEqual([]);
       expect(faults.budget, 'operatorBudgetFaults').toEqual([]);
-      expect(frameVerdict(faults.frames), 'operatorFrameFaults').toEqual([]);
+      expect(frameVerdict(faults), 'operatorFrameFaults').toEqual([]);
     }
   } finally {
     await app.close();
@@ -2071,7 +2085,7 @@ function startsNothing(r: CloseRun): void {
   expect(r.ghosts).toEqual([]);
   for (const k of ['factoryStarts', 'timerStarts', 'frameStarts', 'knobAnimationStarts'] as const)
     expect(r.after[k], `Reduced: ${k}`).toBe(r.before[k]);
-  expect(frameVerdict(r.faults.frames), 'operatorFrameFaults').toEqual([]);
+  expect(frameVerdict(r.faults), 'operatorFrameFaults').toEqual([]);
 }
 
 test('M1-07: a menu’s pointer close leaves a ghost that goes within a frame of Off; Escape makes none (supersedes transient-motion :339)', async () => {
@@ -2119,7 +2133,7 @@ test('M1-07: a menu’s pointer close leaves a ghost that goes within a frame of
           'the ghost plays to its end',
         ).toEqual(['finished']);
         expect(r.after.factoryStarts).toBeGreaterThan(r.before.factoryStarts);
-        expect(frameVerdict(r.faults.frames), 'operatorFrameFaults').toEqual([]);
+        expect(frameVerdict(r.faults), 'operatorFrameFaults').toEqual([]);
       } else if (mode === 'calm') {
         // M1-07 has no close channel in Calm.
         expect(r.ghosts).toEqual([]);
@@ -2286,7 +2300,7 @@ test('M1-09: a phone’s chat leaves by the pointer as a wordless ghost at its c
           r.own.map((call) => call.status),
           'the ghost plays to its end',
         ).toEqual(['finished']);
-        expect(frameVerdict(r.faults.frames), 'operatorFrameFaults').toEqual([]);
+        expect(frameVerdict(r.faults), 'operatorFrameFaults').toEqual([]);
       } else if (mode === 'calm') {
         // M1-09 has no close channel in Calm.
         expect(r.ghosts).toEqual([]);
@@ -2364,7 +2378,7 @@ test('M1-08: a dialog’s pointer close leaves a wordless ghost drawn as its pan
       if (mode === 'lively') {
         bold(r, dark.id);
         darkGhost = r.ghosts[0];
-        expect(frameVerdict(r.faults.frames), 'operatorFrameFaults').toEqual([]);
+        expect(frameVerdict(r.faults), 'operatorFrameFaults').toEqual([]);
       } else if (mode === 'calm') {
         // M1-08 has no close channel in Calm.
         expect(r.ghosts).toEqual([]);
@@ -2642,7 +2656,7 @@ test('M1-07: a close whose runner draws no frame through its ghost is played aga
     expect(r.ghosts).toHaveLength(1);
     wordlessGhostAtItsSurface(r.ghosts[0]);
     runsItsWholeClose(r.ghosts[0], r.own, r.evidence.frames);
-    expect(frameVerdict(r.faults.frames), 'operatorFrameFaults').toEqual([]);
+    expect(frameVerdict(r.faults), 'operatorFrameFaults').toEqual([]);
   } finally {
     await app.close();
   }

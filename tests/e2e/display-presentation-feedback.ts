@@ -6,6 +6,7 @@ import { PerformanceObserver } from 'node:perf_hooks';
 import { open } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import { pipeline } from 'node:stream/promises';
+import { setTimeout as delay } from 'node:timers/promises';
 import { createGzip } from 'node:zlib';
 
 // Test-owned presentation feedback for the import cost check; no production drawing changes.
@@ -47,6 +48,8 @@ export interface NativeFeedback {
   frames: number[];
   reporters: Reporter[];
   stateCounts: Record<string, number>;
+  /** Frames still on their way when the recording stopped, each begun after the closing anchor (O85): not judged. */
+  openAtEnd: number;
   jobs: { pid: number; kind: string; nativeUs: number; wallAt: number }[];
   bufferUsage: unknown;
   versions: { electron: string; chrome: string };
@@ -217,11 +220,20 @@ export function readNativeFeedback(
       complete(event, integer(event.ts, 'frame start') + integer(event.dur, 'frame duration'));
     } else throw new Error('Unsupported native reporter phase.');
   }
-  if (pending.size !== 0) throw new Error('The native trace ends inside an unfinished reporter.');
   const first = anchors.get(before.name);
   const last = anchors.get(after.name);
   if (first === undefined || last === undefined || first >= last)
     throw new Error('Both ordered Hall clock anchors are required.');
+  // A frame still on its way when the recording stopped (O85, the lead's ruling of 18 Dec 2026): the recording stops
+  // only after the closing anchor, so one begun after that anchor is past every window this reads (GA29s's Windows
+  // Black part 2, job 154494529893: the test's worker held 11.5 s, and the trace stopped with a frame on its way). It
+  // is counted, not judged. One begun by the closing anchor still fails, as before: a frame unfinished in the window.
+  let openAtEnd = 0;
+  for (const begin of pending.values()) {
+    if (integer(begin.ts, 'reporter start') <= last)
+      throw new Error('The native trace ends inside an unfinished reporter.');
+    openAtEnd++;
+  }
   const firstOffset = before.wallAt - first / 1000;
   const lastOffset = after.wallAt - last / 1000;
   const anchorOffsetMs = (firstOffset + lastOffset) / 2;
@@ -236,9 +248,13 @@ export function readNativeFeedback(
     frames: nativeTimesUs.map((t) => t / 1000 + anchorOffsetMs),
     reporters,
     stateCounts,
+    openAtEnd,
     jobs: rawJobs.map((job) => ({ ...job, wallAt: job.nativeUs / 1000 + anchorOffsetMs })),
   };
 }
+
+/** How long the Hall draws on after the closing anchor before the recording stops (O85). */
+const SETTLE_AFTER_ANCHOR_MS = 250;
 
 const anchor = (page: Page, name: string) =>
   page.evaluate((name) => {
@@ -319,6 +335,8 @@ export async function beginNativeFeedback(
     if (stopped) throw new Error('The native frame recording was already consumed.');
     stopped = true;
     const after = await anchor(page, label + '-after');
+    // Frames the Hall began by the closing anchor present before the recording stops (O85): past every window read.
+    await delay(SETTLE_AFTER_ANCHOR_MS);
     retainGc(gcObserver.takeRecords());
     gcObserver.disconnect();
     const driver = {

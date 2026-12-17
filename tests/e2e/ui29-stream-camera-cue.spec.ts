@@ -3,6 +3,10 @@ import type { Page } from '@playwright/test';
 import type { PageGlobals } from './helpers';
 import { dispatch, snapshot } from './time-bar-helpers';
 import { setupVideoCue } from './video-cue-helpers';
+import { allowTestTime, STRICT, vmCapTimed, waitsFor } from './ci-virtual-mac';
+
+const CAMERA_CUE_VM_CAP = 'CAMERA-CUE-VM-CAP';
+const timed = vmCapTimed(CAMERA_CUE_VM_CAP);
 
 /*
  * The stream in the Camera layout, nothing full frame on it (alpha.29, bh-video, K19; the lead: "lyrics over a background
@@ -52,8 +56,16 @@ for (const [what, named] of Object.entries(over) as [keyof typeof over, string][
             )?.id ?? '',
         );
         if (!kirtan) throw new Error('No Sample kirtan');
+        // O90 (the lead's ruling of 18 Dec 2026, O40's shape): on CI's virtual Mac alone the stream's page draws the
+        // slide's words within its allowance (60 s) and the test's timeout widens by as much, said in a
+        // CAMERA-CUE-VM-CAP line: GA29s's Mac part 9 (job 154494530039) had none at 20 s once (passed on retry). 20 s
+        // everywhere else, as before.
+        const waits = await waitsFor(win);
+        allowTestTime(CAMERA_CUE_VM_CAP, waits, 1);
         await dispatch(win, { type: 'goLive', presentationId: kirtan, slideIndex: 0 });
-        await expect(stream.getByTestId('lower-third')).toBeVisible();
+        await timed(waits, 'the stream draws the slide’s words', STRICT.drawMs, () =>
+          expect(stream.getByTestId('lower-third')).toBeVisible({ timeout: waits.drawMs }),
+        );
       } else
         await dispatch(
           win,

@@ -564,6 +564,15 @@ test('the hall sound plays on while a second hall screen opens, warms up and clo
     await expect.poll(() => outputPages(app).length, { timeout: 30_000 }).toBe(1);
     marks['closed'] = await now(audio);
     await letTimePass(audio, 2000, 'the sound playing after the second screen closed');
+    // At least 2 s, and on until the watch holds more than WATCHED_MIN samples (O86, as :686 does since GA29f): a second
+    // hall screen that draws the show at once (K14's not-needed) makes the whole watch about 5 s, and GA29s's Mac sampled
+    // every 87 ms (57 and 58 samples, the sound itself unbroken). The judged window only grows on a slow computer.
+    await expect
+      .poll(() => audio.evaluate(() => (globalThis as WatchWindow).bhWatch.samples.length), {
+        timeout: 15_000,
+        message: 'samples taken by the watch',
+      })
+      .toBeGreaterThan(WATCHED_MIN);
     await expectPlayedOn(audio, 'a second hall screen opened, warmed up and closed', marks);
   } finally {
     await app.close();

@@ -37,6 +37,7 @@ import {
 import { webglChip } from './ui29-perf-profile';
 import { join } from 'node:path';
 import { skipOnCiEpyc7763 } from './software-gl-crash-runner';
+import { skipOnCiVirtualMac } from './ci-virtual-mac';
 
 /**
  * LT_TAKEOVER_TRACE=<folder>, for diagnosis only: a Chromium trace (the GPU process, the compositor and the screen's
@@ -584,6 +585,15 @@ const expectHeld = (frames: Frame[], a: string, b: string, what: string, inMs: n
 };
 
 test('a lower third taken over another on a hall screen: Pro and Max hand over (Bold 600 ms, Calm 250 ms), Standard and templates do not, Reduce motion changes nothing there, a rapid Take carries the handover on, a hide mid-handover takes both out together, and each of the 48 alpha.29 motions takes over in Bold and Calm', async () => {
+  // O87 (the lead's ruling of 18 Dec 2026, as O75d for CI's EPYC 7763 Windows runners): not taken on CI's virtual Mac
+  // either. GA29s's Mac part 9 (job 154494530039) drew this hall screen with 40-485 ms between frames, as few as 6
+  // frames in a handover's second: the first try failed at a Max handover (a 426 ms frame, no script), the retry at 10
+  // of the 96 motion Takes. Its judge is frame by frame against a 250 or 600 ms handover, which that screen cannot
+  // draw; every real Mac runs it.
+  skipOnCiVirtualMac(
+    'ui29-lt-takeover-screen :586, Pro, Max and the 48 motions',
+    'O87: CI’s virtual Mac draws a hall screen with 40-485 ms between frames; this test judges each handover frame by frame',
+  );
   skipOnCiEpyc7763('ui29-lt-takeover-screen, Pro, Max and the 48 motions');
   const motions = ltMotionIds29();
   // And the first use of each look it measures (firstUse): about 4 s a Take on GitHub's Mac.

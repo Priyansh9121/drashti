@@ -2,6 +2,7 @@ import { cpus } from 'node:os';
 import { expect, type ElectronApplication, type Page, test } from '@playwright/test';
 import { launchApp, operatorPage, operatorReady, outputPage, setUpScreen } from './helpers';
 import { logLines } from './log-lines';
+import { ciVirtualMacProcessor } from './ci-virtual-mac';
 
 /*
  * A warm-up's cap never ends it unpainted (sc-warm; render/WarmUp.tsx finish). The LIVE picture's scenes go in, and turn
@@ -300,10 +301,19 @@ test('the stream page whose page is never idle still draws its warm-up whole, al
     // Mac does; a computer pretending to have one (CI's Windows draws in software) may come to its cap first and draw
     // the rest at once (whw 49760516332), as stream-warm.spec.ts:72's rule and :147 allow (the lead's rulings, 16 Dec
     // 18:54, option A, and 20:55 for this test). Its steps and part-way frames as ever.
-    paintedEverything('the stream page', await seenOf(program), {
+    // O88 (the lead's ruling of 18 Dec 2026): CI's virtual Mac alone may end it at its cap too, as ruling C lets a hall
+    // screen's (above): GA29s's Mac part 9 (job 154494530039) drew the stream page's rest at once at its cap, both tries.
+    // Its steps and part-way frames still as ever; said in a WARM-HURRY-VM-CAP line. Every real Mac: drawn everything.
+    const vm = ciVirtualMacProcessor();
+    const seen = await seenOf(program);
+    paintedEverything('the stream page', seen, {
       sliced: false,
-      atOnce: process.platform === 'darwin' ? false : 'either',
+      atOnce: process.platform === 'darwin' && !vm ? false : 'either',
     });
+    if (vm && seen.atOnce)
+      console.info(
+        `WARM-HURRY-VM-CAP ${JSON.stringify({ end: 'the stream page: the rest at once, at its cap', processor: cpus()[0]?.model ?? '' })}`,
+      );
   } finally {
     await app.close().catch(() => undefined);
   }

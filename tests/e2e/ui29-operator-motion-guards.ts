@@ -87,6 +87,21 @@ export function operatorFrameFaults(sample: QaOperatorFrames): string[] {
 }
 
 /**
+ * Whether every run whose required motion was not observed fell in a frameless hole (O91, the lead's ruling of 18 Dec
+ * 2026): the screen drew no frame at all from its press until its approved length had passed, so no frame could show
+ * it. CI's virtual Mac's holes after a press (0.4-1.6 s, ALPHA30-DEFERRED "the CI Mac's frameless holes") do that; the
+ * items spec takes such a run as unjudged there alone. A run with a frame inside its length and no motion is not one.
+ */
+export function unseenOnlyInHoles(sample: QaOperatorFrames): boolean {
+  const { frames } = sample.record;
+  return sample.windows.every((window) => {
+    if (measureRun(sample.record, window, sample.periodMs).delay !== null) return true;
+    const next = frames.find((at) => at > window.pressAt);
+    return next === undefined || next >= window.pressAt + sample.setMs;
+  });
+}
+
+/**
  * Whether a case's frames are enough to judge it (the lead, 16 Dec: a measure that waits for enough frames, not a lower
  * bar): at least two from its press, the last of them past the press by its approved set length, so the frame guard's
  * window (from the press to a frame past the last, operatorFrameFaults) covers the motion. A press never recorded is
