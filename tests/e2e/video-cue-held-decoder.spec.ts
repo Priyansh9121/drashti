@@ -5,6 +5,7 @@ import type { Page } from '@playwright/test';
 import { letTimePass } from './helpers';
 import type { PageGlobals } from './helpers';
 import { dispatch, snapshot } from './time-bar-helpers';
+import { streamWarmedUp } from './stream-warmed-up';
 import { cueReady, setupVideoCue } from './video-cue-helpers';
 
 /*
@@ -34,6 +35,9 @@ test('A cue held past Chromium’s idle release keeps every page’s player: Go 
   const tracePath = join(dir, 'held-decoder-media-trace.json');
   let tracing = false;
   try {
+    // Every page's player is read as set up at Cue ready: the stream's too, so its warm-up must be over first (its
+    // player is set up only once it ends: stream-warmed-up.ts).
+    await streamWarmedUp(win, stream);
     const id = ids[1] ?? '';
     await win.evaluate(
       ({ id, startMs }) =>
