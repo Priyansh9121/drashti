@@ -180,10 +180,13 @@ export function rtmpListener(
   return child;
 }
 
-/** The stream's own page (the Program), once it is open. */
+/**
+ * The stream's own page (the Program), once it is open: looked for again until it is (windowShowing, 30 s at most),
+ * as the stream's sound page below is. Not waited for as a "window" event with a test of its address: a window that
+ * opened just before this was asked, its address not yet known, was passed over for good (windowShowing's own note).
+ */
 export async function streamPage(app: ElectronApplication): Promise<Page> {
-  const isStream = (p: Page) => p.url().includes('stream.html');
-  return app.windows().find(isStream) ?? app.waitForEvent('window', { predicate: isStream });
+  return windowShowing(app, (p) => p.url().includes('stream.html'), 'stream');
 }
 
 /** The stream's sound renderer, kept apart from its picture decoding. */

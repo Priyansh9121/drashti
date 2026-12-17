@@ -5,6 +5,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expectNoSeriousA11yIssues } from './a11y';
+import { STRICT, vmCapTimed, waitsFor } from './ci-virtual-mac';
 import type { PageGlobals } from './helpers';
 import { importAndGetIds, launchApp, letTimePass, openLibrary, operatorPage, operatorReady } from './helpers';
 import { streamPage, testFfmpeg } from './stream-helpers';
@@ -42,6 +43,9 @@ function twoTones(file: string): string {
   if (r.status !== 0) throw new Error(r.stderr.toString());
   return file;
 }
+
+/** A wait timed: said in a SOUND-TONE-VM-CAP line past its strict bound on CI's virtual Mac (O55). */
+const timed = vmCapTimed('SOUND-TONE-VM-CAP');
 
 /** A page's two-band meter now, the median of a few readings: [low, high] in dB. */
 async function bands(page: Page): Promise<[number, number]> {
@@ -107,8 +111,16 @@ test('Bass and Treble from Sound and picture…: the hall’s and the stream’s
     const audio = await audioPage(app);
     const heard = audio.locator(`audio[data-media-id="${id}"]`);
     await expect(heard).toHaveCount(1);
-    await expect.poll(async () => (await bands(audio))[0], { timeout: 20_000 }).toBeGreaterThan(-80);
-    await expect.poll(async () => (await bands(program))[0], { timeout: 20_000 }).toBeGreaterThan(-80);
+    // Each meter up. On CI's virtual Mac alone (O55, the lead's ruling of 17 Dec 2026, class 2, O40/O41's shape:
+    // ci-virtual-mac.ts), the just-opened stream page's took past 20 s there (GA29i Mac 4/5, passed on retry; this
+    // test 15.6-41.6 s on CI): its allowance, said in a SOUND-TONE-VM-CAP line past 20 s. Strict everywhere else.
+    const waits = await waitsFor(win);
+    await timed(waits, "the hall's low band", STRICT.drawMs, () =>
+      expect.poll(async () => (await bands(audio))[0], { timeout: waits.drawMs }).toBeGreaterThan(-80),
+    );
+    await timed(waits, "the stream's low band", STRICT.drawMs, () =>
+      expect.poll(async () => (await bands(program))[0], { timeout: waits.drawMs }).toBeGreaterThan(-80),
+    );
     const [hallLow, hallHigh] = await bands(audio);
     const [streamLow, streamHigh] = await bands(program);
 

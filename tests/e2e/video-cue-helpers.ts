@@ -14,6 +14,8 @@ import {
   setUpScreen,
   windowShowing,
 } from './helpers';
+import type { Waits } from './ci-virtual-mac';
+import { STRICT, vmCapTimed, waitsFor } from './ci-virtual-mac';
 import { P1_FILES, pEvidencePrint, pEvidenceWanted } from './p-evidence';
 import { audioPage, snapshot } from './time-bar-helpers';
 import { makeTestVideo } from './test-media';
@@ -159,6 +161,23 @@ export async function snapshotWithFades(
  * moment, which it then returns: a playlist's own crossfade, which the engine begins only once every page acknowledged
  * the cue (show-engine's videoCueReady), so the cue was ready, but used before the test could read it.
  */
+/**
+ * cueReady's wait on CI's virtual Mac alone (O58, the lead's ruling of 17 Dec 2026, in the shape of O40/O41): there a
+ * cue's pages answered its first frame past expect's 20 s (GA29i 49923648295, a25-ui3-followups :537 at :554, green on
+ * retry; WORKER_LAG worst 1315 ms, ELU 0.87, 3 CPUs), so up to 60 s there, the running test's own timeout widened by the
+ * same extra, each said in a CUE-READY-VM-CAP line. Strict everywhere else (expect's own 20 s), as before.
+ */
+export const CUE_READY_VM_MS = 60_000;
+const CUE_READY_STRICT_MS = 20_000;
+const cueReadyVmCap = vmCapTimed('CUE-READY-VM-CAP');
+/** This machine's waits, asked once (its graphics chip and processor do not change); strict off a Mac, never asked. */
+let cueReadyMachine: Waits | null = null;
+async function cueReadyWaits(win: Page): Promise<Waits> {
+  if (process.platform !== 'darwin') return STRICT;
+  cueReadyMachine ??= await waitsFor(win);
+  return cueReadyMachine;
+}
+
 export async function cueReady(
   win: Page,
   options: { overtakenSince?: number } = {},
@@ -175,26 +194,49 @@ export async function cueReady(
     state: Awaited<ReturnType<typeof snapshot>> | null;
   } = { polls: 0, seen: null, state: null };
   const began = Date.now();
+  const waits = await cueReadyWaits(win);
   try {
-    await expect
-      .poll(
-        async () => {
-          const { state, fades } =
-            since === undefined ? { state: await snapshot(win), fades: null } : await snapshotWithFades(win);
-          const cue = state.videoCue;
-          last = cue;
-          read.polls++;
-          read.state = state;
-          if (cue) read.seen = { atMs: Date.now() - began, cue };
-          if (since !== undefined && fades === null) throw new Error('recordEngineCrossfades(win) first');
-          overtaken = fades?.find((fade) => fade.at >= (since ?? Infinity)) ?? null;
-          return (
-            overtaken !== null || (!!cue && !cue.error && cue.required.every((id) => cue.ready.includes(id)))
-          );
-        },
-        { message: 'Every required playing page must acknowledge this exact first frame' },
-      )
-      .toBe(true);
+    const poll = (timeout?: number) =>
+      expect
+        .poll(
+          async () => {
+            const { state, fades } =
+              since === undefined
+                ? { state: await snapshot(win), fades: null }
+                : await snapshotWithFades(win);
+            const cue = state.videoCue;
+            last = cue;
+            read.polls++;
+            read.state = state;
+            if (cue) read.seen = { atMs: Date.now() - began, cue };
+            if (since !== undefined && fades === null) throw new Error('recordEngineCrossfades(win) first');
+            overtaken = fades?.find((fade) => fade.at >= (since ?? Infinity)) ?? null;
+            return (
+              overtaken !== null ||
+              (!!cue && !cue.error && cue.required.every((id) => cue.ready.includes(id)))
+            );
+          },
+          { message: 'Every required playing page must acknowledge this exact first frame', timeout },
+        )
+        .toBe(true);
+    await cueReadyVmCap(waits, 'cue ready', CUE_READY_STRICT_MS, async () => {
+      if (!waits.vm) {
+        await poll();
+        return;
+      }
+      try {
+        await poll(CUE_READY_STRICT_MS);
+      } catch {
+        // Past the strict bound on CI's virtual Mac alone: the rest of the cap, the test's own time widened by as much.
+        const extraMs = CUE_READY_VM_MS - CUE_READY_STRICT_MS;
+        const strictMs = test.info().timeout;
+        test.setTimeout(strictMs + extraMs);
+        console.info(
+          `CUE-READY-VM-CAP ${JSON.stringify({ what: 'test timeout', ms: strictMs + extraMs, strictMs, ...waits.vm })}`,
+        );
+        await poll(extraMs);
+      }
+    });
   } catch (error) {
     // P_EVIDENCE_V1 (P1, video-cue-cost:222): the cue as last read, as values (its readiness attachment is not read).
     if (pEvidenceWanted(P1_FILES)) {

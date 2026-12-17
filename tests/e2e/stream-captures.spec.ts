@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { StreamProfileInput } from '../../src/shared/stream';
+import { allowTestTime, STRICT, vmCapTimed, type Waits, waitsFor } from './ci-virtual-mac';
 import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
 import { logLines } from './log-lines';
 import { streamPage, streamSoundPage } from './stream-helpers';
@@ -63,6 +64,32 @@ const answered = <T>(asking: Promise<T>): Promise<T | string> =>
     (error: unknown) => `crashed: ${(error instanceof Error ? error.message : String(error)).split('\n')[0]}`,
   );
 
+/** A wait timed: said in a STREAM-CAPTURES-VM-CAP line past its strict bound on CI's virtual Mac (O56). */
+const timed = vmCapTimed('STREAM-CAPTURES-VM-CAP');
+
+/** What the stream's page was doing as its camera came, or did not (CI's virtual Mac alone); never throws. */
+async function vmDetail(
+  app: Awaited<ReturnType<typeof launchApp>>['app'],
+  program: Page,
+  asked: number,
+  vm: NonNullable<Waits['vm']>,
+): Promise<Record<string, unknown>> {
+  const cameraOnMs = Date.now() - asked;
+  const camera = await program
+    .getByTestId('program-root')
+    .getAttribute('data-camera', { timeout: 1000 })
+    .catch(() => 'unread');
+  const warmUp = await program
+    .getByTestId('program-root')
+    .getAttribute('data-warm-up', { timeout: 1000 })
+    .catch(() => 'unread');
+  const startedAgain = await app
+    .evaluate(({ app: electron }) => electron.getPath('userData'))
+    .then((userData) => logLines(userData).filter((line) => line.includes(STARTED_AGAIN)).length)
+    .catch(() => 'unread');
+  return { cameraOnMs, camera, warmUp, startedAgain, ...vm };
+}
+
 /** The stream open, its picture page showing the fake camera; the operator window and the picture page. */
 async function openStream(app: Awaited<ReturnType<typeof launchApp>>['app']) {
   const win = await operatorPage(app);
@@ -70,7 +97,30 @@ async function openStream(app: Awaited<ReturnType<typeof launchApp>>['app']) {
   await win.getByTestId('open-stream').click();
   const program = await streamPage(app);
   const { microphoneId } = await useFakeInputs(win);
-  await expect(program.getByTestId('program-root')).toHaveAttribute('data-camera', 'on');
+  // The fake camera's getUserMedia answered (program/camera.ts: 'starting' until then). On CI's virtual Mac alone (O56,
+  // the lead's ruling of 17 Dec 2026, class 2, O40/O41's shape: ci-virtual-mac.ts), the just-opened stream page there
+  // took past 20 s (GA29i Mac 4/5, passed on retry; this spec's whole test 9.5-38.2 s on CI): its allowance, said in a
+  // STREAM-CAPTURES-VM-CAP line past 20 s. Strict everywhere else, as before.
+  const waits = await waitsFor(win);
+  // Its test's time grown by this wait's own extra there (40 s: drawMs 60 s for 20; allowTestTime counts a ready
+  // wait's 30 s, so two), so a slow camera meets this wait, said in its line, never the test's 90 s (sc-warm-2).
+  allowTestTime('STREAM-CAPTURES-VM-CAP', waits, 2);
+  const asked = Date.now();
+  try {
+    await timed(waits, "the stream page's camera on", STRICT.drawMs, () =>
+      expect(program.getByTestId('program-root')).toHaveAttribute('data-camera', 'on', {
+        timeout: waits.drawMs,
+      }),
+    );
+  } finally {
+    // There alone, every time, and when even its allowance ran out: how long it took, the page's warm-up then, and how
+    // often S28 B started the page again (OWN_PICTURE_WITHIN_MS, measured on Windows only), so a slow VM's warm-up
+    // and a B restart are told apart (sc-warm-2).
+    if (waits.vm)
+      console.info(
+        `STREAM-CAPTURES-VM-DETAIL ${JSON.stringify(await vmDetail(app, program, asked, waits.vm))}`,
+      );
+  }
   return { win, program, microphoneId };
 }
 

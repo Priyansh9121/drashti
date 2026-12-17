@@ -293,7 +293,9 @@ test('from a phone, refused in words; from the operator window as before: media 
   const show = await setUpPlaceholderShow(win, { video: true });
   const dir = mkdtempSync(join(tmpdir(), 'drashti-mirror-'));
   await importAndGetIds(win, [
-    makeTestTone(join(dir, 'Placeholder tune.wav'), { seconds: 4 }),
+    // Long enough never to end by itself while it plays here (O57, GA29i Mac 4/5: a tune of 4 s ended, and its
+    // playlist went on, between a refused Next's two looks at the show).
+    makeTestTone(join(dir, 'Placeholder tune.wav'), { seconds: 120 }),
     makeTestTone(join(dir, 'Placeholder second tune.wav'), { seconds: 30, hz: 660 }),
   ]);
   const toneId = await mediaId(win, 'Placeholder tune');
@@ -400,7 +402,10 @@ test('from a phone, refused in words; from the operator window as before: media 
     await dispatch(win, { type: 'pauseMusic' });
     await expect.poll(async () => (await layers(win)).audio?.pausedAtMs).not.toBeUndefined();
     await expectPhoneRefuses(fromPhone, 'POST', '/api/v1/music/play', { playlistId: music }, 'media');
-    expect(await play()).toMatchObject({ ok: true });
+    // The window's Play for the playlist it shows, live and paused, plays it on (MusicPanel.tsx: isShownPlaying, so
+    // resumeMusic), never music.play, which starts a playlist from where it was cleared or from its first track (O57:
+    // with a first track of 4 s, that start ran on to the second inside this wait, and passed).
+    await dispatch(win, { type: 'resumeMusic' });
     await expect
       .poll(async () => {
         const audio = (await layers(win)).audio;
@@ -414,8 +419,8 @@ test('from a phone, refused in words; from the operator window as before: media 
     // plays on from that track.
     await expect.poll(async () => (await layers(win)).audio).toBeNull();
     expect(await play()).toMatchObject({ ok: true });
-    // Seen from its first moment on its second track: started on the first (of 4 s), it would only come to the
-    // second by itself, later.
+    // Seen from its first moment on its second track: started on the first (of 120 s), it would only come to the
+    // second by itself, minutes later.
     const seen: (number | undefined)[] = [];
     await expect
       .poll(async () => {
