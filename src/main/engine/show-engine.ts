@@ -585,7 +585,12 @@ export class ShowEngine {
   /** The pages that took back an early ready of a cue (withdrawVideoCue): still counted ready, re-priming it. */
   private priming: { cueId: string; pages: Set<string> } | null = null;
   /** A Go held for them (GO_WAITS_FOR_PRIMING_MS): its cue, pressed or the playlist's own, and how to cancel its bound. */
-  private heldGo: { readonly cueId: string; pressed: boolean; readonly cancel: () => void } | null = null;
+  private heldGo: {
+    readonly cueId: string;
+    pressed: boolean;
+    boundSpent: boolean;
+    readonly cancel: () => void;
+  } | null = null;
   private fadeWait: { key: string; cancel: () => void } | null = null;
   private cueStamp = 0;
   private canceledAutoFrom: string | null = null;
@@ -965,19 +970,24 @@ export class ShowEngine {
    * or a playlist's own at its time (its moment kept when that page is primed by then: U4, as in alpha.29's Main).
    */
   private holdGo(cueId: string, pressed: boolean): void {
-    if (this.heldGo?.cueId === cueId) {
-      // The operator pressing Go on a playlist's own held one: theirs now (a press blends a second after it).
-      if (pressed) this.heldGo.pressed = true;
-      return;
+    const held = this.heldGo;
+    if (held?.cueId === cueId) {
+      if (!pressed || held.pressed) return;
+      // Keep a still-running earlier bound. Once an automatic bound spent itself while waiting
+      // for a frame, the first manual promotion needs its own bound; repeated presses never extend it.
+      if (!held.boundSpent) {
+        held.pressed = true;
+        return;
+      }
     }
     this.heldGo?.cancel();
-    this.heldGo = {
-      cueId,
-      pressed,
-      cancel: this.wait(GO_WAITS_FOR_PRIMING_MS, () => {
-        this.settleHeldGo(true);
-      }),
-    };
+    const next = { cueId, pressed, boundSpent: false, cancel: (): void => undefined };
+    this.heldGo = next;
+    next.cancel = this.wait(GO_WAITS_FOR_PRIMING_MS, () => {
+      if (this.heldGo !== next) return;
+      next.boundSpent = true;
+      this.settleHeldGo(true);
+    });
   }
 
   /** Prepare only the next playable video in the playlist's already saved playing order. */

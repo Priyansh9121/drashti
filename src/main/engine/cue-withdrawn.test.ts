@@ -276,6 +276,72 @@ it('an automatic held Go receives its frame at 17,000: decide then and retain th
   expect(s.told).toEqual([]);
 });
 
+function automaticPrivateWait(s: ReturnType<typeof setup>, at = 17_000) {
+  s.engine.dispatch({ type: 'playItem', playlistId: 'pl', itemId: 'a' });
+  const cue = s.engine.current.videoCue;
+  if (!cue?.automatic) throw new Error('No automatic cue');
+  s.engine.reportVideoCue(cue.id, 'hall', true);
+  s.engine.reportVideoCue(cue.id, 'stream', true);
+  s.advance(12_000);
+  s.engine.withdrawVideoCue(cue.id, 'stream');
+  s.advance(at);
+  return cue.id;
+}
+
+it('manual promotion before the automatic timer expires preserves its existing earlier bound', () => {
+  const s = setup();
+  const cueId = automaticPrivateWait(s, 15_000);
+  expect(s.engine.dispatch({ type: 'goVideoCue', cueId }).ok).toBe(true);
+  s.advance(16_500);
+  expect(s.engine.current.videoCrossfade).toMatchObject({ at: 16_620, durationMs: 2000 });
+  expect(s.told).toEqual([GO_WENT_PRIMING]);
+});
+
+it('manual promotion after the automatic wait timer spent still has its own two-second bound', () => {
+  const s = setup();
+  const cueId = automaticPrivateWait(s);
+  expect(s.engine.dispatch({ type: 'goVideoCue', cueId }).ok).toBe(true);
+  s.advance(18_999);
+  expect(s.engine.current.videoCrossfade).toBeFalsy();
+  s.advance(19_000);
+  expect(s.engine.current.videoCrossfade).toMatchObject({ at: 19_120, durationMs: 2000 });
+  expect(s.told).toEqual([GO_WENT_PRIMING]);
+});
+
+it('repeating a promoted manual Go does not extend its two-second bound', () => {
+  const s = setup();
+  const cueId = automaticPrivateWait(s);
+  expect(s.engine.dispatch({ type: 'goVideoCue', cueId }).ok).toBe(true);
+  s.advance(18_000);
+  expect(s.engine.dispatch({ type: 'goVideoCue', cueId }).ok).toBe(true);
+  s.advance(19_000);
+  expect(s.engine.current.videoCrossfade).toMatchObject({ at: 19_120, durationMs: 2000 });
+  expect(s.told).toEqual([GO_WENT_PRIMING]);
+});
+
+it('Cancel removes a promoted manual wait and its late first-frame callback', () => {
+  const s = setup();
+  const cueId = automaticPrivateWait(s);
+  expect(s.engine.dispatch({ type: 'goVideoCue', cueId }).ok).toBe(true);
+  s.advance(18_000);
+  expect(s.engine.dispatch({ type: 'cancelVideoCue' }).ok).toBe(true);
+  s.engine.reportVideoCue(cueId, 'stream', true);
+  s.advance(19_000);
+  expect(s.engine.current.videoCrossfade).toBeFalsy();
+  expect(s.engine.current.videoCue).toBeNull();
+  expect(s.told).toEqual([]);
+});
+
+it('a promoted manual Go still goes on an in-time first frame without a priming notice', () => {
+  const s = setup();
+  const cueId = automaticPrivateWait(s);
+  expect(s.engine.dispatch({ type: 'goVideoCue', cueId }).ok).toBe(true);
+  s.advance(18_500);
+  s.engine.reportVideoCue(cueId, 'stream', true);
+  expect(s.engine.current.videoCrossfade).toMatchObject({ at: 18_620, durationMs: 2000 });
+  expect(s.told).toEqual([]);
+});
+
 it('a page whose first frame never comes: the held Go goes at the bound, once, the video on air until then, the operator told once (alpha.30, the lead’s condition)', () => {
   const s = setup();
   s.engine.dispatch({ type: 'playItem', playlistId: 'pl', itemId: 'a' });
