@@ -1604,6 +1604,9 @@ export function WarmUp({
   // for a trace (`-cut` when it is taken away before then: the LIVE picture, as something goes up).
   const mark = `${WARM_UP_MARK}:${page}`;
   const finished = useRef(false);
+  // The pause belongs to this warm-up, not to a passive phase effect. A phase cleanup must never
+  // release it between ready() and a delayed during commit (which would end every child's fade).
+  useEffect(() => () => pauseClock(null), []);
   // Its cap never ends it unpainted (sc-warm; sc-takeover's hall chain, the lead's rule): what it never drew part-way,
   // the GPU made on air instead, at the first Take of each kind (frames of up to 3 s with no script). Come while its
   // scenes still go in or turn part-way at idle moments (E188), or before its frames part-way, the rest goes in and
@@ -1755,7 +1758,6 @@ export function WarmUp({
   // paused there.
   useEffect(() => {
     if (!turning || finished.current) return;
-    let handedOn = false;
     pauseClock(step.at);
     if (hurry) {
       // At its cap: all the rest turned at once, the clock paused at its moment first; its frames next, still paused.
@@ -1775,7 +1777,6 @@ export function WarmUp({
         if (!finished.current) performance.mark(`${mark}-turn`);
       },
       done: () => {
-        handedOn = true;
         // For a trace: all of it turned, its frames next.
         performance.mark(`${mark}-turned`);
         setTurnedAll(true);
@@ -1783,8 +1784,7 @@ export function WarmUp({
     });
     return () => {
       stop();
-      // Its frames keep the clock paused there; anything else lets it go (ended, or taken away).
-      if (!handedOn) pauseClock(null);
+      // Phase changes keep the same pause. finish() and the component's unmount cleanup release it.
     };
   }, [turning, step.at, scenes.length, mark, page, hurry]);
   // Hurried at its cap (see finish): a step that draws no frame for MAX_MS (a window that draws none), or pictures
@@ -1893,7 +1893,9 @@ export function WarmUp({
         keep,
         // Part-way next: the LIVE picture's scenes turn a few at a time first (E188, turnedAll).
         ready: () => {
-          setStep({ phase: 'during', at: engineNow() });
+          const at = engineNow();
+          pauseClock(at);
+          setStep({ phase: 'during', at });
         },
         // Tests only: a frame already queued by the browser can be delivered after the cut. A packaged page never holds.
         ...(hold
@@ -1963,7 +1965,7 @@ export function WarmUp({
       run.live = false;
       cancelAnimationFrame(frame);
       clearTimeout(settleCap);
-      pauseClock(null);
+      // The next phase may not commit for seconds: the warm-up owns the pause until finish/unmount.
     };
   }, [step, turning, tree, finish, page, uiParent, hold, hurry]);
   const urlOf = useCallback(
