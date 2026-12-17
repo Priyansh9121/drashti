@@ -2411,7 +2411,7 @@ function start(): void {
         log.warn(
           `K24c: the automatic crossfade cue was not ready ${String(CROSSFADE_HOLD_MS)} ms after the video ended, so the next row cut in; still waiting for ${waiting.join(', ') || 'none'}${error ? `; a page said: ${error}` : ''}`,
         );
-        sendToOperator(IPC.app.notice, { text });
+        tellOperator(text);
       },
 
       sourceMediaId: (id) => editedPlaying.sourceId(id),

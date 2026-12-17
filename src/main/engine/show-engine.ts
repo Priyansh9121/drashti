@@ -4389,8 +4389,8 @@ export class ShowEngine {
       let notReady: VideoCue | null = null;
       if (found.then === 'next' && cue?.automatic) {
         if (this.holdForCrossfade(found.key)) return;
-        const shown = this.goVideoCue(cue.id, true);
-        if (shown.ok) {
+        const shown = this.primingFor(cue).length > 0 ? null : this.goVideoCue(cue.id, true);
+        if (shown?.ok) {
           this.apply(shown.actions);
           return;
         }
@@ -4442,7 +4442,7 @@ export class ShowEngine {
     const required = [...new Set(this.options.videoCueParticipants?.() ?? cue.required)];
     this.options.crossfadeCut?.({
       text: crossfadeCutNotice(cue.label),
-      waiting: required.filter((page) => !cue.ready.includes(page)),
+      waiting: required.filter((page) => !cue.ready.includes(page) || this.primingFor(cue).includes(page)),
       error: cue.error ?? null,
     });
   }

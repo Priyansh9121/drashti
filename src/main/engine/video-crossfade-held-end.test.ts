@@ -446,3 +446,43 @@ describe('a sound page with no start watch, or a slow picture page, holds the ha
     cutIn(x, ['picture:3'], true);
   });
 });
+
+it.each(['late', 'dispose', 'cancel', 'repeat', 'frame'] as const)(
+  'keeps the end plus 2 s outer bound while Go re-primes (%s)',
+  (mode) => {
+    const s = setup();
+    const cue = s.engine.current.videoCue;
+    if (!cue) throw new Error('No automatic cue');
+    s.say('hall', true);
+    s.advance(18_500);
+    s.say('audio', true);
+    s.engine.withdrawVideoCue(cue.id, 'audio');
+    s.advance(18_500);
+    if (mode === 'dispose') s.engine.dispose();
+    if (mode === 'cancel') s.engine.dispatch({ type: 'cancelVideoCue' });
+    if (mode === 'repeat') {
+      s.engine.dispatch({ type: 'goVideoCue', cueId: cue.id });
+      s.engine.dispatch({ type: 'goVideoCue', cueId: cue.id });
+    }
+    s.advance(19_499);
+    expect(s.fades()).toEqual([]);
+    if (mode === 'frame') s.say('audio', true);
+    s.advance(19_500);
+    if (mode === 'dispose' || mode === 'cancel') {
+      expect(s.cuts).toHaveLength(0);
+    } else if (mode === 'frame') {
+      expect(s.fades()).toHaveLength(1);
+      expect(s.cuts).toHaveLength(0);
+    } else {
+      expect(s.fades()).toEqual([]);
+      expect(s.cuts).toHaveLength(1);
+      expect(s.background()).toBe('second');
+      expect(s.cuts[0]?.waiting).toContain('audio');
+      expect(s.shown()).toEqual(['first', 'second']);
+    }
+    const before = { cuts: s.cuts.length, fades: s.fades(), shown: s.shown() };
+    s.advance(22_000);
+    s.say('audio', true);
+    expect({ cuts: s.cuts.length, fades: s.fades(), shown: s.shown() }).toEqual(before);
+  },
+);
