@@ -15,7 +15,7 @@ interface StreamStarveState {
   firstDuringAt?: number;
 }
 interface StarveMainHooks {
-  receipts: { id: number; rate: number; configuredAt: number; loadAt: number }[];
+  receipts: { id: number; rate: number; blankLoadedAt: number; configuredAt: number; loadAt: number }[];
   reset: () => Promise<void>;
 }
 
@@ -66,9 +66,19 @@ test('a stream throttled before navigation keeps every transition after a measur
         const prepare = (target: string) => {
           if (!/(?:\/|\\)stream\.html(?:\?|$)/u.test(target)) return Promise.resolve();
           configured ??= (async () => {
+            // A new BrowserWindow has no renderer target yet. Initialize an inert document;
+            // applying Emulation before any navigation can wait forever for that target.
+            await loadURL('about:blank');
+            const blankLoadedAt = Date.now();
             window.webContents.debugger.attach('1.3');
             await window.webContents.debugger.sendCommand('Emulation.setCPUThrottlingRate', { rate: 6 });
-            hooks.receipts.push({ id: window.webContents.id, rate: 6, configuredAt: Date.now(), loadAt: 0 });
+            hooks.receipts.push({
+              id: window.webContents.id,
+              rate: 6,
+              blankLoadedAt,
+              configuredAt: Date.now(),
+              loadAt: 0,
+            });
           })();
           return configured.then(() => {
             const receipt = hooks.receipts.find((entry) => entry.id === window.webContents.id);
@@ -87,8 +97,19 @@ test('a stream throttled before navigation keeps every transition after a measur
           window.loadFile = loadFile;
           window.loadURL = loadURL;
           if (!window.isDestroyed() && window.webContents.debugger.isAttached()) {
-            await window.webContents.debugger.sendCommand('Emulation.setCPUThrottlingRate', { rate: 1 });
-            window.webContents.debugger.detach();
+            let timeout: ReturnType<typeof setTimeout> | undefined;
+            try {
+              await Promise.race([
+                window.webContents.debugger.sendCommand('Emulation.setCPUThrottlingRate', { rate: 1 }),
+                new Promise<never>((_resolve, reject) => {
+                  timeout = setTimeout(() => reject(new Error('CDP throttle reset timed out')), 5000);
+                }),
+              ]);
+            } finally {
+              if (timeout) clearTimeout(timeout);
+              if (!window.isDestroyed() && window.webContents.debugger.isAttached())
+                window.webContents.debugger.detach();
+            }
           }
         });
       };
@@ -123,6 +144,7 @@ test('a stream throttled before navigation keeps every transition after a measur
       targetId,
     );
     expect(receipt?.rate).toBe(6);
+    expect(receipt?.configuredAt).toBeGreaterThanOrEqual(receipt?.blankLoadedAt ?? Infinity);
     expect(receipt?.loadAt).toBeGreaterThanOrEqual(receipt?.configuredAt ?? Infinity);
     await program.evaluate(() => {
       const state = (globalThis as { warmClockStarve?: StreamStarveState }).warmClockStarve;
