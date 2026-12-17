@@ -12,7 +12,7 @@ describe('Windows captions runtime staging', () => {
     root = mkdtempSync(join(tmpdir(), 'whisper-redist-'));
   });
   afterEach(() => {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
 
   function runtime(version: string, architecture = 'x64', omit?: string): void {

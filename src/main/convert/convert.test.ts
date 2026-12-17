@@ -36,7 +36,7 @@ let db: Db | null = null;
 afterEach(() => {
   service?.close();
   db?.close();
-  if (dir) rmSync(dir, { recursive: true, force: true });
+  if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 function make(args: string[]) {

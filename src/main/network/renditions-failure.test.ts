@@ -28,7 +28,7 @@ beforeEach(() => {
   vi.mocked(mkdir).mockReset();
 });
 afterEach(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 interface Internal {

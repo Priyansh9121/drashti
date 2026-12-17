@@ -22,7 +22,7 @@ let directory = '';
 const cleanup: (() => void)[] = [];
 afterEach(() => {
   for (const close of cleanup.splice(0).reverse()) close();
-  if (directory) rmSync(directory, { recursive: true, force: true });
+  if (directory) rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 const hash = (file: string) => createHash('sha256').update(readFileSync(file)).digest('hex');
 

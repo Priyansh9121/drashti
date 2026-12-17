@@ -12,7 +12,7 @@ import type { WebFile } from './web-files';
 
 let dir = '';
 afterEach(() => {
-  if (dir) rmSync(dir, { recursive: true, force: true });
+  if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   dir = '';
 });
 

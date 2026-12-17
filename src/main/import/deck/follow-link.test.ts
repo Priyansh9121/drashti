@@ -23,7 +23,7 @@ const deckDir = join(dir, 'deck folder');
 mkdirSync(deckDir, { recursive: true });
 writeFileSync(join(deckDir, 'Beside clip.mp4'), 'placeholder clip');
 afterAll(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 beforeEach(() => {
   realPlaceAsync.mockClear();

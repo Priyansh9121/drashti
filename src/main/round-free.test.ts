@@ -43,7 +43,7 @@ describe('the free figure in a keeps-2-GB refusal (B23)', () => {
     } finally {
       service.close();
       db.close();
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 
@@ -66,7 +66,7 @@ describe('the free figure in a keeps-2-GB refusal (B23)', () => {
         );
       }
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 

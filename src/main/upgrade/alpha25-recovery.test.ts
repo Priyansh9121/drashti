@@ -34,7 +34,7 @@ beforeEach(() => {
   files = { state: join(dir, 'live-state.json'), cleanMark: join(dir, 'live-state.clean') };
 });
 afterEach(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 /** The library's ids the saved state names (the engine's test source has presentation p1). */

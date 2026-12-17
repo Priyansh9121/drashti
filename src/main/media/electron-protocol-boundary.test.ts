@@ -26,7 +26,7 @@ beforeAll(() => {
   symlinkSync(join(root, 'outside'), join(mediaDir, 'escape'), 'junction');
   symlinkSync(join(root, 'outside'), join(guides, 'escape'), 'junction');
 });
-afterAll(() => rmSync(root, { recursive: true, force: true }));
+afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
 
 const deps = (path = 'placeholder.png'): MediaProtocolDeps => ({
   mediaDir,

@@ -102,6 +102,6 @@ it('returns only fully accepted PDF pages when the preparation budget ends', asy
     session.stop();
     await reading;
     vi.useRealTimers();
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });

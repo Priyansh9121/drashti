@@ -99,7 +99,7 @@ beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'drashti-opening-'));
 });
 afterEach(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 /** A pack of its own with these photos (by number and extension), these files at its top, and these words. */

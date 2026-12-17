@@ -50,7 +50,7 @@ describe('Record sound as Drashti quits (Session 58, X2: the alpha.16 review’s
     vi.useRealTimers();
     disk.stuck = false;
     await Promise.all(disk.files.splice(0).map((file) => file.close().catch(() => undefined)));
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
 
   function recording(): SoundRecording {

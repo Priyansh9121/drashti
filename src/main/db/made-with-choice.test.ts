@@ -58,7 +58,7 @@ beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'drashti-made-with-choice-'));
 });
 afterEach(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 describe('the default theme and its mark (themes.ts defaultId)', () => {

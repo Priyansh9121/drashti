@@ -18,7 +18,7 @@ beforeEach(() => {
   work = mkdtempSync(join(tmpdir(), 'drashti-trim-saves-'));
 });
 afterEach(() => {
-  rmSync(work, { recursive: true, force: true });
+  rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const H264: MediaInfo = {

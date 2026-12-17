@@ -222,7 +222,7 @@ describe('the copy into a followed folder (combine27)', () => {
         'Placeholder a + Placeholder b.mp4',
       ]);
     } finally {
-      await rm(root, { recursive: true, force: true });
+      await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 
@@ -255,7 +255,7 @@ describe('the copy into a followed folder (combine27)', () => {
       expect(await readdir(folder), 'no copy in the folder itself').toEqual(['Placeholder sub']);
       expect(await readdir(join(folder, 'Placeholder sub')), 'nor in a folder inside it').toEqual([]);
     } finally {
-      await rm(root, { recursive: true, force: true });
+      await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   }
 
@@ -281,7 +281,7 @@ describe('the copy into a followed folder (combine27)', () => {
         files: (await readdir(folder)).sort(),
       };
     } finally {
-      await rm(root, { recursive: true, force: true });
+      await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   }
 

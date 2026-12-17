@@ -350,7 +350,7 @@ describe('a sound set to play across slides (Session 54)', () => {
 describe('a sound set to play across slides after an unexpected restart (Session 54)', () => {
   let dir = '';
   afterEach(() => {
-    if (dir) rmSync(dir, { recursive: true, force: true });
+    if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
 
   it('comes back where it would be by now, with its slides, from the recovery file', async () => {

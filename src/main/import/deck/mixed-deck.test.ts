@@ -35,7 +35,7 @@ beforeAll(async () => {
   input = prepared;
 });
 afterAll(async () => {
-  await rm(root, { force: true, recursive: true });
+  await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const slidesOf = (parsed: ParsedPresentation | undefined) =>

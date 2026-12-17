@@ -132,7 +132,7 @@ it('Windows pictures visible before the movie, each slide its own picture in ord
   } finally {
     finishDrawing();
     await running;
-    await rm(work, { force: true, recursive: true });
+    await rm(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });
 
@@ -212,6 +212,6 @@ it('a cancel while the pictures are drawn writes no timed copy for the movie and
   } finally {
     finishDrawing();
     await running;
-    await rm(work, { force: true, recursive: true });
+    await rm(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });

@@ -24,7 +24,7 @@ beforeAll(async () => {
   parts = await readZipEntries(file, (name) => /^ppt\/slides\/slide\d+\.xml$/u.test(name));
 });
 afterAll(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const indexOf = (name: string) => {
@@ -347,7 +347,7 @@ describe('the 4:3 deck PowerPoint’s own movie is compared against', () => {
     standard = await readPptxDeck(standardFile);
   });
   afterAll(() => {
-    rmSync(where, { recursive: true, force: true });
+    rmSync(where, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
   const at = (name: string) => {
     const index = COMPARISON_STANDARD.slides.findIndex((slide) => slide.name === name);
@@ -422,7 +422,7 @@ const SHAPES_RUN4 = [1000, 2000].flatMap((ms) =>
 describe('run 4’s Shape decks, wide and 4:3', () => {
   const where = mkdtempSync(join(tmpdir(), 'drashti-comparison-shapes-'));
   afterAll(() => {
-    rmSync(where, { recursive: true, force: true });
+    rmSync(where, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
 
   it('has every outline In and Out, coming in and leaving, at 1 s and 2 s, each one click of one Shape', async () => {

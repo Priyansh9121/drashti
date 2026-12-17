@@ -18,7 +18,8 @@ function required<T>(value: T | undefined): T {
 vi.mock('./worker-process', () => ({ spawnCameraWorker: vi.fn() }));
 const directories: string[] = [];
 afterEach(() => {
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of directories.splice(0))
+    rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 function fixture() {
   const directory = mkdtempSync(join(tmpdir(), 'drashti-camera-service-'));

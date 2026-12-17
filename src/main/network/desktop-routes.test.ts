@@ -30,7 +30,7 @@ let server: NetworkServer | null = null;
 afterEach(async () => {
   await server?.stop();
   server = null;
-  if (dir) rmSync(dir, { recursive: true, force: true });
+  if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 async function start() {

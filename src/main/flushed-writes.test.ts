@@ -64,7 +64,8 @@ beforeEach(() => {
   seen.steps.length = 0;
 });
 afterEach(() => {
-  for (const d of made.splice(0)) rmSync(d, { recursive: true, force: true });
+  for (const d of made.splice(0))
+    rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 /** The file moved into place at `file` was written with flush (on the disk), before that move. */

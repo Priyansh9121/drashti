@@ -16,6 +16,6 @@ it('a flushed save in an ordinary unit test file asks the stub for its folder’
       { file, later: false },
     ]);
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });

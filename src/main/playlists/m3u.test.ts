@@ -121,7 +121,7 @@ it('hands only local regular files to the existing importer once, then keeps rep
       picture,
     ]);
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });
 
@@ -216,7 +216,10 @@ describe('an M3U saved as UTF-16, as Windows’ Notepad saves “Unicode” (U28
     const dir = mkdtempSync(join(tmpdir(), 'drashti-m3u16-'));
     const file = join(dir, 'Placeholder list.m3u');
     writeFileSync(file, bytes);
-    return { file, done: () => rmSync(dir, { recursive: true, force: true }) };
+    return {
+      file,
+      done: () => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }),
+    };
   };
 
   it('reads one saved little-endian, and one saved big-endian, as it reads the same list in UTF-8', async () => {

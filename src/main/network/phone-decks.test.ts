@@ -55,7 +55,7 @@ const db = openDatabase(join(root, 'drashti.sqlite'));
 const media = new MediaStore(db, { dir: join(root, 'Media'), freeBytes: () => 1024 ** 4 });
 afterAll(() => {
   db.close();
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 /** The stand-in for pdf.js: one page drawn, a generated picture. */

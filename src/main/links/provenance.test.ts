@@ -14,7 +14,8 @@ import { markFromInternet, zoneIdentifier } from './zone';
 
 const made: string[] = [];
 afterEach(() => {
-  for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of made.splice(0))
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 const temp = () => {
   const dir = mkdtempSync(join(tmpdir(), 'drashti-zone-'));

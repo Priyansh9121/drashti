@@ -11,7 +11,7 @@ import { exifOrientation, readPictureInfo } from './picture-info';
 
 const dir = mkdtempSync(join(tmpdir(), 'drashti-picture-info-'));
 afterAll(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 let n = 0;

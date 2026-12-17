@@ -60,7 +60,7 @@ describe.skipIf(!ffmpegHere(ffmpeg))("the software encoder's keyframes", () => {
       expect(keyframes).toEqual(keyframes.map((_, i) => i * preset.keyframeSeconds));
       expect(keyframes.length).toBeGreaterThanOrEqual(4);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   }, 60_000);
 });

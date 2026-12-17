@@ -40,7 +40,7 @@ async function stick(run: (w: Awaited<ReturnType<typeof world>>) => Promise<void
     await run(w);
   } finally {
     volume.links = true;
-    await rm(w.root, { recursive: true, force: true });
+    await rm(w.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 }
 async function world() {

@@ -209,7 +209,7 @@ describe('PowerPoint’s built-in table styles, as real PowerPoint draws them (X
     slides = deck.slides.map((slide) => slide.elements);
   }, 60_000);
   afterAll(() => {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
 
   it('reads every table of run 6', () => {

@@ -18,7 +18,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   // SQLite is closed by each test before the folder goes (Windows keeps open files).
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 describe('captions settings in the library', () => {

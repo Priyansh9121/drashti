@@ -76,7 +76,7 @@ afterEach(() => {
   refuse.cleanup = false;
   vi.mocked(renameSync).mockClear();
   vi.mocked(chmodSync).mockClear();
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const JANUARY = new Date('2026-01-01T00:00:00Z');

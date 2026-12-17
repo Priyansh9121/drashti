@@ -52,7 +52,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 
 const dir = mkdtempSync(join(tmpdir(), 'drashti-links-'));
 afterAll(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const RELS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>

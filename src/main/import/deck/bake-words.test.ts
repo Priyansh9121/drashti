@@ -31,7 +31,7 @@ it('keeps a thrown error’s own words for the log, the reason saying only that 
     expect(JSON.stringify(result.ok ? null : result.why)).not.toContain('ENOENT');
     expect(logged.filter((line) => line.includes('ENOENT'))).toHaveLength(1);
   } finally {
-    await rm(work, { recursive: true, force: true });
+    await rm(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });
 

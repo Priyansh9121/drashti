@@ -26,7 +26,8 @@ const dirs: string[] = [];
 const services: DisplayCopies[] = [];
 afterEach(() => {
   for (const s of services.splice(0)) s.close();
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  for (const d of dirs.splice(0))
+    rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 function setup(
   bytes = png(6144, 3456),

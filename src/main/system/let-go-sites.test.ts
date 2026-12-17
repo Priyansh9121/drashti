@@ -98,7 +98,7 @@ afterEach(() => {
   spawn.mockReset();
   disk.rmMs = 0;
   disk.rmRefused = null;
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 /**

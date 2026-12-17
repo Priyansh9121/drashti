@@ -11,7 +11,7 @@ const fixtures: { copies: DisplayCopies; dir: string }[] = [];
 afterEach(() => {
   for (const f of fixtures.splice(0)) {
     f.copies.close();
-    rmSync(f.dir, { recursive: true, force: true });
+    rmSync(f.dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });
 function png(width: number, height: number): Uint8Array {

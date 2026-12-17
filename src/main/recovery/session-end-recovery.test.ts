@@ -58,7 +58,7 @@ beforeEach(() => {
   clock = new Date(2026, 11, 17, 12, 0).getTime();
 });
 afterEach(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 describe('Windows ends the session with Drashti open (bh-review S3)', () => {

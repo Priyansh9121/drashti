@@ -24,7 +24,7 @@ describe('the packaged captions engine', () => {
     vi.clearAllMocks();
   });
   afterEach(() => {
-    rmSync(directory, { recursive: true, force: true });
+    rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
 
   it('fails a Windows package missing a local DLL even if the build machine can start Whisper', async () => {

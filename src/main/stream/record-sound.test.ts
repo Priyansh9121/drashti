@@ -50,7 +50,7 @@ describe('Record sound in the stream service (Session 58, X2)', () => {
       stream.close();
     }
     vi.useRealTimers();
-    await rm(folder, { recursive: true, force: true });
+    await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
 
   function service(more: Record<string, unknown> = {}) {

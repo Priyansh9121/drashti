@@ -127,7 +127,7 @@ it('trashes only an unused Trim copy with the bytes Drashti wrote', async () => 
     expect(gone).toEqual(['unused.mp4']);
   } finally {
     db.close();
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });
 
@@ -216,7 +216,7 @@ function earlierCuts(ids: readonly string[] = ['held', 'newer']) {
     trashed: () => readdirSync(trashDir),
     close: () => {
       db.close();
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     },
   };
 }
@@ -548,7 +548,7 @@ it('looks only in the folder Trim wrote the cut into, and never at a hidden part
     expect(existsSync(join(x.mediaDir, 'held elsewhere.mp4'))).toBe(true);
     expect(existsSync(join(outside, 'linked.mp4'))).toBe(true);
   } finally {
-    rmSync(outside, { recursive: true, force: true });
+    rmSync(outside, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     x.close();
   }
 });
@@ -972,7 +972,7 @@ it('purges only a deleted original’s display copies, keeping the other picture
     expect(names.map((name) => existsSync(join(dir, 'display', name)))).toEqual([false, false, true, true]);
   } finally {
     db.close();
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });
 
@@ -996,6 +996,6 @@ it('startup purge leaves a file and its derived copy alone when its snapshotted 
     expect(media.file('pic')).toMatchObject({ path: 'aa/pic.png', missing: false, deleted: false });
   } finally {
     vi.restoreAllMocks();
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });

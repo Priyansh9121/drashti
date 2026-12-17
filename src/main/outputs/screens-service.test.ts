@@ -730,7 +730,7 @@ describe('Keep these screens? (Session 50): the setup put back exactly, and what
       // Cleared once gone back: the start after that finds nothing.
       expect(start()).toBeNull();
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   });
 

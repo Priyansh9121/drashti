@@ -85,7 +85,7 @@ it.each(['legacy', 'current'] as const)('restores the reset background from a %s
     expect(after.restore(request).background).toBe(true);
     expect(after.current.layers.background).not.toHaveProperty('clip');
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });
 
@@ -118,7 +118,7 @@ it('restores a save from before TR-6 with LIVE on the slide row exactly as befor
       clip: { startMs: x.markers.startMs, endMs: x.markers.endMs },
     });
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });
 

@@ -28,7 +28,7 @@ import { clearDeckLeftovers, dropOfficeCopy, OfficeCopies, officeCopiesFile } fr
 
 const dir = mkdtempSync(join(tmpdir(), 'drashti-deck-leftovers-'));
 afterAll(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 /** A folder last read two days ago (and changed since): a listing of it shows as a new time on a Mac. */

@@ -114,7 +114,7 @@ describe('the stream service (stream-service.ts)', () => {
     dir = mkdtempSync(join(tmpdir(), 'drashti-encwatch-wiring-'));
   });
   afterEach(() => {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
 
   /** A stream service with one profile to a place on this computer, its key saved, and a worker that only records. */

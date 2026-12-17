@@ -6,7 +6,7 @@ import { readState, readStateTwice, setAside } from './state-file';
 
 let dir = '';
 afterEach(() => {
-  if (dir) rmSync(dir, { recursive: true, force: true });
+  if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 const parseRole = (raw: unknown) => {

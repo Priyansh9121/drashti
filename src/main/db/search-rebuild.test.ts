@@ -198,7 +198,7 @@ beforeEach(() => {
 afterEach(() => {
   for (const other of others.splice(0)) other.close();
   if (db.open) db.close();
-  if (dir) rmSync(dir, { recursive: true, force: true });
+  if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   dir = null;
 });
 
