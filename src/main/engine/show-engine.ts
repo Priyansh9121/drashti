@@ -537,6 +537,7 @@ function withPoints<T extends PlaybackPoints>(layer: T, points: PlaybackPoints |
 }
 
 export class ShowEngine {
+  private disposed = false;
   private state: EngineState = initialEngineState();
   /** Points on the current playback clocks when an automatic import changed their library entries. */
   private readonly heldPoints: Record<PointsLayer, Map<string, HeldPoints>> = {
@@ -653,8 +654,13 @@ export class ShowEngine {
   /** A first-frame result from a trusted page; stale showing identities do nothing. */
   reportVideoCue(cueId: string, participant: string, ready: boolean): CommandResult {
     const cue = this.state.videoCue;
-    if (cue?.id !== cueId || !cue.required.includes(participant) || this.state.stopped)
+    if (this.disposed || cue?.id !== cueId || !cue.required.includes(participant) || this.state.stopped)
       return this.unchanged();
+    const end = cue.automatic ? this.videoEndFor(this.state) : null;
+    if (end?.then === 'next' && this.now() > end.at + CROSSFADE_HOLD_MS) {
+      this.videoEnded(end.key);
+      if (this.state.videoCue?.id !== cueId) return this.unchanged();
+    }
     // Its own word, its first frame or a failure, ends its priming (alpha.30): a Go held for it goes, or is refused.
     if (this.priming?.cueId === cueId) this.priming.pages.delete(participant);
     try {
@@ -4333,7 +4339,6 @@ export class ShowEngine {
     const then = this.whenEndsOf(state, bg.mediaId);
     if (then === 'loop' || then === 'freeze') return null;
     if (then === 'wallpaper' && !state.chosenWallpaper) return null;
-    const now = this.now();
     const key = JSON.stringify([
       bg.mediaId,
       bg.startedAt,
@@ -4344,7 +4349,9 @@ export class ShowEngine {
       state.chosenWallpaper ? 1 : 0,
       state.live.playlist?.itemId ?? null,
     ]);
-    return { at: now + playbackLeftMs(bg, bg.durationMs, now), key, then };
+    const span = playbackSpanMs(bg.clip, bg.durationMs);
+    const from = bg.seek ? Math.min(span.end, Math.max(span.start, bg.seek.toMs)) : span.start;
+    return { at: (bg.seek?.at ?? bg.startedAt) + span.end - from, key, then };
   }
 
   /** Wait for the background video to end (again when that changed), when something is to happen then. */
@@ -4389,7 +4396,7 @@ export class ShowEngine {
       const cue = this.state.videoCue;
       let notReady: VideoCue | null = null;
       if (found.then === 'next' && cue?.automatic) {
-        if (this.holdForCrossfade(found.key)) return;
+        if (this.holdForCrossfade(found.key, found.at)) return;
         const shown = this.primingFor(cue).length > 0 ? null : this.goVideoCue(cue.id, true);
         if (shown?.ok) {
           this.apply(shown.actions);
@@ -4420,10 +4427,10 @@ export class ShowEngine {
    * end armed again (a timer a moment early comes back here); false once CROSSFADE_HOLD_MS has passed since the end
    * first found its cue not ready.
    */
-  private holdForCrossfade(key: string): boolean {
+  private holdForCrossfade(key: string, endedAt: number): boolean {
     if (this.crossfadeHold?.key !== key) {
       this.crossfadeHold?.cancel();
-      this.crossfadeHold = { key, since: this.now(), cancel: () => undefined };
+      this.crossfadeHold = { key, since: endedAt, cancel: () => undefined };
     }
     const hold = this.crossfadeHold;
     hold.cancel();
@@ -4507,6 +4514,7 @@ export class ShowEngine {
 
   /** Stop waiting (the engine is going away: tests, and quitting). */
   dispose(): void {
+    this.disposed = true;
     this.startWait?.cancel();
     this.startWait = null;
     this.cueWait?.cancel();

@@ -111,6 +111,10 @@ function setup(crossfadeMs = 2000, pages = ['hall', 'audio']) {
   };
   return {
     engine,
+    clockOnly: (to: number) => {
+      now = to;
+    },
+    activeJobs: () => waits.filter((job) => !job.canceled),
     seen,
     advance,
     say,
@@ -502,4 +506,77 @@ it('ignores a priming page that left before the outer crossfade deadline without
   expect(s.cuts).toEqual([]);
   expect(s.fades()).toHaveLength(1);
   expect(s.engine.current.videoCrossfade).toMatchObject({ at: 19_620, durationMs: 2000 });
+});
+
+it('keeps the actual end deadline when the outgoing callback arrives late (GO4)', () => {
+  const s = setup();
+  const cue = s.engine.current.videoCue;
+  if (!cue) throw new Error('No cue');
+  s.say('hall', true);
+  s.advance(17_499);
+  s.clockOnly(18_500);
+  s.advance(18_500);
+  s.say('audio', true);
+  s.engine.withdrawVideoCue(cue.id, 'audio');
+  s.advance(18_500);
+  s.advance(19_499);
+  holding(s, 'one millisecond before actual deadline');
+  s.advance(19_500);
+  expect(s.live()).toBe('b');
+  expect(s.fades()).toEqual([]);
+  expect(s.cuts).toHaveLength(1);
+});
+
+it.each([false, true])(
+  'does not rearm disposed automatic cue on late failure, then success=%s (GO5)',
+  (success) => {
+    const s = setup();
+    const cue = s.engine.current.videoCue;
+    if (!cue) throw new Error('No cue');
+    s.say('hall', true);
+    s.advance(18_500);
+    s.say('audio', true);
+    s.engine.withdrawVideoCue(cue.id, 'audio');
+    s.advance(18_500);
+    s.engine.dispose();
+    const count = s.seen.length;
+    s.clockOnly(18_501);
+    s.say('audio', false);
+    if (success) {
+      s.clockOnly(18_502);
+      s.say('audio', true);
+    }
+    expect(s.seen).toHaveLength(count);
+    expect(s.activeJobs()).toEqual([]);
+    s.advance(60_000);
+    expect(s.fades()).toEqual([]);
+    expect(s.cuts).toEqual([]);
+  },
+);
+
+it('a frame arriving after the outer deadline cannot overtake the delayed cut callback (GO4)', () => {
+  const s = setup();
+  const cue = s.engine.current.videoCue;
+  if (!cue) throw new Error('No cue');
+  s.say('hall', true);
+  s.advance(18_500);
+  s.say('audio', true);
+  s.engine.withdrawVideoCue(cue.id, 'audio');
+  s.advance(18_500);
+  s.clockOnly(19_501);
+  s.say('audio', true);
+  s.advance(19_501);
+  expect(s.fades()).toEqual([]);
+  expect(s.cuts).toHaveLength(1);
+});
+
+it('does not let a late first ready overtake the first overdue end callback (GO4)', () => {
+  const s = setup();
+  s.say('hall', true);
+  s.advance(17_499);
+  s.clockOnly(19_501);
+  s.say('audio', true);
+  s.advance(19_501);
+  expect(s.fades()).toEqual([]);
+  expect(s.cuts).toHaveLength(1);
 });
