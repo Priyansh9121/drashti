@@ -110,9 +110,10 @@ interface Frame {
 
 /**
  * Every frame the screen draws for this long: each lower third drawn, with its words as drawn. `scope`: only those
- * inside it (a thumbnail in the operator window).
+ * inside it (a thumbnail in the operator window). `ms` null: until watchFor says how long (watchedFrom), the page's
+ * ltWatching true from its first frame.
  */
-const watch = (out: Page, ms: number, scope = ''): Promise<Frame[]> =>
+const watch = (out: Page, ms: number | null, scope = ''): Promise<Frame[]> =>
   out.evaluate(
     async ([span, within]) => {
       const frames: Frame[] = [];
@@ -121,9 +122,12 @@ const watch = (out: Page, ms: number, scope = ''): Promise<Frame[]> =>
         for (let n: Element | null = e; n; n = n.parentElement) a *= Number(getComputedStyle(n).opacity);
         return a;
       };
-      const end = performance.now() + span;
-      while (performance.now() < end) {
+      const page = globalThis as { ltWatchEnd?: number; ltWatching?: boolean };
+      page.ltWatching = false;
+      page.ltWatchEnd = span === null ? Infinity : performance.now() + span;
+      while (performance.now() < (page.ltWatchEnd ?? 0)) {
         await new Promise((go) => requestAnimationFrame(go));
+        page.ltWatching = true;
         const host = within === '' ? document : document.querySelector(within);
         const roots = [...(host?.querySelectorAll<HTMLElement>('[data-testid="lower-third-layer"]') ?? [])];
         frames.push({
@@ -153,6 +157,12 @@ const watch = (out: Page, ms: number, scope = ''): Promise<Frame[]> =>
     },
     [ms, scope] as const,
   );
+
+/** A watch begun with no length (watch(out, null)) goes on `ms` from now. */
+const watchFor = (out: Page, ms: number) =>
+  out.evaluate((span) => {
+    (globalThis as { ltWatchEnd?: number }).ltWatchEnd = performance.now() + span;
+  }, ms);
 
 /** No frame (a fallback where a list is empty). */
 const NONE: Frame = { t: 0, now: 0, pictures: [], clips: 0 };
@@ -309,6 +319,8 @@ const summary = (frames: Frame[], a: string, b: string, lightSeeks: number, show
     frames: frames.length,
     both: both.length,
     bothMs: both.length > 0 ? round((both.at(-1)?.t ?? 0) - (both[0]?.t ?? 0)) : 0,
+    // A's words on the first frame drawing both (expectWholeAtStart's), for a failure's report.
+    startWords: both.length > 0 ? round(of(both[0] ?? NONE, a)?.words ?? 0) : null,
     minWordsSum: sums.length > 0 ? round(Math.min(...sums)) : null,
     bothWhole: both.filter((f) => (of(f, a)?.words ?? 0) > 0.95 && (of(f, b)?.words ?? 0) > 0.95).length,
     empty: frames.filter((f) => f.pictures.length === 0).length,
@@ -700,8 +712,8 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
       up = input;
     };
     /**
-     * Taken while `up` is on air (the existing Take), and every frame watched for `ms`. `said`: `what`, and a stall over
-     * it named against `judged` (stallOf), for the checks' messages.
+     * Taken while `up` is on air (the existing Take), and every frame from the Take on watched, to `ms` after it reached
+     * the engine. `said`: `what`, and a stall over it named against `judged` (stallOf), for the checks' messages.
      */
     const take = async (input: Input, ms: number, what: string, judged = { ms: 0, label: '' }) => {
       const a = up?.id ?? '';
@@ -724,8 +736,17 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
           `[data-lt-id="${id}"]`,
         );
       }, a);
+      // Watched from before the Take, so B's first frame is the screen's own, not the first after this test's next call
+      // reached the page: on GA29i's Mac (5/5, #183) the screen drew one 80 ms frame with no script as the Take came, and
+      // a watch begun after the dispatch first saw B 170 ms after the Take, over LATE_MS. Only the frames from the Take on
+      // are kept (below), as a watch begun at the Take would see them.
+      const watching = watch(out, null);
+      // Awaited below; a Take that fails before then leaves it to end with the page, never as a stray rejection.
+      watching.catch(() => undefined);
+      await out.waitForFunction(() => (globalThis as { ltWatching?: boolean }).ltWatching === true);
       await dispatch(win, { type: 'showLowerThird', lowerThird: input });
-      const frames = await watch(out, ms);
+      await watchFor(out, ms);
+      const seen = await watching;
       if (tracing) {
         const file = join(TRACE_TO, `takeover-${String(Date.now())}.json`);
         await app.evaluate(({ contentTracing }, path) => contentTracing.stopRecording(path), file);
@@ -737,6 +758,8 @@ test('a lower third taken over another on a hall screen: Pro and Max hand over (
         async () =>
           (await (globalThis as PageGlobals).drashti.engine.snapshot()).state.layers.lowerThird?.shownAt ?? 0,
       );
+      // From the Take on: each frame's `now` is the computer's clock, the engine's shownAt's.
+      const frames = seen.filter((f) => f.now >= shownAt);
       up = input;
       console.info(
         `TAKEOVER-SEEN ${JSON.stringify({ what, ...summary(frames, a, input.id, lightSeeks, shownAt), long, firstFrameAt: round(frames[0]?.t ?? 0) })}`,
