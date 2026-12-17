@@ -197,9 +197,9 @@ test('a stream throttled before navigation keeps every transition after a measur
         expect(scene, `${kind}/${movement} is present`).toBeDefined();
         expect(scene?.fade, `${kind}/${movement} keeps its actual data-fade after starvation`).not.toBeNull();
         const phase2 = PHASE2_TRANSITIONS.find((entry) => entry.kind === kind);
-        const fallback =
-          (isAddedTransition(kind) && movement === 'calm' && phase2?.tier !== 'standard') ||
-          Boolean(phase2 && ('shader' in phase2 || 'scene' in phase2));
+        // The late GPU result has not been delivered yet: Program's context is still GPU-eligible.
+        // Match drawnAs(..., true), including active shader/scene kinds, until say() below.
+        const fallback = isAddedTransition(kind) && movement === 'calm' && phase2?.tier !== 'standard';
         if (fallback) {
           expect(scene?.kind, `${kind}/${movement} draws the established 500ms fallback to completion`).toBe(
             '',
@@ -249,7 +249,7 @@ test('a stream throttled before navigation keeps every transition after a measur
     await expect(program.getByTestId('program-root')).toHaveAttribute('data-warm-up', 'skipped', {
       timeout: 30_000,
     });
-    await expect(program.locator('[data-warm-up]')).toHaveCount(0);
+    await expect(program.locator('[data-testid="program-root"] [data-warm-up]')).toHaveCount(0);
     const timer = program.getByTestId('audience-timer-time');
     await expect(timer).toHaveCount(1, { timeout: 20_000 });
     const seconds = (time: string) =>
