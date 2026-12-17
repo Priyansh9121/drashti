@@ -80,6 +80,7 @@ function rescaled(el: SlideElement, sx: number, sy: number): SlideElement {
       style: {
         ...el.style,
         fontSize: r2(el.style.fontSize * k),
+        ...(el.style.glow ? { glow: { ...el.style.glow, size: r2(el.style.glow.size * k) } } : {}),
         shadow: scaledShadow(el.style.shadow, k),
         ...(el.style.outline
           ? { outline: { ...el.style.outline, width: r2(el.style.outline.width * k) } }
@@ -89,6 +90,9 @@ function rescaled(el: SlideElement, sx: number, sy: number): SlideElement {
         ? {
             runs: el.runs.map((run) => ({
               ...run,
+              ...(run.shadow !== undefined ? { shadow: scaledShadow(run.shadow, k) } : {}),
+              ...(run.outline ? { outline: { ...run.outline, width: r2(run.outline.width * k) } } : {}),
+              ...(run.glow ? { glow: { ...run.glow, size: r2(run.glow.size * k) } } : {}),
               ...(run.size !== undefined ? { size: r2(run.size * k) } : {}),
               ...(run.letterSpacing !== undefined ? { letterSpacing: r2(run.letterSpacing * k) } : {}),
               ...(run.paragraph ? { paragraph: scaleParagraphSpacing(run.paragraph, k) } : {}),
