@@ -45,6 +45,19 @@ export const VIDEO_GO_LEAD_MS = 120;
 export const CROSSFADE_GO_LEAD_MS = 1000;
 
 /**
+ * How long past the outgoing video's end the hall holds its last frame for a playlist's automatic crossfade whose cue
+ * is not ready (ms; K24c, alpha.30). A ready said in that time still crossfades, at once. Past it the next row cuts
+ * in, as with no crossfade: a page that never answers, or whose first frame failed and never comes back, no longer
+ * holds the hall until the operator acts.
+ */
+export const CROSSFADE_HOLD_MS = 2000;
+
+/** Said to the operator when the next row cut in because its crossfade's cue was not ready in time (K24c). */
+export function crossfadeCutNotice(label: string): string {
+  return `“${label}” came in with a cut, not its crossfade: a screen, the sound or the stream didn’t have its first frame ready in time. Check Screens before the next crossfade.`;
+}
+
+/**
  * The stream's page draws its frames off screen on a fixed grid (30 a second): when it began one (the engine's clock,
  * ms) and how far apart they are. It tells Main while a cue waits (renderer/src/program/frame-grid.ts).
  */
