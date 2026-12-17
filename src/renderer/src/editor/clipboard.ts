@@ -85,6 +85,20 @@ function rescaled(el: SlideElement, sx: number, sy: number): SlideElement {
           ? { outline: { ...el.style.outline, width: r2(el.style.outline.width * k) } }
           : {}),
       },
+      ...(el.translationDisplay
+        ? {
+            translationDisplay: {
+              ...el.translationDisplay,
+              area: {
+                x: r2(el.translationDisplay.area.x * sx),
+                y: r2(el.translationDisplay.area.y * sy),
+                width: r2(el.translationDisplay.area.width * sx),
+                height: r2(el.translationDisplay.area.height * sy),
+              },
+              fontSize: r2(el.translationDisplay.fontSize * k),
+            },
+          }
+        : {}),
       ...(el.runs
         ? {
             runs: el.runs.map((run) => ({
