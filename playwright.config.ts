@@ -127,10 +127,14 @@ const suite = defineConfig({
   expect: { timeout: 20_000 },
   fullyParallel: false,
   workers: 1,
-  // On CI (Sessions 31–36, TST-3): a .only left in fails the run, and so does a test that passes only on
-  // its retry (the retry stays, so the first attempt's trace and screenshots are kept).
+  // On CI (Sessions 31–36, TST-3): a .only left in fails the run, and so did a test that passes only on its retry
+  // (the retry stays, so the first attempt's trace and screenshots are kept). For alpha.29 alone that one is off, the
+  // owner's decision of 18 Dec 2026 ("Loosen for 29", O108), after round on round whose reds were timing on CI's
+  // starved virtual Macs and its Windows without a graphics chip: such a test is reported as flaky, and listed for the
+  // owner before publishing, but does not fail the run; one that fails both tries still does. alpha.30 turns it back
+  // on (failOnFlakyTests: Boolean(process.env['CI'])).
   forbidOnly: Boolean(process.env['CI']),
-  failOnFlakyTests: Boolean(process.env['CI']),
+  failOnFlakyTests: false,
   retries: process.env['CI'] ? 1 : 0,
   // On CI each failed attempt is also said as it ends (FAIL_TEXT, tests/e2e/fail-text-reporter.ts): a run cancelled
   // before the list reporter's end block (GA29i, 17 Dec) still says what failed and why.

@@ -127,8 +127,8 @@ README's "Commands" has them all, and the switches (`DRASHTI_*`) under "Switches
   secret scan on Ubuntu. Pushes to `phase1` and `main`, and pull requests, also run the unit and end-to-end tests
   and packaging on macOS and Windows (each in three parts), and the suite again on Windows in the Black appearance.
   A push to any other branch gets the Ubuntu checks and the secret scan only, so open the pull request to see the
-  Mac and Windows results. A test that passes only on its retry fails the run (`failOnFlakyTests`), and so does a
-  `.only` left in.
+  Mac and Windows results. A test that passes only on its retry fails the run (`failOnFlakyTests`; off for alpha.29
+  alone, the owner's decision of 18 Dec 2026), and so does a `.only` left in.
 
 ## Branches and pull requests
 
