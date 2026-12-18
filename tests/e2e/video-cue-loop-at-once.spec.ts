@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import { allowTestTime, STRICT, vmCapTimed, type Waits, waitsFor } from './ci-virtual-mac';
 import type { PageGlobals } from './helpers';
 import { dispatch, snapshot } from './time-bar-helpers';
 import { cueReady, setupVideoCue } from './video-cue-helpers';
@@ -68,6 +69,19 @@ async function drawings(pages: Pages, slot: string): Promise<Record<string, stri
 }
 
 const EVERY_PAGE_DRAWS = Object.fromEntries(PLACES.map(([name]) => [name, 'drawn']));
+/**
+ * O100 (the lead's ruling of 18 Dec 2026, class 2; O40's shape): on CI's virtual Mac alone, a picture page may take up
+ * to VM_WAIT_MS to draw the video put up, said in a VIDEOLOOP-VM-CAP line past the strict 20 s (GA29t's Mac part 9, job
+ * 154668198519: the stream's page "not there" 20 s after the video before was put up, just after the pages opened, on
+ * its software drawing; its retry drew it). Every real Mac and the other runners keep 20 s.
+ */
+const VM_CAP = 'VIDEOLOOP-VM-CAP';
+const timed = vmCapTimed(VM_CAP);
+/** `read` (the video in a slot, on each page) drawn on every picture page, within the runner's own wait. */
+const everyPageDraws = (waits: Waits, message: string, read: () => Promise<Record<string, string>>) =>
+  timed(waits, message, STRICT.drawMs, () =>
+    expect.poll(read, { message, timeout: waits.drawMs }).toEqual(EVERY_PAGE_DRAWS),
+  );
 
 /** The background showing now, as the engine has it (its slot key). */
 async function showing(win: Page): Promise<string> {
@@ -113,6 +127,8 @@ test('Go, then the same video put up going round at once, nothing up before: eve
   const { app, win, hall, stream, ids } = await setupVideoCue();
   const pages = { win, hall, stream };
   try {
+    const waits = await waitsFor(win);
+    allowTestTime(VM_CAP, waits, 3);
     const first = ids[1] ?? '';
     const second = ids[0] ?? '';
     expect((await dispatch(win, { type: 'cueVideo', mediaId: first })).ok).toBe(true);
@@ -124,20 +140,16 @@ test('Go, then the same video put up going round at once, nothing up before: eve
     });
     expect(loopDone, 'the loop went up before Go’s moment (else this walks no race)').toBeLessThan(goAt);
     const loop = await showing(win);
-    await expect
-      .poll(() => drawings(pages, loop), { message: 'the looping video drawn on every picture page' })
-      .toEqual(EVERY_PAGE_DRAWS);
+    await everyPageDraws(waits, 'the looping video drawn on every picture page', () => drawings(pages, loop));
     // The next cue: prepared on every page as after any Go, then Go puts it up on each.
     expect((await dispatch(win, { type: 'cueVideo', mediaId: second })).ok).toBe(true);
     await cueReady(win);
     const next = (await snapshot(win)).videoCue;
     if (!next) throw new Error('no second cue');
     expect((await dispatch(win, { type: 'goVideoCue', cueId: next.id })).ok).toBe(true);
-    await expect
-      .poll(async () => drawings(pages, await showing(win)), {
-        message: 'the second cued video drawn on every picture page after its Go',
-      })
-      .toEqual(EVERY_PAGE_DRAWS);
+    await everyPageDraws(waits, 'the second cued video drawn on every picture page after its Go', async () =>
+      drawings(pages, await showing(win)),
+    );
     expect(((await snapshot(win)).layers.background as { mediaId?: string } | null)?.mediaId).toBe(second);
   } finally {
     await app.close();
@@ -149,6 +161,8 @@ test('Go over a video playing, then the cued video put up going round at once: e
   const { app, win, hall, stream, ids } = await setupVideoCue();
   const pages = { win, hall, stream };
   try {
+    const waits = await waitsFor(win);
+    allowTestTime(VM_CAP, waits, 3);
     const first = ids[1] ?? '';
     const second = ids[0] ?? '';
     // The one before: the other video, going round, drawn on every page.
@@ -161,9 +175,9 @@ test('Go over a video playing, then the cued video put up going round at once: e
       ).ok,
     ).toBe(true);
     const before = await showing(win);
-    await expect
-      .poll(() => drawings(pages, before), { message: 'the video before drawn on every picture page' })
-      .toEqual(EVERY_PAGE_DRAWS);
+    await everyPageDraws(waits, 'the video before drawn on every picture page', () =>
+      drawings(pages, before),
+    );
     expect((await dispatch(win, { type: 'cueVideo', mediaId: first })).ok).toBe(true);
     await cueReady(win);
     const { goAt, loopDone } = await goThenLoopAtOnce(win, first);
@@ -173,11 +187,9 @@ test('Go over a video playing, then the cued video put up going round at once: e
     });
     expect(loopDone, 'the loop went up before Go’s moment (else this walks no race)').toBeLessThan(goAt);
     const loop = await showing(win);
-    await expect
-      .poll(() => drawings(pages, loop), {
-        message: 'the looping video drawn on every picture page, the one before gone',
-      })
-      .toEqual(EVERY_PAGE_DRAWS);
+    await everyPageDraws(waits, 'the looping video drawn on every picture page, the one before gone', () =>
+      drawings(pages, loop),
+    );
     expect((await dispatch(win, { type: 'cueVideo', mediaId: second })).ok).toBe(true);
     await cueReady(win);
     expect((await dispatch(win, { type: 'cancelVideoCue' })).ok).toBe(true);

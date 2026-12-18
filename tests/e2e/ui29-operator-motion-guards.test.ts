@@ -96,15 +96,20 @@ describe('operator frame budget uses the existing motion-measure verdicts', () =
     s.windows = [];
     expect(operatorFrameFaults(s)).toContain('missing case windows');
   });
-  it('takes an unseen motion as in a frameless hole only when no frame came over its whole length (O91)', () => {
+  it('takes an unseen motion as in a frameless hole only when at most one frame came over its whole length (O91, O97)', () => {
     const s = frames();
     expect(unseenOnlyInHoles(s), 'seen: no hole asked').toBe(true);
     // Pressed at 16, its 80 ms set length: no frame until 96 (16 + 80) and none moved: a hole over all of it.
     s.record = { frames: [0, 16, 96, 112], changes: [] };
     expect(operatorFrameFaults(s)).toContain('required motion not observed');
     expect(unseenOnlyInHoles(s)).toBe(true);
-    // A frame at 95, inside its length, that shows no motion: not a hole, so the fault stands everywhere.
-    s.record = { frames: [0, 16, 95, 112], changes: [] };
+    // One frame inside its length (at 49), then none until past it: that frame draws the motion where it starts, and no
+    // second one could show it on its way (O97, GA29t's D-01 Bold): a hole.
+    s.record = { frames: [0, 16, 49, 112], changes: [] };
+    expect(operatorFrameFaults(s)).toContain('required motion not observed');
+    expect(unseenOnlyInHoles(s)).toBe(true);
+    // Two frames inside its length (at 49 and 95) that show no motion: not a hole, so the fault stands everywhere.
+    s.record = { frames: [0, 16, 49, 95, 112], changes: [] };
     expect(unseenOnlyInHoles(s)).toBe(false);
     // Frames all through its length and none moved: not a hole.
     s.record = { ...frames().record, changes: [] };

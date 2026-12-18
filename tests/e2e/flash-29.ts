@@ -58,7 +58,7 @@ import {
 import { decodePng } from './png-decode';
 import { streamPage } from './stream-helpers';
 import { noRealGpu } from './stream-sound-nochip';
-import { VM_WAIT_MS, waitsFor } from './ci-virtual-mac';
+import { allowTestTime, VM_WAIT_MS, vmCapTimed, type Waits, waitsFor } from './ci-virtual-mac';
 import { chipOf, webglReadingOf } from './webgl-reading';
 import { sizeOperatorWindow } from './window-size';
 
@@ -485,15 +485,27 @@ async function slowRenderer(
   return none ? { renderer: none.renderer, why: none.reasons.join(', ') } : null;
 }
 
-async function openStream(win: Page, app: ElectronApplication): Promise<Page> {
+/**
+ * O93 (GA29t Mac part 10, flash-29-gpu-end): CI's virtual Mac's stream page was still loading its fonts and warming
+ * at 30 s, its retry passing; there each screen's ready wait gets O40's allowance (waits.readyMs, 60 s), said in a
+ * FLASH29-READY-VM-CAP line when used past 30 s. Strict (WARMING_STALE_MS) everywhere else.
+ */
+const FLASH29_READY_VM_CAP = 'FLASH29-READY-VM-CAP';
+const readyTimed = vmCapTimed(FLASH29_READY_VM_CAP);
+
+async function openStream(win: Page, app: ElectronApplication, waits: Waits): Promise<Page> {
   await win.getByTestId('open-stream').click();
   const program = await streamPage(app);
-  await expect(program.getByTestId('program-root')).toHaveAttribute('data-fonts', 'ready', {
-    timeout: WARMING_STALE_MS,
-  });
-  await expect(program.getByTestId('program-root')).not.toHaveAttribute('data-warm-up', 'warming', {
-    timeout: WARMING_STALE_MS,
-  });
+  await readyTimed(waits, 'the stream’s fonts', WARMING_STALE_MS, () =>
+    expect(program.getByTestId('program-root')).toHaveAttribute('data-fonts', 'ready', {
+      timeout: waits.readyMs,
+    }),
+  );
+  await readyTimed(waits, 'the stream’s warm-up', WARMING_STALE_MS, () =>
+    expect(program.getByTestId('program-root')).not.toHaveAttribute('data-warm-up', 'warming', {
+      timeout: waits.readyMs,
+    }),
+  );
   return program;
 }
 
@@ -625,6 +637,9 @@ async function screens(setup: ScreenSetup = {}) {
   });
   const win = await operatorPage(app);
   await operatorReady(win);
+  const waits = await waitsFor(win);
+  // The screens' fonts and the stream's fonts and warm-up: three waits widened on CI's virtual Mac (O93).
+  allowTestTime(FLASH29_READY_VM_CAP, waits, 3);
   const pages: { name: string; page: Page; root?: Locator; part?: Locator }[] = [];
   if (setup.keyFill) {
     const { fill, key } = await keyFillPair(app, win);
@@ -656,10 +671,12 @@ async function screens(setup: ScreenSetup = {}) {
     pages.push({ name: 'hall', page: out, root: out.getByTestId('output-root') });
   }
   for (const p of pages)
-    await expect(p.page.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', {
-      timeout: WARMING_STALE_MS,
-    });
-  const program = await openStream(win, app);
+    await readyTimed(waits, `the ${p.name}’s fonts`, WARMING_STALE_MS, () =>
+      expect(p.page.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', {
+        timeout: waits.readyMs,
+      }),
+    );
+  const program = await openStream(win, app, waits);
   pages.push({ name: 'stream', page: program, root: program.getByTestId('program-root') });
   if (setup.operator) {
     await sizeOperatorWindow(app, win, setup.operator);

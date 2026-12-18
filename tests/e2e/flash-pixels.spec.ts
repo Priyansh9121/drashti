@@ -7,6 +7,7 @@ import { WARMING_STALE_MS } from '../../src/main/outputs/heartbeat';
 import { EASE } from '../../src/renderer/src/render/easing';
 import { dipsAndOvershoots, type FrameLight, swings } from '../../src/shared/flash';
 import { MAX_TRANSITION_MS, TRANSITION_KINDS, type TransitionKind } from '../../src/shared/model';
+import { allowTestTime, vmCapTimed, type Waits, waitsFor } from './ci-virtual-mac';
 import type { PageGlobals } from './helpers';
 import {
   importAndGetIds,
@@ -157,6 +158,20 @@ async function framesOf(
   return { lights, ms };
 }
 
+/**
+ * O101 (the lead's ruling of 18 Dec 2026, class 2; O40's and O93's shape): on CI's virtual Mac alone, a screen's fonts
+ * may take up to VM_WAIT_MS to be ready while it warms up, said in a FLASHPIXELS-VM-CAP line past WARMING_STALE_MS
+ * (GA29t's Mac part 5, job 154668198310: :259's fill screen still "loading" and warming at 30 s, the key warming beside
+ * it; its retry passed). Every real Mac and the other runners keep WARMING_STALE_MS.
+ */
+const VM_CAP = 'FLASHPIXELS-VM-CAP';
+const readyTimed = vmCapTimed(VM_CAP);
+/** `page`'s root (output-root, or the stream's program-root) says its fonts are ready, within the runner's wait. */
+const fontsReady = (waits: Waits, page: Page, what: string, root = 'output-root') =>
+  readyTimed(waits, what, WARMING_STALE_MS, () =>
+    expect(page.getByTestId(root)).toHaveAttribute('data-fonts', 'ready', { timeout: waits.readyMs }),
+  );
+
 /** Swings in each series of a transition's frames: the whole frame, each quarter, and saturated red. */
 function measured(lights: FrameLight[]) {
   const whole = lights.map((l) => l.mean);
@@ -182,6 +197,8 @@ test('every transition at its shortest, Calm and Bold: at most 3 swings a second
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_CLOCK_HOLD: '1' });
   const win = await operatorPage(app);
   await operatorReady(win);
+  const waits = await waitsFor(win);
+  allowTestTime(VM_CAP, waits, 1);
   const dir = mkdtempSync(join(tmpdir(), 'drashti-flash-'));
   const files = await Promise.all(
     (
@@ -210,9 +227,7 @@ test('every transition at its shortest, Calm and Bold: at most 3 swings a second
   );
   await setUpScreen(win);
   const out = await outputPage(app);
-  await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', {
-    timeout: WARMING_STALE_MS,
-  });
+  await fontsReady(waits, out, 'the screen’s fonts');
   const table: string[] = [];
   const failures: string[] = [];
   for (const movement of ['calm', 'bold'] as const) {
@@ -265,6 +280,8 @@ test('a key and fill pair: the key is the fill’s light at held moments of ever
   });
   const win = await operatorPage(app);
   await operatorReady(win);
+  const waits = await waitsFor(win);
+  allowTestTime(VM_CAP, waits, 2);
   // White blocks on nothing: the fill draws them over black, the key draws where they are, white. Pictures with no
   // words, as a key and fill group draws a picture slide whole (its words would come as a lower third: Session 55,
   // Part 12, a key and fill group's slides by its role), each a white block on a see-through picture.
@@ -300,10 +317,11 @@ test('a key and fill pair: the key is the fill’s light at held moments of ever
   expect(screens.map((s) => s.feed)).toEqual(['fill', 'key']);
   const fill = await outputFor(app, screens[0]?.id ?? '');
   const key = await outputFor(app, screens[1]?.id ?? '');
-  for (const out of [fill, key])
-    await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', {
-      timeout: WARMING_STALE_MS,
-    });
+  for (const [out, what] of [
+    [fill, 'the fill’s fonts'],
+    [key, 'the key’s fonts'],
+  ] as const)
+    await fontsReady(waits, out, what);
   const failures: string[] = [];
   // Fade through black draws black over both: the key keys that black in (truly through black), so the two
   // are not alike by design while it runs.
@@ -337,6 +355,8 @@ test('a screen reloaded part-way through any transition shows the new slide whol
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_CLOCK_HOLD: '1' });
   const win = await operatorPage(app);
   await operatorReady(win);
+  const waits = await waitsFor(win);
+  allowTestTime(VM_CAP, waits, 2);
   const dir = mkdtempSync(join(tmpdir(), 'drashti-reload-'));
   const files = await Promise.all([
     drawPicture(win, join(dir, 'Placeholder dark.png'), [...DARK]),
@@ -353,9 +373,7 @@ test('a screen reloaded part-way through any transition shows the new slide whol
   });
   await setUpScreen(win);
   const out = await outputPage(app);
-  await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', {
-    timeout: WARMING_STALE_MS,
-  });
+  await fontsReady(waits, out, 'the screen’s fonts');
   const RIGHT = { x: 1440, y: 540 };
   for (const movement of ['calm', 'bold'] as const)
     for (const kind of KINDS) {
@@ -375,9 +393,7 @@ test('a screen reloaded part-way through any transition shows the new slide whol
       await holdClock(app, now);
       await drawnAt(out, (now - shownAt) / ms);
       await out.reload();
-      await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', {
-        timeout: WARMING_STALE_MS,
-      });
+      await fontsReady(waits, out, 'the reloaded screen’s fonts');
       await expect(out.locator('[data-layer="slide"] img')).toHaveCount(1);
       const [colour] = await canvasPixels(out, [RIGHT]);
       // Still inside the transition, by the engine's clock: otherwise this would prove nothing.
@@ -397,6 +413,8 @@ test('the held clock reaches the stream’s picture: part-way through a dissolve
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_CLOCK_HOLD: '1' });
   const win = await operatorPage(app);
   await operatorReady(win);
+  const waits = await waitsFor(win);
+  allowTestTime(VM_CAP, waits, 2);
   const dir = mkdtempSync(join(tmpdir(), 'drashti-stream-held-'));
   const files = await Promise.all([
     drawPicture(win, join(dir, 'Placeholder dark.png'), [...DARK]),
@@ -410,9 +428,7 @@ test('the held clock reaches the stream’s picture: part-way through a dissolve
   });
   await setUpScreen(win);
   const hall = await outputPage(app);
-  await expect(hall.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', {
-    timeout: WARMING_STALE_MS,
-  });
+  await fontsReady(waits, hall, 'the hall’s fonts');
   await win.getByTestId('open-stream').click();
   const isStream = (p: Page) => p.url().includes('stream.html');
   const program = await windowShowing(app, isStream, 'stream');
@@ -421,9 +437,7 @@ test('the held clock reaches the stream’s picture: part-way through a dissolve
   // its own warm-up is over (program/main.tsx), and it warms up itself where the hall's warm-up ended at its cap. Not
   // waited for, that warm-up ate the 10 s framesOf gives the first slide (reh1 mac-R05: no slide for 10 s; the retry
   // passed). As long as Main gives a page warming up (WARMING_STALE_MS), as flash-29's stream page has.
-  await expect(program.getByTestId('program-root')).toHaveAttribute('data-fonts', 'ready', {
-    timeout: WARMING_STALE_MS,
-  });
+  await fontsReady(waits, program, 'the stream’s fonts', 'program-root');
   const {
     lights: [lights = [], streamLights = []],
     ms,
@@ -460,6 +474,8 @@ test('every move draws the words apart where it should: the pictures and the bac
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_CLOCK_HOLD: '1' });
   const win = await operatorPage(app);
   await operatorReady(win);
+  const waits = await waitsFor(win);
+  allowTestTime(VM_CAP, waits, 1);
   const dir = mkdtempSync(join(tmpdir(), 'drashti-apart-'));
   const files = await Promise.all([
     drawPicture(win, join(dir, 'Placeholder dark.png'), [...DARK]),
@@ -492,9 +508,7 @@ test('every move draws the words apart where it should: the pictures and the bac
   }, id);
   await setUpScreen(win);
   const out = await outputPage(app);
-  await expect(out.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', {
-    timeout: WARMING_STALE_MS,
-  });
+  await fontsReady(waits, out, 'the screen’s fonts');
   // A point on the slide's picture (its top edge) and one on the background (its bottom edge), clear of the words.
   const PICTURE = { x: 240, y: 40 };
   const BACKGROUND = { x: 240, y: 1040 };

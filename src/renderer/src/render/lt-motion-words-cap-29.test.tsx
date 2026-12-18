@@ -73,14 +73,17 @@ const overlay = (id: string, words?: LtWordsCap29 | null, logo: LtRect29 | null 
   );
 const ground = (node: LtNode29) => node.fill === 'ground' || node.fill === 'fromGround';
 /** Each group of the overlay: its mask, its shares, and the nodes in it. */
-/** Each group of the overlay, in order: a run's (its nodes), or an outlined ground's outline (that ground). */
+/** Each group of the overlay, in order: a run's (its nodes), or a row of outlined grounds' outlines (those grounds). */
 const groups = (html: string) =>
   [...html.matchAll(/<g (?:data-lt29-logo-cut=""|data-lt29-outline="([^"]*)")([^>]*)>(.*?)<\/g>/gu)].map(
     (m) => ({
       outline: m[1] ?? null,
       mask: /mask="url\(#([^)]+)\)"/u.exec(m[2] ?? '')?.[1] ?? null,
       shares: /data-lt29-words-cap="([^"]*)"/u.exec(m[2] ?? '')?.[1] ?? null,
-      nodes: m[1] ? [m[1]] : [...(m[3] ?? '').matchAll(/data-lt29-node="([^"]+)"/gu)].map((n) => n[1] ?? ''),
+      nodes: m[1]
+        ? m[1].split(' ')
+        : [...(m[3] ?? '').matchAll(/data-lt29-node="([^"]+)"/gu)].map((n) => n[1] ?? ''),
+      body: m[3] ?? '',
     }),
   );
 
@@ -105,12 +108,13 @@ describe('an alpha.29 motion’s ornaments over the words’ ink (D159)', () => 
       for (const [r, group] of all.entries()) {
         const nodes = scene(id).filter((node) => group.nodes.includes(node.id));
         if (group.outline) {
-          // An outlined ground's outline: that ground's stroke alone (its fill drawn whole, apart).
+          // A row of outlined grounds' outlines: those grounds' strokes alone (their fills drawn whole, apart).
           expect(
-            nodes.map((node) => [ground(node), node.stroke]),
+            nodes.map((node) => node.id),
             id,
-          ).toEqual([[true, runs[r]?.[0]]]);
-          expect(runs[r], id).toHaveLength(1);
+          ).toEqual(group.nodes);
+          expect(nodes.every(ground), id).toBe(true);
+          expect(new Set(nodes.map((node) => node.stroke)), id).toEqual(new Set(runs[r]));
         } else expect(nodes.some(ground), `${id}: a reading ground in a masked run`).toBe(false);
         const inks = group.outline
           ? (runs[r] ?? [])
@@ -199,22 +203,64 @@ describe('an alpha.29 motion’s ornaments over the words’ ink (D159)', () => 
       const share = cap(id).runs.find((run) => run.length > 0)?.[0] ?? 1;
       expect(share, id).toBeLessThan(1);
       const own = `cut-outlined-${node.id}`;
-      // The node draws its fill whole, its outline's inks clear.
+      // The node draws its fill whole, its outline's inks clear (in its row's fill group).
       expect(html, `${id} ${node.id}`).toMatch(
         new RegExp(
-          `<g style="--lt29-accent:transparent;--lt29-text:transparent;--lt29-from-accent:transparent;--lt29-from-text:transparent"><[a-z]+ id="${own}" data-lt29-node="${node.id}"`,
+          `<g style="--lt29-accent:transparent;--lt29-text:transparent;--lt29-from-accent:transparent;--lt29-from-text:transparent">(?:(?!</g>).)*<[a-z]+ id="${own}" data-lt29-node="${node.id}"`,
           'u',
         ),
       );
-      // Its copy draws the outline alone, masked to the share over each line's ink.
-      const outline = groups(html).find((group) => group.outline === node.id);
+      // Its copy draws the outline alone, masked to the share over each line's ink, in its row's one layer.
+      const outline = groups(html).find((group) => group.nodes.includes(node.id) && group.outline !== null);
       expect(outline?.shares, `${id} ${node.id}`).toBe(`${String(share)} ${String(share)}`);
       expect(html, `${id} ${node.id}`).toContain(
-        `<g data-lt29-outline="${node.id}" mask="url(#${outline?.mask ?? ''})" data-lt29-words-cap="${String(share)} ${String(share)}"><use href="#${own}" style="--lt29-ground:transparent;--lt29-from-ground:transparent"></use></g>`,
+        `<g data-lt29-outline="${outline?.outline ?? ''}" mask="url(#${outline?.mask ?? ''})" data-lt29-words-cap="${String(share)} ${String(share)}"><use `,
+      );
+      expect(outline?.body, `${id} ${node.id}`).toContain(
+        `<use href="#${own}" style="--lt29-ground:transparent;--lt29-from-ground:transparent"></use>`,
       );
       // With no cap, the node as ever: one element, its outline its own.
       expect(overlay(id), id).not.toContain('data-lt29-outline');
       expect(overlay(id), id).not.toContain(own);
+    }
+  });
+
+  it('draws a word’s letter cells’ outlines as one masked layer, not one a letter (hall GPU, O95)', () => {
+    for (const id of ['hairline-type', 'letter-drop', 'type-both']) {
+      const cells = scene(id).filter((node) => ground(node) && colourOf(node.stroke ?? 'none').length > 0);
+      expect(cells.length, id).toBeGreaterThan(1);
+      const html = overlay(id, cap(id));
+      const outlines = groups(html).filter((group) => group.outline !== null);
+      // Each row of cells (nothing else between them) one layer, its outlines in scene order, one copy each.
+      const rows: string[][] = [];
+      let open = false;
+      for (const node of scene(id)) {
+        const cell = cells.some((each) => each.id === node.id);
+        if (cell && open) rows[rows.length - 1]?.push(node.id);
+        else if (cell) rows.push([node.id]);
+        open = cell;
+      }
+      expect(
+        outlines.map((group) => group.nodes),
+        id,
+      ).toEqual(rows);
+      expect(outlines.length, id).toBeLessThan(cells.length);
+      for (const group of outlines)
+        expect(
+          [...group.body.matchAll(/<use href="#cut-outlined-([^"]+)"/gu)].map((m) => m[1]),
+          id,
+        ).toEqual(group.nodes);
+      // Their fills: one group, each cell whole in scene order, ahead of the outlines.
+      for (const row of rows) {
+        const fill = new RegExp(
+          `<g style="--lt29-accent:transparent;--lt29-text:transparent;--lt29-from-accent:transparent;--lt29-from-text:transparent">(.*?)</g><g data-lt29-outline="${row.join(' ')}"`,
+          'u',
+        ).exec(html)?.[1];
+        expect(
+          [...(fill ?? '').matchAll(/ id="cut-outlined-[^"]+" data-lt29-node="([^"]+)"/gu)].map((m) => m[1]),
+          id,
+        ).toEqual(row);
+      }
     }
   });
 

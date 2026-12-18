@@ -133,10 +133,12 @@ const FRAME_RUN = process.env['DRASHTI_OPMO_FRAMES'] === '1';
 const TIMING = ['late by existing motion-measure rule', 'uneven by existing motion-measure rule'];
 const NOT_OBSERVED = 'required motion not observed';
 /**
- * O91 (the lead's ruling of 18 Dec 2026): on CI's virtual Mac alone, a required motion not observed because the window
- * drew no frame at all over its whole length (unseenOnlyInHoles) is not judged, said in an OPMO-VM-HOLE line. GA29s's
- * Mac part 9 (job 154494530039): D-02 both tries and M1-05 once, M1-05 Calm's press with no frame for 1.06 s after it
- * against its 90 ms. Every other fault, and this one with a frame in the motion's length or on any real Mac, as before.
+ * O91 and O97 (the lead's rulings of 18 Dec 2026): on CI's virtual Mac alone, a required motion not observed because the
+ * window drew at most one frame over its whole length (unseenOnlyInHoles) is not judged, said in an OPMO-VM-HOLE line.
+ * GA29s's Mac part 9 (job 154494530039): D-02 both tries and M1-05 once, M1-05 Calm's press with no frame for 1.06 s
+ * after it against its 90 ms; GA29t's (job 154668198519): D-01 Bold, one frame 33 ms after its press, then none for
+ * 1.38 s against its 180 ms. Every other fault, and this one with two frames or more in the motion's length or on any
+ * real Mac, as before.
  */
 const frameVerdict = ({ frames, sample }: { frames: string[]; sample: QaOperatorFrames }) => {
   const judged = FRAME_RUN ? frames : frames.filter((f) => !TIMING.includes(f));

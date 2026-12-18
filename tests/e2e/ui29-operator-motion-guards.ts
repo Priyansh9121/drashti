@@ -87,17 +87,19 @@ export function operatorFrameFaults(sample: QaOperatorFrames): string[] {
 }
 
 /**
- * Whether every run whose required motion was not observed fell in a frameless hole (O91, the lead's ruling of 18 Dec
- * 2026): the screen drew no frame at all from its press until its approved length had passed, so no frame could show
- * it. CI's virtual Mac's holes after a press (0.4-1.6 s, ALPHA30-DEFERRED "the CI Mac's frameless holes") do that; the
- * items spec takes such a run as unjudged there alone. A run with a frame inside its length and no motion is not one.
+ * Whether every run whose required motion was not observed fell in a frameless hole (O91 and O97, the lead's rulings of
+ * 18 Dec 2026): the screen drew at most one frame from its press until its approved length had passed, so no frame
+ * could show it moving (a motion's first frame draws it where it starts; only a second shows it on its way). CI's
+ * virtual Mac's holes after a press (0.4-1.6 s, ALPHA30-DEFERRED "the CI Mac's frameless holes") do that: GA29t's D-01
+ * Bold, one frame 33 ms after its press, then none for 1.38 s against its 180 ms. The items spec takes such a run as
+ * unjudged there alone. A run with two frames or more inside its length and no motion is not one.
  */
 export function unseenOnlyInHoles(sample: QaOperatorFrames): boolean {
   const { frames } = sample.record;
   return sample.windows.every((window) => {
     if (measureRun(sample.record, window, sample.periodMs).delay !== null) return true;
-    const next = frames.find((at) => at > window.pressAt);
-    return next === undefined || next >= window.pressAt + sample.setMs;
+    const inside = frames.filter((at) => at > window.pressAt && at < window.pressAt + sample.setMs);
+    return inside.length <= 1;
   });
 }
 

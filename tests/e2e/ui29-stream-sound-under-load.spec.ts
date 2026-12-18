@@ -405,7 +405,14 @@ test(`the stream’s recorded picture keeps each second with its sound ${LOAD} (
   // or early by the gap's excess while its beep keeps time (GA29p job 154318112925: a gap of 1100 ms as the hall screen
   // warmed up, that flash's beep 100 ms off the median, the next flash back in step). Its beep may be off by that excess
   // and the limit, said in the same line; any further, every other beep, and the median stay strict.
-  const shifted = new Map((soft?.inChange ?? []).map((g) => [g.end, Math.abs(g.ms / 1000 - 1)]));
+  // O98 (the lead's ruling of 18 Dec 2026, class 2): the same on CI's virtual Mac (capped), for the flash that ends any
+  // gap (GA29t's Mac part 9, job 154668198519: a gap of 1100 ms, under HELD_S, its flash's beep 96 ms off the median, the
+  // flashes after it back in step), said in its STREAMSOUND-VM-CAP line.
+  const shifted = new Map<number, number>(
+    capped
+      ? gaps.map((g, i) => [i + 1, Math.abs(g - 1)])
+      : (soft?.inChange ?? []).map((g) => [g.end, Math.abs(g.ms / 1000 - 1)]),
+  );
   const excused = (i: number) => {
     const excess = shifted.get(i);
     return excess !== undefined && Math.abs((offsets[i] ?? middle) - middle) <= excess + LIMIT;
@@ -414,8 +421,9 @@ test(`the stream’s recorded picture keeps each second with its sound ${LOAD} (
     const at = (what: string) => Number(evidence.steps.find((s) => s.endsWith(` ${what}`))?.split(' ')[0]);
     const hallReadyMs = at('hall screen ready') - at('hall screen opened');
     const afterHeldMs = away.filter(({ i }) => caughtUp.has(i)).map(({ ms }) => ms);
+    const shiftedBeepsMs = away.filter(({ i }) => !caughtUp.has(i) && excused(i)).map(({ ms }) => ms);
     console.info(
-      `STREAMSOUND-VM-CAP ${JSON.stringify({ what: each, hallReadyMs, missingFrames, afterHeldMs, ...vm })}`,
+      `STREAMSOUND-VM-CAP ${JSON.stringify({ what: each, hallReadyMs, missingFrames, afterHeldMs, shiftedBeepsMs, ...vm })}`,
     );
   } else if (soft && soft.inChange.length > 0) {
     console.info(
