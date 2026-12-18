@@ -118,6 +118,12 @@ function paintAnalyticClips(pen: CanvasRenderingContext2D): void {
   pen.fillStyle = '#3c4a5a';
   pen.fill(concave);
   pen.fill(convex);
+  // The first focus and drag also fill a translucent box on whole pixels, unclipped, in such a pass ("…w/ msaa load) +
+  // CoverBoundsRenderStep[NonAAFill] + SolidColor SrcOver"). The warm-up made that one only late, about 1.1 s in (its
+  // native window tiles), and CI's slower Mac focused first and made it on air (GA29u, job 154815619807, O102): drawn
+  // here, it too is made by the early canvas's first paint.
+  pen.fillStyle = 'rgba(60,74,90,0.35)';
+  pen.fillRect(8, 88, 64, 16);
 }
 
 // WARM11 END analytic

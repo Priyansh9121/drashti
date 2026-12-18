@@ -126,6 +126,7 @@ function recordingCanvas() {
     bezierCurveTo: (...args: unknown[]) => note('bezierCurveTo', args),
     stroke: (...args: unknown[]) => note('stroke', args),
     fillText: (...args: unknown[]) => note('fillText', args),
+    fillRect: (...args: unknown[]) => note('fillRect', args),
     drawImage: (...args: unknown[]) => note('drawImage', args),
     save: () => {
       clips.push(clipped);

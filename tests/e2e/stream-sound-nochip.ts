@@ -59,3 +59,25 @@ export function apartGaps(
   }
   return { inChange, outside };
 }
+
+/**
+ * How far each flash from the change phase's first held or hurried flash to its last may be from its beep (s; O106, the
+ * lead's ruling of 18 Dec 2026, class 2): the picture's delay its gaps built up since the first such gap and have not
+ * yet made back, at least that flash's own gap's excess (O82). GA29u's Windows part 3 (job 154815619822): a gap of
+ * 1133 ms as the hall screen warmed up, the next two 967 and 1000, then 900: the picture 100, 67 and 67 ms behind its
+ * beeps, which kept their second, then back in step; O82 excused the two flashes ending those gaps, not the two between.
+ * Flashes outside that stretch get nothing; the beeps' own timing is never read here.
+ */
+export function heldDrift(flashes: readonly number[], inChange: readonly Gap[]): Map<number, number> {
+  const drift = new Map<number, number>();
+  if (inChange.length === 0) return drift;
+  const first = Math.min(...inChange.map((g) => g.end));
+  const last = Math.max(...inChange.map((g) => g.end));
+  let behind = 0;
+  for (let i = first; i <= last; i++) {
+    behind += (flashes[i] ?? 0) - (flashes[i - 1] ?? 0) - 1;
+    drift.set(i, Math.abs(behind));
+  }
+  for (const g of inChange) drift.set(g.end, Math.max(drift.get(g.end) ?? 0, Math.abs(g.ms / 1000 - 1)));
+  return drift;
+}

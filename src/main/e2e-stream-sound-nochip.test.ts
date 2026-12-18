@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apartGaps, noRealGpu } from '../../tests/e2e/stream-sound-nochip';
+import { apartGaps, heldDrift, noRealGpu } from '../../tests/e2e/stream-sound-nochip';
 
 /*
  * ui29-stream-sound-under-load's picture test on a runner with no real graphics chip (O50, the lead's ruling of 17 Dec
@@ -104,5 +104,64 @@ describe('the flashes’ gaps off by more than the limit, inside the change phas
       LIMIT,
     );
     expect(gaps).toEqual({ inChange: [], outside: [] });
+  });
+});
+
+describe('how far each flash in the change phase’s held stretch may be from its beep (O106)', () => {
+  // GA29u's Windows part 3 (job 154815619822): phases 2.567 / 6.567 / 12.933, its flashes' gaps as it said them.
+  const GAPS = [967, 1033, 967, 1133, 967, 1000, 900, 1000, 1033, 1000, 967, 1000, 1000];
+  const PHASES = { steady: 2.567, change: 6.567, settled: 12.933 };
+  const flashes = flashesFrom(3.1, GAPS);
+  // Its beeps' offsets from their flashes (ms) and their median: the picture 100, 67 and 67 ms behind, then in step
+  // (said rounded, -45: just over the limit from the median, as its failure had them).
+  const OFFSETS = [22, 55, 22, 55, -78.5, -45.5, -45.5, 55, 55, 22, 22, 55, 55, 55];
+  const MEDIAN = 38;
+  const off = (offsets: readonly number[], drift: Map<number, number>) =>
+    offsets.flatMap((o, i) => (Math.abs(o - MEDIAN) / 1000 > (drift.get(i) ?? 0) + LIMIT ? [o] : []));
+
+  it('gives the flashes between GA29u’s 1133 and 900 ms gaps the delay built up, and no flash outside them any', () => {
+    const { inChange } = apartGaps(flashes, PHASES, LIMIT);
+    expect(inChange.map((g) => [g.end, g.ms])).toEqual([
+      [4, 1133],
+      [7, 900],
+    ]);
+    const drift = heldDrift(flashes, inChange);
+    expect([...drift.keys()]).toEqual([4, 5, 6, 7]);
+    expect(drift.get(4)).toBeCloseTo(0.133, 6);
+    expect(drift.get(5)).toBeCloseTo(0.1, 6);
+    expect(drift.get(6)).toBeCloseTo(0.1, 6);
+    // Back in step by its flash, but O82 keeps the gap's own excess for the flash that ends it.
+    expect(drift.get(7)).toBeCloseTo(0.1, 6);
+    expect(off(OFFSETS, drift)).toEqual([]);
+    // O82's rule alone (each gap's own end): the two between failed GA29u.
+    const ends = new Map(inChange.map((g) => [g.end, Math.abs(g.ms / 1000 - 1)]));
+    expect(off(OFFSETS, ends)).toEqual([-45.5, -45.5]);
+  });
+
+  it('stays strict: a beep further off than that delay, and one outside the stretch, still fail', () => {
+    const drift = heldDrift(flashes, apartGaps(flashes, PHASES, LIMIT).inChange);
+    // 188 ms from the median where the picture was 100 ms behind: more than its delay and the limit.
+    const further = OFFSETS.map((o, i) => (i === 5 ? -150 : o));
+    expect(off(further, drift)).toEqual([-150]);
+    // The same 83 ms where no gap held the picture (before the stretch and after it).
+    for (const at of [2, 9])
+      expect(
+        off(
+          OFFSETS.map((o, i) => (i === at ? -46 : o)),
+          drift,
+        ),
+      ).toEqual([-46]);
+  });
+
+  it('gives nothing where no gap touched the change phase', () => {
+    expect(
+      heldDrift(
+        flashesFrom(
+          3.1,
+          GAPS.map(() => 1000),
+        ),
+        [],
+      ).size,
+    ).toBe(0);
   });
 });

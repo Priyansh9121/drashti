@@ -29,7 +29,7 @@ import {
 } from './helpers';
 import { PHASE_LEVEL, readPhaseTimes, type PhaseTimes } from './lip-sync-phases';
 import { streamPage, streamSoundPage, testFfmpeg } from './stream-helpers';
-import { apartGaps, noRealGpu } from './stream-sound-nochip';
+import { apartGaps, heldDrift, noRealGpu } from './stream-sound-nochip';
 import { dispatch } from './time-bar-helpers';
 import { chipOf, webglReadingOf } from './webgl-reading';
 
@@ -408,11 +408,12 @@ test(`the stream’s recorded picture keeps each second with its sound ${LOAD} (
   // O98 (the lead's ruling of 18 Dec 2026, class 2): the same on CI's virtual Mac (capped), for the flash that ends any
   // gap (GA29t's Mac part 9, job 154668198519: a gap of 1100 ms, under HELD_S, its flash's beep 96 ms off the median, the
   // flashes after it back in step), said in its STREAMSOUND-VM-CAP line.
-  const shifted = new Map<number, number>(
-    capped
-      ? gaps.map((g, i) => [i + 1, Math.abs(g - 1)])
-      : (soft?.inChange ?? []).map((g) => [g.end, Math.abs(g.ms / 1000 - 1)]),
-  );
+  // O106 (the lead's ruling of 18 Dec 2026, class 2, stream-sound-nochip.ts heldDrift): with no real chip, the flashes
+  // between the change phase's first held or hurried flash and its last may be as late as the delay built up since
+  // (GA29u's Windows part 3, job 154815619822: 100, 67 and 67 ms behind, then back in step); outside, strict.
+  const shifted = capped
+    ? new Map<number, number>(gaps.map((g, i) => [i + 1, Math.abs(g - 1)]))
+    : heldDrift(flashes, soft?.inChange ?? []);
   const excused = (i: number) => {
     const excess = shifted.get(i);
     return excess !== undefined && Math.abs((offsets[i] ?? middle) - middle) <= excess + LIMIT;
