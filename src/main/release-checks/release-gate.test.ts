@@ -7,6 +7,8 @@ import {
   accessCheck,
   APP_JOBS,
   ciCheck,
+  MAC_JOBS,
+  REQUIRED_JOBS,
   filesCheck,
   mainCheck,
   tagCheck,
@@ -16,7 +18,9 @@ import { accessConfigReal } from '../../shared/access-config';
 /*
  * The release gate (Session 30 step 5), on canned answers from git and GitHub: the tag new, the commit
  * main, a push CI run of that commit green on every app job (the Mac's, Windows', and since Session 41 Windows' in
- * Black; since Session 58 each in three parts), every file as its checksums say.
+ * Black; since Session 58 each in three parts), every file as its checksums say. Since alpha.29 (the owner's decision
+ * B, 18 Dec 2026) the app jobs required are Windows'; the Mac's ten parts are said after a pass, for the owner's real Mac
+ * to judge.
  */
 
 const SHA = 'a'.repeat(40);
@@ -55,7 +59,7 @@ describe('the release gate', () => {
     );
     expect(ciCheck([push], { 7: red }, SHA)).toEqual({
       ok: false,
-      line: 'No CI run from a push of aaaaaaa passed every app job (run 7: macOS part 1 success, macOS part 2 success, macOS part 3 success, macOS part 4 success, macOS part 5 success, macOS part 6 success, macOS part 7 success, macOS part 8 success, macOS part 9 success, macOS part 10 success, Windows part 1 failure, Windows part 2 success, Windows part 3 success, Windows in Black part 1 success, Windows in Black part 2 success, Windows in Black part 3 success).',
+      line: 'No CI run from a push of aaaaaaa passed every app job (run 7: Windows part 1 failure, Windows part 2 success, Windows part 3 success, Windows in Black part 1 success, Windows in Black part 2 success, Windows in Black part 3 success).',
     });
     // Every part of every system counts (Session 58: each system's suite in three parts side by side; the Black ones
     // since Session 41, the Mac in parts since Session 55, in four since alpha.27, in five since alpha.28, in ten since
@@ -79,11 +83,34 @@ describe('the release gate', () => {
       'End-to-end in Black, part 2 of 3 (windows-latest)',
       'End-to-end in Black, part 3 of 3 (windows-latest)',
     ]);
-    for (const name of APP_JOBS) {
+    // Decision B (the owner, 18 Dec 2026): every Windows part is required; the Mac's ten are said, not required.
+    expect(MAC_JOBS).toEqual(APP_JOBS.filter((name) => name.endsWith('(macos-latest)')));
+    expect(MAC_JOBS).toHaveLength(10);
+    expect(REQUIRED_JOBS).toEqual(APP_JOBS.slice(10));
+    for (const name of REQUIRED_JOBS) {
       const short = green.filter((j) => j.name !== name);
       expect(ciCheck([push], { 7: short }, SHA).ok).toBe(false);
       expect(ciCheck([push], { 7: short }, SHA).line).toContain(' missing');
     }
+    for (const name of MAC_JOBS) {
+      const short = green.filter((j) => j.name !== name);
+      expect(ciCheck([push], { 7: short }, SHA).ok).toBe(true);
+      expect(ciCheck([push], { 7: short }, SHA).line).toMatch(
+        /The Mac's parts, said and not required .* missing/u,
+      );
+    }
+    // A Mac part failing, or still running, does not stop the gate; the pass says each part as it stands.
+    const macRed = green.map((j) =>
+      j.name === 'End-to-end, part 4 of 10 (macos-latest)'
+        ? { ...j, conclusion: 'failure' }
+        : j.name === 'End-to-end, part 7 of 10 (macos-latest)'
+          ? { ...j, status: 'in_progress', conclusion: null }
+          : j,
+    );
+    expect(ciCheck([push], { 7: macRed }, SHA)).toEqual({
+      ok: true,
+      line: "CI run 7, from a push of aaaaaaa, passed every app job. The Mac's parts, said and not required (the owner's decision B, 18 Dec 2026: the owner's real Mac judges them): macOS part 1 success, macOS part 2 success, macOS part 3 success, macOS part 4 failure, macOS part 5 success, macOS part 6 success, macOS part 7 still running, macOS part 8 success, macOS part 9 success, macOS part 10 success.",
+    });
     const white = green.filter((j) => !j.name.startsWith('End-to-end in Black'));
     expect(ciCheck([push], { 7: white }, SHA).line).toContain(
       'Windows in Black part 1 missing, Windows in Black part 2 missing, Windows in Black part 3 missing',
@@ -106,7 +133,7 @@ describe('the release gate', () => {
     // Passed on a re-run: it counts, and says so.
     expect(ciCheck([{ ...push, run_attempt: 2 }], { 7: green }, SHA)).toEqual({
       ok: true,
-      line: 'CI run 7, from a push of aaaaaaa, passed every app job (on attempt 2: a re-run counts).',
+      line: "CI run 7, from a push of aaaaaaa, passed every app job (on attempt 2: a re-run counts). The Mac's parts, said and not required (the owner's decision B, 18 Dec 2026: the owner's real Mac judges them): macOS part 1 success, macOS part 2 success, macOS part 3 success, macOS part 4 success, macOS part 5 success, macOS part 6 success, macOS part 7 success, macOS part 8 success, macOS part 9 success, macOS part 10 success.",
     });
   });
 

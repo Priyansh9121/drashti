@@ -4,7 +4,8 @@
 // update manifest's sha512 and size; and (Session 54) the access list's address and public key built in must be
 // real, never placeholders. A dry run reports what it finds and goes on; a publish stops at any failure. Since Session 58 a job GitHub never started (no runner: it
 // ran no step, and its annotation says so) is named as such, never as a test failure; it has not passed either
-// (.github/workflows/rerun-unstarted.yml re-runs one by itself).
+// (.github/workflows/rerun-unstarted.yml re-runs one by itself). Since alpha.29 (the owner's decision B, 18 Dec
+// 2026) the app jobs it requires are Windows' (REQUIRED_JOBS); the Mac's parts are said, not required (MAC_JOBS).
 //
 //   node scripts/release-gate.mjs --dir release-files --sha <commit> --repo <owner/repo> [--report]
 //
@@ -41,6 +42,18 @@ export const APP_JOBS = [
   'End-to-end in Black, part 2 of 3 (windows-latest)',
   'End-to-end in Black, part 3 of 3 (windows-latest)',
 ];
+/**
+ * The owner's decision B (18 Dec 2026, alpha.29: "Go with B", after "github should go easy, but locally go nuts on
+ * strictness"): CI's Mac is a starved virtual machine (3 CPUs, a load of ~14), and round on round of alpha.29 its
+ * timing failures, a different one each time, passed strictly on a real Mac. So a release's commit must still pass every
+ * Windows part (and CI's checks and secret scan, which every push runs first), while the Mac's ten parts run and are
+ * said here, judged on the owner's real Mac: the lead re-runs there, with no retries, every test that failed or passed
+ * only on its retry on CI's Mac, and a failure there, or a real bug, stops the release.
+ */
+export const MAC_JOBS = APP_JOBS.filter((name) => name.endsWith('(macos-latest)'));
+/** The app jobs a release's commit must have passed (decision B): every one that is not the Mac's. */
+export const REQUIRED_JOBS = APP_JOBS.filter((name) => !MAC_JOBS.includes(name));
+
 /** How the gate's lines name each job: today's, and the jobs before Session 58 (so a run from before reads right). */
 const JOB_SAYS = {
   'End-to-end and installers (macos-latest)': 'macOS part 1',
@@ -182,9 +195,17 @@ const SAID = {
  * The CI runs for the commit (the API's workflow_runs), each run's jobs (by run id) and the annotations of any job
  * that may never have started (by job id): passed when a run from a push of exactly this commit passed every app
  * job. A run passed on a re-run still counts, and says so. A job GitHub never started (no runner) is named as such,
- * never as a test failure, but a run with one has not passed: nothing it should have tested was.
+ * never as a test failure, but a run with one has not passed: nothing it should have tested was. The app jobs are
+ * REQUIRED_JOBS (decision B); the Mac's parts are said after a pass, as they stand, for the real Mac to judge.
  */
-export function ciCheck(runs, jobsOf, sha, annotationsOf = {}, appJobs = APP_JOBS) {
+export function ciCheck(
+  runs,
+  jobsOf,
+  sha,
+  annotationsOf = {},
+  appJobs = REQUIRED_JOBS,
+  advisory = appJobs === REQUIRED_JOBS ? MAC_JOBS : [],
+) {
   const pushed = runs.filter((r) => r.event === 'push' && r.head_sha === sha);
   if (pushed.length === 0)
     return {
@@ -203,9 +224,17 @@ export function ciCheck(runs, jobsOf, sha, annotationsOf = {}, appJobs = APP_JOB
     if (got.every((c) => c === 'success')) {
       const again =
         Number(run.run_attempt ?? 1) > 1 ? ` (on attempt ${String(run.run_attempt)}: a re-run counts)` : '';
+      const said = advisory.map((name) => {
+        const c = of(name);
+        return `${JOB_SAYS[name] ?? name} ${SAID[c] ?? c}`;
+      });
+      const mac =
+        said.length > 0
+          ? ` The Mac's parts, said and not required (the owner's decision B, 18 Dec 2026: the owner's real Mac judges them): ${said.join(', ')}.`
+          : '';
       return {
         ok: true,
-        line: `CI run ${String(run.id)}, from a push of ${short(sha)}, passed every app job${again}.`,
+        line: `CI run ${String(run.id)}, from a push of ${short(sha)}, passed every app job${again}.${mac}`,
       };
     }
     newest ??= { run, got };
