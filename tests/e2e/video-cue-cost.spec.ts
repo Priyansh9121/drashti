@@ -350,6 +350,20 @@ test('S5 drawing and sound cost: actual 1080p cues and two-decoder crossfades wh
     const setup = await setupVideoCue(true, true);
     running = setup;
     const { app, win, hall, stream, audio, ids, dir } = setup;
+    // A30-UNMEASURED-LOUDNESS (alpha.30, the lead): both videos' loudness measured before the first Go, so neither's
+    // level steps to its even gain mid-play (on the real Mac the S5 tone played at 0.865 for 100 ms, then 0.24). Its
+    // bounds are unchanged; the step itself is audio/even-loudness-landing.test.ts's.
+    for (const [n, id] of ids.entries())
+      await expect
+        .poll(
+          () =>
+            win.evaluate(
+              async (m) => (await (globalThis as PageGlobals).drashti.sound.file(m))?.measured,
+              id,
+            ),
+          { timeout: 30_000, message: `video ${String(n)}'s loudness measured` },
+        )
+        .toBe(true);
     const streamSound = await windowShowing(
       app,
       (p) => p.url().includes('stream-sound.html'),
