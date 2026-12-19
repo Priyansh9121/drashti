@@ -1,0 +1,379 @@
+{
+  "how": [
+    "alpha.29 (main 6a023b2b65) measured on the owner's Mac (Apple M-series, 10 CPUs, 16 GB, macOS 27.2) on 19 Dec 2026 08:57-09:37 by the a30 test chat (branch s63-a30-tests), each run alone in the heavy lane (HEAVY_SOLO), quiet (CI=1 DRASHTI_E2E_QUIET=1), the Mac muted, A30_MEASURE_ONLY=1.",
+    "speed.<mode>: tests/a30-budgets.playwright.config.ts -g 'start, first Go', A30_MODE=<mode>; normal 5 rounds, cpu4/cpu6/soft/lowmem 3 rounds; each round a cold start (Chromium caches removed) and a warm one. a29 = the median of every start's figure (the probe's own medians row); runs = each start's figure.",
+    "show.normal.30min: -g 'memory after a show', A30_SHOW_MINUTES=30, one run: a Go every 5 s, a video cue and its Go every 2 min, memory sampled every 30 s; end = the median of the last minute's samples, slope from minute 2 on.",
+    "size: out/ by part from electron-vite build of 6a023b2b65; the packaged app's figures (appAsarKb, resourcesKb, appKb) are the installed alpha.29 (/Applications/Drashti.app, CI's build, sizes read only); installerKb = the published Drashti-mac-apple-silicon.dmg (286,683,779 bytes, release metadata, nothing downloaded). Compare A30_PACKAGED_APP / A30_INSTALLER against alpha.30's own CI build only.",
+    "band = the larger of a floor and alpha.29's own spread (its worst run above its median). Floors: start max(100 ms, 5%); a video cue ready max(33 ms, 10%); Go, Next, Back, a command while preparing max(17 ms = one 60 Hz frame, 10%); memory max(20 MB, 5%); memory slope 1 MB/min (Main) and 3 MB/min (all) above the larger of alpha.29's slope and 0 (memory is never asked to fall); size 0 (never bigger).",
+    "In cpu4/cpu6 the start figures are recorded, never judged (a start cannot be slowed before its pages exist)."
+  ],
+  "speed.normal": {
+    "operatorReadyMs": {
+      "a29": 677,
+      "runs": [679, 678, 688, 667, 670, 672, 681, 695, 676, 668],
+      "band": 100
+    },
+    "hallFirstFrameMs": {
+      "a29": 1906,
+      "runs": [2024, 1965, 1865, 1951, 1898, 1881, 1981, 1914, 1851, 1864],
+      "band": 118
+    },
+    "go1PaintMs": {
+      "a29": 6.5,
+      "runs": [6, 5, 5, 12, 7, 8, 8, 6, 10, 5],
+      "band": 17
+    },
+    "go2PaintMs": {
+      "a29": 5,
+      "runs": [4, 4, 5, 4, 2, 5, 5, 5, 5, 5],
+      "band": 17
+    },
+    "nextBackAckMedianMs": {
+      "a29": 13,
+      "runs": [13, 13, 12.5, 13, 13, 13, 13, 13, 13, 13],
+      "band": 17
+    },
+    "nextBackAckWorstMs": {
+      "a29": 14,
+      "runs": [14, 16, 16, 14, 16, 14, 14, 14, 16, 14],
+      "band": 17
+    },
+    "nextBackPaintMedianMs": {
+      "a29": 4,
+      "runs": [3, 4, 4, 4, 4, 4, 4, 4, 4, 4],
+      "band": 17
+    },
+    "nextBackPaintWorstMs": {
+      "a29": 5,
+      "runs": [4, 5, 4, 5, 5, 5, 5, 5, 5, 5],
+      "band": 17
+    },
+    "cueReadyMs": {
+      "a29": 49,
+      "runs": [69, 46, 67, 49, 47, 65, 49, 43, 71, 46],
+      "band": 33
+    },
+    "preparingCommandWorstMs": {
+      "a29": 5,
+      "runs": [6, 5, 5, 5, 5, 5, 5, 5, 5, 5],
+      "band": 17
+    },
+    "mainMemoryMb": {
+      "a29": 237.5,
+      "runs": [233, 235, 326, 237, 239, 236, 237, 238, 343, 340],
+      "band": 105.5
+    },
+    "totalMemoryMb": {
+      "a29": 1728.5,
+      "runs": [1710, 1728, 1793, 1719, 1689, 1730, 1729, 1722, 1850, 1875],
+      "band": 146.5
+    }
+  },
+  "speed.cpu4": {
+    "operatorReadyMs": {
+      "a29": 674,
+      "runs": [670, 674, 672, 696, 674, 695],
+      "band": 100
+    },
+    "hallFirstFrameMs": {
+      "a29": 1821,
+      "runs": [1797, 1819, 1783, 1823, 1864, 1868],
+      "band": 100
+    },
+    "go1PaintMs": {
+      "a29": 10,
+      "runs": [8, 10, 10, 35, 9, 24],
+      "band": 25
+    },
+    "go2PaintMs": {
+      "a29": 7.5,
+      "runs": [8, 4, 5, 10, 8, 7],
+      "band": 17
+    },
+    "nextBackAckMedianMs": {
+      "a29": 30,
+      "runs": [30, 29.5, 30, 30, 30, 29],
+      "band": 17
+    },
+    "nextBackAckWorstMs": {
+      "a29": 35.5,
+      "runs": [33, 36, 35, 36, 35, 36],
+      "band": 17
+    },
+    "nextBackPaintMedianMs": {
+      "a29": 10,
+      "runs": [10, 10, 10, 10, 10, 10],
+      "band": 17
+    },
+    "nextBackPaintWorstMs": {
+      "a29": 15,
+      "runs": [14, 15, 15, 15, 14, 16],
+      "band": 17
+    },
+    "cueReadyMs": {
+      "a29": 123,
+      "runs": [118, 123, 122, 123, 126, 124],
+      "band": 33
+    },
+    "preparingCommandWorstMs": {
+      "a29": 31,
+      "runs": [31, 31, 31, 32, 31, 31],
+      "band": 17
+    },
+    "mainMemoryMb": {
+      "a29": 350.5,
+      "runs": [352, 341, 364, 354, 340, 349],
+      "band": 20
+    },
+    "totalMemoryMb": {
+      "a29": 2050,
+      "runs": [2066, 2034, 2094, 2086, 1925, 1872],
+      "band": 102.5
+    }
+  },
+  "speed.cpu6": {
+    "operatorReadyMs": {
+      "a29": 888.5,
+      "runs": [971, 931, 1032, 772, 846, 769],
+      "band": 143.5
+    },
+    "hallFirstFrameMs": {
+      "a29": 2744.5,
+      "runs": [2861, 3046, 3345, 2422, 2628, 2366],
+      "band": 600.5
+    },
+    "go1PaintMs": {
+      "a29": 104.5,
+      "runs": [129, 89, 125, 108, 25, 101],
+      "band": 24.5
+    },
+    "go2PaintMs": {
+      "a29": 25,
+      "runs": [10, 33, 11, 27, 23, 28],
+      "band": 17
+    },
+    "nextBackAckMedianMs": {
+      "a29": 52.5,
+      "runs": [46, 56, 47, 54.5, 52.5, 52.5],
+      "band": 17
+    },
+    "nextBackAckWorstMs": {
+      "a29": 56.5,
+      "runs": [57, 112, 55, 361, 56, 56],
+      "band": 304.5
+    },
+    "nextBackPaintMedianMs": {
+      "a29": 16,
+      "runs": [15, 16, 16, 15.5, 20.5, 19],
+      "band": 17
+    },
+    "nextBackPaintWorstMs": {
+      "a29": 25.5,
+      "runs": [26, 34, 25, 213, 25, 25],
+      "band": 187.5
+    },
+    "cueReadyMs": {
+      "a29": 192.5,
+      "runs": [200, 354, 185, 243, 170, 179],
+      "band": 161.5
+    },
+    "preparingCommandWorstMs": {
+      "a29": 56,
+      "runs": [55, 84, 52, 51, 57, 58],
+      "band": 28
+    },
+    "mainMemoryMb": {
+      "a29": 226.5,
+      "runs": [221, 183, 232, 211, 250, 349],
+      "band": 122.5
+    },
+    "totalMemoryMb": {
+      "a29": 1567.5,
+      "runs": [1464, 1235, 1671, 1382, 1711, 1867],
+      "band": 299.5
+    }
+  },
+  "speed.soft": {
+    "operatorReadyMs": {
+      "a29": 658,
+      "runs": [674, 662, 641, 673, 654, 642],
+      "band": 100
+    },
+    "hallFirstFrameMs": {
+      "a29": 553,
+      "runs": [563, 558, 542, 558, 548, 547],
+      "band": 100
+    },
+    "go1PaintMs": {
+      "a29": 42,
+      "runs": [10, 47, 7, 55, 37, 52],
+      "band": 17
+    },
+    "go2PaintMs": {
+      "a29": 4.5,
+      "runs": [6, 4, 5, 5, 2, 2],
+      "band": 17
+    },
+    "nextBackAckMedianMs": {
+      "a29": 12,
+      "runs": [12, 12, 12, 12.5, 12, 12],
+      "band": 17
+    },
+    "nextBackAckWorstMs": {
+      "a29": 14,
+      "runs": [25, 13, 14, 14, 15, 13],
+      "band": 17
+    },
+    "nextBackPaintMedianMs": {
+      "a29": 4,
+      "runs": [4, 4, 4, 4, 4, 4],
+      "band": 17
+    },
+    "nextBackPaintWorstMs": {
+      "a29": 7,
+      "runs": [7, 5, 17, 7, 7, 5],
+      "band": 17
+    },
+    "cueReadyMs": {
+      "a29": 44.5,
+      "runs": [50, 43, 44, 41, 47, 45],
+      "band": 33
+    },
+    "preparingCommandWorstMs": {
+      "a29": 5,
+      "runs": [5, 5, 5, 5, 6, 5],
+      "band": 17
+    },
+    "mainMemoryMb": {
+      "a29": 346,
+      "runs": [345, 346, 346, 346, 345, 346],
+      "band": 20
+    },
+    "totalMemoryMb": {
+      "a29": 1532,
+      "runs": [1515, 1545, 1531, 1533, 1515, 1541],
+      "band": 76.6
+    }
+  },
+  "speed.lowmem": {
+    "operatorReadyMs": {
+      "a29": 664.5,
+      "runs": [768, 652, 675, 652, 677, 654],
+      "band": 103.5
+    },
+    "hallFirstFrameMs": {
+      "a29": 1962.5,
+      "runs": [1959, 1966, 2084, 1841, 2022, 1883],
+      "band": 121.5
+    },
+    "go1PaintMs": {
+      "a29": 8,
+      "runs": [8, 8, 6, 8, 9, 7],
+      "band": 17
+    },
+    "go2PaintMs": {
+      "a29": 4.5,
+      "runs": [4, 5, 3, 5, 3, 5],
+      "band": 17
+    },
+    "nextBackAckMedianMs": {
+      "a29": 12,
+      "runs": [12, 12, 13, 12, 12, 13],
+      "band": 17
+    },
+    "nextBackAckWorstMs": {
+      "a29": 14,
+      "runs": [13, 14, 14, 14, 13, 15],
+      "band": 17
+    },
+    "nextBackPaintMedianMs": {
+      "a29": 4,
+      "runs": [3.5, 4, 4, 3, 4, 4],
+      "band": 17
+    },
+    "nextBackPaintWorstMs": {
+      "a29": 5,
+      "runs": [5, 4, 5, 5, 5, 18],
+      "band": 17
+    },
+    "cueReadyMs": {
+      "a29": 57,
+      "runs": [79, 66, 48, 45, 67, 44],
+      "band": 33
+    },
+    "preparingCommandWorstMs": {
+      "a29": 5,
+      "runs": [5, 5, 5, 5, 4, 4],
+      "band": 17
+    },
+    "mainMemoryMb": {
+      "a29": 237.5,
+      "runs": [238, 237, 238, 238, 232, 236],
+      "band": 20
+    },
+    "totalMemoryMb": {
+      "a29": 1716.5,
+      "runs": [1695, 1757, 1700, 1737, 1714, 1719],
+      "band": 85.8
+    }
+  },
+  "show.normal.30min": {
+    "mainMemoryEndMb": {
+      "a29": 306.5,
+      "runs": [306.5],
+      "band": 20
+    },
+    "totalMemoryEndMb": {
+      "a29": 1454,
+      "runs": [1454],
+      "band": 72.7
+    },
+    "mainSlopeMbPerMin": {
+      "a29": -0.6,
+      "runs": [-0.6],
+      "band": 1.6
+    },
+    "totalSlopeMbPerMin": {
+      "a29": -10.2,
+      "runs": [-10.2],
+      "band": 13.2
+    }
+  },
+  "size": {
+    "outMainKb": {
+      "a29": 26281,
+      "runs": [26281],
+      "band": 0
+    },
+    "outPreloadKb": {
+      "a29": 372,
+      "runs": [372],
+      "band": 0
+    },
+    "outRendererKb": {
+      "a29": 18266,
+      "runs": [18266],
+      "band": 0
+    },
+    "appAsarKb": {
+      "a29": 65342,
+      "runs": [65342],
+      "band": 0
+    },
+    "resourcesKb": {
+      "a29": 362800,
+      "runs": [362800],
+      "band": 0
+    },
+    "appKb": {
+      "a29": 655925,
+      "runs": [655925],
+      "band": 0
+    },
+    "installerKb": {
+      "a29": 279965,
+      "runs": [279965],
+      "band": 0
+    }
+  }
+}
