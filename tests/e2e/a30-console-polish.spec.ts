@@ -105,6 +105,37 @@ for (const id of ['15', '63']) {
               const box = await tool.boundingBox();
               expect(box?.width, 'native rail target width retained').toBe(58);
               await expect(tool).toHaveCSS('border-radius', '14px');
+              const room = await tool.evaluate((button) => {
+                const icon = button.querySelector('[data-tool-icon]');
+                const shape = icon?.querySelector('svg');
+                const caption = button.querySelector('.placed-tool-name');
+                if (!icon || !shape || !caption) throw new Error('Missing native rail icon or caption');
+                const range = document.createRange();
+                range.selectNodeContents(caption);
+                const text = range.getBoundingClientRect();
+                const target = button.getBoundingClientRect();
+                const mark = icon.getBoundingClientRect();
+                const svg = shape.getBoundingClientRect();
+                return {
+                  above: mark.top - target.top,
+                  below: target.bottom - text.bottom,
+                  left: text.left - target.left,
+                  right: target.right - text.right,
+                  icon: [mark.width, mark.height],
+                  svg: [svg.width, svg.height],
+                  shapeInside: svg.top >= target.top + 3 && svg.bottom <= target.bottom - 3,
+                };
+              });
+              expect(room.below, 'caption descenders clear the painted tile edge').toBeGreaterThan(3);
+              expect(room.left).toBeGreaterThanOrEqual(3);
+              expect(room.right).toBeGreaterThanOrEqual(3);
+              expect(
+                Math.abs(room.above - room.below),
+                'icon and caption have balanced vertical breathing',
+              ).toBeLessThanOrEqual(2);
+              expect(room.icon).toEqual([30, 30]);
+              expect(room.svg).toEqual([20, 20]);
+              expect(room.shapeInside).toBe(true);
             }
             const image = decodePng(
               await win.screenshot({ path: testInfo.outputPath(`${id}-pro-${width}-long-live.png`) }),

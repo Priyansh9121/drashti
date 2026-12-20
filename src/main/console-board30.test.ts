@@ -92,7 +92,9 @@ it('joins the two native Wallpaper targets into one soft shape without removing 
 
 it('keeps complete rail captions inside the inset tile without shrinking marks or click width', () => {
   const css = readFileSync(join(__dirname, '../renderer/src/styles/console-look30.css'), 'utf8');
-  expect(css).toMatch(/:is\(\.placed-tool-trigger, \.placed-tool-more\)\[data-variant\]:not\(:disabled\)\s*\{[^}]*height:\s*auto;[^}]*padding-block:\s*8px;[^}]*gap:\s*0;/u);
+  expect(css).toMatch(
+    /:is\(\.placed-tool-trigger, \.placed-tool-more\)\[data-variant\]:not\(:disabled\)\s*\{[^}]*height:\s*auto;[^}]*padding-block:\s*8px;[^}]*gap:\s*0;/u,
+  );
   expect(css).toMatch(/\.placed-tool-name\s*\{[^}]*flex-shrink:\s*0;/u);
   const native = readFileSync(join(__dirname, '../renderer/src/operator/tool-rail-placement.css'), 'utf8');
   expect(native).toMatch(/\[data-tool-placement='rail'\] \.placed-tool-trigger\s*\{\s*width:\s*58px;/u);
