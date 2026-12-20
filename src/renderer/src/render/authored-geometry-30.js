@@ -3067,7 +3067,7 @@ export const buildAuthored30 = (s, names) => {
         pal: { plate: '#161616', acc: '#d7192a', met: '#d4af37', strip: '#f6f1e7' },
         nd: 1550,
         f: (g) => {
-          const { P, box, cur, nxt, pc, range, sw, left, ink } = g,
+          const { P, box, cur, nxt, pc, range, sw, left, ink, ph } = g,
             n = Math.max(s.nameSlots ?? 0, ...NM.map((x) => textUnits30(x.n).length)),
             w = Math.min(2.95, 88 / Math.max(1, n)),
             seam = `box-shadow:inset 0 0 0 .07cqw ${P.M};`;
@@ -3102,7 +3102,7 @@ export const buildAuthored30 = (s, names) => {
                   5.4,
                   0.7,
                   { ...P.plate, bottom: P.plate.top },
-                  { by: 'x', front: ch(cur, k), back: ch(nxt, k) },
+                  { by: 'x', front: ch(cur, k), back: ph === 'rest' ? '' : ch(nxt, k) },
                   seam,
                 ),
                 i: [tp(0, 0, 0, -540), 0.75, k * 0.05],

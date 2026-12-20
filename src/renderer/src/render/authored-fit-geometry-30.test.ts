@@ -5,7 +5,7 @@ const names = [
   { n: 'Wide mww name', r: 'Role\nThird line', s: 'Third line', i: 'W' },
   { n: 'સ્વાગત પ્રવચન', r: 'Second role\nNext third', s: 'Next third', i: 'સ્વા' },
 ];
-function draw(id: string, fitWidths: Record<string, number> = {}) {
+function draw(id: string, fitWidths: Record<string, number> = {}, ph = 'rest') {
   const lib = buildAuthored30({ acc: 'own', met: 'own', fitWidths }, names);
   for (const [list, render] of [
     [lib.more, lib.draw],
@@ -13,7 +13,7 @@ function draw(id: string, fitWidths: Record<string, number> = {}) {
     [lib.odd, lib.draw3],
   ] as const) {
     const found = list.find((e) => e[0] === id);
-    if (found) return render(true, found[3], { ph: 'rest', cur: 0, t: 0 });
+    if (found) return render(true, found[3], { ph, cur: 0, t: 0 });
   }
   throw new Error(`Missing${id}`);
 }
@@ -67,3 +67,18 @@ it.each(['NW-03', 'NW-17', 'NW-19', 'NW-20', 'OB-07'])(
     expect(viewports).toBeGreaterThan(0);
   },
 );
+it('NW03 rests with only its real front glyphs while retaining the rear plate and animated rear glyphs', () => {
+  const rear = (pieces: Piece30[]) =>
+    pieces.flatMap((p) => p.faces).filter((face) => face.f.includes('rotateX(180deg)'));
+  const resting = rear(draw('NW-03'));
+  expect(resting.length).toBeGreaterThan(0);
+  expect(resting.every((face) => !face.t && !face.t2 && !face.words.length)).toBe(true);
+  expect(resting.every((face) => face.f.includes('background:'))).toBe(true);
+  for (const phase of ['in', 'next', 'out']) {
+    const animated = rear(draw('NW-03', {}, phase));
+    expect(
+      animated.some((face) => face.t.includes('NW-03-glyphs')),
+      phase,
+    ).toBe(true);
+  }
+});
