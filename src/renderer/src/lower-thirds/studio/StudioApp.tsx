@@ -1,3 +1,4 @@
+import { ConsoleChoicePill } from '../../ui/ConsoleChoicePill';
 import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { lowerThirdName, shownLines, WHERE_NAMES } from '../../../../shared/lower-thirds';
@@ -291,6 +292,7 @@ export function StudioApp() {
             <section aria-label="Its settings" className="flex w-84 shrink-0 flex-col">
               <div
                 role="tablist"
+                data-console-choice-group=""
                 aria-label="Settings"
                 className="flex shrink-0 flex-wrap gap-0.5 border-b border-line pb-2"
                 onKeyDown={radioKeys(tabIds, tab, (next) => {
@@ -300,6 +302,7 @@ export function StudioApp() {
                   });
                 })}
               >
+                <ConsoleChoicePill group="studio-settings" value={tab} />
                 {TABS.map((t) => (
                   <button
                     key={t.id}

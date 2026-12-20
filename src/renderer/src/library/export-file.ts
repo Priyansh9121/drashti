@@ -1,3 +1,4 @@
+import { exportSucceeded30, runWork30 } from '../operator/operator-work30';
 import { exportedNotice } from '../../../shared/export-file';
 import { useNotice } from '../operator/actions';
 
@@ -6,9 +7,13 @@ import { useNotice } from '../operator/actions';
  * operator chooses, a save dialog beginning in Downloads (main/convert/export-file.ts); never encoded again. Where it
  * went, or why not, is told as a notice; nothing is said when the dialog is closed.
  */
-export async function exportMedia(mediaId: string): Promise<void> {
+export async function exportMedia(mediaId: string, workScope = 'media-export'): Promise<void> {
   try {
-    const result = await window.drashti.media.exportFile(mediaId);
+    const result = await runWork30(
+      workScope,
+      () => window.drashti.media.exportFile(mediaId),
+      exportSucceeded30,
+    );
     if (!result.ok) useNotice.setState({ text: result.message, media: null });
     else if (result.path !== null) useNotice.setState({ text: exportedNotice(result.path), media: null });
   } catch {

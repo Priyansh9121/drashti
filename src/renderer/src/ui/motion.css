@@ -69,7 +69,7 @@
  * What a press looks like (it never waits for the window to open, only its moving does): Rekha's sinks no pixel. Audience
  * and Stage, switches of the hall's screens, stay still (SWITCH_STILL): no sink, no shade.
  */
-:root[data-chip='yes']
+:root:not([data-arrangement='console'])[data-chip='yes']
   [data-variant]:not([data-show-control]):not([data-show-control] *):not(:disabled):not(
     [aria-disabled='true']
   ):not([role='switch']):active {
@@ -81,7 +81,7 @@
 :root[data-opened][data-chip='yes'][data-interface-motion='lively'] [data-variant]:not([data-show-control]) {
   transition-property: color, background-color, border-color, box-shadow, filter, transform, translate;
 }
-:root[data-chip='yes'][data-interface-motion='lively']
+:root:not([data-arrangement='console'])[data-chip='yes'][data-interface-motion='lively']
   [data-variant]:not([data-show-control]):not([data-show-control] *):not(:disabled):not(
     [aria-disabled='true']
   ):hover:not(:active) {

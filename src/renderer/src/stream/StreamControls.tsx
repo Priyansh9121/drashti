@@ -8,7 +8,8 @@ import { HardDrive, Radio, Square, Wifi, WifiOff } from '../ui/icons';
 import { Notice } from '../ui/Notice';
 import { SectionTitle } from '../ui/Panel';
 import { RecordButton } from './RecordButton';
-import { streamAction, useStream } from './stream-store';
+import { useWorkHold30, useWorkProps30 } from '../operator/operator-work30';
+import { beginGoLiveWork30, settleGoLiveRequest30, streamAction, useStream } from './stream-store';
 import { STREAM_FAILED } from './stream-failed-words';
 import { YouTubeEndLine, YouTubeGoLiveLine, YouTubeOnAir } from './YouTubeOnAir';
 
@@ -85,7 +86,10 @@ function GoLiveConfirm({ status, onDone }: { status: StreamStatus; onDone: () =>
       onCancel={onDone}
       onConfirm={() => {
         onDone();
-        void streamAction(() => window.drashti.stream.goLive({ confirmed: true }), STREAM_FAILED.goLive);
+        const workId = beginGoLiveWork30();
+        void streamAction(() => window.drashti.stream.goLive({ confirmed: true }), STREAM_FAILED.goLive).then(
+          (result) => settleGoLiveRequest30(workId, result),
+        );
       }}
     >
       <p>Everyone with the stream’s link will see and hear it, from now until you end it.</p>
@@ -119,6 +123,8 @@ function EndConfirm({ onDone }: { onDone: () => void }) {
 
 export function OnAirControls({ status }: { status: StreamStatus }) {
   const [asking, setAsking] = useState<'live' | 'end' | null>(null);
+  const work = useWorkProps30('stream-go-live');
+  const holdOrigin = useWorkHold30('stream-go-live');
   const now = useNow();
   const profile = useStream((s) => s.profiles?.profiles.find((p) => p.id === s.profiles?.activeId));
   const live = status.live;
@@ -150,7 +156,7 @@ export function OnAirControls({ status }: { status: StreamStatus }) {
         </Notice>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        {on ? (
+        {on && (
           <Button
             variant="danger"
             size="lg"
@@ -162,13 +168,15 @@ export function OnAirControls({ status }: { status: StreamStatus }) {
           >
             End the stream…
           </Button>
-        ) : (
+        )}
+        {(!on || holdOrigin) && (
           <Button
+            {...work}
             variant="primary"
             size="lg"
             icon={Radio}
             data-testid="go-live"
-            disabled={noKey || !status.ffmpeg.available}
+            disabled={on || work.workState === 'busy' || noKey || !status.ffmpeg.available}
             onClick={() => setAsking('live')}
           >
             Go live…

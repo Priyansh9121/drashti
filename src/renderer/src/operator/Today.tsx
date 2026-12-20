@@ -1,3 +1,5 @@
+import { useWorkProps30 } from './operator-work30';
+import { OperatorSkeleton30 } from './OperatorSkeleton30';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import type { RenderSlide } from '../../../shared/model';
 import { samvatLine } from '../../../shared/calendar';
@@ -282,6 +284,10 @@ function Thumb({ picture, size }: { picture: Shown | undefined; size: 'card' | '
       ) : (
         picture === null && <ListMusic size={size === 'card' ? 22 : 16} />
       )}
+      <OperatorSkeleton30
+        identity={`today-${size}-${picture?.kind ?? 'pending'}`}
+        pending={picture === undefined ? true : undefined}
+      />
     </span>
   );
 }
@@ -307,8 +313,16 @@ function useRowName(playlistId: string, itemId: string | null): string | null {
 }
 
 const IMPORT_ENTRIES = [
-  { label: 'Files…', icon: FileText, onSelect: () => void importWithDialog('files') },
-  { label: 'A Folder…', icon: FolderOpen, onSelect: () => void importWithDialog('folder') },
+  {
+    label: 'Files…',
+    icon: FileText,
+    onSelect: () => void importWithDialog('files', undefined, 'today-import'),
+  },
+  {
+    label: 'A Folder…',
+    icon: FolderOpen,
+    onSelect: () => void importWithDialog('folder', undefined, 'today-import'),
+  },
   { label: 'From a Link…', icon: Link2, onSelect: openLinkDialog },
 ];
 
@@ -317,6 +331,7 @@ const IMPORT_ENTRIES = [
  * primary; only the first step not done leads. Each card's button is its only target. Exported for its words' test.
  */
 export function FirstSteps({ steps }: { steps: FirstStep[] }) {
+  const work = useWorkProps30('today-import');
   const [one, two, three] = steps;
   const id = useId();
   return (
@@ -336,6 +351,7 @@ export function FirstSteps({ steps }: { steps: FirstStep[] }) {
             icon={Import}
             variant={one?.now ? 'primary' : 'secondary'}
             size="sm"
+            {...work}
             entries={IMPORT_ENTRIES}
           >
             Import…
@@ -413,6 +429,7 @@ function Step({
 
 /** For a library that is set up: the usual ways in, each an existing action. */
 function QuickStarts() {
+  const work = useWorkProps30('today-import');
   return (
     <Part title="Start something" part="start" testId="start-here">
       <ul className="today-quick">
@@ -426,6 +443,7 @@ function QuickStarts() {
             variant="secondary"
             size="md"
             className="today-quick-menu w-full justify-start"
+            {...work}
             entries={IMPORT_ENTRIES}
           >
             Import…

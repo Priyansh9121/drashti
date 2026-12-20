@@ -62,14 +62,25 @@
 
 @media not (forced-colors: active) {
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    [data-variant='primary']:not(:disabled),
+    [data-variant='primary']:is(
+      :not(:disabled),
+      [data-console-work-state30='busy'],
+      [data-console-work-state30='done']
+    ),
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
     [data-zone]
-    [data-variant='primary']:not(:disabled) {
+    [data-variant='primary']:is(
+      :not(:disabled),
+      [data-console-work-state30='busy'],
+      [data-console-work-state30='done']
+    ) {
     background-image: var(--console-primary-image, none);
     background-color: var(--color-primary);
     background-size: 250% 100%;
     background-position: 0% 0%;
+    color: var(--color-on-primary);
+    border-color: var(--color-primary-lo);
+    opacity: 1;
     font-weight: 800;
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.22),
@@ -81,7 +92,7 @@
     [data-zone]
     [data-variant='primary']:not(:disabled):hover {
     background-color: var(--color-primary-hi);
-    background-position: 100% 0%;
+    background-position: 0% 0%;
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.28),
       0 0 0 4px var(--console-acg);
@@ -395,8 +406,8 @@
       [data-interface-motion='lively']
     )
     [data-variant='primary']:not(:disabled) {
-    transition-property: background-color, color, box-shadow, background-position;
-    transition-duration: 0.16s, 0.16s, 0.2s, 0.7s;
+    transition-property: background-color, color, box-shadow;
+    transition-duration: 0.16s;
     transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 }
@@ -425,14 +436,14 @@
     [data-header]
     [data-testid='screen-switches']
     [data-on='true']
-    > span[aria-hidden='true'] {
+    > span[aria-hidden='true'].rounded-full {
     background-color: var(--console-hdd);
   }
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
     [data-header]
     [data-testid='screen-switches']
     [data-on='false']
-    > span[aria-hidden='true'] {
+    > span[aria-hidden='true'].rounded-full {
     background-color: var(--console-live);
     opacity: 0.65;
   }
@@ -495,4 +506,9 @@
     border-radius: 11px;
     box-shadow: inset 0 0 0 1px var(--console-ln);
   }
+}
+
+/* The Simple preview is a sibling of the transport, not part of its button face. */
+:root[data-arrangement='console'] [data-testid='next-line'] {
+  margin-top: 10px;
 }

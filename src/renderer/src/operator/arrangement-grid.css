@@ -236,8 +236,8 @@
 }
 
 .arrangement-slot[data-zone='desk'] {
-  color: var(--zone-desk-text);
-  background: var(--zone-desk-surface);
+  color: var(--window-words);
+  background: var(--window-panel);
 }
 
 .arrangement-slot[data-zone='bar'] {

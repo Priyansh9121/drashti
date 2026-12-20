@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { ConsoleChoicePill } from './ConsoleChoicePill';
 
 /** The approved Console's letter tile; the existing English and Gujarati names remain beside it. */
 export function ConsoleBrandTile() {
@@ -19,10 +20,12 @@ export function ConsoleModeGroup({ mode, children }: { mode: 'pro' | 'simple'; c
   return (
     <span
       className="console-mode-group"
+      data-console-choice-group=""
       data-console-mode={mode}
       role="group"
       aria-label={`Interface mode: ${mode === 'pro' ? 'Pro' : 'Simple'}`}
     >
+      <ConsoleChoicePill group="console-mode" value={mode} selected="[data-console-mode-current]" />
       {mode === 'pro' ? current : null}
       {children}
       {mode === 'simple' ? current : null}

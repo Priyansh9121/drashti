@@ -48,8 +48,12 @@ describe("the covers' off look: icon and word centred, the key at the room's end
         // No transform (nothing promoted, help.css), and no margin to unbalance it.
         expect(placed.some((n) => /translate|^m[lrx]?-/u.test(n))).toBe(false);
         // The word in the flow, the key after it.
-        expect(button.indexOf(`<span>${word}</span>`)).toBeGreaterThan(-1);
-        expect(button.indexOf(`<span>${word}</span>`)).toBeLessThan(button.indexOf('<kbd'));
+        expect(
+          button.indexOf(`<span data-console-label30="" data-console-motion-paint30="">${word}</span>`),
+        ).toBeGreaterThan(-1);
+        expect(
+          button.indexOf(`<span data-console-label30="" data-console-motion-paint30="">${word}</span>`),
+        ).toBeLessThan(button.indexOf('<kbd'));
       });
 });
 
@@ -77,12 +81,16 @@ describe('Clear all: its key in the flow after its words, its room the look with
       // In the flow: none of a cover's off key's placing, nothing moved by a transform or a margin.
       for (const name of OFF_KEY.split(' ')) expect(placed).not.toContain(name);
       expect(placed.some((n) => /translate|^m[lrx]?-/u.test(n))).toBe(false);
-      expect(button.indexOf('<span>Clear all</span>')).toBeLessThan(button.indexOf('<kbd'));
+      expect(
+        button.indexOf('<span data-console-label30="" data-console-motion-paint30="">Clear all</span>'),
+      ).toBeLessThan(button.indexOf('<kbd'));
       // The room's copy of Clear all as it can be pressed (bolder, first): the key once, after its words.
       const copy = room.slice(0, room.indexOf('<button'));
       const copyKeys = [...copy.matchAll(/<kbd[^>]*>([^<]*)<\/kbd>/gu)];
       expect(copyKeys.map((k) => k[1])).toEqual([keys[0]?.[1]]);
-      expect(copyKeys[0]?.index).toBeGreaterThan(copy.indexOf('<span>Clear all</span>'));
+      expect(copyKeys[0]?.index).toBeGreaterThan(
+        copy.indexOf('<span data-console-label30="" data-console-motion-paint30="">Clear all</span>'),
+      );
     });
 });
 

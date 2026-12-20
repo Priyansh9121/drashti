@@ -40,7 +40,10 @@ describe("the top bar's tool chips' keyboard ring", () => {
     const chipHeight = px(chip, /(?:^|;) ?height: (\d+)px/u);
     expect(chipHeight).toBe(50);
     const header = flat(source('operator/header-arrangement.css'));
-    const barHeight = px(header, /\[data-header-arranged\] \{[^}]*?(?:^|;| ) ?height: (\d+)px/u);
+    const barHeight = px(
+      header,
+      /\[data-header-arranged\] \{[^}]*?(?:^|;| ) ?height: var\(--room-header, (\d+)px\)/u,
+    );
     expect(header).toMatch(/\.arrangement-header-tools \{[^}]*align-items: center;/u);
     const grid = flat(source('operator/arrangement-grid.css'));
     expect(grid).toMatch(/\.arrangement-boundary \{[^}]*height: 2px;/u);

@@ -1,3 +1,5 @@
+import { useWorkProps30 } from '../operator/operator-work30';
+import { OperatorSkeleton30 } from '../operator/OperatorSkeleton30';
 import { useEffect, useId, useState } from 'react';
 import type { DragEvent } from 'react';
 import type { Wallpaper } from '../../../shared/wallpapers';
@@ -182,7 +184,10 @@ export function WallpaperTileView({
           )}
         >
           {shown ? (
-            <MediaStill mediaId={shown.mediaId} media="image" />
+            <>
+              <MediaStill mediaId={shown.mediaId} media="image" />
+              <OperatorSkeleton30 identity={`wallpaper-${wallpaper.id}-${shown.mediaId}`} />
+            </>
           ) : (
             <span
               data-testid="wallpaper-missing"
@@ -323,6 +328,8 @@ export function WallpapersPanel({
   onChosen?: () => void;
 } = {}) {
   const view = useWallpapers((s) => s.view);
+  const importWork = useWorkProps30('wallpaper-import');
+  const initialReadSettled = useWallpapers((s) => s.initialReadSettled);
   // The editor drawn afresh for each wallpaper edited: what was typed for one never shows for the next.
   const editing = useWallpapers((s) => s.editing);
   const [over, setOver] = useState(false);
@@ -386,6 +393,7 @@ export function WallpapersPanel({
           // Its title begins with its name, as it may show its icon alone (middlehelp; the top bar's rule).
           title="Import…: bring pictures in as wallpapers"
           aria-label="Import…"
+          {...importWork}
           onClick={() => void importWallpapers()}
         >
           <span className={picker ? 'wallpaper-picker-import-words' : 'hidden @[14rem]/wallpapers:inline'}>
@@ -403,42 +411,45 @@ export function WallpapersPanel({
         )}
       </div>
       {chosenOne && <MissingNotice wallpaper={chosenOne} />}
-      {wallpapers.length === 0 ? (
-        <div
-          ref={emptyBox}
-          role="group"
-          aria-label="No wallpapers yet"
-          // Its focus ring inside its own edge (alpha.27, ui-top11's pass 2), as the playlists' empty note's: the
-          // column round it would cut a ring drawn 2 px out.
-          className="min-h-0 overflow-y-auto px-2 pb-2 focus-visible:-outline-offset-2"
-          tabIndex={emptyScrolls ? 0 : undefined}
-        >
-          <EmptyState icon={WallpaperIcon} title="No wallpapers yet" compact data-testid="wallpapers-empty">
-            Drop pictures here or use Import. The one you choose shows whenever nothing else is on the
-            screens.
-          </EmptyState>
-        </div>
-      ) : (
-        // The ring's room above the first row (alpha.27, ui-flows12): the list scrolls, so its top cut the first row's
-        // ring away by its 4 px (2 px ring, 2 px apart); its sides and foot had theirs. One short row each under 15rem
-        // (WallpaperTile), three tiles to a row from 15rem: two tiles to a row in the least column (ui-flows12,
-        // e553cb036) took two rows, and in CI's Windows window the playlists kept 176 of their 180 px (wallpapers.spec).
-        <ul
-          aria-label="Wallpapers"
-          data-wallpaper-grid={picker ? '' : undefined}
-          className="grid min-h-0 grid-cols-1 content-start gap-1 overflow-y-auto px-2 pt-1 pb-2 @[15rem]/wallpaper-list:grid-cols-3"
-        >
-          {wallpapers.map((w) => (
-            <WallpaperTile
-              key={w.id}
-              wallpaper={w}
-              chosen={w.id === view?.chosenId}
-              picker={picker}
-              onChosen={onChosen}
-            />
-          ))}
-        </ul>
-      )}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        {wallpapers.length === 0 ? (
+          <div
+            ref={emptyBox}
+            role="group"
+            aria-label="No wallpapers yet"
+            // Its focus ring inside its own edge (alpha.27, ui-top11's pass 2), as the playlists' empty note's: the
+            // column round it would cut a ring drawn 2 px out.
+            className="min-h-0 overflow-y-auto px-2 pb-2 focus-visible:-outline-offset-2"
+            tabIndex={emptyScrolls ? 0 : undefined}
+          >
+            <EmptyState icon={WallpaperIcon} title="No wallpapers yet" compact data-testid="wallpapers-empty">
+              Drop pictures here or use Import. The one you choose shows whenever nothing else is on the
+              screens.
+            </EmptyState>
+          </div>
+        ) : (
+          // The ring's room above the first row (alpha.27, ui-flows12): the list scrolls, so its top cut the first row's
+          // ring away by its 4 px (2 px ring, 2 px apart); its sides and foot had theirs. One short row each under 15rem
+          // (WallpaperTile), three tiles to a row from 15rem: two tiles to a row in the least column (ui-flows12,
+          // e553cb036) took two rows, and in CI's Windows window the playlists kept 176 of their 180 px (wallpapers.spec).
+          <ul
+            aria-label="Wallpapers"
+            data-wallpaper-grid={picker ? '' : undefined}
+            className="grid min-h-0 grid-cols-1 content-start gap-1 overflow-y-auto px-2 pt-1 pb-2 @[15rem]/wallpaper-list:grid-cols-3"
+          >
+            {wallpapers.map((w) => (
+              <WallpaperTile
+                key={w.id}
+                wallpaper={w}
+                chosen={w.id === view?.chosenId}
+                picker={picker}
+                onChosen={onChosen}
+              />
+            ))}
+          </ul>
+        )}
+        <OperatorSkeleton30 identity="wallpaper-list" pending={!initialReadSettled} rows />
+      </div>
       {picker && (
         <div className="wallpaper-picker-hint">
           <Download size={14} aria-hidden="true" />

@@ -1,3 +1,4 @@
+import { ConsoleChoicePill } from '../ui/ConsoleChoicePill';
 import { useEffect, useRef, useState } from 'react';
 import type { DragEvent } from 'react';
 import { KirtanBundleButton, KirtanBundleStatus } from '../library/KirtanBundleExport';
@@ -56,10 +57,16 @@ export function SpaceButtons({
   return (
     <div
       data-list-column-head={arrangement ? '' : undefined}
+      data-console-choice-group=""
       className={
         arrangement ? 'arrangement-list-head' : 'flex shrink-0 flex-wrap items-center gap-2 px-2 pt-2.5 pb-1'
       }
     >
+      <ConsoleChoicePill
+        group="library-flow-space"
+        value={library ? 'library' : 'flow'}
+        selected={library ? '[data-testid="library-button"]' : '[data-testid="sabha-flow-button"]'}
+      />
       {library && <LibraryButton />}
       {flow && <SabhaFlowButton />}
       {/* Today's date and festivals at the row's end (alpha.28.1, the owner's "also remove this line from bottom": in

@@ -1,3 +1,5 @@
+import { CONSOLE_LINEAR30 } from './console-motion30';
+import { choicePlan30, toggleSquashFrames30 } from './console-choice-motion30';
 import './operator-motion.css';
 import { animate } from 'motion/mini';
 import type { AnimationPlaybackControlsWithThen } from 'motion-dom';
@@ -124,6 +126,7 @@ export function installOperatorMotion(doc: Document): () => void {
   const seen = new WeakSet<HTMLElement>();
   const values = new WeakMap<HTMLElement, string>();
   const toggles = new WeakMap<HTMLElement, boolean>();
+  const choiceDots = new Map<HTMLElement, Animation>();
   const toggleFrom = new WeakMap<HTMLElement, DOMRect>();
   const bandSwept = sweepOncePerChange<HTMLElement>(bandSweepLook(root.dataset));
   // D-02's cause (the lead's design B): the choice pressed, matched to the write it starts on <html> however late it
@@ -310,6 +313,7 @@ export function installOperatorMotion(doc: Document): () => void {
   ): Generator<{ request: OperatorRequest; plan: PaintPlan }> {
     const activeMode = mode();
     if (activeMode === 'off') return;
+    if (root.dataset['arrangement'] === 'console' && (item === 'M1-01' || item === 'M1-02')) return;
     const all = operatorChannels(item, activeMode, trigger);
     const groups = new Map<string, OperatorChannel[]>();
     for (const channel of all) {
@@ -410,6 +414,10 @@ export function installOperatorMotion(doc: Document): () => void {
   };
   const sync = () => {
     runtime.sync();
+    if (root.dataset['consoleMotion30'] !== 'on') {
+      choiceDots.forEach((a) => a.cancel());
+      choiceDots.clear();
+    }
     if (mode() !== 'lively' || doc.hidden || !fine.matches) clearQuiet();
   };
   const unshow = onShowChanged(() => {
@@ -425,6 +433,7 @@ export function installOperatorMotion(doc: Document): () => void {
     }
   });
   const surfaceFor = (node: HTMLElement): M1Item | null => {
+    if (node.matches('[role="menu"][data-console-choice-menu]')) return null;
     if (node.id === 'wallpaper-picker' || node.matches('[role="menu"], [role="tooltip"]')) return 'M1-07';
     if (node.matches('[role="dialog"], [role="alertdialog"]')) return 'M1-08';
     if (operatorNoticeHost(node)) return 'M1-09';
@@ -690,6 +699,26 @@ export function installOperatorMotion(doc: Document): () => void {
         toggles.set(toggle, toggle.getAttribute('aria-checked') === 'true');
   };
   const morphToggle = (button: HTMLElement) => {
+    if (root.dataset['arrangement'] === 'console') {
+      // Native Toggle owns its knob. Header screen switches have a dot, not an invented sliding control.
+      if (button.hasAttribute('data-console-choice-toggle')) return;
+      const dot = button.matches('[data-testid^="switch-"]')
+        ? button.querySelector<HTMLElement>('span[aria-hidden="true"].rounded-full')
+        : null;
+      const plan = choicePlan30(
+        'toggle',
+        root.dataset['consoleMotion30'] === 'on' && !button.hasAttribute('disabled'),
+      );
+      if (dot && plan) {
+        choiceDots.get(dot)?.cancel();
+        const animation = dot.animate(toggleSquashFrames30(), { ...plan, easing: CONSOLE_LINEAR30 });
+        choiceDots.set(dot, animation);
+        animation.onfinish = () => {
+          if (choiceDots.get(dot) === animation) choiceDots.delete(dot);
+        };
+      }
+      return;
+    }
     const activeMode = mode();
     if (activeMode === 'off' || cause() !== 'pointer' || !operatorTargetSafe(button)) return;
     const knob = button.querySelector<HTMLSpanElement>('[data-toggle-track] > span');
@@ -808,6 +837,7 @@ export function installOperatorMotion(doc: Document): () => void {
           if (before !== undefined && before !== checked) morphToggle(target);
         }
         if (
+          !target.closest('[data-console-choice-group]') &&
           cause() === 'pointer' &&
           target.matches('[role="tab"], [data-testid^="tool-rail-"]') &&
           (target.getAttribute('aria-selected') === 'true' || target.getAttribute('aria-expanded') === 'true')
@@ -868,6 +898,7 @@ export function installOperatorMotion(doc: Document): () => void {
   });
   const releaseOwner = ownOperatorMotion({
     leave: (node, kind) => {
+      if (node.hasAttribute('data-console-choice-menu')) return;
       if (!operatorTargetSafe(node) || mode() === 'off') return;
       const item =
         kind === 'notice' || operatorNoticeHost(node)
@@ -939,6 +970,7 @@ export function installOperatorMotion(doc: Document): () => void {
     attributes: true,
     attributeFilter: [
       'data-interface-motion',
+      'data-console-motion30',
       'data-chip',
       'data-lit',
       'aria-selected',
@@ -974,6 +1006,8 @@ export function installOperatorMotion(doc: Document): () => void {
   forced.addEventListener('change', sync);
   return () => {
     disposed = true;
+    choiceDots.forEach((a) => a.cancel());
+    choiceDots.clear();
     clearQuiet();
     observer.disconnect();
     runtime.destroy();

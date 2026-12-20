@@ -235,6 +235,7 @@ export function EventsOutForm({ view }: { view: EventsOutView }) {
   const [problem, setProblem] = useState<string | null>(null);
   const [secret, setSecret] = useState<{ value: string; note: string } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copySuccess, setCopySuccess] = useState(0);
   const take = (pending: Promise<EventsOutResult> | EventsOutResult, note: string) => {
     void Promise.resolve(pending).then((r) => {
       if (!r.ok) {
@@ -276,11 +277,13 @@ export function EventsOutForm({ view }: { view: EventsOutView }) {
               <Button
                 size="sm"
                 data-testid="events-secret-copy"
+                successKey={copySuccess}
                 onClick={() => {
                   // By the main process (alpha.20): Drashti refuses a page its own clipboard (windows/security.ts).
                   void window.drashti.events.copySecret(secret.value).then(
                     (done) => {
                       setCopied(done);
+                      if (done) setCopySuccess((n) => n + 1);
                       setProblem(
                         done
                           ? null

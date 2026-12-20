@@ -33,6 +33,8 @@ export { showKeysSheet, useKeysSheet } from './keys-sheet-store';
 
 /** The hold's row, short enough for one line beside its key at 1280 × 720 (keys-sheet.spec's names on one line). */
 const HOLD_LABEL = 'See the buttons’ keys while you hold it';
+const SINGLE_ON_WORDS =
+  'They act anywhere in this window while no field has the keyboard. Turn them off for someone who works the computer by speech or a switch, so that a word said never blacks out the hall.';
 
 /** A key's row: its name and its keys, lit under the pointer so the two read as one across the gap (DG3). */
 const KEY_ROW =
@@ -116,17 +118,19 @@ export function KeysList({
             data-testid="keys-single"
             onChange={(on) => void window.drashti.app.setSingleKeys(on)}
           />
-          {singleOn ? (
-            <p className="text-xs text-muted">
-              They act anywhere in this window while no field has the keyboard. Turn them off for someone who
-              works the computer by speech or a switch, so that a word said never blacks out the hall.
-            </p>
-          ) : (
-            <p className="text-xs text-muted" data-testid="keys-single-off">
-              Off on this computer: {SINGLE_KEYS_TEXT} do nothing. Black-out still works from its button, a
-              MIDI pad and OSC.
-            </p>
-          )}
+          <div
+            data-single-on-words={SINGLE_ON_WORDS}
+            className="grid text-xs text-muted before:invisible before:block before:[grid-area:1/1] before:content-[attr(data-single-on-words)]"
+          >
+            {singleOn ? (
+              <p className="[grid-area:1/1]">{SINGLE_ON_WORDS}</p>
+            ) : (
+              <p className="[grid-area:1/1]" data-testid="keys-single-off">
+                Off on this computer: {SINGLE_KEYS_TEXT} do nothing. Black-out still works from its button, a
+                MIDI pad and OSC.
+              </p>
+            )}
+          </div>
         </div>
       )}
       <div className="gap-x-8 sm:columns-2">

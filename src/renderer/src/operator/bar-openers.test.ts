@@ -120,7 +120,9 @@ describe('Lower Thirds in the bar along the bottom, and no Picture in Picture th
     expect(tag).toContain('max-[1280px]:px-1');
     expect(own).not.toContain('sr-only');
     // Its words in sight at every width: small type, a line each, below 1280 px; read and copied as one line.
-    expect(own).toMatch(/<span class="[^"]*max-\[1280px\]:text-xs[^"]*max-\[1280px\]:leading-3\.5/u);
+    expect(own).toMatch(
+      /<span data-console-label30="" data-console-motion-paint30="" class="[^"]*max-\[1280px\]:text-xs[^"]*max-\[1280px\]:leading-3\.5/u,
+    );
     expect(linesOf(own)).toEqual(['Lower', ' Thirds']);
     expect(textOf(own)).toBe(`Lower Thirds${shortOf(own) ?? ''}`);
     // Its own icon from 1280 px only (the ↗ is at every width).

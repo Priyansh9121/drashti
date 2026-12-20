@@ -4,6 +4,7 @@ import { cx } from './cx';
 import { newMotionNow, whenArrived } from './fold';
 import type { Icon } from './icons';
 import { duration, glideFrom } from './motion';
+import { ConsoleChoicePill, consoleChoicePaintOwned30 } from './ConsoleChoicePill';
 
 export interface TabItem<T extends string> {
   id: T;
@@ -49,16 +50,15 @@ export function Tabs<T extends string>({
   className?: string;
 }) {
   const list = useRef<HTMLDivElement>(null);
-  // Lively (Session 40): the chosen tab's underline glides from the tab chosen before. It is in the appearance's
-  // second colour (Session 42), the one for what marks without acting.
-  const underline = useRef<HTMLSpanElement>(null);
-  const underlineWas = useRef<DOMRect | null>(null);
+  const legacyUnderline = useRef<HTMLSpanElement>(null),
+    legacyWas = useRef<DOMRect | null>(null);
+  const ownsChoice = consoleChoicePaintOwned30();
   useLayoutEffect(() => {
-    const el = underline.current;
-    const now = el?.getBoundingClientRect() ?? null;
-    glideFrom(el, underlineWas.current);
-    underlineWas.current = now;
-  }, [value]);
+    if (ownsChoice) return;
+    const node = legacyUnderline.current;
+    glideFrom(node, legacyWas.current);
+    legacyWas.current = node?.getBoundingClientRect() ?? null;
+  }, [value, ownsChoice]);
   const move = (e: KeyboardEvent) => {
     const i = items.findIndex((t) => t.id === value);
     let next = -1;
@@ -75,11 +75,13 @@ export function Tabs<T extends string>({
   return (
     <div
       ref={list}
+      data-console-choice-group=""
       role="tablist"
       aria-label={label}
       onKeyDown={move}
       className={cx('flex items-center gap-0.5', shrink && 'min-w-0', className)}
     >
+      <ConsoleChoicePill group={`tabs:${group}`} value={value} />
       {items.map((t) => {
         const selected = t.id === value;
         const IconShape = t.icon;
@@ -108,9 +110,9 @@ export function Tabs<T extends string>({
             )}
             {shrink ? <span className="min-w-0 truncate">{t.label}</span> : t.label}
             {t.extra}
-            {selected && (
+            {selected && !ownsChoice && (
               <span
-                ref={underline}
+                ref={legacyUnderline}
                 aria-hidden="true"
                 data-glide=""
                 className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-second"

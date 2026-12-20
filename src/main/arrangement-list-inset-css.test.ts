@@ -54,13 +54,15 @@ const BODY = '[data-arrangement-before-line] .arrangement-list-column';
 
 describe('the playlists’ column, even at both ends in Pro', () => {
   const head = rule(left, '.arrangement-list-head');
-  const inset = px(head['padding']?.split(/\s+/u)[1]);
+  const headPadding = head['padding']?.replace(/^var\(--room-list-head-pad, (.*)\)$/u, '$1');
+  const inset = px(headPadding?.split(/\s+/u)[1]);
   const target = rule(grid, TARGET);
   const reach = 0 - px(target['margin-inline-start']) || 0;
   const width = px(target['width']);
 
   it('the list head is 8 px in at both ends, the mock’s', () => {
-    expect(head['padding']).toBe('4px 8px');
+    expect(head['padding']).toBe('var(--room-list-head-pad, 4px 8px)');
+    expect(headPadding).toBe('4px 8px');
     expect(inset).toBe(8);
   });
 

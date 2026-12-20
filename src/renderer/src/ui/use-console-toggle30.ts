@@ -1,0 +1,42 @@
+import { CONSOLE_LINEAR30 } from '../motion/console-motion30';
+import { useLayoutEffect, useRef } from 'react';
+import { choicePlan30, toggleSquashFrames30 } from '../motion/console-choice-motion30';
+import { useConsoleMotion30 } from './use-console-motion30';
+import './console-choice-motion30.css';
+/** The knob's paint follows the already committed aria state; it never owns or delays a toggle command. */
+export function useConsoleToggle30(checked: boolean, disabled: boolean | undefined) {
+  const knob = useRef<HTMLSpanElement>(null),
+    last = useRef(checked),
+    finalLeft = useRef<number | null>(null),
+    animation = useRef<Animation[]>([]);
+  const enabled = useConsoleMotion30();
+  useLayoutEffect(() => {
+    const node = knob.current;
+    if (!node) return;
+    const changed = last.current !== checked;
+    last.current = checked;
+    const matrix = new DOMMatrixReadOnly(getComputedStyle(node).transform);
+    const visual =
+      finalLeft.current === null
+        ? node.getBoundingClientRect().left
+        : finalLeft.current + matrix.m41 + ((1 - matrix.m11) * node.offsetWidth) / 2;
+    animation.current.forEach((a) => a.cancel());
+    const target = node.getBoundingClientRect().left;
+    finalLeft.current = target;
+    const plan = choicePlan30('toggle', enabled && !disabled);
+    if (changed && plan)
+      animation.current = [
+        node.animate(
+          [{ transform: `translateX(${visual - target}px)` }, { transform: 'translateX(0px)' }],
+          plan,
+        ),
+        node.animate(toggleSquashFrames30(matrix.m11, matrix.m22), {
+          duration: plan.duration,
+          easing: CONSOLE_LINEAR30,
+          composite: 'add',
+        }),
+      ];
+  }, [checked, enabled, disabled]);
+  useLayoutEffect(() => () => animation.current.forEach((a) => a.cancel()), []);
+  return knob;
+}

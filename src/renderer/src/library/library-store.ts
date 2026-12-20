@@ -11,6 +11,7 @@ import { keepSlides } from './keep-slides';
 export type ShownItem = PlaylistItemInfo & { playlistId: string };
 
 interface LibraryView {
+  initialReadSettled: boolean;
   presentations: PresentationSummary[];
   /** The presentation whose slides are shown. */
   selectedId: string | null;
@@ -63,6 +64,7 @@ export function closeLibrary(): void {
 }
 
 export const useLibrary = create<LibraryView>(() => ({
+  initialReadSettled: false,
   presentations: [],
   selectedId: null,
   doc: null,
@@ -188,24 +190,30 @@ export function clickPresentation(id: string, mods: { toggle: boolean; range: bo
 }
 
 export async function loadLibrary(): Promise<void> {
-  const presentations = await window.drashti.library.listPresentations();
-  const ids = new Set(presentations.map((p) => p.id));
-  const { selectedId, marked, anchorId, presentations: had } = useLibrary.getState();
-  useLibrary.setState({
-    // The rows that are as they were stay the same objects (keep-same.ts).
-    presentations: keepRows(had, presentations),
-    marked: marked.filter((id) => ids.has(id)),
-    anchorId: anchorId && ids.has(anchorId) ? anchorId : null,
-  });
-  // A Shastra passage, or a Repeat Slides playlist's steps (Session 26d), stays shown: neither is in the list, and
-  // taken for a removed presentation, the steps going round gave way to the library's first at the next change.
-  if (selectedId && (ids.has(selectedId) || isPassageId(selectedId) || isRepeatId(selectedId))) return;
-  // Nothing selected yet, or the selected presentation is gone (removed): select the first, unless
-  // nothing is chosen on purpose.
-  if (useLibrary.getState().nothingChosen && !selectedId) return;
-  const first = presentations[0];
-  if (first) await selectPresentation(first.id);
-  else useLibrary.setState({ selectedId: null, doc: null, marked: [] });
+  try {
+    const presentations = await window.drashti.library.listPresentations();
+    const ids = new Set(presentations.map((p) => p.id));
+    const { selectedId, marked, anchorId, presentations: had } = useLibrary.getState();
+    useLibrary.setState({
+      // List readiness is independent of the selected presentation's later document read.
+      initialReadSettled: true,
+      // The rows that are as they were stay the same objects (keep-same.ts).
+      presentations: keepRows(had, presentations),
+      marked: marked.filter((id) => ids.has(id)),
+      anchorId: anchorId && ids.has(anchorId) ? anchorId : null,
+    });
+    // A Shastra passage, or a Repeat Slides playlist's steps (Session 26d), stays shown: neither is in the list, and
+    // taken for a removed presentation, the steps going round gave way to the library's first at the next change.
+    if (selectedId && (ids.has(selectedId) || isPassageId(selectedId) || isRepeatId(selectedId))) return;
+    // Nothing selected yet, or the selected presentation is gone (removed): select the first, unless
+    // nothing is chosen on purpose.
+    if (useLibrary.getState().nothingChosen && !selectedId) return;
+    const first = presentations[0];
+    if (first) await selectPresentation(first.id);
+    else useLibrary.setState({ selectedId: null, doc: null, marked: [] });
+  } finally {
+    useLibrary.setState({ initialReadSettled: true });
+  }
 }
 
 // ---- search ---------------------------------------------------------------------
@@ -262,6 +270,7 @@ export function openHit(hit: SearchHit): void {
 // ---- media ----------------------------------------------------------------------
 
 interface MediaView {
+  initialReadSettled: boolean;
   media: MediaSummary[];
   /** Loaded once the operator first looks at the media list. */
   loaded: boolean;
@@ -273,6 +282,7 @@ interface MediaView {
 }
 
 export const useMedia = create<MediaView>(() => ({
+  initialReadSettled: false,
   media: [],
   loaded: false,
   marked: [],
@@ -302,9 +312,13 @@ export async function showInMedia(mediaId: string): Promise<void> {
 }
 
 export async function loadMedia(): Promise<void> {
-  const media = await window.drashti.library.listMedia();
-  const ids = new Set(media.map((m) => m.id));
-  useMedia.setState((s) => ({ media, loaded: true, marked: s.marked.filter((id) => ids.has(id)) }));
+  try {
+    const media = await window.drashti.library.listMedia();
+    const ids = new Set(media.map((m) => m.id));
+    useMedia.setState((s) => ({ media, loaded: true, marked: s.marked.filter((id) => ids.has(id)) }));
+  } finally {
+    useMedia.setState({ initialReadSettled: true });
+  }
 }
 
 /** A click in the media list, marking like the presentation list. */

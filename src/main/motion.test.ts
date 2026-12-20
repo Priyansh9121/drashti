@@ -319,8 +319,8 @@ describe('motion in the interface is tokens', () => {
    * press). None reaches a control that is disabled, or only says so (aria-disabled, the Sabha flow's Back and Next).
    */
   const LOOK_LIST = [
-    `:root[data-chip='yes'] [data-variant]${SHOW_EXCLUDED}:not(:disabled):not( [aria-disabled='true'] ):not([role='switch']):active`,
-    `:root[data-chip='yes'][data-interface-motion='lively'] [data-variant]${SHOW_EXCLUDED}:not(:disabled):not( [aria-disabled='true'] ):hover:not(:active)`,
+    `:root:not([data-arrangement='console'])[data-chip='yes'] [data-variant]${SHOW_EXCLUDED}:not(:disabled):not( [aria-disabled='true'] ):not([role='switch']):active`,
+    `:root:not([data-arrangement='console'])[data-chip='yes'][data-interface-motion='lively'] [data-variant]${SHOW_EXCLUDED}:not(:disabled):not( [aria-disabled='true'] ):hover:not(:active)`,
     `:root[data-chip='yes'] [data-variant]${SHOW_EXCLUDED}:not(:has([data-show-control])):not( :disabled ):not([aria-disabled='true']):not([data-variant='primary']):hover:not(:active)`,
   ];
   /** A control the looks and the answers name: a button (by its variant), a row (its d-row hook too), a tab or a menu's choice. */

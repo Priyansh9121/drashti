@@ -1,3 +1,4 @@
+import { runWork30, useWorkProps30 } from '../operator/operator-work30';
 import { useMemo, useState } from 'react';
 import { create } from 'zustand';
 import { KIRTAN_BUNDLE_LIMIT } from '../../../shared/kirtan-bundles';
@@ -32,7 +33,11 @@ async function saveBundle(presentationIds: string[], includeMedia: boolean): Pro
   if (useBundleExport.getState().busy) return;
   useBundleExport.setState({ busy: true, chosen: presentationIds, includeMedia, notice: null });
   try {
-    const result = await window.drashti.kirtans.exportBundle({ presentationIds, includeMedia });
+    const result = await runWork30(
+      'bundle-export',
+      () => window.drashti.kirtans.exportBundle({ presentationIds, includeMedia }),
+      (result) => result.ok,
+    );
     if (result.ok) {
       useBundleExport.setState({
         busy: false,
@@ -59,12 +64,14 @@ async function saveBundle(presentationIds: string[], includeMedia: boolean): Pro
 /** An explicit Library action; no file or media is shared until the operator chooses it. */
 export function KirtanBundleButton() {
   const opened = useBundleExport((s) => s.open);
+  const work = useWorkProps30('bundle-export');
   return (
     <>
       <IconButton
         icon={Download}
         label="Export kirtan bundle…"
         size="sm"
+        {...work}
         data-testid="kirtan-bundle-export"
         onClick={open}
       />
@@ -106,6 +113,7 @@ export function KirtanBundleStatus() {
 }
 
 function KirtanBundleForm() {
+  const work = useWorkProps30('bundle-export');
   const presentations = useLibrary((s) => s.presentations);
   const busy = useBundleExport((s) => s.busy);
   const notice = useBundleExport((s) => s.notice);
@@ -148,10 +156,11 @@ function KirtanBundleForm() {
           <Button onClick={close}>Close</Button>
           <Button
             variant="primary"
+            {...work}
             disabled={busy || selected.size === 0 || selected.size > KIRTAN_BUNDLE_LIMIT}
             onClick={() => void saveBundle([...selected], includeMedia)}
           >
-            {busy ? 'Saving…' : 'Save bundle…'}
+            Save bundle…
           </Button>
         </>
       }

@@ -1,3 +1,5 @@
+import { OperatorSkeleton30 } from '../operator/OperatorSkeleton30';
+import { useWorkProps30 } from '../operator/operator-work30';
 import { VideoHover } from '../video-analysis/VideoHover';
 import { useListMotion } from '../ui/structure-motion';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -298,6 +300,7 @@ export function MediaList({ platform }: { platform: string }) {
 }
 
 function MediaFiles({ platform }: { platform: string }) {
+  const initialReadSettled = useMedia((s) => s.initialReadSettled);
   const allMedia = useMedia((s) => s.media);
   const dropOnly = useMedia((s) => s.dropOnly);
   const media = useMemo(() => shownMedia({ media: allMedia, dropOnly }), [allMedia, dropOnly]);
@@ -505,6 +508,7 @@ function MediaFiles({ platform }: { platform: string }) {
           })}
           <li aria-hidden="true" style={{ position: 'absolute', top: layout.total, height: 12, width: 1 }} />
         </ul>
+        <OperatorSkeleton30 identity="library-media" pending={!initialReadSettled} rows />
         {/* Centred as the Presentations tab's "The library is empty" is, from its top when there is no room (alpha.27,
           ui-centre11 a-library: it sat at the top of its room, and the lamp jumped as the tabs changed). */}
         {emptyShown && (
@@ -538,12 +542,14 @@ function MediaFiles({ platform }: { platform: string }) {
  * library only. "Import files…", so it is never a second button named Import… in the same sheet.
  */
 export function ImportFilesButton() {
+  const work = useWorkProps30('empty-import');
   return (
     <Button
       size="sm"
       icon={Import}
+      {...work}
       data-testid="empty-import-files"
-      onClick={() => void importWithDialog('files', null)}
+      onClick={() => void importWithDialog('files', null, 'empty-import')}
     >
       Import files…
     </Button>

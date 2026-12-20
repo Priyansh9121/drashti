@@ -623,7 +623,7 @@ describe('B · Depth: styles/look-depth.css', () => {
     expect(gap).toBe('0 solid transparent');
     expect(block(VIEWPORTS)).toMatchObject({ margin: 'var(--depth-gap)' });
     expect(block(`${SCOPE} [data-testid='column-right'] [data-testid='live-preview']`)['margin-inline']).toBe(
-      'calc(-1 * var(--depth-gap))',
+      'calc(-1 * var(--room-live-outset, var(--depth-gap)))',
     );
     // Back, Next and the next picture's row and Up next's line with it (Oops's line until alpha.28 UI P5), so they line up with the picture's edges as in a
     // flat look (lead 2's lookcheck of a24-lookgap: they were 4 px inside them; look-depth.spec measures it): by their
@@ -632,19 +632,21 @@ describe('B · Depth: styles/look-depth.css', () => {
       block(
         `${SCOPE} [data-testid='column-right'] :is(:has(> [data-testid='show-back']), :has(> [data-testid='next-up']))`,
       )['padding-inline'],
-    ).toBe('calc(var(--spacing) * 3 - var(--depth-gap))');
+    ).toBe('var(--room-panel, calc(var(--spacing) * 3 - var(--depth-gap)))');
     // And every other line of the LIVE block (alpha.27, ui-live11's audit: each 4 px inside the picture's edges): the
     // LIVE word's line reaches out as the picture does; the levels, the caption, what plays, LIVE's own lines, Resume,
     // the markers, the video input and Record by their own padding less the inset.
     expect(block(`${SCOPE} [data-testid='column-right'] :has(> #live-preview-title)`)['margin-inline']).toBe(
-      'calc(-1 * var(--depth-gap))',
+      'calc(-1 * var(--room-live-outset, var(--depth-gap)))',
     );
     const lines = rules.find(
       (rule) =>
         rule.selector.startsWith(`${SCOPE} [data-testid='column-right'] [data-testid='live-still'] :is(`) &&
         rule.selector.includes("[data-testid='sound-levels']"),
     );
-    expect(lines?.decls['padding-inline']).toBe('calc(var(--spacing) * 3 - var(--depth-gap))');
+    expect(lines?.decls['padding-inline']).toBe(
+      'var(--room-panel, calc(var(--spacing) * 3 - var(--depth-gap)))',
+    );
     for (const part of [
       "[data-testid='sound-levels']",
       // Simple Mode's words line (next-caption, its words alone, inside it since alpha.28 UI P5).

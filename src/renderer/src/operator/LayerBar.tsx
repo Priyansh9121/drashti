@@ -122,7 +122,9 @@ const icons: Record<ClearedLayer, Icon> = {
 function WordsAndKey({ words, keyText }: { words: string; keyText: string }) {
   return (
     <>
-      <span>{words}</span>
+      <span data-console-label30="" data-console-motion-paint30="">
+        {words}
+      </span>
       {keyText !== '' && <Kbd>{keyText}</Kbd>}
     </>
   );
@@ -178,7 +180,14 @@ const ROOM_FILL = 'col-start-1 row-start-1 justify-self-stretch';
 
 function BarIcon({ shape }: { shape: Icon }) {
   const IconShape = shape;
-  return <IconShape size={15} aria-hidden="true" className="hidden shrink-0 min-[1280px]:block" />;
+  return (
+    <IconShape
+      data-console-motion-paint30=""
+      size={15}
+      aria-hidden="true"
+      className="hidden shrink-0 min-[1280px]:block"
+    />
+  );
 }
 
 /** A dimmed clear's insides (alpha.27, the owner's "full name rather than just symbols"): its icon and its word. */
@@ -186,8 +195,10 @@ function DimmedClearLook({ layer, label }: { layer: ClearedLayer; label: string 
   const IconShape = icons[layer];
   return (
     <>
-      <IconShape size={15} aria-hidden="true" className="shrink-0" />
-      <span>{label}</span>
+      <IconShape data-console-motion-paint30="" size={15} aria-hidden="true" className="shrink-0" />
+      <span data-console-label30="" data-console-motion-paint30="">
+        {label}
+      </span>
     </>
   );
 }
@@ -230,6 +241,7 @@ function LayerClear({
           <DimmedClearLook layer={layer} label={label} />
         </span>
         <button
+          data-console-button30=""
           type="button"
           // Simple Mode's stay Tab stops, dimmed, as its Clear all (Part 13's answer); Pro Mode's are not
           // pressable while their layer has nothing up.
@@ -289,8 +301,10 @@ function ClearAllLook({ keyText }: { keyText: string }) {
 function PutBackLook() {
   return (
     <>
-      <RotateCcw size={15} aria-hidden="true" className="shrink-0" />
-      <span>Put it back</span>
+      <RotateCcw data-console-motion-paint30="" size={15} aria-hidden="true" className="shrink-0" />
+      <span data-console-label30="" data-console-motion-paint30="">
+        Put it back
+      </span>
     </>
   );
 }
@@ -333,6 +347,7 @@ function CoverButton({
         <WordsAndKey words={onWords} keyText={keyText} />
       </Unseen>
       <button
+        data-console-button30=""
         type="button"
         data-show-control
         data-testid={testId}
@@ -347,7 +362,9 @@ function CoverButton({
           <WordsAndKey words={onWords} keyText={keyText} />
         ) : (
           <>
-            <span>{words}</span>
+            <span data-console-label30="" data-console-motion-paint30="">
+              {words}
+            </span>
             {keyText !== '' && <Kbd className={OFF_KEY}>{keyText}</Kbd>}
           </>
         )}
@@ -379,8 +396,13 @@ function OpenerLook({ icon, lines, short }: { icon: Icon; lines: readonly string
   const IconShape = icon;
   return (
     <>
-      <IconShape size={15} aria-hidden="true" className="shrink-0 max-[1280px]:hidden" />
-      <span className={OPENER_WORDS}>
+      <IconShape
+        data-console-motion-paint30=""
+        size={15}
+        aria-hidden="true"
+        className="shrink-0 max-[1280px]:hidden"
+      />
+      <span data-console-label30="" data-console-motion-paint30="" className={OPENER_WORDS}>
         {lines.map((line, i) => (
           <span
             key={line}
@@ -417,6 +439,7 @@ function LowerThirdsOpener({ arranged = false }: { arranged?: boolean }) {
   return (
     <Tooltip content="Lower Thirds: make, show and hide them in their studio" describes={false}>
       <button
+        data-console-button30=""
         type="button"
         data-testid="bar-lower-thirds"
         data-opener=""
@@ -428,12 +451,20 @@ function LowerThirdsOpener({ arranged = false }: { arranged?: boolean }) {
         {arranged ? (
           <>
             <span aria-hidden="true" data-clear-identity-dot="" />
-            <span>Lower Thirds</span>
+            <span data-console-label30="" data-console-motion-paint30="">
+              Lower Thirds
+            </span>
           </>
         ) : (
           <OpenerLook icon={Captions} lines={LOWER_THIRDS_LINES} short={LOWER_THIRDS_SHORT} />
         )}
-        <ArrowUpRight size={14} aria-hidden="true" data-opens-window="" className="shrink-0" />
+        <ArrowUpRight
+          data-console-motion-paint30=""
+          size={14}
+          aria-hidden="true"
+          data-opens-window=""
+          className="shrink-0"
+        />
       </button>
     </Tooltip>
   );
@@ -509,6 +540,7 @@ export function LayerBar({
   const clearAll: ReactNode = canPutBack ? (
     // Put it back takes Clear all's place while it is offered: right after Clear all, with nothing left to clear.
     <button
+      data-console-button30=""
       type="button"
       data-show-control
       data-testid={simple ? 'simple-put-back' : 'put-back'}
@@ -539,6 +571,7 @@ export function LayerBar({
   ) : (
     // A strong secondary (Session 26g): in a show the one primary is Next, under LIVE. Dimmed with nothing up.
     <button
+      data-console-button30=""
       type="button"
       data-show-control
       data-variant="strong"

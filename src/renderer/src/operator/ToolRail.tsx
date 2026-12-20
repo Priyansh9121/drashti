@@ -184,7 +184,9 @@ function LegacyToolRail({
                 onClick={() => onSelect(id)}
               >
                 <ToolIdentityIcon id={id} icon={tool.icon} />
-                <span className="min-w-0 truncate">{tool.name}</span>
+                <span data-console-label30="" data-console-motion-paint30="" className="min-w-0 truncate">
+                  {tool.name}
+                </span>
                 {status && (
                   <>
                     <ToolStatusMark status={status} />
@@ -490,6 +492,8 @@ function PlacedToolRail({
             shape={placement === 'rail' ? 'square' : 'round'}
           />
           <span
+            data-console-label30=""
+            data-console-motion-paint30=""
             className={
               compact && placement === 'grid' && !folded ? 'placed-tool-name sr-only' : 'placed-tool-name'
             }
@@ -566,8 +570,10 @@ function PlacedToolRail({
               else openMenu(null);
             }}
           >
-            <ChevronDown size={22} aria-hidden="true" />
-            <span>More</span>
+            <ChevronDown data-console-motion-paint30="" size={22} aria-hidden="true" />
+            <span data-console-label30="" data-console-motion-paint30="">
+              More
+            </span>
             {foldedStates.length > 0 && (
               <span data-testid="tool-more-active" aria-hidden="true">
                 {foldedStates.length}

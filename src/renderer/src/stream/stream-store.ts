@@ -1,5 +1,6 @@
+import { beginWork30, settleWork30, streamPhaseWork30 } from '../operator/operator-work30';
 import { create } from 'zustand';
-import type { StreamProfiles, StreamStatus } from '../../../shared/stream';
+import type { StreamProfiles, StreamStatus, StreamResult } from '../../../shared/stream';
 
 /*
  * The stream as the operator window sees it: its status (on air, recording,
@@ -24,6 +25,26 @@ export const useStream = create<StreamStore>(() => ({
   error: null,
 }));
 
+let goLiveWork: string | null = null;
+function observeGoLiveWork(status: StreamStatus): void {
+  if (!goLiveWork) return;
+  const outcome = streamPhaseWork30(status.live.state);
+  if (outcome === null) return;
+  settleWork30('stream-go-live', goLiveWork, outcome);
+  goLiveWork = null;
+}
+export function beginGoLiveWork30(): string {
+  const id = beginWork30('stream-go-live');
+  goLiveWork = id;
+  return id;
+}
+export function settleGoLiveRequest30(id: string, result: StreamResult): void {
+  if (goLiveWork !== id) return;
+  if (!result.ok) {
+    settleWork30('stream-go-live', id, false);
+    goLiveWork = null;
+  } else observeGoLiveWork(result.status);
+}
 let connected = false;
 
 /** Follow the stream's status (once per window). */
@@ -31,6 +52,7 @@ export function connectStream(): void {
   if (connected) return;
   connected = true;
   window.drashti.stream.onChanged((status) => {
+    observeGoLiveWork(status);
     const before = useStream.getState().status?.profilesVersion;
     useStream.setState({ status });
     // A profile or a key changed (here or elsewhere): read the profiles again.

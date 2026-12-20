@@ -1,0 +1,168 @@
+/* Private paint only. The pointer target and the native show-command path never move or wait. */
+body:is(.operator, .editor, [data-console-private30])
+  [data-console-button30]:not(.absolute):not(.fixed):not(.sticky) {
+  position: relative;
+}
+[data-console-shine30],
+[data-console-work30] {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+[data-console-ring30] {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--color-primary);
+  border-radius: inherit;
+  pointer-events: none;
+}
+[data-console-shine30] > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 220%;
+  opacity: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    110deg,
+    transparent 38%,
+    oklch(from currentColor calc(1 - l) 0 0 / 0.24) 50%,
+    transparent 62%
+  );
+}
+[data-console-work-label30] {
+  display: inline-grid;
+}
+[data-console-work-label30] > span {
+  grid-area: 1 / 1;
+}
+[data-console-work-label30] > span:last-child {
+  visibility: hidden;
+}
+[data-console-work-label30][data-done] > span:first-child {
+  visibility: hidden;
+}
+[data-console-work-label30][data-done] > span:last-child {
+  visibility: visible;
+}
+[data-console-work30] {
+  z-index: 0;
+}
+[data-console-work30] > span {
+  position: absolute;
+  inset: 0;
+  background: oklch(from currentColor clamp(0, calc((0.5 - l) * 1000), 1) 0 0);
+  opacity: 0.09;
+  transform-origin: left;
+}
+[data-console-work30='unknown'] > span {
+  width: 45%;
+  opacity: 0.07;
+  transform: translateX(-100%);
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  html[data-console-motion30='on']
+    body:is(.operator, .editor, [data-console-private30])
+    [data-console-button30]:not(:disabled):not([aria-disabled='true']):not([role='switch']):not(
+      [role='tab']
+    ):not([role='radio']):not(.d-row):not([data-a11y-picture]):not([data-a11y-picture] *)
+    > :is(
+      [data-console-label30],
+      [data-console-icon30],
+      [data-console-motion-paint30],
+      [data-console-work-label30]
+    ) {
+    transition: transform var(--a30-move) var(--a30-spring);
+  }
+  html[data-console-motion30='on']
+    body:is(.operator, .editor, [data-console-private30])
+    [data-console-button30]:not(:disabled):not([aria-disabled='true']):not([role='switch']):not(
+      [role='tab']
+    ):not([role='radio']):not(.d-row):not([data-a11y-picture]):not([data-a11y-picture] *):active
+    > :is(
+      [data-console-label30],
+      [data-console-icon30],
+      [data-console-motion-paint30],
+      [data-console-work-label30]
+    ) {
+    transform: scale(var(--a30-press-scale));
+    transition: transform var(--a30-press) var(--a30-out);
+  }
+  html[data-console-motion30='on']
+    body:is(.operator, .editor, [data-console-private30])
+    [data-console-button30]:enabled:hover
+    > [data-console-shine30]
+    > span {
+    animation: console-shine30 var(--a30-shine) var(--a30-out) both;
+  }
+  html[data-console-motion30='on']
+    body:is(.operator, .editor, [data-console-private30])
+    [data-console-ring30] {
+    animation: console-ring30 var(--a30-ring) var(--a30-out) both;
+  }
+  html[data-console-motion30='on']
+    body:is(.operator, .editor, [data-console-private30])
+    [data-console-work30='known']
+    > span {
+    transition: transform var(--a30-progress) linear;
+  }
+  html[data-console-motion30='on']
+    body:is(.operator, .editor, [data-console-private30])
+    [data-console-work30='unknown']
+    > span {
+    animation: console-work30 var(--a30-sheen) linear infinite;
+  }
+}
+@keyframes console-shine30 {
+  0% {
+    opacity: 0;
+    transform: translateX(-100%);
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(55%);
+  }
+}
+@keyframes console-ring30 {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(var(--a30-ring-x), var(--a30-ring-y));
+  }
+}
+@keyframes console-work30 {
+  to {
+    transform: translateX(325%);
+  }
+}
+
+[data-console-icon-done30] {
+  font-size: 9px;
+  line-height: 1;
+  font-weight: 700;
+}
+
+/* A running task is still the primary action's paint; disabled only prevents duplicate work. */
+body:is(.operator, .editor, [data-console-private30]) [data-console-button30][data-console-work-state30] {
+  isolation: isolate;
+}
+body:is(.operator, .editor, [data-console-private30])
+  [data-console-button30]:is([data-console-work-state30='busy'], [data-console-work-state30='done']) {
+  opacity: 1;
+}
+body:is(.operator, .editor, [data-console-private30])
+  [data-console-button30][data-console-work-state30]
+  > :is([data-console-work-label30], [data-console-icon30], svg, kbd) {
+  position: relative;
+  z-index: 1;
+}

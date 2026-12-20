@@ -10,6 +10,7 @@ import {
 import { useEngine } from '../engine/engine-store';
 import { useNotice } from '../operator/actions';
 import { cx } from '../ui/cx';
+import { ConsoleIcon30 } from '../ui/ConsoleButtonPaint30';
 import { AlertTriangle, Volume2, VolumeX } from '../ui/icons';
 import { Tooltip } from '../ui/Tooltip';
 import { connectSound, useSound } from '../screens/sound-store';
@@ -197,8 +198,8 @@ function MuteSwitch({ kind, muted, nameId }: { kind: SoundKind; muted: boolean; 
           : 'border-success bg-success-bg text-success-fg hover:border-success-fg active:shadow-[inset_0_0_0_1px_var(--color-success-fg)]',
       )}
     >
-      <Icon size={14} aria-hidden="true" className="shrink-0" />
-      <span id={wordsId} className="[@media(max-height:699px)]:sr-only">
+      <ConsoleIcon30 icon={Icon} size={14} aria-hidden="true" className="shrink-0" />
+      <span id={wordsId} data-sound-mute-words="" className="[@media(max-height:699px)]:sr-only">
         {muted ? 'Muted' : 'Sound on'}
       </span>
     </button>

@@ -10,17 +10,23 @@ import {
 } from './helpers';
 import { sizeOperatorWindow } from './window-size';
 import { decodePng } from './png-decode';
+import { contrastRatio } from '../../src/shared/contrast';
 
 const LONG_NAME = 'Evening sabha with a long programme name and Gujarati guests — '.repeat(3).trim();
 const rgb = (hex: string) => `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(', ')})`;
 
-for (const id of ['15', '63']) {
+for (const id of ['15', '01', '36', '63']) {
   test(`${id}: Third look keeps one gold mark, soft bar and spaced rail, and readable narrow header`, async () => {
     const testInfo = test.info();
-    const { app } = await launchApp({
-      DRASHTI_TEST_MOTION_AT_START: 'off',
-      DRASHTI_TEST_SEED_PLACEHOLDERS: '',
-    });
+    const { app } = await launchApp(
+      {
+        DRASHTI_TEST_MOTION_AT_START: 'off',
+        DRASHTI_TEST_SEED_PLACEHOLDERS: '',
+      },
+      undefined,
+      {},
+      ['--force-color-profile=srgb'],
+    );
     try {
       const win = await operatorPage(app);
       await operatorReady(win);
@@ -89,6 +95,11 @@ for (const id of ['15', '63']) {
             rgb(paint.hdd),
           );
           if (mode === 'simple') {
+            const preview = await win.getByTestId('next-line').boundingBox();
+            const back = await win.getByTestId('show-back').boundingBox();
+            const next = await win.getByTestId('show-next').boundingBox();
+            if (!preview || !back || !next) throw new Error('Missing Simple transport preview');
+            expect(preview.y - Math.max(back.y + back.height, next.y + next.height)).toBeCloseTo(10, 1);
             const clears = win.getByTestId('simple-buttons').locator('[data-clear-room] > button');
             await expect(clears).toHaveCount(3);
             for (const button of await clears.all()) {
@@ -98,6 +109,43 @@ for (const id of ['15', '63']) {
             }
           }
           if (mode === 'pro') {
+            for (const kind of ['audio', 'video'] as const) {
+              expect(
+                await win.evaluate(
+                  (kind) => (globalThis as PageGlobals).drashti.sound.setLevel(kind, 0.5),
+                  kind,
+                ),
+              ).toMatchObject({ ok: true, levels: { [kind]: { level: 0.5 } } });
+              await expect(win.getByTestId(`sound-level-${kind}-slider`)).toHaveValue('50');
+            }
+            const rails = win.locator('.sound-desk .live-level');
+            await expect(rails).toHaveCount(2);
+            const railPaint = await rails.evaluateAll((nodes) =>
+              nodes.map((node) => {
+                const style = getComputedStyle(node);
+                const rect = node.getBoundingClientRect();
+                const canvas = document.createElement('canvas');
+                canvas.width = canvas.height = 1;
+                const ctx = canvas.getContext('2d');
+                if (!ctx) throw new Error('Cannot resolve native rail colours');
+                const colour = (key: string) => {
+                  const value = style.getPropertyValue(key).trim();
+                  if (!value) throw new Error(`Undefined native rail paint: ${key}`);
+                  ctx.clearRect(0, 0, 1, 1);
+                  ctx.fillStyle = value;
+                  ctx.fillRect(0, 0, 1, 1);
+                  return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
+                };
+                return {
+                  x: rect.x,
+                  y: rect.y,
+                  width: rect.width,
+                  height: rect.height,
+                  fill: colour('--live-level-fill'),
+                  rail: colour('--window-line-strong'),
+                };
+              }),
+            );
             const bottom = win.locator(
               '[data-testid="layer-bar"] :is([data-clear-room] > button,[data-testid="bar-lower-thirds"])',
             );
@@ -153,6 +201,46 @@ for (const id of ['15', '63']) {
               expect(room.svg).toEqual([20, 20]);
               expect(room.shapeInside).toBe(true);
             }
+            // Enable the real preference so private paint wrappers exist: a transparent-span check must not
+            // pass vacuously while motion is Off and those decorative spans are absent.
+            expect(
+              await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('lively')),
+            ).toEqual({ ok: true });
+            await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
+            const headerPaint = win.locator(
+              '[data-header] [data-testid="screen-switches"] [data-on] > span[aria-hidden="true"]:not(.rounded-full)',
+            );
+            expect(
+              await headerPaint.count(),
+              'both native screen controls retain real private paint',
+            ).toBeGreaterThanOrEqual(2);
+            for (const span of await headerPaint.all())
+              await expect(span, 'decorative paint cannot become an opaque header status dot').toHaveCSS(
+                'background-color',
+                'rgba(0, 0, 0, 0)',
+              );
+            const muteGlyphs = [];
+            for (const kind of ['audio', 'video']) {
+              const mute = win.getByTestId(`sound-mute-${kind}`);
+              await expect(mute).toBeVisible();
+              const svg = mute.locator('svg');
+              await expect(svg).toHaveCount(1);
+              const rect = await svg.boundingBox();
+              if (!rect) throw new Error(`Missing native ${kind} mute SVG`);
+              expect(rect.width).toBeGreaterThanOrEqual(10);
+              expect(rect.height).toBeGreaterThanOrEqual(10);
+              const background = await mute.evaluate((button) => {
+                const canvas = document.createElement('canvas');
+                canvas.width = canvas.height = 1;
+                const context = canvas.getContext('2d');
+                if (!context) throw new Error('Cannot resolve native mute ground to sRGB');
+                context.fillStyle = getComputedStyle(button).backgroundColor;
+                context.fillRect(0, 0, 1, 1);
+                return [...context.getImageData(0, 0, 1, 1).data];
+              });
+              expect(background[3], 'the actual mute button provides an opaque contrast ground').toBe(255);
+              muteGlyphs.push({ kind, rect, background });
+            }
             const image = decodePng(
               await win.screenshot({ path: testInfo.outputPath(`${id}-pro-${width}-long-live.png`) }),
             );
@@ -166,6 +254,47 @@ for (const id of ['15', '63']) {
                 4;
               return [...image.rgba.slice(offset, offset + 3)];
             };
+            const hex = (channels: readonly number[]) =>
+              `#${channels
+                .slice(0, 3)
+                .map((channel) => channel.toString(16).padStart(2, '0'))
+                .join('')}`;
+            for (const { kind, rect, background } of muteGlyphs) {
+              let ink = 0;
+              const xScale = image.width / viewport.width;
+              const yScale = image.height / viewport.height;
+              // Count actual screenshot ink inside the SVG's native rectangle, excluding target borders,
+              // labels and unrelated status marks. A clipped parent can leave a valid DOM/SVG rect but no ink.
+              for (let y = Math.ceil(rect.y * yScale); y < Math.floor((rect.y + rect.height) * yScale); y++) {
+                for (
+                  let x = Math.ceil(rect.x * xScale);
+                  x < Math.floor((rect.x + rect.width) * xScale);
+                  x++
+                ) {
+                  const offset = (y * image.width + x) * 4;
+                  if (contrastRatio(hex([...image.rgba.slice(offset, offset + 3)]), hex(background)) >= 3)
+                    ink++;
+                }
+              }
+              expect(
+                ink,
+                `${id} ${width} ${kind}: actual mute SVG has visible 3:1 ink pixels`,
+              ).toBeGreaterThanOrEqual(10);
+            }
+            for (const rail of railPaint) {
+              for (const [fraction, expected] of [
+                [0.25, rail.fill],
+                [0.75, rail.rail],
+              ] as const) {
+                const actual = pixel(rail.x + rail.width * fraction, rail.y + rail.height / 2);
+                expected.forEach((channel, index) =>
+                  expect(
+                    Math.abs((actual[index] ?? -255) - channel),
+                    `${id} ${width}: actual slider ${fraction < 0.5 ? 'level' : 'rail'} pixel`,
+                  ).toBeLessThanOrEqual(2),
+                );
+              }
+            }
             const ground = [1, 3, 5].map((at) => parseInt(paint.s1.slice(at, at + 2), 16));
             const nextBox = await tools.nth(1).boundingBox();
             if (!nextBox) throw new Error('Missing second native tool');
