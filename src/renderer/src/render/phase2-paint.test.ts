@@ -1,3 +1,4 @@
+import { phase2Maximum30 } from '../../../shared/big-moments30';
 import { describe, expect, it } from 'vitest';
 import { catalogueFrame, paintCatalogueLayers } from './catalogue-paint';
 import { resolveTransitionDuration, resolveTransitionKind } from './catalogue-motion';
@@ -83,7 +84,7 @@ describe('approved phase-2 routing through the existing shared painter', () => {
         const extra = { interfaceMotion };
         expect(resolveTransitionKind(item.kind, { movement: 'bold', ...extra })).toBe(item.kind);
         expect(resolveTransitionKind(item.kind, { movement: 'calm', ...extra })).toBe(
-          item.tier === 'standard' ? item.kind : 'dissolve',
+          item.tier === 'standard' || 'calmSafe' in item ? item.kind : 'dissolve',
         );
       }
       expect(resolveTransitionKind(item.kind, { movement: 'bold', prefersReducedMotion: true })).toBe(
@@ -138,7 +139,9 @@ describe('approved phase-2 routing through the existing shared painter', () => {
         phase2TransitionPace(item.kind, speed),
       );
       expect(paces).toEqual([...paces].sort((a, b) => a - b));
-      expect(paces.every((ms) => Number.isInteger(ms) && ms >= 300 && ms <= 1500)).toBe(true);
+      expect(paces.every((ms) => Number.isInteger(ms) && ms >= 300 && ms <= phase2Maximum30(item.kind))).toBe(
+        true,
+      );
       if (item.kind === 'soft-cut') expect(paces).toEqual([540, 900, 1440]);
     }
   });

@@ -1,6 +1,9 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { Size } from '../../../shared/scaling';
-import type { Phase2TransitionKind, TransitionShader } from '../../../shared/phase2-transition-registry';
+import type {
+  Phase2TransitionKind,
+  TransitionTextureEffect,
+} from '../../../shared/phase2-transition-registry';
 import { bindTransitionShader } from './transition-shader-binding';
 
 export function TransitionShaderEffects({
@@ -9,6 +12,8 @@ export function TransitionShaderEffects({
   host,
   incoming,
   outgoing,
+  incomingPictures,
+  outgoingPictures,
   incomingOrnaments,
   outgoingOrnaments,
   size,
@@ -18,10 +23,12 @@ export function TransitionShaderEffects({
   onFailure,
 }: {
   kind: Phase2TransitionKind;
-  shader: TransitionShader;
+  shader: TransitionTextureEffect;
   host: RefObject<HTMLDivElement | null>;
   incoming: RefObject<HTMLDivElement | null>;
   outgoing: RefObject<HTMLDivElement | null>;
+  incomingPictures?: RefObject<HTMLDivElement | null>;
+  outgoingPictures?: RefObject<HTMLDivElement | null>;
   incomingOrnaments: RefObject<HTMLDivElement | null>;
   outgoingOrnaments: RefObject<HTMLDivElement | null>;
   size: Size;
@@ -41,8 +48,8 @@ export function TransitionShaderEffects({
     const hostElement =
       host.current ?? (canvas.current?.parentElement as HTMLDivElement | null | undefined) ?? null;
     if (!hostElement || !canvas.current) return;
-    const roots = (refs: RefObject<HTMLDivElement | null>[]) =>
-      refs.map((ref) => ref.current).filter((node): node is HTMLDivElement => node !== null);
+    const roots = (refs: (RefObject<HTMLDivElement | null> | undefined)[]) =>
+      refs.map((ref) => ref?.current ?? null).filter((node): node is HTMLDivElement => node !== null);
     const binding = bindTransitionShader({
       host: hostElement,
       canvas: canvas.current,
@@ -56,8 +63,10 @@ export function TransitionShaderEffects({
       reducedPreview,
       onFailure: () => onFailure(kind, true),
       onCaptureFailure: () => onFailure(kind, false),
-      incoming: () => roots([incomingOrnaments, incoming]),
-      outgoing: () => roots([outgoingOrnaments, outgoing]),
+      incoming: () =>
+        roots([...(shader === 'gold-dust' ? [incomingPictures] : []), incomingOrnaments, incoming]),
+      outgoing: () =>
+        roots([...(shader === 'gold-dust' ? [outgoingPictures] : []), outgoingOrnaments, outgoing]),
       onCanvasSpent: () => setSurface((value) => value + 1),
     });
     return () => binding?.dispose();
@@ -67,6 +76,8 @@ export function TransitionShaderEffects({
     host,
     incoming,
     outgoing,
+    incomingPictures,
+    outgoingPictures,
     incomingOrnaments,
     outgoingOrnaments,
     width,

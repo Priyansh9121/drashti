@@ -989,6 +989,7 @@ export function SlideLayerView({
       sharedRefrain: commonRefrain.length > 0,
       gpuAvailable: surfaceScope !== 'operator' && chip && !effectFailures.gpu,
       failedKinds: effectFailures.kinds,
+      fullSlide: slides === 'designed',
     },
   });
   const catalogueKind =
@@ -1489,6 +1490,8 @@ export function SlideLayerView({
               host={effectsRef}
               incoming={wordsInRef}
               outgoing={wordsOutRef}
+              incomingPictures={inRef}
+              outgoingPictures={outRef}
               incomingOrnaments={ornamentsInRef}
               outgoingOrnaments={ornamentsOutRef}
               size={canvas}

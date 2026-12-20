@@ -1,8 +1,9 @@
+import { bigMomentRepeatSeconds30 } from '../../../shared/big-moments30';
+import { TransitionOptions30 } from '../ui/TransitionOptions30';
 import { useState } from 'react';
 import type { TransitionKind } from '../../../shared/model';
-import { TRANSITION_NAMES } from '../../../shared/model';
 import type { RepeatSettings } from '../../../shared/repeat';
-import { REPEAT_SECONDS, REPEAT_TRANSITION_MS, REPEAT_TRANSITIONS } from '../../../shared/repeat';
+import { REPEAT_SECONDS, REPEAT_TRANSITION_MS } from '../../../shared/repeat';
 import { phase2DurationOnSelection } from '../../../shared/phase2-transition-registry';
 import { PaceField } from '../editor/TransitionPace';
 import { useEngine } from '../engine/engine-store';
@@ -127,24 +128,22 @@ function RepeatSettingsBar({
           className="w-full"
           value={kind}
           onChange={(e) => {
+            const durationMs = phase2DurationOnSelection(
+              e.target.value,
+              settings.transition,
+              settings.transition.durationMs,
+            );
             save({
               ...settings,
+              secondsEach: bigMomentRepeatSeconds30(e.target.value, settings.secondsEach, durationMs),
               transition: {
                 kind: e.target.value as TransitionKind,
-                durationMs: phase2DurationOnSelection(
-                  e.target.value,
-                  settings.transition,
-                  settings.transition.durationMs,
-                ),
+                durationMs,
               },
             });
           }}
         >
-          {REPEAT_TRANSITIONS.map((k) => (
-            <option key={k} value={k}>
-              {TRANSITION_NAMES[k]}
-            </option>
-          ))}
+          <TransitionOptions30 repeat />
         </Select>
       </Field>
       {kind !== 'cut' && (

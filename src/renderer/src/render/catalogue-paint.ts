@@ -230,10 +230,19 @@ export function paintCatalogueLayers(
   if (!effects) return;
   if (frame.gpu) {
     const result = paintBoundTransitionShader(effects, progress, frame.gpuProgress ?? progress, size);
+    if (kind === 'gold-dust' && layers.wordsIn) layers.wordsIn.style.zIndex = '4';
     if (result !== 'painted' && result !== 'settled') {
       const fallback = catalogueFrame('dissolve', progress, size);
-      paint(layers.wordsIn, fallback.words.in);
-      paint(layers.wordsOut, fallback.words.out);
+      if (kind === 'gold-dust') {
+        paint(layers.in, { opacity: fallback.pictures.in, transform: '', clip: '' });
+        paint(layers.out, { opacity: fallback.pictures.out, transform: '', clip: '' });
+      }
+      const words =
+        kind === 'gold-dust'
+          ? catalogueFrame('dissolve', frame.gpuProgress ?? progress, size).words
+          : fallback.words;
+      paint(layers.wordsIn, words.in);
+      paint(layers.wordsOut, words.out);
       paint(layers.ornamentsIn, fallback.ornaments.in);
       paint(layers.ornamentsOut, fallback.ornaments.out);
     }

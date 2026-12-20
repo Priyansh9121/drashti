@@ -1,5 +1,9 @@
+import { createGoldDustBackend30 } from './gold-dust30';
 import type { Size } from '../../../shared/scaling';
-import type { Phase2TransitionKind, TransitionShader } from '../../../shared/phase2-transition-registry';
+import type {
+  Phase2TransitionKind,
+  TransitionTextureEffect,
+} from '../../../shared/phase2-transition-registry';
 import {
   createOutputEffectSession,
   type OutputEffectBackend,
@@ -12,7 +16,7 @@ import { nativePartTexture } from './native-part-texture';
 export interface ShaderBindingOptions extends OutputEffectOptions {
   host: HTMLDivElement;
   kind: Phase2TransitionKind;
-  shader: TransitionShader;
+  shader: TransitionTextureEffect;
   size: Size;
   incoming: () => readonly HTMLElement[];
   outgoing: () => readonly HTMLElement[];
@@ -52,6 +56,7 @@ export function bindTransitionShader(
   capture: typeof nativePartTexture = nativePartTexture,
   factory?: (canvas: HTMLCanvasElement) => OutputEffectBackend,
 ): TransitionShaderBinding | null {
+  const nativeDust = options.shader === 'gold-dust';
   const doc = options.host.ownerDocument;
   if (
     options.scope === 'operator' ||
@@ -79,6 +84,7 @@ export function bindTransitionShader(
   const roots = () => [...options.incoming(), ...options.outgoing()];
   const restore = () => {
     options.canvas.style.display = 'none';
+    if (nativeDust) return;
     const p = Math.min(1, Math.max(0, last?.progress ?? 0));
     const alpha = (last?.wordProgress ?? 0) >= 1 ? 1 : p * p * (3 - 2 * p);
     for (const root of options.incoming()) root.style.opacity = String(alpha);
@@ -136,8 +142,14 @@ export function bindTransitionShader(
         // Decode completion may draw the last supplied clock value; it never invents a time or schedules a loop.
         if (last) binding.paint(last.progress, last.wordProgress, last.size);
       },
-      () => {
-        if (!signal.aborted && requested === generation) failure('capture');
+      (error: unknown) => {
+        if (!signal.aborted && requested === generation) {
+          console.warn(
+            'Native transition capture unavailable',
+            error instanceof Error ? error.message : 'Capture failed',
+          );
+          failure('capture');
+        }
       },
     );
   };
@@ -185,7 +197,7 @@ export function bindTransitionShader(
       last = { progress, wordProgress, size };
       if (disposed || superseded || !visible()) return 'inactive';
       if (failed) return 'fallback';
-      if (wordProgress >= 1) {
+      if ((nativeDust ? progress : wordProgress) >= 1) {
         if (pending || progress >= 1) stopCapture();
         release();
         return 'settled';
@@ -205,7 +217,8 @@ export function bindTransitionShader(
       )
         request(size);
       if (!images) return 'pending';
-      const make = factory ?? threeBackendsNow()?.createOutputEffectBackend;
+      const make =
+        factory ?? (nativeDust ? createGoldDustBackend30 : threeBackendsNow()?.createOutputEffectBackend);
       if (!make) return 'pending';
       session ??= createOutputEffectSession(
         {
@@ -229,7 +242,7 @@ export function bindTransitionShader(
       }
       if (
         !session.draw(options.shader, {
-          progress: wordProgress,
+          progress: nativeDust ? progress : wordProgress,
           size,
           outgoing: images.outgoing,
           incoming: images.incoming,
@@ -239,7 +252,7 @@ export function bindTransitionShader(
         return 'fallback';
       }
       options.canvas.style.display = '';
-      for (const root of roots()) root.style.opacity = '0';
+      if (!nativeDust) for (const root of roots()) root.style.opacity = '0';
       return 'painted';
     },
     dispose() {
@@ -257,7 +270,7 @@ export function bindTransitionShader(
   };
   bindings.set(options.host, binding);
   // Its load ending may draw the last supplied clock value, as a capture's does; a failed load fails the effect.
-  if (!factory && !threeBackendsNow())
+  if (!factory && !nativeDust && !threeBackendsNow())
     loadThreeBackends().then(
       () => {
         if (last && images) binding.paint(last.progress, last.wordProgress, last.size);

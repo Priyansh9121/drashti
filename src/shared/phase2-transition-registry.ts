@@ -1,3 +1,4 @@
+import { BIG_MOMENTS_30, phase2Maximum30, type BigMoment30 } from './big-moments30';
 import { TRANSITION_REWORKS as REWORKS } from './transition-reworks-29';
 /** Forty stable slots; the eighteen reviewed structures replace their variants in place. */
 export const PHASE2_TRANSITIONS = [
@@ -76,10 +77,12 @@ export const PHASE2_TRANSITIONS = [
   },
   { kind: 'gl-swirl', name: 'Swirl', family: 'WebGL', tier: 'max', durationMs: 1000, shader: 'swirl' },
   { kind: 'gl-pixel', name: 'Pixels settle', family: 'WebGL', tier: 'max', durationMs: 900, shader: 'pixel' },
+  ...BIG_MOMENTS_30,
 ] as const;
 
 export type Phase2TransitionKind = (typeof PHASE2_TRANSITIONS)[number]['kind'];
 export type TransitionShader = Extract<(typeof PHASE2_TRANSITIONS)[number], { shader: string }>['shader'];
+export type TransitionTextureEffect = TransitionShader | BigMoment30;
 export const PHASE2_TRANSITION_KINDS = PHASE2_TRANSITIONS.map((item) => item.kind);
 export const PHASE2_TRANSITION_NAMES = Object.fromEntries(
   PHASE2_TRANSITIONS.map((item) => [item.kind, item.name]),
@@ -92,7 +95,10 @@ export function isPhase2Transition(kind: string): kind is Phase2TransitionKind {
 export const PHASE2_SPEEDS = { quick: 0.6, steady: 1, slow: 1.6 } as const;
 export function phase2TransitionPace(kind: Phase2TransitionKind, speed: keyof typeof PHASE2_SPEEDS): number {
   const item = PHASE2_TRANSITIONS.find((candidate) => candidate.kind === kind);
-  return Math.min(1500, Math.max(300, Math.round((item?.durationMs ?? 600) * PHASE2_SPEEDS[speed])));
+  return Math.min(
+    phase2Maximum30(kind),
+    Math.max(300, Math.round((item?.durationMs ?? 600) * PHASE2_SPEEDS[speed])),
+  );
 }
 
 /** The three paces every alpha.29 transition offers (DIRECTION §5), quickest first. */

@@ -122,7 +122,9 @@ export const BOLD_ONLY_KINDS: readonly TransitionKind[] = [
   'push',
   'zoom-dissolve',
   ...ADDED_TRANSITION_KINDS,
-  ...PHASE2_TRANSITIONS.filter((item) => item.tier !== 'standard').map((item) => item.kind),
+  ...PHASE2_TRANSITIONS.filter((item) => item.tier !== 'standard' && !('calmSafe' in item)).map(
+    (item) => item.kind,
+  ),
 ];
 
 export const isAddedTransition = (kind: TransitionKind): kind is AddedTransitionKind =>

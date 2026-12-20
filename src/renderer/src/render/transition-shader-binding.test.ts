@@ -7,7 +7,7 @@ import {
 } from './transition-shader-binding';
 import { PHASE2_TRANSITIONS } from '../../../shared/phase2-transition-registry';
 import { catalogueFrame, paintCatalogueLayers } from './catalogue-paint';
-import { nativeTextureResourceAllowed } from './native-part-texture';
+import { nativeTextureResourceAllowed, nativeTextureImageAllowed } from './native-part-texture';
 import captureSource from './native-part-texture.ts?raw';
 
 const size = { width: 1280, height: 720 };
@@ -374,5 +374,47 @@ describe('production native-part shader binding', () => {
         'https://local.invalid/output.html',
       ),
     ).toBe(false);
+  });
+});
+
+it('keeps native Gold dust on its full clock without hiding the readable DOM, then releases it', async () => {
+  const x = fixture({ kind: 'gold-dust', shader: 'gold-dust' });
+  const binding = bindTransitionShader(x.options, x.capture, x.factory);
+  expect(binding?.paint(0.3, 0.5, size)).toBe('pending');
+  await decoded();
+  expect(x.backend.draw).toHaveBeenLastCalledWith('gold-dust', expect.objectContaining({ progress: 0.3 }));
+  expect([...x.incoming, ...x.outgoing].every((root) => root.style.opacity === '1')).toBe(true);
+  expect(binding?.paint(0.6, 1, size)).toBe('painted');
+  expect(x.backend.dispose).not.toHaveBeenCalled();
+  expect(binding?.paint(1, 1, size)).toBe('settled');
+  expect(x.backend.dispose).toHaveBeenCalledTimes(1);
+  binding?.dispose();
+  expect(x.backend.dispose).toHaveBeenCalledTimes(1);
+});
+
+describe('decoded library image capture', () => {
+  it('admits only contained library image addresses without widening general resources', () => {
+    for (const url of [
+      'drashti-media://media/photo-id',
+      'drashti-media://blur/photo-id?try=1',
+      'drashti-media://sharp/photo-id/25',
+      'drashti-media://display/photo-id/p1-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-1920x1080',
+    ]) {
+      expect(nativeTextureImageAllowed(url)).toBe(true);
+      expect(nativeTextureResourceAllowed(url, 'file:///app/output.html')).toBe(false);
+    }
+    for (const url of [
+      'file:///private/secret.txt',
+      'https://remote.invalid/photo',
+      'drashti-media://media/../private',
+      'drashti-media://media/%2fprivate',
+      'drashti-media://user:pass@media/photo-id',
+      'drashti-media://media/photo-id?path=private',
+      'drashti-media://opening-sound/photo-id',
+      'drashti-media://display/photo-id/invalid',
+      'drashti-media://sharp/photo-id/101',
+      'drashti-media://media/photo-id/extra',
+    ])
+      expect(nativeTextureImageAllowed(url)).toBe(false);
   });
 });

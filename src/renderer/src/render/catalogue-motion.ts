@@ -1,3 +1,4 @@
+import { isBigMoment30, phase2Maximum30 } from '../../../shared/big-moments30';
 import type { Movement } from '../../../shared/looks';
 import type { TransitionKind } from '../../../shared/model';
 import { resolveSlideMotion } from '../motion/policy';
@@ -19,6 +20,8 @@ export interface CatalogueMotionPolicy {
   gpuAvailable?: boolean;
   /** A failed CPU surface does not disable other reworks; GPU loss separately selects the Max Fade paths. */
   failedKinds?: readonly Phase2TransitionKind[];
+  /** Full slides only; key/fill and lower-third slide styles retain Fade. */
+  fullSlide?: boolean;
 }
 
 /** Adapt the shared pure policy to the additive catalogue, keeping legacy frame functions unchanged. */
@@ -27,6 +30,11 @@ export function resolveTransitionKind(
   policy: CatalogueMotionPolicy,
 ): TransitionKind {
   if (isPhase2Transition(requested) && policy.failedKinds?.includes(requested)) return 'dissolve';
+  if (isBigMoment30(requested)) {
+    return policy.prefersReducedMotion || policy.gpuAvailable === false || policy.fullSlide === false
+      ? 'dissolve'
+      : requested;
+  }
   if (isAddedTransition(requested) && (policy.prefersReducedMotion || policy.movement === 'calm')) {
     const phase2 = PHASE2_TRANSITIONS.find((item) => item.kind === requested);
     if (policy.prefersReducedMotion || phase2?.tier !== 'standard') return 'dissolve';
@@ -34,7 +42,12 @@ export function resolveTransitionKind(
   if (isPhase2Transition(requested)) {
     if (policy.prefersReducedMotion) return 'dissolve';
     const item = PHASE2_TRANSITIONS.find((candidate) => candidate.kind === requested);
-    if (item && ('shader' in item || 'scene' in item) && policy.gpuAvailable === false) return 'dissolve';
+    if (
+      item &&
+      ('shader' in item || 'scene' in item || 'nativeEffect' in item) &&
+      policy.gpuAvailable === false
+    )
+      return 'dissolve';
     if (policy.movement === 'calm' && item?.tier !== 'standard') return 'dissolve';
     if (policy.kirtan && ['words-drift', 'letters-rise', 'typewriter'].includes(requested))
       return 'lines-settle';
@@ -88,5 +101,7 @@ export function resolveTransitionDuration(
   durationMs: number,
 ): number {
   if (isAddedTransition(requested) && resolved === 'dissolve') return 500;
-  return isPhase2Transition(requested) ? Math.min(1500, Math.max(300, durationMs)) : durationMs;
+  return isPhase2Transition(requested)
+    ? Math.min(phase2Maximum30(requested), Math.max(300, durationMs))
+    : durationMs;
 }

@@ -1,3 +1,4 @@
+import { TransitionOptions30 } from '../ui/TransitionOptions30';
 import { useState } from 'react';
 import {
   type DeckDrashtiTransition,
@@ -5,14 +6,7 @@ import {
   nativeDeckMotion,
   stepCount,
 } from '../../../shared/deck';
-import {
-  BOLD_ONLY_KINDS,
-  CUT,
-  TRANSITION_KINDS,
-  TRANSITION_NAMES,
-  type Transition,
-  type TransitionKind,
-} from '../../../shared/model';
+import { BOLD_ONLY_KINDS, CUT, type Transition, type TransitionKind } from '../../../shared/model';
 import { Field, NumberInput, Select } from '../ui/Field';
 import { phase2DurationOnSelection } from '../../../shared/phase2-transition-registry';
 import { PaceField } from './TransitionPace';
@@ -134,11 +128,7 @@ function OwnTransition({
         >
           <option value="deck">The deck’s own</option>
           <option value="cut">Cut (at once)</option>
-          {TRANSITION_KINDS.filter((k) => k !== 'cut').map((k) => (
-            <option key={k} value={k}>
-              {TRANSITION_NAMES[k]}
-            </option>
-          ))}
+          <TransitionOptions30 />
         </Select>
       </Field>
       {value && t && t.kind !== 'cut' && (
