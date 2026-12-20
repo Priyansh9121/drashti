@@ -15,7 +15,7 @@ it.each(['toggle', 'pill', 'menu', 'search'] as const)(
 it('uses only the approved choice timings and sample curves', () => {
   for (const kind of ['toggle', 'pill', 'menu', 'search'] as const)
     expect(choicePlan30(kind, true)?.duration).toBe(240);
-  expect(choicePlan30('pill', true)?.easing).toBe(
+  expect(String(choicePlan30('pill', true)?.easing).replace(/\s+/gu, '')).toBe(
     'linear(0,.142,.408,.658,.839,.95,1.006,1.026,1.028,1.021,1.014,1.007,1.003,1)',
   );
 });

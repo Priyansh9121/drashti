@@ -1,7 +1,15 @@
+import {
+  choicePlan30,
+  leaveChoiceMenu30,
+  menuFrames30,
+  menuOrigin30,
+} from '../motion/console-choice-motion30';
+import { CONSOLE_MOTION30 } from '../motion/console-motion30';
+import { useConsoleMotion30 } from './use-console-motion30';
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import type { ButtonSize, ButtonVariant } from './Button';
+import type { ButtonProps, ButtonSize, ButtonVariant } from './Button';
 import { Button, IconButton } from './Button';
 import { cx } from './cx';
 import type { Icon } from './icons';
@@ -92,6 +100,16 @@ export function Menu({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const arriving = useArrival('pop');
+  const choiceMotion = useConsoleMotion30();
+  const consoleMenu = document.documentElement.dataset['arrangement'] === 'console';
+  const choiceAllowed = useRef(choiceMotion);
+  useLayoutEffect(() => {
+    choiceAllowed.current = choiceMotion;
+  }, [choiceMotion]);
+  const choiceAnimations = useRef<Animation[]>([]),
+    choiceOrigin = useRef('50% 50%'),
+    choiceSeen = useRef(false);
+  const [placed, setPlaced] = useState(false);
   // The entries' notes, for a screen reader (Session 56).
   const notesId = useId();
   const [place, setPlace] = useState(at);
@@ -113,10 +131,15 @@ export function Menu({
       const lost = now === null || now === document.body || (ref.current?.contains(now) ?? false);
       if (lost && opener?.isConnected) opener.focus();
       // It leaves as it came (ui/motion.ts), in about 70% of the time.
+      choiceAnimations.current.forEach((a) => a.cancel());
+      if (consoleMenu) {
+        if (ref.current && choiceAllowed.current) leaveChoiceMenu30(ref.current, choiceOrigin.current);
+        return;
+      }
       if (document.body.classList.contains('operator')) leaveTransient(ref.current, 'pop');
       else if (!document.body.matches('.output, .web')) leave(ref.current, 'pop');
     },
-    [opener],
+    [opener, consoleMenu],
   );
 
   useLayoutEffect(() => {
@@ -125,6 +148,7 @@ export function Menu({
     // Its height as laid out first, with no scroller and no arrival transform (pop-in's scale(0.97) outside the
     // operator window): one that fits never sets it, so it draws as in alpha.28.
     if ((ref.current?.offsetHeight ?? 0) > window.innerHeight - 8) setTall(true);
+    setPlaced(true);
     setPlace({
       x: Math.max(4, Math.min(at.x, window.innerWidth - box.width - 4)),
       y: Math.max(4, Math.min(at.y, window.innerHeight - box.height - 4)),
@@ -135,6 +159,30 @@ export function Menu({
     // Again once `tall` is set, before it is painted: placed with its scroller, a classic scrollbar's width in it
     // (sc-review-2). The first choice already has the focus, and `tall` is never set back.
   }, [at, tall]);
+
+  useLayoutEffect(() => {
+    const node = ref.current;
+    if (!node || !placed) return;
+    const target = opener?.getBoundingClientRect() ?? { left: at.x, top: at.y, width: 0, height: 0 };
+    choiceOrigin.current = menuOrigin30(target, node.getBoundingClientRect());
+    if (!choiceMotion) choiceAnimations.current.forEach((a) => a.cancel());
+    if (choiceSeen.current) return;
+    choiceSeen.current = true;
+    const plan = choicePlan30('menu', choiceMotion);
+    if (!plan) return;
+    node.style.transformOrigin = choiceOrigin.current;
+    const frames = menuFrames30(true);
+    choiceAnimations.current = [
+      node.animate(
+        frames.map((f) => ({ transform: f.transform })),
+        plan,
+      ),
+      node.animate(
+        frames.map((f) => ({ opacity: f.opacity })),
+        { duration: CONSOLE_MOTION30.move / 2 },
+      ),
+    ];
+  }, [placed, place.x, place.y, choiceMotion, opener, at.x, at.y]);
 
   useEffect(() => {
     const outside = (e: MouseEvent) => {
@@ -199,7 +247,8 @@ export function Menu({
   return createPortal(
     <div
       ref={ref}
-      data-motion={arriving}
+      data-motion={consoleMenu ? undefined : arriving}
+      data-console-choice-menu={consoleMenu ? '' : undefined}
       role="menu"
       aria-label={label}
       tabIndex={-1}
@@ -301,6 +350,10 @@ export function MenuButton({
   className = '',
   title,
   testId,
+  workState,
+  workProgress,
+  workId,
+  successKey,
 }: {
   /** The menu's name, for screen readers. */
   label: string;
@@ -313,7 +366,8 @@ export function MenuButton({
   /** The button's label when it is only an icon (and its tooltip). */
   title?: string;
   testId?: string;
-}) {
+} & Pick<ButtonProps, 'workState' | 'workProgress' | 'workId' | 'successKey'>) {
+  const work = { workState, workProgress, workId, successKey };
   const [at, setAt] = useState<MenuPlace | null>(null);
   const toggle = (e: ReactMouseEvent<HTMLButtonElement>) => {
     if (at) {
@@ -339,13 +393,13 @@ export function MenuButton({
       {icon && children === undefined ? (
         <IconButton icon={icon} label={title ?? label} variant={variant} size={size} {...common} />
       ) : title === undefined ? (
-        <Button variant={variant} size={size} icon={icon} {...common}>
+        <Button variant={variant} size={size} icon={icon} {...common} {...work}>
           {children}
         </Button>
       ) : (
         // Its label in the window's own tooltip, not the system's (audit topbar M7): it repeats the label.
         <Tooltip content={title} describes={false}>
-          <Button variant={variant} size={size} icon={icon} aria-label={title} {...common}>
+          <Button variant={variant} size={size} icon={icon} aria-label={title} {...common} {...work}>
             {children}
           </Button>
         </Tooltip>

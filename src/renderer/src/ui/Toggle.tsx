@@ -2,6 +2,7 @@ import type { InputHTMLAttributes, ReactNode } from 'react';
 import type { DataAttributes } from './cx';
 import { cx } from './cx';
 import './toggle-forced-colors.css';
+import { useConsoleToggle30 } from './use-console-toggle30';
 
 /** An on/off switch with its label beside it (role "switch"). */
 export function Toggle({
@@ -26,6 +27,7 @@ export function Toggle({
   /** The id of words that describe the switch, said with it when it has focus (aria-describedby). */
   describedBy?: string;
 } & DataAttributes) {
+  const motionKnob = useConsoleToggle30(checked, disabled);
   const track = size === 'lg' ? 'h-7 w-12' : 'h-5 w-9';
   // The track on the middle of the words' first line, the words from its left (alpha.27, ui-dialogs11, as the tick box
   // below): words that wrap kept it between their lines, centred like a button's. The shorter of the two (the track,
@@ -40,6 +42,7 @@ export function Toggle({
     <button
       type="button"
       role="switch"
+      data-console-choice-toggle=""
       aria-checked={checked}
       aria-label={hideLabel ? label : undefined}
       aria-describedby={describedBy}
@@ -66,6 +69,7 @@ export function Toggle({
         )}
       >
         <span
+          ref={motionKnob}
           className={cx(
             // A crisp edge beneath, no blur (app.css, "Depth"). The knob stands out from its track in every
             // appearance (Sessions 39–40): the primary's words colour on it when on, the words' when off. Pressed, it
