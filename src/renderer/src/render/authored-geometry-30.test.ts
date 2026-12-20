@@ -34,3 +34,55 @@ describe('runtime approved geometry', () => {
     }
   });
 });
+
+const supplied = (third = 'Exactly my third line') => [
+  { n: 'Unique Person', r: 'My supplied role', s: third, i: 'UP' },
+  { n: 'Next Person', r: 'Next role', s: third, i: 'NP' },
+];
+const fixedNow = Date.UTC(2031, 0, 31, 12, 59);
+const authored = (third = 'Exactly my third line', now = fixedNow) =>
+  buildAuthored30({ acc: 'own', met: 'own', now }, supplied(third));
+const staticPieces = (lib: ReturnType<typeof authored>, id: string) => {
+  const definition = Object.values(lib.off).flat().find((entry) => entry[0] === id);
+  if (!definition) throw new Error(`Missing authored design ${id}`);
+  return definition[3];
+};
+const faceWords = (pieces: ReturnType<typeof staticPieces>) =>
+  pieces.flatMap((piece) => piece.faces.flatMap((face) => [face.t, face.t2, ...face.words.map((word) => word.t)]));
+
+it('uses the supplied third line for authored labels and omits their complete separate plates when absent', () => {
+  const withThird = authored();
+  const without = authored('');
+  for (const id of ['ST-04', 'PR-05', 'PR-06', 'PR-10', 'PR-11', 'MX-07', 'MX-08', 'MX-10']) {
+    expect(faceWords(staticPieces(withThird, id)), id).toContain('Exactly my third line');
+    expect(faceWords(staticPieces(without, id)), id).not.toContain('Exactly my third line');
+  }
+  for (const id of ['PR-10', 'PR-11', 'MX-08', 'MX-10'])
+    expect(staticPieces(withThird, id).length, id).toBe(staticPieces(without, id).length + 1);
+  for (const id of ['ST-04', 'PR-05', 'PR-06', 'MX-07']) {
+    const faces = (lib: ReturnType<typeof authored>) => staticPieces(lib, id).reduce((count, piece) => count + piece.faces.length, 0);
+    expect(faces(withThird), id).toBeGreaterThan(faces(without));
+  }
+});
+
+it('formats date and advancing time in Melbourne, including its local midnight rollover', () => {
+  const before = authored('', fixedNow);
+  const after = authored('', fixedNow + 60_000);
+  expect(faceWords(staticPieces(before, 'PR-09'))).toContain('31');
+  expect(faceWords(staticPieces(before, 'MX-09'))).toContain('January 2031');
+  expect(faceWords(staticPieces(before, 'MX-08'))).toContain('23:59');
+  expect(faceWords(staticPieces(after, 'PR-09'))).toContain('1');
+  expect(faceWords(staticPieces(after, 'MX-09'))).toContain('February 2031');
+  expect(faceWords(staticPieces(after, 'MX-08'))).toContain('00:00');
+});
+
+it('draws one supplied person once in the former two-person designs', () => {
+  for (const id of ['PR-10', 'MX-11'])
+    expect(faceWords(staticPieces(authored(), id)).filter((text) => text === 'Unique Person'), id).toHaveLength(1);
+});
+
+it('never emits the canvas sample labels or a fixed sample date as runtime words', () => {
+  const lib = authored();
+  const words = Object.values(lib.on).flat().flatMap((entry) => faceWords(entry[3]));
+  expect(words).not.toEqual(expect.arrayContaining(['19', 'December 2026', '7:45', 'Tonight', 'Speaker', 'Speakers', 'Youth Sabha', 'Youth Sabha · Live', 'Kirtan · Youth choir']));
+});

@@ -19,7 +19,7 @@ interface Name30 {
 }
 type Spec30 = Record<string, unknown>;
 export function buildAuthored30(
-  s: { acc: string; met: string; nameSlots?: number },
+  s: { acc: string; met: string; nameSlots?: number; now?: number },
   names: Name30[],
 ): {
   on: Record<string, [string, string, string, Piece30[]][]>;
