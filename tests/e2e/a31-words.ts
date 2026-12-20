@@ -25,6 +25,8 @@ export const wordsOn = (page: Page): Promise<{ text: string; all: string; runs: 
       const text = node.textContent ?? '';
       const parent = node.parentElement;
       if (!text.trim() || !parent) continue;
+      // The words kept for a screen reader are never seen.
+      if (parent.closest('[data-lt-reading-plane]')) continue;
       if (!parent.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
       const range = document.createRange();
       range.selectNodeContents(node);

@@ -60,8 +60,14 @@ test.beforeAll(async () => {
   await setUpScreen(win, 'Main Hall', 0);
   hall = await outputPage(app);
   await outputReady(hall);
-  await wallpaperAndPicture(win, mkdtempSync(join(tmpdir(), 'drashti-a31-lt-')));
-  await dispatch(win, { type: 'setWallpaper', on: true });
+  // A picture behind them, never the Wallpaper: that covers everything, as Black-out does.
+  const mediaId = await wallpaperAndPicture(win, mkdtempSync(join(tmpdir(), 'drashti-a31-lt-')));
+  expect(
+    await dispatch(win, {
+      type: 'setBackground',
+      background: { kind: 'media', mediaId, media: 'image', fit: 'fill', loop: false },
+    }),
+  ).toMatchObject({ ok: true });
   stream = await streamWatched(app, win);
   if (slower > 1)
     for (const page of [hall, stream]) {
@@ -146,9 +152,10 @@ for (const d of designs.filter((x) => !only || x.id === only))
       await letTimePass(win, (i === 0 ? d.inMs : changeMs) + SETTLE_MS, 'it rests');
       const on = { hall: await wordsOn(hall), stream: await wordsOn(stream) };
       // Kept, passed or not, for the owner to look through.
-      await hall.screenshot({
+      const picture = await hall.screenshot({
         path: join('test-results', 'a31-lower-third-pictures', `${d.id}-${name.kind.replace(' ', '-')}.png`),
       });
+      expect.soft(picture.equals(before), `${name.kind} name: it is really seen on the hall`).toBe(false);
       for (const [screen, seen] of Object.entries(on)) {
         const at = `${name.kind} name on the ${screen}`;
         for (const line of name.lines.filter(Boolean))
