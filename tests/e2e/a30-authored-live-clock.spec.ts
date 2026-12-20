@@ -75,7 +75,7 @@ async function dateInk(page: Page, id: string, text: string) {
         .color.match(/[\d.]+/gu)
         ?.slice(0, 3)
         .map(Number);
-      if (!colour || colour.length !== 3) throw new Error('No authored clock RGB ink');
+      if (colour?.length !== 3) throw new Error('No authored clock RGB ink');
       element.setAttribute('data-a30-clock-ink', '');
       return { x: rect.x, y: rect.y, width: rect.width, height: rect.height, colour, viewport: innerWidth };
     }

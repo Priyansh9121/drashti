@@ -194,7 +194,8 @@ for (const design of designs)
                 ![...lines, lines.slice(1).join('')].some((line) => asRead(line).includes(text)) &&
                 !currentDateWords(heldAt).includes(text) &&
                 !(
-                  [...text].length <= 8 && [...text].every((letter) => asRead(name.lines[0]).includes(letter))
+                  Array.from(text).length <= 8 &&
+                  Array.from(text).every((letter) => asRead(name.lines[0]).includes(letter))
                 ),
             ),
             `${screen}: no invented labels or stale date`,

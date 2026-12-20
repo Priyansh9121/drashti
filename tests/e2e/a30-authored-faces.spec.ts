@@ -106,7 +106,7 @@ async function visibleNameInk(page: Page, id: string) {
         .color.match(/[\d.]+/gu)
         ?.slice(0, 3)
         .map(Number);
-      if (!colour || colour.length !== 3) throw new Error('Name has no computed RGB ink');
+      if (colour?.length !== 3) throw new Error('Name has no computed RGB ink');
       element.setAttribute('data-a30-name-ink', '');
       for (let at = 0; at < name.length; at++) {
         if (name[at] === ' ') continue;
@@ -167,7 +167,8 @@ async function visibleNameInk(page: Page, id: string) {
 }
 
 for (const id of Array.from({ length: 8 }, (_, index) => `CD-0${index + 1}`))
-  test(`${id}: front name ink is above the card on hall and stream`, async ({}, info) => {
+  test(`${id}: front name ink is above the card on hall and stream`, async () => {
+    const info = test.info();
     await show(id);
     for (const [name, page] of [
       ['hall', hall],
@@ -177,7 +178,8 @@ for (const id of Array.from({ length: 8 }, (_, index) => `CD-0${index + 1}`))
   });
 
 for (const id of ['NW-01', 'PR-08', 'RP-01'])
-  test(`${id}: authored faces cull backward words on translucent hall and stream bands`, async ({}, info) => {
+  test(`${id}: authored faces cull backward words on translucent hall and stream bands`, async () => {
+    const info = test.info();
     await show(id, 0.65);
     for (const [name, page] of [
       ['hall', hall],
@@ -187,7 +189,7 @@ for (const id of ['NW-01', 'PR-08', 'RP-01'])
       expect(await faces.count()).toBeGreaterThan(1);
       const visibility = await faces.evaluateAll((nodes) =>
         nodes
-          .filter((node) => /[\p{L}\p{N}]/u.test(node.textContent ?? ''))
+          .filter((node) => /[\p{L}\p{N}]/u.test(node.textContent))
           .map((node) => ({ text: node.textContent, backface: getComputedStyle(node).backfaceVisibility })),
       );
       expect(visibility.length, 'actual text-bearing authored faces').toBeGreaterThan(0);
