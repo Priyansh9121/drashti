@@ -175,6 +175,8 @@ interface Sample {
 test('native rapid show controls: trusted press to command acknowledgement and output frame baseline', async () => {
   test.setTimeout(180_000);
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' });
+  const samples: Sample[] = [];
+  let reportWritten = false;
   let win: Page | undefined;
   let stream: Page | undefined;
   try {
@@ -201,7 +203,6 @@ test('native rapid show controls: trusted press to command acknowledgement and o
     stream = await streamWatched(app, win);
     await observeInput(win);
     await observeStream(stream);
-    const samples: Sample[] = [];
     const actions = [
       {
         name: 'Next',
@@ -380,9 +381,25 @@ test('native rapid show controls: trusted press to command acknowledgement and o
     };
     const path = test.info().outputPath('press-output-latency.json');
     writeFileSync(path, JSON.stringify(report, null, 2));
+    reportWritten = true;
     await test.info().attach('press-output-latency', { path, contentType: 'application/json' });
     console.log(`PRESS_OUTPUT_BASELINE ${JSON.stringify({ label: report.label, summary, comparison })}`);
   } finally {
+    if (!reportWritten) {
+      const lastNative = win
+        ? await win
+            .evaluate(() => {
+              const probe = (globalThis as unknown as InputGlobals).a30PressProbe;
+              return probe
+                ? { presses: probe.presses, acks: probe.acks, rev: probe.rev, selector: probe.selector }
+                : null;
+            })
+            .catch((error: unknown) => ({ error: String(error) }))
+        : null;
+      const path = test.info().outputPath('press-output-partial.json');
+      writeFileSync(path, JSON.stringify({ samples, lastNative }, null, 2));
+      await test.info().attach('press-output-partial', { path, contentType: 'application/json' });
+    }
     if (win) await win.evaluate(() => (globalThis as unknown as InputGlobals).a30PressProbe?.restore());
     if (stream) await stream.evaluate(() => (globalThis as unknown as StreamGlobals).a30PressFrameStop?.());
     await app.close();
