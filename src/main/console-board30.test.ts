@@ -1,5 +1,5 @@
 import { APPROVED_COLOURS_30, approvedConsoleVars30 } from '../shared/appearance/approved-look30';
-import { contrastRatio } from '../shared/contrast';
+import { contrastRatio, over } from '../shared/contrast';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
@@ -34,4 +34,19 @@ it('keeps the picture border transparent and draws matching red viewfinder paint
   );
   expect(css).toMatch(/\[data-today-place\][^}]*background-color:\s*var\(--console-bg\)/u);
   expect(css).toContain('width: fit-content');
+});
+
+it('keeps the selected row counts readable on the actual accent tint', () => {
+  for (const { t } of APPROVED_COLOURS_30) {
+    const parts = t.acs.match(/[\d.]+/gu)?.map(Number);
+    if (!parts || parts.length !== 4) throw new Error('Invalid authored selected tint');
+    const colour = `#${parts
+      .slice(0, 3)
+      .map((channel) => channel.toString(16).padStart(2, '0'))
+      .join('')}`;
+    const ground = over(colour, parts[3] ?? 0, t.s1);
+    const ink = approvedConsoleVars30(t)['--console-quiet-selected'];
+    if (!ink) throw new Error('Missing selected row quiet paint');
+    expect(contrastRatio(ink, ground)).toBeGreaterThanOrEqual(7);
+  }
 });
