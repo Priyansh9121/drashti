@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { activePaint } from './approved-appearance-axis';
-import { launchApp, operatorPage, operatorReady, type PageGlobals, slidesOf } from './helpers';
-import { KIRTAN, setUpPlaceholderShow } from './placeholder-show';
+import { launchApp, operatorPage, operatorReady, type PageGlobals, openLibrary } from './helpers';
 
 for (const id of ['02', '15', '62', '63'])
   test(`${id}: approved foil reaches zoned Next at rest, hover and press`, async () => {
@@ -9,8 +8,12 @@ for (const id of ['02', '15', '62', '63'])
     try {
       const win = await operatorPage(app);
       await operatorReady(win);
-      await setUpPlaceholderShow(win);
-      await slidesOf(win, KIRTAN).first().click();
+      await openLibrary(win);
+      await win
+        .getByTestId('presentation-list')
+        .getByRole('button', { name: /^Language test slides/ })
+        .click();
+      await win.getByTestId('slide-thumb').first().click();
       expect(
         await win.evaluate((choice) => (globalThis as PageGlobals).drashti.appearance.choose(choice), id),
       ).toMatchObject({ ok: true });
