@@ -49,8 +49,11 @@
     --color-panel-2: var(--color-header);
     --color-panel-3: var(--color-header);
     --color-fg: var(--color-on-header);
+    --color-heading: var(--color-on-header);
+    --d-heading: var(--color-on-header);
     --color-muted: var(--color-on-header-muted);
     --color-faint: var(--color-on-header-muted);
     background-color: var(--color-header);
+    color: var(--color-on-header);
   }
 }

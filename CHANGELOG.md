@@ -2,6 +2,17 @@
 
 Each version, newest first. A version's section is what Help › Check for Updates… and its release page show, so it is written for the people who run Drashti, in plain words: only "- " lists, no other formatting, and at most 4,000 characters. Changes not released yet wait under Unreleased, at the top; a release gives them their version's heading.
 
+## 1.0.0-alpha.30 (20 Dec 2026)
+
+- Untried on show hardware: test before going live. The longer show runs and full combinations checks follow in alpha.31.
+- Pro Mode now uses Console, with 51 approved colour sets. Saved layouts and retired colours open on the nearest kept choice. Header controls keep their own readable background in Pro and Simple Mode.
+- Lower Thirds: 94 new three-dimensional designs appear first; the previous designs remain under Older designs. Names, three lines, Gujarati, a logo and editable style controls work with the new designs. The 36 Standard, Pro and Max designs change a name in at most 2.5 seconds.
+- Switching Pro and Simple Mode keeps the same LIVE picture mounted. The reported blanking was not reproduced locally; the suspected remount has been removed, with identity checks for LIVE, hall and stream.
+- Loudness changes settle smoothly. Interface states glide and loading screens follow the selected colours.
+- Live speech captions, AI translation, model packs and Read Words from a Page have been removed. Video caption files, their editable word filters and hand-written translations remain. Existing library data and database migrations are retained.
+- Diagnostics can include bounded numeric show-health reports for stalls, dropped video frames, long tasks and output delays. This does not measure blank pixels, audio underruns or sound-picture drift.
+- Still open: rare quit crashes seen on CI virtual Macs, occasional slow Next, and unsettled sound-picture timing. Open all hall screens and take each lower third once before a show. Existing phone-network, document-link and computer-access cautions from alpha.29 still apply.
+
 ## 1.0.0-alpha.29 (17 Dec 2026)
 
 - Untried on show hardware: test before going live.
