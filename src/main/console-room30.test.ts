@@ -28,6 +28,10 @@ it('defines the exact room axes and compact boundary without a second override s
   expect(css('operator/arrangement-bottom.css')).toContain('height: var(--room-bar, 42px)');
   expect(css('operator/arrangement-left.css')).toContain('height: var(--room-list-strip-height, 28px)');
   expect(css('wallpapers/wallpaper-row.css')).toContain('height: var(--room-wall, 36px)');
+  expect(css('operator/arrangement-grid.css')).toContain(
+    ".arrangement-slot[data-arrangement-slot='wallpaper'] {",
+  );
+  expect(css('operator/arrangement-grid.css')).toContain('padding: var(--room-wall-slot-pad, 0px)');
 });
 it('fits ten complete native tools in the smallest approved room while preserving actual twenty-pixel SVG marks', () => {
   const rail = css('operator/tool-rail-placement.css');

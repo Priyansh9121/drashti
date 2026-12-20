@@ -245,6 +245,6 @@
   background: var(--zone-bar-surface);
 }
 
-.arrangement-slot[data-arrangement-slot='wall'] {
+.arrangement-slot[data-arrangement-slot='wallpaper'] {
   padding: var(--room-wall-slot-pad, 0px);
 }
