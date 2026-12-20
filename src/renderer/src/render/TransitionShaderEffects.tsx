@@ -64,9 +64,13 @@ export function TransitionShaderEffects({
       onFailure: () => onFailure(kind, true),
       onCaptureFailure: () => onFailure(kind, false),
       incoming: () =>
-        roots([...(shader === 'gold-dust' ? [incomingPictures] : []), incomingOrnaments, incoming]),
+        shader === 'photo-tunnel'
+          ? roots([incomingPictures])
+          : roots([...(shader === 'gold-dust' ? [incomingPictures] : []), incomingOrnaments, incoming]),
       outgoing: () =>
-        roots([...(shader === 'gold-dust' ? [outgoingPictures] : []), outgoingOrnaments, outgoing]),
+        shader === 'photo-tunnel'
+          ? roots([outgoingPictures])
+          : roots([...(shader === 'gold-dust' ? [outgoingPictures] : []), outgoingOrnaments, outgoing]),
       onCanvasSpent: () => setSurface((value) => value + 1),
     });
     return () => binding?.dispose();

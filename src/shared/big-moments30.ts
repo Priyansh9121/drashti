@@ -9,6 +9,15 @@ export const BIG_MOMENTS_30 = [
     durationMs: 1600,
     nativeEffect: 'gold-dust',
   },
+  {
+    kind: 'photo-tunnel',
+    name: 'Photo tunnel',
+    family: 'Big moments',
+    tier: 'max',
+    calmSafe: true,
+    durationMs: 1400,
+    nativeEffect: 'photo-tunnel',
+  },
 ] as const;
 export type BigMoment30 = (typeof BIG_MOMENTS_30)[number]['kind'];
 export const isBigMoment30 = (kind: string): kind is BigMoment30 =>

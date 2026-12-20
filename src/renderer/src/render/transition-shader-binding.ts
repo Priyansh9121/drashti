@@ -1,3 +1,5 @@
+import { isBigMoment30 } from '../../../shared/big-moments30';
+import { createPhotoTunnelBackend30 } from './photo-tunnel30';
 import { createGoldDustBackend30 } from './gold-dust30';
 import type { Size } from '../../../shared/scaling';
 import type {
@@ -56,7 +58,7 @@ export function bindTransitionShader(
   capture: typeof nativePartTexture = nativePartTexture,
   factory?: (canvas: HTMLCanvasElement) => OutputEffectBackend,
 ): TransitionShaderBinding | null {
-  const nativeDust = options.shader === 'gold-dust';
+  const nativeMoment = isBigMoment30(options.shader);
   const doc = options.host.ownerDocument;
   if (
     options.scope === 'operator' ||
@@ -84,7 +86,7 @@ export function bindTransitionShader(
   const roots = () => [...options.incoming(), ...options.outgoing()];
   const restore = () => {
     options.canvas.style.display = 'none';
-    if (nativeDust) return;
+    if (nativeMoment) return;
     const p = Math.min(1, Math.max(0, last?.progress ?? 0));
     const alpha = (last?.wordProgress ?? 0) >= 1 ? 1 : p * p * (3 - 2 * p);
     for (const root of options.incoming()) root.style.opacity = String(alpha);
@@ -197,7 +199,7 @@ export function bindTransitionShader(
       last = { progress, wordProgress, size };
       if (disposed || superseded || !visible()) return 'inactive';
       if (failed) return 'fallback';
-      if ((nativeDust ? progress : wordProgress) >= 1) {
+      if ((nativeMoment ? progress : wordProgress) >= 1) {
         if (pending || progress >= 1) stopCapture();
         release();
         return 'settled';
@@ -218,7 +220,12 @@ export function bindTransitionShader(
         request(size);
       if (!images) return 'pending';
       const make =
-        factory ?? (nativeDust ? createGoldDustBackend30 : threeBackendsNow()?.createOutputEffectBackend);
+        factory ??
+        (nativeMoment
+          ? options.shader === 'photo-tunnel'
+            ? createPhotoTunnelBackend30
+            : createGoldDustBackend30
+          : threeBackendsNow()?.createOutputEffectBackend);
       if (!make) return 'pending';
       session ??= createOutputEffectSession(
         {
@@ -242,7 +249,7 @@ export function bindTransitionShader(
       }
       if (
         !session.draw(options.shader, {
-          progress: nativeDust ? progress : wordProgress,
+          progress: nativeMoment ? progress : wordProgress,
           size,
           outgoing: images.outgoing,
           incoming: images.incoming,
@@ -252,7 +259,7 @@ export function bindTransitionShader(
         return 'fallback';
       }
       options.canvas.style.display = '';
-      if (!nativeDust) for (const root of roots()) root.style.opacity = '0';
+      if (!nativeMoment) for (const root of roots()) root.style.opacity = '0';
       return 'painted';
     },
     dispose() {
@@ -270,7 +277,7 @@ export function bindTransitionShader(
   };
   bindings.set(options.host, binding);
   // Its load ending may draw the last supplied clock value, as a capture's does; a failed load fails the effect.
-  if (!factory && !nativeDust && !threeBackendsNow())
+  if (!factory && !nativeMoment && !threeBackendsNow())
     loadThreeBackends().then(
       () => {
         if (last && images) binding.paint(last.progress, last.wordProgress, last.size);

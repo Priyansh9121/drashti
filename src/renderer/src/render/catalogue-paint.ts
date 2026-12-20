@@ -1,3 +1,4 @@
+import { isBigMoment30 } from '../../../shared/big-moments30';
 import type { TransitionKind } from '../../../shared/model';
 import type { Size } from '../../../shared/scaling';
 import { CATALOGUE_TRANSITIONS } from '../../../shared/transition-registry';
@@ -230,17 +231,20 @@ export function paintCatalogueLayers(
   if (!effects) return;
   if (frame.gpu) {
     const result = paintBoundTransitionShader(effects, progress, frame.gpuProgress ?? progress, size);
-    if (kind === 'gold-dust' && layers.wordsIn) layers.wordsIn.style.zIndex = '4';
+    if (isBigMoment30(kind) && layers.wordsIn) layers.wordsIn.style.zIndex = '4';
+    if (kind === 'photo-tunnel' && result === 'painted') {
+      paint(layers.in, { opacity: 0, transform: '', clip: '' });
+      paint(layers.out, { opacity: 0, transform: '', clip: '' });
+    }
     if (result !== 'painted' && result !== 'settled') {
       const fallback = catalogueFrame('dissolve', progress, size);
-      if (kind === 'gold-dust') {
+      if (isBigMoment30(kind)) {
         paint(layers.in, { opacity: fallback.pictures.in, transform: '', clip: '' });
         paint(layers.out, { opacity: fallback.pictures.out, transform: '', clip: '' });
       }
-      const words =
-        kind === 'gold-dust'
-          ? catalogueFrame('dissolve', frame.gpuProgress ?? progress, size).words
-          : fallback.words;
+      const words = isBigMoment30(kind)
+        ? catalogueFrame('dissolve', frame.gpuProgress ?? progress, size).words
+        : fallback.words;
       paint(layers.wordsIn, words.in);
       paint(layers.wordsOut, words.out);
       paint(layers.ornamentsIn, fallback.ornaments.in);

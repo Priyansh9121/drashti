@@ -10,7 +10,7 @@ const image = (x: number) => {
   return { data, width: 8, height: 8 };
 };
 it('appends Gold dust without replacing a stored slot, and keeps its approved 1600ms', () => {
-  expect(PHASE2_TRANSITIONS.at(-1)).toMatchObject({
+  expect(PHASE2_TRANSITIONS[40]).toMatchObject({
     kind: 'gold-dust',
     family: 'Big moments',
     tier: 'max',
