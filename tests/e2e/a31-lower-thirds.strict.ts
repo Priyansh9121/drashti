@@ -51,7 +51,7 @@ const today = (): string[] => {
 /** Straight: a line's letters level within this share of the screen's height (1.6 px at 1080). */
 const LEVEL = 0.0015;
 /** The smallest the first line may be drawn, as a share of the screen's height, however long the name. */
-const SMALLEST = 0.02;
+const SMALLEST = 0.032;
 /** A longest wait for a movement to end, past its own time. */
 const SETTLE_MS = 400;
 
