@@ -4053,6 +4053,7 @@ export const buildAuthored30 = (s, names) => {
         nd: 1450,
         f: (g) => {
           const { P, F, a, box, pc, sw, wd, half, one, hold, abs, vars, ph, range } = g,
+            width = grownWidth('NW-21', 33, 83),
             D = 13,
             pet = (k, n0, s, turn, r0, open, c1, c2, dly) => {
               const b = `rotateZ(${((k * 360) / n0 + turn).toFixed(1)}deg) translateZ(${r0}cqw) `,
@@ -4072,11 +4073,12 @@ export const buildAuthored30 = (s, names) => {
             pc({
               x: 12,
               b: 6.2,
-              w: 33,
+              w: width,
+              fit: { key: 'NW-21', width, max: 83 },
               h: 7.8,
               z: 1,
               org: '0% 50%',
-              faces: box(33, 7.8, 1.8, P.plate, { front: sw((x) => wd(x, { p: 7.2 }), 'wSd', 0.35) }),
+              faces: box(width, 7.8, 1.8, P.plate, { front: sw((x) => wd(x, { p: 7.2 }), 'wSd', 0.35) }),
               i: [tp(-20, 0, -4, 0, 0, 0, 0.2, 1), 0.6, 0.5],
               n: null,
               o: [tp(-18, 0, -4, 0, 0, 0, 0.1, 1), 0.4, 0],
@@ -4246,37 +4248,56 @@ export const buildAuthored30 = (s, names) => {
         pal: { plate: '#0f2a5c', acc: '#d4af37', met: '#d4af37', strip: '#ffffff' },
         nd: 1900,
         f: (g) => {
-          const { P, a, pc, half, wd, cut, one, hold, chain, ph } = g,
+          const { P, a, pc, half, wd, cut, one, hold, abs, fill, vars, ph } = g,
             w = 8.9,
+            textWidth = grownWidth('NW-24', 26.7, 81.1),
+            panelWidth = textWidth / 3,
             D = 1.75;
+          // The initial cube keeps its authored footprint; only the three unfolding word leaves widen.
+          const textChain = (front, anim) => {
+            let inner = '';
+            for (let k = 3; k >= 0; k--) {
+              const pw = k ? panelWidth : w,
+                left = k ? (k === 1 ? w : panelWidth) : 0,
+                shut = k ? 'rotateY(90deg)' : 'rotateY(0deg)',
+                open = 'rotateY(0deg)',
+                motion = anim(k),
+                pose =
+                  ph === 'in'
+                    ? vars(shut, null, open) + motion
+                    : ph === 'next'
+                      ? vars(open, shut, open) + motion
+                      : ph === 'out'
+                        ? vars(open, null, shut) + motion
+                        : vars(open, null, open);
+              inner = `<div style="${abs(left, 0, pw, w)}transform-style:preserve-3d;transform-origin:0 50%;${pose}"><div style="${fill}overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;${front(k)}</div><div style="${fill}transform:rotateY(180deg);backface-visibility:hidden;-webkit-backface-visibility:hidden;background:${P.A};"></div>${inner}</div>`;
+            }
+            return inner;
+          };
           return [
             pc({
               x: 5,
               b: 5.6,
-              w,
+              w: w + textWidth,
               h: w,
-              org: `50% 50% ${-w / 2}cqw`,
+              fit: { key: 'NW-24', width: textWidth, max: 81.1 },
+              org: `${w / 2}cqw 50% ${-w / 2}cqw`,
               i: [tp(34, -16, -70, 0, -540), 1, 0],
               n: [tp(0, 0, 0, 0, 360), 0.75, 0.5],
               o: [tp(0, -4, -80, 0, 400), 0.55, 0.35],
               faces: [
                 hold(
-                  chain(
-                    4,
-                    w,
-                    w,
-                    () => 90,
+                  textChain(
                     (k) =>
                       k
                         ? `background:${P.plate.front};box-shadow:inset 0 .18cqw 0 ${P.M},inset 0 -.18cqw 0 ${P.M};">${cut(
                             half((x) => wd(x, { p: 2 }), D),
-                            (k - 1) * w,
+                            (k - 1) * panelWidth,
                             0,
-                            w * 3,
+                            textWidth,
                             w,
                           )}`
                         : `background:${P.acc.front};">${half((x) => one(x.i, 3.5, P.accC), D)}`,
-                    P.A,
                     (k) =>
                       ph === 'in'
                         ? a('t3', 0.5, 0.95 + k * 0.13)
@@ -4555,6 +4576,7 @@ export const buildAuthored30 = (s, names) => {
         nd: 1900,
         f: (g) => {
           const { P, F, pc, box, wd, half, hold, nd, dv, sv, range } = g,
+            width = grownWidth('OB-03', 32.5, 87.5),
             N = 17;
           const bloom = (c) => {
             const d = mixc(c, K, 0.22),
@@ -4613,13 +4635,14 @@ export const buildAuthored30 = (s, names) => {
             pc({
               x: 7.5,
               b: 5,
-              w: 32.5,
+              w: width,
+              fit: { key: 'OB-03', width, max: 87.5 },
               h: 8.4,
               z: 1,
               org: '50% -62%',
               faces: [
                 ...box(
-                  32.5,
+                  width,
                   8.4,
                   1.1,
                   P.plate,
@@ -4793,6 +4816,7 @@ export const buildAuthored30 = (s, names) => {
         nd: 1700,
         f: (g) => {
           const { P, pc, wd, half, hold, nd, dv, solid } = g,
+            width = grownWidth('OB-05', 38, 70),
             shut = tp(0, 0, 0, -88),
             up = (h, w, l, z, t, html) =>
               nd(
@@ -4824,8 +4848,9 @@ export const buildAuthored30 = (s, names) => {
           return [
             pc({
               x: 5,
-              b: 7.4,
-              w: 38,
+              b: 11.4,
+              w: width,
+              fit: { key: 'OB-05', width, max: 70 },
               h: 13.5,
               bz: -8,
               pv: '24% 14%',
@@ -4838,35 +4863,49 @@ export const buildAuthored30 = (s, names) => {
                   dv(
                     0,
                     0,
-                    38,
+                    width,
                     13.5,
                     `transform-origin:50% 100%;transform:rotateX(-90deg);background:linear-gradient(0deg,${mixc(P.S, K, 0.22)},${P.S});box-shadow:inset 0 0 0 .2cqw ${P.M};`,
                   ) +
-                    dv(0, 13.5, 38, 0.8, `transform:translateZ(13.5cqw);background:${P.A};`) +
+                    dv(0, 13.5, width, 0.8, `transform:translateZ(13.5cqw);background:${P.A};`) +
                     up(
                       13.5,
-                      38,
+                      width,
                       0,
                       0,
                       0,
                       dv(
                         0,
                         0,
-                        38,
+                        width,
                         13.5,
                         `background:linear-gradient(180deg,${mixc(P.A, W, 0.25)},${mixc(P.M, W, 0.45)});box-shadow:inset 0 0 0 .3cqw ${P.S};`,
                       ),
                     ) +
-                    up(12, 38, 0, 2.4, 0.1, dv(0, 0, 38, 12, '', sky(mixc(P.A, K, 0.28), P.M, 0))) +
-                    up(8.6, 38, 0, 5, 0.2, dv(0, 0, 38, 8.6, '', sky(mixc(P.P, W, 0.3), P.S, 22))) +
+                    up(
+                      12,
+                      38,
+                      (width - 38) / 2,
+                      2.4,
+                      0.1,
+                      dv(0, 0, 38, 12, '', sky(mixc(P.A, K, 0.28), P.M, 0)),
+                    ) +
+                    up(
+                      8.6,
+                      38,
+                      (width - 38) / 2,
+                      5,
+                      0.2,
+                      dv(0, 0, 38, 8.6, '', sky(mixc(P.P, W, 0.3), P.S, 22)),
+                    ) +
                     up(
                       6.4,
-                      34,
+                      width - 4,
                       2,
                       8.4,
                       0.3,
                       solid(
-                        34,
+                        width - 4,
                         6.4,
                         0.5,
                         P.plate,
@@ -4890,12 +4929,12 @@ export const buildAuthored30 = (s, names) => {
         nd: 1450,
         f: (g) => {
           const { P, a, pc, wd, cut, cur, nxt, hold, nd, dv, sv, range, loop, ph } = g,
-            w = 3.9,
             N = 9,
-            WW = w * N,
+            WW = grownWidth('OB-06', 35.1, 78.1),
+            w = WW / N,
             h = 7.6;
           const side = (who, k, back) =>
-            `<div style="position:absolute;inset:0;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:linear-gradient(180deg,${P.plate.front.includes('gradient') ? (P.plate.front.match(/#[0-9a-f]{6}/g) || [P.P]).slice(0, 2).join(',') : P.P + ',' + P.P});box-shadow:inset 0 .3cqw 0 ${P.M},inset 0 -.3cqw 0 ${P.M};${back ? 'transform:rotateX(180deg);' : ''}">${cut(wd(who), k * w, 0, WW, h)}</div>`;
+            `<div style="position:absolute;inset:0;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:linear-gradient(180deg,${P.plate.front.includes('gradient') ? (P.plate.front.match(/#[0-9a-f]{6}/g) || [P.P]).slice(0, 2).join(',') : P.P + ',' + P.P});box-shadow:inset 0 .3cqw 0 ${P.M},inset 0 -.3cqw 0 ${P.M};${back ? 'transform:rotateX(180deg);' : ''}">${back && ph === 'rest' ? '' : cut(wd(who), k * w, 0, WW, h)}</div>`;
           const strip = (k) =>
             nd(
               k * w,
@@ -4935,6 +4974,7 @@ export const buildAuthored30 = (s, names) => {
               x: 5,
               b: 5.4,
               w: WW,
+              fit: { key: 'OB-06', width: WW, max: 78.1 },
               h,
               z: 1,
               i: [tp(-64, -5), 1.35, 0, { solid: 1 }],
@@ -4943,7 +4983,7 @@ export const buildAuthored30 = (s, names) => {
               faces: [hold(range(N).map(strip).join(''))],
             }),
             pc({
-              x: 40,
+              x: WW + 4.9,
               b: 5.4,
               w: 12,
               h: 24,
@@ -5185,7 +5225,7 @@ export const buildAuthored30 = (s, names) => {
         pal: { plate: '#14346e', acc: '#e0b53c', met: '#e0b53c', strip: '#ffffff' },
         nd: 1900,
         f: (g) => {
-          const { P, pc, box, wd, cut, cur, nxt, half, one, hold, nd, dv, metal, range } = g,
+          const { P, pc, box, wd, cut, cur, nxt, half, one, hold, nd, dv, metal, range, ph } = g,
             N = 8,
             w = 4.5,
             h = 7.8,
@@ -5217,7 +5257,10 @@ export const buildAuthored30 = (s, names) => {
                   h,
                   0.8,
                   P.plate,
-                  { front: cut(wd(cur), k * w, 0, WW, h), back: cut(wd(nxt), k * w, 0, WW, h) },
+                  {
+                    front: cut(wd(cur), k * w, 0, WW, h),
+                    back: ph === 'rest' ? '' : cut(wd(nxt), k * w, 0, WW, h),
+                  },
                   `box-shadow:inset 0 .16cqw 0 ${P.M};`,
                 ),
                 i: [tp(0, 0, 0, 88), 0.45, 0.2 + k * 0.085, { e: 'pop' }],
@@ -6097,7 +6140,7 @@ export const buildAuthored30 = (s, names) => {
         nd: 1250,
         f: (g) => {
           const { P, F, abs, pc, wd, half, hold, nd, dv, range, loop } = g,
-            w = 37,
+            w = grownWidth('OB-17', 37, 90),
             h = 8.8,
             S = 4,
             sh = h / S,
@@ -6137,7 +6180,7 @@ export const buildAuthored30 = (s, names) => {
                 w,
                 sh + 0.02,
                 'overflow:hidden;',
-                `<div style="position:absolute;left:0;top:${-k * sh}cqw;width:${w}cqw;height:${h}cqw;">${face(half((x) => wd(x), 1.1))}</div>`,
+                `<div data-lt-fit-viewport="" style="position:absolute;left:0;top:${-k * sh}cqw;width:${w}cqw;height:${h}cqw;">${face(half((x) => wd(x), 1.1))}</div>`,
               ),
             );
           const ringD = (r, y, c, lp) =>
@@ -6151,7 +6194,7 @@ export const buildAuthored30 = (s, names) => {
             );
           return [
             pc({
-              x: 14.5,
+              x: 5 + (w - 18) / 2,
               b: 4,
               w: 18,
               h: 10,
@@ -6159,7 +6202,7 @@ export const buildAuthored30 = (s, names) => {
               org: '50% 100%',
               faces: [
                 F(
-                  abs(-9.5, 0, 37, 8.2) +
+                  abs(-(w - 18) / 2, 0, w, 8.2) +
                     `background:linear-gradient(0deg,${P.A}bb,${P.A}22 85%,transparent);clip-path:polygon(0 0,100% 0,62% 100%,38% 100%);${loop('glo', 2.3, 'soft')}`,
                 ),
               ],
@@ -6168,7 +6211,7 @@ export const buildAuthored30 = (s, names) => {
               o: [tp(0, 0, 0, 0, 0, 0, 0.1, 0), 0.25, 0.3],
             }),
             pc({
-              x: 14.5,
+              x: 5 + (w - 18) / 2,
               b: 4,
               w: 18,
               h: 4,
@@ -6196,6 +6239,7 @@ export const buildAuthored30 = (s, names) => {
               b: 11,
               w,
               h,
+              fit: { key: 'OB-17', width: w, max: 90 },
               z: 2,
               faces: [hold(range(S).map(sl).join(''))],
               i: [tp(0, 9, 0, 0, 540, 0, 0.04), 0.95, 0.7, {}],
@@ -6216,6 +6260,7 @@ export const buildAuthored30 = (s, names) => {
         nd: 1250,
         f: (g) => {
           const { P, a, pc, box, wd, sw, half, one, hold, dv, range, ph } = g,
+            width = grownWidth('OB-18', 36, 82),
             D = 12.6,
             r = 4.7,
             op = 'rotate(-62deg)',
@@ -6237,12 +6282,13 @@ export const buildAuthored30 = (s, names) => {
             pc({
               x: 13,
               b: 5.8,
-              w: 36,
+              w: width,
+              fit: { key: 'OB-18', width, max: 82 },
               h: 8.6,
               z: 1,
               org: '0% 50%',
               faces: box(
-                36,
+                width,
                 8.6,
                 2,
                 { ...P.plate, top: P.A },
