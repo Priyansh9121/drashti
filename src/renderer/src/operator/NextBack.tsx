@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrangementTransport } from './ArrangementTransport';
 import type { OperatorAction } from '../../../shared/keymap';
 import { keyText, shortcutText } from '../../../shared/keymap';
@@ -149,6 +149,17 @@ export function NextBack({
   tools?: ReactNode;
 }) {
   const state = useShowState();
+  const liveState = useShowState('live');
+  const slide = liveState?.layers.slide;
+  const background = liveState?.layers.background;
+  const upKey = JSON.stringify([slide?.presentationId, slide?.slideIndex, slide?.shownAt, background]);
+  const waitingForUp = useRef<string | null>(null);
+  const [upSuccess, setUpSuccess] = useState(0);
+  useEffect(() => {
+    if (waitingForUp.current === null || waitingForUp.current === upKey) return;
+    waitingForUp.current = null;
+    setUpSuccess((value) => value + 1);
+  }, [upKey]);
   const practising = usePractice((s) => s.on);
   // What the middle shows: Next starts it when nothing is live yet (actions.ts).
   const shown = useLibrary((s) => s.doc !== null || s.item !== null);
@@ -220,7 +231,9 @@ export function NextBack({
       className={cx('relative', NEXT_CENTRED)}
       disabled={!canNext}
       data-testid="show-next"
+      successKey={upSuccess}
       onClick={() => {
+        waitingForUp.current = upKey;
         run('next');
       }}
     >

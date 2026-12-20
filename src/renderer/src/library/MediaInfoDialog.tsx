@@ -48,6 +48,7 @@ function InfoWindow({
 }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copySuccess, setCopySuccess] = useState(0);
   useEffect(() => {
     let live = true;
     void Promise.all([
@@ -98,8 +99,10 @@ function InfoWindow({
       });
     };
     void window.drashti.media.copyDetails(detailsText(details, sections)).then((done) => {
-      if (done) setCopied(true);
-      else failed();
+      if (done) {
+        setCopied(true);
+        setCopySuccess((n) => n + 1);
+      } else failed();
     }, failed);
   };
   return (
@@ -117,7 +120,7 @@ function InfoWindow({
               {revealLabel(platform)}
             </Button>
           )}
-          <Button icon={copied ? Check : Copy} disabled={!details} onClick={copy}>
+          <Button icon={copied ? Check : Copy} disabled={!details} onClick={copy} successKey={copySuccess}>
             {copied ? 'Copied' : 'Copy'}
           </Button>
         </>

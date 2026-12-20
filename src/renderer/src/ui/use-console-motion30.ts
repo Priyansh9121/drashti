@@ -18,7 +18,10 @@ function snapshot(): boolean {
   const root = document.documentElement;
   const body = document.body;
   return consoleMotionAllowed30({
-    privateUi: body.classList.contains('operator') || body.classList.contains('editor'),
+    privateUi:
+      body.classList.contains('operator') ||
+      body.classList.contains('editor') ||
+      body.hasAttribute('data-console-private30'),
     output:
       body.classList.contains('output') ||
       body.classList.contains('web') ||

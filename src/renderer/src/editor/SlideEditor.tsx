@@ -335,6 +335,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
   const [pageAction, setPageAction] = useState<'extract' | 'split' | 'handout' | 'crop' | null>(null);
   const [replacing, setReplacing] = useState(false);
   const [pdfPending, setPdfPending] = useState<PdfPendingAction>(null);
+  const [pdfCopySuccess, setPdfCopySuccess] = useState(0);
   const [inserting, setInserting] = useState<{ doc: EditDoc; slideId: string; stamp: string } | null>(null);
   // Make a slide… (alpha.21): the page as the editor had it when the dialog opened.
   const [makingSlide, setMakingSlide] = useState<MakeSlideBase | null>(null);
@@ -593,8 +594,10 @@ function Editor({ platform, name }: { platform: string; name: string }) {
     try {
       const result = await window.drashti.library.exportPdf(snapshot.id, snapshot.doc, snapshot.stamp);
       if (!alive.current || useEditor.getState().open?.presentationId !== snapshot.id) return;
-      if (result.ok) tell(`Saved PDF copy “${result.name}”.`);
-      else if (!result.cancelled) tell(result.message);
+      if (result.ok) {
+        setPdfCopySuccess((n) => n + 1);
+        tell(`Saved PDF copy “${result.name}”.`);
+      } else if (!result.cancelled) tell(result.message);
     } catch {
       if (alive.current && useEditor.getState().open?.presentationId === snapshot.id)
         tell('The PDF copy could not be written.');
@@ -785,6 +788,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
             icon={Download}
             data-testid="pdf-save-copy"
             // Its words only where the top has room, as Undo's, Redo's and Translate's (audit middle E9).
+            successKey={pdfCopySuccess}
             aria-label="Save a PDF copy…"
             title="Save a PDF copy…"
             disabled={!doc || exportBusy}

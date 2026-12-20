@@ -1,5 +1,5 @@
 /* Private paint only. The pointer target and the native show-command path never move or wait. */
-body:is(.operator, .editor) [data-console-button30] {
+body:is(.operator, .editor, [data-console-private30]) [data-console-button30] {
   position: relative;
 }
 [data-console-shine30],
@@ -59,7 +59,7 @@ body:is(.operator, .editor) [data-console-button30] {
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   html[data-console-motion30='on']
-    body:is(.operator, .editor)
+    body:is(.operator, .editor, [data-console-private30])
     [data-console-button30]:not(:disabled):not([role='switch']):not([role='tab']):not([role='radio']):not(
       .d-row
     ):not([data-a11y-picture]):not([data-a11y-picture] *)
@@ -67,7 +67,7 @@ body:is(.operator, .editor) [data-console-button30] {
     transition: transform var(--a30-move) var(--a30-spring);
   }
   html[data-console-motion30='on']
-    body:is(.operator, .editor)
+    body:is(.operator, .editor, [data-console-private30])
     [data-console-button30]:not(:disabled):not([role='switch']):not([role='tab']):not([role='radio']):not(
       .d-row
     ):not([data-a11y-picture]):not([data-a11y-picture] *):active
@@ -76,19 +76,27 @@ body:is(.operator, .editor) [data-console-button30] {
     transition: transform var(--a30-press) var(--a30-out);
   }
   html[data-console-motion30='on']
-    body:is(.operator, .editor)
+    body:is(.operator, .editor, [data-console-private30])
     [data-console-button30]:enabled:hover
     > [data-console-shine30]
     > span {
     animation: console-shine30 var(--a30-shine) var(--a30-out) both;
   }
-  html[data-console-motion30='on'] body:is(.operator, .editor) [data-console-ring30] {
+  html[data-console-motion30='on']
+    body:is(.operator, .editor, [data-console-private30])
+    [data-console-ring30] {
     animation: console-ring30 var(--a30-ring) var(--a30-out) both;
   }
-  html[data-console-motion30='on'] body:is(.operator, .editor) [data-console-work30='known'] > span {
+  html[data-console-motion30='on']
+    body:is(.operator, .editor, [data-console-private30])
+    [data-console-work30='known']
+    > span {
     transition: transform var(--a30-progress) linear;
   }
-  html[data-console-motion30='on'] body:is(.operator, .editor) [data-console-work30='unknown'] > span {
+  html[data-console-motion30='on']
+    body:is(.operator, .editor, [data-console-private30])
+    [data-console-work30='unknown']
+    > span {
     animation: console-work30 var(--a30-sheen) linear infinite;
   }
 }
