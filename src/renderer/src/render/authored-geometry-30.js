@@ -3182,8 +3182,10 @@ export const buildAuthored30 = (s, names) => {
               ],
             };
           };
+          const nameWidth = grownWidth('NW-04-name', 37, 90),
+            roleWidth = grownWidth('NW-04-role', 30, 90);
           const A = drum(
-              37,
+              nameWidth,
               5.6,
               P.plate.front,
               P.M,
@@ -3191,7 +3193,7 @@ export const buildAuthored30 = (s, names) => {
               wd(nxt, { one: 1, n: 3.5 }),
             ),
             B = drum(
-              30,
+              roleWidth,
               2.5,
               P.strip.front,
               P.M,
@@ -3202,7 +3204,8 @@ export const buildAuthored30 = (s, names) => {
             pc({
               x: 5,
               b: 10.4,
-              w: 37,
+              fit: { key: 'NW-04-name', width: nameWidth, max: 90 },
+              w: nameWidth,
               h: 5.6,
               org: `50% 50% ${-A.r}cqw`,
               faces: A.faces,
@@ -3213,7 +3216,8 @@ export const buildAuthored30 = (s, names) => {
             pc({
               x: 5,
               b: 4.2,
-              w: 30,
+              fit: { key: 'NW-04-role', width: roleWidth, max: 90 },
+              w: roleWidth,
               h: 2.5,
               org: `50% 50% ${-B.r}cqw`,
               faces: B.faces,

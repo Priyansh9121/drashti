@@ -47,3 +47,19 @@ it('NW22 grows its scroll face and moves the right rod with it', () => {
   expect(rods).toHaveLength(2);
   expect(Number(/left:([\d.]+)cqw/.exec(rods[1]?.r ?? '')?.[1])).toBeCloseTo(64.7);
 });
+
+it('NW04 grows both full drum faces before fitting tiny role punctuation', () => {
+  const grown = draw('NW-04', { 'NW-04-name': 70, 'NW-04-role': 66 });
+  for (const [key, width] of [
+    ['NW-04-name', 70],
+    ['NW-04-role', 66],
+  ] as const) {
+    const drum = grown.find((piece) => piece.fit?.key === key);
+    expect(drum?.fit).toEqual({ key, width, max: 90 });
+    const widths = drum?.faces.slice(1).map((face) => Number(/width:([\d.]+)cqw/.exec(face.f)?.[1]));
+    expect(widths).toEqual(Array(6).fill(width));
+  }
+  const original = draw('NW-04');
+  expect(original[0]?.r).toContain('width:37cqw');
+  expect(original[1]?.r).toContain('width:30cqw');
+});

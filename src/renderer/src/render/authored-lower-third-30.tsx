@@ -12,6 +12,7 @@ import {
   type LowerThirdPhase30,
 } from '../../../shared/lower-third-clock-30';
 import { engineNow, onClockJump } from './clock';
+import { wakeAt } from './wake-at';
 import './lt30-keyframes.css';
 
 const escapeText = (s: string) =>
@@ -145,17 +146,17 @@ export function AuthoredLowerThird30({
   const hasClock = id === 'PR-09' || id === 'MX-08' || id === 'MX-09';
   useLayoutEffect(() => {
     if (!hasClock) return;
-    let timer: ReturnType<typeof setTimeout>;
+    let cancelWake: (() => void) | undefined;
     const tick = () => {
-      clearTimeout(timer);
+      cancelWake?.();
       const now = engineNow();
       setWallClock(Math.floor(now / 60_000) * 60_000);
-      timer = setTimeout(tick, 60_000 - (now % 60_000) + 1);
+      cancelWake = wakeAt(Math.floor(now / 60_000) * 60_000 + 60_000, engineNow, tick);
     };
     tick();
     const disconnect = onClockJump(tick);
     return () => {
-      clearTimeout(timer);
+      cancelWake?.();
       disconnect();
     };
   }, [hasClock, id]);
