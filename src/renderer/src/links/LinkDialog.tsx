@@ -101,6 +101,7 @@ function LinkWindow({ audio }: { audio: boolean }) {
           </Button>
           <Button
             variant="primary"
+            data-console-magnetic30=""
             type="submit"
             form="link-download-form"
             data-testid="link-download"

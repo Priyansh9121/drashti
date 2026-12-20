@@ -1,3 +1,4 @@
+import { useConsoleTabPage30 } from './use-console-page30';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode, RefObject } from 'react';
 import { cx } from './cx';
@@ -132,7 +133,7 @@ export function Tabs<T extends string>({
  */
 function useTabArrival(id: string, panel: RefObject<HTMLDivElement | null>): boolean {
   const [seen, setSeen] = useState({ id, arriving: false });
-  if (seen.id !== id) setSeen({ id, arriving: newMotionNow() === 'lively' });
+  if (seen.id !== id) setSeen({ id, arriving: !consoleChoicePaintOwned30() && newMotionNow() === 'lively' });
   useLayoutEffect(() => {
     if (!seen.arriving) return;
     return whenArrived(
@@ -160,6 +161,7 @@ export function TabPanel({
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const arriving = useTabArrival(id, panel);
+  useConsoleTabPage30(panel, group, id);
   return (
     <div
       ref={panel}

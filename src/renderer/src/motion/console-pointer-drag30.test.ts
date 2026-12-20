@@ -1,3 +1,4 @@
+import { rubberBand30 } from './console-pointer-drag30';
 import { expect, it } from 'vitest';
 import {
   magneticOffset30,
@@ -15,7 +16,12 @@ it('magnetic paint stays within four pixels while its click target stays unchang
 });
 it('pointer-only effects refuse keyboard, touch, reduced/Off and show-changing controls', () => {
   expect(pointerCardAllowed30(true, 'mouse', false)).toBe(true);
-  for (const [enabled, pointer, show] of [[false, 'mouse', false], [true, 'touch', false], [true, '', false], [true, 'mouse', true]] as const)
+  for (const [enabled, pointer, show] of [
+    [false, 'mouse', false],
+    [true, 'touch', false],
+    [true, '', false],
+    [true, 'mouse', true],
+  ] as const)
     expect(pointerCardAllowed30(enabled, pointer, show)).toBe(false);
 });
 it('light uses the exact 180px sample footprint and .34 peak, without moving content', () => {
@@ -30,4 +36,11 @@ it('native row tilt follows speed, remains bounded, and refuses invalid coordina
 it('row FLIP starts at the currently displayed place, including an interrupted move', () => {
   expect(flipOffset30(120, 200, 15)).toBe(-65);
   expect(flipOffset30(200, 120, -10)).toBe(70);
+});
+
+it('gives one third beyond a list edge, at most24px, without creating a drop position', () => {
+  expect(rubberBand30(30)).toBe(10);
+  expect(rubberBand30(-90)).toBe(-24);
+  expect(rubberBand30(1000)).toBe(24);
+  expect(rubberBand30(0)).toBe(0);
 });

@@ -78,7 +78,7 @@ for (const colour of ['15', '63']) {
       const glyph = mute.locator('[data-console-icon30]');
       await expect.poll(() => glyph.locator('svg').count()).toBe(2);
       const iconPlan = await glyph
-        .locator('svg')
+        .locator(':scope > span')
         .last()
         .evaluate((n) =>
           n.getAnimations().map((a) => ({

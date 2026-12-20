@@ -1,16 +1,21 @@
-import { Children, Fragment, cloneElement, isValidElement, useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import { retargetConsole30 } from '../motion/console-transition30';
 import {
-  acceptSuccess30,
-  CONSOLE_MOTION30,
-  CONSOLE_OUT30,
-  workProgress30,
-  consoleIconFrames30,
-} from '../motion/console-motion30';
+  Children,
+  Fragment,
+  cloneElement,
+  isValidElement,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import type { ReactNode } from 'react';
+import { acceptSuccess30, CONSOLE_MOTION30, CONSOLE_OUT30, workProgress30 } from '../motion/console-motion30';
 import type { SuccessKey30 } from '../motion/console-motion30';
 import type { Icon } from './icons';
-import { useConsoleMotion30 } from './use-console-motion30';
+import { consoleKeyboardEpoch30, consolePointerMotion30, useConsoleMotion30 } from './use-console-motion30';
 import './console-button-motion30.css';
+import { workPercent30 } from './work-morph30';
 
 /** Only text nodes gain paint wrappers: a public button and its layout never move. */
 export function buttonWords30(children: ReactNode): ReactNode {
@@ -27,6 +32,28 @@ export function buttonWords30(children: ReactNode): ReactNode {
   });
 }
 
+/** Intrinsic measurement stays the original label; reported percent never resizes the public target. */
+export function buttonPlainWords30(children: ReactNode): string {
+  return Children.toArray(children)
+    .map((child) =>
+      typeof child === 'string' || typeof child === 'number'
+        ? String(child)
+        : isValidElement<{ children?: ReactNode }>(child)
+          ? buttonPlainWords30(child.props.children)
+          : '',
+    )
+    .join('');
+}
+
+const iconKeys30 = new WeakMap<Icon, string>();
+let iconSequence30 = 0;
+const iconKey30 = (icon: Icon): string => {
+  const known = iconKeys30.get(icon);
+  if (known) return known;
+  const key = `console-icon-${++iconSequence30}`;
+  iconKeys30.set(icon, key);
+  return key;
+};
 /** The same little icon's identity changes; no control or readable text is blurred. */
 export function ConsoleIcon30({
   icon: Shape,
@@ -44,26 +71,45 @@ export function ConsoleIcon30({
     enabled,
   });
   if (glyph.now !== Shape || glyph.enabled !== enabled)
-    setGlyph({ now: Shape, old: enabled && glyph.now !== Shape ? glyph.now : null, enabled });
+    setGlyph({
+      now: Shape,
+      old: enabled && consolePointerMotion30() && glyph.now !== Shape ? glyph.now : null,
+      enabled,
+    });
   const old = glyph.old;
   const host = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (!old || !host.current || !enabled) return;
-    const glyphs = host.current.children;
-    const incoming = glyphs[1]?.animate(consoleIconFrames30(true), {
-      duration: CONSOLE_MOTION30.swap,
-      easing: CONSOLE_OUT30,
-    });
-    const outgoing = glyphs[0]?.animate(consoleIconFrames30(false), {
-      duration: CONSOLE_MOTION30.swap,
-      easing: CONSOLE_OUT30,
-      fill: 'forwards',
-    });
-    if (incoming) incoming.onfinish = () => setGlyph((current) => ({ ...current, old: null }));
-    return () => {
-      incoming?.cancel();
-      outgoing?.cancel();
+  const generation = useRef(0);
+  useLayoutEffect(() => {
+    const node = host.current;
+    const mine = ++generation.current;
+    if (!node || !old) return;
+    const incomingNode = node.children[1],
+      outgoingNode = node.children[0];
+    if (!(incomingNode instanceof HTMLElement) || !(outgoingNode instanceof HTMLElement)) return;
+    const options = { duration: CONSOLE_MOTION30.swap, easing: CONSOLE_OUT30 };
+    const eligible = enabled && consolePointerMotion30();
+    const incoming = retargetConsole30(
+      incomingNode,
+      { opacity: '1', transform: 'scale(1)', filter: 'blur(0px)' },
+      options,
+      eligible,
+      { opacity: '0', transform: 'scale(.6)', filter: 'blur(4px)' },
+    );
+    retargetConsole30(
+      outgoingNode,
+      { opacity: '0', transform: 'scale(.6)', filter: 'blur(4px)' },
+      options,
+      eligible,
+      { opacity: '1', transform: 'scale(1)', filter: 'blur(0px)' },
+    );
+    const clear = () => {
+      if (generation.current === mine)
+        setGlyph((current) => (current.now === Shape ? { ...current, old: null } : current));
     };
+    if (incoming) {
+      incoming.onfinish = clear;
+      incoming.oncancel = clear;
+    } else clear();
   }, [old, Shape, enabled]);
   const Old = old;
   return (
@@ -75,8 +121,18 @@ export function ConsoleIcon30({
       style={{ display: 'inline-grid', width: size, height: size }}
       aria-hidden="true"
     >
-      {Old && enabled && <Old size={size} style={{ gridArea: '1 / 1' }} />}
-      <Shape size={size} style={{ gridArea: '1 / 1' }} />
+      <span
+        key={Old ? iconKey30(Old) : 'empty'}
+        style={{ gridArea: '1 / 1', display: 'grid', placeItems: 'center', width: size, height: size }}
+      >
+        {Old && enabled && <Old size={size} />}
+      </span>
+      <span
+        key={iconKey30(Shape)}
+        style={{ gridArea: '1 / 1', display: 'grid', placeItems: 'center', width: size, height: size }}
+      >
+        <Shape size={size} />
+      </span>
     </span>
   );
 }
@@ -90,22 +146,47 @@ export interface ButtonWork30 {
   /** A new identity only after the operation actually succeeded. */
   successKey?: SuccessKey30;
 }
-export function useButtonPaint30({ workState, successKey }: ButtonWork30) {
+export function useButtonPaint30({ workState, workProgress, workId, successKey }: ButtonWork30) {
   const enabled = useConsoleMotion30();
   const [paint, setPaint] = useState<{
     seen: SuccessKey30 | undefined;
     ring: number;
+    serial: number;
     done: SuccessKey30 | undefined;
     enabled: boolean;
-  }>({ seen: successKey, ring: 0, done: undefined, enabled });
-  const signal = acceptSuccess30(paint.seen, successKey);
-  if (signal.accepted || paint.enabled !== enabled)
-    setPaint({
-      seen: signal.last,
-      ring: enabled ? (signal.accepted ? paint.ring + 1 : paint.ring) : 0,
-      done: signal.accepted && workState === 'done' ? successKey : paint.done,
-      enabled,
+    workId?: string;
+    workMoves: boolean;
+  }>({ seen: successKey, ring: 0, serial: 0, done: undefined, enabled, workId, workMoves: false });
+  const request = useRef({ pointer: false, epoch: -1 });
+  const capturePointer = (pointer: boolean) => {
+    request.current = { pointer: pointer && consolePointerMotion30(), epoch: consoleKeyboardEpoch30() };
+  };
+  useEffect(() => {
+    const allowed =
+      request.current.pointer &&
+      request.current.epoch === consoleKeyboardEpoch30() &&
+      consolePointerMotion30();
+    setPaint((current) => {
+      const signal = acceptSuccess30(current.seen, successKey);
+      if (!signal.accepted && current.enabled === enabled && current.workId === workId) return current;
+      return {
+        seen: signal.last,
+        ring: enabled && allowed ? (signal.accepted ? current.serial + 1 : current.ring) : 0,
+        serial: signal.accepted ? current.serial + 1 : current.serial,
+        done: signal.accepted && workState === 'done' ? successKey : current.done,
+        enabled,
+        workId,
+        workMoves: current.workId !== workId ? allowed : current.workMoves,
+      };
     });
+    if (successKey !== undefined) request.current.pointer = false;
+  }, [successKey, enabled, workId, workState]);
+  const [returned, setReturned] = useState<SuccessKey30 | undefined>(undefined);
+  useEffect(() => {
+    if (workState !== 'done' || successKey === undefined) return;
+    const timer = window.setTimeout(() => setReturned(successKey), CONSOLE_MOTION30.progress);
+    return () => window.clearTimeout(timer);
+  }, [workState, successKey]);
   useEffect(() => {
     if (!paint.ring) return;
     const timer = window.setTimeout(
@@ -118,14 +199,24 @@ export function useButtonPaint30({ workState, successKey }: ButtonWork30) {
     if (paint.done === undefined) return;
     const timer = window.setTimeout(
       () => setPaint((current) => ({ ...current, done: undefined })),
-      CONSOLE_MOTION30.doneHold,
+      CONSOLE_MOTION30.doneHold + CONSOLE_MOTION30.progress,
     );
     return () => window.clearTimeout(timer);
   }, [paint.done]);
   return {
     enabled,
+    capturePointer,
+    bar:
+      enabled &&
+      paint.workMoves &&
+      (workState === 'busy' || (workState === 'done' && returned !== successKey)),
+    percent: workPercent30(workState, workProgress),
     ring: paint.ring,
-    done: workState === 'done' && paint.done !== undefined && paint.done === successKey,
+    done:
+      workState === 'done' &&
+      paint.done !== undefined &&
+      paint.done === successKey &&
+      (!enabled || !paint.workMoves || returned === successKey),
   };
 }
 
@@ -147,12 +238,28 @@ export function ButtonPaint30({
       {enabled && ring > 0 && (
         <span key={ring} aria-hidden="true" data-console-ring30="" data-console-motion-paint30="" />
       )}
-      {workState === 'busy' && (
-        <span aria-hidden="true" data-console-work30={progress === undefined ? 'unknown' : 'known'}>
-          <span
-            data-console-motion-paint30=""
-            style={progress === undefined ? undefined : { transform: `scaleX(${progress})` }}
-          />
+      {workState !== undefined && (enabled || workState === 'busy' || workState === 'done') && (
+        <span
+          aria-hidden="true"
+          data-console-work-face30=""
+          data-console-motion-paint30=""
+          style={{
+            backgroundColor: shine
+              ? 'var(--console-work-face-ground30, var(--color-primary))'
+              : 'var(--console-work-face-ground30, var(--color-panel-3))',
+            backgroundImage: shine
+              ? 'var(--console-work-face-image30, var(--console-primary-image, none))'
+              : 'none',
+          }}
+        >
+          {(workState === 'busy' || workState === 'done') && (
+            <span data-console-work30={progress === undefined ? 'unknown' : 'known'}>
+              <span
+                data-console-motion-paint30=""
+                style={progress === undefined ? undefined : { transform: `scaleX(${progress})` }}
+              />
+            </span>
+          )}
         </span>
       )}
     </>
@@ -161,7 +268,7 @@ export function ButtonPaint30({
 
 /** Confirmed show feedback paints one inert ring without rerendering the LIVE transport. */
 export function pulseButton30(target: HTMLButtonElement | null): void {
-  if (!target || target.ownerDocument.documentElement.dataset['consoleMotion30'] !== 'on') return;
+  if (!target?.isConnected || !consolePointerMotion30()) return;
   target.querySelector(':scope > [data-console-ring30]')?.remove();
   const paint = target.ownerDocument.createElement('span');
   paint.setAttribute('aria-hidden', 'true');

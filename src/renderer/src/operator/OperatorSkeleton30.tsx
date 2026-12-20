@@ -1,5 +1,7 @@
+import { CONSOLE_MOTION30, CONSOLE_OUT30 } from '../motion/console-motion30';
+import { retargetConsole30 } from '../motion/console-transition30';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { useConsoleMotion30 } from '../ui/use-console-motion30';
+import { consolePointerMotion30, useConsoleMotion30 } from '../ui/use-console-motion30';
 import { createSkeletonDelay30, operatorImagesPending30, type SkeletonPhase30 } from './operator-skeleton30';
 import './operator-skeleton30.css';
 
@@ -29,7 +31,25 @@ function SkeletonPaint30({ pending, rows, motion }: { pending?: boolean; rows: b
   useLayoutEffect(() => {
     const host = ref.current?.parentElement;
     if (!host) return;
-    const clock = createSkeletonDelay30(setPhase, motion);
+    const clock = createSkeletonDelay30((next) => {
+      if (next === 'leaving' && rows && consolePointerMotion30()) {
+        const ready = host.querySelectorAll<HTMLElement>(
+          '[data-testid="presentation-row"],[data-item-row],[data-testid="slide-thumb"],[data-testid="wallpaper-tile"]',
+        );
+        [...ready]
+          .slice(0, 6)
+          .forEach((row, index) =>
+            retargetConsole30(
+              row,
+              { opacity: '1' },
+              { duration: CONSOLE_MOTION30.handoff, delay: index * 40, easing: CONSOLE_OUT30 },
+              true,
+              { opacity: '0' },
+            ),
+          );
+      }
+      setPhase(next);
+    }, motion);
     clockRef.current = clock;
     const update = () =>
       clock.pending(pendingRef.current ?? operatorImagesPending30([...host.querySelectorAll('img')]));
@@ -50,7 +70,7 @@ function SkeletonPaint30({ pending, rows, motion }: { pending?: boolean; rows: b
       host.removeEventListener('load', update, true);
       host.removeEventListener('error', update, true);
     };
-  }, [motion]);
+  }, [motion, rows]);
   useLayoutEffect(() => {
     if (pending !== undefined) clockRef.current?.pending(pending);
   }, [pending]);

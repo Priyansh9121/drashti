@@ -74,13 +74,15 @@ describe('the stream sound renderer', () => {
       sound.webContents.emit('did-finish-load');
       const roles = () => sound.webContents.postMessage.mock.calls.map((c) => c[1].role);
       expect(roles()).toContain('encoder-audio');
-      expect(roles()).toContain('speech');
+      expect(roles()).toContain('recording-input');
       expect(picture.webContents.postMessage).not.toHaveBeenCalled();
       // Loading the picture later gives it only picture ports, never sound players' work.
       picture.webContents.emit('did-finish-load');
       expect(picture.webContents.postMessage.mock.calls.map((c) => c[1].role)).toContain('encoder');
       expect(picture.webContents.postMessage.mock.calls.map((c) => c[1].role)).not.toContain('encoder-audio');
-      expect(picture.webContents.postMessage.mock.calls.map((c) => c[1].role)).not.toContain('speech');
+      expect(picture.webContents.postMessage.mock.calls.map((c) => c[1].role)).not.toContain(
+        'recording-input',
+      );
       expect(
         roles().filter((role) => role === 'encoder-audio'),
         'loading pictures leaves the working sound port alone',
@@ -118,7 +120,7 @@ describe('the stream sound renderer', () => {
       expect(createStreamSound).toHaveBeenCalledTimes(2);
       replacement.webContents.emit('did-finish-load');
       expect(replacement.webContents.postMessage.mock.calls.map((c) => c[1].role)).toEqual(
-        expect.arrayContaining(['encoder-audio', 'speech', 'sound-meter']),
+        expect.arrayContaining(['encoder-audio', 'recording-input', 'sound-meter']),
       );
       expect(picture.destroy).not.toHaveBeenCalled();
       expect(picture.webContents.postMessage.mock.calls.filter((c) => c[1].role === 'encoder')).toHaveLength(

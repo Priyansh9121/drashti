@@ -144,3 +144,16 @@ it('defaults to the computer clock rather than a build-time date', () => {
     clock.mockRestore();
   }
 });
+
+it('omits the complete royal third-line bar when neither person supplied a third line', () => {
+  const withThird = authored();
+  const without = authored('');
+  for (const entry of withThird.more.filter(([id]) => id.startsWith('RP-'))) {
+    for (const ph of ['in', 'rest', 'next', 'out']) {
+      const state = { ph, cur: 0, t: 0 };
+      expect(withThird.draw(true, entry[3], state).length, entry[0]).toBe(
+        without.draw(true, entry[3], state).length + 1,
+      );
+    }
+  }
+});

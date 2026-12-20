@@ -26,7 +26,7 @@ it('uses the owner sample times and distances without changing the existing pane
     ringX: 1.12,
     ringY: 1.4,
   });
-  expect(CONSOLE_OUT30).toBe('cubic-bezier(0.2, 0.8, 0.2, 1)');
+  expect(CONSOLE_OUT30).toBe('cubic-bezier(0.23, 1, 0.32, 1)');
   expect(CONSOLE_SPRING30).toBe(
     'linear(0, .142, .408, .658, .839, .95, 1.006, 1.026, 1.028, 1.021, 1.014, 1.007, 1.003, 1)',
   );

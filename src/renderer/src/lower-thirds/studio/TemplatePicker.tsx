@@ -1,3 +1,4 @@
+import { LiquidHeart30 } from '../../ui/LiquidHeart30';
 import { designForStyle30 } from '../../../../shared/lower-third-clock-30';
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { findTemplates, TEMPLATE_QUICK_WORDS } from '../../../../shared/lower-third-search';
@@ -9,9 +10,8 @@ import {
   templatesOfTier,
 } from '../../../../shared/lower-third-templates';
 import { Button, IconButton } from '../../ui/Button';
-import { cx } from '../../ui/cx';
 import { Dialog } from '../../ui/Dialog';
-import { Play, Star } from '../../ui/icons';
+import { Play, Heart } from '../../ui/icons';
 import { motionOff } from '../../ui/motion';
 import { FindBox } from './FindBox';
 import { TILE_BACKDROP } from './backdrop';
@@ -157,6 +157,7 @@ export const TemplateTile = memo(function TemplateTile({
     // button and choosing it by its name chooses the template too.
     <li
       ref={tile}
+      data-console-pointer-light30=""
       className="flex min-w-0 flex-col rounded-lg border border-field bg-panel-2 hover:border-accent"
       onPointerEnter={(event) => {
         if (event.pointerType !== 'touch' && !reduce) onPlay(id);
@@ -229,13 +230,14 @@ export const TemplateTile = memo(function TemplateTile({
           />
         )}
         <IconButton
-          icon={Star}
+          icon={Heart}
+          iconContent={<LiquidHeart30 checked={favourite} size={16} />}
           label={'Favourite ' + name}
           aria-pressed={favourite}
           variant={favourite ? 'strong' : 'secondary'}
           size="sm"
           tooltipSide="bottom"
-          className={cx('shrink-0', favourite && '[&_svg]:fill-current')}
+          className="shrink-0"
           onClick={() => {
             onFavourite(id);
           }}
@@ -294,7 +296,7 @@ export function Gallery({
   }, [query, collection]);
   const empty =
     collection === 'favourites'
-      ? 'Star a template to keep it here.'
+      ? 'Favourite a template to keep it here.'
       : collection === 'recent'
         ? 'Choose a template to see it here.'
         : null;

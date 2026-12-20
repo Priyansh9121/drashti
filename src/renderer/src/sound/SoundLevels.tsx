@@ -88,6 +88,7 @@ export function SoundLevels({
               <SoundStatus onOpen={onOpenSound} />
             ) : (
               <span
+                data-sound-output-spacer=""
                 aria-hidden="true"
                 className="h-6 w-6 shrink-0 [@media(max-height:699px)]:hidden [@media(max-height:699px)]:@max-[252px]/strip:block"
               />
@@ -225,7 +226,7 @@ export function MutedStatus() {
           'pointer-events-auto mt-1 flex items-center gap-1.5 rounded-sm border border-danger bg-danger-bg px-1.5 py-0.5 text-xs font-bold text-danger-fg',
       )}
     >
-      {words !== '' && <VolumeX size={13} aria-hidden="true" className="shrink-0" />}
+      {words !== '' && <VolumeX size={14} aria-hidden="true" className="shrink-0" />}
       {words}
     </span>
   );

@@ -1,0 +1,44 @@
+/* The clipping belongs to inert light alone; text, focus rings and hit targets remain uncut. */
+html[data-arrangement='console'][data-console-motion30='on'][data-console-pointer30='yes']
+  body:is(.operator, .editor, [data-console-private30]):not(.output, .web, .program) {
+  :is([data-console-pointer-light30], [data-today-tile], [data-today-card]) {
+    position: relative;
+  }
+  [data-console-pointer-light-paint30] {
+    position: absolute;
+    inset: 0;
+    overflow: clip;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  [data-console-pointer-light-paint30] > i {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 180px;
+    height: 180px;
+    border-radius: 50%;
+    opacity: 0.34;
+    background: radial-gradient(circle, var(--color-accent), transparent 68%);
+    pointer-events: none;
+  }
+}
+
+html[data-console-motion30='on'][data-console-pointer30='yes'] [data-console-magnetic-active30] {
+  position: relative;
+  isolation: isolate;
+}
+html[data-console-motion30='on'][data-console-pointer30='yes']
+  [data-console-magnetic-active30]
+  > :is(
+    [data-console-label30],
+    [data-console-icon30],
+    [data-console-work-label30],
+    [data-today-icon],
+    .today-tile-name
+  ) {
+  position: relative;
+  z-index: 1;
+}
+[data-console-magnetic-surface30] {
+  z-index: 0;
+}

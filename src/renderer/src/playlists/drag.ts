@@ -77,7 +77,7 @@ export function startDrag(e: DragEvent, kind: DragKind, ids: readonly string[]):
     kind === 'slide' && itemId !== undefined && position !== undefined
       ? { itemId, position: Number(position) }
       : null;
-  const stopFeedback = beginDragFeedback(e.currentTarget as HTMLElement);
+  const stopFeedback = beginDragFeedback(e.currentTarget as HTMLElement, e);
   useDragging.setState({ on: true });
   // From the library: its sheet stands aside once the drag has started (see `aside`).
   const aside = () => {

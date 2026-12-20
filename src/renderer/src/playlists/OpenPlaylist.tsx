@@ -255,7 +255,7 @@ function ItemPicture({ item }: { item: PlaylistItemInfo }) {
       aria-hidden="true"
       className={cx(PICTURE_BOX, 'flex items-center justify-center bg-panel-3')}
     >
-      <KindIcon size={18} className={warn ? 'text-warning' : 'text-muted'} />
+      <KindIcon size={20} className={warn ? 'text-warning' : 'text-muted'} />
     </span>
   );
 }
@@ -492,7 +492,7 @@ function CuesLine({ cues }: { cues: readonly TimerCue[] }) {
   const verb = { start: 'starts', reset: 'resets', show: 'shows' } as const;
   return (
     <span className="flex items-center gap-1 truncate text-xs text-muted" data-testid="item-timer-cues">
-      <Timer size={12} aria-hidden="true" className="shrink-0" />
+      <Timer size={14} aria-hidden="true" className="shrink-0" />
       {cues.map((c) => `${verb[c.action]} “${name(c.timerId)}”`).join(', ')}
     </span>
   );

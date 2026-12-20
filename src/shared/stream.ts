@@ -250,7 +250,17 @@ export const STREAM_SOUND_QUIET_MS = 300;
  */
 export const STREAM_SOUND_LATENCY = 'balanced';
 
+export interface StreamCompletion {
+  id: string;
+  kind: 'stream' | 'video' | 'sound';
+  elapsedMs: number;
+  file?: string;
+  location: string;
+  canOpen: boolean;
+}
 export interface StreamStatus {
+  /** A confirmed successful end, once; never a timer or a guessed file. */
+  lastCompletion?: StreamCompletion;
   /** The stream's page is drawing the Program. */
   programOn: boolean;
   layout: StreamLayout;

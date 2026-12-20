@@ -1,3 +1,4 @@
+import { trackConsoleAnimation30 } from '../motion/console-transition30';
 import {
   choicePlan30,
   leaveChoiceMenu30,
@@ -5,7 +6,7 @@ import {
   menuOrigin30,
 } from '../motion/console-choice-motion30';
 import { CONSOLE_MOTION30, CONSOLE_OUT30 } from '../motion/console-motion30';
-import { useConsoleMotion30 } from './use-console-motion30';
+import { consolePointerMotion30, useConsoleMotion30 } from './use-console-motion30';
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -168,7 +169,7 @@ export function Menu({
     if (!choiceMotion) choiceAnimations.current.forEach((a) => a.cancel());
     if (choiceSeen.current) return;
     choiceSeen.current = true;
-    const plan = choicePlan30('menu', choiceMotion);
+    const plan = choicePlan30('menu', choiceMotion && consolePointerMotion30());
     if (!plan) return;
     node.style.transformOrigin = choiceOrigin.current;
     const frames = menuFrames30(true);
@@ -181,7 +182,7 @@ export function Menu({
         frames.map((f) => ({ opacity: f['opacity'] })),
         { duration: CONSOLE_MOTION30.move / 2, easing: CONSOLE_OUT30 },
       ),
-    ];
+    ].map(trackConsoleAnimation30);
   }, [placed, place.x, place.y, choiceMotion, opener, at.x, at.y]);
 
   useEffect(() => {
@@ -354,6 +355,7 @@ export function MenuButton({
   workProgress,
   workId,
   successKey,
+  magnetic = false,
 }: {
   /** The menu's name, for screen readers. */
   label: string;
@@ -366,6 +368,7 @@ export function MenuButton({
   /** The button's label when it is only an icon (and its tooltip). */
   title?: string;
   testId?: string;
+  magnetic?: boolean;
 } & Pick<ButtonProps, 'workState' | 'workProgress' | 'workId' | 'successKey'>) {
   const work = { workState, workProgress, workId, successKey };
   const [at, setAt] = useState<MenuPlace | null>(null);
@@ -382,6 +385,7 @@ export function MenuButton({
     setAt({ x: right < 4 ? box.left : right, y: box.bottom + 4 });
   };
   const common = {
+    'data-console-magnetic30': magnetic ? '' : undefined,
     'aria-haspopup': 'menu' as const,
     'aria-expanded': at !== null,
     onClick: toggle,

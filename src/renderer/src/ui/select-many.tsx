@@ -1,3 +1,4 @@
+import { RollNumber30 } from './RollNumber30';
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode, RefObject } from 'react';
 import { isTyping, shortcutKey } from '../operator/useKeymap';
@@ -256,7 +257,9 @@ export function ChosenBar({
       </p>
       {shown && (
         <div data-testid="chosen-bar" className="flex shrink-0 items-center gap-1.5 px-3 py-1 text-xs">
-          <span className="min-w-0 flex-1 truncate font-medium">{said}</span>
+          <span className="min-w-0 flex-1 truncate font-medium">
+            <RollNumber30 value={count} /> {noun} chosen
+          </span>
           <Button size="sm" variant="danger" icon={Trash2} data-testid="chosen-delete" onClick={onDelete}>
             {deleteLabel}
           </Button>

@@ -1,3 +1,4 @@
+import { onRecordClosed30 } from './record-closed30';
 import { type ChildProcess, type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import { createWriteStream, fdatasync, openSync, statfsSync, type WriteStream } from 'node:fs';
 import { setPriority } from 'node:os';
@@ -64,6 +65,7 @@ export interface PipelineHooks {
    * DRAIN_MS, or the drain was cut by a quit, Go live or the encoder starting again), told with End's own number.
    */
   drained?(id: number): void;
+  recordClosed?(file: string, elapsedMs: number): void;
 }
 
 /**
@@ -1105,10 +1107,14 @@ export class StreamPipeline {
    * A recording file is finished: what is queued for it is written, then it closes. It is kept until it has closed, so
    * that the worker, stopping, never exits with a part's last writes still queued (reviewer27's SHOULD-1 on encwatch2).
    */
-  private endRecordFile(out: WriteStream | null): void {
+  private endRecordFile(out: WriteStream | null, failed = false): void {
     if (!out) return;
     if (!out.closed && !this.endingFiles.has(out)) {
       this.endingFiles.add(out);
+      if (!failed && this.recording.since !== null)
+        onRecordClosed30(out, Math.max(0, Date.now() - this.recording.since), (file, elapsedMs) =>
+          this.hooks.recordClosed?.(file, elapsedMs),
+        );
       out.once('close', () => {
         this.endingFiles.delete(out);
       });
@@ -1161,7 +1167,7 @@ export class StreamPipeline {
       if (message) this.recording.message = message;
       return;
     }
-    this.endRecordFile(this.recordFile);
+    this.endRecordFile(this.recordFile, message !== undefined);
     this.recordFile = null;
     this.recordFd = null;
     this.recordConsumer = null;

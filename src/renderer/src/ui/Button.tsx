@@ -1,8 +1,14 @@
-import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
+import type { ButtonHTMLAttributes, CSSProperties, ReactNode, Ref } from 'react';
 // A button that is not a show control answers the pointer and the keyboard (alpha.24, ui/motion.css).
 import './motion.css';
 import { cx } from './cx';
-import { ButtonPaint30, ConsoleIcon30, buttonWords30, useButtonPaint30 } from './ConsoleButtonPaint30';
+import {
+  ButtonPaint30,
+  ConsoleIcon30,
+  buttonWords30,
+  buttonPlainWords30,
+  useButtonPaint30,
+} from './ConsoleButtonPaint30';
 import type { ButtonWork30 } from './ConsoleButtonPaint30';
 import type { Icon } from './icons';
 import { Kbd } from './Kbd';
@@ -125,10 +131,11 @@ export function Button({
   workProgress,
   workId,
   successKey,
+  onClick,
   ...props
 }: ButtonProps) {
   const iconPx = iconSizes[size];
-  const paint = useButtonPaint30({ workState, successKey });
+  const paint = useButtonPaint30({ workState, workProgress, workId, successKey });
   return (
     <button
       type={type}
@@ -146,9 +153,15 @@ export function Button({
       data-console-button30=""
       data-work-id30={workId}
       data-console-work-state30={workState}
+      data-console-work-morph30={paint.bar ? 'bar' : undefined}
+      data-console-work-face-owner30={paint.enabled && workState !== undefined ? '' : undefined}
       aria-busy={workState === 'busy' || undefined}
       aria-label={workState && typeof children === 'string' ? children : undefined}
       {...props}
+      onClick={(event) => {
+        paint.capturePointer(event.detail > 0);
+        onClick?.(event);
+      }}
     >
       <ButtonPaint30
         {...paint}
@@ -165,11 +178,28 @@ export function Button({
       {workState ? (
         <span
           data-console-work-label30=""
+          data-console-work-measure30={buttonPlainWords30(children)}
+          style={
+            {
+              '--console-work-label-x30': `${((IconAfter ? iconPx + 8 : 0) - (IconBefore ? iconPx + 8 : 0)) / 2}px`,
+            } as CSSProperties
+          }
           data-console-motion-paint30=""
           data-done={paint.done ? '' : undefined}
         >
-          <span aria-hidden={paint.done || undefined}>
+          <span data-console-work-current30="" aria-hidden={paint.done || undefined}>
             {paint.enabled ? buttonWords30(children) : children}
+            <span
+              data-console-work-percent30=""
+              aria-hidden={paint.percent === null || undefined}
+              style={{
+                display: paint.bar && paint.percent !== null ? 'inline-block' : 'none',
+                marginInlineStart: '.3em',
+                textAlign: 'right',
+              }}
+            >
+              {paint.percent ?? ''}
+            </span>
           </span>
           <span aria-hidden={!paint.done}>Done</span>
         </span>
@@ -194,6 +224,7 @@ export interface IconButtonProps
   icon: Icon;
   /** What it does, for screen readers and the tooltip ("Close", "More for Ravi Sabha"). */
   label: string;
+  iconContent?: ReactNode;
   /** The keyboard shortcut, shown in the tooltip. */
   kbd?: string;
   variant?: ButtonVariant;
@@ -211,6 +242,7 @@ export interface IconButtonProps
 /** A button that is only an icon: its label is read out and shown as a tooltip. */
 export function IconButton({
   icon: IconShape,
+  iconContent,
   label,
   kbd,
   variant = 'ghost',
@@ -223,9 +255,10 @@ export function IconButton({
   workProgress,
   workId,
   successKey,
+  onClick,
   ...props
 }: IconButtonProps) {
-  const paint = useButtonPaint30({ workState, successKey });
+  const paint = useButtonPaint30({ workState, workProgress, workId, successKey });
   return (
     <Tooltip content={label} kbd={kbd} side={tooltipSide} describes={false}>
       <button
@@ -234,6 +267,8 @@ export function IconButton({
         aria-busy={workState === 'busy' || undefined}
         data-work-id30={workId}
         data-console-work-state30={workState}
+        data-console-work-morph30={paint.bar ? 'bar' : undefined}
+        data-console-work-face-owner30={paint.enabled && workState !== undefined ? '' : undefined}
         data-variant={variant}
         data-console-button30=""
         data-show-control={instant ? '' : undefined}
@@ -248,6 +283,10 @@ export function IconButton({
           className,
         )}
         {...props}
+        onClick={(event) => {
+          paint.capturePointer(event.detail > 0);
+          onClick?.(event);
+        }}
       >
         <ButtonPaint30
           {...paint}
@@ -257,10 +296,13 @@ export function IconButton({
         />
         {paint.done ? (
           <span data-console-icon-done30="">Done</span>
-        ) : paint.enabled ? (
-          <ConsoleIcon30 icon={IconShape} size={iconSizes[size]} />
         ) : (
-          <IconShape size={iconSizes[size]} aria-hidden="true" />
+          (iconContent ??
+          (paint.enabled ? (
+            <ConsoleIcon30 icon={IconShape} size={iconSizes[size]} />
+          ) : (
+            <IconShape size={iconSizes[size]} aria-hidden="true" />
+          )))
         )}
       </button>
     </Tooltip>

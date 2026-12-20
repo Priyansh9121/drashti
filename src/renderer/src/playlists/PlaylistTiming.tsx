@@ -57,7 +57,10 @@ export function PlaylistTiming({
     // 6 px gap.
     <div className="flex shrink-0 flex-wrap gap-x-3 gap-y-0.5 border-b border-line py-1 pr-3 pl-8.5 text-xs text-muted">
       <span data-testid="playlist-totals">
-        {plural(totals.rows, 'row')} · videos and sounds {formatDuration(totals.durationMs)}
+        {plural(totals.rows, 'row')}
+        {items.some((item) => item.kind === 'media' && item.media !== 'image')
+          ? ` · videos and sounds ${formatDuration(totals.durationMs)}`
+          : ''}
         {totals.unknown
           ? ` · ${String(totals.unknown)} length${totals.unknown === 1 ? '' : 's'} not known yet`
           : ''}

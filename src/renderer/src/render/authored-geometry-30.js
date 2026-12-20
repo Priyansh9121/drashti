@@ -755,7 +755,7 @@ export const buildAuthored30 = (s, names) => {
               h: 6.6,
               d: 1.8,
               c: C.blk,
-              fx: 'overflow:hidden;',
+              fx: 'overflow:hidden;padding-left:3.4cqw;',
               ct: { i: NAME() + a('mask', 0.5, 0.55), t: names[0].n },
               org: '50% 100%',
               from: 'rotateX(-95deg)',
@@ -1611,7 +1611,7 @@ export const buildAuthored30 = (s, names) => {
               h: 14,
               d: 2.2,
               c: C.bkg,
-              fx: 'justify-content:flex-end;padding:0 3cqw 1.8cqw 3.6cqw;transform-style:preserve-3d;',
+              fx: 'justify-content:flex-end;padding:0 3cqw 1.8cqw 4.2cqw;transform-style:preserve-3d;',
               ct: {
                 i: gu + T(3.6, W, 800, 'line-height:1.35;transform-style:preserve-3d;'),
                 t: '',
@@ -1669,7 +1669,7 @@ export const buildAuthored30 = (s, names) => {
               h: 9.5,
               d: 2,
               c: C.blk,
-              fx: 'padding-left:3cqw;transform-style:preserve-3d;',
+              fx: 'padding-left:3cqw;padding-right:3.4cqw;transform-style:preserve-3d;',
               ct: {
                 i: T(3.6, W, 800, 'transform-style:preserve-3d;'),
                 t: '',
@@ -1791,7 +1791,7 @@ export const buildAuthored30 = (s, names) => {
               h: 10,
               d: 2.6,
               c: Object.assign({}, C.blk, { top: GL }),
-              fx: `padding:0 5cqw 0 ${6.5 + grownWidth('MX-10-label', 14.5, 30)}cqw;`,
+              fx: `padding:.65cqw 5cqw .65cqw ${6.5 + grownWidth('MX-10-label', 14.5, 30)}cqw;`,
               ct: {
                 i: T(2.8, W, 800) + a('up', 0.5, 0.8),
                 t: names[0].n,
@@ -2273,7 +2273,8 @@ export const buildAuthored30 = (s, names) => {
           ...R0.plate2,
         });
       }
-      pieces.push(stripP, capP);
+      if (cur.s || nxt.s) pieces.push(stripP);
+      pieces.push(capP);
       pieces.push({
         x: 5,
         b: 6.5,
@@ -3090,6 +3091,12 @@ export const buildAuthored30 = (s, names) => {
                   bg: { right: P.plate.front, left: P.plate.front },
                 },
                 `box-shadow:inset 0 .16cqw 0 ${P.M},inset 0 -.16cqw 0 ${P.M};`,
+              ).filter(
+                (_, face) =>
+                  ph !== 'rest' ||
+                  (face !== 1 && face !== 2) ||
+                  (face === 1 && k === 0) ||
+                  (face === 2 && k === 4),
               ),
               i: [tp(0, -34, 0, -90, 0, 0), 0.6, k * 0.1, { mid: tp(0, 0.7, 0, 0) }],
               n: [tp(0, 0, 0, 0, -90), 0.65, k * 0.1, { mid: tp(0, -1.4, -3, 0, -45) }],
@@ -3110,21 +3117,23 @@ export const buildAuthored30 = (s, names) => {
           const { P, box, cur, nxt, pc, range, sw, left, ink, ph } = g,
             n = Math.max(s.nameSlots ?? 0, ...NM.map((x) => textUnits30(x.n).length)),
             w = Math.min(2.95, 88 / Math.max(1, n)),
+            widths = Array.from({ length: n }, (_, k) => s.tileWidths?.[k] ?? w),
+            total = widths.reduce((sum, width) => sum + width, 0),
             seam = `box-shadow:inset 0 0 0 .07cqw ${P.M};`;
           const ch = (who, k) => {
             const glyph = textUnits30(who.n)[k] || '';
             return (
-              `<div data-lt-fit-viewport="" data-lt-fit-group="NW-03-glyphs" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:0 .14cqw;"><div style="${T(3.3, ink, 800)}">${glyph === ' ' ? '' : glyph}</div></div>` +
-              `<div style="position:absolute;left:0;right:0;top:50%;height:.12cqw;background:rgba(0,0,0,.55)"></div>`
+              `<div data-lt-fit-viewport="" data-lt-fit-group="NW-03-glyphs" data-lt-fit-tile="${k}" style="position:absolute;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;padding:0 .04cqw;"><div style="${T(3.3, ink, 800)}">${glyph === ' ' ? '' : glyph}</div></div>` +
+              `<div style="position:absolute;left:0;right:0;top:50%;z-index:0;height:.12cqw;background:rgba(0,0,0,.55)"></div>`
             );
           };
           return [
             pc({
               x: 5,
               b: 4.6,
-              w: n * w,
+              w: total,
               h: 3,
-              faces: box(n * w, 3, 1, P.strip, {
+              faces: box(total, 3, 1, P.strip, {
                 front: sw((x) => left(x.r, 1.25, P.stripC, 1.2, 1), 'wUp', 0.5),
               }),
               org: '50% 0%',
@@ -3133,17 +3142,23 @@ export const buildAuthored30 = (s, names) => {
             }),
             ...range(n).map((k) =>
               pc({
-                x: 5 + k * w,
+                x: 5 + widths.slice(0, k).reduce((sum, width) => sum + width, 0),
                 b: 8,
-                w: w - 0.18,
+                w: widths[k] - 0.06,
                 h: 5.4,
                 faces: box(
-                  w - 0.18,
+                  widths[k] - 0.06,
                   5.4,
                   0.7,
                   { ...P.plate, bottom: P.plate.top },
                   { by: 'x', front: ch(cur, k), back: ph === 'rest' ? '' : ch(nxt, k) },
                   seam,
+                ).filter(
+                  (_, face) =>
+                    ph !== 'rest' ||
+                    (face !== 1 && face !== 2) ||
+                    (face === 1 && k === 0) ||
+                    (face === 2 && k === n - 1),
                 ),
                 i: [tp(0, 0, 0, -540), 0.75, k * 0.05],
                 n: [tp(0, 0, 0, 540), 0.85, k * 0.05],
@@ -3266,11 +3281,11 @@ export const buildAuthored30 = (s, names) => {
                   0.12,
                   { ...P.plate, right: P.plate.front, left: P.plate.front },
                   {
-                    front: cut(wd(cur, { x: 'padding-top:.3cqw;padding-bottom:.3cqw;' }), k * w, 0, WW, 8.2),
+                    front: cut(wd(cur, { x: 'padding-top:.6cqw;padding-bottom:.9cqw;' }), k * w, 0, WW, 8.2),
                     back:
                       ph === 'rest'
                         ? ''
-                        : cut(wd(nxt, { x: 'padding-top:.3cqw;padding-bottom:.3cqw;' }), k * w, 0, WW, 8.2),
+                        : cut(wd(nxt, { x: 'padding-top:.6cqw;padding-bottom:.9cqw;' }), k * w, 0, WW, 8.2),
                   },
                 ),
                 i: [tp(0, 0, 0, 0, -100), 0.55, 0.3 + k * 0.06],
@@ -3505,7 +3520,7 @@ export const buildAuthored30 = (s, names) => {
         f: (g) => {
           const { P, box, wd, half, pc, cut, one, cur, nxt } = g,
             w = 10.6,
-            mk = (x) => wd(x, { p: 1.8 });
+            mk = (x) => wd(x, { p: 2.6 });
           return [
             ...[2, 1, 0].map((k) => {
               const h = 7.6,
@@ -3851,7 +3866,7 @@ export const buildAuthored30 = (s, names) => {
             h = 6.6,
             p = P.plate.front,
             row = (x) =>
-              `<div style="position:absolute;inset:0;${ROW}justify-content:space-between;padding:0 6cqw;"><div data-lt-fit-viewport="" style="width:65%;min-width:0;${T(3.4, ink, 800)}">${x.n}</div><div data-lt-fit-viewport="" style="width:35%;min-width:0;text-align:right;${T(1.8, P.roleC, 600)}">${x.r}</div></div>`,
+              `<div style="position:absolute;inset:0;${ROW}justify-content:space-between;gap:.7cqw;padding:0 6cqw;"><div data-lt-fit-viewport="" style="width:calc(65% - .35cqw);min-width:0;${T(3.4, ink, 800)}">${x.n}</div><div data-lt-fit-viewport="" style="width:calc(35% - .35cqw);min-width:0;text-align:right;${T(1.8, P.roleC, 600)}">${x.r}</div></div>`,
             fx = `box-shadow:inset 0 .18cqw 0 ${P.M},inset 0 -.18cqw 0 ${P.M};`;
           return range(10).map((k) =>
             pc({
@@ -3904,7 +3919,9 @@ export const buildAuthored30 = (s, names) => {
               h: 6,
               org: '0% 50%',
               z: 1,
-              faces: box(width, 6, 1.6, P.plate, { front: half((x) => wd(x, { one: 1, n: 3.5 }), 1.5) }),
+              faces: box(width, 6, 1.6, P.plate, {
+                front: half((x) => wd(x, { one: 1, n: 3.5, p: 3.2 }), 1.5),
+              }),
               i: [sh, 0.6, 0.5],
               n: n(0),
               o: [sh, 0.35, 0],
@@ -5294,6 +5311,12 @@ export const buildAuthored30 = (s, names) => {
                     back: ph === 'rest' ? '' : cut(wd(nxt), k * w, 0, WW, h),
                   },
                   `box-shadow:inset 0 .16cqw 0 ${P.M};`,
+                ).filter(
+                  (_, face) =>
+                    ph !== 'rest' ||
+                    (face !== 1 && face !== 2) ||
+                    (face === 1 && k === 0) ||
+                    (face === 2 && k === N - 1),
                 ),
                 i: [tp(0, 0, 0, 88), 0.45, 0.2 + k * 0.085, { e: 'pop' }],
                 n: [tp(0, 0, 0, 0, 180), 0.55, 0.78 + k * 0.075],

@@ -1,4 +1,4 @@
-import { SoundLevels, SoundStatus } from './SoundLevels';
+import { SoundLevels } from './SoundLevels';
 import type { SoundDeskProps } from './sound-desk-contract';
 import { SOUND_DESK_HEIGHT_PX, SOUND_DESK_MIN_WIDTH_PX } from './sound-desk-contract';
 import './sound-desk.css';
@@ -18,11 +18,8 @@ export function SoundDesk({ playback, onOpenSound }: SoundDeskProps) {
     >
       <div className="sound-desk__playback">
         <div className="sound-desk__row">{playback}</div>
-        <div className="sound-desk__output" data-testid="sound-desk-output">
-          <SoundStatus onOpen={onOpenSound} />
-        </div>
       </div>
-      <SoundLevels showOutput={false} />
+      <SoundLevels onOpenSound={onOpenSound} />
     </section>
   );
 }

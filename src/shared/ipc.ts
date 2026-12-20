@@ -1288,6 +1288,7 @@ export const IPC = {
     stopRecording: 'stream:stop-recording',
     /** Choose the recordings' folder. */
     pickFolder: 'stream:pick-folder',
+    openCompletion: 'stream:open-completion',
     /** The operator let the offer to go live again (after a crash) go. */
     dismissResume: 'stream:dismiss-resume',
     /** Try the stream's page again, stopped after crashing too often (Session 31; open in Simple Mode). */
@@ -2316,6 +2317,7 @@ export interface InvokeContract {
   [IPC.stream.startSoundRecording]: { args: []; result: StreamResult };
   [IPC.stream.stopRecording]: { args: []; result: StreamResult };
   [IPC.stream.pickFolder]: { args: []; result: StreamResult };
+  [IPC.stream.openCompletion]: { args: [id: string]; result: StreamResult };
   [IPC.stream.dismissResume]: { args: []; result: null };
   [IPC.stream.tryAgain]: { args: []; result: StreamResult };
   [IPC.stream.videoOut]: { args: []; result: VideoOutStatus };
@@ -2537,7 +2539,7 @@ export interface EventContract {
   [IPC.media.videoEditChanged]: VideoEditSnapshot;
   [IPC.media.looksChanged]: Record<string, PictureLook>;
   [IPC.stream.port]: {
-    role: 'preview' | 'encoder' | 'encoder-audio' | 'speech' | 'sound-meter' | 'video-out';
+    role: 'preview' | 'encoder' | 'encoder-audio' | 'recording-input' | 'sound-meter' | 'video-out';
   };
   [IPC.stream.context]: ProgramContext;
   [IPC.videoInputs.changed]: VideoInputsView;

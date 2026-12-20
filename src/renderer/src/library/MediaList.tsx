@@ -548,6 +548,7 @@ export function ImportFilesButton() {
       size="sm"
       icon={Import}
       {...work}
+      data-console-magnetic30=""
       data-testid="empty-import-files"
       onClick={() => void importWithDialog('files', null, 'empty-import')}
     >

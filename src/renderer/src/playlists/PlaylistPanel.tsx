@@ -277,6 +277,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
             Repeat Slides (Session 26d) is Pro Mode's. */}
         <MenuButton
           label="New"
+          magnetic
           title="New playlist or folder"
           icon={Plus}
           variant="secondary"
@@ -435,13 +436,13 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
             const icon = (
               <span aria-hidden="true" className="shrink-0 text-muted">
                 {node.isFolder ? (
-                  <Folder size={15} />
+                  <Folder size={16} />
                 ) : node.kind === 'smart' ? (
-                  <FolderSync size={15} />
+                  <FolderSync size={16} />
                 ) : node.kind === 'repeat' ? (
-                  <Repeat2 size={15} />
+                  <Repeat2 size={16} />
                 ) : (
-                  <ListMusic size={15} />
+                  <ListMusic size={16} />
                 )}
               </span>
             );
@@ -912,7 +913,7 @@ function ViewTabs({ simple }: { simple: boolean }) {
   if (!extras || simple)
     return (
       <h2 className="flex min-w-0 flex-1 items-center gap-1.5 px-1 font-display text-sm font-bold">
-        <ListMusic size={15} aria-hidden="true" className="shrink-0 text-muted" />
+        <ListMusic size={16} aria-hidden="true" className="shrink-0 text-muted" />
         Playlists
       </h2>
     );
@@ -975,7 +976,7 @@ function TemplateList() {
                     setMenu({ at: menuBelow(e.currentTarget), node: t });
                   }}
                 >
-                  <BookTemplate size={15} aria-hidden="true" className="shrink-0 text-muted" />
+                  <BookTemplate size={16} aria-hidden="true" className="shrink-0 text-muted" />
                   <Truncate text={t.name} className="flex-1" />
                   <span className="shrink-0 text-xs text-muted tabular-nums">{t.itemCount}</span>
                 </button>

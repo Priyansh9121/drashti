@@ -16,13 +16,13 @@ it('uses only the approved choice timings and sample curves', () => {
   for (const kind of ['toggle', 'pill', 'menu', 'search'] as const)
     expect(choicePlan30(kind, true)?.duration).toBe(240);
   expect(String(choicePlan30('pill', true)?.easing).replace(/\s+/gu, '')).toBe(
-    'linear(0,.142,.408,.658,.839,.95,1.006,1.026,1.028,1.021,1.014,1.007,1.003,1)',
+    'cubic-bezier(0.77,0,0.175,1)',
   );
 });
 it('toggle paints squash at40percent with only transform and keeps its target stationary', () => {
   const frames = toggleFrames30(-20);
   expect(frames.map((f) => f.offset)).toEqual([0, 0.4, 1]);
-  expect(frames[0]?.easing).toBe('cubic-bezier(0.2, 0.8, 0.2, 1)');
+  expect(frames[0]?.easing).toBe('cubic-bezier(0.23, 1, 0.32, 1)');
   expect(frames[1]?.['transform']).toContain('scale(1.3333333333333333, 0.875)');
   expect(frames[2]?.['transform']).toContain('translateX(0px)');
   expect(

@@ -1037,6 +1037,7 @@ export interface DrashtiBridge {
     startSoundRecording(): Promise<StreamResult>;
     stopRecording(): Promise<StreamResult>;
     pickFolder(): Promise<StreamResult>;
+    openCompletion(id: string): Promise<StreamResult>;
     /** Let the offer to go live again after a crash go. */
     dismissResume(): Promise<null>;
     /** Try the stream's page again, stopped after crashing too often (Session 31). */

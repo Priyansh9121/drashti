@@ -26,6 +26,7 @@ export function buildAuthored30(
     nameSlots?: number;
     now?: number;
     fitWidths?: Readonly<Record<string, number>>;
+    tileWidths?: readonly number[];
   },
   names: Name30[],
 ): {

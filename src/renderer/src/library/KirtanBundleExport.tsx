@@ -156,6 +156,7 @@ function KirtanBundleForm() {
           <Button onClick={close}>Close</Button>
           <Button
             variant="primary"
+            data-console-magnetic30=""
             {...work}
             disabled={busy || selected.size === 0 || selected.size > KIRTAN_BUNDLE_LIMIT}
             onClick={() => void saveBundle([...selected], includeMedia)}

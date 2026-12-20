@@ -131,7 +131,7 @@ function standInWorker() {
   return worker;
 }
 
-function service() {
+function service(extra: Partial<StreamServiceDeps> = {}) {
   const keys = new StreamKeyStore(join(dir, 'stream-keys.json'), storage);
   keys.set(profile.id, 'made-up');
   const workers: ReturnType<typeof standInWorker>[] = [];
@@ -183,6 +183,7 @@ function service() {
     notice: vi.fn(),
     now: Date.now,
     log: vi.fn(),
+    ...extra,
   } as unknown as StreamServiceDeps);
   /** Events out's stream lines across every status told, in order. */
   const events = () =>
@@ -193,8 +194,8 @@ function service() {
 }
 
 /** On air: the service asked, its worker says its place is live. */
-async function onAir() {
-  const s = service();
+async function onAir(extra: Partial<StreamServiceDeps> = {}) {
+  const s = service(extra);
   expect(s.stream.goLive()).toMatchObject({ ok: true });
   const worker = s.workers[0];
   if (!worker) throw new Error('no worker');
@@ -412,4 +413,18 @@ describe('Stop waiting while End lets the places finish (the owner, 10 Dec 2026)
     expect(stream.status().live.state).toBe('live');
     stream.close();
   });
+});
+
+it('sends End before optional completion metadata, and a metadata failure cannot block it', async () => {
+  const { stream, worker } = await onAir({
+    completionWatchUrl: () => {
+      expect(worker.told()).toContain('endLive');
+      throw new Error('Optional metadata unavailable');
+    },
+  });
+  expect(stream.end()).toMatchObject({ ok: true });
+  expect(stream.status().live.state).toBe('ending');
+  worker.says({ type: 'drained', id: worker.endId() ?? -1 });
+  expect(stream.status().live.state).toBe('off');
+  stream.close();
 });

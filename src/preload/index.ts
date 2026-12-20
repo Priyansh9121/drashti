@@ -40,7 +40,9 @@ ipcRenderer.on(
   IPC.stream.port,
   (
     event,
-    payload: { role: 'preview' | 'encoder' | 'encoder-audio' | 'speech' | 'video-out' | 'sound-meter' },
+    payload: {
+      role: 'preview' | 'encoder' | 'encoder-audio' | 'recording-input' | 'video-out' | 'sound-meter';
+    },
   ) => {
     pageWindow.postMessage({ drashtiStreamPort: payload.role }, '*', event.ports);
   },
@@ -661,6 +663,7 @@ const bridge: DrashtiBridge = {
     startSoundRecording: () => invoke(IPC.stream.startSoundRecording),
     stopRecording: () => invoke(IPC.stream.stopRecording),
     pickFolder: () => invoke(IPC.stream.pickFolder),
+    openCompletion: (id) => invoke(IPC.stream.openCompletion, id),
     dismissResume: () => invoke(IPC.stream.dismissResume),
     tryAgain: () => invoke(IPC.stream.tryAgain),
     videoOut: () => invoke(IPC.stream.videoOut),

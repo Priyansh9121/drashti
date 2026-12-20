@@ -96,7 +96,7 @@ describe('Record sound in the stream service (Session 58, X2)', () => {
     /** The sound input's next 100 ms, as the stream's page sends it (after its page loaded). */
     const send = (samples: Int16Array) => {
       const speech = webContents.postMessage.mock.calls
-        .filter((call) => call[1].role === 'speech')
+        .filter((call) => call[1].role === 'recording-input')
         .at(-1)?.[2][0]?.incoming;
       speech?.emit('message', {
         data: { kind: 'pcm', samples, startAt: Date.now() - 100, endAt: Date.now() },

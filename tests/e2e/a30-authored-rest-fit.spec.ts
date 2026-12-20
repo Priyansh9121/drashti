@@ -24,7 +24,7 @@ const NAMES = [
   { kind: 'Gujarati', lines: ['સ્વાગત પ્રવચન', 'કથા અને કીર્તન', ''] },
 ] as const;
 const LEVEL = 0.0015;
-const SMALLEST = 0.02;
+const SMALLEST = 0.032; // Owner/Claude 8714b2b6b8: actual first-line ink height.
 const pictures = process.env['A30_FIT_PICTURES'];
 const requested = process.env['A30_FIT_ONLY'];
 const ids = requested

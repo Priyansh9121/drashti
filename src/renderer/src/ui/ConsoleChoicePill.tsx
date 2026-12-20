@@ -1,6 +1,7 @@
+import { trackConsoleAnimation30 } from '../motion/console-transition30';
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import { choicePlan30, pillFrames30, type ChoiceRect30 } from '../motion/console-choice-motion30';
-import { useConsoleMotion30 } from './use-console-motion30';
+import { consolePointerMotion30, useConsoleMotion30 } from './use-console-motion30';
 import './console-choice-motion30.css';
 const remembered = new WeakMap<Document, Map<string, ChoiceRect30>>();
 interface ChoiceSurface30 {
@@ -63,9 +64,9 @@ export function ConsoleChoicePill({
         const first = memory.keys().next().value;
         if (first) memory.delete(first);
       }
-      const plan = choicePlan30('pill', enabled);
+      const plan = choicePlan30('pill', enabled && consolePointerMotion30());
       if (move && from && plan && from.width > 0 && target.width > 0)
-        animation.current = node.animate(pillFrames30(from, target), plan);
+        animation.current = trackConsoleAnimation30(node.animate(pillFrames30(from, target), plan));
     },
     [enabled, group, selected],
   );

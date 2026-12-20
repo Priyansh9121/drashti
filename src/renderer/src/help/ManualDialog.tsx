@@ -259,7 +259,7 @@ function ManualWindow({ allowExport }: { allowExport: boolean }) {
               })}
             </div>
           )}
-          <div className={cx('max-w-[46rem] pt-3', query !== '' && 'hidden')}>
+          <div className={cx('max-w-[75ch] pt-3', query !== '' && 'hidden')}>
             {loaded === null ? (
               <Loading label="Opening the manual…" />
             ) : typeof loaded === 'string' ? (

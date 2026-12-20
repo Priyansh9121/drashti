@@ -25,6 +25,7 @@ const pipeline = new StreamPipeline({
   drained: (id) => {
     send({ type: 'drained', id });
   },
+  recordClosed: (file, elapsedMs) => send({ type: 'recordClosed', file, elapsedMs }),
   // The encoder watchdog, on the monotonic clock (alpha.27 encwatch, ./encoder-watch.ts).
   encoderWatch: { now: monotonic },
 });

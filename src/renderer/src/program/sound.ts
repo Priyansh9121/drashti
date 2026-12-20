@@ -1,3 +1,4 @@
+import type { RecordingGraph } from './recording-input';
 import { loudnessEase } from '../audio/loudness-ease';
 import { retainCueSounds } from '../audio/cue-start-sounds';
 import { CuedStartKeeper } from '../render/cued-start';
@@ -143,6 +144,14 @@ export class StreamSound {
   /** The stream's sound as a track, for the encoder. */
   track(): MediaStreamTrack | null {
     return this.out.stream.getAudioTracks()[0] ?? null;
+  }
+
+  recordingTrack(): MediaStreamTrack | null {
+    return this.input?.stream.getAudioTracks()[0] ?? null;
+  }
+  /** The existing raw input, and a silent branch into the same graph for local recording. */
+  recordingGraph(): RecordingGraph | null {
+    return this.input ? { context: this.ctx, source: this.input.source, sink: this.mix } : null;
   }
 
   setDelay(ms: number): void {

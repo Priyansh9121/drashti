@@ -1,3 +1,4 @@
+import { RollNumber30 } from '../ui/RollNumber30';
 import { OperatorSkeleton30 } from '../operator/OperatorSkeleton30';
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type {
@@ -373,7 +374,7 @@ function useRowBody({
           data-testid="row-number"
           aria-hidden="true"
         >
-          {number}
+          <RollNumber30 value={number} />
         </span>
         <GroupColourBar
           name={group.name}

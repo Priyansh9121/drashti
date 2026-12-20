@@ -1,7 +1,10 @@
+import { installConsolePointer30 } from '../motion/console-pointer-bindings30';
+import { stopConsoleAnimations30 } from '../motion/console-transition30';
 import { useSyncExternalStore } from 'react';
 import {
   CONSOLE_MOTION30,
   CONSOLE_OUT30,
+  CONSOLE_GLIDE30,
   CONSOLE_SPRING30,
   consoleMotionAllowed30,
 } from '../motion/console-motion30';
@@ -11,6 +14,12 @@ let reduced: MediaQueryList | undefined;
 let forced: MediaQueryList | undefined;
 let stop: (() => void) | undefined;
 let active = false;
+let pointer = false;
+let keyboardEpoch = 0;
+export const consoleKeyboardEpoch30 = (): number => keyboardEpoch;
+export function consolePointerMotion30(): boolean {
+  return active && pointer;
+}
 
 function compute(): boolean {
   if (typeof document === 'undefined' || typeof window.matchMedia !== 'function') return false;
@@ -62,12 +71,28 @@ function subscribe(listener: () => void): () => void {
     }))
       root.style.setProperty('--a30-' + name, String(value));
     root.style.setProperty('--a30-out', CONSOLE_OUT30);
+    root.style.setProperty('--a30-glide', CONSOLE_GLIDE30);
+    root.style.setProperty('--a30-heart-spring', CONSOLE_SPRING30);
     root.style.setProperty('--a30-spring', CONSOLE_SPRING30);
     const changed = () => {
       active = compute();
       root.dataset['consoleMotion30'] = active ? 'on' : 'off';
+      if (!active) stopConsoleAnimations30();
       for (const notify of listeners) notify();
     };
+    const input = (event: Event) => {
+      if (event.type === 'keydown') keyboardEpoch++;
+      const next = event.type !== 'keydown' && (event as PointerEvent).pointerType !== 'touch';
+      if (pointer === next && root.dataset['consolePointer30'] !== undefined) return;
+      pointer = next;
+      root.dataset['consolePointer30'] = pointer ? 'yes' : 'no';
+      if (!pointer) stopConsoleAnimations30();
+    };
+    root.dataset['consolePointer30'] = 'no';
+    document.addEventListener('pointerdown', input, { capture: true, passive: true });
+    document.addEventListener('pointermove', input, { capture: true, passive: true });
+    document.addEventListener('keydown', input, true);
+    const stopPointer = installConsolePointer30(document);
     changed();
     const observer = new MutationObserver(changed);
     observer.observe(root, {
@@ -78,6 +103,13 @@ function subscribe(listener: () => void): () => void {
     forced.addEventListener('change', changed);
     document.addEventListener('visibilitychange', changed);
     stop = () => {
+      stopPointer();
+      stopConsoleAnimations30();
+      document.removeEventListener('pointerdown', input, true);
+      document.removeEventListener('pointermove', input, true);
+      document.removeEventListener('keydown', input, true);
+      pointer = false;
+      delete root.dataset['consolePointer30'];
       observer.disconnect();
       reduced?.removeEventListener('change', changed);
       forced?.removeEventListener('change', changed);

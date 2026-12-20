@@ -355,3 +355,10 @@ describe('alpha.24 explicit window/channel policy', () => {
     }
   });
 });
+
+it('lets only the operator open its current Main-owned stream completion, never a screen or editor', () => {
+  for (const page of Object.keys(PAGE_METHODS) as IpcPage[]) {
+    expect(bridgeMethodAllowed(page, 'stream.openCompletion'), page).toBe(page === 'index');
+    expect(ipcChannelAllowed(page, IPC.stream.openCompletion), page).toBe(page === 'index');
+  }
+});

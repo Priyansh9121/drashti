@@ -4642,6 +4642,12 @@ function start(): void {
     notice: (text) => {
       sendToOperator(IPC.app.notice, { text });
     },
+    completionWatchUrl: (profileId): string | null => {
+      const link = youtube.status().links[profileId];
+      return link && /^[a-zA-Z0-9_-]{1,100}$/u.test(link.broadcastId)
+        ? `https://www.youtube.com/watch?v=${link.broadcastId}`
+        : null;
+    },
     now: Date.now,
     screensChanged: () => {
       // The stream's group was made: the live Look covers it.
@@ -4674,7 +4680,7 @@ function start(): void {
       else log.info(message);
     },
   });
-  const streaming = stream;
+  const streaming: StreamService = stream;
 
   stops.add('stream', () => {
     streaming.close();
@@ -4686,7 +4692,7 @@ function start(): void {
   // calls Google. Tests reach only the stand-in for Google on 127.0.0.1 (DRASHTI_TEST_GOOGLE_STANDIN, which a packaged
   // Drashti never reads), and under the tests' guard (DRASHTI_TEST_LINK_GUARD) nothing else, loudly.
   const googleStandIn = sw('DRASHTI_TEST_GOOGLE_STANDIN');
-  const youtube = new YouTubeService({
+  const youtube: YouTubeService = new YouTubeService({
     secrets: new StreamKeyStore(
       join(app.getPath('userData'), 'youtube-sign-in.json'),
       safeStorage,
@@ -9913,6 +9919,24 @@ function start(): void {
   // ---- streaming (operator window; the stream's page for its own calls) ---------------
   const notOperator = { ok: false as const, message: 'Only the operator window can change the stream.' };
   handle(IPC.stream.status, () => streaming.status());
+  handle(IPC.stream.openCompletion, async (e, id) => {
+    if (!fromOperator(e)) return notOperator;
+    const target = typeof id === 'string' ? streaming.completionTarget(id) : null;
+    if (!target)
+      return { ok: false as const, message: 'That finished recording or stream is no longer available.' };
+    try {
+      if ('file' in target) {
+        const error = await shell.openPath(target.file);
+        if (error) throw new Error('Open failed');
+      } else await openSafeExternal(target.url);
+      return { ok: true as const, status: streaming.status() };
+    } catch {
+      return {
+        ok: false as const,
+        message: 'Could not open it. Check the recording folder or stream address.',
+      };
+    }
+  });
   handle(IPC.stream.setLayout, (e, layout) => (fromOperator(e) ? streaming.setLayout(layout) : notOperator));
   handle(IPC.stream.watchPreview, (e, on) => {
     if (fromOperator(e)) streaming.watchPreview(e.sender, on === true);

@@ -1,3 +1,4 @@
+import { consoleKeyboardEpoch30, consolePointerMotion30 } from '../ui/use-console-motion30';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { ArrangementTransport } from './ArrangementTransport';
 import type { OperatorAction } from '../../../shared/keymap';
@@ -12,7 +13,7 @@ import { NEXT_FLAME_INSIDE, NEXT_FLAME_UNDER, UP_NEXT_DOT } from '../ui/signatur
 import { ChevronLeft, ChevronRight, Undo2 } from '../ui/icons';
 import { nextStarts } from './actions';
 import { useMode } from './mode-store';
-import { NextPicture, useNextCaption } from './NextPreview';
+import { NextPicture, useNextCaptionParts30 } from './NextPreview';
 
 /*
  * Next and Back under LIVE (Session 26g): in a show, Next is the one primary on the screen, the
@@ -170,10 +171,11 @@ export function NextBack({
   ]);
   const waitingForUp = useRef<string | null>(null);
   const nextNode = useRef<HTMLButtonElement>(null);
+  const nextPointerEpoch = useRef(-1);
   useEffect(() => {
     if (waitingForUp.current === null || waitingForUp.current === upKey) return;
     waitingForUp.current = null;
-    pulseButton30(nextNode.current);
+    if (nextPointerEpoch.current === consoleKeyboardEpoch30()) pulseButton30(nextNode.current);
   }, [upKey]);
   const practising = usePractice((s) => s.on);
   // What the middle shows: Next starts it when nothing is live yet (actions.ts).
@@ -185,7 +187,8 @@ export function NextBack({
     ? live || state.next !== null || state.cue !== null || practising || shown || canStart
     : false;
   const next = state?.next ?? null;
-  const caption = useNextCaption(next);
+  const captionParts = useNextCaptionParts30(next);
+  const caption = captionParts.caption;
   // What is this? (Sessions 31–36): its ? beside them, its words under them (none in Simple Mode).
   const help = useWhatIsThis('nextback');
   // Next up (Session 55): a small picture of what Next puts up; black when nothing follows. On the line under Back and
@@ -247,8 +250,9 @@ export function NextBack({
       disabled={!canNext}
       data-testid="show-next"
       ref={nextNode}
-      onClick={() => {
-        waitingForUp.current = upKey;
+      onClick={(event) => {
+        waitingForUp.current = event.detail > 0 && consolePointerMotion30() ? upKey : null;
+        nextPointerEpoch.current = consoleKeyboardEpoch30();
         run('next');
       }}
     >
@@ -345,7 +349,21 @@ export function NextBack({
                 title={words}
                 data-testid="next-caption"
               >
-                {words}
+                {next?.kind === 'slide' ? (
+                  <>
+                    <span className="flex min-w-0">
+                      <span className="min-w-0 truncate" data-next-name30="">
+                        {captionParts.label}
+                      </span>
+                      <span className="shrink-0" data-next-ordinal30="">
+                        {captionParts.ordinal}
+                      </span>
+                    </span>
+                    {captionParts.extra}
+                  </>
+                ) : (
+                  words
+                )}
               </p>
             )}
           </div>

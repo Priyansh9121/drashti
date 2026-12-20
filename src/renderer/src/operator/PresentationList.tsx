@@ -155,6 +155,7 @@ export function ImportMenu() {
     <MenuButton
       {...work}
       label="Import"
+      magnetic
       icon={Import}
       variant="secondary"
       size="md"

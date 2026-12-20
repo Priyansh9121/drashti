@@ -1,3 +1,4 @@
+import { recordingPort } from '../program/recording-input';
 import { startLiveHealth } from '../engine/start-live-health';
 import type { ProgramContext } from '../../../shared/stream';
 import { connectEngine, useEngine } from '../engine/engine-store';
@@ -48,6 +49,12 @@ window.addEventListener('message', (event) => {
   const port = event.ports[0];
   if (!port) return;
   if (role === 'encoder-audio') encoder.pair(port, sound.track());
+  else if (role === 'recording-input')
+    recordingPort(
+      port,
+      () => sound.recordingTrack(),
+      () => sound.recordingGraph(),
+    );
   else if (role === 'sound-meter') {
     meter?.close();
     meter = port;

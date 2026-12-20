@@ -81,11 +81,16 @@ export const updatePhaseWork30 = (phase: string): boolean | null =>
 /** Only retires the disabled status origin; the real End/Stop/Install controls never wait on this timer. */
 export function useWorkHold30(scope: string): boolean {
   const entry = useOperatorWork30((state) => state.entries[scope]);
-  const [expiredId, setExpiredId] = useState<string | null>(null);
+  const [expiredId, setExpiredId] = useState<string | null>(() =>
+    entry?.state === 'done' ? entry.id : null,
+  );
   useEffect(() => {
-    if (entry?.state !== 'done') return;
-    const timer = setTimeout(() => setExpiredId(entry.id), CONSOLE_MOTION30.doneHold);
+    if (entry?.state !== 'done' || entry.id === expiredId) return;
+    const timer = setTimeout(
+      () => setExpiredId(entry.id),
+      CONSOLE_MOTION30.doneHold + CONSOLE_MOTION30.progress,
+    );
     return () => clearTimeout(timer);
-  }, [entry?.id, entry?.state]);
+  }, [entry?.id, entry?.state, expiredId]);
   return entry?.state === 'busy' || (entry?.state === 'done' && entry.id !== expiredId);
 }
