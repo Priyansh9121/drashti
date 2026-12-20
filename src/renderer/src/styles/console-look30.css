@@ -301,8 +301,12 @@
 
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    :is([data-testid='layer-bar'], [data-testid='simple-buttons'])
-    button[data-show-control]:not([data-variant]) {
+    :is(
+      [data-testid='blackout-button'],
+      [data-testid='simple-blackout'],
+      [data-testid='wallpaper-button'],
+      [data-testid='simple-wallpaper']
+    )[data-dimmed='true'] {
     --color-muted: var(--console-quiet-s3);
     --color-faint: var(--console-quiet-s3);
     background-color: var(--console-s2);
@@ -311,22 +315,23 @@
     box-shadow: inset 0 0 0 1px var(--console-ln);
   }
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    :is([data-testid='layer-bar'], [data-testid='simple-buttons'])
-    button[data-show-control]:not([data-variant]):enabled:hover {
-    background-color: var(--console-s3);
-  }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    :is([data-testid='layer-bar'], [data-testid='simple-buttons'])
-    button[data-show-control][data-lit='true']:not([data-variant]) {
-    box-shadow: inset 0 0 0 1px var(--console-live);
-  }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    :is([data-testid='layer-bar'], [data-testid='simple-buttons'])
-    button[data-show-control][data-lit='true']:is(
+    :is(
       [data-testid='blackout-button'],
       [data-testid='simple-blackout'],
+      [data-testid='wallpaper-button'],
       [data-testid='simple-wallpaper']
-    ) {
+    )[data-dimmed='true']:enabled:hover {
+    background-color: var(--console-s3);
+  }
+}
+@media not (forced-colors: active) {
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    :is(
+      [data-testid='blackout-button'],
+      [data-testid='simple-blackout'],
+      [data-testid='wallpaper-button'],
+      [data-testid='simple-wallpaper']
+    )[data-lit='true'] {
     background-color: #d91e2a;
     color: #ffffff;
   }
