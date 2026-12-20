@@ -49,6 +49,7 @@ ipcRenderer.on(
 const engineSeen = new EngineViewStamp();
 
 const bridge: DrashtiBridge = {
+  health: { report: (report) => invoke(IPC.health.report, report) },
   app: {
     getInfo: () => invoke(IPC.app.getInfo),
     renderError: (report) => invoke(IPC.app.renderError, report),

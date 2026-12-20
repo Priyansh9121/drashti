@@ -1,3 +1,4 @@
+import type { LiveHealthReport } from './live-health-report';
 import type { SaveVideoEdit, VideoEditResult, VideoEditSnapshot } from './video-edit';
 import type { WirelessCamerasApi } from './wireless-camera-api';
 import type { ToolWindowKind } from './tool-windows';
@@ -247,6 +248,7 @@ import type {
  * ipcRenderer, no raw channel names.
  */
 export interface DrashtiBridge {
+  health: { report(report: LiveHealthReport): Promise<null> };
   app: {
     getInfo(): Promise<AppInfo>;
     /** A render error in this window, for the main process's log (Session 23; any of Drashti's windows). */

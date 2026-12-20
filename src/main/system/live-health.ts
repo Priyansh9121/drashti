@@ -1,6 +1,18 @@
 export type HealthMetric =
-  'loop-lag-ms' | 'late-frames' | 'encoder-dropped-frames' | 'reconnects' | 'video-not-ready' | 'command-ms';
-export type HealthSource = 'main' | 'stream' | `output:${number}`;
+  | 'loop-lag-ms'
+  | 'late-frames'
+  | 'encoder-dropped-frames'
+  | 'reconnects'
+  | 'video-not-ready'
+  | 'command-ms'
+  | 'audio-stalls'
+  | 'audio-wait-ms'
+  | 'video-stalls'
+  | 'video-wait-ms'
+  | 'video-dropped-frames'
+  | 'video-corrupt-frames'
+  | 'long-task-ms';
+export type HealthSource = 'main' | 'stream' | `output:${number}` | `renderer:${number}`;
 
 interface MetricState {
   value: number;

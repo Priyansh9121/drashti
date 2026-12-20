@@ -1,7 +1,8 @@
+import { watchLiveHealth } from './watch-live-health';
 import { create } from 'zustand';
 import { EngineMirror } from '../../../shared/engine/mirror';
 import type { EngineMessage } from '../../../shared/engine/protocol';
-import type { EngineState } from '../../../shared/engine/state';
+import { nothingUp, type EngineState } from '../../../shared/engine/state';
 import { whenCueStarted } from '../render/cue-started';
 import { noteShowChange } from './show-changed';
 
@@ -178,6 +179,18 @@ export function connectEngine(
   options: EngineConnectionOptions = {},
 ): void {
   if (started) return;
+  if (window.drashti.health?.report) {
+    const stop = watchLiveHealth(
+      (report) => {
+        void window.drashti.health.report(report).catch(() => undefined);
+      },
+      () => {
+        const state = useEngine.getState().state;
+        return state !== null && !nothingUp(state.layers);
+      },
+    );
+    window.addEventListener('pagehide', stop, { once: true });
+  }
   let receive: ((message: EngineMessage) => void) | null = null;
   connectEngineSource(
     {

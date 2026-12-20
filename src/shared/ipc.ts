@@ -1,3 +1,4 @@
+import type { LiveHealthReport } from './live-health-report';
 import type { CaptionCorrection, CaptionReview } from './caption-coordinator';
 import type { ToolWindowKind } from './tool-windows';
 import type { SaveVideoEdit, VideoEditResult, VideoEditSnapshot } from './video-edit';
@@ -277,6 +278,7 @@ import type {
  * the preload script and the main process both import them from here.
  */
 export const IPC = {
+  health: { report: 'health:report' },
   tools: {
     open: 'tools:open',
     command: 'tools:command',
@@ -1668,6 +1670,7 @@ export const IPC = {
 
 /** Request/response channels: arguments and result for each. */
 export interface InvokeContract {
+  [IPC.health.report]: { args: [report: LiveHealthReport]; result: null };
   [IPC.tools.close]: { args: []; result: null };
   [IPC.tools.open]: {
     args: [kind: ToolWindowKind, edit: string | null];

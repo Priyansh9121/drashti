@@ -79,23 +79,35 @@ export const PAGE_GROUPS: Record<BridgePage, readonly BridgeGroup[]> = {
     // Scheduling on YouTube (x31): Stream settings and the Stream panel.
     'youtube',
     'zoom',
+    'health',
   ],
   // The hall's screens (a video input up now, Session 50: whether this computer has it, and how it stands).
-  output: ['app', 'engine', 'media', 'output', 'videoInputs', 'wirelessCameras'],
+  output: ['app', 'engine', 'media', 'output', 'videoInputs', 'wirelessCameras', 'health'],
   // The audio player.
-  audio: ['audio', 'engine', 'media'],
+  audio: ['audio', 'engine', 'media', 'health'],
   // The stream's picture.
-  stream: ['app', 'engine', 'media', 'output', 'stream', 'videoInputs', 'wirelessCameras'],
+  stream: ['app', 'engine', 'media', 'output', 'stream', 'videoInputs', 'wirelessCameras', 'health'],
   // and its own sounds' files, a cue's readiness, the test clock and its page's context and reports; its own
   // faults for the log (app.renderError only, N11).
-  'stream-sound': ['app', 'engine', 'media', 'output', 'stream'],
+  'stream-sound': ['app', 'engine', 'media', 'output', 'stream', 'health'],
   // A node's own window, including its explicitly enabled shared show view. Main-only changes have no node handlers.
   // Its code reaches the panels' "What is this?" (ui/Panel's SectionTitle beside it), whose Open the manual asks the
   // manual (x37; the guides until then), though no panel of its own has a "?".
-  node: ['app', 'engine', 'manual', 'media', 'node', 'output', 'report', 'videoInputs', 'wirelessCameras'],
+  node: [
+    'app',
+    'engine',
+    'manual',
+    'media',
+    'node',
+    'output',
+    'report',
+    'videoInputs',
+    'wirelessCameras',
+    'health',
+  ],
   // A deck's PDF made into pictures.
   pdf: ['pictures'],
-  'pdf-export': ['engine', 'media', 'output', 'pdfExport'],
+  'pdf-export': ['engine', 'media', 'output', 'pdfExport', 'health'],
   // Pictures' sharpened copies.
   sharpen: ['sharpen'],
   // Pictures' display copies (alpha.22): a hidden worker of their own, with its own page (QA22-L8-2).
@@ -124,16 +136,17 @@ export const PAGE_GROUPS: Record<BridgePage, readonly BridgeGroup[]> = {
     'screens',
     'timers',
     'tools',
+    'health',
   ],
   // The Lower Thirds studio (Session 55, Part 16): the lower thirds, and what is up (the engine's state, read only).
   // Since alpha.22 its preview draws the hall's wallpaper as the screens do (render/WallpaperView.tsx), whose pictures'
   // code reaches the library's looks (media) and a picture's file arriving again (output), as the slide editor's
   // does; the main process refuses their changes from here (only the operator window's).
-  'lower-thirds': ['app', 'engine', 'lowerThirds', 'media', 'output'],
+  'lower-thirds': ['app', 'engine', 'lowerThirds', 'media', 'output', 'health'],
   // Picture in Picture's own window (alpha.28 P8, from the top bar): the show (what is up), the cameras and Media's
   // pictures and videos to choose from (read only), the remembered place of the next box, and the box's four engine
   // commands through tools.command (shared/tool-windows.ts). Nothing of Messages, Timers or the quick bar.
-  pip: ['app', 'engine', 'library', 'pip', 'tools', 'videoInputs'],
+  pip: ['app', 'engine', 'library', 'pip', 'tools', 'videoInputs', 'health'],
   // The slide editor's window (Session 55, Part 17a): a presentation's slides read and saved, the library's pictures,
   // videos and sounds to put on them (and their looks), the screens (their safe areas), video inputs, timers, and what
   // is up; a picture's file arriving again (output, as every page drawing slides). The video inputs' store reaches the
@@ -152,6 +165,7 @@ export const PAGE_GROUPS: Record<BridgePage, readonly BridgeGroup[]> = {
     'timers',
     'videoInputs',
     'wirelessCameras',
+    'health',
   ],
 };
 

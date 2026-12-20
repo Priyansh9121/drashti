@@ -1,6 +1,8 @@
 // First, before any other module's own code: a packaged Drashti refuses unsafe Chromium switches.
 import './launch-guard';
 import { LiveHealth } from './system/live-health';
+import { parseLiveHealthReport } from '../shared/live-health-report';
+import { pageOf } from '../shared/bridge-page';
 import { OperatorToolWindows } from './windows/operator-tool-windows';
 import { handleToolWindowsClose } from './windows/tool-windows-close';
 import { isToolWindowKind } from '../shared/tool-windows';
@@ -1098,6 +1100,47 @@ const appearance = createBundledAppearanceService(
   BUILD_CHECKED_CATALOGUES,
 );
 handleSync(IPC.appearance.now, (event) => appearance.nowFor(BrowserWindow.fromWebContents(event.sender)));
+
+const health = new LiveHealth((line) => log.info(line));
+const healthPages = new Map<number, { at: number; live: boolean }>();
+handle(IPC.health.report, (event, raw) => {
+  if (
+    event.sender.isDestroyed() ||
+    event.senderFrame !== event.sender.mainFrame ||
+    !BrowserWindow.fromWebContents(event.sender)
+  )
+    return null;
+  let local = false;
+  try {
+    const url = new URL(event.sender.getURL());
+    const dev = process.env['ELECTRON_RENDERER_URL'];
+    local =
+      url.protocol === 'file:' || (!packaged() && dev !== undefined && url.origin === new URL(dev).origin);
+  } catch {
+    return null;
+  }
+  if (!local || pageOf(event.sender.getURL()) === null) return null;
+  const at = Date.now();
+  const before = healthPages.get(event.sender.id);
+  if ((before && at - before.at < 1000) || (!before && healthPages.size >= 128)) return null;
+  const report = parseLiveHealthReport(raw);
+  if (!report) return null;
+  if (!before) {
+    const id = event.sender.id;
+    event.sender.once('destroyed', () => healthPages.delete(id));
+  }
+  healthPages.set(event.sender.id, { at, live: report.live });
+  const source = `renderer:${event.sender.id}` as const;
+  health.sample(source, 'audio-stalls', report.audioStalls, 0, at);
+  health.sample(source, 'audio-wait-ms', report.audioWaitingMs, 20, at);
+  health.sample(source, 'video-stalls', report.videoStalls, 0, at);
+  health.sample(source, 'video-wait-ms', report.videoWaitingMs, 100, at);
+  health.sample(source, 'video-dropped-frames', report.videoDropped, 0, at);
+  health.sample(source, 'video-corrupt-frames', report.videoCorrupt, 0, at);
+  health.sample(source, 'long-task-ms', report.longTaskMs, 100, at);
+  return null;
+});
+
 /** File > Run Ahead of Other Programs (Windows; a choice for this computer, kept and applied at once). */
 const priorityItem = (after: (text: string) => void) =>
   process.platform === 'win32'
@@ -1606,6 +1649,18 @@ async function runPerformanceTestWithStream(ctx: PerfRun): ReturnType<typeof run
 const startNotes: string[] = [];
 
 function boot(): void {
+  let healthDue = Date.now() + 1000;
+  const healthTimer = setInterval(() => {
+    const at = Date.now();
+    health.sample('main', 'loop-lag-ms', Math.max(0, at - healthDue), 100, at);
+    healthDue = at + 1000;
+    health.summary(
+      at,
+      [...healthPages.values()].some((page) => page.live && at - page.at < 30_000),
+    );
+  }, 1000);
+  healthTimer.unref();
+  stops.add('live health', () => clearInterval(healthTimer));
   // Menus, dialogs and title bars as the appearance's base, or the computer's own (Follow the computer).
   appearance.start(nativeTheme);
   // What went wrong while Drashti last ran, said once (Sessions 31–36, ROB-6).
@@ -1826,7 +1881,6 @@ function startNodeMode(): void {
 }
 
 function start(): void {
-  const health = new LiveHealth((line) => log.info(line));
   if (ffmpegCheck) {
     const path = findFfmpeg({
       packaged: packaged(),
@@ -4609,15 +4663,7 @@ function start(): void {
     },
   });
   const streaming = stream;
-  let healthDue = Date.now() + 1000;
-  const healthTimer = setInterval(() => {
-    const at = Date.now();
-    health.sample('main', 'loop-lag-ms', Math.max(0, at - healthDue), 100, at);
-    healthDue = at + 1000;
-    health.summary(at, streaming.inUse() || !nothingUp(engine.current.layers));
-  }, 1000);
-  healthTimer.unref();
-  stops.add('live health', () => clearInterval(healthTimer));
+
   stops.add('stream', () => {
     streaming.close();
   });
