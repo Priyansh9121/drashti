@@ -12,6 +12,7 @@ it('offers all 51 approved colours and keeps Console through a retired arrangeme
   expect(service.list()).toHaveLength(51);
   expect(service.choose('01')).toBe(true);
   expect(service.now().vars['--color-ink']).toBe('#0c1634');
+  expect(service.now().vars['--wordmark']).toBe('#f2f5fc');
   expect(service.choose('arrangement:night')).toBe(false);
   expect(service.now().arrangement).toBe('console');
   const reopened = createMountedAppearanceService({ userData, say: () => undefined }, BUNDLED_CATALOGUES);
