@@ -60,7 +60,7 @@ describe('the native conditional Quick bar shares the bottom host without a dupl
       }),
     );
     expect(html).toContain('data-arrangement-alerts');
-    expect(html).toContain('grid-template-rows:54px auto minmax(0, 1fr) 36px 42px');
+    expect(html).toContain('grid-template-rows:56px auto minmax(0, 1fr) 48px 54px');
     expect(html.split('Original global notices')).toHaveLength(2);
     expect(html.indexOf('data-arrangement-slot="top"')).toBeLessThan(html.indexOf('Original global notices'));
     expect(html.indexOf('Original global notices')).toBeLessThan(
@@ -70,7 +70,7 @@ describe('the native conditional Quick bar shares the bottom host without a dupl
 
   it('leaves the approved empty row geometry untouched when no pins exist', () => {
     const html = renderToStaticMarkup(createElement(ArrangementGrid, { arrangement: 'console', slots }));
-    expect(html).toContain('grid-template-rows:54px minmax(0, 1fr) 36px 42px');
+    expect(html).toContain('grid-template-rows:56px minmax(0, 1fr) 48px 54px');
     expect(html).not.toContain('data-arrangement-quick');
     expect(html.split('Native clear strip')).toHaveLength(2);
   });
@@ -84,7 +84,7 @@ describe('the native conditional Quick bar shares the bottom host without a dupl
       }),
     );
     expect(html).toContain('data-arrangement-quick');
-    expect(html).toContain('grid-template-rows:54px minmax(0, 1fr) 36px auto');
+    expect(html).toContain('grid-template-rows:56px minmax(0, 1fr) 48px auto');
     expect(html.indexOf('data-testid="pop-place"')).toBeLessThan(html.indexOf('Native pinned items'));
     expect(html.indexOf('Native pinned items')).toBeLessThan(html.indexOf('Native clear strip'));
     expect(html.split('Native pinned items')).toHaveLength(2);

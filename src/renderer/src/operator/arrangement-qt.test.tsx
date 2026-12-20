@@ -103,7 +103,10 @@ describe('approved Q–T parent grids without a borrowed role map or new control
           if (sideIndex !== null) {
             expect(columns.columns[sideIndex]).toBeGreaterThanOrEqual(Number(narrow.columns[sideIndex]));
           }
-          if (grid.railIndex !== null) expect(columns.columns[grid.railIndex]).toBe(58);
+          if (grid.railIndex !== null)
+            expect(columns.columns[grid.railIndex]).toBe(
+              grid.id === 'console' ? (width === 1024 ? 72 : 84) : 58,
+            );
         }
       }
     });

@@ -39,13 +39,13 @@ describe('canonical boundaries around native bar markup, not runtime fit proof',
     expect(html.match(/data-testid="app-header"/gu)).toHaveLength(1);
     expect(html.match(/data-testid="layer-bar"/gu)).toHaveLength(1);
   });
-  it('keeps the native clear strip in its42px host after the optional Quick row', async () => {
+  it('keeps the native clear strip in its54px host after the optional Quick row', async () => {
     const html = await markup(true);
     expect(html).toContain('arrangement-clear-host');
     expect(html.indexOf('data-test-quick')).toBeLessThan(html.indexOf('arrangement-clear-host'));
     expect(html.indexOf('data-testid="layer-bar"')).toBeLessThan(
       html.indexOf('data-arrangement-boundary="bar"'),
     );
-    expect(html).toContain('grid-template-rows:54px minmax(0, 1fr) 36px auto');
+    expect(html).toContain('grid-template-rows:56px minmax(0, 1fr) 48px auto');
   });
 });

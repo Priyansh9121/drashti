@@ -24,7 +24,7 @@ describe('canonical bar boundaries are paint, not layout space (source/markup on
     expect(top).toContain('position: relative;');
     expect(top).toContain('overflow: visible;');
     const clear = /\.arrangement-clear-host\s*\{([^}]*)\}/u.exec(source)?.[1] ?? '';
-    expect(clear).toContain('height: 42px;');
+    expect(clear).toContain('height: var(--room-bar, 42px);');
     expect(clear).toContain('flex-shrink: 0;');
   });
 });

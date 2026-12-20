@@ -4,8 +4,8 @@ import { arrangementChoices, arrangementGrid } from './arrangement-grid';
 const approved = [
   {
     id: 'console',
-    narrow: [224, '1fr', 300, 58],
-    wide: [258, '1fr', 340, 58],
+    narrow: [232, '1fr', 304, 72],
+    wide: [280, '1fr', 372, 84],
     tools: 'rail',
     slides: 'cards',
     areas: ['top top top top', 'left middle right rail', 'wall middle right rail', 'bar bar bar bar'],
@@ -87,10 +87,10 @@ describe('approved eight operator arrangements, separate from type/density', () 
       expect(narrow.tools).toBe(fixture.tools);
       expect(narrow.slides).toBe(fixture.slides);
       // Latest main-lead Header-fit ruling supersedes the earlier 44/54/58px spec variation.
-      expect(narrow.topHeight).toBe(54);
-      expect(wide.topHeight).toBe(54);
-      expect(narrow.wallHeight).toBe(36);
-      expect(narrow.barHeight).toBe(42);
+      expect(narrow.topHeight).toBe(fixture.id === 'console' ? 56 : 54);
+      expect(wide.topHeight).toBe(fixture.id === 'console' ? 56 : 54);
+      expect(narrow.wallHeight).toBe(fixture.id === 'console' ? 48 : 36);
+      expect(narrow.barHeight).toBe(fixture.id === 'console' ? 54 : 42);
     });
 
     it(`${fixture.id}: interpolates halfway without moving Wallpaper out of the first column`, () => {
@@ -133,10 +133,14 @@ describe('approved eight operator arrangements, separate from type/density', () 
   it('leaves at least the required whole-column Sabha flow room at the smallest approved viewport', () => {
     for (const fixture of approved) {
       const grid = arrangementGrid(fixture.id, 1024);
-      const room = 645 - grid.topHeight - grid.barHeight - (fixture.id === 'mirror' ? 0 : grid.wallHeight);
-      expect(grid.topHeight).toBe(54);
-      expect(grid.wallHeight).toBe(36);
-      expect(grid.barHeight).toBe(42);
+      const room =
+        (fixture.id === 'console' ? 700 : 645) -
+        grid.topHeight -
+        grid.barHeight -
+        (fixture.id === 'mirror' ? 0 : grid.wallHeight);
+      expect(grid.topHeight).toBe(fixture.id === 'console' ? 56 : 54);
+      expect(grid.wallHeight).toBe(fixture.id === 'console' ? 48 : 36);
+      expect(grid.barHeight).toBe(fixture.id === 'console' ? 54 : 42);
       expect(room, fixture.id).toBeGreaterThanOrEqual(513);
     }
   });

@@ -90,12 +90,14 @@ it('joins the two native Wallpaper targets into one soft shape without removing 
   );
 });
 
-it('keeps complete rail captions inside the inset tile without shrinking marks or click width', () => {
+it('keeps native rail captions whole with authored real gaps and unchanged icon pixels', () => {
   const css = readFileSync(join(__dirname, '../renderer/src/styles/console-look30.css'), 'utf8');
-  expect(css).toMatch(
-    /:is\(\.placed-tool-trigger, \.placed-tool-more\)\[data-variant\]:not\(:disabled\)\s*\{[^}]*height:\s*auto;[^}]*padding-block:\s*5px 11px;[^}]*gap:\s*0;/u,
-  );
-  expect(css).toMatch(/\.placed-tool-name\s*\{[^}]*flex-shrink:\s*0;/u);
   const native = readFileSync(join(__dirname, '../renderer/src/operator/tool-rail-placement.css'), 'utf8');
-  expect(native).toMatch(/\[data-tool-placement='rail'\] \.placed-tool-trigger\s*\{\s*width:\s*58px;/u);
+  expect(css).toContain('--room-tool-min: 55px');
+  expect(css).toContain('--room-tool-min: 46px');
+  expect(native).toContain('--room-tool-icon-box: 20px');
+  expect(native).toContain('--room-caption-shrink: 0');
+  expect(native).toContain('gap: var(--room-tool, 0px)');
+  expect(native).toContain('width: var(--room-rail-width, 58px)');
+  expect(css).not.toContain('inset 0 0 0 3px var(--console-s1)');
 });

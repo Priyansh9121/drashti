@@ -146,7 +146,7 @@ describe('the playlists’ column keeps no divider room of its own', () => {
   // Inner spine (R) and Paired bays (T): the tool rail straight after the list, its chips across its whole 58 px. It
   // keeps the owner's 58 there, as everywhere: no room taken from it or given to it.
   for (const width of WIDTHS)
-    it(`at ${String(width)}: the rail straight after the list is R's and T's alone, and every rail keeps its 58 px`, () => {
+    it(`at ${String(width)}: the rail straight after the list is R's and T's alone, and Console has its approved room and legacy rails keep 58 px`, () => {
       const rails = arrangementChoices().flatMap((choice) => {
         const grid = arrangementGrid(choice.id, width);
         const at = grid.areas.map((row) => row.split(' ').indexOf('rail')).find((index) => index >= 0);
@@ -158,7 +158,8 @@ describe('the playlists’ column keeps no divider room of its own', () => {
         return [[choice.id, afterList, grid.columns[at]] as const];
       });
       expect(rails.filter(([, afterList]) => afterList).map(([id]) => id)).toEqual(RAIL_AFTER_LIST);
-      for (const [id, , column] of rails) expect(column, id).toBe(58);
+      for (const [id, , column] of rails)
+        expect(column, id).toBe(id === 'console' ? (width === 1024 ? 72 : 84) : 58);
     });
 
   it('without resizing (Simple Mode’s own grid has no dividers) nothing is marked', () => {
