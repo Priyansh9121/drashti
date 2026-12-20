@@ -516,6 +516,7 @@ export class AppearanceService {
   /** What a page draws in now. */
   now(): AppearanceNow {
     const shown = this.shown();
+    const approvedPaints = APPROVED_COLOURS_30.find((entry) => entry.id === shown.id)?.t;
     const catalogue =
       this.combinations &&
       !APPROVED_APPEARANCES_30.some((entry) => entry.id === shown.id) &&
@@ -538,8 +539,10 @@ export class AppearanceService {
         ...this.combinations?.resetVars,
         ...appearanceVars(shown),
         ...depth.vars,
-        '--console-primary-image':
-          APPROVED_COLOURS_30.find((entry) => entry.id === shown.id)?.t.acbi ?? 'none',
+        '--console-primary-image': approvedPaints?.acbi ?? 'none',
+        ...(approvedPaints
+          ? { '--wordmark': approvedPaints.hdt, '--wordmark-rule': approvedPaints.hdd }
+          : {}),
         ...catalogue?.vars,
         ...(this.combinations && !catalogue && !APPROVED_APPEARANCES_30.some((entry) => entry.id === shown.id)
           ? ownCombinationVars(shown, this.settings.arrangement)
