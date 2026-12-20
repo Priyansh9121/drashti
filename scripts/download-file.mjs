@@ -1,4 +1,4 @@
-// One pinned download for the fetch scripts (fetch-ffmpeg.mjs, fetch-youtube-tools.mjs and fetch-whisper.mjs, which
+// One pinned download for the fetch scripts (fetch-ffmpeg.mjs and fetch-youtube-tools.mjs, which
 // each had this same function): the body goes into `<to>.partial`, renamed to `to` once it is whole. Each script
 // checks the file against its pinned SHA-256 afterwards, as before. A Mac CI run's fetch-ffmpeg.mjs once waited
 // 17 min on a mirror that had stopped sending (alpha.27 L25): a try now ends when no bytes have come for a minute,
