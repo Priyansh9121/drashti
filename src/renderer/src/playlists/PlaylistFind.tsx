@@ -1,6 +1,7 @@
-import { choicePlan30, searchFrames30 } from '../motion/console-choice-motion30';
+import { retargetConsole30 } from '../motion/console-transition30';
+import { choicePlan30 } from '../motion/console-choice-motion30';
 import { CONSOLE_MOTION30, CONSOLE_OUT30 } from '../motion/console-motion30';
-import { useConsoleMotion30 } from '../ui/use-console-motion30';
+import { consolePointerMotion30, useConsoleMotion30 } from '../ui/use-console-motion30';
 import '../ui/console-choice-motion30.css';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { IconButton } from '../ui/Button';
@@ -68,28 +69,27 @@ export function PlaylistFind({
     if (!node || !host) return;
     const changed = wasOpen.current !== find.open;
     wasOpen.current = find.open;
-    animations.current.forEach((a) => a.cancel());
     const width = find.open ? host.clientWidth : lastWidth.current || host.clientWidth;
     node.style.width = `${width}px`;
-    node.style.opacity = find.open ? '1' : '0';
-    const plan = choicePlan30('search', motion);
-    if (changed && plan) {
-      const share = (button.current?.offsetWidth ?? 0) / Math.max(1, width);
-      animations.current = [
-        node.animate(
-          find.open
-            ? searchFrames30(true, share).map((f) => ({ transform: f['transform'] }))
-            : searchFrames30(false, share),
-          plan,
-        ),
-      ];
-      if (field.current)
-        animations.current.push(
-          field.current.animate([{ opacity: 0 }, { opacity: 1 }], {
-            duration: CONSOLE_MOTION30.swap,
-            easing: CONSOLE_OUT30,
-          }),
-        );
+    const plan = choicePlan30('search', motion && consolePointerMotion30());
+    const share = (button.current?.offsetWidth ?? 0) / Math.max(1, width);
+    const animation = retargetConsole30(
+      node,
+      { transform: `scaleX(${find.open ? 1 : share})`, opacity: find.open ? '1' : '0' },
+      plan ?? { duration: CONSOLE_MOTION30.off },
+      changed && plan !== null,
+      { transform: `scaleX(${find.open ? share : 1})`, opacity: find.open ? '0' : '1' },
+    );
+    animations.current = animation ? [animation] : [];
+    if (field.current) {
+      const text = retargetConsole30(
+        field.current,
+        { opacity: find.open ? '1' : '0' },
+        { duration: CONSOLE_MOTION30.swap, easing: CONSOLE_OUT30 },
+        changed && plan !== null,
+        { opacity: find.open ? '0' : '1' },
+      );
+      if (text) animations.current.push(text);
     }
     if (find.open) lastWidth.current = width;
   }, [find.open, motion]);

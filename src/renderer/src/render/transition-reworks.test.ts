@@ -51,9 +51,15 @@ describe('the reviewed R3 structures and owner-directed word timing preserve the
   });
   it('pins the approved source and retains all40 new IDs and the27 original slots', () => {
     expect(fixture.sourceSha256).toBe(TRANSITION_REWORK_SOURCE_SHA256);
-    expect(PHASE2_TRANSITIONS).toHaveLength(40);
-    expect(TRANSITION_KINDS).toHaveLength(67);
-    expect(new Set(TRANSITION_KINDS).size).toBe(67);
+    expect(PHASE2_TRANSITIONS).toHaveLength(44);
+    expect(TRANSITION_KINDS).toHaveLength(71);
+    expect(new Set(TRANSITION_KINDS).size).toBe(71);
+    expect(TRANSITION_KINDS.slice(67)).toEqual([
+      'gold-dust',
+      'photo-tunnel',
+      'letter-portal',
+      'line-drawing',
+    ]);
   });
   it.each(fixture.items)('publishes the approved name/tier/pace for $id', (item) => {
     expect(PHASE2_TRANSITIONS.find((row) => row.kind === item.id)).toMatchObject({

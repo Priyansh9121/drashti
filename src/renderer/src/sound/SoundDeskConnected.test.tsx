@@ -119,14 +119,16 @@ describe('the connected native Sound desk', () => {
     ])
       expect(html).not.toContain(`data-testid="${id}"`);
   });
-  it('places the single original Screens opener in the output slot, with both native levels and mutes below', () => {
+  it('keeps the single original Screens opener beside Audio, with both native levels and mutes', () => {
     const html = draw();
-    const output = html.indexOf('data-testid="sound-desk-output"');
-    expect(output).toBeGreaterThan(-1);
-    expect(output).toBeLessThan(html.indexOf('data-testid="sound-status"'));
-    expect(html.indexOf('data-testid="sound-status"')).toBeLessThan(
-      html.indexOf('data-testid="sound-levels"'),
-    );
+    const levels = html.indexOf('data-testid="sound-levels"'),
+      audio = html.indexOf('data-testid="sound-level-audio"'),
+      video = html.indexOf('data-testid="sound-level-video"'),
+      output = html.indexOf('data-testid="sound-status"');
+    expect(levels).toBeGreaterThan(-1);
+    expect(audio).toBeGreaterThan(levels);
+    expect(output).toBeGreaterThan(audio);
+    expect(output).toBeLessThan(video);
     expect(html.match(/data-testid="sound-status"/gu)).toHaveLength(1);
     expect(html).toContain('Choose the sound output in Screens');
     for (const id of [

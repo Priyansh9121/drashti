@@ -115,6 +115,7 @@ export interface WorkerStatus {
 
 export type FromStreamWorker =
   | { type: 'status'; status: WorkerStatus }
+  | { type: 'recordClosed'; file: string; elapsedMs: number }
   /** End's drain is over (endtail27): every place on air at End has taken what was encoded before it, or was let go. */
   | { type: 'drained'; id: number }
   /** Already without the key. */

@@ -1,14 +1,9 @@
+import { TransitionOptions30 } from '../ui/TransitionOptions30';
 import { slideCanvas } from '../../../shared/document-page';
 import { phase2DurationOnSelection } from '../../../shared/phase2-transition-registry';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import {
-  DARKEN_STRENGTHS,
-  MAX_TRANSITION_MS,
-  TRANSITION_KINDS,
-  TRANSITION_NAMES,
-  type TransitionKind,
-} from '../../../shared/model';
+import { DARKEN_STRENGTHS, MAX_TRANSITION_MS, type TransitionKind } from '../../../shared/model';
 import { slidesOf } from '../../../shared/slide-edit';
 import { TIMER_KIND_NAMES } from '../../../shared/timers';
 import { useEngine } from '../engine/engine-store';
@@ -542,11 +537,7 @@ export function MotionGroup() {
           >
             <option value="none">The presentation’s</option>
             <option value="cut">Cut (at once)</option>
-            {TRANSITION_KINDS.filter((k) => k !== 'cut').map((k) => (
-              <option key={k} value={k}>
-                {TRANSITION_NAMES[k]}
-              </option>
-            ))}
+            <TransitionOptions30 />
           </Select>
           <div className="flex items-center gap-1">
             <NumberInput

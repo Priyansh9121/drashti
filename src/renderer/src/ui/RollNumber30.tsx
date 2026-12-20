@@ -1,0 +1,82 @@
+import { retargetConsole30, trackConsoleAnimation30 } from '../motion/console-transition30';
+import { useLayoutEffect, useRef } from 'react';
+import { CONSOLE_MOTION30, CONSOLE_OUT30 } from '../motion/console-motion30';
+import { consolePointerMotion30, useConsoleMotion30 } from './use-console-motion30';
+export function numberRollFrames30(from: number, to: number, enabled: boolean): Keyframe[] | null {
+  return !enabled || from === to
+    ? null
+    : [
+        { transform: `translateY(${to > from ? 70 : -70}%)`, opacity: 0 },
+        { transform: 'none', opacity: 1 },
+      ];
+}
+/** Text is always the real current value. A departing clone is inert, excluded from reading and removed on reversal. */
+export function RollNumber30({ value }: { value: number }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const last = useRef(value);
+  const enabled = useConsoleMotion30();
+  const running = useRef<{ incoming?: Animation; outgoing?: Animation; old?: HTMLElement }>({});
+  useLayoutEffect(() => {
+    const host = ref.current;
+    const before = last.current;
+    last.current = value;
+    if (!host) return;
+    const current = host.firstElementChild;
+    if (!current) return;
+    const observed = getComputedStyle(current);
+    const position = { transform: observed.transform, opacity: observed.opacity };
+    running.current.outgoing?.cancel();
+    host.querySelector('[data-roll-old30]')?.remove();
+    const frames = numberRollFrames30(before, value, enabled && consolePointerMotion30());
+    if (!frames) {
+      running.current.incoming?.cancel();
+      Object.assign((current as HTMLElement).style, { transform: 'none', opacity: '1' });
+      return;
+    }
+    const old = current.cloneNode(true) as HTMLElement;
+    old.textContent = before.toLocaleString('en');
+    old.setAttribute('aria-hidden', 'true');
+    old.dataset['rollOld30'] = '';
+    Object.assign(old.style, { position: 'absolute', inset: '0', ...position });
+    host.append(old);
+    const incoming = retargetConsole30(
+      current as HTMLElement,
+      { transform: 'none', opacity: '1' },
+      { duration: CONSOLE_MOTION30.swap, easing: CONSOLE_OUT30 },
+      true,
+      { transform: String(frames[0]?.['transform']), opacity: '0' },
+    );
+    const outgoing = old.animate(
+      [position, { transform: `translateY(${value > before ? -70 : 70}%)`, opacity: 0 }],
+      { duration: CONSOLE_MOTION30.swap, easing: CONSOLE_OUT30 },
+    );
+    if (incoming) trackConsoleAnimation30(incoming);
+    trackConsoleAnimation30(outgoing);
+    outgoing.onfinish = () => old.remove();
+    outgoing.oncancel = () => old.remove();
+    running.current = { ...(incoming ? { incoming } : {}), outgoing, old };
+  }, [value, enabled]);
+  useLayoutEffect(
+    () => () => {
+      running.current.incoming?.cancel();
+      running.current.outgoing?.cancel();
+      running.current.old?.remove();
+    },
+    [],
+  );
+  return (
+    <span
+      ref={ref}
+      data-roll-number30=""
+      style={{
+        position: 'relative',
+        display: 'inline-block',
+        overflow: 'clip',
+        verticalAlign: 'bottom',
+        fontVariantNumeric: 'tabular-nums',
+      }}
+    >
+      <span style={{ display: 'block' }}>{value.toLocaleString('en')}</span>
+    </span>
+  );
+}

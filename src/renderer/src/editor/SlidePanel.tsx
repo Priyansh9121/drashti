@@ -1,3 +1,5 @@
+import { isBigMoment30 } from '../../../shared/big-moments30';
+import { TransitionOptions30 } from '../ui/TransitionOptions30';
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import type { ReactNode } from 'react';
@@ -6,7 +8,6 @@ import { PaceField } from './TransitionPace';
 import {
   BOLD_ONLY_KINDS,
   CUT,
-  TRANSITION_KINDS,
   TRANSITION_NAMES,
   type Transition,
   type TransitionKind,
@@ -158,16 +159,14 @@ function TransitionField({
         >
           {noneLabel !== null && <option value="none">{noneLabel}</option>}
           <option value="cut">Cut (at once)</option>
-          {TRANSITION_KINDS.filter((k) => k !== 'cut').map((k) => (
-            <option key={k} value={k}>
-              {TRANSITION_NAMES[k]}
-            </option>
-          ))}
+          <TransitionOptions30 />
         </Select>
       </Field>
-      {value && BOLD_ONLY_KINDS.includes(value.kind) && (
+      {value && (BOLD_ONLY_KINDS.includes(value.kind) || isBigMoment30(value.kind)) && (
         <p className="pl-2 text-xs text-muted" data-testid={`${testId}-bold-note`}>
-          It moves the words only on screens whose Look is Bold; other screens fade. Pictures always fade.
+          {isBigMoment30(value.kind)
+            ? 'Big moments are calm changes. Reduced motion and screens that cannot draw them smoothly use Fade.'
+            : 'It moves the words only on screens whose Look is Bold; other screens fade. Pictures always fade.'}
         </p>
       )}
       {value?.kind === 'words' && (

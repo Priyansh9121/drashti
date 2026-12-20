@@ -1,4 +1,5 @@
-import { CONSOLE_MOTION30, CONSOLE_OUT30, CONSOLE_SPRING30 } from './console-motion30';
+import { trackConsoleAnimation30 } from './console-transition30';
+import { CONSOLE_MOTION30, CONSOLE_OUT30, CONSOLE_GLIDE30 } from './console-motion30';
 export interface ChoiceRect30 {
   left: number;
   top: number;
@@ -12,7 +13,7 @@ export function choicePlan30(
   return eligible
     ? {
         duration: CONSOLE_MOTION30.move,
-        easing: kind === 'search' ? CONSOLE_OUT30 : CONSOLE_SPRING30,
+        easing: kind === 'search' || kind === 'menu' ? CONSOLE_OUT30 : CONSOLE_GLIDE30,
         fill: 'none',
       }
     : null;
@@ -35,12 +36,12 @@ export function pillFrames30(from: ChoiceRect30, to: ChoiceRect30): Keyframe[] {
 export const menuFrames30 = (open: boolean): Keyframe[] =>
   open
     ? [
-        { transform: 'scale(.86)', opacity: 0 },
+        { transform: 'scale(.94)', opacity: 0 },
         { transform: 'scale(1)', opacity: 1 },
       ]
     : [
         { transform: 'scale(1)', opacity: 1 },
-        { transform: 'scale(.86)', opacity: 0 },
+        { transform: 'scale(.94)', opacity: 0 },
       ];
 export const menuOrigin30 = (
   trigger: { left: number; top: number; width: number; height: number },
@@ -61,7 +62,12 @@ const exiting = new WeakMap<Document, Animation>();
 export function leaveChoiceMenu30(node: HTMLElement, origin: string) {
   const doc = node.ownerDocument,
     win = doc.defaultView;
-  if (!win || doc.documentElement.dataset['consoleMotion30'] !== 'on') return;
+  if (
+    !win ||
+    doc.documentElement.dataset['consoleMotion30'] !== 'on' ||
+    doc.documentElement.dataset['consolePointer30'] !== 'yes'
+  )
+    return;
   exiting.get(doc)?.cancel();
   const box = node.getBoundingClientRect(),
     style = win.getComputedStyle(node),
@@ -85,20 +91,31 @@ export function leaveChoiceMenu30(node: HTMLElement, origin: string) {
   });
   doc.body.append(paint);
   const frames = menuFrames30(false);
+  frames[0] = { transform: style.transform, opacity: style.opacity };
   const animation = paint.animate(
     frames.map((frame) => ({ transform: frame['transform'] })),
-    { duration: CONSOLE_MOTION30.swap, easing: CONSOLE_OUT30 },
+    { duration: CONSOLE_MOTION30.menuExit, easing: CONSOLE_OUT30 },
   );
   const fade = paint.animate(
     frames.map((frame) => ({ opacity: frame['opacity'] })),
     { duration: CONSOLE_MOTION30.move / 2, easing: CONSOLE_OUT30, fill: 'forwards' },
   );
+  trackConsoleAnimation30(animation);
+  trackConsoleAnimation30(fade);
   exiting.set(doc, animation);
   const cancel = () => {
-    if (doc.hidden || doc.documentElement.dataset['consoleMotion30'] !== 'on') animation.cancel();
+    if (
+      doc.hidden ||
+      doc.documentElement.dataset['consoleMotion30'] !== 'on' ||
+      doc.documentElement.dataset['consolePointer30'] !== 'yes'
+    )
+      animation.cancel();
   };
   const observer = new MutationObserver(cancel);
-  observer.observe(doc.documentElement, { attributes: true, attributeFilter: ['data-console-motion30'] });
+  observer.observe(doc.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-console-motion30', 'data-console-pointer30'],
+  });
   doc.addEventListener('visibilitychange', cancel);
   const remove = () => {
     observer.disconnect();

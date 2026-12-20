@@ -1,0 +1,80 @@
+import { expect, it } from 'vitest';
+import { portalShape30, portalPose30, portalContours30 } from './letter-portal30';
+import { PHASE2_TRANSITIONS } from '../../../shared/phase2-transition-registry';
+import { resolveTransitionKind } from './catalogue-motion';
+const image = (solid: (x: number, y: number) => boolean) => {
+  const data = new Uint8ClampedArray(12 * 12 * 4);
+  for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) if (solid(x, y)) data[(y * 12 + x) * 4 + 3] = 255;
+  return { data, width: 12, height: 12 };
+};
+it('selects the largest actual closed hole in the outgoing shaped words', () => {
+  const shape = portalShape30(
+    image((x, y) => x >= 2 && x <= 9 && y >= 2 && y <= 9 && (x === 2 || x === 9 || y === 2 || y === 9)),
+  );
+  expect(shape.mode).toBe('hole');
+  expect(shape.radius).toBeGreaterThan(1);
+  expect(shape.x).toBeGreaterThan(0.3);
+  expect(shape.x).toBeLessThan(0.7);
+  expect(shape.y).toBeGreaterThan(0.3);
+  expect(shape.y).toBeLessThan(0.7);
+  expect([...shape.data].filter((_, i) => i % 4 === 3).filter((a) => a > 0)).toHaveLength(36);
+});
+it('uses a real widest stroke where there is no enclosed hole, and the middle only without words', () => {
+  const stroke = portalShape30(image((x, y) => y === 3 && x >= 1 && x <= 7));
+  expect(stroke.mode).toBe('stroke');
+  expect(stroke.y).toBeLessThan(0.4);
+  const empty = portalShape30(image(() => false));
+  expect(empty.mode).toBe('middle');
+  expect(empty.x).toBe(0.5);
+  expect(empty.y).toBe(0.5);
+});
+it('zooms toward that letter with fixed caller storage, a pure seek and exact settled scene', () => {
+  const shape = portalShape30(image((x, y) => y === 3 && x >= 1 && x <= 7)),
+    pose = new Float32Array(7);
+  expect(portalPose30(shape, 0, 1920, 1080, pose)).toBe(pose);
+  expect(pose[2]).toBe(0);
+  expect(pose[4]).toBe(1);
+  portalPose30(shape, 0.5, 1920, 1080, pose);
+  const middle = [...pose];
+  expect(pose[2]).toBeGreaterThan(1);
+  expect(pose[4]).toBeGreaterThan(1);
+  portalPose30(shape, 1, 1920, 1080, pose);
+  expect(pose[6]).toBe(0);
+  portalPose30(shape, 0, 1920, 1080, pose);
+  portalPose30(shape, 0.5, 1920, 1080, pose);
+  expect([...pose]).toEqual(middle);
+  expect([...pose].every(Number.isFinite)).toBe(true);
+});
+it('adds1500ms Through a letter while preserving the comfort and failure paths', () => {
+  expect(PHASE2_TRANSITIONS[42]).toMatchObject({
+    kind: 'letter-portal',
+    durationMs: 1500,
+    name: 'Through a letter',
+  });
+  for (const policy of [
+    { gpuAvailable: false },
+    { prefersReducedMotion: true },
+    { failedKinds: ['letter-portal'] as const },
+  ])
+    expect(resolveTransitionKind('letter-portal', { movement: 'calm', ...policy })).toBe('dissolve');
+  expect(resolveTransitionKind('letter-portal', { movement: 'calm', gpuAvailable: true })).toBe(
+    'letter-portal',
+  );
+});
+
+it('builds closed native contours for a smooth vector mask instead of enlarging bitmap pixels', () => {
+  const shape = portalShape30(
+    image((x, y) => x >= 2 && x <= 9 && y >= 2 && y <= 9 && (x === 2 || x === 9 || y === 2 || y === 9)),
+  );
+  const loops = portalContours30(shape);
+  expect(loops).toHaveLength(1);
+  for (const loop of loops) {
+    expect(loop.length).toBeGreaterThanOrEqual(8);
+    for (let i = 0; i < loop.length; i += 2) {
+      expect(loop[i]).toBeGreaterThanOrEqual(0);
+      expect(loop[i]).toBeLessThanOrEqual(shape.width);
+      expect(loop[i + 1]).toBeGreaterThanOrEqual(0);
+      expect(loop[i + 1]).toBeLessThanOrEqual(shape.height);
+    }
+  }
+});

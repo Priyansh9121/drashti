@@ -1,0 +1,293 @@
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { resolve } from 'node:path';
+import { BIG_MOMENTS_30 } from '../../src/shared/big-moments30';
+import {
+  launchApp,
+  operatorPage,
+  operatorReady,
+  openLibrary,
+  setUpScreen,
+  outputPage,
+  outputPages,
+  outputReady,
+  importAndGetIds,
+  type PageGlobals,
+} from './helpers';
+import { makeSlides, goLive, engineState, holdClock, setTransition } from './placeholder-slides';
+import { recordMomentHall, timeMomentHall } from './big-moment-recording';
+import { makeTestVideo } from './test-media';
+import { writeFileSync } from 'node:fs';
+import { pressDuringMoment } from './big-moment-controls';
+import { streamWatched } from './hall-looks';
+
+const asked = process.env['A30_MOMENT'];
+if (asked && !BIG_MOMENTS_30.some((item) => item.kind === asked))
+  throw new Error('Unknown requested Big moment');
+const moments = BIG_MOMENTS_30.filter((item) => !asked || item.kind === asked);
+async function outputFor(app: ElectronApplication, screen: string) {
+  let found: Page | undefined;
+  await expect
+    .poll(async () => {
+      for (const page of outputPages(app))
+        if ((await page.getByTestId('output-root').getAttribute('data-screen')) === screen) found = page;
+      return Boolean(found);
+    })
+    .toBe(true);
+  if (!found) throw new Error('No native output for assigned screen');
+  await outputReady(found);
+  return found;
+}
+for (const moment of moments)
+  test(`${moment.kind}: real shapes in default Calm, exact Fade end, Stage immediate, reduced fallback`, async () => {
+    test.setTimeout(180_000);
+    const { app } = await launchApp({
+      DRASHTI_TEST_CLOCK_HOLD: '1',
+      DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
+      DRASHTI_EXTRA_DISPLAYS: '1',
+      DRASHTI_WINDOWED_OUTPUTS: '1',
+    });
+    try {
+      const win = await operatorPage(app);
+      await operatorReady(win);
+      await setUpScreen(win, 'Moment hall', 0);
+      const hall = await outputPage(app);
+      await outputReady(hall);
+      const stageId = await setUpScreen(win, 'Moment stage', 1);
+      expect(
+        await win.evaluate(async (id) => {
+          const d = (globalThis as PageGlobals).drashti,
+            state = await d.screens.get();
+          const group = state.groups.find((g) => g.screens.some((s) => s.id === id));
+          if (!group) throw new Error('Missing stage group');
+          return d.screens.setGroupRole(group.id, 'stage');
+        }, stageId),
+      ).toMatchObject({ ok: true });
+      const stage = await outputFor(app, stageId);
+      await expect(stage.getByTestId('output-root')).toHaveAttribute('data-role', 'stage');
+      const stream = await streamWatched(app, win);
+      for (const page of [hall, stream])
+        page.on('console', (message) => {
+          if (message.type() === 'warning' || message.type() === 'error')
+            console.log('NATIVE_LOG', message.text());
+        });
+      await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('off'));
+      const [picture] = await importAndGetIds(win, [resolve('resources/opening/default.jpg')]);
+      if (!picture) throw new Error('Bundled picture not imported');
+      const id = await makeSlides(
+        win,
+        'Big moment proof',
+        [
+          { words: 'Welcome to the sabha', wordsColor: '#faf0d4', background: '#101b2e' },
+          { words: 'જય સ્વામિનારાયણ', wordsColor: '#faf0d4', background: '#101b2e' },
+          { picture, background: '#101b2e' },
+          { words: 'स्वागत और कीर्तन', wordsColor: '#faf0d4', background: '#101b2e' },
+        ],
+        { kind: moment.kind, durationMs: moment.durationMs },
+      );
+      // Preserve this bundled photo's aspect within the presentation canvas.
+      await win.evaluate(async (id) => {
+        const d = (globalThis as PageGlobals).drashti,
+          opened = await d.library.slidesForEdit(id);
+        if (!opened.ok) throw new Error(opened.message);
+        for (const slide of opened.doc.groups.flatMap((group) => group.slides))
+          for (const element of slide.elements)
+            if (element.kind === 'image')
+              element.frame = {
+                x: (opened.doc.width - opened.doc.height * 1.5) / 2,
+                y: 0,
+                width: opened.doc.height * 1.5,
+                height: opened.doc.height,
+              };
+        const saved = await d.library.saveSlides(id, opened.doc, opened.stamp);
+        if (!saved.ok) throw new Error(saved.message);
+      }, id);
+      await openLibrary(win);
+      await win
+        .getByTestId('presentation-list')
+        .getByRole('button', { name: /^Big moment proof/ })
+        .click();
+      await expect(win.getByTestId('slide-thumb')).toHaveCount(4);
+      await win.getByTestId('slide-thumb').first().click();
+      const start = async (index: number) => {
+        await holdClock(app, null);
+        expect(await goLive(win, id, index)).toMatchObject({ ok: true });
+        const at = (await engineState(win)).layers.slide?.shownAt;
+        if (!at) throw new Error('No real shownAt');
+        return at;
+      };
+      for (const index of [1, 2, 3]) {
+        await holdClock(app, (await start(index - 1)) + moment.durationMs + 80);
+        console.log('MOMENT_CASE', index);
+        const at = await start(index);
+        // Photo decode can begin the real reveal after Main's request. Freeze the actual output clock,
+        // rather than accidentally holding a just-decoded photo at its first (zero-ink) dust frame.
+        await expect
+          .poll(async () => {
+            const starts = await Promise.all(
+              [hall, stream].map((page) =>
+                page.locator('[data-layer="slide"]').getAttribute('data-fade-start'),
+              ),
+            );
+            return starts.every((value) => value !== null && Number(value) >= at);
+          })
+          .toBe(true);
+        const revealAt = Math.max(
+          ...(await Promise.all(
+            [hall, stream].map(async (page) =>
+              Number(await page.locator('[data-layer="slide"]').getAttribute('data-fade-start')),
+            ),
+          )),
+        );
+        await holdClock(app, revealAt + moment.durationMs * 0.3);
+        for (const [label, page] of [
+          ['hall', hall],
+          ['stream', stream],
+        ] as const) {
+          await expect(page.locator('[data-layer="slide"]')).toHaveAttribute('data-transition', moment.kind);
+          const canvas = page.locator(`[data-transition-shader="${moment.kind}"]`);
+          await expect(canvas).toBeVisible();
+          if (moment.kind === 'letter-portal')
+            await expect(canvas).toHaveAttribute(
+              'data-portal-shape',
+              index === 3 ? 'middle' : /^(hole|stroke)$/u,
+            );
+
+          expect(
+            await canvas.evaluate((node) => {
+              const c = node as HTMLCanvasElement,
+                data = c.getContext('2d')?.getImageData(0, 0, c.width, c.height).data;
+              if (!data) throw new Error('No actual native point surface');
+              let ink = 0;
+              for (let i = 3; i < data.length; i += 4) if ((data[i] ?? 0) > 0) ink++;
+              return ink;
+            }),
+          ).toBeGreaterThan(100);
+          await page.screenshot({
+            path: test.info().outputPath(`${moment.kind}-${index}-${label}-middle.png`),
+          });
+        }
+        if (index === 1) await expect(stage.getByTestId('stage-view')).toContainText('જય સ્વામિનારાયણ');
+        if (index === 3) await expect(stage.getByTestId('stage-view')).toContainText('स्वागत और कीर्तन');
+        await expect(stage.locator('[data-transition]')).toHaveCount(0);
+        await holdClock(app, revealAt + moment.durationMs + 80);
+        const finals: Buffer[] = [];
+        for (const [label, page] of [
+          ['hall', hall],
+          ['stream', stream],
+        ] as const) {
+          await expect(page.locator('[data-layer="slide"]')).not.toHaveAttribute('data-fading', 'true');
+          const picture = await page.screenshot({
+            path: test.info().outputPath(`${moment.kind}-${index}-${label}-end.png`),
+          });
+          finals.push(picture);
+          await expect(page.locator(`[data-transition-shader="${moment.kind}"]:visible`)).toHaveCount(0);
+        }
+        await setTransition(win, id, { kind: 'dissolve', durationMs: 500 });
+        await holdClock(app, (await start(0)) + 600);
+        await holdClock(app, (await start(index)) + 600);
+        for (const [i, page] of [hall, stream].entries())
+          expect(
+            (await page.screenshot()).equals(finals[i] ?? Buffer.alloc(0)),
+            'exact incoming pixels as Fade',
+          ).toBe(true);
+        await setTransition(win, id, { kind: moment.kind, durationMs: moment.durationMs });
+      }
+      const controls = [];
+      for (const action of [
+        { selector: '[data-testid="show-next"]', from: 1, to: [{ slide: 2, blackout: false }] },
+        { selector: '[data-testid="show-back"]', from: 2, to: [{ slide: 1, blackout: false }] },
+        { selector: '[data-testid="show-oops"]', from: 2, to: [{ slide: 0, blackout: false }] },
+        { selector: '[data-testid="blackout-button"]', from: 1, to: [{ slide: 1, blackout: true }] },
+        { selector: '[data-bar-room="clear-all"] button', from: 1, to: [{ slide: null, blackout: false }] },
+        {
+          selector: '[data-testid="show-next"]',
+          from: 1,
+          to: [
+            { slide: 2, blackout: false },
+            { slide: 3, blackout: false },
+          ],
+        },
+      ]) {
+        console.log('MOMENT_CONTROL', action.selector, action.to);
+        await holdClock(app, (await start(0)) + moment.durationMs + 80);
+        const midpoint = await start(action.from);
+        await holdClock(app, midpoint + moment.durationMs / 2);
+        await expect(hall.locator(`[data-transition-shader="${moment.kind}"]`)).toBeVisible();
+        controls.push(...(await pressDuringMoment(win, hall, action.selector, action.to)));
+        if (action.to[0]?.blackout) await win.getByTestId('blackout-button').click();
+      }
+      writeFileSync(
+        test.info().outputPath(`${moment.kind}-midpoint-controls.json`),
+        JSON.stringify(controls, null, 2),
+      );
+      for (const page of [hall, stream]) await page.emulateMedia({ reducedMotion: 'reduce' });
+      await holdClock(app, (await start(0)) + moment.durationMs + 80);
+      const reducedAt = await start(1);
+      await holdClock(app, reducedAt + 200);
+      for (const page of [hall, stream]) {
+        await expect(page.locator('[data-layer="slide"]')).toHaveAttribute('data-transition', 'dissolve');
+        await expect(page.locator('[data-layer="slide"]')).toHaveAttribute('data-transition-ms', '500');
+        await expect(page.locator(`[data-transition-shader="${moment.kind}"]`)).toHaveCount(0);
+      }
+      for (const page of [hall, stream]) await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await holdClock(app, null);
+      const play = async (index: number) => {
+        const at = await start(index);
+        await hall.waitForFunction(({ at, ms }) => Date.now() > at + ms + 150, { at, ms: moment.durationMs });
+        await expect(hall.locator('[data-layer="slide"]')).not.toHaveAttribute('data-fading', 'true');
+      };
+      await play(0);
+      const finishRecording = await recordMomentHall(
+        hall,
+        test.info().outputPath(`${moment.kind}-recording`),
+      );
+      for (const index of [1, 2, 3, 0]) await play(index);
+      const recording = await finishRecording();
+      writeFileSync(
+        test.info().outputPath(`${moment.kind}-recording.json`),
+        JSON.stringify(recording, null, 2),
+      );
+      const video = await makeTestVideo(hall, test.info().outputPath('background.mp4'), {
+        seconds: 8,
+        width: 1280,
+        height: 720,
+        fps: 30,
+        h264: true,
+      });
+      const [videoId] = await importAndGetIds(win, [video]);
+      if (!videoId) throw new Error('No background video');
+      expect(
+        await win.evaluate(
+          (mediaId) =>
+            (globalThis as PageGlobals).drashti.engine.dispatch({
+              type: 'setBackground',
+              background: { kind: 'media', mediaId, media: 'video', fit: 'fill', loop: true },
+            }),
+          videoId,
+        ),
+      ).toMatchObject({ ok: true });
+      const videoSelector = `[data-layer="background"] video[data-media-id="${videoId}"]`;
+      await hall.waitForFunction((selector) => {
+        const v = document.querySelector<HTMLVideoElement>(selector);
+        return v && !v.paused && v.readyState >= 2 && v.currentTime > 0;
+      }, videoSelector);
+      const timing = [];
+      for (const kind of ['dissolve', moment.kind] as const) {
+        await setTransition(win, id, { kind, durationMs: kind === 'dissolve' ? 500 : moment.durationMs });
+        await play(0);
+        const stop = await timeMomentHall(hall);
+        for (const index of [1, 2, 3, 0, 1, 2]) await play(index);
+        const frames = await stop();
+        expect(frames.count).toBeGreaterThan(100);
+        expect(frames.p95, 'hall p95 gap with a decoding background video').toBeLessThan(50);
+        timing.push({ kind, frames });
+      }
+      writeFileSync(
+        test.info().outputPath(`${moment.kind}-background-timing.json`),
+        JSON.stringify(timing, null, 2),
+      );
+    } finally {
+      await holdClock(app, null);
+      await app.close();
+    }
+  });

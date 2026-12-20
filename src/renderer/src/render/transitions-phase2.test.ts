@@ -80,8 +80,14 @@ describe('the approved forty output transitions', () => {
   });
 
   it('adds exactly the reviewed batch after the original 27, without replacing any kind', () => {
-    expect(TRANSITION_KINDS.slice(27)).toEqual(REVIEWED_PHASE2_IDS);
-    expect(new Set(TRANSITION_KINDS).size).toBe(67);
+    expect(TRANSITION_KINDS.slice(27, 67)).toEqual(REVIEWED_PHASE2_IDS);
+    expect(TRANSITION_KINDS.slice(67)).toEqual([
+      'gold-dust',
+      'photo-tunnel',
+      'letter-portal',
+      'line-drawing',
+    ]);
+    expect(new Set(TRANSITION_KINDS).size).toBe(71);
   });
 
   it.each(REVIEWED_PHASE2_IDS)('seeks %s without moving or clipping the picture channel', (kind) => {

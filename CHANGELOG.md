@@ -7,6 +7,10 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Untried on show hardware: test before going live. The longer show runs and full combinations checks follow in alpha.31.
 - Pro Mode now uses the approved Console surfaces and soft controls, with 51 colour sets and shiny gold foil where chosen. Saved layouts and retired colours open on the nearest kept choice. Header controls keep their own readable background in Pro and Simple Mode.
 - Lower Thirds: 94 new three-dimensional designs appear first; the previous designs remain under Older designs. Names, three lines, Gujarati, a logo and editable style controls work with the new designs. The 36 Standard, Pro and Max designs change a name in at most 2.5 seconds.
+- More room between controls, visible Audio and Video level rails, and a next-slide picture that stays clear of Back. Name plates grow before long names shrink; unused third bars disappear. Dates and clocks use this computer's time zone.
+- Optional interface motion adds clear progress, filling favourites, gentle card and drag feedback, and Undo that returns a row to its place. Motion Off and reduced motion stay respected; Next, Back, Oops, Black-out and Clear all keep their immediate actions.
+- Four optional Big moments slide changes: Gold dust, Photo tunnel, Through a letter and Line drawing. New slides still use Fade. Stage changes immediately; reduced motion and computers outside the existing Max requirements use Fade.
+- Stream and recording completion messages confirm what ended; saved recordings have their duration, file name and one Open action.
 - Switching Pro and Simple Mode keeps the same LIVE picture mounted. The reported blanking was not reproduced locally; the suspected remount has been removed, with identity checks for LIVE, hall and stream.
 - Loudness changes settle smoothly. Interface states glide and loading screens follow the selected colours.
 - Live speech captions, AI translation, model packs and Read Words from a Page have been removed. Video caption files, their editable word filters and hand-written translations remain. Existing library data and database migrations are retained.

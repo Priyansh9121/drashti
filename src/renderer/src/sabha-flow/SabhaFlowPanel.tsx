@@ -1,3 +1,4 @@
+import { useConsolePage30 } from '../ui/use-console-page30';
 import { type DragEvent, useEffect, useId, useRef, useState } from 'react';
 import { droppedPaths, hasFiles } from '../playlists/drag';
 import { panelTakes } from '../../../shared/sabha-flow-drop';
@@ -153,6 +154,7 @@ function OpenFlowSpace() {
   const titleId = useId();
   const help = useWhatIsThis('sabhaflow', { compact: true });
   const ref = useRef<HTMLElement>(null);
+  useConsolePage30(ref, 'library-flow', 1);
   useEffect(() => {
     connectFlow();
   }, []);

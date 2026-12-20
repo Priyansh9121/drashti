@@ -335,7 +335,10 @@ export function Dialog({
               {/* Never cut: a title naming something long (Delete “…”?, Edit Video: …, a Gmail) wraps onto more
                   lines, so it can always be read whole (alpha.21's fit pass: cut with "…", it could not be read at
                   all). */}
-              <h2 id={titleId} className="font-display text-lg leading-snug font-bold break-words">
+              <h2
+                id={titleId}
+                className="font-display text-lg leading-snug font-bold break-words text-balance"
+              >
                 {title}
               </h2>
               {subtitle && <div className="mt-0.5 text-xs text-muted">{subtitle}</div>}

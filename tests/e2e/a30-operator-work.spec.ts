@@ -79,10 +79,12 @@ for (const colour of ['15', '63']) {
                 .map((animation) => animation.finished.catch(() => undefined)),
             );
             const label = button.querySelector('[data-console-work-label30]');
-            const words = label?.firstElementChild;
+            const words = label?.querySelector('[data-console-work-current30]');
+            const face = button.querySelector('[data-console-work-face30]');
             const overlay = button.querySelector('[data-console-work30]');
             const fill = overlay?.firstElementChild;
-            if (!label || !words || !overlay || !fill) throw new Error('Missing native Download work paint');
+            if (!label || !words || !face || !overlay || !fill)
+              throw new Error('Missing native Download work paint');
             const style = getComputedStyle(button);
             const labelStyle = getComputedStyle(label);
             const wordStyle = getComputedStyle(words);
@@ -101,13 +103,24 @@ for (const colour of ['15', '63']) {
               return pixel();
             };
             const foreground = solid(wordStyle.color);
-            const background = solid(style.backgroundColor);
+            const background = solid(getComputedStyle(face).backgroundColor);
+            let ancestor = button.parentElement;
+            let actualGround = style.backgroundColor;
+            while (ancestor) {
+              actualGround = getComputedStyle(ancestor).backgroundColor;
+              if (solid(actualGround)[3] === 255) break;
+              ancestor = ancestor.parentElement;
+            }
+            if (!ancestor) throw new Error('No opaque ground beneath the actual work label');
+            const bar = face.getBoundingClientRect();
+            const labelBottom = label.getBoundingClientRect().bottom;
+
             const fillColour = solid(fillStyle.backgroundColor);
             const fillOpacity = Number(fillStyle.opacity) * Number(overlayStyle.opacity);
             const textOpacity = Number(labelStyle.opacity) * Number(wordStyle.opacity);
             const ground = (filled: boolean, text: boolean) => {
-              solid(style.backgroundColor);
-              if (filled) {
+              solid(actualGround);
+              if (filled && labelBottom > bar.top + bar.height * 0.75) {
                 context.globalAlpha = fillOpacity;
                 context.fillStyle = fillStyle.backgroundColor;
                 context.fillRect(0, 0, 1, 1);
@@ -122,6 +135,9 @@ for (const colour of ['15', '63']) {
             return {
               foreground,
               background,
+              clip: getComputedStyle(face).clipPath,
+              labelBottom,
+              barTop: bar.top + bar.height * 0.75,
               fillColour,
               fillOpacity,
               textOpacity,
@@ -139,11 +155,13 @@ for (const colour of ['15', '63']) {
               .slice(0, 3)
               .map((channel) => channel.toString(16).padStart(2, '0'))
               .join('')}`;
-          expect(colours.background[3], `${paint.id}: native busy primary background stays opaque`).toBe(255);
+          expect(colours.background[3], `${paint.id}: native bar face stays opaque`).toBe(255);
           expect(
             colours.buttonOpacity,
             `${paint.id}: disabled status does not fade the original primary paint`,
           ).toBe(1);
+          expect(colours.clip).toContain('75%');
+          expect(colours.labelBottom).toBeLessThanOrEqual(colours.barTop);
           expect(colours.foreground[3]).toBeGreaterThan(0);
           expect(colours.fillColour[3]).toBeGreaterThan(0);
           expect(colours.fillOpacity).toBeGreaterThan(0);
@@ -158,7 +176,7 @@ for (const colour of ['15', '63']) {
           ).toBeGreaterThanOrEqual(4.5);
           expect(
             contrastRatio(hex(colours.filledText), hex(colours.filledGround)),
-            `${paint.id}: actual busy words over full native fill coverage`,
+            `${paint.id}: actual words remain above the full clipped fill`,
           ).toBeGreaterThanOrEqual(4.5);
           await expect(download).toHaveAttribute('aria-busy', 'true');
           await expect(download.locator('[data-console-work30] > span')).toHaveCSS(
@@ -216,7 +234,7 @@ for (const colour of ['15', '63']) {
       });
       await expect(download).toHaveAccessibleName('Download');
       await expect(download.locator('[data-console-work-label30]')).toHaveAttribute('data-done', '');
-      await expect(download.locator('[data-console-work30]')).toHaveCount(0);
+      await expect(download).not.toHaveAttribute('data-console-work-morph30', 'bar');
       await assertTarget();
       await expect(dialog.getByTestId('updates-install-on-quit')).toBeEnabled();
       await dialog.screenshot({ path: info.outputPath(`${colour}-work-done.png`) });

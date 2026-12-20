@@ -3,13 +3,14 @@ import { ownToggleKnob, toggleKnobFrames } from './operator-toggle';
 import { OPERATOR_SPRING, operatorSpringProgress } from './operator-spring';
 
 describe('the approved spring and native knob retain exact state and paint ownership', () => {
-  it('bounds the approved spring at 2% and keeps its endpoints and parameters', () => {
-    expect(OPERATOR_SPRING).toEqual({ mass: 1, stiffness: 400, damping: 30 });
+  it('uses damping40 without overshoot and keeps its endpoints', () => {
+    expect(OPERATOR_SPRING).toEqual({ mass: 1, stiffness: 400, damping: 40 });
     const progress = Array.from({ length: 1001 }, (_, i) => operatorSpringProgress(i / 1000));
     expect(progress[0]).toBe(0);
     expect(progress.at(-1)).toBe(1);
     expect(Math.min(...progress)).toBeGreaterThanOrEqual(0);
-    expect(Math.max(...progress)).toBeLessThanOrEqual(1.02);
+    expect(Math.max(...progress)).toBeLessThanOrEqual(1);
+    expect(progress.every((value, index) => index === 0 || value >= (progress[index - 1] ?? 0))).toBe(true);
   });
 
   it.each([

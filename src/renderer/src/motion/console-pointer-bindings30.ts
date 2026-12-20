@@ -1,0 +1,236 @@
+import { CONSOLE_MOTION30, CONSOLE_OUT30 } from './console-motion30';
+import { magneticOffset30, pointerCardAllowed30, pointerLight30 } from './console-pointer-drag30';
+import './console-pointer30.css';
+
+/** Explicitly private, positively gated, and never a screen-changing target. */
+interface PointerDocument30 {
+  documentElement?: { dataset?: DOMStringMap };
+  body?: { matches?: (selector: string) => boolean };
+}
+export function consolePointerEnabled30(doc?: PointerDocument30): boolean {
+  const root = doc?.documentElement?.dataset,
+    body = doc?.body;
+  return (
+    root?.['consoleMotion30'] === 'on' &&
+    root['consolePointer30'] === 'yes' &&
+    root['arrangement'] === 'console' &&
+    typeof body?.matches === 'function' &&
+    body.matches('.operator,.editor,[data-console-private30]') &&
+    !body.matches('.output,.web,.program')
+  );
+}
+
+export const consoleLayout30 = (doc?: PointerDocument30): boolean =>
+  doc?.documentElement?.dataset?.['arrangement'] === 'console';
+
+const forbidden =
+  '[data-show-control], [data-live-preview], [data-slide-id], [data-testid="live-preview"], [data-testid="slide-grid"]';
+const buttons =
+  '[data-console-magnetic30], [data-testid="empty-new-playlist"], [data-testid="playlist-new"], [data-testid="import-button"], [data-testid="library-import"]';
+const cards = '[data-console-pointer-light30], [data-today-tile], [data-today-card]';
+
+/** No clones or listeners per card. At most one card's light and one magnetic face are active. */
+export function installConsolePointer30(doc: Document): () => void {
+  const win = doc.defaultView;
+  if (!win) return () => undefined;
+  let held: HTMLElement | null = null;
+  let lightHost: HTMLElement | null = null;
+  let light: HTMLSpanElement | null = null;
+  const animations = new Map<HTMLElement, Animation>();
+  const originals = new Map<HTMLElement, string>();
+  const surfaces = new Map<
+    HTMLElement,
+    { face: HTMLElement; background: string; borderColor: string; boxShadow: string }
+  >();
+  const restoreSurface = (host: HTMLElement) => {
+    const saved = surfaces.get(host);
+    if (!saved) return;
+    host.style.background = saved.background;
+    host.style.borderColor = saved.borderColor;
+    host.style.boxShadow = saved.boxShadow;
+    saved.face.remove();
+    surfaces.delete(host);
+    host.removeAttribute('data-console-magnetic-active30');
+  };
+  const surface = (host: HTMLElement) => {
+    if (surfaces.has(host)) return;
+    const style = win.getComputedStyle(host);
+    const face = doc.createElement('span');
+    face.setAttribute('data-console-magnetic-face30', '');
+    face.setAttribute('data-console-magnetic-surface30', '');
+    face.setAttribute('aria-hidden', 'true');
+    face.inert = true;
+    Object.assign(face.style, {
+      position: 'absolute',
+      inset: '0',
+      pointerEvents: 'none',
+      borderRadius: style.borderRadius,
+      boxSizing: 'border-box',
+      backgroundColor: style.backgroundColor,
+      backgroundImage: style.backgroundImage,
+      backgroundSize: style.backgroundSize,
+      backgroundPosition: style.backgroundPosition,
+      border: style.border,
+      boxShadow: style.boxShadow,
+    });
+    surfaces.set(host, {
+      face,
+      background: host.style.background,
+      borderColor: host.style.borderColor,
+      boxShadow: host.style.boxShadow,
+    });
+    host.style.background = 'transparent';
+    host.style.borderColor = 'transparent';
+    host.style.boxShadow = 'none';
+    host.setAttribute('data-console-magnetic-active30', '');
+    host.prepend(face);
+  };
+  const move = (node: HTMLElement, translate: string, ms: number, returning = false, done?: () => void) => {
+    const from = win.getComputedStyle(node).translate;
+    animations.get(node)?.cancel();
+    if (!originals.has(node)) originals.set(node, node.style.translate);
+    node.style.translate = translate;
+    const a = node.animate([{ translate: from }, { translate }], { duration: ms, easing: CONSOLE_OUT30 });
+    animations.set(node, a);
+    a.onfinish = () => {
+      if (animations.get(node) === a) {
+        animations.delete(node);
+        a.cancel();
+        if (returning) {
+          node.style.translate = originals.get(node) ?? '';
+          originals.delete(node);
+          done?.();
+        }
+      }
+    };
+  };
+  const faces = (host: HTMLElement) =>
+    [...host.children].filter(
+      (child): child is HTMLElement =>
+        child instanceof win.HTMLElement &&
+        (child.hasAttribute('data-console-magnetic-face30') ||
+          child.hasAttribute('data-console-motion-paint30') ||
+          child.matches('[data-console-button-paint30]') ||
+          (host.hasAttribute('data-today-tile') &&
+            !child.hasAttribute('data-console-pointer-light-paint30'))),
+    );
+  const release = (immediate = false) => {
+    const released = held;
+    if (released)
+      for (const face of faces(released)) {
+        if (!immediate && consolePointerEnabled30(doc))
+          move(face, originals.get(face) ?? 'none', CONSOLE_MOTION30.move, true, () => {
+            if (held !== released) restoreSurface(released);
+          });
+        else {
+          animations.get(face)?.cancel();
+          animations.delete(face);
+          face.style.translate = originals.get(face) ?? '';
+          originals.delete(face);
+        }
+      }
+    held = null;
+    light?.remove();
+    light = null;
+    lightHost = null;
+    if (immediate) {
+      animations.forEach((a) => a.cancel());
+      animations.clear();
+      originals.forEach((value, node) => {
+        node.style.translate = value;
+      });
+      originals.clear();
+      for (const host of surfaces.keys()) restoreSurface(host);
+    }
+  };
+  const pointed = (event: Event) => {
+    const e = event as PointerEvent;
+    const target = e.target instanceof win.Element ? e.target : null;
+    if (
+      !target ||
+      !pointerCardAllowed30(consolePointerEnabled30(doc), e.pointerType, !!target.closest(forbidden))
+    ) {
+      release(true);
+      return;
+    }
+    const host = target.closest<HTMLElement>(buttons);
+    if (host !== held) {
+      release();
+      held = host;
+    }
+    if (host && !host.matches(':disabled,[aria-disabled="true"]') && !host.closest(forbidden)) {
+      surface(host);
+      const box = host.getBoundingClientRect();
+      const by = magneticOffset30(
+        e.clientX - box.left - box.width / 2,
+        e.clientY - box.top - box.height / 2,
+        box.width / 2,
+        box.height / 2,
+      );
+      for (const face of faces(host)) move(face, `${by.x}px ${by.y}px`, CONSOLE_MOTION30.press);
+    }
+    const card = target.closest<HTMLElement>(cards);
+    if (card !== lightHost) {
+      light?.remove();
+      light = null;
+      lightHost = card;
+      if (card) {
+        light = doc.createElement('span');
+        light.setAttribute('data-console-pointer-light-paint30', '');
+        light.setAttribute('aria-hidden', 'true');
+        light.inert = true;
+        light.append(doc.createElement('i'));
+        card.prepend(light);
+      }
+    }
+    if (light && card) {
+      const box = card.getBoundingClientRect(),
+        p = pointerLight30(e.clientX - box.left, e.clientY - box.top);
+      const paint = light.firstElementChild as HTMLElement;
+      paint.style.transform = `translate(${p.x}px, ${p.y}px)`;
+    }
+  };
+  const out = (event: Event) => {
+    const e = event as PointerEvent;
+    const related = e.relatedTarget instanceof win.Node ? e.relatedTarget : null;
+    if (!related || (held && !held.contains(related)) || (lightHost && !lightHost.contains(related)))
+      release();
+  };
+  const reset = () => release(true);
+  const changed = (records: MutationRecord[]) => {
+    if (
+      !consolePointerEnabled30(doc) ||
+      held?.matches(':disabled,[aria-disabled="true"],[data-console-work-state30="busy"]') ||
+      records.some((record) => record.attributeName === 'data-appearance')
+    )
+      reset();
+  };
+  const observer = new win.MutationObserver(changed);
+  observer.observe(doc.documentElement, {
+    attributes: true,
+    subtree: true,
+    attributeFilter: [
+      'data-console-motion30',
+      'data-console-pointer30',
+      'data-arrangement',
+      'data-appearance',
+      'disabled',
+      'aria-disabled',
+      'data-console-work-state30',
+    ],
+  });
+  doc.addEventListener('pointermove', pointed, { capture: true, passive: true });
+  doc.addEventListener('pointerout', out, true);
+  doc.addEventListener('keydown', reset, true);
+  doc.addEventListener('visibilitychange', reset);
+  win.addEventListener('blur', reset);
+  return () => {
+    reset();
+    observer.disconnect();
+    doc.removeEventListener('pointermove', pointed, true);
+    doc.removeEventListener('pointerout', out, true);
+    doc.removeEventListener('keydown', reset, true);
+    doc.removeEventListener('visibilitychange', reset);
+    win.removeEventListener('blur', reset);
+  };
+}

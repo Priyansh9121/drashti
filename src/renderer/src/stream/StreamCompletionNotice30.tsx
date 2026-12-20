@@ -1,0 +1,49 @@
+import { useState } from 'react';
+import { completionWords30 } from '../../../shared/stream-completion30';
+import { useNotice } from '../operator/actions';
+import { Button, IconButton } from '../ui/Button';
+import { Check, X } from '../ui/icons';
+import { STREAM_FAILED } from './stream-failed-words';
+import { streamAction, useStream } from './stream-store';
+/** A single calm completion card in the existing notice place, in both modes. */
+export function StreamCompletionNotice30() {
+  const done = useStream((state) => state.status?.lastCompletion);
+  const [dismissed, setDismissed] = useState<string | null>(null);
+  if (!done || dismissed === done.id) return null;
+  return (
+    <div
+      role="status"
+      data-testid="stream-completion30"
+      data-notice-card=""
+      className="pointer-events-auto mt-1 flex max-w-[min(22rem,100%)] items-start gap-2 rounded-md border border-line bg-panel px-3 py-2 text-xs text-fg"
+    >
+      <Check size={16} aria-hidden="true" className="shrink-0 text-accent" />
+      <div className="min-w-0 flex-1">
+        <p className="break-words tabular-nums">{completionWords30(done)}</p>
+        <Button
+          size="sm"
+          className="mt-2"
+          onClick={() => {
+            if (!done.canOpen) {
+              useStream.setState({ settingsOpen: true });
+              return;
+            }
+            void streamAction(
+              () => window.drashti.stream.openCompletion(done.id),
+              done.kind === 'stream' ? STREAM_FAILED.openStream : STREAM_FAILED.openRecording,
+            ).then((result) => {
+              if (!result.ok) useNotice.setState({ text: result.message });
+            });
+          }}
+        >
+          {done.canOpen
+            ? done.kind === 'stream'
+              ? 'Open stream'
+              : 'Open recording'
+            : 'Open Stream settings'}
+        </Button>
+      </div>
+      <IconButton icon={X} size="sm" label="Dismiss completion" onClick={() => setDismissed(done.id)} />
+    </div>
+  );
+}

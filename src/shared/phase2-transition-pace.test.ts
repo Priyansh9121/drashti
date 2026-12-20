@@ -1,3 +1,4 @@
+import { isBigMoment30 } from './big-moments30';
 import { describe, expect, it } from 'vitest';
 import { transitionSchema } from './model-schema';
 import { repeatSettingsSchema } from './repeat';
@@ -71,7 +72,12 @@ describe('a transition’s pace, a preset over its length', () => {
     for (const item of PHASE2_TRANSITIONS)
       for (const pace of PHASE2_PACES) {
         const transition = withPhase2Pace({ kind: item.kind, durationMs: item.durationMs }, pace);
-        expect(repeatSettingsSchema.safeParse({ secondsEach: 3, transition }).success).toBe(true);
+        const secondsEach = isBigMoment30(item.kind)
+          ? Math.max(3, Math.ceil(transition.durationMs / 500))
+          : 3;
+        expect(repeatSettingsSchema.safeParse({ secondsEach, transition }).success).toBe(true);
+        if (transition.durationMs > 1500)
+          expect(repeatSettingsSchema.safeParse({ secondsEach: 3, transition }).success).toBe(false);
       }
   });
 });

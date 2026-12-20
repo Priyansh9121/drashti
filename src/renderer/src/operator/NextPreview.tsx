@@ -61,7 +61,7 @@ export function NextPicture({ next }: { next: UpNext | null }) {
       {next?.kind === 'media' &&
         (next.media === 'audio' ? (
           <span className="absolute inset-0 flex items-center justify-center text-muted">
-            <Music size={18} />
+            <Music size={20} />
           </span>
         ) : (
           <MediaStill mediaId={next.mediaId} media={next.media} />
@@ -77,6 +77,10 @@ export function NextPicture({ next }: { next: UpNext | null }) {
  * (Session 55), and Simple Mode shows it in a line under Next and Back.
  */
 export function useNextCaption(next: UpNext | null): string {
+  return useNextCaptionParts30(next).caption;
+}
+
+export function useNextCaptionParts30(next: UpNext | null) {
   const name = useLibrary((s) =>
     next?.kind === 'slide' ? s.presentations.find((p) => p.id === next.presentationId)?.name : undefined,
   );
@@ -86,5 +90,9 @@ export function useNextCaption(next: UpNext | null): string {
   // The video input behind the next slide (Session 51): whether this computer has one of its name (counted as there
   // until the list has been read).
   const behind = useInputNamed(next?.kind === 'slide' ? (next.input ?? null) : null) !== null;
-  return nextCaption(next, { label: itemLabel ?? name ?? null, inputHere: behind });
+  const label = itemLabel ?? name ?? 'Presentation';
+  const caption = nextCaption(next, { label, inputHere: behind });
+  const detail = next?.kind === 'slide' ? caption.slice(label.length) : '';
+  const ordinal = /^, slide \d+(?: \(next item\))?(?:, click \d+)?/.exec(detail)?.[0] ?? '';
+  return { caption, label, ordinal, extra: detail.slice(ordinal.length) };
 }

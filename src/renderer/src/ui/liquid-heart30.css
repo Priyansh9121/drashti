@@ -1,0 +1,33 @@
+[data-liquid-heart30] {
+  overflow: visible;
+}
+[data-heart-wave30] {
+  fill: var(--color-accent);
+  stroke: none;
+  transform: translate(0, 25px);
+}
+[data-liquid-heart30][data-filled='true'] [data-heart-wave30] {
+  transform: translate(-24px, -3px);
+}
+[data-liquid-heart30][data-filled='true'] [data-heart-line30] {
+  stroke: var(--color-accent);
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  html[data-console-motion30='on'][data-console-pointer30='yes'] [data-heart-wave30] {
+    transition: transform 480ms var(--a30-out);
+  }
+  html[data-console-motion30='on'][data-console-pointer30='yes'] [data-liquid-heart30] {
+    transition: transform var(--a30-move) var(--a30-heart-spring, var(--a30-spring));
+  }
+  html[data-console-motion30='on'][data-console-pointer30='yes'] button:active > [data-liquid-heart30] {
+    transform: scale(0.88);
+  }
+}
+@media (forced-colors: active) {
+  [data-heart-wave30] {
+    fill: Highlight;
+  }
+  [data-liquid-heart30][data-filled='true'] [data-heart-line30] {
+    stroke: Highlight;
+  }
+}

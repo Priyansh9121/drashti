@@ -1,3 +1,4 @@
+import { MEDIA_SCHEME, MEDIA_ID_PATTERN, DISPLAY_KEY_PATTERN } from '../../../shared/media';
 import type { Size } from '../../../shared/scaling';
 
 const svgNS = 'http://www.w3.org/2000/svg';
@@ -23,6 +24,30 @@ export function nativeTextureResourceAllowed(value: string, base: string): boole
     url.origin === source.origin &&
     ['http:', 'https:', 'drashti:'].includes(url.protocol)
   );
+}
+
+/** Only a decoded image already on the slide may use Main's contained library-image protocol. */
+export function nativeTextureImageAllowed(value: string): boolean {
+  if (/%|\\|(?:^|\/)\.\.(?:\/|$)/u.test(value)) return false;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== `${MEDIA_SCHEME}:` || url.username || url.password || url.port || url.hash)
+    return false;
+  if ([...url.searchParams].some(([key, value]) => key !== 'try' || !/^\d{1,8}$/u.test(value))) return false;
+  const parts = url.pathname.split('/');
+  if (!MEDIA_ID_PATTERN.test(parts[1] ?? '')) return false;
+  if (url.hostname === 'display') return parts.length === 3 && DISPLAY_KEY_PATTERN.test(parts[2] ?? '');
+  if (url.hostname === 'sharp') {
+    const step = Number(parts[2]);
+    return (
+      parts.length === 3 && /^\d{1,3}$/u.test(parts[2] ?? '') && step >= 5 && step <= 100 && step % 5 === 0
+    );
+  }
+  return parts.length === 2 && ['media', 'blur', 'opening'].includes(url.hostname);
 }
 
 /** Native HTML/CSS shaping is rasterized by Chromium, never reimplemented as canvas text or font outlines. */
@@ -59,7 +84,12 @@ export async function nativePartTexture(
     let result = resources.get(url);
     if (!result) {
       result = view
-        .fetch(url, { credentials: 'omit', mode: 'same-origin', redirect: 'error', signal })
+        .fetch(url, {
+          credentials: 'omit',
+          mode: 'same-origin',
+          redirect: 'error',
+          signal,
+        })
         .then(async (response) => {
           if (!response.ok) throw new Error('Native part resource could not be read');
           const blob = await response.blob();
@@ -112,7 +142,31 @@ export async function nativePartTexture(
     clone.style.setProperty('transition', 'none');
     if (node.localName === 'img') {
       const image = node as HTMLImageElement;
-      clone.setAttribute('src', await resource(image.currentSrc || image.src));
+      await image.decode();
+      signal.throwIfAborted();
+      const source = image.currentSrc || image.src;
+      if (nativeTextureImageAllowed(source) && image.complete && image.naturalWidth > 0) {
+        // img-src already admits this exact displayed library image. Decode anonymously through the same
+        // contained protocol; do not widen connect-src or fetch arbitrary media/file addresses.
+        const readable = new view.Image();
+        readable.crossOrigin = 'anonymous';
+        readable.src = source;
+        try {
+          await readable.decode();
+          signal.throwIfAborted();
+          const raster = doc.createElement('canvas');
+          const ratio = Math.min(1, size.width / readable.naturalWidth, size.height / readable.naturalHeight);
+          raster.width = Math.max(1, Math.round(readable.naturalWidth * ratio));
+          raster.height = Math.max(1, Math.round(readable.naturalHeight * ratio));
+          const pen = raster.getContext('2d');
+          if (!pen) throw new Error('Native image canvas unavailable');
+          pen.drawImage(readable, 0, 0, raster.width, raster.height);
+          clone.setAttribute('src', raster.toDataURL('image/png'));
+          raster.width = raster.height = 0;
+        } finally {
+          readable.src = '';
+        }
+      } else clone.setAttribute('src', await resource(source));
     } else if (node.localName === 'image') {
       const value = node.getAttribute('href') ?? node.getAttribute('xlink:href');
       if (value) clone.setAttribute('href', await resource(value));

@@ -1,3 +1,4 @@
+import { BIG_MOMENTS_30 } from '../../shared/big-moments30';
 import { describe, expect, it } from 'vitest';
 import type { Transition } from '../../shared/model';
 import type { RepeatSettings } from '../../shared/repeat';
@@ -86,6 +87,34 @@ function setup(options: { items?: PlayItem[]; clock?: { now: number } } = {}) {
 }
 
 describe('Repeat Slides', () => {
+  it.each(BIG_MOMENTS_30)(
+    'runs an automatic photo show with $name and interrupts at once',
+    ({ kind, durationMs }) => {
+      const { engine, elapse, step, settings } = setup({
+        items: [
+          { id: 'first', kind: 'media', mediaId: 'm1', media: 'image', label: 'First photo' },
+          { id: 'second', kind: 'media', mediaId: 'm2', media: 'image', label: 'Second photo' },
+        ],
+      });
+      settings.now = { secondsEach: 5, transition: { kind, durationMs } };
+      expect(engine.dispatch({ type: 'startRepeat', playlistId: LIST })).toMatchObject({ ok: true });
+      expect(step()).toBe('first/picture');
+      elapse(5000);
+      expect(step()).toBe('second/picture');
+      expect(engine.current.layers.slide?.transition).toEqual({ kind, durationMs });
+      elapse(durationMs / 2);
+      expect(engine.dispatch({ type: 'next' })).toMatchObject({ ok: true });
+      expect(step()).toBe('first/picture');
+      expect(engine.dispatch({ type: 'previous' })).toMatchObject({ ok: true });
+      expect(step()).toBe('second/picture');
+      expect(engine.dispatch({ type: 'toggleBlackout' })).toMatchObject({ ok: true });
+      expect(engine.current.blackout).toBe(true);
+      expect(engine.dispatch({ type: 'clearAll' })).toMatchObject({ ok: true });
+      expect(engine.current.layers.slide).toBeNull();
+      expect(engine.current.repeat).toBeNull();
+    },
+  );
+
   it('goes round its pictures and slides, each for its seconds by its transition, the last back to the first', () => {
     const { engine, elapse, step, clock } = setup();
     expect(engine.dispatch({ type: 'startRepeat', playlistId: LIST })).toMatchObject({ ok: true });

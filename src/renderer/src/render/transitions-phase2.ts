@@ -3,7 +3,7 @@ import {
   isPhase2Transition,
   PHASE2_TRANSITIONS,
   PHASE2_WORDS_READABLE_MS,
-  type TransitionShader,
+  type TransitionTextureEffect,
 } from '../../../shared/phase2-transition-registry';
 import { cubicBezier, EASE, lerp } from './easing';
 import type { PartFrame, TransitionPartsFrame } from './transition-parts';
@@ -21,7 +21,7 @@ export interface Phase2TransitionFrame extends TransitionPartsFrame {
   light?: Phase2PartFrame & { background: string };
   unit?: 'line' | 'word' | 'grapheme';
   outgoingAbove?: boolean;
-  gpu?: TransitionShader;
+  gpu?: TransitionTextureEffect;
   /** Word/ornament shader clock, settled by p0.6; picture layers continue on their own dissolve clock. */
   gpuProgress?: number;
 }
@@ -115,7 +115,7 @@ export function transitionPhase2Frame(
   const p = clamp(progress);
   // The reviewed choreography is fitted to the legibility deadline, independently of the saved duration.
   const q =
-    metadata && 'shader' in metadata
+    metadata && ('shader' in metadata || 'nativeEffect' in metadata)
       ? clamp(Number(Math.max(p / 0.6, p * ((durationMs ?? metadata.durationMs) / 600)).toFixed(12)))
       : phase2PlainWordClock(kind, p, durationMs);
   let outgoing: Pose = { op: 1 - io(q) };
@@ -214,8 +214,20 @@ export function transitionPhase2Frame(
     flash: 0,
     ...(unit ? { unit } : {}),
     ...(metadata && 'shader' in metadata ? { gpu: metadata.shader, gpuProgress: q } : {}),
+    ...(metadata && 'nativeEffect' in metadata ? { gpu: metadata.nativeEffect, gpuProgress: q } : {}),
     ...(light ? { light: { ...pose(light, size), background: light.background } } : {}),
   };
+  if (kind === 'gold-dust') {
+    result.pictures = { out: 1 - EASE.smooth(segment(p, 0, 0.3)), in: EASE.smooth(segment(p, 0.5, 1)) };
+  }
+  if (kind === 'line-drawing') {
+    result.pictures = { out: 1 - EASE.smooth(segment(p, 0, 0.22)), in: EASE.smooth(segment(p, 0.4, 1)) };
+    result.words = {
+      in: part(EASE.smooth(segment(q, 0.65, 1))),
+      out: part(1 - EASE.smooth(segment(q, 0, 0.5))),
+    };
+    result.ornaments = result.words;
+  }
   if (q >= 1) {
     result.words = { in: part(), out: part(0) };
     result.ornaments = { in: part(), out: part(0) };

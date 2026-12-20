@@ -57,6 +57,7 @@ const MOTION_KEYS = [
   'data-operator-motion-layer',
   'data-editor-toggle-motion',
   'data-console-motion30',
+  'data-console-pointer30',
 ];
 
 /** Split at commas outside brackets. */

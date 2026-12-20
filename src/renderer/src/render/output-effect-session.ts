@@ -6,6 +6,8 @@ export interface OutputEffectFrame {
   size: Size;
   outgoing?: CanvasImageSource;
   incoming?: CanvasImageSource;
+  /** Native outgoing words, only when a letter portal needs its actual glyph shape. */
+  shape?: CanvasImageSource;
   turn?: number;
 }
 export interface OutputEffectBackend<F extends OutputEffectFrame = OutputEffectFrame> {

@@ -10,7 +10,10 @@ export interface IntrinsicFitOptions30 {
   fontWeight?: number;
   sizeScale: number;
   align: 'left' | 'centre' | 'right';
+  names?: readonly string[];
+  onTileWidths?: (widths: readonly number[]) => boolean;
   onGrow?: (requests: Readonly<Record<string, number>>, limits: Readonly<Record<string, number>>) => void;
+  onGrowScene?: (ratio: number) => boolean;
 }
 /** Offset/client dimensions are intrinsic layout pixels, unaffected by the scene's current 3D/keyframe projection. */
 function viewportOf(leaf: HTMLElement, root: HTMLElement): TextExtent30 {
@@ -68,6 +71,9 @@ export function fitIntrinsicLowerThird30(root: HTMLElement, options: IntrinsicFi
     if (!restored.has(node)) restored.set(node, node.style.cssText);
   };
   const candidates: HTMLElement[] = [];
+  const context = root.ownerDocument.createElement('canvas').getContext('2d');
+  const normal = (text: string) => text.replace(/\s/g, '').toLocaleLowerCase();
+  const names = new Set(options.names?.map(normal));
   for (const node of root.querySelectorAll<HTMLElement>('div,span')) {
     if (
       node.closest('[data-lt-reading-plane],[data-lt30-user-logo],[data-lt-fit-mode="slice"]') ||
@@ -91,8 +97,23 @@ export function fitIntrinsicLowerThird30(root: HTMLElement, options: IntrinsicFi
       node.style.textAlign = options.align === 'centre' ? 'center' : 'right';
       node.style.width = '100%';
     }
+    if (context && (names.has(normal(node.textContent)) || node.closest('[data-lt-fit-tile]'))) {
+      const face = getComputedStyle(node);
+      context.font = `${face.fontStyle} ${face.fontWeight} ${face.fontSize} ${face.fontFamily}`;
+      const ink = context.measureText(
+        node.closest('[data-lt-fit-tile]')
+          ? (options.names?.join(' ') ?? node.textContent)
+          : node.textContent,
+      );
+      const height = ink.actualBoundingBoxAscent + ink.actualBoundingBoxDescent;
+      // A name remains hall-readable even in a design originally drawn with a small heading.
+      const minimum = root.clientHeight * 0.036 * options.sizeScale;
+      if (height > 0 && height < minimum)
+        node.style.fontSize = `${(parseFloat(face.fontSize) * minimum) / height}px`;
+      // Tracking is decoration: give it back before sacrificing the letter height of a long name.
+      if (node.textContent.length > 28 && parseFloat(face.letterSpacing) > 0) node.style.letterSpacing = '0';
+    }
   }
-  const context = root.ownerDocument.createElement('canvas').getContext('2d');
   if (!context)
     return () => {
       for (const [n, css] of restored) n.style.cssText = css;
@@ -198,6 +219,20 @@ export function fitIntrinsicLowerThird30(root: HTMLElement, options: IntrinsicFi
   });
   const requests: Record<string, number> = {};
   const limits: Record<string, number> = {};
+  const tiles: number[] = [];
+  for (const m of measured) {
+    const tile = m.node.closest('[data-lt-fit-tile]');
+    if (!tile) continue;
+    const index = Number(tile.getAttribute('data-lt-fit-tile'));
+    // Actual glyph bearings determine tile width. Thin letters give their spare room to wide clusters.
+    const cqw = root.clientWidth / 100;
+    // Reserve the real tile gap, both inner insets and the fitter's two layout pixels.
+    tiles[index] = Math.max(tiles[index] ?? 0, (m.ink.width + 2) / cqw + 0.16);
+  }
+  if (tiles.length && options.onTileWidths?.(tiles))
+    return () => {
+      for (const [node, css] of restored) node.style.cssText = css;
+    };
   if (options.onGrow) {
     for (const m of measured) {
       const plate = m.node.closest<HTMLElement>('[data-lt-fit-plate]');
@@ -219,6 +254,18 @@ export function fitIntrinsicLowerThird30(root: HTMLElement, options: IntrinsicFi
     }
   }
   const groups = new Map<string, number>();
+  // Older authored plates have no individual width handle. Grow their linked geometry as one
+  // scene before reducing type; explicit plate handles above retain their own authored limits.
+  const sceneRatio = Math.max(
+    1,
+    ...measured
+      .filter((m) => !m.node.closest('[data-lt-fit-plate]'))
+      .map((m) => m.ink.width / Math.max(1, m.box.width - 2)),
+  );
+  if (sceneRatio > 1.001 && options.onGrowScene?.(sceneRatio))
+    return () => {
+      for (const [node, css] of restored) node.style.cssText = css;
+    };
   for (const m of measured) if (m.group) groups.set(m.group, Math.min(groups.get(m.group) ?? 1, m.ratio));
   for (const m of measured) {
     const ratio = m.group ? (groups.get(m.group) ?? m.ratio) : m.ratio;

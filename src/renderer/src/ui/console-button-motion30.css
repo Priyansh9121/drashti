@@ -33,6 +33,24 @@ body:is(.operator, .editor, [data-console-private30])
 }
 [data-console-work-label30] {
   display: inline-grid;
+  position: relative;
+}
+[data-console-work-label30]::before {
+  content: attr(data-console-work-measure30);
+  visibility: hidden;
+  grid-area: 1 / 1;
+  white-space: pre;
+}
+[data-console-work-current30] {
+  position: absolute;
+  inset: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+[data-console-work-current30] > * {
+  flex-shrink: 0;
 }
 [data-console-work-label30] > span {
   grid-area: 1 / 1;
@@ -62,7 +80,7 @@ body:is(.operator, .editor, [data-console-private30])
   transform: translateX(-100%);
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  html[data-console-motion30='on']
+  html[data-console-motion30='on'][data-console-pointer30='yes']
     body:is(.operator, .editor, [data-console-private30])
     [data-console-button30]:not(:disabled):not([aria-disabled='true']):not([role='switch']):not(
       [role='tab']
@@ -73,9 +91,9 @@ body:is(.operator, .editor, [data-console-private30])
       [data-console-motion-paint30],
       [data-console-work-label30]
     ) {
-    transition: transform var(--a30-move) var(--a30-spring);
+    transition: transform var(--a30-move) var(--a30-out);
   }
-  html[data-console-motion30='on']
+  html[data-console-motion30='on'][data-console-pointer30='yes']
     body:is(.operator, .editor, [data-console-private30])
     [data-console-button30]:not(:disabled):not([aria-disabled='true']):not([role='switch']):not(
       [role='tab']
@@ -89,25 +107,25 @@ body:is(.operator, .editor, [data-console-private30])
     transform: scale(var(--a30-press-scale));
     transition: transform var(--a30-press) var(--a30-out);
   }
-  html[data-console-motion30='on']
+  html[data-console-motion30='on'][data-console-pointer30='yes']
     body:is(.operator, .editor, [data-console-private30])
     [data-console-button30]:enabled:hover
     > [data-console-shine30]
     > span {
     animation: console-shine30 var(--a30-shine) var(--a30-out) both;
   }
-  html[data-console-motion30='on']
+  html[data-console-motion30='on'][data-console-pointer30='yes']
     body:is(.operator, .editor, [data-console-private30])
     [data-console-ring30] {
     animation: console-ring30 var(--a30-ring) var(--a30-out) both;
   }
-  html[data-console-motion30='on']
+  html[data-console-motion30='on'][data-console-pointer30='yes']
     body:is(.operator, .editor, [data-console-private30])
     [data-console-work30='known']
     > span {
     transition: transform var(--a30-progress) linear;
   }
-  html[data-console-motion30='on']
+  html[data-console-motion30='on'][data-console-pointer30='yes']
     body:is(.operator, .editor, [data-console-private30])
     [data-console-work30='unknown']
     > span {
@@ -165,4 +183,96 @@ body:is(.operator, .editor, [data-console-private30])
   > :is([data-console-work-label30], [data-console-icon30], svg, kbd) {
   position: relative;
   z-index: 1;
+}
+
+/* V2: the stationary native target keeps taking presses; only its private painted face becomes the bar. */
+[data-console-work-face30] {
+  position: absolute;
+  inset: -1px;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  clip-path: inset(0 round 11px);
+}
+[data-console-work-percent30] {
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  html[data-arrangement='console'][data-console-motion30='on'][data-console-pointer30='yes']
+    body:is(.operator, .editor, [data-console-private30])
+    [data-console-button30][data-console-work-morph30='bar'] {
+    background-color: transparent;
+    background-image: none;
+    border-color: transparent;
+    box-shadow: none;
+    color: var(--color-fg);
+  }
+  html[data-console-motion30='on'][data-console-pointer30='yes'] [data-console-work-face30] {
+    transition: clip-path var(--a30-move) var(--a30-out);
+  }
+  html[data-console-motion30='on'][data-console-pointer30='yes']
+    [data-console-work-morph30='bar']
+    > [data-console-work-face30] {
+    --console-work-face-ground30: var(--color-panel-3);
+    --console-work-face-image30: none;
+    clip-path: inset(75% 0 5% round 4px);
+    background: var(--color-panel-3);
+  }
+  html[data-console-motion30='on'][data-console-pointer30='yes']
+    [data-console-work-morph30='bar']
+    [data-console-work30]
+    > span {
+    background-color: var(--color-primary);
+    background-image: var(--console-primary-image, none);
+    opacity: 1;
+  }
+  html[data-console-motion30='on'][data-console-pointer30='yes']
+    [data-console-work-morph30='bar']
+    > :is([data-console-work-label30], [data-console-icon30], svg) {
+    transform: translate(var(--console-work-label-x30, 0px), -7px) scale(0.88);
+    color: var(--color-fg);
+    transition: transform var(--a30-move) var(--a30-out);
+  }
+}
+
+/* The private face owns the opaque ground throughout both directions of the morph. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  html[data-arrangement='console'][data-window-look='depth'][data-console-motion30='on'][data-console-pointer30='yes']
+    body:is(.operator, .editor, [data-console-private30])
+    [data-console-button30][data-console-work-face-owner30] {
+    background-color: transparent;
+    background-image: none;
+    border-color: transparent;
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  html[data-console-motion30='on'][data-console-pointer30='yes']
+    [data-console-work-face-owner30]
+    > :is([data-console-work-label30], [data-console-icon30], svg) {
+    transition: transform var(--a30-move) var(--a30-out);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  html[data-console-motion30='on'][data-console-pointer30='yes']
+    [data-console-work-morph30='bar']
+    > :is([data-console-icon30], svg) {
+    opacity: 0;
+  }
+  html[data-console-motion30='on'][data-console-pointer30='yes']
+    [data-console-work-face-owner30]
+    > :is([data-console-icon30], svg) {
+    transition:
+      opacity var(--a30-swap) var(--a30-out),
+      transform var(--a30-move) var(--a30-out);
+  }
+}
+[data-console-shine30] {
+  z-index: 1;
+}
+[data-console-ring30] {
+  z-index: 2;
 }

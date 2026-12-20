@@ -9,7 +9,7 @@ const h = vi.hoisted(() => ({
   level: vi.fn(() => -100),
   pair: vi.fn(),
   stop: vi.fn(),
-  speech: vi.fn<(port: unknown, track: () => unknown, graph: () => unknown) => void>(),
+  recording: vi.fn<(port: unknown, track: () => unknown, graph: () => unknown) => void>(),
   list: vi.fn(() => Promise.resolve()),
   connected: vi.fn(),
   awake: vi.fn<(on: boolean) => void>(),
@@ -24,8 +24,8 @@ vi.mock('../program/sound', () => ({
     useInput = h.input;
     level = h.level;
     track = () => 'generated mix track';
-    inputTrack = () => 'generated raw input';
-    speechGraph = () => 'generated raw graph';
+    recordingTrack = () => 'generated raw input';
+    recordingGraph = () => 'generated raw graph';
     keepOutputAwake = h.awake;
   },
 }));
@@ -35,6 +35,7 @@ vi.mock('../program/encoder-audio', () => ({
     stop = h.stop;
   },
 }));
+vi.mock('../program/recording-input', () => ({ recordingPort: h.recording }));
 vi.mock('../program/camera', () => ({ listDevices: h.list }));
 vi.mock('../program/program-store', () => ({
   useProgram: {
@@ -113,6 +114,9 @@ it('keeps the input, delay, raw captions tap, native encoder and four-reading pe
   const native = { close: vi.fn() };
   deliver('encoder-audio', native);
   expect(h.pair).toHaveBeenCalledWith(native, 'generated mix track');
+  const raw = { close: vi.fn(), start: vi.fn() };
+  deliver('recording-input', raw);
+  expect(h.recording).toHaveBeenCalledWith(raw, expect.any(Function), expect.any(Function));
   const meter = { close: vi.fn(), start: vi.fn(), postMessage: vi.fn() };
   deliver('sound-meter', meter);
   // Start a fresh four-reading window, avoiding any readings while the saved input was awaiting devices.

@@ -1,3 +1,4 @@
+import { isBigMoment30 } from '../../../shared/big-moments30';
 import { describe, expect, it } from 'vitest';
 import {
   PHASE2_PACES,
@@ -22,7 +23,9 @@ const size = { width: 1920, height: 1080 };
 const SHADER = new Set<string>(
   PHASE2_TRANSITIONS.filter((item) => 'shader' in item).map((item) => item.kind),
 );
-const plain = PHASE2_TRANSITIONS.filter((item) => !SHADER.has(item.kind) && !isTransitionRework(item.kind));
+const plain = PHASE2_TRANSITIONS.filter(
+  (item) => !SHADER.has(item.kind) && !isTransitionRework(item.kind) && !('nativeEffect' in item),
+);
 /** The text-led three whose reviewed Steady (1100 or 1200 ms) settled after 600 ms, at 60 % of it, until 16 Dec. */
 const TEXT_LED: readonly Phase2TransitionKind[] = ['letters-rise', 'typewriter', 'verse-by-verse'];
 /** The longest length whose 60 % is 600 ms: a plain kind's clock at it is the 60 % clock every kind had before. */
@@ -169,9 +172,9 @@ describe('Steady is the reviewed frame; Quick, Reduced motion and Calm draw as b
       for (const pace of PHASE2_PACES) {
         const durationMs = phase2TransitionPace(kind, pace);
         const resolved = resolveTransitionKind(kind, { movement: 'calm', gpuAvailable: true });
-        expect(resolved).toBe(tier === 'standard' ? kind : 'dissolve');
+        expect(resolved).toBe(tier === 'standard' || isBigMoment30(kind) ? kind : 'dissolve');
         expect(resolveTransitionDuration(kind, resolved, durationMs)).toBe(
-          tier === 'standard' ? durationMs : 500,
+          tier === 'standard' || isBigMoment30(kind) ? durationMs : 500,
         );
       }
     },

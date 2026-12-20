@@ -19,6 +19,7 @@ import type { MediaSummary, PlaylistItemInfo } from '../../../shared/playlists';
 import { boxName } from './pip-store';
 import { useTopBarSoundHidden } from './top-bar-fold';
 import { repeatPlaylistOf } from '../../../shared/repeat';
+import { useMode } from './mode-store';
 
 /** A deck's slide's click, in words, after "slide N of M" (Session 54, C2): "click 1 of 2", "2 clicks to come". */
 export function clickWords(layer: SlideLayer | null | undefined): string {
@@ -211,17 +212,20 @@ export function LiveLineWords({
   onAir,
   audio,
   soundHidden,
+  badgeShown = false,
 }: {
   text: string;
   onAir: boolean;
   /** The sound up on the audio layer ('' unnamed), or null. */
   audio: string | null;
   soundHidden: boolean;
+  badgeShown?: boolean;
 }): ReactElement {
   const tip = audio !== null && soundHidden;
+  const words = badgeShown && onAir ? text.replace(/^Live: /, '') : text;
   return (
     <Tooltip
-      content={audio === null ? text : `${text} · ${audio || 'Audio'}`}
+      content={audio === null ? words : `${words} · ${audio || 'Audio'}`}
       shows={tip}
       side="bottom"
       className="flex min-w-0"
@@ -230,7 +234,7 @@ export function LiveLineWords({
           the room "Nothing live" takes, its full words in its title or its tooltip (top-bar-fold.ts; the lead's ruling
           of 16 Dec 2026). */}
       <Truncate
-        text={text}
+        text={words}
         systemTip={!tip}
         className={cx('font-medium', !onAir && 'text-muted')}
         data-testid="live-text"
@@ -299,7 +303,7 @@ export function LiveStatus() {
           {held}
         </span>
       </span>
-      <LiveLineWords text={text} onAir={onAir} audio={audio} soundHidden={soundHidden} />
+      <LiveLineWords text={text} onAir={onAir} audio={audio} soundHidden={soundHidden} badgeShown />
       {blackout && <Badge tone="live">Black-out</Badge>}
       {audio !== null && (
         // In the arranged top bar the sound's part gives way wholly before any tool folds, its name then in the line's own
@@ -309,7 +313,7 @@ export function LiveStatus() {
         <span className="flex min-w-0" data-top-sound="">
           <Tooltip content="On the audio layer" side="bottom" className="flex min-w-0">
             <span className="flex min-w-0 items-center gap-1 text-xs text-muted" data-testid="audio-status">
-              <Music size={13} aria-hidden="true" className="shrink-0" />
+              <Music size={14} aria-hidden="true" className="shrink-0" />
               <Truncate text={audio || 'Audio'} data-top-shortens={NOTHING_LIVE} />
             </span>
           </Tooltip>
@@ -327,6 +331,7 @@ export function LiveStatus() {
  * pill 24 px inside it.
  */
 export function ScreensSummary({ onOpen }: { onOpen: () => void }) {
+  const simple = useMode((state) => state.mode === 'simple');
   const status = useScreens((s) => s.snapshot?.status) ?? NO_STATUS;
   const { text, tone: own } = screensSummary(status);
   const noStage = useScreensSaid((s) => s.said?.kind === 'no-stage' && s.said.id > s.closedId);
@@ -358,6 +363,7 @@ export function ScreensSummary({ onOpen }: { onOpen: () => void }) {
           )}
         >
           {showing}
+          {simple ? ` ${showing === 1 ? 'screen' : 'screens'}` : ''}
         </span>
       </button>
     </Tooltip>

@@ -96,6 +96,7 @@ interface Options {
   stopping?(): void;
   changed(): void;
   notice(text: string): void;
+  finished?(file: string, elapsedMs: number): void;
 }
 
 function wavHeader(bytes: number): Buffer {
@@ -263,6 +264,7 @@ export class SoundRecording {
     if (!session) return null;
     session.message ??= message ?? null;
     if (session.finishing) return session.finishing;
+    const endedAt = this.options.now();
     if (session.timer) clearInterval(session.timer);
     session.finishing = session.writes
       .then(async () => {
@@ -281,6 +283,8 @@ export class SoundRecording {
           message: session.message,
         };
         if (session.message) this.options.notice(session.message);
+        else if (session.part && session.part.bytes > 0)
+          this.options.finished?.(session.part.path, Math.max(0, endedAt - session.startedAt));
         this.options.changed();
       });
     this.options.stopping?.();

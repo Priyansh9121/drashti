@@ -1,3 +1,4 @@
+import { StreamCompletion30 } from './stream-completion30';
 import {
   type BrowserWindow,
   dialog,
@@ -115,6 +116,7 @@ export interface StreamServiceDeps {
   /** The bundled FFmpeg, or null when it is missing. */
   ffmpegPath(): string | null;
   spawnWorker(): StreamWorker;
+  completionWatchUrl?(profileId: string): string | null;
   /** Where the stream's state is kept between runs (to go live again after a crash). */
   stateFile: string;
   /** A sentence for the operator (the status bar's notice). */
@@ -221,7 +223,7 @@ export class StreamService {
   private videoOutOn = false;
   /** Captions and Record sound share one raw-input tap. Neither changes the stream's mix. */
   private readonly soundListeners = new Set<SoundListener>();
-  private speechPort: MessagePortMain | null = null;
+  private recordingPort: MessagePortMain | null = null;
   private inputs: ProgramInputs = NO_INPUTS;
   private layout: StreamLayout;
   private systemBlocked: { camera: boolean; microphone: boolean } = { camera: false, microphone: false };
@@ -258,6 +260,11 @@ export class StreamService {
   /** The encoder found to work here (the worker tries it first next time). */
   private encoderName: string | null = null;
   private worker: StreamWorker | null = null;
+  private readonly completions = new StreamCompletion30(() => this.deps.now());
+  private endedStream: { elapsedMs: number; location: string; url: string | null } | null = null;
+  completionTarget(id: string): { file: string } | { url: string } | null {
+    return this.completions.target(id);
+  }
   private workerStatus: WorkerStatus | null = null;
   private liveWanted = false;
   private recordWanted = false;
@@ -316,6 +323,9 @@ export class StreamService {
         this.changed();
       },
       notice: (message) => deps.notice(message),
+      finished: (file, elapsedMs) => {
+        this.completions.sound(file, elapsedMs);
+      },
     });
     const saved = streamLayoutSchema.safeParse(deps.settings.get(LAYOUT_SETTING));
     this.layout = saved.success ? saved.data : 'camera';
@@ -388,6 +398,11 @@ export class StreamService {
   private drainedNow(id: number): void {
     if (this.ending?.id !== id) return;
     this.endingOver();
+    if (this.endedStream) {
+      const ended = this.endedStream;
+      this.completions.stream(ended.elapsedMs, ended.location, ended.url);
+      this.endedStream = null;
+    }
     this.settleWorker();
     this.changed();
   }
@@ -818,8 +833,8 @@ export class StreamService {
       this.streamSound = null;
       this.soundReady = false;
       win.destroy();
-      this.speechPort?.close();
-      this.speechPort = null;
+      this.recordingPort?.close();
+      this.recordingPort = null;
       this.inputs = { ...this.inputs, microphones: [], sound: 'none' };
       this.changed();
       this.deps.soundChanged?.();
@@ -837,7 +852,7 @@ export class StreamService {
       if (this.streamSound !== win) return;
       this.soundReady = true;
       this.pairEncoderSound();
-      this.pairSpeech();
+      this.pairRecordingInput();
       this.pairSoundMeter();
       this.contextChanged();
     });
@@ -846,8 +861,8 @@ export class StreamService {
       // A page closed on purpose was let go of first (above). Quitting or closing, its stop is meant (R27-4).
       if (!this.closing) this.deps.unexpectedPageExit?.('sound', details.reason, details.exitCode);
       this.soundReady = false;
-      this.speechPort?.close();
-      this.speechPort = null;
+      this.recordingPort?.close();
+      this.recordingPort = null;
       this.inputs = { ...this.inputs, sound: 'starting' };
       this.streamSound = null;
       if (!win.isDestroyed()) win.destroy();
@@ -1035,6 +1050,7 @@ export class StreamService {
   }
 
   status(): StreamStatus {
+    const completion = this.completions.view();
     const profile = this.activeProfile();
     return {
       programOn: this.program !== null && this.programReady,
@@ -1047,6 +1063,7 @@ export class StreamService {
         sound: this.systemBlocked.microphone ? 'blocked' : this.inputs.sound,
         message: this.inputsMessage(),
       },
+      ...(completion ? { lastCompletion: completion } : {}),
       live: { ...this.live },
       recording:
         this.recordingKind === 'sound'
@@ -1147,9 +1164,14 @@ export class StreamService {
     this.alive.add(worker);
     worker.onExit(() => {
       this.alive.delete(worker);
+      this.completions.forget(worker);
     });
     this.pictureWatch.newWorker();
     worker.onMessage((m) => {
+      if (m.type === 'recordClosed') {
+        if (this.alive.has(worker) && this.completions.closed(m.file, m.elapsedMs, worker)) this.changed();
+        return;
+      }
       if (this.worker !== worker) return;
       if (m.type === 'log') this.deps.log(m.level, `[stream] ${m.message}`);
       else if (m.type === 'drained') this.drainedNow(m.id);
@@ -1217,26 +1239,26 @@ export class StreamService {
     this.soundListeners.add(chunk);
     if (this.soundListeners.size === 1) {
       this.updateProgram();
-      this.pairSpeech();
+      this.pairRecordingInput();
       // Its sound is in use now (soundInUse): the pages are told.
       this.contextChanged();
     }
     return () => {
       if (!this.soundListeners.delete(chunk) || this.soundListeners.size > 0) return;
-      this.speechPort?.close();
-      this.speechPort = null;
+      this.recordingPort?.close();
+      this.recordingPort = null;
       this.updateProgram();
       this.contextChanged();
     };
   }
 
-  private pairSpeech(): void {
+  private pairRecordingInput(): void {
     const program = this.streamSound;
     if (!this.soundListeners.size || !pageAlive(program) || !this.soundReady) return;
-    this.speechPort?.close();
+    this.recordingPort?.close();
     const { port1, port2 } = new MessageChannelMain();
     port1.on('message', (event) => {
-      if (this.speechPort !== port1) return;
+      if (this.recordingPort !== port1) return;
       const data = event.data as {
         kind?: unknown;
         samples?: unknown;
@@ -1266,8 +1288,8 @@ export class StreamService {
       for (const listener of this.soundListeners) listener(samples, data.endAt, data.startAt);
     });
     port1.start();
-    this.speechPort = port1;
-    program.webContents.postMessage(IPC.stream.port, { role: 'speech' }, [port2]);
+    this.recordingPort = port1;
+    program.webContents.postMessage(IPC.stream.port, { role: 'recording-input' }, [port2]);
   }
 
   /** Give the worker a port to the stream's page for its frames and sound. */
@@ -1364,6 +1386,7 @@ export class StreamService {
       };
     }
     const r = status.recording;
+    if (r.message || status.error) this.completions.failed(r.file ?? this.recording.file ?? '');
     const rate = r.rate ?? null;
     const left =
       r.freeBytes !== null && rate !== null && rate > 0
@@ -1486,6 +1509,20 @@ export class StreamService {
     const id = ++this.ends;
     const onAir = this.live.state === 'live' && this.worker !== null;
     this.worker?.send({ type: 'endLive', id });
+    if (onAir && this.live.since !== null) {
+      const profile = this.activeProfile();
+      let url: string | null = null;
+      try {
+        url = this.deps.completionWatchUrl?.(profile.id) ?? null;
+      } catch {
+        // Optional completion metadata cannot prevent End from reaching the worker.
+      }
+      this.endedStream = {
+        elapsedMs: Math.max(0, this.deps.now() - this.live.since),
+        location: this.live.destinations.map((place) => place.name).join(', ') || profile.name,
+        url,
+      };
+    }
     if (onAir) {
       const bound = setTimeout(() => {
         this.drainedNow(id);
@@ -1638,6 +1675,8 @@ export class StreamService {
     const soundSaved = this.soundRecording.stop();
     if (soundSaved) return soundSaved.then(() => ({ ok: true, status: this.status() }));
     if (!this.recordWanted) return { ok: false, message: 'Nothing is being recorded.' };
+    if (this.worker && this.recording.file && this.recording.state === 'recording')
+      this.completions.pending(this.recording.file, this.worker);
     this.recordWanted = false;
     this.worker?.send({ type: 'stopRecording' });
     this.recording = { ...this.recording, state: 'off', secondsLeft: null, message: null, warning: null };
@@ -1867,8 +1906,8 @@ export class StreamService {
     // A quit cuts End's drain (endtail27): the worker is stopped below at once, and the stream is off.
     this.endingOver();
     void this.soundRecording.stop();
-    this.speechPort?.close();
-    this.speechPort = null;
+    this.recordingPort?.close();
+    this.recordingPort = null;
     if (this.liveWanted || this.recordWanted) {
       this.liveWanted = false;
       this.recordWanted = false;

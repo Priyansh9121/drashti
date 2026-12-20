@@ -6,14 +6,14 @@
   min-height: 116px;
   max-height: 116px;
   min-width: 250px;
-  border-top: 3px solid var(--color-primary);
+  border-top: 1px solid var(--window-line);
   background: var(--window-panel);
   color: var(--window-words);
 }
 
 .sound-desk__playback {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 32px;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
 }
@@ -21,15 +21,6 @@
 .sound-desk__row {
   min-width: 0;
   min-height: 0;
-}
-
-.sound-desk__output {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  align-self: start;
-  height: 28px;
-  margin-top: 4px;
 }
 
 /* Keep the native fixed row's 68px room, aligning its existing head and seek row to the approved 4px grid. */
@@ -45,7 +36,7 @@
 /* The original compact alpha.28 controls, arranged alike at both required window heights. */
 .sound-desk [data-testid='sound-levels'] {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 31fr) minmax(0, 24fr);
   align-items: start;
   gap: 8px;
   padding: 4px 8px;
@@ -55,6 +46,10 @@
   min-width: 0;
   margin: 0;
   gap: 4px;
+}
+
+.sound-desk [data-sound-output-spacer] {
+  display: none;
 }
 
 .sound-desk [data-testid='sound-levels'] [id$='-name'] {

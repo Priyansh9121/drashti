@@ -1,3 +1,4 @@
+import { LiquidHeart30 } from '../ui/LiquidHeart30';
 import { useId, useState, useSyncExternalStore } from 'react';
 import type { AppearanceView, InterfaceMotion, OwnAppearance } from '../../../shared/appearance/appearances';
 import {
@@ -16,7 +17,7 @@ import { cx } from '../ui/cx';
 import { ConfirmDialog, Dialog } from '../ui/Dialog';
 import { DialogSectionTitle } from '../ui/DialogSectionTitle';
 import { TextInput } from '../ui/Field';
-import { Copy, Search, Star } from '../ui/icons';
+import { Copy, Search } from '../ui/icons';
 import { Notice } from '../ui/Notice';
 import { radioKeys, radioTabIndex } from '../ui/radio';
 import { Toggle } from '../ui/Toggle';
@@ -293,6 +294,7 @@ export function AppearanceSheet({ view }: { view: AppearanceView | null }) {
         aria-checked={checked}
         tabIndex={radioTabIndex(checked, i, ids.includes(chosen))}
         data-testid="appearance-choice"
+        data-console-pointer-light30=""
         data-choice={c.id}
         data-autofocus={checked ? '' : undefined}
         onClick={() => {
@@ -350,7 +352,7 @@ export function AppearanceSheet({ view }: { view: AppearanceView | null }) {
         <MotionChoice motion={view?.motion ?? 'calm'} />
         <MovingChoice on={view?.moving ?? true} shown={shown} />
         <DialogSectionTitle id="appearance-choose">Colours</DialogSectionTitle>
-        {/* The star beside the search, naming the one shown (AP2): it sat far below the card it stars. */}
+        {/* The favourite heart beside the search, naming the one shown (AP2): it sat far below the card it stars. */}
         <div className="flex items-center gap-2">
           <span className="relative flex min-w-0 flex-1 items-center">
             <Search size={14} aria-hidden="true" className="pointer-events-none absolute left-2 text-faint" />
@@ -368,12 +370,12 @@ export function AppearanceSheet({ view }: { view: AppearanceView | null }) {
           </span>
           {shown && !following && (
             <Button
-              icon={Star}
               aria-pressed={isStarred}
               aria-label={`Favourite: ${shown.name}`}
               data-testid="appearance-favourite"
               onClick={() => void starAppearance(shown.id, !isStarred)}
             >
+              <LiquidHeart30 checked={isStarred} />
               Favourite
             </Button>
           )}

@@ -707,7 +707,9 @@ export function installOperatorMotion(doc: Document): () => void {
         : null;
       const plan = choicePlan30(
         'toggle',
-        root.dataset['consoleMotion30'] === 'on' && !button.hasAttribute('disabled'),
+        root.dataset['consoleMotion30'] === 'on' &&
+          root.dataset['consolePointer30'] === 'yes' &&
+          !button.hasAttribute('disabled'),
       );
       if (dot && plan) {
         choiceDots.get(dot)?.cancel();

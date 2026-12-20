@@ -7,6 +7,11 @@ const streamDir = join(__dirname, '../renderer/src/stream');
 
 /** Where each request is sent from, and the words its call hands streamAction (or recordAction). */
 const CALLERS: { file: string; request: string; words: (keyof typeof STREAM_FAILED)[] }[] = [
+  {
+    file: 'StreamCompletionNotice30.tsx',
+    request: 'window.drashti.stream.openCompletion(',
+    words: ['openStream', 'openRecording'],
+  },
   { file: 'StreamControls.tsx', request: 'window.drashti.stream.goLive(', words: ['goLive'] },
   { file: 'StreamControls.tsx', request: 'window.drashti.stream.end(', words: ['end'] },
   { file: 'StreamControls.tsx', request: 'window.drashti.stream.stopWaiting(', words: ['stopWaiting'] },
@@ -63,6 +68,12 @@ describe('every stream button hands on its own words (O29)', () => {
       }
     });
 
+  it('completion Open hands on the words of the kind that actually ended', () => {
+    expect(source('StreamCompletionNotice30.tsx')).toContain(
+      "done.kind === 'stream' ? STREAM_FAILED.openStream : STREAM_FAILED.openRecording",
+    );
+  });
+
   it('a button with two names hands on the words of the name it shows', () => {
     const text = source('RecordButton.tsx');
     const calls = (request: string) =>
@@ -97,6 +108,7 @@ describe('every stream button hands on its own words (O29)', () => {
       'screens/ScreenCards.tsx',
       'stream/LayoutSwitch.tsx',
       'stream/RecordButton.tsx',
+      'stream/StreamCompletionNotice30.tsx',
       'stream/StreamControls.tsx',
       'stream/StreamSettings.tsx',
     ]);
@@ -106,10 +118,11 @@ describe('every stream button hands on its own words (O29)', () => {
       '../screens/ScreenCards.tsx',
       'StreamSettings.tsx',
       'RecordButton.tsx',
+      'StreamCompletionNotice30.tsx',
     ];
     const counted = files.map((f) => (source(f).match(/\b(streamAction|recordAction)\(/g) ?? []).length);
     // StreamControls: Go live, End the stream and Stop waiting (the owner, 10 Dec 2026). RecordButton: recordAction's
     // definition, the streamAction call inside it, and its five calls (each listed above).
-    expect(counted).toEqual([3, 1, 1, 5, 7]);
+    expect(counted).toEqual([3, 1, 1, 5, 7, 1]);
   });
 });

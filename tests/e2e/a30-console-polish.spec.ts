@@ -89,12 +89,23 @@ for (const id of ['15', '01', '36', '63']) {
           expect(header.clipped, 'long LIVE text really shortens').toBe(true);
           expect(header.title).toContain(LONG_NAME);
           expect(header.pillRight).toBeGreaterThanOrEqual(6);
+          await expect(win.getByTestId('live-text')).not.toContainText('Live:');
           await expect(win.locator('[data-next-flame]:visible')).toHaveCount(1);
           await expect(win.locator('[data-next-flame="under"]')).toHaveCSS(
             'background-color',
             rgb(paint.hdd),
           );
           if (mode === 'simple') {
+            await expect(win.getByTestId('screens-summary')).toContainText('screen');
+            await expect(win.locator('[data-header]').getByText('Simple Mode', { exact: true })).toHaveCount(
+              0,
+            );
+            const ordinal = win.locator('[data-next-ordinal30]');
+            await expect(ordinal).toBeVisible();
+            const number = await ordinal.boundingBox();
+            const caption = await win.getByTestId('next-caption').boundingBox();
+            if (!number || !caption) throw new Error('Missing next slide ordinal');
+            expect(number.x + number.width).toBeLessThanOrEqual(caption.x + caption.width + 0.5);
             const preview = await win.getByTestId('next-line').boundingBox();
             const back = await win.getByTestId('show-back').boundingBox();
             const next = await win.getByTestId('show-next').boundingBox();
@@ -109,6 +120,9 @@ for (const id of ['15', '01', '36', '63']) {
             }
           }
           if (mode === 'pro') {
+            await expect(win.getByTestId('sound-level-audio').getByTestId('sound-status')).toHaveCount(1);
+            await expect(win.getByTestId('sound-level-video').getByTestId('sound-status')).toHaveCount(0);
+            await expect(win.getByTestId('sound-desk')).toHaveCSS('border-top-width', '1px');
             for (const kind of ['audio', 'video'] as const) {
               expect(
                 await win.evaluate(
@@ -309,6 +323,7 @@ for (const id of ['15', '01', '36', '63']) {
               'real pixels show the rail ground between tiles',
             ).toEqual(ground);
           }
+          await win.screenshot({ path: testInfo.outputPath(`${id}-${mode}-${width}-polish.png`) });
         }
       }
     } finally {

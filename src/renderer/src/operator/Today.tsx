@@ -95,6 +95,7 @@ export function Today() {
                     type="button"
                     data-testid="today-recent"
                     data-today-tile=""
+                    data-console-magnetic30=""
                     className="today-tile"
                     onClick={() => void openRecent(node.id)}
                   >
@@ -410,7 +411,7 @@ function Step({
       className="today-step"
     >
       <span aria-hidden="true" className="today-step-n">
-        {done ? <Check size={14} strokeWidth={2.5} /> : n}
+        {done ? <Check size={14} strokeWidth={2} /> : n}
       </span>
       {/* Its buttons beside its words, or under them where there is no room for both (Session 51, alpha.27). */}
       <span className="today-step-body">
@@ -479,6 +480,7 @@ function Quick({
       <button
         type="button"
         data-today-tile=""
+        data-console-magnetic30=""
         className={cx('today-tile', 'today-quick-tile')}
         onClick={onClick}
       >

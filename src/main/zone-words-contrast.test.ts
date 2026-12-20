@@ -219,23 +219,39 @@ describe('every zone’s words under every alpha.29 colour set', () => {
     for (const zone of ['right', 'bar', 'top', 'desk', 'side']) {
       const block =
         new RegExp(`\\[data-zone='${zone}'\\] \\{ --zone-words-now: [^}]*\\}`, 'u').exec(app)?.[0] ?? '';
-      expect(block, zone).toContain(`--zone-words-now: var(--zone-${zone}-text);`);
-      expect(block, zone).toContain(`--zone-muted-now: var(--zone-${zone}-muted);`);
-      expect(block, zone).toContain(`--zone-on-band-now: var(--zone-${zone}-on-band);`);
       expect(block, zone).toContain(
-        `--zone-strip-now: linear-gradient(90deg, var(--zone-${zone}-band), var(--zone-${zone}-band));`,
+        `--zone-words-now: var(${zone === 'desk' ? '--window-words' : `--zone-${zone}-text`});`,
+      );
+      expect(block, zone).toContain(
+        `--zone-muted-now: var(${zone === 'desk' ? '--window-words-muted' : `--zone-${zone}-muted`});`,
+      );
+      expect(block, zone).toContain(
+        `--zone-on-band-now: var(${zone === 'desk' ? '--window-words' : `--zone-${zone}-on-band`});`,
+      );
+      expect(block, zone).toContain(
+        zone === 'desk'
+          ? '--zone-strip-now: linear-gradient(90deg, var(--window-panel-2), var(--window-panel-2));'
+          : `--zone-strip-now: linear-gradient(90deg, var(--zone-${zone}-band), var(--zone-${zone}-band));`,
       );
       expect(block, zone).toContain(`--color-danger: var(--danger-words-${zone}, var(--window-danger));`);
       if (zone === 'top' || zone === 'desk' || zone === 'side') {
-        expect(block, zone).toContain(`--zone-surface-now: var(--zone-${zone}-surface);`);
-        expect(block, zone).toContain(`--zone-line-now: var(--zone-${zone}-line);`);
-        expect(block, zone).toContain(`--zone-edge-now: var(--zone-${zone}-edge);`);
+        expect(block, zone).toContain(
+          `--zone-surface-now: var(${zone === 'desk' ? '--window-panel' : `--zone-${zone}-surface`});`,
+        );
+        expect(block, zone).toContain(
+          `--zone-line-now: var(${zone === 'desk' ? '--window-line' : `--zone-${zone}-line`});`,
+        );
+        expect(block, zone).toContain(
+          `--zone-edge-now: var(${zone === 'desk' ? '--window-line-strong' : `--zone-${zone}-edge`});`,
+        );
       }
     }
     for (const zone of ['left', 'middle']) {
       const block =
         new RegExp(`\\[data-zone='${zone}'\\] \\{ --zone-words-now: [^}]*\\}`, 'u').exec(app)?.[0] ?? '';
-      expect(block, zone).toContain(`--zone-words-now: var(--zone-${zone}-text);`);
+      expect(block, zone).toContain(
+        `--zone-words-now: var(${zone === 'desk' ? '--window-words' : `--zone-${zone}-text`});`,
+      );
       expect(block, zone).toContain(`--color-heading: var(--zone-${zone}-text, var(--window-heading));`);
       expect(block, zone).toContain(`--color-danger: var(--danger-words-${zone}, var(--window-danger));`);
     }

@@ -70,7 +70,6 @@ import { OnAirBadges } from '../stream/OnAirBadges';
 import { RecordButton } from '../stream/RecordButton';
 import { StreamPageStopped } from '../stream/StreamPageStopped';
 import { SoundPlayerStopped } from '../operator/SoundPlayerStopped';
-import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { LookMotion } from '../appearance/LookMotion';
 import { Band, HeaderStates } from '../ui/Decoration';
@@ -117,9 +116,6 @@ import { useFlowPanel } from '../sabha-flow/flow-store';
  * changed on 29 Oct 2026); from the keyboard, Enter twice. With Simple access (Part 19) there is no way to Pro Mode:
  * one line says so in its place, and the main process refuses it whatever asks.
  */
-
-/** The header's Simple Mode badge's line: the header's states' (stream/OnAirBadges.tsx, network/NetworkBadge.tsx). */
-const HEADER_BADGE_LINE = 'leading-5!';
 
 /** What Next says when it has nothing to start because the playlist could not be read (Session 39). */
 const NEXT_UNREAD =
@@ -321,12 +317,6 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
           <GujaratiName className={wordmarkClass(false)} />
         </div>
         <HeaderStates>
-          {/* As tall as the states beside it (ON AIR, REC, No sound and the network's badge: 20 px lines, 22 px with
-              their border), not a row's 18 px badge (alpha.27, ui-top11's pass 2, ui-live11's finding). Important, as
-              it is the same property as the badge's own. */}
-          <Badge tone="info" className={HEADER_BADGE_LINE}>
-            Simple Mode
-          </Badge>
           <OnAirBadges />
           <NetworkBadge />
           <OscBadge />

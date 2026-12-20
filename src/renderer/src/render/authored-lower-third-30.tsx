@@ -1,4 +1,5 @@
 import { fitIntrinsicLowerThird30 } from './lower-third-intrinsic-fit-30';
+import { growAuthoredPlates30, plateGrowthBounds30 } from './lower-third-plate-growth30';
 import { parseAuthoredMarkup30, type AuthoredMarkup30 } from '../../../shared/authored-markup-30';
 import { controls30, recolour30 } from '../../../shared/lower-third-controls-30';
 import { DEFAULT_LOWER_THIRD_LOOK, type LowerThirdLook } from '../../../shared/lower-thirds';
@@ -58,6 +59,7 @@ function markupTree(markup: string, look: LowerThirdLook): ReactNode {
       'data-lt-fit-plate',
       'data-lt-fit-max',
       'data-lt-fit-width',
+      'data-lt-fit-tile',
       'viewBox',
       'd',
       'fill',
@@ -172,6 +174,8 @@ export function AuthoredLowerThird30({
     ...[lines[0] ?? '', previousLines?.[0] ?? ''].map((text) => [...units.segment(text)].length),
   );
   const [nameSlots, setNameSlots] = useState(neededSlots);
+  const [tileWidths, setTileWidths] = useState<readonly number[]>([]);
+  const tileFit = useRef({ key: '', attempts: 0 });
   if (neededSlots > nameSlots) setNameSlots(neededSlots);
   const design = lowerThirdDesign30(id);
   const frame = design ? lowerThirdFrame30(design, phase, elapsedMs, reducedMotion) : null;
@@ -183,13 +187,16 @@ export function AuthoredLowerThird30({
     const changing = geometryPhase === 'next';
     const fallback = changing && !design.nextMs;
     const generate = (includeThird: boolean): Piece30[] => {
-      const lib = buildAuthored30({ acc: 'own', met: 'own', nameSlots, now: wallClock, fitWidths }, [
-        nameRecord(
-          changing && (!fallback || !fallbackAtRender) ? (previousLines ?? lines) : lines,
-          includeThird,
-        ),
-        nameRecord(lines, includeThird),
-      ]);
+      const lib = buildAuthored30(
+        { acc: 'own', met: 'own', nameSlots, tileWidths, now: wallClock, fitWidths },
+        [
+          nameRecord(
+            changing && (!fallback || !fallbackAtRender) ? (previousLines ?? lines) : lines,
+            includeThird,
+          ),
+          nameRecord(lines, includeThird),
+        ],
+      );
       for (const [list, draw] of [
         [lib.more, lib.draw],
         [lib.fresh, lib.draw3],
@@ -207,7 +214,22 @@ export function AuthoredLowerThird30({
     const result = generate(false);
     const third = escapeText(lines[2] ?? '');
     return third && !JSON.stringify(result).includes(third) ? generate(true) : result;
-  }, [design, id, lines, previousLines, geometryPhase, fallbackAtRender, nameSlots, wallClock, fitWidths]);
+  }, [
+    design,
+    id,
+    lines,
+    previousLines,
+    geometryPhase,
+    fallbackAtRender,
+    nameSlots,
+    tileWidths,
+    wallClock,
+    fitWidths,
+  ]);
+  const [sceneGrowth, setSceneGrowth] = useState<Record<string, number>>({});
+  const sceneAttempts = useRef<Record<string, number>>({});
+  const growth = sceneGrowth[id] ?? 1;
+  const grownPieces = useMemo(() => growAuthoredPlates30(pieces, growth), [pieces, growth]);
   const paint = (elapsed: number) => {
     if (!root.current || !design) return;
     const clock = lowerThirdFrame30(design, phase, elapsed, reducedMotion);
@@ -238,6 +260,32 @@ export function AuthoredLowerThird30({
         fontWeight: look.weight,
         sizeScale: controls30(look).scale,
         align: look.align,
+        names: [lines[0] ?? '', previousLines?.[0] ?? ''].filter(Boolean),
+        onTileWidths: (widths) => {
+          const key = JSON.stringify([lines[0], previousLines?.[0], root.current?.clientWidth]);
+          if (tileFit.current.key !== key) tileFit.current = { key, attempts: 0 };
+          if (tileFit.current.attempts >= 3) return false;
+          const sum = widths.reduce((total, width) => total + width, 0);
+          const scale = Math.min(1, 90 / sum);
+          const next = widths.map((width) => width * scale);
+          if (
+            next.length === tileWidths.length &&
+            next.every((width, i) => Math.abs(width - (tileWidths[i] ?? 0)) < 0.01)
+          )
+            return false;
+          setTileWidths(next);
+          tileFit.current.attempts++;
+          return true;
+        },
+        onGrowScene: (ratio) => {
+          const max = plateGrowthBounds30(pieces).max;
+          const attempts = sceneAttempts.current[id] ?? 0;
+          const next = attempts >= 3 ? max : Math.min(max, growth * ratio);
+          if (next <= growth + 0.001) return false;
+          sceneAttempts.current[id] = attempts + 1;
+          setSceneGrowth((previous) => ({ ...previous, [id]: next }));
+          return true;
+        },
         onGrow: (requests, limits) =>
           setFitState((previous) => {
             const next = { ...previous };
@@ -322,7 +370,7 @@ export function AuthoredLowerThird30({
       {face.t2 && <CssBox css={recolour30(face.i2, look)}>{markupTree(face.t2, look)}</CssBox>}
     </CssBox>
   );
-  const textPieces = pieces.filter(
+  const textPieces = grownPieces.filter(
     (piece) =>
       Number(/width:([-\d.]+)cqw/.exec(piece.r)?.[1] ?? 100) < 95 ||
       piece.faces.some((face) => face.words.length || face.t.replace(/<[^>]*>/g, '').trim()),
@@ -400,7 +448,7 @@ export function AuthoredLowerThird30({
             {userLogo}
           </div>
         )}
-        {pieces.map((piece, key) => (
+        {grownPieces.map((piece, key) => (
           <CssBox
             key={key}
             css={`

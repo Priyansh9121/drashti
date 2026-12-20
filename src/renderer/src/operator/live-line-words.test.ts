@@ -32,6 +32,19 @@ const NONE = words(null, false);
 const DRAWN = words('Placeholder audio', false);
 const GIVEN_WAY = words('Placeholder audio', true);
 
+it('lets the LIVE badge own the prefix once, including the folded-audio tooltip', () => {
+  const line = LiveLineWords({
+    text: 'Live: Placeholder place',
+    onAir: true,
+    audio: 'Placeholder audio',
+    soundHidden: true,
+    badgeShown: true,
+  }) as ReactElement<TipProps>;
+  expect(line.props.children.props.text).toBe('Placeholder place');
+  expect(line.props.content).toBe('Placeholder place · Placeholder audio');
+  expect(line.props.shows).toBe(true);
+});
+
 describe('the live line is one part whatever the sound does', () => {
   it('is the same element, with no key, round the same line, with no sound, the sound drawn, and the sound given way', () => {
     for (const line of [NONE, DRAWN, GIVEN_WAY]) {

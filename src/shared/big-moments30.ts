@@ -1,0 +1,49 @@
+/** Additive owner selections. Never used as a default for a new slide. */
+export const BIG_MOMENTS_30 = [
+  {
+    kind: 'gold-dust',
+    name: 'Gold dust',
+    family: 'Big moments',
+    tier: 'max',
+    calmSafe: true,
+    durationMs: 1600,
+    nativeEffect: 'gold-dust',
+  },
+  {
+    kind: 'photo-tunnel',
+    name: 'Photo tunnel',
+    family: 'Big moments',
+    tier: 'max',
+    calmSafe: true,
+    durationMs: 1400,
+    nativeEffect: 'photo-tunnel',
+  },
+  {
+    kind: 'letter-portal',
+    name: 'Through a letter',
+    family: 'Big moments',
+    tier: 'max',
+    calmSafe: true,
+    durationMs: 1500,
+    nativeEffect: 'letter-portal',
+  },
+  {
+    kind: 'line-drawing',
+    name: 'Line drawing',
+    family: 'Big moments',
+    tier: 'max',
+    calmSafe: true,
+    durationMs: 1800,
+    nativeEffect: 'line-drawing',
+  },
+] as const;
+export type BigMoment30 = (typeof BIG_MOMENTS_30)[number]['kind'];
+export const isBigMoment30 = (kind: string): kind is BigMoment30 =>
+  BIG_MOMENTS_30.some((item) => item.kind === kind);
+/** Existing forty presets retain their exact bound; the owner gave these longer reviewed changes. */
+export const phase2Maximum30 = (kind: string): number => (isBigMoment30(kind) ? 3000 : 1500);
+
+/** Explicit long-effect selection keeps Repeat's half-interval safety rule instead of silently shortening it. */
+export function bigMomentRepeatSeconds30(kind: string, secondsEach: number, durationMs: number): number {
+  return isBigMoment30(kind) ? Math.max(secondsEach, Math.ceil(durationMs / 500)) : secondsEach;
+}

@@ -1,3 +1,4 @@
+import { useConsolePage30 } from '../ui/use-console-page30';
 import { ConsoleChoicePill } from '../ui/ConsoleChoicePill';
 import { useEffect, useRef, useState } from 'react';
 import type { DragEvent } from 'react';
@@ -116,6 +117,7 @@ function OpenLibrarySheet({ platform }: { platform: string }) {
   // a folder) under it takes the drop as well as the open playlist (playlists/drag.ts).
   const aside = useDragging((s) => s.aside);
   const [ref, arrival] = useSheetMotion(aside);
+  useConsolePage30(ref, 'library-flow', 0);
   const [dropping, setDropping] = useState(false);
   const [dropProblem, setDropProblem] = useState<string | null>(null);
   const depth = useRef(0);

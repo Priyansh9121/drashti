@@ -38,6 +38,8 @@ describe('a stream request that fails in Main says which button did not work (O2
 
   it('has the decided words, byte for byte: a button names itself, a choice or a select what it changes', () => {
     expect(STREAM_FAILED).toEqual({
+      openRecording: 'Open recording did not work. Try Open recording again.',
+      openStream: 'Open stream did not work. Try Open stream again.',
       goLive: 'Go live did not work. Try Go live again.',
       end: 'End the stream did not work. Try End the stream again.',
       stopWaiting: 'Stop waiting did not work. Try Stop waiting again.',

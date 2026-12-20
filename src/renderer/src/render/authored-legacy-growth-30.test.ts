@@ -75,7 +75,9 @@ it('keeps full-width designs bounded and reserves the actual ornament-free text 
       fit: { key: `${id}-main`, width: 100, max: 100 },
     });
   expect(main(make(), 'MX-06').faces.some((face) => face.f.includes('padding-left:8cqw'))).toBe(true);
-  expect(main(make(), 'MX-10').faces.some((face) => face.f.includes('padding:0 5cqw 0 21cqw'))).toBe(true);
+  expect(
+    main(make(), 'MX-10').faces.some((face) => face.f.includes('padding:.65cqw 5cqw .65cqw 21cqw')),
+  ).toBe(true);
   expect(
     main(make({}, 'Supplied role', 'Third label'), 'PR-06').faces.some((face) =>
       face.f.includes('padding:4cqw 2.8cqw 1.6cqw'),
@@ -106,7 +108,11 @@ it('grows a third-line label cube and reserves its complete width before the adj
     expect(cube).toMatchObject({ fit: { key: `${id}-label`, width: 25, max: 30 } });
     expect(cube?.r).toContain('width:25cqw');
     expect(
-      main(lib, id).faces.some((face) => face.f.includes(`padding:0 5cqw 0 ${origin + 25 + gap}cqw`)),
+      main(lib, id).faces.some((face) =>
+        face.f.includes(
+          `padding:${id === 'MX-10' ? '.65cqw' : '0'} 5cqw ${id === 'MX-10' ? '.65cqw' : '0'} ${origin + 25 + gap}cqw`,
+        ),
+      ),
     ).toBe(true);
   }
 });

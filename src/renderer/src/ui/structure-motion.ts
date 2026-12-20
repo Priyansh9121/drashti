@@ -1,3 +1,6 @@
+import { consoleLayout30 } from '../motion/console-pointer-bindings30';
+import { consoleFlipRows30, consoleRowTops30 } from '../motion/console-row-flip30';
+import { beginConsoleNativeDrag30, type NativeDragGesture30 } from '../motion/console-native-drag30';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import type { FoldMove } from './fold';
@@ -71,6 +74,11 @@ export function useSheetMotion(aside: boolean): readonly [RefObject<HTMLElement 
     const node = ref.current;
     if (!node || arrival === null) return;
     const done = () => setArrival(null);
+    if (consoleLayout30(node.ownerDocument)) {
+      node.removeAttribute('data-structure');
+      done();
+      return;
+    }
     const stop = whenArrived(node, done, duration('dur-panel') + 200);
     const settle = () => {
       node.removeAttribute('data-structure');
@@ -165,17 +173,16 @@ export function useListMotion(
       return;
     }
     const at = list.getBoundingClientRect().top;
-    const tops = rowTops(list, attribute);
+    const consoleLayout = consoleLayout30(list.ownerDocument);
+    const tops = consoleLayout ? consoleRowTops30(list, attribute) : rowTops(list, attribute);
     previous.current = { list, view, ids, order, members: new Set(ids), tops, at, layout };
     const move = newMotionNow();
     if (move === null || !same || before.order === order) return;
     // Measured where the list then lay in the window: as far again as it has moved since.
     const by = at - before.at;
-    slideRows(
-      list,
-      attribute,
-      by === 0 ? before.tops : new Map([...before.tops].map(([id, top]) => [id, top + by])),
-    );
+    const priorTops = by === 0 ? before.tops : new Map([...before.tops].map(([id, top]) => [id, top + by]));
+    if (consoleLayout && consoleFlipRows30(list, attribute, priorTops)) return;
+    slideRows(list, attribute, priorTops);
     for (const row of list.querySelectorAll<HTMLElement>(`[${attribute}]`)) {
       const id = row.getAttribute(attribute) ?? '';
       if (before.members.has(id)) continue;
@@ -253,8 +260,9 @@ function feedback(target: HTMLElement, kind: 'lift' | 'drop' | 'settle'): HTMLEl
 }
 
 /** Native dragging keeps the source's size and position. Lift, target and settle belong to decoration alone. */
-export function beginDragFeedback(source: HTMLElement): () => void {
-  const lift = feedback(source, 'lift');
+export function beginDragFeedback(source: HTMLElement, gesture?: NativeDragGesture30): () => void {
+  const stopConsole = beginConsoleNativeDrag30(source, gesture);
+  const lift = stopConsole ? null : feedback(source, 'lift');
   let drop: HTMLElement | null = null;
   let target: HTMLElement | null = null;
   // Over the open playlist's rows, no mark (alpha.28 UI pass, audit middle J4): the drop line between two rows says
@@ -314,6 +322,7 @@ export function beginDragFeedback(source: HTMLElement): () => void {
   window.addEventListener('drop', landed, true);
   window.addEventListener('scroll', refit, { capture: true, passive: true });
   return () => {
+    stopConsole?.();
     lift?.remove();
     drop?.remove();
     window.removeEventListener('dragover', elsewhere, true);

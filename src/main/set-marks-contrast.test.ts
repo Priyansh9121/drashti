@@ -123,7 +123,8 @@ describe('the rest of the contrast findings in every alpha.29 colour set', () =>
   it('are drawn from what each set gives (styles/app.css, operator/arrangement-bottom.css)', () => {
     const css = flat(source('styles/app.css'));
     for (const zone of SET_ZONES) {
-      const at = css.indexOf(`[data-zone='${zone}'] { --zone-words-now: var(--zone-${zone}-text);`);
+      const words = zone === 'desk' ? '--window-words' : `--zone-${zone}-text`;
+      const at = css.indexOf(`[data-zone='${zone}'] { --zone-words-now: var(${words});`);
       expect(at, zone).toBeGreaterThanOrEqual(0);
       const block = css.slice(at, css.indexOf('}', at));
       for (const line of [

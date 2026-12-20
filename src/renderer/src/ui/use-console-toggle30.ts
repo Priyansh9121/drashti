@@ -1,7 +1,8 @@
+import { trackConsoleAnimation30 } from '../motion/console-transition30';
 import { CONSOLE_LINEAR30 } from '../motion/console-motion30';
 import { useLayoutEffect, useRef } from 'react';
 import { choicePlan30, toggleSquashFrames30 } from '../motion/console-choice-motion30';
-import { useConsoleMotion30 } from './use-console-motion30';
+import { consolePointerMotion30, useConsoleMotion30 } from './use-console-motion30';
 import './console-choice-motion30.css';
 /** The knob's paint follows the already committed aria state; it never owns or delays a toggle command. */
 export function useConsoleToggle30(checked: boolean, disabled: boolean | undefined) {
@@ -23,7 +24,7 @@ export function useConsoleToggle30(checked: boolean, disabled: boolean | undefin
     animation.current.forEach((a) => a.cancel());
     const target = node.getBoundingClientRect().left;
     finalLeft.current = target;
-    const plan = choicePlan30('toggle', enabled && !disabled);
+    const plan = choicePlan30('toggle', enabled && !disabled && consolePointerMotion30());
     if (changed && plan)
       animation.current = [
         node.animate(
@@ -35,7 +36,7 @@ export function useConsoleToggle30(checked: boolean, disabled: boolean | undefin
           easing: CONSOLE_LINEAR30,
           composite: 'add',
         }),
-      ];
+      ].map(trackConsoleAnimation30);
   }, [checked, enabled, disabled]);
   useLayoutEffect(() => () => animation.current.forEach((a) => a.cancel()), []);
   return knob;
