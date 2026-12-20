@@ -288,7 +288,7 @@ export function Header({
                 className={iconClass('simple', crowded)}
               >
                 <Words button="simple" crowded={crowded}>
-                  <span className="console-mode-label-full">Simple Mode</span>
+                  Simple Mode
                 </Words>
                 <span className="console-mode-label-short" aria-hidden="true">
                   Simple
