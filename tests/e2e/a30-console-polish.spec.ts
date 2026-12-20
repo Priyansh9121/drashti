@@ -48,6 +48,7 @@ for (const id of ['15', '63']) {
         await sizeOperatorWindow(app, win, { width, height: 860 });
         for (const mode of ['pro', 'simple'] as const) {
           await win.evaluate((mode) => (globalThis as PageGlobals).drashti.app.setMode(mode), mode);
+          await expect(win.locator('.console-mode-group')).toHaveAttribute('data-console-mode', mode);
           const action = win.locator('[data-console-mode-action]');
           await expect(action).toBeVisible();
           await expect(win.getByTestId('show-next')).toBeEnabled();
