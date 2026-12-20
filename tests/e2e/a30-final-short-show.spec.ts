@@ -119,12 +119,23 @@ test('final quiet short show: native Go Next Back video name change mode switch 
     expect(
       await dispatch(win, {
         type: 'showLowerThird',
-        lowerThird: { ...lowerThird, lines: ['Second supplied name', 'Supplied role', ''] },
+        lowerThird: {
+          ...lowerThird,
+          id: 'final-short-show-second-name',
+          lines: ['Second supplied name', 'Supplied role', ''],
+        },
       }),
     ).toMatchObject({ ok: true });
+    await Promise.all(
+      [hall, stream].map((page) =>
+        expect(
+          page.locator('[data-lt30="ST-02"][data-lt-id="final-short-show-second-name"]'),
+        ).toHaveAttribute('data-lt-template-phase', 'takeover'),
+      ),
+    );
     for (const page of [hall, stream]) {
-      await expect(page.locator('[data-lt30="ST-02"]')).toHaveAttribute('data-lt-template-phase', 'hold');
       await expect(page.locator('[data-lt30="ST-02"]')).toContainText('Second supplied name');
+      await expect(page.locator('[data-lt30="ST-02"]')).toHaveAttribute('data-lt-template-phase', 'hold');
     }
     mark('Name change completed on hall and stream');
     const stateBefore = await engineState(win);
