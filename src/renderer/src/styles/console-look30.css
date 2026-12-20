@@ -414,3 +414,37 @@
     background-color: var(--console-s1);
   }
 }
+
+/* Third-look review: one gold Next mark; the native under-mark remains. */
+@media not (forced-colors: active) {
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-next-flame='inside'] {
+    display: none;
+  }
+}
+
+/* Raw native bar controls do not carry data-variant. Keep their state and hit boxes. */
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-testid='layer-bar']
+    :is([data-clear-room] > button, [data-testid='bar-lower-thirds']) {
+    background-color: var(--console-s2);
+    border-color: transparent;
+    border-radius: 11px;
+    box-shadow: inset 0 0 0 1px var(--console-ln);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-testid='layer-bar']
+    :is([data-clear-room] > button, [data-testid='bar-lower-thirds']):not(:disabled):hover {
+    background-color: var(--console-s3);
+  }
+  /* Inset the painted tile, preserving each native tool target and its caption room. */
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    .placed-tools[data-tool-placement='rail']
+    :is(.placed-tool-trigger, .placed-tool-more)[data-variant]:not(:disabled) {
+    border-radius: 14px;
+    box-shadow:
+      inset 0 0 0 3px var(--console-s1),
+      inset 0 0 0 4px var(--console-ln);
+  }
+}

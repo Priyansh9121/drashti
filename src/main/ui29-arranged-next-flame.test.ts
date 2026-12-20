@@ -13,8 +13,11 @@ import {
  * key, to draw the review mock's plain Back · Next · Oops; RC9 gave the keys back, and no ruling takes the flame out,
  * so Pro's Next had no flame in any arrangement or colour set (a28-sig4.spec.ts :267). Forced colours hide it, as
  * its own classes say (forced-colors:hidden). a28-sig4.spec.ts measures it in the window; this pins that no style
- * sheet of the window hides it (source only).
+ * sheet hides both marks. The alpha.30 Third look explicitly keeps only the gold under-mark in approved Console.
  */
+
+const APPROVED_INNER =
+  "html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']) [data-next-flame='inside']";
 
 const FLAME = /\[data-next-flame(=(['"])(inside|under)\2)?\]/u;
 
@@ -27,14 +30,37 @@ const hides = ({ property, value }: { property: string; value: string }) =>
   (/^(background|background-color)$/u.test(property) && value === 'transparent');
 
 describe('Next’s flame drawn in every arrangement (alpha.28 P12, Signature 3)', () => {
-  it('is hidden by no style sheet of the window outside forced colours (Pro’s LIVE among them)', () => {
+  it('keeps the native flame, allowing only the approved Console inner-mark removal', () => {
     const hidden = windowStyleRules()
       .filter((r) => !forcedColoursOnly(r.media) && r.selectors.some((s) => subjectMatches(s, FLAME)))
       .flatMap((r) =>
         declarationsOf(r.body)
           .filter(hides)
+          .filter(
+            ({ property, value }) =>
+              !(
+                r.file === 'styles/console-look30.css' &&
+                r.selectors.length === 1 &&
+                r.selectors[0] === APPROVED_INNER &&
+                property === 'display' &&
+                value === 'none'
+              ),
+          )
           .map(({ property, value }) => `${r.file}: ${r.selectors.join(', ')} { ${property}: ${value} }`),
       );
     expect(hidden).toEqual([]);
+    const inner = windowStyleRules().filter((r) => r.selectors.includes(APPROVED_INNER));
+    expect(inner).toHaveLength(1);
+    expect(declarationsOf(inner[0]!.body)).toContainEqual({ property: 'display', value: 'none' });
+    const gold = windowStyleRules().find(
+      (r) =>
+        r.file === 'styles/console-look30.css' &&
+        r.selectors.some((s) => s.endsWith("[data-next-flame='under']")),
+    );
+    expect(gold).toBeDefined();
+    expect(declarationsOf(gold!.body)).toContainEqual({
+      property: 'background-color',
+      value: 'var(--console-hdd)',
+    });
   });
 });
