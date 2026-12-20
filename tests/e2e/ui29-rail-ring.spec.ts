@@ -1,33 +1,20 @@
+import { ACTIVE_ARRANGEMENTS, ACTIVE_APPEARANCES, activePaint } from './approved-appearance-axis';
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { arrangementGrid } from '../../src/renderer/src/operator/arrangement-grid';
 import { familyOf } from '../../src/shared/appearance/appearances';
-import { ARRANGEMENT_IDS } from '../../src/shared/appearance/arrangements';
-import { combinationAppearance } from '../../src/shared/appearance/combination-appearance';
-import { parseDraftCatalogue } from '../../src/shared/appearance/draft-combination-schema';
 import { contrastRatio, over } from '../../src/shared/contrast';
 import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
 /*
- * The 'rail' tool placement's keyboard ring (D209, SC-HOVER2-REPORT.md: never measured). In nine arrangements the
- * tools stand in a 58 px rail of their own, in the top zone but outside the header, so neither the top bar's inside
- * ring (24164d7618) nor its colour reached them. Here, in every family of every rail arrangement, the keyboard's ring
- * on a rail chip is whole (no part round it clips it, nor the window) and stands at least 3:1 against both its
- * neighbours: the surface just inside it and just outside it, at three points along each of its four sides, as the
- * window paints them (each box's own background there, topmost first). Inside, that is the chip's own surface: what
- * the chip holds (its icon, its caption) is its content, not a neighbour. Outside, it is whatever surface is there: the
- * rail's ground, the next chip, a column beside the rail, the top bar's line. The samples are each family's sets where
- * the window's ring colour (its accent) and the top zone's own ring colour (header-ring) read worst on the rail's
- * ground; every chip in the rail is walked in each arrangement's first sample.
+ * The owner retained Console's side rail and removed top-bar tool placement. Keep the historical ring regression's
+ * actual pixel/neighbour checks on the active tool host: every approved colour, all families, every chip in the first
+ * colour. The 3:1 floor, clipping checks, keyboard-only focus and twelve-neighbour coverage remain unchanged.
+ * Legacy top-bar geometry and folding remain exercised by pure production-component tests.
  */
 
 const RAIL = '[data-arrangement-slot="rail"] [role="toolbar"][aria-label="Tools"]';
-const RAIL_ARRANGEMENTS = ARRANGEMENT_IDS.filter(
-  (id) => arrangementGrid(id, CI_WINDOW.width).tools === 'rail',
-);
+const RAIL_ARRANGEMENTS = ACTIVE_ARRANGEMENTS;
 
 interface Sample {
   id: string;
@@ -36,36 +23,19 @@ interface Sample {
   tokens: Record<string, string>;
 }
 
-function samplesOf(arrangement: string): Sample[] {
-  const file = join(
-    __dirname,
-    '..',
-    '..',
-    'src',
-    'shared',
-    'appearance',
-    'catalogues',
-    `${arrangement}.json`,
-  );
-  const catalogue = parseDraftCatalogue(JSON.parse(readFileSync(file, 'utf8')) as unknown);
-  const sets = catalogue.combinations.map((entry) => {
-    const a = combinationAppearance(entry);
-    const ground = entry.tokens['--zone-top-surface'] ?? '#000000';
+function samplesOf(_arrangement: string): Sample[] {
+  return ACTIVE_APPEARANCES.map((appearance) => {
+    const p = activePaint(appearance.id);
     return {
-      sample: { id: entry.id, name: entry.name, family: familyOf(a), tokens: entry.tokens },
-      accent: contrastRatio(a.colours.accent, ground),
-      own: contrastRatio(a.decoration['header-ring'], ground),
+      id: appearance.id,
+      name: appearance.name,
+      family: familyOf(appearance),
+      tokens: {
+        '--color-header': p.hd,
+        '--color-header-field': p.fr,
+      },
     };
   });
-  const chosen = new Map<string, Sample>();
-  for (const family of new Set(sets.map((s) => s.sample.family))) {
-    const of = sets.filter((s) => s.sample.family === family);
-    for (const by of ['accent', 'own'] as const) {
-      const worst = of.reduce((a, b) => (b[by] < a[by] ? b : a));
-      chosen.set(worst.sample.id, worst.sample);
-    }
-  }
-  return [...chosen.values()];
 }
 
 interface RingRead {
@@ -219,8 +189,8 @@ async function chooseRailSet(win: Page, arrangement: string, sample: Sample): Pr
     ).toEqual({ ok: true });
   await expect(win.getByTestId('arrangement-grid')).toHaveAttribute('data-arrangement', arrangement);
   const want = {
-    surface: (sample.tokens['--zone-top-surface'] ?? '').toLowerCase(),
-    edge: (sample.tokens['--zone-top-edge'] ?? '').toLowerCase(),
+    surface: (sample.tokens['--color-header'] ?? '').toLowerCase(),
+    edge: (sample.tokens['--color-header-field'] ?? '').toLowerCase(),
   };
   await expect
     .poll(
@@ -228,8 +198,8 @@ async function chooseRailSet(win: Page, arrangement: string, sample: Sample): Pr
         win.evaluate(() => {
           const css = getComputedStyle(document.documentElement);
           return {
-            surface: css.getPropertyValue('--zone-top-surface').trim().toLowerCase(),
-            edge: css.getPropertyValue('--zone-top-edge').trim().toLowerCase(),
+            surface: css.getPropertyValue('--color-header').trim().toLowerCase(),
+            edge: css.getPropertyValue('--color-header-field').trim().toLowerCase(),
           };
         }),
       { message: `${arrangement}/${sample.name}: its top zone applied` },
