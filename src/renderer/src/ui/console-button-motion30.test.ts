@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
 import { Button, IconButton } from './Button';
 import { Play } from './icons';
+import { MenuButton } from './Menu';
 it('reserves original and Done words together from idle, without announcing a fictional completion', () => {
   const html = renderToStaticMarkup(
     createElement(Button, { workState: 'idle', children: 'Import', 'aria-label': 'Import files' }),
@@ -27,4 +28,20 @@ it('unknown busy paint differs from a measured real zero, while icon controls ke
   expect(icon).toContain('aria-label="Play"');
   expect(icon).toContain('aria-busy="true"');
   expect(icon).not.toContain('data-console-ring30');
+});
+
+it('keeps an icon-only native menu origin connected to real work paint', () => {
+  const html = renderToStaticMarkup(
+    createElement(MenuButton, {
+      icon: Play,
+      label: 'Import',
+      entries: [],
+      workState: 'busy',
+      workProgress: 0,
+    }),
+  );
+  expect(html).toContain('aria-label="Import"');
+  expect(html).toContain('aria-busy="true"');
+  expect(html).toContain('data-console-work30="known"');
+  expect(html).toContain('transform:scaleX(0)');
 });

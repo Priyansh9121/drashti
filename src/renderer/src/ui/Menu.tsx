@@ -391,7 +391,7 @@ export function MenuButton({
   return (
     <>
       {icon && children === undefined ? (
-        <IconButton icon={icon} label={title ?? label} variant={variant} size={size} {...common} />
+        <IconButton icon={icon} label={title ?? label} variant={variant} size={size} {...common} {...work} />
       ) : title === undefined ? (
         <Button variant={variant} size={size} icon={icon} {...common} {...work}>
           {children}
