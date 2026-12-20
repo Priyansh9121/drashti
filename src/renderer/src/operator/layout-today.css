@@ -20,11 +20,11 @@
 
 .today {
   display: grid;
-  gap: 1.75rem;
+  gap: var(--room-gap, 1.75rem);
   width: min(46rem, 100%);
   margin-inline: auto;
   /* The same above and below, so it is centred in the middle where it fits (middle-centre.spec). */
-  padding: 2rem;
+  padding: var(--room-panel, 2rem);
   color: var(--color-fg);
 }
 
@@ -109,8 +109,8 @@
      Windows review: a 1024-wide window with Windows' 17 px scrollbar; today.spec). */
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 1rem;
-  padding: 1rem 1.25rem;
+  gap: var(--room-gap, 1rem);
+  padding: var(--room-panel, 1rem 1.25rem);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-lg);
   background: var(--d-side, var(--color-panel));
@@ -197,7 +197,7 @@
 }
 .today-quick {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(var(--room-today-tile-min, 14rem), 1fr));
   gap: 0.625rem;
 }
 .today-tile {
@@ -461,4 +461,32 @@
 }
 .today-home:active {
   text-decoration-line: underline;
+}
+
+/* The compact Console keeps both Continue actions on a full-width row, without shrinking its words or picture. */
+@media (width < 1200px), (height < 780px) {
+  :root[data-arrangement='console'] .today {
+    --room-today-tile-min: 10rem;
+  }
+  :root[data-arrangement='console'] .today-card {
+    display: grid;
+    grid-template-columns: 8rem minmax(0, 1fr);
+    column-gap: var(--room-gap);
+    row-gap: 2px;
+  }
+  :root[data-arrangement='console'] .today-card > [data-today-words] {
+    display: contents;
+  }
+  :root[data-arrangement='console'] .today-card > .today-thumb {
+    grid-column: 1;
+    grid-row: 1 / 4;
+  }
+  :root[data-arrangement='console'] .today-card :is(.today-kicker, .today-card-name, .today-card-meta) {
+    grid-column: 2;
+    min-width: 0;
+  }
+  :root[data-arrangement='console'] .today-card .today-actions {
+    grid-column: 1 / -1;
+    margin-top: var(--room-gap);
+  }
 }
