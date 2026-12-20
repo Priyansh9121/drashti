@@ -1,0 +1,139 @@
+import { mkdirSync } from 'node:fs';
+import { expect, test } from '@playwright/test';
+import { activePaint } from './approved-appearance-axis';
+import {
+  closeLibrary,
+  launchApp,
+  openLibrary,
+  operatorPage,
+  operatorReady,
+  type PageGlobals,
+} from './helpers';
+import { sizeOperatorWindow } from './window-size';
+import { decodePng } from './png-decode';
+
+const LONG_NAME = 'Evening sabha with a long programme name and Gujarati guests — '.repeat(3);
+const rgb = (hex: string) => `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(', ')})`;
+
+for (const id of ['15', '63']) {
+  test(`${id}: Third look keeps one gold mark, soft bar and spaced rail, and readable narrow header`, async () => {
+    const { app } = await launchApp({
+      DRASHTI_TEST_MOTION_AT_START: 'off',
+      DRASHTI_TEST_SEED_PLACEHOLDERS: '',
+    });
+    try {
+      const win = await operatorPage(app);
+      await operatorReady(win);
+      await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('pro'));
+      const made = await win.evaluate(async (name) => {
+        const result = await (globalThis as PageGlobals).drashti.library.newFromWords(
+          name,
+          'જય સ્વામિનારાયણ\n\nઅગામી સ્લાઇડ',
+        );
+        if (!result.ok) throw new Error(result.message);
+        return result.id;
+      }, LONG_NAME);
+      const sheet = await openLibrary(win);
+      await sheet.getByTestId('presentation-row').filter({ hasText: LONG_NAME }).click();
+      await win.getByTestId('slide-thumb').first().click();
+      await closeLibrary(win);
+      expect(
+        (await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.snapshot())).state.layers.slide,
+      ).toMatchObject({ presentationId: made, slideIndex: 0 });
+      expect(
+        await win.evaluate((choice) => (globalThis as PageGlobals).drashti.appearance.choose(choice), id),
+      ).toEqual({ ok: true });
+      const paint = activePaint(id);
+      for (const width of [1376, 1024]) {
+        await sizeOperatorWindow(app, win, { width, height: 860 });
+        for (const mode of ['pro', 'simple'] as const) {
+          await win.evaluate((mode) => (globalThis as PageGlobals).drashti.app.setMode(mode), mode);
+          const action = win.locator('[data-console-mode-action]');
+          await expect(action).toBeVisible();
+          await expect(win.getByTestId('show-next')).toBeEnabled();
+          await expect(win.getByTestId('live-text')).toContainText(LONG_NAME);
+          await expect(win.getByTestId('live-status')).toHaveCSS('padding-inline-end', '6px');
+          await expect(win.getByTestId('live-text')).toHaveCSS('text-overflow', 'ellipsis');
+          const header = await win.locator('[data-header]').evaluate((n) => {
+            const pill = n.querySelector('[data-testid="live-status"]')!;
+            const text = n.querySelector('[data-testid="live-text"]')! as HTMLElement;
+            const button = n.querySelector('[data-console-mode-action]')!;
+            const label = button.querySelector('.console-mode-label-short')!;
+            const range = document.createRange();
+            range.selectNodeContents(label);
+            const words = range.getBoundingClientRect();
+            const box = button.getBoundingClientRect();
+            return {
+              left: words.left - box.left,
+              right: box.right - words.right,
+              width: box.width,
+              overflow: n.scrollWidth - n.clientWidth,
+              clipped: text.scrollWidth > text.clientWidth,
+              title: text.getAttribute('title'),
+              pillRight: pill.getBoundingClientRect().right - text.getBoundingClientRect().right,
+            };
+          });
+          expect(header.left, `${width} ${mode} label left inset`).toBeGreaterThanOrEqual(9.5);
+          expect(header.right, `${width} ${mode} label right inset`).toBeGreaterThanOrEqual(9.5);
+          expect(header.width).toBeGreaterThanOrEqual(44);
+          expect(header.overflow).toBeLessThanOrEqual(1);
+          expect(header.clipped, 'long LIVE text really shortens').toBe(true);
+          expect(header.title).toContain(LONG_NAME);
+          expect(header.pillRight).toBeGreaterThanOrEqual(6);
+          await expect(win.locator('[data-next-flame]:visible')).toHaveCount(1);
+          await expect(win.locator('[data-next-flame="under"]')).toHaveCSS(
+            'background-color',
+            rgb(paint.hdd),
+          );
+          if (mode === 'pro') {
+            const bottom = win.locator(
+              '[data-testid="layer-bar"] :is([data-clear-room] > button,[data-testid="bar-lower-thirds"])',
+            );
+            await expect(bottom).toHaveCount(5);
+            for (const button of await bottom.all()) {
+              await expect(button).toHaveCSS('background-color', rgb(paint.s2));
+              await expect(button).toHaveCSS('border-color', 'rgba(0, 0, 0, 0)');
+              await expect(button).toHaveCSS('border-radius', '11px');
+            }
+            await win.mouse.move(0, 0);
+            const tools = win.locator('.placed-tools[data-tool-placement="rail"] .placed-tool-trigger');
+            expect(await tools.count()).toBeGreaterThanOrEqual(8);
+            for (const tool of await tools.all()) {
+              const box = await tool.boundingBox();
+              expect(box?.width, 'native rail target width retained').toBe(58);
+              await expect(tool).toHaveCSS('border-radius', '14px');
+            }
+            const review =
+              '/Users/priyanshranpura/Documents/Codex/2026-12-20/new-chat/outputs/look-review/third-look';
+            mkdirSync(review, { recursive: true });
+            const image = decodePng(
+              await win.screenshot({ path: `${review}/${id}-pro-${width}-long-live.png` }),
+            );
+            const viewport = await win.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+            const box = (await tools.first().boundingBox())!;
+            const pixel = (x: number, y: number) => {
+              const offset =
+                (Math.floor((y * image.height) / viewport.height) * image.width +
+                  Math.floor((x * image.width) / viewport.width)) *
+                4;
+              return [...image.rgba.slice(offset, offset + 3)];
+            };
+            const ground = [1, 3, 5].map((at) => parseInt(paint.s1.slice(at, at + 2), 16));
+            for (const point of [
+              [box.x + 1, box.y + box.height / 2],
+              [box.x + box.width - 2, box.y + box.height / 2],
+              [box.x + box.width / 2, box.y + 1],
+            ]) {
+              expect(
+                pixel(point[0]!, point[1]!),
+                'real pixels leave the rail surface around each tile',
+              ).toEqual(ground);
+            }
+          }
+        }
+      }
+    } finally {
+      await app.close();
+    }
+  });
+}

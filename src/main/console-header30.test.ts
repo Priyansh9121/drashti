@@ -19,7 +19,11 @@ it('keeps room beside the live words and short mode labels at narrow widths', ()
   const look = readFileSync(join(__dirname, '../renderer/src/styles/console-look30.css'), 'utf8');
   const header = readFileSync(join(__dirname, '../renderer/src/styles/console-header30.css'), 'utf8');
   expect(look).toMatch(/\[data-testid='live-status'\]:has\([^}]*padding-inline-end:\s*6px/u);
-  expect(look).toMatch(/\[data-testid='live-text'\]\s*\{[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;[^}]*white-space:\s*nowrap/u);
+  expect(look).toMatch(
+    /\[data-testid='live-text'\]\s*\{[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;[^}]*white-space:\s*nowrap/u,
+  );
   // The native arranged-header fallback uses width:32px!important below 1440px.
-  expect(header).toMatch(/\[data-console-mode-action\]\s*\{[^}]*width:\s*auto\s*!important;[^}]*min-width:\s*44px;[^}]*padding-inline:\s*10px\s*!important/u);
+  expect(header).toMatch(
+    /\[data-console-mode-action\]\s*\{[^}]*width:\s*auto\s*!important;[^}]*min-width:\s*44px;[^}]*padding-inline:\s*10px\s*!important/u,
+  );
 });
