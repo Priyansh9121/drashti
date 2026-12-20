@@ -3714,8 +3714,9 @@ export const buildAuthored30 = (s, names) => {
         nd: 1500,
         f: (g) => {
           const { P, a, box, pc, sw, wd, hold, ph, abs } = g,
+            width = grownWidth('NW-14', 33, 84.9),
             s = 4.4,
-            R = 19.4,
+            R = width / 2 + 2.9,
             c = P.acc;
           const spin = (nm, v0) =>
             ph === 'in'
@@ -3734,18 +3735,19 @@ export const buildAuthored30 = (s, names) => {
           ]
             .map(([k, tf]) => `<div style="${abs(0, 0, s, s)}background:${c[k]};transform:${tf};"></div>`)
             .join('');
-          const orbit = `<div style="position:absolute;left:16.5cqw;top:3.8cqw;width:0;height:0;transform-style:preserve-3d;transform:scale3d(1,1,.55);"><div style="transform-style:preserve-3d;${spin('orb', 640)}"><div style="position:absolute;left:${R - s / 2}cqw;top:${-s / 2}cqw;width:${s}cqw;height:${s}cqw;transform-style:preserve-3d;${spin('orbB', 640)}">${sides}</div></div></div>`;
+          const orbit = `<div style="position:absolute;left:${width / 2}cqw;top:3.8cqw;width:0;height:0;transform-style:preserve-3d;transform:scale3d(1,1,.55);"><div style="transform-style:preserve-3d;${spin('orb', 640)}"><div style="position:absolute;left:${R - s / 2}cqw;top:${-s / 2}cqw;width:${s}cqw;height:${s}cqw;transform-style:preserve-3d;${spin('orbB', 640)}">${sides}</div></div></div>`;
           return [
             pc({
               x: 5,
               b: 6.4,
-              w: 33,
+              w: width,
+              fit: { key: 'NW-14', width, max: 84.9 },
               h: 7.6,
               i: [tp(0, 0, -30), 0.7, 0.1],
               n: null,
               o: [tp(0, 0, -40), 0.55, 0.15],
               faces: [
-                ...box(33, 7.6, 1.6, P.plate, { front: sw((x) => wd(x), 'wCr', 0.3, 0.5) }),
+                ...box(width, 7.6, 1.6, P.plate, { front: sw((x) => wd(x), 'wCr', 0.3, 0.5) }),
                 hold(orbit),
               ],
             }),
@@ -3886,17 +3888,19 @@ export const buildAuthored30 = (s, names) => {
         nd: 1600,
         f: (g) => {
           const { P, box, wd, half, left, one, pc, cur, nxt } = g,
+            width = grownWidth('NW-18', 32, 82),
             sh = tp(0, 0, 0, 0, 92),
             n = (t) => [TP0, 1.5, t, { kf: 'fold', e: 'lin', mid: sh }];
           return [
             pc({
               x: 13,
               b: 10,
-              w: 32,
+              w: width,
+              fit: { key: 'NW-18', width, max: 82 },
               h: 6,
               org: '0% 50%',
               z: 1,
-              faces: box(32, 6, 1.6, P.plate, { front: half((x) => wd(x, { one: 1, n: 3.5 }), 1.5) }),
+              faces: box(width, 6, 1.6, P.plate, { front: half((x) => wd(x, { one: 1, n: 3.5 }), 1.5) }),
               i: [sh, 0.6, 0.5],
               n: n(0),
               o: [sh, 0.35, 0],
@@ -3904,11 +3908,14 @@ export const buildAuthored30 = (s, names) => {
             pc({
               x: 13,
               b: 5.4,
-              w: 25,
+              w: width - 7,
+              fit: { key: 'NW-18', width, max: 82 },
               h: 3.6,
               org: '0% 50%',
               z: 1,
-              faces: box(25, 3.6, 1.2, P.strip, { front: half((x) => left(x.r, 1.55, P.stripC, 2.4), 1.5) }),
+              faces: box(width - 7, 3.6, 1.2, P.strip, {
+                front: half((x) => left(x.r, 1.55, P.stripC, 2.4), 1.5),
+              }),
               i: [sh, 0.6, 0.68],
               n: n(0),
               o: [sh, 0.35, 0.08],
@@ -4143,7 +4150,7 @@ export const buildAuthored30 = (s, names) => {
         nd: 1650,
         f: (g) => {
           const { P, F, a, abs, box, pc, half, wd, metal, ph } = g,
-            w = 34,
+            w = grownWidth('NW-22', 34, 88),
             shut = tp(-w + 1.6, 0, 0, 0, -720),
             rod = (x, o) =>
               pc({
@@ -4177,6 +4184,7 @@ export const buildAuthored30 = (s, names) => {
               x: 6,
               b: 5.6,
               w,
+              fit: { key: 'NW-22', width: w, max: 88 },
               h: 9.8,
               z: 1,
               faces: [
