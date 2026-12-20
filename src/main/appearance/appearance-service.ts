@@ -1,3 +1,5 @@
+import { APPROVED_APPEARANCES_30 } from '../../shared/appearance/approved-appearance30';
+import { APPROVED_COLOURS_30, nearestApprovedColour30 } from '../../shared/appearance/approved-look30';
 import type { BrowserWindow } from 'electron';
 import type {
   Appearance,
@@ -35,7 +37,6 @@ import {
   isCombinationProvider,
   type CombinationProvider,
 } from '../../shared/appearance/combination-provider';
-import { combinationAppearance } from '../../shared/appearance/combination-appearance';
 import { ownCombinationVars } from '../../shared/appearance/own-combination-vars';
 import { combinationProviderFromTexts, type CatalogueTexts } from './catalogue-texts';
 import type { ArrangementId } from '../../shared/appearance/arrangements';
@@ -369,6 +370,29 @@ export class AppearanceService {
       throw new Error('The appearance mount needs a complete twenty-catalogue provider.');
     this.combinations = deps.combinations;
     this.settings = readAppearance(deps.userData, deps.say);
+    if (this.combinations) {
+      const own = this.settings.own.find((entry) => entry.id === this.settings.choice);
+      const old = this.combinations.resolve(
+        this.settings.arrangement,
+        this.settings.choice === FOLLOW ? { mode: 'system' } : { mode: 'chosen', id: this.settings.choice },
+        true,
+      ).combination;
+      const background = old.tokens['--zone-left-surface'] ?? '#0c1634';
+      const choice =
+        this.settings.choice === FOLLOW || own
+          ? this.settings.choice
+          : nearestApprovedColour30(this.settings.choice, background).id;
+      this.settings = {
+        ...this.settings,
+        arrangement: 'console',
+        layout: 'saral',
+        choice,
+        colourState: {
+          version: 1,
+          selections: { console: choice === FOLLOW ? { mode: 'system' } : { mode: 'chosen', id: choice } },
+        },
+      };
+    }
     if (this.settings.choice !== FOLLOW && !this.list().some((entry) => entry.id === this.settings.choice))
       this.settings = { ...this.settings, choice: FOLLOW, colourState: this.withChoice(FOLLOW) };
     if (deps.newInstall === true && this.settings.motion !== NEW_INSTALL_MOTION) {
@@ -379,7 +403,7 @@ export class AppearanceService {
     if (deps.startIn && (deps.startIn === FOLLOW || this.list().some((a) => a.id === deps.startIn)))
       this.settings = { ...this.settings, choice: deps.startIn, colourState: this.withChoice(deps.startIn) };
     const layoutIn = LAYOUTS.find((layout) => layout === deps.layoutIn);
-    if (layoutIn) this.settings = { ...this.settings, layout: layoutIn };
+    if (layoutIn && !this.combinations) this.settings = { ...this.settings, layout: layoutIn };
   }
 
   /** Once Electron is ready, before any window: the native parts follow, and so does Follow the computer. */
@@ -397,10 +421,8 @@ export class AppearanceService {
     return this.listFor(this.settings.arrangement);
   }
 
-  private listFor(arrangement: ArrangementId): readonly Appearance[] {
-    const choices = this.combinations
-      ? this.combinations.list(arrangement).map(combinationAppearance)
-      : BUILT_IN;
+  private listFor(_arrangement: ArrangementId): readonly Appearance[] {
+    const choices = this.combinations ? APPROVED_APPEARANCES_30 : BUILT_IN;
     return [...choices, ...this.settings.own.map(deriveAppearance)];
   }
 
@@ -478,13 +500,13 @@ export class AppearanceService {
     if (this.combinations) {
       const own = this.settings.own.find((entry) => entry.id === this.settings.choice);
       if (own) return deriveAppearance(own);
-      return combinationAppearance(
-        this.combinations.resolve(
-          this.settings.arrangement,
-          this.settings.choice === FOLLOW ? { mode: 'system' } : { mode: 'chosen', id: this.settings.choice },
-          this.computer?.shouldUseDarkColors ?? true,
-        ).combination,
-      );
+      const approved =
+        APPROVED_APPEARANCES_30.find((entry) => entry.id === this.settings.choice) ??
+        APPROVED_APPEARANCES_30.find(
+          (entry) => entry.base === (this.computer?.shouldUseDarkColors === false ? 'light' : 'dark'),
+        );
+      if (!approved) throw new Error('No approved colour for this computer.');
+      return approved;
     }
     const chosen =
       this.settings.choice === FOLLOW ? undefined : this.list().find((a) => a.id === this.settings.choice);
@@ -495,17 +517,20 @@ export class AppearanceService {
   now(): AppearanceNow {
     const shown = this.shown();
     const catalogue =
-      this.combinations && !this.settings.own.some((entry) => entry.id === shown.id)
+      this.combinations &&
+      !APPROVED_APPEARANCES_30.some((entry) => entry.id === shown.id) &&
+      !this.settings.own.some((entry) => entry.id === shown.id)
         ? this.combinations.preview(this.settings.arrangement, shown.id)
         : null;
     // Curated paints are supplied verbatim. Existing custom/legacy Depth retains its measured derivation.
-    const depth = catalogue
-      ? { depth: true, vars: LEGACY_DEPTH_VARS }
-      : depthFor(shown, (message) => {
-          if (this.saidFlat.has(message)) return;
-          this.saidFlat.add(message);
-          this.deps.say(`Appearance: ${shown.name} draws without Depth; ${message}`);
-        });
+    const depth =
+      catalogue || APPROVED_APPEARANCES_30.some((entry) => entry.id === shown.id)
+        ? { depth: true, vars: LEGACY_DEPTH_VARS }
+        : depthFor(shown, (message) => {
+            if (this.saidFlat.has(message)) return;
+            this.saidFlat.add(message);
+            this.deps.say(`Appearance: ${shown.name} draws without Depth; ${message}`);
+          });
     return {
       id: shown.id,
       base: shown.base,
@@ -513,8 +538,12 @@ export class AppearanceService {
         ...this.combinations?.resetVars,
         ...appearanceVars(shown),
         ...depth.vars,
+        '--console-primary-image':
+          APPROVED_COLOURS_30.find((entry) => entry.id === shown.id)?.t.acbi ?? 'none',
         ...catalogue?.vars,
-        ...(this.combinations && !catalogue ? ownCombinationVars(shown, this.settings.arrangement) : {}),
+        ...(this.combinations && !catalogue && !APPROVED_APPEARANCES_30.some((entry) => entry.id === shown.id)
+          ? ownCombinationVars(shown, this.settings.arrangement)
+          : {}),
       },
       motion: this.settings.motion,
       moving: this.settings.moving,
@@ -601,6 +630,7 @@ export class AppearanceService {
   /** Choose FOLLOW or an appearance by its id; false for one there is not. */
   choose(choice: string): boolean {
     const arrangement = parseArrangementChoiceCommand(choice);
+    if (arrangement !== null && this.combinations) return arrangement === 'console';
     if (arrangement !== null) {
       const saved = this.settings.colourState.selections[arrangement] ?? { mode: 'system' as const };
       const valid =
@@ -655,6 +685,7 @@ export class AppearanceService {
    * with a change of appearance, so it is drawn at once, never moving (styles/layouts.css).
    */
   setLayout(layout: string): boolean {
+    if (this.combinations && layout !== 'saral') return false;
     if (!(LAYOUTS as readonly string[]).includes(layout)) return false;
     this.settings = { ...this.settings, layout: layout as Layout };
     this.keep();

@@ -4,11 +4,11 @@ import { arrangementChoices, arrangementGrid } from './arrangement-grid';
 const approved = [
   {
     id: 'console',
-    narrow: [224, '1fr', 300],
-    wide: [258, '1fr', 340],
-    tools: 'topbar',
+    narrow: [224, '1fr', 300, 58],
+    wide: [258, '1fr', 340, 58],
+    tools: 'rail',
     slides: 'cards',
-    areas: ['top top top', 'left middle right', 'wall middle right', 'bar bar bar'],
+    areas: ['top top top top', 'left middle right rail', 'wall middle right rail', 'bar bar bar bar'],
   },
   {
     id: 'night',
@@ -159,7 +159,7 @@ describe('approved eight operator arrangements, separate from type/density', () 
       'paired-bays',
     ]);
     expect(choices.map((choice) => choice.name)).toEqual([
-      'Console and paper',
+      'Console',
       'Night studio',
       'Daylight bands',
       'Mirror',

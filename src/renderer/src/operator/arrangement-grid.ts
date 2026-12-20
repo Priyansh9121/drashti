@@ -282,12 +282,12 @@ const IP_DEFINITIONS = {
 /** Placement fixtures from BUILD-SPEC 2; these are neither palette nor saved-setting definitions. */
 const DEFINITIONS = {
   console: {
-    name: 'Console and paper',
+    name: 'Console',
     letter: 'A',
-    words: 'Tools above the playlists, slides and LIVE.',
-    columns: [[224, 258], '1fr', [300, 340]],
-    areas: STANDARD_AREAS,
-    tools: 'topbar',
+    words: 'Library, workspace and LIVE, with tools down the right.',
+    columns: [[224, 258], '1fr', [300, 340], [58, 58]],
+    areas: ['top top top top', 'left middle right rail', 'wall middle right rail', 'bar bar bar bar'],
+    tools: 'rail',
     slides: 'cards',
   },
   night: {

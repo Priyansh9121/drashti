@@ -16,28 +16,7 @@ vi.mock('react', async (original) => ({
   useId: () => 'arrangement-choice-test',
 }));
 
-const ids = [
-  'console',
-  'night',
-  'daylight',
-  'mirror',
-  'slides-first',
-  'studio',
-  'big-live',
-  'cue-list',
-  'companion-desk',
-  'reading-desk',
-  'media-workbench',
-  'laptop-deck',
-  'lyrics-desk',
-  'video-watch',
-  'stage-cues',
-  'room-to-read',
-  'cross-desk',
-  'inner-spine',
-  'broadcast-bridge',
-  'paired-bays',
-] as const;
+const ids = ['console'] as const;
 
 interface ChoiceElementProps {
   children?: ReactNode;
@@ -53,18 +32,18 @@ function elements(node: ReactNode): ReactElement<ChoiceElementProps>[] {
 }
 
 describe('the separate controlled Arrangement setting', () => {
-  it('offers exactly all twenty approved arrangement ids, with one chosen radio and one Tab stop', () => {
+  it('offers only the approved Console arrangement, with one chosen radio and one Tab stop', () => {
     const markup = renderToStaticMarkup(
-      createElement(ArrangementChoice, { arrangement: 'studio', onChoose: () => undefined }),
+      createElement(ArrangementChoice, { arrangement: 'console', onChoose: () => undefined }),
     );
     expect(markup).toContain('data-testid="appearance-arrangement"');
     expect(markup.match(/data-arrangement-choice="[^"]+"/gu)).toEqual(
       ids.map((id) => `data-arrangement-choice="${id}"`),
     );
-    expect(markup.match(/role="radio"/gu)).toHaveLength(20);
+    expect(markup.match(/role="radio"/gu)).toHaveLength(1);
     expect(markup.match(/aria-checked="true"/gu)).toHaveLength(1);
     expect(markup.match(/tabindex="0"/gu)).toHaveLength(1);
-    expect(markup).toMatch(/aria-checked="true"[^>]*data-testid="arrangement-choice-studio"/u);
+    expect(markup).toMatch(/aria-checked="true"[^>]*data-testid="arrangement-choice-console"/u);
   });
 
   it('never relabels density or installs colour/motion policy through the selector', () => {
@@ -72,7 +51,7 @@ describe('the separate controlled Arrangement setting', () => {
       createElement(ArrangementChoice, { arrangement: 'console', onChoose: () => undefined }),
     );
     expect(markup).toContain('Arrangement');
-    expect(markup).toContain('Console and paper');
+    expect(markup).toContain('Console');
     expect(markup).not.toMatch(/data-layout-choice|data-motion-choice|data-combination-choice/u);
   });
 
@@ -83,18 +62,18 @@ describe('the separate controlled Arrangement setting', () => {
     const current = tree.find((node) => node.props['data-testid'] === 'arrangement-choice-console');
     const mirror = tree.find((node) => node.props['data-testid'] === 'arrangement-choice-mirror');
     expect(current).toBeDefined();
-    expect(mirror).toBeDefined();
+    expect(mirror).toBeUndefined();
     current?.props.onClick?.();
     expect(onChoose).not.toHaveBeenCalled();
     mirror?.props.onClick?.();
-    expect(onChoose).toHaveBeenCalledExactlyOnceWith('mirror');
+    expect(onChoose).not.toHaveBeenCalled();
     expect(props.arrangement).toBe('console');
   });
 
   for (const [key, expected, position] of [
-    ['ArrowRight', 'night', 1],
-    ['ArrowLeft', 'paired-bays', 19],
-    ['End', 'paired-bays', 19],
+    ['ArrowRight', 'console', 0],
+    ['ArrowLeft', 'console', 0],
+    ['End', 'console', 0],
   ] as const) {
     it(`${key} chooses the expected arrangement and moves focus to its single radio stop`, () => {
       const onChoose = vi.fn();
@@ -108,7 +87,8 @@ describe('the separate controlled Arrangement setting', () => {
         preventDefault,
         currentTarget: { querySelectorAll: () => radios },
       } as unknown as KeyboardEvent<HTMLElement>);
-      expect(onChoose).toHaveBeenCalledExactlyOnceWith(expected);
+      expect(expected).toBe('console');
+      expect(onChoose).not.toHaveBeenCalled();
       expect(preventDefault).toHaveBeenCalledOnce();
       for (const [at, radio] of radios.entries())
         expect(radio.focus).toHaveBeenCalledTimes(at === position ? 1 : 0);
