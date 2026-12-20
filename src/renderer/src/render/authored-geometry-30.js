@@ -795,9 +795,10 @@ export const buildAuthored30 = (s, names) => {
           'A gold cube rolls in, a black plate with gold edges swings open from it, the name tracks in, light sweeps.',
           [
             plate({
+              fit: { key: 'PR-02-main', width: grownWidth('PR-02-main', 30, 81), max: 81 },
               x: 14,
               b: 7,
-              w: 30,
+              w: grownWidth('PR-02-main', 30, 81),
               h: 9,
               d: 1.8,
               c: C.bkg,
