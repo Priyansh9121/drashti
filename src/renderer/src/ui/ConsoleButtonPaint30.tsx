@@ -103,6 +103,13 @@ export function useButtonPaint30({ workState, successKey }: ButtonWork30) {
     if (workState !== 'done') setDone(false);
   }, [workState]);
   useEffect(() => {
+    if (!enabled) setRing(0);
+    if (!ring) return;
+    const timer = window.setTimeout(() => setRing(0), CONSOLE_MOTION30.ring);
+    return () => window.clearTimeout(timer);
+  }, [enabled, ring]);
+
+  useEffect(() => {
     if (!done) return;
     const timer = window.setTimeout(() => setDone(false), CONSOLE_MOTION30.doneHold);
     return () => window.clearTimeout(timer);

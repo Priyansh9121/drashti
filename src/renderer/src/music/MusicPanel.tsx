@@ -1,3 +1,4 @@
+import { ConsoleIcon30 } from '../ui/ConsoleButtonPaint30';
 import { useWorkProps30 } from '../operator/operator-work30';
 import { useMode } from '../operator/mode-store';
 import { useMemo } from 'react';
@@ -137,7 +138,7 @@ export function MusicPanel({ platform = 'darwin' }: MusicPanelProps = {}) {
     <div className="space-y-2 px-3 pb-3" data-testid="music-panel">
       {playing && (
         <p className="flex items-center gap-1.5 text-xs" role="status" data-testid="music-now">
-          {paused ? <Pause size={12} aria-hidden="true" /> : <Play size={12} aria-hidden="true" />}
+          <ConsoleIcon30 icon={paused ? Pause : Play} size={12} />
           <Truncate text={`${paused ? 'Paused: ' : ''}${playing.title}`} className="min-w-0 flex-1" />
         </p>
       )}
