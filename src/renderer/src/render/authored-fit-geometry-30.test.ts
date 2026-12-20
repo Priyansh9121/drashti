@@ -1,0 +1,50 @@
+import { expect, it } from 'vitest';
+import { buildAuthored30, type Piece30 } from './authored-geometry-30';
+const names = [
+  { n: 'Wide mww name', r: 'Role\nThird line', s: 'Third line', i: 'W' },
+  { n: 'સ્વાગત પ્રવચન', r: 'Second role\nNext third', s: 'Next third', i: 'સ્વા' },
+];
+function draw(id: string, fitWidths: Record<string, number> = {}) {
+  const lib = buildAuthored30({ acc: 'own', met: 'own', fitWidths }, names);
+  for (const [list, render] of [
+    [lib.more, lib.draw],
+    [lib.fresh, lib.draw3],
+    [lib.odd, lib.draw3],
+  ] as const) {
+    const found = list.find((e) => e[0] === id);
+    if (found) return render(true, found[3], { ph: 'rest', cur: 0, t: 0 });
+  }
+  throw new Error(`Missing${id}`);
+}
+function width(piece: Piece30) {
+  return Number(/width:([\d.]+)cqw/.exec(piece.r)?.[1]);
+}
+it.each(['NW-19', 'NW-20', 'OB-07', 'RP-05'])(
+  '%s rebuilds complete linked geometry when its plate grows',
+  (id) => {
+    const normal = draw(id),
+      grown = draw(id, { [id]: 70 });
+    expect(normal.some((p) => width(p) === 34 || width(p) === 37)).toBe(true);
+    expect(grown.some((p) => width(p) === 70)).toBe(true);
+    expect(
+      grown.some((p) => p.faces.some((face) => Number(/width:([\d.]+)cqw/.exec(face.f)?.[1]) === 70)),
+    ).toBe(true);
+    const linked = grown.filter((piece) => piece.fit?.key === id);
+    expect(linked.length).toBeGreaterThan(0);
+    expect(linked.every((piece) => piece.fit?.width === 70)).toBe(true);
+    expect(JSON.stringify(draw(id, {}))).toBe(JSON.stringify(normal));
+    expect(JSON.stringify(grown)).not.toBe(JSON.stringify(normal));
+  },
+);
+it('NW03 fits all shaped glyphs in one common current/next group with an inset viewport', () => {
+  const art = JSON.stringify(draw('NW-03'));
+  expect(art).toContain('data-lt-fit-group=');
+  expect(art).toContain('NW-03-glyphs');
+  expect(art).toContain('data-lt-fit-viewport');
+  expect(art).toContain('padding:0 .14cqw');
+});
+it('NW17 full-width slices retain one whole-word layout before cutting', () => {
+  const art = JSON.stringify(draw('NW-17'));
+  expect(art).toContain('width:65%');
+  expect(art).toContain('width:35%');
+});
