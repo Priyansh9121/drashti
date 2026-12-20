@@ -7,12 +7,12 @@ import { columnsLaidOutFor, sizeOperatorWindow } from './window-size';
 
 /*
  * The operator window's frame (alpha.28 UI, Direction A; ui29 R3): full-bleed columns with ONE line between them, as
- * in alpha.25. No gap, no rounded panel, no ground ring and no edge line of a column's own: the divider's line is the
+ * in alpha.25, with alpha.30 Console's approved 8 px middle viewport inset. No ground ring and no edge line of a column's own: the divider's line is the
  * one line (it keeps its 3:1 at rest, A11Y-01). The divider's grab area stays wide, laid over the columns' edges.
  */
 
 for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id] as const) {
-  test(`one line between the columns, nothing else (${appearance}, 1280x720)`, async () => {
+  test(`one divider line and the approved Console inset (${appearance}, 1280x720)`, async () => {
     const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: appearance });
     try {
       const win = await operatorPage(app);
@@ -47,7 +47,12 @@ for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id] as const) {
         };
       });
       for (const c of frame.cols)
-        expect(c, c.id).toEqual({ id: c.id, edge: 'none', ring: 'none', inset: '0px' });
+        expect(c, c.id).toEqual({
+          id: c.id,
+          edge: 'none',
+          ring: 'none',
+          inset: c.id === 'column-middle' ? '8px' : '0px',
+        });
       // The divider's 1 px between neighbours; its grab area overlaps them.
       expect(frame.leftToMiddle).toBeLessThanOrEqual(1);
       expect(frame.middleToRight).toBeLessThanOrEqual(1);
