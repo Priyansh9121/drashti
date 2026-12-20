@@ -560,6 +560,11 @@ function attributesEnd(text: string, from: number): number {
  * where it starts a selector and is attributes the looks key on alone; any other (the interface motion's, a `:not()`, a
  * pseudo-class, one inside brackets) is left as it is, and matches nothing in a copy, as before.
  */
+// Exact approved Console paint scope only. Never generalize this to arbitrary html/root predicates:
+// interface-motion and other root state must remain absent from a leaving copy.
+const CONSOLE_COPY_ROOT =
+  /^html(\[data-arrangement=(?:"console"|'console')\](?:\[data-window-look=(?:"depth"|'depth')\])?:not\(\[data-appearance\^=(?:"own-"|'own-')\]\))/u;
+
 function rootAsHost(selector: string): string {
   let out = '';
   let depth = 0;
@@ -579,7 +584,14 @@ function rootAsHost(selector: string): string {
     if (ch === '"' || ch === "'") quote = ch;
     else if (ch === '(' || ch === '[') depth += 1;
     else if (ch === ')' || ch === ']') depth -= 1;
-    else if (depth === 0 && selector.startsWith(':root', i) && /^$|[\s,>+~]/u.test(selector[i - 1] ?? '')) {
+    else if (depth === 0 && selector.startsWith('html', i) && /^$|[\s,>+~]/u.test(selector[i - 1] ?? '')) {
+      const consoleRoot = CONSOLE_COPY_ROOT.exec(selector.slice(i));
+      if (consoleRoot && /^$|[\s,>+~]/u.test(selector[i + consoleRoot[0].length] ?? '')) {
+        out += `:host(${consoleRoot[1] ?? ''})`;
+        i += consoleRoot[0].length - 1;
+        continue;
+      }
+    } else if (depth === 0 && selector.startsWith(':root', i) && /^$|[\s,>+~]/u.test(selector[i - 1] ?? '')) {
       const end = attributesEnd(selector, i + 5);
       const compound = selector.slice(i + 5, end);
       const keys = [...compound.matchAll(/\[\s*([\w-]+)/gu)].map((m) => m[1] ?? '');
