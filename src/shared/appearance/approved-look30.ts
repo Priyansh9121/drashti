@@ -1,4 +1,4 @@
-import { contrastRatio } from '../contrast';
+import { contrastRatio, over } from '../contrast';
 import approved from './approved-colours30.json';
 
 /** Exact final round-one selections; later unmarked rounds are deliberately excluded. */
@@ -40,8 +40,19 @@ export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<
       paints ? (contrastRatio(paints.mu, paints[ground]) >= 7 ? paints.mu : paints.tx) : 'initial',
     ]),
   );
+  let selectedQuiet = paints?.tx ?? 'initial';
+  const tint = paints?.acs.match(/[\d.]+/gu)?.map(Number);
+  if (paints && tint?.length === 4) {
+    const colour = `#${tint
+      .slice(0, 3)
+      .map((channel) => channel.toString(16).padStart(2, '0'))
+      .join('')}`;
+    const ground = over(colour, tint[3] ?? 0, paints.s1);
+    if (contrastRatio(paints.mu, ground) >= 7) selectedQuiet = paints.mu;
+  }
   return {
     ...quiet,
+    '--console-quiet-selected': selectedQuiet,
     ...Object.fromEntries(
       Object.keys(APPROVED_COLOURS_30[0]?.t ?? {}).map((key) => [`--console-${key}`, 'initial']),
     ),
