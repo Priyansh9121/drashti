@@ -82,7 +82,9 @@
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
     [data-console-mode]
     .console-mode-label-short {
+    /* The native important px-2 utility keeps 8px; add the final 2px around the short words. */
     display: inline;
+    padding-inline: 2px;
   }
 }
 
