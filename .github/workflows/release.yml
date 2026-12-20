@@ -59,7 +59,6 @@ jobs:
         with:
           node-version: 22
       # No cache before the installers are kept (Session 30, Q7): every download fresh, checked by its hash. Since
-      # Session 58 one cache after: the captions model for the installed check (never shipped; see its steps).
       - name: This version's notes are in CHANGELOG.md
         run: node scripts/release-notes.mjs
       - run: pnpm install --frozen-lockfile
@@ -124,8 +123,6 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Each installer installs as a person would, and what it installs starts
-        env:
-          DRASHTI_CAPTIONS_MODEL_DIR: ${{ runner.temp }}/captions-model
         run: node scripts/check-installers.mjs
       - name: Delete signing keychain
         if: always()
@@ -144,7 +141,6 @@ jobs:
         with:
           node-version: 22
       # No cache before the installers are kept (Session 30, Q7): every download fresh, checked by its hash. Since
-      # Session 58 one cache after: the captions model for the installed check (never shipped; see its steps).
       - name: This version's notes are in CHANGELOG.md
         run: node scripts/release-notes.mjs
       - run: pnpm install --frozen-lockfile
@@ -201,14 +197,10 @@ jobs:
             release/*/*.exe
           if-no-files-found: error
           retention-days: 7
-      # Session 58 (X2b): on Windows the installed check has the captions engine decode a generated clip with
-      # Drashti's smallest model (scripts/whisper-decode-check.mjs), downloaded for the check only, never shipped.
       # It is cached by its pinned SHA-256 (a dry run on main saves it, the publish restores it), so a slow Hugging
       # Face never stops a publish; whatever the cache gives is checked against the SHA-256 before use, and a
       # download is tried three times and must match it too.
       - name: Each installer installs as a person would, and what it installs starts
-        env:
-          DRASHTI_CAPTIONS_MODEL_DIR: ${{ runner.temp }}/captions-model
         run: node scripts/check-installers.mjs
 
   assemble:

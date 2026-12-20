@@ -111,14 +111,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The captions bench is Windows' only (two cores by processor mask, as a mandir Main has).
-        os: ${{ fromJSON('' != '' && '["windows-latest"]' || inputs.os == 'windows' && '["windows-latest"]' || inputs.os == 'macos' && '["macos-latest"]' || '["macos-latest","windows-latest"]') }}
+        os: ${{ fromJSON(inputs.os == 'windows' && '["windows-latest"]' || inputs.os == 'macos' && '["macos-latest"]' || '["macos-latest","windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The captions input (CAP-CI-1), refused here when mistyped: before anything is installed or downloaded.
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -151,14 +149,8 @@ jobs:
         run: |
           echo "::error::The packaged video cases run only on a computer let in, by hand (docs/parallel-run.md, section 11). On CI, choose the case under scenario: the check lets itself in through the stand-in list on 127.0.0.1."
           exit 1
-      # Caption AI's two-core proof (CAP-CI-1; the owner, 24 Nov 2026: "Yes, all three"), only when asked: the app's
-      # own engines (Route C's helper on ONNX Runtime 1.23.2, whisper-server) built and fetched as CI's other jobs do;
-      # the models from their pinned sources, each checked by size and SHA-256 and cached by them
-      # (scripts/fetch-caption-models.mjs; never in an installer); the clips committed in tests/fixtures/captions
-      # (generated speech, CC-BY-4.0 voices: its CREDITS.md). The bench holds itself and its engines to two cores
-      # (processor mask 3, as the handicap below does).
       - name: Performance self-test (headless)
-        if: inputs.video_cases_packaged == '' && !startsWith('', 'alone')
+        if: inputs.video_cases_packaged == ''
         env:
           # The local network on (this computer only) with this many devices on the feed (README, "Performance check").
           DRASHTI_PERF_DEVICES: ${{ inputs.devices }}
@@ -173,8 +165,8 @@ jobs:
           DRASHTI_PERF_PROFILE: ${{ inputs.profile && format('{0}/perf-profile', runner.temp) || '' }}
           # A heavy case, and modest hardware (Session 15).
           DRASHTI_PERF_SCENARIO: ${{ inputs.scenario != 'none' && inputs.scenario || '' }}
-          # Alongside the captions bench: on its two cores too.
-          DRASHTI_PERF_HANDICAP: ${{ (inputs.handicap || startsWith('', 'alongside')) && '1' || '0' }}
+          # Optional two-core CPU handicap.
+          DRASHTI_PERF_HANDICAP: ${{ inputs.handicap && '1' || '0' }}
           DRASHTI_PERF_EDITS: ${{ inputs.edits && '1' || '0' }}
           DRASHTI_PERF_SONGS: ${{ inputs.songs }}
           # The streaming check to two places at once (Session 28).
@@ -209,14 +201,6 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-  # The translation engine on an Intel Mac (alpha.23, a22-intel; a22-review-mt A2; the owner's "Yes, after 15:00",
-  # 24 Nov 2026: one job). The release builds the Intel copy on an Apple silicon runner and nothing there can run its
-  # matrix products (Rosetta), so this job builds it natively on GitHub's Intel Mac runner, prints the processor's
-  # features, and runs scripts/translate-timing.mjs: which instruction set CTranslate2 dispatches to (CT2_VERBOSE=1),
-  # which of ruy's int8 kernels the program holds and runs while translating, and how long one sentence takes as the
-  # app runs it, on GENERATED models only (the committed tiny one, and a full-size one made here). No model pack, no
-  # package install, nothing paid; the build downloads only its own pinned, checked sources. Started by hand only, with
-  # translate_intel set; the ordinary performance check is skipped then.
   intel-playback:
     name: Video playback on the hall, on an Intel Mac
     if: inputs.intel_playback

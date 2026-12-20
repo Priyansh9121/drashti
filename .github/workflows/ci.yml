@@ -285,7 +285,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/drashti
-          key: ffmpeg-${{ runner.os }}-${{ hashFiles('scripts/fetch-ffmpeg.mjs', 'scripts/fetch-youtube-tools.mjs', 'scripts/fetch-whisper.mjs') }}
+          key: ffmpeg-${{ runner.os }}-${{ hashFiles('scripts/fetch-ffmpeg.mjs', 'scripts/fetch-youtube-tools.mjs') }}
       - name: Fetch FFmpeg
         run: node scripts/fetch-ffmpeg.mjs
       - name: Fetch FFmpeg for Intel Macs too (both Mac builds are packaged here)
@@ -308,25 +308,6 @@ jobs:
       - name: Build video out for Intel Macs too (both Mac builds are packaged here)
         if: runner.os == 'macOS' && env.QUICK != 'true'
         run: node scripts/fetch-video-out.mjs --target darwin-x64
-      # ONNX Runtime's package for Route C's helper (alpha.23, the owner's QA23-ORTCACHE-1): kept in CI's cache by its
-      # exact version, the runner's platform and the SHA-256 scripts/fetch-indic.mjs pins. Whatever the cache gives is
-      # checked by size and SHA-256 before use, as a download is (the build below runs either way); a miss downloads it
-      # as before. Saved after a miss by pushes to main and phase1 only (a quick check's branch never runs again).
-      - name: Restore ONNX Runtime's package (by that key only)
-        if: env.QUICK != 'true' || contains(inputs.specs, 'indic-captions') || contains(inputs.specs, 'caption-ai-chain') || contains(inputs.specs, 'caption-ai-real')
-        id: ort-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.ort.outputs.path }}
-          key: ${{ steps.ort.outputs.key }}
-      # A miss downloads exactly as before (cap-review-ortcache S2): whatever a restore that failed part-way left is
-      # removed first. A hit (the exact key, restored whole) stays, and the build checks it.
-      - name: A miss starts clean (anything a restore that failed part-way left is removed)
-        if: steps.ort-cache.outcome == 'success' && steps.ort-cache.outputs.cache-hit != 'true'
-        env:
-          ORT_PATH: ${{ steps.ort.outputs.path }}
-        shell: bash
-        run: rm -f "$ORT_PATH"
       - name: Fetch the Electron binary before the tests (a GitHub 504 retried here, never in a test)
         shell: bash
         continue-on-error: true
@@ -509,7 +490,7 @@ jobs:
       # 3 Dec, trio 46926657554, Windows part 3, 16:58:42-17:02:08Z: one app took 25 s to open its library and 10.8 s
       # to close it (0 ms of it working), and the next app's access never settled within 30 s (render.spec.ts:44 was
       # flaky), while the work in between ran at normal speed. C: is the system disk; the workspace and the build are
-      # on D: already. The disk notes around the tests read the same folder, and Route C's steps and the quick check
+      # on D: already. The disk notes around the tests read the same folder, and the quick check
       # (below) run there too, as the parts' jobs do. On macOS nothing changes: Node takes TMPDIR first.
       # The disk's free space and the test runs' temporary folders, before and after (Session 54: on 28 Oct the Mac's
       # starts slowed from its 650th test on, and nothing in the log said why).
@@ -572,7 +553,6 @@ jobs:
         if: env.QUICK == 'true' && (inputs.specs != '' || inputs.screenshots)
         shell: bash
         env:
-          DRASHTI_E2E_REAL_CAPTIONS: ${{ (contains(inputs.specs, 'caption-ai-chain') || contains(inputs.specs, 'caption-ai-real')) && '1' || '' }}
           SPECS: ${{ inputs.specs }}
           REPEAT: ${{ inputs.repeat }}
           QUIET: ${{ inputs.quiet }}
@@ -661,24 +641,6 @@ jobs:
             release/*/*.exe
           if-no-files-found: error
           retention-days: 7
-      # Route C inside the app in a full run (see above): after the installers, so a fetch that fails or a slow phrase
-      # never hides them. The generated test model's chain on every full run; alpha.22's packs only in one asked by hand.
-      - name: Route C in the app, the generated test model (generated sound as the stream's input)
-        if: env.QUICK != 'true'
-        env:
-          DRASHTI_E2E_REAL_CAPTIONS: '1'
-          PLAYWRIGHT_HTML_REPORT: playwright-report/route-c-chain
-          TEMP: ${{ runner.temp }}
-          TMP: ${{ runner.temp }}
-        run: pnpm exec playwright test tests/e2e/caption-ai-chain.spec.ts
-      - name: Route C in the app, alpha.22's caption packs (generated speech as the stream's input; a run asked by hand)
-        if: github.event_name == 'workflow_dispatch' && env.QUICK != 'true'
-        env:
-          DRASHTI_E2E_REAL_CAPTIONS: '1'
-          PLAYWRIGHT_HTML_REPORT: playwright-report/route-c-real
-          TEMP: ${{ runner.temp }}
-          TMP: ${{ runner.temp }}
-        run: pnpm exec playwright test tests/e2e/caption-ai-real.spec.ts
       # A failed test keeps its Drashti's crash files in its folder (Session 39: tests/e2e/helpers.ts; a
       # passing test's folder is removed, playwright.config.ts). The report is public, and a crash file
       # holds the process's memory: this job's environment holds no secret (README, "When Drashti crashes
@@ -826,22 +788,6 @@ jobs:
         run: node scripts/fetch-video-out.mjs
       - name: Video out sends a picture that a receiver on this runner reads back
         run: node scripts/check-video-out.mjs
-      # Route C's helper: tests/e2e/indic-captions.spec.ts runs it in whichever part it falls in (no model download).
-      # ONNX Runtime's package from CI's cache as in the first job (QA23-ORTCACHE-1), checked before use either way.
-      - name: Restore ONNX Runtime's package (by that key only)
-        id: ort-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.ort.outputs.path }}
-          key: ${{ steps.ort.outputs.key }}
-      # A miss downloads exactly as before (cap-review-ortcache S2): whatever a restore that failed part-way left is
-      # removed first. A hit (the exact key, restored whole) stays, and the build checks it.
-      - name: A miss starts clean (anything a restore that failed part-way left is removed)
-        if: steps.ort-cache.outcome == 'success' && steps.ort-cache.outputs.cache-hit != 'true'
-        env:
-          ORT_PATH: ${{ steps.ort.outputs.path }}
-        shell: bash
-        run: rm -f "$ORT_PATH"
       - name: Cache Playwright's browsers
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -958,22 +904,6 @@ jobs:
         run: node scripts/fetch-video-out.mjs
       - name: Video out sends a picture that a receiver on this runner reads back
         run: node scripts/check-video-out.mjs
-      # Route C's helper: tests/e2e/indic-captions.spec.ts runs it in whichever part it falls in (no model download).
-      # ONNX Runtime's package from CI's cache as in the first job (QA23-ORTCACHE-1), checked before use either way.
-      - name: Restore ONNX Runtime's package (by that key only)
-        id: ort-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.ort.outputs.path }}
-          key: ${{ steps.ort.outputs.key }}
-      # A miss downloads exactly as before (cap-review-ortcache S2): whatever a restore that failed part-way left is
-      # removed first. A hit (the exact key, restored whole) stays, and the build checks it.
-      - name: A miss starts clean (anything a restore that failed part-way left is removed)
-        if: steps.ort-cache.outcome == 'success' && steps.ort-cache.outputs.cache-hit != 'true'
-        env:
-          ORT_PATH: ${{ steps.ort.outputs.path }}
-        shell: bash
-        run: rm -f "$ORT_PATH"
       - name: Cache Playwright's browsers
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
