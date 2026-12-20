@@ -1,3 +1,4 @@
+import { DEFAULT_DARK, DEFAULT_LIGHT } from './approved-appearance-axis';
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { mkdtempSync } from 'node:fs';
@@ -91,7 +92,7 @@ const statusWords = (win: Page): Promise<Drawn[]> =>
     return out;
   });
 
-for (const appearance of ['white', 'black'] as const)
+for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id] as const)
   for (const mode of ['pro', 'simple'] as const)
     test(`${appearance}, ${mode === 'pro' ? 'Pro' : 'Simple'} Mode at 1280 × 720: a warning's, a danger's and a success's words read wherever they are drawn`, async () => {
       test.setTimeout(120_000);

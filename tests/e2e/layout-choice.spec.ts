@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   chooseMenuItem,
@@ -25,37 +25,29 @@ test('the Layout: Saral until chosen, chosen in the Appearance window at once, k
   await expect(html).toHaveAttribute('data-layout', 'saral');
 
   await chooseMenuItem(app, 'appearance-window');
-  const section = win.getByTestId('appearance-dialog').getByTestId('appearance-layout');
+  const dialog = win.getByTestId('appearance-dialog');
+  const section = dialog.getByTestId('appearance-arrangement');
   await expect(section).toBeVisible();
+  await expect(dialog.getByTestId('appearance-layout')).toHaveCount(0);
   expect(
     await section
-      .locator('[data-layout-choice]')
-      .evaluateAll((els) => els.map((el) => el.getAttribute('data-layout-choice'))),
-  ).toEqual(['saral', 'ek', 'rekha']);
+      .locator('[data-arrangement-choice]')
+      .evaluateAll((els) => els.map((el) => el.getAttribute('data-arrangement-choice'))),
+  ).toEqual(['console']);
   await expect(section.getByRole('radiogroup')).toHaveCount(1);
-  await expect(section.getByTestId('layout-choice-saral')).toHaveAttribute('aria-checked', 'true');
-  await expect(section.locator('[data-layout-preview]')).toHaveCount(3);
-  for (const preview of await section.locator('[data-layout-preview]').all()) {
-    await expect(preview).toHaveAttribute('aria-hidden', 'true');
-    expect(await preview.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+  const consoleChoice = section.getByTestId('arrangement-choice-console');
+  await expect(consoleChoice).toHaveAttribute('aria-checked', 'true');
+  await consoleChoice.press('ArrowRight');
+  await expect(consoleChoice).toBeFocused();
+  await expect(html).toHaveAttribute('data-arrangement', 'console');
+  for (const retired of ['ek', 'rekha'] as const) {
+    expect(
+      await win.evaluate(
+        (layout) => (globalThis as PageGlobals).drashti.appearance.setLayout(layout),
+        retired,
+      ),
+    ).toMatchObject({ ok: false });
   }
-
-  await section.getByTestId('layout-choice-ek').click();
-  await expect(html).toHaveAttribute('data-layout', 'ek');
-  await expect(section.getByTestId('layout-choice-ek')).toHaveAttribute('aria-checked', 'true');
-  await expect(section.getByTestId('layout-choice-saral')).toHaveAttribute('aria-checked', 'false');
-  // The arrow keys move the choice, as in every radio group.
-  await section.getByTestId('layout-choice-ek').press('ArrowRight');
-  await expect(html).toHaveAttribute('data-layout', 'rekha');
-  await expect(section.getByTestId('layout-choice-rekha')).toBeFocused();
-  await expect
-    .poll(
-      () =>
-        (JSON.parse(readFileSync(join(userData, 'drashti-appearance.json'), 'utf8')) as { layout?: string })
-          .layout,
-    )
-    .toBe('rekha');
-
   // Simple Mode: no change, and an unknown Layout never.
   expect(
     await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setLayout('grid' as 'saral')),
@@ -67,19 +59,24 @@ test('the Layout: Saral until chosen, chosen in the Appearance window at once, k
   expect(
     await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setLayout('ek')),
   ).toMatchObject({ ok: false });
-  await expect(html).toHaveAttribute('data-layout', 'rekha');
+  await expect(html).toHaveAttribute('data-layout', 'saral');
   expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('pro'))).toMatchObject({
     ok: true,
   });
   await app.close();
 
-  // Started again: Rekha from the first frame (the preload says it as the page's <html> is made).
+  // A saved retired layout opens safely in Console after the upgrade.
+  writeFileSync(
+    join(userData, 'drashti-appearance.json'),
+    JSON.stringify({ version: 1, choice: 'white', motion: 'calm', layout: 'rekha', arrangement: 'night' }),
+  );
+  // Started again: Console from the first frame (the preload says it as the page's <html> is made).
   const again = await relaunchApp(userData);
   try {
     const next = await operatorPage(again.app);
-    await expect(next.locator('html')).toHaveAttribute('data-layout', 'rekha');
+    await expect(next.locator('html')).toHaveAttribute('data-layout', 'saral');
     await operatorReady(next);
-    await expect(next.locator('html')).toHaveAttribute('data-layout', 'rekha');
+    await expect(next.locator('html')).toHaveAttribute('data-layout', 'saral');
   } finally {
     await again.app.close();
   }

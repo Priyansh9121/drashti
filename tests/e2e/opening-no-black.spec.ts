@@ -1,3 +1,4 @@
+import { DEFAULT_DARK, DEFAULT_LIGHT } from './approved-appearance-axis';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { OPENING_TIMES } from '../../src/shared/opening';
@@ -210,7 +211,10 @@ async function startInLook(look: 'white' | 'black', still = false): Promise<{ ap
   const first = await launchApp(OWN_APPEARANCE);
   const win = await operatorPage(first.app);
   await operatorReady(win);
-  const chosen = await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.choose(id), look);
+  const chosen = await win.evaluate(
+    (id) => (globalThis as PageGlobals).drashti.appearance.choose(id),
+    look === 'black' ? DEFAULT_DARK.id : DEFAULT_LIGHT.id,
+  );
   expect(chosen.ok).toBe(true);
   if (still) {
     const off = await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('off'));

@@ -1,3 +1,4 @@
+import { DEFAULT_LIGHT } from './approved-appearance-axis';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { expectNoSeriousA11yIssues, settled } from './a11y';
@@ -320,8 +321,9 @@ for (const hold of ['off', 'reduced', 'forced', 'chipless'] as const) {
             await win.evaluate((m) => (globalThis as PageGlobals).drashti.app.setMode(m), mode),
           ).toMatchObject({ ok: true });
           await expect(win.getByTestId('simple-mode')).toHaveCount(mode === 'simple' ? 1 : 0);
-          const result = await win.evaluate(() =>
-            (globalThis as PageGlobals).drashti.appearance.choose('white'),
+          const result = await win.evaluate(
+            (id) => (globalThis as PageGlobals).drashti.appearance.choose(id),
+            DEFAULT_LIGHT.id,
           );
           expect(result.ok).toBe(mode === 'pro');
           await win.getByTestId('help-toggle').click();

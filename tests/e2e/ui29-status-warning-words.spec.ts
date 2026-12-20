@@ -1,3 +1,4 @@
+import { DEFAULT_DARK, DEFAULT_LIGHT } from './approved-appearance-axis';
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -60,7 +61,7 @@ const wordsOnGround = (win: Page) =>
     };
   });
 
-for (const id of ['white', 'black'] as const)
+for (const id of [DEFAULT_LIGHT.id, DEFAULT_DARK.id] as const)
   test(`${id}: a failed import's line among the status cards reads, its warning on its own wash`, async () => {
     const { app } = await launchApp();
     try {

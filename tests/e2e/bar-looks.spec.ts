@@ -1,8 +1,6 @@
+import { ACTIVE_APPEARANCES, DEFAULT_DARK, DEFAULT_LIGHT } from './approved-appearance-axis';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import consoleCatalogue from '../../src/shared/appearance/catalogues/console.json';
-import { combinationAppearance } from '../../src/shared/appearance/combination-appearance';
-import { parseDraftCatalogue } from '../../src/shared/appearance/draft-combination-schema';
 import type { PageGlobals } from './helpers';
 import { launchApp, OWN_APPEARANCE, operatorPage, operatorReady, setUpScreen } from './helpers';
 
@@ -32,7 +30,7 @@ const SIMPLE_COVERS = ['simple-wallpaper', 'simple-blackout'] as const;
  * service's choose() takes only the arrangement's own list (appearance-service.ts, bc490edcf), so the built-in list's
  * legacy combinations (combos.ts, Sinhasan and the rest) are no longer chosen by name.
  */
-const SETS = parseDraftCatalogue(consoleCatalogue).combinations.map(combinationAppearance);
+const SETS = ACTIVE_APPEARANCES;
 
 /** Pro Mode's arranged bar holds no Wallpaper cover (above). */
 const noWallpaperInBar = (win: Page, where: string) =>
@@ -128,8 +126,8 @@ test('the Wallpaper and Black-out, off: an edge at 3:1 against the bar, in Depth
   await operatorReady(win);
   const html = win.locator('html');
   for (const [source, id] of [
-    ['light', 'white'],
-    ['dark', 'black'],
+    ['light', DEFAULT_LIGHT.id],
+    ['dark', DEFAULT_DARK.id],
   ] as const) {
     await turnComputer(app, source);
     await expect(html).toHaveAttribute('data-appearance', id);
@@ -160,8 +158,8 @@ test('the Wallpaper and Black-out, off: an edge at 3:1 against the bar, in Depth
   });
   await expect(win.getByTestId('simple-buttons')).toBeVisible();
   for (const [source, id] of [
-    ['light', 'white'],
-    ['dark', 'black'],
+    ['light', DEFAULT_LIGHT.id],
+    ['dark', DEFAULT_DARK.id],
   ] as const) {
     await turnComputer(app, source);
     await expect(html).toHaveAttribute('data-appearance', id);

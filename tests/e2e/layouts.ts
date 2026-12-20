@@ -1,6 +1,5 @@
-import { test } from '@playwright/test';
-import { LAYOUTS, type Layout } from '../../src/shared/appearance/appearances';
-import { CI_WINDOW } from './window-size';
+import { type Layout } from '../../src/shared/appearance/appearances';
+import { ACTIVE_LAYOUTS } from './approved-appearance-axis';
 
 /*
  * The fit specs in each Layout (alpha.28 UI pass; reports/ui29/build/P0-contract.md §7). In the normal suite every case
@@ -13,15 +12,15 @@ import { CI_WINDOW } from './window-size';
  */
 
 /** The Layouts a case runs in at CI's own window: every one, Saral first. */
-export const FIT_LAYOUTS: readonly Layout[] = LAYOUTS;
+export const FIT_LAYOUTS: readonly Layout[] = ACTIVE_LAYOUTS;
 /** Elsewhere, Saral in the normal suite. */
 const RUNS_OWN: readonly Layout[] = ['saral'];
 
 /** A local sweep's Layout at every window; otherwise all three at CI's 1024 × 645, else Saral. */
-export const layoutsAt = (size: { readonly width: number; readonly height: number }): readonly Layout[] => {
-  const forced = LAYOUTS.find((layout) => layout === process.env['DRASHTI_E2E_LAYOUT']);
+export const layoutsAt = (_size: { readonly width: number; readonly height: number }): readonly Layout[] => {
+  const forced = ACTIVE_LAYOUTS.find((layout) => layout === process.env['DRASHTI_E2E_LAYOUT']);
   if (forced !== undefined) return [forced];
-  return size.width === CI_WINDOW.width && size.height === CI_WINDOW.height ? FIT_LAYOUTS : RUNS_OWN;
+  return RUNS_OWN;
 };
 
 const NAMES: Readonly<Record<Layout, string>> = { saral: 'Saral', ek: 'Ek', rekha: 'Rekha' };
@@ -34,7 +33,7 @@ const LAYOUT_ANNOTATION = 'drashti-layout';
  * needs no annotation: layoutsAt selects it only when the run's switch is absent, unknown or Saral itself.
  */
 export function inLayout(layout: Layout): void {
-  if (layout !== 'saral') test.info().annotations.push({ type: LAYOUT_ANNOTATION, description: layout });
+  if (layout !== 'saral') throw new Error(`Retired runtime layout ${layout}; Console uses Saral density.`);
 }
 
 /** The end of a test's title in a Layout: none in Saral, so its title is the one it always had. */
@@ -52,5 +51,5 @@ export function layoutSwitch(annotations: readonly { type: string; description?:
   DRASHTI_E2E_LAYOUT?: string;
 } {
   const layout = annotations.find((a) => a.type === LAYOUT_ANNOTATION)?.description;
-  return layout === undefined ? {} : { DRASHTI_E2E_LAYOUT: layout };
+  return layout === 'saral' ? { DRASHTI_E2E_LAYOUT: layout } : {};
 }
