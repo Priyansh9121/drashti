@@ -14,13 +14,15 @@ export function nearestApprovedColour30(id: string, background: string): Approve
   const exact = APPROVED_COLOURS_30.find((colour) => colour.id === id);
   if (exact) return exact;
   const old = rgb(background);
-  const first = APPROVED_COLOURS_30[0]!;
+  const first = APPROVED_COLOURS_30[0];
+  if (!first) throw new Error('The approved colour list is empty.');
   if (!old) return first;
   let closest = first;
   let distance = Infinity;
   for (const colour of APPROVED_COLOURS_30) {
-    const candidate = rgb(colour.t.bg)!;
-    const score = candidate.reduce((sum, channel, index) => sum + (channel - old[index]!) ** 2, 0);
+    const candidate = rgb(colour.t.bg);
+    if (!candidate) throw new Error('Invalid approved background.');
+    const score = candidate.reduce((sum, channel, index) => sum + (channel - (old[index] ?? 0)) ** 2, 0);
     if (score < distance) {
       closest = colour;
       distance = score;

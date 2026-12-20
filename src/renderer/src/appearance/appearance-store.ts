@@ -20,12 +20,18 @@ import type {
 
 interface AppearanceWindow {
   open: boolean;
+  pending: boolean;
   view: AppearanceView | null;
   /** A choice that could not be made, in words, until the next one works. */
   problem: string | null;
 }
 
-export const useAppearance = create<AppearanceWindow>(() => ({ open: false, view: null, problem: null }));
+export const useAppearance = create<AppearanceWindow>(() => ({
+  open: false,
+  pending: false,
+  view: null,
+  problem: null,
+}));
 
 export function chooseArrangement(arrangement: ArrangementId): Promise<void> {
   return chooseAppearance(arrangementChoiceCommand(arrangement));
@@ -70,11 +76,20 @@ export function closeAppearance(): void {
   useAppearance.setState({ open: false, problem: null });
 }
 
+let pendingChoices = 0;
+
 /** Choose Follow the computer or an appearance: every window changes at once. */
 export async function chooseAppearance(choice: string): Promise<void> {
-  const result = await window.drashti.appearance.choose(choice);
-  useAppearance.setState({ problem: result.ok ? null : result.message });
-  await refresh();
+  pendingChoices++;
+  useAppearance.setState({ pending: true });
+  try {
+    const result = await window.drashti.appearance.choose(choice);
+    useAppearance.setState({ problem: result.ok ? null : result.message });
+    await refresh();
+  } finally {
+    pendingChoices--;
+    useAppearance.setState({ pending: pendingChoices > 0 });
+  }
 }
 
 /** Make one's own and choose it (Session 40): the new one's id, or why it could not be made. */

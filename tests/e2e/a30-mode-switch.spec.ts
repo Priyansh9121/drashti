@@ -204,9 +204,9 @@ async function makePhoto(win: Page, file: string): Promise<string> {
 const LOOKS = [
   { name: 'as Drashti starts', arrangement: null, layout: null, size: null, edited: false },
   {
-    name: 'Night with Ek at 1960 px, the wallpaper edited',
-    arrangement: 'night',
-    layout: 'ek',
+    name: 'Console at 1960 px, the wallpaper edited',
+    arrangement: 'console',
+    layout: 'saral',
     size: { width: 1960, height: 1100 },
     edited: true,
   },
