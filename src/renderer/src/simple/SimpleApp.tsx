@@ -1,3 +1,4 @@
+import { LivePreviewSlot } from '../operator/PersistentLive';
 import { ChatPopup } from '../chat/ChatPop';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AppInfo } from '../../../shared/app-info';
@@ -36,7 +37,7 @@ import { Columns, LeftColumn } from '../operator/Layout';
 import { SpaceButtons } from '../operator/LibrarySheet';
 import { LiveColumn } from '../operator/LiveColumn';
 import { ToolDock } from '../operator/ToolDock';
-import { LiveLines, LivePreview } from '../operator/LivePreview';
+import { LiveLines } from '../operator/LivePreview';
 import { LiveZoomControls } from '../operator/LiveZoom';
 import { leaveSimpleMode } from '../operator/mode-store';
 import { useDoubleClickSwitch } from '../operator/mode-switch';
@@ -423,7 +424,7 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
           <LiveColumn
             still={
               <>
-                <LivePreview />
+                <LivePreviewSlot />
                 {/* Oops's key (F9) still acts here; its button is Pro Mode's. */}
                 {/* What Next puts up, in words under them (Session 54: a file it misses named before it goes up). */}
                 <NextBack

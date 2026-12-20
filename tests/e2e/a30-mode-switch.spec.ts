@@ -358,10 +358,15 @@ for (const look of LOOKS)
         });
         const before = c.name === 'video' ? await videoNow(hall) : null;
         await letTimePass(win, 500, 'a still start for the recording');
+        const liveNode = await win.locator(LIVE).elementHandle();
         const switches: CaseResult['switches'] = [];
         for (const { to, after } of SWITCHES) {
           const asked = rec.mark(`to ${to}`);
           const drawn = await switchTo(win, to);
+          expect(await liveNode.evaluate((node) => node.isConnected)).toBe(true);
+          expect(await win.locator(LIVE).evaluate((node, original) => node === original, liveNode)).toBe(
+            true,
+          );
           await letTimePass(win, after, "the owner's time after this switch");
           switches.push({
             to,

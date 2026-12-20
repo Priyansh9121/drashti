@@ -1,3 +1,4 @@
+import { PersistentLive } from './PersistentLive';
 import { closeToolWindowsAsPracticeBegins, connectToolWindowChanges } from './tool-windows';
 import { ChatPopup } from '../chat/ChatPop';
 import { useCallback, useEffect, useState } from 'react';
@@ -64,11 +65,9 @@ import { ReportDialog } from '../help/LazyReportDialog';
 import { NetworkPanel } from '../network/LazyNetworkPanel';
 import {
   AppearanceDialog,
-  CaptionsDialog,
   CombineVideosDialog,
   EditVideoDialog,
   EventsOutDialog,
-  ModelPacksDialog,
   OpeningDialog,
   SoundPictureDialog,
   StreamPanel,
@@ -242,7 +241,9 @@ export function App() {
   if (mode === null || !keysKnown) return null;
   return (
     <>
-      {mode === 'simple' ? <SimpleApp info={info} /> : <ProApp info={info} />}
+      <PersistentLive>
+        {mode === 'simple' ? <SimpleApp info={info} /> : <ProApp info={info} />}
+      </PersistentLive>
       <OscControl />
       {/* Keep these screens? (Session 50): in either mode, after a change that put an output on a display. */}
       <KeepScreensQuestion platform={info?.platform ?? 'darwin'} />
@@ -515,9 +516,7 @@ function ProApp({ info }: { info: AppInfo | null }) {
       {/* File › Opening… (Session 55). */}
       <OpeningDialog />
       {/* File › Live Captions… (Session 55, Part 10). */}
-      <CaptionsDialog />
       {/* Help › Caption and Translation Models… (alpha.22, cap-pack). */}
-      <ModelPacksDialog />
       <UpdatesDialog />
       <KeysSheet platform={platform} />
       <ScreenSwitchAsk platform={platform} />
