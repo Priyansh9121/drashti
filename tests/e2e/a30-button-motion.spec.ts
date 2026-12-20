@@ -36,8 +36,6 @@ for (const colour of ['15', '63']) {
       await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
       const next = win.getByTestId('show-next');
       const label = next.locator('[data-console-label30]').filter({ hasText: /^Next$/ });
-      const before = await next.boundingBox();
-      if (!before) throw new Error('Next target absent');
       await next.hover();
       await expect
         .poll(() =>
@@ -46,9 +44,12 @@ for (const colour of ['15', '63']) {
             .evaluate((n) => n.getAnimations().some((a) => a.playState === 'running')),
         )
         .toBe(true);
+      const before = await next.boundingBox();
+      if (!before) throw new Error('Next target absent');
       await win.screenshot({ path: info.outputPath(`${colour}-button-idle.png`) });
       await win.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
       await win.mouse.down();
+      await expect.poll(() => next.evaluate((button) => button.matches(':active'))).toBe(true);
       await expect
         .poll(() => label.evaluate((n) => new DOMMatrixReadOnly(getComputedStyle(n).transform).a))
         .toBeCloseTo(0.96, 2);
