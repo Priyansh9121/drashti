@@ -1444,6 +1444,8 @@ function LowerThirdPicture({
     return (
       <AuthoredLowerThird30
         id={authoredDesign30.id}
+        layerId={shown.id}
+        viewPhase={phase}
         look={shown.look}
         lines={shown.lines}
         phase={replacing ? 'next' : phase === 'still' ? 'rest' : phase}

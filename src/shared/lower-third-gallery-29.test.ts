@@ -1,9 +1,11 @@
+import { LOWER_THIRD_DESIGNS_30 } from './lower-third-clock-30';
 import { describe, expect, it } from 'vitest';
 import legacy from './__fixtures__/lower-third-legacy-inputs-29.json';
 import { NEW_LOWER_THIRD_TEMPLATES_29 } from './lower-third-designs-29';
 import {
   BEST_LOWER_THIRD_TEMPLATES,
   LEGACY_LOWER_THIRD_TEMPLATES,
+  RECOMMENDED_LOWER_THIRD_TEMPLATES,
   LOWER_THIRD_TEMPLATES,
   templatesOfTier,
 } from './lower-third-templates';
@@ -14,17 +16,22 @@ import { templateDesign29 } from './lower-third-template-data-29';
 describe('the reviewed200 in the actual native catalogue and gallery paths', () => {
   it('keeps the original108 first, then every reviewed200 exactly once', () => {
     expect(LOWER_THIRD_TEMPLATES.slice(0, 108).map(({ id, input }) => ({ id, input }))).toEqual(legacy);
-    expect(LOWER_THIRD_TEMPLATES).toHaveLength(308);
-    expect(LOWER_THIRD_TEMPLATES.slice(108).map(({ id }) => id)).toEqual(
+    expect(LOWER_THIRD_TEMPLATES.slice(0, 308)).toHaveLength(308);
+    expect(LOWER_THIRD_TEMPLATES).toHaveLength(402);
+    expect(LOWER_THIRD_TEMPLATES.slice(308).map((t) => t.id)).toEqual(
+      LOWER_THIRD_DESIGNS_30.map((d) => `lt30-${d.id}`),
+    );
+    expect(LOWER_THIRD_TEMPLATES.slice(108, 308).map(({ id }) => id)).toEqual(
       NEW_LOWER_THIRD_TEMPLATES_29.map(({ id }) => id),
     );
-    expect(new Set(LOWER_THIRD_TEMPLATES.map(({ id }) => id)).size).toBe(308);
-    expect(new Set(LOWER_THIRD_TEMPLATES.map(({ name }) => name.toLowerCase())).size).toBe(308);
+    expect(new Set(LOWER_THIRD_TEMPLATES.map(({ id }) => id)).size).toBe(402);
+    expect(new Set(LOWER_THIRD_TEMPLATES.slice(0, 308).map(({ name }) => name.toLowerCase())).size).toBe(308);
     // Lead ruling (owner-delegated, 14 Dec): alpha.28's curated Best 20 stays exactly as it was (its exact list is
-    // pinned in lower-third-studio.test.ts); All shows the 308, and the 200 are found by All, search, tier and id
-    // (below), never by widening Best.
+    // pinned in lower-third-studio.test.ts). The new 94 lead Recommended; the original curated 20 remain intact
+    // after them. All retains the original 308 unchanged, followed by the exact approved 94.
     const legacyIds = new Set(LEGACY_LOWER_THIRD_TEMPLATES.map(({ id }) => id));
     expect(BEST_LOWER_THIRD_TEMPLATES).toHaveLength(20);
+    expect(RECOMMENDED_LOWER_THIRD_TEMPLATES).toHaveLength(114);
     expect(BEST_LOWER_THIRD_TEMPLATES.filter(({ id }) => !legacyIds.has(id))).toEqual([]);
   });
 
@@ -74,14 +81,17 @@ describe('the reviewed200 in the actual native catalogue and gallery paths', () 
   );
 
   it('projects all308 effective tiers into the real tier collections', () => {
-    expect(templatesOfTier('standard')).toHaveLength(31);
-    expect(templatesOfTier('pro')).toHaveLength(191);
-    expect(templatesOfTier('max')).toHaveLength(86);
+    expect(templatesOfTier('standard').filter((t) => !t.id.startsWith('lt30-'))).toHaveLength(31);
+    expect(templatesOfTier('standard').filter((t) => t.id.startsWith('lt30-'))).toHaveLength(12);
+    expect(templatesOfTier('pro').filter((t) => !t.id.startsWith('lt30-'))).toHaveLength(191);
+    expect(templatesOfTier('pro').filter((t) => t.id.startsWith('lt30-'))).toHaveLength(12);
+    expect(templatesOfTier('max').filter((t) => !t.id.startsWith('lt30-'))).toHaveLength(86);
+    expect(templatesOfTier('max').filter((t) => t.id.startsWith('lt30-'))).toHaveLength(70);
     expect(
       ['standard', 'pro', 'max'].flatMap((tier) =>
         LOWER_THIRD_TEMPLATES.filter((template) => template.tier === tier),
       ),
-    ).toHaveLength(308);
+    ).toHaveLength(402);
   });
 
   it.each(['lt29-unregistered', 'lt29-__proto__', 'constructor', 'toString'])(

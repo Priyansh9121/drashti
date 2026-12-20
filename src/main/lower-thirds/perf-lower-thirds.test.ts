@@ -1,3 +1,4 @@
+import { LOWER_THIRD_DESIGNS_30, fallbackNameChangeClock30 } from '../../shared/lower-third-clock-30';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -24,6 +25,8 @@ const everyPlayedRow = async () => [
   ...(await playedRows('lower-thirds-more')),
   ...(await playedRows('lower-thirds-29')),
   ...(await playedRows('lower-thirds-29-more')),
+  ...(await playedRows('lower-thirds-30')),
+  ...(await playedRows('lower-thirds-30-more')),
 ];
 
 describe('the lower-thirds scenario', () => {
@@ -195,10 +198,14 @@ describe('the two lower-thirds scenarios: alpha.17’s rows, and every row added
 
   it('lower-thirds-more, lower-thirds-29 and lower-thirds-29-more are scenarios of the check too, and the Performance workflow offers them', () => {
     expect(isPerfScenario('lower-thirds-more')).toBe(true);
+    expect(isPerfScenario('lower-thirds-30')).toBe(true);
+    expect(isPerfScenario('lower-thirds-30-more')).toBe(true);
     expect(isPerfScenario('lower-thirds-29')).toBe(true);
     expect(isPerfScenario('lower-thirds-29-more')).toBe(true);
     const workflow = readFileSync(join(APP, '.github', 'workflows', 'performance.yml'), 'utf8');
     expect(workflow).toMatch(/options:\s*\[[^\]]*\blower-thirds-more,/u);
+    expect(workflow).toMatch(/options:\s*\[[^\]]*\blower-thirds-30,/u);
+    expect(workflow).toMatch(/options:\s*\[[^\]]*\blower-thirds-30-more,/u);
     expect(workflow).toMatch(/options:\s*\[[^\]]*\blower-thirds-29,/u);
     expect(workflow).toMatch(/options:\s*\[[^\]]*\blower-thirds-29-more,/u);
   });
@@ -231,11 +238,24 @@ describe('the two lower-thirds scenarios: alpha.17’s rows, and every row added
     expect(names.slice(templatesAt).every((n) => after(n, 'template') !== null)).toBe(true);
   });
 
-  it('every offered row and every template made since alpha.17 is played once, in one of the four', async () => {
+  it('every offered row and every template made since alpha.17 is played once, in one of the six inventory scenarios', async () => {
     const first = await playedRows('lower-thirds');
     const more = await playedRows('lower-thirds-more');
     const alpha29 = [...(await playedRows('lower-thirds-29')), ...(await playedRows('lower-thirds-29-more'))];
-    const names = [...first, ...more, ...alpha29].map((r) => r.row);
+    const alpha30 = [...(await playedRows('lower-thirds-30')), ...(await playedRows('lower-thirds-30-more'))];
+    expect(alpha30.map((r) => r.row)).toEqual(LOWER_THIRD_DESIGNS_30.map((d) => `template lt30-${d.id}`));
+    expect(alpha30).toHaveLength(94);
+    for (const [i, row] of alpha30.entries()) {
+      const design = LOWER_THIRD_DESIGNS_30[i];
+      if (!design) throw new Error('Missing approved design');
+      expect(row.measure).toBe('phases');
+      expect(row.lengths).toEqual({
+        in: design.inMs,
+        out: design.outMs ?? design.inMs,
+        takeover: design.nextMs ?? fallbackNameChangeClock30(design, 0).durationMs,
+      });
+    }
+    const names = [...first, ...more, ...alpha29, ...alpha30].map((r) => r.row);
     expect(new Set(names).size).toBe(names.length);
     expect(names.filter((n) => after(n, 'template') === null)).toHaveLength(OFFERED.length);
     // Every background beyond alpha.17's seven, and every template but alpha.17's own, in lower-thirds-more.
@@ -257,7 +277,11 @@ describe('the two lower-thirds scenarios: alpha.17’s rows, and every row added
     for (const r of alpha29) expect(r.measure, r.row).toBe('phases');
     expect((await playedRows('lower-thirds-29')).length).toBe(100);
     const since = LOWER_THIRD_TEMPLATES.filter(
-      (t) => !designIds.has(t.id) && !STUDIO_TEMPLATES.includes(t.id) && !new29.has(t.id),
+      (t) =>
+        !designIds.has(t.id) &&
+        !STUDIO_TEMPLATES.includes(t.id) &&
+        !new29.has(t.id) &&
+        !t.id.startsWith('lt30-'),
     );
     expect(more.filter((r) => after(r.row, 'template') !== null).map((r) => r.row)).toEqual(
       since.map((t) => 'template ' + t.id),
@@ -273,6 +297,8 @@ describe('the two lower-thirds scenarios: alpha.17’s rows, and every row added
       'lower-thirds-more',
       'lower-thirds-29',
       'lower-thirds-29-more',
+      'lower-thirds-30',
+      'lower-thirds-30-more',
     ] as const) {
       const rows = await playedRows(set);
       const ms = scheduledMs(rows);

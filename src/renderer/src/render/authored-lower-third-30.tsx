@@ -1,3 +1,4 @@
+import { parseAuthoredMarkup30, type AuthoredMarkup30 } from '../../../shared/authored-markup-30';
 import { controls30, recolour30 } from '../../../shared/lower-third-controls-30';
 import { DEFAULT_LOWER_THIRD_LOOK, type LowerThirdLook } from '../../../shared/lower-thirds';
 import { fontFamilyFor } from './fonts';
@@ -35,14 +36,12 @@ const nameRecord = (lines: readonly string[], includeThirdInRole = false) => ({
 });
 /** Trusted draft markup becomes an allowlisted React tree. User data remains text nodes. */
 function markupTree(markup: string, look: LowerThirdLook): ReactNode {
-  const doc = new DOMParser().parseFromString(markup, 'text/html');
-  const visit = (node: Node, key: number): ReactNode => {
-    if (node.nodeType === Node.TEXT_NODE) return node.textContent;
-    if (!(node instanceof Element)) return null;
-    const tag = node.localName;
+  const visit = (node: AuthoredMarkup30, key: number): ReactNode => {
+    if (typeof node === 'string') return node;
+    const tag = node.tag;
     if (!['div', 'span', 'svg', 'path', 'circle', 'ellipse', 'rect', 'g', 'line', 'polygon'].includes(tag))
       return null;
-    const css = recolour30(node.getAttribute('style') ?? '', look);
+    const css = recolour30(node.attributes['style'] ?? '', look);
     const attrs: Record<string, unknown> = {
       key,
       ref: (el: HTMLElement | SVGElement | null) => {
@@ -70,21 +69,20 @@ function markupTree(markup: string, look: LowerThirdLook): ReactNode {
       'transform',
       'points',
     ]);
-    for (const attr of node.attributes)
-      if (allowed.has(attr.name))
-        attrs[attr.name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())] =
-          look.designColours === false &&
-          ['fill', 'stroke'].includes(attr.name) &&
-          /^(#|rgb)/.test(attr.value)
+    for (const [name, value] of Object.entries(node.attributes))
+      if (allowed.has(name))
+        attrs[name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())] =
+          look.designColours === false && ['fill', 'stroke'].includes(name) && /^(#|rgb)/.test(value)
             ? (look.accent ?? look.band)
-            : attr.value;
-    return createElement(tag, attrs, [...node.childNodes].map(visit));
+            : value;
+    return createElement(tag, attrs, node.children.map(visit));
   };
-  return [...doc.body.childNodes].map(visit);
+  return parseAuthoredMarkup30(markup).map(visit);
 }
-function CssBox({ css, children }: { css: string; children?: ReactNode }) {
+function CssBox({ css, children, face }: { css: string; children?: ReactNode; face?: boolean }) {
   return (
     <div
+      data-lt30-face={face ? '' : undefined}
       ref={(el) => {
         if (el) el.style.cssText = `box-sizing:border-box;${css}`;
       }}
@@ -102,6 +100,8 @@ export function AuthoredLowerThird30({
   reducedMotion = false,
   onPainter,
   userLogo,
+  layerId,
+  viewPhase,
   look = DEFAULT_LOWER_THIRD_LOOK,
 }: {
   id: string;
@@ -111,6 +111,8 @@ export function AuthoredLowerThird30({
   elapsedMs: number;
   reducedMotion?: boolean;
   userLogo?: ReactNode;
+  layerId?: string;
+  viewPhase?: 'in' | 'still' | 'out';
   look?: LowerThirdLook;
   onPainter?: (paint: ((elapsed: number) => void) | null, idle?: boolean) => void;
 }) {
@@ -179,6 +181,7 @@ export function AuthoredLowerThird30({
   useLayoutEffect(() => {
     if (root.current)
       for (const leaf of root.current.querySelectorAll<HTMLElement>('div, span')) {
+        if (leaf.closest('[data-lt-reading-plane]')) continue;
         if (
           (leaf.children.length && ![...leaf.children].every((child) => child.tagName === 'SPAN')) ||
           !leaf.textContent.trim()
@@ -238,6 +241,7 @@ export function AuthoredLowerThird30({
   });
   const renderFace = (face: Piece30['faces'][number], key: number) => (
     <CssBox
+      face
       key={key}
       css={`
         position: absolute;
@@ -282,8 +286,40 @@ export function AuthoredLowerThird30({
       : undefined,
   );
   return (
-    <div ref={root} data-lt30={id} style={{ position: 'absolute', inset: 0, containerType: 'inline-size' }}>
+    <div
+      ref={root}
+      data-lt30={id}
+      data-lt-style={look.style}
+      data-lt-font={look.font}
+      data-lt-template-phase={phase === 'next' ? 'takeover' : phase === 'rest' ? 'hold' : phase}
+      data-testid="lower-third-layer"
+      data-lt-id={layerId ?? id}
+      data-lt-phase={viewPhase ?? (phase === 'rest' || phase === 'next' ? 'still' : phase)}
+      style={{ position: 'absolute', inset: 0, containerType: 'inline-size' }}
+    >
       <div
+        data-lt-reading-plane
+        role="group"
+        aria-label="Lower third"
+        style={{
+          position: 'absolute',
+          width: 1,
+          height: 1,
+          overflow: 'hidden',
+          clipPath: 'inset(50%)',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {lines
+          .filter((line) => line.trim())
+          .map((line, index) => (
+            <div data-lt-line="" key={index}>
+              {line}
+            </div>
+          ))}
+      </div>
+      <div
+        aria-hidden="true"
         data-lt30-placement
         style={{
           position: 'absolute',
@@ -295,6 +331,7 @@ export function AuthoredLowerThird30({
         {userLogo && (
           <div
             data-lt30-user-logo
+            data-lt-logo=""
             style={{
               position: 'absolute',
               right: '5cqw',

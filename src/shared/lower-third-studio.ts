@@ -1,3 +1,4 @@
+import { designForStyle30 } from './lower-third-clock-30';
 import type { AnimationSpeed, LowerThirdAnimation } from './lower-third-animations';
 import {
   animationById,
@@ -346,7 +347,9 @@ export const TEMPLATE_OWN_GROUP = 'This template’s own';
 
 /** The style menu: the offered styles and, while a template is picked, that template's own style. */
 export function styleChoices(current: LowerThirdStyle | undefined): readonly LowerThirdStyle[] {
-  return current !== undefined && isTemplateStyle29(current) && !OFFERED_STYLES.includes(current)
+  return current !== undefined &&
+    (isTemplateStyle29(current) || designForStyle30(current)) &&
+    !OFFERED_STYLES.includes(current)
     ? [...OFFERED_STYLES, current]
     : OFFERED_STYLES;
 }
