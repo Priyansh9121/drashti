@@ -1,3 +1,4 @@
+import { emptyTotals, type ImportResult } from '../../../shared/import';
 import { beforeEach, expect, it } from 'vitest';
 import {
   beginWork30,
@@ -70,4 +71,28 @@ it('waits for actual stream live and checked update ready, not accepted/start/wa
   expect(exportSucceeded30({ ok: true, path: '/chosen/file' })).toBe(true);
   expect(importSucceeded30(null)).toBe(false);
   expect(importSucceeded30({ ok: false, message: 'Cancelled' })).toBe(false);
+});
+
+it('only reports an actual completed import with no failed files as success', () => {
+  const completed: ImportResult = {
+    ok: true,
+    run: {
+      id: 'native-import-run',
+      status: 'done',
+      startedAt: '2026-12-20T00:00:00Z',
+      finishedAt: '2026-12-20T00:00:01Z',
+      paths: ['/selected/file'],
+      totals: emptyTotals(),
+      message: null,
+    },
+  };
+  expect(importSucceeded30(completed)).toBe(true);
+  for (const status of ['running', 'cancelled', 'failed'] as const)
+    expect(importSucceeded30({ ...completed, run: { ...completed.run, status } })).toBe(false);
+  expect(
+    importSucceeded30({
+      ...completed,
+      run: { ...completed.run, totals: { ...completed.run.totals, failed: 1 } },
+    }),
+  ).toBe(false);
 });

@@ -65,3 +65,25 @@ it('keeps the loader private to operator callers and moves sheen only by transfo
   expect(css).not.toContain('background-position');
   expect(css).toContain("[data-console-motion30='on']");
 });
+
+it('cancel during delay and renewed pending during handoff cannot leave an old timer hiding current work', () => {
+  const changed = vi.fn();
+  const clock = createSkeletonDelay30(changed, true);
+  clock.pending(true);
+  vi.advanceTimersByTime(149);
+  clock.pending(false);
+  vi.advanceTimersByTime(1);
+  expect(changed).not.toHaveBeenCalled();
+  clock.pending(true);
+  vi.advanceTimersByTime(150);
+  clock.pending(false);
+  vi.advanceTimersByTime(100);
+  clock.pending(true);
+  expect(changed).toHaveBeenLastCalledWith('shown');
+  vi.advanceTimersByTime(220);
+  expect(changed).toHaveBeenLastCalledWith('shown');
+  clock.pending(false);
+  vi.advanceTimersByTime(220);
+  expect(changed).toHaveBeenLastCalledWith('hidden');
+  clock.dispose();
+});
