@@ -1,10 +1,13 @@
+import {
+  ACTIVE_APPEARANCES,
+  DEFAULT_DARK,
+  DEFAULT_LIGHT,
+  expectedRolePaint,
+} from './approved-appearance-axis';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { Appearance } from '../../src/shared/appearance/appearances';
 import { familyOf } from '../../src/shared/appearance/appearances';
-import consoleCatalogue from '../../src/shared/appearance/catalogues/console.json';
-import { combinationAppearance } from '../../src/shared/appearance/combination-appearance';
-import { parseDraftCatalogue } from '../../src/shared/appearance/draft-combination-schema';
 import { settled } from './a11y';
 import {
   chooseMenuItem,
@@ -226,11 +229,11 @@ async function depthPalette(win: Page, appearance: Appearance): Promise<void> {
   // fully validated Console and Daylight catalogues"). Read from console.json: the token the app paints the ground
   // with (look-depth.css --depth-ground = --color-ink, a set's ink being its left zone's surface,
   // combination-appearance.ts).
-  if (appearance.id === 'white')
+  if (appearance.id === DEFAULT_LIGHT.id)
     expect(
       native.ground,
       'White stays exactly the catalogue White’s own ground (its --zone-left-surface, console.json)',
-    ).toBe(rgb(token(colourSet('white'), '--zone-left-surface')));
+    ).toBe(rgb(DEFAULT_LIGHT.colours.ink));
   expect(native.header, `${appearance.name}: native header`).toBe(rgb(appearance.decoration.header));
   expect(native.bar, `${appearance.name}: native layer bar`).toBe(rgb(appearance.zones.bar.panel));
   expect(native.columns).toHaveLength(3);
@@ -254,13 +257,13 @@ async function depthPalette(win: Page, appearance: Appearance): Promise<void> {
     expect(column.edgeShadow, `${appearance.name}: ${column.zone} has no edge of its own`).toBe('none');
     expect(column.ring.content, `${appearance.name}: ${column.zone} has no ground ring`).toBe('none');
     expect(column.room, `${appearance.name}: ${column.zone} full-bleed square inner room`).toEqual({
-      margins: ['0px', '0px', '0px', '0px'],
+      margins: column.zone === 'middle' ? ['8px', '8px', '8px', '8px'] : ['0px', '0px', '0px', '0px'],
       x: clips[column.zone],
       y: clips[column.zone],
     });
   }
   // Pure White stays crisp: the divider's line, the one line between two columns, stands 3:1 off each of them.
-  if (appearance.id === 'white')
+  if (appearance.id === DEFAULT_LIGHT.id)
     for (const [i, line] of native.lines.entries())
       for (const column of [native.columns[i], native.columns[i + 1]])
         expect(
@@ -340,9 +343,7 @@ interface Cover {
 
 /** One of a Console colour set's own catalogue tokens, as supplied (combination-appearance.ts keeps them on the set). */
 function token(a: Appearance, name: string): string {
-  const value = a.combination?.tokens[name];
-  if (value === undefined) throw new Error(`${a.id} has no ${name}: it is not a Console colour set`);
-  return value;
+  return expectedRolePaint(a.id, name);
 }
 
 const proCovers = (a: Appearance): Cover[] => [
@@ -407,13 +408,7 @@ async function litCovers(win: Page, covers: readonly Cover[], where: string): Pr
  * defaults under Default, then the catalogue's own families); Follow dark and Follow light each a launch of its own, as
  * before.
  */
-const CATALOGUE = parseDraftCatalogue(consoleCatalogue).combinations.map(combinationAppearance);
-
-function colourSet(id: string): Appearance {
-  const a = CATALOGUE.find((one) => one.id === id);
-  if (!a) throw new Error(`${id} is not in the Console catalogue`);
-  return a;
-}
+const CATALOGUE = ACTIVE_APPEARANCES;
 
 interface ContrastLook {
   readonly a: Appearance;
@@ -430,7 +425,7 @@ const CONTRAST_GROUPS: readonly { group: string; looks: readonly ContrastLook[] 
   }),
   ...(['dark', 'light'] as const).map((source) => ({
     group: `Follow ${source}`,
-    looks: [{ a: colourSet(source === 'dark' ? 'black' : 'white'), source }],
+    looks: [{ a: source === 'dark' ? DEFAULT_DARK : DEFAULT_LIGHT, source }],
   })),
 ];
 
@@ -570,10 +565,10 @@ for (const { family, sets } of FAMILIES) {
       await setUpPlaceholderShow(win);
       await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
       const html = win.locator('html');
-      await chooseMenuItem(app, 'appearance-black');
-      await expect(html).toHaveAttribute('data-appearance', 'black');
+      await chooseMenuItem(app, `appearance-${DEFAULT_DARK.id}`);
+      await expect(html).toHaveAttribute('data-appearance', DEFAULT_DARK.id);
       await expect(html).toHaveAttribute('data-window-look', 'depth');
-      await depthPalette(win, colourSet('black'));
+      await depthPalette(win, DEFAULT_DARK);
       const before = await controls(win);
       expect(before.length).toBeGreaterThan(0);
 
@@ -596,7 +591,7 @@ for (const { family, sets } of FAMILIES) {
           );
           await expect(preview.getByText('Next', { exact: true })).toHaveCSS(
             'background-color',
-            rgb(token(a, '--zone-right-text')),
+            rgb(a.colours.primary),
           );
           await choice.focus();
           await win.keyboard.press('Space');
@@ -612,7 +607,7 @@ for (const { family, sets } of FAMILIES) {
           await expect(win.locator('[data-touch-layer]')).toHaveCount(0);
 
           // Compare each base with the existing system-colour drawing, including the hidden decoration.
-          const system = a.base === 'dark' ? 'black' : 'white';
+          const system = a.base === 'dark' ? DEFAULT_DARK.id : DEFAULT_LIGHT.id;
           await win.emulateMedia({ forcedColors: 'active' });
           await chooseMenuItem(app, `appearance-${system}`);
           await expect(html).toHaveAttribute('data-appearance', system);

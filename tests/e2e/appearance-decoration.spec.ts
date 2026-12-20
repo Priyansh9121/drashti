@@ -1,9 +1,12 @@
+import {
+  ACTIVE_APPEARANCES,
+  DEFAULT_DARK,
+  DEFAULT_LIGHT,
+  expectedRolePaint,
+} from './approved-appearance-axis';
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { Appearance } from '../../src/shared/appearance/appearances';
-import consoleCatalogue from '../../src/shared/appearance/catalogues/console.json';
-import { combinationAppearance } from '../../src/shared/appearance/combination-appearance';
-import { parseDraftCatalogue } from '../../src/shared/appearance/draft-combination-schema';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { chooseMenuItem, launchApp, openLibrary, operatorPage, operatorReady, slidesOf } from './helpers';
 import { helpOn } from './help';
@@ -33,7 +36,7 @@ const rgb = (hex: string) =>
  * .map(combinationAppearance); bc490edcf, 0a52754d5). What a set draws is read from its own catalogue tokens, as the
  * app maps them (combination-appearance.ts) or as it paints them by name (token below).
  */
-const CATALOGUE = parseDraftCatalogue(consoleCatalogue).combinations.map(combinationAppearance);
+const CATALOGUE = ACTIVE_APPEARANCES;
 
 /** A colour set of the Console catalogue, by id. */
 function colourSet(id: string): Appearance {
@@ -44,9 +47,7 @@ function colourSet(id: string): Appearance {
 
 /** One of a set's own catalogue tokens ("--zone-left-surface", "--clear-slide-edge", …), as supplied. */
 function token(a: Appearance, name: string): string {
-  const value = a.combination?.tokens[name];
-  if (value === undefined) throw new Error(`${a.id} has no ${name}`);
-  return value;
+  return expectedRolePaint(a.id, name);
 }
 
 /** A show open, so there are tabs, a chosen row and headings to see (the tabs in the library's sheet, Session 44). */
@@ -368,7 +369,7 @@ async function drawnFor(win: Page, a: Appearance) {
 }
 
 test('Black, the Console catalogue’s since alpha.29, draws its own colours where Black always drew them: header, chosen tab and row, headings, and where everything sits', async () => {
-  const black = colourSet('black');
+  const black = DEFAULT_DARK;
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
@@ -391,7 +392,7 @@ test('Black, the Console catalogue’s since alpha.29, draws its own colours whe
 });
 
 test('White, the Console catalogue’s since alpha.29 (the paper White gone with the old appearances), draws its new colours where White always drew everything', async () => {
-  const white = colourSet('white');
+  const white = DEFAULT_LIGHT;
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
@@ -458,7 +459,7 @@ async function zonesDrawn(win: Page) {
  * Saffron (Mandir, one of the ten defaults), Holi's namesake in the catalogue (Festival's Holi Register: alpha.28's holi
  * is a legacy id now, legacy-appearance-ids.v1.json), Black and White (CHANGES-29 Colour §2).
  */
-for (const id of ['saffron', 'console-festival-holi-register', 'black', 'white']) {
+for (const id of [DEFAULT_DARK.id, '02', DEFAULT_LIGHT.id, '63']) {
   test(`${id}: each zone, the header, the title strips and the layer buttons in its colours (Session 44)`, async () => {
     const a = colourSet(id);
     const { app } = await launchApp();
@@ -473,7 +474,6 @@ for (const id of ['saffron', 'console-festival-holi-register', 'black', 'white']
     await expect(win.getByTestId('layer-bar').locator('[data-lit="true"]')).toHaveCount(1);
     const d = a.decoration;
     const gradient = (from: string, to: string) => `linear-gradient(90deg, ${rgb(from)}, ${rgb(to)})`;
-    const plain = id === 'black' || id === 'white';
     // In Depth (every appearance since alpha.25).
     await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
     // Re-pinned for alpha.29: each zone its catalogue surface exactly (the arranged slots paint it; Saral's 5 % warmth of
@@ -500,19 +500,10 @@ for (const id of ['saffron', 'console-festival-holi-register', 'black', 'white']
     expect([a.zones.left.panel, a.zones.middle.panel, a.zones.right.panel, a.zones.bar.panel]).toEqual(
       ['left', 'middle', 'right', 'bar'].map((zone) => token(a, `--zone-${zone}-surface`)),
     );
-    if (plain) {
-      // Black and White were one ground until alpha.28 (the columns and the bar in the panel, nothing else drawn). The
-      // alpha.29 sets are zoned on purpose (BUILD-SPEC.md §8.7's table: Black top #000000, left #333333, middle
-      // #555655, right #000000, …; White's beside it), so their touching zones are apart as every set's are: Console's
-      // main pairs, left and middle, middle and right (BUILD-SPEC.md §8.4, A).
-      expect(new Set([a.zones.left.panel, a.zones.middle.panel]).size).toBe(2);
-      expect(new Set([a.zones.middle.panel, a.zones.right.panel]).size).toBe(2);
-    } else {
-      // Four zones, four colours.
-      expect(
-        new Set([a.zones.left.panel, a.zones.middle.ink, a.zones.right.panel, a.zones.bar.panel]).size,
-      ).toBe(4);
-    }
+    // The approved Console uses the palette's same panel paint across its four regions.
+    expect(
+      new Set([a.zones.left.panel, a.zones.middle.panel, a.zones.right.panel, a.zones.bar.panel]).size,
+    ).toBe(1);
     // No band, in the plain sets and the festival's namesake alike (the decorated looks retired above).
     await noBand(win, a);
     await expectNoSeriousA11yIssues(win, `${id}: its zones in a show`);

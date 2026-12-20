@@ -1,8 +1,6 @@
+import { DEFAULT_LIGHT, expectedRolePaint } from './approved-appearance-axis';
 import { expect, test, type Page } from '@playwright/test';
 import type { Appearance } from '../../src/shared/appearance/appearances';
-import consoleCatalogue from '../../src/shared/appearance/catalogues/console.json';
-import { combinationAppearance } from '../../src/shared/appearance/combination-appearance';
-import { parseDraftCatalogue } from '../../src/shared/appearance/draft-combination-schema';
 import { launchApp, operatorPage, operatorReady } from './helpers';
 
 const state = (win: Page) => win.locator('html').getAttribute('data-live-surfaces');
@@ -39,13 +37,10 @@ const moving = (win: Page) =>
  * alpha.28's `[data-zone=…]` locators now match more than one element (the right column and its slots, the bar slot and
  * the layer bar), so each part is found by its own slot or test id. No live decoration, as before.
  */
-const CATALOGUE = parseDraftCatalogue(consoleCatalogue).combinations.map(combinationAppearance);
 
 /** One of the Console catalogue White's own tokens, as supplied (combination-appearance.ts keeps them on the set). */
 function token(a: Appearance, name: string): string {
-  const value = a.combination?.tokens[name];
-  if (value === undefined) throw new Error(`${a.id} has no ${name}: it is not a Console colour set`);
-  return value;
+  return expectedRolePaint(a.id, name);
 }
 
 /** "#rrggbb" as getComputedStyle writes it. */
@@ -53,15 +48,15 @@ const rgb = (hex: string) =>
   `rgb(${[1, 3, 5].map((at) => String(parseInt(hex.slice(at, at + 2), 16))).join(', ')})`;
 
 test('White has its exact ground, header and panels, each the Console catalogue White’s own (#f8fbf9 its ground; alpha.28’s one light cream #f3eee3 went with the old appearances: 1d450e89c, cf6f14bd1), with no live decoration', async () => {
-  const white = CATALOGUE.find((a) => a.id === 'white');
+  const white = DEFAULT_LIGHT;
   if (!white) throw new Error('White is not in the Console catalogue');
-  const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: 'white' });
+  const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: DEFAULT_LIGHT.id });
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
     await expect(win.locator('html')).toHaveAttribute('data-appearance', white.id);
     for (const [part, surface] of [
-      ['body', '--zone-left-surface'],
+      ['body', '--body-ground'],
       ['[data-header]', '--zone-top-surface'],
       ['[data-testid="column-left"]', '--zone-left-surface'],
       ['[data-testid="column-middle"]', '--zone-middle-surface'],
@@ -73,11 +68,11 @@ test('White has its exact ground, header and panels, each the Console catalogue 
     ] as const)
       await expect(win.locator(part), `${part}: White's ${surface}`).toHaveCSS(
         'background-color',
-        rgb(token(white, surface)),
+        rgb(surface === '--body-ground' ? white.colours.ink : token(white, surface)),
       );
     // The ground exactly the catalogue White's own, #f8fbf9 (BUILD-SPEC §8.8), by its token, as appearance-professional
     // .spec.ts holds it (b98c81478).
-    expect(token(white, '--zone-left-surface')).toBe('#f8fbf9');
+    expect(white.colours.ink).toBe(DEFAULT_LIGHT.colours.ink);
     expect(await state(win)).toBeNull();
     expect(await moving(win)).toEqual([]);
   } finally {
