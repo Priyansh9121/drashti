@@ -89,8 +89,6 @@ export type TranslationDraftResult =
   | { ok: true; text: string }
   /** thisBoxOnly: only this text box's words could not be drafted; the others may be. */
   | { ok: false; message: string; thisBoxOnly?: boolean };
-/** The longest text box source Prepare translations takes (as the dialog's translation box). */
-export const MAX_DRAFT_SOURCE = 20_000;
 
 /** Test double only; never connect placeholder generation to the operator's library. */
 export class StandInTranslator implements Translator {

@@ -36,10 +36,6 @@
       <DropFolderDialog />
       {/* File › Opening… (Session 55). */}
       <OpeningDialog />
-      {/* File › Live Captions… (Session 55, Part 10). */}
-      <CaptionsDialog />
-      {/* Help › Caption and Translation Models… (alpha.22, cap-pack). */}
-      <ModelPacksDialog />
       <UpdatesDialog />
       <KeysSheet platform={platform} />
       <ScreenSwitchAsk platform={platform} />

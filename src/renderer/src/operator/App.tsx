@@ -517,8 +517,6 @@ function ProApp({ info }: { info: AppInfo | null }) {
       <DropFolderDialog />
       {/* File › Opening… (Session 55). */}
       <OpeningDialog />
-      {/* File › Live Captions… (Session 55, Part 10). */}
-      {/* Help › Caption and Translation Models… (alpha.22, cap-pack). */}
       <UpdatesDialog />
       <KeysSheet platform={platform} />
       <ScreenSwitchAsk platform={platform} />

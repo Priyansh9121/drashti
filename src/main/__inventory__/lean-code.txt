@@ -3,8 +3,6 @@ copied 0b3fa4a6793a x2 src/main/access/electron-transport.ts:(anonymous) | src/m
 copied 2a6d8246621e x2 src/renderer/src/ui/Panel.tsx:(anonymous) | src/renderer/src/ui/Panel.tsx:(anonymous)
 copied 2de877fa723a x2 src/main/import/codec-config.ts:boxesIn | src/main/import/probe.ts:boxesIn
 copied 35ee7d3fe642 x2 src/renderer/src/operator/LiveZoom.tsx:zoomTarget | src/renderer/src/web/viewer/live-zoom.ts:zoomTargetOf
-copied 59f7979a5979 x2 src/main/speech/indic-engine.ts:capturedAt | src/main/speech/whisper-engine.ts:capturedAt
-copied 85b7a0a51da1 x2 src/main/speech/caption-clean-service.ts:textOf | src/main/speech/caption-words-service.ts:textOf
 copied 94138ad8932d x2 src/main/lower-thirds/perf-lower-thirds.ts:screens | src/main/perf-animations.ts:screens
 copied a0d0a36235a1 x2 src/renderer/src/operator/PipPanel.tsx:PlacePicture | src/renderer/src/pip/PipLayoutSlot.tsx:PlacePicture
 dead src/main/convert/relink.ts NOTHING_MOVED (const)
@@ -13,7 +11,6 @@ dead src/main/import/normalize-printed-pdf.ts TrustedPrintGeometryOptions (type)
 dead src/main/network/relay/operator-ipc.ts unavailablePhoneRelayOperations (const)
 dead src/main/nodes/link-worker.ts inProcessLinkWorker (function)
 dead src/main/playlists/folder-playlist.ts partOf (const)
-dead src/main/translation/indictrans-text.ts ISO_OF (const)
 dead src/renderer/src/editor/Canvas.tsx onSlide (function)
 dead src/renderer/src/editor/Inspector.tsx AddButton (function)
 dead src/renderer/src/editor/ops.ts moveEach (function)
@@ -23,7 +20,6 @@ dead src/renderer/src/operator/tool-dock-state.ts isToolId (const)
 dead src/renderer/src/playlists/add-made.tsx AddTargetSelect (function)
 dead src/renderer/src/playlists/add-made.tsx addMadeTo (function)
 dead src/renderer/src/playlists/add-made.tsx defaultTarget (function)
-dead src/renderer/src/program/speech-tap.ts SPEECH_RATE (re-export)
 dead src/renderer/src/screens/controls-display.ts displayName (const)
 dead src/renderer/src/shastra/shastra-store.ts openItem (function)
 dead src/renderer/src/shastra/shastra-store.ts showTexts (function)
@@ -121,7 +117,6 @@ test-only src/main/network/wifi-private-trace.test-helper.ts
 test-only src/main/network/wifi-secure-storage.test-helper.ts
 test-only src/main/network/wifi-windows-acl.test-helper.ts
 test-only src/main/nodes/controller-testing.ts
-test-only src/main/speech/captions-bench.ts
 test-only src/main/stream/sound-window-fixture.ts
 test-only src/renderer/src/help/fresh-window.ts
 test-only src/renderer/src/motion/index.ts
@@ -165,7 +160,6 @@ test-only src/shared/relay/protocol.ts
 test-only src/shared/relay/publisher-config.ts
 test-only src/shared/relay/publisher-policy.ts
 test-only src/shared/relay/session.ts
-unreachable src/main/speech/captions-bench.run.ts
 unreachable src/renderer/src/operator/status-priority.ts
 unreachable src/renderer/src/web/remote/PhoneFiles.tsx
 unreachable src/renderer/src/web/remote/Playing.tsx
@@ -174,7 +168,6 @@ unreachable src/renderer/src/web/remote/StageTimers.tsx
 unreachable src/renderer/src/web/remote/shared-pages.ts
 unreachable src/shared/lt-motion-29/frame-cost.run.ts
 unresolved scripts/check-invariants.mjs -> .
-unresolved scripts/indic-fft-contract.test.mjs -> ../.scratch/
 unresolved scripts/ui29/colour-validator/source-candidates/jkl/core-surface-basis.ts -> ./arrangement-registration
 unresolved scripts/ui29/colour-validator/source-candidates/jkl/core-surface-basis.ts -> ./arrangements
 unresolved scripts/ui29/colour-validator/source-candidates/jkl/core-surface-basis.ts -> ./combination-contract
