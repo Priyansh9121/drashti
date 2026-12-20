@@ -1,3 +1,6 @@
+import { controls30, recolour30 } from '../../../shared/lower-third-controls-30';
+import { DEFAULT_LOWER_THIRD_LOOK, type LowerThirdLook } from '../../../shared/lower-thirds';
+import { fontFamilyFor } from './fonts';
 import { createElement, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { buildAuthored30, type Piece30 } from './authored-geometry-30';
 import {
@@ -31,7 +34,7 @@ const nameRecord = (lines: readonly string[], includeThirdInRole = false) => ({
   ),
 });
 /** Trusted draft markup becomes an allowlisted React tree. User data remains text nodes. */
-function markupTree(markup: string): ReactNode {
+function markupTree(markup: string, look: LowerThirdLook): ReactNode {
   const doc = new DOMParser().parseFromString(markup, 'text/html');
   const visit = (node: Node, key: number): ReactNode => {
     if (node.nodeType === Node.TEXT_NODE) return node.textContent;
@@ -39,7 +42,7 @@ function markupTree(markup: string): ReactNode {
     const tag = node.localName;
     if (!['div', 'span', 'svg', 'path', 'circle', 'ellipse', 'rect', 'g', 'line', 'polygon'].includes(tag))
       return null;
-    const css = node.getAttribute('style') ?? '';
+    const css = recolour30(node.getAttribute('style') ?? '', look);
     const attrs: Record<string, unknown> = {
       key,
       ref: (el: HTMLElement | SVGElement | null) => {
@@ -69,7 +72,12 @@ function markupTree(markup: string): ReactNode {
     ]);
     for (const attr of node.attributes)
       if (allowed.has(attr.name))
-        attrs[attr.name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())] = attr.value;
+        attrs[attr.name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())] =
+          look.designColours === false &&
+          ['fill', 'stroke'].includes(attr.name) &&
+          /^(#|rgb)/.test(attr.value)
+            ? (look.accent ?? look.band)
+            : attr.value;
     return createElement(tag, attrs, [...node.childNodes].map(visit));
   };
   return [...doc.body.childNodes].map(visit);
@@ -94,6 +102,7 @@ export function AuthoredLowerThird30({
   reducedMotion = false,
   onPainter,
   userLogo,
+  look = DEFAULT_LOWER_THIRD_LOOK,
 }: {
   id: string;
   lines: readonly string[];
@@ -102,6 +111,7 @@ export function AuthoredLowerThird30({
   elapsedMs: number;
   reducedMotion?: boolean;
   userLogo?: ReactNode;
+  look?: LowerThirdLook;
   onPainter?: (paint: ((elapsed: number) => void) | null, idle?: boolean) => void;
 }) {
   const [fallbackSecond, setFallbackSecond] = useState(false);
@@ -175,6 +185,16 @@ export function AuthoredLowerThird30({
         )
           continue;
         leaf.style.whiteSpace = 'pre';
+        if (look.designTypography === false) {
+          leaf.style.fontFamily = fontFamilyFor(look.font, 'en');
+          leaf.style.fontWeight = String(look.weight);
+        }
+        if (leaf.style.fontSize && look.size !== DEFAULT_LOWER_THIRD_LOOK.size)
+          leaf.style.fontSize = `${parseFloat(getComputedStyle(leaf).fontSize) * controls30(look).scale}px`;
+        if (look.align !== 'left') {
+          leaf.style.textAlign = look.align === 'centre' ? 'center' : 'right';
+          leaf.style.width = '100%';
+        }
         const available = leaf.clientWidth > 0 ? leaf.clientWidth : (leaf.parentElement?.clientWidth ?? 0);
         const parentHeight = leaf.parentElement?.clientHeight ?? 0;
         const widthRatio = available > 0 ? available / Math.max(1, leaf.scrollWidth) : 1;
@@ -222,11 +242,11 @@ export function AuthoredLowerThird30({
       css={`
         position: absolute;
         transform-style: preserve-3d;
-        ${face.f}
+        ${recolour30(face.f, look)}
       `}
     >
       {face.words.length ? (
-        <CssBox css={face.i}>
+        <CssBox css={recolour30(face.i, look)}>
           {face.words.map((word, i) => (
             <span
               key={i}
@@ -234,51 +254,79 @@ export function AuthoredLowerThird30({
                 if (el) el.style.cssText = `display:inline-block;white-space:pre;${word.s}`;
               }}
             >
-              {markupTree(word.t)}
+              {markupTree(word.t, look)}
             </span>
           ))}
         </CssBox>
       ) : null}
-      {face.t && <CssBox css={face.i}>{markupTree(face.t)}</CssBox>}
-      {face.t2 && <CssBox css={face.i2}>{markupTree(face.t2)}</CssBox>}
+      {face.t && <CssBox css={recolour30(face.i, look)}>{markupTree(face.t, look)}</CssBox>}
+      {face.t2 && <CssBox css={recolour30(face.i2, look)}>{markupTree(face.t2, look)}</CssBox>}
     </CssBox>
+  );
+  const textPieces = pieces.filter(
+    (piece) =>
+      Number(/width:([-\d.]+)cqw/.exec(piece.r)?.[1] ?? 100) < 95 ||
+      piece.faces.some((face) => face.words.length || face.t.replace(/<[^>]*>/g, '').trim()),
+  );
+  const bounds = textPieces.map((piece) => ({
+    left: Number(/left:([-\d.]+)cqw/.exec(piece.r)?.[1] ?? 0),
+    width: Number(/width:([-\d.]+)cqw/.exec(piece.r)?.[1] ?? 100),
+  }));
+  const placement = controls30(
+    { ...look, size: DEFAULT_LOWER_THIRD_LOOK.size },
+    bounds.length
+      ? {
+          left: Math.min(...bounds.map((b) => b.left)),
+          right: Math.max(...bounds.map((b) => b.left + b.width)),
+        }
+      : undefined,
   );
   return (
     <div ref={root} data-lt30={id} style={{ position: 'absolute', inset: 0, containerType: 'inline-size' }}>
-      {userLogo && (
-        <div
-          data-lt30-user-logo
-          style={{
-            position: 'absolute',
-            right: '5cqw',
-            bottom: '5cqw',
-            width: '8cqw',
-            height: '8cqw',
-            zIndex: 100,
-          }}
-        >
-          {userLogo}
-        </div>
-      )}
-      {pieces.map((piece, key) => (
-        <CssBox
-          key={key}
-          css={`
-            position: absolute;
-            inset: 0;
-            ${piece.o}
-          `}
-        >
+      <div
+        data-lt30-placement
+        style={{
+          position: 'absolute',
+          inset: 0,
+          transform: `translate(${placement.x}%, ${placement.y}%) scale(1)`,
+          transformOrigin: 'left bottom',
+        }}
+      >
+        {userLogo && (
+          <div
+            data-lt30-user-logo
+            style={{
+              position: 'absolute',
+              right: '5cqw',
+              bottom: '5cqw',
+              width: '8cqw',
+              height: '8cqw',
+              zIndex: 100,
+            }}
+          >
+            {userLogo}
+          </div>
+        )}
+        {pieces.map((piece, key) => (
           <CssBox
+            key={key}
             css={`
               position: absolute;
-              ${piece.r}
+              inset: 0;
+              ${piece.o}
             `}
           >
-            {piece.faces.map(renderFace)}
+            <CssBox
+              css={`
+                position: absolute;
+                ${piece.r}
+              `}
+            >
+              {piece.faces.map(renderFace)}
+            </CssBox>
           </CssBox>
-        </CssBox>
-      ))}
+        ))}
+      </div>
     </div>
   );
 }

@@ -44,6 +44,10 @@ export type LowerThirdWeight = (typeof LOWER_THIRD_WEIGHTS)[number];
 
 /** How it looks. */
 export interface LowerThirdLook {
+  /** Alpha.30 authored palette by default; false uses the editable word, band and accent colours. */
+  designColours?: boolean;
+  /** Alpha.30 authored typography by default; editing font or weight opts into these controls. */
+  designTypography?: boolean;
   /** The words' colour, "#rrggbb". */
   text: string;
   /** The band behind the words, "#rrggbb", and how solid it is (0, none, to 1). */
@@ -124,6 +128,8 @@ const hex = z.string().regex(/^#[0-9a-f]{6}$/iu, 'a colour as #rrggbb');
 
 export const lowerThirdLookSchema = z
   .object({
+    designColours: z.boolean().optional(),
+    designTypography: z.boolean().optional(),
     text: hex,
     band: hex,
     bandOpacity: z.number().min(0).max(1),

@@ -323,7 +323,7 @@ export const LOWER_THIRD_TEMPLATES: readonly LowerThirdTemplate[] = [
     tier: design.group === 'std' ? 'standard' : design.group === 'pro' ? 'pro' : 'max',
     input: lowerThirdInputSchema.parse({
       lines: ['Your name', 'Your role', ''],
-      look: { ...DEFAULT_LOWER_THIRD_LOOK, style: `lt30-${design.id}` },
+      look: { ...DEFAULT_LOWER_THIRD_LOOK, bandOpacity: 1, style: `lt30-${design.id}` },
       animation: 'slide-left-steady',
       where: 'both',
     }),
