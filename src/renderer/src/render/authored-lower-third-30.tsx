@@ -1,4 +1,4 @@
-import { columnFitScale30 } from '../../../shared/lower-third-column-fit-30';
+import { fitIntrinsicLowerThird30 } from './lower-third-intrinsic-fit-30';
 import { parseAuthoredMarkup30, type AuthoredMarkup30 } from '../../../shared/authored-markup-30';
 import { controls30, recolour30 } from '../../../shared/lower-third-controls-30';
 import { DEFAULT_LOWER_THIRD_LOOK, type LowerThirdLook } from '../../../shared/lower-thirds';
@@ -50,6 +50,9 @@ function markupTree(markup: string, look: LowerThirdLook): ReactNode {
       },
     };
     const allowed = new Set([
+      'data-lt-fit-viewport',
+      'data-lt-fit-group',
+      'data-lt-fit-mode',
       'viewBox',
       'd',
       'fill',
@@ -194,61 +197,22 @@ export function AuthoredLowerThird30({
     }
   };
   useLayoutEffect(() => {
-    if (root.current)
-      for (const leaf of root.current.querySelectorAll<HTMLElement>('div, span')) {
-        if (leaf.closest('[data-lt-reading-plane]')) continue;
-        if (
-          (leaf.children.length && ![...leaf.children].every((child) => child.tagName === 'SPAN')) ||
-          !leaf.textContent.trim()
-        )
-          continue;
-        leaf.style.whiteSpace = 'pre';
-        if (look.designTypography === false) {
-          leaf.style.fontFamily = fontFamilyFor(look.font, 'en');
-          leaf.style.fontWeight = String(look.weight);
-        }
-        if (leaf.style.fontSize && look.size !== DEFAULT_LOWER_THIRD_LOOK.size)
-          leaf.style.fontSize = `${parseFloat(getComputedStyle(leaf).fontSize) * controls30(look).scale}px`;
-        if (look.align !== 'left') {
-          leaf.style.textAlign = look.align === 'centre' ? 'center' : 'right';
-          leaf.style.width = '100%';
-        }
-        const available = leaf.clientWidth > 0 ? leaf.clientWidth : (leaf.parentElement?.clientWidth ?? 0);
-        const parentHeight = leaf.parentElement?.clientHeight ?? 0;
-        const widthRatio = available > 0 ? available / Math.max(1, leaf.scrollWidth) : 1;
-        const heightRatio = parentHeight > 0 ? parentHeight / Math.max(1, leaf.scrollHeight) : 1;
-        const ratio = Math.min(1, widthRatio, heightRatio);
-        if (ratio < 1) {
-          const size = parseFloat(getComputedStyle(leaf).fontSize);
-          leaf.style.fontSize = `${size * ratio}px`;
-        }
-      }
-    if (root.current)
-      for (const group of root.current.querySelectorAll<HTMLElement>('div')) {
-        if (group.closest('[data-lt-reading-plane]')) continue;
-        const style = getComputedStyle(group);
-        if (style.display !== 'flex' || style.flexDirection !== 'column' || group.clientHeight <= 0) continue;
-        const rows = [...group.children].filter(
-          (row): row is HTMLElement => row instanceof HTMLElement && Boolean(row.textContent.trim()),
-        );
-        if (rows.length < 2) continue;
-        const height = group.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-        const rowStyles = rows.map((row) => getComputedStyle(row));
-        const margins = rowStyles.map((row) => parseFloat(row.marginTop) + parseFloat(row.marginBottom));
-        const ratio = columnFitScale30(
-          height,
-          rows.map((row) => Math.max(row.offsetHeight, row.scrollHeight)),
-          margins,
-        );
-        if (ratio >= 1) continue;
-        rows.forEach((row, index) => {
-          const before = rowStyles[index];
-          if (!before) return;
-          row.style.fontSize = `${parseFloat(before.fontSize) * ratio}px`;
-          row.style.marginTop = `${parseFloat(before.marginTop) * ratio}px`;
-          row.style.marginBottom = `${parseFloat(before.marginBottom) * ratio}px`;
-        });
-      }
+    const element = root.current;
+    let cancelled = false;
+    let undoFit: (() => void) | undefined;
+    const fit = () => {
+      if (cancelled || !element) return;
+      undoFit?.();
+      undoFit = fitIntrinsicLowerThird30(element, {
+        fontFamily: look.designTypography === false ? fontFamilyFor(look.font, 'en') : undefined,
+        fontWeight: look.weight,
+        sizeScale: controls30(look).scale,
+        align: look.align,
+      });
+    };
+    fit();
+    // Font completion can change Gujarati ink bearings; repeat from the authored baseline, never from fitted type.
+    if (element?.ownerDocument.fonts.status !== 'loaded') void element?.ownerDocument.fonts.ready.then(fit);
     // Discover once per geometry commit; ticks never walk the scene. Finite rest effects settle at their end.
     animations.current = (root.current?.getAnimations({ subtree: true }) ?? [])
       .filter(
@@ -278,7 +242,11 @@ export function AuthoredLowerThird30({
       paint(elapsed);
     }, idle);
     paint(elapsedMs);
-    return () => onPainter?.(null);
+    return () => {
+      cancelled = true;
+      undoFit?.();
+      onPainter?.(null);
+    };
   });
   const renderFace = (face: Piece30['faces'][number], key: number) => (
     <CssBox
