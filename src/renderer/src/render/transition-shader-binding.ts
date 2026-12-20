@@ -1,4 +1,5 @@
 import { isBigMoment30 } from '../../../shared/big-moments30';
+import { createLetterPortalBackend30 } from './letter-portal30';
 import { createPhotoTunnelBackend30 } from './photo-tunnel30';
 import { createGoldDustBackend30 } from './gold-dust30';
 import type { Size } from '../../../shared/scaling';
@@ -22,6 +23,7 @@ export interface ShaderBindingOptions extends OutputEffectOptions {
   size: Size;
   incoming: () => readonly HTMLElement[];
   outgoing: () => readonly HTMLElement[];
+  outgoingShape?: () => readonly HTMLElement[];
   onCaptureFailure?: () => void;
   /**
    * Asked to draw again after it gave this canvas's context back (its words settled and it was sought back, or its page
@@ -80,7 +82,12 @@ export function bindTransitionShader(
   let generation = 0;
   let pending = false;
   let pendingSize: Size | null = null;
-  let images: { incoming: HTMLCanvasElement; outgoing: HTMLCanvasElement; size: Size } | null = null;
+  let images: {
+    incoming: HTMLCanvasElement;
+    outgoing: HTMLCanvasElement;
+    size: Size;
+    shape: HTMLCanvasElement | undefined;
+  } | null = null;
   let session: OutputEffectSession | null = null;
   let last: { progress: number; wordProgress: number; size: Size } | null = null;
   const roots = () => [...options.incoming(), ...options.outgoing()];
@@ -136,11 +143,15 @@ export function bindTransitionShader(
     controller = new AbortController();
     const signal = controller.signal,
       requested = generation;
-    Promise.all([capture(options.outgoing(), size, signal), capture(options.incoming(), size, signal)]).then(
-      ([outgoing, incoming]) => {
+    Promise.all([
+      capture(options.outgoing(), size, signal),
+      capture(options.incoming(), size, signal),
+      options.outgoingShape ? capture(options.outgoingShape(), size, signal) : Promise.resolve(undefined),
+    ]).then(
+      ([outgoing, incoming, shape]) => {
         if (disposed || signal.aborted || requested !== generation || failed || superseded) return;
         pending = false;
-        images = { outgoing, incoming, size };
+        images = { outgoing, incoming, size, shape };
         // Decode completion may draw the last supplied clock value; it never invents a time or schedules a loop.
         if (last) binding.paint(last.progress, last.wordProgress, last.size);
       },
@@ -224,7 +235,9 @@ export function bindTransitionShader(
         (nativeMoment
           ? options.shader === 'photo-tunnel'
             ? createPhotoTunnelBackend30
-            : createGoldDustBackend30
+            : options.shader === 'letter-portal'
+              ? createLetterPortalBackend30
+              : createGoldDustBackend30
           : threeBackendsNow()?.createOutputEffectBackend);
       if (!make) return 'pending';
       session ??= createOutputEffectSession(
@@ -253,6 +266,7 @@ export function bindTransitionShader(
           size,
           outgoing: images.outgoing,
           incoming: images.incoming,
+          ...(images.shape ? { shape: images.shape } : {}),
         })
       ) {
         failure();

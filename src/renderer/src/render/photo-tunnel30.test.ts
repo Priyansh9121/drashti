@@ -4,7 +4,7 @@ import { PHASE2_TRANSITIONS, phase2TransitionPace } from '../../../shared/phase2
 import { resolveTransitionKind } from './catalogue-motion';
 import { transitionPhase2Frame } from './transitions-phase2';
 it('adds the reviewed Photo tunnel without changing the default or a previous slot', () => {
-  expect(PHASE2_TRANSITIONS.at(-1)).toMatchObject({
+  expect(PHASE2_TRANSITIONS[41]).toMatchObject({
     kind: 'photo-tunnel',
     family: 'Big moments',
     durationMs: 1400,

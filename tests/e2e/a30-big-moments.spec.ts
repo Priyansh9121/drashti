@@ -116,7 +116,7 @@ for (const moment of moments)
         return at;
       };
       for (const index of [1, 2, 3]) {
-        await holdClock(app, (await start(0)) + moment.durationMs + 80);
+        await holdClock(app, (await start(index - 1)) + moment.durationMs + 80);
         console.log('MOMENT_CASE', index);
         const at = await start(index);
         // Photo decode can begin the real reveal after Main's request. Freeze the actual output clock,
@@ -146,6 +146,12 @@ for (const moment of moments)
           await expect(page.locator('[data-layer="slide"]')).toHaveAttribute('data-transition', moment.kind);
           const canvas = page.locator(`[data-transition-shader="${moment.kind}"]`);
           await expect(canvas).toBeVisible();
+          if (moment.kind === 'letter-portal')
+            await expect(canvas).toHaveAttribute(
+              'data-portal-shape',
+              index === 3 ? 'middle' : /^(hole|stroke)$/u,
+            );
+
           expect(
             await canvas.evaluate((node) => {
               const c = node as HTMLCanvasElement,

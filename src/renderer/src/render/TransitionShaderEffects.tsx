@@ -66,11 +66,16 @@ export function TransitionShaderEffects({
       incoming: () =>
         shader === 'photo-tunnel'
           ? roots([incomingPictures])
-          : roots([...(shader === 'gold-dust' ? [incomingPictures] : []), incomingOrnaments, incoming]),
+          : shader === 'letter-portal'
+            ? roots([incomingPictures, incomingOrnaments])
+            : roots([...(shader === 'gold-dust' ? [incomingPictures] : []), incomingOrnaments, incoming]),
       outgoing: () =>
         shader === 'photo-tunnel'
           ? roots([outgoingPictures])
-          : roots([...(shader === 'gold-dust' ? [outgoingPictures] : []), outgoingOrnaments, outgoing]),
+          : shader === 'letter-portal'
+            ? roots([outgoingPictures, outgoingOrnaments])
+            : roots([...(shader === 'gold-dust' ? [outgoingPictures] : []), outgoingOrnaments, outgoing]),
+      ...(shader === 'letter-portal' ? { outgoingShape: () => roots([outgoing]) } : {}),
       onCanvasSpent: () => setSurface((value) => value + 1),
     });
     return () => binding?.dispose();

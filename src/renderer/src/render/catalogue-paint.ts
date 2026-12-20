@@ -232,7 +232,7 @@ export function paintCatalogueLayers(
   if (frame.gpu) {
     const result = paintBoundTransitionShader(effects, progress, frame.gpuProgress ?? progress, size);
     if (isBigMoment30(kind) && layers.wordsIn) layers.wordsIn.style.zIndex = '4';
-    if (kind === 'photo-tunnel' && result === 'painted') {
+    if ((kind === 'photo-tunnel' || kind === 'letter-portal') && result === 'painted') {
       paint(layers.in, { opacity: 0, transform: '', clip: '' });
       paint(layers.out, { opacity: 0, transform: '', clip: '' });
     }
