@@ -16,6 +16,7 @@ export const CONSOLE_MOTION30 = {
   ringX: 1.12,
   ringY: 1.4,
 } as const;
+export const CONSOLE_LINEAR30 = 'linear';
 export const CONSOLE_OUT30 = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
 export const CONSOLE_SPRING30 =
   'linear(0, .142, .408, .658, .839, .95, 1.006, 1.026, 1.028, 1.021, 1.014, 1.007, 1.003, 1)';

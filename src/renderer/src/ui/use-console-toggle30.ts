@@ -1,3 +1,4 @@
+import { CONSOLE_LINEAR30 } from '../motion/console-motion30';
 import { useLayoutEffect, useRef } from 'react';
 import { choicePlan30, toggleSquashFrames30 } from '../motion/console-choice-motion30';
 import { useConsoleMotion30 } from './use-console-motion30';
@@ -31,7 +32,7 @@ export function useConsoleToggle30(checked: boolean, disabled: boolean | undefin
         ),
         node.animate(toggleSquashFrames30(matrix.m11, matrix.m22), {
           duration: plan.duration,
-          easing: 'linear',
+          easing: CONSOLE_LINEAR30,
           composite: 'add',
         }),
       ];

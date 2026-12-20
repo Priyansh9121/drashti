@@ -527,6 +527,14 @@ export const FRAME_DROPS: readonly string[] = [
   'data-lively',
   'data-fold',
   'data-lighting',
+  'data-console-motion30',
+  'data-operator-skeleton30',
+  'data-phase',
+  'data-console-private30',
+  'data-console-button30',
+  'data-console-shine30',
+  'data-console-ring30',
+  'data-console-work30',
 ];
 
 /** The attribute a copy and its frame carry a test id as (and the copy's rules name): nothing querying test ids finds them. */

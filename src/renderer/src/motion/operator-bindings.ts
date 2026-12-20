@@ -1,3 +1,4 @@
+import { CONSOLE_LINEAR30 } from './console-motion30';
 import { choicePlan30, toggleSquashFrames30 } from './console-choice-motion30';
 import './operator-motion.css';
 import { animate } from 'motion/mini';
@@ -710,7 +711,7 @@ export function installOperatorMotion(doc: Document): () => void {
       );
       if (dot && plan) {
         choiceDots.get(dot)?.cancel();
-        const animation = dot.animate(toggleSquashFrames30(), { ...plan, easing: 'linear' });
+        const animation = dot.animate(toggleSquashFrames30(), { ...plan, easing: CONSOLE_LINEAR30 });
         choiceDots.set(dot, animation);
         animation.onfinish = () => {
           if (choiceDots.get(dot) === animation) choiceDots.delete(dot);

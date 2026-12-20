@@ -4,7 +4,12 @@ import { useConsoleMotion30 } from './use-console-motion30';
 import './console-choice-motion30.css';
 const remembered = new WeakMap<Document, Map<string, ChoiceRect30>>();
 export function consoleChoicePaintOwned30(): boolean {
-  if (typeof document === 'undefined') return false;
+  if (
+    typeof document === 'undefined' ||
+    !document.documentElement?.dataset ||
+    typeof document.body?.matches !== 'function'
+  )
+    return false;
   return (
     document.documentElement.dataset['arrangement'] === 'console' &&
     document.body.matches('.operator,.editor,[data-console-private30]') &&
