@@ -32,13 +32,8 @@ import { holdClock } from './placeholder-slides';
  * Simple Mode and the Appearance window, and forced colours still work; and the audience screens draw exactly
  * the same in every one. Placeholder content only.
  *
- * alpha.29 (CHANGES-29 Colour §1–2: the old appearances are gone; each layout has its own colour sets, the same ten
- * defaults among them, Black and White two of them): the appearances are the colour sets the menu lists in Console,
- * the arrangement Pro opens in (68105b6ba), as the app presents them (appearance-service.ts listFor:
- * combinations.list(arrangement).map(combinationAppearance); bc490edcf, 0a52754d5), so each one's colours are its own
- * catalogue tokens as the app maps them (combination-appearance.ts: its window's ink is its left zone's surface).
- * Follow the computer is the catalogue's Black or White by the computer's setting (Colour §3;
- * combination-selection.ts RUNTIME_COLOUR_POLICY).
+ * alpha.30: the owner's final 51 paints, in Console. Follow chooses the first approved entry of the computer's
+ * base; saved old palettes/layouts are migrated by the production service. Legacy catalogue conversion is unit-tested.
  */
 const CATALOGUE = ACTIVE_APPEARANCES;
 
@@ -105,7 +100,7 @@ const ticked = (app: ElectronApplication) =>
   );
 
 test('choosing each appearance changes the window at once, its own colour and the native parts too, and lasts over a restart', async () => {
-  // alpha.29: the catalogue's 100 sets (alpha.28's 68 had 120 s).
+  // The owner's 51 final colours are exercised through the actual runtime picker.
   test.setTimeout(180_000);
   const { app, userData } = await launchApp(OWN_APPEARANCE);
   const win = await operatorPage(app);
@@ -192,10 +187,9 @@ test('Simple Mode shows the chosen appearance, with no switch, and refuses a cha
   await win.getByRole('button', { name: 'Simple Mode' }).dblclick();
   await expect(win.getByTestId('simple-mode')).toBeVisible();
   await expect.poll(() => drawn(app, win)).toEqual(looksLike(WHITE, 'light'));
-  const items = await app.evaluate(({ Menu }) =>
-    ['appearance', `appearance-${WHITE.id}`, `appearance-${BLACK.id}`, 'appearance-window'].map(
-      (id) => Menu.getApplicationMenu()?.getMenuItemById(id) ?? null,
-    ),
+  const items = await app.evaluate(
+    ({ Menu }, ids) => ids.map((id) => Menu.getApplicationMenu()?.getMenuItemById(id) ?? null),
+    ['appearance', `appearance-${WHITE.id}`, `appearance-${BLACK.id}`, 'appearance-window'],
   );
   expect(items).toEqual([null, null, null, null]);
   const refused = await win.evaluate(
