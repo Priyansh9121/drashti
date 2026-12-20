@@ -212,15 +212,11 @@ Removed files:
 - src/main/translation/translation-engine.ts
 - src/main/translation/translation-helper.test.ts
 - src/main/translation/translation-helper.ts
-- src/renderer/src/captions/CaptionCleanDialog.tsx
 - src/renderer/src/captions/CaptionPrototypePanel.tsx
 - src/renderer/src/captions/CaptionTargetField.tsx
 - src/renderer/src/captions/CaptionWordsDialog.tsx
 - src/renderer/src/captions/CaptionsDialog.tsx
 - src/renderer/src/captions/CaptionsWarning.tsx
-- src/renderer/src/captions/caption-clean-remove.test.ts
-- src/renderer/src/captions/caption-clean-text.test.ts
-- src/renderer/src/captions/caption-clean-text.ts
 - src/renderer/src/captions/caption-prototype-panel.test.ts
 - src/renderer/src/captions/caption-target-words.ts
 - src/renderer/src/captions/caption-target.test.ts
@@ -316,3 +312,7 @@ Removed files:
 - tools/translate/CMakeLists.txt
 - tools/translate/drashti-translate.cc
 - tools/whisper-server/drashti-whisper.c
+
+## Preserved non-AI caption-file filtering
+
+Moved CaptionCleanDialog, caption-clean-text helpers and their original tests from renderer/captions into renderer/video-captions; these paths are preservation moves, not AI deletions. The operator retains private per-language lists, CSV import/export and safe single-row removal from the Video captions menu. CaptionClean bridge and strict Pro operator handlers restored; no live recognition or translation restored.

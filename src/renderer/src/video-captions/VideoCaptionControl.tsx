@@ -1,3 +1,5 @@
+import { useMode } from '../operator/mode-store';
+import { openCaptionClean } from './caption-clean-store';
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import {
@@ -50,6 +52,7 @@ export function VideoCaptionMenu({
   at: MenuPlace;
   onClose: () => void;
 }) {
+  const mode = useMode((s) => s.mode);
   const choice = useChoice(mediaId);
   const select = (trackId: string | null) => {
     void window.drashti.videoCaptions
@@ -82,6 +85,8 @@ export function VideoCaptionMenu({
         });
     },
   });
+  if (mode === 'pro')
+    entries.push({ label: 'Words Left Out…', separatorBefore: true, onSelect: openCaptionClean });
   return <Menu at={at} label="Video captions" entries={entries} onClose={onClose} />;
 }
 

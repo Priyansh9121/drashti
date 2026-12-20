@@ -570,6 +570,7 @@ import { stateWithoutCaptions, withoutCaptions } from '../shared/engine/captions
 import { CaptionSettingsRepo } from './db/captions';
 
 import { CaptionCleanWordsRepo } from './db/caption-clean-words';
+import { registerCaptionCleanIpc } from './video-captions/caption-clean-ipc';
 import { CaptionCleanService } from './video-captions/caption-clean-service';
 import type { VideoCaptionTrack } from '../shared/video-captions';
 import { VideoCaptionsRepo } from './db/video-captions';
@@ -4767,6 +4768,10 @@ function start(): void {
     log,
   });
   // And a video's caption files (the owner: "Yes, clean them too"), cue by cue, where a track is read for the screens.
+  registerCaptionCleanIpc({
+    fromOperator: (event) => fromOperator(event) && !simpleNow(),
+    service: captionClean,
+  });
   cleanVideoCaptions = (track) => captionClean.track(track);
   engine.refreshVideoCaptions();
   // Show a Stream Link… (alpha.20 to alpha.25) is gone (the owner's item 5). Its local streams' folders, which alpha.25

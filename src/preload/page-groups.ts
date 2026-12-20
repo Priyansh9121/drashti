@@ -26,6 +26,7 @@ export const PAGE_GROUPS: Record<BridgePage, readonly BridgeGroup[]> = {
     // The chat with paired phones (alpha.23): its section under LIVE, and the Chat QR in Phones.
     'chat',
     'videoCaptions',
+    'captionClean',
     'drop',
     'engine',
     'events',

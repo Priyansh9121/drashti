@@ -1,3 +1,4 @@
+import { CaptionCleanHost } from '../video-captions/CaptionCleanHost';
 import { PersistentLive } from './PersistentLive';
 import { closeToolWindowsAsPracticeBegins, connectToolWindowChanges } from './tool-windows';
 import { ChatPopup } from '../chat/ChatPop';
@@ -244,6 +245,7 @@ export function App() {
       <PersistentLive>
         {mode === 'simple' ? <SimpleApp info={info} /> : <ProApp info={info} />}
       </PersistentLive>
+      <CaptionCleanHost />
       <OscControl />
       {/* Keep these screens? (Session 50): in either mode, after a change that put an output on a display. */}
       <KeepScreensQuestion platform={info?.platform ?? 'darwin'} />
