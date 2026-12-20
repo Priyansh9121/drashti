@@ -132,13 +132,14 @@ export function useButtonPaint30({ workState, successKey }: ButtonWork30) {
 export function ButtonPaint30({
   enabled,
   ring,
+  shine = false,
   workState,
   workProgress,
-}: ButtonWork30 & { enabled: boolean; ring: number }) {
+}: ButtonWork30 & { enabled: boolean; ring: number; shine?: boolean }) {
   const progress = workProgress30(workState, workProgress);
   return (
     <>
-      {enabled && (
+      {enabled && shine && (
         <span aria-hidden="true" data-console-shine30="">
           <span data-console-motion-paint30="" />
         </span>

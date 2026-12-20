@@ -150,7 +150,12 @@ export function Button({
       aria-label={workState && typeof children === 'string' ? children : undefined}
       {...props}
     >
-      <ButtonPaint30 {...paint} workState={workState} workProgress={workProgress} />
+      <ButtonPaint30
+        {...paint}
+        shine={variant === 'primary'}
+        workState={workState}
+        workProgress={workProgress}
+      />
       {IconBefore &&
         (paint.enabled ? (
           <ConsoleIcon30 icon={IconBefore} size={iconPx} className="shrink-0" />
@@ -244,7 +249,12 @@ export function IconButton({
         )}
         {...props}
       >
-        <ButtonPaint30 {...paint} workState={workState} workProgress={workProgress} />
+        <ButtonPaint30
+          {...paint}
+          shine={variant === 'primary'}
+          workState={workState}
+          workProgress={workProgress}
+        />
         {paint.done ? (
           <span data-console-icon-done30="">Done</span>
         ) : paint.enabled ? (
