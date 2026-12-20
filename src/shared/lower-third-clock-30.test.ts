@@ -32,7 +32,8 @@ describe('alpha.30 approved lower-third clocks', () => {
     }
   });
   it('uses the same explicit elapsed time on every output', () => {
-    const d = lowerThirdDesign30('NW-01')!;
+    const d = lowerThirdDesign30('NW-01');
+    if (!d) throw new Error('Missing approved NW-01');
     expect(lowerThirdFrame30(d, 'in', 675)).toEqual({
       phase: 'in',
       timeMs: 675,
@@ -51,7 +52,8 @@ describe('alpha.30 approved lower-third clocks', () => {
     expect(lowerThirdFrame30(d, 'out', 900).progress).toBe(1);
   });
   it('settles reduced motion immediately and rejects invalid clocks', () => {
-    const d = lowerThirdDesign30('ST-01')!;
+    const d = lowerThirdDesign30('ST-01');
+    if (!d) throw new Error('Missing approved ST-01');
     expect(lowerThirdFrame30(d, 'in', 10, true).phase).toBe('rest');
     expect(lowerThirdFrame30(d, 'out', 10, true).complete).toBe(true);
     expect(() => lowerThirdFrame30(d, 'in', NaN)).toThrow();
