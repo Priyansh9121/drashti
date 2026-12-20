@@ -1,3 +1,4 @@
+import { columnFitScale30 } from '../../../shared/lower-third-column-fit-30';
 import { parseAuthoredMarkup30, type AuthoredMarkup30 } from '../../../shared/authored-markup-30';
 import { controls30, recolour30 } from '../../../shared/lower-third-controls-30';
 import { DEFAULT_LOWER_THIRD_LOOK, type LowerThirdLook } from '../../../shared/lower-thirds';
@@ -207,6 +208,32 @@ export function AuthoredLowerThird30({
           const size = parseFloat(getComputedStyle(leaf).fontSize);
           leaf.style.fontSize = `${size * ratio}px`;
         }
+      }
+    if (root.current)
+      for (const group of root.current.querySelectorAll<HTMLElement>('div')) {
+        if (group.closest('[data-lt-reading-plane]')) continue;
+        const style = getComputedStyle(group);
+        if (style.display !== 'flex' || style.flexDirection !== 'column' || group.clientHeight <= 0) continue;
+        const rows = [...group.children].filter(
+          (row): row is HTMLElement => row instanceof HTMLElement && Boolean(row.textContent.trim()),
+        );
+        if (rows.length < 2) continue;
+        const height = group.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+        const rowStyles = rows.map((row) => getComputedStyle(row));
+        const margins = rowStyles.map((row) => parseFloat(row.marginTop) + parseFloat(row.marginBottom));
+        const ratio = columnFitScale30(
+          height,
+          rows.map((row) => Math.max(row.offsetHeight, row.scrollHeight)),
+          margins,
+        );
+        if (ratio >= 1) continue;
+        rows.forEach((row, index) => {
+          const before = rowStyles[index];
+          if (!before) return;
+          row.style.fontSize = `${parseFloat(before.fontSize) * ratio}px`;
+          row.style.marginTop = `${parseFloat(before.marginTop) * ratio}px`;
+          row.style.marginBottom = `${parseFloat(before.marginBottom) * ratio}px`;
+        });
       }
     // Discover once per geometry commit; ticks never walk the scene. Finite rest effects settle at their end.
     animations.current = (root.current?.getAnimations({ subtree: true }) ?? [])
