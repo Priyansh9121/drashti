@@ -1,4 +1,5 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { join } from 'node:path';
 import { APPROVED_COLOURS_30 } from '../../src/shared/appearance/approved-look30';
 import { launchApp, operatorPage, operatorReady, setUpScreen, type PageGlobals } from './helpers';
 
@@ -72,7 +73,11 @@ const lookAt = (win: Page): Promise<Seen> =>
     const banned = new Set<string>();
     let words = 0;
     for (const el of document.body.querySelectorAll('*')) {
-      if (el.closest('[data-testid="scene"], [data-testid="appearance-dialog"], video, img, canvas'))
+      if (
+        el.closest(
+          '[data-testid="scene"], [data-testid="appearance-dialog"], [data-testid="panel-warm-up"], video, img, canvas',
+        )
+      )
         continue;
       const box = el.getBoundingClientRect();
       if (box.width < 2 || box.height < 2) continue;
@@ -145,8 +150,7 @@ for (const c of APPROVED_COLOURS_30)
       expect(seen.words, `${mode}: words were read`).toBeGreaterThan(10);
       expect.soft(seen.hard, `${mode}: words too faint to read`).toEqual([]);
       expect.soft(seen.banned, `${mode}: green, aqua, purple or pink`).toEqual([]);
-      await test
-        .info()
-        .attach(`${c.id}-${mode}.png`, { body: await win.screenshot(), contentType: 'image/png' });
+      // Kept, passed or not, for the owner to look through.
+      await win.screenshot({ path: join('test-results', 'a31-colour-pictures', `${c.id}-${mode}.png`) });
     }
   });

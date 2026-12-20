@@ -82,7 +82,7 @@ const lastScreen = async (s: Stage, enabled: boolean) => {
     },
     { id: [...s.groups.values()].at(-1) ?? '', enabled },
   );
-  expect(done, `the last screen is turned ${enabled ? 'on' : 'off'}`).toBe(true);
+  return done;
 };
 
 /** A command that must be done: a case whose live state never went up would pass and prove nothing. */
@@ -159,10 +159,14 @@ async function change(s: Stage, c: Combination): Promise<void> {
       );
       break;
     case 'screenOff':
-      await lastScreen(s, false);
+      expect(await lastScreen(s, false), 'a screen turns off in Pro Mode, and never in Simple').toBe(
+        c.mode === 'pro',
+      );
       break;
     case 'screenOn':
-      await lastScreen(s, true);
+      expect(await lastScreen(s, true), 'a screen turns on in Pro Mode, and never in Simple').toBe(
+        c.mode === 'pro',
+      );
       break;
     case 'streamStart':
       await streamPage(win, true);
@@ -307,8 +311,6 @@ for (const outputs of OUTPUT_SETS.keys()) {
           if ((await s.win.locator(SWITCH.simple).count()) > 0) await s.win.locator(SWITCH.simple).dblclick();
           await expect(s.win.locator(SWITCH.pro)).toBeVisible();
           await chooseColour(s.win, c.colour);
-          if (c.mode === 'simple') await s.win.locator(SWITCH.pro).dblclick();
-          await expect(s.win.locator(SWITCH[c.mode])).toBeVisible();
           const [width = 1410, height = 900] = c.size.split('x').map(Number);
           await sizeWindow(s.app, s.win, 'index.html', { width, height });
           await s.win.evaluate(
@@ -317,6 +319,9 @@ for (const outputs of OUTPUT_SETS.keys()) {
           );
           if ((OUTPUT_SETS[outputs] as readonly string[]).includes('stream')) await streamPage(s.win, true);
           await putUp(s, c.live);
+          // Simple Mode keeps the screens, colours and box as they are, so all is up before it.
+          if (c.mode === 'simple') await s.win.locator(SWITCH.pro).dblclick();
+          await expect(s.win.locator(SWITCH[c.mode])).toBeVisible();
           await letTimePass(s.win, 700, 'the live state settled');
           const watched: Watched[] = [
             { name: 'operator', page: s.win },
