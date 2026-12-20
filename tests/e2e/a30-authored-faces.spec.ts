@@ -186,12 +186,15 @@ for (const id of ['NW-01', 'PR-08', 'RP-01'])
       const faces = page.locator(`[data-lt30='${id}'] [data-lt30-face]`);
       expect(await faces.count()).toBeGreaterThan(1);
       const visibility = await faces.evaluateAll((nodes) =>
-        nodes.map((node) => getComputedStyle(node).backfaceVisibility),
+        nodes
+          .filter((node) => /[\p{L}\p{N}]/u.test(node.textContent ?? ''))
+          .map((node) => ({ text: node.textContent, backface: getComputedStyle(node).backfaceVisibility })),
       );
+      expect(visibility.length, 'actual text-bearing authored faces').toBeGreaterThan(0);
       expect(
-        visibility.every((value) => value === 'hidden'),
-        `${id} ${name}: actual authored faces, including text-bearing reverse sides`,
-      ).toBe(true);
+        visibility.filter((value) => value.backface !== 'hidden'),
+        `${id} ${name}: actual text-bearing faces cull reverse words; decorative faces retain their authored treatment`,
+      ).toEqual([]);
       await info.attach(`${id}-${name}-translucent`, {
         body: await page.screenshot(),
         contentType: 'image/png',
