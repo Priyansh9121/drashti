@@ -131,7 +131,7 @@
   }
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
     [data-testid='live-preview'].border-live-edge {
-    border-color: var(--console-live);
+    border-color: transparent;
     border-radius: 11px;
     box-shadow: 0 0 0 2px var(--console-live);
   }
@@ -197,6 +197,8 @@
     background-color: #d91e2a;
     color: #ffffff;
     border-radius: 9999px;
+    width: fit-content;
+    max-width: 100%;
   }
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
     [data-testid='live-status']:has(> [data-live-badge-room] > [data-badge].bg-live)
@@ -241,32 +243,46 @@
     [data-today-greeting] {
     font-weight: 800;
   }
-  /* One soft group behind the two existing native actions; no hit targets or callbacks move. */
+}
+
+@media not (forced-colors: active) {
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    .arrangement-list-head[data-list-column-head] {
-    position: relative;
+    [data-today-place] {
+    background-color: var(--console-bg);
   }
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    .arrangement-list-head[data-list-column-head]::before {
-    content: '';
-    position: absolute;
-    inset: 4px 8px;
-    border-radius: 11px;
-    background: rgba(128, 128, 128, 0.16);
-    pointer-events: none;
+    [data-today-greeting] {
+    font-family: var(--font-sans);
+    font-weight: 800;
+    color: var(--console-tx);
   }
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    .arrangement-list-head[data-list-column-head]
-    > [data-variant]:not(:disabled) {
-    position: relative;
-    background-color: transparent;
+    [data-zone='left']
+    [data-strip]
+    :is(h2, h3).font-display {
+    font-family: var(--font-sans);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--console-quiet-s1);
+  }
+  /* Keep the existing transparent physical border: the stable line is painted above the picture. */
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-testid='live-preview'] {
     border-color: transparent;
-    border-radius: 7px;
-    box-shadow: none;
+    border-radius: 11px;
   }
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    .arrangement-list-head[data-list-column-head]
-    > [data-variant]:not(:disabled):first-of-type {
-    background-color: rgba(128, 128, 128, 0.26);
+    [data-testid='live-corners']::before {
+    border-radius: 11px;
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-testid='live-corners'][data-lit='true']::before {
+    border-color: var(--console-live);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-testid='live-corners'][data-lit='true']
+    [data-corner] {
+    border-color: var(--console-live);
   }
 }
