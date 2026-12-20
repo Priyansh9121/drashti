@@ -126,7 +126,7 @@
     background-color: var(--console-bg);
   }
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    #live-preview-title {
+    #live-preview-title[data-lit='true'] {
     color: var(--console-live);
   }
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
