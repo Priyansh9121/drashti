@@ -1,7 +1,7 @@
 import { transitionPhase2Frame } from './transitions-phase2';
 import { bigMomentRepeatSeconds30 } from '../../../shared/big-moments30';
 import { expect, it } from 'vitest';
-import { GOLD_DUST_COUNT30, goldDustPoints30, goldDustPose30 } from './gold-dust30';
+import { GOLD_DUST_COUNT30, goldDustPoints30, goldDustPose30, goldDustEnvelope30 } from './gold-dust30';
 import { PHASE2_TRANSITIONS, phase2TransitionPace } from '../../../shared/phase2-transition-registry';
 import { resolveTransitionKind, resolveTransitionDuration } from './catalogue-motion';
 const image = (x: number) => {
@@ -65,14 +65,22 @@ it('keeps Repeat half-interval safety without changing an existing default or a 
   expect(bigMomentRepeatSeconds30('dissolve', 3, 1600)).toBe(3);
 });
 
-it('keeps every real word settled by600ms even at the new longer paces, with exact native end frames', () => {
-  const size = { width: 1920, height: 1080 };
-  for (const ms of [960, 1600, 2560, 3000]) {
-    const word = transitionPhase2Frame('gold-dust', Math.min(1, 600 / ms), size, ms);
-    expect(word?.words.in).toMatchObject({ opacity: 1, transform: '', clip: '' });
-    expect(word?.words.out.opacity).toBe(0);
-    expect(transitionPhase2Frame('gold-dust', 1, size, ms)?.pictures).toEqual({ in: 1, out: 0 });
+it('breaks all sharp content by40%, gathers only in the last third and never dims the background', () => {
+  for (let i = 0; i <= 100; i++) {
+    const p = i / 100,
+      envelope = goldDustEnvelope30(p);
+    expect(envelope.backgroundIn + envelope.backgroundOut).toBeCloseTo(1, 12);
+    if (p >= 0.4) expect(envelope.outgoing).toBe(0);
+    if (p <= 2 / 3) expect(envelope.incoming).toBe(0);
+    if (p > 0.1 && p < 0.9) expect(envelope.dust).toBeGreaterThan(0.5);
   }
+  expect(goldDustEnvelope30(0)).toMatchObject({ outgoing: 1, incoming: 0, dust: 0 });
+  expect(goldDustEnvelope30(1)).toMatchObject({ outgoing: 0, incoming: 1, dust: 0 });
+  for (const ms of [960, 1600, 2560, 3000])
+    expect(transitionPhase2Frame('gold-dust', 1, { width: 1920, height: 1080 }, ms)?.pictures).toEqual({
+      in: 1,
+      out: 0,
+    });
 });
 
 it('does not mistake a flat opaque slide boundary for the words or picture outline', () => {

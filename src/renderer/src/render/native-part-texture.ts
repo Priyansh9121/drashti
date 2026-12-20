@@ -55,6 +55,7 @@ export async function nativePartTexture(
   roots: readonly HTMLElement[],
   size: Size,
   signal: AbortSignal,
+  backgroundOnly = false,
 ): Promise<HTMLCanvasElement> {
   const doc = roots[0]?.ownerDocument ?? (typeof document === 'undefined' ? undefined : document);
   if (
@@ -178,8 +179,17 @@ export async function nativePartTexture(
         clone.setAttribute('href', reference);
       }
     }
-    for (const child of node.childNodes)
+    for (const child of node.childNodes) {
+      if (
+        backgroundOnly &&
+        child.nodeType === 1 &&
+        (child as Element).matches(
+          '[data-element], [data-element-motion], [data-darken], [data-slide-backdrop="picture"]',
+        )
+      )
+        continue;
       clone.appendChild(child.nodeType === 1 ? await copy(child as Element) : child.cloneNode(true));
+    }
     return clone;
   };
   const outer = doc.createElementNS(svgNS, 'svg');

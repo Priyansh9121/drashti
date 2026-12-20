@@ -377,17 +377,19 @@ describe('production native-part shader binding', () => {
   });
 });
 
-it('keeps native Gold dust on its full clock without hiding the readable DOM, then releases it', async () => {
+it('lets Gold dust own captured sharp content for its full clock, restoring DOM at settlement', async () => {
   const x = fixture({ kind: 'gold-dust', shader: 'gold-dust' });
   const binding = bindTransitionShader(x.options, x.capture, x.factory);
   expect(binding?.paint(0.3, 0.5, size)).toBe('pending');
   await decoded();
   expect(x.backend.draw).toHaveBeenLastCalledWith('gold-dust', expect.objectContaining({ progress: 0.3 }));
-  expect([...x.incoming, ...x.outgoing].every((root) => root.style.opacity === '1')).toBe(true);
+  expect([...x.incoming, ...x.outgoing].every((root) => root.style.opacity === '0')).toBe(true);
   expect(binding?.paint(0.6, 1, size)).toBe('painted');
   expect(x.backend.dispose).not.toHaveBeenCalled();
   expect(binding?.paint(1, 1, size)).toBe('settled');
   expect(x.backend.dispose).toHaveBeenCalledTimes(1);
+  expect(x.incoming.every((root) => root.style.opacity === '1')).toBe(true);
+  expect(x.outgoing.every((root) => root.style.opacity === '0')).toBe(true);
   binding?.dispose();
   expect(x.backend.dispose).toHaveBeenCalledTimes(1);
 });

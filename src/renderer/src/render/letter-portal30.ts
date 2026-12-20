@@ -178,21 +178,19 @@ export function portalPose30(
   out: Float32Array,
 ): Float32Array {
   const p = Math.min(1, Math.max(0, progress)),
-    t = p * p * (3 - 2 * p),
-    q = Math.min(1, p / 0.85),
-    e = q * q * (3 - 2 * q);
+    t = p * p * (3 - 2 * p);
   const pixelX = width / shape.sourceWidth,
     pixelY = height / shape.sourceHeight;
   const target = (Math.hypot(width, height) * 1.5) / (shape.radius * Math.min(pixelX, pixelY));
-  const zoom = Math.expm1(Math.log1p(target) * e),
-    scale = 1 + 0.45 * t;
+  // One physical camera zoom: the real glyph and its hole grow together, continuously to full coverage.
+  const scale = 1 + (target - 1) * t;
   out[0] = (shape.x * (1 - t) + 0.5 * t) * width;
   out[1] = (shape.y * (1 - t) + 0.5 * t) * height;
-  out[2] = pixelX * zoom * scale;
-  out[3] = pixelY * zoom * scale;
+  out[2] = pixelX * scale;
+  out[3] = pixelY * scale;
   out[4] = scale;
   out[5] = out[0] - shape.x * width * scale;
-  out[6] = p >= 1 ? 0 : out[1] - shape.y * height * scale;
+  out[6] = out[1] - shape.y * height * scale;
   return out;
 }
 
@@ -299,7 +297,7 @@ export function createLetterPortalBackend30(canvas: HTMLCanvasElement): OutputEf
       context.clearRect(0, 0, width, height);
       context.globalAlpha = 1;
       context.drawImage(frame.incoming, 0, 0, width, height);
-      if (p >= 0.9) return true;
+
       portalPose30(shape, p, width, height, pose);
       const x = pose[0] ?? 0,
         y = pose[1] ?? 0,

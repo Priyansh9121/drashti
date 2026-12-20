@@ -1,6 +1,6 @@
 import type { OutputEffectBackend } from './output-effect-session';
 
-export const GOLD_DUST_COUNT30 = 2048;
+export const GOLD_DUST_COUNT30 = 4096;
 interface Shape30 {
   data: ArrayLike<number>;
   width: number;
@@ -69,28 +69,73 @@ export function goldDustPose30(
   out[2] = p <= 0 || p >= 1 ? 0 : arc * 0.88;
   return out;
 }
-/** Constructed only through the existing Max admission session. The native slide remains the readable base. */
+const smooth = (x: number) => {
+  const t = Math.max(0, Math.min(1, x));
+  return t * t * (3 - 2 * t);
+};
+
+/** Complementary backgrounds stay visible while real foreground ink breaks and gathers. */
+export function goldDustEnvelope30(
+  progress: number,
+  out = { backgroundIn: 0, backgroundOut: 1, outgoing: 1, incoming: 0, dust: 0 },
+) {
+  const p = Math.max(0, Math.min(1, progress));
+  const backgroundIn = smooth(p);
+  out.backgroundIn = backgroundIn;
+  out.backgroundOut = 1 - backgroundIn;
+  out.outgoing = 1 - smooth(p / 0.4);
+  out.incoming = smooth((p - 2 / 3) / (1 / 3));
+  out.dust = smooth(p / 0.1) * (1 - smooth((p - 0.9) / 0.1));
+  return out;
+}
+/** Constructed only through the existing Max admission session. Fixed sprites and points, no frame allocations. */
 export function createGoldDustBackend30(canvas: HTMLCanvasElement): OutputEffectBackend {
   const context = canvas.getContext('2d', { alpha: true });
   if (!context) throw new Error('Gold dust surface unavailable');
-  const sample = canvas.ownerDocument.createElement('canvas');
-  sample.width = 320;
-  sample.height = 180;
+  const doc = canvas.ownerDocument,
+    sample = doc.createElement('canvas');
+  sample.width = 640;
+  sample.height = 360;
   const pen = sample.getContext('2d', { willReadFrequently: true });
   if (!pen) throw new Error('Gold dust shape capture unavailable');
+  // Three cached gold cores, 2/3/4px at1080p, with a soft glow outside each core.
+  const sprites = [2, 3, 4].map((core) => {
+    const sprite = doc.createElement('canvas');
+    sprite.width = sprite.height = 24;
+    const brush = sprite.getContext('2d');
+    if (!brush) throw new Error('Gold dust glow unavailable');
+    const glow = brush.createRadialGradient(12, 12, core / 2, 12, 12, core * 2.5);
+    glow.addColorStop(0, '#f5d56d80');
+    glow.addColorStop(0.2, '#d4af3740');
+    glow.addColorStop(1, '#d4af3700');
+    brush.fillStyle = glow;
+    brush.fillRect(0, 0, 24, 24);
+    brush.fillStyle = '#efd075';
+    brush.fillRect(12 - core / 2, 12 - core / 2, core, core);
+    return sprite;
+  });
   let old: CanvasImageSource | undefined,
     next: CanvasImageSource | undefined,
     points: Float32Array | null = null,
     disposed = false;
-  const pose = new Float32Array(3);
+  const pose = new Float32Array(3),
+    envelope = goldDustEnvelope30(0);
   const shape = (image: CanvasImageSource): ImageData => {
-    pen.clearRect(0, 0, 320, 180);
-    pen.drawImage(image, 0, 0, 320, 180);
-    return pen.getImageData(0, 0, 320, 180);
+    pen.clearRect(0, 0, 640, 360);
+    pen.drawImage(image, 0, 0, 640, 360);
+    return pen.getImageData(0, 0, 640, 360);
   };
   return {
     draw(kind, frame) {
-      if (disposed || kind !== 'gold-dust' || !frame.incoming || !frame.outgoing || context.isContextLost())
+      if (
+        disposed ||
+        kind !== 'gold-dust' ||
+        !frame.incoming ||
+        !frame.outgoing ||
+        !frame.incomingBackground ||
+        !frame.outgoingBackground ||
+        context.isContextLost()
+      )
         return false;
       if (canvas.width !== frame.size.width || canvas.height !== frame.size.height) {
         canvas.width = frame.size.width;
@@ -103,13 +148,36 @@ export function createGoldDustBackend30(canvas: HTMLCanvasElement): OutputEffect
         points = goldDustPoints30(shape(old), shape(next));
       }
       if (!points) return false;
-      context.fillStyle = '#d4af37';
+      const p = Math.min(1, Math.max(0, frame.progress));
+      // Write the complementary sum rather than source-over alpha (which darkens the middle).
+      goldDustEnvelope30(p, envelope);
+      const t = envelope.backgroundIn;
+      context.globalCompositeOperation = 'source-over';
+      context.globalAlpha = 1 - t;
+      context.drawImage(frame.outgoingBackground, 0, 0, canvas.width, canvas.height);
+      context.globalCompositeOperation = 'lighter';
+      context.globalAlpha = t;
+      context.drawImage(frame.incomingBackground, 0, 0, canvas.width, canvas.height);
+      context.globalCompositeOperation = 'source-over';
+      context.globalAlpha = envelope.outgoing;
+      context.drawImage(old, 0, 0, canvas.width, canvas.height);
+      context.globalAlpha = envelope.incoming;
+      context.drawImage(next, 0, 0, canvas.width, canvas.height);
+      context.globalAlpha = envelope.dust;
+      const size = (24 * canvas.height) / 1080;
       for (let i = 0; i < GOLD_DUST_COUNT30; i++) {
-        goldDustPose30(points, i, frame.progress, pose);
-        context.globalAlpha = pose[2] ?? 0;
-        const radius = ((0.8 + (i % 3) * 0.35) * canvas.width) / 1920;
-        context.fillRect((pose[0] ?? 0) * canvas.width, (pose[1] ?? 0) * canvas.height, radius, radius);
+        goldDustPose30(points, i, p, pose);
+        const sprite = sprites[i % 3];
+        if (sprite)
+          context.drawImage(
+            sprite,
+            (pose[0] ?? 0) * canvas.width - size / 2,
+            (pose[1] ?? 0) * canvas.height - size / 2,
+            size,
+            size,
+          );
       }
+      context.globalAlpha = 1;
       return true;
     },
     dispose() {
@@ -117,7 +185,7 @@ export function createGoldDustBackend30(canvas: HTMLCanvasElement): OutputEffect
       disposed = true;
       points = null;
       old = next = undefined;
-      canvas.width = canvas.height = sample.width = sample.height = 0;
+      for (const surface of [canvas, sample, ...sprites]) surface.width = surface.height = 0;
     },
   };
 }
