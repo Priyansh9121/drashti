@@ -13,6 +13,7 @@ const pieces = (id: string, fitWidths: Record<string, number> = {}, third = '') 
 it('grows the narrow PR fronts before fitting, with coordinated surfaces and safe bounds', () => {
   for (const [id, base, maximum] of [
     ['PR-01', 30, 81.6],
+    ['PR-02', 30, 81],
     ['PR-03', 30, 85.6],
     ['PR-05', 34, 90],
     ['PR-09', 30, 80.4],
@@ -37,4 +38,15 @@ it('keeps PR05 third words on the visible resting reverse and reserves their own
   const name = faces.find((face) => face.t === 'Full supplied name');
   expect(name?.f).toContain('padding:0 2.8cqw 2.4cqw');
   expect(pieces('PR-05')[0]?.faces.some((face) => face.t === third)).toBe(false);
+});
+
+it('keeps PR02 name and role on the grown swinging face while its cube retains its authored size', () => {
+  const grown = pieces('PR-02', { 'PR-02-main': 70 });
+  expect(grown[0]?.r).toContain('left:14cqw');
+  expect(grown[0]?.r).toContain('width:70cqw');
+  const face = grown[0]?.faces.find((face) => face.t === 'Full supplied name');
+  expect(face?.t2).toBe('Supplied role');
+  expect(face?.f).toContain('padding-left:5cqw');
+  expect(grown[1]?.r).toContain('left:5cqw');
+  expect(grown[1]?.r).toContain('width:9cqw');
 });
