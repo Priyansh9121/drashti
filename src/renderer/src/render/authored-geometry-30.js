@@ -2176,9 +2176,9 @@ export const buildAuthored30 = (s, names) => {
         [2, 1, 0].forEach((k) => {
           const off = (who) => ({
             i: '',
-            t: `<div data-lt-fit-viewport style="position:absolute;left:4.6cqw;right:5cqw;top:${(0.875 - k * h3).toFixed(3)}cqw;height:3.8cqw;${NAMEc(P.nameC)}">${who.n}</div>`,
+            t: `<div data-lt-fit-viewport="" style="position:absolute;left:4.6cqw;right:5cqw;top:${(0.875 - k * h3).toFixed(3)}cqw;height:3.8cqw;${NAMEc(P.nameC)}">${who.n}</div>`,
             i2: '',
-            t2: `<div data-lt-fit-viewport style="position:absolute;left:4.6cqw;right:5cqw;top:${(5.125 - k * h3).toFixed(3)}cqw;height:2.2cqw;${T(1.75, P.roleC, 500)}">${who.r}</div>`,
+            t2: `<div data-lt-fit-viewport="" style="position:absolute;left:4.6cqw;right:5cqw;top:${(5.125 - k * h3).toFixed(3)}cqw;height:2.2cqw;${T(1.75, P.roleC, 500)}">${who.r}</div>`,
           });
           pieces.push({
             x: 15,
@@ -3074,7 +3074,7 @@ export const buildAuthored30 = (s, names) => {
           const ch = (who, k) => {
             const glyph = textUnits30(who.n)[k] || '';
             return (
-              `<div data-lt-fit-viewport data-lt-fit-group="NW-03-glyphs" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:0 .14cqw;"><div style="${T(3.3, ink, 800)}">${glyph === ' ' ? '' : glyph}</div></div>` +
+              `<div data-lt-fit-viewport="" data-lt-fit-group="NW-03-glyphs" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:0 .14cqw;"><div style="${T(3.3, ink, 800)}">${glyph === ' ' ? '' : glyph}</div></div>` +
               `<div style="position:absolute;left:0;right:0;top:50%;height:.12cqw;background:rgba(0,0,0,.55)"></div>`
             );
           };
@@ -3800,7 +3800,7 @@ export const buildAuthored30 = (s, names) => {
             h = 6.6,
             p = P.plate.front,
             row = (x) =>
-              `<div style="position:absolute;inset:0;${ROW}justify-content:space-between;padding:0 6cqw;"><div data-lt-fit-viewport style="width:65%;min-width:0;${T(3.4, ink, 800)}">${x.n}</div><div data-lt-fit-viewport style="width:35%;min-width:0;text-align:right;${T(1.8, P.roleC, 600)}">${x.r}</div></div>`,
+              `<div style="position:absolute;inset:0;${ROW}justify-content:space-between;padding:0 6cqw;"><div data-lt-fit-viewport="" style="width:65%;min-width:0;${T(3.4, ink, 800)}">${x.n}</div><div data-lt-fit-viewport="" style="width:35%;min-width:0;text-align:right;${T(1.8, P.roleC, 600)}">${x.r}</div></div>`,
             fx = `box-shadow:inset 0 .18cqw 0 ${P.M},inset 0 -.18cqw 0 ${P.M};`;
           return range(10).map((k) =>
             pc({
@@ -3905,7 +3905,7 @@ export const buildAuthored30 = (s, names) => {
             sh = ext([mixc(P.M, K, 0.3), mixc(P.M, K, 0.5)], 5, 0.07, '.8cqw');
           const gold = mixc(P.M, W, 0.55),
             L = (who, kf, d, st0, step, x) =>
-              `<div data-lt-fit-viewport data-lt-fit-group="NW-19-name" data-lt-fit-mode="scale" style="${fillP}${x || ''}">${textUnits30(
+              `<div data-lt-fit-viewport="" data-lt-fit-group="NW-19-name" data-lt-fit-mode="scale" style="${fillP}${x || ''}">${textUnits30(
                 who.n,
               )
                 .map(
@@ -3915,7 +3915,7 @@ export const buildAuthored30 = (s, names) => {
                 .join('')}</div>`,
             fillP = `position:absolute;left:2.4cqw;right:2.4cqw;top:.9cqw;height:4.6cqw;transform-style:preserve-3d;${T(3.9, gold, 800)}${sh}`;
           const role = (w) =>
-            `<div data-lt-fit-viewport style="position:absolute;left:2.4cqw;right:2.4cqw;top:6.6cqw;bottom:.4cqw;${T(1.7, P.nameC, 600)}">${w.r}</div>`;
+            `<div data-lt-fit-viewport="" style="position:absolute;left:2.4cqw;right:2.4cqw;top:6.6cqw;bottom:.4cqw;${T(1.7, P.nameC, 600)}">${w.r}</div>`;
           return [
             pc({
               x: 5,
@@ -3957,7 +3957,7 @@ export const buildAuthored30 = (s, names) => {
             width = grownWidth('NW-20', 37, 90),
             roleH = cur.r.includes('\n') || nxt.r.includes('\n') ? 5 : 3.2,
             L = (who, kf, d, t0, step) =>
-              `<div data-lt-fit-viewport data-lt-fit-mode="scale" data-lt-fit-group="NW-20-name" style="position:absolute;left:2.4cqw;right:2.4cqw;top:1.1cqw;height:4.3cqw;perspective:30cqw;${T(3.7, ink, 800)}">${textUnits30(
+              `<div data-lt-fit-viewport="" data-lt-fit-mode="scale" data-lt-fit-group="NW-20-name" style="position:absolute;left:2.4cqw;right:2.4cqw;top:1.1cqw;height:4.3cqw;perspective:30cqw;${T(3.7, ink, 800)}">${textUnits30(
                 who.n,
               )
                 .map(
@@ -4959,7 +4959,7 @@ export const buildAuthored30 = (s, names) => {
             width = grownWidth('OB-07', 37, 90),
             rows = (who, kf, d, t0) => {
               const L = textUnits30(who.n);
-              return `<div data-lt-fit-viewport data-lt-fit-mode="scale" data-lt-fit-group="OB-07-name" style="position:absolute;left:2.6cqw;right:2.6cqw;top:.85cqw;transform-style:preserve-3d;${T(3.7, P.nameC, 800)}">${L.map(
+              return `<div data-lt-fit-viewport="" data-lt-fit-mode="scale" data-lt-fit-group="OB-07-name" style="position:absolute;left:2.6cqw;right:2.6cqw;top:.85cqw;transform-style:preserve-3d;${T(3.7, P.nameC, 800)}">${L.map(
                 (c, i) => {
                   const x = `translateX(${(16 - i * 1.95).toFixed(2)}cqw) `,
                     y = (i * 360) / L.length;

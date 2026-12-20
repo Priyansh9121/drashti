@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { parseAuthoredMarkup30, type AuthoredMarkup30 } from '../../../shared/authored-markup-30';
 import { buildAuthored30, type Piece30 } from './authored-geometry-30';
 const names = [
   { n: 'Wide mww name', r: 'Role\nThird line', s: 'Third line', i: 'W' },
@@ -48,3 +49,21 @@ it('NW17 full-width slices retain one whole-word layout before cutting', () => {
   expect(art).toContain('width:65%');
   expect(art).toContain('width:35%');
 });
+
+// These markers must survive the trusted-markup parser to constrain real DOM fitting.
+it.each(['NW-03', 'NW-17', 'NW-19', 'NW-20', 'OB-07'])(
+  '%s preserves explicit fitting viewports through markup parsing',
+  (id) => {
+    const nodes = draw(id).flatMap((piece) =>
+      piece.faces.flatMap((face) => parseAuthoredMarkup30(face.t ?? '')),
+    );
+    let viewports = 0;
+    const visit = (node: AuthoredMarkup30) => {
+      if (typeof node === 'string') return;
+      if (Object.hasOwn(node.attributes, 'data-lt-fit-viewport')) viewports++;
+      node.children.forEach(visit);
+    };
+    nodes.forEach(visit);
+    expect(viewports).toBeGreaterThan(0);
+  },
+);
