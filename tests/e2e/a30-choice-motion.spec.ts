@@ -1,0 +1,157 @@
+import { expect, test, type Locator } from '@playwright/test';
+import { chooseMenuItem, openLibrary, closeLibrary, type PageGlobals } from './helpers';
+import { launchMotionApp } from './ui29-operator-motion-native';
+import { sizeOperatorWindow } from './window-size';
+async function step(target: Locator, at: number) {
+  await expect.poll(() => target.evaluate((n) => n.getAnimations().length)).toBeGreaterThan(0);
+  await target.evaluate((n, t) => {
+    for (const animation of n.getAnimations()) {
+      animation.pause();
+      animation.currentTime = t;
+    }
+  }, at);
+}
+async function finish(target: Locator) {
+  await target.evaluate((n) => n.getAnimations().forEach((a) => a.finish()));
+}
+for (const id of ['15', '63'])
+  test(`${id}: native choice paint keeps commands immediate and targets still, including Reduced and Off`, async () => {
+    test.setTimeout(180_000);
+    const info = test.info();
+    const { app, win } = await launchMotionApp({
+      DRASHTI_TEST_MOTION_AT_START: 'lively',
+      DRASHTI_TEST_SEED_PLACEHOLDERS: '',
+    });
+    const errors: string[] = [];
+    win.on('pageerror', (e) => errors.push(e.message));
+    const photo = async (name: string) => {
+      const path = info.outputPath(`${id}-${name}.png`);
+      await win.screenshot({ path });
+      await info.attach(`${id}-${name}`, { path, contentType: 'image/png' });
+    };
+    try {
+      await sizeOperatorWindow(app, win, { width: 1440, height: 860 });
+      expect(
+        await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.choose(id), id),
+      ).toEqual({ ok: true });
+      const fixture = await win.evaluate(async () => {
+        const d = (globalThis as PageGlobals).drashti;
+        const deck = await d.library.newFromWords('Choice motion proof', 'જય સ્વામિનારાયણ\n\nઅગામી સ્લાઇડ');
+        if (!deck.ok) throw Error(deck.message);
+        const list = await d.playlists.create('Choice motion playlist', null, false);
+        if (!list.ok || !list.ids[0]) throw Error('Missing playlist');
+        const added = await d.playlists.addItems(list.ids[0], null, [
+          { kind: 'presentation', presentationId: deck.id },
+        ]);
+        if (!added.ok) throw Error(added.message);
+        return { deck: deck.id, list: list.ids[0] };
+      });
+      let sheet = await openLibrary(win);
+      await sheet.getByTestId('presentation-row').filter({ hasText: 'Choice motion proof' }).click();
+      await win.getByTestId('slide-thumb').first().click();
+      await closeLibrary(win);
+      const state = async () =>
+        (await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.snapshot())).state.layers;
+      const layers = await state();
+      expect(layers.slide).toMatchObject({ presentationId: fixture.deck, slideIndex: 0 });
+      await chooseMenuItem(app, 'keyboard-shortcuts');
+      const keys = win.getByTestId('keys-sheet');
+      await expect(keys).toBeVisible();
+      await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
+      const toggle = keys.getByTestId('keys-single'),
+        knob = toggle.locator('[data-toggle-track]>span');
+      const target = await toggle.boundingBox(),
+        initial = await toggle.getAttribute('aria-checked');
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-checked', initial === 'true' ? 'false' : 'true');
+      expect(await toggle.boundingBox(), 'native switch target does not move or stretch').toEqual(target);
+      await step(knob, 96);
+      const squash = await knob.evaluate((n) => {
+        const m = new DOMMatrixReadOnly(getComputedStyle(n).transform);
+        return { x: m.m11, y: m.m22, channels: n.getAnimations().map((a) => a.effect?.getTiming().duration) };
+      });
+      expect(squash.x).toBeCloseTo(4 / 3, 3);
+      expect(squash.y).toBeCloseTo(0.875, 3);
+      expect(squash.channels).toEqual([240, 240]);
+      await photo('toggle-40percent');
+      await finish(knob);
+      await win.emulateMedia({ reducedMotion: 'reduce' });
+      await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'off');
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-checked', initial ?? 'false');
+      expect(await knob.evaluate((n) => n.getAnimations().length)).toBe(0);
+      await photo('toggle-reduced');
+      await win.emulateMedia({ reducedMotion: 'no-preference' });
+      expect(
+        await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('off')),
+      ).toEqual({ ok: true });
+      await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'off');
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-checked', initial === 'true' ? 'false' : 'true');
+      expect(await knob.evaluate((n) => n.getAnimations().length)).toBe(0);
+      expect(
+        await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('lively')),
+      ).toEqual({ ok: true });
+      await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
+      await keys.getByRole('button', { name: 'Close the list of keys', exact: true }).click();
+      sheet = await openLibrary(win);
+      const tabs = sheet.getByRole('tablist', { name: 'Library', exact: true }),
+        media = tabs.getByRole('tab', { name: 'Media', exact: true }),
+        pill = tabs.locator('[data-console-choice-pill]');
+      const mediaBox = await media.boundingBox();
+      await media.click();
+      await expect(media).toHaveAttribute('aria-selected', 'true');
+      await expect(pill).toHaveCount(1);
+      await expect(tabs.locator('[data-glide]')).toHaveCount(0);
+      expect(await media.boundingBox()).toEqual(mediaBox);
+      await step(pill, 96);
+      await photo('pill-glide');
+      await finish(pill);
+      await media.press('ArrowLeft');
+      await expect(tabs.getByRole('tab', { name: 'Presentations', exact: true })).toBeFocused();
+      const importer = sheet.getByRole('button', { name: 'Import…', exact: true });
+      const importBox = await importer.boundingBox();
+      await importer.click();
+      const menu = win.getByRole('menu', { name: 'Import', exact: true });
+      await expect(menu).toHaveAttribute('data-console-choice-menu', '');
+      await step(menu, 96);
+      expect(await importer.boundingBox(), 'native menu trigger stays stationary').toEqual(importBox);
+      const origin = await menu.evaluate((n) => {
+        const s = getComputedStyle(n);
+        return {
+          origin: s.transformOrigin.split(' ').map(Number.parseFloat),
+          left: parseFloat(s.left),
+          top: parseFloat(s.top),
+        };
+      });
+      if (!importBox) throw Error('Missing native Import target');
+      expect(origin.origin[0]).toBeCloseTo(importBox.x + importBox.width / 2 - origin.left, 1);
+      expect(origin.origin[1]).toBeCloseTo(importBox.y + importBox.height / 2 - origin.top, 1);
+      await photo('menu-from-trigger');
+      await menu.press('Escape');
+      await expect(menu).toHaveCount(0);
+      await expect(importer).toBeFocused();
+      await expect(win.locator('[data-console-choice-exit] button')).toHaveCount(0);
+      await closeLibrary(win);
+      await win.locator(`[data-testid="playlist-node"][data-node-id="${fixture.list}"]`).click();
+      const search = win.getByRole('search', { name: 'Find in playlist', exact: true }),
+        searchButton = search.getByRole('button', { name: 'Find in playlist', exact: true });
+      await searchButton.click();
+      const field = search.getByRole('textbox', { name: 'Find in playlist', exact: true });
+      await expect(field).toBeFocused();
+      await field.fill('જય');
+      await expect(win.getByTestId('playlist-find-count')).toHaveText('1 of 1');
+      const paint = search.locator('[data-console-search-paint]');
+      await step(paint, 96);
+      await photo('search-from-icon');
+      await field.press('Escape');
+      await expect(field).toHaveCount(0);
+      await expect(searchButton).toBeFocused();
+      expect(await state(), 'choice and preference actions never change the actual LIVE layers').toEqual(
+        layers,
+      );
+      expect(errors).toEqual([]);
+    } finally {
+      await app.close();
+    }
+  });
