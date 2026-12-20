@@ -36,6 +36,10 @@ const MET = {
 };
 // the drafts, exactly as on the canvas: one set of drawings for a main colour and a metal
 export const buildAuthored30 = (s, names) => {
+  const grownWidth = (key, base, max) => {
+    const requested = s.fitWidths?.[key];
+    return Math.max(base, Math.min(max, Number.isFinite(requested) ? requested : base));
+  };
   const third = names[0].s || '';
   const now = new Date(s.now ?? Date.now());
   const local = (options) =>
@@ -219,6 +223,7 @@ export const buildAuthored30 = (s, names) => {
         (p.rs || '') +
         (p.an || ''),
       faces: p.faces,
+      fit: p.fit,
     });
     const plate = (p) =>
       p.optional && !third
@@ -2066,6 +2071,7 @@ export const buildAuthored30 = (s, names) => {
           `left:${p.x}cqw;bottom:${p.b}cqw;width:${p.w}cqw;height:${p.h}cqw;transform-origin:${org};--from:${from};--mid:${mid || end};--end:${end};transform:${end};` +
           an,
         faces: p.faces,
+        fit: p.fit,
       };
     };
     const NAMEc = (c, x) => T(3.3, c, 800, x);
@@ -2683,7 +2689,7 @@ export const buildAuthored30 = (s, names) => {
         ? lay(mk(cur), 'opacity:0;' + a('hideH', d, t, 'lin')) + lay(mk(nxt), a('showH', d, t, 'lin'))
         : lay(mk(cur));
     const gone = (h, t, d = 0.25) => (ph === 'next' ? lay(h, 'opacity:0;' + a('fadeOut', d, t, 'lin')) : h);
-    const cut = (h, l, t, w, hh) => `<div style="${abs(-l, -t, w, hh)}">${h}</div>`;
+    const cut = (h, l, t, w, hh) => `<div data-lt-fit-viewport="" style="${abs(-l, -t, w, hh)}">${h}</div>`;
     // a solid box; q holds what is written on each side, q.bg other colours, q.by which way the back reads
     const box = (w, h, d, c, q = {}, fx = '') =>
       [
@@ -2753,6 +2759,7 @@ export const buildAuthored30 = (s, names) => {
           `transform-style:preserve-3d;left:${p.x}cqw;bottom:${p.b}cqw;width:${p.w}cqw;height:${p.h}cqw;transform-origin:${q.org || p.org || '50% 50%'};${vars(bz + from, mid && bz + mid, bz + end)}` +
           an,
         faces: p.faces,
+        fit: p.fit,
       };
     };
     const flat = (c) => ({

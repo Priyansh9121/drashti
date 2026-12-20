@@ -78,7 +78,9 @@ function markupTree(markup: string, look: LowerThirdLook): ReactNode {
     ]);
     for (const [name, value] of Object.entries(node.attributes))
       if (allowed.has(name))
-        attrs[name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())] =
+        attrs[
+          name.startsWith('data-') ? name : name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())
+        ] =
           look.designColours === false && ['fill', 'stroke'].includes(name) && /^(#|rgb)/.test(value)
             ? (look.accent ?? look.band)
             : value;
@@ -86,11 +88,24 @@ function markupTree(markup: string, look: LowerThirdLook): ReactNode {
   };
   return parseAuthoredMarkup30(markup).map(visit);
 }
-function CssBox({ css, children, face }: { css: string; children?: ReactNode; face?: boolean }) {
+function CssBox({
+  css,
+  children,
+  face,
+  fit,
+}: {
+  css: string;
+  children?: ReactNode;
+  face?: boolean;
+  fit?: Piece30['fit'];
+}) {
   return (
     <div
       data-lt30-face={face ? '' : undefined}
       className={face ? 'fc' : undefined}
+      data-lt-fit-plate={fit?.key}
+      data-lt-fit-width={fit?.width}
+      data-lt-fit-max={fit?.max}
       ref={(el) => {
         if (el) el.style.cssText = `box-sizing:border-box;${css}`;
       }}
@@ -380,6 +395,7 @@ export function AuthoredLowerThird30({
             `}
           >
             <CssBox
+              fit={piece.fit}
               css={`
                 position: absolute;
                 ${piece.r}

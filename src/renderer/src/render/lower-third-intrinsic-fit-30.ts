@@ -18,7 +18,7 @@ function viewportOf(leaf: HTMLElement, root: HTMLElement): TextExtent30 {
     height = Infinity;
   let child = leaf;
   for (
-    let parent = leaf.parentElement;
+    let parent = explicit === leaf ? null : leaf.parentElement;
     parent && parent !== root;
     child = parent, parent = parent.parentElement
   ) {

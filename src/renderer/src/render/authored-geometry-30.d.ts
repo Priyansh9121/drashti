@@ -7,6 +7,7 @@ interface Face30 {
   words: { t: string; s: string }[];
 }
 export interface Piece30 {
+  fit?: { key: string; width: number; max: number };
   o: string;
   r: string;
   faces: Face30[];
