@@ -95,6 +95,11 @@ for (const id of ['15', '01', '36', '63']) {
             rgb(paint.hdd),
           );
           if (mode === 'simple') {
+            const preview = await win.getByTestId('next-line').boundingBox();
+            const back = await win.getByTestId('show-back').boundingBox();
+            const next = await win.getByTestId('show-next').boundingBox();
+            if (!preview || !back || !next) throw new Error('Missing Simple transport preview');
+            expect(preview.y - Math.max(back.y + back.height, next.y + next.height)).toBeCloseTo(10, 1);
             const clears = win.getByTestId('simple-buttons').locator('[data-clear-room] > button');
             await expect(clears).toHaveCount(3);
             for (const button of await clears.all()) {
@@ -104,6 +109,43 @@ for (const id of ['15', '01', '36', '63']) {
             }
           }
           if (mode === 'pro') {
+            for (const kind of ['audio', 'video'] as const) {
+              expect(
+                await win.evaluate(
+                  (kind) => (globalThis as PageGlobals).drashti.sound.setLevel(kind, 0.5),
+                  kind,
+                ),
+              ).toMatchObject({ ok: true, levels: { [kind]: { level: 0.5 } } });
+              await expect(win.getByTestId(`sound-level-${kind}-slider`)).toHaveValue('50');
+            }
+            const rails = win.locator('.sound-desk .live-level');
+            await expect(rails).toHaveCount(2);
+            const railPaint = await rails.evaluateAll((nodes) =>
+              nodes.map((node) => {
+                const style = getComputedStyle(node);
+                const rect = node.getBoundingClientRect();
+                const canvas = document.createElement('canvas');
+                canvas.width = canvas.height = 1;
+                const ctx = canvas.getContext('2d');
+                if (!ctx) throw new Error('Cannot resolve native rail colours');
+                const colour = (key: string) => {
+                  const value = style.getPropertyValue(key).trim();
+                  if (!value) throw new Error(`Undefined native rail paint: ${key}`);
+                  ctx.clearRect(0, 0, 1, 1);
+                  ctx.fillStyle = value;
+                  ctx.fillRect(0, 0, 1, 1);
+                  return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
+                };
+                return {
+                  x: rect.x,
+                  y: rect.y,
+                  width: rect.width,
+                  height: rect.height,
+                  fill: colour('--live-level-fill'),
+                  rail: colour('--window-line-strong'),
+                };
+              }),
+            );
             const bottom = win.locator(
               '[data-testid="layer-bar"] :is([data-clear-room] > button,[data-testid="bar-lower-thirds"])',
             );
@@ -238,6 +280,20 @@ for (const id of ['15', '01', '36', '63']) {
                 ink,
                 `${id} ${width} ${kind}: actual mute SVG has visible 3:1 ink pixels`,
               ).toBeGreaterThanOrEqual(10);
+            }
+            for (const rail of railPaint) {
+              for (const [fraction, expected] of [
+                [0.25, rail.fill],
+                [0.75, rail.rail],
+              ] as const) {
+                const actual = pixel(rail.x + rail.width * fraction, rail.y + rail.height / 2);
+                expected.forEach((channel, index) =>
+                  expect(
+                    Math.abs((actual[index] ?? -255) - channel),
+                    `${id} ${width}: actual slider ${fraction < 0.5 ? 'level' : 'rail'} pixel`,
+                  ).toBeLessThanOrEqual(2),
+                );
+              }
             }
             const ground = [1, 3, 5].map((at) => parseInt(paint.s1.slice(at, at + 2), 16));
             const nextBox = await tools.nth(1).boundingBox();

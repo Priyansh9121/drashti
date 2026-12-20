@@ -902,13 +902,13 @@ body [data-strip] {
   --set-press-rekha-now: var(--set-press-rekha-top);
 }
 [data-zone='desk'] {
-  --zone-words-now: var(--zone-desk-text);
-  --zone-muted-now: var(--zone-desk-muted);
-  --zone-on-band-now: var(--zone-desk-on-band);
-  --zone-strip-now: linear-gradient(90deg, var(--zone-desk-band), var(--zone-desk-band));
-  --zone-surface-now: var(--zone-desk-surface);
-  --zone-line-now: var(--zone-desk-line);
-  --zone-edge-now: var(--zone-desk-edge);
+  --zone-words-now: var(--window-words);
+  --zone-muted-now: var(--window-words-muted);
+  --zone-on-band-now: var(--window-words);
+  --zone-strip-now: linear-gradient(90deg, var(--window-panel-2), var(--window-panel-2));
+  --zone-surface-now: var(--window-panel);
+  --zone-line-now: var(--window-line);
+  --zone-edge-now: var(--window-line-strong);
   --color-danger: var(--danger-words-desk, var(--window-danger));
   --color-live-edge: var(--set-live-edge-desk, var(--window-live-edge));
   --state-live-ring: var(--set-live-ring-desk, var(--window-live-ring));

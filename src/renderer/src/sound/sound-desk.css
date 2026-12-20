@@ -6,9 +6,9 @@
   min-height: 116px;
   max-height: 116px;
   min-width: 250px;
-  border-top: 3px solid var(--tool-audio-desk);
-  background: var(--zone-desk-surface);
-  color: var(--zone-desk-text);
+  border-top: 3px solid var(--color-primary);
+  background: var(--window-panel);
+  color: var(--window-words);
 }
 
 .sound-desk__playback {
@@ -58,16 +58,16 @@
 }
 
 .sound-desk [data-testid='sound-levels'] [id$='-name'] {
-  color: var(--zone-desk-text);
+  color: var(--window-words);
 }
 
 .sound-desk .live-level {
   min-width: 24px;
-  --live-level-fill: var(--tool-audio-desk);
+  --live-level-fill: var(--color-primary);
 }
 
 .sound-desk [data-testid^='sound-level-']:has([data-muted='true']) .live-level {
-  --live-level-fill: var(--zone-desk-muted);
+  --live-level-fill: var(--window-words-muted);
 }
 
 .sound-desk [data-testid='sound-levels'] output,
@@ -88,11 +88,11 @@
 }
 
 .sound-desk [data-testid='time-bar-row'] {
-  color: var(--zone-desk-text);
+  color: var(--window-words);
 }
 
 .sound-desk [data-testid='time-bar-row'] > span {
-  color: var(--zone-desk-muted);
+  color: var(--window-words-muted);
 }
 
 @media not (forced-colors: active) {
@@ -100,22 +100,22 @@
     background:
       linear-gradient(var(--live-level-fill), var(--live-level-fill)) 0 0 /
         calc(7px + (100% - 14px) * var(--live-level, 0)) 100% no-repeat,
-      var(--zone-desk-edge);
+      var(--window-line-strong);
   }
 
   .sound-desk .live-level::-webkit-slider-thumb {
-    border-color: var(--zone-desk-edge);
-    background: var(--zone-desk-text);
+    border-color: var(--window-line-strong);
+    background: var(--window-words);
   }
 }
 
 .sound-desk [data-bar-answer='quiet'] {
-  color: var(--zone-desk-text);
+  color: var(--window-words);
 }
 
 .sound-desk button:focus-visible,
 .sound-desk input:focus-visible,
 .sound-desk [role='slider']:focus-visible {
-  outline: 2px solid var(--zone-desk-text);
+  outline: 2px solid var(--window-words);
   outline-offset: 1px;
 }

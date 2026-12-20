@@ -507,3 +507,8 @@
     box-shadow: inset 0 0 0 1px var(--console-ln);
   }
 }
+
+/* The Simple preview is a sibling of the transport, not part of its button face. */
+:root[data-arrangement='console'] [data-testid='next-line'] {
+  margin-top: 10px;
+}
