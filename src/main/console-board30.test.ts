@@ -66,3 +66,22 @@ it('uses the authored faint header edge and contextual off-cover words', () => {
   );
   expect(css).toContain('--bar-faint: var(--console-quiet-s3)');
 });
+
+it('keeps authored header ornaments and Next gold visible without recolouring status words', () => {
+  const css = readFileSync(join(__dirname, '../renderer/src/styles/console-look30.css'), 'utf8');
+  expect(css).toMatch(/\[data-header\]\s*\{[^}]*--color-header-field:\s*var\(--console-hdd\)/u);
+  expect(css).toMatch(/\[data-on='true'\] > span\[aria-hidden='true'\][^}]*background-color:\s*var\(--console-hdd\)/u);
+  expect(css).toMatch(/\[data-next-flame='under'\][^}]*background-color:\s*var\(--console-hdd\)/u);
+  for (const id of ['15', '01', '36', '63', '64', '65', '66']) {
+    const t = APPROVED_COLOURS_30.find((entry) => entry.id === id)?.t;
+    if (!t) throw new Error(`Missing approved palette ${id}`);
+    // Header ornaments keep the original 25%-disc treatment; its number keeps header ink.
+    expect(contrastRatio(t.hdt, over(t.hdd, 0.25, t.hd)), id).toBeGreaterThanOrEqual(7);
+  }
+});
+
+it('joins the two native Wallpaper targets into one soft shape without removing either', () => {
+  const css = readFileSync(join(__dirname, '../renderer/src/styles/console-look30.css'), 'utf8');
+  expect(css).toMatch(/\.arrangement-wallpaper-main[^}]*border-start-end-radius:\s*0;[^}]*border-end-end-radius:\s*0/u);
+  expect(css).toMatch(/\.arrangement-wallpaper-choose[^}]*border-start-start-radius:\s*0;[^}]*border-end-start-radius:\s*0/u);
+});
