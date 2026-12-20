@@ -58,3 +58,11 @@ it('aligns the native LIVE picture, above-picture frame and transport at the pan
   );
   expect(css('operator/arrangement-live.css')).toContain('var(--room-panel, 12px)');
 });
+
+it('retains native transport padding and gap as the explicit Console room fallbacks', () => {
+  const transport = css('operator/arrangement-live.css');
+  expect(transport).toContain('gap: var(--room-gap, 8px);');
+  expect(transport).toContain(
+    'padding: var(--room-gap, calc(0.5rem - var(--live-give-next, 0px))) var(--room-panel, 12px) 0;',
+  );
+});
