@@ -37,18 +37,15 @@ export function ConsoleIcon30({
   className?: string;
 }) {
   const enabled = useConsoleMotion30();
-  const previous = useRef(Shape);
-  const [old, setOld] = useState<Icon | null>(null);
+  const [glyph, setGlyph] = useState<{ now: Icon; old: Icon | null; enabled: boolean }>({
+    now: Shape,
+    old: null,
+    enabled,
+  });
+  if (glyph.now !== Shape || glyph.enabled !== enabled)
+    setGlyph({ now: Shape, old: enabled && glyph.now !== Shape ? glyph.now : null, enabled });
+  const old = glyph.old;
   const host = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    const before = previous.current;
-    previous.current = Shape;
-    if (!enabled || before === Shape) {
-      if (!enabled) setOld(null);
-      return;
-    }
-    setOld(() => before);
-  }, [Shape, enabled]);
   useEffect(() => {
     if (!old || !host.current || !enabled) return;
     const glyphs = host.current.children;
@@ -61,7 +58,7 @@ export function ConsoleIcon30({
       easing: 'cubic-bezier(.2,.8,.2,1)',
       fill: 'forwards',
     });
-    if (incoming) incoming.onfinish = () => setOld(null);
+    if (incoming) incoming.onfinish = () => setGlyph((current) => ({ ...current, old: null }));
     return () => {
       incoming?.cancel();
       outgoing?.cancel();
@@ -94,33 +91,43 @@ export interface ButtonWork30 {
 }
 export function useButtonPaint30({ workState, successKey }: ButtonWork30) {
   const enabled = useConsoleMotion30();
-  const seen = useRef(successKey);
-  const [ring, setRing] = useState(0);
-  const [done, setDone] = useState(false);
+  const [paint, setPaint] = useState<{
+    seen: SuccessKey30 | undefined;
+    ring: number;
+    done: SuccessKey30 | undefined;
+    enabled: boolean;
+  }>({ seen: successKey, ring: 0, done: undefined, enabled });
+  const signal = acceptSuccess30(paint.seen, successKey);
+  if (signal.accepted || paint.enabled !== enabled)
+    setPaint({
+      seen: signal.last,
+      ring: enabled ? (signal.accepted ? paint.ring + 1 : paint.ring) : 0,
+      done: signal.accepted && workState === 'done' ? successKey : paint.done,
+      enabled,
+    });
   useEffect(() => {
-    const signal = acceptSuccess30(seen.current, successKey);
-    seen.current = signal.last;
-    if (!signal.accepted) return;
-    if (enabled) setRing((n) => n + 1);
-    if (workState === 'done') setDone(true);
-  }, [successKey, workState, enabled]);
-  useEffect(() => {
-    if (workState !== 'done') setDone(false);
-  }, [workState]);
-  useEffect(() => {
-    if (!enabled) setRing(0);
-    if (!ring) return;
-    const timer = window.setTimeout(() => setRing(0), CONSOLE_MOTION30.ring);
+    if (!paint.ring) return;
+    const timer = window.setTimeout(
+      () => setPaint((current) => ({ ...current, ring: 0 })),
+      CONSOLE_MOTION30.ring,
+    );
     return () => window.clearTimeout(timer);
-  }, [enabled, ring]);
-
+  }, [paint.ring]);
   useEffect(() => {
-    if (!done) return;
-    const timer = window.setTimeout(() => setDone(false), CONSOLE_MOTION30.doneHold);
+    if (paint.done === undefined) return;
+    const timer = window.setTimeout(
+      () => setPaint((current) => ({ ...current, done: undefined })),
+      CONSOLE_MOTION30.doneHold,
+    );
     return () => window.clearTimeout(timer);
-  }, [done, successKey]);
-  return { enabled, ring, done: workState === 'done' && done };
+  }, [paint.done]);
+  return {
+    enabled,
+    ring: paint.ring,
+    done: workState === 'done' && paint.done !== undefined && paint.done === successKey,
+  };
 }
+
 export function ButtonPaint30({
   enabled,
   ring,
@@ -140,7 +147,10 @@ export function ButtonPaint30({
       )}
       {workState === 'busy' && (
         <span aria-hidden="true" data-console-work30={progress === undefined ? 'unknown' : 'known'}>
-          <span style={progress === undefined ? undefined : { transform: `scaleX(${progress})` }} />
+          <span
+            data-console-motion-paint30=""
+            style={progress === undefined ? undefined : { transform: `scaleX(${progress})` }}
+          />
         </span>
       )}
     </>

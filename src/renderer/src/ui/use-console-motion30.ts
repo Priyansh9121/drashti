@@ -30,8 +30,8 @@ function snapshot(): boolean {
     opened: root.hasAttribute('data-opened'),
     chip: root.dataset['chip'] === 'yes',
     off: root.dataset['interfaceMotion'] === 'off',
-    reduced: reduced.matches,
-    forced: forced.matches,
+    reduced: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    forced: window.matchMedia('(forced-colors: active)').matches,
     hidden: document.hidden,
   });
 }

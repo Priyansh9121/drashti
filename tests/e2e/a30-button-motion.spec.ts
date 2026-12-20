@@ -89,7 +89,17 @@ for (const colour of ['15', '63']) {
       await expect(next.locator('[data-console-ring30]')).toHaveCount(0);
       // Same native control in Simple mode still changes immediately; forced colours suppress new paint.
       await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+      await expect(win.locator('.console-mode-group')).toHaveAttribute('data-console-mode', 'simple');
       await win.emulateMedia({ forcedColors: 'active' });
+      console.log(
+        'FORCED_NATIVE',
+        await win.evaluate(() => ({
+          forced: matchMedia('(forced-colors: active)').matches,
+          reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+          gate: document.documentElement.dataset['consoleMotion30'],
+        })),
+      );
+      await expect.poll(() => win.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);
       await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'off');
       await expect(win.getByTestId('show-next')).toBeEnabled();
       await expect(win.locator('[data-console-ring30]')).toHaveCount(0);
