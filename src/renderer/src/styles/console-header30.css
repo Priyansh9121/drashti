@@ -82,9 +82,7 @@
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
     [data-console-mode]
     .console-mode-label-short {
-    /* The native important px-2 utility keeps 8px; add the final 2px around the short words. */
     display: inline;
-    padding-inline: 2px;
   }
 }
 
@@ -131,5 +129,16 @@
     .arrangement-list-head[data-list-column-head]
     > [data-testid='library-button']:not(:disabled) {
     background-color: var(--console-s3);
+  }
+}
+
+/* Important native responsive utilities live in this layer; the approved mode action must win there too. */
+@layer utilities {
+  @media not (forced-colors: active) {
+    html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+      [data-console-mode]
+      [data-console-mode-action] {
+      padding-inline: 10px !important;
+    }
   }
 }
