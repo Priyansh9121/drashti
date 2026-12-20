@@ -82,3 +82,143 @@
     color: var(--color-on-header);
   }
 }
+
+/* Authored Console surfaces: the library, live desk and rail sit on s1; the workspace is bg.
+   Preserve all existing boxes and output rendering: only local interface paint tokens change. */
+@media not (forced-colors: active) {
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']) body {
+    --color-muted: var(--console-quiet-bg);
+    --color-faint: var(--console-quiet-bg);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    :is(
+      [data-zone='left'],
+      [data-zone='right'],
+      [data-zone='desk'],
+      [data-zone='side'],
+      [data-zone='bar'],
+      [data-arrangement-slot='rail']
+    ) {
+    --color-ink: var(--console-s1);
+    --color-panel: var(--console-s1);
+    --color-panel-2: var(--console-s2);
+    --color-panel-3: var(--console-s3);
+    --color-muted: var(--console-quiet-s1);
+    --color-faint: var(--console-quiet-s1);
+    --state-fill: var(--console-s2);
+    --state-hover: var(--console-s3);
+    --state-press: var(--console-s3);
+    --state-row: var(--console-s1);
+    background-color: var(--console-s1);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-zone='middle'] {
+    --color-ink: var(--console-bg);
+    --color-panel: var(--console-s1);
+    --color-panel-2: var(--console-s2);
+    --color-panel-3: var(--console-s3);
+    --color-muted: var(--console-quiet-bg);
+    --color-faint: var(--console-quiet-bg);
+    --state-fill: var(--console-s2);
+    --state-hover: var(--console-s3);
+    --state-press: var(--console-s3);
+    --state-row: var(--console-s1);
+    background-color: var(--console-bg);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    #live-preview-title {
+    color: var(--console-live);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-testid='live-preview'].border-live-edge {
+    border-color: var(--console-live);
+    border-radius: 11px;
+    box-shadow: 0 0 0 2px var(--console-live);
+  }
+}
+
+/* Keep the native strong-edge alternative when the computer requests extra contrast. */
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    :is([data-variant='secondary'], [data-variant='strong'], [data-variant='ghost']):not(:disabled):not(
+      [data-header] *
+    ) {
+    background-color: var(--console-s2);
+    border-color: transparent;
+    border-radius: 11px;
+    box-shadow: inset 0 0 0 1px var(--console-ln);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    :is([data-variant='secondary'], [data-variant='strong'], [data-variant='ghost']):not(:disabled):not(
+      [data-header] *
+    ):hover {
+    background-color: var(--console-s3);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-variant='primary']:not(:disabled):not([data-header] *) {
+    border-color: transparent;
+    border-radius: 11px;
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    :is([data-testid='playlist-node'], [data-testid='presentation-row'])[aria-current='true'] {
+    background-color: var(--console-acs);
+    border-color: transparent;
+    border-radius: 11px;
+    box-shadow: inset 3px 0 0 var(--console-ac);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    .splitter-column-target
+    > span {
+    background-color: var(--console-ln);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-section-title] {
+    font-family: var(--font-sans);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    :is([data-variant='secondary'], [data-variant='strong'], [data-variant='ghost'])
+    :is(.text-muted, .text-faint) {
+    color: var(--console-quiet-s3);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-variant]:focus-visible {
+    outline-color: var(--console-fr);
+  }
+}
+
+/* The approved board uses this solid kumkum pill in every palette; LIVE's frame keeps its own red. */
+@media not (forced-colors: active) {
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-testid='live-status']:has(> [data-live-badge-room] > [data-badge].bg-live) {
+    background-color: #d91e2a;
+    color: #ffffff;
+    border-radius: 9999px;
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-testid='live-status']:has(> [data-live-badge-room] > [data-badge].bg-live)
+    :is([data-badge].bg-live, .text-muted, .text-faint) {
+    color: #ffffff;
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-testid='live-status']
+    > [data-live-badge-room]
+    > [data-badge].bg-live {
+    background-color: #d91e2a;
+    border-color: transparent;
+    color: #ffffff;
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-testid='next-up']:not([data-kind='none']) {
+    border-color: var(--console-nx);
+    box-shadow: 0 0 0 1px var(--console-nx);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-testid='up-next'] {
+    background-color: var(--console-s2);
+    border-radius: 11px;
+  }
+}

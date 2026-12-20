@@ -1,3 +1,4 @@
+import { contrastRatio } from '../contrast';
 import approved from './approved-colours30.json';
 
 /** Exact final round-one selections; later unmarked rounds are deliberately excluded. */
@@ -33,7 +34,14 @@ export function nearestApprovedColour30(id: string, background: string): Approve
 
 /** Every authored paint is available to the Console; custom palettes clear the previous namespace. */
 export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<Record<string, string>> {
+  const quiet = Object.fromEntries(
+    (['bg', 's1', 's2', 's3'] as const).map((ground) => [
+      `--console-quiet-${ground}`,
+      paints ? (contrastRatio(paints.mu, paints[ground]) >= 7 ? paints.mu : paints.tx) : 'initial',
+    ]),
+  );
   return {
+    ...quiet,
     ...Object.fromEntries(
       Object.keys(APPROVED_COLOURS_30[0]?.t ?? {}).map((key) => [`--console-${key}`, 'initial']),
     ),
