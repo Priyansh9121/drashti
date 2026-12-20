@@ -1,3 +1,4 @@
+import { ConsoleBrandTile, ConsoleModeGroup } from '../ui/ConsoleHeaderParts';
 import { LivePreviewSlot } from '../operator/PersistentLive';
 import { ChatPopup } from '../chat/ChatPop';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -229,17 +230,24 @@ function ProModeButton() {
     });
   });
   return (
-    <Tooltip content="Double-click (or press Enter twice) to switch to Pro Mode" side="bottom">
-      <Button
-        className="shrink-0"
-        data-testid="simple-leave"
-        onClick={toPro.onClick}
-        onDoubleClick={toPro.onDoubleClick}
-        data-space-next=""
-      >
-        Pro Mode
-      </Button>
-    </Tooltip>
+    <ConsoleModeGroup mode="simple">
+      <Tooltip content="Double-click (or press Enter twice) to switch to Pro Mode" side="bottom">
+        <Button
+          className="shrink-0"
+          data-testid="simple-leave"
+          aria-label="Pro Mode"
+          data-console-mode-action=""
+          onClick={toPro.onClick}
+          onDoubleClick={toPro.onDoubleClick}
+          data-space-next=""
+        >
+          <span className="console-mode-label-full">Pro Mode</span>
+          <span className="console-mode-label-short" aria-hidden="true">
+            Pro
+          </span>
+        </Button>
+      </Tooltip>
+    </ConsoleModeGroup>
   );
 }
 
@@ -308,6 +316,7 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
             name after it as there, where the bar has room (alpha.28 UI pass, P1: audit topbar T8; "Drashti" alone until
             then, in a bar with far more room than Pro Mode's). */}
         <div className="flex shrink-0 items-center gap-2.5">
+          <ConsoleBrandTile />
           <h1 className="shrink-0 font-display text-base font-bold tracking-wide">Drashti</h1>
           <GujaratiName className={wordmarkClass(false)} />
         </div>

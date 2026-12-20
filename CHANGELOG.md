@@ -5,7 +5,7 @@ Each version, newest first. A version's section is what Help › Check for Updat
 ## 1.0.0-alpha.30 (20 Dec 2026)
 
 - Untried on show hardware: test before going live. The longer show runs and full combinations checks follow in alpha.31.
-- Pro Mode now uses Console, with 51 approved colour sets. Saved layouts and retired colours open on the nearest kept choice. Header controls keep their own readable background in Pro and Simple Mode.
+- Pro Mode now uses the approved Console surfaces and soft controls, with 51 colour sets and shiny gold foil where chosen. Saved layouts and retired colours open on the nearest kept choice. Header controls keep their own readable background in Pro and Simple Mode.
 - Lower Thirds: 94 new three-dimensional designs appear first; the previous designs remain under Older designs. Names, three lines, Gujarati, a logo and editable style controls work with the new designs. The 36 Standard, Pro and Max designs change a name in at most 2.5 seconds.
 - Switching Pro and Simple Mode keeps the same LIVE picture mounted. The reported blanking was not reproduced locally; the suspected remount has been removed, with identity checks for LIVE, hall and stream.
 - Loudness changes settle smoothly. Interface states glide and loading screens follow the selected colours.

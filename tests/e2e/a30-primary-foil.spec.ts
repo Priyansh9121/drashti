@@ -37,7 +37,8 @@ for (const id of ['02', '15', '62', '63'])
           return {
             image: style.backgroundImage,
             size: style.backgroundSize,
-            position: style.backgroundPosition,
+            position: style.backgroundPosition.replace(/\b0px\b/gu, '0%'),
+            positionRaw: style.backgroundPosition,
             background: style.backgroundColor,
           };
         });

@@ -32,9 +32,6 @@
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.22),
       0 3px 8px rgba(0, 0, 0, 0.16);
-    transition-property: background-color, color, box-shadow, background-position;
-    transition-duration: 0.16s, 0.16s, 0.2s, 0.7s;
-    transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
     [data-variant='primary']:not(:disabled):hover,
@@ -80,5 +77,340 @@
     --color-faint: var(--color-on-header-muted);
     background-color: var(--color-header);
     color: var(--color-on-header);
+  }
+}
+
+/* Authored Console surfaces: the library, live desk and rail sit on s1; the workspace is bg.
+   Preserve all existing boxes and output rendering: only local interface paint tokens change. */
+@media not (forced-colors: active) {
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']) body {
+    --color-muted: var(--console-quiet-bg);
+    --color-faint: var(--console-quiet-bg);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    :is(
+      [data-zone='left'],
+      [data-zone='right'],
+      [data-zone='desk'],
+      [data-zone='side'],
+      [data-zone='bar'],
+      [data-arrangement-slot='rail']
+    ) {
+    --color-ink: var(--console-s1);
+    --color-panel: var(--console-s1);
+    --color-panel-2: var(--console-s2);
+    --color-panel-3: var(--console-s3);
+    --color-muted: var(--console-quiet-s1);
+    --color-faint: var(--console-quiet-s1);
+    --state-fill: var(--console-s2);
+    --state-hover: var(--console-s3);
+    --state-press: var(--console-s3);
+    --state-row: var(--console-s1);
+    background-color: var(--console-s1);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-zone='middle'] {
+    --color-ink: var(--console-bg);
+    --color-panel: var(--console-s1);
+    --color-panel-2: var(--console-s2);
+    --color-panel-3: var(--console-s3);
+    --color-muted: var(--console-quiet-bg);
+    --color-faint: var(--console-quiet-bg);
+    --state-fill: var(--console-s2);
+    --state-hover: var(--console-s3);
+    --state-press: var(--console-s3);
+    --state-row: var(--console-s1);
+    background-color: var(--console-bg);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    #live-preview-title[data-lit='true'] {
+    color: var(--console-live);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-testid='live-preview'].border-live-edge {
+    border-color: transparent;
+    border-radius: 11px;
+    box-shadow: 0 0 0 2px var(--console-live);
+  }
+}
+
+/* Keep the native strong-edge alternative when the computer requests extra contrast. */
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    :is([data-variant='secondary'], [data-variant='strong'], [data-variant='ghost']):not(:disabled):not(
+      [data-header] *
+    ) {
+    background-color: var(--console-s2);
+    border-color: transparent;
+    border-radius: 11px;
+    box-shadow: inset 0 0 0 1px var(--console-ln);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    :is([data-variant='secondary'], [data-variant='strong'], [data-variant='ghost']):not(:disabled):not(
+      [data-header] *
+    ):hover {
+    background-color: var(--console-s3);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-variant='primary']:not(:disabled):not([data-header] *) {
+    border-color: transparent;
+    border-radius: 11px;
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    :is([data-testid='playlist-node'], [data-testid='presentation-row'])[aria-current='true'] {
+    --color-muted: var(--console-quiet-selected);
+    --color-faint: var(--console-quiet-selected);
+    background-color: var(--console-acs);
+    border-color: transparent;
+    border-radius: 11px;
+    box-shadow: inset 3px 0 0 var(--console-ac);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    .splitter-column-target
+    > span {
+    background-color: var(--console-ln);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-section-title] {
+    font-family: var(--font-sans);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    :is([data-variant='secondary'], [data-variant='strong'], [data-variant='ghost']):not([data-header] *) {
+    --color-muted: var(--console-quiet-s3);
+    --color-faint: var(--console-quiet-s3);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-variant]:focus-visible {
+    outline-color: var(--console-fr);
+  }
+}
+
+/* The approved board uses this solid kumkum pill in every palette; LIVE's frame keeps its own red. */
+@media not (forced-colors: active) {
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-testid='live-status']:has(> [data-live-badge-room] > [data-badge].bg-live) {
+    background-color: #d91e2a;
+    color: #ffffff;
+    border-radius: 9999px;
+    width: fit-content;
+    max-width: 100%;
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-testid='live-status']:has(> [data-live-badge-room] > [data-badge].bg-live)
+    :is([data-badge].bg-live, .text-muted, .text-faint) {
+    color: #ffffff;
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-testid='live-status']
+    > [data-live-badge-room]
+    > [data-badge].bg-live {
+    background-color: #d91e2a;
+    border-color: transparent;
+    color: #ffffff;
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-testid='next-up']:not([data-kind='none']) {
+    border-color: var(--console-nx);
+    box-shadow: 0 0 0 1px var(--console-nx);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-testid='up-next'] {
+    background-color: var(--console-s2);
+    border-radius: 11px;
+  }
+}
+
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']) {
+    --font-display: var(--font-sans);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-today]
+    :is([data-today-card], [data-today-tile], .today-step) {
+    --color-muted: var(--console-quiet-s1);
+    --color-faint: var(--console-quiet-s1);
+    background-color: var(--console-s1);
+    border-color: transparent;
+    border-radius: 11px;
+    box-shadow: inset 0 0 0 1px var(--console-ln);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-today-greeting] {
+    font-weight: 800;
+  }
+}
+
+@media not (forced-colors: active) {
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-today-place] {
+    background-color: var(--console-bg);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-today-greeting] {
+    font-family: var(--font-sans);
+    font-weight: 800;
+    color: var(--console-tx);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-zone='left']
+    [data-strip]
+    :is(h2, h3).font-display {
+    font-family: var(--font-sans);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--console-quiet-s1);
+  }
+  /* Keep the existing transparent physical border: the stable line is painted above the picture. */
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-testid='live-preview'] {
+    border-color: transparent;
+    border-radius: 11px;
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-testid='live-corners']::before {
+    border-radius: 11px;
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-testid='live-corners'][data-lit='true']::before {
+    border-color: var(--console-live);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-testid='live-corners'][data-lit='true']
+    [data-corner] {
+    border-color: var(--console-live);
+  }
+}
+
+@media not (forced-colors: active) {
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-testid='panel-kind-keeper'] {
+    /* The warm chip still draws beneath its opaque cover; only its surrounding surface changes. */
+    --color-panel: var(--console-s1);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    #live-preview-title[data-lit='true']
+    [data-testid='live-dot'] {
+    background-color: var(--console-live);
+  }
+}
+
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    :is(
+      [data-testid='blackout-button'],
+      [data-testid='simple-blackout'],
+      [data-testid='wallpaper-button'],
+      [data-testid='simple-wallpaper']
+    )[data-dimmed='true'] {
+    --color-muted: var(--console-quiet-s3);
+    --color-faint: var(--console-quiet-s3);
+    --bar-faint: var(--console-quiet-s3);
+    background-color: var(--console-s2);
+    border-color: transparent;
+    border-radius: 11px;
+    box-shadow: inset 0 0 0 1px var(--console-ln);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    :is(
+      [data-testid='blackout-button'],
+      [data-testid='simple-blackout'],
+      [data-testid='wallpaper-button'],
+      [data-testid='simple-wallpaper']
+    )[data-dimmed='true']:enabled:hover {
+    background-color: var(--console-s3);
+  }
+}
+@media not (forced-colors: active) {
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    :is(
+      [data-testid='blackout-button'],
+      [data-testid='simple-blackout'],
+      [data-testid='wallpaper-button'],
+      [data-testid='simple-wallpaper']
+    )[data-lit='true'] {
+    background-color: #d91e2a;
+    color: #ffffff;
+  }
+}
+
+/* Paint can be copied; shimmer cannot. The copy host deliberately carries no interface-motion attributes. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']):is(
+      [data-interface-motion='calm'],
+      [data-interface-motion='lively']
+    )
+    [data-variant='primary']:not(:disabled) {
+    transition-property: background-color, color, box-shadow, background-position;
+    transition-duration: 0.16s, 0.16s, 0.2s, 0.7s;
+    transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
+/* Authored live badges use the deep label red; raw live red remains the viewfinder paint. */
+@media not (forced-colors: active) {
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-badge].bg-live {
+    background-color: #d91e2a;
+    color: #ffffff;
+  }
+}
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']) [data-header] {
+    border-bottom-color: var(--console-ln);
+    box-shadow: none;
+  }
+}
+
+/* Native header ornaments retain their marks and state; only their authored paint changes. */
+@media not (forced-colors: active) {
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']) [data-header] {
+    --color-header-field: var(--console-hdd);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-header]
+    [data-testid='screen-switches']
+    [data-on='true']
+    > span[aria-hidden='true'] {
+    background-color: var(--console-hdd);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-header]
+    [data-testid='screen-switches']
+    [data-on='false']
+    > span[aria-hidden='true'] {
+    background-color: var(--console-live);
+    opacity: 0.65;
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-next-flame='under'] {
+    background-color: var(--console-hdd);
+  }
+}
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    .arrangement-wallpaper-row
+    > .arrangement-wallpaper-main[data-variant]:not(:disabled) {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    .arrangement-wallpaper-row
+    > .arrangement-wallpaper-choose[data-variant]:not(:disabled) {
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+  }
+}
+
+/* These native sheets cover the playlist tree; their backgrounds must be opaque. */
+@media not (forced-colors: active) {
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-zone='left']
+    :is([data-testid='library-sheet'], [data-testid='sabha-flow']) {
+    background-color: var(--console-s1);
   }
 }

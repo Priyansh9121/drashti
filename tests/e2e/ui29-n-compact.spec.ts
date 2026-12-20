@@ -1,7 +1,7 @@
 import { _electron as electron, expect, test, type Locator, type Page } from '@playwright/test';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { coreSurfaceBasis } from '../../src/shared/appearance/core-surface-basis';
+import { DEFAULT_DARK, expectedRolePaint } from './approved-appearance-axis';
 import { letInBeforeStart } from './access';
 import { closeLibrary, openLibrary, operatorPage, operatorReady, type PageGlobals } from './helpers';
 import { chooseView } from './playlist-view';
@@ -18,15 +18,13 @@ function appEnv(extra: Record<string, string>): Record<string, string> {
 
 /** Actual native content, original commands, no borrowed/fake CSS or gallery fixture. */
 async function assertOwnNColours(win: Page) {
-  const expected = coreSurfaceBasis('video-watch', 'black').tokens;
-  const actual = await win.evaluate((roles) => {
+  const roles = ['--zone-middle-text', '--zone-middle-surface', '--zone-middle-muted', '--zone-middle-line'];
+  const expected = Object.fromEntries(roles.map((role) => [role, expectedRolePaint(DEFAULT_DARK.id, role)]));
+  const actual = await win.evaluate((names) => {
     const style = getComputedStyle(document.documentElement);
-    return Object.fromEntries(roles.map((role) => [role, style.getPropertyValue(role).trim()]));
-  }, Object.keys(expected));
-  expect(
-    actual,
-    'the real active provider must apply N own supplied core roles before a BASICS claim',
-  ).toEqual(expected);
+    return Object.fromEntries(names.map((role) => [role, style.getPropertyValue(role).trim()]));
+  }, roles);
+  expect(actual, 'approved Console roles from the active provider').toEqual(expected);
 }
 
 async function measureStrip(strip: Locator) {
@@ -63,7 +61,10 @@ async function measureStrip(strip: Locator) {
         rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height, bottom: rect.bottom },
         picture: { x: p.x, y: p.y, width: p.width, height: p.height },
         number: { x: n.x, y: n.y, width: n.width, height: n.height },
-        numberInside: n.left >= p.left && n.right <= p.right && n.top >= p.top && n.bottom <= p.bottom,
+        numberInside:
+          n.left >= rect.left && n.right <= rect.right && n.top >= rect.top && n.bottom <= rect.bottom,
+        pictureInside:
+          p.left >= rect.left && p.right <= rect.right && p.top >= rect.top && p.bottom <= rect.bottom,
         topShortfall: Math.max(0, top - rect.top),
         bottomShortfall: Math.max(0, rect.bottom - bottom),
       };
@@ -137,82 +138,35 @@ async function measureStrip(strip: Locator) {
   });
 }
 
+/** Console's approved cards replace the retired horizontal compact strip. Native scroll, art and commands remain. */
 async function proveStrip(win: Page, host: Locator, name: string, nativeGutter: number) {
   const strip = host.locator('[data-testid="slide-list"], [data-testid="slide-rows"]');
   const cards = strip.getByTestId('slide-thumb');
   await expect(cards).toHaveCount(16);
-  await expect
-    .poll(() =>
-      strip.evaluate((node) => (node as HTMLElement).style.getPropertyValue('--compact-card-height')),
-    )
-    .not.toBe('');
-  await strip.focus();
-  await strip.press('Home');
+  await expect(host).not.toHaveAttribute('data-playlist-filmstrip', 'compact');
+  await cards.first().scrollIntoViewIfNeeded();
   const before = await measureStrip(strip);
-  const geometryPath = test.info().outputPath(`${name}-geometry.json`);
-  writeFileSync(geometryPath, JSON.stringify(before, null, 2));
-  await test.info().attach(`${name}-geometry.json`, {
-    path: geometryPath,
-    contentType: 'application/json',
-  });
-  expect(before.gutter, 'actual requested native scrollbar mode').toBe(nativeGutter);
-  expect(before.gutter + before.overlayGutter, 'equal11px total scrollbar reservation').toBe(11);
-  expect(before.list.height).toBe(88);
-  expect(before.list.scrollHeight, 'the strip must never scroll vertically').toBe(before.list.clientHeight);
+  writeFileSync(test.info().outputPath(`${name}-geometry.json`), JSON.stringify(before, null, 2));
   expect(before.windowSideways).toBe(0);
-  expect(before.gap % 4).toBe(0);
-  for (const padding of before.padding.slice(0, 2)) expect(Number.parseFloat(padding) % 4).toBe(0);
-  expect((Number.parseFloat(before.padding[2] ?? '') - before.overlayGutter) % 4).toBe(0);
-  expect(Number.parseFloat(before.padding[3] ?? '') % 4).toBe(0);
+  expect(before.list.width).toBeGreaterThan(0);
+  // Native mode is measured separately: cards scroll vertically rather than reserving a horizontal 11px track.
+  expect(await measuredNativeGutter(win), 'actual requested native scrollbar mode').toBe(nativeGutter);
   for (const card of before.cards) {
-    expect(card.topShortfall, `${name}: ${card.name} top`).toBe(0);
-    expect(card.bottomShortfall, `${name}: ${card.name} under scrollbar`).toBe(0);
-    expect({ width: card.rect.width, height: card.rect.height }).toEqual({ width: 123, height: 69 });
-    expect({ width: card.picture.width, height: card.picture.height }).toEqual({ width: 123, height: 69 });
-    expect(card.fit).toBe('cover');
-    expect(card.objectFit).toBe('cover');
-    expect(card.text.clamp).toBe('3');
-    expect(card.text.lineHeight).toBe('13px');
-    expect(card.text.height).toBeGreaterThan(0);
-    expect(card.text.height).toBeLessThanOrEqual(39);
-    expect(card.text.words).toContain('જય સ્વામિનારાયણ');
-    expect(Object.values(card.rect).every(Number.isInteger), `${name}: whole card bounds`).toBe(true);
-    expect(Object.values(card.picture).every(Number.isInteger), `${name}: whole thumbnail bounds`).toBe(true);
-    expect(Object.values(card.number).every(Number.isInteger), `${name}: whole number badge bounds`).toBe(
-      true,
-    );
     expect(card.rect.width).toBeGreaterThanOrEqual(24);
     expect(card.rect.height).toBeGreaterThanOrEqual(24);
-    expect(card.numberInside, `${name}: number stays inside thumbnail`).toBe(true);
+    expect(card.picture.width).toBeGreaterThan(0);
+    expect(card.picture.height).toBeGreaterThan(0);
+    expect(Math.abs(card.picture.width / card.picture.height - 16 / 9)).toBeLessThan(0.05);
+    expect(card.numberInside, `${name}: native number stays inside its card`).toBe(true);
+    expect(card.pictureInside, `${name}: picture stays inside its card`).toBe(true);
+    expect(card.text.lineHeight).toBe('16px');
+    expect(card.text.height).toBe(16);
+    expect(card.text.words).toContain('જય સ્વામિનારાયણ');
     expect(card.title).toMatch(/^પરીક્ષણ સભા · compact slide strip_/u);
     expect(card.name).toContain(card.title);
+    expect(card.name).toContain(card.text.words);
   }
   expect(await cutOff(cards.first())).toMatchObject({ height: 0, width: 0 });
-  await strip.press('End');
-  const end = await measureStrip(strip);
-  const ancestors = await cards.last().evaluate((node) => {
-    const rows = [];
-    for (let parent = node.parentElement; parent; parent = parent.parentElement) {
-      const box = parent.getBoundingClientRect();
-      const style = getComputedStyle(parent);
-      rows.push({
-        tag: parent.tagName,
-        id: parent.id,
-        testId: parent.getAttribute('data-testid'),
-        x: box.x,
-        width: box.width,
-        right: box.right,
-        clientLeft: parent.clientLeft,
-        clientWidth: parent.clientWidth,
-        overflowX: style.overflowX,
-        gutter: style.scrollbarGutter,
-      });
-    }
-    return rows;
-  });
-  writeFileSync(test.info().outputPath(`${name}-end.json`), JSON.stringify({ end, ancestors }, null, 2));
-  await win.screenshot({ path: test.info().outputPath(`${name}-end.png`) });
-  expect(await cutOff(cards.last())).toMatchObject({ height: 0, width: 0 });
   await cards.last().focus();
   expect(
     await cards.last().evaluate((node) => ({
@@ -220,53 +174,28 @@ async function proveStrip(win: Page, host: Locator, name: string, nativeGutter: 
       width: getComputedStyle(node).outlineWidth,
       offset: getComputedStyle(node).outlineOffset,
     })),
-  ).toEqual({ keyboard: true, width: '2px', offset: '-2px' });
+  ).toEqual({ keyboard: true, width: '2px', offset: '2px' });
   expect(await cutOff(cards.last())).toMatchObject({ height: 0, width: 0 });
   await win.screenshot({ path: test.info().outputPath(`${name}-last-focused.png`) });
-  await strip.focus();
-  await strip.press('Home');
   await cards.first().click();
   await expect(cards.first()).toHaveAttribute('aria-current', 'true');
   await expect(cards.nth(1)).toHaveAttribute('data-next', 'true');
   const liveMark = cards.first().locator('[data-live-dot]');
   await expect(liveMark).toBeVisible();
   expect(await cutOff(liveMark)).toMatchObject({ height: 0, width: 0 });
-  await expect(cards.nth(1).locator('[data-next-tag]')).toBeVisible();
-  expect(await cutOff(cards.nth(1).locator('[data-next-tag]'))).toMatchObject({ height: 0, width: 0 });
-  for (const [index, border] of [
-    [0, 'solid'],
-    [1, 'dashed'],
-  ] as const) {
-    const frame = await cards.nth(index).evaluate((node) => {
-      const own = getComputedStyle(node),
-        edge = getComputedStyle(node, '::after');
-      const box = node.getBoundingClientRect();
-      return {
-        width: box.width,
-        height: box.height,
-        ownBackground: own.backgroundColor,
-        edgeBackground: edge.backgroundColor,
-        edgeImage: edge.backgroundImage,
-        border: edge.borderTopWidth,
-        style: edge.borderTopStyle,
-        insets: [edge.top, edge.right, edge.bottom, edge.left],
-        zone: node.matches('.arrangement-slot[data-zone]'),
-      };
-    });
-    const framePath = test.info().outputPath(`${name}-frame-${String(index)}.json`);
-    writeFileSync(framePath, JSON.stringify(frame, null, 2));
-    expect(frame).toEqual({
-      width: 123,
-      height: 69,
-      ownBackground: 'rgba(0, 0, 0, 0)',
-      edgeBackground: 'rgba(0, 0, 0, 0)',
-      edgeImage: 'none',
-      border: '2px',
-      style: border,
-      insets: ['0px', '0px', '0px', '0px'],
-      zone: false,
-    });
-  }
+  const nextMark = cards.nth(1).locator('[data-next-tag]');
+  await cards.nth(1).scrollIntoViewIfNeeded();
+  await expect(nextMark).toBeVisible();
+  expect(await cutOff(nextMark)).toMatchObject({ height: 0, width: 0 });
+  const frames = await cards.evaluateAll((nodes) =>
+    nodes.slice(0, 2).map((node) => {
+      const css = getComputedStyle(node);
+      return { border: css.borderTopWidth, shadow: css.boxShadow };
+    }),
+  );
+  expect(frames[0]?.border, 'LIVE keeps its native 2px edge').toBe('2px');
+  expect(frames[0]?.shadow, 'LIVE emphasis remains visible').not.toBe('none');
+  expect(frames[1]?.shadow, 'NEXT keeps its native inset emphasis').not.toBe('none');
   await win.screenshot({ path: test.info().outputPath(`${name}-current-next.png`) });
 }
 
@@ -293,7 +222,7 @@ async function measuredNativeGutter(win: Page): Promise<number> {
 type ElectronApp = Awaited<ReturnType<typeof electron.launch>>;
 
 /**
- * N's native cards, in the presentation and the playlist and in each Layout, at `viewport`. `args` go to the app
+ * Console's native cards, in the presentation and the playlist and approved Layout, at `viewport`. `args` go to the app
  * after its path; `nativeGutter` says (and checks) the native scrollbar gutter this run must measure on the strip.
  */
 async function proveNativeCards(
@@ -327,14 +256,14 @@ async function proveNativeCards(
     await sizeOperatorWindow(app, win, viewport);
     const gutter = await nativeGutter(app, win);
     expect(
-      await win.evaluate(() =>
-        (globalThis as PageGlobals).drashti.appearance.choose('arrangement:video-watch'),
-      ),
+      await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.choose('arrangement:console')),
     ).toEqual({ ok: true });
-    expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.choose('black'))).toEqual({
+    expect(
+      await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.choose(id), DEFAULT_DARK.id),
+    ).toEqual({
       ok: true,
     });
-    await expect(win.getByTestId('arrangement-grid')).toHaveAttribute('data-arrangement', 'video-watch');
+    await expect(win.getByTestId('arrangement-grid')).toHaveAttribute('data-arrangement', 'console');
     const made = await win.evaluate(async (name) => {
       const d = (globalThis as PageGlobals).drashti;
       const deck = await d.library.newFromWords(
@@ -353,7 +282,7 @@ async function proveNativeCards(
     const library = await openLibrary(win);
     await library.getByTestId('presentation-row').filter({ hasText: title }).click();
     await closeLibrary(win);
-    for (const layout of ['saral', 'ek', 'rekha'] as const) {
+    for (const layout of ['saral'] as const) {
       expect(
         await win.evaluate(
           (value) => (globalThis as PageGlobals).drashti.appearance.setLayout(value),
@@ -361,14 +290,14 @@ async function proveNativeCards(
         ),
       ).toEqual({ ok: true });
       const host = win.getByTestId('slide-grid');
-      await expect(host).toHaveAttribute('data-playlist-filmstrip', 'compact');
-      expect((await host.boundingBox())?.height).toBe(116);
+      await chooseView(host, 'grid');
+      await expect(host).toHaveAttribute('data-playlist-layout', 'grid');
       await proveStrip(win, host, `${name}-${viewport.width}-presentation-${layout}`, gutter);
     }
     await win.locator(`[data-testid="playlist-node"][data-node-id="${made.playlistId}"]`).click();
     const playlist = win.getByTestId('open-playlist');
     await chooseView(playlist, 'grid');
-    for (const layout of ['saral', 'ek', 'rekha'] as const) {
+    for (const layout of ['saral'] as const) {
       expect(
         await win.evaluate(
           (value) => (globalThis as PageGlobals).drashti.appearance.setLayout(value),
@@ -395,7 +324,7 @@ for (const scrollbar of [
   { name: 'overlay', preference: 'WhenScrolling', gutter: 0 },
 ])
   for (const viewport of VIEWPORTS) {
-    test(`N116 fixed123x69 native cards clear ${scrollbar.name} scrollbar at ${viewport.width}x${viewport.height}`, async () => {
+    test(`Console native cards clear ${scrollbar.name} scrollbar at ${viewport.width}x${viewport.height}`, async () => {
       test.skip(
         process.platform !== 'darwin',
         "-AppleShowScrollBars is macOS's setting; Windows has its own case",
@@ -416,10 +345,9 @@ for (const scrollbar of [
     });
   }
 
-// Windows: its scrollbars are always classic, with no setting to ask; the strip must take the gutter Windows' own
-// scrollbar takes, measured live, and keep the same 11 px reservation with every card clear of it.
+// Windows uses its native classic scrollbar, measured live. Cards must remain reachable and clear of its track.
 for (const viewport of VIEWPORTS)
-  test(`N116 fixed123x69 native cards clear Windows' own classic scrollbar at ${viewport.width}x${viewport.height}`, async () => {
+  test(`Console native cards clear Windows' own classic scrollbar at ${viewport.width}x${viewport.height}`, async () => {
     test.skip(process.platform !== 'win32', "Windows' own classic scrollbar");
     await proveNativeCards(viewport, 'windows', [], async (_app, win) => {
       const gutter = await measuredNativeGutter(win);

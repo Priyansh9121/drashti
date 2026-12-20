@@ -37,7 +37,7 @@ const BAR = ':is([data-testid="layer-bar"], [data-testid="simple-buttons"])[data
 // Binary gzip stays outside the HTML report's inline JSON, with every exact record retained. Even an inline
 // base64 fallback stays at most 48 MiB for all 48 contexts repeated three times.
 const MAX_GEOMETRY_EVIDENCE_BYTES = 256 * 1024;
-type Look = (typeof LOOKS)[number] | typeof NAMED;
+type Look = string;
 
 function fixture(mask: number, covers: number, putBack = false): EngineState {
   const state = initialEngineState();

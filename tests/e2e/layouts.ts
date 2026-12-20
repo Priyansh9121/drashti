@@ -1,4 +1,4 @@
-import { type Layout } from '../../src/shared/appearance/appearances';
+import type { Layout } from '../../src/shared/appearance/appearances';
 import { ACTIVE_LAYOUTS } from './approved-appearance-axis';
 
 /*

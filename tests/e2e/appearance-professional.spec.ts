@@ -320,17 +320,8 @@ async function markedWords(win: Page, hit: Locator, where: string): Promise<void
 /**
  * A cover (Black-out, Wallpaper) and how it is drawn lit: its fill and its words, and how it says it is off.
  *
- * Simple Mode keeps alpha.28's bar (CHANGES-29 Layout §9; LayerBar.tsx, not arranged): each cover lit in LIVE's red
- * (`ON`: bg-live, text-white) and `data-dimmed` while off. Pro Mode is the Console arrangement's (68105b6ba):
- * - Black-out is in the arranged bottom strip (6d21cc92d; BUILD-SPEC.md §0a, "Black-out in the end cell"), still the bar's
- *   cover button (`data-dimmed` while off), lit in its catalogue roles: `--zone-right-live-label` fill, which is LIVE's
- *   red (a set's `live`, combination-appearance.ts), with `--zone-right-on-live-label` words and the
- *   `--zone-right-live-edge` edge (arrangement-bottom.css);
- * - Wallpaper is the Wallpaper row's main part at the left column's foot (781956238; CHANGES-29 Layout §5; BUILD-SPEC.md
- *   §1b), `wallpaper-button` (WallpaperRow.tsx), which has no dimmed look: it is off with no `data-lit`. Lit, it takes
- *   the colour contract's own Wallpaper roles on the list column (5b5035753 "Use Wallpaper roles on their actual
- *   surfaces", with its unit test ui29-left-roles.test.ts; wallpaper-row.css): `--wallpaper-toggle-fill` with
- *   `--wallpaper-on-toggle` words, and its 1 px `--wallpaper-edge`.
+ * The authored Console cover ON state uses deep #d91e2a and white in both modes. The raw palette live red remains
+ * the frame/word paint; it is not the white-word badge ground. All native cover state and geometry checks remain.
  * Every other check on a cover is unchanged: a 1 px solid edge, its box held while lit, the lit edge 3:1 on what is under
  * it and the lit words 4.5:1 on its fill.
  */
@@ -346,25 +337,25 @@ function token(a: Appearance, name: string): string {
   return expectedRolePaint(a.id, name);
 }
 
-const proCovers = (a: Appearance): Cover[] => [
+const proCovers = (): Cover[] => [
   {
     id: 'blackout-button',
-    fill: rgb(token(a, '--zone-right-live-label')),
-    words: rgb(token(a, '--zone-right-on-live-label')),
+    fill: rgb('#d91e2a'),
+    words: 'rgb(255, 255, 255)',
     off: 'dimmed',
   },
   {
     id: 'wallpaper-button',
-    fill: rgb(token(a, '--wallpaper-toggle-fill')),
-    words: rgb(token(a, '--wallpaper-on-toggle')),
+    fill: rgb('#d91e2a'),
+    words: 'rgb(255, 255, 255)',
     off: 'unlit',
   },
 ];
 
-const simpleCovers = (a: Appearance): Cover[] =>
+const simpleCovers = (): Cover[] =>
   ['simple-blackout', 'simple-wallpaper'].map((id): Cover => ({
     id,
-    fill: rgb(a.colours.live),
+    fill: rgb('#d91e2a'),
     words: 'rgb(255, 255, 255)',
     off: 'dimmed',
   }));
@@ -512,12 +503,12 @@ for (const { group, looks } of CONTRAST_GROUPS) {
             await markedWords(win, hit, `${name}, ${title}, selected`);
           }
           await closeLibrary(win);
-          await litCovers(win, proCovers(a), `${name}, Pro Mode`);
+          await litCovers(win, proCovers(), `${name}, Pro Mode`);
           expect(
             await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple')),
           ).toMatchObject({ ok: true });
           await expect(win.getByTestId('simple-buttons')).toBeVisible();
-          await litCovers(win, simpleCovers(a), `${name}, Simple Mode`);
+          await litCovers(win, simpleCovers(), `${name}, Simple Mode`);
         });
       }
     } finally {
