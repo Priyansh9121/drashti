@@ -102,10 +102,11 @@ export function AuthoredLowerThird30({
   elapsedMs: number;
   reducedMotion?: boolean;
   userLogo?: ReactNode;
-  onPainter?: (paint: ((elapsed: number) => void) | null) => void;
+  onPainter?: (paint: ((elapsed: number) => void) | null, idle?: boolean) => void;
 }) {
   const [fallbackSecond, setFallbackSecond] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const animations = useRef<{ animation: Animation; loops: boolean; endTime: number }[]>([]);
   const units = new Intl.Segmenter('gu', { granularity: 'grapheme' });
   const neededSlots = Math.max(
     ...[lines[0] ?? '', previousLines?.[0] ?? ''].map((text) => [...units.segment(text)].length),
@@ -150,12 +151,14 @@ export function AuthoredLowerThird30({
   const paint = (elapsed: number) => {
     if (!root.current || !design) return;
     const clock = lowerThirdFrame30(design, phase, elapsed, reducedMotion);
-    for (const animation of root.current.getAnimations({ subtree: true })) {
+    for (const { animation, loops, endTime } of animations.current) {
       animation.pause();
       const fallback = phase === 'next' && !design.nextMs;
       animation.currentTime =
         phase === 'rest'
-          ? Math.max(0, elapsed)
+          ? loops
+            ? Math.max(0, elapsed)
+            : endTime
           : phase === 'out' && !design.outMs
             ? design.inMs - clock.timeMs
             : fallback
@@ -182,6 +185,16 @@ export function AuthoredLowerThird30({
           leaf.style.fontSize = `${size * ratio}px`;
         }
       }
+    // Discover once per geometry commit; ticks never walk the scene. Finite rest effects settle at their end.
+    animations.current = (root.current?.getAnimations({ subtree: true }) ?? []).map((animation) => {
+      const endTime = animation.effect?.getComputedTiming().endTime;
+      return {
+        animation,
+        loops: animation.effect?.getTiming().iterations === Infinity,
+        endTime: typeof endTime === 'number' && Number.isFinite(endTime) ? endTime : 0,
+      };
+    });
+    const idle = animations.current.some((handle) => handle.loops);
     onPainter?.((elapsed) => {
       const second =
         phase === 'next' &&
@@ -190,7 +203,7 @@ export function AuthoredLowerThird30({
         fallbackNameChangeClock30(design, elapsed).second;
       if (second !== fallbackSecond) setFallbackSecond(second);
       paint(elapsed);
-    });
+    }, idle);
     paint(elapsedMs);
     return () => onPainter?.(null);
   });

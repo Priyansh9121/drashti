@@ -1084,9 +1084,11 @@ function LowerThirdPicture({
   const bandRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   // An alpha.29 template's paint for each later frame (template-lower-third-29.tsx), fed by the frame loop below.
+  const authored30Idle = useRef(false);
   const authored30Paint = useRef<((elapsed: number) => void) | null>(null);
-  const onAuthored30Painter = useCallback((paint: ((elapsed: number) => void) | null) => {
+  const onAuthored30Painter = useCallback((paint: ((elapsed: number) => void) | null, idle = false) => {
     authored30Paint.current = paint;
+    authored30Idle.current = idle;
   }, []);
   const templatePaint = useRef<((frame: TemplateSceneFrame29) => boolean) | null>(null);
   const onTemplatePainter = useCallback((paint: ((frame: TemplateSceneFrame29) => boolean) | null) => {
@@ -1319,6 +1321,7 @@ function LowerThirdPicture({
     // would have been. An in, an out or a takeover runs on (each ends on time), and so does one with light clips
     // (videos keep their time).
     if (covered && !moving && !replacing && !animation.choreography?.light) return;
+    if (designForStyle30(shown?.look.style) && !moving && !replacing && !authored30Idle.current) return;
     const draw: Drawing = {
       phase,
       animation,
