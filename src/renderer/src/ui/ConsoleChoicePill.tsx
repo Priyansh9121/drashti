@@ -3,17 +3,20 @@ import { choicePlan30, pillFrames30, type ChoiceRect30 } from '../motion/console
 import { useConsoleMotion30 } from './use-console-motion30';
 import './console-choice-motion30.css';
 const remembered = new WeakMap<Document, Map<string, ChoiceRect30>>();
-export function consoleChoicePaintOwned30(): boolean {
-  if (
-    typeof document === 'undefined' ||
-    !document.documentElement?.dataset ||
-    typeof document.body?.matches !== 'function'
-  )
-    return false;
+interface ChoiceSurface30 {
+  documentElement?: { dataset?: DOMStringMap };
+  body?: { matches?: (selector: string) => boolean };
+}
+export function consoleChoicePaintOwned30(
+  surface: ChoiceSurface30 = typeof document === 'undefined' ? {} : document,
+): boolean {
+  const root = surface.documentElement,
+    body = surface.body;
+  if (!root?.dataset || typeof body?.matches !== 'function') return false;
   return (
-    document.documentElement.dataset['arrangement'] === 'console' &&
-    document.body.matches('.operator,.editor,[data-console-private30]') &&
-    !document.body.matches('.output,.web,.program')
+    root.dataset['arrangement'] === 'console' &&
+    body.matches('.operator,.editor,[data-console-private30]') &&
+    !body.matches('.output,.web,.program')
   );
 }
 /** One inert painted pill; the original controls, hit boxes and commands stay in their native layout. */
