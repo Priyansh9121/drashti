@@ -25,3 +25,13 @@ it('uses authored muted ink exactly on each readable ground, retaining seven-to-
     }
   }
 });
+
+it('keeps the picture border transparent and draws matching red viewfinder paint above it', () => {
+  const css = readFileSync(join(__dirname, '../renderer/src/styles/console-look30.css'), 'utf8');
+  expect(css).toMatch(/\[data-testid='live-preview'\]\.border-live-edge[^}]*border-color:\s*transparent/u);
+  expect(css).toMatch(
+    /\[data-testid='live-corners'\]\[data-lit='true'\]::before[^}]*border-color:\s*var\(--console-live\)/u,
+  );
+  expect(css).toMatch(/\[data-today-place\][^}]*background-color:\s*var\(--console-bg\)/u);
+  expect(css).toContain('width: fit-content');
+});
