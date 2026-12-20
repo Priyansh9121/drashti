@@ -1,3 +1,4 @@
+import { combinationAppearance } from '../../shared/appearance/combination-appearance';
 import { APPROVED_APPEARANCES_30 } from '../../shared/appearance/approved-appearance30';
 import { APPROVED_COLOURS_30, nearestApprovedColour30 } from '../../shared/appearance/approved-look30';
 import type { BrowserWindow } from 'electron';
@@ -377,7 +378,8 @@ export class AppearanceService {
         this.settings.choice === FOLLOW ? { mode: 'system' } : { mode: 'chosen', id: this.settings.choice },
         true,
       ).combination;
-      const background = old.tokens['--zone-left-surface'] ?? '#0c1634';
+      // Compare the old displayed appearance, keeping legacy role-to-paint conversion in one place.
+      const background = combinationAppearance(old).colours.ink;
       const choice =
         this.settings.choice === FOLLOW || own
           ? this.settings.choice
