@@ -158,9 +158,9 @@ for (const id of ['PR-09', 'MX-08', 'MX-09'])
       await page.evaluate(() => document.fonts.ready);
     }
     for (const [tick, day, month, time] of [
-      [0, '31', `January ${year}`, '23:58'],
-      [1, '31', `January ${year}`, '23:59'],
-      [2, '1', `February ${year}`, '00:00'],
+      [0, '31', `January ${year}`, '11:58'],
+      [1, '31', `January ${year}`, '11:59'],
+      [2, '1', `February ${year}`, '12:00'],
     ] as const) {
       if (tick) await holdClock(app, start + tick * 60_000);
       for (const [name, page] of [

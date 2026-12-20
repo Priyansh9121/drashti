@@ -45,7 +45,12 @@ export const buildAuthored30 = (s, names) => {
   const local = (options) => new Intl.DateTimeFormat('en-AU', options).format(now);
   const day = local({ day: 'numeric' });
   const monthYear = local({ month: 'long', year: 'numeric' });
-  const time = local({ hour: '2-digit', minute: '2-digit', hour12: false });
+  // Retain the authored 7:45 face format; only its values come from the computer clock.
+  const time = new Intl.DateTimeFormat('en-AU', { hour: 'numeric', minute: '2-digit', hour12: true })
+    .formatToParts(now)
+    .filter(({ type }) => type === 'hour' || type === 'minute')
+    .map(({ value }) => value)
+    .join(':');
   const K = '#0a0a0a',
     W = '#ffffff',
     MU = '#c4c4c4';

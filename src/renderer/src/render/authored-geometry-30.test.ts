@@ -84,8 +84,8 @@ const withComputerZone = (zone: string, check: () => void) => {
   }
 };
 it.each([
-  ['Australia/Melbourne', '31', 'January 2031', '23:59', '1', 'February 2031', '00:00'],
-  ['America/Los_Angeles', '31', 'January 2031', '04:59', '31', 'January 2031', '05:00'],
+  ['Australia/Melbourne', '31', 'January 2031', '11:59', '1', 'February 2031', '12:00'],
+  ['America/Los_Angeles', '31', 'January 2031', '4:59', '31', 'January 2031', '5:00'],
 ])(
   'uses the computer own %s time zone for the same advancing epoch',
   (zone, day, month, time, nextDay, nextMonth, nextTime) => {
@@ -133,10 +133,10 @@ it('defaults to the computer clock rather than a build-time date', () => {
   const clock = vi.spyOn(Date, 'now').mockReturnValue(fixedNow);
   try {
     const make = () => buildAuthored30({ acc: 'own', met: 'own' }, supplied(''));
-    const expected = () =>
-      new Intl.DateTimeFormat('en-AU', { hour: '2-digit', minute: '2-digit', hour12: false }).format(
-        new Date(Date.now()),
-      );
+    const expected = () => {
+      const date = new Date(Date.now());
+      return `${date.getHours() % 12 || 12}:${String(date.getMinutes()).padStart(2, '0')}`;
+    };
     expect(faceWords(staticPieces(make(), 'MX-08'))).toContain(expected());
     clock.mockReturnValue(fixedNow + 60_000);
     expect(faceWords(staticPieces(make(), 'MX-08'))).toContain(expected());

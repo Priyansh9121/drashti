@@ -80,7 +80,7 @@ const currentDateWords = (at: number) => {
   return [
     part({ day: 'numeric' }),
     part({ month: 'long', year: 'numeric' }),
-    part({ hour: '2-digit', minute: '2-digit', hour12: false }),
+    asRead(`${date.getHours() % 12 || 12}:${String(date.getMinutes()).padStart(2, '0')}`),
   ];
 };
 
