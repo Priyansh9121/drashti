@@ -1,0 +1,134 @@
+import { expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { dispatch } from './hall-looks';
+import {
+  launchApp,
+  letTimePass,
+  operatorPage,
+  operatorReady,
+  setUpScreen,
+  type PageGlobals,
+} from './helpers';
+
+/*
+ * alpha.31: room to breathe. At every size the window can have, in Pro and Simple: controls that do different things
+ * stand apart, nothing is pressed against the window's edge or its own box, and nothing runs over.
+ * A31_TRY_CSS names a style sheet to try first, before it is built into the app.
+ */
+const APART = 6;
+const EDGE = 8;
+const SIZES = [
+  [1024, 700],
+  [1280, 800],
+  [1440, 860],
+  [1920, 1080],
+] as const;
+const tryCss = process.env['A31_TRY_CSS'];
+
+test('controls have room around them at every size, and nothing runs over', async () => {
+  test.setTimeout(180_000);
+  const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' });
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await setUpScreen(win, 'Main Hall', 0);
+    const presentationId = await win.evaluate(async () => {
+      const { drashti } = globalThis as PageGlobals;
+      const made = await drashti.library.newFromWords(
+        'Placeholder slides for the evening sabha',
+        'Placeholder one\n\nPlaceholder two\n\nPlaceholder three',
+      );
+      if (!made.ok) throw new Error(made.message);
+      await drashti.appearance.choose('15');
+      return made.id;
+    });
+    expect(await dispatch(win, { type: 'goLive', presentationId, slideIndex: 0 })).toMatchObject({
+      ok: true,
+    });
+    if (tryCss) await win.addStyleTag({ content: readFileSync(tryCss, 'utf8') });
+    for (const [width, height] of SIZES) {
+      await app.evaluate(
+        ({ BrowserWindow }, o) => {
+          const one = BrowserWindow.getAllWindows().find((w) =>
+            w.webContents.getURL().includes('index.html'),
+          );
+          one?.setContentSize(o.width, o.height);
+        },
+        { width, height },
+      );
+      await expect.poll(() => win.evaluate(() => innerWidth)).toBe(width);
+      await letTimePass(win, 400, 'the layout has settled');
+      await win.screenshot({
+        path: join(
+          'test-results',
+          'a31-spacing-pictures',
+          `${tryCss ? 'tried' : 'now'}-${String(width)}.png`,
+        ),
+      });
+      const found = await win.evaluate(
+        ({ APART, EDGE }) => {
+          const named = (e: Element) =>
+            (e.getAttribute('data-testid') ?? e.getAttribute('aria-label') ?? e.textContent.trim()).slice(
+              0,
+              32,
+            );
+          const controls = [
+            ...document.querySelectorAll('button, a[href], input, select, [role="tab"], [role="switch"]'),
+          ]
+            .filter(
+              (e) =>
+                e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+                !e.closest('[inert]'),
+            )
+            .map((e) => ({
+              e,
+              r: e.getBoundingClientRect(),
+              group: e.closest('[role="tablist"], [role="group"], [role="radiogroup"]'),
+            }))
+            .filter(({ r }) => r.width > 4 && r.height > 4 && r.bottom > 0 && r.top < innerHeight);
+          const tight: string[] = [];
+          const edge: string[] = [];
+          const over: string[] = [];
+          for (const [i, a] of controls.entries()) {
+            const near = Math.min(a.r.left, innerWidth - a.r.right, innerHeight - a.r.bottom);
+            if (near < EDGE) edge.push(`${named(a.e)} ${near.toFixed(0)}`);
+            for (const b of controls.slice(i + 1)) {
+              if (a.e.contains(b.e) || b.e.contains(a.e) || (a.group && a.group === b.group)) continue;
+              const x = Math.max(a.r.left, b.r.left) - Math.min(a.r.right, b.r.right);
+              const y = Math.max(a.r.top, b.r.top) - Math.min(a.r.bottom, b.r.bottom);
+              const gap = x < 0 ? y : y < 0 ? x : Infinity;
+              if (gap < APART) tight.push(`${named(a.e)} | ${named(b.e)} ${gap.toFixed(0)}`);
+            }
+          }
+          for (const e of document.querySelectorAll('body *')) {
+            if (
+              !(e instanceof HTMLElement) ||
+              !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+            )
+              continue;
+            const s = getComputedStyle(e);
+            const r = e.getBoundingClientRect();
+            if (r.width < 4 || r.height < 4) continue;
+            const words = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim());
+            if (
+              words &&
+              e.scrollWidth > e.clientWidth + 1 &&
+              e.clientWidth > 0 &&
+              s.textOverflow !== 'ellipsis'
+            )
+              over.push(`${named(e)}: ${String(e.scrollWidth)} in ${String(e.clientWidth)}`);
+            if (words && (r.right > innerWidth + 1 || r.left < -1)) over.push(`${named(e)}: off the window`);
+          }
+          if (document.documentElement.scrollWidth > innerWidth) over.push('the window scrolls sideways');
+          return { tight, edge, over };
+        },
+        { APART, EDGE },
+      );
+      for (const [what, list] of Object.entries(found))
+        expect.soft(list, `${String(width)} wide: ${what}`).toEqual([]);
+    }
+  } finally {
+    await app.close();
+  }
+});

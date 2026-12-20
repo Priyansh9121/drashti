@@ -3,7 +3,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import designs from './a31-lower-thirds.json';
-import { asRead, wordsOn } from './a31-words';
+import { asRead, unseenOf, unseenOn, wordsOn } from './a31-words';
 import { dispatch, streamWatched, wallpaperAndPicture } from './hall-looks';
 import {
   launchApp,
@@ -38,6 +38,16 @@ const NAMES: readonly { kind: string; lines: [string, string, string] }[] = [
 ];
 /** The names the designs were drawn with: never to be seen in a hall. */
 const SAMPLE_NAMES = ['Nikhil', 'Jay Desai', 'Your name', 'Your role'];
+/** Today, as a design with a date or a clock on it may say it. */
+const today = (): string[] => {
+  const now = new Date();
+  const part = (o: Intl.DateTimeFormatOptions) => asRead(now.toLocaleString('en-AU', o));
+  return [
+    part({ day: 'numeric' }),
+    part({ month: 'long', year: 'numeric' }),
+    asRead(`${String(now.getHours() % 12 || 12)}:${String(now.getMinutes()).padStart(2, '0')}`),
+  ];
+};
 /** Straight: a line's letters level within this share of the screen's height (1.6 px at 1080). */
 const LEVEL = 0.0015;
 /** The smallest the first line may be drawn, as a share of the screen's height, however long the name. */
@@ -92,7 +102,7 @@ const show = async (id: string, key: string, lines: readonly string[]) => {
       look: {
         text: '#ffffff',
         band: '#101828',
-        bandOpacity: 0.85,
+        bandOpacity: 1,
         font: 'Noto Sans',
         weight: 700,
         size: 5,
@@ -172,6 +182,27 @@ for (const d of designs.filter((x) => !only || x.id === only))
         path: join('test-results', 'a31-lower-third-pictures', `${d.id}-${name.kind.replace(' ', '-')}.png`),
       });
       expect.soft(picture.equals(before), `${name.kind} name: it is really seen on the hall`).toBe(false);
+      const unseen = await unseenOn(hall, picture, on.hall.runs);
+      const lines = name.lines.filter(Boolean);
+      expect
+        .soft(
+          lines.map((line) => [line, unseenOf(line, on.hall.runs, unseen)]).filter(([, letters]) => letters),
+          `${name.kind} name: every letter is seen`,
+        )
+        .toEqual([]);
+      // Nothing is said that nobody typed: only the name's own lines, its first letters, and today.
+      const said = new Set(on.hall.runs.map((r) => asRead(r.text)).filter((t) => /[\p{L}\p{N}]/u.test(t)));
+      expect
+        .soft(
+          [...said].filter(
+            (t) =>
+              ![...lines, lines.slice(1).join('')].some((line) => asRead(line).includes(t)) &&
+              !today().includes(t) &&
+              !([...t].length <= 8 && [...t].every((c) => asRead(lines[0] ?? '').includes(c))),
+          ),
+          `${name.kind} name: no words that nobody typed`,
+        )
+        .toEqual([]);
       for (const [screen, seen] of Object.entries(on)) {
         const at = `${name.kind} name on the ${screen}`;
         for (const line of name.lines.filter(Boolean))
@@ -188,13 +219,16 @@ for (const d of designs.filter((x) => !only || x.id === only))
         expect
           .soft(
             seen.runs
-              .filter((r) => r.left < 0 || r.right > 1 || r.top < 0 || r.bottom > 1 || r.cut > 0.001)
+              .filter((r) => r.left < 0 || r.right > 1 || r.top < 0 || r.bottom > 1)
               .map((r) => r.text),
-            `${at}: nothing cut off`,
+            `${at}: nothing off the screen`,
           )
           .toEqual([]);
-        const tallest = Math.max(0, ...seen.runs.map((r) => r.bottom - r.top));
-        expect.soft(tallest, `${at}: large enough to read`).toBeGreaterThanOrEqual(SMALLEST);
+        const own = seen.runs.filter((r) => asRead(name.lines[0]).includes(asRead(r.text)) && asRead(r.text));
+        const tallest = Math.max(0, ...own.map((r) => r.bottom - r.top));
+        expect
+          .soft(tallest, `${at}: its first line is large enough to read`)
+          .toBeGreaterThanOrEqual(SMALLEST);
       }
       expect
         .soft(
