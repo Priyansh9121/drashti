@@ -165,7 +165,8 @@ export function Button({
   );
 }
 
-export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {
+export interface IconButtonProps
+  extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'>, ButtonWork30 {
   icon: Icon;
   /** What it does, for screen readers and the tooltip ("Close", "More for Ravi Sabha"). */
   label: string;
@@ -194,13 +195,20 @@ export function IconButton({
   instant = false,
   className,
   type = 'button',
+  workState,
+  workProgress,
+  workId,
+  successKey,
   ...props
 }: IconButtonProps) {
+  const paint = useButtonPaint30({ workState, successKey });
   return (
     <Tooltip content={label} kbd={kbd} side={tooltipSide} describes={false}>
       <button
         type={type}
-        aria-label={label}
+        aria-label={paint.done ? `${label} — Done` : label}
+        aria-busy={workState === 'busy' || undefined}
+        data-work-id30={workId}
         data-variant={variant}
         data-console-button30=""
         data-show-control={instant ? '' : undefined}
@@ -216,7 +224,12 @@ export function IconButton({
         )}
         {...props}
       >
-        <ConsoleIcon30 icon={IconShape} size={iconSizes[size]} />
+        <ButtonPaint30 {...paint} workState={workState} workProgress={workProgress} />
+        {paint.done ? (
+          <span data-console-icon-done30="">Done</span>
+        ) : (
+          <ConsoleIcon30 icon={IconShape} size={iconSizes[size]} />
+        )}
       </button>
     </Tooltip>
   );

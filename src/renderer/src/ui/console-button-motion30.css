@@ -63,7 +63,7 @@ body:is(.operator, .editor) [data-console-button30] {
     [data-console-button30]:not(:disabled):not([role='switch']):not([role='tab']):not([role='radio']):not(
       .d-row
     ):not([data-a11y-picture]):not([data-a11y-picture] *)
-    > :is([data-console-label30], [data-console-icon30], kbd) {
+    > :is([data-console-label30], [data-console-icon30], [data-console-work-label30], kbd) {
     transition: transform var(--a30-move) var(--a30-spring);
   }
   html[data-console-motion30='on']
@@ -71,7 +71,7 @@ body:is(.operator, .editor) [data-console-button30] {
     [data-console-button30]:not(:disabled):not([role='switch']):not([role='tab']):not([role='radio']):not(
       .d-row
     ):not([data-a11y-picture]):not([data-a11y-picture] *):active
-    > :is([data-console-label30], [data-console-icon30], kbd) {
+    > :is([data-console-label30], [data-console-icon30], [data-console-work-label30], kbd) {
     transform: scale(var(--a30-press-scale));
     transition: transform var(--a30-press) var(--a30-out);
   }
@@ -122,4 +122,10 @@ body:is(.operator, .editor) [data-console-button30] {
   to {
     transform: translateX(325%);
   }
+}
+
+[data-console-icon-done30] {
+  font-size: 9px;
+  line-height: 1;
+  font-weight: 700;
 }
