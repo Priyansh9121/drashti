@@ -195,6 +195,8 @@ export async function loadLibrary(): Promise<void> {
     const ids = new Set(presentations.map((p) => p.id));
     const { selectedId, marked, anchorId, presentations: had } = useLibrary.getState();
     useLibrary.setState({
+      // List readiness is independent of the selected presentation's later document read.
+      initialReadSettled: true,
       // The rows that are as they were stay the same objects (keep-same.ts).
       presentations: keepRows(had, presentations),
       marked: marked.filter((id) => ids.has(id)),
