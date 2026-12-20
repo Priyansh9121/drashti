@@ -1,3 +1,4 @@
+import { loudnessEase } from '../audio/loudness-ease';
 import { retainCueSounds } from '../audio/cue-start-sounds';
 import { CuedStartKeeper } from '../render/cued-start';
 import { applyVideoEnvelope } from '../audio/video-envelope';
@@ -491,7 +492,9 @@ export class StreamSound {
       if (own.sound.envelope)
         own.el.dataset['crossfadeGain'] = String(Math.round(videoSoundGain(own.sound, now) * 1e6) / 1e6);
       else delete own.el.dataset['crossfadeGain'];
-      own.gain.gain.setTargetAtTime(this.levelOf(own.sound, musicLevel), this.ctx.currentTime, 0.015);
+      const value = this.levelOf(own.sound, musicLevel);
+      const ease = loudnessEase(own.gain.gain, own.sound.gain ?? 1, value, this.ctx.currentTime);
+      own.gain.gain.setTargetAtTime(value, this.ctx.currentTime, ease);
     }
     // How loud the stream is low down and high up (alpha.20, the tests' meter of Sound and picture…'s tones).
     document.body.dataset['bands'] = bandsText(this.meter, this.spectrum);
