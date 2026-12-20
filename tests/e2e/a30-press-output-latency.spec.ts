@@ -157,6 +157,8 @@ async function observeStream(stream: Page) {
 
 const quantile = (values: number[], fraction: number) =>
   [...values].sort((a, b) => a - b)[Math.max(0, Math.ceil(values.length * fraction) - 1)] ?? NaN;
+type Metric = 'commandMs' | 'acknowledgementMs' | 'hallPaintMs' | 'streamObservedFrameMs';
+type Summary = Record<string, Record<Metric, { count: number; p50: number; p95: number; max: number }>>;
 interface Sample {
   action: string;
   round: number;
@@ -329,7 +331,7 @@ test('native rapid show controls: trusted press to command acknowledgement and o
           ['commandMs', 'acknowledgementMs', 'hallPaintMs', 'streamObservedFrameMs'].map((key) => {
             const values = samples
               .filter((sample) => sample.action === name)
-              .map((sample) => sample[key as 'commandMs']);
+              .map((sample) => sample[key as Metric]);
             return [
               key,
               {
@@ -343,17 +345,18 @@ test('native rapid show controls: trusted press to command acknowledgement and o
         ),
       ]),
     );
+    const typedSummary = summary as Summary;
     const baselinePath = process.env['A30_PRESS_BASELINE'];
     const baseline = baselinePath
-      ? (JSON.parse(readFileSync(baselinePath, 'utf8')) as { summary: typeof summary })
+      ? (JSON.parse(readFileSync(baselinePath, 'utf8')) as { summary: Summary })
       : null;
     const comparison = baseline
       ? Object.fromEntries(
-          Object.entries(summary).map(([action, metrics]) => [
+          Object.entries(typedSummary).map(([action, metrics]) => [
             action,
             Object.fromEntries(
               Object.entries(metrics).map(([metric, value]) => {
-                const previous = baseline.summary[action]?.[metric];
+                const previous = baseline.summary[action]?.[metric as Metric];
                 if (!previous) throw new Error(`Baseline lacks ${action}/${metric}`);
                 return [metric, { p50Delta: value.p50 - previous.p50, p95Delta: value.p95 - previous.p95 }];
               }),
