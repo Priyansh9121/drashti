@@ -57,7 +57,7 @@ it('NW04 grows both full drum faces before fitting tiny role punctuation', () =>
     const drum = grown.find((piece) => piece.fit?.key === key);
     expect(drum?.fit).toEqual({ key, width, max: 90 });
     const widths = drum?.faces.slice(1).map((face) => Number(/width:([\d.]+)cqw/.exec(face.f)?.[1]));
-    expect(widths).toEqual(Array(6).fill(width));
+    expect(widths).toEqual(Array.from({ length: 6 }, () => width));
   }
   const original = draw('NW-04');
   expect(original[0]?.r).toContain('width:37cqw');
