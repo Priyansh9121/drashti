@@ -2,6 +2,23 @@ import { expect, test, type Locator } from '@playwright/test';
 import { chooseMenuItem, openLibrary, closeLibrary, type PageGlobals } from './helpers';
 import { launchMotionApp } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
+/** Existing panel entrances are retained; compare targets only after their native arrival has finished. */
+async function settledSurface(surface: Locator) {
+  await expect
+    .poll(() =>
+      surface.evaluate((node) => {
+        const animations = new Set(node.getAnimations({ subtree: true }));
+        for (let parent = node.parentElement; parent; parent = parent.parentElement)
+          for (const animation of parent.getAnimations()) animations.add(animation);
+        return [...animations].filter(
+          (animation) =>
+            animation.effect?.getComputedTiming().iterations !== Infinity &&
+            (animation.playState === 'running' || animation.pending),
+        ).length;
+      }),
+    )
+    .toBe(0);
+}
 async function step(target: Locator, at: number) {
   await expect.poll(() => target.evaluate((n) => n.getAnimations().length)).toBeGreaterThan(0);
   await target.evaluate((n, t) => {
@@ -60,6 +77,8 @@ for (const id of ['15', '63'])
       await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
       const toggle = keys.getByTestId('keys-single'),
         knob = toggle.locator('[data-toggle-track]>span');
+      await settledSurface(keys);
+      await toggle.hover();
       const target = await toggle.boundingBox(),
         initial = await toggle.getAttribute('aria-checked');
       await toggle.click();
@@ -98,6 +117,8 @@ for (const id of ['15', '63'])
       const tabs = sheet.getByRole('tablist', { name: 'Library', exact: true }),
         media = tabs.getByRole('tab', { name: 'Media', exact: true }),
         pill = tabs.locator('[data-console-choice-pill]');
+      await settledSurface(sheet);
+      await media.hover();
       const mediaBox = await media.boundingBox();
       await media.click();
       await expect(media).toHaveAttribute('aria-selected', 'true');
@@ -110,6 +131,8 @@ for (const id of ['15', '63'])
       await media.press('ArrowLeft');
       await expect(tabs.getByRole('tab', { name: 'Presentations', exact: true })).toBeFocused();
       const importer = sheet.getByRole('button', { name: 'Import…', exact: true });
+      await settledSurface(sheet);
+      await importer.hover();
       const importBox = await importer.boundingBox();
       await importer.click();
       const menu = win.getByRole('menu', { name: 'Import', exact: true });
