@@ -1275,9 +1275,10 @@ export const buildAuthored30 = (s, names) => {
           'A gold coin spins in from far away, a gold-edged slab flies in and lands straight, the name rises, a white strip drops, a red cube pops, light sweeps.',
           [
             plate({
+              fit: { key: 'MX-01-main', width: grownWidth('MX-01-main', 34, 74.6), max: 74.6 },
               x: 15,
               b: 8,
-              w: 34,
+              w: grownWidth('MX-01-main', 34, 74.6),
               h: 8,
               d: 2,
               c: C.bkg,
@@ -1296,9 +1297,10 @@ export const buildAuthored30 = (s, names) => {
               sweep: 1.7,
             }),
             plate({
+              fit: { key: 'MX-01-main', width: grownWidth('MX-01-main', 34, 74.6), max: 74.6 },
               x: 15,
               b: 4.9,
-              w: 30,
+              w: grownWidth('MX-01-main', 34, 74.6) - 4,
               h: 3.1,
               d: 1.2,
               c: C.wht,
@@ -1310,7 +1312,7 @@ export const buildAuthored30 = (s, names) => {
               an: a('t3', 0.45, 1.1),
             }),
             plate({
-              x: 49.6,
+              x: 15.6 + grownWidth('MX-01-main', 34, 74.6),
               b: 9.6,
               w: 4.8,
               h: 4.8,
@@ -1499,7 +1501,7 @@ export const buildAuthored30 = (s, names) => {
             plate({
               x: 5,
               b: 7,
-              w: 36,
+              w: grownWidth('MX-05-main', 36, 87),
               h: 10,
               d: 0.5,
               c: Object.assign({}, C.redX, { bottom: K }),
@@ -1512,7 +1514,7 @@ export const buildAuthored30 = (s, names) => {
             plate({
               x: 5,
               b: 7,
-              w: 36,
+              w: grownWidth('MX-05-main', 36, 87),
               h: 10,
               d: 0.5,
               c: C.goldX,
@@ -1525,10 +1527,11 @@ export const buildAuthored30 = (s, names) => {
             plate({
               x: 5,
               b: 7,
-              w: 36,
+              w: grownWidth('MX-05-main', 36, 87),
               h: 10,
               d: 0.5,
               c: C.blkX,
+              fit: { key: 'MX-05-main', width: grownWidth('MX-05-main', 36, 87), max: 87 },
               fx: `box-shadow:inset 0 0 0 .14cqw ${G};`,
               ct: {
                 i: NAME() + a('up', 0.45, 0.85),

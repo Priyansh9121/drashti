@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { parseAuthoredMarkup30, type AuthoredMarkup30 } from '../../../shared/authored-markup-30';
 import { buildAuthored30 } from './authored-geometry-30';
 
 const make = (fitWidths: Readonly<Record<string, number>> = {}, role = 'Supplied role', third = '') =>
@@ -13,12 +14,19 @@ const pieces = (lib: ReturnType<typeof make>, id: string) => {
   if (!entry) throw new Error(`Missing authored ${id}`);
   return entry[3];
 };
+const textNodes = (markup: string): string[] => {
+  const texts: string[] = [];
+  const visit = (node: AuthoredMarkup30) => {
+    if (typeof node === 'string') texts.push(node);
+    else node.children.forEach(visit);
+  };
+  parseAuthoredMarkup30(markup).forEach(visit);
+  return texts;
+};
+const hasName = (face: { t: string; words: { t: string }[] }) =>
+  textNodes(face.t).includes('Width Person') || face.words.map((word) => word.t).join('') === 'Width Person';
 const main = (lib: ReturnType<typeof make>, id: string) => {
-  const piece = pieces(lib, id).find((part) =>
-    part.faces.some(
-      (face) => face.t === 'Width Person' || face.words.map((word) => word.t).join('') === 'Width Person',
-    ),
-  );
+  const piece = pieces(lib, id).find((part) => part.faces.some(hasName));
   if (!piece) throw new Error(`Missing native name plate ${id}`);
   return piece;
 };
@@ -40,9 +48,7 @@ it('grows legacy native fronts and their complete backing before font fitting, w
     const grown = main(make({ [key]: 70 }), id);
     expect(grown.r, id).toContain('width:70cqw');
     expect(grown, id).toMatchObject({ fit: { key, width: 70, max: maximum } });
-    const face = grown.faces.find(
-      (part) => part.t === 'Width Person' || part.words.map((word) => word.t).join('') === 'Width Person',
-    );
+    const face = grown.faces.find(hasName);
     expect(face?.f, id).toMatch(/width:70(?:\.000)?cqw/u);
     expect(main(make({ [key]: 1000 }), id).r, id).toContain(`width:${maximum}cqw`);
   }
@@ -112,4 +118,18 @@ it('keeps the MX02 supplied third in a distinct readable strip row at rest', () 
   expect(strip?.f).not.toMatch(/rotate[XY]\(/u);
   expect(faces.filter((face) => face.t === 'Exact third')).toHaveLength(0);
   expect(pieces(make({}, 'Exact second', 'Exact third'), 'MX-02')[0]?.r).toContain('height:4.4cqw');
+});
+
+it('keeps MX01 cube and MX05 deck aligned as their real name plates grow', () => {
+  const royal = pieces(make({ 'MX-01-main': 70 }), 'MX-01');
+  expect(main(make({ 'MX-01-main': 70 }), 'MX-01')).toMatchObject({
+    fit: { key: 'MX-01-main', width: 70, max: 74.6 },
+  });
+  expect(royal.some((piece) => piece.r.includes('width:66cqw'))).toBe(true);
+  expect(royal.some((piece) => piece.r.includes('left:85.6cqw') && piece.r.includes('width:4.8cqw'))).toBe(
+    true,
+  );
+  const deck = pieces(make({ 'MX-05-main': 70 }), 'MX-05');
+  expect(deck.filter((piece) => piece.r.includes('width:70cqw'))).toHaveLength(3);
+  expect(main(make({ 'MX-05-main': 1000 }), 'MX-05')).toMatchObject({ fit: { width: 87, max: 87 } });
 });
