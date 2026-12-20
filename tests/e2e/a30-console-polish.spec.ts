@@ -56,10 +56,12 @@ for (const id of ['15', '63']) {
           await expect(win.getByTestId('live-status')).toHaveCSS('padding-inline-end', '6px');
           await expect(win.getByTestId('live-text')).toHaveCSS('text-overflow', 'ellipsis');
           const header = await win.locator('[data-header]').evaluate((n) => {
-            const pill = n.querySelector('[data-testid="live-status"]')!;
-            const text = n.querySelector('[data-testid="live-text"]')! as HTMLElement;
-            const button = n.querySelector('[data-console-mode-action]')!;
-            const label = button.querySelector('.console-mode-label-short')!;
+            const pill = n.querySelector('[data-testid="live-status"]');
+            const text = n.querySelector('[data-testid="live-text"]');
+            const button = n.querySelector('[data-console-mode-action]');
+            if (!pill || !text || !button) throw new Error('Missing native header parts');
+            const label = button.querySelector('.console-mode-label-short');
+            if (!label) throw new Error('Missing native mode label');
             const range = document.createRange();
             range.selectNodeContents(label);
             const words = range.getBoundingClientRect();
@@ -111,7 +113,8 @@ for (const id of ['15', '63']) {
               await win.screenshot({ path: `${review}/${id}-pro-${width}-long-live.png` }),
             );
             const viewport = await win.evaluate(() => ({ width: innerWidth, height: innerHeight }));
-            const box = (await tools.first().boundingBox())!;
+            const box = await tools.first().boundingBox();
+            if (!box) throw new Error('Missing native tool target');
             const pixel = (x: number, y: number) => {
               const offset =
                 (Math.floor((y * image.height) / viewport.height) * image.width +
@@ -120,15 +123,12 @@ for (const id of ['15', '63']) {
               return [...image.rgba.slice(offset, offset + 3)];
             };
             const ground = [1, 3, 5].map((at) => parseInt(paint.s1.slice(at, at + 2), 16));
-            for (const point of [
+            for (const [x, y] of [
               [box.x + 1, box.y + box.height / 2],
               [box.x + box.width - 2, box.y + box.height / 2],
               [box.x + box.width / 2, box.y + 1],
-            ]) {
-              expect(
-                pixel(point[0]!, point[1]!),
-                'real pixels leave the rail surface around each tile',
-              ).toEqual(ground);
+            ] as const) {
+              expect(pixel(x, y), 'real pixels leave the rail surface around each tile').toEqual(ground);
             }
           }
         }

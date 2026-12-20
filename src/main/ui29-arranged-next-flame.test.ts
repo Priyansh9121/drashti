@@ -51,14 +51,17 @@ describe('Next’s flame drawn in every arrangement (alpha.28 P12, Signature 3)'
     expect(hidden).toEqual([]);
     const inner = windowStyleRules().filter((r) => r.selectors.includes(APPROVED_INNER));
     expect(inner).toHaveLength(1);
-    expect(declarationsOf(inner[0]!.body)).toContainEqual({ property: 'display', value: 'none' });
+    const innerRule = inner[0];
+    if (!innerRule) throw new Error('Missing approved inner-mark rule');
+    expect(declarationsOf(innerRule.body)).toContainEqual({ property: 'display', value: 'none' });
     const gold = windowStyleRules().find(
       (r) =>
         r.file === 'styles/console-look30.css' &&
         r.selectors.some((s) => s.endsWith("[data-next-flame='under']")),
     );
     expect(gold).toBeDefined();
-    expect(declarationsOf(gold!.body)).toContainEqual({
+    if (!gold) throw new Error('Missing retained gold mark');
+    expect(declarationsOf(gold.body)).toContainEqual({
       property: 'background-color',
       value: 'var(--console-hdd)',
     });
