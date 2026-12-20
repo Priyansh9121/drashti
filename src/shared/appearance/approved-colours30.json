@@ -123,7 +123,7 @@
         "#122047",
         "#f2f5fc",
         "#d4af37",
-        "linear-gradient(135deg,#f7e6a6 0%,#d4af37 45%,#f3d77c 75%,#d4af37 100%)",
+        "linear-gradient(110deg,#d2ac3a 0%,#f3d77c 22%,#d4af37 44%,#f7e6a6 66%,#d4af37 86%,#d2ac3a 100%)",
         "#e0bf55",
         "#d1ac3e",
         "#ff453a"
@@ -443,7 +443,7 @@
         "#141417",
         "#f5f4f1",
         "#d4af37",
-        "linear-gradient(135deg,#f7e6a6 0%,#d4af37 45%,#f3d77c 75%,#d4af37 100%)",
+        "linear-gradient(110deg,#d2ac3a 0%,#f3d77c 22%,#d4af37 44%,#f7e6a6 66%,#d4af37 86%,#d2ac3a 100%)",
         "#e0bf55",
         "#d1ac3e",
         "#ff453a"
@@ -3003,7 +3003,7 @@
         "#fdf8ef",
         "#1c160d",
         "#1c160d",
-        "linear-gradient(135deg,#f7e6a6 0%,#d4af37 45%,#f3d77c 75%,#d4af37 100%)",
+        "linear-gradient(110deg,#d2ac3a 0%,#f3d77c 22%,#d4af37 44%,#f7e6a6 66%,#d4af37 86%,#d2ac3a 100%)",
         "#e0bf55",
         "#d1ac3e",
         "#d91e2a"
@@ -3067,7 +3067,7 @@
         "#0c1634",
         "#121214",
         "#121214",
-        "linear-gradient(135deg,#f7e6a6 0%,#d4af37 45%,#f3d77c 75%,#d4af37 100%)",
+        "linear-gradient(110deg,#d2ac3a 0%,#f3d77c 22%,#d4af37 44%,#f7e6a6 66%,#d4af37 86%,#d2ac3a 100%)",
         "#e0bf55",
         "#d1ac3e",
         "#d91e2a"
