@@ -1,5 +1,5 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LOWER_THIRD_DESIGNS_30 } from '../../src/shared/lower-third-clock-30';
@@ -25,6 +25,7 @@ const NAMES = [
 ] as const;
 const LEVEL = 0.0015;
 const SMALLEST = 0.02;
+const pictures = process.env['A30_FIT_PICTURES'];
 const requested = process.env['A30_FIT_ONLY'];
 const ids = requested
   ?.split(',')
@@ -44,6 +45,7 @@ const runtimeErrors: string[] = [];
 test.beforeAll(async () => {
   test.setTimeout(240_000);
   expect(LOWER_THIRD_DESIGNS_30).toHaveLength(94);
+  if (pictures) mkdirSync(pictures, { recursive: true });
   ({ app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_CLOCK_HOLD: '1' }));
   win = await operatorPage(app);
   await operatorReady(win);
@@ -61,7 +63,10 @@ test.beforeAll(async () => {
   for (const page of [hall, stream]) {
     page.on('pageerror', (error) => runtimeErrors.push(error.stack ?? error.message));
     page.on('console', (message) => {
-      if (message.type() === 'error') console.error('LOWER_THIRD_RENDERER_ERROR', message.text());
+      if (message.type() === 'error') {
+        console.error('LOWER_THIRD_RENDERER_ERROR', message.text());
+        if (message.text().startsWith('Render error in')) runtimeErrors.push(message.text());
+      }
     });
   }
 });
@@ -139,6 +144,11 @@ for (const design of designs)
         await page.evaluate(() => document.fonts.ready);
         const seen = await wordsOn(page);
         const picture = await page.screenshot();
+        if (pictures)
+          writeFileSync(
+            join(pictures, `${design.id}-${name.kind.replaceAll(' ', '-')}-${screen}.png`),
+            picture,
+          );
         await info.attach(`${design.id}-${name.kind}-${screen}`, { body: picture, contentType: 'image/png' });
         const unseen = await unseenOn(page, picture, seen.runs);
         const lines = name.lines.filter(Boolean);
