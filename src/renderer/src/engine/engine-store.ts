@@ -1,3 +1,4 @@
+import type { DrashtiBridge } from '../../../shared/bridge';
 import { watchLiveHealth } from './watch-live-health';
 import { create } from 'zustand';
 import { EngineMirror } from '../../../shared/engine/mirror';
@@ -179,10 +180,11 @@ export function connectEngine(
   options: EngineConnectionOptions = {},
 ): void {
   if (started) return;
-  if (window.drashti.health?.report) {
+  const reporter = window.drashti.health as DrashtiBridge['health'] | undefined;
+  if (reporter) {
     const stop = watchLiveHealth(
       (report) => {
-        void window.drashti.health.report(report).catch(() => undefined);
+        void reporter.report(report).catch(() => undefined);
       },
       () => {
         const state = useEngine.getState().state;

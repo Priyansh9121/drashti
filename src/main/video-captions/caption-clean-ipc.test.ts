@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { IpcMainInvokeEvent } from 'electron';
 import { IPC } from '../../shared/ipc';
 import { registerCaptionCleanIpc } from './caption-clean-ipc';
 const handlers = vi.hoisted(() => new Map<string, (...args: unknown[]) => unknown>());
@@ -17,7 +16,7 @@ describe('video caption file filtering remains editable only by the operator', (
       IPC.captionClean.import,
       IPC.captionClean.export,
     ]) {
-      handlers.get(key)?.({} as IpcMainInvokeEvent, []);
+      handlers.get(key)?.({}, []);
     }
     for (const fn of Object.values(service)) expect(fn).not.toHaveBeenCalled();
   });
@@ -25,7 +24,7 @@ describe('video caption file filtering remains editable only by the operator', (
     const view = { words: [], own: { gu: 0, hi: 0, sa: 0, en: 0 }, leftOut: 0 };
     const service = { view: vi.fn(() => view), set: vi.fn(), importFile: vi.fn(), exportFile: vi.fn() };
     registerCaptionCleanIpc({ fromOperator: () => true, service });
-    const event = {} as IpcMainInvokeEvent;
+    const event = {};
     expect(handlers.get(IPC.captionClean.view)?.(event)).toEqual(view);
     const words = [{ language: 'en', word: 'placeholder' }];
     handlers.get(IPC.captionClean.set)?.(event, words);

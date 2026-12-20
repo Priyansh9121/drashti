@@ -1104,6 +1104,20 @@ handleSync(IPC.appearance.now, (event) => appearance.nowFor(BrowserWindow.fromWe
 
 const health = new LiveHealth((line) => log.info(line));
 const healthPages = new Map<number, { at: number; live: boolean }>();
+const healthContents = new Set<number>();
+const watchHealthContents = (contents: IpcMainInvokeEvent['sender']): boolean => {
+  if (healthContents.has(contents.id)) return true;
+  if (healthContents.size >= 128) return false;
+  const id = contents.id;
+  healthContents.add(id);
+  contents.once('destroyed', () => {
+    healthContents.delete(id);
+    healthPages.delete(id);
+    health.forget(`renderer:${id}`);
+    health.forget(`output:${id}`);
+  });
+  return true;
+};
 handle(IPC.health.report, (event, raw) => {
   if (
     event.sender.isDestroyed() ||
@@ -1111,7 +1125,7 @@ handle(IPC.health.report, (event, raw) => {
     !BrowserWindow.fromWebContents(event.sender)
   )
     return null;
-  let local = false;
+  let local: boolean;
   try {
     const url = new URL(event.sender.getURL());
     const dev = process.env['ELECTRON_RENDERER_URL'];
@@ -1126,10 +1140,7 @@ handle(IPC.health.report, (event, raw) => {
   if ((before && at - before.at < 1000) || (!before && healthPages.size >= 128)) return null;
   const report = parseLiveHealthReport(raw);
   if (!report) return null;
-  if (!before) {
-    const id = event.sender.id;
-    event.sender.once('destroyed', () => healthPages.delete(id));
-  }
+  if (!watchHealthContents(event.sender)) return null;
   healthPages.set(event.sender.id, { at, live: report.live });
   const source = `renderer:${event.sender.id}` as const;
   health.sample(source, 'audio-stalls', report.audioStalls, 0, at);
@@ -8564,6 +8575,7 @@ function start(): void {
       const before = localReports.get(screenId)?.missingFonts.join('|') ?? '';
       if (typeof r.commandMs === 'number')
         health.sample(`output:${e.sender.id}`, 'command-ms', r.commandMs, 250, Date.now());
+      watchHealthContents(e.sender);
       health.sample(`output:${e.sender.id}`, 'late-frames', r.droppedFrames, 0, Date.now());
       const videoHealth = videosIn(r.videos);
       if (videoHealth)

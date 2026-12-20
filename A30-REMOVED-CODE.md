@@ -316,3 +316,7 @@ Removed files:
 ## Preserved non-AI caption-file filtering
 
 Moved CaptionCleanDialog, caption-clean-text helpers and their original tests from renderer/captions into renderer/video-captions; these paths are preservation moves, not AI deletions. The operator retains private per-language lists, CSV import/export and safe single-row removal from the Video captions menu. CaptionClean bridge and strict Pro operator handlers restored; no live recognition or translation restored.
+
+## Follow-up authority cleanup
+
+Obsolete live-caption, recognition-word, model-pack, OCR and automatic-translation method grants were removed from `src/shared/ipc-policy.ts`. The non-AI `captionClean` grants remain for the restored video caption-file filter controls. No other service authority was removed.

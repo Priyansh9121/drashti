@@ -17,9 +17,7 @@ interface Name30 {
   i: string;
   s: string;
 }
-interface Spec30 {
-  [key: string]: unknown;
-}
+type Spec30 = Record<string, unknown>;
 export function buildAuthored30(
   s: { acc: string; met: string; nameSlots?: number },
   names: Name30[],
@@ -29,6 +27,6 @@ export function buildAuthored30(
   more: [string, string, string, Spec30][];
   fresh: [string, string, string, Spec30][];
   odd: [string, string, string, Spec30][];
-  draw(this: void, on: boolean, spec: Spec30, state: { ph: string; cur: number; t: number }): Piece30[];
-  draw3(this: void, on: boolean, spec: Spec30, state: { ph: string; cur: number; t: number }): Piece30[];
+  draw: (on: boolean, spec: Spec30, state: { ph: string; cur: number; t: number }) => Piece30[];
+  draw3: (on: boolean, spec: Spec30, state: { ph: string; cur: number; t: number }) => Piece30[];
 };

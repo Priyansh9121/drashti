@@ -8,12 +8,12 @@ export function watchLiveHealth(send: (report: LiveHealthReport) => void, live: 
   let videoCorrupt = 0;
   const mediaRefs = new Set<WeakRef<HTMLMediaElement>>();
   const observed = new WeakSet<HTMLMediaElement>();
+  const seenLoads = new WeakSet<Event>();
   let audioStalls = 0;
   let audioWaitingMs = 0;
   let videoStalls = 0;
   let videoWaitingMs = 0;
   let longTaskMs = 0;
-  // eslint-disable-next-line no-restricted-properties -- diagnostic duration on this page, never the show clock
   const now = () => performance.now();
   const elapsed = (media: HTMLMediaElement, at: number) => {
     const start = waiting.get(media);
@@ -32,9 +32,13 @@ export function watchLiveHealth(send: (report: LiveHealthReport) => void, live: 
   };
   const readQuality = (media: HTMLMediaElement) => {
     if (!(media instanceof HTMLVideoElement)) return;
-    const q = media.getVideoPlaybackQuality?.();
-    if (!q) return;
-    const current = { dropped: q.droppedVideoFrames, corrupt: q.corruptedVideoFrames };
+    const q = media.getVideoPlaybackQuality();
+    // The legacy corruption counter is optional in newer Chromium; read it only as numeric capability data.
+    const corruption = (q as unknown as Record<string, unknown>)['corruptedVideoFrames'];
+    const current = {
+      dropped: q.droppedVideoFrames,
+      corrupt: typeof corruption === 'number' ? corruption : 0,
+    };
     const delta = videoQualityDelta(quality.get(media), current);
     videoDropped += delta.dropped;
     videoCorrupt += delta.corrupt;
@@ -46,18 +50,24 @@ export function watchLiveHealth(send: (report: LiveHealthReport) => void, live: 
     elapsed(e.target, now());
     waiting.delete(e.target);
   };
-  const observe = (media: HTMLMediaElement) => {
+  const observe = (media: HTMLMediaElement): void => {
     if (observed.has(media)) return;
     for (const ref of mediaRefs) if (!ref.deref()) mediaRefs.delete(ref);
     if (mediaRefs.size >= 128) return;
     observed.add(media);
     mediaRefs.add(new WeakRef(media));
+    media.addEventListener('loadstart', load);
     for (const kind of ['waiting', 'stalled']) media.addEventListener(kind, start);
     for (const kind of ['playing', 'pause', 'ended', 'emptied', 'error']) media.addEventListener(kind, end);
     readQuality(media);
   };
-  const load = (e: Event) => {
-    if (e.target instanceof HTMLMediaElement) observe(e.target);
+  const load = (e: Event): void => {
+    if (seenLoads.has(e)) return;
+    seenLoads.add(e);
+    if (e.target instanceof HTMLMediaElement) {
+      if (e.target instanceof HTMLVideoElement) quality.delete(e.target);
+      observe(e.target);
+    }
   };
   document.addEventListener('loadstart', load, true);
   for (const media of document.querySelectorAll<HTMLMediaElement>('video, audio')) observe(media);
@@ -109,7 +119,6 @@ export function watchLiveHealth(send: (report: LiveHealthReport) => void, live: 
       longTaskMs =
         0;
   };
-  // eslint-disable-next-line no-restricted-syntax -- aggregate diagnostics every ten seconds, with no frame/GPU work
   const timer = setInterval(report, 10_000);
   return () => {
     clearInterval(timer);
@@ -119,6 +128,7 @@ export function watchLiveHealth(send: (report: LiveHealthReport) => void, live: 
     for (const ref of mediaRefs) {
       const media = ref.deref();
       if (!media) continue;
+      media.removeEventListener('loadstart', load);
       for (const kind of ['waiting', 'stalled']) media.removeEventListener(kind, start);
       for (const kind of ['playing', 'pause', 'ended', 'emptied', 'error'])
         media.removeEventListener(kind, end);
