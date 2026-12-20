@@ -91,7 +91,7 @@ body:is(.operator, .editor, [data-console-private30])
   }
   html[data-console-motion30='on']
     body:is(.operator, .editor, [data-console-private30])
-    [data-console-button30]:enabled:hover
+    [data-console-button30][data-variant='primary']:enabled:hover
     > [data-console-shine30]
     > span {
     animation: console-shine30 var(--a30-shine) var(--a30-out) both;
