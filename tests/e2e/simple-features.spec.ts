@@ -273,7 +273,7 @@ test('the Stage screen in Simple Mode: the message and the stage’s timers; its
   const grid = win.getByTestId('arrangement-grid');
   const live = win.getByTestId('simple-mode').getByRole('complementary', { name: 'Live', exact: true });
   const toggle = grid
-    .locator('[data-arrangement-slot="top"]')
+    .locator('[data-arrangement-slot="rail"]')
     .getByRole('toolbar', { name: 'Tools', exact: true })
     .getByTestId('tool-rail-stage')
     .or(live.getByTestId('tool-rail-stage'));

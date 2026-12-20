@@ -1,3 +1,4 @@
+import { ACTIVE_ARRANGEMENTS } from './approved-appearance-axis';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
@@ -21,28 +22,7 @@ import { sizeOperatorWindow } from './window-size';
  * tools in view as at 1410.
  */
 
-const ARRANGEMENTS = [
-  'console',
-  'night',
-  'daylight',
-  'mirror',
-  'slides-first',
-  'studio',
-  'big-live',
-  'cue-list',
-  'companion-desk',
-  'reading-desk',
-  'media-workbench',
-  'laptop-deck',
-  'lyrics-desk',
-  'video-watch',
-  'stage-cues',
-  'room-to-read',
-  'cross-desk',
-  'inner-spine',
-  'broadcast-bridge',
-  'paired-bays',
-] as const;
+const ARRANGEMENTS = ACTIVE_ARRANGEMENTS;
 const SIZES = [
   { width: 1024, height: 645 },
   { width: 1280, height: 720 },
@@ -184,13 +164,14 @@ test('the access line at 1024 × 645 folds tools for itself; the live status sta
     const crowded = await topBar(win);
     expect(faults(crowded)).toEqual([]);
     expect(crowded.words).toBe('Nothing live');
-    expect(crowded.folded.length).toBeGreaterThan(before.folded.length);
+    expect(crowded.folded).toEqual([]);
+    expect(before.folded).toEqual([]);
     answerAgain(access);
     await expect(line).toHaveCount(0, { timeout: 30_000 });
     await settle(win);
     const after = await topBar(win);
     expect(faults(after)).toEqual([]);
-    expect(after.folded.length).toBeLessThan(crowded.folded.length);
+    expect(after.folded).toEqual([]);
   } finally {
     await app.close();
   }
