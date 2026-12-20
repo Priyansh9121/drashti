@@ -45,7 +45,7 @@ export async function requestGoLive30(): Promise<void> {
   if (!result.ok) {
     settleWork30('stream-go-live', id, false);
     goLiveWork = null;
-  } else if ('status' in result) observeGoLiveWork(result.status as StreamStatus);
+  } else if ('status' in result) observeGoLiveWork(result.status);
 }
 let connected = false;
 

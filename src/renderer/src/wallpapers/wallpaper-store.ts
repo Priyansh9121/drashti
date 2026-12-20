@@ -109,13 +109,13 @@ export async function addWallpaperFiles(
     const message = refusedWords([refused]);
     if (message !== null) showImportNotice(message);
   }
-  let placed = false;
+  const placement = { succeeded: false };
   const imported = await importPaths(sorted.pictures, undefined, async (made) => {
     const jobs = useConvert.getState().jobs;
     const ids = made.flatMap((item) => (item.kind === 'media' ? [copyFor(item.mediaId, jobs)] : []));
-    placed = await addWallpapers(ids, into);
+    placement.succeeded = await addWallpapers(ids, into);
   });
-  return placed && sorted.refused.length === 0 && importSucceeded30(imported);
+  return placement.succeeded && sorted.refused.length === 0 && importSucceeded30(imported);
 }
 
 /** Import…: the system's dialog for pictures. */

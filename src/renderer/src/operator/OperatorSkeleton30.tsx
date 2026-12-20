@@ -13,16 +13,22 @@ export function OperatorSkeleton30({
   pending?: boolean;
   rows?: boolean;
 }) {
+  const motion = useConsoleMotion30();
+  return (
+    <SkeletonPaint30 key={`${identity}-${String(motion)}`} pending={pending} rows={rows} motion={motion} />
+  );
+}
+function SkeletonPaint30({ pending, rows, motion }: { pending?: boolean; rows: boolean; motion: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [phase, setPhase] = useState<SkeletonPhase30>('hidden');
-  const motion = useConsoleMotion30();
   const pendingRef = useRef(pending);
-  pendingRef.current = pending;
+  useLayoutEffect(() => {
+    pendingRef.current = pending;
+  }, [pending]);
   const clockRef = useRef<ReturnType<typeof createSkeletonDelay30> | null>(null);
   useLayoutEffect(() => {
     const host = ref.current?.parentElement;
     if (!host) return;
-    setPhase('hidden');
     const clock = createSkeletonDelay30(setPhase, motion);
     clockRef.current = clock;
     const update = () =>
@@ -44,7 +50,7 @@ export function OperatorSkeleton30({
       host.removeEventListener('load', update, true);
       host.removeEventListener('error', update, true);
     };
-  }, [identity, motion]);
+  }, [motion]);
   useLayoutEffect(() => {
     if (pending !== undefined) clockRef.current?.pending(pending);
   }, [pending]);

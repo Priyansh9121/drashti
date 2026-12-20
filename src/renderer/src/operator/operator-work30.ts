@@ -25,7 +25,7 @@ export function beginWork30(scope: string): string {
 }
 export function progressWork30(scope: string, id: string, progress: number | undefined): void {
   const current = useOperatorWork30.getState().entries[scope];
-  if (!current || current.id !== id || current.state !== 'busy') return;
+  if (current?.id !== id || current.state !== 'busy') return;
   const value =
     progress === undefined || !Number.isFinite(progress) ? undefined : Math.max(0, Math.min(1, progress));
   useOperatorWork30.setState((state) => ({
@@ -34,7 +34,7 @@ export function progressWork30(scope: string, id: string, progress: number | und
 }
 export function settleWork30(scope: string, id: string, succeeded: boolean): void {
   const current = useOperatorWork30.getState().entries[scope];
-  if (!current || current.id !== id || current.state !== 'busy') return;
+  if (current?.id !== id || current.state !== 'busy') return;
   useOperatorWork30.setState((state) => ({
     entries: {
       ...state.entries,
@@ -81,12 +81,11 @@ export const updatePhaseWork30 = (phase: string): boolean | null =>
 /** Only retires the disabled status origin; the real End/Stop/Install controls never wait on this timer. */
 export function useWorkHold30(scope: string): boolean {
   const entry = useOperatorWork30((state) => state.entries[scope]);
-  const [held, setHeld] = useState(false);
+  const [expiredId, setExpiredId] = useState<string | null>(null);
   useEffect(() => {
-    setHeld(entry?.state === 'busy' || entry?.state === 'done');
     if (entry?.state !== 'done') return;
-    const timer = setTimeout(() => setHeld(false), CONSOLE_MOTION30.doneHold);
+    const timer = setTimeout(() => setExpiredId(entry.id), CONSOLE_MOTION30.doneHold);
     return () => clearTimeout(timer);
   }, [entry?.id, entry?.state]);
-  return held;
+  return entry?.state === 'busy' || (entry?.state === 'done' && entry.id !== expiredId);
 }

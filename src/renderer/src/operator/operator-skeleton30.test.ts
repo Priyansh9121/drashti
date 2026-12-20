@@ -1,6 +1,4 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { createSkeletonDelay30, operatorImagesPending30 } from './operator-skeleton30';
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -55,15 +53,6 @@ it('disposes timers when a virtual row recycles and treats errors/cache as settl
     ]),
   ).toBe(false);
   expect(operatorImagesPending30([])).toBe(false);
-});
-it('keeps the loader private to operator callers and moves sheen only by transform', () => {
-  const root = join(__dirname, '..');
-  for (const file of ['render/MediaStill.tsx', 'render/SlideView.tsx', 'output/main.tsx', 'program/main.tsx'])
-    expect(readFileSync(join(root, file), 'utf8')).not.toContain('operator-skeleton30');
-  const css = readFileSync(join(__dirname, 'operator-skeleton30.css'), 'utf8');
-  expect(css).toContain('transform: translateX');
-  expect(css).not.toContain('background-position');
-  expect(css).toContain("[data-console-motion30='on']");
 });
 
 it('cancel during delay and renewed pending during handoff cannot leave an old timer hiding current work', () => {

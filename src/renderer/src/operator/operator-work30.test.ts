@@ -1,3 +1,4 @@
+import type { ExportFileResult } from '../../../shared/export-file';
 import { emptyTotals, type ImportResult } from '../../../shared/import';
 import { beforeEach, expect, it } from 'vitest';
 import {
@@ -32,16 +33,14 @@ it('ignores stale progress and completion after a newer run replaces a button op
 it('cancelled and failed results return idle without saying Done or emitting a success key', async () => {
   await runWork30(
     'cancel',
-    async () => ({ ok: true, path: null }),
-    (result) => result.ok && result.path !== null,
+    () => Promise.resolve<ExportFileResult>({ ok: true, path: null }),
+    exportSucceeded30,
   );
   expect(useOperatorWork30.getState().entries['cancel']?.state).toBe('idle');
   await expect(
     runWork30(
       'failed',
-      async () => {
-        throw new Error('failed');
-      },
+      () => Promise.reject(new Error('failed')),
       () => true,
     ),
   ).rejects.toThrow('failed');
