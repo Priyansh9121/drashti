@@ -91,7 +91,8 @@ function usePaintTiming(root: React.RefObject<HTMLDivElement | null>, drawing: b
       const paintedAt = engineNow();
       paintedRevNow = rev;
       el.dataset['paintedRev'] = String(rev);
-      el.dataset['latencyMs'] = String(Math.max(0, paintedAt - sentAt));
+      commandMsNow = Math.max(0, paintedAt - sentAt);
+      el.dataset['latencyMs'] = String(commandMsNow);
       // A short history, so a test can match every command to the frame that showed it.
       const log = (window.drashtiPaintLog ??= []);
       // wallAt: this computer's own clock, so tests on one computer can compare Main's and a node's frames.
@@ -123,6 +124,7 @@ function ThrowForTests(): never {
 
 /** The revision this window last painted, and frames that came late, for its reports. */
 let paintedRevNow = -1;
+let commandMsNow = 0;
 /** This page's first painted frame (its revision, this computer's time), for the start's phase lines. */
 let firstPaintNow: { rev: number; wallAt: number } | null = null;
 /** How this page's warm-up ended and how long it took, for the log (Session 58, WU-2): with each report from then. */
@@ -197,6 +199,7 @@ function useFrameReports(refreshHz: number, drawing: boolean) {
       void window.drashti.output
         .report({
           droppedFrames: late.length,
+          commandMs: commandMsNow,
           paintedRev: paintedRevNow,
           warming: !drawing,
           missingFonts,

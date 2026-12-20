@@ -202,12 +202,19 @@ function logSection(logFiles: readonly string[]): string {
   }
   let logText = parts.join('');
   if (logText.length > LOG_BYTES) logText = `…\n${logText.slice(-LOG_BYTES)}`;
-  return section(
-    'Log',
-    logText
-      .trimEnd()
-      .split('\n')
-      .filter((l) => l !== ''),
+  const health = logText
+    .split('\n')
+    .filter((line) => line.includes('Health:'))
+    .slice(-100);
+  return (
+    section('Show health (selected log period)', health) +
+    section(
+      'Log',
+      logText
+        .trimEnd()
+        .split('\n')
+        .filter((l) => l !== ''),
+    )
   );
 }
 

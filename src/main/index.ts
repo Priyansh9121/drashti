@@ -1,5 +1,6 @@
 // First, before any other module's own code: a packaged Drashti refuses unsafe Chromium switches.
 import './launch-guard';
+import { LiveHealth } from './system/live-health';
 import { OperatorToolWindows } from './windows/operator-tool-windows';
 import { handleToolWindowsClose } from './windows/tool-windows-close';
 import { isToolWindowKind } from '../shared/tool-windows';
@@ -436,6 +437,7 @@ import {
   REPORT_STALE_MS,
   TEST_GRACES,
   hearReport,
+  videosIn,
 } from './outputs/heartbeat';
 import { judgedOutputs } from './outputs/judged-outputs';
 import { deckClipsIn } from './outputs/deck-clip-starting';
@@ -1824,6 +1826,7 @@ function startNodeMode(): void {
 }
 
 function start(): void {
+  const health = new LiveHealth((line) => log.info(line));
   if (ffmpegCheck) {
     const path = findFfmpeg({
       packaged: packaged(),
@@ -4538,6 +4541,8 @@ function start(): void {
         operatorWindow.setTitle(markedTitle(marks ? `Drashti — ${marks}` : 'Drashti', diagnosticsMarked()));
     },
     statusChanged: (status) => {
+      health.sample('stream', 'encoder-dropped-frames', status.live.droppedFrames, 0, Date.now());
+      health.sample('stream', 'reconnects', status.live.reconnects, 0, Date.now());
       slideEditor?.send(IPC.stream.changed, status);
       automaticErrorRuntime?.stream(status.live.state, status.live.message, status.live.planned === true);
       if (stream?.inUse()) automaticReports.cancel();
@@ -4604,6 +4609,15 @@ function start(): void {
     },
   });
   const streaming = stream;
+  let healthDue = Date.now() + 1000;
+  const healthTimer = setInterval(() => {
+    const at = Date.now();
+    health.sample('main', 'loop-lag-ms', Math.max(0, at - healthDue), 100, at);
+    healthDue = at + 1000;
+    health.summary(at, streaming.inUse() || !nothingUp(engine.current.layers));
+  }, 1000);
+  healthTimer.unref();
+  stops.add('live health', () => clearInterval(healthTimer));
   stops.add('stream', () => {
     streaming.close();
   });
@@ -8455,6 +8469,7 @@ function start(): void {
     if (screenId && heartbeatDeaf.has(screenId)) return null;
     const r = raw as {
       droppedFrames?: unknown;
+      commandMs?: unknown;
       paintedRev?: unknown;
       warming?: unknown;
       missingFonts?: unknown;
@@ -8496,6 +8511,18 @@ function start(): void {
     if (screenId && typeof r?.droppedFrames === 'number' && typeof r.paintedRev === 'number') {
       const missingFonts = missingFontsIn(r.missingFonts);
       const before = localReports.get(screenId)?.missingFonts.join('|') ?? '';
+      if (typeof r.commandMs === 'number')
+        health.sample(`output:${e.sender.id}`, 'command-ms', r.commandMs, 250, Date.now());
+      health.sample(`output:${e.sender.id}`, 'late-frames', r.droppedFrames, 0, Date.now());
+      const videoHealth = videosIn(r.videos);
+      if (videoHealth)
+        health.sample(
+          `output:${e.sender.id}`,
+          'video-not-ready',
+          videoHealth.filter((v) => !v.paused && v.readyState < 2).length,
+          0,
+          Date.now(),
+        );
       localReports.set(screenId, { droppedFrames: r.droppedFrames, paintedRev: r.paintedRev, missingFonts });
       // A font found missing (or there now): the dashboard says so.
       if (missingFonts.join('|') !== before) nodes.localOutputsChanged();
