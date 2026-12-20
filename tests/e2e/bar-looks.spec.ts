@@ -284,9 +284,15 @@ test('normal Console OFF covers use authored soft surfaces at rest and hover in 
           await win.mouse.move(0, 0);
           await expect(cover).toHaveCSS('background-color', rgb(paint.s2));
           await expect(cover).toHaveCSS('border-radius', '11px');
-          const shadow = await cover.evaluate((el) => getComputedStyle(el).boxShadow);
-          expect(shadow).toContain(rgb(paint.ln));
-          expect(shadow).toContain('inset');
+          const expectedShadow = await win.evaluate((line) => {
+            const probe = document.createElement('div');
+            probe.style.boxShadow = `inset 0 0 0 1px ${line}`;
+            document.body.append(probe);
+            const shadow = getComputedStyle(probe).boxShadow;
+            probe.remove();
+            return shadow;
+          }, paint.ln);
+          await expect(cover).toHaveCSS('box-shadow', expectedShadow);
           await cover.hover();
           await expect(cover).toHaveCSS('background-color', rgb(paint.s3));
           await expect(cover).toHaveAttribute('data-dimmed', 'true');
