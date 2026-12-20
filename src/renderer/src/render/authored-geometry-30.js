@@ -727,9 +727,10 @@ export const buildAuthored30 = (s, names) => {
           'A red cube spins in, the black plate stands up, the name rises, a white strip drops below, light sweeps.',
           [
             plate({
+              fit: { key: 'PR-01-main', width: grownWidth('PR-01-main', 30, 81.6), max: 81.6 },
               x: 13.4,
               b: 9.6,
-              w: 30,
+              w: grownWidth('PR-01-main', 30, 81.6),
               h: 6.6,
               d: 1.8,
               c: C.blk,
@@ -742,9 +743,10 @@ export const buildAuthored30 = (s, names) => {
               sweep: 1.15,
             }),
             plate({
+              fit: { key: 'PR-01-main', width: grownWidth('PR-01-main', 30, 81.6), max: 81.6 },
               x: 13.4,
               b: 6.2,
-              w: 30,
+              w: grownWidth('PR-01-main', 30, 81.6),
               h: 3.2,
               d: 1.2,
               c: C.wht,
@@ -818,9 +820,10 @@ export const buildAuthored30 = (s, names) => {
           'A square red pillar grows up from the floor, the black plate slides out from behind it, the words rise.',
           [
             plate({
+              fit: { key: 'PR-03-main', width: grownWidth('PR-03-main', 30, 85.6), max: 85.6 },
               x: 9.4,
               b: 7.4,
-              w: 30,
+              w: grownWidth('PR-03-main', 30, 85.6),
               h: 8.4,
               d: 1.8,
               c: C.blk,
@@ -903,9 +906,10 @@ export const buildAuthored30 = (s, names) => {
           'A gold SPEAKER card rises, holds, then turns over to show the name on its black back.',
           [
             obj({
+              fit: { key: 'PR-05-main', width: grownWidth('PR-05-main', 34, 90), max: 90 },
               x: 5,
               b: 7,
-              w: 34,
+              w: grownWidth('PR-05-main', 34, 90),
               h: 9.4,
               org: '50% 50%',
               from: 'rotateY(0deg)',
@@ -915,7 +919,7 @@ export const buildAuthored30 = (s, names) => {
               faces: [
                 ...(third
                   ? slab(
-                      34,
+                      grownWidth('PR-05-main', 34, 90),
                       9.4,
                       1.6,
                       { front: GG, top: GT, right: G, left: G, bottom: '#050505' },
@@ -924,14 +928,23 @@ export const buildAuthored30 = (s, names) => {
                     )
                   : []),
                 F(
-                  'left:0;top:0;width:34cqw;height:9.4cqw;background:' +
+                  `left:0;top:0;width:${grownWidth('PR-05-main', 34, 90)}cqw;height:9.4cqw;background:` +
                     BK +
-                    `;transform:rotateY(180deg) translateZ(.8cqw);${COL}padding:0 2.8cqw;box-shadow:inset 0 0 0 .16cqw ${G};`,
+                    `;transform:rotateY(180deg) translateZ(.8cqw);${COL}padding:0 2.8cqw ${third ? 2.4 : 0}cqw;box-shadow:inset 0 0 0 .16cqw ${G};`,
                   NAME(),
                   names[0].n,
                   { i2: ROLE(GL), t2: names[0].r },
                 ),
-                sweepF(34, 9.4, 'rotateY(180deg) translateZ(.84cqw)', 1.75),
+                ...(third
+                  ? [
+                      F(
+                        `left:0;top:7cqw;width:${grownWidth('PR-05-main', 34, 90)}cqw;height:2cqw;transform:rotateY(180deg) translateZ(.82cqw);${COL}padding:0 2.8cqw;`,
+                        CAPS(1.2, GL),
+                        third,
+                      ),
+                    ]
+                  : []),
+                sweepF(grownWidth('PR-05-main', 34, 90), 9.4, 'rotateY(180deg) translateZ(.84cqw)', 1.75),
               ],
             }),
           ],
@@ -1068,9 +1081,10 @@ export const buildAuthored30 = (s, names) => {
           'A red date cube tumbles in and lands, then the event plate swings open from its side.',
           [
             plate({
+              fit: { key: 'PR-09-main', width: grownWidth('PR-09-main', 30, 80.4), max: 80.4 },
               x: 14.6,
               b: 7,
-              w: 30,
+              w: grownWidth('PR-09-main', 30, 80.4),
               h: 9.6,
               d: 1.8,
               c: C.blk,
