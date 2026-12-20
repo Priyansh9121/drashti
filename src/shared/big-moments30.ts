@@ -27,6 +27,15 @@ export const BIG_MOMENTS_30 = [
     durationMs: 1500,
     nativeEffect: 'letter-portal',
   },
+  {
+    kind: 'line-drawing',
+    name: 'Line drawing',
+    family: 'Big moments',
+    tier: 'max',
+    calmSafe: true,
+    durationMs: 1800,
+    nativeEffect: 'line-drawing',
+  },
 ] as const;
 export type BigMoment30 = (typeof BIG_MOMENTS_30)[number]['kind'];
 export const isBigMoment30 = (kind: string): kind is BigMoment30 =>

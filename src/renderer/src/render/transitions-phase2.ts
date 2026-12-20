@@ -220,6 +220,14 @@ export function transitionPhase2Frame(
   if (kind === 'gold-dust') {
     result.pictures = { out: 1 - EASE.smooth(segment(p, 0, 0.3)), in: EASE.smooth(segment(p, 0.5, 1)) };
   }
+  if (kind === 'line-drawing') {
+    result.pictures = { out: 1 - EASE.smooth(segment(p, 0, 0.22)), in: EASE.smooth(segment(p, 0.4, 1)) };
+    result.words = {
+      in: part(EASE.smooth(segment(q, 0.65, 1))),
+      out: part(1 - EASE.smooth(segment(q, 0, 0.5))),
+    };
+    result.ornaments = result.words;
+  }
   if (q >= 1) {
     result.words = { in: part(), out: part(0) };
     result.ornaments = { in: part(), out: part(0) };

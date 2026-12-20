@@ -1,4 +1,5 @@
 import { isBigMoment30 } from '../../../shared/big-moments30';
+import { createLineDrawingBackend30 } from './line-drawing30';
 import { createLetterPortalBackend30 } from './letter-portal30';
 import { createPhotoTunnelBackend30 } from './photo-tunnel30';
 import { createGoldDustBackend30 } from './gold-dust30';
@@ -237,7 +238,9 @@ export function bindTransitionShader(
             ? createPhotoTunnelBackend30
             : options.shader === 'letter-portal'
               ? createLetterPortalBackend30
-              : createGoldDustBackend30
+              : options.shader === 'line-drawing'
+                ? createLineDrawingBackend30
+                : createGoldDustBackend30
           : threeBackendsNow()?.createOutputEffectBackend);
       if (!make) return 'pending';
       session ??= createOutputEffectSession(

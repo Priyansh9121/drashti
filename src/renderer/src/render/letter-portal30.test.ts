@@ -46,7 +46,7 @@ it('zooms toward that letter with fixed caller storage, a pure seek and exact se
   expect([...pose].every(Number.isFinite)).toBe(true);
 });
 it('adds1500ms Through a letter while preserving the comfort and failure paths', () => {
-  expect(PHASE2_TRANSITIONS.at(-1)).toMatchObject({
+  expect(PHASE2_TRANSITIONS[42]).toMatchObject({
     kind: 'letter-portal',
     durationMs: 1500,
     name: 'Through a letter',
