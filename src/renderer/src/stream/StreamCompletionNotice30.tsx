@@ -3,6 +3,7 @@ import { completionWords30 } from '../../../shared/stream-completion30';
 import { useNotice } from '../operator/actions';
 import { Button, IconButton } from '../ui/Button';
 import { Check, X } from '../ui/icons';
+import { STREAM_FAILED } from './stream-failed-words';
 import { streamAction, useStream } from './stream-store';
 /** A single calm completion card in the existing notice place, in both modes. */
 export function StreamCompletionNotice30() {
@@ -29,7 +30,7 @@ export function StreamCompletionNotice30() {
             }
             void streamAction(
               () => window.drashti.stream.openCompletion(done.id),
-              'Could not open the finished recording or stream.',
+              done.kind === 'stream' ? STREAM_FAILED.openStream : STREAM_FAILED.openRecording,
             ).then((result) => {
               if (!result.ok) useNotice.setState({ text: result.message });
             });

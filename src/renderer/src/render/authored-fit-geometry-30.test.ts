@@ -5,8 +5,13 @@ const names = [
   { n: 'Wide mww name', r: 'Role\nThird line', s: 'Third line', i: 'W' },
   { n: 'સ્વાગત પ્રવચન', r: 'Second role\nNext third', s: 'Next third', i: 'સ્વા' },
 ];
-function draw(id: string, fitWidths: Record<string, number> = {}, ph = 'rest') {
-  const lib = buildAuthored30({ acc: 'own', met: 'own', fitWidths }, names);
+function draw(
+  id: string,
+  fitWidths: Record<string, number> = {},
+  ph = 'rest',
+  tileWidths?: readonly number[],
+) {
+  const lib = buildAuthored30({ acc: 'own', met: 'own', fitWidths, tileWidths }, names);
   for (const [list, render] of [
     [lib.more, lib.draw],
     [lib.fresh, lib.draw3],
@@ -42,12 +47,13 @@ it('NW03 fits all shaped glyphs in one common current/next group with an inset v
   expect(art).toContain('data-lt-fit-group=');
   expect(art).toContain('NW-03-glyphs');
   expect(art).toContain('data-lt-fit-viewport');
-  expect(art).toContain('padding:0 .14cqw');
+  expect(art).toContain('padding:0 .04cqw');
+  expect(art).toContain('data-lt-fit-tile=');
 });
 it('NW17 full-width slices retain one whole-word layout before cutting', () => {
   const art = JSON.stringify(draw('NW-17'));
-  expect(art).toContain('width:65%');
-  expect(art).toContain('width:35%');
+  expect(art).toContain('width:calc(65% - .35cqw)');
+  expect(art).toContain('width:calc(35% - .35cqw)');
 });
 
 // These markers must survive the trusted-markup parser to constrain real DOM fitting.
@@ -93,4 +99,13 @@ it.each(['NW-02', 'NW-05'])('%s keeps turned-away rest surfaces without their un
       .flatMap((piece) => piece.faces)
       .some((face) => face.f.includes(turn) && face.t),
   ).toBe(true);
+});
+
+it('NW03 gives wide native clusters their measured tiles rather than shrinking every glyph to one tile', () => {
+  const pieces = draw('NW-03', {}, 'rest', [5, 2, 8]);
+  expect(pieces[1]?.r).toContain('width:4.94cqw');
+  expect(pieces[2]?.r).toContain('left:10cqw');
+  expect(pieces[2]?.r).toContain('width:1.94cqw');
+  expect(pieces[3]?.r).toContain('left:12cqw');
+  expect(pieces[3]?.r).toContain('width:7.94cqw');
 });

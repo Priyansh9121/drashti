@@ -11,7 +11,7 @@ it('keeps the public press target still and gives only private words/icons, neve
   expect(css).toContain('prefers-reduced-motion: no-preference');
   expect(css).toContain('forced-colors: none');
   expect(css).toContain("html[data-console-motion30='on']");
-  expect(css).toContain('transition: transform var(--a30-move) var(--a30-spring)');
+  expect(css).toContain('transition: transform var(--a30-move) var(--a30-out)');
 });
 it('the ring and shine are inert private transform/opacity paint', () => {
   for (const name of ['console-shine30', 'console-ring30', 'console-work30']) {

@@ -16,7 +16,8 @@ const main = readFileSync(join(__dirname, '..', 'index.ts'), 'utf8');
 /** Main's StreamService options: from its making to the line after it. */
 function streamOptions(): string {
   const from = main.indexOf('stream = new StreamService({');
-  const to = main.indexOf('const streaming = stream;', from);
+  const to = main.indexOf('const streaming', from);
+  if (to > from) expect(main.slice(to, to + 70)).toMatch(/^const streaming(?:: StreamService)? = stream;/u);
   return from >= 0 && to > from ? main.slice(from, to) : '';
 }
 

@@ -76,7 +76,7 @@ export function PlaylistFind({
     const animation = retargetConsole30(
       node,
       { transform: `scaleX(${find.open ? 1 : share})`, opacity: find.open ? '1' : '0' },
-      plan ?? { duration: 0 },
+      plan ?? { duration: CONSOLE_MOTION30.off },
       changed && plan !== null,
       { transform: `scaleX(${find.open ? share : 1})`, opacity: find.open ? '0' : '1' },
     );

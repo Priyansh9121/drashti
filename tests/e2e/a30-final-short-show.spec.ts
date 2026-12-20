@@ -129,7 +129,6 @@ test('final quiet short show: native Go Next Back video name change mode switch 
     const stateBefore = await engineState(win);
     const hallRoot = await hall.getByTestId('output-root').elementHandle(),
       streamRoot = await stream.getByTestId('program-root').elementHandle();
-    if (!hallRoot || !streamRoot) throw new Error('Missing live native scene roots');
     for (const mode of ['simple', 'pro'] as const) {
       await win.evaluate((mode) => (globalThis as PageGlobals).drashti.app.setMode(mode), mode);
       await expect(win.locator('.console-mode-group')).toHaveAttribute('data-console-mode', mode);

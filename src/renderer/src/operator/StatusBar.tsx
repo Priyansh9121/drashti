@@ -108,14 +108,17 @@ function ImportStatus() {
     return (
       <div data-testid="import-progress" className="flex min-w-0 items-center gap-2">
         {active.waitingFor !== 'transitions' && active.phase !== 'queued' && active.phase !== 'scanning' ? (
-          <span
-            title={`${text}${waiting > 0 ? ` · ${plural(waiting, 'more import')} waiting` : ''}`}
-            className="block min-w-0 truncate leading-normal"
+          <Tooltip
+            content={`${text}${waiting > 0 ? ` · ${plural(waiting, 'more import')} waiting` : ''}`}
+            describes={false}
+            className="min-w-0"
           >
-            Importing <RollNumber30 value={active.done} /> of <RollNumber30 value={active.total} />
-            {active.current ? ` · ${active.current}` : ''}
-            {waiting > 0 ? ` · ${plural(waiting, 'more import')} waiting` : ''}
-          </span>
+            <span className="block min-w-0 truncate leading-normal">
+              Importing <RollNumber30 value={active.done} /> of <RollNumber30 value={active.total} />
+              {active.current ? ` · ${active.current}` : ''}
+              {waiting > 0 ? ` · ${plural(waiting, 'more import')} waiting` : ''}
+            </span>
+          </Tooltip>
         ) : (
           <Truncate text={`${text}${waiting > 0 ? ` · ${plural(waiting, 'more import')} waiting` : ''}`} />
         )}

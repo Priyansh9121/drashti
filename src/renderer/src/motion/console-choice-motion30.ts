@@ -94,7 +94,7 @@ export function leaveChoiceMenu30(node: HTMLElement, origin: string) {
   frames[0] = { transform: style.transform, opacity: style.opacity };
   const animation = paint.animate(
     frames.map((frame) => ({ transform: frame['transform'] })),
-    { duration: 120, easing: CONSOLE_OUT30 },
+    { duration: CONSOLE_MOTION30.menuExit, easing: CONSOLE_OUT30 },
   );
   const fade = paint.animate(
     frames.map((frame) => ({ opacity: frame['opacity'] })),

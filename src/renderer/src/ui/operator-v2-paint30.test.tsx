@@ -26,8 +26,8 @@ it('renders the same authored heart with unique clipped water and persistent che
   }
 });
 it('rolls only a real changed number, reverses its direction, and leaves SSR/Off with one accessible value', () => {
-  expect(numberRollFrames30(3, 4, true)?.[0]?.transform).toBe('translateY(70%)');
-  expect(numberRollFrames30(4, 3, true)?.[0]?.transform).toBe('translateY(-70%)');
+  expect(numberRollFrames30(3, 4, true)?.[0]?.['transform']).toBe('translateY(70%)');
+  expect(numberRollFrames30(4, 3, true)?.[0]?.['transform']).toBe('translateY(-70%)');
   expect(numberRollFrames30(3, 3, true)).toBeNull();
   expect(numberRollFrames30(3, 4, false)).toBeNull();
   const html = renderToStaticMarkup(createElement(RollNumber30, { value: 42 }));

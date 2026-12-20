@@ -156,14 +156,8 @@ export function bindTransitionShader(
         // Decode completion may draw the last supplied clock value; it never invents a time or schedules a loop.
         if (last) binding.paint(last.progress, last.wordProgress, last.size);
       },
-      (error: unknown) => {
-        if (!signal.aborted && requested === generation) {
-          console.warn(
-            'Native transition capture unavailable',
-            error instanceof Error ? error.message : 'Capture failed',
-          );
-          failure('capture');
-        }
+      () => {
+        if (!signal.aborted && requested === generation) failure('capture');
       },
     );
   };

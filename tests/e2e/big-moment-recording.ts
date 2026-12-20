@@ -11,9 +11,11 @@ export async function recordMomentHall(page: Page, folder: string) {
   const cdp = await page.context().newCDPSession(page);
   const frames: { file: string; at: number }[] = [];
   cdp.on('Page.screencastFrame', (frame) => {
+    const at = frame.metadata.timestamp;
+    if (at === undefined || !Number.isFinite(at)) throw new Error('Missing native compositor timestamp');
     const file = `${String(frames.length).padStart(6, '0')}.jpg`;
     writeFileSync(join(folder, file), Buffer.from(frame.data, 'base64'));
-    frames.push({ file, at: frame.metadata.timestamp });
+    frames.push({ file, at });
     void cdp.send('Page.screencastFrameAck', { sessionId: frame.sessionId }).catch(() => undefined);
   });
   await cdp.send('Page.startScreencast', {

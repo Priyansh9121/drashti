@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { consoleLayout30 } from '../motion/console-pointer-bindings30';
-import { CONSOLE_OUT30 } from '../motion/console-motion30';
+import { CONSOLE_MOTION30, CONSOLE_OUT30 } from '../motion/console-motion30';
 import { retargetConsole30 } from '../motion/console-transition30';
 import { consolePointerMotion30, useConsoleMotion30 } from './use-console-motion30';
 const pages = new WeakMap<Document, Map<string, number>>();
@@ -27,7 +27,7 @@ export function enterConsolePage30(node: HTMLElement, group: string, order: numb
   retargetConsole30(
     node,
     { transform: 'none', opacity: '1' },
-    { duration: 200, easing: CONSOLE_OUT30 },
+    { duration: CONSOLE_MOTION30.page, easing: CONSOLE_OUT30 },
     consolePointerMotion30(),
     {
       transform: `translateX(${consolePageDirection30(before ?? (order === 0 ? 1 : 0), order)}px)`,
@@ -67,7 +67,7 @@ export function useConsoleTabPage30(ref: RefObject<HTMLElement | null>, group: s
     retargetConsole30(
       node,
       { transform: 'none', opacity: '1' },
-      { duration: 200, easing: CONSOLE_OUT30 },
+      { duration: CONSOLE_MOTION30.page, easing: CONSOLE_OUT30 },
       enabled && consolePointerMotion30(),
       { transform: `translateX(${consolePageDirection30(before.order, order)}px)`, opacity: '0' },
     );
