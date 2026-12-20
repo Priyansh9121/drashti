@@ -86,11 +86,11 @@ export function leaveChoiceMenu30(node: HTMLElement, origin: string) {
   doc.body.append(paint);
   const frames = menuFrames30(false);
   const animation = paint.animate(
-    frames.map((frame) => ({ transform: frame.transform })),
+    frames.map((frame) => ({ transform: frame['transform'] })),
     { duration: CONSOLE_MOTION30.swap, easing: CONSOLE_OUT30 },
   );
   const fade = paint.animate(
-    frames.map((frame) => ({ opacity: frame.opacity })),
+    frames.map((frame) => ({ opacity: frame['opacity'] })),
     { duration: CONSOLE_MOTION30.move / 2, easing: CONSOLE_OUT30, fill: 'forwards' },
   );
   exiting.set(doc, animation);
@@ -114,5 +114,5 @@ export function leaveChoiceMenu30(node: HTMLElement, origin: string) {
 export const toggleSquashFrames30 = (startX = 1, startY = 1): Keyframe[] =>
   toggleFrames30(0, startX, startY).map((frame) => ({
     ...frame,
-    transform: String(frame.transform).replace(/^translateX\([^)]*\) /u, ''),
+    transform: String(frame['transform']).replace(/^translateX\([^)]*\) /u, ''),
   }));

@@ -1,6 +1,11 @@
 import { Children, Fragment, cloneElement, isValidElement, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { acceptSuccess30, CONSOLE_MOTION30, workProgress30 } from '../motion/console-motion30';
+import {
+  acceptSuccess30,
+  CONSOLE_MOTION30,
+  workProgress30,
+  consoleIconFrames30,
+} from '../motion/console-motion30';
 import type { SuccessKey30 } from '../motion/console-motion30';
 import type { Icon } from './icons';
 import { useConsoleMotion30 } from './use-console-motion30';
@@ -10,7 +15,11 @@ import './console-button-motion30.css';
 export function buttonWords30(children: ReactNode): ReactNode {
   return Children.map(children, (child) => {
     if ((typeof child === 'string' && child.trim()) || typeof child === 'number')
-      return <span data-console-label30="">{child}</span>;
+      return (
+        <span data-console-label30="" data-console-motion-paint30="">
+          {child}
+        </span>
+      );
     if (isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment)
       return cloneElement(child, undefined, buttonWords30(child.props.children));
     return child;
@@ -43,20 +52,15 @@ export function ConsoleIcon30({
   useEffect(() => {
     if (!old || !host.current || !enabled) return;
     const glyphs = host.current.children;
-    const incoming = glyphs[1]?.animate(
-      [
-        { opacity: 0, transform: 'scale(.6)', filter: 'blur(4px)' },
-        { opacity: 1, transform: 'scale(1)', filter: 'blur(0px)' },
-      ],
-      { duration: CONSOLE_MOTION30.swap, easing: 'cubic-bezier(.2,.8,.2,1)' },
-    );
-    const outgoing = glyphs[0]?.animate(
-      [
-        { opacity: 1, transform: 'scale(1)', filter: 'blur(0px)' },
-        { opacity: 0, transform: 'scale(.6)', filter: 'blur(4px)' },
-      ],
-      { duration: CONSOLE_MOTION30.swap, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' },
-    );
+    const incoming = glyphs[1]?.animate(consoleIconFrames30(true), {
+      duration: CONSOLE_MOTION30.swap,
+      easing: 'cubic-bezier(.2,.8,.2,1)',
+    });
+    const outgoing = glyphs[0]?.animate(consoleIconFrames30(false), {
+      duration: CONSOLE_MOTION30.swap,
+      easing: 'cubic-bezier(.2,.8,.2,1)',
+      fill: 'forwards',
+    });
     if (incoming) incoming.onfinish = () => setOld(null);
     return () => {
       incoming?.cancel();
@@ -68,6 +72,7 @@ export function ConsoleIcon30({
     <span
       ref={host}
       data-console-icon30=""
+      data-console-motion-paint30=""
       className={className}
       style={{ display: 'inline-grid', width: size, height: size }}
       aria-hidden="true"
@@ -127,10 +132,12 @@ export function ButtonPaint30({
     <>
       {enabled && (
         <span aria-hidden="true" data-console-shine30="">
-          <span />
+          <span data-console-motion-paint30="" />
         </span>
       )}
-      {enabled && ring > 0 && <span key={ring} aria-hidden="true" data-console-ring30="" />}
+      {enabled && ring > 0 && (
+        <span key={ring} aria-hidden="true" data-console-ring30="" data-console-motion-paint30="" />
+      )}
       {workState === 'busy' && (
         <span aria-hidden="true" data-console-work30={progress === undefined ? 'unknown' : 'known'}>
           <span style={progress === undefined ? undefined : { transform: `scaleX(${progress})` }} />

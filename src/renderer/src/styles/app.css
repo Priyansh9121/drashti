@@ -671,7 +671,7 @@ body.web {
    * They change in the same frame as the screens.
    */
   [data-show-control],
-  [data-show-control] *,
+  [data-show-control] *:not([data-console-motion-paint30]),
   [data-show-control]::before,
   [data-show-control]::after {
     transition: none !important;

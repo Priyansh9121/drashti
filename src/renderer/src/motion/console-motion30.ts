@@ -62,3 +62,10 @@ export function workProgress30(
   if (state !== 'busy') return 0;
   return progress !== undefined && Number.isFinite(progress) ? Math.max(0, Math.min(1, progress)) : undefined;
 }
+
+/** Blur is confined to these small glyph plans; readable words never enter them. */
+export function consoleIconFrames30(incoming: boolean): Keyframe[] {
+  const soft = { opacity: 0, transform: 'scale(.6)', filter: 'blur(4px)' };
+  const clear = { opacity: 1, transform: 'scale(1)', filter: 'blur(0px)' };
+  return incoming ? [soft, clear] : [clear, soft];
+}

@@ -1,5 +1,6 @@
 /* Private paint only. The pointer target and the native show-command path never move or wait. */
-body:is(.operator, .editor, [data-console-private30]) [data-console-button30] {
+body:is(.operator, .editor, [data-console-private30])
+  [data-console-button30]:not(.absolute):not(.fixed):not(.sticky) {
   position: relative;
 }
 [data-console-shine30],
@@ -13,7 +14,7 @@ body:is(.operator, .editor, [data-console-private30]) [data-console-button30] {
 [data-console-ring30] {
   position: absolute;
   inset: 0;
-  border: 1px solid currentColor;
+  border: 1px solid var(--color-primary);
   border-radius: inherit;
   pointer-events: none;
 }
@@ -63,7 +64,7 @@ body:is(.operator, .editor, [data-console-private30]) [data-console-button30] {
     [data-console-button30]:not(:disabled):not([role='switch']):not([role='tab']):not([role='radio']):not(
       .d-row
     ):not([data-a11y-picture]):not([data-a11y-picture] *)
-    > :is([data-console-label30], [data-console-icon30], [data-console-work-label30], kbd) {
+    > :is([data-console-label30], [data-console-icon30], [data-console-work-label30]) {
     transition: transform var(--a30-move) var(--a30-spring);
   }
   html[data-console-motion30='on']
@@ -71,7 +72,7 @@ body:is(.operator, .editor, [data-console-private30]) [data-console-button30] {
     [data-console-button30]:not(:disabled):not([role='switch']):not([role='tab']):not([role='radio']):not(
       .d-row
     ):not([data-a11y-picture]):not([data-a11y-picture] *):active
-    > :is([data-console-label30], [data-console-icon30], [data-console-work-label30], kbd) {
+    > :is([data-console-label30], [data-console-icon30], [data-console-work-label30]) {
     transform: scale(var(--a30-press-scale));
     transition: transform var(--a30-press) var(--a30-out);
   }

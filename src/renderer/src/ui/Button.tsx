@@ -152,7 +152,11 @@ export function Button({
       <ButtonPaint30 {...paint} workState={workState} workProgress={workProgress} />
       {IconBefore && <ConsoleIcon30 icon={IconBefore} size={iconPx} className="shrink-0" />}
       {workState ? (
-        <span data-console-work-label30="" data-done={paint.done ? '' : undefined}>
+        <span
+          data-console-work-label30=""
+          data-console-motion-paint30=""
+          data-done={paint.done ? '' : undefined}
+        >
           <span aria-hidden={paint.done || undefined}>{buttonWords30(children)}</span>
           <span aria-hidden={!paint.done}>Done</span>
         </span>

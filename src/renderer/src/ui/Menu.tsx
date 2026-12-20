@@ -174,11 +174,11 @@ export function Menu({
     const frames = menuFrames30(true);
     choiceAnimations.current = [
       node.animate(
-        frames.map((f) => ({ transform: f.transform })),
+        frames.map((f) => ({ transform: f['transform'] })),
         plan,
       ),
       node.animate(
-        frames.map((f) => ({ opacity: f.opacity })),
+        frames.map((f) => ({ opacity: f['opacity'] })),
         { duration: CONSOLE_MOTION30.move / 2, easing: CONSOLE_OUT30 },
       ),
     ];

@@ -78,7 +78,7 @@ export function PlaylistFind({
       animations.current = [
         node.animate(
           find.open
-            ? searchFrames30(true, share).map((f) => ({ transform: f.transform }))
+            ? searchFrames30(true, share).map((f) => ({ transform: f['transform'] }))
             : searchFrames30(false, share),
           plan,
         ),
