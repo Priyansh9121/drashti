@@ -88,6 +88,15 @@ for (const id of ['15', '63']) {
             'background-color',
             rgb(paint.hdd),
           );
+          if (mode === 'simple') {
+            const clears = win.getByTestId('simple-buttons').locator('[data-clear-room] > button');
+            await expect(clears).toHaveCount(3);
+            for (const button of await clears.all()) {
+              await expect(button).toHaveCSS('background-color', rgb(paint.s2));
+              await expect(button).toHaveCSS('border-color', 'rgba(0, 0, 0, 0)');
+              await expect(button).toHaveCSS('border-radius', '11px');
+            }
+          }
           if (mode === 'pro') {
             const bottom = win.locator(
               '[data-testid="layer-bar"] :is([data-clear-room] > button,[data-testid="bar-lower-thirds"])',
