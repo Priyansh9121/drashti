@@ -1,3 +1,4 @@
+import { humanDate30 } from '../ui/human-date30';
 import type { PlaylistItemInfo, PlaylistNode } from '../../../shared/playlists';
 import type { ContinueAt, RecentPlaylist } from '../../../shared/today';
 
@@ -33,42 +34,14 @@ const MONTHS = [
   'November',
   'December',
 ] as const;
-/** Each month's three letters, written out (never cut from the name). */
-const MONTHS_SHORT = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-] as const;
-
 /** "Saturday 12 December 2026". */
 export function dateLine(now: Date): string {
   return `${DAYS[now.getDay()] ?? ''} ${String(now.getDate())} ${MONTHS[now.getMonth()] ?? ''} ${String(now.getFullYear())}`;
 }
 
-const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-
-/**
- * When a playlist was last used, in a word where it can be: "Today", "Yesterday", a weekday within the week, then
- * "6 Dec" (and its year when not this year). Nothing for a time it cannot read.
- */
+/** Relative local days and explicit weekday dates, display only. */
 export function dayWords(at: string, now: Date): string {
-  const when = new Date(at);
-  if (Number.isNaN(when.getTime())) return '';
-  const days = Math.round((dayStart(now) - dayStart(when)) / 86_400_000);
-  if (days <= 0) return 'Today';
-  if (days === 1) return 'Yesterday';
-  if (days < 7) return DAYS[when.getDay()] ?? '';
-  const short = `${String(when.getDate())} ${MONTHS_SHORT[when.getMonth()] ?? ''}`;
-  return when.getFullYear() === now.getFullYear() ? short : `${short} ${String(when.getFullYear())}`;
+  return humanDate30(at, now).label;
 }
 
 /** A first step: done (✓), and whether it is the one to do now (the only primary). */

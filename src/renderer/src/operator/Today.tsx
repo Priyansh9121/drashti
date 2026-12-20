@@ -1,3 +1,5 @@
+import { useNow } from '../render/useNow';
+import { HumanDate30 } from '../ui/HumanDate30';
 import { useWorkProps30 } from './operator-work30';
 import { OperatorSkeleton30 } from './OperatorSkeleton30';
 import { useEffect, useId, useState, type ReactNode } from 'react';
@@ -65,8 +67,9 @@ export function Today() {
   const shown = useToday((s) => s.shown);
   const tree = usePlaylists((s) => s.tree);
   const presentations = useLibrary((s) => s.presentations.length);
-  // Drawn as it shows; it never ticks (nothing on it changes by itself).
-  const [now] = useState(() => new Date());
+  // Relative dates advance at local midnight, without redrawing the whole welcome every minute.
+  const clock = useNow(60_000, (at) => dateLine(new Date(at)));
+  const now = new Date(clock);
   useEffect(() => {
     void readToday();
   }, []);
@@ -102,7 +105,9 @@ export function Today() {
                     <Thumb picture={pictures.get(node.id)} size="tile" />
                     <span className="min-w-0">
                       <span className="today-tile-name">{node.name}</span>
-                      <span className="today-tile-when">{dayWords(at, now)}</span>
+                      <span className="today-tile-when">
+                        <HumanDate30 value={at} now={now} />
+                      </span>
                     </span>
                   </button>
                 </li>
@@ -129,8 +134,8 @@ function Greeting({ now }: { now: Date }) {
   const phones = useNetwork((s) => s.status?.connected ?? null);
   return (
     <header className="today-head">
-      <p data-today-date="" className="today-date">
-        {dateLine(now)}
+      <p data-today-date="" className="today-date" title={dateLine(now)}>
+        <HumanDate30 value={now} now={now} />
         {calendar && <span className="today-samvat">{samvatLine(calendar, 'en')}</span>}
       </p>
       <h2 lang="gu" data-today-greeting="" className="today-greeting font-display">
@@ -199,7 +204,17 @@ function Continue({ card, now, picture }: { card: ContinueCard; now: Date; pictu
       <div data-testid="today-continue" data-today-card="" className="today-card">
         <Thumb picture={picture} size="card" />
         <div data-today-words="" className="min-w-0 flex-1">
-          <p className="today-kicker">Playlist{when ? ` · ${when}` : ''}</p>
+          <p className="today-kicker">
+            Playlist
+            {when ? (
+              <>
+                {' '}
+                · <HumanDate30 value={card.at} now={now} />
+              </>
+            ) : (
+              ''
+            )}
+          </p>
           <p className="today-card-name">{card.node.name}</p>
           <p className="today-card-meta">
             {items}

@@ -74,3 +74,28 @@ for (const colour of ['15', '63'])
       await app.close();
     }
   });
+
+for (const colour of ['15', '63'])
+  test(`human dates ${colour}: Today headings retain full date`, async () => {
+    const { app } = await launchApp({ DRASHTI_TEST_MOTION_AT_START: 'off' });
+    try {
+      const win = await operatorPage(app);
+      await operatorReady(win);
+      await sizeOperatorWindow(app, win, { width: 1376, height: 860 });
+      await win.evaluate(async (colour) => {
+        const d = (globalThis as PageGlobals).drashti;
+        await d.app.setMode('pro');
+        await d.appearance.choose(colour);
+      }, colour);
+      await win.getByTestId('drashti-home').click();
+      const heading = win.locator('[data-today-date]');
+      await expect(heading).toHaveText('Today');
+      await expect(heading).toHaveAttribute('title', /\d{4}/u);
+      await expect(heading.locator('time')).toHaveAttribute('aria-label', /\d{4}/u);
+      await expect(win.locator('.arrangement-header-day')).toHaveText('Sabha · Today');
+      await expect(win.getByTestId('today-calendar')).toHaveAttribute('aria-label', /\d{4}/u);
+      await win.screenshot({ path: test.info().outputPath(`${colour}-human-dates.png`) });
+    } finally {
+      await app.close();
+    }
+  });

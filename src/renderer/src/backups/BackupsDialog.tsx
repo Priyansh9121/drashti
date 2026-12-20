@@ -1,3 +1,4 @@
+import { HumanDate30 } from '../ui/HumanDate30';
 import { useEffect, useState } from 'react';
 import type { BackupSchedule, ScheduledBackupsView } from '../../../shared/backups';
 import { BACKUP_KEEP_MAX, SCHEDULED_FOLDER } from '../../../shared/backups';
@@ -19,18 +20,6 @@ import { closeBackups, connectBackups, useBackups } from './backups-store';
  * when, how many are kept and whether the media goes too; how the last one
  * went and when the next is. Anyone in Pro Mode can look and change them.
  */
-
-const pad = (n: number) => String(n).padStart(2, '0');
-
-/** "Today 23:00", "Tue 23:00", or a date. */
-function whenText(at: number, now: number): string {
-  const d = new Date(at);
-  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  if (d.toDateString() === new Date(now).toDateString()) return `Today ${time}`;
-  const days = (at - now) / 864e5;
-  if (days > -6.5 && days < 6.5) return `${d.toLocaleDateString('en-GB', { weekday: 'short' })} ${time}`;
-  return `${String(d.getFullYear())}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${time}`;
-}
 
 function Status({ view, now }: { view: ScheduledBackupsView; now: number }) {
   const last = view.last;
@@ -58,7 +47,7 @@ function Status({ view, now }: { view: ScheduledBackupsView; now: number }) {
       {last && (
         <p data-testid="backups-last" className={warn ? 'text-warning-fg' : 'text-muted'}>
           {warn && <AlertTriangle size={14} aria-hidden="true" className="mr-1 inline" />}
-          Last: {whenText(last.at, now)},{' '}
+          Last: <HumanDate30 value={last.at} now={now} showTime />,{' '}
           {last.outcome === 'done' ? 'backed up' : last.outcome === 'skipped' ? 'skipped' : 'stopped'}{' '}
           {last.message}
           {last.outcome === 'done' && last.files !== undefined
@@ -69,7 +58,7 @@ function Status({ view, now }: { view: ScheduledBackupsView; now: number }) {
       )}
       {view.nextAt !== null && (
         <p data-testid="backups-next" className="text-muted">
-          Next: {whenText(view.nextAt, now)}
+          Next: <HumanDate30 value={view.nextAt} now={now} showTime />
         </p>
       )}
     </div>
