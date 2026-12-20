@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildAuthored30 } from './authored-geometry-30';
 
 describe('runtime approved geometry', () => {
@@ -43,12 +43,16 @@ const fixedNow = Date.UTC(2031, 0, 31, 12, 59);
 const authored = (third = 'Exactly my third line', now = fixedNow) =>
   buildAuthored30({ acc: 'own', met: 'own', now }, supplied(third));
 const staticPieces = (lib: ReturnType<typeof authored>, id: string) => {
-  const definition = Object.values(lib.off).flat().find((entry) => entry[0] === id);
+  const definition = Object.values(lib.off)
+    .flat()
+    .find((entry) => entry[0] === id);
   if (!definition) throw new Error(`Missing authored design ${id}`);
   return definition[3];
 };
 const faceWords = (pieces: ReturnType<typeof staticPieces>) =>
-  pieces.flatMap((piece) => piece.faces.flatMap((face) => [face.t, face.t2, ...face.words.map((word) => word.t)]));
+  pieces.flatMap((piece) =>
+    piece.faces.flatMap((face) => [face.t, face.t2, ...face.words.map((word) => word.t)]),
+  );
 
 it('uses the supplied third line for authored labels and omits their complete separate plates when absent', () => {
   const withThird = authored();
@@ -60,7 +64,8 @@ it('uses the supplied third line for authored labels and omits their complete se
   for (const id of ['PR-10', 'PR-11', 'MX-08', 'MX-10'])
     expect(staticPieces(withThird, id).length, id).toBe(staticPieces(without, id).length + 1);
   for (const id of ['ST-04', 'PR-05', 'PR-06', 'MX-07']) {
-    const faces = (lib: ReturnType<typeof authored>) => staticPieces(lib, id).reduce((count, piece) => count + piece.faces.length, 0);
+    const faces = (lib: ReturnType<typeof authored>) =>
+      staticPieces(lib, id).reduce((count, piece) => count + piece.faces.length, 0);
     expect(faces(withThird), id).toBeGreaterThan(faces(without));
   }
 });
@@ -78,11 +83,39 @@ it('formats date and advancing time in Melbourne, including its local midnight r
 
 it('draws one supplied person once in the former two-person designs', () => {
   for (const id of ['PR-10', 'MX-11'])
-    expect(faceWords(staticPieces(authored(), id)).filter((text) => text === 'Unique Person'), id).toHaveLength(1);
+    expect(
+      faceWords(staticPieces(authored(), id)).filter((text) => text === 'Unique Person'),
+      id,
+    ).toHaveLength(1);
 });
 
 it('never emits the canvas sample labels or a fixed sample date as runtime words', () => {
   const lib = authored();
-  const words = Object.values(lib.on).flat().flatMap((entry) => faceWords(entry[3]));
-  expect(words).not.toEqual(expect.arrayContaining(['19', 'December 2026', '7:45', 'Tonight', 'Speaker', 'Speakers', 'Youth Sabha', 'Youth Sabha · Live', 'Kirtan · Youth choir']));
+  const words = Object.values(lib.on)
+    .flat()
+    .flatMap((entry) => faceWords(entry[3]));
+  for (const sample of [
+    '19',
+    'December 2026',
+    '7:45',
+    'Tonight',
+    'Speaker',
+    'Speakers',
+    'Youth Sabha',
+    'Youth Sabha · Live',
+    'Kirtan · Youth choir',
+  ])
+    expect(words).not.toContain(sample);
+});
+
+it('defaults to the computer clock rather than a build-time date', () => {
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(fixedNow);
+  try {
+    const make = () => buildAuthored30({ acc: 'own', met: 'own' }, supplied(''));
+    expect(faceWords(staticPieces(make(), 'MX-08'))).toContain('23:59');
+    clock.mockReturnValue(fixedNow + 60_000);
+    expect(faceWords(staticPieces(make(), 'MX-08'))).toContain('00:00');
+  } finally {
+    clock.mockRestore();
+  }
 });
