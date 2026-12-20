@@ -1,0 +1,206 @@
+copied 091801cde7f0 x2 src/shared/lower-third-animations.ts:pose | src/shared/lower-third-choreographies.ts:pose
+copied 0b3fa4a6793a x2 src/main/access/electron-transport.ts:(anonymous) | src/main/youtube/electron-google-transport.ts:(anonymous)
+copied 2a6d8246621e x2 src/renderer/src/ui/Panel.tsx:(anonymous) | src/renderer/src/ui/Panel.tsx:(anonymous)
+copied 2de877fa723a x2 src/main/import/codec-config.ts:boxesIn | src/main/import/probe.ts:boxesIn
+copied 35ee7d3fe642 x2 src/renderer/src/operator/LiveZoom.tsx:zoomTarget | src/renderer/src/web/viewer/live-zoom.ts:zoomTargetOf
+copied 59f7979a5979 x2 src/main/speech/indic-engine.ts:capturedAt | src/main/speech/whisper-engine.ts:capturedAt
+copied 85b7a0a51da1 x2 src/main/speech/caption-clean-service.ts:textOf | src/main/speech/caption-words-service.ts:textOf
+copied 94138ad8932d x2 src/main/lower-thirds/perf-lower-thirds.ts:screens | src/main/perf-animations.ts:screens
+copied a0d0a36235a1 x2 src/renderer/src/operator/PipPanel.tsx:PlacePicture | src/renderer/src/pip/PipLayoutSlot.tsx:PlacePicture
+dead src/main/convert/relink.ts NOTHING_MOVED (const)
+dead src/main/import/model.ts propsFromPresentation (function)
+dead src/main/import/normalize-printed-pdf.ts TrustedPrintGeometryOptions (type)
+dead src/main/network/relay/operator-ipc.ts unavailablePhoneRelayOperations (const)
+dead src/main/nodes/link-worker.ts inProcessLinkWorker (function)
+dead src/main/playlists/folder-playlist.ts partOf (const)
+dead src/main/translation/indictrans-text.ts ISO_OF (const)
+dead src/renderer/src/editor/Canvas.tsx onSlide (function)
+dead src/renderer/src/editor/Inspector.tsx AddButton (function)
+dead src/renderer/src/editor/ops.ts moveEach (function)
+dead src/renderer/src/editor/ops.ts onSlide (const)
+dead src/renderer/src/operator/status-priority.ts useStatusPriority (function)
+dead src/renderer/src/operator/tool-dock-state.ts isToolId (const)
+dead src/renderer/src/playlists/add-made.tsx AddTargetSelect (function)
+dead src/renderer/src/playlists/add-made.tsx addMadeTo (function)
+dead src/renderer/src/playlists/add-made.tsx defaultTarget (function)
+dead src/renderer/src/program/speech-tap.ts SPEECH_RATE (re-export)
+dead src/renderer/src/screens/controls-display.ts displayName (const)
+dead src/renderer/src/shastra/shastra-store.ts openItem (function)
+dead src/renderer/src/shastra/shastra-store.ts showTexts (function)
+dead src/renderer/src/sound/SoundDesk.tsx SoundDeskTrack (re-export)
+dead src/renderer/src/ui/icons.ts AudioLines (re-export)
+dead src/renderer/src/ui/icons.ts Cloud (re-export)
+dead src/renderer/src/ui/icons.ts Eye (re-export)
+dead src/renderer/src/ui/icons.ts Flame (re-export)
+dead src/renderer/src/ui/icons.ts Frame (re-export)
+dead src/renderer/src/ui/icons.ts GripVertical (re-export)
+dead src/renderer/src/ui/icons.ts Keyboard (re-export)
+dead src/renderer/src/ui/icons.ts ListChecks (re-export)
+dead src/renderer/src/ui/icons.ts Magnet (re-export)
+dead src/renderer/src/ui/icons.ts MonitorPlay (re-export)
+dead src/renderer/src/ui/icons.ts MonitorSpeaker (re-export)
+dead src/renderer/src/ui/icons.ts Quote (re-export)
+dead src/renderer/src/ui/icons.ts ShieldCheck (re-export)
+dead src/renderer/src/ui/icons.ts Stamp (re-export)
+dead src/renderer/src/ui/icons.ts Sticker (re-export)
+dead src/renderer/src/ui/icons.ts SwatchBook (re-export)
+dead src/renderer/src/ui/icons.ts Unlock (re-export)
+dead src/renderer/src/web/remote/PhoneFiles.tsx AddToDrashti (function)
+dead src/renderer/src/web/remote/PhoneFiles.tsx SharedFromDrashti (function)
+dead src/renderer/src/web/remote/PhoneSheet.tsx PhoneQuestion (function)
+dead src/renderer/src/web/remote/RemotePlaying.tsx RemotePlaying (function)
+dead src/renderer/src/web/remote/StageTimers.tsx StageTimerList (function)
+dead src/renderer/src/web/remote/desktop-store.ts changeInputs (function)
+dead src/renderer/src/web/remote/desktop-store.ts changeMidi (function)
+dead src/renderer/src/web/remote/desktop-store.ts closeSheet (function)
+dead src/renderer/src/web/remote/desktop-store.ts openSheet (function)
+dead src/renderer/src/web/remote/desktop-store.ts startDesktop (function)
+dead src/renderer/src/web/remote/mirror-store.ts startMirror (function)
+dead src/renderer/src/web/remote/phone-files-store.ts startPhoneFiles (function)
+dead src/renderer/src/web/remote/repeat.ts startGoingRound (const)
+dead src/renderer/src/web/remote/simple.ts simpleNow (function)
+dead src/renderer/src/web/viewer/LookCloser.tsx LookAtMedia (function)
+dead src/shared/appearance/core-surface-basis.ts CORE_DERIVED_ROLE_FIXES_SOURCE (const)
+dead src/shared/appearance/core-surface-basis.ts CORE_DERIVED_ROLE_FIXES_VERSION (const)
+dead src/shared/deck-morph.ts MorphOption (type)
+dead src/shared/deck.ts DeckImport (type)
+dead src/shared/idle.ts QUOTES_MAX (const)
+dead src/shared/idle.ts quoteIdSchema (const)
+dead src/shared/kirtans.ts NO_DETAILS (const)
+dead src/shared/kirtans.ts OCCASION_SUGGESTIONS (const)
+dead src/shared/lower-third-choreographies.ts LOWER_THIRD_TIERS (const)
+dead src/shared/lower-third-motions-more.ts MoreMotion (type)
+dead src/shared/lt-motion-29/card-lift.ts CARD_LIFT_OPS (const)
+dead src/shared/lt-motion-29/lca-common.ts LCA_SHA_29 (const)
+dead src/shared/lt-motion-29/lcb-kit.ts LCB_JSON_SHA256 (const)
+dead src/shared/lt-motion-29/maxb-ribbon-kit.ts MaxbInks29 (type)
+dead src/shared/lt-motion-29/maxb-ribbon-kit.ts pathOf29 (const)
+dead src/shared/lt-motion-29/maxb-ribbon-kit.ts points29 (const)
+dead src/shared/lt-motion-29/name-first.ts NAME_FIRST_OPS (const)
+dead src/shared/lt-motion-29/plate-drop.ts PLATE_DROP_ANCHOR_AT_TOP_RIGHT (const)
+dead src/shared/lt-motion-29/plate-drop.ts PLATE_DROP_HINGE (const)
+dead src/shared/lt-motion-29/plate-shutter.ts PLATE_SHUTTER_LOOP_LIGHT_ONLY (const)
+dead src/shared/lt-motion-29/ribbon-gl.ts RIBBON_GL_RULES (const)
+dead src/shared/lt-motion-29/ribbon-wave.ts RIBBON_WAVE_RULES (const)
+dead src/shared/lt-motion-29/rw1a-shared.ts RW1A_SHA256 (const)
+dead src/shared/lt-motion-29/rw1a-shared.ts Rw1aNodeScene (type)
+dead src/shared/lt-motion-29/rw2b-common.ts rw2bMoved (function)
+dead src/shared/lt-motion-29/rw3a-kit.ts lineCount (const)
+dead src/shared/lt-motion-29/swap-cross.ts SWAP_CROSS_FLATTEN_EDGE (const)
+dead src/shared/manual.ts manualChapterIdSchema (const)
+dead src/shared/model-packs.ts FilePurpose (type)
+dead src/shared/model-packs.ts OpenLicence (type)
+dead src/shared/model.ts isSanskrit (const)
+dead src/shared/nodes.ts PairFinish (type)
+dead src/shared/nodes.ts PairStart (type)
+dead src/shared/schedule.ts dateSchema (const)
+dead src/shared/setup-tools.ts isToolsMenuItem (const)
+dead src/shared/slide-edit.ts groupOf (function)
+dead src/shared/slide-edit.ts themeSlideSchema (const)
+dead src/shared/text-lists.ts boxLineMarks (function)
+dead src/shared/themes.ts ApplyThemeResult (type)
+dead src/shared/themes.ts ThemeResult (type)
+dead src/shared/transition-registry.ts isCatalogueTransition (const)
+dead src/shared/video-analysis.ts STORY_HEIGHT (const)
+dead src/shared/video-analysis.ts STORY_WIDTH (const)
+test-only src/main/appearance/bundled-catalogues.ts
+test-only src/main/convert/video-copy-fixtures.ts
+test-only src/main/css-group-has.ts
+test-only src/main/engine/testing.ts
+test-only src/main/import/deck/native-deck-fixture.ts
+test-only src/main/network/relay/authority.ts
+test-only src/main/network/relay/client.ts
+test-only src/main/network/relay/operator-ipc.ts
+test-only src/main/network/relay/pairing.ts
+test-only src/main/network/relay/projection.ts
+test-only src/main/network/relay/reference-server.ts
+test-only src/main/network/relay/room.ts
+test-only src/main/network/relay/upload-cap.ts
+test-only src/main/network/wifi-private-acl.test-helper.ts
+test-only src/main/network/wifi-private-trace.test-helper.ts
+test-only src/main/network/wifi-secure-storage.test-helper.ts
+test-only src/main/network/wifi-windows-acl.test-helper.ts
+test-only src/main/nodes/controller-testing.ts
+test-only src/main/speech/captions-bench.ts
+test-only src/main/stream/sound-window-fixture.ts
+test-only src/renderer/src/help/fresh-window.ts
+test-only src/renderer/src/motion/index.ts
+test-only src/renderer/src/motion/interrupt.ts
+test-only src/renderer/src/motion/value-timeline.ts
+test-only src/renderer/src/network/PhoneRelayCard.tsx
+test-only src/renderer/src/network/RelayCard.tsx
+test-only src/renderer/src/network/relay-controller.ts
+test-only src/renderer/src/operator/StartHere.tsx
+test-only src/renderer/src/render/lower-third-drawing-now.ts
+test-only src/renderer/src/sound/sound-desk-actions.ts
+test-only src/renderer/src/sound/sound-desk.ts
+test-only src/renderer/src/web/remote/desktop-store.ts
+test-only src/renderer/src/web/remote/item-line.ts
+test-only src/renderer/src/web/remote/library-kinds.ts
+test-only src/renderer/src/web/remote/long-press.ts
+test-only src/renderer/src/web/remote/music-row.ts
+test-only src/renderer/src/web/remote/phone-files-store.ts
+test-only src/renderer/src/web/remote/repeat.ts
+test-only src/renderer/src/web/remote/shared-files.ts
+test-only src/renderer/src/web/remote/upload-client.ts
+test-only src/renderer/src/web/remote/upload-transport.ts
+test-only src/shared/appearance/core-consumer-bindings.ts
+test-only src/shared/appearance/core-surface-basis.ts
+test-only src/shared/appearance/mop-core-consumer-bindings.ts
+test-only src/shared/appearance/qr-core-consumer-bindings.ts
+test-only src/shared/appearance/st-core-consumer-bindings.ts
+test-only src/shared/art-places.ts
+test-only src/shared/flash.ts
+test-only src/shared/lt-motion-29/edge-boxes.ts
+test-only src/shared/lt-motion-29/frame-cost-kit.ts
+test-only src/shared/lt-motion-29/ground-once-test-kit.ts
+test-only src/shared/lt-motion-29/gujarati-bands-29-fixture.ts
+test-only src/shared/lt-motion-29/maxc-gpu-test-kit.ts
+test-only src/shared/lt-motion-29/rw3a-test-kit.ts
+test-only src/shared/lt-motion-29/rw4-test-util.ts
+test-only src/shared/old-grapheme-engine-fixture.ts
+test-only src/shared/phone-relay.ts
+test-only src/shared/relay/crypto.ts
+test-only src/shared/relay/protocol.ts
+test-only src/shared/relay/publisher-config.ts
+test-only src/shared/relay/publisher-policy.ts
+test-only src/shared/relay/session.ts
+unreachable src/main/speech/captions-bench.run.ts
+unreachable src/renderer/src/operator/status-priority.ts
+unreachable src/renderer/src/web/remote/PhoneFiles.tsx
+unreachable src/renderer/src/web/remote/Playing.tsx
+unreachable src/renderer/src/web/remote/RemotePlaying.tsx
+unreachable src/renderer/src/web/remote/StageTimers.tsx
+unreachable src/renderer/src/web/remote/shared-pages.ts
+unreachable src/shared/lt-motion-29/frame-cost.run.ts
+unresolved scripts/check-invariants.mjs -> .
+unresolved scripts/indic-fft-contract.test.mjs -> ../.scratch/
+unresolved scripts/ui29/colour-validator/source-candidates/jkl/core-surface-basis.ts -> ./arrangement-registration
+unresolved scripts/ui29/colour-validator/source-candidates/jkl/core-surface-basis.ts -> ./arrangements
+unresolved scripts/ui29/colour-validator/source-candidates/jkl/core-surface-basis.ts -> ./combination-contract
+unresolved scripts/ui29/colour-validator/source-candidates/jkl/core-surface-basis.ts -> ./combination-manifest
+unresolved scripts/ui29/colour-validator/source-candidates/jkl/core-surface-basis.ts -> ./core-derived-roles.v3.json
+unresolved scripts/ui29/colour-validator/source-candidates/jkl/core-surface-basis.ts -> ./core-surface-basis.v1.json
+unresolved scripts/ui29/colour-validator/source-candidates/jkl/core-surface-basis.ts -> ./layout-token-generator
+unresolved scripts/ui29/colour-validator/source-candidates/mop/core-surface-basis.ts -> ./arrangement-registration
+unresolved scripts/ui29/colour-validator/source-candidates/mop/core-surface-basis.ts -> ./arrangements
+unresolved scripts/ui29/colour-validator/source-candidates/mop/core-surface-basis.ts -> ./combination-contract
+unresolved scripts/ui29/colour-validator/source-candidates/mop/core-surface-basis.ts -> ./combination-manifest
+unresolved scripts/ui29/colour-validator/source-candidates/mop/core-surface-basis.ts -> ./core-derived-roles.v3.json
+unresolved scripts/ui29/colour-validator/source-candidates/mop/core-surface-basis.ts -> ./core-surface-basis.v1.json
+unresolved scripts/ui29/colour-validator/source-candidates/mop/core-surface-basis.ts -> ./layout-token-generator
+unresolved scripts/ui29/colour-validator/source-candidates/st/core-surface-basis.ts -> ./arrangement-registration
+unresolved scripts/ui29/colour-validator/source-candidates/st/core-surface-basis.ts -> ./arrangements
+unresolved scripts/ui29/colour-validator/source-candidates/st/core-surface-basis.ts -> ./combination-contract
+unresolved scripts/ui29/colour-validator/source-candidates/st/core-surface-basis.ts -> ./combination-manifest
+unresolved scripts/ui29/colour-validator/source-candidates/st/core-surface-basis.ts -> ./core-consumer-bindings
+unresolved scripts/ui29/colour-validator/source-candidates/st/core-surface-basis.ts -> ./core-derived-roles.v3.json
+unresolved scripts/ui29/colour-validator/source-candidates/st/core-surface-basis.ts -> ./core-row-fills.v1.json
+unresolved scripts/ui29/colour-validator/source-candidates/st/core-surface-basis.ts -> ./core-surface-basis.v1.json
+unresolved scripts/ui29/colour-validator/source-candidates/st/core-surface-basis.ts -> ./layout-token-generator
+unresolved scripts/ui29/colour-validator/source-candidates/st/core-surface-basis.ts -> ./mop-core-consumer-bindings
+unresolved scripts/ui29/colour-validator/source-candidates/st/st-core-consumer-bindings.ts -> ./shared-colour-palette
+unresolved src/main/testing/window-style-rules.ts -> ../../renderer/src/
+unresolved src/main/ui29-motion-libraries.test.ts -> ../../
+unresolved src/renderer/src/appearance/appearance-search-words.test.tsx -> ../../../shared/appearance/catalogues/*.json
+unresolved src/renderer/src/ui/Art.tsx -> ../assets/art/*.png

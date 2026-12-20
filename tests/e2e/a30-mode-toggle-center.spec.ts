@@ -1,0 +1,160 @@
+import { expect, test, type Page } from '@playwright/test';
+import { ARRANGEMENT_IDS } from '../../src/shared/appearance/arrangements';
+import { sizeWindow } from './fit-sweep';
+import { dispatch } from './hall-looks';
+import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { decodePng } from './png-decode';
+
+/*
+ * A30-MODE-TOGGLE-CENTER (the owner's screenshot, 19 Dec 2026, alpha.29): the top bar's Simple Mode switch drew its
+ * icon pinned to its left edge with an empty pill beside it, with the arrangement Night and the layout Ek, Pro Mode, a
+ * window about 1960 px wide. What the switch draws sits in the middle of its pill: read in its own pixels (whatever
+ * hides words, a clip, a colour or a font still loading, an empty room shows), the room left of what it draws and right
+ * of it differ by 2 px at most. The owner's case first, then every arrangement and layout at the owner's width and at
+ * 1280 (the narrowest the bar keeps every word), with nothing live and with a long live line (which takes the bar's
+ * room from the words), so the report names every case.
+ */
+
+const SWITCH = 'simple-mode-switch';
+const LAYOUTS = ['saral', 'ek', 'rekha'] as const;
+const OWNERS_WINDOW = { width: 1960, height: 1100 };
+const NARROW_WINDOW = { width: 1280, height: 800 };
+/** A colour this far (summed over red, green and blue, 0-765) from the pill's own is something drawn. */
+const INK = 60;
+const LONG_NAME = 'Placeholder evening sabha with a long name, as a real programme is called on the night';
+
+interface Room {
+  left: number;
+  right: number;
+  width: number;
+}
+
+/**
+ * The room left and right of what the switch draws, in its own pixels (the pill's commonest colour is its fill; its
+ * rounded edge, 2 px, is left out), or why it cannot be read.
+ */
+async function pixelRoom(win: Page): Promise<Room | string> {
+  const button = win.getByTestId(SWITCH);
+  if (!(await button.isVisible())) return 'no switch shown';
+  const { width, height, rgba } = decodePng(
+    await button.screenshot({ scale: 'css', animations: 'disabled' }),
+  );
+  const at = (x: number, y: number) => (y * width + x) * 4;
+  const counts = new Map<number, number>();
+  for (let y = 2; y < height - 2; y++)
+    for (let x = 2; x < width - 2; x++) {
+      const i = at(x, y);
+      const key = ((rgba[i] ?? 0) << 16) | ((rgba[i + 1] ?? 0) << 8) | (rgba[i + 2] ?? 0);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+  const fill = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0;
+  const [fr, fg, fb] = [(fill >> 16) & 255, (fill >> 8) & 255, fill & 255];
+  let first = Infinity;
+  let last = -Infinity;
+  for (let y = 2; y < height - 2; y++)
+    for (let x = 2; x < width - 2; x++) {
+      const i = at(x, y);
+      const far =
+        Math.abs((rgba[i] ?? 0) - fr) + Math.abs((rgba[i + 1] ?? 0) - fg) + Math.abs((rgba[i + 2] ?? 0) - fb);
+      if (far > INK) {
+        first = Math.min(first, x);
+        last = Math.max(last, x);
+      }
+    }
+  if (first > last) return 'draws nothing';
+  return { left: first, right: width - 1 - last, width };
+}
+
+/** The same room by the page's own boxes (the icon's and the words' boxes), for the report beside the pixels. */
+const boxRoom = (win: Page) =>
+  win.evaluate((id) => {
+    const button = document.querySelector(`[data-testid="${id}"]`);
+    if (!button) return 'no switch';
+    const box = button.getBoundingClientRect();
+    const parts = [...button.querySelectorAll('svg'), ...button.querySelectorAll('[data-header-words]')]
+      .map((el) => el.getBoundingClientRect())
+      .filter((r) => r.width > 1 && r.height > 1);
+    if (!parts.length) return 'no box';
+    return {
+      left: Math.round((Math.min(...parts.map((p) => p.left)) - box.left) * 10) / 10,
+      right: Math.round((box.right - Math.max(...parts.map((p) => p.right))) * 10) / 10,
+      width: Math.round(box.width * 10) / 10,
+    };
+  }, SWITCH);
+
+async function choose(win: Page, arrangement: string, layout: (typeof LAYOUTS)[number]): Promise<void> {
+  expect(
+    await win.evaluate(
+      (choice) => (globalThis as PageGlobals).drashti.appearance.choose(choice),
+      `arrangement:${arrangement}`,
+    ),
+  ).toEqual({ ok: true });
+  await expect(win.getByTestId('arrangement-grid')).toHaveAttribute('data-arrangement', arrangement);
+  expect(
+    await win.evaluate(
+      async (l) => (await (globalThis as PageGlobals).drashti.appearance.setLayout(l)).ok,
+      layout,
+    ),
+  ).toBe(true);
+  await expect(win.locator('html')).toHaveAttribute('data-layout', layout);
+  // Its fonts, every change of size or colour over (a layout's change eases), then a drawn frame.
+  await win.evaluate(async () => {
+    await document.fonts.ready;
+    await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined)));
+    await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+  });
+}
+
+const offCentre = (room: Room | string) =>
+  typeof room === 'string' ? room : Math.abs(room.left - room.right) > 2 ? JSON.stringify(room) : null;
+
+test('A30-MODE-TOGGLE-CENTER: the top bar’s Simple Mode switch draws in the middle of its pill: Night with Ek at the owner’s 1960 px, then every arrangement and layout, nothing live and a long live line', async () => {
+  test.setTimeout(600_000);
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    const longId = await win.evaluate(async (name) => {
+      const made = await (globalThis as PageGlobals).drashti.library.newFromWords(name, 'Placeholder one');
+      if (!made.ok) throw new Error(made.message);
+      return made.id;
+    }, LONG_NAME);
+    const off: string[] = [];
+    let cases = 0;
+    const check = async (what: string) => {
+      cases++;
+      const pixels = await pixelRoom(win);
+      const bad = offCentre(pixels);
+      if (bad) off.push(`${what}: pixels ${bad}, boxes ${JSON.stringify(await boxRoom(win))}`);
+      return pixels;
+    };
+    for (const live of ['nothing live', 'a long live line'] as const) {
+      if (live === 'a long live line') {
+        await dispatch(win, { type: 'goLive', presentationId: longId, slideIndex: 0 });
+        // The top bar's live line: what takes its room.
+        await expect(win.locator('header').first()).toContainText('Live: Placeholder evening sabha');
+      }
+      await sizeWindow(app, win, 'index.html', OWNERS_WINDOW);
+      await choose(win, 'night', 'ek');
+      const owners = await check(`night ek 1960, ${live} (the owner's case)`);
+      console.log(
+        `A30_MODE_TOGGLE_CENTER the owner's case, ${live}: pixels ${JSON.stringify(owners)}, boxes ${JSON.stringify(await boxRoom(win))}`,
+      );
+      for (const size of [OWNERS_WINDOW, NARROW_WINDOW]) {
+        await sizeWindow(app, win, 'index.html', size);
+        for (const arrangement of ARRANGEMENT_IDS)
+          for (const layout of LAYOUTS) {
+            await choose(win, arrangement, layout);
+            await check(`${arrangement} ${layout} ${String(size.width)}, ${live}`);
+          }
+      }
+    }
+    console.log(
+      `A30_MODE_TOGGLE_CENTER ${String(off.length)} of ${String(cases)} cases off centre\n  ${off.join('\n  ')}`,
+    );
+    expect(cases).toBe(2 * (1 + 2 * ARRANGEMENT_IDS.length * LAYOUTS.length));
+    expect(off, 'every case: the switch draws in the middle of its pill').toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
