@@ -1,4 +1,3 @@
-import { mkdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { activePaint } from './approved-appearance-axis';
 import {
@@ -16,7 +15,7 @@ const LONG_NAME = 'Evening sabha with a long programme name and Gujarati guests 
 const rgb = (hex: string) => `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(', ')})`;
 
 for (const id of ['15', '63']) {
-  test(`${id}: Third look keeps one gold mark, soft bar and spaced rail, and readable narrow header`, async () => {
+  test(`${id}: Third look keeps one gold mark, soft bar and spaced rail, and readable narrow header`, async ({}, testInfo) => {
     const { app } = await launchApp({
       DRASHTI_TEST_MOTION_AT_START: 'off',
       DRASHTI_TEST_SEED_PLACEHOLDERS: '',
@@ -106,11 +105,8 @@ for (const id of ['15', '63']) {
               expect(box?.width, 'native rail target width retained').toBe(58);
               await expect(tool).toHaveCSS('border-radius', '14px');
             }
-            const review =
-              '/Users/priyanshranpura/Documents/Codex/2026-12-20/new-chat/outputs/look-review/third-look';
-            mkdirSync(review, { recursive: true });
             const image = decodePng(
-              await win.screenshot({ path: `${review}/${id}-pro-${width}-long-live.png` }),
+              await win.screenshot({ path: testInfo.outputPath(`${id}-pro-${width}-long-live.png`) }),
             );
             const viewport = await win.evaluate(() => ({ width: innerWidth, height: innerHeight }));
             const box = await tools.first().boundingBox();
