@@ -4,7 +4,7 @@ import {
   menuFrames30,
   menuOrigin30,
 } from '../motion/console-choice-motion30';
-import { CONSOLE_MOTION30 } from '../motion/console-motion30';
+import { CONSOLE_MOTION30, CONSOLE_OUT30 } from '../motion/console-motion30';
 import { useConsoleMotion30 } from './use-console-motion30';
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode } from 'react';
@@ -179,7 +179,7 @@ export function Menu({
       ),
       node.animate(
         frames.map((f) => ({ opacity: f.opacity })),
-        { duration: CONSOLE_MOTION30.move / 2 },
+        { duration: CONSOLE_MOTION30.move / 2, easing: CONSOLE_OUT30 },
       ),
     ];
   }, [placed, place.x, place.y, choiceMotion, opener, at.x, at.y]);

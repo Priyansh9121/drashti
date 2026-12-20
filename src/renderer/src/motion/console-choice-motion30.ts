@@ -19,8 +19,8 @@ export function choicePlan30(
 }
 export function toggleFrames30(delta: number, startX = 1, startY = 1): Keyframe[] {
   return [
-    { offset: 0, transform: `translateX(${delta}px) scale(${startX}, ${startY})` },
-    { offset: 0.4, transform: `translateX(${delta * 0.6}px) scale(${4 / 3}, 0.875)` },
+    { offset: 0, easing: CONSOLE_OUT30, transform: `translateX(${delta}px) scale(${startX}, ${startY})` },
+    { offset: 0.4, easing: CONSOLE_OUT30, transform: `translateX(${delta * 0.6}px) scale(${4 / 3}, 0.875)` },
     { offset: 1, transform: 'translateX(0px) scale(1, 1)' },
   ];
 }
@@ -56,13 +56,13 @@ export const searchFrames30 = (open: boolean, share = 0.176): Keyframe[] =>
         { transform: 'scaleX(1)', opacity: 1 },
         { transform: `scaleX(${share})`, opacity: 0 },
       ];
-const exiting = new WeakMap<Document, HTMLElement>();
+const exiting = new WeakMap<Document, Animation>();
 /** An inert background-only exit, never another menu or a second set of focusable controls. */
 export function leaveChoiceMenu30(node: HTMLElement, origin: string) {
   const doc = node.ownerDocument,
     win = doc.defaultView;
   if (!win || doc.documentElement.dataset['consoleMotion30'] !== 'on') return;
-  exiting.get(doc)?.remove();
+  exiting.get(doc)?.cancel();
   const box = node.getBoundingClientRect(),
     style = win.getComputedStyle(node),
     paint = doc.createElement('span');
@@ -84,14 +84,28 @@ export function leaveChoiceMenu30(node: HTMLElement, origin: string) {
     zIndex: '50',
   });
   doc.body.append(paint);
-  exiting.set(doc, paint);
-  const animation = paint.animate(menuFrames30(false), {
-    duration: CONSOLE_MOTION30.swap,
-    easing: CONSOLE_OUT30,
-  });
+  const frames = menuFrames30(false);
+  const animation = paint.animate(
+    frames.map((frame) => ({ transform: frame.transform })),
+    { duration: CONSOLE_MOTION30.swap, easing: CONSOLE_OUT30 },
+  );
+  const fade = paint.animate(
+    frames.map((frame) => ({ opacity: frame.opacity })),
+    { duration: CONSOLE_MOTION30.move / 2, easing: CONSOLE_OUT30, fill: 'forwards' },
+  );
+  exiting.set(doc, animation);
+  const cancel = () => {
+    if (doc.hidden || doc.documentElement.dataset['consoleMotion30'] !== 'on') animation.cancel();
+  };
+  const observer = new MutationObserver(cancel);
+  observer.observe(doc.documentElement, { attributes: true, attributeFilter: ['data-console-motion30'] });
+  doc.addEventListener('visibilitychange', cancel);
   const remove = () => {
+    observer.disconnect();
+    doc.removeEventListener('visibilitychange', cancel);
+    fade.cancel();
     paint.remove();
-    if (exiting.get(doc) === paint) exiting.delete(doc);
+    if (exiting.get(doc) === animation) exiting.delete(doc);
   };
   animation.onfinish = remove;
   animation.oncancel = remove;

@@ -40,7 +40,9 @@ html[data-arrangement='console'] [data-console-choice-toggle] [data-toggle-track
   }
 }
 
-.console-mode-group [data-console-choice-pill] {
-  background: color-mix(in srgb, var(--color-on-header) 12%, var(--color-header));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-on-header) 10%, transparent);
+@media (forced-colors: none) {
+  .console-mode-group [data-console-choice-pill] {
+    background: color-mix(in srgb, var(--color-on-header) 12%, var(--color-header));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-on-header) 10%, transparent);
+  }
 }

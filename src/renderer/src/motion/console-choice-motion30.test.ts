@@ -22,6 +22,7 @@ it('uses only the approved choice timings and sample curves', () => {
 it('toggle paints squash at40percent with only transform and keeps its target stationary', () => {
   const frames = toggleFrames30(-20);
   expect(frames.map((f) => f.offset)).toEqual([0, 0.4, 1]);
+  expect(frames[0]?.easing).toBe('cubic-bezier(0.2, 0.8, 0.2, 1)');
   expect(frames[1]?.transform).toContain('scale(1.3333333333333333, 0.875)');
   expect(frames[2]?.transform).toContain('translateX(0px)');
   expect(
