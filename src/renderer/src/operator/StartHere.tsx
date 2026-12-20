@@ -1,3 +1,4 @@
+import { useWorkProps30 } from './operator-work30';
 import type { ReactNode } from 'react';
 import { importWithDialog } from '../library/import-store';
 import { openLinkDialog } from '../links/link-store';
@@ -24,6 +25,7 @@ import { CentredPlace } from '../ui/States';
  * 11 Dec 2026 (the owner, of the diya above "Nothing chosen yet" and in the empty places: "Both of those").
  */
 export function StartHere() {
+  const work = useWorkProps30('start-import');
   const arriving = useArrival('empty');
   return (
     <CentredPlace data-testid="start-here">
@@ -44,13 +46,22 @@ export function StartHere() {
             text="Presentations, kirtans, pictures and videos"
           >
             <MenuButton
+              {...work}
               label="Import"
               icon={Import}
               variant="primary"
               size="sm"
               entries={[
-                { label: 'Files…', icon: FileText, onSelect: () => void importWithDialog('files') },
-                { label: 'A Folder…', icon: FolderOpen, onSelect: () => void importWithDialog('folder') },
+                {
+                  label: 'Files…',
+                  icon: FileText,
+                  onSelect: () => void importWithDialog('files', undefined, 'start-import'),
+                },
+                {
+                  label: 'A Folder…',
+                  icon: FolderOpen,
+                  onSelect: () => void importWithDialog('folder', undefined, 'start-import'),
+                },
                 { label: 'From a Link…', icon: Link2, onSelect: openLinkDialog },
               ]}
             >

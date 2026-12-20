@@ -1,3 +1,5 @@
+import { beginWork30, settleWork30, streamPhaseWork30 } from '../operator/operator-work30';
+import { STREAM_FAILED } from './stream-failed-words';
 import { create } from 'zustand';
 import type { StreamProfiles, StreamStatus } from '../../../shared/stream';
 
@@ -24,6 +26,27 @@ export const useStream = create<StreamStore>(() => ({
   error: null,
 }));
 
+let goLiveWork: string | null = null;
+function observeGoLiveWork(status: StreamStatus): void {
+  if (!goLiveWork) return;
+  const outcome = streamPhaseWork30(status.live.state);
+  if (outcome === null) return;
+  settleWork30('stream-go-live', goLiveWork, outcome);
+  goLiveWork = null;
+}
+export async function requestGoLive30(): Promise<void> {
+  const id = beginWork30('stream-go-live');
+  goLiveWork = id;
+  const result = await streamAction(
+    () => window.drashti.stream.goLive({ confirmed: true }),
+    STREAM_FAILED.goLive,
+  );
+  if (goLiveWork !== id) return;
+  if (!result.ok) {
+    settleWork30('stream-go-live', id, false);
+    goLiveWork = null;
+  } else if ('status' in result) observeGoLiveWork(result.status as StreamStatus);
+}
 let connected = false;
 
 /** Follow the stream's status (once per window). */
@@ -31,6 +54,7 @@ export function connectStream(): void {
   if (connected) return;
   connected = true;
   window.drashti.stream.onChanged((status) => {
+    observeGoLiveWork(status);
     const before = useStream.getState().status?.profilesVersion;
     useStream.setState({ status });
     // A profile or a key changed (here or elsewhere): read the profiles again.

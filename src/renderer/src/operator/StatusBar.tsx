@@ -1,3 +1,4 @@
+import { useWorkProps30 } from './operator-work30';
 import { showReport } from '../help/report-store';
 import { type ReactNode, useEffect } from 'react';
 import { createPortal } from 'react-dom';
@@ -482,6 +483,7 @@ export function NoticeArea({
 }
 
 function NoticeCard({ notice, canShowMedia }: { notice: string; canShowMedia: boolean }) {
+  const work = useWorkProps30('notice-export');
   const ref = useLeaving<HTMLDivElement>('notice');
   const arriving = useArrival('notice');
   // A new video in Media (alpha.22: a row's trimmed video): Show in Media, in Pro Mode, whose library has Media.
@@ -515,15 +517,17 @@ function NoticeCard({ notice, canShowMedia }: { notice: string; canShowMedia: bo
       )}
       {/* Its file copied where the operator chooses (the owner's "export button as well to download"). */}
       {media !== null && (
-        <button
-          type="button"
+        <Button
+          {...work}
+          variant="ghost"
+          size="xs"
           onClick={() => {
-            void exportMedia(media);
+            void exportMedia(media, 'notice-export');
           }}
           className="pointer-events-auto -my-1 inline-flex min-h-6 shrink-0 items-center rounded-sm px-1 text-xs text-fg underline hover:bg-panel-3"
         >
           Export…
-        </button>
+        </Button>
       )}
       {/* Report a Problem with this notice's words and the feature they name (x49, Q60-38). */}
       <button

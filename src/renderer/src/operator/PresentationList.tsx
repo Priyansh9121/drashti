@@ -1,3 +1,5 @@
+import { useWorkProps30 } from './operator-work30';
+import { OperatorSkeleton30 } from './OperatorSkeleton30';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { PresentationSummary } from '../../../shared/library';
@@ -148,15 +150,25 @@ const PresentationRow = memo(function PresentationRow({
  * a folder or many presentations brought in here don't fill it. From a Link… adds to it too, as everywhere.
  */
 export function ImportMenu() {
+  const work = useWorkProps30('library-import');
   return (
     <MenuButton
+      {...work}
       label="Import"
       icon={Import}
       variant="secondary"
       size="md"
       entries={[
-        { label: 'Files…', icon: FileText, onSelect: () => void importWithDialog('files', null) },
-        { label: 'A Folder…', icon: FolderOpen, onSelect: () => void importWithDialog('folder', null) },
+        {
+          label: 'Files…',
+          icon: FileText,
+          onSelect: () => void importWithDialog('files', null, 'library-import'),
+        },
+        {
+          label: 'A Folder…',
+          icon: FolderOpen,
+          onSelect: () => void importWithDialog('folder', null, 'library-import'),
+        },
         { label: 'From a Link…', icon: Link2, onSelect: openLinkDialog },
       ]}
     >
@@ -232,6 +244,7 @@ function LibraryTools() {
 }
 
 export function PresentationList({ platform }: { platform: string }) {
+  const initialReadSettled = useLibrary((state) => state.initialReadSettled);
   const all = useLibrary((s) => s.presentations);
   const filters = useFilters((s) => s.f);
   // While the kirtan filters are set, only the kirtans with those details.
@@ -395,7 +408,7 @@ export function PresentationList({ platform }: { platform: string }) {
       {tab === 'presentations' && extras && <KirtanFilters />}
       {/* Its own scrolling (Session 44): an empty place or a short list never draws out of the column,
           whatever the window's height or the notices under it. */}
-      <TabPanel group="library" id={tab} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <TabPanel group="library" id={tab} className="relative flex min-h-0 flex-1 flex-col overflow-y-auto">
         {tab === 'shastra' ? (
           <ShastraPanel help={help.button} />
         ) : searching ? (
@@ -484,6 +497,11 @@ export function PresentationList({ platform }: { platform: string }) {
             />
           </ul>
         )}
+        <OperatorSkeleton30
+          identity={`library-${tab}`}
+          pending={tab === 'presentations' && !initialReadSettled}
+          rows
+        />
       </TabPanel>
     </nav>
   );

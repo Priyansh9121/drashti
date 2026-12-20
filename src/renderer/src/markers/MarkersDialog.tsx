@@ -1,3 +1,4 @@
+import { useWorkProps30 } from '../operator/operator-work30';
 import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { formatDuration } from '../../../shared/format';
@@ -153,6 +154,7 @@ function MarkersForm({
   copies: boolean;
   trim?: RowTrimView;
 }) {
+  const exportWork = useWorkProps30('markers-export');
   const pointTime = trim || media.kind === 'audio' ? trimTime : markerTime;
   const timeText = (ms: number | null) => (ms === null ? '' : pointTime(ms));
   const preview = useRef<HTMLVideoElement & HTMLAudioElement>(null);
@@ -324,9 +326,10 @@ function MarkersForm({
           {/* The row's trimmed video, made: its file copied where the operator chooses, never made again (alpha.22). */}
           {trim && trim.mediaId !== trim.sourceId && (
             <Button
+              {...exportWork}
               data-testid="markers-export"
               disabled={submitting || preparing}
-              onClick={() => void exportMedia(trim.mediaId)}
+              onClick={() => void exportMedia(trim.mediaId, 'markers-export')}
             >
               Export…
             </Button>

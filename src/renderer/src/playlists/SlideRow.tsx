@@ -1,3 +1,4 @@
+import { OperatorSkeleton30 } from '../operator/OperatorSkeleton30';
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type {
   DragEvent as ReactDragEvent,
@@ -396,6 +397,7 @@ function useRowBody({
               <SlideView slide={info.slide} media="still" />
             </OversetWatch>
           </PlacedInParent>
+          <OperatorSkeleton30 identity={`slide-${info.id}`} />
           {over && <OversetMark />}
           {sound?.missing === true && <SoundMissingBadge cue={sound} />}
         </span>

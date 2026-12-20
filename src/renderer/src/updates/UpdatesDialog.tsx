@@ -8,7 +8,14 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Download, FolderOpen, RefreshCw } from '../ui/icons';
 import { Notice } from '../ui/Notice';
-import { Progress } from '../ui/Progress';
+import {
+  beginWork30,
+  progressWork30,
+  settleWork30,
+  updatePhaseWork30,
+  useWorkHold30,
+  useWorkProps30,
+} from '../operator/operator-work30';
 import { Toggle } from '../ui/Toggle';
 import { useMode } from '../operator/mode-store';
 
@@ -22,12 +29,43 @@ import { useMode } from '../operator/mode-store';
 
 const useUpdates = create<{ view: UpdateView | null; open: boolean }>(() => ({ view: null, open: false }));
 
+let downloadWork: string | null = null;
+function observeDownload(view: UpdateView): void {
+  if (!downloadWork) return;
+  progressWork30(
+    'update-download',
+    downloadWork,
+    view.progress && view.progress.total > 0 ? view.progress.done / view.progress.total : undefined,
+  );
+  const outcome = updatePhaseWork30(view.phase);
+  if (outcome === null) return;
+  settleWork30('update-download', downloadWork, outcome);
+  downloadWork = null;
+}
+async function downloadUpdate30(): Promise<void> {
+  const id = beginWork30('update-download');
+  downloadWork = id;
+  try {
+    const result = await window.drashti.updates.download();
+    if (result.ok && downloadWork === id) observeDownload(result.view);
+    if (!result.ok && downloadWork === id) {
+      settleWork30('update-download', id, false);
+      downloadWork = null;
+    }
+  } catch {
+    if (downloadWork === id) {
+      settleWork30('update-download', id, false);
+      downloadWork = null;
+    }
+  }
+}
 let connected = false;
 
 export function connectUpdates(): void {
   if (connected) return;
   connected = true;
   window.drashti.updates.onChanged((view) => {
+    observeDownload(view);
     useUpdates.setState({ view });
   });
   window.drashti.updates.onOpen(() => {
@@ -43,6 +81,8 @@ const close = () => {
 };
 
 export function UpdatesDialog() {
+  const work = useWorkProps30('update-download');
+  const holdOrigin = useWorkHold30('update-download');
   const open = useUpdates((s) => s.open);
   const view = useUpdates((s) => s.view);
   useEffect(() => {
@@ -92,21 +132,31 @@ export function UpdatesDialog() {
                 {offer.notes}
               </p>
             )}
-            {view.phase === 'available' && (
+            {(view.phase === 'available' || holdOrigin) && (
               <Button
                 variant="primary"
                 icon={Download}
                 data-testid="updates-download"
-                onClick={() => void window.drashti.updates.download()}
+                {...work}
+                disabled={view.phase !== 'available' || work.workState === 'busy'}
+                onClick={() => void downloadUpdate30()}
               >
                 Download
               </Button>
             )}
             {(view.phase === 'downloading' || view.phase === 'waiting') && view.progress && (
               <div className="space-y-1" role="status">
-                <Progress
-                  value={view.progress.total > 0 ? view.progress.done / view.progress.total : 0}
-                  label="Downloading the update"
+                <span
+                  className="sr-only"
+                  role="progressbar"
+                  aria-label="Downloading the update"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={
+                    view.progress.total > 0
+                      ? Math.round((100 * view.progress.done) / view.progress.total)
+                      : undefined
+                  }
                 />
                 <p className="text-muted">
                   {view.phase === 'waiting'

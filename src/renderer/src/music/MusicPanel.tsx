@@ -1,3 +1,4 @@
+import { useWorkProps30 } from '../operator/operator-work30';
 import { useMode } from '../operator/mode-store';
 import { useMemo } from 'react';
 import { musicLeftMs } from '../../../shared/playlist-playback';
@@ -115,6 +116,7 @@ export interface MusicPanelProps {
 }
 
 export function MusicPanel({ platform = 'darwin' }: MusicPanelProps = {}) {
+  const importWork = useWorkProps30('audio-import');
   const pro = useMode((s) => s.mode === 'pro');
   const view = useMusic((s) => s.view);
   const shownId = useMusic((s) => s.shownId);
@@ -156,7 +158,13 @@ export function MusicPanel({ platform = 'darwin' }: MusicPanelProps = {}) {
                 <Button size="sm" variant="strong" icon={ListPlus} onClick={() => void createAudioPlaylist()}>
                   Create playlist
                 </Button>
-                <Button size="sm" variant="ghost" icon={Import} onClick={() => void importSounds(null)}>
+                <Button
+                  {...importWork}
+                  size="sm"
+                  variant="ghost"
+                  icon={Import}
+                  onClick={() => void importSounds(null)}
+                >
                   Import sounds…
                 </Button>
                 <Button
@@ -322,9 +330,11 @@ export function MusicPanel({ platform = 'darwin' }: MusicPanelProps = {}) {
 
 /** Audio's + (Session 44): exactly two choices, a new audio playlist or sounds from the computer. */
 export function AudioAddMenu() {
+  const importWork = useWorkProps30('audio-import');
   const pro = useMode((s) => s.mode === 'pro');
   return (
     <MenuButton
+      {...importWork}
       label="Add to Audio"
       title="Create playlist or import"
       icon={Plus}

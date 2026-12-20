@@ -1,3 +1,4 @@
+import { importSucceeded30, runWork30 } from '../operator/operator-work30';
 import { create } from 'zustand';
 import type {
   AutomaticImportNotice,
@@ -170,9 +171,13 @@ export function importPaths(
 export async function importWithDialog(
   kind: 'files' | 'folder',
   destination: ImportDestination | null = openImportDestination(),
+  workScope?: string,
 ): Promise<void> {
   const paths = await window.drashti.library.pickImportPaths(kind);
-  await importPaths(paths, undefined, destination);
+  if (paths.length === 0) return;
+  if (workScope)
+    await runWork30(workScope, () => importPaths(paths, undefined, destination), importSucceeded30);
+  else await importPaths(paths, undefined, destination);
 }
 
 /** Search a folder chosen from a missing-media notice or from Ready. */

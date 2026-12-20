@@ -1,3 +1,4 @@
+import { OperatorSkeleton30 } from './OperatorSkeleton30';
 import { PlaylistLayoutPicker, usePlaylistLayout } from '../playlists/PlaylistLayout';
 import { filmstripProps } from '../playlists/filmstrip';
 import { useEffect, useMemo, useState } from 'react';
@@ -136,7 +137,10 @@ function LibraryRows({ platform }: { platform: string }) {
       unreadId === selectedId ? (
         <PresentationUnread id={selectedId} />
       ) : (
-        <Loading label="Opening the presentation…" className="flex-1" />
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          <Loading label="Opening the presentation…" className="flex-1" />
+          <OperatorSkeleton30 identity={`presentation-${selectedId}`} pending rows />
+        </div>
       )
     ) : todayUp ? null : (
       <Today />

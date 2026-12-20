@@ -1,0 +1,64 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+import { useConsoleMotion30 } from '../ui/use-console-motion30';
+import { createSkeletonDelay30, operatorImagesPending30, type SkeletonPhase30 } from './operator-skeleton30';
+import './operator-skeleton30.css';
+
+/** A private inert overlay inside an existing operator viewport. Never imported by output renderers. */
+export function OperatorSkeleton30({
+  identity,
+  pending,
+  rows = false,
+}: {
+  identity: string;
+  pending?: boolean;
+  rows?: boolean;
+}) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [phase, setPhase] = useState<SkeletonPhase30>('hidden');
+  const motion = useConsoleMotion30();
+  const pendingRef = useRef(pending);
+  pendingRef.current = pending;
+  const clockRef = useRef<ReturnType<typeof createSkeletonDelay30> | null>(null);
+  useLayoutEffect(() => {
+    const host = ref.current?.parentElement;
+    if (!host) return;
+    setPhase('hidden');
+    const clock = createSkeletonDelay30(setPhase, motion);
+    clockRef.current = clock;
+    const update = () =>
+      clock.pending(pendingRef.current ?? operatorImagesPending30([...host.querySelectorAll('img')]));
+    update();
+    host.addEventListener('load', update, true);
+    host.addEventListener('error', update, true);
+    const observer = new MutationObserver(update);
+    observer.observe(host, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['src', 'srcset'],
+    });
+    return () => {
+      clock.dispose();
+      clockRef.current = null;
+      observer.disconnect();
+      host.removeEventListener('load', update, true);
+      host.removeEventListener('error', update, true);
+    };
+  }, [identity, motion]);
+  useLayoutEffect(() => {
+    if (pending !== undefined) clockRef.current?.pending(pending);
+  }, [pending]);
+  return (
+    <span
+      ref={ref}
+      aria-hidden="true"
+      data-operator-skeleton30=""
+      data-phase={phase}
+      data-rows={rows ? '' : undefined}
+    >
+      <span data-skeleton-shape30="" />
+      <span data-skeleton-shape30="" />
+      <span data-skeleton-shape30="" />
+    </span>
+  );
+}

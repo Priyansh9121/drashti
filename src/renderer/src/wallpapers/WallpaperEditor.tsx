@@ -1,3 +1,4 @@
+import { useWorkProps30 } from '../operator/operator-work30';
 import { useState } from 'react';
 import {
   WALLPAPER_FADE_MAX_MS,
@@ -21,6 +22,7 @@ import { importWallpapers, saveWallpaper, useWallpapers } from './wallpaper-stor
 const secondsOf = (ms: number) => String(Math.round(ms / 100) / 10);
 
 export function WallpaperEditor() {
+  const work = useWorkProps30('wallpaper-edit-import');
   const id = useWallpapers((s) => s.editing);
   const wallpaper = useWallpapers((s) => s.view?.wallpapers.find((w) => w.id === s.editing) ?? null);
   // The fields as typed (kept when Done is pressed); null: as the wallpaper has them.
@@ -131,7 +133,12 @@ export function WallpaperEditor() {
           ))}
         </ol>
         <div>
-          <Button size="sm" icon={ImagePlus} onClick={() => void importWallpapers(wallpaper.id)}>
+          <Button
+            {...work}
+            size="sm"
+            icon={ImagePlus}
+            onClick={() => void importWallpapers(wallpaper.id, 'wallpaper-edit-import')}
+          >
             Add pictures…
           </Button>
         </div>

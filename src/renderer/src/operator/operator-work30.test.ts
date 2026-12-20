@@ -1,5 +1,15 @@
 import { beforeEach, expect, it } from 'vitest';
-import { beginWork30, progressWork30, settleWork30, runWork30, useOperatorWork30 } from './operator-work30';
+import {
+  beginWork30,
+  progressWork30,
+  settleWork30,
+  runWork30,
+  useOperatorWork30,
+  streamPhaseWork30,
+  updatePhaseWork30,
+  exportSucceeded30,
+  importSucceeded30,
+} from './operator-work30';
 beforeEach(() => useOperatorWork30.setState({ entries: {} }));
 it('keeps real zero distinct from unknown progress and completes only its own operation', () => {
   const id = beginWork30('import');
@@ -45,4 +55,19 @@ it('does not replay success on duplicate settlement or an unrelated caller reren
   expect(useOperatorWork30.getState().entries.save).toBe(result);
   beginWork30('other');
   expect(useOperatorWork30.getState().entries.save).toBe(result);
+});
+
+it('waits for actual stream live and checked update ready, not accepted/start/wait phases', () => {
+  for (const phase of ['starting', 'reconnecting', 'ending']) expect(streamPhaseWork30(phase)).toBeNull();
+  expect(streamPhaseWork30('live')).toBe(true);
+  expect(streamPhaseWork30('off')).toBe(false);
+  for (const phase of ['checking', 'downloading', 'waiting']) expect(updatePhaseWork30(phase)).toBeNull();
+  expect(updatePhaseWork30('ready')).toBe(true);
+  for (const phase of ['error', 'idle', 'available', 'up-to-date'])
+    expect(updatePhaseWork30(phase)).toBe(false);
+  expect(exportSucceeded30({ ok: true, path: null })).toBe(false);
+  expect(exportSucceeded30({ ok: false, message: 'Failed' })).toBe(false);
+  expect(exportSucceeded30({ ok: true, path: '/chosen/file' })).toBe(true);
+  expect(importSucceeded30(null)).toBe(false);
+  expect(importSucceeded30({ ok: false, message: 'Cancelled' })).toBe(false);
 });

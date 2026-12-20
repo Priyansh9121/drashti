@@ -1,3 +1,4 @@
+import { importSucceeded30, runWork30 } from '../operator/operator-work30';
 import { create } from 'zustand';
 import type { Wallpaper, WallpaperResult, WallpapersView } from '../../../shared/wallpapers';
 import { refusedWords } from '../../../shared/wallpapers';
@@ -20,18 +21,20 @@ import { drawQuotes } from './quote-pictures';
  */
 
 export const useWallpapers = create<{
+  initialReadSettled: boolean;
   view: WallpapersView | null;
   /** The wallpaper whose pictures and timing are being changed, or null. */
   editing: string | null;
   /** The chosen one, asked about before it is deleted (it is on the screens whenever nothing is up). */
   asking: { id: string; name: string } | null;
-}>(() => ({ view: null, editing: null, asking: null }));
+}>(() => ({ view: null, initialReadSettled: false, editing: null, asking: null }));
 
 const api = () => window.drashti.wallpapers;
 
 function shown(view: WallpapersView): void {
   useWallpapers.setState((s) => ({
     view,
+    initialReadSettled: true,
     // One deleted elsewhere (or by Undo) is no longer edited or asked about.
     editing: s.editing !== null && view.wallpapers.some((w) => w.id === s.editing) ? s.editing : null,
   }));
@@ -48,7 +51,7 @@ export function watchWallpapers(): void {
   void api()
     .view()
     .then(shown)
-    .catch(() => undefined);
+    .catch(() => useWallpapers.setState({ initialReadSettled: true }));
 }
 
 /** A change that failed says why, in the window's notice line; true when it worked. */
@@ -61,11 +64,14 @@ const wallpaperOf = (id: string): Wallpaper | undefined =>
   useWallpapers.getState().view?.wallpapers.find((w) => w.id === id);
 
 /** Pictures in the library as wallpapers (one each), or into one (`into`), with Undo. */
-export async function addWallpapers(mediaIds: readonly string[], into: string | null = null): Promise<void> {
-  if (mediaIds.length === 0) return;
+export async function addWallpapers(
+  mediaIds: readonly string[],
+  into: string | null = null,
+): Promise<boolean> {
+  if (mediaIds.length === 0) return false;
   const before = into === null ? null : (wallpaperOf(into)?.pictures.map((p) => p.mediaId) ?? null);
   const result = await api().add([...mediaIds], into);
-  if (!settled(result)) return;
+  if (!settled(result)) return false;
   if (into !== null && before !== null) {
     const name = wallpaperOf(into)?.name ?? 'the wallpaper';
     pushRemoval({
@@ -74,7 +80,7 @@ export async function addWallpapers(mediaIds: readonly string[], into: string | 
         await api().setPictures(into, before);
       },
     });
-    return;
+    return true;
   }
   const names = result.ids.map((id) => wallpaperOf(id)?.name ?? '');
   pushRemoval({
@@ -86,29 +92,44 @@ export async function addWallpapers(mediaIds: readonly string[], into: string | 
       for (const id of result.ids) await api().remove(id);
     },
   });
+  return true;
 }
 
 /**
  * Files from the computer (dropped, or picked with Import…): the pictures imported as any import is, then each a
  * wallpaper (or into `into`); anything else is said, with why, in the window's notice line.
  */
-export async function addWallpaperFiles(paths: readonly string[], into: string | null = null): Promise<void> {
-  if (paths.length === 0) return;
+export async function addWallpaperFiles(
+  paths: readonly string[],
+  into: string | null = null,
+): Promise<boolean> {
+  if (paths.length === 0) return false;
   const sorted = await api().sortFiles([...paths]);
   for (const refused of sorted.refused) {
     const message = refusedWords([refused]);
     if (message !== null) showImportNotice(message);
   }
-  await importPaths(sorted.pictures, undefined, async (made) => {
+  let placed = false;
+  const imported = await importPaths(sorted.pictures, undefined, async (made) => {
     const jobs = useConvert.getState().jobs;
     const ids = made.flatMap((item) => (item.kind === 'media' ? [copyFor(item.mediaId, jobs)] : []));
-    await addWallpapers(ids, into);
+    placed = await addWallpapers(ids, into);
   });
+  return placed && sorted.refused.length === 0 && importSucceeded30(imported);
 }
 
 /** Import…: the system's dialog for pictures. */
-export async function importWallpapers(into: string | null = null): Promise<void> {
-  await addWallpaperFiles(await api().pickFiles(), into);
+export async function importWallpapers(
+  into: string | null = null,
+  scope = 'wallpaper-import',
+): Promise<void> {
+  const paths = await api().pickFiles();
+  if (paths.length === 0) return;
+  await runWork30(
+    scope,
+    () => addWallpaperFiles(paths, into),
+    (success) => success,
+  );
 }
 
 /** Choose one (null: none, so the screens show black with nothing up). */
