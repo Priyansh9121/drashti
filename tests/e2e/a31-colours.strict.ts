@@ -146,6 +146,15 @@ for (const c of APPROVED_COLOURS_30)
           message: `${mode}: the window's ground is the one chosen`,
         })
         .toBe(ground);
+      if (mode === 'pro') {
+        // The gold foil colours have a shaded Next; every other colour's is one flat colour.
+        const face = await win
+          .getByTestId('show-next')
+          .evaluate((el) => getComputedStyle(el).backgroundImage);
+        expect
+          .soft(face.includes('gradient'), `Next is ${c.t.acbi === 'none' ? 'flat' : 'shiny'}: ${face}`)
+          .toBe(c.t.acbi !== 'none');
+      }
       const seen = await lookAt(win);
       expect(seen.words, `${mode}: words were read`).toBeGreaterThan(10);
       expect.soft(seen.hard, `${mode}: words too faint to read`).toEqual([]);
