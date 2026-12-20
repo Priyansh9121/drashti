@@ -394,13 +394,13 @@
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
     .arrangement-wallpaper-row
-    > .arrangement-wallpaper-main {
+    > .arrangement-wallpaper-main[data-variant]:not(:disabled) {
     border-start-end-radius: 0;
     border-end-end-radius: 0;
   }
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
     .arrangement-wallpaper-row
-    > .arrangement-wallpaper-choose {
+    > .arrangement-wallpaper-choose[data-variant]:not(:disabled) {
     border-start-start-radius: 0;
     border-end-start-radius: 0;
   }
