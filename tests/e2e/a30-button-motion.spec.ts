@@ -101,7 +101,9 @@ for (const colour of ['15', '63']) {
         )
         .toBe(2);
       await expect(next.locator('[data-console-ring30]')).toHaveCount(0);
-      await expect(label).toHaveCSS('transform', 'none');
+      await expect(label).toHaveCount(0);
+      await expect(next).toHaveCSS('transform', 'none');
+      await expect(next).toHaveCSS('translate', 'none');
       await win.emulateMedia({ reducedMotion: 'no-preference' });
       await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
       await expect(next.locator('[data-console-ring30]')).toHaveCount(0);
