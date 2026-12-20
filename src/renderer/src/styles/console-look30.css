@@ -368,16 +368,21 @@
 
 /* Native header ornaments retain their marks and state; only their authored paint changes. */
 @media not (forced-colors: active) {
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    [data-header] {
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']) [data-header] {
     --color-header-field: var(--console-hdd);
   }
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    [data-header] [data-testid='screen-switches'] [data-on='true'] > span[aria-hidden='true'] {
+    [data-header]
+    [data-testid='screen-switches']
+    [data-on='true']
+    > span[aria-hidden='true'] {
     background-color: var(--console-hdd);
   }
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    [data-header] [data-testid='screen-switches'] [data-on='false'] > span[aria-hidden='true'] {
+    [data-header]
+    [data-testid='screen-switches']
+    [data-on='false']
+    > span[aria-hidden='true'] {
     background-color: var(--console-live);
     opacity: 0.65;
   }
@@ -392,12 +397,14 @@
 }
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    .arrangement-wallpaper-row > .arrangement-wallpaper-main {
+    .arrangement-wallpaper-row
+    > .arrangement-wallpaper-main {
     border-start-end-radius: 0;
     border-end-end-radius: 0;
   }
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    .arrangement-wallpaper-row > .arrangement-wallpaper-choose {
+    .arrangement-wallpaper-row
+    > .arrangement-wallpaper-choose {
     border-start-start-radius: 0;
     border-end-start-radius: 0;
   }
