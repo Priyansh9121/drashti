@@ -70,16 +70,37 @@ it('uses the supplied third line for authored labels and omits their complete se
   }
 });
 
-it('formats date and advancing time in Melbourne, including its local midnight rollover', () => {
-  const before = authored('', fixedNow);
-  const after = authored('', fixedNow + 60_000);
-  expect(faceWords(staticPieces(before, 'PR-09'))).toContain('31');
-  expect(faceWords(staticPieces(before, 'MX-09'))).toContain('January 2031');
-  expect(faceWords(staticPieces(before, 'MX-08'))).toContain('23:59');
-  expect(faceWords(staticPieces(after, 'PR-09'))).toContain('1');
-  expect(faceWords(staticPieces(after, 'MX-09'))).toContain('February 2031');
-  expect(faceWords(staticPieces(after, 'MX-08'))).toContain('00:00');
-});
+// Model two computers' Intl defaults, while requiring production to supply no time-zone override.
+const withComputerZone = (zone: string, check: () => void) => {
+  const Native = Intl.DateTimeFormat;
+  const formatter = vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(function (locales, options) {
+    expect(options).not.toHaveProperty('timeZone');
+    return new Native(locales, { ...options, timeZone: zone });
+  });
+  try {
+    check();
+  } finally {
+    formatter.mockRestore();
+  }
+};
+it.each([
+  ['Australia/Melbourne', '31', 'January 2031', '23:59', '1', 'February 2031', '00:00'],
+  ['America/Los_Angeles', '31', 'January 2031', '04:59', '31', 'January 2031', '05:00'],
+])(
+  'uses the computer own %s time zone for the same advancing epoch',
+  (zone, day, month, time, nextDay, nextMonth, nextTime) => {
+    withComputerZone(zone, () => {
+      const before = authored('', fixedNow);
+      const after = authored('', fixedNow + 60_000);
+      expect(faceWords(staticPieces(before, 'PR-09'))).toContain(day);
+      expect(faceWords(staticPieces(before, 'MX-09'))).toContain(month);
+      expect(faceWords(staticPieces(before, 'MX-08'))).toContain(time);
+      expect(faceWords(staticPieces(after, 'PR-09'))).toContain(nextDay);
+      expect(faceWords(staticPieces(after, 'MX-09'))).toContain(nextMonth);
+      expect(faceWords(staticPieces(after, 'MX-08'))).toContain(nextTime);
+    });
+  },
+);
 
 it('draws one supplied person once in the former two-person designs', () => {
   for (const id of ['PR-10', 'MX-11'])
@@ -112,9 +133,13 @@ it('defaults to the computer clock rather than a build-time date', () => {
   const clock = vi.spyOn(Date, 'now').mockReturnValue(fixedNow);
   try {
     const make = () => buildAuthored30({ acc: 'own', met: 'own' }, supplied(''));
-    expect(faceWords(staticPieces(make(), 'MX-08'))).toContain('23:59');
+    const expected = () =>
+      new Intl.DateTimeFormat('en-AU', { hour: '2-digit', minute: '2-digit', hour12: false }).format(
+        new Date(Date.now()),
+      );
+    expect(faceWords(staticPieces(make(), 'MX-08'))).toContain(expected());
     clock.mockReturnValue(fixedNow + 60_000);
-    expect(faceWords(staticPieces(make(), 'MX-08'))).toContain('00:00');
+    expect(faceWords(staticPieces(make(), 'MX-08'))).toContain(expected());
   } finally {
     clock.mockRestore();
   }

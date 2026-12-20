@@ -2,20 +2,21 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { LOWER_THIRD_DESIGNS_30 } from '../../src/shared/lower-third-clock-30';
+import { engineState, holdClock } from './placeholder-slides';
 import { dispatch, streamWatched, wallpaperAndPicture } from './hall-looks';
 import { launchApp, operatorPage, operatorReady, outputPage, outputReady, setUpScreen } from './helpers';
 import { decodePng } from './png-decode';
 
-// 31 January 2031, 23:58 on Melbourne's daylight-saving clock, not the host machine's zone.
-const START = Date.UTC(2031, 0, 31, 12, 58);
+// The computer's own January midnight, on the shared native show clock.
+let start: number;
+let year: number;
 let app: ElectronApplication;
 let win: Page;
 let hall: Page;
 let stream: Page;
 test.beforeAll(async () => {
   test.setTimeout(120_000);
-  ({ app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' }));
+  ({ app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_CLOCK_HOLD: '1' }));
   win = await operatorPage(app);
   await operatorReady(win);
   await setUpScreen(win, 'Main Hall', 0);
@@ -29,14 +30,15 @@ test.beforeAll(async () => {
     }),
   ).toMatchObject({ ok: true });
   stream = await streamWatched(app, win);
-  for (const page of [hall, stream]) {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    // Install before any date/clock lower third mounts. Pause timers so each native minute is advanced explicitly.
-    await page.clock.install({ time: START - 1000 });
-    await page.clock.pauseAt(START);
-  }
+  ({ start, year } = await hall.evaluate(() => {
+    const year = new Date().getFullYear() + 1;
+    return { start: new Date(year, 0, 31, 23, 58).getTime(), year };
+  }));
+  const zone = await hall.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+  expect(await stream.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)).toBe(zone);
 });
 test.afterAll(async () => {
+  await holdClock(app, null);
   await app.close();
 });
 
@@ -115,14 +117,14 @@ async function dateInk(page: Page, id: string, text: string) {
 }
 
 for (const id of ['PR-09', 'MX-08', 'MX-09'])
-  test(`${id}: native clock advances across Melbourne midnight while the same lower third stays live`, async () => {
+  test(`${id}: native clock advances across the computer own midnight while the same lower third stays live`, async () => {
     const info = test.info();
+    await holdClock(app, null);
     await dispatch(win, { type: 'hideLowerThird' });
-    for (const page of [hall, stream]) {
-      await page.clock.fastForward(10_000);
+    await holdClock(app, Date.now() + 10_000);
+    for (const page of [hall, stream])
       await expect(page.locator('[data-lt30]')).toHaveCount(0, { timeout: 15_000 });
-      await page.clock.setSystemTime(START);
-    }
+    await holdClock(app, null);
     const layerId = `a30-live-clock-${id}`;
     expect(
       await dispatch(win, {
@@ -146,19 +148,20 @@ for (const id of ['PR-09', 'MX-08', 'MX-09'])
         },
       }),
     ).toMatchObject({ ok: true });
-    const entrance = LOWER_THIRD_DESIGNS_30.find((design) => design.id === id)?.inMs;
-    if (entrance === undefined) throw new Error(`Missing ${id}`);
+    const shownAt = (await engineState(win)).layers.lowerThird?.shownAt;
+    expect(shownAt).toBeGreaterThan(0);
+    expect(start).toBeGreaterThan((shownAt ?? 0) + 10_000);
+    await holdClock(app, start);
     for (const page of [hall, stream]) {
-      await expect(page.locator(`[data-lt30='${id}']`)).toHaveCount(1);
-      await page.clock.fastForward(entrance + 500);
+      await expect(page.locator(`[data-lt30='${id}']`)).toHaveAttribute('data-lt-template-phase', 'hold');
       await page.evaluate(() => document.fonts.ready);
     }
     for (const [tick, day, month, time] of [
-      [0, '31', 'January 2031', '23:58'],
-      [1, '31', 'January 2031', '23:59'],
-      [2, '1', 'February 2031', '00:00'],
+      [0, '31', `January ${year}`, '23:58'],
+      [1, '31', `January ${year}`, '23:59'],
+      [2, '1', `February ${year}`, '00:00'],
     ] as const) {
-      if (tick) for (const page of [hall, stream]) await page.clock.fastForward(60_001);
+      if (tick) await holdClock(app, start + tick * 60_000);
       for (const [name, page] of [
         ['hall', hall],
         ['stream', stream],

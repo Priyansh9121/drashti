@@ -66,7 +66,7 @@ test.afterAll(async () => {
 const currentDateWords = (at: number) => {
   const date = new Date(at);
   const part = (options: Intl.DateTimeFormatOptions) =>
-    asRead(new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Melbourne', ...options }).format(date));
+    asRead(new Intl.DateTimeFormat('en-AU', options).format(date));
   return [
     part({ day: 'numeric' }),
     part({ month: 'long', year: 'numeric' }),
