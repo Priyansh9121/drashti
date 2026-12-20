@@ -1,0 +1,91 @@
+import { expect, it } from 'vitest';
+import { buildAuthored30 } from './authored-geometry-30';
+
+const make = (fitWidths: Readonly<Record<string, number>> = {}, role = 'Supplied role', third = '') =>
+  buildAuthored30({ acc: 'own', met: 'own', fitWidths }, [
+    { n: 'Width Person', r: role, s: third, i: 'WP' },
+    { n: 'Next Person', r: role, s: third, i: 'NP' },
+  ]);
+const pieces = (lib: ReturnType<typeof make>, id: string) => {
+  const entry = Object.values(lib.off)
+    .flat()
+    .find((design) => design[0] === id);
+  if (!entry) throw new Error(`Missing authored ${id}`);
+  return entry[3];
+};
+const main = (lib: ReturnType<typeof make>, id: string) => {
+  const piece = pieces(lib, id).find((part) =>
+    part.faces.some(
+      (face) => face.t === 'Width Person' || face.words.map((word) => word.t).join('') === 'Width Person',
+    ),
+  );
+  if (!piece) throw new Error(`Missing native name plate ${id}`);
+  return piece;
+};
+
+it('grows legacy native fronts and their complete backing before font fitting, within the safe edge', () => {
+  for (const [id, base, maximum] of [
+    ['ST-07', 40, 90],
+    ['ST-11', 42, 90],
+    ['PR-06', 36, 90],
+    ['PR-12', 46, 90],
+    ['MX-03', 36, 90],
+    ['MX-06', 34, 83],
+    ['MX-08', 42, 80.5],
+    ['MX-11', 28, 73.6],
+  ] as const) {
+    const key = `${id}-main`;
+    const original = main(make(), id);
+    expect(original.r, id).toContain(`width:${base}cqw`);
+    const grown = main(make({ [key]: 70 }), id);
+    expect(grown.r, id).toContain('width:70cqw');
+    expect(grown, id).toMatchObject({ fit: { key, width: 70, max: maximum } });
+    const face = grown.faces.find(
+      (part) => part.t === 'Width Person' || part.words.map((word) => word.t).join('') === 'Width Person',
+    );
+    expect(face?.f, id).toMatch(/width:70(?:\.000)?cqw/u);
+    expect(main(make({ [key]: 1000 }), id).r, id).toContain(`width:${maximum}cqw`);
+  }
+});
+
+it('moves companion clock, doors and quote with the grown native drawing', () => {
+  const clock = pieces(make({ 'MX-08-main': 70 }), 'MX-08').find((piece) =>
+    piece.faces.some((face) => /^\d{2}:\d{2}$/u.test(face.t)),
+  );
+  expect(clock?.r).toContain('left:75cqw');
+  const doors = pieces(make({ 'MX-03-main': 70 }), 'MX-03');
+  expect(doors.some((piece) => piece.r.includes('left:5cqw') && piece.r.includes('width:35cqw'))).toBe(true);
+  expect(doors.some((piece) => piece.r.includes('left:40cqw') && piece.r.includes('width:35cqw'))).toBe(true);
+  const quote = pieces(make({ 'PR-12-main': 70 }), 'PR-12').find((piece) =>
+    piece.faces.some((face) => face.t === '“'),
+  );
+  expect(main(make({ 'PR-12-main': 70 }), 'PR-12').r).toContain('left:15cqw');
+  expect(quote?.r).toContain('left:12.2cqw');
+});
+
+it('keeps full-width designs bounded and reserves the actual ornament-free text viewport', () => {
+  for (const id of ['ST-09', 'PR-11', 'MX-10', 'MX-12'])
+    expect(main(make({ [`${id}-main`]: 1000 }), id), id).toMatchObject({
+      fit: { key: `${id}-main`, width: 100, max: 100 },
+    });
+  expect(main(make(), 'MX-06').faces.some((face) => face.f.includes('padding-left:8cqw'))).toBe(true);
+  expect(main(make(), 'MX-10').faces.some((face) => face.f.includes('padding:0 5cqw 0 21cqw'))).toBe(true);
+  expect(
+    main(make({}, 'Supplied role', 'Third label'), 'PR-06').faces.some((face) =>
+      face.f.includes('padding:4cqw 2.8cqw 1.6cqw'),
+    ),
+  ).toBe(true);
+});
+
+it('gives supplied multi-line roles a real height without appending invented words', () => {
+  const role = 'Supplied role\nSupplied third';
+  const duet = main(make({}, role), 'MX-11');
+  expect(duet.r).toContain('height:8.2cqw');
+  const roleStrip = pieces(make({}, role), 'MX-02')[0];
+  expect(roleStrip?.r).toContain('height:4cqw');
+  const floatingRole = pieces(make({}, role), 'MX-12').find((piece) =>
+    piece.faces.some((face) => face.t === role),
+  );
+  expect(floatingRole?.r).toContain('height:4cqw');
+  expect(JSON.stringify(duet)).toContain('Supplied third');
+});
