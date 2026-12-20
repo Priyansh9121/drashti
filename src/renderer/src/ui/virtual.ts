@@ -52,11 +52,13 @@ export function scrollToShow(
   index: number,
   scrollTop: number,
   viewport: number,
+  clearance = 0,
 ): number | null {
   const top = layout.offsets[index];
   const height = heights[index];
   if (top === undefined || height === undefined) return null;
-  if (top < scrollTop) return top;
-  if (top + height > scrollTop + viewport) return Math.max(0, top + height - viewport);
+  if (top < scrollTop + clearance) return Math.max(0, top - clearance);
+  if (top + height > scrollTop + viewport - clearance)
+    return Math.max(0, top + height - viewport + clearance);
   return null;
 }

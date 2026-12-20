@@ -350,8 +350,9 @@ export function PresentationList({ platform }: { platform: string }) {
     const index = now.findIndex((r) => r.kind === 'item' && r.p.id === selectedId);
     // With its focus ring's room in view on both sides (alpha.27, review11 of ui-centre11 pass 2): brought back up,
     // the first presentation was scrolled to its place, 4, past the room above it, and its ring was cut 3 px.
-    const to = scrollToShow(at, sizes, index, ul.scrollTop + RING_ROOM, ul.clientHeight - 2 * RING_ROOM);
-    if (to !== null) ul.scrollTop = Math.max(0, to - RING_ROOM);
+    const clear = ul.hasAttribute('data-scroll-edges30') ? 16 : RING_ROOM;
+    const to = scrollToShow(at, sizes, index, ul.scrollTop, ul.clientHeight, clear);
+    if (to !== null) ul.scrollTop = to;
   }, [selectedId, tab, searching]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLUListElement>) => {
