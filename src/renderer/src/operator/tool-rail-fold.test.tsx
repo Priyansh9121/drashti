@@ -10,9 +10,9 @@ afterEach(endWindow);
 /*
  * Where the top bar folds QR code, MIDI and OSC into More (the lead's More-tools ruling, 15 Dec 2026): BUILD-SPEC §2
  * folds them at 1024 px, and colours/e RENDER-PLAN keeps all eleven chips at the 1280 target, so they fold only below
- * 1280. Console, the arrangement a new start has, keeps its tools in the top bar.
+ * 1280. The retained Slides-first geometry exercises top-bar folding; approved Console now uses a side rail.
  */
-async function draw(width: number) {
+async function draw(width: number, arrangement: ArrangementLiveToolsProps['arrangement'] = 'slides-first') {
   freshWindow('pro', false);
   Object.assign(window, { innerWidth: width });
   const controller = createToolDockStore();
@@ -23,7 +23,7 @@ async function draw(width: number) {
   });
   const { ArrangementLiveTools } = await import('./ArrangementLiveTools');
   const props: ArrangementLiveToolsProps = {
-    arrangement: 'console',
+    arrangement,
     platform: 'win32',
     run: () => undefined,
     onOpenScreens: () => undefined,
@@ -62,4 +62,19 @@ describe('the top bar folds QR code, MIDI and OSC into More only below 1280 px',
     expect(html).toContain('data-testid="tool-more"');
     for (const id of FOLDED) expect(trigger(html, id), id).toContain('role="menuitem"');
   });
+});
+
+describe('approved Console rail retains the folded tools at every supported width', () => {
+  it.each([1024, 1100, 1279, 1280, 1440, 1512])(
+    'at %i px the side rail exposes all tools without More',
+    async (width) => {
+      const html = await draw(width, 'console');
+      expect(html).toContain('data-arrangement-tools="rail"');
+      expect(html).not.toContain('data-testid="tool-more"');
+      for (const id of FOLDED) {
+        expect(trigger(html, id), id).not.toBe('');
+        expect(trigger(html, id), id).not.toContain('role="menuitem"');
+      }
+    },
+  );
 });

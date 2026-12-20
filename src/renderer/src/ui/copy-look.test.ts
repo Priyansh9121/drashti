@@ -18,6 +18,7 @@ describe('a leaving copy’s host carries what the window’s looks key on', () 
     // rules on the Layout (alpha.28 UI pass, styles/layouts.css).
     expect([...LOOK_KEYS].sort()).toEqual([
       'data-appearance',
+      'data-arrangement',
       'data-base',
       'data-keys-hidden',
       'data-layout',
@@ -39,6 +40,9 @@ describe('a copy’s styles see <html>’s part of a look’s rules as their hos
     );
     expect(inCopy(":root[data-window-look='depth'][data-base='dark'] :is(body, [data-zone])")).toBe(
       ":host([data-window-look='depth'][data-base='dark']) :is(body, [data-zone])",
+    );
+    expect(inCopy(':root[data-arrangement="console"][data-window-look="depth"] .panel')).toBe(
+      ':host([data-arrangement="console"][data-window-look="depth"]) .panel',
     );
     expect(inCopy(':root[data-base="light"]')).toBe(':host([data-base="light"])');
     expect(inCopy(':root[data-window-look="depth"], :root[data-base] > .x')).toBe(
