@@ -1,11 +1,9 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { useAppearance } from '../appearance/appearance-store';
-import { connectCaptions, useCaptions } from '../captions/captions-store';
 import { connectEventsOut, useEventsOut } from '../events/events-store';
 import { addCombineToMenu, useCombineVideos } from '../library/combine-videos';
 import { addEditVideoToMenu, useEditVideo } from '../library/edit-video';
 import { addSoundPictureToMenu, useSoundPicture } from '../library/sound-picture';
-import { connectModelPacks, useModelPacks } from '../model-packs/model-packs-store';
 import { loadNetworkPanel } from '../network/LazyNetworkPanel';
 import { connectOpening, useOpening } from '../opening/opening-store';
 import { loadTemplateDialogs } from '../playlists/LazyTemplateDialogs';
@@ -27,32 +25,27 @@ import { loadNewTimerSlide } from './LazyNewTimerSlide';
  */
 const loadAppearance = () => import('../appearance/AppearanceDialog');
 const loadStreamSettings = () => import('../stream/StreamSettings');
-const loadCaptions = () => import('../captions/CaptionsDialog');
 const loadEditVideo = () => import('../library/EditVideoDialog');
 const loadStreamPanel = () => import('../stream/StreamPanel');
 const loadVideoInput = () => import('../video-inputs/VideoInputDialog');
 const loadCombine = () => import('../library/CombineVideosDialog');
 const loadOpening = () => import('../opening/OpeningDialog');
 const loadEventsOut = () => import('../events/EventsOutDialog');
-const loadModelPacks = () => import('../model-packs/ModelPacksDialog');
 const loadSoundPicture = () => import('../library/SoundPictureDialog');
 
 const AppearanceSheet = lazy(() => loadAppearance().then((m) => ({ default: m.AppearanceSheet })));
 const SettingsDialog = lazy(() => loadStreamSettings().then((m) => ({ default: m.SettingsDialog })));
-const CaptionsForm = lazy(() => loadCaptions().then((m) => ({ default: m.CaptionsForm })));
 const LoadEditor = lazy(() => loadEditVideo().then((m) => ({ default: m.LoadEditor })));
 const StreamPanelNow = lazy(() => loadStreamPanel().then((m) => ({ default: m.StreamPanel })));
 const InputChooser = lazy(() => loadVideoInput().then((m) => ({ default: m.InputChooser })));
 const Combine = lazy(() => loadCombine().then((m) => ({ default: m.Combine })));
 const OpeningForm = lazy(() => loadOpening().then((m) => ({ default: m.OpeningForm })));
 const EventsOutForm = lazy(() => loadEventsOut().then((m) => ({ default: m.EventsOutForm })));
-const PacksForm = lazy(() => loadModelPacks().then((m) => ({ default: m.PacksForm })));
 const SoundPictureWindow = lazy(() => loadSoundPicture().then((m) => ({ default: m.SoundPictureWindow })));
 
 const WARM = [
   loadAppearance,
   loadStreamSettings,
-  loadCaptions,
   loadEditVideo,
   loadStreamPanel,
   loadNetworkPanel,
@@ -60,7 +53,6 @@ const WARM = [
   loadCombine,
   loadOpening,
   loadEventsOut,
-  loadModelPacks,
   loadSoundPicture,
   loadTemplateDialogs,
   loadNewTimerSlide,
@@ -119,20 +111,6 @@ export function StreamPanel() {
   return (
     <Later>
       <StreamPanelNow />
-    </Later>
-  );
-}
-
-export function CaptionsDialog() {
-  const open = useCaptions((s) => s.open);
-  const view = useCaptions((s) => s.view);
-  useEffect(() => {
-    connectCaptions();
-  }, []);
-  if (!open || !view) return null;
-  return (
-    <Later>
-      <CaptionsForm view={view} />
     </Later>
   );
 }
@@ -196,20 +174,6 @@ export function EventsOutDialog() {
   return (
     <Later>
       <EventsOutForm view={view} />
-    </Later>
-  );
-}
-
-export function ModelPacksDialog() {
-  const open = useModelPacks((s) => s.open);
-  const status = useModelPacks((s) => s.status);
-  useEffect(() => {
-    connectModelPacks();
-  }, []);
-  if (!open || !status) return null;
-  return (
-    <Later>
-      <PacksForm status={status} />
     </Later>
   );
 }

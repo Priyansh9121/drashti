@@ -284,12 +284,6 @@ importers:
       tailwindcss:
         specifier: ^4.3.3
         version: 4.3.3
-      tesseract.js:
-        specifier: 7.0.0
-        version: 7.0.0
-      tesseract.js-core:
-        specifier: 7.0.0
-        version: 7.0.0
       three:
         specifier: 0.187.0
         version: 0.187.0

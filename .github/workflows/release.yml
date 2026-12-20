@@ -73,18 +73,6 @@ jobs:
       - name: Fetch yt-dlp and Deno for Intel Macs too
         if: runner.os == 'macOS'
         run: node scripts/fetch-youtube-tools.mjs --target darwin-x64
-      - name: Fetch the live captions engine (Session 55, Part 10)
-        run: node scripts/fetch-whisper.mjs
-      - name: Fetch the live captions engine for Intel Macs too
-        if: runner.os == 'macOS'
-        run: node scripts/fetch-whisper.mjs --target darwin-x64
-      - name: Build the approved native IndicConformer runtime (no models)
-        run: node scripts/fetch-indic.mjs
-      - name: Build IndicConformer for Intel Macs too
-        if: runner.os == 'macOS'
-        run: node scripts/fetch-indic.mjs --target darwin-x64
-      # Video out (x30): Syphon on a Mac, Spout on Windows, compiled here from their sources at one pinned commit, each
-      # file checked against its own SHA-256 first (one that does not match fails the release); never from a cache.
       - name: Build video out (Syphon or Spout)
         run: node scripts/fetch-video-out.mjs
       - name: Build video out for Intel Macs too
@@ -92,11 +80,6 @@ jobs:
         run: node scripts/fetch-video-out.mjs --target darwin-x64
       # Prepare translations' engine (alpha.22): drashti-translate, CTranslate2 4.9.1 and SentencePiece 0.2.1 compiled
       # here from their official sources, each download checked against its SHA-256 first; never from a cache.
-      - name: Build the translation engine
-        run: node scripts/fetch-translate.mjs
-      - name: Build the translation engine for Intel Macs too
-        if: runner.os == 'macOS'
-        run: node scripts/fetch-translate.mjs --target darwin-x64
       - run: pnpm build
       - name: Import signing identity
         env:
@@ -175,18 +158,6 @@ jobs:
       - name: Fetch yt-dlp and Deno for Intel Macs too
         if: runner.os == 'macOS'
         run: node scripts/fetch-youtube-tools.mjs --target darwin-x64
-      - name: Fetch the live captions engine (Session 55, Part 10)
-        run: node scripts/fetch-whisper.mjs
-      - name: Fetch the live captions engine for Intel Macs too
-        if: runner.os == 'macOS'
-        run: node scripts/fetch-whisper.mjs --target darwin-x64
-      - name: Build the approved native IndicConformer runtime (no models)
-        run: node scripts/fetch-indic.mjs
-      - name: Build IndicConformer for Intel Macs too
-        if: runner.os == 'macOS'
-        run: node scripts/fetch-indic.mjs --target darwin-x64
-      # Video out (x30): Syphon on a Mac, Spout on Windows, compiled here from their sources at one pinned commit, each
-      # file checked against its own SHA-256 first (one that does not match fails the release); never from a cache.
       - name: Build video out (Syphon or Spout)
         run: node scripts/fetch-video-out.mjs
       - name: Build video out for Intel Macs too
@@ -194,11 +165,6 @@ jobs:
         run: node scripts/fetch-video-out.mjs --target darwin-x64
       # Prepare translations' engine (alpha.22): drashti-translate, CTranslate2 4.9.1 and SentencePiece 0.2.1 compiled
       # here from their official sources, each download checked against its SHA-256 first; never from a cache.
-      - name: Build the translation engine
-        run: node scripts/fetch-translate.mjs
-      - name: Build the translation engine for Intel Macs too
-        if: runner.os == 'macOS'
-        run: node scripts/fetch-translate.mjs --target darwin-x64
       - run: pnpm build
       - name: Package (signed when the certificates are given)
         shell: bash
@@ -240,29 +206,6 @@ jobs:
       # It is cached by its pinned SHA-256 (a dry run on main saves it, the publish restores it), so a slow Hugging
       # Face never stops a publish; whatever the cache gives is checked against the SHA-256 before use, and a
       # download is tried three times and must match it too.
-      - name: The captions model's pinned SHA-256
-        if: runner.os == 'Windows'
-        id: captions-model
-        shell: bash
-        run: node scripts/whisper-decode-check.mjs --sha256 >> "$GITHUB_OUTPUT"
-      - name: The captions model from the cache, by its SHA-256
-        if: runner.os == 'Windows'
-        id: captions-model-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/captions-model
-          key: captions-model-${{ steps.captions-model.outputs.sha256 }}
-      - name: The captions model, checked (downloaded in three tries if the cache had none)
-        if: runner.os == 'Windows'
-        env:
-          DRASHTI_CAPTIONS_MODEL_DIR: ${{ runner.temp }}/captions-model
-        run: node scripts/whisper-decode-check.mjs --fetch
-      - name: Keep the captions model in the cache
-        if: runner.os == 'Windows' && steps.captions-model-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/captions-model
-          key: captions-model-${{ steps.captions-model.outputs.sha256 }}
       - name: Each installer installs as a person would, and what it installs starts
         env:
           DRASHTI_CAPTIONS_MODEL_DIR: ${{ runner.temp }}/captions-model

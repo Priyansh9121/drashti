@@ -39,7 +39,6 @@ import { spawn, spawnSync } from 'node:child_process';
 import {
   existsSync,
   lstatSync,
-  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -49,12 +48,10 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
-import whisperWindowsRuntime from '../src/shared/whisper-windows-runtime.json' with { type: 'json' };
 import { archiveRefused, fusesAsWanted, runAsNodeRefused } from './fuse-checks.mjs';
 import { iconFiles, macAppIcon, windowsProgramIcon } from './icon-checks.mjs';
 import { signedBy } from './mac-signature.mjs';
 import { makeTempRoot, removeTempRoot } from './temp-root.mjs';
-import { decodeCheck, fetchModel, modelDir, readModelPin } from './whisper-decode-check.mjs';
 
 const version = JSON.parse(readFileSync('package.json', 'utf8')).version;
 const out = resolve('release', version);
@@ -80,34 +77,6 @@ const pass = (name, what) => {
   results.push({ name, ok: true, why: what });
   console.log(`  ${what}`);
 };
-
-/**
- * The installed captions engine decodes a generated clip with Drashti's smallest model, and the Visual C++ libraries
- * it loaded are those beside it, not the system's (scripts/whisper-decode-check.mjs; Session 58, X2b).
- */
-async function captionsDecode(name, installDir) {
-  const exe = join(installDir, 'resources', 'whisper', 'whisper-server.exe');
-  const ffmpeg = join(installDir, 'resources', 'ffmpeg', 'ffmpeg.exe');
-  try {
-    const dir = modelDir();
-    mkdirSync(dir, { recursive: true });
-    const model = await fetchModel(readModelPin(), dir);
-    const workDir = mkdtempSync(join(tmpdir(), 'drashti-captions-clip-'));
-    const checks = await decodeCheck({
-      exe,
-      ffmpeg,
-      model,
-      workDir,
-      libraries: Object.keys(whisperWindowsRuntime),
-    });
-    for (const c of checks) (c.ok ? pass : fail)(name, c.line);
-  } catch (error) {
-    fail(
-      name,
-      `the captions engine's decode check could not run: ${error instanceof Error ? error.message : String(error)}`,
-    );
-  }
-}
 
 const GUIDES = ['operator-guide.md', 'presenter-guide.md', 'admin-guide.md', 'setup-day.md'];
 /** The Drashti Manual's chapters (x37, Session 60), beside the guides in manual/ (src/main/manual.test.ts: exactly these). */
@@ -526,21 +495,6 @@ async function checkWindows(f) {
       fail(f.name, `the icon its windows show (${windowIcon}) is not build/icon.ico`);
     else pass(f.name, "its windows show Drashti's icon (resources\\icon.ico: build/icon.ico)");
     checkGuides(f.name, join(installDir, 'resources'));
-    const changedRuntime = Object.keys(whisperWindowsRuntime).filter(
-      (dll) =>
-        !sameBytes(
-          join(installDir, 'resources', 'whisper', dll),
-          join('vendor', 'whisper', 'win32-x64', dll),
-        ),
-    );
-    if (changedRuntime.length > 0)
-      fail(
-        f.name,
-        `the installed captions runtime differs from the staged Microsoft DLLs: ${changedRuntime.join(', ')}`,
-      );
-    else pass(f.name, 'installs the four Microsoft captions runtime DLLs with their original bytes');
-    // Session 58 (X2b): the installed engine decodes a generated clip, its Visual C++ libraries its own folder's.
-    await captionsDecode(f.name, installDir);
     if (existsSync(menu)) {
       const entry = shortcut(menu);
       const same = (a, b) => resolve(a).toLowerCase() === resolve(b).toLowerCase();

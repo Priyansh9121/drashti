@@ -62,7 +62,7 @@ import { release as osRelease, tmpdir } from 'node:os';
 import { monitorEventLoopDelay, PerformanceObserver } from 'node:perf_hooks';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import type { AppInfo } from '../shared/app-info';
-import type { SpeechLanguage } from '../shared/speech';
+
 import { formatBytes, formatClock } from '../shared/format';
 import type { ImportOptions, ImportResult } from '../shared/import';
 import { loadedBooks } from '../shared/import';
@@ -345,12 +345,7 @@ import { Revisions } from './library/revisions';
 import { styleNewText, themeLook } from './library/themes';
 import { defaultTransition, registerSlidesIpc } from './library/slides-ipc';
 import { registerWordsIpc } from './library/words-ipc';
-import { READING_PAGE } from './ocr/read-words';
-import { registerReadWordsIpc } from './ocr/read-words-ipc';
-import { startReader } from './ocr/reader-process';
-import { builtOcrFiles } from './ocr/ocr-files';
-import { ocrSelfTest } from './ocr/ocr-selftest';
-import { READ_WORDS_PICTURES } from '../shared/read-words';
+
 import { KirtanBundleExporter } from './import/kirtan-bundle-export-service';
 import { registerKirtanBundleIpc } from './library/kirtan-bundle-ipc';
 import { registerKirtansIpc } from './library/kirtans-ipc';
@@ -567,48 +562,16 @@ import type { StreamStatus } from '../shared/stream';
 import { CROSSFADE_HOLD_MS, type FrameGrid } from '../shared/video-cue';
 import { FanoutTransport, type EngineTransport } from '../shared/engine/transport';
 import { stateWithoutCaptions, withoutCaptions } from '../shared/engine/captions-filter';
-import { CaptionsService } from './speech/captions-service';
-import { CaptionCoordinator } from './speech/caption-coordinator';
-import { LiveTranslation, translationChoosable } from './speech/live-translation';
-import { normalizeSpokenTimes } from '../shared/spoken-times';
-import { ownModelCaptionAi } from './speech/caption-routes';
-import { registerCaptionPrototypeIpc } from './speech/caption-prototype-ipc';
-import { createWhisperEngine } from './speech/whisper-engine';
-import { sizesContext, whisperModelFor } from './speech/whisper-context';
-import { createStandInEngine } from './speech/stand-in-engine';
-import { findWhisper, whisperProblem } from './speech/engine-place';
-import { downloadModel, MODEL_SOURCES, modelFile, modelReady } from './speech/models';
-import { knownLanguageModels } from './speech/language-models';
-import { packFileFor, packLanguageModelStore } from './speech/pack-language-models';
-import { createWhisperRoute } from './speech/whisper-route';
-import { createIndicRoute } from './speech/indic-route';
-import { handleModelPacks } from './model-packs/ipc';
-import { findTranslateHelper } from './translation/helper-place';
-import { handleTranslation } from './translation/ipc';
-import { TranslationEngine } from './translation/translation-engine';
-import { StandInTranslator } from '../shared/prepared-translations';
-import { ModelPackStore } from './model-packs/store';
-import { whisperSelfTest } from './speech/whisper-selftest';
-import { findIndic, indicProblem } from './speech/indic-place';
-import { indicSelfTest } from './speech/indic-selftest';
-import windowsRuntimeLibraries from '../shared/whisper-windows-runtime.json';
+
 import { CaptionSettingsRepo } from './db/captions';
-import { CaptionWordsRepo } from './db/caption-words';
-import { CAPTION_HINTS_ON } from '../shared/caption-words';
-import { CaptionWordsService } from './speech/caption-words-service';
+
 import { CaptionCleanWordsRepo } from './db/caption-clean-words';
 import { CaptionCleanService } from './speech/caption-clean-service';
 import type { VideoCaptionTrack } from '../shared/video-captions';
 import { VideoCaptionsRepo } from './db/video-captions';
 import { CaptionFileReader } from './video-captions/reader';
 import { registerVideoCaptionIpc } from './video-captions/ipc';
-import {
-  isCaptionModel,
-  isLanguageModelLanguage,
-  parseCaptionSettings,
-  parseCaptionTiming,
-  type CaptionsShown,
-} from '../shared/captions';
+
 import { type EngineState, nothingUp, rowVideoLive, rowAudioLive } from '../shared/engine/state';
 import { saveWaitEndsAt, saveWaitsFor, stageMediaHolds } from '../shared/save-waits';
 import { beginMediaRepointSession, resolveMediaRepoint } from './library/media-repoints';
@@ -1881,32 +1844,6 @@ function start(): void {
     void (async () => {
       const ffmpeg = await ffmpegSelfTest(path, process.platform);
       const youtube = await youtubeSelfTest(tools, process.platform);
-      const whisper = packaged()
-        ? await whisperSelfTest(
-            findWhisper({
-              packaged: true,
-              resourcesPath: process.resourcesPath,
-              appPath: app.getAppPath(),
-              platform: process.platform,
-              arch: process.arch,
-            }),
-            process.platform,
-          )
-        : null;
-      // Route C (alpha.22): its helper starts beside its own ONNX Runtime, without any model, pack or sound.
-      const indic = packaged()
-        ? await indicSelfTest({
-            path: findIndic({
-              packaged: true,
-              resourcesPath: process.resourcesPath,
-              appPath: app.getAppPath(),
-              platform: process.platform,
-              arch: process.arch,
-            }),
-            platform: process.platform,
-            windowsRuntime: Object.keys(windowsRuntimeLibraries),
-          })
-        : null;
       // The tests' seams (alpha.23, cap-realc): a packaged Drashti turns on none of Chromium's fake media switches,
       // whatever its environment asks (scripts/check-ffmpeg.mjs --packaged starts it asking for the fake microphone).
       const fakeMedia = packaged()
@@ -1916,28 +1853,12 @@ function start(): void {
             streamTestSound !== null,
           )
         : null;
-      // Book OCR (alpha.21): its reader and model are in this copy of Drashti, and it reads with them.
-      const ocr = await ocrSelfTest({
-        files: builtOcrFiles(__dirname),
-        tempDir: () => fsPromises.mkdtemp(join(tmpdir(), 'drashti-ocr-selftest-')),
-        startReader: (pages, said) =>
-          startReader(join(__dirname, 'ocr-worker.js'), builtOcrFiles(__dirname), pages, said),
-      });
       const result = {
         ...ffmpeg,
         ffmpegPassed: ffmpeg.passed,
         youtube,
-        whisper,
-        indic,
         fakeMedia,
-        ocr,
-        passed:
-          ffmpeg.passed &&
-          youtube.passed &&
-          (whisper?.passed ?? true) &&
-          (indic?.passed ?? true) &&
-          (fakeMedia?.passed ?? true) &&
-          ocr.passed,
+        passed: ffmpeg.passed && youtube.passed && (fakeMedia?.passed ?? true),
       };
       process.stdout.write(`DRASHTI_SELFTEST_RESULT ${JSON.stringify(result)}\n`);
       exitNow(result.passed ? 0 : 1);
@@ -2288,7 +2209,7 @@ function start(): void {
   // Words left out of captions (alpha.24, the owner: "Yes, clean them too"): a video's caption track as the screens
   // show it, by the words-left-out service made further down; no video captions show before it is there.
   let cleanVideoCaptions: (track: VideoCaptionTrack | null) => VideoCaptionTrack | null = () => null;
-  let videoCaptionBand = new CaptionSettingsRepo(db).get();
+  const videoCaptionBand = new CaptionSettingsRepo(db).get();
   // Sound and picture… (alpha.20): each file's own playback settings, read once from the library and kept until changed.
   let proxySourceOf: (id: string) => string = (id) => id;
   let proxyReadyFor: (id: string) => { mediaId: string | null; message: string | null } = (id) => ({
@@ -4543,9 +4464,7 @@ function start(): void {
   // Scheduling on YouTube (x31): told how the stream stands (YouTube's state of the broadcast while on air).
   // Given once the YouTube service is made, below the stream service.
   let youtubeService: YouTubeService | undefined = undefined;
-  let captionsStreamUseChanged: ((inUse: boolean) => void) | undefined;
   // File › Speaker's Language is built again when the language changes (alpha.22): set once the menu is made.
-  let captionsMenuChanged: () => void = () => undefined;
   let conversionActivityChanged: (() => void) | undefined;
   // Trim's background work (Session 57: finished cuts checked, accepted cuts carried on, unused cuts swept), told
   // when the stream changes.
@@ -4624,7 +4543,6 @@ function start(): void {
       if (stream?.inUse()) automaticReports.cancel();
       else void automaticReports.wake();
       youtubeService?.streamChanged(status);
-      captionsStreamUseChanged?.(stream?.inUse() === true);
       conversionActivityChanged?.();
       if (nothingUp(engine.current.layers) && !displayOnAir()) void refreshDisplayCopies();
       trimActivityChanged?.();
@@ -4756,62 +4674,6 @@ function start(): void {
   };
   void refreshDisplayCopies();
 
-  // ---- live captions (Session 55, Part 10) ------------------------------------
-  // Off until an admin turns them on (File › Live Captions…, Pro Mode); the model downloads once into the data folder.
-  // Tests only (never a packaged Drashti): DRASHTI_TEST_SPEECH names placeholder phrases a stand-in engine "hears".
-  const testSpeech = packaged() ? undefined : sw('DRASHTI_TEST_SPEECH');
-  const whisperProgram = findWhisper({
-    packaged: packaged(),
-    resourcesPath: process.resourcesPath,
-    appPath: app.getAppPath(),
-    platform: process.platform,
-    arch: process.arch,
-  });
-  // ---- caption and translation models (alpha.22, cap-pack) ---------------------------------------------------
-  // An offline pack an admin imports (Help › Caption and Translation Models…, Pro Mode), every file checked, kept in
-  // the data folder's model-packs/ (outside the library and its backups). Never fetched; nothing uses it until a
-  // caption or translation engine asks (modelPacks.model / acquire): today's captions are as they were.
-  const modelPacks = new ModelPackStore({ root: join(app.getPath('userData'), 'model-packs'), log });
-  modelPacks.start();
-  modelPacks.onChanged((status) => {
-    sendToOperator(IPC.modelPacks.changed, status);
-  });
-  stops.add('model packs', () => {
-    modelPacks.close();
-  });
-  const captionsData = app.getPath('userData');
-  // A model of its own per language (alpha.22): the ones this copy knows (tests: DRASHTI_TEST_SPEECH_MODELS), and
-  // only from the offline model pack above (the lead's Q-CAPI-2 A): no file comes in any other way.
-  const languageModels = packLanguageModelStore(
-    knownLanguageModels(packaged() ? undefined : sw('DRASHTI_TEST_SPEECH_MODELS')),
-    modelPacks,
-  );
-  // Caption words (alpha.22): the admin's names and terms, kept in the library (File › Live Captions… › Caption
-  // Words…, Pro Mode). The engine is given the first ones as hints; each phrase heard goes through the spelling fixer.
-  const captionWords = new CaptionWordsService({
-    repo: new CaptionWordsRepo(opened.db),
-    pickImport: async () => {
-      if (!operatorWindow || operatorWindow.isDestroyed()) return null;
-      const picked = await dialog.showOpenDialog(operatorWindow, {
-        title: 'Import Caption Words',
-        buttonLabel: 'Import',
-        properties: ['openFile'],
-        filters: [{ name: 'Caption words (CSV)', extensions: ['csv', 'txt'] }],
-      });
-      return picked.canceled ? null : (picked.filePaths[0] ?? null);
-    },
-    pickExport: async (defaultName) => {
-      if (!operatorWindow || operatorWindow.isDestroyed()) return null;
-      const picked = await dialog.showSaveDialog(operatorWindow, {
-        title: 'Export Caption Words',
-        defaultPath: defaultName,
-        buttonLabel: 'Export',
-        filters: [{ name: 'Caption words (CSV)', extensions: ['csv'] }],
-      });
-      return picked.canceled || !picked.filePath ? null : picked.filePath;
-    },
-    log,
-  });
   // Words left out of captions (alpha.24, QA24-CAPCLEAN-1; the owner: "do not show them"): Drashti's own list (hashes
   // only), the admin's own words in the library (File › Live Captions… › Words Left Out…, Pro Mode) and, in tests
   // only, DRASHTI_TEST_CAPTION_CLEAN's placeholder words (never packaged). Every phrase heard and every caption shown.
@@ -4844,362 +4706,9 @@ function start(): void {
     listChanged: () => engine.refreshVideoCaptions(),
     log,
   });
-  // The seam's last half: every caption, today's, caption AI's or translated, with words left out just before the
-  // screens (the first half is the spell below, on every phrase heard).
-  const showCaptions = (shown: CaptionsShown | null): void => {
-    engine.setCaptions(captionClean.shown(shown));
-  };
   // And a video's caption files (the owner: "Yes, clean them too"), cue by cue, where a track is read for the screens.
   cleanVideoCaptions = (track) => captionClean.track(track);
   engine.refreshVideoCaptions();
-  const captionsEngineProblem =
-    testSpeech !== undefined
-      ? null
-      : (whisperProblem(process.platform, process.getSystemVersion()) ??
-        (whisperProgram === null ? 'This copy of Drashti has no captions engine.' : null));
-  let speakerLanguageTicked: SpeechLanguage | 'auto' | null = null;
-  // File › Caption Language's tick and whether translations can be chosen (alpha.24).
-  let captionLanguageTicked = '';
-  const captionSettingsRepo = new CaptionSettingsRepo(opened.db);
-  // The model today's engine loads, and the one QWC-1's sizing judges: one helper for both (whisper-context.ts).
-  // Only a whisper.cpp model is ever this engine's (another format is caption AI's own route).
-  const whisperModel = (language: SpeechLanguage | 'auto') =>
-    whisperModelFor(
-      captions.languageModelFor(language),
-      (own) => packFileFor(modelPacks, own)?.path,
-      captions.selectedModel(),
-      (id) => modelFile(captionsData, id),
-    );
-  const speechEngine =
-    testSpeech !== undefined
-      ? // DRASHTI_TEST_SPEECH_ONCE: each placeholder phrase heard one time (an end-to-end test corrects one).
-        // DRASHTI_TEST_SPEECH_HOLD=n (cap-threads): it rests after its first phrase, as a too-slow computer does, as the
-        // n-th rest in a row (3: captions then stop).
-        createStandInEngine(testSpeech.split('|'), undefined, {
-          once: sw('DRASHTI_TEST_SPEECH_ONCE') !== undefined,
-          hold: Number(sw('DRASHTI_TEST_SPEECH_HOLD') ?? 0),
-        })
-      : createWhisperEngine({
-          program: () => whisperProgram,
-          // The speaker's language's own model when one is chosen, here and checked (alpha.22); else the general one.
-          model: (language) => whisperModel(language).file,
-          // Asked before every start of the program: a language's own model not ready is never loaded.
-          modelProblem: (language) => captions.modelProblem(language),
-          // QWC-1 (the owner: "Yes, Windows small"): the audio context sized to the piece, fallback off, for the model model()
-          // gives, only on a CPU engine with a small model (Windows); every other engine asks as today.
-          sizedContext: (language) => sizesContext(process.platform, whisperModel(language).id),
-          fallback: (language) =>
-            captions.languageModelFor(language)?.fallback ?? captions.selectedModel() !== 'turbo',
-          // The tuned language models are decoded without timestamps (alpha.22).
-          timestamps: (language) => captions.languageModelFor(language)?.timestamps ?? true,
-          // While translating, phrases are cut at 8 s (alpha.24): the engines hear with the live timing.
-          timing: () => captions.liveTiming(),
-          // Captions that have shown a phrase whole are never stopped as too slow (cap-review-threads MUST-1b).
-          keptUp: () => captions.keptUp(),
-          sound: { open: (chunk) => streaming.listenSound(chunk) },
-          // The admin's caption words as hints (cap-glossary).
-          hints: captionWords.hints,
-          log,
-        });
-  // Route W (alpha.22, cap-integration): a Gujarati, Hindi or English model of its own from the pack, on Drashti's
-  // whisper engine (the stand-in in tests), decoded as that model needs (no timestamps for the tuned ones).
-  // QWC-1 (the owner: "Yes, Windows small"): Route W sizes whisper's audio context for a small model on Windows (the
-  // WeakSet marks which use is sized).
-  const sizedUses = new WeakSet<object>();
-  const whisperRoute = createWhisperRoute({
-    store: modelPacks,
-    known: (sha256) => {
-      const entry = languageModels.known().find((e) => e.sha256 === sha256);
-      if (!entry) return null;
-      const use = { fallback: entry.fallback, timestamps: entry.timestamps };
-      // QWC-1: whisper-route.ts hands this same object to engine() below, so the set says which use is sized.
-      if (sizesContext(process.platform, entry.id)) sizedUses.add(use);
-      return use;
-    },
-    // The pack's file is given back once whisper-server has exited (alpha.23); the stand-in runs no program.
-    engine: (file, use, exited) =>
-      testSpeech !== undefined
-        ? {
-            start: (language, to) => {
-              const stop = speechEngine.start(language, to);
-              return () => {
-                stop();
-                exited();
-              };
-            },
-          }
-        : createWhisperEngine({
-            program: () => whisperProgram,
-            model: () => file,
-            fallback: () => use.fallback,
-            timestamps: () => use.timestamps,
-            sizedContext: () => sizedUses.has(use),
-            timing: () => captions.liveTiming(),
-            keptUp: () => captions.keptUp(),
-            sound: { open: (chunk) => streaming.listenSound(chunk) },
-            hints: captionWords.hints,
-            log,
-            onExited: exited,
-          }),
-  });
-  // Route C (alpha.22, cap-ship-c / Codex x94): AI4Bharat's IndicConformer (CTC) from the pack on Drashti's helper
-  // and ONNX Runtime 1.23.2, below the show and without a transition gate (the lead's x94 gate A, as Route W).
-  const indicProgram = findIndic({
-    packaged: packaged(),
-    resourcesPath: process.resourcesPath,
-    appPath: app.getAppPath(),
-    platform: process.platform,
-    arch: process.arch,
-  });
-  // What keeps Route C from running on this computer (a Mac before 13.4, no helper): its own reason, never whisper's.
-  const routeCProblem = (): string | null =>
-    indicProblem(process.platform, process.getSystemVersion()) ??
-    (indicProgram === null
-      ? 'This copy of Drashti has no IndicConformer captions engine: reinstall Drashti to restore it.'
-      : null);
-  const conformerRoute = createIndicRoute({
-    store: modelPacks,
-    program: () => indicProgram,
-    problem: () => routeCProblem(),
-    admission: 'below-show',
-    // Two threads (the lead, with cap-ship-c's measurement: a 2.4-3.7 s clip in 219-258 ms warm on arm64).
-    threads: 2,
-    // The dialog's live timing (step, pause, longest phrase, speech level), as Route W's (alpha.23, the review); 8 s
-    // phrases at most while translating (alpha.24).
-    timing: () => captions.liveTiming(),
-    sound: { open: (chunk) => streaming.listenSound(chunk) },
-    log,
-  });
-  // Caption AI (alpha.22, cap-integration): a speaker's language with a model of its own is heard through the
-  // captions coordinator (Codex x90): one clause at a time in at most two lines, provisional while heard, settled
-  // when final. As heard, Sanskrit and a language without its own model keep today's captions exactly.
-  // Translated live captions (alpha.24, QA24-CAPLANG-2, the owner's 2a-2f, all A): "Captions in" translates each
-  // settled phrase on this computer with the pack's IndicTrans2 through an engine of its own (greedy, two threads,
-  // below the show, the pair's model kept while captions run). Going on air never stops it: Prepare translations'
-  // engine (further down) is another, and still waits while on air. Tests only (never packaged):
-  // DRASHTI_TEST_TRANSLATE=1 stands in with x83's marked placeholder, so CI drives it without a model pack.
-  const liveTranslateProgram = findTranslateHelper({
-    packaged: packaged(),
-    resourcesPath: process.resourcesPath,
-    appPath: app.getAppPath(),
-    platform: process.platform,
-    arch: process.arch,
-  });
-  const liveTranslationEngine = new TranslationEngine({
-    program: () => liveTranslateProgram,
-    models: modelPacks,
-    log,
-    beam: 1,
-    // Let go when captions stop (LiveTranslation.end), never while they run.
-    idleMs: 24 * 60 * 60_000,
-  });
-  const liveStandIn = !packaged() && sw('DRASHTI_TEST_TRANSLATE') === '1' ? new StandInTranslator() : null;
-  // Prepare translations' drafts stop when translated captions begin, and wait while they run (lead 2's decision a):
-  // set once its engine exists (further down).
-  let stopDraftsForLiveCaptions: () => void = () => undefined;
-  const liveTranslation = new LiveTranslation({
-    engine: liveStandIn
-      ? {
-          installed: () => true,
-          available: (from, to) => from !== to,
-          unknownModel: () => false,
-          prepare: () => Promise.resolve(),
-          translate: (source, from, to) => liveStandIn.translate(source, from, to),
-          stop: () => undefined,
-        }
-      : liveTranslationEngine,
-    // Spoken times into digits before translating (2e; a24-captime): "sava aath" -> 8:15. Never what the stage shows.
-    spokenTimes: normalizeSpokenTimes,
-    log,
-    changed: () => {
-      captions.translationChanged();
-    },
-    onBegin: () => {
-      stopDraftsForLiveCaptions();
-    },
-  });
-  const captionCoordinator = new CaptionCoordinator({
-    settings: () => parseCaptionSettings(captionSettingsRepo.get()),
-    show: (shown) => {
-      showCaptions(shown);
-    },
-    // The operator's review panel (Codex x90's) shows caption AI's phrase while it runs, for a correction.
-    changed: (review) => sendToOperator(IPC.captions.prototypeChanged, review),
-    // alpha.24: the translation slot, filled; the stage keeps the speaker's words; long translations as pages.
-    translation: liveTranslation,
-    output: 'translation',
-    stage: true,
-    pages: true,
-    mayTranslate: () => liveTranslation.may(),
-    onSkip: (why) => {
-      liveTranslation.skipped(why);
-    },
-    onTranslationShown: () => {
-      liveTranslation.shown();
-    },
-  });
-  const captions: CaptionsService = new CaptionsService({
-    userData: captionsData,
-    platform: process.platform,
-    arch: process.arch,
-    repo: captionSettingsRepo,
-    engine: speechEngine,
-    aiPath: {
-      ...ownModelCaptionAi({
-        language: () => parseCaptionSettings(captionSettingsRepo.get()).language,
-        ownModel: (language) => captions.languageModelFor(language),
-        // Route W: the pack's file, checked again by the pack when first heard and held while heard.
-        engineFor: (own) => {
-          const entry = languageModels.known().find((e) => e.id === own.id);
-          const found = entry ? packFileFor(modelPacks, entry) : null;
-          const packed = found ? modelPacks.model(found.modelId) : null;
-          if (!entry || !packed) return null;
-          // Route W runs whisper.cpp's files; Route C AI4Bharat's IndicConformer (the stand-in in tests).
-          if ((entry.format ?? 'whisper-ggml') === 'whisper-ggml')
-            return whisperRoute.make(packed, entry.language);
-          const routeC = conformerRoute.make(packed, entry.language);
-          return routeC && testSpeech !== undefined ? speechEngine : routeC;
-        },
-      }),
-      // Route C's own reason when it cannot run here (the review's S1); none for the stand-in in tests, as whisper's.
-      problem: () => (testSpeech !== undefined ? null : routeCProblem()),
-      coordinator: captionCoordinator,
-    },
-    engineProblem: () => captionsEngineProblem,
-    modelReady: (id) =>
-      testSpeech !== undefined || modelReady(modelFile(captionsData, id), MODEL_SOURCES[id]),
-    download: (id, progress, signal) =>
-      downloadModel({ dest: modelFile(captionsData, id), source: MODEL_SOURCES[id], progress, signal }),
-    show: (shown) => {
-      showCaptions(shown);
-    },
-    onFinalPhrase: (phrase) => streaming.recordCaption(phrase),
-    prototypeChanged: (review) => sendToOperator(IPC.captions.prototypeChanged, review),
-    spell: (phrase) => captionClean.heard(captionWords.fix(phrase)),
-    // And an operator's typed correction, where it comes in: never a listed word to the translator (review S1).
-    cleanCorrection: (text, apply) => captionClean.correction(text, apply),
-    changed: (view) => {
-      captionClean.captionsOn(view.on);
-      videoCaptionBand = view.settings;
-      engine.refreshVideoCaptions();
-      sendToOperator(IPC.captions.changed, view);
-      // File › Speaker's Language ticks the language as it is (alpha.22), and File › Caption Language its choice and
-      // whether a translation can be chosen here (alpha.24).
-      const captionLanguage = `${view.settings.captionLanguage ?? 'same'} ${String(view.translation ? translationChoosable(view.translation) : false)}`;
-      if (view.settings.language !== speakerLanguageTicked || captionLanguage !== captionLanguageTicked) {
-        speakerLanguageTicked = view.settings.language;
-        captionLanguageTicked = captionLanguage;
-        captionsMenuChanged();
-      }
-    },
-    languageModels,
-    log,
-    translation: liveTranslation,
-  });
-  captionsStreamUseChanged = (inUse) => captions.setStreamInUse(inUse);
-  captions.start();
-  stops.add('captions', () => {
-    captionsStreamUseChanged = undefined;
-    captions.close();
-  });
-  // The placeholder rehearsal's controls only where it is not packaged (tests): never in a shipped Drashti (review).
-  // A pack imported or removed chooses caption AI's path or today's again at once, and the dialog's rows follow
-  // (review S2): no turning captions off and on after importing mid-show.
-  let packsShown = '';
-  modelPacks.onChanged((status) => {
-    // Only when the packs themselves changed (an import's progress is not a change of model).
-    const packs = JSON.stringify(status.packs);
-    if (packs === packsShown) return;
-    packsShown = packs;
-    captions.aiPathChanged();
-  });
-  registerCaptionPrototypeIpc({
-    fromOperator: (e) => fromOperator(e) && !simpleNow(),
-    captions,
-    rehearsal: !packaged(),
-  });
-  handle(IPC.captions.view, () => captions.view());
-  handle(IPC.captions.setOn, (e, on) =>
-    fromOperator(e) && typeof on === 'boolean' ? captions.setOn(on) : captions.view(),
-  );
-  handle(IPC.captions.setModel, (e, model) =>
-    fromOperator(e) && isCaptionModel(model) ? captions.setModel(model) : captions.view(),
-  );
-  handle(IPC.captions.setSettings, (e, settings) =>
-    fromOperator(e) ? captions.setSettings(parseCaptionSettings(settings)) : captions.view(),
-  );
-  handle(IPC.captions.retry, (e) => (fromOperator(e) ? captions.retry() : captions.view()));
-  // A model of its own per language and the live timing (alpha.22).
-  handle(IPC.captions.setLanguageModel, (e, language, id) =>
-    fromOperator(e) && isLanguageModelLanguage(language) && (id === null || typeof id === 'string')
-      ? captions.setLanguageModel(language, id)
-      : captions.view(),
-  );
-  handle(IPC.captions.checkLanguageModel, (e, language) =>
-    fromOperator(e) && isLanguageModelLanguage(language)
-      ? captions.checkLanguageModel(language)
-      : captions.view(),
-  );
-  handle(IPC.captions.setTiming, (e, timing) =>
-    fromOperator(e) ? captions.setTiming(parseCaptionTiming(timing)) : captions.view(),
-  );
-
-  handleModelPacks({
-    handle,
-    fromOperator,
-    store: modelPacks,
-    pick: async (kind) => {
-      if (!operatorWindow) return null;
-      const picked = await dialog.showOpenDialog(operatorWindow, {
-        title: kind === 'zip' ? 'Import a Model Pack (Zip)' : 'Import a Model Pack (Folder)',
-        message: 'Choose the caption and translation model pack the admin was given.',
-        buttonLabel: 'Import',
-        properties: kind === 'zip' ? ['openFile'] : ['openDirectory'],
-        ...(kind === 'zip' ? { filters: [{ name: 'Zip', extensions: ['zip'] }] } : {}),
-      });
-      return picked.canceled ? null : (picked.filePaths[0] ?? null);
-    },
-  });
-  const captionWordsElsewhere = () => ({
-    ok: false,
-    view: captionWords.view(),
-    message: 'Only the operator window can do that.',
-  });
-  handle(IPC.captionWords.view, (e) =>
-    fromOperator(e)
-      ? captionWords.view()
-      : { words: [], hinted: { gu: 0, hi: 0, sa: 0, en: 0 }, hintsOn: { ...CAPTION_HINTS_ON } },
-  );
-  handle(IPC.captionWords.set, (e, words) =>
-    fromOperator(e) ? captionWords.set(words) : captionWordsElsewhere(),
-  );
-  handle(IPC.captionWords.import, (e) =>
-    fromOperator(e) ? captionWords.importFile() : captionWordsElsewhere(),
-  );
-  handle(IPC.captionWords.setHints, (e, language, on) =>
-    fromOperator(e) ? captionWords.setHints(language, on) : captionWordsElsewhere(),
-  );
-  handle(IPC.captionWords.export, (e) =>
-    fromOperator(e) ? captionWords.exportFile() : captionWordsElsewhere(),
-  );
-  // Words left out of captions (alpha.24): another window is told nothing of the admin's words.
-  const noCleanView = () => ({ words: [], own: { gu: 0, hi: 0, sa: 0, en: 0 }, leftOut: 0 });
-  const captionCleanElsewhere = () => ({
-    ok: false,
-    view: noCleanView(),
-    message: 'Only the operator window can do that.',
-  });
-  handle(IPC.captionClean.view, (e) => (fromOperator(e) ? captionClean.view() : noCleanView()));
-  handle(IPC.captionClean.set, (e, words) =>
-    fromOperator(e) ? captionClean.set(words) : captionCleanElsewhere(),
-  );
-  handle(IPC.captionClean.import, (e) =>
-    fromOperator(e) ? captionClean.importFile() : captionCleanElsewhere(),
-  );
-  handle(IPC.captionClean.export, (e) =>
-    fromOperator(e) ? captionClean.exportFile() : captionCleanElsewhere(),
-  );
-
   // Show a Stream Link… (alpha.20 to alpha.25) is gone (the owner's item 5). Its local streams' folders, which alpha.25
   // emptied at each start, go here at each start so an updated computer keeps nothing of them (with none, nothing
   // happens). Its FFmpeg, if a crash left one running, is stopped with the other leftovers further on
@@ -5697,36 +5206,6 @@ function start(): void {
     if (!fromOperator(e)) return null;
     await flowLoaded;
     return flowStore.page(flowId, page);
-  });
-  // ---- book OCR (alpha.21, the owner's Q60-58: "A, Tesseract inside") ----------------------------------
-  // New presentation's Read Words from a Page…: scanned pictures, or a PDF's pages drawn by the pictures window, read
-  // by Tesseract inside Drashti in a reading process of their own (src/main/ocr/), never on Main's thread.
-  const readWords = registerReadWordsIpc({
-    fromOperator,
-    choose: async () => {
-      if (!operatorWindow || operatorWindow.isDestroyed()) return null;
-      const picked = await dialog.showOpenDialog(operatorWindow, {
-        title: 'Choose scanned pages to read the words of',
-        buttonLabel: 'Read Words',
-        properties: ['openFile', 'multiSelections'],
-        filters: [{ name: 'Scanned pages (pictures or a PDF)', extensions: [...READ_WORDS_PICTURES, 'pdf'] }],
-      });
-      return picked.canceled ? null : picked.filePaths;
-    },
-    drawPages: (pdf, outDir, pages, signal) =>
-      pdfPictures.drawForReading(pdf, outDir, pages, READING_PAGE, signal),
-    startReader: (pages, said) =>
-      startReader(join(__dirname, 'ocr-worker.js'), builtOcrFiles(__dirname), pages, said),
-    tempDir: () => fsPromises.mkdtemp(join(tmpdir(), 'drashti-read-words-')),
-    progress: (progress) => {
-      sendToOperator(IPC.library.readWordsProgress, { progress });
-    },
-    log: (line) => {
-      log.info(line);
-    },
-  });
-  stops.add('reading words', () => {
-    readWords.stop();
   });
   // ---- the guides inside Drashti (Sessions 31–36) -------------------------------------------------
   // Read from the files beside the app, for the operator window only. Simple Mode is given the operator's
@@ -7229,56 +6708,6 @@ function start(): void {
   pdfReadWaits.add(stopPdfOnAir);
   stops.add('PDF off-air guard', () => {
     pdfReadWaits.delete(stopPdfOnAir);
-  });
-  // Prepare translations (alpha.22, a22-mt): drafts from the offline engine (drashti-translate with a model pack's
-  // IndicTrans2 model) for the Translation… dialog only; a named reader checks each before it can show. Pro Mode, off
-  // air: what is under way stops when the stream goes on air. Nothing runs until the dialog asks.
-  const translateProgram = findTranslateHelper({
-    packaged: packaged(),
-    resourcesPath: process.resourcesPath,
-    appPath: app.getAppPath(),
-    platform: process.platform,
-    arch: process.arch,
-  });
-  const translationEngine = new TranslationEngine({
-    program: () => translateProgram,
-    models: modelPacks,
-    log,
-  });
-  const translationOnAir = () => streaming.inUse() || testOnAir;
-  // Tests only (never a packaged Drashti): DRASHTI_TEST_TRANSLATE=1 stands in for the engine with x83's stand-in (a
-  // marked placeholder, never a translation), so the dialog's Prepare translations is driven without a model pack.
-  const testTranslate = !packaged() && sw('DRASHTI_TEST_TRANSLATE') === '1';
-  const standInTranslator = new StandInTranslator();
-  handleTranslation({
-    handle,
-    mayDraft: (e) =>
-      mayEditSlides() &&
-      mode === 'pro' &&
-      !e.sender.isDestroyed() &&
-      (fromOperator(e) || editorWindow.isPage(e.sender)),
-    onAir: translationOnAir,
-    liveCaptions: () => liveTranslation.running(),
-    engine: testTranslate
-      ? {
-          installed: () => true,
-          available: (from, to) => from !== to,
-          unknownModel: () => false,
-          translate: (source, from, to) => standInTranslator.translate(source, from, to),
-          cancel: () => undefined,
-        }
-      : translationEngine,
-  });
-  const stopTranslationOnAir = () => {
-    if (translationOnAir()) translationEngine.cancel();
-  };
-  stopDraftsForLiveCaptions = () => {
-    translationEngine.cancel();
-  };
-  pdfReadWaits.add(stopTranslationOnAir);
-  stops.add('translation engine', () => {
-    pdfReadWaits.delete(stopTranslationOnAir);
-    translationEngine.stop();
   });
   handle(IPC.library.exportPdf, (e, id, doc, stamp, pages) => pdfEditor.export(e, id, doc, stamp, pages));
   handle(
@@ -11711,11 +11140,6 @@ function start(): void {
     return (await shell.openPath(file)) === '';
   });
   reports.start();
-  captionsMenuChanged = () => {
-    setImmediate(() => {
-      rebuildMenu();
-    });
-  };
   rebuildMenu = () => {
     // Not let in (a self-test, or stopped, Session 54): Quit and the editing keys only.
     if (!isLetIn()) {
@@ -11915,30 +11339,6 @@ function start(): void {
     },
     opening: () => {
       if (mode === 'pro') sendToOperator(IPC.opening.open, { at: Date.now() });
-    },
-    liveCaptions: () => {
-      if (mode === 'pro') sendToOperator(IPC.captions.open, { at: Date.now() });
-    },
-    // File › Speaker's Language (alpha.22): the language live captions listen for, chosen as the speakers change.
-    speakerLanguage: {
-      language: captions.view().settings.language,
-      choose: (language) => {
-        if (mode === 'pro') captions.setSettings({ ...captions.view().settings, language });
-        rebuildMenu();
-      },
-    },
-    // File › Caption Language (alpha.24, QA24-CAPLANG-2): "Captions in", a translation only where it is offered here.
-    captionLanguage: {
-      target: captions.view().settings.captionLanguage ?? 'same',
-      // Where offered, or where choosing again mends it (too slow, the engine's fault: a24-review F3).
-      offered: ((t) => (t ? translationChoosable(t) : false))(captions.view().translation),
-      choose: (target) => {
-        if (mode === 'pro') captions.setSettings({ ...captions.view().settings, captionLanguage: target });
-        rebuildMenu();
-      },
-    },
-    modelPacks: () => {
-      if (mode === 'pro') sendToOperator(IPC.modelPacks.open, { at: Date.now() });
     },
     checkForUpdates: () => {
       if (mode === 'pro') sendToOperator(IPC.updates.open, { at: Date.now() });
@@ -12345,7 +11745,6 @@ function start(): void {
     followAccess({
       stopShow: () => {
         // The captions rehearsal ends first, without starting live captions again (Codex x90's access-stop rule).
-        captions.cancelPrototype();
         engine.stop();
       },
       stream: streaming,
