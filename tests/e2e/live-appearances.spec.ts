@@ -49,7 +49,6 @@ const rgb = (hex: string) =>
 
 test('White has its exact ground, header and panels, each the Console catalogue White’s own (#f8fbf9 its ground; alpha.28’s one light cream #f3eee3 went with the old appearances: 1d450e89c, cf6f14bd1), with no live decoration', async () => {
   const white = DEFAULT_LIGHT;
-  if (!white) throw new Error('White is not in the Console catalogue');
   const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: DEFAULT_LIGHT.id });
   try {
     const win = await operatorPage(app);

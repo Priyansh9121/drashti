@@ -39,7 +39,7 @@ it('keeps the picture border transparent and draws matching red viewfinder paint
 it('keeps the selected row counts readable on the actual accent tint', () => {
   for (const { t } of APPROVED_COLOURS_30) {
     const parts = t.acs.match(/[\d.]+/gu)?.map(Number);
-    if (!parts || parts.length !== 4) throw new Error('Invalid authored selected tint');
+    if (parts?.length !== 4) throw new Error('Invalid authored selected tint');
     const colour = `#${parts
       .slice(0, 3)
       .map((channel) => channel.toString(16).padStart(2, '0'))
@@ -54,11 +54,15 @@ it('keeps the selected row counts readable on the actual accent tint', () => {
 it('uses the authored deep live badge fill with readable white words', () => {
   const css = readFileSync(join(__dirname, '../renderer/src/styles/console-look30.css'), 'utf8');
   expect(contrastRatio('#ffffff', '#d91e2a')).toBeGreaterThanOrEqual(4.5);
-  expect(css).toMatch(/:not\(\[data-appearance\^='own-'\]\)\s+\[data-badge\]\.bg-live\s*\{[^}]*background-color:\s*#d91e2a;[^}]*color:\s*#ffffff/u);
+  expect(css).toMatch(
+    /:not\(\[data-appearance\^='own-'\]\)\s+\[data-badge\]\.bg-live\s*\{[^}]*background-color:\s*#d91e2a;[^}]*color:\s*#ffffff/u,
+  );
 });
 
 it('uses the authored faint header edge and contextual off-cover words', () => {
   const css = readFileSync(join(__dirname, '../renderer/src/styles/console-look30.css'), 'utf8');
-  expect(css).toMatch(/\[data-header\]\s*\{[^}]*border-bottom-color:\s*var\(--console-ln\);[^}]*box-shadow:\s*none/u);
+  expect(css).toMatch(
+    /\[data-header\]\s*\{[^}]*border-bottom-color:\s*var\(--console-ln\);[^}]*box-shadow:\s*none/u,
+  );
   expect(css).toContain('--bar-faint: var(--console-quiet-s3)');
 });

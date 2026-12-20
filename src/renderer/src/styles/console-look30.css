@@ -360,8 +360,7 @@
   }
 }
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    [data-header] {
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']) [data-header] {
     border-bottom-color: var(--console-ln);
     box-shadow: none;
   }

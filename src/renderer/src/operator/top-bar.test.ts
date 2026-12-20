@@ -407,8 +407,10 @@ describe('the top bar holding still (topbar, alpha.24)', () => {
       );
       // Straight after the heading, in its group, 10 px on: the room top-bar.ts measured.
       expect(bar.slice((heading?.index ?? 0) + (heading?.[0].length ?? 0), span?.index), words).toBe('');
+      // The approved Console adds its decorative letter tile before the existing heading.
+      // The Gujarati wordmark still follows Drashti immediately, in the same measured group.
       expect(bar.slice(0, heading?.index), words).toMatch(
-        /<div class="flex shrink-0 items-center gap-2\.5">$/u,
+        /<div class="flex shrink-0 items-center gap-2\.5"><span class="console-brand-tile" data-console-brand-tile="" aria-hidden="true">દ<\/span>$/u,
       );
       expect(span?.[0], words).toContain('aria-hidden="true"');
       expect(span?.[0], words).toContain('lang="gu"');
