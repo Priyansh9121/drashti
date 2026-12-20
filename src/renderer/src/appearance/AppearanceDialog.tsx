@@ -257,7 +257,11 @@ export function AppearanceSheet({ view }: { view: AppearanceView | null }) {
             choices: ordinary.filter((choice) => choice.family === OWN_FAMILY),
           },
         ]
-      : GROUP_ORDER.map((name) => ({
+      : [
+          ...GROUP_ORDER.filter((name) => name !== OWN_FAMILY),
+          ...families.filter((name) => !GROUP_ORDER.includes(name)),
+          OWN_FAMILY,
+        ].map((name) => ({
           key: name,
           name,
           choices:
