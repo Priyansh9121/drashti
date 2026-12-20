@@ -104,3 +104,12 @@ it('grows a third-line label cube and reserves its complete width before the adj
     ).toBe(true);
   }
 });
+
+it('keeps the MX02 supplied third in a distinct readable strip row at rest', () => {
+  const faces = pieces(make({}, 'Exact second', 'Exact third'), 'MX-02').flatMap((piece) => piece.faces);
+  const strip = faces.find((face) => face.t === 'Exact second' && face.t2 === 'Exact third');
+  expect(strip).toBeDefined();
+  expect(strip?.f).not.toMatch(/rotate[XY]\(/u);
+  expect(faces.filter((face) => face.t === 'Exact third')).toHaveLength(0);
+  expect(pieces(make({}, 'Exact second', 'Exact third'), 'MX-02')[0]?.r).toContain('height:4.4cqw');
+});

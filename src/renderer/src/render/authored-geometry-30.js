@@ -391,7 +391,7 @@ export const buildAuthored30 = (s, names) => {
       40,
       7,
       [
-        { i: CAPS(1.6, K, 'letter-spacing:.22em'), t: third },
+        { i: CAPS(1.6, K, 'letter-spacing:.22em'), t: on ? third : '' },
         { i: T(3.4, K, 800), t: names[0].n },
         { i: CAPS(1.6, K, 'letter-spacing:.22em'), t: names[0].n },
       ],
@@ -1318,15 +1318,17 @@ export const buildAuthored30 = (s, names) => {
             plate({
               fit: { key: 'MX-02-role', width: grownWidth('MX-02-role', 40, 90), max: 90 },
               x: 5,
-              b: names[0].r.includes('\n') ? 5.4 : 6,
+              b: third ? 4.6 : names[0].r.includes('\n') ? 5.4 : 6,
               w: grownWidth('MX-02-role', 40, 90),
-              h: names[0].r.includes('\n') ? 4 : 3.4,
+              h: third ? 4.4 : names[0].r.includes('\n') ? 4 : 3.4,
               d: 2,
               c: C.red,
               fx: 'padding:0 2.6cqw;',
               ct: {
                 i: CAPS(1.15, AT, 'letter-spacing:.12em') + a('track', 0.7, 1.7),
                 t: names[0].r,
+                i2: CAPS(1.15, AT, 'letter-spacing:.12em;margin-top:.25cqw'),
+                t2: third,
               },
               org: '0% 50%',
               from: 'scaleX(0)',
@@ -3027,7 +3029,7 @@ export const buildAuthored30 = (s, names) => {
         pal: { plate: '#a63c08', acc: '#e46a12', met: '#d4af37', strip: '#141414' },
         nd: 1300,
         f: (g) => {
-          const { P, box, wd, cur, nxt, pc, cut, range } = g,
+          const { P, box, wd, cur, nxt, pc, cut, range, ph } = g,
             w = 7.2,
             W5 = w * 5;
           return range(5).map((k) =>
@@ -3045,7 +3047,7 @@ export const buildAuthored30 = (s, names) => {
                 { ...P.plate, top: mixc(P.P, W, 0.22) },
                 {
                   front: cut(wd(cur), k * w, 0, W5, 7.6),
-                  right: cut(wd(nxt), k * w, 0, W5, 7.6),
+                  right: ph === 'rest' ? '' : cut(wd(nxt), k * w, 0, W5, 7.6),
                   bg: { right: P.plate.front, left: P.plate.front },
                 },
                 `box-shadow:inset 0 .16cqw 0 ${P.M},inset 0 -.16cqw 0 ${P.M};`,
@@ -3192,7 +3194,7 @@ export const buildAuthored30 = (s, names) => {
         pal: { plate: '#f6f1e7', acc: '#1c2f6b', met: '#d4af37', strip: '#1c2f6b' },
         nd: 1250,
         f: (g) => {
-          const { P, box, wd, cur, nxt, pc, cut, range, metal } = g,
+          const { P, box, wd, cur, nxt, pc, cut, range, metal, ph } = g,
             w = 4.1,
             WW = w * 9,
             rail = (b, t) =>
@@ -3222,7 +3224,10 @@ export const buildAuthored30 = (s, names) => {
                   { ...P.plate, right: P.plate.front, left: P.plate.front },
                   {
                     front: cut(wd(cur, { x: 'padding-top:.3cqw;padding-bottom:.3cqw;' }), k * w, 0, WW, 8.2),
-                    back: cut(wd(nxt, { x: 'padding-top:.3cqw;padding-bottom:.3cqw;' }), k * w, 0, WW, 8.2),
+                    back:
+                      ph === 'rest'
+                        ? ''
+                        : cut(wd(nxt, { x: 'padding-top:.3cqw;padding-bottom:.3cqw;' }), k * w, 0, WW, 8.2),
                   },
                 ),
                 i: [tp(0, 0, 0, 0, -100), 0.55, 0.3 + k * 0.06],

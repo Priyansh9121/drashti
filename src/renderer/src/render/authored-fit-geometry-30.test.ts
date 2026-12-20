@@ -82,3 +82,17 @@ it('NW03 rests with only its real front glyphs while retaining the rear plate an
     ).toBe(true);
   }
 });
+
+it.each(['NW-02', 'NW-05'])('%s keeps turned-away rest surfaces without their unused words', (id) => {
+  const turn = id === 'NW-02' ? 'rotateY(90deg)' : 'rotateY(180deg)';
+  const resting = draw(id)
+    .flatMap((piece) => piece.faces)
+    .filter((face) => face.f.includes(turn));
+  expect(resting.length).toBeGreaterThan(0);
+  expect(resting.every((face) => !face.t && !face.t2)).toBe(true);
+  expect(
+    draw(id, {}, 'next')
+      .flatMap((piece) => piece.faces)
+      .some((face) => face.f.includes(turn) && face.t),
+  ).toBe(true);
+});

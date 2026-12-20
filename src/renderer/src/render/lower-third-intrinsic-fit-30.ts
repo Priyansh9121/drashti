@@ -56,7 +56,8 @@ function viewportOf(leaf: HTMLElement, root: HTMLElement): TextExtent30 {
     );
   }
   return {
-    width: Number.isFinite(width) ? width : root.clientWidth,
+    // Leave a physical pixel at each edge for integer clientWidth rounding and antialiasing.
+    width: Math.max(1, (Number.isFinite(width) ? width : root.clientWidth) - 2),
     height: Number.isFinite(height) ? height : root.clientHeight,
   };
 }
@@ -161,7 +162,8 @@ export function fitIntrinsicLowerThird30(root: HTMLElement, options: IntrinsicFi
           0,
           [...new Intl.Segmenter('gu', { granularity: 'grapheme' }).segment(transformed)].length - 1,
         );
-        const advance = m.width + gaps * spacing;
+        // CSS reserves the trailing letter-spacing advance too, even though it contains no ink.
+        const advance = m.width + (gaps + 1) * spacing;
         const footprint = textFootprint30(
           {
             advance,
