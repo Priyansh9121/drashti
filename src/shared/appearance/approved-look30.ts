@@ -1,0 +1,30 @@
+import approved from './approved-colours30.json';
+
+/** Exact final round-one selections; later unmarked rounds are deliberately excluded. */
+export const APPROVED_COLOURS_30 = approved.keep;
+export type ApprovedColour30 = (typeof APPROVED_COLOURS_30)[number];
+
+function rgb(value: string): number[] | null {
+  if (!/^#[0-9a-f]{6}$/iu.test(value)) return null;
+  return [1, 3, 5].map((offset) => parseInt(value.slice(offset, offset + 2), 16));
+}
+
+/** Preserve an approved ID; migrate a retired colour to the closest approved background. */
+export function nearestApprovedColour30(id: string, background: string): ApprovedColour30 {
+  const exact = APPROVED_COLOURS_30.find((colour) => colour.id === id);
+  if (exact) return exact;
+  const old = rgb(background);
+  const first = APPROVED_COLOURS_30[0]!;
+  if (!old) return first;
+  let closest = first;
+  let distance = Infinity;
+  for (const colour of APPROVED_COLOURS_30) {
+    const candidate = rgb(colour.t.bg)!;
+    const score = candidate.reduce((sum, channel, index) => sum + (channel - old[index]!) ** 2, 0);
+    if (score < distance) {
+      closest = colour;
+      distance = score;
+    }
+  }
+  return closest;
+}
