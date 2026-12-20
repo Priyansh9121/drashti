@@ -1,9 +1,15 @@
-import { textFitScale30, textFootprint30, type TextExtent30 } from '../../../shared/lower-third-text-fit-30';
+import {
+  requestedPlateWidth30,
+  textFitScale30,
+  textFootprint30,
+  type TextExtent30,
+} from '../../../shared/lower-third-text-fit-30';
 export interface IntrinsicFitOptions30 {
   fontFamily?: string;
   fontWeight?: number;
   sizeScale: number;
   align: 'left' | 'centre' | 'right';
+  onGrow?: (requests: Readonly<Record<string, number>>) => void;
 }
 /** Offset/client dimensions are intrinsic layout pixels, unaffected by the scene's current 3D/keyframe projection. */
 function viewportOf(leaf: HTMLElement, root: HTMLElement): TextExtent30 {
@@ -27,9 +33,15 @@ function viewportOf(leaf: HTMLElement, root: HTMLElement): TextExtent30 {
       childCss.position === 'absolute' && child.style.right !== '' && child.style.right !== 'auto'
         ? Math.max(0, px(childCss.right) - px(css.paddingRight))
         : left;
+    const top = childCss.position === 'absolute' ? Math.max(0, px(childCss.top) - px(css.paddingTop)) : 0;
+    const bottom =
+      childCss.position === 'absolute' && child.style.bottom !== '' && child.style.bottom !== 'auto'
+        ? Math.max(0, px(childCss.bottom) - px(css.paddingBottom))
+        : top;
     if (parent.clientWidth > 0)
       width = Math.min(width, Math.max(1, parent.clientWidth - horizontal - left - right));
-    if (parent.clientHeight > 0) height = Math.min(height, Math.max(1, parent.clientHeight - vertical));
+    if (parent.clientHeight > 0)
+      height = Math.min(height, Math.max(1, parent.clientHeight - vertical - top - bottom));
     if (parent === explicit || parent.hasAttribute('data-lt30-face')) break;
   }
   if (explicit) {
@@ -56,7 +68,11 @@ export function fitIntrinsicLowerThird30(root: HTMLElement, options: IntrinsicFi
   };
   const candidates: HTMLElement[] = [];
   for (const node of root.querySelectorAll<HTMLElement>('div,span')) {
-    if (node.closest('[data-lt-reading-plane],[data-lt30-user-logo]') || !node.textContent.trim()) continue;
+    if (
+      node.closest('[data-lt-reading-plane],[data-lt30-user-logo],[data-lt-fit-mode="slice"]') ||
+      !node.textContent.trim()
+    )
+      continue;
     if (candidates.some((outer) => outer.contains(node))) continue;
     const scaleGroup = node.getAttribute('data-lt-fit-mode') === 'scale';
     if (!scaleGroup && node.children.length && ![...node.children].every((c) => c.tagName === 'SPAN'))
@@ -90,7 +106,14 @@ export function fitIntrinsicLowerThird30(root: HTMLElement, options: IntrinsicFi
       (parentCss.justifyContent === 'center' && parentCss.flexDirection !== 'column') ||
       (parentCss.alignItems === 'center' && parentCss.flexDirection === 'column');
     const text = node.textContent;
-    const key = JSON.stringify([font, text, css.letterSpacing, css.textTransform, centred]);
+    const key = JSON.stringify([
+      font,
+      text,
+      css.letterSpacing,
+      css.textTransform,
+      centred,
+      node.getAttribute('data-lt-fit-mode'),
+    ]);
     let ink = cache.get(key);
     if (!ink) {
       context.font = font;
@@ -102,7 +125,38 @@ export function fitIntrinsicLowerThird30(root: HTMLElement, options: IntrinsicFi
             : css.textTransform === 'lowercase'
               ? line.toLocaleLowerCase()
               : line;
-        const m = context.measureText(transformed);
+        const segments =
+          node.getAttribute('data-lt-fit-mode') === 'scale' &&
+          node.children.length &&
+          [...node.children].every((child) => child.tagName === 'SPAN')
+            ? [...node.children].map((child) =>
+                context.measureText(
+                  css.textTransform === 'uppercase'
+                    ? child.textContent.toLocaleUpperCase()
+                    : child.textContent,
+                ),
+              )
+            : [context.measureText(transformed)];
+        // Inline-block graphemes have no inter-span ligature/kerning. Preserve their authored advances as a run.
+        const m = segments.reduce(
+          (run, part, index) => ({
+            width: run.width + part.width,
+            actualBoundingBoxLeft: index === 0 ? part.actualBoundingBoxLeft : run.actualBoundingBoxLeft,
+            actualBoundingBoxRight: Math.max(
+              run.actualBoundingBoxRight,
+              run.width + part.actualBoundingBoxRight,
+            ),
+            actualBoundingBoxAscent: Math.max(run.actualBoundingBoxAscent, part.actualBoundingBoxAscent),
+            actualBoundingBoxDescent: Math.max(run.actualBoundingBoxDescent, part.actualBoundingBoxDescent),
+          }),
+          {
+            width: 0,
+            actualBoundingBoxLeft: 0,
+            actualBoundingBoxRight: 0,
+            actualBoundingBoxAscent: 0,
+            actualBoundingBoxDescent: 0,
+          },
+        );
         const gaps = Math.max(
           0,
           [...new Intl.Segmenter('gu', { granularity: 'grapheme' }).segment(transformed)].length - 1,
@@ -133,6 +187,24 @@ export function fitIntrinsicLowerThird30(root: HTMLElement, options: IntrinsicFi
     const group = node.closest('[data-lt-fit-group]')?.getAttribute('data-lt-fit-group');
     return { node, css, ink, box, group, ratio: textFitScale30(box, [ink]) };
   });
+  const requests: Record<string, number> = {};
+  if (options.onGrow) {
+    for (const m of measured) {
+      const plate = m.node.closest<HTMLElement>('[data-lt-fit-plate]');
+      const key = plate?.getAttribute('data-lt-fit-plate');
+      if (!plate || !key) continue;
+      const current = Number(plate.getAttribute('data-lt-fit-width'));
+      const max = Number(plate.getAttribute('data-lt-fit-max'));
+      const width = requestedPlateWidth30(current, max, m.ink.width, m.box.width, root.clientWidth / 100);
+      if (width > current + 0.01) requests[key] = Math.max(requests[key] ?? 0, width);
+    }
+    if (Object.keys(requests).length) {
+      options.onGrow(requests);
+      return () => {
+        for (const [node, css] of restored) node.style.cssText = css;
+      };
+    }
+  }
   const groups = new Map<string, number>();
   for (const m of measured) if (m.group) groups.set(m.group, Math.min(groups.get(m.group) ?? 1, m.ratio));
   for (const m of measured) {
@@ -146,7 +218,7 @@ export function fitIntrinsicLowerThird30(root: HTMLElement, options: IntrinsicFi
   }
   // Width fitting precedes whole-column height fitting; row margins count toward the same available box.
   for (const group of root.querySelectorAll<HTMLElement>('div')) {
-    if (group.closest('[data-lt-reading-plane],[data-lt30-user-logo]')) continue;
+    if (group.closest('[data-lt-reading-plane],[data-lt30-user-logo],[data-lt-fit-mode="slice"]')) continue;
     const css = getComputedStyle(group);
     if (css.display !== 'flex' || css.flexDirection !== 'column' || group.clientHeight <= 0) continue;
     const rows = [...group.children].filter(

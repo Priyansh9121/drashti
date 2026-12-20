@@ -53,6 +53,9 @@ function markupTree(markup: string, look: LowerThirdLook): ReactNode {
       'data-lt-fit-viewport',
       'data-lt-fit-group',
       'data-lt-fit-mode',
+      'data-lt-fit-plate',
+      'data-lt-fit-max',
+      'data-lt-fit-width',
       'viewBox',
       'd',
       'fill',
@@ -135,6 +138,7 @@ export function AuthoredLowerThird30({
     tick();
     return () => clearTimeout(timer);
   }, [hasClock, id]);
+  const [fitWidths, setFitWidths] = useState<Record<string, number>>({});
   const root = useRef<HTMLDivElement>(null);
   const animations = useRef<{ animation: Animation; loops: boolean; endTime: number }[]>([]);
   const units = new Intl.Segmenter('gu', { granularity: 'grapheme' });
@@ -153,7 +157,7 @@ export function AuthoredLowerThird30({
     const changing = geometryPhase === 'next';
     const fallback = changing && !design.nextMs;
     const generate = (includeThird: boolean): Piece30[] => {
-      const lib = buildAuthored30({ acc: 'own', met: 'own', nameSlots, now: wallClock }, [
+      const lib = buildAuthored30({ acc: 'own', met: 'own', nameSlots, now: wallClock, fitWidths }, [
         nameRecord(
           changing && (!fallback || !fallbackAtRender) ? (previousLines ?? lines) : lines,
           includeThird,
@@ -177,7 +181,7 @@ export function AuthoredLowerThird30({
     const result = generate(false);
     const third = escapeText(lines[2] ?? '');
     return third && !JSON.stringify(result).includes(third) ? generate(true) : result;
-  }, [design, id, lines, previousLines, geometryPhase, fallbackAtRender, nameSlots, wallClock]);
+  }, [design, id, lines, previousLines, geometryPhase, fallbackAtRender, nameSlots, wallClock, fitWidths]);
   const paint = (elapsed: number) => {
     if (!root.current || !design) return;
     const clock = lowerThirdFrame30(design, phase, elapsed, reducedMotion);
@@ -208,6 +212,19 @@ export function AuthoredLowerThird30({
         fontWeight: look.weight,
         sizeScale: controls30(look).scale,
         align: look.align,
+        onGrow: (requests) =>
+          setFitWidths((previous) => {
+            const next = { ...previous };
+            let changed = false;
+            for (const [key, width] of Object.entries(requests)) {
+              if (!Number.isFinite(width) || width <= 0 || width > 100) continue;
+              if (width > (next[key] ?? 0) + 0.01) {
+                next[key] = width;
+                changed = true;
+              }
+            }
+            return changed ? next : previous;
+          }),
       });
     };
     fit();

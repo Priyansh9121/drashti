@@ -35,3 +35,20 @@ export function textFitScale30(box: TextExtent30, ink: readonly TextExtent30[]):
     ...ink.map((i) => Math.min(box.width / Math.max(1, i.width), box.height / Math.max(1, i.height))),
   );
 }
+/** Request authored plate geometry growth before shrinking any text. All widths except pixels are cqw. */
+export function requestedPlateWidth30(
+  current: number,
+  max: number,
+  inkWidth: number,
+  availableWidth: number,
+  cqwPixels: number,
+): number {
+  if (
+    ![current, max, inkWidth, availableWidth, cqwPixels].every(Number.isFinite) ||
+    current <= 0 ||
+    max < current ||
+    cqwPixels <= 0
+  )
+    return current;
+  return Math.min(max, current + Math.max(0, inkWidth - availableWidth) / cqwPixels);
+}
