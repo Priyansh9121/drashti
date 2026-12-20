@@ -159,7 +159,14 @@ export function NextBack({
       : background.kind === 'input'
         ? [background.inputId, background.startedAt]
         : [background.mediaId, background.startedAt];
-  const upKey = JSON.stringify([slide?.presentationId, slide?.slideIndex, slide?.shownAt, backgroundKey]);
+  const upKey = JSON.stringify([
+    slide?.presentationId,
+    slide?.slideIndex,
+    slide?.shownAt,
+    slide?.step,
+    slide?.stepAt,
+    backgroundKey,
+  ]);
   const waitingForUp = useRef<string | null>(null);
   const [upSuccess, setUpSuccess] = useState(0);
   useEffect(() => {
