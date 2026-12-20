@@ -46,10 +46,13 @@ body:is(.operator, .editor, [data-console-private30])
 [data-console-work-label30][data-done] > span:last-child {
   visibility: visible;
 }
+[data-console-work30] {
+  z-index: 0;
+}
 [data-console-work30] > span {
   position: absolute;
   inset: 0;
-  background: currentColor;
+  background: oklch(from currentColor clamp(0, calc((0.5 - l) * 1000), 1) 0 0);
   opacity: 0.09;
   transform-origin: left;
 }
@@ -147,4 +150,19 @@ body:is(.operator, .editor, [data-console-private30])
   font-size: 9px;
   line-height: 1;
   font-weight: 700;
+}
+
+/* A running task is still the primary action's paint; disabled only prevents duplicate work. */
+body:is(.operator, .editor, [data-console-private30]) [data-console-button30][data-console-work-state30] {
+  isolation: isolate;
+}
+body:is(.operator, .editor, [data-console-private30])
+  [data-console-button30]:is([data-console-work-state30='busy'], [data-console-work-state30='done']) {
+  opacity: 1;
+}
+body:is(.operator, .editor, [data-console-private30])
+  [data-console-button30][data-console-work-state30]
+  > :is([data-console-work-label30], [data-console-icon30], svg, kbd) {
+  position: relative;
+  z-index: 1;
 }

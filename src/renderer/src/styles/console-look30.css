@@ -62,14 +62,25 @@
 
 @media not (forced-colors: active) {
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    [data-variant='primary']:not(:disabled),
+    [data-variant='primary']:is(
+      :not(:disabled),
+      [data-console-work-state30='busy'],
+      [data-console-work-state30='done']
+    ),
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
     [data-zone]
-    [data-variant='primary']:not(:disabled) {
+    [data-variant='primary']:is(
+      :not(:disabled),
+      [data-console-work-state30='busy'],
+      [data-console-work-state30='done']
+    ) {
     background-image: var(--console-primary-image, none);
     background-color: var(--color-primary);
     background-size: 250% 100%;
     background-position: 0% 0%;
+    color: var(--color-on-primary);
+    border-color: var(--color-primary-lo);
+    opacity: 1;
     font-weight: 800;
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.22),

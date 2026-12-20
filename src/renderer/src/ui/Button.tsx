@@ -145,6 +145,7 @@ export function Button({
       data-variant={variant}
       data-console-button30=""
       data-work-id30={workId}
+      data-console-work-state30={workState}
       aria-busy={workState === 'busy' || undefined}
       aria-label={workState && typeof children === 'string' ? children : undefined}
       {...props}
@@ -227,6 +228,7 @@ export function IconButton({
         aria-label={paint.done ? `${label} — Done` : label}
         aria-busy={workState === 'busy' || undefined}
         data-work-id30={workId}
+        data-console-work-state30={workState}
         data-variant={variant}
         data-console-button30=""
         data-show-control={instant ? '' : undefined}
