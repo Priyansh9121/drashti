@@ -75,7 +75,8 @@ const currentDateWords = (at: number) => {
 };
 
 for (const design of designs)
-  test(`${design.id}: natural held rest fits every supplied letter on hall and stream`, async ({}, info) => {
+  test(`${design.id}: natural held rest fits every supplied letter on hall and stream`, async () => {
+    const info = test.info();
     test.setTimeout(180_000);
     for (const name of NAMES) {
       await holdClock(app, null);
