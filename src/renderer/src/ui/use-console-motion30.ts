@@ -10,8 +10,9 @@ const listeners = new Set<() => void>();
 let reduced: MediaQueryList | undefined;
 let forced: MediaQueryList | undefined;
 let stop: (() => void) | undefined;
+let active = false;
 
-function snapshot(): boolean {
+function compute(): boolean {
   if (typeof document === 'undefined' || typeof window.matchMedia !== 'function') return false;
   reduced ??= window.matchMedia('(prefers-reduced-motion: reduce)');
   forced ??= window.matchMedia('(forced-colors: active)');
@@ -38,6 +39,8 @@ function snapshot(): boolean {
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   if (listeners.size === 1 && typeof document !== 'undefined') {
+    reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    forced = window.matchMedia('(forced-colors: active)');
     const root = document.documentElement;
     for (const name of [
       'press',
@@ -61,7 +64,8 @@ function subscribe(listener: () => void): () => void {
     root.style.setProperty('--a30-out', CONSOLE_OUT30);
     root.style.setProperty('--a30-spring', CONSOLE_SPRING30);
     const changed = () => {
-      root.dataset['consoleMotion30'] = snapshot() ? 'on' : 'off';
+      active = compute();
+      root.dataset['consoleMotion30'] = active ? 'on' : 'off';
       for (const notify of listeners) notify();
     };
     changed();
@@ -86,11 +90,16 @@ function subscribe(listener: () => void): () => void {
     if (listeners.size === 0) {
       stop?.();
       stop = undefined;
+      active = false;
     }
   };
 }
 
 /** One document-local preference observer, irrespective of the number of buttons/icons. */
 export function useConsoleMotion30(): boolean {
-  return useSyncExternalStore(subscribe, snapshot, () => false);
+  return useSyncExternalStore(
+    subscribe,
+    () => active,
+    () => false,
+  );
 }
