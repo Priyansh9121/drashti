@@ -381,6 +381,8 @@ test('native rapid show controls: trusted press to command acknowledgement and o
     };
     const path = test.info().outputPath('press-output-latency.json');
     writeFileSync(path, JSON.stringify(report, null, 2));
+    const retained = process.env['A30_PRESS_OUTPUT'];
+    if (retained) writeFileSync(retained, JSON.stringify(report, null, 2));
     reportWritten = true;
     await test.info().attach('press-output-latency', { path, contentType: 'application/json' });
     console.log(`PRESS_OUTPUT_BASELINE ${JSON.stringify({ label: report.label, summary, comparison })}`);
