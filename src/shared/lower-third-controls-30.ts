@@ -30,7 +30,7 @@ export function recolour30(css: string, look: LowerThirdLook): string {
   if (own && alpha === 1) return css;
   return css.replace(
     /(^|;)(\s*)(background(?:-color)?|color|border(?:-(?:top|left|right|bottom))?|box-shadow):([^;]*)/giu,
-    (whole, prefix: string, space: string, key: string, value: string) => {
+    (_whole, prefix: string, space: string, key: string, value: string) => {
       const kind = key.toLowerCase();
       let out = value;
       if (!own)
