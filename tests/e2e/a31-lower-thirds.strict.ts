@@ -118,7 +118,7 @@ for (const d of designs.filter((x) => !only || x.id === only))
     rec.mark('in');
     await show(d.id, 'a', first.lines);
     await expect(hall.locator(`[data-lt30="${d.id}"]`)).toHaveCount(1);
-    expect(asRead((await wordsOn(hall)).text), 'the next name is not there early').not.toContain(
+    expect(asRead((await wordsOn(hall)).all), 'the next name is not there early').not.toContain(
       asRead(second.lines[0]),
     );
     await letTimePass(win, d.inMs + SETTLE_MS, 'its entrance');
@@ -145,12 +145,16 @@ for (const d of designs.filter((x) => !only || x.id === only))
       await show(d.id, `n${String(i)}`, name.lines);
       await letTimePass(win, (i === 0 ? d.inMs : changeMs) + SETTLE_MS, 'it rests');
       const on = { hall: await wordsOn(hall), stream: await wordsOn(stream) };
+      // Kept, passed or not, for the owner to look through.
+      await hall.screenshot({
+        path: join('test-results', 'a31-lower-third-pictures', `${d.id}-${name.kind.replace(' ', '-')}.png`),
+      });
       for (const [screen, seen] of Object.entries(on)) {
         const at = `${name.kind} name on the ${screen}`;
         for (const line of name.lines.filter(Boolean))
           expect.soft(asRead(seen.text), `${at}: shows "${line}"`).toContain(asRead(line));
         for (const other of [...NAMES.filter((n) => n !== name).map((n) => n.lines[0]), ...SAMPLE_NAMES])
-          expect.soft(asRead(seen.text), `${at}: not "${other}"`).not.toContain(asRead(other));
+          expect.soft(asRead(seen.all), `${at}: not "${other}"`).not.toContain(asRead(other));
         expect.soft(seen.foreign, `${at}: its words stay words, never parts of the page`).toBe(0);
         expect
           .soft(

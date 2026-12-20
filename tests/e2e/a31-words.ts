@@ -14,12 +14,12 @@ export interface Run {
 }
 
 /** The words of the lower third up on `page`, at rest. A side or a back (drawn edge on) is left out. */
-export const wordsOn = (page: Page): Promise<{ text: string; runs: Run[]; foreign: number }> =>
+export const wordsOn = (page: Page): Promise<{ text: string; all: string; runs: Run[]; foreign: number }> =>
   page.evaluate(() => {
     const root = document.querySelector('[data-lt30]');
-    if (!root) return { text: '', runs: [], foreign: 0 };
+    if (!root) return { text: '', all: '', runs: [], foreign: 0 };
     const [w, h] = [innerWidth, innerHeight];
-    const runs = [];
+    const runs: Run[] = [];
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const text = node.textContent ?? '';
@@ -69,7 +69,18 @@ export const wordsOn = (page: Page): Promise<{ text: string; runs: Run[]; foreig
       });
     }
     const foreign = root.querySelectorAll('img, script, iframe, a, b, [onclick], [onerror]').length;
-    return { text: root.textContent, runs, foreign };
+    // As read: row by row, left to right. A letter drawn twice in one place (a flap's two halves or sides) is one letter.
+    const read = runs
+      .filter(
+        (r, i) =>
+          !runs
+            .slice(0, i)
+            .some(
+              (o) => o.text === r.text && Math.abs(o.left - r.left) < 0.002 && Math.abs(o.top - r.top) < 0.03,
+            ),
+      )
+      .sort((a, b) => (Math.abs(a.top - b.top) < 0.015 ? a.left - b.left : a.top - b.top));
+    return { text: read.map((r) => r.text).join(' '), all: root.textContent, runs, foreign };
   });
 
 /** Words compared as read: no spaces, no case (some designs draw capitals). */
