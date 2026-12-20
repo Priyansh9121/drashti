@@ -390,10 +390,6 @@
     [data-next-flame='under'] {
     background-color: var(--console-hdd);
   }
-  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    [data-next-flame='inside'] {
-    background-color: transparent;
-  }
 }
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
