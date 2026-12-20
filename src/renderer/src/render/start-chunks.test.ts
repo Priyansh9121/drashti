@@ -73,7 +73,6 @@ const TEMPLATES_LIST = ['shared/lower-third-template-catalogue-source-29.ts'];
 const OPERATOR_DIALOGS = [
   'renderer/src/appearance/AppearanceDialog.tsx',
   'renderer/src/stream/StreamSettings.tsx',
-  'renderer/src/captions/CaptionsDialog.tsx',
   'renderer/src/library/EditVideoDialog.tsx',
   'renderer/src/stream/StreamPanel.tsx',
   'renderer/src/network/NetworkPanel.tsx',
@@ -81,7 +80,6 @@ const OPERATOR_DIALOGS = [
   'renderer/src/library/CombineVideosDialog.tsx',
   'renderer/src/opening/OpeningDialog.tsx',
   'renderer/src/events/EventsOutDialog.tsx',
-  'renderer/src/model-packs/ModelPacksDialog.tsx',
   'renderer/src/library/SoundPictureDialog.tsx',
   'renderer/src/playlists/TemplateDialogs.tsx',
   'renderer/src/editor/NewTimerSlide.tsx',

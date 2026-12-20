@@ -209,12 +209,6 @@ function within(path, dir) {
   return real(path).startsWith(real(dir) + sep);
 }
 
-/** A file inside the app's archive, as the archive itself (Node sees app.asar as one file). */
-function asarFile(path) {
-  const at = path.indexOf(`app.asar${sep}`);
-  return at >= 0 ? path.slice(0, at + 'app.asar'.length) : path;
-}
-
 /** The watchdog self-test's first checks: the app started, opened an output and showed the first slide. */
 const STARTED = [
   'an output window is open',
@@ -237,18 +231,6 @@ async function starts(name, command, args, appDir, emulated = false) {
   else if (!within(f.path, appDir))
     fail(name, `it ran an FFmpeg from outside the installed app: ${String(f.path)}`);
   else pass(name, `starts, and runs its own FFmpeg (${f.version}; streams with ${f.chosen ?? 'nothing'})`);
-  if (f && !f.whisper?.passed) fail(name, f.whisper?.detail ?? 'no bundled captions engine startup result');
-  else if (f?.whisper) pass(name, f.whisper.detail);
-  // Route C (alpha.22): its Gujarati and Hindi recognition helper starts beside its own ONNX Runtime (no model).
-  if (f && !f.indic?.passed)
-    fail(name, f.indic?.detail ?? 'no bundled Gujarati and Hindi recognition startup result');
-  else if (f?.indic) pass(name, f.indic.detail);
-  // Book OCR (alpha.21): it reads with its own model (tessdata_best's Gujarati, its SHA-256), from inside the app.
-  const o = f?.ocr;
-  if (f && !o?.passed) fail(name, o?.detail ?? 'its self-test says nothing of book OCR');
-  else if (o && !within(asarFile(o.model), appDir))
-    fail(name, `it read words with a model from outside the installed app: ${String(o.model)}`);
-  else if (o) pass(name, o.detail);
   // YouTube's two programs (Session 25c): its own yt-dlp and Deno run, and Deno is sandboxed.
   const y = f?.youtube;
   if (f && !y) fail(name, 'its self-test says nothing of yt-dlp and Deno');

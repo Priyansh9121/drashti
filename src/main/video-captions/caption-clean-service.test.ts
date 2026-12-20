@@ -8,7 +8,6 @@ import { cleanPhraseKey } from '../../shared/caption-clean/key';
 import type { CaptionCleanCount } from '../../shared/caption-clean/words';
 import type { Heard, SpeechLanguage } from '../../shared/speech';
 import type { VideoCaptionTrack } from '../../shared/video-captions';
-import { heardProblem } from './speech-hub';
 import { captionCleanHash, CaptionCleanService, type CaptionCleanList } from './caption-clean-service';
 
 /*
@@ -145,7 +144,6 @@ describe('a phrase heard, with bad words left out', () => {
       startAt: h.startAt,
       endAt: h.endAt,
     });
-    expect(heardProblem(out, { phase: 'listening', language: 'auto' }, new Set())).toBeNull();
     // Counted as the final phrase it was, and nothing said in the log.
     expect(clean.view().leftOut).toBe(2);
     expect(logs).toEqual([]);
@@ -157,7 +155,6 @@ describe('a phrase heard, with bad words left out', () => {
     });
     const failed = failing.clean.heard(phrase('alpha beta', true, 's5'));
     expect(failed).toMatchObject({ id: 's5', final: false, words: [], text: '' });
-    expect(heardProblem(failed, { phase: 'listening', language: 'auto' }, new Set())).toBeNull();
   });
 
   it('passes a phrase with nothing to leave out on as it came', () => {

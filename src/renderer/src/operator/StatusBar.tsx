@@ -339,7 +339,6 @@ function StatusCards({
         <LinkStatus platform={platform} />
       </StatusCard>
       <MutedStatus />
-      <StatusCard></StatusCard>
       <div aria-live="polite" className="flex w-full flex-col items-end">
         <StatusCard>
           <LinkConversionStatus />

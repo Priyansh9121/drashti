@@ -23,13 +23,8 @@ export const PAGE_GROUPS: Record<BridgePage, readonly BridgeGroup[]> = {
     'audio',
     'backups',
     'calendar',
-    'captions',
     // The chat with paired phones (alpha.23): its section under LIVE, and the Chat QR in Phones.
     'chat',
-    // Caption words (alpha.22, cap-glossary): File › Live Captions… › Caption Words…, Pro Mode.
-    'captionWords',
-    // Words left out of captions (alpha.24, QA24-CAPCLEAN-1): File › Live Captions… › Words Left Out…, Pro Mode.
-    'captionClean',
     'videoCaptions',
     'drop',
     'engine',
@@ -50,7 +45,6 @@ export const PAGE_GROUPS: Record<BridgePage, readonly BridgeGroup[]> = {
     'messages',
     'midi',
     // Help › Caption and Translation Models… (alpha.22, cap-pack).
-    'modelPacks',
     'music',
     'network',
     'wifiJoin',
@@ -92,7 +86,6 @@ export const PAGE_GROUPS: Record<BridgePage, readonly BridgeGroup[]> = {
   audio: ['audio', 'engine', 'media'],
   // The stream's picture.
   stream: ['app', 'engine', 'media', 'output', 'stream', 'videoInputs', 'wirelessCameras'],
-  // The stream's sound (alpha.22, Codex x86): its input, mix, captions' tap and the encoder's sound; the show's state
   // and its own sounds' files, a cue's readiness, the test clock and its page's context and reports; its own
   // faults for the log (app.renderError only, N11).
   'stream-sound': ['app', 'engine', 'media', 'output', 'stream'],

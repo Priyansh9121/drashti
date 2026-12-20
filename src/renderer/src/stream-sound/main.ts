@@ -6,7 +6,6 @@ import { listDevices } from '../program/camera';
 import { useProgram } from '../program/program-store';
 import { StreamSound } from '../program/sound';
 import { EncoderAudio } from '../program/encoder-audio';
-import { speechPort } from '../program/speech-tap';
 import { reportRenderError } from '../ui/render-errors';
 
 // The page has no React root to catch its faults: an error thrown in it, or a promise of its left rejected,
@@ -48,12 +47,6 @@ window.addEventListener('message', (event) => {
   const port = event.ports[0];
   if (!port) return;
   if (role === 'encoder-audio') encoder.pair(port, sound.track());
-  else if (role === 'speech')
-    speechPort(
-      port,
-      () => sound.inputTrack(),
-      () => sound.speechGraph(),
-    );
   else if (role === 'sound-meter') {
     meter?.close();
     meter = port;

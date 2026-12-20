@@ -568,7 +568,7 @@ import { stateWithoutCaptions, withoutCaptions } from '../shared/engine/captions
 import { CaptionSettingsRepo } from './db/captions';
 
 import { CaptionCleanWordsRepo } from './db/caption-clean-words';
-import { CaptionCleanService } from './speech/caption-clean-service';
+import { CaptionCleanService } from './video-captions/caption-clean-service';
 import type { VideoCaptionTrack } from '../shared/video-captions';
 import { VideoCaptionsRepo } from './db/video-captions';
 import { CaptionFileReader } from './video-captions/reader';

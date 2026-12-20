@@ -35,7 +35,6 @@ vi.mock('../program/encoder-audio', () => ({
     stop = h.stop;
   },
 }));
-vi.mock('../program/speech-tap', () => ({ speechPort: h.speech }));
 vi.mock('../program/camera', () => ({ listDevices: h.list }));
 vi.mock('../program/program-store', () => ({
   useProgram: {
@@ -114,12 +113,6 @@ it('keeps the input, delay, raw captions tap, native encoder and four-reading pe
   const native = { close: vi.fn() };
   deliver('encoder-audio', native);
   expect(h.pair).toHaveBeenCalledWith(native, 'generated mix track');
-  const captions = { close: vi.fn() };
-  deliver('speech', captions);
-  expect(h.speech.mock.calls[0]?.[0]).toBe(captions);
-  const tap = h.speech.mock.calls[0] as unknown as [unknown, () => unknown, () => unknown];
-  expect(tap[1]()).toBe('generated raw input');
-  expect(tap[2]()).toBe('generated raw graph');
   const meter = { close: vi.fn(), start: vi.fn(), postMessage: vi.fn() };
   deliver('sound-meter', meter);
   // Start a fresh four-reading window, avoiding any readings while the saved input was awaiting devices.

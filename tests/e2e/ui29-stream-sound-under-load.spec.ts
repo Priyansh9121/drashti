@@ -263,17 +263,6 @@ async function recordThroughLoad(which: string): Promise<Recorded> {
       });
       step(`${motion} hidden`);
     }
-    // Live captions on for a moment (the tests' stand-in engine, DRASHTI_TEST_SPEECH): their words drawn on the
-    // stream and the hall while it records.
-    const captionsOn = () =>
-      win.evaluate(async () => (await (globalThis as PageGlobals).drashti.captions.view()).on);
-    await win.evaluate(() => (globalThis as PageGlobals).drashti.captions.setOn(true));
-    await expect.poll(captionsOn, { message: 'captions on' }).toBe(true);
-    step('captions on');
-    await letTimePass(win, 2_000, 'captions running');
-    await win.evaluate(() => (globalThis as PageGlobals).drashti.captions.setOn(false));
-    await expect.poll(captionsOn, { message: 'captions off' }).toBe(false);
-    step('captions off');
     // The stream preview closed and opened again while recording.
     await win.evaluate(() => (globalThis as PageGlobals).drashti.stream.watchPreview(false));
     step('preview closed');

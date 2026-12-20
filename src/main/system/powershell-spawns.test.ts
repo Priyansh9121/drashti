@@ -22,10 +22,6 @@ const OWN_ENV = new Map([
     'the signature check: its own powershellEnv(file), without PSModulePath in any case',
   ],
   [
-    'speech/captions-bench.run.ts',
-    'the captions bench (never shipped): copies this environment without PSModulePath',
-  ],
-  [
     'links/link-service.test.ts',
     'a test reading a process’s priority: copies this environment and deletes it',
   ],

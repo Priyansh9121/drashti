@@ -1,22 +1,13 @@
-import { createHash } from 'node:crypto';
 import type * as NodeFs from 'node:fs';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_CAPTION_TIMING } from '../shared/captions';
-import { PACK_FORMAT, PACK_MANIFEST } from '../shared/model-packs';
+
 import { reportReference } from '../shared/report';
 import { DEFAULT_APPEARANCE, readAppearance, writeAppearance } from './appearance/appearance-file';
-import { ModelPackStore } from './model-packs/store';
 import { ReportOutbox } from './report/outbox';
 import { readRole, writeRole } from './role';
-import {
-  readCaptionsSwitch,
-  readCaptionsTuning,
-  writeCaptionsSwitch,
-  writeCaptionsTuning,
-} from './speech/captions-switch';
 import { readVideoInputs, writeVideoInputs } from './video-inputs/video-inputs-file';
 
 /*
@@ -101,18 +92,6 @@ describe('a settings file written beside itself is on the disk before it is move
     expect(readVideoInputs(dir, () => undefined)).toEqual([input]);
   });
 
-  it('the captions switch', () => {
-    writeCaptionsSwitch(dir, { on: true, model: 'turbo' });
-    flushedBeforeMove(join(dir, 'drashti-captions.json'));
-    expect(readCaptionsSwitch(dir, 'win32', 'x64')).toEqual({ on: true, model: 'turbo' });
-  });
-
-  it('the captions tuning', () => {
-    writeCaptionsTuning(dir, { languageModels: { gu: 'placeholder-gu' }, timing: DEFAULT_CAPTION_TIMING });
-    flushedBeforeMove(join(dir, 'drashti-captions-tuning.json'));
-    expect(readCaptionsTuning(dir).languageModels).toEqual({ gu: 'placeholder-gu' });
-  });
-
   it('the role', () => {
     writeRole(dir, 'node');
     flushedBeforeMove(join(dir, 'drashti-role.json'));
@@ -147,64 +126,6 @@ describe('a settings file written beside itself is on the disk before it is move
       id,
       reference,
       state: { kind: 'prepared' },
-    });
-  });
-
-  it('the model packs’ list', async () => {
-    const licence = Buffer.from('Placeholder MIT licence text, for the tests.');
-    const model = Buffer.alloc(4096, 'placeholder gu ');
-    const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
-    const manifest = {
-      format: PACK_FORMAT,
-      version: 1,
-      id: 'placeholder-pack',
-      name: 'Placeholder models',
-      release: '2026.12.1',
-      files: [
-        {
-          name: 'licences/MIT.txt',
-          bytes: licence.length,
-          sha256: sha(licence),
-          licence: 'MIT',
-          purpose: ['licence'],
-        },
-        {
-          name: 'captions/gu/model.bin',
-          bytes: model.length,
-          sha256: sha(model),
-          licence: 'MIT',
-          purpose: ['captions-gu'],
-          model: 'gu-placeholder',
-          format: 'whisper-ggml',
-          licenceFile: 'licences/MIT.txt',
-          attribution: 'Placeholder model gu-placeholder, made by the tests',
-        },
-      ],
-    };
-    const source = join(dir, 'Placeholder pack');
-    for (const [name, data] of [
-      ['licences/MIT.txt', licence],
-      ['captions/gu/model.bin', model],
-      [PACK_MANIFEST, Buffer.from(JSON.stringify(manifest, null, 2))],
-    ] as const) {
-      mkdirSync(dirname(join(source, name)), { recursive: true });
-      writeFileSync(join(source, name), data);
-    }
-    const root = join(dir, 'data', 'model-packs');
-    const store = new ModelPackStore({
-      root,
-      log: { info: () => undefined, warn: () => undefined },
-      freeBytes: () => Promise.resolve(100 * 1024 ** 3),
-      now: () => Date.UTC(2026, 11, 3),
-    });
-    store.start();
-    expect(await store.importPack(source, 'folder')).toMatchObject({ ok: true });
-    store.close();
-    const list = join(root, 'installed.json');
-    flushedBeforeMove(list);
-    expect(JSON.parse(readFileSync(list, 'utf8'))).toMatchObject({
-      v: 1,
-      packs: [{ manifest: { id: 'placeholder-pack' } }],
     });
   });
 });
