@@ -23,7 +23,6 @@ import { Toggle } from '../ui/Toggle';
 import { TrashButton } from '../ui/TrashButton';
 import { AppearancePreview } from './AppearancePreview';
 import { DepthPreview } from './DepthPreview';
-import { LayoutChoice } from './LayoutChoice';
 import { ArrangementChoice } from './ArrangementChoice';
 import { MotionPreview } from './MotionPreview';
 import {
@@ -186,6 +185,7 @@ export function AppearanceDialog() {
 
 export function AppearanceSheet({ view }: { view: AppearanceView | null }) {
   const { arrangement, chooseArrangement } = useArrangementSelection();
+  const pending = useAppearance((state) => state.pending);
   const problem = useAppearance((s) => s.problem);
   const [making, setMaking] = useState<OwnStart | null>(null);
   const [deleting, setDeleting] = useState<OwnAppearance | null>(null);
@@ -335,10 +335,14 @@ export function AppearanceSheet({ view }: { view: AppearanceView | null }) {
       onClose={closeAppearance}
       testId="appearance-dialog"
     >
-      <div className="space-y-5">
+      <div className="space-y-5" aria-busy={pending}>
+        {pending && (
+          <p role="status" className="text-sm text-muted">
+            Applying colours…
+          </p>
+        )}
         <ArrangementChoice arrangement={arrangement} onChoose={chooseArrangement} />
         {/* The short settings first (AP2): they sat under all 84 cards. */}
-        <LayoutChoice layout={view?.layout ?? 'saral'} />
         <MotionChoice motion={view?.motion ?? 'calm'} />
         <MovingChoice on={view?.moving ?? true} shown={shown} />
         <DialogSectionTitle id="appearance-choose">Colours</DialogSectionTitle>

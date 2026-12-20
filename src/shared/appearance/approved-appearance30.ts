@@ -1,3 +1,4 @@
+import { contrastRatio } from '../contrast';
 import { BLACK, WHITE, type Appearance, type Colours } from './appearances';
 import { plainZones } from './zones';
 import { APPROVED_COLOURS_30, type ApprovedColour30 } from './approved-look30';
@@ -5,6 +6,7 @@ import { APPROVED_COLOURS_30, type ApprovedColour30 } from './approved-look30';
 export function approvedAppearance30(entry: ApprovedColour30): Appearance {
   const t = entry.t;
   const base = entry.dark ? BLACK : WHITE;
+  const quiet = [t.bg, t.s1, t.s2, t.s3].every((surface) => contrastRatio(t.mu, surface) >= 7) ? t.mu : t.tx;
   const colours: Colours = {
     ...base.colours,
     ink: t.bg,
@@ -15,8 +17,8 @@ export function approvedAppearance30(entry: ApprovedColour30): Appearance {
     'line-strong': t.mu,
     field: t.mu,
     fg: t.tx,
-    muted: t.mu,
-    faint: t.mu,
+    muted: quiet,
+    faint: quiet,
     accent: t.ac,
     primary: t.acb,
     'primary-hi': t.ach,
@@ -26,7 +28,7 @@ export function approvedAppearance30(entry: ApprovedColour30): Appearance {
     live: t.live,
     'live-edge': t.live,
     next: t.nx,
-    'next-fg': t.nxt,
+    'next-fg': [t.bg, t.s1, t.s2, t.s3].every((surface) => contrastRatio(t.nxt, surface) >= 7) ? t.nxt : t.tx,
     'next-wash': t.s1,
     warning: t.ac,
     'warning-bg': t.s1,
@@ -34,7 +36,7 @@ export function approvedAppearance30(entry: ApprovedColour30): Appearance {
     success: t.ac,
     'success-bg': t.s1,
     'success-fg': t.tx,
-    danger: t.live,
+    danger: t.tx,
     'danger-strong': t.live,
     'danger-bg': t.s1,
     'danger-fg': t.tx,

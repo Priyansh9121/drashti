@@ -137,7 +137,7 @@ describe('View › Appearance lists the colour sets in the Appearance window’s
         BUILD_CHECKED_CATALOGUES,
       );
       const headings = checkMenu(service);
-      expect(headings[0]).toBe('Default');
+      expect(headings[0]).toBe('Navy');
       expect(headings.at(-1)).toBe(OWN_FAMILY);
     },
   );

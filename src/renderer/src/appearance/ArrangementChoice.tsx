@@ -8,7 +8,7 @@ import { radioKeys, radioTabIndex } from '../ui/radio';
 /** Controlled independently of the existing Saral/Ek/Rekha Layout and the operator Motion choice. */
 export function ArrangementChoice({ arrangement, onChoose }: ArrangementChoiceProps) {
   const titleId = useId();
-  const choices = arrangementChoices();
+  const choices = arrangementChoices().filter((choice) => choice.id === 'console');
   const choose = (id: ArrangementChoiceProps['arrangement']) => {
     if (id !== arrangement) void onChoose(id);
   };

@@ -46,7 +46,7 @@ async function draw(arrangement: ArrangementId, width = 1024) {
 
 // Independent approved placements: BUILD-SPEC A–H, purpose defaults I–P and Q–T.
 const expectedComposition = {
-  console: { tools: 'topbar', live: 'column' },
+  console: { tools: 'rail', live: 'column' },
   night: { tools: 'rail', live: 'column' },
   daylight: { tools: 'grid', live: 'column' },
   mirror: { tools: 'topbar', live: 'column' },

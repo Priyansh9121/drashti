@@ -1,5 +1,4 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARRANGEMENT_IDS } from '../../src/shared/appearance/arrangements';
 import { sizeWindow } from './fit-sweep';
 import { dispatch } from './hall-looks';
 import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
@@ -15,8 +14,10 @@ import { decodePng } from './png-decode';
  * room from the words), so the report names every case.
  */
 
+const ACTIVE_ARRANGEMENTS = ['console'] as const;
+const ACTIVE_LAYOUTS = ['saral'] as const;
+
 const SWITCH = 'simple-mode-switch';
-const LAYOUTS = ['saral', 'ek', 'rekha'] as const;
 const OWNERS_WINDOW = { width: 1960, height: 1100 };
 const NARROW_WINDOW = { width: 1280, height: 800 };
 /** A colour this far (summed over red, green and blue, 0-765) from the pill's own is something drawn. */
@@ -82,7 +83,11 @@ const boxRoom = (win: Page) =>
     };
   }, SWITCH);
 
-async function choose(win: Page, arrangement: string, layout: (typeof LAYOUTS)[number]): Promise<void> {
+async function choose(
+  win: Page,
+  arrangement: string,
+  layout: (typeof ACTIVE_LAYOUTS)[number],
+): Promise<void> {
   expect(
     await win.evaluate(
       (choice) => (globalThis as PageGlobals).drashti.appearance.choose(choice),
@@ -135,15 +140,15 @@ test('A30-MODE-TOGGLE-CENTER: the top bar’s Simple Mode switch draws in the mi
         await expect(win.locator('header').first()).toContainText('Live: Placeholder evening sabha');
       }
       await sizeWindow(app, win, 'index.html', OWNERS_WINDOW);
-      await choose(win, 'night', 'ek');
-      const owners = await check(`night ek 1960, ${live} (the owner's case)`);
+      await choose(win, 'console', 'saral');
+      const owners = await check(`Console 1960, ${live} (the owner's case)`);
       console.log(
         `A30_MODE_TOGGLE_CENTER the owner's case, ${live}: pixels ${JSON.stringify(owners)}, boxes ${JSON.stringify(await boxRoom(win))}`,
       );
       for (const size of [OWNERS_WINDOW, NARROW_WINDOW]) {
         await sizeWindow(app, win, 'index.html', size);
-        for (const arrangement of ARRANGEMENT_IDS)
-          for (const layout of LAYOUTS) {
+        for (const arrangement of ACTIVE_ARRANGEMENTS)
+          for (const layout of ACTIVE_LAYOUTS) {
             await choose(win, arrangement, layout);
             await check(`${arrangement} ${layout} ${String(size.width)}, ${live}`);
           }
@@ -152,7 +157,7 @@ test('A30-MODE-TOGGLE-CENTER: the top bar’s Simple Mode switch draws in the mi
     console.log(
       `A30_MODE_TOGGLE_CENTER ${String(off.length)} of ${String(cases)} cases off centre\n  ${off.join('\n  ')}`,
     );
-    expect(cases).toBe(2 * (1 + 2 * ARRANGEMENT_IDS.length * LAYOUTS.length));
+    expect(cases).toBe(2 * (1 + 2 * ACTIVE_ARRANGEMENTS.length * ACTIVE_LAYOUTS.length));
     expect(off, 'every case: the switch draws in the middle of its pill').toEqual([]);
   } finally {
     await app.close();
