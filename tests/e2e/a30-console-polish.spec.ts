@@ -111,6 +111,31 @@ for (const id of ['15', '01', '36', '63']) {
             const next = await win.getByTestId('show-next').boundingBox();
             if (!preview || !back || !next) throw new Error('Missing Simple transport preview');
             expect(preview.y - Math.max(back.y + back.height, next.y + next.height)).toBeCloseTo(10, 1);
+            const nameFit = await win.locator('[data-next-name30]').evaluate((node) => {
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              const text = range.getBoundingClientRect(),
+                number = node.nextElementSibling?.getBoundingClientRect();
+              return {
+                text: node.textContent,
+                gap: number ? number.left - text.right : Infinity,
+                over: node.scrollWidth - node.clientWidth,
+              };
+            });
+            const record = await win.getByTestId('start-recording').boundingBox();
+            if (!record) throw new Error('Missing Simple Record');
+            console.log(
+              'SIMPLE_POLISH',
+              JSON.stringify({ id, width, nameFit, recordGap: record.y - (preview.y + preview.height) }),
+            );
+            expect(nameFit.text).toMatch(/[^\s]…$/u);
+            expect(
+              nameFit.over,
+              'measured name fits without a CSS ellipsis leaving a punctuation gap',
+            ).toBeLessThanOrEqual(1);
+            expect(nameFit.gap, 'no unused box before the comma').toBeLessThanOrEqual(1);
+            expect(nameFit.gap).toBeGreaterThanOrEqual(-0.5);
+            expect(record.y - (preview.y + preview.height), 'usual10px before Record').toBeCloseTo(10, 0);
             const clears = win.getByTestId('simple-buttons').locator('[data-clear-room] > button');
             await expect(clears).toHaveCount(3);
             for (const button of await clears.all()) {

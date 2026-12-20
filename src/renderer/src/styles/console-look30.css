@@ -512,3 +512,14 @@
 :root[data-arrangement='console'] [data-testid='next-line'] {
   margin-top: 10px;
 }
+
+/* A one-line fitted slide name must not reserve the invisible full name's wrapped height. */
+:root[data-arrangement='console'] [data-next-compact30]::before {
+  content: none;
+}
+
+@media (min-height: 700px) {
+  :root[data-arrangement='console'] [data-simple-record30] {
+    padding-top: calc(10px - var(--live-give-row, 0px));
+  }
+}
