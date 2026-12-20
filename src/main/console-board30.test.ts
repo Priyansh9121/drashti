@@ -74,9 +74,7 @@ it('keeps authored header ornaments and Next gold visible without recolouring st
     /\[data-on='true'\]\s*>\s*span\[aria-hidden='true'\][^}]*background-color:\s*var\(--console-hdd\)/u,
   );
   expect(css).toMatch(/\[data-next-flame='under'\][^}]*background-color:\s*var\(--console-hdd\)/u);
-  for (const id of ['15', '01', '36', '63', '64', '65', '66']) {
-    const t = APPROVED_COLOURS_30.find((entry) => entry.id === id)?.t;
-    if (!t) throw new Error(`Missing approved palette ${id}`);
+  for (const { id, t } of APPROVED_COLOURS_30) {
     // Header ornaments keep the original 25%-disc treatment; its number keeps header ink.
     expect(contrastRatio(t.hdt, over(t.hdd, 0.25, t.hd)), id).toBeGreaterThanOrEqual(7);
   }
