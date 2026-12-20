@@ -262,7 +262,6 @@ test('in increased contrast, no button along the bar changes its look while poin
   await app.close();
 });
 
-
 test('normal Console OFF covers use authored soft surfaces at rest and hover in both modes', async () => {
   test.setTimeout(150_000 + 2_000 * SETS.length);
   const { app } = await launchApp();
@@ -271,13 +270,18 @@ test('normal Console OFF covers use authored soft surfaces at rest and hover in 
     await operatorReady(win);
     await win.emulateMedia({ contrast: 'no-preference' });
     for (const mode of ['pro', 'simple'] as const) {
-      expect(await win.evaluate((value) => (globalThis as PageGlobals).drashti.app.setMode(value), mode)).toMatchObject({ ok: true });
+      expect(
+        await win.evaluate((value) => (globalThis as PageGlobals).drashti.app.setMode(value), mode),
+      ).toMatchObject({ ok: true });
       await expect(win.getByTestId(mode === 'simple' ? 'simple-buttons' : 'layer-bar')).toBeVisible();
       for (const a of SETS) {
-        expect(await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.choose(id), a.id)).toMatchObject({ ok: true });
+        expect(
+          await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.choose(id), a.id),
+        ).toMatchObject({ ok: true });
         await expect(win.locator('html')).toHaveAttribute('data-appearance', a.id);
         const paint = activePaint(a.id);
-        const rgb = (hex: string) => `rgb(${[1, 3, 5].map((offset) => parseInt(hex.slice(offset, offset + 2), 16)).join(', ')})`;
+        const rgb = (hex: string) =>
+          `rgb(${[1, 3, 5].map((offset) => parseInt(hex.slice(offset, offset + 2), 16)).join(', ')})`;
         for (const id of mode === 'simple' ? SIMPLE_COVERS : COVERS) {
           const cover = win.getByTestId(id);
           await expect(cover).toHaveAttribute('data-dimmed', 'true');
