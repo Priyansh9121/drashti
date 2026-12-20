@@ -42,8 +42,7 @@ export const buildAuthored30 = (s, names) => {
   };
   const third = names[0].s || '';
   const now = new Date(s.now ?? Date.now());
-  const local = (options) =>
-    new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Melbourne', ...options }).format(now);
+  const local = (options) => new Intl.DateTimeFormat('en-AU', options).format(now);
   const day = local({ day: 'numeric' });
   const monthYear = local({ month: 'long', year: 'numeric' });
   const time = local({ hour: '2-digit', minute: '2-digit', hour12: false });
