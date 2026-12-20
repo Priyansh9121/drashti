@@ -7,27 +7,18 @@ import {
   operatorReady,
   type PageGlobals,
 } from './helpers';
+import { chooseView } from './playlist-view';
+import { DEFAULT_DARK } from './approved-appearance-axis';
 import { sizeOperatorWindow } from './window-size';
 
-/*
- * D025 (A29-OPEN-ITEMS-SWEEP; SC-BASICS-REPORT.md "Open issues" 4): in G (Big LIVE) and N (Video watch) a compact card's
- * words lie over its picture, clamped to three 13 px lines (arrangement-playlists.css). Their 11 px type's glyph box is
- * 15 px tall, so each line's ink stood 1 px over the line box at its top and its foot, and the first line's top and the
- * last line's foot lay 1 px outside the box that clips the words (128 lines in the BASICS probe, point 4 review). No
- * visible cut, but the box must hold the ink: every card line's glyphs inside its own padding box, and three lines
- * still shown whole, in English and in Gujarati (whose marks above and below the line reach furthest), at CI's
- * window and at 1280 × 720, as the BASICS probe measured.
- */
-
-const ARRANGEMENTS = [
-  ['G', 'big-live'],
-  ['N', 'video-watch'],
-] as const;
+/* Console retains real English/Gujarati card extracts. Its approved one-line ellipsis replaces the retired
+ * G/N three-line overlay; visible glyph ink must still fit vertically and full text remains accessible. */
+const ARRANGEMENTS = [['A', 'console']] as const;
 const SIZES = [
   { width: 1024, height: 645 },
   { width: 1280, height: 720 },
 ] as const;
-/** Long enough that every card's words wrap to the three lines the card clamps them to. */
+/** Long extracts exercise intentional ellipsis; their full words stay in title and accessible name. */
 const DECKS = {
   en: {
     title: 'Card ink · long verses',
@@ -48,18 +39,10 @@ async function openDeck(win: Page, title: string) {
   await closeLibrary(win);
 }
 
-/**
- * Each compact card line: how far the glyphs of its shown lines reach past its own padding box, how many of its line
- * boxes it shows whole, how many it cuts across, and how many its words make before the clamp (lines past the third
- * lie wholly under the box, hidden by it, and are not counted as ink).
- */
+/** Measure real text ranges, retaining the original half-pixel ink and complete-line bounds. */
 const cardLines = (win: Page) =>
   win.evaluate(() =>
-    [
-      ...document.querySelectorAll<HTMLElement>(
-        "[data-playlist-filmstrip='compact'] [data-testid='slide-line']",
-      ),
-    ]
+    [...document.querySelectorAll<HTMLElement>("[data-playlist-layout='grid'] [data-testid='slide-line']")]
       .filter((line) => line.getClientRects().length > 0)
       .map((line) => {
         const box = line.getBoundingClientRect();
@@ -85,13 +68,18 @@ const cardLines = (win: Page) =>
         return {
           over: Math.max(0, ...shown.map((g) => Math.max(top - g.t, g.b - bottom))),
           rows: rows.length,
+          whiteSpace: getComputedStyle(line).whiteSpace,
+          overflow: getComputedStyle(line).textOverflow,
+          title: line.title,
+          words: line.textContent,
+          accessible: line.closest('[data-testid="slide-thumb"]')?.getAttribute('aria-label'),
           whole: rows.filter(inside).length,
           cut: rows.filter(across).length,
         };
       }),
   );
 
-test('G and N: a compact card’s words keep their ink inside the card line’s own box, three lines whole', async () => {
+test('Console cards keep English and Gujarati ink inside one complete extract line', async () => {
   test.setTimeout(240_000);
   const { app } = await launchApp({ DRASHTI_TEST_MOTION_AT_START: 'off' });
   try {
@@ -104,6 +92,9 @@ test('G and N: a compact card’s words keep their ink inside the card line’s 
       );
       expect(made.ok, `deck ${deck.title} made`).toBe(true);
     }
+    expect(
+      await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.choose(id), DEFAULT_DARK.id),
+    ).toEqual({ ok: true });
     const found: string[] = [];
     for (const [lang, deck] of Object.entries(DECKS)) {
       await openDeck(win, deck.title);
@@ -118,19 +109,22 @@ test('G and N: a compact card’s words keep their ink inside the card line’s 
           ).toEqual({ ok: true });
           await expect(win.getByTestId('arrangement-grid')).toHaveAttribute('data-arrangement', id);
           if ((await win.getByTestId('slide-thumb').count()) === 0) await openDeck(win, deck.title);
+          await chooseView(win.getByTestId('slide-grid'), 'grid');
           const cell = `${letter} ${String(size.width)} × ${String(size.height)} ${lang}`;
           await expect
             .poll(async () => (await cardLines(win)).length, { message: `${cell}: compact card lines` })
             .toBeGreaterThan(0);
           const lines = await cardLines(win);
-          expect(
-            lines.filter((line) => line.rows >= 3).length,
-            `${cell}: the cards' words wrap to three lines`,
-          ).toBeGreaterThan(0);
+          expect(lines.length, `${cell}: actual rendered card extracts`).toBeGreaterThan(0);
           for (const [i, line] of lines.entries()) {
+            expect(line.rows, `${cell}: one approved extract row`).toBe(1);
+            expect(line.whiteSpace).toBe('nowrap');
+            expect(line.overflow).toBe('ellipsis');
+            expect(line.title).toBe(line.words);
+            expect(line.accessible).toContain(line.words);
             if (line.over > 0.5)
               found.push(`${cell} card ${String(i + 1)}: ink ${line.over.toFixed(2)} px past its box`);
-            if (line.whole < Math.min(line.rows, 3) || line.cut > 0)
+            if (line.whole < line.rows || line.cut > 0)
               found.push(
                 `${cell} card ${String(i + 1)}: ${String(line.whole)} whole and ${String(line.cut)} cut of ${String(line.rows)} lines`,
               );
@@ -138,7 +132,7 @@ test('G and N: a compact card’s words keep their ink inside the card line’s 
         }
       }
     }
-    expect(found, 'every compact card line holds its ink, three lines whole').toEqual([]);
+    expect(found, 'every Console extract holds its ink, one line whole').toEqual([]);
   } finally {
     await app.close();
   }
