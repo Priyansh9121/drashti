@@ -231,7 +231,7 @@ export function LivePreview({
     // Its top and the gap under the LIVE word give where LIVE's room is short (LiveColumn.tsx GIVE_SLOTS).
     <section
       aria-labelledby="live-preview-title"
-      className="space-y-2 px-3 pt-[calc(0.75rem_-_var(--live-give-top,0px))]"
+      className="operator-live-preview space-y-2"
       data-live-give="top"
     >
       <div

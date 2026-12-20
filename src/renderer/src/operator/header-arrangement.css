@@ -1,8 +1,8 @@
 [data-header-arranged] {
   display: grid;
   grid-template-columns: auto auto minmax(0, 1fr) auto auto;
-  height: 54px;
-  min-height: 54px;
+  height: var(--room-header, 54px);
+  min-height: var(--room-header, 54px);
   gap: 8px;
   padding-inline: 12px;
   overflow: visible;

@@ -270,7 +270,7 @@ export function NextBack({
         // Back's edge at the picture's left, Next's at its right (item 2); Next 1.8 times Back (P5). A width container,
         // so Back's chevron can leave a narrow row (BACK_CHEVRON). Its top gives where LIVE's room is short
         // (LiveColumn.tsx GIVE_SLOTS).
-        className="@container/nextback grid grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)] items-center gap-2 px-3 pt-[calc(0.5rem_-_var(--live-give-next,0px))]"
+        className="operator-next-actions @container/nextback grid grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)] items-center"
         data-live-give="next"
         // Under it, less than a pixel where all of the block's empty spacing is not quite enough (LiveColumn.tsx
         // remainderGive): the gap down to Up next, 6 px, less than a pixel less, never below 5. Over Up next only: Simple

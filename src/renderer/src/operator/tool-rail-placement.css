@@ -13,7 +13,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  width: 60px;
+  width: var(--room-rail-width, 60px);
   min-width: 0;
   height: 50px;
   padding: 2px;
@@ -50,7 +50,10 @@
    keep its top and bottom off the icon and the caption; the chips are 4 px taller (D209; src/main/tool-rail-ring.test.ts,
    tests/e2e/ui29-rail-ring.spec.ts). */
 .placed-tools[data-tool-placement='rail'] :is(.placed-tool-trigger, .placed-tool-more) {
-  padding-block: 4px;
+  padding: var(--room-tool-padding, 4px 2px);
+  gap: var(--room-tool-gap, 2px);
+  justify-content: center;
+  min-height: var(--room-tool-min, 0px);
 }
 .placed-tools[data-tool-placement='rail'] :is(.placed-tool-trigger, .placed-tool-more):focus-visible {
   outline-color: var(--color-header-ring);
@@ -60,7 +63,8 @@
   display: block;
   max-width: 100%;
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: var(--room-caption-wrap, anywhere);
+  flex-shrink: var(--room-caption-shrink, 1);
   text-align: center;
 }
 /* In the top bar a chip's caption is one line in the chip's whole 60 px, as the approved mock draws it (design-zones
@@ -90,13 +94,17 @@
 }
 .placed-tools[data-tool-placement='rail'] [role='toolbar'] {
   flex-direction: column;
-  width: 58px;
+  width: var(--room-rail-width, 58px);
   max-height: 100%;
+  align-items: var(--room-rail-align, start);
+  gap: var(--room-tool, 0px);
+  padding: var(--room-rail-padding, 0px);
+  box-sizing: border-box;
   overflow-y: auto;
 }
 .placed-tools[data-tool-placement='rail'] .placed-tool-trigger {
-  width: 58px;
-  min-height: 46px;
+  width: var(--room-rail-width, 58px);
+  min-height: var(--room-tool-min, 46px);
 }
 .placed-tools[data-tool-placement='grid'] [role='toolbar'] {
   display: grid;
@@ -169,4 +177,16 @@
   height: 28px;
   min-height: 28px;
   padding: 0;
+}
+
+:root[data-arrangement='console'] .placed-tools[data-tool-placement='rail'] {
+  --room-rail-width: 100%;
+  --room-rail-align: stretch;
+  --room-tool-icon-box: 20px;
+  --room-caption-wrap: normal;
+  --room-caption-shrink: 0;
+}
+:root[data-arrangement='console'] .placed-tools[data-tool-placement='rail'] [role='toolbar'] > span {
+  display: block;
+  width: 100%;
 }

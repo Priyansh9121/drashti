@@ -22,7 +22,7 @@
   flex-shrink: 0;
   align-items: center;
   gap: 6px;
-  padding: 4px 8px;
+  padding: var(--room-list-head-pad, 4px 8px);
 }
 
 /*
@@ -133,7 +133,8 @@
 
 .arrangement-list-column [data-testid='playlists'] [data-strip],
 .arrangement-list-column [data-testid='playlist-folders'] [data-strip] {
-  height: 28px;
+  height: var(--room-list-strip-height, 28px);
+  padding-inline: var(--room-list-strip-pad, 0px);
 }
 
 [data-arrangement='night'] .arrangement-list-column [data-strip] {
@@ -310,4 +311,8 @@
     background: Highlight;
     color: HighlightText;
   }
+}
+
+:root[data-arrangement='console'] .arrangement-list-column [data-testid='playlist-tree'] {
+  padding: 4px calc(var(--room-panel) - 6px);
 }
