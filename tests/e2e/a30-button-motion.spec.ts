@@ -71,6 +71,25 @@ for (const colour of ['15', '63']) {
       await expect(next.locator('[data-console-ring30]')).toHaveCount(0);
       await expect(label).toHaveCSS('transform', 'none');
       await win.screenshot({ path: info.outputPath(`${colour}-button-rest.png`) });
+      const mute = win.getByTestId('sound-mute-audio');
+      await mute.click();
+      const glyph = mute.locator('[data-console-icon30]');
+      await expect.poll(() => glyph.locator('svg').count()).toBe(2);
+      const iconPlan = await glyph
+        .locator('svg')
+        .last()
+        .evaluate((n) =>
+          n
+            .getAnimations()
+            .map((a) => ({
+              duration: a.effect?.getTiming().duration,
+              frames: (a.effect as KeyframeEffect).getKeyframes(),
+            })),
+        );
+      expect(iconPlan).toHaveLength(1);
+      expect(iconPlan[0]?.duration).toBe(180);
+      expect(iconPlan[0]?.frames[0]?.['filter']).toBe('blur(4px)');
+      await expect(glyph.locator('svg')).toHaveCount(1);
       // A preference change cannot replay an already consumed completion.
       await win.emulateMedia({ reducedMotion: 'reduce' });
       await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'off');
