@@ -1,3 +1,4 @@
+import { loudnessEase } from '../audio/loudness-ease';
 import { retainCueSounds } from '../audio/cue-start-sounds';
 import { CuedStartKeeper } from '../render/cued-start';
 import { applyVideoEnvelope } from '../audio/video-envelope';
@@ -22,7 +23,6 @@ import { failureState, findDevice, setSoundState } from './camera';
 import { useProgram } from './program-store';
 import { keepSoundAhead, STREAM_SOUND_AHEAD_S } from './sound-ahead';
 import { KEEP_OUTPUT_LEVEL } from '../render/cue-clock';
-import type { SpeechGraph } from './speech-tap';
 
 /*
  * The stream's sound: one input (the mixer's line in), held back by the
@@ -143,19 +143,6 @@ export class StreamSound {
   /** The stream's sound as a track, for the encoder. */
   track(): MediaStreamTrack | null {
     return this.out.stream.getAudioTracks()[0] ?? null;
-  }
-
-  /**
-   * The sound input's own track (Session 55, Part 10, live captions): before the delay, the mix with Drashti's own
-   * sound and the limiter, so captions hear the speaker and never the music or a video.
-   */
-  inputTrack(): MediaStreamTrack | null {
-    return this.input?.stream.getAudioTracks()[0] ?? null;
-  }
-
-  /** Raw microphone on the existing audio render thread, with a silent branch into the stream's mix. */
-  speechGraph(): SpeechGraph | null {
-    return this.input ? { context: this.ctx, source: this.input.source, sink: this.mix } : null;
   }
 
   setDelay(ms: number): void {
@@ -491,7 +478,9 @@ export class StreamSound {
       if (own.sound.envelope)
         own.el.dataset['crossfadeGain'] = String(Math.round(videoSoundGain(own.sound, now) * 1e6) / 1e6);
       else delete own.el.dataset['crossfadeGain'];
-      own.gain.gain.setTargetAtTime(this.levelOf(own.sound, musicLevel), this.ctx.currentTime, 0.015);
+      const value = this.levelOf(own.sound, musicLevel);
+      const ease = loudnessEase(own.gain.gain, own.sound.gain ?? 1, value, this.ctx.currentTime);
+      own.gain.gain.setTargetAtTime(value, this.ctx.currentTime, ease);
     }
     // How loud the stream is low down and high up (alpha.20, the tests' meter of Sound and picture…'s tones).
     document.body.dataset['bands'] = bandsText(this.meter, this.spectrum);

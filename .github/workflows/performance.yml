@@ -94,14 +94,6 @@ on:
         description: "The operator window's appearance for the check, by id (saffron, dhaja, …; empty: the computer's, White on CI). Session 43: a round measures a colourful one's header and band"
         type: string
         default: ''
-      captions:
-        description: "Caption AI's two-core proof (CAP-CI-1), Windows only: alone (the captions bench by itself) or alongside (beside this check, both on two cores), then optionally :candidates (rc-gu, rc-hi, small-gu, small-hi, small-en; all when none). Empty: an ordinary run"
-        type: string
-        default: ''
-      translate_intel:
-        description: 'Instead: only the translation engine on an Intel Mac (alpha.23, a22-review-mt A2): built there, its instruction set and kernel read, timed on generated models (no model pack)'
-        type: boolean
-        default: false
       intel_playback:
         description: "Instead: only the hall's video playback on an Intel Mac (alpha.23, QA23-INTELPLAY-1): Drashti built there plays generated test videos through the hall's own player"
         type: boolean
@@ -113,23 +105,18 @@ permissions:
 jobs:
   performance:
     name: Performance check (${{ matrix.os }})
-    if: ${{ !inputs.translate_intel && !inputs.intel_playback }}
+    if: ${{ !inputs.intel_playback }}
     strategy:
       fail-fast: false
       matrix:
         # The captions bench is Windows' only (two cores by processor mask, as a mandir Main has).
-        os: ${{ fromJSON(inputs.captions != '' && '["windows-latest"]' || inputs.os == 'windows' && '["windows-latest"]' || inputs.os == 'macos' && '["macos-latest"]' || '["macos-latest","windows-latest"]') }}
+        os: ${{ fromJSON('' != '' && '["windows-latest"]' || inputs.os == 'windows' && '["windows-latest"]' || inputs.os == 'macos' && '["macos-latest"]' || '["macos-latest","windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       # The captions input (CAP-CI-1), refused here when mistyped: before anything is installed or downloaded.
-      - name: The captions input (alone or alongside, then the candidates)
-        if: inputs.captions != ''
-        env:
-          CAPTIONS_BENCH: ${{ inputs.captions }}
-        run: node scripts/captions-bench.mjs check
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -168,57 +155,8 @@ jobs:
       # (scripts/fetch-caption-models.mjs; never in an installer); the clips committed in tests/fixtures/captions
       # (generated speech, CC-BY-4.0 voices: its CREDITS.md). The bench holds itself and its engines to two cores
       # (processor mask 3, as the handicap below does).
-      - name: Cache the caption models
-        if: inputs.captions != ''
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/drashti/caption-models
-          key: caption-models-${{ hashFiles('scripts/fetch-caption-models.mjs', 'src/main/speech/models.ts') }}
-      - name: Fetch the live captions engine
-        if: inputs.captions != ''
-        run: node scripts/fetch-whisper.mjs
-      # ONNX Runtime's package for Route C's helper (QA23-ORTCACHE-1), restored by its exact version, the runner's
-      # platform and the SHA-256 scripts/fetch-indic.mjs pins, then checked by size and SHA-256 before use, as a
-      # download is; a miss downloads it as before. Saved by CI's pushes to main and phase1 (ci.yml), never here.
-      - name: ONNX Runtime's package, its cache key (version, platform, pinned SHA-256)
-        if: inputs.captions != ''
-        id: ort
-        shell: bash
-        run: node scripts/fetch-indic.mjs --cache-key >> "$GITHUB_OUTPUT"
-      - name: Restore ONNX Runtime's package (by that key only)
-        if: inputs.captions != ''
-        id: ort-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.ort.outputs.path }}
-          key: ${{ steps.ort.outputs.key }}
-      # A miss downloads exactly as before (cap-review-ortcache S2): whatever a restore that failed part-way left is
-      # removed first. A hit (the exact key, restored whole) stays, and the build checks it.
-      - name: A miss starts clean (anything a restore that failed part-way left is removed)
-        if: steps.ort-cache.outcome == 'success' && steps.ort-cache.outputs.cache-hit != 'true'
-        env:
-          ORT_PATH: ${{ steps.ort.outputs.path }}
-        shell: bash
-        run: rm -f "$ORT_PATH"
-      - name: Build the approved native IndicConformer runtime (no model download)
-        if: inputs.captions != ''
-        id: indic
-        run: node scripts/fetch-indic.mjs
-      - name: Captions bench, alone (two cores)
-        if: startsWith(inputs.captions, 'alone')
-        env:
-          CAPTIONS_BENCH: ${{ inputs.captions }}
-          CAPTIONS_BENCH_OUT: ${{ runner.temp }}/captions-bench
-        run: node scripts/captions-bench.mjs run
-      - name: Captions bench, alongside (started; two cores)
-        if: startsWith(inputs.captions, 'alongside')
-        env:
-          CAPTIONS_BENCH: ${{ inputs.captions }}
-          CAPTIONS_BENCH_OUT: ${{ runner.temp }}/captions-bench
-        run: node scripts/captions-bench.mjs start
-      # Let in through the stand-in list on 127.0.0.1 (tests/perf/performance.spec.ts), never the real one (question 8).
       - name: Performance self-test (headless)
-        if: inputs.video_cases_packaged == '' && !startsWith(inputs.captions, 'alone')
+        if: inputs.video_cases_packaged == '' && !startsWith('', 'alone')
         env:
           # The local network on (this computer only) with this many devices on the feed (README, "Performance check").
           DRASHTI_PERF_DEVICES: ${{ inputs.devices }}
@@ -234,7 +172,7 @@ jobs:
           # A heavy case, and modest hardware (Session 15).
           DRASHTI_PERF_SCENARIO: ${{ inputs.scenario != 'none' && inputs.scenario || '' }}
           # Alongside the captions bench: on its two cores too.
-          DRASHTI_PERF_HANDICAP: ${{ (inputs.handicap || startsWith(inputs.captions, 'alongside')) && '1' || '0' }}
+          DRASHTI_PERF_HANDICAP: ${{ (inputs.handicap || startsWith('', 'alongside')) && '1' || '0' }}
           DRASHTI_PERF_EDITS: ${{ inputs.edits && '1' || '0' }}
           DRASHTI_PERF_SONGS: ${{ inputs.songs }}
           # The streaming check to two places at once (Session 28).
@@ -252,19 +190,6 @@ jobs:
           # only, never packaged; render/motion-probe.ts).
           DRASHTI_TEST_MOTION_PROBE: ${{ inputs.scenario == 'animations' && '1' || '' }}
         run: pnpm test:perf
-      - name: Captions bench, alongside (stopped; its table)
-        if: always() && startsWith(inputs.captions, 'alongside')
-        env:
-          CAPTIONS_BENCH_OUT: ${{ runner.temp }}/captions-bench
-        run: node scripts/captions-bench.mjs stop
-      - name: Keep the captions bench's tables (numbers only)
-        if: always() && inputs.captions != ''
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: captions-bench-${{ runner.os }}
-          path: ${{ runner.temp }}/captions-bench
-          if-no-files-found: warn
-          retention-days: 90
       - name: Keep each slide change's raw times (90 days)
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -290,47 +215,6 @@ jobs:
   # app runs it, on GENERATED models only (the committed tiny one, and a full-size one made here). No model pack, no
   # package install, nothing paid; the build downloads only its own pinned, checked sources. Started by hand only, with
   # translate_intel set; the ordinary performance check is skipped then.
-  translate-intel:
-    name: Translation engine on an Intel Mac
-    if: inputs.translate_intel
-    runs-on: macos-15-intel
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # The runner's own Node (its image carries one): no setup action, so nothing else is fetched.
-      - name: The runner's processor
-        run: |
-          node --version
-          uname -m
-          sysctl -n machdep.cpu.brand_string
-          sysctl machdep.cpu.features machdep.cpu.leaf7_features
-      - name: Build the translation engine natively (Intel)
-        run: node scripts/fetch-translate.mjs --target darwin-x64
-      - name: The engine's instruction set, kernel and speed (generated models only)
-        run: node scripts/translate-timing.mjs proof vendor/translate/darwin-x64/drashti-translate --work "$RUNNER_TEMP/translate-timing"
-      - name: Keep the proof's readings (30 days)
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: translate-intel-proof
-          path: |
-            ${{ runner.temp }}/translate-timing/translate-timing.json
-            ${{ runner.temp }}/translate-timing/sample-beam5.txt
-          if-no-files-found: warn
-          retention-days: 30
-
-  # The hall's video playback on an Intel Mac (alpha.23, a22-intelplay; the owner's QA23-INTELPLAY-1, "Yes, add it
-  # (Rec.)": run only when asked, never in the release gate). The end-to-end suite runs on Apple silicon and Windows only,
-  # and the owner's video once played in Drashti but not on the hall (Q60-31). Here Drashti is built on GitHub's Intel
-  # Mac runner (its own Electron for Intel, the bundled FFmpeg for Intel) and tests/intel-playback/intel-playback.spec.ts
-  # plays generated test videos (orange, a white bar moving along the foot; H.264 with the movie box first and last, the
-  # owner's file's 1080p30 shape, VP8 in a WebM, HEVC as this Mac takes it) through the hall's own playback path: a
-  # playlist row clicked, the audience screen's background video and Drashti's first-frame watch. It fails on no first
-  # frame, a decoder error, a video taken off, black, a clock that does not move on, too few frames shown or a still
-  # picture; its first tests prove it fails three controls (a cut copy, a black picture, a still one). Started by hand
-  # only, with intel_playback set; the ordinary performance check is skipped. A VM: its graphics are in the summary.
   intel-playback:
     name: Video playback on the hall, on an Intel Mac
     if: inputs.intel_playback

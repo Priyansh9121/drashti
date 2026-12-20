@@ -109,13 +109,6 @@ test('stored SRT captions follow the hall and stream video clocks through play, 
     await expect(program.getByTestId('program-root')).toHaveAttribute('data-fonts', 'ready', {
       timeout: WARMING_STALE_MS,
     });
-    await win.evaluate(async () => {
-      const d = (globalThis as PageGlobals).drashti;
-      const current = await d.captions.view();
-      await d.captions.setSettings({ ...current.settings, audience: true });
-      await d.captions.setOn(true);
-    });
-    await expect(stage.getByTestId('captions')).toContainText('Live placeholder', { timeout: 15_000 });
     await win.evaluate(
       (id) =>
         (globalThis as PageGlobals).drashti.media.setMarkers(id, {
@@ -155,7 +148,7 @@ test('stored SRT captions follow the hall and stream video clocks through play, 
     for (const page of [hall, program]) await expect(videoCaption(page)).toHaveText('First placeholder');
     await chooseCC(win, 'Off');
     for (const page of [hall, program, stage]) await expect(videoCaption(page)).toHaveCount(0);
-    await expect(stage.getByTestId('captions')).toContainText('Live placeholder', { timeout: 15_000 });
+    await expect(stage.getByTestId('captions')).toHaveCount(0);
     // Keyboard opens the same CC menu; automatic languages are named plainly.
     await win.getByTestId('video-cc').focus();
     await win.keyboard.press('Enter');

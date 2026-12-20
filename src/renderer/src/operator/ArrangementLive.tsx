@@ -1,7 +1,8 @@
+import { LivePreviewSlot as LivePreview } from './PersistentLive';
 import type { ReactNode } from 'react';
 import type { OperatorAction } from '../../../shared/keymap';
 import { useShowState } from '../practice/practice-store';
-import { LiveLines, LivePreview } from './LivePreview';
+import { LiveLines } from './LivePreview';
 import { LiveZoomControls } from './LiveZoom';
 import { NextBack } from './NextBack';
 import { NextPicture, useNextCaption } from './NextPreview';

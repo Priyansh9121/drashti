@@ -1,3 +1,4 @@
+import { designForStyle30 } from '../../shared/lower-third-clock-30';
 import { AUDIENCE_TIMER_FADE_MS } from '../../shared/audience-timer';
 import { nativeStepTiming, stepTiming } from '../../shared/deck-show';
 import { playingNow } from '../../shared/engine/playing';
@@ -69,6 +70,8 @@ const timeOf = (transition: Transition | undefined) =>
 
 /** A lower third's in or out: an alpha.29 template's own plan's, whatever it is saved with, as the screens time it. */
 function lowerThirdMs(layer: LowerThirdLayer, phase: 'in' | 'out'): number {
+  const design30 = designForStyle30(layer.look.style);
+  if (design30) return phase === 'in' ? design30.inMs : (design30.outMs ?? design30.inMs);
   const animation = lowerThirdLengthAnimation29(layer, phase);
   return animationLength(animation, phase, cutIntoUnits(shownLines(layer.lines), animation).units);
 }

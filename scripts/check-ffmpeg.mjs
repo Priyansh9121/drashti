@@ -30,7 +30,6 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeTempRoot, removeTempRoot } from './temp-root.mjs';
-import { probeTranslate } from './translate-probe.mjs';
 
 const app = join(dirname(fileURLToPath(import.meta.url)), '..');
 const packaged = process.argv.includes('--packaged');
@@ -43,7 +42,6 @@ const EMULATED_TIMEOUT_MS = 480_000;
 /** Each packaged app's video out program: [label, command, arguments] (an Intel Mac's under Rosetta). */
 const videoOutPrograms = [];
 /** Each packaged app's translation engine, the same way. */
-const translatePrograms = [];
 
 /** Each packaged app: [label, command, arguments]. */
 function packagedApps() {
@@ -55,22 +53,18 @@ function packagedApps() {
     const macIntel = at('mac', 'Drashti.app', 'Contents', 'MacOS', 'Drashti');
     const win = at('win-unpacked', 'Drashti.exe');
     const videoOut = (exe, appExe) => join(dirname(appExe), '..', 'Resources', 'video-out', exe);
-    const translate = (appExe) => join(dirname(appExe), '..', 'Resources', 'translate', 'drashti-translate');
     if (existsSync(macArm)) {
       found.push(['macOS arm64', macArm, []]);
       videoOutPrograms.push(['macOS arm64', videoOut('drashti-video-out', macArm), []]);
-      translatePrograms.push(['macOS arm64', translate(macArm), []]);
     }
     if (existsSync(macIntel)) {
       const program = videoOut('drashti-video-out', macIntel);
       if (process.arch === 'x64') {
         found.push(['macOS x64', macIntel, []]);
         videoOutPrograms.push(['macOS x64', program, []]);
-        translatePrograms.push(['macOS x64', translate(macIntel), []]);
       } else if (spawnSync('arch', ['-x86_64', '/usr/bin/true']).status === 0) {
         found.push(['macOS x64 (under Rosetta)', 'arch', ['-x86_64', macIntel]]);
         videoOutPrograms.push(['macOS x64 (under Rosetta)', 'arch', ['-x86_64', program]]);
-        translatePrograms.push(['macOS x64 (under Rosetta)', 'arch', ['-x86_64', translate(macIntel)]]);
       } else console.log('macOS x64: not run (this Mac has no Rosetta to run Intel apps)');
     }
     if (existsSync(win)) {
@@ -78,11 +72,6 @@ function packagedApps() {
       videoOutPrograms.push([
         'Windows x64',
         join(dirname(win), 'resources', 'video-out', 'drashti-video-out.exe'),
-        [],
-      ]);
-      translatePrograms.push([
-        'Windows x64',
-        join(dirname(win), 'resources', 'translate', 'drashti-translate.exe'),
         [],
       ]);
     }
@@ -126,20 +115,13 @@ function check(label, command, args) {
       const result = JSON.parse(line.slice('DRASHTI_SELFTEST_RESULT '.length));
       const works = result.encoders.map((e) => `${e.label}: ${e.works ? 'works' : 'no'}`).join('; ');
       const yt = result.youtube;
-      const whisper = result.whisper?.detail ?? (packaged ? 'no startup result' : 'checked in packaged apps');
-      const indic = result.indic?.detail ?? (packaged ? 'no startup result' : 'checked in packaged apps');
       const seams = result.fakeMedia?.detail ?? (packaged ? 'no result' : 'checked in packaged apps');
-      const passed =
-        result.passed &&
-        (!packaged ||
-          (result.whisper?.passed === true &&
-            result.indic?.passed === true &&
-            result.fakeMedia?.passed === true));
+      const passed = result.passed && (!packaged || result.fakeMedia?.passed === true);
       const sandbox = yt.sandbox
         ? `reading a file: ${yt.sandbox.readFile}; reaching 127.0.0.1: ${yt.sandbox.network} (${yt.sandbox.connections} connection(s) arrived); starting a program: ${yt.sandbox.runProgram}`
         : 'not run';
       console.log(
-        `${label}: ${passed ? 'OK' : 'FAILED'}\n  ${result.path}\n  ${result.version}\n  RTMPS: ${result.rtmps ? 'yes' : 'no'}\n  ${works}\n  Streams with: ${result.chosen ?? 'nothing'}\n  yt-dlp: ${yt.ytDlp.version ?? 'does not run'} (${yt.ytDlp.path ?? 'missing'})\n  Deno: ${yt.deno.version ?? 'does not run'} (${yt.deno.path ?? 'missing'})\n  Deno as yt-dlp starts it: ${sandbox}\n  Live captions: ${whisper}\n  Gujarati and Hindi recognition: ${indic}\n  Tests' fake media switches: ${seams}\n  Book OCR: ${result.ocr?.detail ?? 'no result'}`,
+        `${label}: ${passed ? 'OK' : 'FAILED'}\n  ${result.path}\n  ${result.version}\n  RTMPS: ${result.rtmps ? 'yes' : 'no'}\n  ${works}\n  Streams with: ${result.chosen ?? 'nothing'}\n  yt-dlp: ${yt.ytDlp.version ?? 'does not run'} (${yt.ytDlp.path ?? 'missing'})\n  Deno: ${yt.deno.version ?? 'does not run'} (${yt.deno.path ?? 'missing'})\n  Deno as yt-dlp starts it: ${sandbox}\n  Tests' fake media switches: ${seams}`,
       );
       resolve(passed);
     });
@@ -251,18 +233,6 @@ function checkVideoOut(label, command, args) {
  * a bad line, a line over 64 KiB, an unknown op, a sentence before any model, a missing model), answers cancel and
  * quit, and exits 0. No model is needed.
  */
-async function checkTranslate(label, command, args) {
-  const program = command === 'arch' ? args[1] : command;
-  if (!existsSync(program)) {
-    console.log(`${label}: translation engine FAILED: no program at ${program}`);
-    return false;
-  }
-  const result = await probeTranslate(command, args, command === 'arch' ? EMULATED_TIMEOUT_MS : 60_000);
-  console.log(
-    `${label}: translation engine ${result.passed ? 'OK' : `FAILED (${result.problems.join('; ')})`}\n  ${program}\n  ${result.output.trim().split(/\r?\n/u).join('\n  ')}`,
-  );
-  return result.passed;
-}
 
 const targets = packaged
   ? packagedApps()
@@ -273,6 +243,4 @@ if (packaged)
   for (const [label, command, args] of targets)
     for (const given of UNSAFE_FORMS) ok = (await checkRefused(label, command, args, given)) && ok;
 for (const [label, command, args] of videoOutPrograms) ok = (await checkVideoOut(label, command, args)) && ok;
-for (const [label, command, args] of translatePrograms)
-  ok = (await checkTranslate(label, command, args)) && ok;
 process.exit(ok ? 0 : 1);

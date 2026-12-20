@@ -215,9 +215,9 @@ describe('the fetch scripts’ download (scripts/download-file.mjs)', () => {
     expect(existsSync(`${file}.partial`)).toBe(false);
   });
 
-  it('fetch-ffmpeg.mjs, fetch-youtube-tools.mjs and fetch-whisper.mjs each download through it alone, at 60 s', () => {
+  it('fetch-ffmpeg.mjs and fetch-youtube-tools.mjs each download through it alone, at 60 s', () => {
     expect(IDLE_MS).toBe(60_000);
-    for (const name of ['fetch-ffmpeg.mjs', 'fetch-youtube-tools.mjs', 'fetch-whisper.mjs']) {
+    for (const name of ['fetch-ffmpeg.mjs', 'fetch-youtube-tools.mjs']) {
       const script = readFileSync(join(SCRIPTS, name), 'utf8');
       expect(script, name).toContain("import { downloadFile } from './download-file.mjs';");
       expect(script.match(/await downloadFile\(/g), name).toHaveLength(1);

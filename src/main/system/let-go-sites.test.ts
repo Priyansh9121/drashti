@@ -12,9 +12,7 @@ import { run } from '../import/deck-converters';
 import { writeFrame } from '../media/snapshot';
 import { PreviewMaker } from '../network/previews';
 import { RenditionMaker } from '../network/renditions';
-import { openIndicPipe } from '../speech/indic-pipe';
 import { termDeafChild, type TermDeafChild } from '../testing/term-deaf-child';
-import { TranslationHelper } from '../translation/translation-helper';
 import { ProgramSender } from '../video-out/program-sender';
 
 /*
@@ -306,30 +304,6 @@ describe('robust27 R27-1: a native child that ignores its SIGTERM is killed 3 s 
     });
   });
 
-  it('a recogniser that never said it was ready (90 s)', async () => {
-    const child = termDeafChild();
-    const opening = openIndicPipe({
-      program: '/placeholder/recogniser',
-      files: { model: '/pack/model.onnx', tokens: '/pack/tokens.txt', frontend: '/pack/frontend.bin' },
-      language: 'gu',
-      spawn: () => child as unknown as ChildProcesses.ChildProcess,
-      priority: () => undefined,
-    });
-    await askedThenKilled(child, 90_000, watched(opening));
-  });
-
-  it('the translation engine that never said hello', async () => {
-    const child = termDeafChild();
-    const helper = new TranslationHelper({
-      program: '/placeholder/drashti-translate',
-      log: { info: () => undefined, warn: () => undefined },
-      spawn: () => child,
-      lowerPriority: () => undefined,
-      helloMs: 1000,
-    });
-    await askedThenKilled(child, 1000, watched(helper.start()));
-  });
-
   it("video out's program, its input ended and still running 2 s later", async () => {
     const child = termDeafChild();
     const sender = new ProgramSender(
@@ -356,9 +330,6 @@ describe("robust27 R27-1: the files' own words", () => {
       'convert/trim-saves.ts',
       'convert/convert-service.ts',
       'import/deck-converters.ts',
-      'speech/indic-pipe.ts',
-      'speech/whisper-engine.ts',
-      'translation/translation-helper.ts',
       'video-out/program-sender.ts',
     ];
     const bare = files.flatMap((file) =>

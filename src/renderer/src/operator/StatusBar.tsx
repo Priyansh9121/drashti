@@ -33,7 +33,6 @@ import { UpdateStatus } from '../updates/UpdatesDialog';
 import { LinkStatus } from '../links/LinkDialog';
 import { showSave, stopSave, useSaves } from '../markers/save-store';
 import { MutedStatus } from '../sound/SoundLevels';
-import { CaptionsWarning } from '../captions/CaptionsWarning';
 import { focusDisplay } from '../screens/screens-store';
 import { ScreensSaidNotice } from '../screens/ScreensSaid';
 
@@ -307,7 +306,6 @@ function NodeWarnings() {
 function StatusCards({
   platform,
   onOpenScreens,
-  pro,
 }: {
   platform: string;
   onOpenScreens: (() => void) | null;
@@ -341,9 +339,6 @@ function StatusCards({
         <LinkStatus platform={platform} />
       </StatusCard>
       <MutedStatus />
-      <StatusCard>
-        <CaptionsWarning canOpen={pro} />
-      </StatusCard>
       <div aria-live="polite" className="flex w-full flex-col items-end">
         <StatusCard>
           <LinkConversionStatus />

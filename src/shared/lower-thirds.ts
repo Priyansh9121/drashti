@@ -1,3 +1,4 @@
+import { LOWER_THIRD_STYLE_KEYS_30 } from './lower-third-clock-30';
 import { TEMPLATE_STYLE_KEYS_29 } from './lower-third-template-registration-29';
 import { z } from 'zod';
 import { DEFAULT_ANIMATION, isLowerThirdAnimation } from './lower-third-animations';
@@ -131,7 +132,9 @@ export const lowerThirdLookSchema = z
     size: z.number().min(LOWER_THIRD_SIZE.min).max(LOWER_THIRD_SIZE.max),
     align: z.enum(['left', 'centre', 'right']),
     bottom: z.number().min(LOWER_THIRD_BOTTOM.min).max(LOWER_THIRD_BOTTOM.max),
-    style: z.enum([...LOWER_THIRD_STYLES, ...TEMPLATE_STYLE_KEYS_29]).optional(),
+    style: z
+      .enum([...LOWER_THIRD_STYLES, ...TEMPLATE_STYLE_KEYS_29, ...LOWER_THIRD_STYLE_KEYS_30])
+      .optional(),
     accent: hex.optional(),
     motion: z.enum(LOWER_THIRD_MOTIONS).optional(),
   })

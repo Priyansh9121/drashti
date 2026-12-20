@@ -39,7 +39,6 @@ import { spawn, spawnSync } from 'node:child_process';
 import {
   existsSync,
   lstatSync,
-  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -49,12 +48,10 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
-import whisperWindowsRuntime from '../src/shared/whisper-windows-runtime.json' with { type: 'json' };
 import { archiveRefused, fusesAsWanted, runAsNodeRefused } from './fuse-checks.mjs';
 import { iconFiles, macAppIcon, windowsProgramIcon } from './icon-checks.mjs';
 import { signedBy } from './mac-signature.mjs';
 import { makeTempRoot, removeTempRoot } from './temp-root.mjs';
-import { decodeCheck, fetchModel, modelDir, readModelPin } from './whisper-decode-check.mjs';
 
 const version = JSON.parse(readFileSync('package.json', 'utf8')).version;
 const out = resolve('release', version);
@@ -80,34 +77,6 @@ const pass = (name, what) => {
   results.push({ name, ok: true, why: what });
   console.log(`  ${what}`);
 };
-
-/**
- * The installed captions engine decodes a generated clip with Drashti's smallest model, and the Visual C++ libraries
- * it loaded are those beside it, not the system's (scripts/whisper-decode-check.mjs; Session 58, X2b).
- */
-async function captionsDecode(name, installDir) {
-  const exe = join(installDir, 'resources', 'whisper', 'whisper-server.exe');
-  const ffmpeg = join(installDir, 'resources', 'ffmpeg', 'ffmpeg.exe');
-  try {
-    const dir = modelDir();
-    mkdirSync(dir, { recursive: true });
-    const model = await fetchModel(readModelPin(), dir);
-    const workDir = mkdtempSync(join(tmpdir(), 'drashti-captions-clip-'));
-    const checks = await decodeCheck({
-      exe,
-      ffmpeg,
-      model,
-      workDir,
-      libraries: Object.keys(whisperWindowsRuntime),
-    });
-    for (const c of checks) (c.ok ? pass : fail)(name, c.line);
-  } catch (error) {
-    fail(
-      name,
-      `the captions engine's decode check could not run: ${error instanceof Error ? error.message : String(error)}`,
-    );
-  }
-}
 
 const GUIDES = ['operator-guide.md', 'presenter-guide.md', 'admin-guide.md', 'setup-day.md'];
 /** The Drashti Manual's chapters (x37, Session 60), beside the guides in manual/ (src/main/manual.test.ts: exactly these). */
@@ -240,12 +209,6 @@ function within(path, dir) {
   return real(path).startsWith(real(dir) + sep);
 }
 
-/** A file inside the app's archive, as the archive itself (Node sees app.asar as one file). */
-function asarFile(path) {
-  const at = path.indexOf(`app.asar${sep}`);
-  return at >= 0 ? path.slice(0, at + 'app.asar'.length) : path;
-}
-
 /** The watchdog self-test's first checks: the app started, opened an output and showed the first slide. */
 const STARTED = [
   'an output window is open',
@@ -268,18 +231,6 @@ async function starts(name, command, args, appDir, emulated = false) {
   else if (!within(f.path, appDir))
     fail(name, `it ran an FFmpeg from outside the installed app: ${String(f.path)}`);
   else pass(name, `starts, and runs its own FFmpeg (${f.version}; streams with ${f.chosen ?? 'nothing'})`);
-  if (f && !f.whisper?.passed) fail(name, f.whisper?.detail ?? 'no bundled captions engine startup result');
-  else if (f?.whisper) pass(name, f.whisper.detail);
-  // Route C (alpha.22): its Gujarati and Hindi recognition helper starts beside its own ONNX Runtime (no model).
-  if (f && !f.indic?.passed)
-    fail(name, f.indic?.detail ?? 'no bundled Gujarati and Hindi recognition startup result');
-  else if (f?.indic) pass(name, f.indic.detail);
-  // Book OCR (alpha.21): it reads with its own model (tessdata_best's Gujarati, its SHA-256), from inside the app.
-  const o = f?.ocr;
-  if (f && !o?.passed) fail(name, o?.detail ?? 'its self-test says nothing of book OCR');
-  else if (o && !within(asarFile(o.model), appDir))
-    fail(name, `it read words with a model from outside the installed app: ${String(o.model)}`);
-  else if (o) pass(name, o.detail);
   // YouTube's two programs (Session 25c): its own yt-dlp and Deno run, and Deno is sandboxed.
   const y = f?.youtube;
   if (f && !y) fail(name, 'its self-test says nothing of yt-dlp and Deno');
@@ -526,21 +477,6 @@ async function checkWindows(f) {
       fail(f.name, `the icon its windows show (${windowIcon}) is not build/icon.ico`);
     else pass(f.name, "its windows show Drashti's icon (resources\\icon.ico: build/icon.ico)");
     checkGuides(f.name, join(installDir, 'resources'));
-    const changedRuntime = Object.keys(whisperWindowsRuntime).filter(
-      (dll) =>
-        !sameBytes(
-          join(installDir, 'resources', 'whisper', dll),
-          join('vendor', 'whisper', 'win32-x64', dll),
-        ),
-    );
-    if (changedRuntime.length > 0)
-      fail(
-        f.name,
-        `the installed captions runtime differs from the staged Microsoft DLLs: ${changedRuntime.join(', ')}`,
-      );
-    else pass(f.name, 'installs the four Microsoft captions runtime DLLs with their original bytes');
-    // Session 58 (X2b): the installed engine decodes a generated clip, its Visual C++ libraries its own folder's.
-    await captionsDecode(f.name, installDir);
     if (existsSync(menu)) {
       const entry = shortcut(menu);
       const same = (a, b) => resolve(a).toLowerCase() === resolve(b).toLowerCase();

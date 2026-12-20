@@ -213,7 +213,7 @@ describe('the one hand-started Intel playback job, never in the release gate', (
     );
     expect(job).toContain('    if: inputs.intel_playback\n');
     expect(workflow).toMatch(
-      /\n {2}performance:\n {4}name: [^\n]+\n {4}if: \$\{\{ !inputs\.translate_intel && !inputs\.intel_playback \}\}\n/u,
+      /\n {2}performance:\n {4}name: [^\n]+\n {4}if: \$\{\{ !inputs\.intel_playback \}\}\n/u,
     );
     expect(checkWorkflow(workflow, 'performance.yml')).toEqual([]);
   });

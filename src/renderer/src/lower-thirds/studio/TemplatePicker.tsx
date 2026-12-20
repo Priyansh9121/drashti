@@ -1,9 +1,10 @@
+import { designForStyle30 } from '../../../../shared/lower-third-clock-30';
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { findTemplates, TEMPLATE_QUICK_WORDS } from '../../../../shared/lower-third-search';
 import { TIER_NAMES } from '../../../../shared/lower-third-choreographies';
 import {
   BEST_LOWER_THIRD_TEMPLATES,
-  LOWER_THIRD_TEMPLATES,
+  LOWER_THIRD_TEMPLATES as SAVED_TEMPLATE_ORDER,
   type LowerThirdTemplate,
   templatesOfTier,
 } from '../../../../shared/lower-third-templates';
@@ -16,8 +17,16 @@ import { FindBox } from './FindBox';
 import { TILE_BACKDROP } from './backdrop';
 import { StudioPreview } from './StudioPreview';
 
+const LOWER_THIRD_TEMPLATES = [...SAVED_TEMPLATE_ORDER].sort(
+  (a, b) => Number(b.id.startsWith('lt30-')) - Number(a.id.startsWith('lt30-')),
+);
+
 const COLLECTIONS = {
-  best: 'Best 20',
+  best: 'Recommended',
+  like: 'Like your two',
+  fresh: 'New',
+  scenes: 'Scenes',
+  older: 'Older designs',
   all: 'All templates',
   // alpha.28's tiers (the owner, 10 Dec 2026): Standard for any computer, Pro richer, Max the most animated.
   standard: 'Standard',
@@ -26,7 +35,19 @@ const COLLECTIONS = {
   favourites: 'Favourites',
   recent: 'Recently used',
 } as const;
-const COLLECTION_KEYS = ['best', 'all', 'standard', 'pro', 'max', 'favourites', 'recent'] as const;
+const COLLECTION_KEYS = [
+  'standard',
+  'pro',
+  'max',
+  'like',
+  'fresh',
+  'scenes',
+  'older',
+  'best',
+  'all',
+  'favourites',
+  'recent',
+] as const;
 type Collection = (typeof COLLECTION_KEYS)[number];
 
 /*
@@ -56,6 +77,14 @@ const QUICK_WORDS = TEMPLATE_QUICK_WORDS.filter(
 
 function templatesIn(collection: Collection, favourites: readonly string[], recent: readonly string[]) {
   switch (collection) {
+    case 'like':
+      return LOWER_THIRD_TEMPLATES.filter((t) => designForStyle30(t.input.look.style)?.group === 'like');
+    case 'fresh':
+      return LOWER_THIRD_TEMPLATES.filter((t) => designForStyle30(t.input.look.style)?.group === 'new');
+    case 'scenes':
+      return LOWER_THIRD_TEMPLATES.filter((t) => designForStyle30(t.input.look.style)?.group === 'scene');
+    case 'older':
+      return LOWER_THIRD_TEMPLATES.filter((t) => !designForStyle30(t.input.look.style));
     case 'best':
       return BEST_LOWER_THIRD_TEMPLATES;
     case 'all':
@@ -63,7 +92,10 @@ function templatesIn(collection: Collection, favourites: readonly string[], rece
     case 'standard':
     case 'pro':
     case 'max':
-      return templatesOfTier(collection);
+      return templatesOfTier(collection).filter(
+        (t) =>
+          designForStyle30(t.input.look.style)?.group === (collection === 'standard' ? 'std' : collection),
+      );
     case 'favourites':
       return LOWER_THIRD_TEMPLATES.filter((t) => favourites.includes(t.id));
     case 'recent':
@@ -107,11 +139,24 @@ export const TemplateTile = memo(function TemplateTile({
     TAGS.speed[speed] + ' speed',
   ].join('. ');
   const tileId = useId();
+  const tile = useRef<HTMLLIElement>(null);
+  const [visible, setVisible] = useState(() => typeof IntersectionObserver === 'undefined');
+  useEffect(() => {
+    if (!tile.current || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(([entry]) => {
+      const onScreen = entry?.isIntersecting ?? false;
+      setVisible(onScreen);
+      if (!onScreen && active) onStop(id);
+    });
+    observer.observe(tile.current);
+    return () => observer.disconnect();
+  }, [id, active, onStop]);
   return (
     // The tile is the card: its picture (the button that chooses it), then its name with Favourite beside it, so the
     // star never lies over the picture's button (alpha.21's fit pass). The name is the button's label: it names the
     // button and choosing it by its name chooses the template too.
     <li
+      ref={tile}
       className="flex min-w-0 flex-col rounded-lg border border-field bg-panel-2 hover:border-accent"
       onPointerEnter={(event) => {
         if (event.pointerType !== 'touch' && !reduce) onPlay(id);
@@ -148,14 +193,18 @@ export const TemplateTile = memo(function TemplateTile({
             click is never lost when the picture is made anew under the pointer (its preview starting or stopping
             as the pointer comes or goes, between the press and the letting go on a slow computer: rc1's Windows
             CI run, where the picker stayed open). */}
-        <StudioPreview
-          key={active ? 'play' : 'still'}
-          input={template.input}
-          play={0}
-          backdrop={TILE_BACKDROP}
-          thumbnail={active ? 'play' : 'still'}
-          className="pointer-events-none"
-        />
+        {visible ? (
+          <StudioPreview
+            key={active ? 'play' : 'still'}
+            input={template.input}
+            play={0}
+            backdrop={TILE_BACKDROP}
+            thumbnail={active ? 'play' : 'still'}
+            className="pointer-events-none"
+          />
+        ) : (
+          <div className="aspect-video w-full bg-panel-2" aria-hidden="true" />
+        )}
       </button>
       <div className="flex min-w-0 items-center gap-1 py-1 pr-1 pl-3">
         <label

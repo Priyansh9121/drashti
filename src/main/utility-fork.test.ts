@@ -10,7 +10,6 @@ import { runQrJob } from './library/qr-worker-run';
 import { spawnDownloadWorker } from './links/spawn-worker';
 import { spawnNetworkWorker } from './network/network-worker';
 import { spawnLinkWorker } from './nodes/link-worker';
-import { startReader } from './ocr/reader-process';
 import { runReportJob } from './report/report-worker-run';
 import { spawnStreamWorker } from './stream/stream-worker';
 import { spawnVideoOutWorker } from './video-out/spawn';
@@ -136,16 +135,6 @@ describe("a utility process's fatal error is heard, never thrown in Main, and it
     fatal(child);
     await expect(made).resolves.toMatchObject({ ok: false });
     heardOnce('Drashti report');
-  });
-
-  it('a book reading: the reader is told it is gone, once, as on any exit', () => {
-    const said: unknown[] = [];
-    startReader('/reader.js', {} as never, [], (m) => said.push(m));
-    const child = last();
-    fatal(child);
-    expect(said).toEqual([{ kind: 'gone' }]);
-    expect(child.kill).not.toHaveBeenCalled();
-    heardOnce('Drashti words reader');
   });
 
   it("a PDF copy's geometry: it is refused with its own words, as on any exit", async () => {

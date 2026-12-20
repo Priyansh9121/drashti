@@ -164,7 +164,7 @@ function WritePage() {
       <section aria-labelledby="report-with" className="flex flex-col gap-2">
         <DialogSectionTitle id="report-with">Send with it</DialogSectionTitle>
         <Checkbox
-          label="Diagnostics: the versions, the setup, the graphics, counts and the log, never words from the library."
+          label="Diagnostics and show health: the versions, setup, graphics, counts and log, never words from the library."
           checked={s.diagnostics}
           onChange={(e) => {
             setTick('diagnostics', e.target.checked);

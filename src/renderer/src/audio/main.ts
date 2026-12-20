@@ -1,3 +1,4 @@
+import { loudnessEase } from './loudness-ease';
 import { retainCueSounds } from './cue-start-sounds';
 import { CuedStartKeeper } from '../render/cued-start';
 import { applyVideoEnvelope } from './video-envelope';
@@ -158,6 +159,8 @@ function setLevel(player: Player, musicLevel: number, now: number): void {
     player.el.muted = kindLevel(state, player.sound.kind) === 0;
     if (player.sound.envelope || player.sound.prepared) player.el.volume = player.volume * envelope;
   }
+  const ease =
+    player.level && c ? loudnessEase(player.level.gain, player.sound.gain ?? 1, value, c.currentTime) : 0.015;
   if (player.levelSet === value) return;
   const first = player.levelSet < 0;
   player.levelSet = value;
@@ -166,7 +169,7 @@ function setLevel(player: Player, musicLevel: number, now: number): void {
   // Its first level at once; after that, smoothly (a few milliseconds), so no change clicks.
   if (player.level && c) {
     if (first) player.level.gain.value = value;
-    else player.level.gain.setTargetAtTime(value, c.currentTime, 0.015);
+    else player.level.gain.setTargetAtTime(value, c.currentTime, ease);
   }
 }
 

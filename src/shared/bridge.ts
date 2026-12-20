@@ -1,4 +1,3 @@
-import type { CaptionCorrection, CaptionReview } from './caption-coordinator';
 import type { SaveVideoEdit, VideoEditResult, VideoEditSnapshot } from './video-edit';
 import type { WirelessCamerasApi } from './wireless-camera-api';
 import type { ToolWindowKind } from './tool-windows';
@@ -65,7 +64,6 @@ import type {
   ShastraTree,
 } from './shastra';
 import type { AccessView } from './access';
-import type { ReadWordsChoice, ReadWordsProgress, ReadWordsResult } from './read-words';
 import type { AppInfo, TaskProgress } from './app-info';
 import type { AudioDevice, AudioOutputState, AudioOutputStatus } from './audio';
 import type { CommandResult, EngineCommand } from './engine/commands';
@@ -131,23 +129,7 @@ import type {
   OpeningResult,
   OpeningView,
 } from './opening';
-import type {
-  CaptionModelId,
-  CaptionSettings,
-  CaptionsStatus,
-  CaptionTiming,
-  LanguageModelLanguage,
-} from './captions';
-import type { ModelPacksStatus, PackImportResult, PackLicenceResult, PackRemoveResult } from './model-packs';
-import type {
-  TranslationDraftRequest,
-  TranslationDraftResult,
-  TranslationEngineStatus,
-  TranslationLanguage,
-} from './prepared-translations';
-import type { CaptionWord, CaptionWordsResult, CaptionWordsView } from './caption-words';
-import type { CaptionCleanCount, CaptionCleanResult, CaptionCleanView } from './caption-clean/words';
-import type { SpeechLanguage } from './speech';
+
 import type { Lang, RenderSlide, Transition } from './model';
 import type {
   CopiedElements,
@@ -458,32 +440,12 @@ export interface DrashtiBridge {
     onOpen(listener: () => void): () => void;
   };
   /** Caption words (alpha.22, operator window; Pro Mode): the admin's names and terms for live captions. */
-  captionWords: {
-    view(): Promise<CaptionWordsView>;
-    /** The whole list after a change (each word checked again in the main process). */
-    set(words: CaptionWord[]): Promise<CaptionWordsResult>;
-    /** Import… a CSV file the admin chooses: its words are added to the list. */
-    importFile(): Promise<CaptionWordsResult>;
-    /** Export… the list as a CSV file where the admin chooses. */
-    exportFile(): Promise<CaptionWordsResult>;
-    /** A language's switch: its words go to the captions engine as hints (Gujarati off until turned on). */
-    setHints(language: SpeechLanguage, on: boolean): Promise<CaptionWordsResult>;
-  };
+
   /**
    * Words left out of captions (alpha.24, QA24-CAPCLEAN-1, operator window; Pro Mode): the admin's own words, and how
    * many words captions left out since they were turned on. Drashti's own list is never sent: only its counts.
    */
-  captionClean: {
-    view(): Promise<CaptionCleanView>;
-    /** The admin's whole list after a change (each word checked again in the main process). */
-    set(words: CaptionWord[]): Promise<CaptionCleanResult>;
-    /** Import… a CSV file (Caption Words' file) the admin chooses: its words are added to the list. */
-    importFile(): Promise<CaptionCleanResult>;
-    /** Export… the admin's list as a CSV file where the admin chooses. */
-    exportFile(): Promise<CaptionCleanResult>;
-    /** How many words captions left out since they were turned on, as it changes. */
-    onChanged(listener: (count: CaptionCleanCount) => void): () => void;
-  };
+
   /** Live captions (Session 55, Part 10, operator window; Pro Mode): how they stand, never a word heard. */
   videoCaptions: {
     view(mediaId: string): Promise<VideoCaptionChoice>;
@@ -491,43 +453,12 @@ export interface DrashtiBridge {
     add(mediaId: string): Promise<VideoCaptionResult>;
     onChanged(listener: (change: { mediaId: string; view: VideoCaptionChoice }) => void): () => void;
   };
-  captions: {
-    /** Ephemeral, operator-only phase D rehearsal; never part of captions status or the network API. */
-    prototypeView(): Promise<CaptionReview | null>;
-    setPrototypeOn(on: boolean): Promise<CaptionReview | null>;
-    advancePrototype(): Promise<CaptionReview | null>;
-    restartPrototype(): Promise<CaptionReview | null>;
-    correctPrototype(correction: CaptionCorrection): Promise<boolean>;
-    dismissPrototype(identity: Omit<CaptionCorrection, 'text'>): Promise<boolean>;
-    onPrototypeChanged(listener: (review: CaptionReview) => void): () => void;
-    view(): Promise<CaptionsStatus>;
-    setOn(on: boolean): Promise<CaptionsStatus>;
-    setModel(model: CaptionModelId): Promise<CaptionsStatus>;
-    setSettings(settings: CaptionSettings): Promise<CaptionsStatus>;
-    retry(): Promise<CaptionsStatus>;
-    /** A model of its own for a language (alpha.22): one Drashti knows, or the general model (null). */
-    setLanguageModel(language: LanguageModelLanguage, id: string | null): Promise<CaptionsStatus>;
-    checkLanguageModel(language: LanguageModelLanguage): Promise<CaptionsStatus>;
-    /** The live timing on this computer (alpha.22). */
-    setTiming(timing: CaptionTiming): Promise<CaptionsStatus>;
-    onChanged(listener: (view: CaptionsStatus) => void): () => void;
-    /** File > Live Captions… was chosen. */
-    onOpen(listener: () => void): () => void;
-  };
+
   /**
    * Caption and translation models (alpha.22, cap-pack; operator window, Pro Mode): the offline packs on this
    * computer. The pack's folder or zip is chosen in main's own dialog; never fetched.
    */
-  modelPacks: {
-    view(): Promise<ModelPacksStatus>;
-    import(kind: 'folder' | 'zip'): Promise<PackImportResult>;
-    cancel(): Promise<boolean>;
-    remove(packId: string): Promise<PackRemoveResult>;
-    licence(packId: string, file: string): Promise<PackLicenceResult>;
-    onChanged(listener: (status: ModelPacksStatus) => void): () => void;
-    /** Help › Caption and Translation Models… was chosen. */
-    onOpen(listener: () => void): () => void;
-  };
+
   /** Audio playlists (Session 14, operator window). */
   music: {
     view(): Promise<MusicView>;
@@ -627,12 +558,10 @@ export interface DrashtiBridge {
     /** A new presentation from pasted words, in the default look. */
     newFromWords(name: string, text: string): Promise<NewFromWordsResult>;
     /** Book OCR (alpha.21): choose pictures or a PDF to read the words of (the system's dialog). */
-    readWordsChoose(): Promise<ReadWordsChoice>;
     /** Read the chosen pictures, or the chosen PDF's pages `fromPage` to `toPage` (from 1). */
-    readWords(fromPage: number | null, toPage: number | null): Promise<ReadWordsResult>;
+
     /** Stop the reading going on (true when there was one). */
-    stopReadingWords(): Promise<boolean>;
-    onReadWordsProgress(listener: (payload: { progress: ReadWordsProgress | null }) => void): () => void;
+
     /**
      * New › QR code… (Session 55, Part 8): one slide, a large code of the link or words and the words under it; since
      * alpha.20 (Q60-28) with the logo in the middle and without the words, as the window asks.
@@ -1358,11 +1287,11 @@ export interface DrashtiBridge {
     /** The operator window: a slide was made in the editor's window (one change for its Undo). */
     onSlideMade(listener: (made: SlideMade) => void): () => void;
     /** Prepare translations (alpha.22): whether the offline engine can draft this direction here. */
-    translationStatus(from: TranslationLanguage, to: TranslationLanguage): Promise<TranslationEngineStatus>;
+
     /** One text box's draft (Pro Mode, off air): a named reader checks it before it can show. */
-    translationDraft(request: TranslationDraftRequest): Promise<TranslationDraftResult>;
+
     /** Stop Prepare translations. */
-    translationCancel(): Promise<boolean>;
+
     /**
      * The stream's state, read only (x85's Extract, Replace, Split and Hand-out wait while it is on air or recording):
      * the editor's narrower bridge (ARCH-7) has none of the stream's controls.

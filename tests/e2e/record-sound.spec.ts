@@ -6,7 +6,7 @@ import { launchApp, operatorPage, operatorReady, type PageGlobals } from './help
 import { freePort, setUpStream, streamPage, streamSoundPage, testFfmpeg } from './stream-helpers';
 import { logText } from './log-lines';
 
-test('Record sound off air saves generated audio and adds a draft only when captions run', async () => {
+test('Record sound off air saves generated audio without AI caption drafts', async () => {
   test.setTimeout(90_000);
   const folder = test.info().outputPath('recordings');
   await mkdir(folder, { recursive: true });
@@ -48,20 +48,6 @@ test('Record sound off air saves generated audio and adds a draft only when capt
     expect(wave.readUInt32LE(40)).toBeGreaterThan(0);
     expect(wave.length).toBe(wave.readUInt32LE(40) + 44);
 
-    await win.evaluate(() => (globalThis as PageGlobals).drashti.captions.setOn(true));
-    await recordSound();
-    // The draft keeps only the words heard after the recording began, so a first phrase heard across its start comes
-    // in cut ("tone"); the stand-in hears the whole phrase again every 1.5 s (Session 56: a slow Windows VM stopped on
-    // the cut one). Stop once a whole phrase is in.
-    const draftText = async () => {
-      const [file] = await soundFiles('.draft.vtt');
-      return file ? readFile(join(folder, file), 'utf8') : '';
-    };
-    await expect.poll(draftText).toMatch(/\d:\d\d\.\d\d\d --> .*\nTest tone/u);
-    await stopSound();
-    const [draft] = await soundFiles('.draft.vtt');
-    expect(await soundFiles('.wav')).toContain(draft?.replace(/\.draft\.vtt$/u, '.wav'));
-    expect(await readFile(join(folder, draft ?? ''), 'utf8')).toMatch(/\d:\d\d\.\d\d\d --> .*\nTest tone/u);
     await expect(win.getByTestId('on-air')).toHaveCount(0);
   } finally {
     await app.close();

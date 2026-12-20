@@ -295,6 +295,8 @@ export interface OutputContext {
 
 /** What an output window says about how it draws (every few seconds). */
 export interface OutputReport {
+  /** Last live command to painted frame, on the shared engine clock. */
+  commandMs?: number;
   /** Its page's first painted frame: its revision, and when (this computer's clock), for the start's phase lines. */
   firstPaint?: { rev: number; wallAt: number } | null;
   /** Frames that came more than one and a half frame times late, in the last minute. */

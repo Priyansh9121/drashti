@@ -35,7 +35,6 @@ function on<C extends EventChannel>(channel: C, listener: (payload: EventContrac
 const pageWindow = globalThis as unknown as {
   postMessage(message: unknown, targetOrigin: string, transfer: readonly unknown[]): void;
 };
-// And live captions' (Session 55, Part 10): the sound input's own sound goes back on it.
 // And video out's (x30): the page's frames to other software.
 ipcRenderer.on(
   IPC.stream.port,
@@ -235,60 +234,14 @@ const bridge: DrashtiBridge = {
         listener();
       }),
   },
-  captionWords: {
-    view: () => invoke(IPC.captionWords.view),
-    set: (words) => invoke(IPC.captionWords.set, words),
-    importFile: () => invoke(IPC.captionWords.import),
-    exportFile: () => invoke(IPC.captionWords.export),
-    setHints: (language, on) => invoke(IPC.captionWords.setHints, language, on),
-  },
-  captionClean: {
-    view: () => invoke(IPC.captionClean.view),
-    set: (words) => invoke(IPC.captionClean.set, words),
-    importFile: () => invoke(IPC.captionClean.import),
-    exportFile: () => invoke(IPC.captionClean.export),
-    onChanged: (listener) => on(IPC.captionClean.changed, listener),
-  },
+
   videoCaptions: {
     view: (mediaId) => invoke(IPC.videoCaptions.view, mediaId),
     select: (mediaId, trackId) => invoke(IPC.videoCaptions.select, mediaId, trackId),
     add: (mediaId) => invoke(IPC.videoCaptions.add, mediaId),
     onChanged: (listener) => on(IPC.videoCaptions.changed, listener),
   },
-  captions: {
-    prototypeView: () => invoke(IPC.captions.prototypeView),
-    setPrototypeOn: (on) => invoke(IPC.captions.setPrototypeOn, on),
-    advancePrototype: () => invoke(IPC.captions.advancePrototype),
-    restartPrototype: () => invoke(IPC.captions.restartPrototype),
-    correctPrototype: (correction) => invoke(IPC.captions.correctPrototype, correction),
-    dismissPrototype: (identity) => invoke(IPC.captions.dismissPrototype, identity),
-    onPrototypeChanged: (listener) => on(IPC.captions.prototypeChanged, listener),
-    view: () => invoke(IPC.captions.view),
-    setOn: (value) => invoke(IPC.captions.setOn, value),
-    setModel: (model) => invoke(IPC.captions.setModel, model),
-    setSettings: (settings) => invoke(IPC.captions.setSettings, settings),
-    retry: () => invoke(IPC.captions.retry),
-    setLanguageModel: (language, id) => invoke(IPC.captions.setLanguageModel, language, id),
-    checkLanguageModel: (language) => invoke(IPC.captions.checkLanguageModel, language),
-    setTiming: (timing) => invoke(IPC.captions.setTiming, timing),
-    onChanged: (listener) => on(IPC.captions.changed, listener),
-    onOpen: (listener) =>
-      on(IPC.captions.open, () => {
-        listener();
-      }),
-  },
-  modelPacks: {
-    view: () => invoke(IPC.modelPacks.view),
-    import: (kind) => invoke(IPC.modelPacks.import, kind),
-    cancel: () => invoke(IPC.modelPacks.cancel),
-    remove: (packId) => invoke(IPC.modelPacks.remove, packId),
-    licence: (packId, file) => invoke(IPC.modelPacks.licence, packId, file),
-    onChanged: (listener) => on(IPC.modelPacks.changed, listener),
-    onOpen: (listener) =>
-      on(IPC.modelPacks.open, () => {
-        listener();
-      }),
-  },
+
   music: {
     view: () => invoke(IPC.music.view),
     create: (name) => invoke(IPC.music.create, name),
@@ -366,10 +319,7 @@ const bridge: DrashtiBridge = {
     words: (presentationId) => invoke(IPC.library.words, presentationId),
     saveWords: (presentationId, text) => invoke(IPC.library.saveWords, presentationId, text),
     newFromWords: (name, text) => invoke(IPC.library.newFromWords, name, text),
-    readWordsChoose: () => invoke(IPC.library.readWordsChoose),
-    readWords: (fromPage, toPage) => invoke(IPC.library.readWords, fromPage, toPage),
-    stopReadingWords: () => invoke(IPC.library.stopReadingWords),
-    onReadWordsProgress: (listener) => on(IPC.library.readWordsProgress, listener),
+
     newQrSlide: (text, options) => invoke(IPC.library.newQrSlide, text, options),
     qrChoices: () => invoke(IPC.library.qrChoices),
     pickQrLogo: () => invoke(IPC.library.pickQrLogo),
@@ -859,9 +809,7 @@ const bridge: DrashtiBridge = {
     makeSlide: (request) => invoke(IPC.slideEditor.makeSlide, request),
     slidePlace: () => invoke(IPC.slideEditor.slidePlace),
     onSlideMade: (listener) => on(IPC.slideEditor.slideMade, listener),
-    translationStatus: (from, to) => invoke(IPC.slideEditor.translationStatus, from, to),
-    translationDraft: (request) => invoke(IPC.slideEditor.translationDraft, request),
-    translationCancel: () => invoke(IPC.slideEditor.translationCancel),
+
     streamStatus: () => invoke(IPC.stream.status),
     onStreamChanged: (listener) => on(IPC.stream.changed, listener),
   },

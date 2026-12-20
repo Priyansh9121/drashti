@@ -2,9 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_CAPTION_TIMING } from '../shared/captions';
 import { MediaCache } from './node-mode/media-cache';
-import { readCaptionsSwitch, readCaptionsTuning } from './speech/captions-switch';
 import { readState } from './state-file';
 import { StreamKeyStore } from './stream/key-store';
 
@@ -116,31 +114,5 @@ describe('a node’s media index (sec27c SHOULD-6)', () => {
     expect(made?.has('first')).toBe(false);
     expect(made?.has('second')).toBe(true);
     await made?.close();
-  });
-});
-
-describe('the captions files (sec27c SHOULD-6)', () => {
-  it('keep captions off when the switch file is past the bound', () => {
-    const at = folder();
-    writeFileSync(join(at, 'drashti-captions.json'), sized({ on: true, model: 'turbo' }, BOUND + 1));
-    expect(readCaptionsSwitch(at, 'win32', 'x64'), 'not read').toEqual({ on: false, model: 'small' });
-  });
-
-  it('take no model choices from a tuning file past the bound', () => {
-    const at = folder();
-    const tuning = { languageModels: { gu: 'placeholder-gu' } };
-    writeFileSync(join(at, 'drashti-captions-tuning.json'), sized(tuning, BOUND + 1));
-    expect(readCaptionsTuning(at), 'not read').toEqual({
-      languageModels: {},
-      timing: DEFAULT_CAPTION_TIMING,
-    });
-  });
-
-  it('read a tuning file that holds null as none chosen, not a crash', () => {
-    const at = folder();
-    writeFileSync(join(at, 'drashti-captions-tuning.json'), 'null');
-    let read: unknown;
-    expect(() => (read = readCaptionsTuning(at)), 'no crash').not.toThrow();
-    expect(read).toEqual({ languageModels: {}, timing: DEFAULT_CAPTION_TIMING });
   });
 });

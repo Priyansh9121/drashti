@@ -1061,10 +1061,126 @@ export function lowerThirdFrame30(
         ? design.inMs
         : phase === 'out'
           ? (design.outMs ?? design.inMs)
-          : (design.nextMs ?? design.inMs * 2);
+          : (design.nextMs ?? fallbackNameChangeClock30(design, 0).durationMs);
   const timeMs = reducedMotion ? durationMs : Math.max(0, Math.min(durationMs, elapsedMs));
   const complete = timeMs >= durationMs;
   if (complete && phase !== 'out')
     return { phase: 'rest' as const, timeMs: 0, durationMs: 0, progress: 1, complete: true };
   return { phase, timeMs, durationMs, progress: durationMs ? timeMs / durationMs : 1, complete };
+}
+
+export const LOWER_THIRD_STYLE_KEYS_30 = [
+  'lt30-ST-01',
+  'lt30-ST-02',
+  'lt30-ST-03',
+  'lt30-ST-04',
+  'lt30-ST-05',
+  'lt30-ST-06',
+  'lt30-ST-07',
+  'lt30-ST-08',
+  'lt30-ST-09',
+  'lt30-ST-10',
+  'lt30-ST-11',
+  'lt30-ST-12',
+  'lt30-PR-01',
+  'lt30-PR-02',
+  'lt30-PR-03',
+  'lt30-PR-04',
+  'lt30-PR-05',
+  'lt30-PR-06',
+  'lt30-PR-07',
+  'lt30-PR-08',
+  'lt30-PR-09',
+  'lt30-PR-10',
+  'lt30-PR-11',
+  'lt30-PR-12',
+  'lt30-MX-01',
+  'lt30-MX-02',
+  'lt30-MX-03',
+  'lt30-MX-04',
+  'lt30-MX-05',
+  'lt30-MX-06',
+  'lt30-MX-07',
+  'lt30-MX-08',
+  'lt30-MX-09',
+  'lt30-MX-10',
+  'lt30-MX-11',
+  'lt30-MX-12',
+  'lt30-RP-01',
+  'lt30-RP-02',
+  'lt30-RP-03',
+  'lt30-RP-04',
+  'lt30-RP-05',
+  'lt30-RP-06',
+  'lt30-RP-07',
+  'lt30-RP-08',
+  'lt30-CD-01',
+  'lt30-CD-02',
+  'lt30-CD-03',
+  'lt30-CD-04',
+  'lt30-CD-05',
+  'lt30-CD-06',
+  'lt30-CD-07',
+  'lt30-CD-08',
+  'lt30-NW-01',
+  'lt30-NW-02',
+  'lt30-NW-03',
+  'lt30-NW-04',
+  'lt30-NW-05',
+  'lt30-NW-06',
+  'lt30-NW-07',
+  'lt30-NW-08',
+  'lt30-NW-09',
+  'lt30-NW-10',
+  'lt30-NW-11',
+  'lt30-NW-12',
+  'lt30-NW-13',
+  'lt30-NW-14',
+  'lt30-NW-15',
+  'lt30-NW-16',
+  'lt30-NW-17',
+  'lt30-NW-18',
+  'lt30-NW-19',
+  'lt30-NW-20',
+  'lt30-NW-21',
+  'lt30-NW-22',
+  'lt30-NW-23',
+  'lt30-NW-24',
+  'lt30-OB-01',
+  'lt30-OB-02',
+  'lt30-OB-03',
+  'lt30-OB-04',
+  'lt30-OB-05',
+  'lt30-OB-06',
+  'lt30-OB-07',
+  'lt30-OB-08',
+  'lt30-OB-09',
+  'lt30-OB-10',
+  'lt30-OB-11',
+  'lt30-OB-12',
+  'lt30-OB-13',
+  'lt30-OB-14',
+  'lt30-OB-15',
+  'lt30-OB-16',
+  'lt30-OB-17',
+  'lt30-OB-18',
+] as const;
+export type LowerThirdStyle30 = (typeof LOWER_THIRD_STYLE_KEYS_30)[number];
+export function designForStyle30(style: unknown) {
+  return typeof style === 'string' && LOWER_THIRD_STYLE_KEYS_30.includes(style as LowerThirdStyle30)
+    ? lowerThirdDesign30(style.slice(5))
+    : undefined;
+}
+
+/** Missing authored name changes use off then in, accelerated together to fit the owner's 2500ms limit. */
+export function fallbackNameChangeClock30(design: LowerThirdDesign30, elapsedMs: number) {
+  if (!Number.isFinite(elapsedMs)) throw new Error('A finite show-clock time is required');
+  const durationMs = Math.min(design.inMs * 2, 2500);
+  const progress = Math.max(0, Math.min(1, elapsedMs / durationMs));
+  const second = progress >= 0.5;
+  return {
+    durationMs,
+    second,
+    animationTimeMs: (second ? (progress - 0.5) * 2 : 1 - progress * 2) * design.inMs,
+  };
 }
