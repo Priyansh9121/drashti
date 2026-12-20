@@ -3659,6 +3659,7 @@ export const buildAuthored30 = (s, names) => {
         nd: 1250,
         f: (g) => {
           const { P, F, abs, box, pc, sw, wd, one, cur, nxt, range } = g,
+            width = grownWidth('NW-13', 33, 82),
             D = 11.4,
             disc = (who, tf) =>
               F(
@@ -3669,11 +3670,12 @@ export const buildAuthored30 = (s, names) => {
             pc({
               x: 13,
               b: 6.6,
-              w: 33,
+              w: width,
+              fit: { key: 'NW-13', width, max: 82 },
               h: 8,
               org: '0% 50%',
               z: 1,
-              faces: box(33, 8, 2, P.plate, { front: sw((x) => wd(x, { p: 5 }), 'wCl', 0.2) }),
+              faces: box(width, 8, 2, P.plate, { front: sw((x) => wd(x, { p: 5 }), 'wCl', 0.2) }),
               i: [tp(0, 0, 0, 0, 0, 0, 0, 1), 0.5, 0.7, { e: 'wipe' }],
               n: null,
               o: [tp(0, 0, 0, 0, 0, 0, 0, 1), 0.35, 0],
@@ -4361,6 +4363,10 @@ export const buildAuthored30 = (s, names) => {
         nd: 1750,
         f: (g) => {
           const { P, a, pc, box, wd, half, hold, nd, dv, sv, flat, ext3, ph, n } = g,
+            width = grownWidth('OB-01', 34, 81.4),
+            delta = width - 34,
+            doorWidth = (width + 0.8) / 2,
+            roofWidth = width + 10,
             st = flat(P.A),
             dk = mixc(P.A, K, 0.45),
             up = tp(0, 0, 0, 0, 0, 0, 1, 0);
@@ -4370,7 +4376,7 @@ export const buildAuthored30 = (s, names) => {
             return nd(
               0,
               0,
-              17.4,
+              doorWidth,
               9.8,
               {
                 org: s > 0 ? '0% 50%' : '100% 50%',
@@ -4382,7 +4388,7 @@ export const buildAuthored30 = (s, names) => {
               dv(
                 0,
                 0,
-                17.4,
+                doorWidth,
                 9.8,
                 `background:radial-gradient(circle,${P.M} 0 22%,transparent 24%) 0 0/2.9cqw 2.45cqw,linear-gradient(90deg,${mixc(P.P, W, 0.12)},${P.P});box-shadow:inset 0 0 0 .35cqw ${P.M};opacity:0;${ph === 'in' ? a('fadeOut', 0.2, 1.25) : n ? a('peek', 1.6, 0, 'lin') : ph === 'out' ? a('fade', 0.12, 0) : ''}`,
               ),
@@ -4391,12 +4397,17 @@ export const buildAuthored30 = (s, names) => {
           const roof = (front, j) => {
             const c = front ? P.A : mixc(P.A, K, 0.2 + j * 0.02),
               m = front ? P.M : mixc(P.M, K, 0.3),
+              span = roofWidth * 10,
+              shift = delta * 10,
               d = (x, w) =>
-                `<path fill="${c}" d="M${x - w},50C${x - w},30 ${x - w * 0.3},26 ${x},12C${x + w * 0.3},26 ${x + w},30 ${x + w},50Z"/>${front ? `<circle cx="${x}" cy="10" r="4" fill="${m}"/>` : ''}`;
+                `<path fill="${c}" d="M${x - w},50C${x - w},30 ${x - w * 0.3},26 ${x},12C${x + w * 0.3},26 ${x + w},30 ${x + w},50Z"/>${front ? `<circle cx="${x}" cy="10" r="4" fill="${m}"/>` : ''}`,
+              dots = Math.max(2, Math.round((span - 40) / 20) + 1),
+              scallops = Math.max(1, Math.round((span - 72) / 23));
+            // Extend beams and repeat their small ornaments; domes and the central spire retain their own shape.
             return sv(
-              440,
+              span,
               90,
-              `${d(24, 22)}${d(416, 22)}<path fill="${c}" d="M110,56V48H136V40H160V32H180C180,8 208,4 220,-26C232,4 260,8 260,32H280V40H304V48H330V56Z"/>${front ? `<path d="M220,-30V-43" stroke="${m}" stroke-width="3"/><path fill="${P.S}" d="M221,-44L242,-38.5L221,-33Z"/><circle cx="220" cy="-27" r="5" fill="${m}"/>` : ''}<rect y="50" width="440" height="9" fill="${m}"/><rect y="58" width="440" height="20" fill="${c}"/>${front ? [...Array(21).keys()].map((k) => `<circle cx="${20 + k * 20}" cy="68" r="4.5" fill="${m}"/>`).join('') : ''}<path fill="${m}" d="M36,78${[...Array(16).keys()].map(() => 'q11.5,18 23,0').join('')}Z"/>`,
+              `${d(24, 22)}${d(416 + shift, 22)}<g transform="translate(${shift / 2} 0)"><path fill="${c}" d="M110,56V48H136V40H160V32H180C180,8 208,4 220,-26C232,4 260,8 260,32H280V40H304V48H330V56Z"/>${front ? `<path d="M220,-30V-43" stroke="${m}" stroke-width="3"/><path fill="${P.S}" d="M221,-44L242,-38.5L221,-33Z"/><circle cx="220" cy="-27" r="5" fill="${m}"/>` : ''}</g><rect y="50" width="${span}" height="9" fill="${m}"/><rect y="58" width="${span}" height="20" fill="${c}"/>${front ? [...Array(dots).keys()].map((k) => `<circle cx="${20 + (k * (span - 40)) / (dots - 1)}" cy="68" r="4.5" fill="${m}"/>`).join('') : ''}<path fill="${m}" d="M36,78${[...Array(scallops).keys()].map(() => 'q11.5,18 23,0').join('')}Z"/>`,
             );
           };
           const pillar = (x, t) =>
@@ -4421,11 +4432,13 @@ export const buildAuthored30 = (s, names) => {
             pc({
               x: 8.2,
               b: 5,
-              w: 34.8,
+              w: width + 0.8,
               h: 9.8,
               z: 1,
               org: '50% 100%',
-              faces: [hold(nd(0, 0, 17.4, 9.8, {}, leaf(1)) + nd(17.4, 0, 17.4, 9.8, {}, leaf(-1)))],
+              faces: [
+                hold(nd(0, 0, doorWidth, 9.8, {}, leaf(1)) + nd(doorWidth, 0, doorWidth, 9.8, {}, leaf(-1))),
+              ],
               i: [up, 0.5, 0.15],
               n: null,
               o: [up, 0.35, 0.4],
@@ -4433,11 +4446,12 @@ export const buildAuthored30 = (s, names) => {
             pc({
               x: 8.6,
               b: 5.4,
-              w: 34,
+              w: width,
+              fit: { key: 'OB-01', width, max: 81.4 },
               h: 8.8,
               z: 2,
               faces: box(
-                34,
+                width,
                 8.8,
                 0.6,
                 P.plate,
@@ -4449,14 +4463,14 @@ export const buildAuthored30 = (s, names) => {
               o: [tp(0, 0, -20), 0.3, 0],
             }),
             pillar(5, 0),
-            pillar(42.8, 0.08),
+            pillar(42.8 + delta, 0.08),
             pc({
               x: 3.8,
               b: 3.9,
-              w: 43.6,
+              w: 43.6 + delta,
               h: 1.1,
               z: 0,
-              faces: box(43.6, 1.1, 3, st),
+              faces: box(43.6 + delta, 1.1, 3, st),
               i: [tp(0, 0, 0, 0, 0, 0, 0, 1), 0.4, 0, { e: 'wipe' }],
               n: null,
               o: [tp(0, 0, 0, 0, 0, 0, 0, 1), 0.3, 0.55],
@@ -4464,10 +4478,10 @@ export const buildAuthored30 = (s, names) => {
             pc({
               x: 3.6,
               b: 15.4,
-              w: 44,
+              w: roofWidth,
               h: 9,
               z: 5,
-              faces: [hold(ext3(5, 0.5, 0, 0, 44, 9, roof))],
+              faces: [hold(ext3(5, 0.5, 0, 0, roofWidth, 9, roof))],
               i: [tp(0, -26), 0.6, 0.35, { mid: tp(0, 0.4) }],
               n: null,
               o: [tp(0, -20), 0.4, 0.4],
