@@ -6,7 +6,7 @@ const make = (fitWidths: Record<string, number> = {}, third = '') =>
     { n: 'Next person', r: 'Next role', s: third, i: 'NP' },
   ]);
 const pieces = (id: string, fitWidths: Record<string, number> = {}, third = '') => {
-  const entry = make(fitWidths, third).off.pro?.find((design) => design[0] === id);
+  const entry = make(fitWidths, third).off['pro']?.find((design) => design[0] === id);
   if (!entry) throw new Error(`Missing ${id}`);
   return entry[3];
 };

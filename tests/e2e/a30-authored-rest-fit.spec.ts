@@ -110,7 +110,7 @@ for (const design of designs)
             look: {
               text: '#ffffff',
               band: '#101828',
-              bandOpacity: 1,
+              bandOpacity: 0.85,
               font: 'Noto Sans',
               weight: 700,
               size: 5,

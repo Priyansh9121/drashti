@@ -88,7 +88,7 @@ async function dateInk(page: Page, id: string, text: string) {
     content: '[data-a30-clock-ink] { color: transparent !important; text-shadow: none !important; }',
   });
   const without = decodePng(await page.screenshot());
-  await hide.evaluate((node) => node.remove());
+  await hide.evaluate((node) => node.parentNode?.removeChild(node));
   const shown = decodePng(screenshot);
   const scale = shown.width / run.viewport;
   let pixels = 0;

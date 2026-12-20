@@ -134,7 +134,7 @@ async function visibleNameInk(page: Page, id: string) {
     content: '[data-a30-name-ink] { color: transparent !important; text-shadow: none !important; }',
   });
   const without = decodePng(await page.screenshot());
-  await hide.evaluate((node) => node.remove());
+  await hide.evaluate((node) => node.parentNode?.removeChild(node));
   const ink = decodePng(shown);
   const scale = ink.width / letters.viewport;
   for (const letter of letters.letters) {
