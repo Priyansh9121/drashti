@@ -36,6 +36,13 @@ const MET = {
 };
 // the drafts, exactly as on the canvas: one set of drawings for a main colour and a metal
 export const buildAuthored30 = (s, names) => {
+  const third = names[0].s || '';
+  const now = new Date(s.now ?? Date.now());
+  const local = (options) =>
+    new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Melbourne', ...options }).format(now);
+  const day = local({ day: 'numeric' });
+  const monthYear = local({ month: 'long', year: 'numeric' });
+  const time = local({ hour: '2-digit', minute: '2-digit', hour12: false });
   const K = '#0a0a0a',
     W = '#ffffff',
     MU = '#c4c4c4';
@@ -214,15 +221,17 @@ export const buildAuthored30 = (s, names) => {
       faces: p.faces,
     });
     const plate = (p) =>
-      obj(
-        Object.assign({}, p, {
-          faces: [
-            ...slab(p.w, p.h, p.d, p.c, p.ct, p.fx),
-            ...(p.sweep != null ? [sweepF(p.w, p.h, `translateZ(${p.d / 2 + 0.04}cqw)`, p.sweep)] : []),
-            ...(p.more || []),
-          ],
-        }),
-      );
+      p.optional && !third
+        ? null
+        : obj(
+            Object.assign({}, p, {
+              faces: [
+                ...slab(p.w, p.h, p.d, p.c, p.ct, p.fx),
+                ...(p.sweep != null ? [sweepF(p.w, p.h, `translateZ(${p.d / 2 + 0.04}cqw)`, p.sweep)] : []),
+                ...(p.more || []),
+              ],
+            }),
+          );
     const stack = (w, h, n, gap, edge, front, shape, ct, fx) => {
       const L = [],
         z0 = ((n - 1) * gap) / 2;
@@ -324,8 +333,8 @@ export const buildAuthored30 = (s, names) => {
           ),
         ],
       });
-    const words = (list, k, t0, step, d, x) =>
-      (list.length ? names[0].n.split(/(?<=\s)/u) : []).map((w, i) => ({
+    const words = (k, t0, step, d, x) =>
+      names[0].n.split(/(?<=\s)/u).map((w, i) => ({
         t: w,
         s: (x || '') + a(k, d || 0.55, t0 + i * step),
       }));
@@ -378,7 +387,7 @@ export const buildAuthored30 = (s, names) => {
       40,
       7,
       [
-        { i: CAPS(1.6, K, 'letter-spacing:.22em'), t: 'Youth Sabha' },
+        { i: CAPS(1.6, K, 'letter-spacing:.22em'), t: third },
         { i: T(3.4, K, 800), t: names[0].n },
         { i: CAPS(1.6, K, 'letter-spacing:.22em'), t: names[0].n },
       ],
@@ -465,7 +474,9 @@ export const buildAuthored30 = (s, names) => {
               end: 'rotateX(0deg)',
               an: a('t3', 0.6),
               faces: [
-                ...slab(13, 3.2, 1.6, C.red, { i: CAPS(1.3, AT), t: 'Speaker' }, 'padding:0 1.4cqw;', 0, 0),
+                ...(third
+                  ? slab(13, 3.2, 1.6, C.red, { i: CAPS(1.3, AT), t: third }, 'padding:0 1.4cqw;', 0, 0)
+                  : []),
                 ...slab(
                   34,
                   9,
@@ -891,14 +902,16 @@ export const buildAuthored30 = (s, names) => {
               an: a('t3h', 1.5, 0.1, 'lin'),
               o: a('up', 0.45),
               faces: [
-                ...slab(
-                  34,
-                  9.4,
-                  1.6,
-                  { front: GG, top: GT, right: G, left: G, bottom: '#050505' },
-                  { i: CAPS(2.2, K, 'letter-spacing:.3em'), t: 'Speaker' },
-                  MID,
-                ),
+                ...(third
+                  ? slab(
+                      34,
+                      9.4,
+                      1.6,
+                      { front: GG, top: GT, right: G, left: G, bottom: '#050505' },
+                      { i: CAPS(2.2, K, 'letter-spacing:.3em'), t: third },
+                      MID,
+                    )
+                  : []),
                 F(
                   'left:0;top:0;width:34cqw;height:9.4cqw;background:' +
                     BK +
@@ -928,7 +941,7 @@ export const buildAuthored30 = (s, names) => {
               ct: {
                 i: gu + T(3.4, W, 800, 'line-height:1.35;overflow:hidden;'),
                 t: '',
-                words: words(['ધન્ય ', 'ધન્ય ', 'આ ', 'અવસર'], 'mask', 1.05, 0.1),
+                words: words('mask', 1.05, 0.1),
                 i2: T(1.5, MU, 500, 'margin-top:.2cqw') + a('fade', 0.4, 1.5),
                 t2: names[0].r,
               },
@@ -938,11 +951,15 @@ export const buildAuthored30 = (s, names) => {
               an: a('t3', 0.5),
               o: a('fade', 0.3),
               more: [
-                F(
-                  'left:2.8cqw;top:1.4cqw;width:30cqw;height:2cqw;transform:translateZ(1.04cqw);',
-                  CAPS(1.25, G) + a('track', 0.6, 0.9),
-                  'Kirtan · Youth choir',
-                ),
+                ...(third
+                  ? [
+                      F(
+                        'left:2.8cqw;top:1.4cqw;width:30cqw;height:2cqw;transform:translateZ(1.04cqw);',
+                        CAPS(1.25, G) + a('track', 0.6, 0.9),
+                        third,
+                      ),
+                    ]
+                  : []),
               ],
             }),
             door(5, 6.6, 18, 12, true),
@@ -1062,9 +1079,9 @@ export const buildAuthored30 = (s, names) => {
               fx: MID,
               ct: {
                 i: T(4, AT, 800, 'line-height:1'),
-                t: '19',
+                t: day,
                 i2: CAPS(1.1, AT, 'margin-top:.4cqw'),
-                t2: names[0].r,
+                t2: monthYear,
               },
               org: '50% 50%',
               from: 'translateY(-10cqw) rotateX(180deg) rotateY(-90deg)',
@@ -1083,7 +1100,7 @@ export const buildAuthored30 = (s, names) => {
             plate({
               x: 5,
               b: 7,
-              w: 26,
+              w: 53.2,
               h: 8.4,
               d: 1.8,
               c: C.blk,
@@ -1094,32 +1111,7 @@ export const buildAuthored30 = (s, names) => {
               an: a('t3', 0.5, 0.2),
             }),
             plate({
-              x: 32.2,
-              b: 7,
-              w: 26,
-              h: 8.4,
-              d: 1.8,
-              c: C.blk,
-              ct: { i: NAME(W, 'font-size:3cqw;'), t: names[0].n, i2: ROLE(), t2: names[0].r },
-              org: '50% 100%',
-              from: 'rotateX(-95deg)',
-              end: 'rotateX(0deg)',
-              an: a('t3', 0.5, 0.4),
-            }),
-            plate({
-              x: 31.2,
-              b: 7,
-              w: 0.8,
-              h: 8.4,
-              d: 2.4,
-              c: C.gold,
-              fx: 'padding:0;',
-              org: '50% 100%',
-              from: 'scaleY(0)',
-              end: 'scaleY(1)',
-              an: a('t3', 0.35, 0.6, 'wipe'),
-            }),
-            plate({
+              optional: true,
               x: 5,
               b: 15.4,
               w: 14,
@@ -1127,7 +1119,7 @@ export const buildAuthored30 = (s, names) => {
               d: 1.6,
               c: C.red,
               fx: 'padding:0 1.4cqw;',
-              ct: { i: CAPS(1.2, AT), t: 'Speakers' },
+              ct: { i: CAPS(1.2, AT), t: third },
               org: '50% 100%',
               from: 'rotateX(-95deg)',
               end: 'rotateX(0deg)',
@@ -1160,6 +1152,7 @@ export const buildAuthored30 = (s, names) => {
               an: a('t3', 0.55),
             }),
             plate({
+              optional: true,
               x: 5,
               b: 5.6,
               w: 14,
@@ -1167,7 +1160,7 @@ export const buildAuthored30 = (s, names) => {
               d: 5,
               c: C.redX,
               fx: 'padding:0 1.6cqw;',
-              ct: { i: CAPS(1.1, AT), t: 'Tonight', i2: T(2.4, AT, 800, 'margin-top:.2cqw'), t2: names[0].r },
+              ct: { i: CAPS(1.1, AT), t: third },
               org: '50% 100%',
               from: 'translateY(-14cqw) rotateX(-80deg)',
               mid: 'translateY(.5cqw) rotateX(5deg)',
@@ -1193,7 +1186,7 @@ export const buildAuthored30 = (s, names) => {
               ct: {
                 i: gu + T(3.3, W, 800, 'line-height:1.35;overflow:hidden;'),
                 t: '',
-                words: words(['સેવા ', 'એ ', 'જ ', 'સાચી ', 'ભક્તિ'], 'mask', 0.6, 0.1),
+                words: words('mask', 0.6, 0.1),
                 i2: CAPS(1.2, GL, 'margin-top:.5cqw') + a('track', 0.7, 1.15),
                 t2: names[0].r,
               },
@@ -1241,7 +1234,7 @@ export const buildAuthored30 = (s, names) => {
               ct: {
                 i: NAME(W, 'overflow:hidden;'),
                 t: '',
-                words: words(['Nikhil ', 'Patel'], 'mask', 0.95, 0.12),
+                words: words('mask', 0.95, 0.12),
               },
               org: '0% 50%',
               from: 'translateZ(-40cqw) rotateY(35deg)',
@@ -1352,7 +1345,7 @@ export const buildAuthored30 = (s, names) => {
               ct: {
                 i: NAME(W, 'overflow:hidden;'),
                 t: '',
-                words: words(['Nikhil ', 'Patel'], 'mask', 1.2, 0.12),
+                words: words('mask', 1.2, 0.12),
                 i2: ROLE(GL) + a('track', 0.7, 1.45),
                 t2: names[0].r,
               },
@@ -1507,7 +1500,7 @@ export const buildAuthored30 = (s, names) => {
               ct: {
                 i: NAME(W, 'overflow:hidden;'),
                 t: '',
-                words: words(['Nikhil ', 'Patel'], 'mask', 1.3, 0.12),
+                words: words('mask', 1.3, 0.12),
                 i2: ROLE(GL) + a('track', 0.7, 1.5),
                 t2: names[0].r,
               },
@@ -1551,7 +1544,7 @@ export const buildAuthored30 = (s, names) => {
               ct: {
                 i: gu + T(3.6, W, 800, 'line-height:1.35;transform-style:preserve-3d;'),
                 t: '',
-                words: words(['ધન્ય ', 'ધન્ય ', 'આ ', 'અવસર'], 'zin', 0.8, 0.12, 0.6),
+                words: words('zin', 0.8, 0.12, 0.6),
                 i2: T(1.5, MU, 500, 'margin-top:.3cqw') + a('fade', 0.5, 1.55),
                 t2: names[0].r,
               },
@@ -1561,11 +1554,15 @@ export const buildAuthored30 = (s, names) => {
               an: a('t3', 0.6),
               sweep: 1.8,
               more: [
-                F(
-                  'left:3.6cqw;top:1.6cqw;width:32cqw;height:2cqw;transform:translateZ(1.14cqw);',
-                  CAPS(1.25, G) + a('track', 0.6, 0.5),
-                  'Kirtan · Youth choir',
-                ),
+                ...(third
+                  ? [
+                      F(
+                        'left:3.6cqw;top:1.6cqw;width:32cqw;height:2cqw;transform:translateZ(1.14cqw);',
+                        CAPS(1.25, G) + a('track', 0.6, 0.5),
+                        third,
+                      ),
+                    ]
+                  : []),
                 F(
                   'left:3.6cqw;top:4.1cqw;width:30cqw;height:.3cqw;transform:translateZ(1.14cqw);',
                   `width:100%;height:100%;background:repeating-linear-gradient(90deg,${G} 0 1.4cqw,transparent 1.4cqw 2.2cqw);transform-origin:left;` +
@@ -1604,7 +1601,7 @@ export const buildAuthored30 = (s, names) => {
               ct: {
                 i: T(3.6, W, 800, 'transform-style:preserve-3d;'),
                 t: '',
-                words: words(['Nikhil ', 'Patel'], 'flipW', 0.6, 0.14, 0.55, 'transform-origin:50% 100%;'),
+                words: words('flipW', 0.6, 0.14, 0.55, 'transform-origin:50% 100%;'),
                 i2: ROLE() + a('fade', 0.4, 0.95),
                 t2: names[0].r,
               },
@@ -1615,6 +1612,7 @@ export const buildAuthored30 = (s, names) => {
               sweep: 1.5,
             }),
             plate({
+              optional: true,
               x: 5,
               b: 16,
               w: 20,
@@ -1622,7 +1620,7 @@ export const buildAuthored30 = (s, names) => {
               d: 3,
               c: C.goldX,
               fx: 'padding:0 1.6cqw;',
-              ct: { i: CAPS(1.15, K, 'letter-spacing:.12em'), t: 'Youth Sabha · Live' },
+              ct: { i: CAPS(1.15, K, 'letter-spacing:.12em'), t: third },
               org: '50% 50%',
               from: 'rotateX(-180deg)',
               end: 'rotateX(0deg)',
@@ -1638,9 +1636,9 @@ export const buildAuthored30 = (s, names) => {
               fx: MID,
               ct: {
                 i: T(2.6, AT, 800, 'line-height:1'),
-                t: '7:45',
+                t: time,
                 i2: CAPS(1.05, AT, 'margin-top:.4cqw'),
-                t2: names[0].r,
+                t2: monthYear,
               },
               org: '50% 50%',
               from: 'translateY(-12cqw) rotateY(-180deg)',
@@ -1671,7 +1669,7 @@ export const buildAuthored30 = (s, names) => {
                 F(
                   'left:0;top:0;width:15cqw;height:13cqw;backface-visibility:visible;display:flex;align-items:center;',
                   T(12, GL, 800, 'line-height:1;letter-spacing:-.04em;' + XGB),
-                  '19',
+                  day,
                 ),
               ],
             }),
@@ -1688,9 +1686,9 @@ export const buildAuthored30 = (s, names) => {
               end: 'scaleY(1)',
               an: a('t3', 0.5, 0.5, 'wipe'),
             }),
-            txt(24, 14.6, 40, 2.4, CAPS(1.5, GL, SH) + a('track', 0.8, 0.6), 'December 2026'),
+            txt(24, 14.6, 40, 2.4, CAPS(1.5, GL, SH) + a('track', 0.8, 0.6), monthYear),
             txt(24, 9.4, 40, 5, T(3.8, W, 800, 'overflow:hidden;' + SH), '', {
-              words: words(['Sunday ', 'Sabha'], 'mask', 0.8, 0.12),
+              words: words('mask', 0.8, 0.12),
             }),
             txt(24, 6.8, 40, 2.4, T(1.7, '#f6f1e7', 500, SH) + a('fade', 0.5, 1.05), names[0].r),
             plate({
@@ -1760,6 +1758,7 @@ export const buildAuthored30 = (s, names) => {
               an: a('t3', 0.7, 0.4, 'wipe'),
             }),
             plate({
+              optional: true,
               x: 4,
               b: 5.5,
               w: 14.5,
@@ -1769,9 +1768,7 @@ export const buildAuthored30 = (s, names) => {
               fx: 'padding:0 1.8cqw;',
               ct: {
                 i: CAPS(1.15, AT),
-                t: 'Tonight',
-                i2: T(2.6, AT, 800, 'margin-top:.2cqw'),
-                t2: names[0].r,
+                t: third,
               },
               org: '50% 50%',
               from: 'translateY(-16cqw) rotateY(-90deg) rotateX(-30deg)',
@@ -1787,7 +1784,6 @@ export const buildAuthored30 = (s, names) => {
           'Two-language duo',
           'A gold cube spins in, a red bar grows, the English and Gujarati bars roll over into place one after the other.',
           [
-            txt(21.4, 18.6, 40, 2.4, CAPS(1.2, GL, SH) + a('fade', 0.4, 1.15), names[0].r),
             plate({
               x: 21.4,
               b: 12,
@@ -1796,27 +1792,12 @@ export const buildAuthored30 = (s, names) => {
               d: 3,
               c: C.blkX,
               fx: 'padding:0 2.4cqw;',
-              ct: { i: NAME(W, 'font-size:3.1cqw;'), t: names[0].n },
+              ct: { i: NAME(W, 'font-size:3.1cqw;'), t: names[0].n, i2: ROLE(), t2: names[0].r },
               org: '50% 50%',
               from: 'rotateX(-180deg)',
               end: 'rotateX(0deg)',
               an: a('t3', 0.6, 0.55),
               sweep: 1.35,
-            }),
-            plate({
-              x: 21.4,
-              b: 6,
-              w: 28,
-              h: 6,
-              d: 3,
-              c: Object.assign({}, C.ivy, { back: '#efe5d2' }),
-              fx: 'padding:0 2.4cqw;',
-              ct: { i: gu + T(2.8, K, 800, 'line-height:1.35'), t: names[0].n },
-              org: '50% 50%',
-              from: 'rotateX(-180deg)',
-              end: 'rotateX(0deg)',
-              an: a('t3', 0.6, 0.72),
-              sweep: 1.5,
             }),
             plate({
               x: 20.2,
@@ -1882,7 +1863,7 @@ export const buildAuthored30 = (s, names) => {
                   'left:0;top:0;width:100cqw;height:6cqw;transform-style:preserve-3d;display:flex;justify-content:center;align-items:center;',
                   gu + T(3.8, W, 800, 'line-height:1.35;transform-style:preserve-3d;' + SH),
                   '',
-                  { words: words(['સેવા ', 'એ ', 'જ ', 'સાચી ', 'ભક્તિ'], 'zin', 0.5, 0.14, 0.7) },
+                  { words: words('zin', 0.5, 0.14, 0.7) },
                 ),
               ],
             }),
@@ -6220,5 +6201,20 @@ export const buildAuthored30 = (s, names) => {
     ],
   ];
 
-  return { on: mk(true), off: mk(false), more: MORE, draw: mk2, fresh: NEW3, odd: ODD, draw3: mk3 };
+  const authored = (on) =>
+    Object.fromEntries(
+      Object.entries(mk(on)).map(([tier, entries]) => [
+        tier,
+        entries.map(([id, title, description, pieces]) => [id, title, description, pieces.filter(Boolean)]),
+      ]),
+    );
+  return {
+    on: authored(true),
+    off: authored(false),
+    more: MORE,
+    draw: mk2,
+    fresh: NEW3,
+    odd: ODD,
+    draw3: mk3,
+  };
 };
