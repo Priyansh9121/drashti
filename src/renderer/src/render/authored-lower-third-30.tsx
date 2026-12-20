@@ -11,7 +11,7 @@ import {
   lowerThirdFrame30,
   type LowerThirdPhase30,
 } from '../../../shared/lower-third-clock-30';
-import { engineNow } from './clock';
+import { engineNow, onClockJump } from './clock';
 import './lt30-keyframes.css';
 
 const escapeText = (s: string) =>
@@ -141,18 +141,23 @@ export function AuthoredLowerThird30({
   onPainter?: (paint: ((elapsed: number) => void) | null, idle?: boolean) => void;
 }) {
   const [fallbackSecond, setFallbackSecond] = useState(false);
-  const [wallClock, setWallClock] = useState(() => engineNow());
+  const [wallClock, setWallClock] = useState(() => Math.floor(engineNow() / 60_000) * 60_000);
   const hasClock = id === 'PR-09' || id === 'MX-08' || id === 'MX-09';
   useLayoutEffect(() => {
     if (!hasClock) return;
     let timer: ReturnType<typeof setTimeout>;
     const tick = () => {
+      clearTimeout(timer);
       const now = engineNow();
-      setWallClock(now);
+      setWallClock(Math.floor(now / 60_000) * 60_000);
       timer = setTimeout(tick, 60_000 - (now % 60_000) + 1);
     };
     tick();
-    return () => clearTimeout(timer);
+    const disconnect = onClockJump(tick);
+    return () => {
+      clearTimeout(timer);
+      disconnect();
+    };
   }, [hasClock, id]);
   const [fitWidths, setFitWidths] = useState<Record<string, number>>({});
   const root = useRef<HTMLDivElement>(null);
