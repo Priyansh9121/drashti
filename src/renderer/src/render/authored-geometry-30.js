@@ -1159,7 +1159,7 @@ export const buildAuthored30 = (s, names) => {
               h: 9,
               d: 2.4,
               c: Object.assign({}, C.blk, { top: GL }),
-              fx: 'padding:0 5cqw 0 22cqw;',
+              fx: `padding:0 5cqw 0 ${8 + grownWidth('PR-11-label', 14, 30)}cqw;`,
               ct: {
                 i: T(2.6, W, 800) + a('up', 0.45, 0.6),
                 t: names[0].n,
@@ -1173,9 +1173,10 @@ export const buildAuthored30 = (s, names) => {
             }),
             plate({
               optional: true,
+              fit: { key: 'PR-11-label', width: grownWidth('PR-11-label', 14, 30), max: 30 },
               x: 5,
               b: 5.6,
-              w: 14,
+              w: grownWidth('PR-11-label', 14, 30),
               h: 9,
               d: 5,
               c: C.redX,
@@ -1750,7 +1751,7 @@ export const buildAuthored30 = (s, names) => {
               h: 10,
               d: 2.6,
               c: Object.assign({}, C.blk, { top: GL }),
-              fx: 'padding:0 5cqw 0 21cqw;',
+              fx: `padding:0 5cqw 0 ${6.5 + grownWidth('MX-10-label', 14.5, 30)}cqw;`,
               ct: {
                 i: T(2.8, W, 800) + a('up', 0.5, 0.8),
                 t: names[0].n,
@@ -1791,9 +1792,10 @@ export const buildAuthored30 = (s, names) => {
             }),
             plate({
               optional: true,
+              fit: { key: 'MX-10-label', width: grownWidth('MX-10-label', 14.5, 30), max: 30 },
               x: 4,
               b: 5.5,
-              w: 14.5,
+              w: grownWidth('MX-10-label', 14.5, 30),
               h: 10,
               d: 6,
               c: C.redX,
