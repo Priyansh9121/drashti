@@ -9,7 +9,7 @@ export interface IntrinsicFitOptions30 {
   fontWeight?: number;
   sizeScale: number;
   align: 'left' | 'centre' | 'right';
-  onGrow?: (requests: Readonly<Record<string, number>>) => void;
+  onGrow?: (requests: Readonly<Record<string, number>>, limits: Readonly<Record<string, number>>) => void;
 }
 /** Offset/client dimensions are intrinsic layout pixels, unaffected by the scene's current 3D/keyframe projection. */
 function viewportOf(leaf: HTMLElement, root: HTMLElement): TextExtent30 {
@@ -56,8 +56,7 @@ function viewportOf(leaf: HTMLElement, root: HTMLElement): TextExtent30 {
     );
   }
   return {
-    // Leave a physical pixel at each edge for integer clientWidth rounding and antialiasing.
-    width: Math.max(1, (Number.isFinite(width) ? width : root.clientWidth) - 2),
+    width: Number.isFinite(width) ? width : root.clientWidth,
     height: Number.isFinite(height) ? height : root.clientHeight,
   };
 }
@@ -187,9 +186,17 @@ export function fitIntrinsicLowerThird30(root: HTMLElement, options: IntrinsicFi
     }
     const box = viewportOf(node, root);
     const group = node.closest('[data-lt-fit-group]')?.getAttribute('data-lt-fit-group');
-    return { node, css, ink, box, group, ratio: textFitScale30(box, [ink]) };
+    return {
+      node,
+      css,
+      ink,
+      box,
+      group,
+      ratio: textFitScale30({ ...box, width: Math.max(1, box.width - 2) }, [ink]),
+    };
   });
   const requests: Record<string, number> = {};
+  const limits: Record<string, number> = {};
   if (options.onGrow) {
     for (const m of measured) {
       const plate = m.node.closest<HTMLElement>('[data-lt-fit-plate]');
@@ -197,11 +204,14 @@ export function fitIntrinsicLowerThird30(root: HTMLElement, options: IntrinsicFi
       if (!plate || !key) continue;
       const current = Number(plate.getAttribute('data-lt-fit-width'));
       const max = Number(plate.getAttribute('data-lt-fit-max'));
+      // Sub-pixel clientWidth rounding is handled by the final font inset, not by rebuilding a plate.
+      if (m.ink.width <= m.box.width + 1) continue;
       const width = requestedPlateWidth30(current, max, m.ink.width, m.box.width, root.clientWidth / 100);
+      limits[key] = max;
       if (width > current + 0.01) requests[key] = Math.max(requests[key] ?? 0, width);
     }
     if (Object.keys(requests).length) {
-      options.onGrow(requests);
+      options.onGrow(requests, limits);
       return () => {
         for (const [node, css] of restored) node.style.cssText = css;
       };

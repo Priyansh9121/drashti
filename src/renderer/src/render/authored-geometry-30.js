@@ -1656,10 +1656,10 @@ export const buildAuthored30 = (s, names) => {
           'A gold tab rolls in, the black plate stands up, the name flips up word by word, a red time cube spins down and lands.',
           [
             plate({
-              fit: { key: 'MX-08-main', width: grownWidth('MX-08-main', 42, 80.5), max: 80.5 },
+              fit: { key: 'MX-08-main', width: grownWidth('MX-08-main', 42, 70), max: 70 },
               x: 5,
               b: 6.5,
-              w: grownWidth('MX-08-main', 42, 80.5),
+              w: grownWidth('MX-08-main', 42, 70),
               h: 9.5,
               d: 2,
               c: C.blk,
@@ -1693,7 +1693,7 @@ export const buildAuthored30 = (s, names) => {
               an: a('t3', 0.55),
             }),
             plate({
-              x: 5 + grownWidth('MX-08-main', 42, 80.5),
+              x: 5 + grownWidth('MX-08-main', 42, 70),
               b: 6.5,
               w: 9.5,
               h: 9.5,

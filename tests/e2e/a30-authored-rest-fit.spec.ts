@@ -40,6 +40,7 @@ let app: ElectronApplication;
 let win: Page;
 let hall: Page;
 let stream: Page;
+const runtimeErrors: string[] = [];
 test.beforeAll(async () => {
   test.setTimeout(240_000);
   expect(LOWER_THIRD_DESIGNS_30).toHaveLength(94);
@@ -57,6 +58,15 @@ test.beforeAll(async () => {
     }),
   ).toMatchObject({ ok: true });
   stream = await streamWatched(app, win);
+  for (const page of [hall, stream]) {
+    page.on('pageerror', (error) => runtimeErrors.push(error.stack ?? error.message));
+    page.on('console', (message) => {
+      if (message.type() === 'error') console.error('LOWER_THIRD_RENDERER_ERROR', message.text());
+    });
+  }
+});
+test.afterEach(() => {
+  expect(runtimeErrors, 'Output runtime errors').toEqual([]);
 });
 test.afterAll(async () => {
   await holdClock(app, null);
@@ -113,13 +123,17 @@ for (const design of designs)
       if (!shownAt) throw new Error('No native lower-third shownAt');
       const heldAt = shownAt + Math.max(design.inMs, design.nextMs ?? 0, 2500) + 1000;
       await holdClock(app, heldAt);
+      expect(runtimeErrors, `${design.id}: output renderer remains healthy`).toEqual([]);
       const rendered: Awaited<ReturnType<typeof wordsOn>>[] = [];
       for (const [screen, page] of [
         ['hall', hall],
         ['stream', stream],
       ] as const) {
         const root = page.locator(`[data-lt30='${design.id}']`);
-        await expect(root).toHaveAttribute('data-lt-id', layerId);
+        await expect(root, `renderer exceptions: ${runtimeErrors.join('\n')}`).toHaveAttribute(
+          'data-lt-id',
+          layerId,
+        );
         await expect(root).toHaveAttribute('data-lt-template-phase', 'hold');
         await expect(root).toHaveAttribute('data-lt-phase', 'still');
         await page.evaluate(() => document.fonts.ready);

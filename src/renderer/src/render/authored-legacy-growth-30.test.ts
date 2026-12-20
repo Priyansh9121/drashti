@@ -39,7 +39,7 @@ it('grows legacy native fronts and their complete backing before font fitting, w
     ['PR-12', 46, 90],
     ['MX-03', 36, 90],
     ['MX-06', 34, 83],
-    ['MX-08', 42, 80.5],
+    ['MX-08', 42, 70],
     ['MX-11', 28, 73.6],
   ] as const) {
     const key = `${id}-main`;

@@ -159,7 +159,11 @@ export function AuthoredLowerThird30({
       disconnect();
     };
   }, [hasClock, id]);
-  const [fitWidths, setFitWidths] = useState<Record<string, number>>({});
+  const [fitState, setFitState] = useState<Record<string, { width: number; attempts: number }>>({});
+  const fitWidths = useMemo(
+    () => Object.fromEntries(Object.entries(fitState).map(([key, value]) => [key, value.width])),
+    [fitState],
+  );
   const root = useRef<HTMLDivElement>(null);
   const animations = useRef<{ animation: Animation; loops: boolean; endTime: number }[]>([]);
   const units = new Intl.Segmenter('gu', { granularity: 'grapheme' });
@@ -233,14 +237,18 @@ export function AuthoredLowerThird30({
         fontWeight: look.weight,
         sizeScale: controls30(look).scale,
         align: look.align,
-        onGrow: (requests) =>
-          setFitWidths((previous) => {
+        onGrow: (requests, limits) =>
+          setFitState((previous) => {
             const next = { ...previous };
             let changed = false;
             for (const [key, width] of Object.entries(requests)) {
               if (!Number.isFinite(width) || width <= 0 || width > 100) continue;
-              if (width > (next[key] ?? 0) + 0.01) {
-                next[key] = width;
+              const old = previous[key];
+              // A flex child's available share may converge asymptotically. At most four geometry
+              // commits are allowed before using the authored safe maximum and then fitting text.
+              const bounded = (old?.attempts ?? 0) >= 3 ? (limits[key] ?? width) : width;
+              if (bounded > (old?.width ?? 0) + 0.01) {
+                next[key] = { width: bounded, attempts: (old?.attempts ?? 0) + 1 };
                 changed = true;
               }
             }
