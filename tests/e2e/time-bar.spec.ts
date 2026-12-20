@@ -4,6 +4,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expectNoSeriousA11yIssues } from './a11y';
+import { ciVirtualMacProcessor } from './ci-virtual-mac';
 import { device, type Engine, NETWORK_ENV, networkOn, pairByQr, pairingCode, pairToken } from './devices';
 import type { PageGlobals } from './helpers';
 import {
@@ -40,6 +41,9 @@ import {
   snapshot,
   soundTiming,
 } from './time-bar-helpers';
+
+/** A terminal colour code, left out of O92's line. */
+const COLOUR = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'gu');
 
 /*
  * The time bar (Session 54): under LIVE, one row for each thing playing (the background video, a video on the slide,
@@ -126,15 +130,54 @@ test('the background video: a click on its bar moves it in step on two screens a
   // until then nothing moved until it was let go, once): the time under the finger shows, and every copy follows the
   // finger, waiting there paused (the sound silent); let go, it plays on from there, and nothing moves it after.
   // In sight first (clickAlong's way): at a squeeze LIVE's bar room is shorter than its row (the lead's split B).
-  await bar.scrollIntoViewIfNeeded();
-  const box = await bar.boundingBox();
-  if (!box) throw new Error('the bar is not drawn');
-  await win.mouse.move(box.x + box.width * 0.2, box.y + box.height / 2);
-  await win.mouse.down();
-  await win.mouse.move(box.x + box.width * 0.4, box.y + box.height / 2, { steps: 6 });
-  await win.mouse.move(box.x + box.width * 0.3, box.y + box.height / 2, { steps: 6 });
   const under = bg.getByTestId('time-bar-under');
-  await expect(under).toBeVisible();
+  // Where the last drag's press was made (O92's line says it).
+  let pressed: { x: number; y: number } | null = null;
+  const drag = async (timeout?: number) => {
+    await bar.scrollIntoViewIfNeeded();
+    const box = await bar.boundingBox();
+    if (!box) throw new Error('the bar is not drawn');
+    const y = box.y + box.height / 2;
+    pressed = { x: box.x + box.width * 0.2, y };
+    await win.mouse.move(box.x + box.width * 0.2, y);
+    await win.mouse.down();
+    await win.mouse.move(box.x + box.width * 0.4, y, { steps: 6 });
+    await win.mouse.move(box.x + box.width * 0.3, y, { steps: 6 });
+    await expect(under).toBeVisible(timeout === undefined ? {} : { timeout });
+  };
+  // O92: on CI's virtual Mac alone, one drag in GA29t (Mac part 2) showed no time under the finger in 20 s (its first
+  // try 65 s; the retry, this Mac's five and every earlier run passed). There, a drag that shows nothing is said in a
+  // TIME-BAR-VM-DRAG line (what was under the press, where the bar was) and let go, and the drag made once more;
+  // everything after is judged as everywhere. Strict everywhere else: one drag.
+  if (ciVirtualMacProcessor()) {
+    const first = await drag(20_000).then(
+      () => null,
+      async (error: unknown) => {
+        const at = pressed ?? { x: 0, y: 0 };
+        const seen = await win.evaluate(({ x, y }) => {
+          const named = (el: Element | null) =>
+            el ? `${el.tagName.toLowerCase()}[${String(el.getAttribute('data-testid'))}]` : null;
+          return {
+            underPress: named(document.elementFromPoint(x, y)),
+            focused: named(document.activeElement),
+          };
+        }, at);
+        return {
+          error: String(error).replace(COLOUR, '').split('\n')[0],
+          pressed: at,
+          barNow: await bar.boundingBox(),
+          held: await bar.getAttribute('data-held'),
+          ...seen,
+        };
+      },
+    );
+    if (first !== null) {
+      console.info(`TIME-BAR-VM-DRAG ${JSON.stringify(first)}`);
+      await win.mouse.up();
+      await expect(under).toHaveCount(0);
+      await drag();
+    }
+  } else await drag();
   await expect(under).toHaveText(/^\d+:\d\d$/);
   const held = Number(await bar.getAttribute('data-held'));
   expect(Math.abs(held - durationMs * 0.3)).toBeLessThan(durationMs * 0.03);

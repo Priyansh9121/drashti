@@ -114,6 +114,19 @@ it('rejects incomplete native reporter lifetimes', () => {
   expect(() => readNativeFeedback(data, 7, before, after)).toThrow('unfinished reporter');
 });
 
+it('counts, never judges, a frame begun after the closing anchor and still on its way when the recording stopped (O85)', () => {
+  // The closing anchor is at 10 s native: a frame begun at 10.000001 s is past every window; one begun at 10 s is not.
+  const late = trace([...normal, { nativeUs: 10_010_001 }]);
+  late.traceEvents.pop();
+  const result = readNativeFeedback(late, 7, before, after);
+  expect(result.openAtEnd).toBe(1);
+  expect(result.nativeTimesUs).toEqual(normal.map((r) => r.nativeUs));
+  const atAnchor = trace([...normal, { nativeUs: 10_010_000 }]);
+  atAnchor.traceEvents.pop();
+  expect(() => readNativeFeedback(atAnchor, 7, before, after)).toThrow('unfinished reporter');
+  expect(readNativeFeedback(trace(normal), 7, before, after).openAtEnd).toBe(0);
+});
+
 it('rejects native trace loss instead of reading a clean-looking partial stream', () => {
   const data = trace(normal);
   data.metadata = { trace_processor_stats: { traced_buf: [{ data_loss_overwrite: 1 }] } };

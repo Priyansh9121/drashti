@@ -57,7 +57,9 @@ import {
 } from './placeholder-slides';
 import { decodePng } from './png-decode';
 import { streamPage } from './stream-helpers';
-import { chipOf } from './webgl-reading';
+import { noRealGpu } from './stream-sound-nochip';
+import { allowTestTime, VM_WAIT_MS, vmCapTimed, type Waits, waitsFor } from './ci-virtual-mac';
+import { chipOf, webglReadingOf } from './webgl-reading';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -465,15 +467,45 @@ async function keyFillPair(app: ElectronApplication, win: Page): Promise<{ fill:
   return { fill: await outputOf(app, made[0]?.id ?? ''), key: await outputOf(app, made[1]?.id ?? '') };
 }
 
-async function openStream(win: Page, app: ElectronApplication): Promise<Page> {
+/** How long each screen has to draw the slide before a Take (flashTransitions' `drawnBefore`, O69), strict. */
+const DRAWN_BEFORE_MS = 20_000;
+
+/**
+ * A runner whose screens may draw nothing for longer (O83, the lead's ruling of 18 Dec 2026, class 2): one with no real
+ * graphics chip (O50's rule, stream-sound-nochip.ts noRealGpu: CI's Windows, Microsoft's Basic Render Driver) or CI's
+ * virtual Mac (ci-virtual-mac.ts). Its renderer and why, or null: every machine with a real chip, strict.
+ */
+async function slowRenderer(
+  app: ElectronApplication,
+  win: Page,
+): Promise<{ renderer: string; why: string } | null> {
+  const { vm } = await waitsFor(win);
+  if (vm) return { renderer: vm.renderer, why: 'CI virtual Mac' };
+  const none = noRealGpu(await chipOf(app), await webglReadingOf(win));
+  return none ? { renderer: none.renderer, why: none.reasons.join(', ') } : null;
+}
+
+/**
+ * O93 (GA29t Mac part 10, flash-29-gpu-end): CI's virtual Mac's stream page was still loading its fonts and warming
+ * at 30 s, its retry passing; there each screen's ready wait gets O40's allowance (waits.readyMs, 60 s), said in a
+ * FLASH29-READY-VM-CAP line when used past 30 s. Strict (WARMING_STALE_MS) everywhere else.
+ */
+const FLASH29_READY_VM_CAP = 'FLASH29-READY-VM-CAP';
+const readyTimed = vmCapTimed(FLASH29_READY_VM_CAP);
+
+async function openStream(win: Page, app: ElectronApplication, waits: Waits): Promise<Page> {
   await win.getByTestId('open-stream').click();
   const program = await streamPage(app);
-  await expect(program.getByTestId('program-root')).toHaveAttribute('data-fonts', 'ready', {
-    timeout: WARMING_STALE_MS,
-  });
-  await expect(program.getByTestId('program-root')).not.toHaveAttribute('data-warm-up', 'warming', {
-    timeout: WARMING_STALE_MS,
-  });
+  await readyTimed(waits, 'the stream’s fonts', WARMING_STALE_MS, () =>
+    expect(program.getByTestId('program-root')).toHaveAttribute('data-fonts', 'ready', {
+      timeout: waits.readyMs,
+    }),
+  );
+  await readyTimed(waits, 'the stream’s warm-up', WARMING_STALE_MS, () =>
+    expect(program.getByTestId('program-root')).not.toHaveAttribute('data-warm-up', 'warming', {
+      timeout: waits.readyMs,
+    }),
+  );
   return program;
 }
 
@@ -605,6 +637,9 @@ async function screens(setup: ScreenSetup = {}) {
   });
   const win = await operatorPage(app);
   await operatorReady(win);
+  const waits = await waitsFor(win);
+  // The screens' fonts and the stream's fonts and warm-up: three waits widened on CI's virtual Mac (O93).
+  allowTestTime(FLASH29_READY_VM_CAP, waits, 3);
   const pages: { name: string; page: Page; root?: Locator; part?: Locator }[] = [];
   if (setup.keyFill) {
     const { fill, key } = await keyFillPair(app, win);
@@ -636,10 +671,12 @@ async function screens(setup: ScreenSetup = {}) {
     pages.push({ name: 'hall', page: out, root: out.getByTestId('output-root') });
   }
   for (const p of pages)
-    await expect(p.page.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', {
-      timeout: WARMING_STALE_MS,
-    });
-  const program = await openStream(win, app);
+    await readyTimed(waits, `the ${p.name}’s fonts`, WARMING_STALE_MS, () =>
+      expect(p.page.getByTestId('output-root')).toHaveAttribute('data-fonts', 'ready', {
+        timeout: waits.readyMs,
+      }),
+    );
+  const program = await openStream(win, app, waits);
   pages.push({ name: 'stream', page: program, root: program.getByTestId('program-root') });
   if (setup.operator) {
     await sizeOperatorWindow(app, win, setup.operator);
@@ -893,6 +930,11 @@ export async function flashTransitions(
   const { app, win, surfaces, close } = await screens(setup);
   try {
     if (before) await before(surfaces, app);
+    // Each screen's slide before within DRAWN_BEFORE_MS; on a slow renderer (O83) within VM_WAIT_MS, said in a
+    // FLASH29-DRAWN-CAP line past the strict bound (GA29p's Windows, job 154318112925: the stream drew none in 20 s at
+    // the first Take, its worker held 6-9 s; its retry drew it). A screen that never draws still fails, by name.
+    const slow = drawnBefore ? await slowRenderer(app, win) : null;
+    const drawnWithinMs = slow ? VM_WAIT_MS : DRAWN_BEFORE_MS;
     const dir = mkdtempSync(join(tmpdir(), 'drashti-flash29-'));
     const files = await Promise.all(
       (
@@ -943,14 +985,21 @@ export async function flashTransitions(
             await still();
             await letTimePass(win, 250, 'the screens rest on the slide before');
             if (drawnBefore)
-              for (const s of surfaces)
+              for (const s of surfaces) {
+                const askedAt = Date.now();
                 await expect
                   .poll(() => s.rec.drawnSince(cutAt, 500), {
-                    message: `${label}: the ${s.name} drew the slide before within 20 s`,
-                    timeout: 20_000,
+                    message: `${label}: the ${s.name} drew the slide before within ${String(drawnWithinMs / 1000)} s`,
+                    timeout: drawnWithinMs,
                     intervals: [25],
                   })
                   .toBe(true);
+                const ms = Date.now() - askedAt;
+                if (slow && ms > DRAWN_BEFORE_MS)
+                  console.info(
+                    `FLASH29-DRAWN-CAP ${JSON.stringify({ label, surface: s.name, ms, ...slow })}`,
+                  );
+              }
             await setTransition(win, id, { kind, durationMs });
             if (drawn) await watchDrawn(first.page);
             if (shown) for (const s of surfaces) await watchShown(s.page, shown);

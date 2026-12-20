@@ -223,13 +223,16 @@ jobs:
       # ~76-86), in two waves of five (this account's five Macs at once), about as long in all as five parts were.
       # Weighed on the Mac time of each spec file (GA29m's five parts, else GA29i's, else an earlier Mac's; a file
       # measured in the slow stretch keeps that slow time), in Playwright 1.63's cut and that second grouping
-      # (S/lead-notes/o76-ten-mac/sim10.py, an exact search over every cut): parts end ~59/79/87/88/88/88/88/88/88/89
+      # (S/lead-notes/o76-ten-mac/sim10.py, an exact search over every cut): parts end ~59/74/87/88/89/89/89/89/89/89
       # min (part 1 after its ~22 min of units and installers); the rule-named specs run in parts 1-2 (victims by ~41,
-      # slow-window and video specs and warm-up by ~59), every WebKit spec by ~67; part 10 runs flash-29-* and the ui29
-      # transition specs first and its 11 other files from ~74. Checked with `playwright test --list --shard=i/10`
-      # (every part the very files the model cut) and e2e-parts.mjs --check.
+      # slow-window and video specs by ~59, the two GPU warm-up specs by ~42), every WebKit spec by ~62; part 10 runs
+      # flash-29-* and the ui29 transition specs first. O77 (GA29o): warm-up.spec.ts is no longer run first (see
+      # playwright.config.ts FIRST_ON_MAC: ~7 min into a fresh Mac its stream's page's all-at-once warm-up drew too late
+      # to take every transition, both tries), so it runs among the rest again, ~83-88 min into part 9, and the
+      # weights are the same exact search over the new order (S/lead-notes/o77-warm). Checked with
+      # `playwright test --list --shard=i/10` (every part the very files the model cut) and e2e-parts.mjs --check.
       E2E_PARTS: ${{ matrix.os == 'macos-latest' && '10' || '3' }}
-      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '117:265:270:319:244:333:255:325:253:88' || '' }}
+      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '117:252:270:319:247:335:260:338:243:88' || '' }}
       E2E_FIRST: ${{ matrix.os == 'macos-latest' && '1' || '' }}
     steps:
       # alpha.27 (macp9, P10): CI's Mac kept awake for the whole job. Nobody touches the runner, so its idle time counts
@@ -862,7 +865,7 @@ jobs:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       # The parts as in the app job (why there): the same three lines.
       E2E_PARTS: ${{ matrix.os == 'macos-latest' && '10' || '3' }}
-      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '117:265:270:319:244:333:255:325:253:88' || '' }}
+      PWTEST_SHARD_WEIGHTS: ${{ matrix.os == 'macos-latest' && '117:252:270:319:247:335:260:338:243:88' || '' }}
       E2E_FIRST: ${{ matrix.os == 'macos-latest' && '1' || '' }}
     steps:
       # alpha.27 (macp9, P10): CI's Mac kept awake for the whole job. Nobody touches the runner, so its idle time counts

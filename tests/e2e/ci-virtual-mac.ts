@@ -93,3 +93,35 @@ export function readyWithin(page: Page, waits: Waits): Promise<void> {
       })
     : outputReady(page);
 }
+
+/**
+ * CI's virtual Mac told by its processor alone (the lead's ruling of 18 Dec 2026, O87-O91), for a decision taken before
+ * a page is open or away from one: a Mac run under CI whose processor says "(Virtual)" (GitHub's macOS runner: "Apple M1
+ * (Virtual)"). A real Mac's processor never says so (ui29-warm-hurry.spec.ts's cappedOnCiVirtualMac, :204).
+ */
+export function ciVirtualMacProcessor(): boolean {
+  const processor = cpus()[0]?.model.trim() ?? '';
+  return process.platform === 'darwin' && Boolean(process.env['CI']) && processor.endsWith('(Virtual)');
+}
+
+/** The running test skipped on CI's virtual Mac alone (ciVirtualMacProcessor), said in a CI-VM-SKIP line; else nothing. */
+export function skipOnCiVirtualMac(what: string, why: string): void {
+  if (!ciVirtualMacProcessor()) return;
+  console.info(`CI-VM-SKIP ${JSON.stringify({ what, processor: cpus()[0]?.model.trim() ?? '' })}`);
+  test.skip(true, why);
+}
+
+const NODE_VM_CAP = 'NODE-VM-CAP';
+const nodeTimed = vmCapTimed(NODE_VM_CAP);
+
+/**
+ * A node's screen ready to draw the show (O79, the lead's ruling of 18 Dec 2026, in O40/O41's shape): a node's screen
+ * draws the show only after its own warm-up (O59/O60), and on CI's virtual Mac, its processor starved (GA29p: a worker
+ * held 9.5 s, the load 14-15 on 3 CPUs), that warm-up ran past Main's allowance (picture-display-copies.spec.ts :614,
+ * its fonts still loading at 30 s). There alone, that allowance and as long again, the test's timeout widened by as
+ * much, both said in a NODE-VM-CAP line; strict everywhere else (outputReady), as before.
+ */
+export async function nodeScreenReady(waits: Waits, page: Page): Promise<void> {
+  allowTestTime(NODE_VM_CAP, waits, 1);
+  await nodeTimed(waits, 'node screen ready', WARMING_STALE_MS, () => readyWithin(page, waits));
+}

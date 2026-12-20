@@ -347,6 +347,8 @@ for (const scene of [
           ['opaque concave fill', 'CoverBoundsRenderStep[RegularCover] + SolidColor Src'],
           ['opaque convex fill', 'TessellateWedgesRenderStep[Convex] + SolidColor Src'],
           ['clipped text', 'BitmapTextRenderStep[Mask] + SolidColor SrcOver AnalyticClip'],
+          // O102: GA29u's CI Mac made it on its first focus, the warm-up's own coming only late.
+          ['translucent box on whole pixels', 'CoverBoundsRenderStep[NonAAFill] + SolidColor SrcOver'],
         ] as const) {
           expect(
             pipelines(warm).some(

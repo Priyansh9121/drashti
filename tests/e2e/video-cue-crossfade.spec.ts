@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { ciVirtualMacProcessor } from './ci-virtual-mac';
 import { streamSoundPage } from './stream-helpers';
 import { beginCueDiagnostics, retainCueDiagnostics } from './video-cue-diagnostics';
 import { letTimePass, outputReady } from './helpers';
@@ -19,6 +20,13 @@ const TRIM_MS = 1000;
  * after the frame is due (a21-s5, a22-cue: its clock 9-47 ms after Go, read 19-54 ms on its frames).
  */
 const STREAM_FRAME_MS = 1000 / 30;
+/**
+ * O99 (the lead's ruling of 18 Dec 2026, class 2): on CI's virtual Mac alone, which draws and decodes in software
+ * (S5_RUNNER "gpu":"software"), a hall screen's and LIVE's start may be one of its own 60 Hz frames past the one 30 fps
+ * frame, said in a VIDEOCUE-VM-FRAME line (GA29t's Mac part 9, job 154668198519: 35.5 ms against 33.3). The stream's
+ * page keeps its own bound there; every real Mac and the other runners as before.
+ */
+const VM_FRAME_MS = 1000 / 60;
 
 /**
  * Cue a trimmed video, hold it `holdMs` (an operator may cue minutes ahead: Chromium lets an output that has been
@@ -263,8 +271,13 @@ async function cueThenGo(holdMs: number): Promise<void> {
         page === 'stream'
           ? 'the stream starts within one 30 fps frame of Go and one of its own frames'
           : 'starts within one 30 fps frame of Go';
-      const bound = page === 'stream' ? 1000 / 30 + STREAM_FRAME_MS : 1000 / 30;
-      expect(start - bg.seek.at, what).toBeLessThanOrEqual(bound);
+      const strict = page === 'stream' ? 1000 / 30 + STREAM_FRAME_MS : 1000 / 30;
+      const vm = page !== 'stream' && ciVirtualMacProcessor();
+      if (vm && start - bg.seek.at > strict)
+        console.info(
+          `VIDEOCUE-VM-FRAME ${JSON.stringify({ page, startMs: start - bg.seek.at, strictMs: strict })}`,
+        );
+      expect(start - bg.seek.at, what).toBeLessThanOrEqual(vm ? strict + VM_FRAME_MS : strict);
     }
     await expect(sound).toHaveJSProperty('paused', false);
   } finally {

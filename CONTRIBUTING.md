@@ -127,8 +127,8 @@ README's "Commands" has them all, and the switches (`DRASHTI_*`) under "Switches
   secret scan on Ubuntu. Pushes to `phase1` and `main`, and pull requests, also run the unit and end-to-end tests
   and packaging on macOS and Windows (each in three parts), and the suite again on Windows in the Black appearance.
   A push to any other branch gets the Ubuntu checks and the secret scan only, so open the pull request to see the
-  Mac and Windows results. A test that passes only on its retry fails the run (`failOnFlakyTests`), and so does a
-  `.only` left in.
+  Mac and Windows results. A test that passes only on its retry fails the run (`failOnFlakyTests`; off for alpha.29
+  alone, the owner's decision of 18 Dec 2026), and so does a `.only` left in.
 
 ## Branches and pull requests
 
@@ -165,7 +165,9 @@ each system. If you could check only one system, say so and ask the owner for th
 Only the owner and the release lead publish a release. The **Release** workflow (`.github/workflows/release.yml`)
 publishes only when it is started by hand from `main` with **publish** ticked, and only past the release gate: the
 tag new, the commit `main`, a CI run from a push of it green on every app job, and every file as its checksums say.
-Started any other way, or on a push to `release-dry-run`, it is a dry run that publishes nothing.
+Since alpha.29 (the owner's decision B, 18 Dec 2026) the app jobs it requires are Windows'; the Mac's ten parts still
+run on CI's virtual Mac and are said, and the release lead re-runs every test that failed there, or passed only on its
+retry, on a real Mac with no retries: a failure there, or a real bug, stops the release. Started any other way, or on a push to `release-dry-run`, it is a dry run that publishes nothing.
 
 So never start the Release workflow, push a `v…` tag, move `main`, or edit a release or its notes. A release's notes
 are its section of `CHANGELOG.md`, which the owner writes.

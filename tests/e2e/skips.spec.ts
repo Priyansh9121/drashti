@@ -114,6 +114,41 @@ async function inStep(copies: { page: Page; selector: string }[], t: Timing, wha
   }
 }
 
+/**
+ * A click a quarter of the way along the background video's time bar, once the screens show the video (O109). Until a
+ * screen has drawn its first frame, LIVE may say "Not on the screen" for it, a line that comes and goes above the bar:
+ * on GA29w's slowed CI Mac a 1080p H.264 first frame came ~3.5 s in, the bar sat ~41 px lower while two such lines
+ * showed, and a point measured then was clicked after they went, on the row below (no move reached the engine, both
+ * tries). So each screen's first frame first, then no such line, then Playwright's own click, aimed and hit-checked on
+ * the bar at that moment. The move it makes is checked as before.
+ */
+async function clickBarQuarter(
+  win: Page,
+  screens: readonly Page[],
+  picture: string,
+  bar: Locator,
+): Promise<void> {
+  for (const screen of screens)
+    await expect
+      .poll(
+        () =>
+          screen.evaluate((selector) => {
+            const video = document.querySelector<HTMLVideoElement>(selector);
+            return video !== null && video.readyState >= 2 && video.currentTime > 0;
+          }, picture),
+        { message: 'the screen shows the video before its time bar is aimed at' },
+      )
+      .toBe(true);
+  await expect(
+    win.getByTestId('live-not-on-screens'),
+    'no "Not on the screen" line above the bar',
+  ).toHaveCount(0);
+  await bar.scrollIntoViewIfNeeded();
+  const box = await bar.boundingBox();
+  if (!box) throw new Error('The background time bar is not drawn.');
+  await bar.click({ position: { x: box.width / 4, y: box.height / 2 } });
+}
+
 /** A skip button in a place (a row under the live picture, or the Music panel's), once it can be pressed. */
 async function skipButton(place: Locator, name: 'Back 15 s' | 'Forward 15 s'): Promise<Locator> {
   const button = place.getByRole('button', { name });
@@ -383,10 +418,7 @@ test('interior Back 15 s and Forward 15 s buttons present their new position in 
       .locator('[data-testid="time-bar-row"][data-playing="background"]')
       .getByRole('slider', { name: 'Time of the background video', exact: true });
     await expect(bar).toBeVisible();
-    await bar.scrollIntoViewIfNeeded();
-    const box = await bar.boundingBox();
-    if (!box) throw new Error('The background time bar is not drawn.');
-    await win.mouse.click(box.x + box.width / 4, box.y + box.height / 2);
+    await clickBarQuarter(win, [a, b], picture, bar);
     await expect.poll(async () => (await backgroundLayer(win))?.seek?.toMs ?? 0).toBeGreaterThan(15_000);
     await inStep(copies, timingOf(await backgroundLayer(win)), 'the interior setup');
 
@@ -828,10 +860,7 @@ test('a representative 1080p H.264 source: real interior 15 s buttons present th
       .locator('[data-testid="time-bar-row"][data-playing="background"]')
       .getByRole('slider', { name: 'Time of the background video', exact: true });
     await expect(bar).toBeVisible();
-    await bar.scrollIntoViewIfNeeded();
-    const box = await bar.boundingBox();
-    if (!box) throw new Error('The actual background time bar is not drawn.');
-    await win.mouse.click(box.x + box.width / 4, box.y + box.height / 2);
+    await clickBarQuarter(win, [a, b], picture, bar);
     await expect.poll(async () => (await backgroundLayer(win))?.seek?.toMs ?? 0).toBeGreaterThan(15_000);
     await inStep(copies, timingOf(await backgroundLayer(win)), 'the established-playback interior setup');
 

@@ -374,18 +374,29 @@ const outlinedGround = (node: LtNode29): boolean =>
 
 /**
  * A scene's runs of ornaments, in the order drawn (the overlay groups each run as one layer): the inks each paints
- * in. A reading ground between them is the band's own, never capped; an outline round one is an ornament, a run of
- * its own.
+ * in. A reading ground between them is the band's own, never capped; an outline round one is an ornament, and the
+ * outlines round grounds in a row (nothing else between them: a word's letter cells) are one run, one layer.
  */
 export function ltOrnamentRuns29(nodes: readonly LtNode29[] | null): LtInk29[][] {
   const runs: LtInk29[][] = [];
   let run: Set<LtInk29> | null = null;
+  let outlines: Set<LtInk29> | null = null;
   for (const node of nodes ?? []) {
     if (ltReadingGround29(node)) {
       run = null;
-      if (outlinedGround(node) && node.stroke !== undefined) runs.push([node.stroke]);
+      if (!outlinedGround(node) || node.stroke === undefined) {
+        outlines = null;
+        continue;
+      }
+      if (!outlines) {
+        outlines = new Set();
+        runs.push([]);
+      }
+      outlines.add(node.stroke);
+      runs[runs.length - 1] = [...outlines];
       continue;
     }
+    outlines = null;
     if (!run) {
       run = new Set();
       runs.push([]);
@@ -491,6 +502,8 @@ export function LtMotionOverlayView29({
   // The cut's square, drawn into those masks too (WordsCapMask); id'd only then, so a logo alone is marked up as before.
   const holeId = `${cutId}-hole`;
   let run: LtNode29[] = [];
+  // Outlined grounds in a row, not yet drawn: one run (ltOrnamentRuns29).
+  let outlined: LtNode29[] = [];
   let runIndex = 0;
   const flush = () => {
     const first = run[0];
@@ -515,37 +528,58 @@ export function LtMotionOverlayView29({
     );
     run = [];
   };
+  const flushOutlined = () => {
+    const first = outlined[0];
+    if (!first) return;
+    const row = outlined;
+    outlined = [];
+    const shares = runShares(cap, runIndex++);
+    if (!shares) {
+      for (const node of row) children.push(<NodeElement key={node.id} node={node} />);
+      return;
+    }
+    // Their outlines pass the words: drawn apart, kept to their share over the words' ink, as copies of the nodes
+    // (they move with every frame's paint) with their ground inks clear; the nodes draw their fills whole, outlines
+    // clear. All the row's outlines are one masked layer over all its fills: one mask a frame, not one per letter
+    // (a mask per letter cell overran the GPU on a hall screen, a handover dropping frames), and outlines that touch
+    // never add up past the share there.
+    const maskId = `${cutId}-words-${shares.map((share) => Math.round(share * 255)).join('-')}`;
+    masks.set(maskId, shares);
+    const own = (node: LtNode29) => `${cutId}-outlined-${node.id}`;
+    children.push(
+      <g key={`fill-${first.id}`} style={NO_OUTLINE}>
+        {row.map((node) => (
+          <NodeElement key={node.id} node={node} id={own(node)} />
+        ))}
+      </g>,
+      <g
+        key={`outline-${first.id}`}
+        data-lt29-outline={row.map((node) => node.id).join(' ')}
+        mask={`url(#${maskId})`}
+        data-lt29-words-cap={shares.join(' ')}
+      >
+        {row.map((node) => (
+          <use key={node.id} href={`#${own(node)}`} style={NO_FILL} />
+        ))}
+      </g>,
+    );
+  };
   for (const node of nodes ?? []) {
     if (!ltReadingGround29(node)) {
+      flushOutlined();
       run.push(node);
       continue;
     }
     flush();
-    const shares = outlinedGround(node) ? runShares(cap, runIndex++) : null;
-    if (!shares) {
-      children.push(<NodeElement key={node.id} node={node} />);
+    if (outlinedGround(node)) {
+      outlined.push(node);
       continue;
     }
-    // Its outline passes the words: drawn apart, kept to its share over their ink, as a copy of the node (it moves
-    // with every frame's paint) with its ground inks clear; the node itself draws its fill whole, its outline clear.
-    const maskId = `${cutId}-words-${shares.map((share) => Math.round(share * 255)).join('-')}`;
-    masks.set(maskId, shares);
-    const own = `${cutId}-outlined-${node.id}`;
-    children.push(
-      <g key={`fill-${node.id}`} style={NO_OUTLINE}>
-        <NodeElement node={node} id={own} />
-      </g>,
-      <g
-        key={`outline-${node.id}`}
-        data-lt29-outline={node.id}
-        mask={`url(#${maskId})`}
-        data-lt29-words-cap={shares.join(' ')}
-      >
-        <use href={`#${own}`} style={NO_FILL} />
-      </g>,
-    );
+    flushOutlined();
+    children.push(<NodeElement key={node.id} node={node} />);
   }
   flush();
+  flushOutlined();
   return (
     <svg
       data-lt-motion29={id}

@@ -1,5 +1,10 @@
 import { expect, type Page, test } from '@playwright/test';
 import { launchApp, letTimePass, operatorPage, operatorReady, outputPage, setUpScreen } from './helpers';
+import { allowTestTime, vmCapTimed, waitsFor } from './ci-virtual-mac';
+
+const WARM_IDLE_VM_CAP = 'WARM-IDLE-VM-CAP';
+const timed = vmCapTimed(WARM_IDLE_VM_CAP);
+const DURING_MS = 30_000;
 
 /*
  * The LIVE picture's GPU warm-up on a slower computer (sc-warm, E188; render/WarmUp.tsx). As Drashti starts, the LIVE
@@ -122,17 +127,30 @@ test('while a hall screen’s and the stream page’s warm-ups hold their clocks
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
-    await expect(win.locator(`${LIVE} [data-warm-up="during"]`)).toHaveCount(1, { timeout: 30_000 });
+    // O89 (the lead's ruling of 18 Dec 2026, O40's shape): three pages warming up at once. On CI's virtual Mac alone,
+    // each wait runs to its allowance (60 s) and the test's timeout widens by as much, said in WARM-IDLE-VM-CAP lines:
+    // GA29s's Mac part 9 (job 154494530039) had the stream page's warm-up not yet drawn at 30 s, both tries. 30 s
+    // everywhere else, as before.
+    const waits = await waitsFor(win);
+    allowTestTime(WARM_IDLE_VM_CAP, waits, 3);
+    const during = Math.max(DURING_MS, waits.readyMs);
+    await timed(waits, 'the LIVE picture’s warm-up drawn', DURING_MS, () =>
+      expect(win.locator(`${LIVE} [data-warm-up="during"]`)).toHaveCount(1, { timeout: during }),
+    );
     await setUpScreen(win);
     const out = await outputPage(app);
     const output = '[data-testid="output-root"]';
-    await expect(out.locator(`${output} [data-warm-up="during"]`)).toHaveCount(1, { timeout: 30_000 });
+    await timed(waits, 'a hall screen’s warm-up drawn', DURING_MS, () =>
+      expect(out.locator(`${output} [data-warm-up="during"]`)).toHaveCount(1, { timeout: during }),
+    );
     await win.getByTestId('open-stream').click();
     const isStream = (p: Page) => p.url().includes('stream.html');
     const program =
       app.windows().find(isStream) ?? (await app.waitForEvent('window', { predicate: isStream }));
     const stream = '[data-testid="program-root"]';
-    await expect(program.locator(`${stream} [data-warm-up="during"]`)).toHaveCount(1, { timeout: 30_000 });
+    await timed(waits, 'the stream page’s warm-up drawn', DURING_MS, () =>
+      expect(program.locator(`${stream} [data-warm-up="during"]`)).toHaveCount(1, { timeout: during }),
+    );
     await letTimePass(win, 1500, 'the held warm-ups’ own frames (until they come on time) are over');
     for (const [what, page, scope] of [
       ['the LIVE picture', win, LIVE],

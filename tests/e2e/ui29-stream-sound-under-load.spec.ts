@@ -29,7 +29,7 @@ import {
 } from './helpers';
 import { PHASE_LEVEL, readPhaseTimes, type PhaseTimes } from './lip-sync-phases';
 import { streamPage, streamSoundPage, testFfmpeg } from './stream-helpers';
-import { apartGaps, noRealGpu } from './stream-sound-nochip';
+import { apartGaps, heldDrift, noRealGpu } from './stream-sound-nochip';
 import { dispatch } from './time-bar-helpers';
 import { chipOf, webglReadingOf } from './webgl-reading';
 
@@ -401,16 +401,34 @@ test(`the stream’s recorded picture keeps each second with its sound ${LOAD} (
   const away = offsets.flatMap((o, i) =>
     Math.abs(o - middle) > LIMIT ? [{ i, ms: Math.round(o * 1000) }] : [],
   );
+  // O50's own consequence there (O82, the lead's ruling of 18 Dec 2026, class 2): the flash that ends such a gap is late
+  // or early by the gap's excess while its beep keeps time (GA29p job 154318112925: a gap of 1100 ms as the hall screen
+  // warmed up, that flash's beep 100 ms off the median, the next flash back in step). Its beep may be off by that excess
+  // and the limit, said in the same line; any further, every other beep, and the median stay strict.
+  // O98 (the lead's ruling of 18 Dec 2026, class 2): the same on CI's virtual Mac (capped), for the flash that ends any
+  // gap (GA29t's Mac part 9, job 154668198519: a gap of 1100 ms, under HELD_S, its flash's beep 96 ms off the median, the
+  // flashes after it back in step), said in its STREAMSOUND-VM-CAP line.
+  // O106 (the lead's ruling of 18 Dec 2026, class 2, stream-sound-nochip.ts heldDrift): with no real chip, the flashes
+  // between the change phase's first held or hurried flash and its last may be as late as the delay built up since
+  // (GA29u's Windows part 3, job 154815619822: 100, 67 and 67 ms behind, then back in step); outside, strict.
+  const shifted = capped
+    ? new Map<number, number>(gaps.map((g, i) => [i + 1, Math.abs(g - 1)]))
+    : heldDrift(flashes, soft?.inChange ?? []);
+  const excused = (i: number) => {
+    const excess = shifted.get(i);
+    return excess !== undefined && Math.abs((offsets[i] ?? middle) - middle) <= excess + LIMIT;
+  };
   if (capped) {
     const at = (what: string) => Number(evidence.steps.find((s) => s.endsWith(` ${what}`))?.split(' ')[0]);
     const hallReadyMs = at('hall screen ready') - at('hall screen opened');
     const afterHeldMs = away.filter(({ i }) => caughtUp.has(i)).map(({ ms }) => ms);
+    const shiftedBeepsMs = away.filter(({ i }) => !caughtUp.has(i) && excused(i)).map(({ ms }) => ms);
     console.info(
-      `STREAMSOUND-VM-CAP ${JSON.stringify({ what: each, hallReadyMs, missingFrames, afterHeldMs, ...vm })}`,
+      `STREAMSOUND-VM-CAP ${JSON.stringify({ what: each, hallReadyMs, missingFrames, afterHeldMs, shiftedBeepsMs, ...vm })}`,
     );
   } else if (soft && soft.inChange.length > 0) {
     console.info(
-      `STREAMSOUND-NOGPU-CAP ${JSON.stringify({ what: each, inChange: soft.inChange, phases, missingFrames, ...noGpu })}`,
+      `STREAMSOUND-NOGPU-CAP ${JSON.stringify({ what: each, inChange: soft.inChange, phases, missingFrames, shiftedBeepsMs: away.filter(({ i }) => excused(i)).map(({ ms }) => ms), ...noGpu })}`,
     );
     expect(
       soft.outside.map((g) => g.ms),
@@ -423,7 +441,7 @@ test(`the stream’s recorded picture keeps each second with its sound ${LOAD} (
     `the recording’s sound with its picture (each, ms: ${evidence.offsetsMs})`,
   ).toBeLessThanOrEqual(LIMIT);
   expect(
-    away.filter(({ i }) => !caughtUp.has(i)).map(({ ms }) => ms),
+    away.filter(({ i }) => !caughtUp.has(i) && !excused(i)).map(({ ms }) => ms),
     `each beep within ${String(Math.round(LIMIT * 1000))} ms of the median (${String(Math.round(middle * 1000))} ms)`,
   ).toEqual([]);
 });

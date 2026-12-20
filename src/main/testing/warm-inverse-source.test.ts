@@ -70,6 +70,14 @@ it('only strengthens the two existing Mac warm-membership lists, preserving ever
     '          await expect(rail).toBeVisible();',
     '        }',
   ].join('\n')}\n`;
+  // Re-pinned 18 Dec 2026 (O107; was 1ce4d30b…): O102 adds one kind to the resumed-pass coverage list, the translucent
+  // box on whole pixels the Library's first focus made on air on GA29u's CI Mac, with its comment: these two lines alone,
+  // there once, and with them taken out the spec hashes to 1ce4d30b… exactly, so every original action and assertion is
+  // still there, and the two warm lists above unchanged.
+  const resumedBox = `${[
+    "          // O102: GA29u's CI Mac made it on its first focus, the warm-up's own coming only late.",
+    "          ['translucent box on whole pixels', 'CoverBoundsRenderStep[NonAAFill] + SolidColor SrcOver'],",
+  ].join('\n')}\n`;
   const pinned = (text: string) =>
     hash(
       text
@@ -78,8 +86,11 @@ it('only strengthens the two existing Mac warm-membership lists, preserving ever
         .join('\n'),
     );
   expect(source.split(moreFirst)).toHaveLength(2);
-  expect(pinned(source.replace(moreFirst, ''))).toBe(
+  expect(source.split(resumedBox)).toHaveLength(2);
+  const before = source.replace(resumedBox, '');
+  expect(pinned(before.replace(moreFirst, ''))).toBe(
     'bf4d6db1ae9c1b02366c000b6f079d789a7b17ecc1ebee629200b0383159d51d',
   );
-  expect(pinned(source)).toBe('1ce4d30bc3e1787ae380e41e47e1a5998b3d249c3637a10b8b349baf37cac128');
+  expect(pinned(before)).toBe('1ce4d30bc3e1787ae380e41e47e1a5998b3d249c3637a10b8b349baf37cac128');
+  expect(pinned(source)).toBe('25fa17de54f81a01af64b1e4989abe3c97291bf3dfc823b7ac106e94fb231b2f');
 });

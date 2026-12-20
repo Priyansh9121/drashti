@@ -1270,6 +1270,23 @@ async function noteSound(win: Page): Promise<() => Promise<SoundNote[]>> {
     );
 }
 
+/**
+ * The notes from `from` ms on, as `t:level@at` (ms, dBFS, s; `-` once the mark has gone, `p` paused) for a failure's
+ * message (O105: GA29u's Mac part 6 heard no quieter note after the loudest, once, and said nothing more): whether the
+ * page's notes stopped through the fade, or the sound stopped before it.
+ */
+function notesFrom(notes: SoundNote[], from: number): string {
+  return notes
+    .filter((n) => n.t >= from - 100)
+    .slice(0, 80)
+    .map((n) =>
+      n.there
+        ? `${String(n.t)}:${String(n.level)}@${String(n.at)}${n.paused ? 'p' : ''}`
+        : `${String(n.t)}:-`,
+    )
+    .join(' ');
+}
+
 /** It was heard, gently: never louder than the tone at OPENING_SOUND_VOLUME, and really sounding. */
 function heardGently(notes: SoundNote[]): { heard: SoundNote[]; loudest: number } {
   const heard = notes.filter((n) => n.there && n.level > -90);
@@ -1332,7 +1349,10 @@ test('the pack’s sound (a generated tone, any case) plays gently with its phot
     // Faded in: its first sound well under its loudest; faded out: quieter again after it, before it stops.
     expect(heard[0]?.level ?? 0).toBeLessThanOrEqual(loudest - 3);
     const loudestAt = heard.find((n) => n.level === loudest)?.t ?? 0;
-    expect(heard.some((n) => n.t > loudestAt && n.level <= loudest - 6)).toBe(true);
+    expect(
+      heard.some((n) => n.t > loudestAt && n.level <= loudest - 6),
+      `faded out after its loudest (${String(loudest)} dB at ${String(loudestAt)} ms): ${notesFrom(noted, loudestAt)}`,
+    ).toBe(true);
     // About two seconds, never the six of its file.
     expect((heard.at(-1)?.t ?? 0) - (heard[0]?.t ?? 0)).toBeLessThanOrEqual(TWO_SECONDS + 300);
     expect(Math.max(...noted.filter((n) => n.there).map((n) => n.at))).toBeLessThan(2.6);

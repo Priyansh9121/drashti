@@ -13,6 +13,7 @@ import {
   windowShowing,
 } from './helpers';
 import { plainText, type PlacedSound } from './caption-clips';
+import { allowTestTime, vmCapTimed, waitsFor } from './ci-virtual-mac';
 import { framesVerdict, meter, type SoundSeam } from './route-c-frames';
 import { firstSoundAt, latencyFromGraph, loudRuns, placeByGraph } from './route-c-placement';
 
@@ -108,8 +109,20 @@ const outputWith = async (app: ElectronApplication, role: string): Promise<Page>
   throw new Error(`No ${role} output is open`);
 };
 
-/** The hall (captions shown there too), the stage and the stream's page, each ready to draw. */
+const ROUTE_C_VM_CAP = 'ROUTEC-VM-CAP';
+const timed = vmCapTimed(ROUTE_C_VM_CAP);
+/** Each place's wait where strict: Main's allowance for a page warming up (heartbeat.ts WARMING_STALE_MS). */
+const READY_MS = 30_000;
+
+/**
+ * The hall (captions shown there too), the stage and the stream's page, each ready to draw. On CI's virtual Mac alone
+ * (O84, in O40's shape: ci-virtual-mac.ts) the three warm up at once on its paravirtual graphics chip, past Main's 30 s
+ * (GA29s's Mac installers job 154494529887: the hall's fonts still loading at 30 s, both tries); there each wait runs to
+ * the VM's allowance, the test's timeout widened by as much, said in a ROUTEC-VM-CAP line. Strict everywhere else.
+ */
 async function threePlaces(win: Page, app: ElectronApplication) {
+  const waits = await waitsFor(win);
+  allowTestTime(ROUTE_C_VM_CAP, waits, 3);
   await setUpScreen(win, 'Main Hall', 0);
   const stageId = await setUpScreen(win, 'Stage', 1);
   await win.evaluate(async (screenId) => {
@@ -124,13 +137,18 @@ async function threePlaces(win: Page, app: ElectronApplication) {
   await win.getByTestId('open-stream').click();
   const stream = await windowShowing(app, (p) => p.url().includes('stream.html'), 'stream');
   const places = { hall: await outputWith(app, 'audience'), stage: await outputWith(app, 'stage'), stream };
-  for (const [page, root] of [
-    [places.hall, 'output-root'],
-    [places.stage, 'output-root'],
-    [places.stream, 'program-root'],
+  for (const [name, page, root] of [
+    ['hall', places.hall, 'output-root'],
+    ['stage', places.stage, 'output-root'],
+    ['stream', places.stream, 'program-root'],
   ] as const) {
-    await expect(page.getByTestId(root)).toHaveAttribute('data-fonts', 'ready', { timeout: 30_000 });
-    await expect(page.getByTestId(root)).not.toHaveAttribute('data-warm-up', 'warming', { timeout: 30_000 });
+    const timeout = Math.max(READY_MS, waits.readyMs);
+    await timed(waits, `${name}: fonts ready`, READY_MS, () =>
+      expect(page.getByTestId(root)).toHaveAttribute('data-fonts', 'ready', { timeout }),
+    );
+    await timed(waits, `${name}: warmed up`, READY_MS, () =>
+      expect(page.getByTestId(root)).not.toHaveAttribute('data-warm-up', 'warming', { timeout }),
+    );
   }
   return places;
 }

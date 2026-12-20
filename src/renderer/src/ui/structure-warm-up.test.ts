@@ -582,6 +582,7 @@ describe('the first structural frames warm the clipped native stroke before the 
           'fillText',
           'drawImage',
           'clearRect',
+          'fillRect',
         ].map((name) => [
           name,
           (...args: unknown[]) => {
@@ -750,6 +751,7 @@ describe('the early canvas warms the Library’s analytically clipped drawing fr
       stroke: (...args: unknown[]) => draw('stroke', args, context.strokeStyle),
       fill: (...args: unknown[]) => draw('fill', args, context.fillStyle),
       fillText: (...args: unknown[]) => draw('fillText', args, context.fillStyle),
+      fillRect: (...args: unknown[]) => draw('fillRect', args, context.fillStyle),
       drawImage: (...args: unknown[]) => draw('drawImage', args, ''),
     };
     return { context, drawn, depth: () => saved.length, clips: () => clips };
@@ -818,8 +820,21 @@ describe('the early canvas warms the Library’s analytically clipped drawing fr
         new Set(turns(corners(d.shape)).filter((turn) => turn !== 0)).size === 1,
     );
     expect(convex, 'an opaque, unclipped, curved convex fill').toBeGreaterThan(-1);
+    // The translucent box on whole pixels, unclipped (O102: "…w/ msaa load) + CoverBoundsRenderStep[NonAAFill] +
+    // SolidColor SrcOver", made by CI's Mac on its first focus when the warm-up's own came late).
+    const box = drawn.findIndex(
+      (d) =>
+        d.name === 'fillRect' &&
+        d.clips.length === 0 &&
+        d.args.length === 4 &&
+        d.args.every((v) => Number.isInteger(v)) &&
+        Number(d.args[2]) > 0 &&
+        Number(d.args[3]) > 0 &&
+        /^rgba\(\d+,\d+,\d+,0\.\d+\)$/u.test(d.style),
+    );
+    expect(box, 'a translucent, unclipped box on whole pixels').toBeGreaterThan(-1);
     // All in the paint's first pass, before its own read.
-    for (const at of [stroke, glyphs, concave, convex]) expect(at).toBeLessThan(read);
+    for (const at of [stroke, glyphs, concave, convex, box]) expect(at).toBeLessThan(read);
   }
 
   it('draws a stroke and glyphs under a half-pixel box clip, and opaque concave and convex fills, in every paint', async () => {

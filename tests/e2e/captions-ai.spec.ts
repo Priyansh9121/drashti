@@ -10,6 +10,7 @@ import {
   setUpScreen,
   windowShowing,
 } from './helpers';
+import { allowTestTime, vmCapTimed, waitsFor } from './ci-virtual-mac';
 import { chooseGujaratiOwnModel, importCaptionPack, placeholderCaptionPack } from './caption-ai-fixtures';
 
 /*
@@ -28,11 +29,24 @@ const outputWith = async (app: ElectronApplication, role: string): Promise<Page>
   throw new Error(`No ${role} output is open`);
 };
 
+const VM_CAP = 'CAPTIONS-AI-VM-CAP';
+const timed = vmCapTimed(VM_CAP);
+/** Each place's wait where strict: Main's allowance for a page warming up (heartbeat.ts WARMING_STALE_MS). */
+const READY_MS = 30_000;
+
+/*
+ * O94 (GA29t Mac part 4, captions-ai.spec.ts:253): on CI's virtual Mac the three places warm up at once past 30 s (the
+ * hall's fonts still loading, its retry passing), as O84 found for Route C's. There alone each wait below runs to the
+ * VM's allowance (ci-virtual-mac.ts), the test's timeout widened by as much, said in a CAPTIONS-AI-VM-CAP line; strict
+ * everywhere else.
+ */
 /** The hall, the stage and the stream's page, captions shown on the hall too. */
 async function threePlaces(
   win: Page,
   app: ElectronApplication,
 ): Promise<{ hall: Page; stage: Page; stream: Page }> {
+  const waits = await waitsFor(win);
+  allowTestTime(VM_CAP, waits, 3);
   await setUpScreen(win, 'Main Hall', 0);
   const stageId = await setUpScreen(win, 'Stage', 1);
   await win.evaluate(async (screenId) => {
@@ -52,13 +66,18 @@ async function threePlaces(
   // Mac, C19). A phrase heard before then is never drawn there, and a stand-in that hears each phrase once never
   // says it again (a22-cand: the stream missed one in runs 45249372868 and 45225817777). So wait, as
   // deck-show.spec.ts does.
-  for (const [page, root] of [
-    [places.hall, 'output-root'],
-    [places.stage, 'output-root'],
-    [places.stream, 'program-root'],
+  for (const [name, page, root] of [
+    ['hall', places.hall, 'output-root'],
+    ['stage', places.stage, 'output-root'],
+    ['stream', places.stream, 'program-root'],
   ] as const) {
-    await expect(page.getByTestId(root)).toHaveAttribute('data-fonts', 'ready', { timeout: 30_000 });
-    await expect(page.getByTestId(root)).not.toHaveAttribute('data-warm-up', 'warming', { timeout: 30_000 });
+    const timeout = Math.max(READY_MS, waits.readyMs);
+    await timed(waits, `${name}: fonts ready`, READY_MS, () =>
+      expect(page.getByTestId(root)).toHaveAttribute('data-fonts', 'ready', { timeout }),
+    );
+    await timed(waits, `${name}: warmed up`, READY_MS, () =>
+      expect(page.getByTestId(root)).not.toHaveAttribute('data-warm-up', 'warming', { timeout }),
+    );
   }
   return places;
 }

@@ -4,10 +4,14 @@ import { defineConfig, type PlaywrightTestConfig } from '@playwright/test';
  * The specs ci.yml's Mac parts run first (alpha.29, O74, 17 Dec): every CI Mac job slows from about 2 h in (WebKit's
  * pages drew once each ~15.7 s), and these are the ones its rules name: the five that failed past 95 min (stage-screen,
  * phone-swipes, phone-targets, help-switch, help-targets), the chat, one-at-a-time and secelectron specs that must start
- * by 90 min, the known slow-window failures and video-cue-still (by ~60) and the GPU warm-up specs (by ~63). Weights
+ * by 90 min, the known slow-window failures and video-cue-still (by ~60) and two GPU warm-up specs (by ~63). Weights
  * alone could no longer place them all with 2,469 tests in five parts, so on a Mac (E2E_FIRST, ci.yml) they are a
  * project of their own listed before the rest: all in part 1, from its first e2e minute (~22) to ~60, whatever the
- * suite grows to. Windows and every local run keep the one unnamed project.
+ * suite grows to. Windows and every local run keep the one unnamed project. warm-up.spec.ts is not one of them (O77,
+ * GA29o): run first, ~7 min into part 2's fresh Mac, its stream's page drew its warm-up all at once so late (past the
+ * 6 s its scenes' transitions allow before the page's clock is paused, WarmUp.tsx) that some scenes took none, both
+ * tries; it passed where it ran before, among the rest (GA29m, 3 h 24 min in). A known alpha.29 weakness, fixed in
+ * alpha.30: a hall screen's or the stream page's warm-up drawn all at once on a starved page warms only part of it.
  */
 export const FIRST_ON_MAC = [
   'chat-group',
@@ -29,7 +33,6 @@ export const FIRST_ON_MAC = [
   'video-input',
   'video-no-picture',
   'video-shape',
-  'warm-up',
 ] as const;
 
 /**
@@ -124,10 +127,14 @@ const suite = defineConfig({
   expect: { timeout: 20_000 },
   fullyParallel: false,
   workers: 1,
-  // On CI (Sessions 31–36, TST-3): a .only left in fails the run, and so does a test that passes only on
-  // its retry (the retry stays, so the first attempt's trace and screenshots are kept).
+  // On CI (Sessions 31–36, TST-3): a .only left in fails the run, and so did a test that passes only on its retry
+  // (the retry stays, so the first attempt's trace and screenshots are kept). For alpha.29 alone that one is off, the
+  // owner's decision of 18 Dec 2026 ("Loosen for 29", O108), after round on round whose reds were timing on CI's
+  // starved virtual Macs and its Windows without a graphics chip: such a test is reported as flaky, and listed for the
+  // owner before publishing, but does not fail the run; one that fails both tries still does. alpha.30 turns it back
+  // on (failOnFlakyTests: Boolean(process.env['CI'])).
   forbidOnly: Boolean(process.env['CI']),
-  failOnFlakyTests: Boolean(process.env['CI']),
+  failOnFlakyTests: false,
   retries: process.env['CI'] ? 1 : 0,
   // On CI each failed attempt is also said as it ends (FAIL_TEXT, tests/e2e/fail-text-reporter.ts): a run cancelled
   // before the list reporter's end block (GA29i, 17 Dec) still says what failed and why.

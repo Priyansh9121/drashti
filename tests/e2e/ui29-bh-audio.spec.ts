@@ -7,6 +7,7 @@ import { cocoaRtf, pp6Presentation } from '../../src/main/import/testing/pp6-fix
 import { DEFAULT_LOWER_THIRD_LOOK, lowerThirdInputSchema } from '../../src/shared/lower-thirds';
 import { ltHasVolumes29 } from '../../src/shared/lt-max-volumes-29';
 import { ltMotion29 } from '../../src/shared/lt-motion-29';
+import { ciVirtualMacProcessor } from './ci-virtual-mac';
 import type { PageGlobals } from './helpers';
 import {
   importAndGetIds,
@@ -325,6 +326,34 @@ function jumps(samples: Sample[]): { s: number; from: number }[] {
   return found;
 }
 
+/**
+ * The element's time read behind and caught up at the very next sample, on CI's virtual Mac alone (O96, the lead's
+ * ruling of 18 Dec 2026): the sampler's first tick after the audio window's own page stood still reads the element's
+ * time as it was (back by the stall), the next, one tick later, the clock's again (forward by as much). Across the two
+ * the element kept the clock (under 0.1 s off), so the sound played on: a sound that stood still stays behind the
+ * clock, and one that skipped is off across them. GA29t's Mac part 9 (job 154668198519), :693: back 0.689 s at 10045 ms,
+ * forward 0.672 s 22 ms later, the sound whole either side. Their watch-times (jumps' `from`); none anywhere else.
+ */
+function staleReadings(samples: Sample[]): Set<number> {
+  const stale = new Set<number>();
+  if (!ciVirtualMacProcessor()) return stale;
+  const first = samples[0]?.at ?? 0;
+  const off = (x: Sample, y: Sample) => y.elTime - x.elTime - (y.at - x.at) / 1000;
+  for (let i = 2; i < samples.length; i++) {
+    const a = samples[i - 2];
+    const b = samples[i - 1];
+    const c = samples[i];
+    if (a === undefined || b === undefined || c === undefined) continue;
+    if (a.id !== b.id || b.id !== c.id || [a, b, c].some((x) => x.elTime < 0 || x.paused || x.seeking))
+      continue;
+    // Read behind, never back: the element's time at b no earlier than at a.
+    if (b.elTime < a.elTime || off(a, b) > -0.1 || off(b, c) < 0.1 || Math.abs(off(a, c)) >= 0.1) continue;
+    stale.add(Math.round(b.at - first));
+    stale.add(Math.round(c.at - first));
+  }
+  return stale;
+}
+
 /** The sound played on through `what`: no gap, no skip, its output never moved. Its evidence printed either way. */
 async function expectPlayedOn(
   audio: Page,
@@ -333,6 +362,20 @@ async function expectPlayedOn(
   /** Judged from this moment of the watch (ms) on: what came before it is evidence only (a sleep). */
   fromMs = 0,
 ): Promise<void> {
+  // On until the judged window holds more than WATCHED_MIN samples (O96, as O86 for :501 and the wake test since GA29f): GA29t's
+  // Mac sampled :582's and :645's windows every 80-90 ms (52, 57 and 58 samples, the sound itself unbroken). The judged
+  // window only grows, and only on a slow computer: every machine judges at least what it did.
+  await expect
+    .poll(
+      () =>
+        audio.evaluate((from) => {
+          const { samples } = (globalThis as WatchWindow).bhWatch;
+          const start = samples[0]?.at ?? 0;
+          return samples.filter((s) => s.at - start >= from).length;
+        }, fromMs),
+      { timeout: 15_000, message: `${what}: samples taken by the watch` },
+    )
+    .toBeGreaterThan(WATCHED_MIN);
   const { samples: all, moves } = await audio.evaluate(() => {
     const w = (globalThis as WatchWindow).bhWatch;
     w.armed = false;
@@ -374,8 +417,12 @@ async function expectPlayedOn(
     samples.length,
   );
   expect(evidence.longestGapMs, `${what}: a silent run (${said})`).toBeLessThan(GAP_MS);
+  const stale = staleReadings(samples);
+  const read = skips.filter((j) => Math.abs(j.s) >= SKIP_S && stale.has(j.from));
+  if (read.length > 0)
+    console.info(`BH-AUDIO-VM-STALE ${JSON.stringify({ what, read, gaps: evidence.gaps })}`);
   expect(
-    skips.filter((j) => Math.abs(j.s) >= SKIP_S),
+    skips.filter((j) => Math.abs(j.s) >= SKIP_S && !stale.has(j.from)),
     `${what}: the sound skipped (${said})`,
   ).toEqual([]);
   expect(moves, `${what}: the sound's output moved (${said})`).toEqual([]);
@@ -564,6 +611,15 @@ test('the hall sound plays on while a second hall screen opens, warms up and clo
     await expect.poll(() => outputPages(app).length, { timeout: 30_000 }).toBe(1);
     marks['closed'] = await now(audio);
     await letTimePass(audio, 2000, 'the sound playing after the second screen closed');
+    // At least 2 s, and on until the watch holds more than WATCHED_MIN samples (O86, as :686 does since GA29f): a second
+    // hall screen that draws the show at once (K14's not-needed) makes the whole watch about 5 s, and GA29s's Mac sampled
+    // every 87 ms (57 and 58 samples, the sound itself unbroken). The judged window only grows on a slow computer.
+    await expect
+      .poll(() => audio.evaluate(() => (globalThis as WatchWindow).bhWatch.samples.length), {
+        timeout: 15_000,
+        message: 'samples taken by the watch',
+      })
+      .toBeGreaterThan(WATCHED_MIN);
     await expectPlayedOn(audio, 'a second hall screen opened, warmed up and closed', marks);
   } finally {
     await app.close();

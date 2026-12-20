@@ -5,7 +5,8 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFile
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { PageGlobals } from './helpers';
-import { importAndGetIds, killApp, outputPage, outputReady, setUpScreen } from './helpers';
+import { importAndGetIds, killApp, outputPage, setUpScreen } from './helpers';
+import { nodeScreenReady, waitsFor } from './ci-virtual-mac';
 import { launchMain, launchNode, linkLog, nodeView, pairNode } from './nodes';
 import { makeTestImage, makeTestVideo } from './test-media';
 
@@ -109,8 +110,9 @@ test('media is copied before it is needed, checked by hash; what goes up first i
       { wordsId, clipId },
     );
     // Warmed up first (O59/O60): a node's screen draws the show only after its own warm-up, which on CI's virtual Mac
-    // outlasted this check's 20 s. outputReady allows a warm-up its stale time, as deck-show and picture-looks do.
-    await outputReady(nodeOut);
+    // outlasted this check's 20 s. outputReady allows a warm-up its stale time, as deck-show and picture-looks do;
+    // CI's virtual Mac alone, starved, more (O79).
+    await nodeScreenReady(await waitsFor(main.win), nodeOut);
     await expect(nodeOut.locator('[data-layer="slide"]')).toContainText('Placeholder words over the clip');
     await expect
       .poll(
@@ -343,6 +345,10 @@ test('a video put up before its copy arrived: the picture before stays until it 
         return playing ? 'playing' : state;
       }, mediaId);
 
+    // Warmed up first (O78, as O59/O60 at the test above): a node's screen draws the show only after its own warm-up,
+    // which on CI's virtual Mac outlasted the picture's 20 s below (GA29p). outputReady allows a warm-up its stale time;
+    // CI's virtual Mac alone, starved, more (O79).
+    await nodeScreenReady(await waitsFor(main.win), out);
     // The picture first: it is small, so it is there almost at once.
     await background(main, pictureId, 'image');
     await expect.poll(() => slot(pictureId), { timeout: 20_000 }).toBe('ready');
