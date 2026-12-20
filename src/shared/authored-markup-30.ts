@@ -1,7 +1,7 @@
 /** Trusted authored div/span/SVG markup, parsed without DOM globals. Text entities decode once, after tokenization. */
 export type AuthoredMarkup30 =
   string | { tag: string; attributes: Record<string, string>; children: AuthoredMarkup30[] };
-export function decodeAuthoredText30(text: string): string {
+function decodeAuthoredText30(text: string): string {
   return text.replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/giu, (whole, name: string) => {
     const named: Record<string, string> = {
       amp: '&',
