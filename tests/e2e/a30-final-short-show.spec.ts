@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ChildProcess } from 'node:child_process';
-import { lowerThirdInputSchema, DEFAULT_LOWER_THIRD_LOOK } from '../../src/shared/lower-thirds';
+import { lowerThirdSchema, DEFAULT_LOWER_THIRD_LOOK } from '../../src/shared/lower-thirds';
 import {
   launchApp,
   operatorPage,
@@ -104,7 +104,7 @@ test('final quiet short show: native Go Next Back video name change mode switch 
       )
       .toBe('live');
     mark('Real RTMP live to127.0.0.1 only');
-    const lowerThird = lowerThirdInputSchema.parse({
+    const lowerThird = lowerThirdSchema.parse({
       id: 'final-short-show-name',
       lines: ['First supplied name', 'Supplied role', ''],
       look: { ...DEFAULT_LOWER_THIRD_LOOK, style: 'lt30-ST-02' },
