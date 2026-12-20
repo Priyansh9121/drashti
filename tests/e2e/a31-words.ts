@@ -78,7 +78,10 @@ export const wordsOn = (page: Page): Promise<{ text: string; all: string; runs: 
           !runs
             .slice(0, i)
             .some(
-              (o) => o.text === r.text && Math.abs(o.left - r.left) < 0.002 && Math.abs(o.top - r.top) < 0.03,
+              (o) =>
+                o.text === r.text &&
+                Math.min(o.right, r.right) - Math.max(o.left, r.left) > (r.right - r.left) / 2 &&
+                Math.abs(o.top - r.top) < 0.03,
             ),
       )
       .sort((a, b) => (Math.abs(a.top - b.top) < 0.015 ? a.left - b.left : a.top - b.top));

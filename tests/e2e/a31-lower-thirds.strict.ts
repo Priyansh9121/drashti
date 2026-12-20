@@ -46,6 +46,9 @@ const SMALLEST = 0.02;
 const SETTLE_MS = 400;
 
 const only = process.env['A31_ONLY'];
+/** Only the names hardest to fit, at rest: a quick look over every design. */
+const resting = process.env['A31_RESTING'] === '1';
+const HARDEST = ['long', 'three lines', 'Gujarati'];
 const slower = Number(process.env['A31_CPU'] ?? 1);
 let app: ElectronApplication;
 let win: Page;
@@ -104,50 +107,63 @@ const show = async (id: string, key: string, lines: readonly string[]) => {
   expect(done, `${id} goes up`).toMatchObject({ ok: true });
 };
 
+const gone = (page: Page) => expect(page.locator('[data-lt30]')).toHaveCount(0, { timeout: 15_000 });
+
+/** Its first entrance, a name change and its exit, every frame judged. Returns the words as the change ended. */
+async function moves(
+  d: (typeof designs)[number],
+  first: (typeof NAMES)[number],
+  second: (typeof NAMES)[number],
+  changeMs: number,
+  before: Buffer,
+) {
+  const rec = await recordNeverBlank(app, [
+    { name: 'hall', page: hall },
+    { name: 'stream', page: stream },
+  ]);
+  rec.mark('in');
+  await show(d.id, 'a', first.lines);
+  await expect(hall.locator(`[data-lt30="${d.id}"]`)).toHaveCount(1);
+  expect(asRead((await wordsOn(hall)).all), 'the next name is not there early').not.toContain(
+    asRead(second.lines[0]),
+  );
+  await letTimePass(win, d.inMs + SETTLE_MS, 'its entrance');
+  rec.mark('name change');
+  await show(d.id, 'b', second.lines);
+  await letTimePass(win, changeMs + SETTLE_MS, 'its name change');
+  const changed = await wordsOn(hall);
+  rec.mark('out');
+  await dispatch(win, { type: 'hideLowerThird' });
+  await letTimePass(win, d.inMs + SETTLE_MS, 'its exit');
+  const report = await rec.stop();
+  for (const name of ['hall', 'stream']) {
+    const faults = faultsOf(screenOf(report, name));
+    expect.soft(said(report, faults.black), `${name}: black frames`).toEqual([]);
+    expect.soft(said(report, faults.blank), `${name}: blank frames`).toEqual([]);
+    expect.soft(said(report, faults.gaps), `${name}: waits over 100 ms between frames`).toEqual([]);
+  }
+  await gone(hall);
+  await letTimePass(win, SETTLE_MS, 'the hall is still again');
+  expect.soft((await hall.screenshot()).equals(before), 'it leaves nothing behind').toBe(true);
+  return changed;
+}
+
 for (const d of designs.filter((x) => !only || x.id === only))
   test(`${d.id} ${d.name}: every name, on the hall and the stream`, async () => {
     test.setTimeout(180_000);
     const changeMs = Math.max(d.inMs, ('nextMs' in d ? d.nextMs : 0) ?? 0, 2500);
-    const gone = (page: Page) => expect(page.locator('[data-lt30]')).toHaveCount(0, { timeout: 15_000 });
     await dispatch(win, { type: 'hideLowerThird' });
     await gone(hall);
     await letTimePass(win, SETTLE_MS, 'the hall is still before it is kept');
     const before = await hall.screenshot();
 
-    // Its first entrance, a name change and its exit, every frame judged.
     const [first, second] = NAMES;
     if (!first || !second) throw new Error('no names');
-    const rec = await recordNeverBlank(app, [
-      { name: 'hall', page: hall },
-      { name: 'stream', page: stream },
-    ]);
-    rec.mark('in');
-    await show(d.id, 'a', first.lines);
-    await expect(hall.locator(`[data-lt30="${d.id}"]`)).toHaveCount(1);
-    expect(asRead((await wordsOn(hall)).all), 'the next name is not there early').not.toContain(
-      asRead(second.lines[0]),
-    );
-    await letTimePass(win, d.inMs + SETTLE_MS, 'its entrance');
-    rec.mark('name change');
-    await show(d.id, 'b', second.lines);
-    await letTimePass(win, changeMs + SETTLE_MS, 'its name change');
-    const changed = await wordsOn(hall);
-    rec.mark('out');
-    await dispatch(win, { type: 'hideLowerThird' });
-    await letTimePass(win, d.inMs + SETTLE_MS, 'its exit');
-    const report = await rec.stop();
-    for (const name of ['hall', 'stream']) {
-      const faults = faultsOf(screenOf(report, name));
-      expect.soft(said(report, faults.black), `${name}: black frames`).toEqual([]);
-      expect.soft(said(report, faults.blank), `${name}: blank frames`).toEqual([]);
-      expect.soft(said(report, faults.gaps), `${name}: waits over 100 ms between frames`).toEqual([]);
-    }
-    await gone(hall);
-    await letTimePass(win, SETTLE_MS, 'the hall is still again');
-    expect.soft((await hall.screenshot()).equals(before), 'it leaves nothing behind').toBe(true);
+    const changed = resting ? undefined : await moves(d, first, second, changeMs, before);
 
     // Every kind of name, at rest.
     for (const [i, name] of NAMES.entries()) {
+      if (resting && !HARDEST.includes(name.kind)) continue;
       await show(d.id, `n${String(i)}`, name.lines);
       await letTimePass(win, (i === 0 ? d.inMs : changeMs) + SETTLE_MS, 'it rests');
       const on = { hall: await wordsOn(hall), stream: await wordsOn(stream) };
@@ -187,7 +203,7 @@ for (const d of designs.filter((x) => !only || x.id === only))
         )
         .toEqual(on.hall.runs.map((r) => r.text));
       // The end of the name change above is this name's resting picture.
-      if (name === second)
+      if (changed && name === second)
         for (const [j, r] of on.hall.runs.entries())
           for (const side of ['left', 'right', 'top', 'bottom'] as const)
             expect
