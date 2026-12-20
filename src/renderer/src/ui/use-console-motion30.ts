@@ -74,8 +74,8 @@ function subscribe(listener: () => void): () => void {
       attributes: true,
       attributeFilter: ['data-arrangement', 'data-interface-motion', 'data-opened', 'data-chip'],
     });
-    reduced?.addEventListener('change', changed);
-    forced?.addEventListener('change', changed);
+    reduced.addEventListener('change', changed);
+    forced.addEventListener('change', changed);
     document.addEventListener('visibilitychange', changed);
     stop = () => {
       observer.disconnect();

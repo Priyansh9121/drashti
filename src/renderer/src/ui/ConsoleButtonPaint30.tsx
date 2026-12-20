@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import {
   acceptSuccess30,
   CONSOLE_MOTION30,
+  CONSOLE_OUT30,
   workProgress30,
   consoleIconFrames30,
 } from '../motion/console-motion30';
@@ -51,11 +52,11 @@ export function ConsoleIcon30({
     const glyphs = host.current.children;
     const incoming = glyphs[1]?.animate(consoleIconFrames30(true), {
       duration: CONSOLE_MOTION30.swap,
-      easing: 'cubic-bezier(.2,.8,.2,1)',
+      easing: CONSOLE_OUT30,
     });
     const outgoing = glyphs[0]?.animate(consoleIconFrames30(false), {
       duration: CONSOLE_MOTION30.swap,
-      easing: 'cubic-bezier(.2,.8,.2,1)',
+      easing: CONSOLE_OUT30,
       fill: 'forwards',
     });
     if (incoming) incoming.onfinish = () => setGlyph((current) => ({ ...current, old: null }));

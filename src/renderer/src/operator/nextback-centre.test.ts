@@ -23,6 +23,7 @@ const sources = import.meta.glob<string>(
     '../practice/PracticeShow.tsx',
     './ArrangementLive.tsx',
     './NextBack.tsx',
+    './arrangement-live.css',
   ],
   {
     query: '?raw',
@@ -237,12 +238,11 @@ describe("Back and Next in line with LIVE's picture, the next picture under them
       const row = classOf(divOf(html, 'show-back'));
       expect(has(row, 'grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)]'), row).toBe(true);
       // Its top 8 px (pt-2) as LIVE's block gives nothing, less what it gives where LIVE's room is short (p4i).
-      expect(
-        has(row, 'px-3') &&
-          has(row, 'pt-[calc(0.5rem_-_var(--live-give-next,0px))]') &&
-          has(row, '@container/nextback'),
-        row,
-      ).toBe(true);
+      expect(has(row, 'operator-next-actions') && has(row, '@container/nextback'), row).toBe(true);
+      expect(here('arrangement-live.css')).toContain('gap: var(--room-gap, 8px);');
+      expect(here('arrangement-live.css')).toContain(
+        'padding: var(--room-gap, calc(0.5rem - var(--live-give-next, 0px))) var(--room-panel, 12px) 0;',
+      );
       expect(at(html, 'show-back')).toBeLessThan(at(html, 'show-next'));
       // The next picture is the first thing on the line under the row.
       expect(at(html, 'show-next')).toBeLessThan(at(html, line));

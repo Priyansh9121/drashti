@@ -9,7 +9,8 @@ import {
 } from './helpers';
 import { sizeOperatorWindow } from './window-size';
 for (const colour of ['15', '63']) {
-  test(`${colour}: native button paint leaves its target still and Next rings only once the slide is up`, async ({}, info) => {
+  test(`${colour}: native button paint leaves its target still and Next rings only once the slide is up`, async () => {
+    const info = test.info();
     const { app } = await launchApp({
       DRASHTI_TEST_MOTION_AT_START: 'on',
       DRASHTI_TEST_SEED_PLACEHOLDERS: '',
@@ -79,12 +80,10 @@ for (const colour of ['15', '63']) {
         .locator('svg')
         .last()
         .evaluate((n) =>
-          n
-            .getAnimations()
-            .map((a) => ({
-              duration: a.effect?.getTiming().duration,
-              frames: (a.effect as KeyframeEffect).getKeyframes(),
-            })),
+          n.getAnimations().map((a) => ({
+            duration: a.effect?.getTiming().duration,
+            frames: (a.effect as KeyframeEffect).getKeyframes(),
+          })),
         );
       expect(iconPlan).toHaveLength(1);
       expect(iconPlan[0]?.duration).toBe(180);

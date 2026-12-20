@@ -150,20 +150,34 @@ export function Button({
       {...props}
     >
       <ButtonPaint30 {...paint} workState={workState} workProgress={workProgress} />
-      {IconBefore && <ConsoleIcon30 icon={IconBefore} size={iconPx} className="shrink-0" />}
+      {IconBefore &&
+        (paint.enabled ? (
+          <ConsoleIcon30 icon={IconBefore} size={iconPx} className="shrink-0" />
+        ) : (
+          <IconBefore size={iconPx} aria-hidden="true" className="shrink-0" />
+        ))}
       {workState ? (
         <span
           data-console-work-label30=""
           data-console-motion-paint30=""
           data-done={paint.done ? '' : undefined}
         >
-          <span aria-hidden={paint.done || undefined}>{buttonWords30(children)}</span>
+          <span aria-hidden={paint.done || undefined}>
+            {paint.enabled ? buttonWords30(children) : children}
+          </span>
           <span aria-hidden={!paint.done}>Done</span>
         </span>
-      ) : (
+      ) : paint.enabled ? (
         buttonWords30(children)
+      ) : (
+        children
       )}
-      {IconAfter && <ConsoleIcon30 icon={IconAfter} size={iconPx} className="shrink-0" />}
+      {IconAfter &&
+        (paint.enabled ? (
+          <ConsoleIcon30 icon={IconAfter} size={iconPx} className="shrink-0" />
+        ) : (
+          <IconAfter size={iconPx} aria-hidden="true" className="shrink-0" />
+        ))}
       {kbd && <Kbd className={kbdClassName ?? 'ml-1'}>{kbd}</Kbd>}
     </button>
   );
@@ -231,8 +245,10 @@ export function IconButton({
         <ButtonPaint30 {...paint} workState={workState} workProgress={workProgress} />
         {paint.done ? (
           <span data-console-icon-done30="">Done</span>
-        ) : (
+        ) : paint.enabled ? (
           <ConsoleIcon30 icon={IconShape} size={iconSizes[size]} />
+        ) : (
+          <IconShape size={iconSizes[size]} aria-hidden="true" />
         )}
       </button>
     </Tooltip>

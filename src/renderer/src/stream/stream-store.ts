@@ -43,7 +43,7 @@ export function settleGoLiveRequest30(id: string, result: StreamResult): void {
   if (!result.ok) {
     settleWork30('stream-go-live', id, false);
     goLiveWork = null;
-  } else if ('status' in result) observeGoLiveWork(result.status);
+  } else observeGoLiveWork(result.status);
 }
 let connected = false;
 

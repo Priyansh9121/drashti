@@ -10,7 +10,8 @@ import { sizeOperatorWindow } from './window-size';
 // The existing update fixture downloads generated local bytes, never an actual installer.
 // The button is pressed natively; only the existing on-air gate holds its real operation at zero.
 for (const colour of ['15', '63']) {
-  test(`${colour}: real Download keeps its target through zero, cancellation and checked success`, async ({}, info) => {
+  test(`${colour}: real Download keeps its target through zero, cancellation and checked success`, async () => {
+    const info = test.info();
     test.setTimeout(90_000);
     const release = await releaseServer({ '9.9.9': randomBytes(2 * 1024 * 1024) }, '9.9.9');
     const { app } = await launchApp({
