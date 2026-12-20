@@ -1287,7 +1287,6 @@ export const PAGE_METHODS = {
   ],
   pdf: ['pictures.asset', 'pictures.done', 'pictures.job', 'pictures.page'],
   'pdf-export': [
-    'health.report',
     'engine.onMessage',
     'engine.snapshot',
     'engine.subscribe',
@@ -1344,7 +1343,6 @@ export const PAGE_METHODS = {
   // review). Deleting or putting back a message and the start countdown are the operator window's; the Messages
   // window's quick-bar pins (tools:pin-message) and the Timers window's calendar (tools:calendar) are gone with them.
   tools: [
-    'health.report',
     'app.getInfo',
     'app.getMode',
     'app.onModeChanged',
@@ -1384,7 +1382,6 @@ export const PAGE_METHODS = {
     'videoInputs.onChanged',
   ],
   'lower-thirds': [
-    'health.report',
     'app.renderError',
     'engine.onMessage',
     'engine.snapshot',
@@ -1410,7 +1407,6 @@ export const PAGE_METHODS = {
     'output.onMediaReady',
   ],
   'slide-editor': [
-    'health.report',
     'app.getInfo',
     'app.getMode',
     'app.onModeChanged',

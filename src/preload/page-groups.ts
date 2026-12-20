@@ -108,7 +108,7 @@ export const PAGE_GROUPS: Record<BridgePage, readonly BridgeGroup[]> = {
   ],
   // A deck's PDF made into pictures.
   pdf: ['pictures'],
-  'pdf-export': ['engine', 'media', 'output', 'pdfExport', 'health'],
+  'pdf-export': ['engine', 'media', 'output', 'pdfExport'],
   // Pictures' sharpened copies.
   sharpen: ['sharpen'],
   // Pictures' display copies (alpha.22): a hidden worker of their own, with its own page (QA22-L8-2).
@@ -137,13 +137,12 @@ export const PAGE_GROUPS: Record<BridgePage, readonly BridgeGroup[]> = {
     'screens',
     'timers',
     'tools',
-    'health',
   ],
   // The Lower Thirds studio (Session 55, Part 16): the lower thirds, and what is up (the engine's state, read only).
   // Since alpha.22 its preview draws the hall's wallpaper as the screens do (render/WallpaperView.tsx), whose pictures'
   // code reaches the library's looks (media) and a picture's file arriving again (output), as the slide editor's
   // does; the main process refuses their changes from here (only the operator window's).
-  'lower-thirds': ['app', 'engine', 'lowerThirds', 'media', 'output', 'health'],
+  'lower-thirds': ['app', 'engine', 'lowerThirds', 'media', 'output'],
   // Picture in Picture's own window (alpha.28 P8, from the top bar): the show (what is up), the cameras and Media's
   // pictures and videos to choose from (read only), the remembered place of the next box, and the box's four engine
   // commands through tools.command (shared/tool-windows.ts). Nothing of Messages, Timers or the quick bar.
@@ -166,7 +165,6 @@ export const PAGE_GROUPS: Record<BridgePage, readonly BridgeGroup[]> = {
     'timers',
     'videoInputs',
     'wirelessCameras',
-    'health',
   ],
 };
 

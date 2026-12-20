@@ -43,23 +43,23 @@ it('keeps first-interval drops and a decoder reset instead of treating them as a
 it('grants only the reviewed local renderer pages access to numeric health reports', async () => {
   const { bridgeMethodAllowed, ipcChannelAllowed } = await import('./ipc-policy');
   const { IPC } = await import('./ipc');
-  for (const page of [
-    'index',
-    'output',
-    'audio',
-    'stream',
-    'stream-sound',
-    'node',
-    'pdf-export',
-    'lower-thirds',
-    'tools',
-    'pip',
-    'slide-editor',
-  ] as const) {
+  for (const page of ['index', 'output', 'audio', 'stream', 'stream-sound', 'node', 'pip'] as const) {
     expect(bridgeMethodAllowed(page, 'health.report'), page).toBe(true);
     expect(ipcChannelAllowed(page, IPC.health.report), page).toBe(true);
   }
-  for (const page of ['pdf', 'sharpen', 'display-copy', 'gallery', 'zoom', 'lock', 'access-list'] as const) {
+  for (const page of [
+    'pdf-export',
+    'lower-thirds',
+    'tools',
+    'slide-editor',
+    'pdf',
+    'sharpen',
+    'display-copy',
+    'gallery',
+    'zoom',
+    'lock',
+    'access-list',
+  ] as const) {
     expect(bridgeMethodAllowed(page, 'health.report'), page).toBe(false);
     expect(ipcChannelAllowed(page, IPC.health.report), page).toBe(false);
   }
