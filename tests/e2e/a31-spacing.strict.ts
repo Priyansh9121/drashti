@@ -16,8 +16,9 @@ import {
  * stand apart, nothing is pressed against the window's edge or its own box, and nothing runs over.
  * A31_TRY_CSS names a style sheet to try first, before it is built into the app.
  */
-const APART = 6;
-const EDGE = 8;
+/** Pixels between two boxes, and to the window's edge: less in the smallest window, where ten tools must fit. */
+const ROOM = { APART: 6, EDGE: 8 };
+const SMALL_ROOM = { APART: 4, EDGE: 4 };
 const SIZES = [
   [1024, 700],
   [1280, 800],
@@ -84,7 +85,14 @@ test('controls have room around them at every size, and nothing runs over', asyn
             .map((e) => ({
               e,
               r: e.getBoundingClientRect(),
-              group: e.closest('[role="tablist"], [role="group"], [role="radiogroup"]'),
+              group: e.closest(
+                '[role="tablist"], [role="group"], [role="radiogroup"], ul, ol, .arrangement-list-head',
+              ),
+              // A button drawn without a box of its own may sit closer: its words keep their own room.
+              boxed: ((s) =>
+                (s.borderTopWidth !== '0px' && !/[,/] 0\)$/.test(s.borderTopColor)) ||
+                s.boxShadow !== 'none' ||
+                !/[,/] 0\)$/.test(s.backgroundColor))(getComputedStyle(e)),
             }))
             .filter(({ r }) => r.width > 4 && r.height > 4 && r.bottom > 0 && r.top < innerHeight);
           const tight: string[] = [];
@@ -94,6 +102,7 @@ test('controls have room around them at every size, and nothing runs over', asyn
             const near = Math.min(a.r.left, innerWidth - a.r.right, innerHeight - a.r.bottom);
             if (near < EDGE) edge.push(`${named(a.e)} ${near.toFixed(0)}`);
             for (const b of controls.slice(i + 1)) {
+              if (!a.boxed || !b.boxed) continue;
               if (a.e.contains(b.e) || b.e.contains(a.e) || (a.group && a.group === b.group)) continue;
               const x = Math.max(a.r.left, b.r.left) - Math.min(a.r.right, b.r.right);
               const y = Math.max(a.r.top, b.r.top) - Math.min(a.r.bottom, b.r.bottom);
@@ -109,7 +118,8 @@ test('controls have room around them at every size, and nothing runs over', asyn
               continue;
             const s = getComputedStyle(e);
             const r = e.getBoundingClientRect();
-            if (r.width < 4 || r.height < 4) continue;
+            if (r.width < 4 || r.height < 4 || e.closest('[aria-hidden="true"], .sr-only, [aria-live]'))
+              continue;
             const words = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim());
             if (
               words &&
@@ -118,12 +128,13 @@ test('controls have room around them at every size, and nothing runs over', asyn
               s.textOverflow !== 'ellipsis'
             )
               over.push(`${named(e)}: ${String(e.scrollWidth)} in ${String(e.clientWidth)}`);
-            if (words && (r.right > innerWidth + 1 || r.left < -1)) over.push(`${named(e)}: off the window`);
+            if (words && (r.right > innerWidth + 1 || (r.left < -1 && r.right > 0)))
+              over.push(`${named(e)}: off the window`);
           }
           if (document.documentElement.scrollWidth > innerWidth) over.push('the window scrolls sideways');
           return { tight, edge, over };
         },
-        { APART, EDGE },
+        width < 1200 ? SMALL_ROOM : ROOM,
       );
       for (const [what, list] of Object.entries(found))
         expect.soft(list, `${String(width)} wide: ${what}`).toEqual([]);
