@@ -1,3 +1,4 @@
+import { type LowerThirdStyle30, LOWER_THIRD_DESIGNS_30 } from './lower-third-clock-30';
 import {
   type BandLayer29,
   blendFloor29,
@@ -59,7 +60,7 @@ export const LOWER_THIRD_STYLES = [
   'stacked',
   'words',
 ] as const;
-export type LowerThirdStyle = (typeof LOWER_THIRD_STYLES)[number] | TemplateStyleId29;
+export type LowerThirdStyle = (typeof LOWER_THIRD_STYLES)[number] | TemplateStyleId29 | LowerThirdStyle30;
 
 const LEGACY_STYLE_NAMES: Record<(typeof LOWER_THIRD_STYLES)[number], string> = {
   box: 'Box',
@@ -79,6 +80,7 @@ const LEGACY_STYLE_NAMES: Record<(typeof LOWER_THIRD_STYLES)[number], string> = 
 /** The exact finite registration list supplies names; no prefix-derived style is admitted. */
 export const STYLE_NAMES = Object.fromEntries([
   ...Object.entries(LEGACY_STYLE_NAMES),
+  ...LOWER_THIRD_DESIGNS_30.map(({ id, name }) => [`lt30-${id}`, name] as const),
   ...TEMPLATE_REGISTRATIONS_29.map(({ style, name }) => [style, name]),
 ]) as Record<LowerThirdStyle, string>;
 

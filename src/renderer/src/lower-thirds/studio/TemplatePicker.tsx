@@ -1,9 +1,10 @@
+import { designForStyle30 } from '../../../../shared/lower-third-clock-30';
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { findTemplates, TEMPLATE_QUICK_WORDS } from '../../../../shared/lower-third-search';
 import { TIER_NAMES } from '../../../../shared/lower-third-choreographies';
 import {
   BEST_LOWER_THIRD_TEMPLATES,
-  LOWER_THIRD_TEMPLATES,
+  LOWER_THIRD_TEMPLATES as SAVED_TEMPLATE_ORDER,
   type LowerThirdTemplate,
   templatesOfTier,
 } from '../../../../shared/lower-third-templates';
@@ -16,8 +17,16 @@ import { FindBox } from './FindBox';
 import { TILE_BACKDROP } from './backdrop';
 import { StudioPreview } from './StudioPreview';
 
+const LOWER_THIRD_TEMPLATES = [...SAVED_TEMPLATE_ORDER].sort(
+  (a, b) => Number(b.id.startsWith('lt30-')) - Number(a.id.startsWith('lt30-')),
+);
+
 const COLLECTIONS = {
-  best: 'Best 20',
+  best: 'Recommended',
+  like: 'Like your two',
+  fresh: 'New',
+  scenes: 'Scenes',
+  older: 'Older designs',
   all: 'All templates',
   // alpha.28's tiers (the owner, 10 Dec 2026): Standard for any computer, Pro richer, Max the most animated.
   standard: 'Standard',
@@ -26,7 +35,19 @@ const COLLECTIONS = {
   favourites: 'Favourites',
   recent: 'Recently used',
 } as const;
-const COLLECTION_KEYS = ['best', 'all', 'standard', 'pro', 'max', 'favourites', 'recent'] as const;
+const COLLECTION_KEYS = [
+  'standard',
+  'pro',
+  'max',
+  'like',
+  'fresh',
+  'scenes',
+  'older',
+  'best',
+  'all',
+  'favourites',
+  'recent',
+] as const;
 type Collection = (typeof COLLECTION_KEYS)[number];
 
 /*
@@ -56,6 +77,14 @@ const QUICK_WORDS = TEMPLATE_QUICK_WORDS.filter(
 
 function templatesIn(collection: Collection, favourites: readonly string[], recent: readonly string[]) {
   switch (collection) {
+    case 'like':
+      return LOWER_THIRD_TEMPLATES.filter((t) => designForStyle30(t.input.look.style)?.group === 'like');
+    case 'fresh':
+      return LOWER_THIRD_TEMPLATES.filter((t) => designForStyle30(t.input.look.style)?.group === 'new');
+    case 'scenes':
+      return LOWER_THIRD_TEMPLATES.filter((t) => designForStyle30(t.input.look.style)?.group === 'scene');
+    case 'older':
+      return LOWER_THIRD_TEMPLATES.filter((t) => !designForStyle30(t.input.look.style));
     case 'best':
       return BEST_LOWER_THIRD_TEMPLATES;
     case 'all':
@@ -63,7 +92,10 @@ function templatesIn(collection: Collection, favourites: readonly string[], rece
     case 'standard':
     case 'pro':
     case 'max':
-      return templatesOfTier(collection);
+      return templatesOfTier(collection).filter(
+        (t) =>
+          designForStyle30(t.input.look.style)?.group === (collection === 'standard' ? 'std' : collection),
+      );
     case 'favourites':
       return LOWER_THIRD_TEMPLATES.filter((t) => favourites.includes(t.id));
     case 'recent':

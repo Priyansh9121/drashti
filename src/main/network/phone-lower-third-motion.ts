@@ -1,3 +1,4 @@
+import { designForStyle30 } from '../../shared/lower-third-clock-30';
 import type { EngineMessage } from '../../shared/engine/protocol';
 import type { EngineState, LowerThirdLayer } from '../../shared/engine/state';
 import { choreographyOf } from '../../shared/lower-third-choreographies';
@@ -30,7 +31,7 @@ function compatibleLayer(layer: LowerThirdLayer, page: OlderPhone): LowerThirdLa
   const motion = page === 'alpha.17' && original !== undefined ? NEAREST_ALPHA17_MOTION[original] : undefined;
   const nearest = moveFor(layer.animation);
   const exit = layer.outAnimation === undefined ? undefined : moveFor(layer.outAnimation);
-  const style = isTemplateStyle29(layer.look.style) ? 'box' : undefined;
+  const style = isTemplateStyle29(layer.look.style) || designForStyle30(layer.look.style) ? 'box' : undefined;
   if (motion === undefined && nearest === undefined && exit === undefined && style === undefined)
     return layer;
   return {

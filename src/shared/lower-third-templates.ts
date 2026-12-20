@@ -1,3 +1,4 @@
+import { LOWER_THIRD_DESIGNS_30 } from './lower-third-clock-30';
 import { type AnimationSpeed, animationById, DEFAULT_ANIMATION } from './lower-third-animations';
 import type { LowerThirdTier } from './lower-third-choreographies';
 import { DESIGN_MOTIONS, isDesignMotion } from './lower-third-design-motions';
@@ -312,6 +313,21 @@ export const LOWER_THIRD_TEMPLATES: readonly LowerThirdTemplate[] = [
     // Use the real native parser; no erased cast, skipped invalid item or permissive prefix can create a tile.
     input: lowerThirdInputSchema.parse(template.input),
   })),
+  ...LOWER_THIRD_DESIGNS_30.map((design): LowerThirdTemplate => ({
+    id: `lt30-${design.id}`,
+    name: design.name,
+    direction: 'left',
+    kind: 'reveal',
+    feel: 'elegant',
+    speed: 'steady',
+    tier: design.group === 'std' ? 'standard' : design.group === 'pro' ? 'pro' : 'max',
+    input: lowerThirdInputSchema.parse({
+      lines: ['Your name', 'Your role', ''],
+      look: { ...DEFAULT_LOWER_THIRD_LOOK, style: `lt30-${design.id}` },
+      animation: 'slide-left-steady',
+      where: 'both',
+    }),
+  })),
 ];
 
 /** The gallery's templates of one effective tier, in the original gallery order. */
@@ -343,6 +359,9 @@ const BEST_IDS = [
 
 /** A mix of directions, speeds and looks. Fill any gaps if a design is taken out after Performance. */
 export const BEST_LOWER_THIRD_TEMPLATES: readonly LowerThirdTemplate[] = [
+  ...LOWER_THIRD_TEMPLATES.filter((template) => template.id.startsWith('lt30-')),
   ...BEST_IDS.flatMap((id) => LOWER_THIRD_TEMPLATES.filter((template) => template.id === id)),
-  ...LOWER_THIRD_TEMPLATES.filter((template) => !BEST_IDS.includes(template.id)),
+  ...LOWER_THIRD_TEMPLATES.filter(
+    (template) => !BEST_IDS.includes(template.id) && !template.id.startsWith('lt30-'),
+  ),
 ].slice(0, 20);

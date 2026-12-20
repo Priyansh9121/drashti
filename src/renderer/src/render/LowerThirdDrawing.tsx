@@ -1,3 +1,5 @@
+import { AuthoredLowerThird30 } from './authored-lower-third-30';
+import { designForStyle30, fallbackNameChangeClock30 } from '../../../shared/lower-third-clock-30';
 import { NativeVectorOrnament29 } from './native-vector-ornament-29';
 import { isTemplateStyle29 } from '../../../shared/lower-third-template-registration-29';
 import { TemplateLowerThird29, templateFrameAt29, templatePhase29 } from './template-lower-third-29';
@@ -211,6 +213,9 @@ export function liveLength29(
   units: number,
   options: LowerThirdLiveOptions,
 ): number {
+  const authored30 = designForStyle30(layer.look.style);
+  if (authored30)
+    return options.reduced ? 0 : phase === 'in' ? authored30.inMs : (authored30.outMs ?? authored30.inMs);
   const timed = isTemplateStyle29(layer.look.style) ? lowerThirdLengthAnimation29(layer, phase) : animation;
   const base = lowerThirdLiveLength(timed, phase, units, options);
   if (options.reduced || options.movement === 'calm') return base;
@@ -225,6 +230,9 @@ function takeoverLength29(
   options: LowerThirdLiveOptions,
   drawing: LowerThirdLiveOptions['drawing'],
 ): number {
+  const authored30 = designForStyle30(incoming?.look.style);
+  if (authored30)
+    return options.reduced ? 0 : (authored30.nextMs ?? fallbackNameChangeClock30(authored30, 0).durationMs);
   const base = lowerThirdTakeoverLength(options);
   if (base === 0 || options.movement === 'calm') return base;
   const motion = layerMotion29(incoming, options.tier, drawing);
@@ -270,6 +278,8 @@ interface Drawing {
 
 interface Replacement {
   role: 'from' | 'to';
+  previousLines?: readonly string[];
+  authored30?: boolean;
   at: number;
   tier: LowerThirdLiveOptions['tier'];
   onEnd?: () => void;
@@ -1074,6 +1084,10 @@ function LowerThirdPicture({
   const bandRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   // An alpha.29 template's paint for each later frame (template-lower-third-29.tsx), fed by the frame loop below.
+  const authored30Paint = useRef<((elapsed: number) => void) | null>(null);
+  const onAuthored30Painter = useCallback((paint: ((elapsed: number) => void) | null) => {
+    authored30Paint.current = paint;
+  }, []);
   const templatePaint = useRef<((frame: TemplateSceneFrame29) => boolean) | null>(null);
   const onTemplatePainter = useCallback((paint: ((frame: TemplateSceneFrame29) => boolean) | null) => {
     templatePaint.current = paint;
@@ -1292,7 +1306,14 @@ function LowerThirdPicture({
     const idle =
       phase === 'still' &&
       (drawing === 'alpha28' ? animation.choreography?.idle !== undefined : tier !== 'standard');
-    if (!moving && !idle && !replacing && (phase === 'gone' || motion === 'none')) return;
+    if (
+      !moving &&
+      !idle &&
+      !replacing &&
+      (phase === 'gone' || motion === 'none') &&
+      !designForStyle30(shown?.look.style)
+    )
+      return;
     // Under Black-out or the Wallpaper nobody sees a still one's loop: no frame is asked for (sc-pout). Each frame is
     // the engine's time's, and every drawing paints its moment before it is shown (below), so uncovered it is where it
     // would have been. An in, an out or a takeover runs on (each ends on time), and so does one with light clips
@@ -1340,6 +1361,11 @@ function LowerThirdPicture({
         });
         if (next) templatePaint.current?.(next);
         if (moving || replacing || next?.clock.needsFrame !== false) frame = requestAnimationFrame(tick);
+        return;
+      }
+      if (shown && designForStyle30(shown.look.style)) {
+        authored30Paint.current?.(replacing ? at - replacement.at : t);
+        frame = requestAnimationFrame(tick);
         return;
       }
       const targets = targetsRef.current;
@@ -1409,6 +1435,21 @@ function LowerThirdPicture({
     );
   });
   if (!shown || phase === 'gone') return null;
+  if (replacement?.role === 'from' && replacement.authored30) return null;
+  const authoredDesign30 = designForStyle30(shown.look.style);
+  if (authoredDesign30)
+    return (
+      <AuthoredLowerThird30
+        id={authoredDesign30.id}
+        lines={shown.lines}
+        phase={replacing ? 'next' : phase === 'still' ? 'rest' : phase}
+        previousLines={replacement?.previousLines}
+        elapsedMs={replacing ? now - replacement.at : now - start}
+        reducedMotion={reduced || environment.frozen}
+        onPainter={onAuthored30Painter}
+        userLogo={shown.logo ? <LogoPicture media={shown.logo.media} /> : undefined}
+      />
+    );
   // An alpha.29 template: its own authored scene at the engine's time (template-lower-third-29.tsx).
   if (isTemplateStyle29(shown.look.style))
     return (
@@ -1991,7 +2032,7 @@ export function LowerThirdView(props: LowerThirdViewProps) {
     // A template draws its own authored scene: A goes at once and B plays its in (HANDOVER §10b), either way round.
     !isTemplateStyle29(outgoing.look.style) &&
     !isTemplateStyle29(incoming.look.style) &&
-    lowerThirdLiveTier(incoming) !== 'standard' &&
+    (lowerThirdLiveTier(incoming) !== 'standard' || Boolean(designForStyle30(incoming.look.style))) &&
     !props.reduced &&
     showsOn(incoming.where, props.place) &&
     showsOn(outgoing.where, props.place);
@@ -2197,7 +2238,14 @@ export function LowerThirdView(props: LowerThirdViewProps) {
                 {...props}
                 layer={drawn.from}
                 off={null}
-                replacement={{ role: 'from', at: drawn.at, tier, ms: takeoverMs, share29 }}
+                replacement={{
+                  role: 'from',
+                  at: drawn.at,
+                  tier,
+                  ms: takeoverMs,
+                  share29,
+                  authored30: Boolean(designForStyle30(into?.look.style)),
+                }}
               />,
             ]
           : held.map((h) => <LowerThirdPicture key={h.layer.id} {...props} layer={h.layer} off={null} />)),
@@ -2207,7 +2255,15 @@ export function LowerThirdView(props: LowerThirdViewProps) {
           {...(pairOut && { layer: leaving?.layer ?? null, off: null })}
           replacement={
             (eligible || pairOut) && drawn
-              ? { role: 'to', at: drawn.at, tier, onEnd: redraw, ms: takeoverMs, share29 }
+              ? {
+                  role: 'to',
+                  at: drawn.at,
+                  tier,
+                  onEnd: redraw,
+                  ms: takeoverMs,
+                  share29,
+                  previousLines: drawn.from.lines,
+                }
               : undefined
           }
         />,

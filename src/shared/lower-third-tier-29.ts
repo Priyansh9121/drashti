@@ -1,3 +1,4 @@
+import { LOWER_THIRD_DESIGNS_30, designForStyle30 } from './lower-third-clock-30';
 import type { LowerThirdTier } from './lower-third-choreographies';
 import { CHOREOGRAPHIES } from './lower-third-choreographies';
 import { LOWER_THIRD_ANIMATIONS } from './lower-third-animations';
@@ -65,6 +66,11 @@ for (const rule of LOWER_THIRD_TIER_RULES_29) {
   if (rule.previousStyle) STYLE_TIERS.set(rule.previousStyle, rule.tier);
   if (rule.previousAnimation) ANIMATION_TIERS.set(rule.previousAnimation, rule.tier);
 }
+for (const design of LOWER_THIRD_DESIGNS_30)
+  STYLE_TIERS.set(
+    `lt30-${design.id}`,
+    design.group === 'std' ? 'standard' : design.group === 'pro' ? 'pro' : 'max',
+  );
 const MOTIONS = new Set<string>(LOWER_THIRD_MOTIONS);
 const INVALID = Symbol('accessor');
 
@@ -119,7 +125,8 @@ export function resolveLowerThirdTier(saved: unknown): LowerThirdTierResolution 
     // lengths are its own animation's too (lower-third-template-length-29.ts). One saved with an animation, exit or
     // background motion this Drashti does not know (a hand-edited or corrupted file: the schema refuses them) plays
     // its own animation at that tier and says so once: never the legacy drawing, which for a template is no frame.
-    const templateStyle = isTemplateStyle29(style) ? style : undefined;
+    const templateStyle =
+      isTemplateStyle29(style) || (typeof style === 'string' && designForStyle30(style)) ? style : undefined;
     const templateTier = templateStyle === undefined ? undefined : STYLE_TIERS.get(templateStyle);
     if (templateStyle !== undefined && templateTier) {
       if (
