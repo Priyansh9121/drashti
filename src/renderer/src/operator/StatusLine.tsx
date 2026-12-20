@@ -222,9 +222,10 @@ export function LiveLineWords({
   badgeShown?: boolean;
 }): ReactElement {
   const tip = audio !== null && soundHidden;
+  const words = badgeShown && onAir ? text.replace(/^Live: /, '') : text;
   return (
     <Tooltip
-      content={audio === null ? text : `${text} · ${audio || 'Audio'}`}
+      content={audio === null ? words : `${words} · ${audio || 'Audio'}`}
       shows={tip}
       side="bottom"
       className="flex min-w-0"
@@ -233,7 +234,7 @@ export function LiveLineWords({
           the room "Nothing live" takes, its full words in its title or its tooltip (top-bar-fold.ts; the lead's ruling
           of 16 Dec 2026). */}
       <Truncate
-        text={badgeShown && onAir ? text.replace(/^Live: /, '') : text}
+        text={words}
         systemTip={!tip}
         className={cx('font-medium', !onAir && 'text-muted')}
         data-testid="live-text"
