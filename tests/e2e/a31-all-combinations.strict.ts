@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { APPROVED_COLOURS_30 } from '../../src/shared/appearance/approved-look30';
 import { combinations, mayGoDark, OUTPUT_SETS, partOf, saidCase, type Combination } from './a31-combinations';
 import { sizeWindow } from './fit-sweep';
-import { dispatch, LIVE, showPicture, wallpaperAndPicture } from './hall-looks';
+import { dispatch, LIVE, wallpaperAndPicture } from './hall-looks';
 import {
   importAndGetIds,
   launchApp,
@@ -85,38 +85,63 @@ const lastScreen = async (s: Stage, enabled: boolean) => {
   expect(done, `the last screen is turned ${enabled ? 'on' : 'off'}`).toBe(true);
 };
 
+/** A command that must be done: a case whose live state never went up would pass and prove nothing. */
+const must = async (win: Page, command: Record<string, unknown>) => {
+  const done = await dispatch(win, command);
+  if (!done.ok) throw new Error(`${String(command['type'])} was refused: ${JSON.stringify(done)}`);
+};
+
 /** The live state a case starts from. */
 async function putUp(s: Stage, live: Combination['live']): Promise<void> {
   const { win, ids } = s;
-  await dispatch(win, { type: 'setBlackout', on: false });
-  await dispatch(win, { type: 'clearAll' });
-  await dispatch(win, { type: 'setWallpaper', on: live !== 'nothing' });
-  if (live === 'nothing' || live === 'wallpaper') return;
-  if (live === 'slide') await showPicture(win, ids.picture);
-  if (live === 'kirtan') await dispatch(win, { type: 'goLive', presentationId: ids.kirtan, slideIndex: 0 });
-  if (live === 'video' || live === 'crossfade') await dispatch(win, background(ids.video));
-  if (live === 'audio')
-    await dispatch(win, {
-      type: 'playAudio',
-      audio: {
-        id: 'placeholder-a31',
-        title: 'Placeholder sound',
-        mediaId: ids.video,
-        volume: 0.5,
-        loop: true,
-      },
-    });
-  if (live === 'message') await dispatch(win, message);
-  if (live === 'lowerThird') await dispatch(win, lowerThird('base', 'Placeholder One'));
-  if (live === 'timer') {
-    await dispatch(win, { type: 'startTimer', timerId: ids.timer });
-    await dispatch(win, { type: 'showAudienceTimer', timerId: ids.timer });
+  await must(win, { type: 'setBlackout', on: false });
+  await must(win, { type: 'clearAll' });
+  await must(win, { type: 'setWallpaper', on: live !== 'nothing' });
+  switch (live) {
+    case 'nothing':
+    case 'wallpaper':
+      break;
+    case 'slide':
+      await must(win, { type: 'goLive', presentationId: ids.slide, slideIndex: 0 });
+      break;
+    case 'kirtan':
+      await must(win, { type: 'goLive', presentationId: ids.kirtan, slideIndex: 0 });
+      break;
+    case 'video':
+    case 'crossfade':
+      await must(win, background(ids.video));
+      break;
+    case 'audio':
+      await must(win, {
+        type: 'playAudio',
+        audio: {
+          id: 'placeholder-a31',
+          title: 'Placeholder sound',
+          mediaId: ids.video,
+          volume: 0.5,
+          loop: true,
+        },
+      });
+      break;
+    case 'message':
+      await must(win, message);
+      break;
+    case 'lowerThird':
+      await must(win, lowerThird('base', 'Placeholder One'));
+      break;
+    case 'timer':
+      await must(win, { type: 'startTimer', timerId: ids.timer });
+      await must(win, { type: 'showAudienceTimer', timerId: ids.timer });
+      break;
+    case 'camera':
+      // A moving picture in the box stands in for a camera, over a picture, as a speaker is shown.
+      await must(win, {
+        type: 'setBackground',
+        background: { kind: 'media', mediaId: ids.picture, media: 'image', fit: 'fill', loop: false },
+      });
+      await must(win, { type: 'showPip', source: { kind: 'media', mediaId: ids.video } });
+      break;
   }
-  if (live === 'camera')
-    expect(
-      await dispatch(win, { type: 'showPip', source: { kind: 'media', mediaId: ids.video } }),
-      'a moving picture stands in for the camera',
-    ).toMatchObject({ ok: true });
 }
 
 /** The operator's change, as they make it. */
@@ -127,7 +152,11 @@ async function change(s: Stage, c: Combination): Promise<void> {
       await win.locator(c.mode === 'pro' ? SWITCH.pro : SWITCH.simple).dblclick();
       break;
     case 'chooseColour':
-      await chooseColour(win, all[(all.indexOf(c) + 1) % all.length]?.colour ?? c.colour);
+      // In Simple Mode it is refused, and nothing may flicker for the asking.
+      await win.evaluate(
+        (id) => (globalThis as PageGlobals).drashti.appearance.choose(id),
+        all[(all.indexOf(c) + 1) % all.length]?.colour ?? c.colour,
+      );
       break;
     case 'screenOff':
       await lastScreen(s, false);
@@ -148,29 +177,29 @@ async function change(s: Stage, c: Combination): Promise<void> {
       await dispatch(win, { type: 'hidePip' });
       break;
     case 'lowerThirdShow':
-      await dispatch(win, lowerThird('show', 'Placeholder Two'));
+      await must(win, lowerThird('show', 'Placeholder Two'));
       break;
     case 'lowerThirdReplace':
-      await dispatch(win, lowerThird('first', 'Placeholder Two'));
-      await dispatch(win, lowerThird('second', 'Placeholder Three'));
+      await must(win, lowerThird('first', 'Placeholder Two'));
+      await must(win, lowerThird('second', 'Placeholder Three'));
       break;
     case 'lowerThirdHide':
       await dispatch(win, { type: 'hideLowerThird' });
       break;
     case 'clear':
-      await dispatch(win, { type: 'clearAll' });
+      await must(win, { type: 'clearAll' });
       break;
     case 'blackout':
-      await dispatch(win, { type: 'toggleBlackout' });
+      await must(win, { type: 'toggleBlackout' });
       break;
     case 'wallpaper':
       await dispatch(win, { type: 'toggleWallpaper' });
       break;
     case 'message':
-      await dispatch(win, message);
+      await must(win, message);
       break;
     case 'next':
-      if (c.live === 'crossfade') await dispatch(win, background(ids.other));
+      if (c.live === 'crossfade') await must(win, background(ids.other));
       await dispatch(win, { type: 'next' });
       break;
     default:
@@ -178,13 +207,13 @@ async function change(s: Stage, c: Combination): Promise<void> {
   }
 }
 
-/** One of the 51 chosen. The one place to change if alpha.30 names its colours another way. */
+/** One of the 51 chosen, and drawn. */
 async function chooseColour(win: Page, id: string): Promise<void> {
   const done = await win.evaluate(
     (choice) => (globalThis as PageGlobals).drashti.appearance.choose(choice),
-    `colour30:${id}`,
+    id,
   );
-  expect(done, `colour ${id} is chosen`).toEqual({ ok: true });
+  if (!done.ok) throw new Error(`colour ${id} was refused: ${JSON.stringify(done)}`);
 }
 
 /** The app with this set of screens open, and what its live states need in the library. */
@@ -274,11 +303,12 @@ for (const outputs of OUTPUT_SETS.keys()) {
     try {
       for (const c of cases) {
         try {
-          const simple = (await s.win.locator(SWITCH.simple).count()) > 0;
-          if (simple !== (c.mode === 'simple'))
-            await s.win.locator(simple ? SWITCH.simple : SWITCH.pro).dblclick();
-          await expect(s.win.locator(SWITCH[c.mode])).toBeVisible();
+          // Chosen in Pro Mode, as an operator must: Simple Mode keeps the colour as it is.
+          if ((await s.win.locator(SWITCH.simple).count()) > 0) await s.win.locator(SWITCH.simple).dblclick();
+          await expect(s.win.locator(SWITCH.pro)).toBeVisible();
           await chooseColour(s.win, c.colour);
+          if (c.mode === 'simple') await s.win.locator(SWITCH.pro).dblclick();
+          await expect(s.win.locator(SWITCH[c.mode])).toBeVisible();
           const [width = 1410, height = 900] = c.size.split('x').map(Number);
           await sizeWindow(s.app, s.win, 'index.html', { width, height });
           await s.win.evaluate(
