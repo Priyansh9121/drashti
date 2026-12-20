@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { dispatch } from './hall-looks';
@@ -27,8 +27,29 @@ const SIZES = [
 ] as const;
 const tryCss = process.env['A31_TRY_CSS'];
 
+/** The share of a level slider's middle line that is drawn: its rail runs from end to end, so nearly all of it. */
+const railDrawn = async (slider: Locator): Promise<number> => {
+  const picture = (await slider.screenshot()).toString('base64');
+  return slider.evaluate(async (_, data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = new OffscreenCanvas(image.width, image.height);
+    const at = canvas.getContext('2d');
+    if (!at) throw new Error('no canvas');
+    at.drawImage(image, 0, 0);
+    const line = (y: number) => at.getImageData(0, y, image.width, 1).data;
+    const middle = line(Math.floor(image.height / 2));
+    const bare = line(1);
+    let drawn = 0;
+    for (let i = 0; i < middle.length; i += 4)
+      if ([0, 1, 2].some((c) => Math.abs((middle[i + c] ?? 0) - (bare[i + c] ?? 0)) > 12)) drawn++;
+    return drawn / image.width;
+  }, picture);
+};
+
 test('controls have room around them at every size, and nothing runs over', async () => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' });
   try {
     const win = await operatorPage(app);
@@ -48,7 +69,12 @@ test('controls have room around them at every size, and nothing runs over', asyn
       ok: true,
     });
     if (tryCss) await win.addStyleTag({ content: readFileSync(tryCss, 'utf8') });
-    for (const [width, height] of SIZES) {
+    const rounds = (['pro', 'simple'] as const).flatMap((mode) =>
+      SIZES.map((size) => [mode, ...size] as const),
+    );
+    for (const [mode, width, height] of rounds) {
+      await win.evaluate((m) => (globalThis as PageGlobals).drashti.app.setMode(m), mode);
+      await expect(win.getByTestId('simple-mode')).toHaveCount(mode === 'simple' ? 1 : 0);
       await app.evaluate(
         ({ BrowserWindow }, o) => {
           const one = BrowserWindow.getAllWindows().find((w) =>
@@ -64,7 +90,7 @@ test('controls have room around them at every size, and nothing runs over', asyn
         path: join(
           'test-results',
           'a31-spacing-pictures',
-          `${tryCss ? 'tried' : 'now'}-${String(width)}.png`,
+          `${tryCss ? 'tried' : 'now'}-${mode}-${String(width)}.png`,
         ),
       });
       const found = await win.evaluate(
@@ -75,13 +101,25 @@ test('controls have room around them at every size, and nothing runs over', asyn
               32,
             );
           const controls = [
-            ...document.querySelectorAll('button, a[href], input, select, [role="tab"], [role="switch"]'),
+            ...document.querySelectorAll(
+              'button, a[href], input, select, [role="tab"], [role="switch"], [data-testid="arrangement-next-preview"]',
+            ),
           ]
             .filter(
               (e) =>
                 e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
                 !e.closest('[inert]'),
             )
+            .filter((e) => {
+              // Only what is seen whole: a control scrolled out of its list is not beside anything.
+              const r = e.getBoundingClientRect();
+              for (let p = e.parentElement; p; p = p.parentElement) {
+                if (getComputedStyle(p).overflowY === 'visible') continue;
+                const box = p.getBoundingClientRect();
+                if (r.bottom > box.bottom + 1 || r.top < box.top - 1) return false;
+              }
+              return true;
+            })
             .map((e) => ({
               e,
               r: e.getBoundingClientRect(),
@@ -89,10 +127,12 @@ test('controls have room around them at every size, and nothing runs over', asyn
                 '[role="tablist"], [role="group"], [role="radiogroup"], ul, ol, .arrangement-list-head',
               ),
               // A button drawn without a box of its own may sit closer: its words keep their own room.
-              boxed: ((s) =>
-                (s.borderTopWidth !== '0px' && !/[,/] 0\)$/.test(s.borderTopColor)) ||
-                s.boxShadow !== 'none' ||
-                !/[,/] 0\)$/.test(s.backgroundColor))(getComputedStyle(e)),
+              boxed:
+                e.matches('[role="img"]') ||
+                ((s) =>
+                  (s.borderTopWidth !== '0px' && !/[,/] 0\)$/.test(s.borderTopColor)) ||
+                  s.boxShadow !== 'none' ||
+                  !/[,/] 0\)$/.test(s.backgroundColor))(getComputedStyle(e)),
             }))
             .filter(({ r }) => r.width > 4 && r.height > 4 && r.bottom > 0 && r.top < innerHeight);
           const tight: string[] = [];
@@ -136,8 +176,12 @@ test('controls have room around them at every size, and nothing runs over', asyn
         },
         width < 1200 ? SMALL_ROOM : ROOM,
       );
+      for (const slider of await win.locator('input.live-level:visible').all())
+        expect
+          .soft(await railDrawn(slider), `${mode}, ${String(width)} wide: the level slider's rail is drawn`)
+          .toBeGreaterThan(0.8);
       for (const [what, list] of Object.entries(found))
-        expect.soft(list, `${String(width)} wide: ${what}`).toEqual([]);
+        expect.soft(list, `${mode}, ${String(width)} wide: ${what}`).toEqual([]);
     }
   } finally {
     await app.close();
