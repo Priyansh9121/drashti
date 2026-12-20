@@ -1,6 +1,10 @@
 import { combinationAppearance } from '../../shared/appearance/combination-appearance';
 import { APPROVED_APPEARANCES_30 } from '../../shared/appearance/approved-appearance30';
-import { APPROVED_COLOURS_30, nearestApprovedColour30 } from '../../shared/appearance/approved-look30';
+import {
+  APPROVED_COLOURS_30,
+  approvedConsoleVars30,
+  nearestApprovedColour30,
+} from '../../shared/appearance/approved-look30';
 import type { BrowserWindow } from 'electron';
 import type {
   Appearance,
@@ -541,6 +545,7 @@ export class AppearanceService {
         ...this.combinations?.resetVars,
         ...appearanceVars(shown),
         ...depth.vars,
+        ...approvedConsoleVars30(approvedPaints),
         '--console-primary-image': approvedPaints?.acbi ?? 'none',
         ...(approvedPaints
           ? { '--wordmark': approvedPaints.hdt, '--wordmark-rule': approvedPaints.hdd }

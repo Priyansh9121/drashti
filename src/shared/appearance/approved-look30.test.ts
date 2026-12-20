@@ -1,7 +1,7 @@
 import { contrastRatio } from '../contrast';
 import { describe, expect, it } from 'vitest';
 import { APPROVED_APPEARANCES_30 } from './approved-appearance30';
-import { APPROVED_COLOURS_30, nearestApprovedColour30 } from './approved-look30';
+import { APPROVED_COLOURS_30, approvedConsoleVars30, nearestApprovedColour30 } from './approved-look30';
 
 describe('owner approved alpha.30 colours', () => {
   it('keeps exactly the 51 final round-one identities', () => {
@@ -38,4 +38,13 @@ describe('owner approved alpha.30 colours', () => {
     expect(nearestApprovedColour30('retired', navy.t.bg).id).toBe(navy.id);
     expect(nearestApprovedColour30('retired', 'invalid').id).toBe(navy.id);
   });
+});
+
+it('transports exact authored Console paints and resets them for a custom appearance', () => {
+  const first = APPROVED_COLOURS_30[0];
+  if (!first) throw new Error('Missing approved palette');
+  expect(approvedConsoleVars30(first.t)['--console-s1']).toBe(first.t.s1);
+  expect(approvedConsoleVars30(first.t)['--console-acbi']).toBe(first.t.acbi);
+  expect(approvedConsoleVars30()['--console-s1']).toBe('initial');
+  expect(approvedConsoleVars30()['--console-acbi']).toBe('initial');
 });
