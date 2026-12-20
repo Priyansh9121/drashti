@@ -36,6 +36,7 @@ test.beforeAll(async () => {
   }));
   const zone = await hall.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
   expect(await stream.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)).toBe(zone);
+  if (process.env['A30_CLOCK_ZONE']) expect(zone).toBe(process.env['A30_CLOCK_ZONE']);
 });
 test.afterAll(async () => {
   await holdClock(app, null);
