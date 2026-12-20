@@ -3,7 +3,7 @@ import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from '
 import { findTemplates, TEMPLATE_QUICK_WORDS } from '../../../../shared/lower-third-search';
 import { TIER_NAMES } from '../../../../shared/lower-third-choreographies';
 import {
-  BEST_LOWER_THIRD_TEMPLATES,
+  RECOMMENDED_LOWER_THIRD_TEMPLATES,
   LOWER_THIRD_TEMPLATES as SAVED_TEMPLATE_ORDER,
   type LowerThirdTemplate,
   templatesOfTier,
@@ -86,7 +86,7 @@ function templatesIn(collection: Collection, favourites: readonly string[], rece
     case 'older':
       return LOWER_THIRD_TEMPLATES.filter((t) => !designForStyle30(t.input.look.style));
     case 'best':
-      return BEST_LOWER_THIRD_TEMPLATES;
+      return RECOMMENDED_LOWER_THIRD_TEMPLATES;
     case 'all':
       return LOWER_THIRD_TEMPLATES;
     case 'standard':

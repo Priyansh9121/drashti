@@ -1,3 +1,4 @@
+import { DEFAULT_DARK, DEFAULT_LIGHT } from './approved-appearance-axis';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { gunzipSync, gzipSync } from 'node:zlib';
@@ -23,13 +24,10 @@ const WORDS: Record<string, string> = {
 };
 const WIDTHS = [1008, 1024, 1280, 1410] as const;
 const HEIGHTS = [645, 720, 900] as const;
-// Follow draws Depth in Black on a dark computer and in White on a light one (depth-dark, depth-light). The named
-// Black and White are the very same built-in Appearance objects (appearance-service.ts shown(), Depth-all), so
-// their rows only repeated these twins: 52 launches. One named row stays, so a named choice is still seen drawing
-// Depth: Black, in Pro's forced-colours test. Black because CI's computers are light: Follow starts in White, so a
-// choice by name must move data-appearance too, which a named White could not show.
+// Follow draws the first approved dark or light palette. A named dark row remains in the forced-colours test,
+// independently of the computer preference; every geometry, paint and forced-colours assertion stays the same.
 const LOOKS = ['depth-light', 'depth-dark'] as const;
-const NAMED = 'black' as const;
+const NAMED = DEFAULT_DARK.id;
 /**
  * The bar itself: LayerBar's own section, Pro Mode's `layer-bar` or Simple Mode's `simple-buttons`, each
  * data-zone="bar" as before. alpha.29's arrangement grid (6883eeb92 "Add the eight-arrangement grid scaffold and
@@ -110,7 +108,7 @@ async function appearance(app: ElectronApplication, win: Page, look: Look): Prom
     }, look === 'depth-dark');
   await expect(win.locator('html')).toHaveAttribute(
     'data-appearance',
-    depth ? (look === 'depth-dark' ? 'black' : 'white') : look,
+    depth ? (look === 'depth-dark' ? DEFAULT_DARK.id : DEFAULT_LIGHT.id) : look,
   );
   // Depth-all (s60-ui1-depth): every built-in appearance draws Depth, so the named Black and White do too, as
   // appearance-service.test.ts pins ("Black, White and other named choices keep Depth").

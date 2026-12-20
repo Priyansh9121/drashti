@@ -1,3 +1,5 @@
+import { APPROVED_APPEARANCES_30 } from '../../shared/appearance/approved-appearance30';
+import { createCombinationProvider } from '../../shared/appearance/combination-provider';
 import { EventEmitter } from 'node:events';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -60,11 +62,15 @@ describe('the bundled catalogues Main starts with (alpha.29)', () => {
       ]);
       for (const dark of [false, true]) {
         const service = start(id, dark);
-        expect(service.list().map((entry) => entry.id)).toEqual(own.map((entry) => entry.id));
+        expect(service.list().map((entry) => entry.id)).toEqual(
+          APPROVED_APPEARANCES_30.map((entry) => entry.id),
+        );
         const expected = own.find((entry) => entry.id === (dark ? 'black' : 'white'));
         if (!expected) throw new Error('The default is missing.');
-        expect(service.shown()).toMatchObject({ id: expected.id, base: expected.base });
-        expect(service.now().vars).toMatchObject(expected.tokens);
+        expect(service.shown().base).toBe(expected.base);
+        const provider = createCombinationProvider(BUNDLED_CATALOGUES);
+        expect(provider.resolve(id, { mode: 'system' }, dark).vars).toMatchObject(expected.tokens);
+        expect(service.now().arrangement).toBe('console');
       }
     },
   );

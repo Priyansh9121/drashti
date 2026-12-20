@@ -30,3 +30,24 @@ it('opens retired alpha.29 settings as Console and an approved colour', () => {
   expect(service.now().layout).toBe('saral');
   expect(service.list().some((entry) => entry.id === service.shown().id)).toBe(true);
 });
+
+it('keeps a saved custom appearance chosen through the Console upgrade', () => {
+  const userData = mkdtempSync(join(tmpdir(), 'look30-own-'));
+  const own = { id: 'own-abc123', name: 'Saved custom', base: 'dark', accent: '#5aa2ff' };
+  writeFileSync(
+    join(userData, APPEARANCE_FILE),
+    JSON.stringify({
+      version: 1,
+      choice: own.id,
+      motion: 'calm',
+      arrangement: 'night',
+      layout: 'ek',
+      own: [own],
+    }),
+  );
+  const service = createMountedAppearanceService({ userData, say: () => undefined }, BUNDLED_CATALOGUES);
+  expect(service.shown().id).toBe(own.id);
+  expect(service.now().arrangement).toBe('console');
+  expect(service.own()).toMatchObject([own]);
+  expect(service.list().filter((entry) => entry.id === own.id)).toHaveLength(1);
+});

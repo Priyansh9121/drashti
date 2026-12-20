@@ -1,3 +1,4 @@
+import { ACTIVE_ARRANGEMENTS } from './approved-appearance-axis';
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import {
@@ -42,28 +43,7 @@ const SIZES = [
   { width: 1512, height: 982 },
 ] as const;
 
-const ARRANGEMENTS = [
-  'console',
-  'night',
-  'daylight',
-  'mirror',
-  'slides-first',
-  'studio',
-  'big-live',
-  'cue-list',
-  'companion-desk',
-  'reading-desk',
-  'media-workbench',
-  'laptop-deck',
-  'lyrics-desk',
-  'video-watch',
-  'stage-cues',
-  'room-to-read',
-  'cross-desk',
-  'inner-spine',
-  'broadcast-bridge',
-  'paired-bays',
-] as const;
+const ARRANGEMENTS = ACTIVE_ARRANGEMENTS;
 
 /** The mock's list head: 8 px at both ends. */
 const INSET = 8;

@@ -62,10 +62,10 @@ describe('controlled arrangement column widths retain alpha28 resize behavior', 
   it('clamps displayed sizes without mutating saved intent, then restores that intent in a wider window', () => {
     const saved = Object.freeze({ list: 316, live: 500 });
     const narrow = arrangementColumns(arrangementGrid('console', 1024), 1024, saved);
-    expect(narrow.columns).toEqual([224, '1fr', 400]);
-    expect(1024 - narrow.listColumn - narrow.liveColumn).toBe(400);
+    expect(narrow.columns).toEqual([224, '1fr', 342, 58]);
+    expect(1024 - narrow.listColumn - narrow.liveColumn - 58).toBe(400);
     const wide = arrangementColumns(arrangementGrid('console', 1512), 1512, saved);
-    expect(wide.columns).toEqual([316, '1fr', 500]);
+    expect(wide.columns).toEqual([316, '1fr', 500, 58]);
     expect(saved).toEqual({ list: 316, live: 500 });
   });
 

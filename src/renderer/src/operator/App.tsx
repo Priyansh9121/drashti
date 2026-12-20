@@ -1,3 +1,4 @@
+import { CaptionCleanHost } from '../video-captions/CaptionCleanHost';
 import { PersistentLive } from './PersistentLive';
 import { closeToolWindowsAsPracticeBegins, connectToolWindowChanges } from './tool-windows';
 import { ChatPopup } from '../chat/ChatPop';
@@ -244,6 +245,7 @@ export function App() {
       <PersistentLive>
         {mode === 'simple' ? <SimpleApp info={info} /> : <ProApp info={info} />}
       </PersistentLive>
+      <CaptionCleanHost />
       <OscControl />
       {/* Keep these screens? (Session 50): in either mode, after a change that put an output on a display. */}
       <KeepScreensQuestion platform={info?.platform ?? 'darwin'} />
@@ -515,8 +517,6 @@ function ProApp({ info }: { info: AppInfo | null }) {
       <DropFolderDialog />
       {/* File › Opening… (Session 55). */}
       <OpeningDialog />
-      {/* File › Live Captions… (Session 55, Part 10). */}
-      {/* Help › Caption and Translation Models… (alpha.22, cap-pack). */}
       <UpdatesDialog />
       <KeysSheet platform={platform} />
       <ScreenSwitchAsk platform={platform} />

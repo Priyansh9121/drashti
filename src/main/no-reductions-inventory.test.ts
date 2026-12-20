@@ -1,3 +1,5 @@
+import { APPROVED_COLOURS_30 } from '../shared/appearance/approved-look30';
+import { LOWER_THIRD_DESIGNS_30 } from '../shared/lower-third-clock-30';
 import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
@@ -113,14 +115,10 @@ import { createBundledAppearanceService, type ComputerTheme } from './appearance
 import { appearanceChoices, installLockedMenu, installMenu, installNodeMenu, type MenuActions } from './menu';
 
 /*
- * alpha.30's "no reductions" guard (owner, 19 Dec 2026): "an optimised fast app and smaller app with no reductions in
- * any features or layouts or colours, anything". Everything an operator can see or choose, as alpha.29 (6a023b2b65)
- * shipped it, is pinned line by line in __inventory__/main.txt: every arrangement and its colour combinations, as Main
- * hands them to a page (the CSS values, digested per combination), every menu item on the Mac and on Windows in Pro
- * and Simple Mode, every page and window kind, output kind, setting, shortcut, lower third, transition and look. Any
- * removal or change fails here, by name. Optimisation keeps every line; a change the owner approves is a new pin with
- * his words in the commit. The AI that leaves in alpha.30 (live captions, the translation engine, model packs and
- * OCR) is the one exception, by the owner's own word (18 Dec): none of it is pinned here.
+ * Pin the complete operator inventory, retaining alpha.29 features except the owner's explicit alpha.30 cuts:
+ * Console is the active layout, the final 51 paints replace the old colour choices, and AI is extracted.
+ * Legacy layout registries stay pinned for save compatibility. The new 94 designs and their times are pinned too.
+ * Menus, pages, outputs, settings, shortcuts and every other retained feature remain guarded line by line.
  */
 
 const built: MenuItemConstructorOptions[][] = [];
@@ -175,7 +173,10 @@ function line(key: string, value: unknown): string {
   return `${key} = ${ids ? `ids=${canon(ids)} ` : `keys=${canon(Object.keys(value as object).sort())} `}size=${text.length} sha=${digest(value)}`;
 }
 
-/** The AI that leaves in alpha.30: never pinned (owner, 18 Dec). */
+/** Active axes approved by the owner on 20 December; legacy values remain compatibility data. */
+const ACTIVE_ARRANGEMENTS = ['console'] as const;
+
+/** AI removed by the owner is excluded; caption files remain. */
 const AI =
   /caption(?!s?[- ]?file)|translat(e|ion)[- ]?engine|liveTranslation|speech|whisper|indic|model[- ]?pack|ocr|read ?words/iu;
 
@@ -212,7 +213,7 @@ function drawn(service: ReturnType<typeof appearanceService>['service'], id: str
 function colourLines(): string[] {
   const { service, computer } = appearanceService();
   const lines: string[] = [];
-  for (const arrangement of ARRANGEMENT_IDS) {
+  for (const arrangement of ACTIVE_ARRANGEMENTS) {
     expect(service.choose(arrangementChoiceCommand(arrangement))).toBe(true);
     const list = service.list();
     lines.push(`colours.${arrangement}.count = ${list.length}`);
@@ -237,7 +238,7 @@ function colourLines(): string[] {
   const made = service.make({ name: 'Inventory', base: 'dark', accent: '#5aa2ff' });
   expect(made.ok).toBe(true);
   if (!made.ok) return lines;
-  for (const arrangement of ARRANGEMENT_IDS) {
+  for (const arrangement of ACTIVE_ARRANGEMENTS) {
     service.choose(arrangementChoiceCommand(arrangement));
     service.choose(made.id);
     lines.push(`colours.${arrangement}.own-sample = ${drawn(service, made.id)}`);
@@ -419,15 +420,20 @@ const notAi = (list: readonly string[]) => list.filter((x) => !AI.test(x));
 function registryLines(): string[] {
   const entries: [string, unknown][] = [
     // Layouts (alpha.29's twenty arrangements; their geometry is pinned in the renderer's own inventory).
-    ['layouts.arrangements', ARRANGEMENT_IDS],
-    ['layouts.arrangement-default', DEFAULT_ARRANGEMENT],
-    ['layouts.layouts', LAYOUTS],
-    ['layouts.layout-default', DEFAULT_LAYOUT],
+    ['layouts.arrangements', ACTIVE_ARRANGEMENTS],
+    ['layouts.legacy-arrangements', ARRANGEMENT_IDS],
+    ['layouts.arrangement-default', 'console'],
+    ['layouts.legacy-arrangement-default', DEFAULT_ARRANGEMENT],
+    ['layouts.layouts', ['saral']],
+    ['layouts.legacy-layouts', LAYOUTS],
+    ['layouts.layout-default', 'saral'],
+    ['layouts.legacy-layout-default', DEFAULT_LAYOUT],
     ['layouts.interface-motions', INTERFACE_MOTIONS],
     ['layouts.appearance-families', APPEARANCE_FAMILIES],
     ['layouts.motion-kinds', MOTION_KINDS],
     ['layouts.header-motions', HEADER_MOTIONS],
     // Colours beyond the catalogues.
+    ['colours.approved-30', APPROVED_COLOURS_30],
     ['colours.colour-tokens', COLOUR_TOKENS],
     ['colours.decoration-tokens', DECORATION_TOKENS],
     ['colours.editor-marks', EDITOR],
@@ -499,6 +505,7 @@ function registryLines(): string[] {
     ['lower-thirds.animation-default', DEFAULT_ANIMATION],
     ['lower-thirds.picks-29', REVIEWED_PICKS_29],
     ['lower-thirds.templates-29', TEMPLATE_REGISTRATIONS_29],
+    ['lower-thirds.templates-30', LOWER_THIRD_DESIGNS_30],
     ['transitions.kinds', TRANSITION_KINDS],
     ['transitions.names', TRANSITION_NAMES],
     ['transitions.catalogue', CATALOGUE_TRANSITIONS],
@@ -538,7 +545,7 @@ function pageLines(): string[] {
 
 const PIN = './__inventory__/main.txt';
 
-describe('alpha.30 no reductions: what alpha.29 shipped stays (owner, 19 Dec)', () => {
+describe('alpha.30 inventory: features retained with owner-approved Console, colours and AI cuts', () => {
   it('pins every layout, colour, menu item, page, output kind, setting, key and look', async () => {
     const lines = [...registryLines(), ...pageLines(), ...menuLines(), ...colourLines()];
     expect(

@@ -1,3 +1,4 @@
+import { DEFAULT_DARK, DEFAULT_LIGHT } from './approved-appearance-axis';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { BrowserWindow } from 'electron';
@@ -1020,8 +1021,8 @@ test('with Interface motion Off, or the computer asking for reduced motion (as i
  * Each look, the same floor and the same limits.
  */
 const SWING_WORST = [
-  { look: 'black', label: 'Black, a bright photo', photo: '235,235,215' },
-  { look: 'white', label: 'White, a dark photo', photo: '25,20,15' },
+  { look: DEFAULT_DARK.id, label: 'Black, a bright photo', photo: '235,235,215' },
+  { look: DEFAULT_LIGHT.id, label: 'White, a dark photo', photo: '25,20,15' },
 ] as const;
 
 for (const { look, label, photo: colour } of SWING_WORST) {

@@ -1,3 +1,4 @@
+import { startLiveHealth } from '../engine/start-live-health';
 import { StrictMode, useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../render/fonts.css';
@@ -336,3 +337,5 @@ createRoot(root, {
     <Program />
   </StrictMode>,
 );
+
+startLiveHealth();

@@ -1,3 +1,4 @@
+import { DEFAULT_DARK } from './approved-appearance-axis';
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import {
@@ -110,8 +111,8 @@ test('D-02: a touch slid off its appearance card chooses nothing, and that appea
 
     /** Away to Black by the menu (no press: nothing sweeps), then the press, then the menu choosing `own`. */
     const pressThenMenu = async (liftAt?: { x: number; y: number }) => {
-      await chooseMenuItem(app, 'appearance-black');
-      await expect(win.locator('html')).toHaveAttribute('data-appearance', 'black');
+      await chooseMenuItem(app, `appearance-${DEFAULT_DARK.id}`);
+      await expect(win.locator('html')).toHaveAttribute('data-appearance', DEFAULT_DARK.id);
       await letTimePass(win, 900, 'the show has not changed for a moment');
       await countBandPaints(win);
       const lifted = await touch(win, card, liftAt);

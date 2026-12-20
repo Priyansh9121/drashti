@@ -1,35 +1,21 @@
+import { ACTIVE_ARRANGEMENTS, ACTIVE_APPEARANCES, activePaint } from './approved-appearance-axis';
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { arrangementGrid } from '../../src/renderer/src/operator/arrangement-grid';
 import { familyOf } from '../../src/shared/appearance/appearances';
-import { ARRANGEMENT_IDS } from '../../src/shared/appearance/arrangements';
-import { combinationAppearance } from '../../src/shared/appearance/combination-appearance';
-import { parseDraftCatalogue } from '../../src/shared/appearance/draft-combination-schema';
 import { contrastRatio, over } from '../../src/shared/contrast';
 import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
 /*
- * The top bar's tool chips' keyboard ring (the lead's follow-up to D209). In the nine 'topbar' arrangements the tools
- * stand in the top bar, 50 px chips centred in its 54 px, and its 2 px line (the top slot's boundary, --zone-top-line)
- * lies over the bar's last 2 px. The chips' ring was 2 px inside the chip (24164d7618), so its bottom side lay right on
- * that line: in 813 of the 900 top-bar sets the ring (header-ring) is under 3:1 against the line, 1.00:1 at worst.
- * Here, in every family of every top-bar arrangement, the ring on a top-bar chip is whole and stands at least 3:1
- * against both its neighbours: the surface just inside it and just outside it, at three points along each of its four
- * sides, as the window paints them (each box's own background there, topmost first). The line takes no pointer, so the
- * window's hit test would pass it by; while the ring is read, every box takes one, so the line is found where it is
- * drawn. Inside, the chip's own surface: what it holds (its icon, its caption, its status badge) is its content, not a
- * neighbour. The samples are each family's sets where the top zone's ring reads worst against its line and on its
- * ground; every chip in the bar, More too, is walked in each arrangement's first sample.
+ * The owner retained Console's side rail and removed top-bar tool placement. Keep the historical ring regression's
+ * actual pixel/neighbour checks on the active tool host: every approved colour, all families, every chip in the first
+ * colour. The 3:1 floor, clipping checks, keyboard-only focus and twelve-neighbour coverage remain unchanged.
+ * Legacy top-bar geometry and folding remain exercised by pure production-component tests.
  */
 
 const TOOLBAR =
-  '[data-arrangement-slot="top"] [data-tool-placement="topbar"] [role="toolbar"][aria-label="Tools"]';
-const TOPBAR_ARRANGEMENTS = ARRANGEMENT_IDS.filter(
-  (id) => arrangementGrid(id, CI_WINDOW.width).tools === 'topbar',
-);
+  '[data-arrangement-slot="rail"] [data-tool-placement="rail"] [role="toolbar"][aria-label="Tools"]';
+const TOPBAR_ARRANGEMENTS = ACTIVE_ARRANGEMENTS;
 
 interface Sample {
   id: string;
@@ -38,40 +24,19 @@ interface Sample {
   tokens: Record<string, string>;
 }
 
-function samplesOf(arrangement: string): Sample[] {
-  const file = join(
-    __dirname,
-    '..',
-    '..',
-    'src',
-    'shared',
-    'appearance',
-    'catalogues',
-    `${arrangement}.json`,
-  );
-  const catalogue = parseDraftCatalogue(JSON.parse(readFileSync(file, 'utf8')) as unknown);
-  const sets = catalogue.combinations.map((entry) => {
-    const ring = combinationAppearance(entry).decoration['header-ring'];
+function samplesOf(_arrangement: string): Sample[] {
+  return ACTIVE_APPEARANCES.map((appearance) => {
+    const p = activePaint(appearance.id);
     return {
-      sample: {
-        id: entry.id,
-        name: entry.name,
-        family: familyOf(combinationAppearance(entry)),
-        tokens: entry.tokens,
+      id: appearance.id,
+      name: appearance.name,
+      family: familyOf(appearance),
+      tokens: {
+        '--color-header': p.hd,
+        '--color-header-field': p.fr,
       },
-      line: contrastRatio(ring, entry.tokens['--zone-top-line'] ?? '#000000'),
-      ground: contrastRatio(ring, entry.tokens['--zone-top-surface'] ?? '#000000'),
     };
   });
-  const chosen = new Map<string, Sample>();
-  for (const family of new Set(sets.map((s) => s.sample.family))) {
-    const of = sets.filter((s) => s.sample.family === family);
-    for (const by of ['line', 'ground'] as const) {
-      const worst = of.reduce((a, b) => (b[by] < a[by] ? b : a));
-      chosen.set(worst.sample.id, worst.sample);
-    }
-  }
-  return [...chosen.values()];
 }
 
 interface RingRead {
@@ -238,8 +203,8 @@ async function chooseTopSet(win: Page, arrangement: string, sample: Sample): Pro
     ).toEqual({ ok: true });
   await expect(win.getByTestId('arrangement-grid')).toHaveAttribute('data-arrangement', arrangement);
   const want = {
-    surface: (sample.tokens['--zone-top-surface'] ?? '').toLowerCase(),
-    line: (sample.tokens['--zone-top-line'] ?? '').toLowerCase(),
+    surface: (sample.tokens['--color-header'] ?? '').toLowerCase(),
+    line: (sample.tokens['--color-header-field'] ?? '').toLowerCase(),
   };
   await expect
     .poll(
@@ -247,8 +212,8 @@ async function chooseTopSet(win: Page, arrangement: string, sample: Sample): Pro
         win.evaluate(() => {
           const css = getComputedStyle(document.documentElement);
           return {
-            surface: css.getPropertyValue('--zone-top-surface').trim().toLowerCase(),
-            line: css.getPropertyValue('--zone-top-line').trim().toLowerCase(),
+            surface: css.getPropertyValue('--color-header').trim().toLowerCase(),
+            line: css.getPropertyValue('--color-header-field').trim().toLowerCase(),
           };
         }),
       { message: `${arrangement}/${sample.name}: its top zone applied` },
@@ -259,12 +224,12 @@ async function chooseTopSet(win: Page, arrangement: string, sample: Sample): Pro
   );
 }
 
-test('there are top-bar arrangements to measure', () => {
+test('there are approved Console tool placements to measure', () => {
   expect(TOPBAR_ARRANGEMENTS.length).toBeGreaterThan(0);
 });
 
 for (const arrangement of TOPBAR_ARRANGEMENTS)
-  test(`${arrangement}: the top bar's tool chips' keyboard ring is whole and stands 3:1 against both its neighbours, its line too, in every family`, async () => {
+  test(`${arrangement}: the approved rail tool chips' keyboard ring (retained topbar regression) is whole and stands 3:1 against both its neighbours, its line too, in every family`, async () => {
     test.setTimeout(180_000);
     const samples = samplesOf(arrangement);
     const { app } = await launchApp();
@@ -293,7 +258,7 @@ for (const arrangement of TOPBAR_ARRANGEMENTS)
         expect(chips, `${arrangement}: chips in the top bar`).toBeGreaterThan(0);
         const names = new Set<string>();
         for (let chip = 0; chip < chips; chip++) {
-          if (chip > 0) await win.keyboard.press('ArrowRight');
+          if (chip > 0) await win.keyboard.press('ArrowDown');
           const at = await readRing(win);
           const where = `${arrangement}/${sample.name} (${sample.family})${at ? `, ${at.name}` : ''}`;
           expect(at, `${where}: a top-bar chip has the keyboard`).not.toBeNull();

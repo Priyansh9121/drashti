@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { CaptionWord } from '../../shared/caption-words';
 import { CaptionCleanWordsRepo } from './caption-clean-words';
-import { CaptionWordsRepo } from './caption-words';
 import { openDatabase } from './database';
 import { LATEST_VERSION, MIGRATIONS, schemaVersion } from './migrate';
 
@@ -30,13 +29,17 @@ describe('the admin’s words left out of captions, in the library', () => {
       file,
       MIGRATIONS.filter((m) => m.version <= 92),
     );
-    new CaptionWordsRepo(v92).set([{ language: 'en', word: 'Zentrova' }]);
+    v92
+      .prepare('INSERT INTO caption_words (language, position, word) VALUES (?, ?, ?)')
+      .run('en', 0, 'Zentrova');
     v92.close();
     const db = openDatabase(file);
     expect(schemaVersion(db)).toBe(LATEST_VERSION);
     expect(MIGRATIONS.some((m) => m.version === 94 && m.name === 'words left out of captions')).toBe(true);
     expect(new CaptionCleanWordsRepo(db).get()).toEqual([]);
-    expect(new CaptionWordsRepo(db).get()).toEqual([{ language: 'en', word: 'Zentrova' }]);
+    expect(db.prepare('SELECT language, word FROM caption_words ORDER BY language, position').all()).toEqual([
+      { language: 'en', word: 'Zentrova' },
+    ]);
     db.close();
   });
 
@@ -64,7 +67,9 @@ describe('the admin’s words left out of captions, in the library', () => {
     ]);
     expect(repo.get()).toEqual([{ language: 'en', word: 'Vexmor quill' }]);
     // The caption words stay as they were.
-    expect(new CaptionWordsRepo(db).get()).toEqual([]);
+    expect(db.prepare('SELECT language, word FROM caption_words ORDER BY language, position').all()).toEqual(
+      [],
+    );
     db.close();
   });
 });

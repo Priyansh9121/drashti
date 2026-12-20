@@ -1,3 +1,4 @@
+import { designForStyle30 } from '../../../../shared/lower-third-clock-30';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { animationById } from '../../../../shared/lower-third-animations';
@@ -95,13 +96,23 @@ export function StyleTab() {
           changeLook({ style });
         }}
       />
+      {designForStyle30(look.style) && (
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={look.designColours !== false}
+            onChange={(e) => changeLook({ designColours: e.target.checked })}
+          />
+          Use design colours
+        </label>
+      )}
       <div className="flex flex-wrap gap-3">
         <Field label="Words">
           <ColorInput
             value={look.text}
             data-testid="lower-third-text-colour"
             onChange={(e) => {
-              changeLook({ text: e.target.value });
+              changeLook({ designColours: false, text: e.target.value });
             }}
           />
         </Field>
@@ -110,7 +121,7 @@ export function StyleTab() {
             value={look.band}
             data-testid="lower-third-band-colour"
             onChange={(e) => {
-              changeLook({ band: e.target.value });
+              changeLook({ designColours: false, band: e.target.value });
             }}
           />
         </Field>
@@ -119,7 +130,7 @@ export function StyleTab() {
             value={look.accent ?? DEFAULT_ACCENT}
             data-testid="lower-third-accent-colour"
             onChange={(e) => {
-              changeLook({ accent: e.target.value });
+              changeLook({ designColours: false, accent: e.target.value });
             }}
           />
         </Field>
@@ -136,6 +147,16 @@ export function StyleTab() {
           }}
         />
       </Field>
+      {designForStyle30(look.style) && (
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={look.designTypography !== false}
+            onChange={(e) => changeLook({ designTypography: e.target.checked })}
+          />
+          Use design font and weight
+        </label>
+      )}
       {/* The Font a row of its own, the Weight under it (alpha.27 A, ui-editor12: beside the Weight, every font's
           languages were cut, "Noto Sans (English, ગુજરાતી, …" at every size of the window). */}
       <div className="flex flex-wrap gap-3">
@@ -146,6 +167,7 @@ export function StyleTab() {
             onChange={(e) => {
               const next = fontChoice(e.target.value);
               changeLook({
+                designTypography: false,
                 font: next.name as LowerThirdFont,
                 weight: nearestWeight(next, look.weight),
               });
@@ -162,7 +184,7 @@ export function StyleTab() {
           <Select
             value={String(nearestWeight(font, look.weight))}
             onChange={(e) => {
-              changeLook({ weight: Number(e.target.value) as LowerThirdWeight });
+              changeLook({ designTypography: false, weight: Number(e.target.value) as LowerThirdWeight });
             }}
           >
             {font.weights.map((w) => (

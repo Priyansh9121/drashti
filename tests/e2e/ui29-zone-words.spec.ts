@@ -1,74 +1,50 @@
+import { activeAppearance, activePaint, ACTIVE_ARRANGEMENTS } from './approved-appearance-axis';
+import { appearanceVars } from '../../src/shared/appearance/vars';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import axe from 'axe-core';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { settled } from './a11y';
 import { chooseMenuItem, launchApp, operatorPage, operatorReady } from './helpers';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 
 /*
- * Every column's words under alpha.29's colour sets, in the window (the lead's batch 3, after the middle's:
- * ui29-middle-words.spec.ts). The window's words are a set's left zone's, so the other columns drew them on their own
- * surfaces: 1.00:1 in the worst sets below, one for each zone. Danger's red and NEXT's tag were a set's fills drawn as
- * words (2.51:1 in first-run Black). In a set each zone now draws its own words, headings and strips, and danger's red
- * and NEXT's tag are readable where they are drawn (styles/app.css, shared/appearance/set-words.ts;
- * src/main/zone-words-contrast.test.ts measures all 2,000). Here axe reads the whole window as drawn, with the kirtan's
- * rows up: no ordinary or secondary word, heading, danger word or NEXT tag under 4.5:1 in any column. Any other word
- * axe finds is listed in the log (ZONE_OTHER_WORDS), for the colour owners.
+ * Runtime Console coverage across nine approved dark, light and dark-header-edge palettes. The original 2,000
+ * legacy colour-set proofs remain in zone-words-contrast.test.ts. Axe still rejects ordinary/secondary words,
+ * headings, danger words and NEXT tags below 4.5:1. Every actual Console slot retains its mapped foreground;
+ * retired arrangement-only side placements are not runtime axes.
  */
 
 const SAMPLES = [
-  { arrangement: 'console', id: 'black', why: 'first-run Black: danger at 2.51:1' },
-  { arrangement: 'companion-desk', id: 'companion-desk-resting-needle', why: 'the right column, 1.00:1' },
-  { arrangement: 'daylight', id: 'daylight-contrast-ink-window', why: 'the desk, 1.00:1' },
-  { arrangement: 'paired-bays', id: 't-dark-rail-paper-reading', why: 'the top, 1.00:1' },
-  { arrangement: 'mirror', id: 'peach-cloud', why: 'the bar, 1.00:1' },
-  { arrangement: 'paired-bays', id: 't-dark-flow-pale-choices', why: 'the side, 1.00:1' },
-  {
-    arrangement: 'laptop-deck',
-    id: 'laptop-deck-pale-preparation-dark-witness',
-    why: 'a pale set’s dark side',
-  },
-  { arrangement: 'media-workbench', id: 'media-workbench-night-workbench', why: 'danger’s red, 1.01:1' },
-  { arrangement: 'companion-desk', id: 'companion-desk-open-horizon', why: 'NEXT’s tag, 1.00:1' },
+  { arrangement: 'console', id: '01', why: 'dark navy and gold' },
+  { arrangement: 'console', id: '14', why: 'dark onyx and gold' },
+  { arrangement: 'console', id: '32', why: 'dark espresso and champagne' },
+  { arrangement: 'console', id: '36', why: 'light white and gold' },
+  { arrangement: 'console', id: '42', why: 'light ivory and gold' },
+  { arrangement: 'console', id: '63', why: 'light body with navy header' },
+  { arrangement: 'console', id: '64', why: 'light ivory with black header' },
+  { arrangement: 'console', id: '65', why: 'light silver with navy header' },
+  { arrangement: 'console', id: '66', why: 'light beige with espresso header' },
 ] as const;
 
 type AxeWindow = typeof globalThis & { axe?: typeof axe };
 
-function tokensOf(arrangement: string, id: string): Record<string, string> {
-  const file = join(
-    __dirname,
-    '..',
-    '..',
-    'src',
-    'shared',
-    'appearance',
-    'catalogues',
-    `${arrangement}.json`,
-  );
-  const catalogue = JSON.parse(readFileSync(file, 'utf8')) as {
-    combinations: { id: string; tokens: Record<string, string> }[];
-  };
-  const entry = catalogue.combinations.find((c) => c.id === id);
-  if (!entry) throw new Error(`${arrangement}/${id} is not in its catalogue`);
-  return entry.tokens;
+/** Approved non-combination appearances leave retired zone text overrides unset. */
+function middleToken(id: string): string {
+  return (appearanceVars(activeAppearance(id))['--zone-middle-text'] ?? '').toLowerCase();
 }
 
 async function chooseSet(app: ElectronApplication, win: Page, arrangement: string, id: string) {
   await chooseMenuItem(app, 'appearance-window');
   const dialog = win.getByTestId('appearance-dialog');
   await expect(dialog).toBeVisible();
-  const choice = dialog.getByTestId(`arrangement-choice-${arrangement}`);
-  await choice.click();
-  await expect(choice).toHaveAttribute('aria-checked', 'true');
+  expect(arrangement).toBe(ACTIVE_ARRANGEMENTS[0]);
   const card = dialog.locator(`[data-testid="appearance-choice"][data-choice="${id}"]`);
   await card.click();
   await expect(card).toHaveAttribute('aria-checked', 'true');
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(win.getByTestId('arrangement-grid')).toHaveAttribute('data-arrangement', arrangement);
-  const middleText = (tokensOf(arrangement, id)['--zone-middle-text'] ?? '').toLowerCase();
+  const middleText = middleToken(id);
   await expect
     .poll(() =>
       win.evaluate(() =>
@@ -79,6 +55,13 @@ async function chooseSet(app: ElectronApplication, win: Page, arrangement: strin
       ),
     )
     .toBe(middleText);
+  await expect
+    .poll(() =>
+      win.evaluate(() =>
+        getComputedStyle(document.documentElement).getPropertyValue('--color-on-header').trim().toLowerCase(),
+      ),
+    )
+    .toBe(activePaint(id).hdt.toLowerCase());
   await settled(win);
 }
 
@@ -118,7 +101,14 @@ async function windowContrast(win: Page): Promise<Finding[]> {
           ? 'next'
           : is('--color-danger')
             ? 'danger'
-            : is('--color-fg', '--color-muted', '--color-faint', '--color-heading')
+            : is(
+                  '--color-fg',
+                  '--color-muted',
+                  '--color-faint',
+                  '--color-heading',
+                  '--color-on-header',
+                  '--color-on-header-muted',
+                )
               ? 'words'
               : 'other';
         const zone = el.closest('[data-zone]')?.getAttribute('data-zone') ?? 'none';
@@ -133,20 +123,22 @@ async function windowContrast(win: Page): Promise<Finding[]> {
 const zoneWordsDrawn = (win: Page) =>
   win.evaluate(() => {
     const root = getComputedStyle(document.documentElement);
-    const out: { zone: string; fg: string; expected: string }[] = [];
-    for (const zone of ['right', 'bar', 'top', 'desk', 'side']) {
-      const el = document.querySelector(`.arrangement-slot[data-zone="${zone}"]`);
-      if (!el) continue;
-      out.push({
+    const out = new Map<string, { zone: string; fg: string; rootText: string }>();
+    for (const el of document.querySelectorAll<HTMLElement>(
+      '[data-testid="arrangement-grid"] .arrangement-slot[data-zone]',
+    )) {
+      const zone = el.dataset['zone'];
+      if (!zone || out.has(zone)) continue;
+      out.set(zone, {
         zone,
         fg: getComputedStyle(el).getPropertyValue('--color-fg').trim().toLowerCase(),
-        expected: root.getPropertyValue(`--zone-${zone}-text`).trim().toLowerCase(),
+        rootText: root.getPropertyValue(`--zone-${zone}-text`).trim().toLowerCase(),
       });
     }
-    return out;
+    return [...out.values()];
   });
 
-test('every column’s words, danger’s red and NEXT’s tag reach 4.5:1 in the worst colour sets', async () => {
+test('Console column words, danger and NEXT reach 4.5:1 in nine approved dark/light/header-edge colours', async () => {
   test.setTimeout(240_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);
@@ -184,7 +176,12 @@ test('every column’s words, danger’s red and NEXT’s tag reach 4.5:1 in the
       win.getByTestId('column-middle').locator('[data-testid="slide-thumb"][data-next="true"]').first(),
       `${id}: NEXT`,
     ).toBeVisible();
-    for (const { zone, fg, expected } of await zoneWordsDrawn(win)) {
+    for (const { zone, fg, rootText } of await zoneWordsDrawn(win)) {
+      const appearance = activeAppearance(id);
+      const expected = appearance.colours.fg.toLowerCase();
+      expect(rootText, `${arrangement}/${id}: retired ${zone} text override`).toBe(
+        (appearanceVars(appearance)[`--zone-${zone}-text`] ?? '').toLowerCase(),
+      );
       zonesSeen.add(zone);
       expect(expected, `${arrangement}/${id}: --zone-${zone}-text`).toMatch(/^#[0-9a-f]{6}$/u);
       expect(fg, `${arrangement}/${id}: the ${zone}'s words`).toBe(expected);
@@ -200,8 +197,9 @@ test('every column’s words, danger’s red and NEXT’s tag reach 4.5:1 in the
   expect([...zonesSeen].sort(), 'every zone drawn in some sample').toEqual([
     'bar',
     'desk',
+    'left',
+    'middle',
     'right',
-    'side',
     'top',
   ]);
   await app.close();

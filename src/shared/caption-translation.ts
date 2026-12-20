@@ -94,12 +94,6 @@ export const TRANSLATION_STOP_AFTER_LATE = 3;
 export const CAPTION_PAGE_MS_PER_WORD = 400;
 export const CAPTION_PAGE_MIN_MS = 1_500;
 
-/**
- * The seam for spoken times and numbers (a24-captime's shared module, normalizeSpokenTimes(text, lang)): applied to
- * the speaker's words just before they are translated ("sava aath" -> 8:15), never to what the stage shows.
- */
-export type SpokenTimes = (text: string, language: 'gu' | 'hi' | 'en') => string;
-
 /** The speaker's own words for the stage screens while the audience screens and the stream show a translation. */
 export interface CaptionStageBand {
   lines: string[];

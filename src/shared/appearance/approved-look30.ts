@@ -30,3 +30,13 @@ export function nearestApprovedColour30(id: string, background: string): Approve
   }
   return closest;
 }
+
+/** Every authored paint is available to the Console; custom palettes clear the previous namespace. */
+export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<Record<string, string>> {
+  return {
+    ...Object.fromEntries(
+      Object.keys(APPROVED_COLOURS_30[0]?.t ?? {}).map((key) => [`--console-${key}`, 'initial']),
+    ),
+    ...Object.fromEntries(Object.entries(paints ?? {}).map(([key, value]) => [`--console-${key}`, value])),
+  };
+}

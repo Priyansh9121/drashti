@@ -1,3 +1,4 @@
+import { startLiveHealth } from '../engine/start-live-health';
 import { loudnessEase } from './loudness-ease';
 import { retainCueSounds } from './cue-start-sounds';
 import { CuedStartKeeper } from '../render/cued-start';
@@ -575,3 +576,5 @@ void window.drashti.audio.getOutput().then((status) => {
   chosen = status.chosen;
   return findOutputs();
 });
+
+startLiveHealth();

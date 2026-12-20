@@ -1,0 +1,84 @@
+/* Console state paints follow the selected palette. Output pictures have their own clock. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  html[data-arrangement='console']:not([data-interface-motion='off'])
+    body:not(.output):not(.web)
+    :where(button, input, select, textarea, [role='tab'], [role='option']) {
+    transition-property: background-color, color, border-color, box-shadow;
+    transition-duration: 160ms;
+    transition-timing-function: ease-out;
+  }
+}
+
+@media not (forced-colors: active) {
+  :root[data-arrangement='console'][data-window-look='depth'] {
+    --radius-row: 8px;
+    --radius-panel: 12px;
+    --depth-gap: 8px;
+    --type-title: 1.125rem;
+  }
+}
+
+@media not (forced-colors: active) {
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-variant='primary']:not(:disabled),
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-zone]
+    [data-variant='primary']:not(:disabled) {
+    background-image: var(--console-primary-image, none);
+    background-color: var(--color-primary);
+    background-size: 250% 100%;
+    background-position: 0% 0%;
+    font-weight: 800;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      0 3px 8px rgba(0, 0, 0, 0.16);
+    transition-property: background-color, color, box-shadow, background-position;
+    transition-duration: 0.16s, 0.16s, 0.2s, 0.7s;
+    transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-variant='primary']:not(:disabled):hover,
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-zone]
+    [data-variant='primary']:not(:disabled):hover {
+    background-color: var(--color-primary-hi);
+    background-position: 100% 0%;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.28),
+      0 0 0 4px var(--console-acg);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-variant='primary']:not(:disabled):active,
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-zone]
+    [data-variant='primary']:not(:disabled):active {
+    background-image: none;
+    background-color: var(--color-primary-lo);
+    box-shadow: inset 0 3px 7px rgba(0, 0, 0, 0.25);
+  }
+}
+
+/* Signal fills and outlines keep their chosen red/gold; their words use the palette's 7:1 ink. */
+@media not (forced-colors: active) {
+  html[data-arrangement='console']:not([data-appearance^='own-'])
+    :is(.text-live, .text-accent, .text-danger, .text-next) {
+    color: var(--color-fg);
+  }
+}
+
+/* HeaderStates uses panel utilities in both modes. Keep those surfaces on the authored header,
+   including light-body/dark-header palettes, rather than inheriting the body's pale panels. */
+@media not (forced-colors: active) {
+  html[data-arrangement='console']:not([data-appearance^='own-']) [data-header] {
+    --color-panel: var(--color-header);
+    --color-panel-2: var(--color-header);
+    --color-panel-3: var(--color-header);
+    --color-fg: var(--color-on-header);
+    --color-heading: var(--color-on-header);
+    --d-heading: var(--color-on-header);
+    --color-muted: var(--color-on-header-muted);
+    --color-faint: var(--color-on-header-muted);
+    background-color: var(--color-header);
+    color: var(--color-on-header);
+  }
+}

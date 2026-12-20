@@ -1,3 +1,5 @@
+import { APPROVED_APPEARANCES_30 } from '../../../shared/appearance/approved-appearance30';
+import { familyOf } from '../../../shared/appearance/appearances';
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
@@ -109,4 +111,32 @@ describe('prepared provider dialog compatibility', () => {
     expect(ids).toHaveLength(101);
     expect(new Set(ids).size).toBe(101);
   });
+});
+
+it('renders every actual approved alpha.30 palette exactly once in native family order', () => {
+  const first = APPROVED_APPEARANCES_30[0];
+  if (!first) throw new Error('Approved palette source is empty');
+  state.view = {
+    choice: first.id,
+    shown: first.id,
+    list: APPROVED_APPEARANCES_30,
+    own: [],
+    motion: 'off',
+    layout: 'saral',
+    arrangement: 'console',
+    moving: false,
+    favourites: [],
+  };
+  const html = renderToStaticMarkup(createElement(AppearanceDialog));
+  const families = [...new Set(APPROVED_APPEARANCES_30.map(familyOf))];
+  const expected = families.flatMap((family) =>
+    APPROVED_APPEARANCES_30.filter((appearance) => familyOf(appearance) === family).map(
+      (appearance) => appearance.id,
+    ),
+  );
+  expect([...html.matchAll(/\bdata-choice="([^"]+)"/gu)].map((match) => match[1])).toEqual([
+    'follow',
+    ...expected,
+  ]);
+  expect(expected).toHaveLength(51);
 });

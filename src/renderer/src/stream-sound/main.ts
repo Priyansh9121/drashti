@@ -1,3 +1,4 @@
+import { startLiveHealth } from '../engine/start-live-health';
 import type { ProgramContext } from '../../../shared/stream';
 import { connectEngine, useEngine } from '../engine/engine-store';
 import { holdClock } from '../render/clock';
@@ -88,3 +89,5 @@ navigator.mediaDevices.addEventListener('devicechange', () => {
 });
 watchGpuRestarts();
 connectEngine('silent');
+
+startLiveHealth();

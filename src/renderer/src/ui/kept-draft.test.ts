@@ -50,18 +50,13 @@ describe('a typed draft sent to be kept', () => {
 describe('the dialogs that keep a typed draft (pairsafe27 SHOULD-3)', () => {
   // Their own code, as text: none empties its field as it sends, each empties it only once kept.
   const files = import.meta.glob<string>(
-    [
-      '../events/EventsOutDialog.tsx',
-      '../captions/CaptionWordsDialog.tsx',
-      '../captions/CaptionCleanDialog.tsx',
-    ],
+    ['../events/EventsOutDialog.tsx', '../video-captions/CaptionCleanDialog.tsx'],
     { query: '?raw', import: 'default', eager: true },
   );
 
   it.each([
     ['../events/EventsOutDialog.tsx', 'setUrl'],
-    ['../captions/CaptionWordsDialog.tsx', 'setTyped'],
-    ['../captions/CaptionCleanDialog.tsx', 'setTyped'],
+    ['../video-captions/CaptionCleanDialog.tsx', 'setTyped'],
   ])('%s empties its draft only once it is kept', (file, setter) => {
     const text = files[file] ?? '';
     expect(text, 'the dialog is read').not.toBe('');

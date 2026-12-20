@@ -1,3 +1,4 @@
+import { LOWER_THIRD_DESIGNS_30 } from './lower-third-clock-30';
 import { describe, expect, it } from 'vitest';
 import type { Pose } from './lower-third-animations';
 import { parseEngineCommand } from './engine/commands';
@@ -35,7 +36,11 @@ import {
 } from './lower-third-studio';
 import { findAnimations } from './lower-third-search';
 import { isTemplateAnimation29, isTemplateStyle29 } from './lower-third-template-registration-29';
-import { BEST_LOWER_THIRD_TEMPLATES, LOWER_THIRD_TEMPLATES } from './lower-third-templates';
+import {
+  BEST_LOWER_THIRD_TEMPLATES,
+  RECOMMENDED_LOWER_THIRD_TEMPLATES,
+  LOWER_THIRD_TEMPLATES,
+} from './lower-third-templates';
 import {
   LOWER_THIRD_MOTIONS,
   LOWER_THIRD_STYLES,
@@ -441,6 +446,10 @@ describe('the model: a lower third that hides itself, its out, its style', () =>
 
   it('offers twenty curated templates and covers the picker’s directions, feels and speeds', () => {
     expect(BEST_LOWER_THIRD_TEMPLATES).toHaveLength(20);
+    expect(RECOMMENDED_LOWER_THIRD_TEMPLATES.slice(0, 94).map((t) => t.id)).toEqual(
+      LOWER_THIRD_DESIGNS_30.map((d) => `lt30-${d.id}`),
+    );
+    expect(RECOMMENDED_LOWER_THIRD_TEMPLATES.slice(94)).toEqual(BEST_LOWER_THIRD_TEMPLATES);
     expect(BEST_LOWER_THIRD_TEMPLATES.slice(-2).map((template) => template.id)).toEqual([
       'lavender-labels',
       'midnight-bulletin',

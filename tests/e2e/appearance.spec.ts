@@ -1,11 +1,9 @@
+import { ACTIVE_APPEARANCES, DEFAULT_DARK, DEFAULT_LIGHT } from './approved-appearance-axis';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { familyOf, FOLLOW, type Appearance } from '../../src/shared/appearance/appearances';
-import consoleCatalogue from '../../src/shared/appearance/catalogues/console.json';
-import { combinationAppearance } from '../../src/shared/appearance/combination-appearance';
-import { parseDraftCatalogue } from '../../src/shared/appearance/draft-combination-schema';
 import { SIMPLE_MODE_REFUSAL } from '../../src/shared/mode';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { pictureDelta, pngWidth } from './appearance-near';
@@ -34,15 +32,10 @@ import { holdClock } from './placeholder-slides';
  * Simple Mode and the Appearance window, and forced colours still work; and the audience screens draw exactly
  * the same in every one. Placeholder content only.
  *
- * alpha.29 (CHANGES-29 Colour §1–2: the old appearances are gone; each layout has its own colour sets, the same ten
- * defaults among them, Black and White two of them): the appearances are the colour sets the menu lists in Console,
- * the arrangement Pro opens in (68105b6ba), as the app presents them (appearance-service.ts listFor:
- * combinations.list(arrangement).map(combinationAppearance); bc490edcf, 0a52754d5), so each one's colours are its own
- * catalogue tokens as the app maps them (combination-appearance.ts: its window's ink is its left zone's surface).
- * Follow the computer is the catalogue's Black or White by the computer's setting (Colour §3;
- * combination-selection.ts RUNTIME_COLOUR_POLICY).
+ * alpha.30: the owner's final 51 paints, in Console. Follow chooses the first approved entry of the computer's
+ * base; saved old palettes/layouts are migrated by the production service. Legacy catalogue conversion is unit-tested.
  */
-const CATALOGUE = parseDraftCatalogue(consoleCatalogue).combinations.map(combinationAppearance);
+const CATALOGUE = ACTIVE_APPEARANCES;
 
 /** A colour set of the Console catalogue, by id. */
 function colourSet(id: string): Appearance {
@@ -51,8 +44,8 @@ function colourSet(id: string): Appearance {
   return a;
 }
 
-const BLACK = colourSet('black');
-const WHITE = colourSet('white');
+const BLACK = DEFAULT_DARK;
+const WHITE = DEFAULT_LIGHT;
 
 /*
  * The families in their order, as the Appearance window heads them (AppearanceDialog.tsx: the ten defaults first under
@@ -107,7 +100,7 @@ const ticked = (app: ElectronApplication) =>
   );
 
 test('choosing each appearance changes the window at once, its own colour and the native parts too, and lasts over a restart', async () => {
-  // alpha.29: the catalogue's 100 sets (alpha.28's 68 had 120 s).
+  // The owner's 51 final colours are exercised through the actual runtime picker.
   test.setTimeout(180_000);
   const { app, userData } = await launchApp(OWN_APPEARANCE);
   const win = await operatorPage(app);
@@ -141,7 +134,7 @@ test('choosing each appearance changes the window at once, its own colour and th
   await expect(white).toHaveAttribute('aria-checked', 'true');
   await expect.poll(() => drawn(app, win)).toEqual(looksLike(WHITE, 'light'));
   expect(JSON.parse(readFileSync(join(userData, 'drashti-appearance.json'), 'utf8'))).toMatchObject({
-    choice: 'white',
+    choice: WHITE.id,
   });
   await app.close();
 
@@ -153,10 +146,10 @@ test('choosing each appearance changes the window at once, its own colour and th
     BrowserWindow.getAllWindows().map((w) => w.getBackgroundColor().toLowerCase()),
   );
   expect(made).toContain(WHITE.colours.ink);
-  await expect(next.locator('html')).toHaveAttribute('data-appearance', 'white');
+  await expect(next.locator('html')).toHaveAttribute('data-appearance', WHITE.id);
   await operatorReady(next);
   expect(await drawn(again.app, next)).toEqual(looksLike(WHITE, 'light'));
-  expect(await ticked(again.app)).toEqual(['appearance-white']);
+  expect(await ticked(again.app)).toEqual([`appearance-${WHITE.id}`]);
   await again.app.close();
 });
 
@@ -189,20 +182,22 @@ test('Simple Mode shows the chosen appearance, with no switch, and refuses a cha
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
-  await chooseMenuItem(app, 'appearance-white');
-  await expect(win.locator('html')).toHaveAttribute('data-appearance', 'white');
+  await chooseMenuItem(app, `appearance-${WHITE.id}`);
+  await expect(win.locator('html')).toHaveAttribute('data-appearance', WHITE.id);
   await win.getByRole('button', { name: 'Simple Mode' }).dblclick();
   await expect(win.getByTestId('simple-mode')).toBeVisible();
   await expect.poll(() => drawn(app, win)).toEqual(looksLike(WHITE, 'light'));
-  const items = await app.evaluate(({ Menu }) =>
-    ['appearance', 'appearance-white', 'appearance-black', 'appearance-window'].map(
-      (id) => Menu.getApplicationMenu()?.getMenuItemById(id) ?? null,
-    ),
+  const items = await app.evaluate(
+    ({ Menu }, ids) => ids.map((id) => Menu.getApplicationMenu()?.getMenuItemById(id) ?? null),
+    ['appearance', `appearance-${WHITE.id}`, `appearance-${BLACK.id}`, 'appearance-window'],
   );
   expect(items).toEqual([null, null, null, null]);
-  const refused = await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.choose('black'));
+  const refused = await win.evaluate(
+    (id) => (globalThis as PageGlobals).drashti.appearance.choose(id),
+    BLACK.id,
+  );
   expect(refused).toEqual({ ok: false, message: SIMPLE_MODE_REFUSAL });
-  expect((await drawn(app, win)).id).toBe('white');
+  expect((await drawn(app, win)).id).toBe(WHITE.id);
   await app.close();
 });
 
@@ -284,7 +279,10 @@ const getComputedStyleFg = (id: string) => rgb((CATALOGUE.find((a) => a.id === i
 test('a node’s own window takes its computer’s appearance from its first frame, and keeps it over a restart', async () => {
   const { app, page, userData } = await launchNode(OWN_APPEARANCE);
   // Its computer's own setting (Follow the computer): Black or White, the window made on its colour.
-  await expect(page.locator('html')).toHaveAttribute('data-appearance', /^(black|white)$/u);
+  await expect(page.locator('html')).toHaveAttribute(
+    'data-appearance',
+    new RegExp(`^(${BLACK.id}|${WHITE.id})$`, 'u'),
+  );
   const shownId = await page.evaluate(() => document.documentElement.dataset['appearance'] ?? '');
   const shown = CATALOGUE.find((a) => a.id === shownId) ?? WHITE;
   const nodeBackground = () =>
@@ -303,7 +301,7 @@ test('a node’s own window takes its computer’s appearance from its first fra
   // (appearance-file.ts writeAppearance; 59c653fd4, 7e3040ea4), and an old file's one choice is taken as Black, White
   // or Follow (CHANGES-29 Colour §4; arrangement-colour-state.ts), so the file is written as alpha.29 writes it. Tulsi
   // (alpha.28's dark Nature green) is gone; one of the catalogue's own dark greens, Earth's Olive Grove, is in its place.
-  const kept = colourSet('console-earth-olive-grove').id;
+  const kept = colourSet('02').id;
   writeFileSync(
     join(userData, 'drashti-appearance.json'),
     JSON.stringify({
@@ -348,7 +346,7 @@ async function bitmap(app: ElectronApplication, page: Page): Promise<AppearanceP
  * pictures). Black itself is the pictures, so not compared with itself (in Default, as before).
  */
 for (const family of FAMILIES) {
-  const sets = CATALOGUE.filter((a) => familyOf(a) === family && a.id !== 'black');
+  const sets = CATALOGUE.filter((a) => familyOf(a) === family && a.id !== BLACK.id);
   test(`${family}: the audience screens draw exactly the same in every appearance: the hall’s screen and the stage screen`, async () => {
     test.setTimeout(90_000 + 7_500 * sets.length);
     const { app } = await launchApp({
@@ -395,8 +393,8 @@ for (const family of FAMILIES) {
     await pictures();
     const settled = await app.evaluate(() => Date.now());
     expect(await holdClock(app, settled), 'both screens hold their clock').toBe(2);
-    await chooseMenuItem(app, 'appearance-black');
-    await expect(win.locator('html')).toHaveAttribute('data-appearance', 'black');
+    await chooseMenuItem(app, `appearance-${BLACK.id}`);
+    await expect(win.locator('html')).toHaveAttribute('data-appearance', BLACK.id);
     const first = await pictures();
     expect(Object.keys(first).sort()).toEqual(['audience', 'stage']);
     // Real pictures: the slide's words are on them, not a blank or black frame.

@@ -322,8 +322,8 @@ export const LOWER_THIRD_TEMPLATES: readonly LowerThirdTemplate[] = [
     speed: 'steady',
     tier: design.group === 'std' ? 'standard' : design.group === 'pro' ? 'pro' : 'max',
     input: lowerThirdInputSchema.parse({
-      lines: ['Your name', 'Your role', ''],
-      look: { ...DEFAULT_LOWER_THIRD_LOOK, style: `lt30-${design.id}` },
+      lines: ['Placeholder name', 'Placeholder role', ''],
+      look: { ...DEFAULT_LOWER_THIRD_LOOK, bandOpacity: 1, style: `lt30-${design.id}` },
       animation: 'slide-left-steady',
       where: 'both',
     }),
@@ -358,10 +358,10 @@ const BEST_IDS = [
 ];
 
 /** A mix of directions, speeds and looks. Fill any gaps if a design is taken out after Performance. */
-export const BEST_LOWER_THIRD_TEMPLATES: readonly LowerThirdTemplate[] = [
+export const BEST_LOWER_THIRD_TEMPLATES: readonly LowerThirdTemplate[] = BEST_IDS.flatMap((id) =>
+  LOWER_THIRD_TEMPLATES.filter((template) => template.id === id),
+).slice(0, 20);
+export const RECOMMENDED_LOWER_THIRD_TEMPLATES: readonly LowerThirdTemplate[] = [
   ...LOWER_THIRD_TEMPLATES.filter((template) => template.id.startsWith('lt30-')),
-  ...BEST_IDS.flatMap((id) => LOWER_THIRD_TEMPLATES.filter((template) => template.id === id)),
-  ...LOWER_THIRD_TEMPLATES.filter(
-    (template) => !BEST_IDS.includes(template.id) && !template.id.startsWith('lt30-'),
-  ),
-].slice(0, 20);
+  ...BEST_LOWER_THIRD_TEMPLATES,
+];

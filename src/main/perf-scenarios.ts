@@ -84,6 +84,8 @@ export const PERF_SCENARIOS = [
   'lower-thirds-more',
   'lower-thirds-29',
   'lower-thirds-29-more',
+  'lower-thirds-30',
+  'lower-thirds-30-more',
   'lower-thirds-29-pro',
   'lower-thirds-29-max',
   'transitions-29',
@@ -465,6 +467,8 @@ export function startScenario(name: PerfScenario, deps: ScenarioDeps): ScenarioR
     case 'lower-thirds-more':
     case 'lower-thirds-29':
     case 'lower-thirds-29-more':
+    case 'lower-thirds-30':
+    case 'lower-thirds-30-more':
     case 'lower-thirds-29-pro':
     case 'lower-thirds-29-max':
       return lowerThirdsScenario(deps, name, rowRange(sw('DRASHTI_PERF_ROWS')));

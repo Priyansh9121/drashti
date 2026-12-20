@@ -172,9 +172,18 @@ describe('alpha.24 explicit window/channel policy', () => {
     ])
       expect(ipcChannelAllowed('pip', channel), channel).toBe(false);
     // Its bridge is its own groups, method by method: no Messages, Timers or quick bar of the Tools page.
-    expect([...PAGE_GROUPS.pip].sort()).toEqual(['app', 'engine', 'library', 'pip', 'tools', 'videoInputs']);
+    expect([...PAGE_GROUPS.pip].sort()).toEqual([
+      'app',
+      'engine',
+      'health',
+      'library',
+      'pip',
+      'tools',
+      'videoInputs',
+    ]);
     expect([...PAGE_METHODS.pip].sort()).toEqual(
       [
+        'health.report',
         'app.renderError',
         'engine.onMessage',
         'engine.snapshot',
@@ -276,6 +285,7 @@ describe('alpha.24 explicit window/channel policy', () => {
       },
     });
     expect(PAGE_METHODS).toHaveProperty('stream-sound', [
+      'health.report',
       'app.renderError',
       'engine.onMessage',
       'engine.snapshot',
@@ -290,6 +300,7 @@ describe('alpha.24 explicit window/channel policy', () => {
       'stream.page.testSound',
     ]);
     const requests = new Set<string>([
+      IPC.health.report,
       IPC.app.renderError,
       IPC.appearance.now,
       IPC.engine.snapshot,

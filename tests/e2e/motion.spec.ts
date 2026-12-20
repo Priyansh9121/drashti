@@ -1,3 +1,4 @@
+import { DEFAULT_DARK, DEFAULT_LIGHT } from './approved-appearance-axis';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -845,8 +846,8 @@ test('Lively: a show control never answers a press, and appearance changes draw 
 
   // Appearance changes are instant even with a graphics chip: no document-wide capture can suppress a show press.
   const started = watchAnimations(win, 800);
-  await chooseMenuItem(app, 'appearance-white');
-  await chooseMenuItem(app, 'appearance-black');
+  await chooseMenuItem(app, `appearance-${DEFAULT_LIGHT.id}`);
+  await chooseMenuItem(app, `appearance-${DEFAULT_DARK.id}`);
   expect((await started).filter((a) => a.what.includes('::view-transition'))).toEqual([]);
   await app.close();
 });
@@ -967,8 +968,8 @@ test('Lively: the band sweeps in once as the Layout changes, a block at a time; 
     );
   /** An appearance change, by its menu id, that brings the band back: alpha.28 swept it here. */
   const appearanceChange = async () => {
-    await chooseMenuItem(app, 'appearance-black');
-    await expect(win.locator('html')).toHaveAttribute('data-appearance', 'black');
+    await chooseMenuItem(app, `appearance-${DEFAULT_DARK.id}`);
+    await expect(win.locator('html')).toHaveAttribute('data-appearance', DEFAULT_DARK.id);
     await listen();
     await chooseMenuItem(app, `appearance-${own}`);
     await expect(win.locator('html')).toHaveAttribute('data-appearance', own);

@@ -28,12 +28,6 @@
 // B7a: its archive is checked against the hash the app carries, and the app loaded only from it (two more fuses);
 // started once with one digit of the archive's first file hash changed (put back after), it must not start.
 //
-// On Windows (Session 58, X2b) the installed captions engine must decode a generated clip with Drashti's smallest
-// model, its Visual C++ libraries loaded from its own folder, never the system's (scripts/whisper-decode-check.mjs).
-//
-// Book OCR (alpha.21): the installed app's FFmpeg self-test also reads a blank page with its reading process and its own
-// model (tessdata_best's Gujarati, by its SHA-256), from inside the installed app (src/main/ocr/ocr-selftest.ts).
-//
 //   node scripts/check-installers.mjs
 import { spawn, spawnSync } from 'node:child_process';
 import {

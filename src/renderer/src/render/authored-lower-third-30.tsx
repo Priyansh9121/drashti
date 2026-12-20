@@ -1,3 +1,8 @@
+import { columnFitScale30 } from '../../../shared/lower-third-column-fit-30';
+import { parseAuthoredMarkup30, type AuthoredMarkup30 } from '../../../shared/authored-markup-30';
+import { controls30, recolour30 } from '../../../shared/lower-third-controls-30';
+import { DEFAULT_LOWER_THIRD_LOOK, type LowerThirdLook } from '../../../shared/lower-thirds';
+import { fontFamilyFor } from './fonts';
 import { createElement, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { buildAuthored30, type Piece30 } from './authored-geometry-30';
 import {
@@ -31,15 +36,13 @@ const nameRecord = (lines: readonly string[], includeThirdInRole = false) => ({
   ),
 });
 /** Trusted draft markup becomes an allowlisted React tree. User data remains text nodes. */
-function markupTree(markup: string): ReactNode {
-  const doc = new DOMParser().parseFromString(markup, 'text/html');
-  const visit = (node: Node, key: number): ReactNode => {
-    if (node.nodeType === Node.TEXT_NODE) return node.textContent;
-    if (!(node instanceof Element)) return null;
-    const tag = node.localName;
+function markupTree(markup: string, look: LowerThirdLook): ReactNode {
+  const visit = (node: AuthoredMarkup30, key: number): ReactNode => {
+    if (typeof node === 'string') return node;
+    const tag = node.tag;
     if (!['div', 'span', 'svg', 'path', 'circle', 'ellipse', 'rect', 'g', 'line', 'polygon'].includes(tag))
       return null;
-    const css = node.getAttribute('style') ?? '';
+    const css = recolour30(node.attributes['style'] ?? '', look);
     const attrs: Record<string, unknown> = {
       key,
       ref: (el: HTMLElement | SVGElement | null) => {
@@ -67,16 +70,20 @@ function markupTree(markup: string): ReactNode {
       'transform',
       'points',
     ]);
-    for (const attr of node.attributes)
-      if (allowed.has(attr.name))
-        attrs[attr.name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())] = attr.value;
-    return createElement(tag, attrs, [...node.childNodes].map(visit));
+    for (const [name, value] of Object.entries(node.attributes))
+      if (allowed.has(name))
+        attrs[name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())] =
+          look.designColours === false && ['fill', 'stroke'].includes(name) && /^(#|rgb)/.test(value)
+            ? (look.accent ?? look.band)
+            : value;
+    return createElement(tag, attrs, node.children.map(visit));
   };
-  return [...doc.body.childNodes].map(visit);
+  return parseAuthoredMarkup30(markup).map(visit);
 }
-function CssBox({ css, children }: { css: string; children?: ReactNode }) {
+function CssBox({ css, children, face }: { css: string; children?: ReactNode; face?: boolean }) {
   return (
     <div
+      data-lt30-face={face ? '' : undefined}
       ref={(el) => {
         if (el) el.style.cssText = `box-sizing:border-box;${css}`;
       }}
@@ -94,6 +101,9 @@ export function AuthoredLowerThird30({
   reducedMotion = false,
   onPainter,
   userLogo,
+  layerId,
+  viewPhase,
+  look = DEFAULT_LOWER_THIRD_LOOK,
 }: {
   id: string;
   lines: readonly string[];
@@ -102,6 +112,9 @@ export function AuthoredLowerThird30({
   elapsedMs: number;
   reducedMotion?: boolean;
   userLogo?: ReactNode;
+  layerId?: string;
+  viewPhase?: 'in' | 'still' | 'out';
+  look?: LowerThirdLook;
   onPainter?: (paint: ((elapsed: number) => void) | null, idle?: boolean) => void;
 }) {
   const [fallbackSecond, setFallbackSecond] = useState(false);
@@ -169,12 +182,23 @@ export function AuthoredLowerThird30({
   useLayoutEffect(() => {
     if (root.current)
       for (const leaf of root.current.querySelectorAll<HTMLElement>('div, span')) {
+        if (leaf.closest('[data-lt-reading-plane]')) continue;
         if (
           (leaf.children.length && ![...leaf.children].every((child) => child.tagName === 'SPAN')) ||
           !leaf.textContent.trim()
         )
           continue;
         leaf.style.whiteSpace = 'pre';
+        if (look.designTypography === false) {
+          leaf.style.fontFamily = fontFamilyFor(look.font, 'en');
+          leaf.style.fontWeight = String(look.weight);
+        }
+        if (leaf.style.fontSize && look.size !== DEFAULT_LOWER_THIRD_LOOK.size)
+          leaf.style.fontSize = `${parseFloat(getComputedStyle(leaf).fontSize) * controls30(look).scale}px`;
+        if (look.align !== 'left') {
+          leaf.style.textAlign = look.align === 'centre' ? 'center' : 'right';
+          leaf.style.width = '100%';
+        }
         const available = leaf.clientWidth > 0 ? leaf.clientWidth : (leaf.parentElement?.clientWidth ?? 0);
         const parentHeight = leaf.parentElement?.clientHeight ?? 0;
         const widthRatio = available > 0 ? available / Math.max(1, leaf.scrollWidth) : 1;
@@ -185,15 +209,50 @@ export function AuthoredLowerThird30({
           leaf.style.fontSize = `${size * ratio}px`;
         }
       }
+    if (root.current)
+      for (const group of root.current.querySelectorAll<HTMLElement>('div')) {
+        if (group.closest('[data-lt-reading-plane]')) continue;
+        const style = getComputedStyle(group);
+        if (style.display !== 'flex' || style.flexDirection !== 'column' || group.clientHeight <= 0) continue;
+        const rows = [...group.children].filter(
+          (row): row is HTMLElement => row instanceof HTMLElement && Boolean(row.textContent.trim()),
+        );
+        if (rows.length < 2) continue;
+        const height = group.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+        const rowStyles = rows.map((row) => getComputedStyle(row));
+        const margins = rowStyles.map((row) => parseFloat(row.marginTop) + parseFloat(row.marginBottom));
+        const ratio = columnFitScale30(
+          height,
+          rows.map((row) => Math.max(row.offsetHeight, row.scrollHeight)),
+          margins,
+        );
+        if (ratio >= 1) continue;
+        rows.forEach((row, index) => {
+          const before = rowStyles[index];
+          if (!before) return;
+          row.style.fontSize = `${parseFloat(before.fontSize) * ratio}px`;
+          row.style.marginTop = `${parseFloat(before.marginTop) * ratio}px`;
+          row.style.marginBottom = `${parseFloat(before.marginBottom) * ratio}px`;
+        });
+      }
     // Discover once per geometry commit; ticks never walk the scene. Finite rest effects settle at their end.
-    animations.current = (root.current?.getAnimations({ subtree: true }) ?? []).map((animation) => {
-      const endTime = animation.effect?.getComputedTiming().endTime;
-      return {
-        animation,
-        loops: animation.effect?.getTiming().iterations === Infinity,
-        endTime: typeof endTime === 'number' && Number.isFinite(endTime) ? endTime : 0,
-      };
-    });
+    animations.current = (root.current?.getAnimations({ subtree: true }) ?? [])
+      .filter(
+        (animation) =>
+          !(
+            animation.effect instanceof KeyframeEffect &&
+            animation.effect.target instanceof Element &&
+            animation.effect.target.closest('[data-lt30-user-logo]')
+          ),
+      )
+      .map((animation) => {
+        const endTime = animation.effect?.getComputedTiming().endTime;
+        return {
+          animation,
+          loops: animation.effect?.getTiming().iterations === Infinity,
+          endTime: typeof endTime === 'number' && Number.isFinite(endTime) ? endTime : 0,
+        };
+      });
     const idle = animations.current.some((handle) => handle.loops);
     onPainter?.((elapsed) => {
       const second =
@@ -209,15 +268,16 @@ export function AuthoredLowerThird30({
   });
   const renderFace = (face: Piece30['faces'][number], key: number) => (
     <CssBox
+      face
       key={key}
       css={`
         position: absolute;
         transform-style: preserve-3d;
-        ${face.f}
+        ${recolour30(face.f, look)}
       `}
     >
       {face.words.length ? (
-        <CssBox css={face.i}>
+        <CssBox css={recolour30(face.i, look)}>
           {face.words.map((word, i) => (
             <span
               key={i}
@@ -225,50 +285,112 @@ export function AuthoredLowerThird30({
                 if (el) el.style.cssText = `display:inline-block;white-space:pre;${word.s}`;
               }}
             >
-              {markupTree(word.t)}
+              {markupTree(word.t, look)}
             </span>
           ))}
         </CssBox>
       ) : null}
-      {face.t && <CssBox css={face.i}>{markupTree(face.t)}</CssBox>}
-      {face.t2 && <CssBox css={face.i2}>{markupTree(face.t2)}</CssBox>}
+      {face.t && <CssBox css={recolour30(face.i, look)}>{markupTree(face.t, look)}</CssBox>}
+      {face.t2 && <CssBox css={recolour30(face.i2, look)}>{markupTree(face.t2, look)}</CssBox>}
     </CssBox>
   );
+  const textPieces = pieces.filter(
+    (piece) =>
+      Number(/width:([-\d.]+)cqw/.exec(piece.r)?.[1] ?? 100) < 95 ||
+      piece.faces.some((face) => face.words.length || face.t.replace(/<[^>]*>/g, '').trim()),
+  );
+  const bounds = textPieces.map((piece) => ({
+    left: Number(/left:([-\d.]+)cqw/.exec(piece.r)?.[1] ?? 0),
+    width: Number(/width:([-\d.]+)cqw/.exec(piece.r)?.[1] ?? 100),
+  }));
+  const placement = controls30(
+    { ...look, size: DEFAULT_LOWER_THIRD_LOOK.size },
+    bounds.length
+      ? {
+          left: Math.min(...bounds.map((b) => b.left)),
+          right: Math.max(...bounds.map((b) => b.left + b.width)),
+        }
+      : undefined,
+  );
   return (
-    <div ref={root} data-lt30={id} style={{ position: 'absolute', inset: 0, containerType: 'inline-size' }}>
-      {userLogo && (
-        <div
-          style={{
-            position: 'absolute',
-            right: '5cqw',
-            bottom: '5cqw',
-            width: '8cqw',
-            height: '8cqw',
-            zIndex: 100,
-          }}
-        >
-          {userLogo}
-        </div>
-      )}
-      {pieces.map((piece, key) => (
-        <CssBox
-          key={key}
-          css={`
-            position: absolute;
-            inset: 0;
-            ${piece.o}
-          `}
-        >
+    <div
+      ref={root}
+      data-lt30={id}
+      data-lt-style={look.style}
+      data-lt-font={look.font}
+      data-lt-template-phase={phase === 'next' ? 'takeover' : phase === 'rest' ? 'hold' : phase}
+      data-testid="lower-third-layer"
+      data-lt-id={layerId ?? id}
+      data-lt-phase={viewPhase ?? (phase === 'rest' || phase === 'next' ? 'still' : phase)}
+      style={{ position: 'absolute', inset: 0, containerType: 'inline-size' }}
+    >
+      <div
+        data-lt-reading-plane
+        role="group"
+        aria-label="Lower third"
+        style={{
+          position: 'absolute',
+          width: 1,
+          height: 1,
+          overflow: 'hidden',
+          clipPath: 'inset(50%)',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {lines
+          .filter((line) => line.trim())
+          .map((line, index) => (
+            <div data-lt-line="" key={index}>
+              {line}
+            </div>
+          ))}
+      </div>
+      <div
+        aria-hidden="true"
+        data-lt30-placement
+        style={{
+          position: 'absolute',
+          inset: 0,
+          transform: `translate(${placement.x}%, ${placement.y}%) scale(1)`,
+          transformOrigin: 'left bottom',
+        }}
+      >
+        {userLogo && (
+          <div
+            data-lt30-user-logo
+            data-lt-logo=""
+            style={{
+              position: 'absolute',
+              right: '5cqw',
+              bottom: '5cqw',
+              width: '8cqw',
+              height: '8cqw',
+              zIndex: 100,
+            }}
+          >
+            {userLogo}
+          </div>
+        )}
+        {pieces.map((piece, key) => (
           <CssBox
+            key={key}
             css={`
               position: absolute;
-              ${piece.r}
+              inset: 0;
+              ${piece.o}
             `}
           >
-            {piece.faces.map(renderFace)}
+            <CssBox
+              css={`
+                position: absolute;
+                ${piece.r}
+              `}
+            >
+              {piece.faces.map(renderFace)}
+            </CssBox>
           </CssBox>
-        </CssBox>
-      ))}
+        ))}
+      </div>
     </div>
   );
 }

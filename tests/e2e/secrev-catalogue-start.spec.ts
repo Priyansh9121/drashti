@@ -1,3 +1,4 @@
+import { DEFAULT_DARK, DEFAULT_LIGHT } from './approved-appearance-axis';
 import { expect, test } from '@playwright/test';
 import { killApp, launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
 
@@ -16,8 +17,8 @@ test('a built Drashti starts from its build-checked colour catalogues, and draws
     const view = await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.view());
     expect(view.list.length).toBeGreaterThan(1);
     for (const [id, base] of [
-      ['white', 'light'],
-      ['black', 'dark'],
+      [DEFAULT_LIGHT.id, 'light'],
+      [DEFAULT_DARK.id, 'dark'],
     ] as const) {
       expect(
         await win.evaluate((choice) => (globalThis as PageGlobals).drashti.appearance.choose(choice), id),

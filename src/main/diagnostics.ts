@@ -207,7 +207,7 @@ function logSection(logFiles: readonly string[]): string {
     .filter((line) => line.includes('Health:'))
     .slice(-100);
   return (
-    section('Show health (selected log period)', health) +
+    (health.length > 0 ? section('Show health (selected log period)', health) : '') +
     section(
       'Log',
       logText

@@ -1,3 +1,6 @@
+import type { LiveHealthReport } from './live-health-report';
+import type { CaptionCleanCount, CaptionCleanResult, CaptionCleanView } from './caption-clean/words';
+import type { CaptionWord } from './caption-words';
 import type { SaveVideoEdit, VideoEditResult, VideoEditSnapshot } from './video-edit';
 import type { WirelessCamerasApi } from './wireless-camera-api';
 import type { ToolWindowKind } from './tool-windows';
@@ -247,6 +250,7 @@ import type {
  * ipcRenderer, no raw channel names.
  */
 export interface DrashtiBridge {
+  health: { report(report: LiveHealthReport): Promise<null> };
   app: {
     getInfo(): Promise<AppInfo>;
     /** A render error in this window, for the main process's log (Session 23; any of Drashti's windows). */
@@ -439,14 +443,14 @@ export interface DrashtiBridge {
     /** File › Opening… was chosen. */
     onOpen(listener: () => void): () => void;
   };
-  /** Caption words (alpha.22, operator window; Pro Mode): the admin's names and terms for live captions. */
-
-  /**
-   * Words left out of captions (alpha.24, QA24-CAPCLEAN-1, operator window; Pro Mode): the admin's own words, and how
-   * many words captions left out since they were turned on. Drashti's own list is never sent: only its counts.
-   */
-
-  /** Live captions (Session 55, Part 10, operator window; Pro Mode): how they stand, never a word heard. */
+  /** Operator's Pro Mode filters for video caption files; private words and native CSV import/export. */
+  captionClean: {
+    view(): Promise<CaptionCleanView>;
+    set(words: CaptionWord[]): Promise<CaptionCleanResult>;
+    importFile(): Promise<CaptionCleanResult>;
+    exportFile(): Promise<CaptionCleanResult>;
+    onChanged(listener: (count: CaptionCleanCount) => void): () => void;
+  };
   videoCaptions: {
     view(mediaId: string): Promise<VideoCaptionChoice>;
     select(mediaId: string, trackId: string | null): Promise<VideoCaptionResult>;

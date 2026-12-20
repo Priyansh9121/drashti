@@ -51,12 +51,14 @@ import { plural } from '../../shared/text';
  * tier policy's live lengths (shared/lower-third-live.ts), a reviewed motion's own in, out and takeover.
  */
 
-/** The six scenarios, each with its own rows. */
+/** The eight scenarios, each with its own rows. */
 export type LowerThirdsSet =
   | 'lower-thirds'
   | 'lower-thirds-more'
   | 'lower-thirds-29'
   | 'lower-thirds-29-more'
+  | 'lower-thirds-30'
+  | 'lower-thirds-30-more'
   | 'lower-thirds-29-pro'
   | 'lower-thirds-29-max';
 
@@ -135,6 +137,7 @@ async function everyRow(): Promise<Played[]> {
     { resolveLowerThirdTier },
     { ltMotion29 },
     { REVIEWED_LOWER_THIRD_TIERS_29 },
+    clock30,
   ] = await Promise.all([
     import('../../shared/lower-third-studio'),
     import('../../shared/lower-third-templates'),
@@ -147,6 +150,7 @@ async function everyRow(): Promise<Played[]> {
     import('../../shared/lower-third-tier-29'),
     import('../../shared/lt-motion-29'),
     import('../../shared/lower-third-tier-data-29'),
+    import('../../shared/lower-third-clock-30'),
   ]);
   /**
    * A lower third's phases as a screen moving Bold draws them (LowerThirdView.tsx's liveLength29 and takeoverLength29):
@@ -154,6 +158,13 @@ async function everyRow(): Promise<Played[]> {
    * are its own plan's, whatever it is saved with: it never draws a reviewed motion.
    */
   const liveLengths = (lt: LowerThird): PhaseLengths => {
+    const authored = clock30.designForStyle30(lt.look.style);
+    if (authored)
+      return {
+        in: authored.inMs,
+        out: authored.outMs ?? authored.inMs,
+        takeover: authored.nextMs ?? clock30.fallbackNameChangeClock30(authored, 0).durationMs,
+      };
     const { tier, drawing } = resolveLowerThirdTier(lt);
     const options = { movement: 'bold' as const, tier, reduced: false, drawing };
     const reviewed = animationById(lt.animation).reviewed?.id;
@@ -293,6 +304,10 @@ async function everyRow(): Promise<Played[]> {
     // alpha.29's 200 templates in sets of their own: the first half in lower-thirds-29, the rest after.
     ...alpha29.NEW_LOWER_THIRD_TEMPLATES_29.flatMap((d, i, all) =>
       template(d.id, i < Math.ceil(all.length / 2) ? 'lower-thirds-29' : 'lower-thirds-29-more'),
+    ),
+    // All 94 alpha.30 designs once, with their actual authored clocks, in two bounded sets.
+    ...clock30.LOWER_THIRD_DESIGNS_30.flatMap((d, i) =>
+      template(`lt30-${d.id}`, i < 47 ? 'lower-thirds-30' : 'lower-thirds-30-more'),
     ),
     // alpha.29's Pro motion: the 48 reviewed motions in their approved order, each as Pro draws it; a Pro takeover.
     ...reviewed48.map(([id]) => lifecycle(`motion ${id} (Pro)`, motion(id, 'pro'), 'lower-thirds-29-pro')),

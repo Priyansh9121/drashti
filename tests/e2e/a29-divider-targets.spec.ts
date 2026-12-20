@@ -1,3 +1,4 @@
+import { ACTIVE_ARRANGEMENTS } from './approved-appearance-axis';
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import {
@@ -35,28 +36,7 @@ const SIZES = [
   { width: 1920, height: 1080 },
 ] as const;
 
-const ARRANGEMENTS = [
-  'console',
-  'night',
-  'daylight',
-  'mirror',
-  'slides-first',
-  'studio',
-  'big-live',
-  'cue-list',
-  'companion-desk',
-  'reading-desk',
-  'media-workbench',
-  'laptop-deck',
-  'lyrics-desk',
-  'video-watch',
-  'stage-cues',
-  'room-to-read',
-  'cross-desk',
-  'inner-spine',
-  'broadcast-bridge',
-  'paired-bays',
-] as const;
+const ARRANGEMENTS = ACTIVE_ARRANGEMENTS;
 
 const CONTROLS =
   'button, a[href], input:not([type="hidden"]), select, textarea, [role="button"], [role="slider"], [role="switch"], [role="checkbox"], [role="radio"], [role="tab"], [role="combobox"], [role="spinbutton"], [role="option"], [role="treeitem"], [data-show-control], [data-testid="next-up"], [data-testid="playlist-node"]';

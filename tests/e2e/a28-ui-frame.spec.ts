@@ -1,3 +1,4 @@
+import { DEFAULT_DARK, DEFAULT_LIGHT } from './approved-appearance-axis';
 import { expect, test } from '@playwright/test';
 import type { PageGlobals } from './helpers';
 import { launchApp, operatorPage, operatorReady } from './helpers';
@@ -6,12 +7,12 @@ import { columnsLaidOutFor, sizeOperatorWindow } from './window-size';
 
 /*
  * The operator window's frame (alpha.28 UI, Direction A; ui29 R3): full-bleed columns with ONE line between them, as
- * in alpha.25. No gap, no rounded panel, no ground ring and no edge line of a column's own: the divider's line is the
+ * in alpha.25, with alpha.30 Console's approved 8 px middle viewport inset. No ground ring and no edge line of a column's own: the divider's line is the
  * one line (it keeps its 3:1 at rest, A11Y-01). The divider's grab area stays wide, laid over the columns' edges.
  */
 
-for (const appearance of ['white', 'black'] as const) {
-  test(`one line between the columns, nothing else (${appearance}, 1280x720)`, async () => {
+for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id] as const) {
+  test(`one divider line and the approved Console inset (${appearance}, 1280x720)`, async () => {
     const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: appearance });
     try {
       const win = await operatorPage(app);
@@ -46,7 +47,12 @@ for (const appearance of ['white', 'black'] as const) {
         };
       });
       for (const c of frame.cols)
-        expect(c, c.id).toEqual({ id: c.id, edge: 'none', ring: 'none', inset: '0px' });
+        expect(c, c.id).toEqual({
+          id: c.id,
+          edge: 'none',
+          ring: 'none',
+          inset: c.id === 'column-middle' ? '8px' : '0px',
+        });
       // The divider's 1 px between neighbours; its grab area overlaps them.
       expect(frame.leftToMiddle).toBeLessThanOrEqual(1);
       expect(frame.middleToRight).toBeLessThanOrEqual(1);
@@ -58,96 +64,33 @@ for (const appearance of ['white', 'black'] as const) {
   });
 }
 
-/*
- * Ek, the open Layout (alpha.28 UI P2; ART-DIRECTION.md §3, R3): the columns are cards on the ground inside today's
- * frame to the pixel. Every column and what it holds keep the boxes they have in the other Layouts; each zone paints
- * no fill of its own, the ground shows under the columns' row, and each column's card (its ::before, with no shadow, so
- * the test above still finds no ring) is round at the Layout's large radius: the playlists' and the middle's end 8 px
- * before their end, inside the 24 px they keep for the divider, the playlists' meeting the window's edge square; the
- * live column's fills its zone, round only on its start side. The dividers rest in the ground's colour.
- */
-for (const appearance of ['white', 'black'] as const) {
-  test(`Ek: cards on the ground in the same frame (${appearance}, 1280x720)`, async () => {
+/* Removed density choices refuse a new selection without moving the active Console frame.
+ * Legacy Ek geometry remains covered by the native layout unit tests and saved-file upgrade fixtures. */
+for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id]) {
+  test(`retired Ek is refused without moving Console (${appearance}, 1280x720)`, async () => {
     const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: appearance });
     try {
       const win = await operatorPage(app);
       await operatorReady(win);
       await win.setViewportSize({ width: 1280, height: 720 });
-      // The columns take the width from the window's resize event, which can come after the viewport has changed (the
-      // live column is 1024's, then 1280's): read only once they are laid out for 1280.
       await columnsLaidOutFor(win, 1280);
       const read = () =>
-        win.evaluate(() => {
-          const ids = ['column-left', 'column-middle', 'column-right'];
-          const el = (sel: string) => {
-            const found = document.querySelector<HTMLElement>(sel);
-            if (!found) throw new Error(`No ${sel}`);
-            return found;
-          };
-          const rect = (e: Element) => {
-            const r = e.getBoundingClientRect();
-            return [r.left, r.top, r.width, r.height].map((n) => Math.round(n * 100) / 100);
-          };
-          return {
-            boxes: ids.flatMap((id) => {
-              const col = el(`[data-testid="${id}"]`);
-              const inner = col.querySelector(':scope > [data-depth-column-content], :scope > main');
-              return [rect(col), inner ? rect(inner) : []];
-            }),
-            ground: getComputedStyle(el('[data-window-width]')).backgroundColor,
-            cards: ids.map((id) => {
-              const col = el(`[data-testid="${id}"]`);
-              const own = getComputedStyle(col);
-              const card = getComputedStyle(col, '::before');
-              return {
-                fill: own.backgroundColor,
-                card: card.content === 'none' || card.content === '' ? 'none' : card.backgroundColor,
-                end: card.right,
-                corners: [
-                  card.borderTopLeftRadius,
-                  card.borderTopRightRadius,
-                  card.borderBottomRightRadius,
-                  card.borderBottomLeftRadius,
-                ],
-                shadow: card.boxShadow,
-              };
-            }),
-            dividers: [...document.querySelectorAll('.splitter-column-target > span')].map(
-              (s) => getComputedStyle(s).backgroundColor,
-            ),
-          };
-        });
+        win.evaluate(() =>
+          ['column-left', 'column-middle', 'column-right'].map((id) => {
+            const el = document.querySelector(`[data-testid="${id}"]`);
+            if (!el) throw new Error(`No ${id}`);
+            const rect = el.getBoundingClientRect();
+            return [rect.left, rect.top, rect.width, rect.height];
+          }),
+        );
       const before = await read();
-      // Chosen as the Appearance window chooses it (P0's Layout setting, said on <html> and drawn at once); read once it
-      // is, and once any colour change has ended.
       expect(
-        await win.evaluate(
-          async () => (await (globalThis as PageGlobals).drashti.appearance.setLayout('ek')).ok,
-        ),
-      ).toBe(true);
-      await expect(win.locator('html')).toHaveAttribute('data-layout', 'ek');
-      await win.evaluate(async () => {
-        const changes = document.getAnimations().filter((a) => a instanceof CSSTransition);
-        await Promise.all(changes.map((a) => a.finished.catch(() => undefined)));
-      });
-      const ek = await read();
-      // Today's frame to the pixel: no column and nothing in one moves or changes size.
-      expect(ek.boxes).toEqual(before.boxes);
-      expect(ek.ground).not.toBe('rgba(0, 0, 0, 0)');
-      const [left, middle, right] = ek.cards;
-      for (const c of ek.cards) {
-        expect(c.fill).toBe('rgba(0, 0, 0, 0)');
-        expect(c.card).not.toBe('none');
-        expect(c.card).not.toBe('rgba(0, 0, 0, 0)');
-        expect(c.shadow).toBe('none');
-      }
-      expect([left?.end, middle?.end, right?.end]).toEqual(['8px', '8px', '0px']);
-      const round = (r: string) => r !== '0px';
-      expect(left?.corners.map(round)).toEqual([false, true, true, false]);
-      expect(middle?.corners.map(round)).toEqual([true, true, true, true]);
-      expect(right?.corners.map(round)).toEqual([true, false, false, true]);
-      expect(ek.dividers).toHaveLength(2);
-      for (const d of ek.dividers) expect(d).toBe(ek.ground);
+        await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setLayout('ek')),
+      ).toMatchObject({ ok: false });
+      await expect(win.locator('html')).toHaveAttribute('data-layout', 'saral');
+      await expect(win.getByTestId('arrangement-grid')).toHaveAttribute('data-arrangement', 'console');
+      expect(await read()).toEqual(before);
+      await expect(win.getByTestId('live-preview')).toBeVisible();
     } finally {
       await app.close();
     }

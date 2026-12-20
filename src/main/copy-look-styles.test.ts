@@ -101,6 +101,7 @@ describe('a leaving copy’s host carries what the window’s looks key on', () 
     // The colour combos' details key on the appearance itself (alpha.28, styles/looks-combos.css).
     expect([...LOOK_KEYS].sort()).toEqual([
       'data-appearance',
+      'data-arrangement',
       'data-base',
       'data-keys-hidden',
       'data-layout',

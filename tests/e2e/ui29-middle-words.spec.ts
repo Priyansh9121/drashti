@@ -1,68 +1,46 @@
+import { activeAppearance, activePaint, ACTIVE_ARRANGEMENTS } from './approved-appearance-axis';
+import { appearanceVars } from '../../src/shared/appearance/vars';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import axe from 'axe-core';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { settled } from './a11y';
 import { chooseMenuItem, launchApp, operatorPage, operatorReady } from './helpers';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 
 /*
- * The middle's words under alpha.29's colour sets, in the window (the lead's batch 2). The window's words are a set's
- * left zone's, so the middle drew them on its own surface: 1.00 to 1.05:1 in the sets below, the worst of their
- * catalogues (the core Slate among them). In a set the middle's words are now its own, and its title strip is its
- * own band (styles/app.css, playlists/layout-middle.css; src/main/middle-words-contrast.test.ts measures all 2,000).
- * Here axe reads the middle as drawn, with the kirtan's rows up (LIVE, NEXT and a group chip on them): no ordinary
- * or secondary word under 4.5:1. Any other word axe finds there is listed in the log (MIDDLE_OTHER_WORDS), for the
- * colour owners.
- *
- * In the same sets the tool rail's one Tab stop is in a landmark wherever the arrangement puts it: the header in the
- * top bar, a region named Tools in a rail of its own and above LIVE in the grid (ArrangementTools.tsx).
+ * Runtime Console coverage for the owner's approved colours: dark, light and light-body/dark-header edges.
+ * The original 2,000 legacy colour-set proofs remain in middle-words-contrast.test.ts. Here axe checks the real
+ * middle with LIVE, NEXT and group chips: ordinary and secondary words must still reach 4.5:1. Console's tools
+ * must remain inside their rail landmark. Retired arrangement placements are covered by the retained pure tests.
  */
 
 const SAMPLES = [
-  { arrangement: 'companion-desk', id: 'slate' }, // the rail
-  { arrangement: 'reading-desk', id: 'reading-desk-warm-cap-cool-body' }, // the grid
-  { arrangement: 'cross-desk', id: 'q-current-line-asset-cap-sound' }, // the top bar
-  { arrangement: 'inner-spine', id: 'r-frame-two-content-bodies' }, // a light base, the rail
-  { arrangement: 'stage-cues', id: 'o-autumn-footnote' }, // a light base, cue rows
+  { arrangement: 'console', id: '01' },
+  { arrangement: 'console', id: '32' },
+  { arrangement: 'console', id: '36' },
+  { arrangement: 'console', id: '63' },
+  { arrangement: 'console', id: '66' },
 ] as const;
 
 type AxeWindow = typeof globalThis & { axe?: typeof axe };
 
-function tokensOf(arrangement: string, id: string): Record<string, string> {
-  const file = join(
-    __dirname,
-    '..',
-    '..',
-    'src',
-    'shared',
-    'appearance',
-    'catalogues',
-    `${arrangement}.json`,
-  );
-  const catalogue = JSON.parse(readFileSync(file, 'utf8')) as {
-    combinations: { id: string; tokens: Record<string, string> }[];
-  };
-  const entry = catalogue.combinations.find((c) => c.id === id);
-  if (!entry) throw new Error(`${arrangement}/${id} is not in its catalogue`);
-  return entry.tokens;
+/** Approved non-combination appearances leave retired zone text overrides unset. */
+function middleToken(id: string): string {
+  return (appearanceVars(activeAppearance(id))['--zone-middle-text'] ?? '').toLowerCase();
 }
 
 async function chooseSet(app: ElectronApplication, win: Page, arrangement: string, id: string) {
   await chooseMenuItem(app, 'appearance-window');
   const dialog = win.getByTestId('appearance-dialog');
   await expect(dialog).toBeVisible();
-  const choice = dialog.getByTestId(`arrangement-choice-${arrangement}`);
-  await choice.click();
-  await expect(choice).toHaveAttribute('aria-checked', 'true');
+  expect(arrangement).toBe(ACTIVE_ARRANGEMENTS[0]);
   const card = dialog.locator(`[data-testid="appearance-choice"][data-choice="${id}"]`);
   await card.click();
   await expect(card).toHaveAttribute('aria-checked', 'true');
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(win.getByTestId('arrangement-grid')).toHaveAttribute('data-arrangement', arrangement);
-  const middleText = (tokensOf(arrangement, id)['--zone-middle-text'] ?? '').toLowerCase();
+  const middleText = middleToken(id);
   await expect
     .poll(() =>
       win.evaluate(() =>
@@ -73,6 +51,13 @@ async function chooseSet(app: ElectronApplication, win: Page, arrangement: strin
       ),
     )
     .toBe(middleText);
+  await expect
+    .poll(() =>
+      win.evaluate(() =>
+        getComputedStyle(document.documentElement).getPropertyValue('--color-on-header').trim().toLowerCase(),
+      ),
+    )
+    .toBe(activePaint(id).hdt.toLowerCase());
   await settled(win);
 }
 
@@ -118,7 +103,7 @@ const railLandmark = (win: Page) =>
     return landmark ? (landmark.getAttribute('aria-label') ?? landmark.tagName.toLowerCase()) : 'none';
   });
 
-test('the middle’s words reach 4.5:1 in the worst colour sets, and the tool rail is in a landmark in each placement', async () => {
+test('the middle’s words reach 4.5:1 in five approved dark/light/header-edge colours, and Console tools stay in a landmark', async () => {
   test.setTimeout(180_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);
@@ -171,7 +156,7 @@ test('the middle’s words reach 4.5:1 in the worst colour sets, and the tool ra
     expect(
       await middle.evaluate((el) => getComputedStyle(el).getPropertyValue('--color-fg').trim().toLowerCase()),
       `${arrangement}/${id}: the middle's words`,
-    ).toBe((tokensOf(arrangement, id)['--zone-middle-text'] ?? '').toLowerCase());
+    ).toBe(activeAppearance(id).colours.fg.toLowerCase());
 
     const found = await middleContrast(win);
     for (const other of found.filter((f) => !f.words))
@@ -189,6 +174,6 @@ test('the middle’s words reach 4.5:1 in the worst colour sets, and the tool ra
       placement === 'topbar' ? 'header' : 'Tools',
     );
   }
-  expect([...placements].sort(), 'a rail, a grid and a top bar').toEqual(['grid', 'rail', 'topbar']);
+  expect([...placements], 'Console keeps its tools in the rail landmark').toEqual(['rail']);
   await app.close();
 });

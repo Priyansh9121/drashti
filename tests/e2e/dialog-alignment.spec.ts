@@ -1,3 +1,4 @@
+import { DEFAULT_DARK, DEFAULT_LIGHT } from './approved-appearance-axis';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { PageGlobals } from './helpers';
@@ -42,7 +43,7 @@ async function look(app: ElectronApplication, win: Page, which: (typeof LOOKS)[n
   }, which === 'depth-dark');
   await expect(win.locator('html')).toHaveAttribute(
     'data-appearance',
-    which === 'depth-dark' ? 'black' : 'white',
+    which === 'depth-dark' ? DEFAULT_DARK.id : DEFAULT_LIGHT.id,
   );
 }
 

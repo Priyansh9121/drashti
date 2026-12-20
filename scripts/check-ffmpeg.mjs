@@ -4,14 +4,7 @@
 // (Session 25c, src/main/links/youtube-selftest.ts): yt-dlp and Deno run
 // (--version only), and Deno, started as yt-dlp starts it, cannot read a
 // file, reach 127.0.0.1 or start a program.
-// In packaged apps the bundled Whisper program must also start (with --help, without a model), and video out's
-// program (x30: Syphon on a Mac, Spout on Windows) must be there and start: its input ended at once, it says "ready"
-// and stops by itself (scripts/fetch-video-out.mjs builds it; tools/video-out/).
-// Book OCR (alpha.21): the reading process reads a blank page with its own model (src/main/ocr/ocr-selftest.ts).
-// Prepare translations' engine (alpha.22): each packaged app's drashti-translate starts, says hello in its own
-// protocol and stops by itself when its input ends (scripts/fetch-translate.mjs builds it; tools/translate/).
-// Route C (alpha.22): in packaged apps the Gujarati and Hindi recognition helper starts beside its own ONNX Runtime
-// 1.23.2 (and on Windows its app-local Microsoft runtime), without any model (src/main/speech/indic-selftest.ts).
+// The packaged video-out program must start, announce ready and stop when its input ends.
 // The tests' seams (alpha.23, cap-realc): each packaged app is started asking for Chromium's fake camera and
 // microphone and for the fake microphone to play a placeholder WAV file (DRASHTI_TEST_FAKE_DEVICES,
 // DRASHTI_TEST_FAKE_SOUND_FILE) and for the stream-clock seam's clip (DRASHTI_TEST_STREAM_SOUND_FILE), and must turn on
@@ -227,12 +220,6 @@ function checkVideoOut(label, command, args) {
     });
   });
 }
-
-/**
- * A packaged app's drashti-translate starts: it says hello (protocol 1), refuses what it must (scripts/translate-probe.mjs:
- * a bad line, a line over 64 KiB, an unknown op, a sentence before any model, a missing model), answers cancel and
- * quit, and exits 0. No model is needed.
- */
 
 const targets = packaged
   ? packagedApps()

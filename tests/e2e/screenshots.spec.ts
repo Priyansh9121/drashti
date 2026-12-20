@@ -1,3 +1,4 @@
+import { DEFAULT_DARK } from './approved-appearance-axis';
 import { editorClosed, openEditor, openToolPanel, sizeToolWindow } from './tool-window';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
@@ -284,7 +285,7 @@ test('every appearance in Pro Mode in a show, and the Appearance window (Session
     await expect(win.locator('html')).toHaveAttribute('data-appearance', id);
     await shot(win, join('appearances', `${String(i + 1).padStart(2, '0')}-${id}`));
   }
-  await chooseMenuItem(app, 'appearance-black');
+  await chooseMenuItem(app, `appearance-${DEFAULT_DARK.id}`);
   await chooseMenuItem(app, 'appearance-window');
   await expect(win.getByTestId('appearance-dialog')).toBeVisible();
   await shot(win, 'appearance-window');

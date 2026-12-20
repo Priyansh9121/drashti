@@ -1,3 +1,4 @@
+import { DEFAULT_DARK, DEFAULT_LIGHT } from './approved-appearance-axis';
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -32,14 +33,14 @@ test('make one’s own, use it, keep it over a restart, then delete it', async (
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1440, height: 900 });
   await operatorReady(win);
-  await chooseMenuItem(app, 'appearance-black');
+  await chooseMenuItem(app, `appearance-${DEFAULT_DARK.id}`);
   await chooseMenuItem(app, 'appearance-window');
   const dialog = win.getByTestId('appearance-dialog');
   await expect(dialog).toBeVisible();
   await dialog.getByTestId('appearance-copy').click();
   const form = dialog.getByTestId('appearance-make');
   await expect(form).toBeVisible();
-  await expect(form.getByTestId('appearance-make-name')).toHaveValue('Black (mine)');
+  await expect(form.getByTestId('appearance-make-name')).toHaveValue(`${DEFAULT_DARK.name} (mine)`);
   await form.getByTestId('appearance-make-name').fill('Placeholder own');
   await form.getByTestId('appearance-make-light').click();
   // Too close to LIVE: refused in words, Save waits, and the nearest that works is offered.
@@ -106,7 +107,10 @@ test('make one’s own, use it, keep it over a restart, then delete it', async (
   const confirm = next.getByTestId('appearance-delete-confirm');
   await expect(confirm).toContainText('Drashti follows the computer again');
   await confirm.getByRole('button', { name: 'Delete' }).click();
-  await expect(next.locator('html')).toHaveAttribute('data-appearance', /^(black|white)$/u);
+  await expect(next.locator('html')).toHaveAttribute(
+    'data-appearance',
+    new RegExp(`^(${DEFAULT_DARK.id}|${DEFAULT_LIGHT.id})$`, 'u'),
+  );
   expect(kept(userData)).toMatchObject({ choice: 'follow', own: [] });
   await expect(sheet.getByTestId('appearance-own')).toHaveCount(0);
   expect(
@@ -124,7 +128,7 @@ test('one’s own gets a header and band from its accent, and a second colour of
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1440, height: 900 });
   await operatorReady(win);
-  await chooseMenuItem(app, 'appearance-black');
+  await chooseMenuItem(app, `appearance-${DEFAULT_DARK.id}`);
   await chooseMenuItem(app, 'appearance-window');
   const dialog = win.getByTestId('appearance-dialog');
   await dialog.getByTestId('appearance-copy').click();

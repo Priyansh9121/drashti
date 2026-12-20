@@ -1,6 +1,6 @@
+import { DEFAULT_DARK, DEFAULT_LIGHT, ACTIVE_LAYOUTS } from './approved-appearance-axis';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { LAYOUTS } from '../../src/shared/appearance/appearances';
 import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
 import { sizeOperatorWindow } from './window-size';
 
@@ -19,7 +19,7 @@ import { sizeOperatorWindow } from './window-size';
  */
 
 const ARRANGEMENTS = ['console', 'mirror', 'inner-spine', 'paired-bays'] as const;
-const COLOURS = ['follow', 'white', 'black'] as const;
+const COLOURS = ['follow', DEFAULT_LIGHT.id, DEFAULT_DARK.id] as const;
 const PLAYLIST = 'Placeholder 01';
 
 interface Change {
@@ -262,7 +262,7 @@ test('a chosen row’s inset keyboard ring in the playlists’ column: a 2 px pe
       await expect(queueRow).toBeVisible();
       await queueRow.click();
       for (const colour of COLOURS)
-        for (const layout of LAYOUTS) {
+        for (const layout of ACTIVE_LAYOUTS) {
           await choose(win, colour);
           expect(
             await win.evaluate((l) => (globalThis as PageGlobals).drashti.appearance.setLayout(l), layout),

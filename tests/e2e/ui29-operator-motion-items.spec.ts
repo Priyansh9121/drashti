@@ -1,10 +1,10 @@
+import { DEFAULT_DARK } from './approved-appearance-axis';
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { OPERATOR_PROTECTED } from '../../src/renderer/src/motion/operator-paint';
 import type { OperatorItem } from '../../src/renderer/src/motion/operator-runtime';
-import { arrangementChoiceCommand } from '../../src/shared/appearance/combination-selection';
 import { CHAT_API } from '../../src/shared/chat';
 import { IPC } from '../../src/shared/ipc';
 import { apiCall, NETWORK_ENV, networkOn, pairToken } from './devices';
@@ -888,43 +888,34 @@ const CASES: ItemCase[] = [
     setup: async ({ app, win, state }) => {
       await chooseMenuItem(app, 'appearance-window');
       await expect(appearanceDialog(win)).toBeVisible();
-      const ids = await appearanceDialog(win)
-        .locator('[data-arrangement-choice]')
-        .evaluateAll((nodes) =>
-          nodes.map((n) => [
-            n.getAttribute('data-arrangement-choice') ?? '',
-            n.getAttribute('aria-checked') ?? '',
-          ]),
-        );
-      const first = ids.find(([, checked]) => checked === 'true')?.[0] ?? '';
-      const second = ids.find(([, checked]) => checked !== 'true')?.[0] ?? '';
-      expect(first).not.toBe('');
-      expect(second).not.toBe('');
-      state['pair'] = `${first} ${second}`;
-      // The starting Layout gets an appearance with a band (bandAppearance); the other keeps its colour set, with
-      // none. The sweep plays as the operator comes back to the Layout with the band.
       await bandAppearance(win);
-      await appearanceDialog(win).locator(`[data-arrangement-choice="${second}"]`).click();
-      await expect(win.locator('html')).toHaveAttribute('data-arrangement', second);
+      const first = await win.locator('html').getAttribute('data-appearance');
+      if (!first) throw new Error('No chosen band appearance');
+      const second = DEFAULT_DARK.id;
+      state['pair'] = `${first} ${second}`;
+      await appearanceDialog(win)
+        .locator(`[data-testid="appearance-choice"][data-choice="${second}"]`)
+        .click();
+      await expect(win.locator('html')).toHaveAttribute('data-appearance', second);
     },
     arm: async ({ win, state }) => {
       const [first = '', second = ''] = (state['pair'] ?? '').split(' ');
-      if ((await win.locator('html').getAttribute('data-arrangement')) !== second) {
-        await appearanceDialog(win).locator(`[data-arrangement-choice="${second}"]`).click();
-        await expect(win.locator('html')).toHaveAttribute('data-arrangement', second);
+      if ((await win.locator('html').getAttribute('data-appearance')) !== second) {
+        await appearanceDialog(win).locator(`[data-choice="${second}"]`).click();
+        await expect(win.locator('html')).toHaveAttribute('data-appearance', second);
       }
       state['next'] = first;
-      const choice = appearanceDialog(win).locator(`[data-arrangement-choice="${first}"]`);
+      const choice = appearanceDialog(win).locator(`[data-choice="${first}"]`);
       await choice.scrollIntoViewIfNeeded();
       return [choice];
     },
     trigger: async ({ win, state }) => {
       await appearanceDialog(win)
-        .locator(`[data-arrangement-choice="${state['next'] ?? ''}"]`)
+        .locator(`[data-choice="${state['next'] ?? ''}"]`)
         .click();
     },
     settled: async ({ win, state }) => {
-      await expect(win.locator('html')).toHaveAttribute('data-arrangement', state['next'] ?? '');
+      await expect(win.locator('html')).toHaveAttribute('data-appearance', state['next'] ?? '');
       await expect.poll(() => bandHeight(win)).toBeGreaterThan(0);
     },
     // The Layout's card takes its own chosen mark.
@@ -1143,7 +1134,7 @@ const HELD_D02: ItemCase[] = [600, 900].map((ms) => ({
       const pressed = Date.now();
       await D02.trigger(ctx, run);
       // The evidence holds the late write: the sweep starts as <html> lands.
-      await expect(ctx.win.locator('html')).toHaveAttribute('data-arrangement', ctx.state['next'] ?? '');
+      await expect(ctx.win.locator('html')).toHaveAttribute('data-appearance', ctx.state['next'] ?? '');
       expect(Date.now() - pressed, 'the Layout’s write landed late').toBeGreaterThanOrEqual(ms);
     } finally {
       await holdFor(ctx.app, 0);
@@ -2459,10 +2450,10 @@ test('D-02: a Layout written with no press on its card never sweeps, even just a
       try {
         const said = await win.evaluate(
           (command) => (globalThis as PageGlobals).drashti.appearance.choose(command),
-          arrangementChoiceCommand(id as Parameters<typeof arrangementChoiceCommand>[0]),
+          id,
         );
         expect(said).toMatchObject({ ok: true });
-        await expect(win.locator('html')).toHaveAttribute('data-arrangement', id);
+        await expect(win.locator('html')).toHaveAttribute('data-appearance', id);
       } finally {
         await holdFor(app, 0);
       }

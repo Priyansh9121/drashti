@@ -4,7 +4,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { manualChapter } from '../../src/shared/manual';
-import { LAYOUTS } from '../../src/shared/appearance/appearances';
+import { ACTIVE_LAYOUTS } from './approved-appearance-axis';
 import { PANEL_HELP } from '../../src/shared/panel-help';
 import { NETWORK_ENV, networkOn } from './devices';
 import { importAndGetIds, launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
@@ -575,7 +575,7 @@ test('the left column’s focus rings are whole: the empty playlists note, which
   for (const help of [false, true]) {
     if (help) await helpOn(win);
     for (const size of [CI_WINDOW, least])
-      for (const layout of LAYOUTS)
+      for (const layout of ACTIVE_LAYOUTS)
         for (const unfolded of [false, true]) {
           await sizeOperatorWindow(app, win, size);
           await win.evaluate((l) => (globalThis as PageGlobals).drashti.appearance.setLayout(l), layout);
