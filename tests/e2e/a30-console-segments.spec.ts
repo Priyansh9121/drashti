@@ -35,11 +35,13 @@ test('Console uses one soft Library and Sabha flow segment while both native spa
     expect(actual.family).toContain('Noto Sans');
     await library.click();
     await expect(win.getByTestId('library-sheet')).toBeVisible();
+    await expect(win.getByTestId('library-sheet')).toHaveCSS('background-color', rgb(paint.s1));
     await expect(flow).toHaveCount(0);
     await closeLibrary(win);
     await expect(flow).toBeVisible();
     await flow.click();
     await expect(win.getByTestId('sabha-flow')).toBeVisible();
+    await expect(win.getByTestId('sabha-flow')).toHaveCSS('background-color', rgb(paint.s1));
     await expect(library).toHaveCount(0);
     await win.getByRole('button', { name: 'Close the Sabha flow', exact: true }).click();
     await expect(library).toBeVisible();

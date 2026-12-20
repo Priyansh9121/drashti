@@ -405,3 +405,12 @@
     border-end-start-radius: 0;
   }
 }
+
+/* These native sheets cover the playlist tree; their backgrounds must be opaque. */
+@media not (forced-colors: active) {
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-zone='left']
+    :is([data-testid='library-sheet'], [data-testid='sabha-flow']) {
+    background-color: var(--console-s1);
+  }
+}
