@@ -309,6 +309,7 @@
     )[data-dimmed='true'] {
     --color-muted: var(--console-quiet-s3);
     --color-faint: var(--console-quiet-s3);
+    --bar-faint: var(--console-quiet-s3);
     background-color: var(--console-s2);
     border-color: transparent;
     border-radius: 11px;
@@ -347,5 +348,21 @@
     transition-property: background-color, color, box-shadow, background-position;
     transition-duration: 0.16s, 0.16s, 0.2s, 0.7s;
     transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
+/* Authored live badges use the deep label red; raw live red remains the viewfinder paint. */
+@media not (forced-colors: active) {
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-badge].bg-live {
+    background-color: #d91e2a;
+    color: #ffffff;
+  }
+}
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-header] {
+    border-bottom-color: var(--console-ln);
+    box-shadow: none;
   }
 }
