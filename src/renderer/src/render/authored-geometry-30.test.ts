@@ -57,13 +57,13 @@ const faceWords = (pieces: ReturnType<typeof staticPieces>) =>
 it('uses the supplied third line for authored labels and omits their complete separate plates when absent', () => {
   const withThird = authored();
   const without = authored('');
-  for (const id of ['ST-04', 'PR-05', 'PR-06', 'PR-10', 'PR-11', 'MX-07', 'MX-08', 'MX-10']) {
+  for (const id of ['ST-04', 'PR-05', 'PR-06', 'MX-02', 'PR-10', 'PR-11', 'MX-07', 'MX-08', 'MX-10']) {
     expect(faceWords(staticPieces(withThird, id)), id).toContain('Exactly my third line');
     expect(faceWords(staticPieces(without, id)), id).not.toContain('Exactly my third line');
   }
   for (const id of ['PR-10', 'PR-11', 'MX-08', 'MX-10'])
     expect(staticPieces(withThird, id).length, id).toBe(staticPieces(without, id).length + 1);
-  for (const id of ['ST-04', 'PR-05', 'PR-06', 'MX-07']) {
+  for (const id of ['ST-04', 'PR-05', 'PR-06', 'MX-02', 'MX-07']) {
     const faces = (lib: ReturnType<typeof authored>) =>
       staticPieces(lib, id).reduce((count, piece) => count + piece.faces.length, 0);
     expect(faces(withThird), id).toBeGreaterThan(faces(without));

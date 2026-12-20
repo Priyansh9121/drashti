@@ -1323,7 +1323,7 @@ export const buildAuthored30 = (s, names) => {
               an: a('t3p', 2.2, 0.3, 'lin'),
               o: a('fade', 0.25, 0.3),
               faces: [
-                ...P2.L,
+                ...P2.L.filter((_, index) => third || index !== 0),
                 sweepF(40, 7, `rotateX(-120deg) translateZ(${(P2.r + 0.04).toFixed(3)}cqw)`, 2.45),
               ],
             }),
