@@ -26,7 +26,7 @@ describe("the tool rail's keyboard ring", () => {
   it("is the top zone's own ring, 2 px inside each chip, clear of its icon, on chips that paint nothing", () => {
     const rail = flat(source('operator/tool-rail-placement.css'));
     expect(rail).toContain(
-      ".placed-tools[data-tool-placement='rail'] :is(.placed-tool-trigger, .placed-tool-more) { padding-block: 4px; } .placed-tools[data-tool-placement='rail'] :is(.placed-tool-trigger, .placed-tool-more):focus-visible { outline-color: var(--color-header-ring); outline-offset: -4px; }",
+      ".placed-tools[data-tool-placement='rail'] :is(.placed-tool-trigger, .placed-tool-more) { padding: var(--room-tool-padding, 4px 2px); gap: var(--room-tool-gap, 2px); justify-content: center; min-height: var(--room-tool-min, 0px); } .placed-tools[data-tool-placement='rail'] :is(.placed-tool-trigger, .placed-tool-more):focus-visible { outline-color: var(--color-header-ring); outline-offset: -4px; }",
     );
     expect(rail).toMatch(
       /^\.placed-tools \{[^}]*\} \.placed-tools \[role='toolbar'\] \{[^}]*\} \.placed-tools \.placed-tool-trigger, \.placed-tools \.placed-tool-more \{[^}]*background: transparent;[^}]*box-shadow: none;/u,

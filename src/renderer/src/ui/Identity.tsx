@@ -34,7 +34,7 @@ export function ToolIdentityIcon({
       style={{
         ...toolIdentityStyle(id),
         width: size,
-        height: size,
+        height: `var(--room-tool-icon-box, ${size}px)`,
         borderRadius: shape === 'square' ? 'var(--radius-md)' : '50%',
       }}
     >

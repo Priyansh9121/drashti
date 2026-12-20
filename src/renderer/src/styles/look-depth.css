@@ -372,7 +372,7 @@
    * picture where it was before Depth.
    */
   :root[data-window-look='depth'] [data-testid='column-right'] [data-testid='live-preview'] {
-    margin-inline: calc(-1 * var(--depth-gap));
+    margin-inline: calc(-1 * var(--room-live-outset, var(--depth-gap)));
   }
   /*
    * Back, Next and the next picture's row, and Up next's line (Oops's until alpha.28 UI P5: Oops is on the LIVE word's
@@ -384,7 +384,7 @@
   :root[data-window-look='depth']
     [data-testid='column-right']
     :is(:has(> [data-testid='show-back']), :has(> [data-testid='next-up'])) {
-    padding-inline: calc(var(--spacing) * 3 - var(--depth-gap));
+    padding-inline: var(--room-panel, calc(var(--spacing) * 3 - var(--depth-gap)));
   }
   /*
    * And every other line of the LIVE block the same way (alpha.27, the owner's "i still see a lot of UI mis-center in
@@ -395,7 +395,7 @@
    * section, so it reaches out as the picture does; the others take their own padding less the inset.
    */
   :root[data-window-look='depth'] [data-testid='column-right'] :has(> #live-preview-title) {
-    margin-inline: calc(-1 * var(--depth-gap));
+    margin-inline: calc(-1 * var(--room-live-outset, var(--depth-gap)));
   }
   :root[data-window-look='depth']
     [data-testid='column-right']
@@ -412,7 +412,7 @@
       :has(> [data-testid='input-on-audience']),
       :has(> :is([data-testid='start-recording'], [data-testid='stop-recording']))
     ) {
-    padding-inline: calc(var(--spacing) * 3 - var(--depth-gap));
+    padding-inline: var(--room-panel, calc(var(--spacing) * 3 - var(--depth-gap)));
   }
   /*
    * Below 700 px tall Simple Mode's Record shares the Sound strip's row, its icon alone, and keeps no room after it

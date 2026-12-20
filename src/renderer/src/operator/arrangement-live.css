@@ -99,6 +99,9 @@
 .arrangement-transport [data-testid='up-next'] {
   height: auto;
   min-height: 30px;
+  margin: var(--room-up-margin, 0px);
+  padding: var(--room-up-padding, 0px);
+  border-radius: var(--room-up-radius, 0px);
 }
 .arrangement-transport [data-testid='up-next-words'] {
   color: var(--zone-right-text);
@@ -125,9 +128,9 @@
 .arrangement-live-actions {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto;
-  gap: 6px;
+  gap: var(--room-gap, 6px);
   /* 4 px over the 32 px buttons, so the row stays 44 px and nothing under it moves (L's LIVE has no room to spare). */
-  padding: 4px 12px 8px;
+  padding: var(--room-gap, 4px) var(--room-panel, 12px) calc(var(--room-gap, 4px) + 4px);
 }
 [data-live-presentation='compact'] .arrangement-live-actions {
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -136,13 +139,13 @@
   position: relative;
   min-width: 0;
   /* BASICS point 7: Back, Next and Oops on the 32 px control token (the review mock's), never 30. */
-  height: 32px;
+  height: var(--room-show-control, 32px);
   gap: 3px;
-  padding: 0 6px;
+  padding: 0 var(--room-control-pad, 6px);
   border-color: var(--zone-right-edge);
   background: var(--zone-right-surface);
   color: var(--zone-right-text);
-  font-size: 12px;
+  font-size: var(--room-show-font, 12px);
   box-shadow: none;
 }
 .arrangement-live-actions > button[data-testid='show-next']:not(:disabled) {
@@ -193,6 +196,8 @@
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
   scroll-padding-block: 1px;
+  padding-inline: var(--room-tool-body-pad, 0px);
+  box-sizing: border-box;
 }
 /* A size container up to 740 px tall, as the tools' box is outside the arrangement (ToolDock.tsx, live-stand.ts
    OWN_ROOM_WINDOW, the owner's "Yes, up to 740"): what must be seen whole in it is no taller than it, less its 1 px
@@ -240,4 +245,17 @@
     100% 5px;
   background-repeat: no-repeat;
   background-attachment: local, local, scroll, scroll;
+}
+
+/* Shared native LIVE and Simple transport retain their old values outside Console. */
+.operator-live-preview {
+  padding: var(--room-gap, calc(0.75rem - var(--live-give-top, 0px))) var(--room-panel, 12px) 0;
+}
+.operator-next-actions {
+  gap: var(--room-gap, 8px);
+  padding: var(--room-gap, calc(0.5rem - var(--live-give-next, 0px))) var(--room-panel, 12px) 0;
+}
+.operator-next-actions > button {
+  height: var(--room-show-control, 40px);
+  font-size: var(--room-show-font, 1rem);
 }

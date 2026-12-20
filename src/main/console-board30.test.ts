@@ -89,3 +89,15 @@ it('joins the two native Wallpaper targets into one soft shape without removing 
     /\.arrangement-wallpaper-choose[^}]*border-start-start-radius:\s*0;[^}]*border-end-start-radius:\s*0/u,
   );
 });
+
+it('keeps native rail captions whole with authored real gaps and unchanged icon pixels', () => {
+  const css = readFileSync(join(__dirname, '../renderer/src/styles/console-look30.css'), 'utf8');
+  const native = readFileSync(join(__dirname, '../renderer/src/operator/tool-rail-placement.css'), 'utf8');
+  expect(css).toContain('--room-tool-min: 55px');
+  expect(css).toContain('--room-tool-min: 46px');
+  expect(native).toContain('--room-tool-icon-box: 20px');
+  expect(native).toContain('--room-caption-shrink: 0');
+  expect(native).toContain('gap: var(--room-tool, 0px)');
+  expect(native).toContain('width: var(--room-rail-width, 58px)');
+  expect(css).not.toContain('inset 0 0 0 3px var(--console-s1)');
+});

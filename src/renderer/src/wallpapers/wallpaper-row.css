@@ -1,12 +1,12 @@
 .arrangement-wallpaper-row-container {
   container: wallpaper-row / inline-size;
-  height: 36px;
+  height: var(--room-wall, 36px);
   min-width: 0;
 }
 
 .arrangement-wallpaper-control {
   min-width: 0;
-  height: 36px;
+  height: var(--room-wall, 36px);
 }
 
 .arrangement-wallpaper-row {
@@ -16,9 +16,9 @@
   --wallpaper-selected: var(--zone-left-selected);
   display: grid;
   grid-template-columns: minmax(0, 1fr) 30px;
-  height: 36px;
+  height: var(--room-wall, 36px);
   min-width: 0;
-  padding: 4px 8px;
+  padding: var(--room-wall-pad, 4px 8px);
   background: var(--wallpaper-surface);
   color: var(--wallpaper-text);
 }

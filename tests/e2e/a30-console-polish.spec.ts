@@ -88,6 +88,15 @@ for (const id of ['15', '63']) {
             'background-color',
             rgb(paint.hdd),
           );
+          if (mode === 'simple') {
+            const clears = win.getByTestId('simple-buttons').locator('[data-clear-room] > button');
+            await expect(clears).toHaveCount(3);
+            for (const button of await clears.all()) {
+              await expect(button).toHaveCSS('background-color', rgb(paint.s2));
+              await expect(button).toHaveCSS('border-color', 'rgba(0, 0, 0, 0)');
+              await expect(button).toHaveCSS('border-radius', '11px');
+            }
+          }
           if (mode === 'pro') {
             const bottom = win.locator(
               '[data-testid="layer-bar"] :is([data-clear-room] > button,[data-testid="bar-lower-thirds"])',
@@ -103,8 +112,46 @@ for (const id of ['15', '63']) {
             expect(await tools.count()).toBeGreaterThanOrEqual(8);
             for (const tool of await tools.all()) {
               const box = await tool.boundingBox();
-              expect(box?.width, 'native rail target width retained').toBe(58);
-              await expect(tool).toHaveCSS('border-radius', '14px');
+              const available = await tool.evaluate((button) => {
+                const toolbar = button.closest('[role=toolbar]');
+                if (!(toolbar instanceof HTMLElement)) throw new Error('Missing native toolbar');
+                const style = getComputedStyle(toolbar);
+                return toolbar.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+              });
+              expect(box?.width, 'native target fills the approved room rail').toBeCloseTo(available, 5);
+              expect(box?.width).toBeGreaterThanOrEqual(60);
+              await expect(tool).toHaveCSS('border-radius', '11px');
+              const room = await tool.evaluate((button) => {
+                const icon = button.querySelector('[data-tool-icon]');
+                const shape = icon?.querySelector('svg');
+                const caption = button.querySelector('.placed-tool-name');
+                if (!icon || !shape || !caption) throw new Error('Missing native rail icon or caption');
+                const range = document.createRange();
+                range.selectNodeContents(caption);
+                const text = range.getBoundingClientRect();
+                const target = button.getBoundingClientRect();
+                const mark = icon.getBoundingClientRect();
+                const svg = shape.getBoundingClientRect();
+                return {
+                  above: svg.top - target.top,
+                  below: target.bottom - text.bottom,
+                  left: text.left - target.left,
+                  right: target.right - text.right,
+                  icon: [mark.width, mark.height],
+                  svg: [svg.width, svg.height],
+                  shapeInside: svg.top >= target.top + 3 && svg.bottom <= target.bottom - 3,
+                };
+              });
+              expect(room.below, 'caption descenders clear the painted tile edge').toBeGreaterThan(3);
+              expect(room.left).toBeGreaterThanOrEqual(3);
+              expect(room.right).toBeGreaterThanOrEqual(3);
+              expect(
+                Math.abs(room.above - room.below),
+                'icon and caption have balanced vertical breathing',
+              ).toBeLessThanOrEqual(2);
+              expect(room.icon).toEqual([30, 20]);
+              expect(room.svg).toEqual([20, 20]);
+              expect(room.shapeInside).toBe(true);
             }
             const image = decodePng(
               await win.screenshot({ path: testInfo.outputPath(`${id}-pro-${width}-long-live.png`) }),
@@ -120,13 +167,18 @@ for (const id of ['15', '63']) {
               return [...image.rgba.slice(offset, offset + 3)];
             };
             const ground = [1, 3, 5].map((at) => parseInt(paint.s1.slice(at, at + 2), 16));
-            for (const [x, y] of [
-              [box.x + 1, box.y + box.height / 2],
-              [box.x + box.width - 2, box.y + box.height / 2],
-              [box.x + box.width / 2, box.y + 1],
-            ] as const) {
-              expect(pixel(x, y), 'real pixels leave the rail surface around each tile').toEqual(ground);
-            }
+            const nextBox = await tools.nth(1).boundingBox();
+            if (!nextBox) throw new Error('Missing second native tool');
+            const expectedGap = width < 1200 ? 4 : 8;
+            expect(
+              nextBox.y - (box.y + box.height),
+              'real spacing between complete tool targets',
+            ).toBeGreaterThanOrEqual(expectedGap);
+            const gapY = (box.y + box.height + nextBox.y) / 2;
+            expect(
+              pixel(box.x + box.width / 2, gapY),
+              'real pixels show the rail ground between tiles',
+            ).toEqual(ground);
           }
         }
       }

@@ -62,10 +62,10 @@ describe('controlled arrangement column widths retain alpha28 resize behavior', 
   it('clamps displayed sizes without mutating saved intent, then restores that intent in a wider window', () => {
     const saved = Object.freeze({ list: 316, live: 500 });
     const narrow = arrangementColumns(arrangementGrid('console', 1024), 1024, saved);
-    expect(narrow.columns).toEqual([224, '1fr', 342, 58]);
-    expect(1024 - narrow.listColumn - narrow.liveColumn - 58).toBe(400);
+    expect(narrow.columns).toEqual([232, '1fr', 320, 72]);
+    expect(1024 - narrow.listColumn - narrow.liveColumn - 72).toBe(400);
     const wide = arrangementColumns(arrangementGrid('console', 1512), 1512, saved);
-    expect(wide.columns).toEqual([316, '1fr', 500, 58]);
+    expect(wide.columns).toEqual([316, '1fr', 500, 84]);
     expect(saved).toEqual({ list: 316, live: 500 });
   });
 
@@ -170,7 +170,7 @@ describe('the scaffold delegates both existing splitter controls to App', () => 
     expect(onColumnResize.mock.calls).toEqual([
       ['list', 300],
       ['live', 420],
-      ['list', 258],
+      ['list', 280],
       ['live', null],
     ]);
   });
@@ -181,8 +181,14 @@ describe('the scaffold delegates both existing splitter controls to App', () => 
       const tree = elements(ArrangementGrid({ arrangement: id, slots, onColumnResize: () => undefined }));
       const list = tree.find((element) => element.props['data-arrangement-divider'] === 'list');
       const live = tree.find((element) => element.props['data-arrangement-divider'] === 'live');
-      expect(list?.props['style']).toMatchObject({ top: 54, bottom: id === 'mirror' ? 42 : 78 });
-      expect(live?.props['style']).toMatchObject({ top: 54, bottom: id === 'mirror' ? 78 : 42 });
+      expect(list?.props['style']).toMatchObject({
+        top: id === 'console' ? 56 : 54,
+        bottom: id === 'console' ? 102 : id === 'mirror' ? 42 : 78,
+      });
+      expect(live?.props['style']).toMatchObject({
+        top: id === 'console' ? 56 : 54,
+        bottom: id === 'console' ? 54 : id === 'mirror' ? 78 : 42,
+      });
     }
   });
 });

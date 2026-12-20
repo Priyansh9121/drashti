@@ -1692,7 +1692,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
                 <ul
                   // The slides' numbers in the cards' column, their pictures nested (audit middle M5): 35 px + 8 + 15 + 4
                   // + 8, their pictures start 70 px in, where a deck's reading note starts too (C4).
-                  className="space-y-0.5 pt-0.5 pb-1 [--drop-gap:2px] [--slide-indent:15px]"
+                  className="space-y-[var(--room-gap,0.125rem)] pt-[var(--room-gap,0.125rem)] pb-1 [--drop-gap:var(--room-gap,2px)] [--slide-indent:15px]"
                   data-testid="slide-rows"
                   {...filmstripProps(layout.filmstrip)}
                   aria-label={`Slides of ${itemName(item)}`}

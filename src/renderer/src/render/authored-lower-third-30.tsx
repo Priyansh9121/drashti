@@ -1,4 +1,4 @@
-import { columnFitScale30 } from '../../../shared/lower-third-column-fit-30';
+import { fitIntrinsicLowerThird30 } from './lower-third-intrinsic-fit-30';
 import { parseAuthoredMarkup30, type AuthoredMarkup30 } from '../../../shared/authored-markup-30';
 import { controls30, recolour30 } from '../../../shared/lower-third-controls-30';
 import { DEFAULT_LOWER_THIRD_LOOK, type LowerThirdLook } from '../../../shared/lower-thirds';
@@ -11,6 +11,8 @@ import {
   lowerThirdFrame30,
   type LowerThirdPhase30,
 } from '../../../shared/lower-third-clock-30';
+import { engineNow, onClockJump } from './clock';
+import { wakeAt } from './wake-at';
 import './lt30-keyframes.css';
 
 const escapeText = (s: string) =>
@@ -50,6 +52,12 @@ function markupTree(markup: string, look: LowerThirdLook): ReactNode {
       },
     };
     const allowed = new Set([
+      'data-lt-fit-viewport',
+      'data-lt-fit-group',
+      'data-lt-fit-mode',
+      'data-lt-fit-plate',
+      'data-lt-fit-max',
+      'data-lt-fit-width',
       'viewBox',
       'd',
       'fill',
@@ -72,7 +80,9 @@ function markupTree(markup: string, look: LowerThirdLook): ReactNode {
     ]);
     for (const [name, value] of Object.entries(node.attributes))
       if (allowed.has(name))
-        attrs[name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())] =
+        attrs[
+          name.startsWith('data-') ? name : name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())
+        ] =
           look.designColours === false && ['fill', 'stroke'].includes(name) && /^(#|rgb)/.test(value)
             ? (look.accent ?? look.band)
             : value;
@@ -80,10 +90,24 @@ function markupTree(markup: string, look: LowerThirdLook): ReactNode {
   };
   return parseAuthoredMarkup30(markup).map(visit);
 }
-function CssBox({ css, children, face }: { css: string; children?: ReactNode; face?: boolean }) {
+function CssBox({
+  css,
+  children,
+  face,
+  fit,
+}: {
+  css: string;
+  children?: ReactNode;
+  face?: boolean;
+  fit?: Piece30['fit'];
+}) {
   return (
     <div
       data-lt30-face={face ? '' : undefined}
+      className={face ? 'fc' : undefined}
+      data-lt-fit-plate={fit?.key}
+      data-lt-fit-width={fit?.width}
+      data-lt-fit-max={fit?.max}
       ref={(el) => {
         if (el) el.style.cssText = `box-sizing:border-box;${css}`;
       }}
@@ -118,6 +142,29 @@ export function AuthoredLowerThird30({
   onPainter?: (paint: ((elapsed: number) => void) | null, idle?: boolean) => void;
 }) {
   const [fallbackSecond, setFallbackSecond] = useState(false);
+  const [wallClock, setWallClock] = useState(() => Math.floor(engineNow() / 60_000) * 60_000);
+  const hasClock = id === 'PR-09' || id === 'MX-08' || id === 'MX-09';
+  useLayoutEffect(() => {
+    if (!hasClock) return;
+    let cancelWake: (() => void) | undefined;
+    const tick = () => {
+      cancelWake?.();
+      const now = engineNow();
+      setWallClock(Math.floor(now / 60_000) * 60_000);
+      cancelWake = wakeAt(Math.floor(now / 60_000) * 60_000 + 60_000, engineNow, tick);
+    };
+    tick();
+    const disconnect = onClockJump(tick);
+    return () => {
+      cancelWake?.();
+      disconnect();
+    };
+  }, [hasClock, id]);
+  const [fitState, setFitState] = useState<Record<string, { width: number; attempts: number }>>({});
+  const fitWidths = useMemo(
+    () => Object.fromEntries(Object.entries(fitState).map(([key, value]) => [key, value.width])),
+    [fitState],
+  );
   const root = useRef<HTMLDivElement>(null);
   const animations = useRef<{ animation: Animation; loops: boolean; endTime: number }[]>([]);
   const units = new Intl.Segmenter('gu', { granularity: 'grapheme' });
@@ -136,7 +183,7 @@ export function AuthoredLowerThird30({
     const changing = geometryPhase === 'next';
     const fallback = changing && !design.nextMs;
     const generate = (includeThird: boolean): Piece30[] => {
-      const lib = buildAuthored30({ acc: 'own', met: 'own', nameSlots }, [
+      const lib = buildAuthored30({ acc: 'own', met: 'own', nameSlots, now: wallClock, fitWidths }, [
         nameRecord(
           changing && (!fallback || !fallbackAtRender) ? (previousLines ?? lines) : lines,
           includeThird,
@@ -160,7 +207,7 @@ export function AuthoredLowerThird30({
     const result = generate(false);
     const third = escapeText(lines[2] ?? '');
     return third && !JSON.stringify(result).includes(third) ? generate(true) : result;
-  }, [design, id, lines, previousLines, geometryPhase, fallbackAtRender, nameSlots]);
+  }, [design, id, lines, previousLines, geometryPhase, fallbackAtRender, nameSlots, wallClock, fitWidths]);
   const paint = (elapsed: number) => {
     if (!root.current || !design) return;
     const clock = lowerThirdFrame30(design, phase, elapsed, reducedMotion);
@@ -180,61 +227,39 @@ export function AuthoredLowerThird30({
     }
   };
   useLayoutEffect(() => {
-    if (root.current)
-      for (const leaf of root.current.querySelectorAll<HTMLElement>('div, span')) {
-        if (leaf.closest('[data-lt-reading-plane]')) continue;
-        if (
-          (leaf.children.length && ![...leaf.children].every((child) => child.tagName === 'SPAN')) ||
-          !leaf.textContent.trim()
-        )
-          continue;
-        leaf.style.whiteSpace = 'pre';
-        if (look.designTypography === false) {
-          leaf.style.fontFamily = fontFamilyFor(look.font, 'en');
-          leaf.style.fontWeight = String(look.weight);
-        }
-        if (leaf.style.fontSize && look.size !== DEFAULT_LOWER_THIRD_LOOK.size)
-          leaf.style.fontSize = `${parseFloat(getComputedStyle(leaf).fontSize) * controls30(look).scale}px`;
-        if (look.align !== 'left') {
-          leaf.style.textAlign = look.align === 'centre' ? 'center' : 'right';
-          leaf.style.width = '100%';
-        }
-        const available = leaf.clientWidth > 0 ? leaf.clientWidth : (leaf.parentElement?.clientWidth ?? 0);
-        const parentHeight = leaf.parentElement?.clientHeight ?? 0;
-        const widthRatio = available > 0 ? available / Math.max(1, leaf.scrollWidth) : 1;
-        const heightRatio = parentHeight > 0 ? parentHeight / Math.max(1, leaf.scrollHeight) : 1;
-        const ratio = Math.min(1, widthRatio, heightRatio);
-        if (ratio < 1) {
-          const size = parseFloat(getComputedStyle(leaf).fontSize);
-          leaf.style.fontSize = `${size * ratio}px`;
-        }
-      }
-    if (root.current)
-      for (const group of root.current.querySelectorAll<HTMLElement>('div')) {
-        if (group.closest('[data-lt-reading-plane]')) continue;
-        const style = getComputedStyle(group);
-        if (style.display !== 'flex' || style.flexDirection !== 'column' || group.clientHeight <= 0) continue;
-        const rows = [...group.children].filter(
-          (row): row is HTMLElement => row instanceof HTMLElement && Boolean(row.textContent.trim()),
-        );
-        if (rows.length < 2) continue;
-        const height = group.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-        const rowStyles = rows.map((row) => getComputedStyle(row));
-        const margins = rowStyles.map((row) => parseFloat(row.marginTop) + parseFloat(row.marginBottom));
-        const ratio = columnFitScale30(
-          height,
-          rows.map((row) => Math.max(row.offsetHeight, row.scrollHeight)),
-          margins,
-        );
-        if (ratio >= 1) continue;
-        rows.forEach((row, index) => {
-          const before = rowStyles[index];
-          if (!before) return;
-          row.style.fontSize = `${parseFloat(before.fontSize) * ratio}px`;
-          row.style.marginTop = `${parseFloat(before.marginTop) * ratio}px`;
-          row.style.marginBottom = `${parseFloat(before.marginBottom) * ratio}px`;
-        });
-      }
+    const element = root.current;
+    let cancelled = false;
+    let undoFit: (() => void) | undefined;
+    const fit = () => {
+      if (cancelled || !element) return;
+      undoFit?.();
+      undoFit = fitIntrinsicLowerThird30(element, {
+        fontFamily: look.designTypography === false ? fontFamilyFor(look.font, 'en') : undefined,
+        fontWeight: look.weight,
+        sizeScale: controls30(look).scale,
+        align: look.align,
+        onGrow: (requests, limits) =>
+          setFitState((previous) => {
+            const next = { ...previous };
+            let changed = false;
+            for (const [key, width] of Object.entries(requests)) {
+              if (!Number.isFinite(width) || width <= 0 || width > 100) continue;
+              const old = previous[key];
+              // A flex child's available share may converge asymptotically. At most four geometry
+              // commits are allowed before using the authored safe maximum and then fitting text.
+              const bounded = (old?.attempts ?? 0) >= 3 ? (limits[key] ?? width) : width;
+              if (bounded > (old?.width ?? 0) + 0.01) {
+                next[key] = { width: bounded, attempts: (old?.attempts ?? 0) + 1 };
+                changed = true;
+              }
+            }
+            return changed ? next : previous;
+          }),
+      });
+    };
+    fit();
+    // Font completion can change Gujarati ink bearings; repeat from the authored baseline, never from fitted type.
+    if (element?.ownerDocument.fonts.status !== 'loaded') void element?.ownerDocument.fonts.ready.then(fit);
     // Discover once per geometry commit; ticks never walk the scene. Finite rest effects settle at their end.
     animations.current = (root.current?.getAnimations({ subtree: true }) ?? [])
       .filter(
@@ -264,7 +289,11 @@ export function AuthoredLowerThird30({
       paint(elapsed);
     }, idle);
     paint(elapsedMs);
-    return () => onPainter?.(null);
+    return () => {
+      cancelled = true;
+      undoFit?.();
+      onPainter?.(null);
+    };
   });
   const renderFace = (face: Piece30['faces'][number], key: number) => (
     <CssBox
@@ -272,7 +301,6 @@ export function AuthoredLowerThird30({
       key={key}
       css={`
         position: absolute;
-        transform-style: preserve-3d;
         ${recolour30(face.f, look)}
       `}
     >
@@ -316,6 +344,7 @@ export function AuthoredLowerThird30({
     <div
       ref={root}
       data-lt30={id}
+      className="lt30-scene"
       data-lt-style={look.style}
       data-lt-font={look.font}
       data-lt-template-phase={phase === 'next' ? 'takeover' : phase === 'rest' ? 'hold' : phase}
@@ -381,6 +410,7 @@ export function AuthoredLowerThird30({
             `}
           >
             <CssBox
+              fit={piece.fit}
               css={`
                 position: absolute;
                 ${piece.r}

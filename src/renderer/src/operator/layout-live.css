@@ -114,3 +114,19 @@
     border-color: var(--color-line-strong);
   }
 }
+
+/* In Simple's short Audio room, its existing actions lead the scrollable empty panel.
+   DOM reading order, native targets and all of the explanatory content remain unchanged. */
+@media (height < 780px) {
+  :root[data-arrangement='console'] [data-testid='simple-mode'] [data-testid='music-empty'] {
+    padding-block: 4px;
+  }
+  :root[data-arrangement='console']
+    [data-testid='simple-mode']
+    [data-testid='music-empty']
+    > [data-empty-action] {
+    order: -1;
+    margin-top: 0;
+    margin-bottom: var(--room-gap);
+  }
+}

@@ -68,7 +68,7 @@ export function SoundLevels({
       role="group"
       aria-label="Sound levels"
       // Its top and bottom give where LIVE's room is short (LiveColumn.tsx GIVE_SLOTS).
-      className="space-y-1.5 px-3 pt-[calc(0.5rem_-_var(--live-give-levels-top,0px))] pb-[calc(0.5rem_-_var(--live-give-levels-bottom,0px))] [@media(max-height:699px)]:grid [@media(max-height:699px)]:grid-cols-[minmax(0,31fr)_minmax(0,24fr)] [@media(max-height:699px)]:gap-2 [@media(max-height:699px)]:space-y-0 [@media(max-height:699px)]:@max-[252px]/strip:grid-cols-1 [@media(max-height:699px)]:@max-[252px]/strip:gap-y-1"
+      className="space-y-1.5 px-3 pt-[calc(0.5rem_-_var(--live-give-levels-top,0px))] pb-[calc(0.5rem_-_var(--live-give-levels-bottom,0px))] [@media(max-height:699px)]:grid [@media(max-height:699px)]:grid-cols-[minmax(0,31fr)_minmax(0,24fr)] [@media(max-height:699px)]:gap-x-[var(--room-sound-gap,0.5rem)] [@media(max-height:699px)]:gap-y-2 [@media(max-height:699px)]:space-y-0 [@media(max-height:699px)]:@max-[252px]/strip:grid-cols-1 [@media(max-height:699px)]:@max-[252px]/strip:gap-y-1"
       data-testid="sound-levels"
       data-live-give="levels-top levels-bottom"
     >

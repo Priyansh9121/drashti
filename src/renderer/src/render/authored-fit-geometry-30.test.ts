@@ -1,0 +1,96 @@
+import { expect, it } from 'vitest';
+import { parseAuthoredMarkup30, type AuthoredMarkup30 } from '../../../shared/authored-markup-30';
+import { buildAuthored30, type Piece30 } from './authored-geometry-30';
+const names = [
+  { n: 'Wide mww name', r: 'Role\nThird line', s: 'Third line', i: 'W' },
+  { n: 'સ્વાગત પ્રવચન', r: 'Second role\nNext third', s: 'Next third', i: 'સ્વા' },
+];
+function draw(id: string, fitWidths: Record<string, number> = {}, ph = 'rest') {
+  const lib = buildAuthored30({ acc: 'own', met: 'own', fitWidths }, names);
+  for (const [list, render] of [
+    [lib.more, lib.draw],
+    [lib.fresh, lib.draw3],
+    [lib.odd, lib.draw3],
+  ] as const) {
+    const found = list.find((e) => e[0] === id);
+    if (found) return render(true, found[3], { ph, cur: 0, t: 0 });
+  }
+  throw new Error(`Missing${id}`);
+}
+function width(piece: Piece30) {
+  return Number(/width:([\d.]+)cqw/.exec(piece.r)?.[1]);
+}
+it.each(['NW-19', 'NW-20', 'OB-07', 'RP-05'])(
+  '%s rebuilds complete linked geometry when its plate grows',
+  (id) => {
+    const normal = draw(id),
+      grown = draw(id, { [id]: 70 });
+    expect(normal.some((p) => width(p) === 34 || width(p) === 37)).toBe(true);
+    expect(grown.some((p) => width(p) === 70)).toBe(true);
+    expect(
+      grown.some((p) => p.faces.some((face) => Number(/width:([\d.]+)cqw/.exec(face.f)?.[1]) === 70)),
+    ).toBe(true);
+    const linked = grown.filter((piece) => piece.fit?.key === id);
+    expect(linked.length).toBeGreaterThan(0);
+    expect(linked.every((piece) => piece.fit?.width === 70)).toBe(true);
+    expect(JSON.stringify(draw(id, {}))).toBe(JSON.stringify(normal));
+    expect(JSON.stringify(grown)).not.toBe(JSON.stringify(normal));
+  },
+);
+it('NW03 fits all shaped glyphs in one common current/next group with an inset viewport', () => {
+  const art = JSON.stringify(draw('NW-03'));
+  expect(art).toContain('data-lt-fit-group=');
+  expect(art).toContain('NW-03-glyphs');
+  expect(art).toContain('data-lt-fit-viewport');
+  expect(art).toContain('padding:0 .14cqw');
+});
+it('NW17 full-width slices retain one whole-word layout before cutting', () => {
+  const art = JSON.stringify(draw('NW-17'));
+  expect(art).toContain('width:65%');
+  expect(art).toContain('width:35%');
+});
+
+// These markers must survive the trusted-markup parser to constrain real DOM fitting.
+it.each(['NW-03', 'NW-17', 'NW-19', 'NW-20', 'OB-07'])(
+  '%s preserves explicit fitting viewports through markup parsing',
+  (id) => {
+    const nodes = draw(id).flatMap((piece) => piece.faces.flatMap((face) => parseAuthoredMarkup30(face.t)));
+    let viewports = 0;
+    const visit = (node: AuthoredMarkup30) => {
+      if (typeof node === 'string') return;
+      if (Object.hasOwn(node.attributes, 'data-lt-fit-viewport')) viewports++;
+      node.children.forEach(visit);
+    };
+    nodes.forEach(visit);
+    expect(viewports).toBeGreaterThan(0);
+  },
+);
+it('NW03 rests with only its real front glyphs while retaining the rear plate and animated rear glyphs', () => {
+  const rear = (pieces: Piece30[]) =>
+    pieces.flatMap((p) => p.faces).filter((face) => face.f.includes('rotateX(180deg)'));
+  const resting = rear(draw('NW-03'));
+  expect(resting.length).toBeGreaterThan(0);
+  expect(resting.every((face) => !face.t && !face.t2 && !face.words.length)).toBe(true);
+  expect(resting.every((face) => face.f.includes('background:'))).toBe(true);
+  for (const phase of ['in', 'next', 'out']) {
+    const animated = rear(draw('NW-03', {}, phase));
+    expect(
+      animated.some((face) => face.t.includes('NW-03-glyphs')),
+      phase,
+    ).toBe(true);
+  }
+});
+
+it.each(['NW-02', 'NW-05'])('%s keeps turned-away rest surfaces without their unused words', (id) => {
+  const turn = id === 'NW-02' ? 'rotateY(90deg)' : 'rotateY(180deg)';
+  const resting = draw(id)
+    .flatMap((piece) => piece.faces)
+    .filter((face) => face.f.includes(turn));
+  expect(resting.length).toBeGreaterThan(0);
+  expect(resting.every((face) => !face.t && !face.t2)).toBe(true);
+  expect(
+    draw(id, {}, 'next')
+      .flatMap((piece) => piece.faces)
+      .some((face) => face.f.includes(turn) && face.t),
+  ).toBe(true);
+});

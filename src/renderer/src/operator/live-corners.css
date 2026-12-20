@@ -6,7 +6,7 @@
  */
 @media not (forced-colors: active) {
   :root[data-window-look='depth'] [data-testid='column-right'] [data-testid='live-corners'] {
-    margin-inline: calc(-1 * var(--depth-gap));
+    margin-inline: calc(-1 * var(--room-live-outset, var(--depth-gap)));
   }
 }
 /*

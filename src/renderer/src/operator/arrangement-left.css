@@ -22,7 +22,7 @@
   flex-shrink: 0;
   align-items: center;
   gap: 6px;
-  padding: 4px 8px;
+  padding: var(--room-list-head-pad, 4px 8px);
 }
 
 /*
@@ -133,7 +133,8 @@
 
 .arrangement-list-column [data-testid='playlists'] [data-strip],
 .arrangement-list-column [data-testid='playlist-folders'] [data-strip] {
-  height: 28px;
+  height: var(--room-list-strip-height, 28px);
+  padding-inline: var(--room-list-strip-pad, 0px);
 }
 
 [data-arrangement='night'] .arrangement-list-column [data-strip] {
@@ -204,6 +205,7 @@
   flex: 1;
   overflow-y: auto;
   padding-block: 4px;
+  padding-inline: var(--room-panel, 0px);
 }
 
 /* Its rows run its scroller's whole width in every arrangement, so the window's ring, 2 px out (app.css), lost 4 px at
@@ -310,4 +312,8 @@
     background: Highlight;
     color: HighlightText;
   }
+}
+
+:root[data-arrangement='console'] .arrangement-list-column [data-testid='playlist-tree'] {
+  padding: 4px calc(var(--room-panel) - 6px);
 }

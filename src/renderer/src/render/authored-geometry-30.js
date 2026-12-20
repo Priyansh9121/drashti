@@ -36,6 +36,21 @@ const MET = {
 };
 // the drafts, exactly as on the canvas: one set of drawings for a main colour and a metal
 export const buildAuthored30 = (s, names) => {
+  const grownWidth = (key, base, max) => {
+    const requested = s.fitWidths?.[key];
+    return Math.max(base, Math.min(max, Number.isFinite(requested) ? requested : base));
+  };
+  const third = names[0].s || '';
+  const now = new Date(s.now ?? Date.now());
+  const local = (options) => new Intl.DateTimeFormat('en-AU', options).format(now);
+  const day = local({ day: 'numeric' });
+  const monthYear = local({ month: 'long', year: 'numeric' });
+  // Retain the authored 7:45 face format; only its values come from the computer clock.
+  const time = new Intl.DateTimeFormat('en-AU', { hour: 'numeric', minute: '2-digit', hour12: true })
+    .formatToParts(now)
+    .filter(({ type }) => type === 'hour' || type === 'minute')
+    .map(({ value }) => value)
+    .join(':');
   const K = '#0a0a0a',
     W = '#ffffff',
     MU = '#c4c4c4';
@@ -212,17 +227,20 @@ export const buildAuthored30 = (s, names) => {
         (p.rs || '') +
         (p.an || ''),
       faces: p.faces,
+      fit: p.fit,
     });
     const plate = (p) =>
-      obj(
-        Object.assign({}, p, {
-          faces: [
-            ...slab(p.w, p.h, p.d, p.c, p.ct, p.fx),
-            ...(p.sweep != null ? [sweepF(p.w, p.h, `translateZ(${p.d / 2 + 0.04}cqw)`, p.sweep)] : []),
-            ...(p.more || []),
-          ],
-        }),
-      );
+      p.optional && !third
+        ? null
+        : obj(
+            Object.assign({}, p, {
+              faces: [
+                ...slab(p.w, p.h, p.d, p.c, p.ct, p.fx),
+                ...(p.sweep != null ? [sweepF(p.w, p.h, `translateZ(${p.d / 2 + 0.04}cqw)`, p.sweep)] : []),
+                ...(p.more || []),
+              ],
+            }),
+          );
     const stack = (w, h, n, gap, edge, front, shape, ct, fx) => {
       const L = [],
         z0 = ((n - 1) * gap) / 2;
@@ -324,8 +342,8 @@ export const buildAuthored30 = (s, names) => {
           ),
         ],
       });
-    const words = (list, k, t0, step, d, x) =>
-      (list.length ? names[0].n.split(/(?<=\s)/u) : []).map((w, i) => ({
+    const words = (k, t0, step, d, x) =>
+      names[0].n.split(/(?<=\s)/u).map((w, i) => ({
         t: w,
         s: (x || '') + a(k, d || 0.55, t0 + i * step),
       }));
@@ -378,7 +396,7 @@ export const buildAuthored30 = (s, names) => {
       40,
       7,
       [
-        { i: CAPS(1.6, K, 'letter-spacing:.22em'), t: 'Youth Sabha' },
+        { i: CAPS(1.6, K, 'letter-spacing:.22em'), t: on ? third : '' },
         { i: T(3.4, K, 800), t: names[0].n },
         { i: CAPS(1.6, K, 'letter-spacing:.22em'), t: names[0].n },
       ],
@@ -414,9 +432,10 @@ export const buildAuthored30 = (s, names) => {
           'A thick white plate with a red top edge. It swings in from the left like a door closing.',
           [
             plate({
+              fit: { key: 'ST-02-main', width: grownWidth('ST-02-main', 36, 90), max: 90 },
               x: 5,
               b: 7,
-              w: 36,
+              w: grownWidth('ST-02-main', 36, 90),
               h: 9.2,
               d: 2.2,
               c: Object.assign({}, C.wht, { top: RT }),
@@ -465,7 +484,9 @@ export const buildAuthored30 = (s, names) => {
               end: 'rotateX(0deg)',
               an: a('t3', 0.6),
               faces: [
-                ...slab(13, 3.2, 1.6, C.red, { i: CAPS(1.3, AT), t: 'Speaker' }, 'padding:0 1.4cqw;', 0, 0),
+                ...(third
+                  ? slab(13, 3.2, 1.6, C.red, { i: CAPS(1.3, AT), t: third }, 'padding:0 1.4cqw;', 0, 0)
+                  : []),
                 ...slab(
                   34,
                   9,
@@ -528,9 +549,10 @@ export const buildAuthored30 = (s, names) => {
           'No box: the name is cast in gold letters you can see the depth of. It stands up into place.',
           [
             obj({
+              fit: { key: 'ST-07-main', width: grownWidth('ST-07-main', 40, 90), max: 90 },
               x: 5,
               b: 6.2,
-              w: 40,
+              w: grownWidth('ST-07-main', 40, 90),
               h: 11,
               org: '50% 100%',
               from: 'rotateX(-90deg)',
@@ -538,11 +560,15 @@ export const buildAuthored30 = (s, names) => {
               an: a('t3', 0.6),
               faces: [
                 F(
-                  'left:0;top:0;width:40cqw;height:7cqw;display:flex;align-items:flex-end;',
+                  `left:0;top:0;width:${grownWidth('ST-07-main', 40, 90)}cqw;height:7cqw;display:flex;align-items:flex-end;`,
                   T(5, GL, 800, 'letter-spacing:-.01em;' + XG),
                   names[0].n,
                 ),
-                F('left:.3cqw;top:7.8cqw;width:40cqw;height:3cqw;', T(1.9, W, 600, SH), names[0].r),
+                F(
+                  `left:.3cqw;top:7.8cqw;width:${Math.min(89.7, grownWidth('ST-07-main', 40, 90))}cqw;height:3cqw;`,
+                  T(1.9, W, 600, SH),
+                  names[0].r,
+                ),
               ],
             }),
           ],
@@ -553,9 +579,10 @@ export const buildAuthored30 = (s, names) => {
           'For kirtans: a black block with gold edges swings in from the right, the Gujarati title on its face.',
           [
             plate({
+              fit: { key: 'ST-08-main', width: grownWidth('ST-08-main', 34, 90), max: 90 },
               x: 5,
               b: 7,
-              w: 34,
+              w: grownWidth('ST-08-main', 34, 90),
               h: 10,
               d: 2,
               c: C.bkg,
@@ -579,22 +606,23 @@ export const buildAuthored30 = (s, names) => {
           'A thick strip across the screen with a gold top and a red TODAY block. It stands up from the bottom.',
           [
             plate({
+              fit: { key: 'ST-09-main', width: grownWidth('ST-09-main', 100, 100), max: 100 },
               x: 0,
               b: 6,
               w: 100,
               h: 5.6,
               d: 2.2,
               c: Object.assign({}, C.blk, { top: GL }),
-              fx: `${ROW}padding:0;`,
+              fx: `${ROW}padding:0 5cqw 0 0;`,
               ct: {
                 i: CAPS(
                   1.5,
                   AT,
-                  `height:100%;display:flex;align-items:center;padding:0 2.4cqw 0 5cqw;background:${R};`,
+                  `height:100%;display:flex;align-items:center;padding:0 2.4cqw 0 5cqw;max-width:65%;flex-shrink:0;min-width:0;background:${R};`,
                 ),
-                t: names[0].n,
-                i2: T(2.2, W, 600, 'margin-left:2.4cqw'),
-                t2: names[0].r,
+                t: `<div data-lt-fit-viewport="" style="width:100%;">${names[0].n}</div>`,
+                i2: T(2.2, W, 600, 'margin-left:2.4cqw;flex:1;min-width:0;'),
+                t2: `<div data-lt-fit-viewport="" style="width:100%;">${names[0].r}</div>`,
               },
               org: '50% 100%',
               from: 'rotateX(-95deg)',
@@ -635,9 +663,10 @@ export const buildAuthored30 = (s, names) => {
           'A thick rounded notice built in layers, with a red label. It springs forward from far away.',
           [
             obj({
+              fit: { key: 'ST-11-main', width: grownWidth('ST-11-main', 42, 90), max: 90 },
               x: 5,
               b: 7,
-              w: 42,
+              w: grownWidth('ST-11-main', 42, 90),
               h: 5.4,
               org: '50% 50%',
               from: 'translateZ(-24cqw) rotateX(-20deg)',
@@ -646,7 +675,7 @@ export const buildAuthored30 = (s, names) => {
               an: a('t3o', 0.7),
               o: a('fade', 0.3),
               faces: stack(
-                42,
+                grownWidth('ST-11-main', 42, 90),
                 5.4,
                 8,
                 0.22,
@@ -654,10 +683,14 @@ export const buildAuthored30 = (s, names) => {
                 BK,
                 'border-radius:2.7cqw;',
                 {
-                  i: CAPS(1.3, AT, `background:${R};padding:.7cqw 1.4cqw;border-radius:2cqw;`),
-                  t: names[0].n,
-                  i2: T(1.9, W, 600, 'margin-left:1.6cqw'),
-                  t2: names[0].r,
+                  i: CAPS(
+                    1.3,
+                    AT,
+                    `background:${R};padding:.7cqw 1.4cqw;border-radius:2cqw;max-width:65%;flex-shrink:0;min-width:0;`,
+                  ),
+                  t: `<div data-lt-fit-viewport="" style="width:100%;">${names[0].n}</div>`,
+                  i2: T(1.9, W, 600, 'margin-left:1.6cqw;flex:1;min-width:0;'),
+                  t2: `<div data-lt-fit-viewport="" style="width:100%;">${names[0].r}</div>`,
                 },
                 `${ROW}padding:0 .8cqw;box-shadow:inset 0 0 0 .14cqw ${G};`,
               ),
@@ -670,9 +703,10 @@ export const buildAuthored30 = (s, names) => {
           'A white slab with a gold cube that stands out from it, for a link people should visit. Swings in from the right.',
           [
             obj({
+              fit: { key: 'ST-12-main', width: grownWidth('ST-12-main', 38, 89.8), max: 89.8 },
               x: 5,
               b: 7,
-              w: 38,
+              w: grownWidth('ST-12-main', 38, 89.8),
               h: 8.4,
               org: '100% 50%',
               from: 'rotateY(95deg)',
@@ -680,7 +714,7 @@ export const buildAuthored30 = (s, names) => {
               an: a('t3', 0.6),
               faces: [
                 ...slab(
-                  31,
+                  grownWidth('ST-12-main', 38, 89.8) - 7,
                   8.4,
                   2,
                   C.wht,
@@ -692,7 +726,16 @@ export const buildAuthored30 = (s, names) => {
                   },
                   '',
                 ),
-                ...slab(6.4, 6.4, 6.4, C.goldX, { i: T(3, K, 800), t: '↗' }, MID, 31.8, 1),
+                ...slab(
+                  6.4,
+                  6.4,
+                  6.4,
+                  C.goldX,
+                  { i: T(3, K, 800), t: '↗' },
+                  MID,
+                  grownWidth('ST-12-main', 38, 89.8) - 6.2,
+                  1,
+                ),
               ],
             }),
           ],
@@ -705,9 +748,10 @@ export const buildAuthored30 = (s, names) => {
           'A red cube spins in, the black plate stands up, the name rises, a white strip drops below, light sweeps.',
           [
             plate({
+              fit: { key: 'PR-01-main', width: grownWidth('PR-01-main', 30, 81.6), max: 81.6 },
               x: 13.4,
               b: 9.6,
-              w: 30,
+              w: grownWidth('PR-01-main', 30, 81.6),
               h: 6.6,
               d: 1.8,
               c: C.blk,
@@ -720,9 +764,10 @@ export const buildAuthored30 = (s, names) => {
               sweep: 1.15,
             }),
             plate({
+              fit: { key: 'PR-01-main', width: grownWidth('PR-01-main', 30, 81.6), max: 81.6 },
               x: 13.4,
               b: 6.2,
-              w: 30,
+              w: grownWidth('PR-01-main', 30, 81.6),
               h: 3.2,
               d: 1.2,
               c: C.wht,
@@ -755,9 +800,10 @@ export const buildAuthored30 = (s, names) => {
           'A gold cube rolls in, a black plate with gold edges swings open from it, the name tracks in, light sweeps.',
           [
             plate({
+              fit: { key: 'PR-02-main', width: grownWidth('PR-02-main', 30, 81), max: 81 },
               x: 14,
               b: 7,
-              w: 30,
+              w: grownWidth('PR-02-main', 30, 81),
               h: 9,
               d: 1.8,
               c: C.bkg,
@@ -796,9 +842,10 @@ export const buildAuthored30 = (s, names) => {
           'A square red pillar grows up from the floor, the black plate slides out from behind it, the words rise.',
           [
             plate({
+              fit: { key: 'PR-03-main', width: grownWidth('PR-03-main', 30, 85.6), max: 85.6 },
               x: 9.4,
               b: 7.4,
-              w: 30,
+              w: grownWidth('PR-03-main', 30, 85.6),
               h: 8.4,
               d: 1.8,
               c: C.blk,
@@ -881,9 +928,10 @@ export const buildAuthored30 = (s, names) => {
           'A gold SPEAKER card rises, holds, then turns over to show the name on its black back.',
           [
             obj({
+              fit: { key: 'PR-05-main', width: grownWidth('PR-05-main', 34, 90), max: 90 },
               x: 5,
               b: 7,
-              w: 34,
+              w: grownWidth('PR-05-main', 34, 90),
               h: 9.4,
               org: '50% 50%',
               from: 'rotateY(0deg)',
@@ -891,23 +939,34 @@ export const buildAuthored30 = (s, names) => {
               an: a('t3h', 1.5, 0.1, 'lin'),
               o: a('up', 0.45),
               faces: [
-                ...slab(
-                  34,
-                  9.4,
-                  1.6,
-                  { front: GG, top: GT, right: G, left: G, bottom: '#050505' },
-                  { i: CAPS(2.2, K, 'letter-spacing:.3em'), t: 'Speaker' },
-                  MID,
-                ),
+                ...(third
+                  ? slab(
+                      grownWidth('PR-05-main', 34, 90),
+                      9.4,
+                      1.6,
+                      { front: GG, top: GT, right: G, left: G, bottom: '#050505' },
+                      { i: CAPS(2.2, K, 'letter-spacing:.3em'), t: third },
+                      MID,
+                    )
+                  : []),
                 F(
-                  'left:0;top:0;width:34cqw;height:9.4cqw;background:' +
+                  `left:0;top:0;width:${grownWidth('PR-05-main', 34, 90)}cqw;height:9.4cqw;background:` +
                     BK +
-                    `;transform:rotateY(180deg) translateZ(.8cqw);${COL}padding:0 2.8cqw;box-shadow:inset 0 0 0 .16cqw ${G};`,
+                    `;transform:rotateY(180deg) translateZ(.8cqw);${COL}padding:0 2.8cqw ${third ? 2.4 : 0}cqw;box-shadow:inset 0 0 0 .16cqw ${G};`,
                   NAME(),
                   names[0].n,
                   { i2: ROLE(GL), t2: names[0].r },
                 ),
-                sweepF(34, 9.4, 'rotateY(180deg) translateZ(.84cqw)', 1.75),
+                ...(third
+                  ? [
+                      F(
+                        `left:0;top:7cqw;width:${grownWidth('PR-05-main', 34, 90)}cqw;height:2cqw;transform:rotateY(180deg) translateZ(.82cqw);${COL}padding:0 2.8cqw;`,
+                        CAPS(1.2, GL),
+                        third,
+                      ),
+                    ]
+                  : []),
+                sweepF(grownWidth('PR-05-main', 34, 90), 9.4, 'rotateY(180deg) translateZ(.84cqw)', 1.75),
               ],
             }),
           ],
@@ -918,17 +977,18 @@ export const buildAuthored30 = (s, names) => {
           'Red doors come forward closed, then open into the screen to show the panel; the Gujarati title rises word by word.',
           [
             plate({
+              fit: { key: 'PR-06-main', width: grownWidth('PR-06-main', 36, 90), max: 90 },
               x: 5,
               b: 6.6,
-              w: 36,
+              w: grownWidth('PR-06-main', 36, 90),
               h: 12,
               d: 2,
               c: C.bkg,
-              fx: 'justify-content:flex-end;padding:0 2.8cqw 1.6cqw;',
+              fx: `justify-content:flex-end;padding:${third ? 4 : 0}cqw 2.8cqw 1.6cqw;`,
               ct: {
                 i: gu + T(3.4, W, 800, 'line-height:1.35;overflow:hidden;'),
                 t: '',
-                words: words(['ધન્ય ', 'ધન્ય ', 'આ ', 'અવસર'], 'mask', 1.05, 0.1),
+                words: words('mask', 1.05, 0.1),
                 i2: T(1.5, MU, 500, 'margin-top:.2cqw') + a('fade', 0.4, 1.5),
                 t2: names[0].r,
               },
@@ -938,15 +998,25 @@ export const buildAuthored30 = (s, names) => {
               an: a('t3', 0.5),
               o: a('fade', 0.3),
               more: [
-                F(
-                  'left:2.8cqw;top:1.4cqw;width:30cqw;height:2cqw;transform:translateZ(1.04cqw);',
-                  CAPS(1.25, G) + a('track', 0.6, 0.9),
-                  'Kirtan · Youth choir',
-                ),
+                ...(third
+                  ? [
+                      F(
+                        `left:2.8cqw;top:1.4cqw;width:${grownWidth('PR-06-main', 36, 90) - 6}cqw;height:2cqw;transform:translateZ(1.04cqw);`,
+                        CAPS(1.25, G) + a('track', 0.6, 0.9),
+                        third,
+                      ),
+                    ]
+                  : []),
               ],
             }),
-            door(5, 6.6, 18, 12, true),
-            door(23, 6.6, 18, 12, false),
+            door(5, 6.6, grownWidth('PR-06-main', 36, 90) / 2, 12, true),
+            door(
+              5 + grownWidth('PR-06-main', 36, 90) / 2,
+              6.6,
+              grownWidth('PR-06-main', 36, 90) / 2,
+              12,
+              false,
+            ),
           ],
         ],
         [
@@ -1033,9 +1103,10 @@ export const buildAuthored30 = (s, names) => {
           'A red date cube tumbles in and lands, then the event plate swings open from its side.',
           [
             plate({
+              fit: { key: 'PR-09-main', width: grownWidth('PR-09-main', 30, 80.4), max: 80.4 },
               x: 14.6,
               b: 7,
-              w: 30,
+              w: grownWidth('PR-09-main', 30, 80.4),
               h: 9.6,
               d: 1.8,
               c: C.blk,
@@ -1062,9 +1133,9 @@ export const buildAuthored30 = (s, names) => {
               fx: MID,
               ct: {
                 i: T(4, AT, 800, 'line-height:1'),
-                t: '19',
+                t: day,
                 i2: CAPS(1.1, AT, 'margin-top:.4cqw'),
-                t2: names[0].r,
+                t2: monthYear,
               },
               org: '50% 50%',
               from: 'translateY(-10cqw) rotateX(180deg) rotateY(-90deg)',
@@ -1083,7 +1154,7 @@ export const buildAuthored30 = (s, names) => {
             plate({
               x: 5,
               b: 7,
-              w: 26,
+              w: 53.2,
               h: 8.4,
               d: 1.8,
               c: C.blk,
@@ -1094,32 +1165,7 @@ export const buildAuthored30 = (s, names) => {
               an: a('t3', 0.5, 0.2),
             }),
             plate({
-              x: 32.2,
-              b: 7,
-              w: 26,
-              h: 8.4,
-              d: 1.8,
-              c: C.blk,
-              ct: { i: NAME(W, 'font-size:3cqw;'), t: names[0].n, i2: ROLE(), t2: names[0].r },
-              org: '50% 100%',
-              from: 'rotateX(-95deg)',
-              end: 'rotateX(0deg)',
-              an: a('t3', 0.5, 0.4),
-            }),
-            plate({
-              x: 31.2,
-              b: 7,
-              w: 0.8,
-              h: 8.4,
-              d: 2.4,
-              c: C.gold,
-              fx: 'padding:0;',
-              org: '50% 100%',
-              from: 'scaleY(0)',
-              end: 'scaleY(1)',
-              an: a('t3', 0.35, 0.6, 'wipe'),
-            }),
-            plate({
+              optional: true,
               x: 5,
               b: 15.4,
               w: 14,
@@ -1127,7 +1173,7 @@ export const buildAuthored30 = (s, names) => {
               d: 1.6,
               c: C.red,
               fx: 'padding:0 1.4cqw;',
-              ct: { i: CAPS(1.2, AT), t: 'Speakers' },
+              ct: { i: CAPS(1.2, AT), t: third },
               org: '50% 100%',
               from: 'rotateX(-95deg)',
               end: 'rotateX(0deg)',
@@ -1141,13 +1187,14 @@ export const buildAuthored30 = (s, names) => {
           'A thick band with a gold top stands up across the screen, a red NOTICE block drops onto it, the words rise.',
           [
             plate({
+              fit: { key: 'PR-11-main', width: grownWidth('PR-11-main', 100, 100), max: 100 },
               x: 0,
               b: 5.6,
               w: 100,
               h: 9,
               d: 2.4,
               c: Object.assign({}, C.blk, { top: GL }),
-              fx: 'padding:0 0 0 22cqw;',
+              fx: `padding:0 5cqw 0 ${8 + grownWidth('PR-11-label', 14, 30)}cqw;`,
               ct: {
                 i: T(2.6, W, 800) + a('up', 0.45, 0.6),
                 t: names[0].n,
@@ -1160,14 +1207,16 @@ export const buildAuthored30 = (s, names) => {
               an: a('t3', 0.55),
             }),
             plate({
+              optional: true,
+              fit: { key: 'PR-11-label', width: grownWidth('PR-11-label', 14, 30), max: 30 },
               x: 5,
               b: 5.6,
-              w: 14,
+              w: grownWidth('PR-11-label', 14, 30),
               h: 9,
               d: 5,
               c: C.redX,
               fx: 'padding:0 1.6cqw;',
-              ct: { i: CAPS(1.1, AT), t: 'Tonight', i2: T(2.4, AT, 800, 'margin-top:.2cqw'), t2: names[0].r },
+              ct: { i: CAPS(1.1, AT), t: third },
               org: '50% 100%',
               from: 'translateY(-14cqw) rotateX(-80deg)',
               mid: 'translateY(.5cqw) rotateX(5deg)',
@@ -1183,9 +1232,10 @@ export const buildAuthored30 = (s, names) => {
           'A black card with a gold top comes forward from far away, a gold quote mark with depth turns in, the words rise.',
           [
             plate({
-              x: 27,
+              fit: { key: 'PR-12-main', width: grownWidth('PR-12-main', 46, 90), max: 90 },
+              x: 50 - grownWidth('PR-12-main', 46, 90) / 2,
               b: 6,
-              w: 46,
+              w: grownWidth('PR-12-main', 46, 90),
               h: 13,
               d: 2,
               c: Object.assign({}, C.blk, { top: GL }),
@@ -1193,7 +1243,7 @@ export const buildAuthored30 = (s, names) => {
               ct: {
                 i: gu + T(3.3, W, 800, 'line-height:1.35;overflow:hidden;'),
                 t: '',
-                words: words(['સેવા ', 'એ ', 'જ ', 'સાચી ', 'ભક્તિ'], 'mask', 0.6, 0.1),
+                words: words('mask', 0.6, 0.1),
                 i2: CAPS(1.2, GL, 'margin-top:.5cqw') + a('track', 0.7, 1.15),
                 t2: names[0].r,
               },
@@ -1204,7 +1254,7 @@ export const buildAuthored30 = (s, names) => {
               o: a('fade', 0.3),
             }),
             obj({
-              x: 24.2,
+              x: 50 - grownWidth('PR-12-main', 46, 90) / 2 - 2.8,
               b: 14.6,
               w: 7,
               h: 7,
@@ -1231,9 +1281,10 @@ export const buildAuthored30 = (s, names) => {
           'A gold coin spins in from far away, a gold-edged slab flies in and lands straight, the name rises, a white strip drops, a red cube pops, light sweeps.',
           [
             plate({
+              fit: { key: 'MX-01-main', width: grownWidth('MX-01-main', 34, 74.6), max: 74.6 },
               x: 15,
               b: 8,
-              w: 34,
+              w: grownWidth('MX-01-main', 34, 74.6),
               h: 8,
               d: 2,
               c: C.bkg,
@@ -1241,7 +1292,7 @@ export const buildAuthored30 = (s, names) => {
               ct: {
                 i: NAME(W, 'overflow:hidden;'),
                 t: '',
-                words: words(['Nikhil ', 'Patel'], 'mask', 0.95, 0.12),
+                words: words('mask', 0.95, 0.12),
               },
               org: '0% 50%',
               from: 'translateZ(-40cqw) rotateY(35deg)',
@@ -1252,9 +1303,10 @@ export const buildAuthored30 = (s, names) => {
               sweep: 1.7,
             }),
             plate({
+              fit: { key: 'MX-01-main', width: grownWidth('MX-01-main', 34, 74.6), max: 74.6 },
               x: 15,
               b: 4.9,
-              w: 30,
+              w: grownWidth('MX-01-main', 34, 74.6) - 4,
               h: 3.1,
               d: 1.2,
               c: C.wht,
@@ -1266,7 +1318,7 @@ export const buildAuthored30 = (s, names) => {
               an: a('t3', 0.45, 1.1),
             }),
             plate({
-              x: 49.6,
+              x: 15.6 + grownWidth('MX-01-main', 34, 74.6),
               b: 9.6,
               w: 4.8,
               h: 4.8,
@@ -1302,16 +1354,19 @@ export const buildAuthored30 = (s, names) => {
           'A red base grows out, a three-sided gold prism rolls up showing the Sabha, holds, then turns to the name, light sweeps.',
           [
             plate({
+              fit: { key: 'MX-02-role', width: grownWidth('MX-02-role', 40, 90), max: 90 },
               x: 5,
-              b: 6,
-              w: 40,
-              h: 3.4,
+              b: third ? 4.6 : names[0].r.includes('\n') ? 5.4 : 6,
+              w: grownWidth('MX-02-role', 40, 90),
+              h: third ? 4.4 : names[0].r.includes('\n') ? 4 : 3.4,
               d: 2,
               c: C.red,
               fx: 'padding:0 2.6cqw;',
               ct: {
                 i: CAPS(1.15, AT, 'letter-spacing:.12em') + a('track', 0.7, 1.7),
                 t: names[0].r,
+                i2: CAPS(1.15, AT, 'letter-spacing:.12em;margin-top:.25cqw'),
+                t2: third,
               },
               org: '0% 50%',
               from: 'scaleX(0)',
@@ -1330,7 +1385,7 @@ export const buildAuthored30 = (s, names) => {
               an: a('t3p', 2.2, 0.3, 'lin'),
               o: a('fade', 0.25, 0.3),
               faces: [
-                ...P2.L,
+                ...P2.L.filter((_, index) => third || index !== 0),
                 sweepF(40, 7, `rotateX(-120deg) translateZ(${(P2.r + 0.04).toFixed(3)}cqw)`, 2.45),
               ],
             }),
@@ -1342,9 +1397,10 @@ export const buildAuthored30 = (s, names) => {
           'Red doors swing shut toward you, then open into the screen; the slab behind comes forward, gold rails grow, the name rises.',
           [
             plate({
+              fit: { key: 'MX-03-main', width: grownWidth('MX-03-main', 36, 90), max: 90 },
               x: 5,
               b: 7,
-              w: 36,
+              w: grownWidth('MX-03-main', 36, 90),
               h: 9.6,
               d: 2,
               c: C.bkg,
@@ -1352,7 +1408,7 @@ export const buildAuthored30 = (s, names) => {
               ct: {
                 i: NAME(W, 'overflow:hidden;'),
                 t: '',
-                words: words(['Nikhil ', 'Patel'], 'mask', 1.2, 0.12),
+                words: words('mask', 1.2, 0.12),
                 i2: ROLE(GL) + a('track', 0.7, 1.45),
                 t2: names[0].r,
               },
@@ -1365,7 +1421,7 @@ export const buildAuthored30 = (s, names) => {
             plate({
               x: 5,
               b: 16.9,
-              w: 36,
+              w: grownWidth('MX-03-main', 36, 90),
               h: 0.4,
               d: 1.8,
               c: C.gold,
@@ -1378,7 +1434,7 @@ export const buildAuthored30 = (s, names) => {
             plate({
               x: 5,
               b: 6.3,
-              w: 36,
+              w: grownWidth('MX-03-main', 36, 90),
               h: 0.4,
               d: 1.8,
               c: C.gold,
@@ -1388,8 +1444,14 @@ export const buildAuthored30 = (s, names) => {
               end: 'scaleX(1)',
               an: a('t3', 0.5, 1.3, 'wipe'),
             }),
-            door(5, 7, 18, 9.6, true),
-            door(23, 7, 18, 9.6, false),
+            door(5, 7, grownWidth('MX-03-main', 36, 90) / 2, 9.6, true),
+            door(
+              5 + grownWidth('MX-03-main', 36, 90) / 2,
+              7,
+              grownWidth('MX-03-main', 36, 90) / 2,
+              9.6,
+              false,
+            ),
           ],
         ],
         [
@@ -1445,7 +1507,7 @@ export const buildAuthored30 = (s, names) => {
             plate({
               x: 5,
               b: 7,
-              w: 36,
+              w: grownWidth('MX-05-main', 36, 87),
               h: 10,
               d: 0.5,
               c: Object.assign({}, C.redX, { bottom: K }),
@@ -1458,7 +1520,7 @@ export const buildAuthored30 = (s, names) => {
             plate({
               x: 5,
               b: 7,
-              w: 36,
+              w: grownWidth('MX-05-main', 36, 87),
               h: 10,
               d: 0.5,
               c: C.goldX,
@@ -1471,10 +1533,11 @@ export const buildAuthored30 = (s, names) => {
             plate({
               x: 5,
               b: 7,
-              w: 36,
+              w: grownWidth('MX-05-main', 36, 87),
               h: 10,
               d: 0.5,
               c: C.blkX,
+              fit: { key: 'MX-05-main', width: grownWidth('MX-05-main', 36, 87), max: 87 },
               fx: `box-shadow:inset 0 0 0 .14cqw ${G};`,
               ct: {
                 i: NAME() + a('up', 0.45, 0.85),
@@ -1497,17 +1560,18 @@ export const buildAuthored30 = (s, names) => {
           'A thick gold coin spins in, a black banner swings out from behind it, the name rises, light sweeps the banner and the coin.',
           [
             plate({
+              fit: { key: 'MX-06-main', width: grownWidth('MX-06-main', 34, 83), max: 83 },
               x: 12,
               b: 8,
-              w: 34,
+              w: grownWidth('MX-06-main', 34, 83),
               h: 8.6,
               d: 1.6,
               c: C.blk,
-              fx: 'padding-left:6.6cqw;',
+              fx: 'padding-left:8cqw;',
               ct: {
                 i: NAME(W, 'overflow:hidden;'),
                 t: '',
-                words: words(['Nikhil ', 'Patel'], 'mask', 1.3, 0.12),
+                words: words('mask', 1.3, 0.12),
                 i2: ROLE(GL) + a('track', 0.7, 1.5),
                 t2: names[0].r,
               },
@@ -1551,7 +1615,7 @@ export const buildAuthored30 = (s, names) => {
               ct: {
                 i: gu + T(3.6, W, 800, 'line-height:1.35;transform-style:preserve-3d;'),
                 t: '',
-                words: words(['ધન્ય ', 'ધન્ય ', 'આ ', 'અવસર'], 'zin', 0.8, 0.12, 0.6),
+                words: words('zin', 0.8, 0.12, 0.6),
                 i2: T(1.5, MU, 500, 'margin-top:.3cqw') + a('fade', 0.5, 1.55),
                 t2: names[0].r,
               },
@@ -1561,11 +1625,15 @@ export const buildAuthored30 = (s, names) => {
               an: a('t3', 0.6),
               sweep: 1.8,
               more: [
-                F(
-                  'left:3.6cqw;top:1.6cqw;width:32cqw;height:2cqw;transform:translateZ(1.14cqw);',
-                  CAPS(1.25, G) + a('track', 0.6, 0.5),
-                  'Kirtan · Youth choir',
-                ),
+                ...(third
+                  ? [
+                      F(
+                        'left:3.6cqw;top:1.6cqw;width:32cqw;height:2cqw;transform:translateZ(1.14cqw);',
+                        CAPS(1.25, G) + a('track', 0.6, 0.5),
+                        third,
+                      ),
+                    ]
+                  : []),
                 F(
                   'left:3.6cqw;top:4.1cqw;width:30cqw;height:.3cqw;transform:translateZ(1.14cqw);',
                   `width:100%;height:100%;background:repeating-linear-gradient(90deg,${G} 0 1.4cqw,transparent 1.4cqw 2.2cqw);transform-origin:left;` +
@@ -1594,9 +1662,10 @@ export const buildAuthored30 = (s, names) => {
           'A gold tab rolls in, the black plate stands up, the name flips up word by word, a red time cube spins down and lands.',
           [
             plate({
+              fit: { key: 'MX-08-main', width: grownWidth('MX-08-main', 42, 70), max: 70 },
               x: 5,
               b: 6.5,
-              w: 42,
+              w: grownWidth('MX-08-main', 42, 70),
               h: 9.5,
               d: 2,
               c: C.blk,
@@ -1604,7 +1673,7 @@ export const buildAuthored30 = (s, names) => {
               ct: {
                 i: T(3.6, W, 800, 'transform-style:preserve-3d;'),
                 t: '',
-                words: words(['Nikhil ', 'Patel'], 'flipW', 0.6, 0.14, 0.55, 'transform-origin:50% 100%;'),
+                words: words('flipW', 0.6, 0.14, 0.55, 'transform-origin:50% 100%;'),
                 i2: ROLE() + a('fade', 0.4, 0.95),
                 t2: names[0].r,
               },
@@ -1615,6 +1684,7 @@ export const buildAuthored30 = (s, names) => {
               sweep: 1.5,
             }),
             plate({
+              optional: true,
               x: 5,
               b: 16,
               w: 20,
@@ -1622,14 +1692,14 @@ export const buildAuthored30 = (s, names) => {
               d: 3,
               c: C.goldX,
               fx: 'padding:0 1.6cqw;',
-              ct: { i: CAPS(1.15, K, 'letter-spacing:.12em'), t: 'Youth Sabha · Live' },
+              ct: { i: CAPS(1.15, K, 'letter-spacing:.12em'), t: third },
               org: '50% 50%',
               from: 'rotateX(-180deg)',
               end: 'rotateX(0deg)',
               an: a('t3', 0.55),
             }),
             plate({
-              x: 47,
+              x: 5 + grownWidth('MX-08-main', 42, 70),
               b: 6.5,
               w: 9.5,
               h: 9.5,
@@ -1638,9 +1708,9 @@ export const buildAuthored30 = (s, names) => {
               fx: MID,
               ct: {
                 i: T(2.6, AT, 800, 'line-height:1'),
-                t: '7:45',
+                t: time,
                 i2: CAPS(1.05, AT, 'margin-top:.4cqw'),
-                t2: names[0].r,
+                t2: monthYear,
               },
               org: '50% 50%',
               from: 'translateY(-12cqw) rotateY(-180deg)',
@@ -1671,7 +1741,7 @@ export const buildAuthored30 = (s, names) => {
                 F(
                   'left:0;top:0;width:15cqw;height:13cqw;backface-visibility:visible;display:flex;align-items:center;',
                   T(12, GL, 800, 'line-height:1;letter-spacing:-.04em;' + XGB),
-                  '19',
+                  day,
                 ),
               ],
             }),
@@ -1688,9 +1758,9 @@ export const buildAuthored30 = (s, names) => {
               end: 'scaleY(1)',
               an: a('t3', 0.5, 0.5, 'wipe'),
             }),
-            txt(24, 14.6, 40, 2.4, CAPS(1.5, GL, SH) + a('track', 0.8, 0.6), 'December 2026'),
+            txt(24, 14.6, 40, 2.4, CAPS(1.5, GL, SH) + a('track', 0.8, 0.6), monthYear),
             txt(24, 9.4, 40, 5, T(3.8, W, 800, 'overflow:hidden;' + SH), '', {
-              words: words(['Sunday ', 'Sabha'], 'mask', 0.8, 0.12),
+              words: words('mask', 0.8, 0.12),
             }),
             txt(24, 6.8, 40, 2.4, T(1.7, '#f6f1e7', 500, SH) + a('fade', 0.5, 1.05), names[0].r),
             plate({
@@ -1714,13 +1784,14 @@ export const buildAuthored30 = (s, names) => {
           'A thick band stands up, gold rails run out along it, a red cube tumbles in, two lines rise, light sweeps.',
           [
             plate({
+              fit: { key: 'MX-10-main', width: grownWidth('MX-10-main', 100, 100), max: 100 },
               x: 0,
               b: 5.5,
               w: 100,
               h: 10,
               d: 2.6,
               c: Object.assign({}, C.blk, { top: GL }),
-              fx: 'padding:0 0 0 21cqw;',
+              fx: `padding:0 5cqw 0 ${6.5 + grownWidth('MX-10-label', 14.5, 30)}cqw;`,
               ct: {
                 i: T(2.8, W, 800) + a('up', 0.5, 0.8),
                 t: names[0].n,
@@ -1760,18 +1831,18 @@ export const buildAuthored30 = (s, names) => {
               an: a('t3', 0.7, 0.4, 'wipe'),
             }),
             plate({
+              optional: true,
+              fit: { key: 'MX-10-label', width: grownWidth('MX-10-label', 14.5, 30), max: 30 },
               x: 4,
               b: 5.5,
-              w: 14.5,
+              w: grownWidth('MX-10-label', 14.5, 30),
               h: 10,
               d: 6,
               c: C.redX,
               fx: 'padding:0 1.8cqw;',
               ct: {
                 i: CAPS(1.15, AT),
-                t: 'Tonight',
-                i2: T(2.6, AT, 800, 'margin-top:.2cqw'),
-                t2: names[0].r,
+                t: third,
               },
               org: '50% 50%',
               from: 'translateY(-16cqw) rotateY(-90deg) rotateX(-30deg)',
@@ -1787,36 +1858,21 @@ export const buildAuthored30 = (s, names) => {
           'Two-language duo',
           'A gold cube spins in, a red bar grows, the English and Gujarati bars roll over into place one after the other.',
           [
-            txt(21.4, 18.6, 40, 2.4, CAPS(1.2, GL, SH) + a('fade', 0.4, 1.15), names[0].r),
             plate({
+              fit: { key: 'MX-11-main', width: grownWidth('MX-11-main', 28, 73.6), max: 73.6 },
               x: 21.4,
               b: 12,
-              w: 28,
-              h: 6,
+              w: grownWidth('MX-11-main', 28, 73.6),
+              h: names[0].r.includes('\n') ? 8.2 : 6,
               d: 3,
               c: C.blkX,
               fx: 'padding:0 2.4cqw;',
-              ct: { i: NAME(W, 'font-size:3.1cqw;'), t: names[0].n },
+              ct: { i: NAME(W, 'font-size:3.1cqw;'), t: names[0].n, i2: ROLE(), t2: names[0].r },
               org: '50% 50%',
               from: 'rotateX(-180deg)',
               end: 'rotateX(0deg)',
               an: a('t3', 0.6, 0.55),
               sweep: 1.35,
-            }),
-            plate({
-              x: 21.4,
-              b: 6,
-              w: 28,
-              h: 6,
-              d: 3,
-              c: Object.assign({}, C.ivy, { back: '#efe5d2' }),
-              fx: 'padding:0 2.4cqw;',
-              ct: { i: gu + T(2.8, K, 800, 'line-height:1.35'), t: names[0].n },
-              org: '50% 50%',
-              from: 'rotateX(-180deg)',
-              end: 'rotateX(0deg)',
-              an: a('t3', 0.6, 0.72),
-              sweep: 1.5,
             }),
             plate({
               x: 20.2,
@@ -1873,16 +1929,17 @@ export const buildAuthored30 = (s, names) => {
               ],
             }),
             obj({
+              fit: { key: 'MX-12-main', width: grownWidth('MX-12-main', 100, 100), max: 100 },
               x: 0,
               b: 10.2,
               w: 100,
               h: 6,
               faces: [
                 F(
-                  'left:0;top:0;width:100cqw;height:6cqw;transform-style:preserve-3d;display:flex;justify-content:center;align-items:center;',
+                  'left:5cqw;top:0;width:90cqw;height:6cqw;transform-style:preserve-3d;display:flex;justify-content:center;align-items:center;',
                   gu + T(3.8, W, 800, 'line-height:1.35;transform-style:preserve-3d;' + SH),
                   '',
-                  { words: words(['સેવા ', 'એ ', 'જ ', 'સાચી ', 'ભક્તિ'], 'zin', 0.5, 0.14, 0.7) },
+                  { words: words('zin', 0.5, 0.14, 0.7) },
                 ),
               ],
             }),
@@ -1900,10 +1957,10 @@ export const buildAuthored30 = (s, names) => {
               an: a('t3', 0.7, 1.25, 'wipe'),
             }),
             txt(
-              0,
-              5.6,
-              100,
-              2.6,
+              5,
+              names[0].r.includes('\n') ? 4.2 : 5.6,
+              90,
+              names[0].r.includes('\n') ? 4 : 2.6,
               CAPS(1.4, GL, SH) + a('track', 0.8, 1.35),
               names[0].r,
               null,
@@ -2085,6 +2142,7 @@ export const buildAuthored30 = (s, names) => {
           `left:${p.x}cqw;bottom:${p.b}cqw;width:${p.w}cqw;height:${p.h}cqw;transform-origin:${org};--from:${from};--mid:${mid || end};--end:${end};transform:${end};` +
           an,
         faces: p.faces,
+        fit: p.fit,
       };
     };
     const NAMEc = (c, x) => T(3.3, c, 800, x);
@@ -2125,8 +2183,9 @@ export const buildAuthored30 = (s, names) => {
       const stc = (who) => ({ i: CAPS(1.1, P.stripC, 'letter-spacing:.12em'), t: who.s });
       const R0 = spec.R;
       const pieces = [];
+      const sliceWidth = v === 'slices' ? grownWidth('RP-05', 34, 77.8) : 34;
       const capP = {
-        x: 49,
+        x: v === 'slices' ? 15 + sliceWidth : 49,
         b: 8,
         w: 2.2,
         h: 8,
@@ -2139,11 +2198,12 @@ export const buildAuthored30 = (s, names) => {
         xd: 0.25,
       };
       const stripP = {
+        ...(v === 'slices' ? { fit: { key: 'RP-05', width: sliceWidth, max: 77.8 } } : {}),
         x: 15,
         b: 3.9,
-        w: 30,
+        w: sliceWidth - 4,
         h: 3.1,
-        faces: slab2(30, 3.1, 0.8, P.strip, stc(cur), stc(nxt), 'padding:0 2.6cqw 0 4.6cqw;'),
+        faces: slab2(sliceWidth - 4, 3.1, 0.8, P.strip, stc(cur), stc(nxt), 'padding:0 2.6cqw 0 4.6cqw;'),
         ...R0.strip,
         flip: tp(0, 0, 0, 180),
         ft: 0.25,
@@ -2155,19 +2215,19 @@ export const buildAuthored30 = (s, names) => {
         const h3 = 8 / 3;
         [2, 1, 0].forEach((k) => {
           const off = (who) => ({
-            i: `position:absolute;left:4.6cqw;top:${(0.875 - k * h3).toFixed(3)}cqw;` + NAMEc(P.nameC),
-            t: who.n,
-            i2:
-              `position:absolute;left:4.6cqw;top:${(5.125 - k * h3).toFixed(3)}cqw;` + T(1.75, P.roleC, 500),
-            t2: who.r,
+            i: '',
+            t: `<div data-lt-fit-viewport="" style="position:absolute;left:4.6cqw;right:5cqw;top:${(0.875 - k * h3).toFixed(3)}cqw;height:3.8cqw;${NAMEc(P.nameC)}">${who.n}</div>`,
+            i2: '',
+            t2: `<div data-lt-fit-viewport="" style="position:absolute;left:4.6cqw;right:5cqw;top:${(5.125 - k * h3).toFixed(3)}cqw;height:2.2cqw;${T(1.75, P.roleC, 500)}">${who.r}</div>`,
           });
           pieces.push({
             x: 15,
             b: 8 + (2 - k) * h3,
-            w: 34,
+            w: sliceWidth,
+            fit: { key: 'RP-05', width: sliceWidth, max: 77.8 },
             h: h3,
             faces: slab2(
-              34,
+              sliceWidth,
               h3,
               2,
               k === 0 ? P.plate : { ...P.plate, top: P.plate.right },
@@ -2702,7 +2762,7 @@ export const buildAuthored30 = (s, names) => {
         ? lay(mk(cur), 'opacity:0;' + a('hideH', d, t, 'lin')) + lay(mk(nxt), a('showH', d, t, 'lin'))
         : lay(mk(cur));
     const gone = (h, t, d = 0.25) => (ph === 'next' ? lay(h, 'opacity:0;' + a('fadeOut', d, t, 'lin')) : h);
-    const cut = (h, l, t, w, hh) => `<div style="${abs(-l, -t, w, hh)}">${h}</div>`;
+    const cut = (h, l, t, w, hh) => `<div data-lt-fit-viewport="" style="${abs(-l, -t, w, hh)}">${h}</div>`;
     // a solid box; q holds what is written on each side, q.bg other colours, q.by which way the back reads
     const box = (w, h, d, c, q = {}, fx = '') =>
       [
@@ -2772,6 +2832,7 @@ export const buildAuthored30 = (s, names) => {
           `transform-style:preserve-3d;left:${p.x}cqw;bottom:${p.b}cqw;width:${p.w}cqw;height:${p.h}cqw;transform-origin:${q.org || p.org || '50% 50%'};${vars(bz + from, mid && bz + mid, bz + end)}` +
           an,
         faces: p.faces,
+        fit: p.fit,
       };
     };
     const flat = (c) => ({
@@ -3007,7 +3068,7 @@ export const buildAuthored30 = (s, names) => {
         pal: { plate: '#a63c08', acc: '#e46a12', met: '#d4af37', strip: '#141414' },
         nd: 1300,
         f: (g) => {
-          const { P, box, wd, cur, nxt, pc, cut, range } = g,
+          const { P, box, wd, cur, nxt, pc, cut, range, ph } = g,
             w = 7.2,
             W5 = w * 5;
           return range(5).map((k) =>
@@ -3025,7 +3086,7 @@ export const buildAuthored30 = (s, names) => {
                 { ...P.plate, top: mixc(P.P, W, 0.22) },
                 {
                   front: cut(wd(cur), k * w, 0, W5, 7.6),
-                  right: cut(wd(nxt), k * w, 0, W5, 7.6),
+                  right: ph === 'rest' ? '' : cut(wd(nxt), k * w, 0, W5, 7.6),
                   bg: { right: P.plate.front, left: P.plate.front },
                 },
                 `box-shadow:inset 0 .16cqw 0 ${P.M},inset 0 -.16cqw 0 ${P.M};`,
@@ -3046,17 +3107,17 @@ export const buildAuthored30 = (s, names) => {
         pal: { plate: '#161616', acc: '#d7192a', met: '#d4af37', strip: '#f6f1e7' },
         nd: 1550,
         f: (g) => {
-          const { P, box, cur, nxt, pc, one, range, sw, left, ink } = g,
+          const { P, box, cur, nxt, pc, range, sw, left, ink, ph } = g,
             n = Math.max(s.nameSlots ?? 0, ...NM.map((x) => textUnits30(x.n).length)),
             w = Math.min(2.95, 88 / Math.max(1, n)),
             seam = `box-shadow:inset 0 0 0 .07cqw ${P.M};`;
-          const ch = (who, k) =>
-            one(
-              textUnits30(who.n)[k] && textUnits30(who.n)[k] !== ' ' ? textUnits30(who.n)[k] : '',
-              3.3,
-              ink,
-            ) +
-            `<div style="position:absolute;left:0;right:0;top:50%;height:.12cqw;background:rgba(0,0,0,.55)"></div>`;
+          const ch = (who, k) => {
+            const glyph = textUnits30(who.n)[k] || '';
+            return (
+              `<div data-lt-fit-viewport="" data-lt-fit-group="NW-03-glyphs" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:0 .14cqw;"><div style="${T(3.3, ink, 800)}">${glyph === ' ' ? '' : glyph}</div></div>` +
+              `<div style="position:absolute;left:0;right:0;top:50%;height:.12cqw;background:rgba(0,0,0,.55)"></div>`
+            );
+          };
           return [
             pc({
               x: 5,
@@ -3081,7 +3142,7 @@ export const buildAuthored30 = (s, names) => {
                   5.4,
                   0.7,
                   { ...P.plate, bottom: P.plate.top },
-                  { by: 'x', front: ch(cur, k), back: ch(nxt, k) },
+                  { by: 'x', front: ch(cur, k), back: ph === 'rest' ? '' : ch(nxt, k) },
                   seam,
                 ),
                 i: [tp(0, 0, 0, -540), 0.75, k * 0.05],
@@ -3121,8 +3182,10 @@ export const buildAuthored30 = (s, names) => {
               ],
             };
           };
+          const nameWidth = grownWidth('NW-04-name', 37, 90),
+            roleWidth = grownWidth('NW-04-role', 30, 90);
           const A = drum(
-              37,
+              nameWidth,
               5.6,
               P.plate.front,
               P.M,
@@ -3130,7 +3193,7 @@ export const buildAuthored30 = (s, names) => {
               wd(nxt, { one: 1, n: 3.5 }),
             ),
             B = drum(
-              30,
+              roleWidth,
               2.5,
               P.strip.front,
               P.M,
@@ -3141,7 +3204,8 @@ export const buildAuthored30 = (s, names) => {
             pc({
               x: 5,
               b: 10.4,
-              w: 37,
+              fit: { key: 'NW-04-name', width: nameWidth, max: 90 },
+              w: nameWidth,
               h: 5.6,
               org: `50% 50% ${-A.r}cqw`,
               faces: A.faces,
@@ -3152,7 +3216,8 @@ export const buildAuthored30 = (s, names) => {
             pc({
               x: 5,
               b: 4.2,
-              w: 30,
+              fit: { key: 'NW-04-role', width: roleWidth, max: 90 },
+              w: roleWidth,
               h: 2.5,
               org: `50% 50% ${-B.r}cqw`,
               faces: B.faces,
@@ -3172,7 +3237,7 @@ export const buildAuthored30 = (s, names) => {
         pal: { plate: '#f6f1e7', acc: '#1c2f6b', met: '#d4af37', strip: '#1c2f6b' },
         nd: 1250,
         f: (g) => {
-          const { P, box, wd, cur, nxt, pc, cut, range, metal } = g,
+          const { P, box, wd, cur, nxt, pc, cut, range, metal, ph } = g,
             w = 4.1,
             WW = w * 9,
             rail = (b, t) =>
@@ -3200,7 +3265,13 @@ export const buildAuthored30 = (s, names) => {
                   8.2,
                   0.12,
                   { ...P.plate, right: P.plate.front, left: P.plate.front },
-                  { front: cut(wd(cur), k * w, 0, WW, 8.2), back: cut(wd(nxt), k * w, 0, WW, 8.2) },
+                  {
+                    front: cut(wd(cur, { x: 'padding-top:.3cqw;padding-bottom:.3cqw;' }), k * w, 0, WW, 8.2),
+                    back:
+                      ph === 'rest'
+                        ? ''
+                        : cut(wd(nxt, { x: 'padding-top:.3cqw;padding-bottom:.3cqw;' }), k * w, 0, WW, 8.2),
+                  },
                 ),
                 i: [tp(0, 0, 0, 0, -100), 0.55, 0.3 + k * 0.06],
                 n: [tp(0, 0, 0, 0, 180), 0.6, Math.abs(k - 4) * 0.11],
@@ -3592,6 +3663,7 @@ export const buildAuthored30 = (s, names) => {
         nd: 1250,
         f: (g) => {
           const { P, F, abs, box, pc, sw, wd, one, cur, nxt, range } = g,
+            width = grownWidth('NW-13', 33, 82),
             D = 11.4,
             disc = (who, tf) =>
               F(
@@ -3602,11 +3674,12 @@ export const buildAuthored30 = (s, names) => {
             pc({
               x: 13,
               b: 6.6,
-              w: 33,
+              w: width,
+              fit: { key: 'NW-13', width, max: 82 },
               h: 8,
               org: '0% 50%',
               z: 1,
-              faces: box(33, 8, 2, P.plate, { front: sw((x) => wd(x, { p: 5 }), 'wCl', 0.2) }),
+              faces: box(width, 8, 2, P.plate, { front: sw((x) => wd(x, { p: 5 }), 'wCl', 0.2) }),
               i: [tp(0, 0, 0, 0, 0, 0, 0, 1), 0.5, 0.7, { e: 'wipe' }],
               n: null,
               o: [tp(0, 0, 0, 0, 0, 0, 0, 1), 0.35, 0],
@@ -3645,8 +3718,9 @@ export const buildAuthored30 = (s, names) => {
         nd: 1500,
         f: (g) => {
           const { P, a, box, pc, sw, wd, hold, ph, abs } = g,
+            width = grownWidth('NW-14', 33, 84.9),
             s = 4.4,
-            R = 19.4,
+            R = width / 2 + 2.9,
             c = P.acc;
           const spin = (nm, v0) =>
             ph === 'in'
@@ -3665,18 +3739,19 @@ export const buildAuthored30 = (s, names) => {
           ]
             .map(([k, tf]) => `<div style="${abs(0, 0, s, s)}background:${c[k]};transform:${tf};"></div>`)
             .join('');
-          const orbit = `<div style="position:absolute;left:16.5cqw;top:3.8cqw;width:0;height:0;transform-style:preserve-3d;transform:scale3d(1,1,.55);"><div style="transform-style:preserve-3d;${spin('orb', 640)}"><div style="position:absolute;left:${R - s / 2}cqw;top:${-s / 2}cqw;width:${s}cqw;height:${s}cqw;transform-style:preserve-3d;${spin('orbB', 640)}">${sides}</div></div></div>`;
+          const orbit = `<div style="position:absolute;left:${width / 2}cqw;top:3.8cqw;width:0;height:0;transform-style:preserve-3d;transform:scale3d(1,1,.55);"><div style="transform-style:preserve-3d;${spin('orb', 640)}"><div style="position:absolute;left:${R - s / 2}cqw;top:${-s / 2}cqw;width:${s}cqw;height:${s}cqw;transform-style:preserve-3d;${spin('orbB', 640)}">${sides}</div></div></div>`;
           return [
             pc({
               x: 5,
               b: 6.4,
-              w: 33,
+              w: width,
+              fit: { key: 'NW-14', width, max: 84.9 },
               h: 7.6,
               i: [tp(0, 0, -30), 0.7, 0.1],
               n: null,
               o: [tp(0, 0, -40), 0.55, 0.15],
               faces: [
-                ...box(33, 7.6, 1.6, P.plate, { front: sw((x) => wd(x), 'wCr', 0.3, 0.5) }),
+                ...box(width, 7.6, 1.6, P.plate, { front: sw((x) => wd(x), 'wCr', 0.3, 0.5) }),
                 hold(orbit),
               ],
             }),
@@ -3771,14 +3846,16 @@ export const buildAuthored30 = (s, names) => {
         nd: 1350,
         f: (g) => {
           const { P, box, pc, cut, range, cur, nxt, ink, gone } = g,
-            w = 10,
+            WW = grownWidth('NW-17', 100, 100),
+            w = WW / 10,
             h = 6.6,
             p = P.plate.front,
             row = (x) =>
-              `<div style="position:absolute;inset:0;${ROW}justify-content:space-between;padding:0 6cqw;"><div style="${T(3.4, ink, 800)}">${x.n}</div><div style="${T(1.8, P.roleC, 600)}">${x.r}</div></div>`,
+              `<div style="position:absolute;inset:0;${ROW}justify-content:space-between;padding:0 6cqw;"><div data-lt-fit-viewport="" style="width:65%;min-width:0;${T(3.4, ink, 800)}">${x.n}</div><div data-lt-fit-viewport="" style="width:35%;min-width:0;text-align:right;${T(1.8, P.roleC, 600)}">${x.r}</div></div>`,
             fx = `box-shadow:inset 0 .18cqw 0 ${P.M},inset 0 -.18cqw 0 ${P.M};`;
           return range(10).map((k) =>
             pc({
+              fit: { key: 'NW-17', width: WW, max: 100 },
               x: k * w,
               b: 4,
               w,
@@ -3792,8 +3869,8 @@ export const buildAuthored30 = (s, names) => {
                 P.plate,
                 {
                   all: 1,
-                  front: gone(cut(row(cur), k * w, 0, 100, h), k * 0.06 + 0.25),
-                  bottom: cut(row(nxt), k * w, 0, 100, h),
+                  front: gone(cut(row(cur), k * w, 0, WW, h), k * 0.06 + 0.25),
+                  bottom: cut(row(nxt), k * w, 0, WW, h),
                   bg: { bottom: p, top: p },
                 },
                 fx,
@@ -3815,17 +3892,19 @@ export const buildAuthored30 = (s, names) => {
         nd: 1600,
         f: (g) => {
           const { P, box, wd, half, left, one, pc, cur, nxt } = g,
+            width = grownWidth('NW-18', 32, 82),
             sh = tp(0, 0, 0, 0, 92),
             n = (t) => [TP0, 1.5, t, { kf: 'fold', e: 'lin', mid: sh }];
           return [
             pc({
               x: 13,
               b: 10,
-              w: 32,
+              w: width,
+              fit: { key: 'NW-18', width, max: 82 },
               h: 6,
               org: '0% 50%',
               z: 1,
-              faces: box(32, 6, 1.6, P.plate, { front: half((x) => wd(x, { one: 1, n: 3.5 }), 1.5) }),
+              faces: box(width, 6, 1.6, P.plate, { front: half((x) => wd(x, { one: 1, n: 3.5 }), 1.5) }),
               i: [sh, 0.6, 0.5],
               n: n(0),
               o: [sh, 0.35, 0],
@@ -3833,11 +3912,14 @@ export const buildAuthored30 = (s, names) => {
             pc({
               x: 13,
               b: 5.4,
-              w: 25,
+              w: width - 7,
+              fit: { key: 'NW-18', width, max: 82 },
               h: 3.6,
               org: '0% 50%',
               z: 1,
-              faces: box(25, 3.6, 1.2, P.strip, { front: half((x) => left(x.r, 1.55, P.stripC, 2.4), 1.5) }),
+              faces: box(width - 7, 3.6, 1.2, P.strip, {
+                front: half((x) => left(x.r, 1.55, P.stripC, 2.4), 1.5),
+              }),
               i: [sh, 0.6, 0.68],
               n: n(0),
               o: [sh, 0.35, 0.08],
@@ -3874,30 +3956,35 @@ export const buildAuthored30 = (s, names) => {
         nd: 1700,
         f: (g) => {
           const { P, a, box, pc, hold, cur, nxt, ph, n } = g,
+            width = grownWidth('NW-19', 37, 90),
+            H = cur.r.includes('\n') || nxt.r.includes('\n') ? 11.2 : 9,
             sh = ext([mixc(P.M, K, 0.3), mixc(P.M, K, 0.5)], 5, 0.07, '.8cqw');
           const gold = mixc(P.M, W, 0.55),
             L = (who, kf, d, st0, step, x) =>
-              `<div style="${fillP}${x || ''}">${textUnits30(who.n)
+              `<div data-lt-fit-viewport="" data-lt-fit-group="NW-19-name" data-lt-fit-mode="scale" style="${fillP}${x || ''}">${textUnits30(
+                who.n,
+              )
                 .map(
                   (c, i) =>
                     `<span style="white-space:pre;${a(kf, d, st0 + i * step)}${kf === 'lOut' ? 'opacity:0;' : ''}">${c}</span>`,
                 )
                 .join('')}</div>`,
-            fillP = `position:absolute;left:2.4cqw;top:.9cqw;transform-style:preserve-3d;${T(3.9, gold, 800)}${sh}`;
+            fillP = `position:absolute;left:2.4cqw;right:2.4cqw;top:.9cqw;height:4.6cqw;transform-style:preserve-3d;${T(3.9, gold, 800)}${sh}`;
           const role = (w) =>
-            `<div style="position:absolute;left:2.4cqw;top:6cqw;${T(1.7, P.nameC, 600)}">${w.r}</div>`;
+            `<div data-lt-fit-viewport="" style="position:absolute;left:2.4cqw;right:2.4cqw;top:6.6cqw;bottom:.4cqw;${T(1.7, P.nameC, 600)}">${w.r}</div>`;
           return [
             pc({
               x: 5,
               b: 5.6,
-              w: 37,
-              h: 9,
+              w: width,
+              fit: { key: 'NW-19', width: width, max: 90 },
+              h: H,
               org: '50% 100%',
               i: [tp(0, 0, 0, -95), 0.5, 0],
               n: null,
               o: [tp(0, 0, 0, -95), 0.4, 0.35],
               faces: [
-                ...box(37, 9, 2.2, { ...P.plate, top: P.M }, { front: g.sw(role, 'wSd', 0.5) }),
+                ...box(width, H, 2.2, { ...P.plate, top: P.M }, { front: g.sw(role, 'wSd', 0.5) }),
                 hold(
                   ph === 'in'
                     ? L(cur, 'lIn', 0.65, 0.35, 0.055)
@@ -3923,8 +4010,10 @@ export const buildAuthored30 = (s, names) => {
         nd: 1700,
         f: (g) => {
           const { P, a, box, pc, cur, nxt, ph, n, sw, left, ink } = g,
+            width = grownWidth('NW-20', 37, 90),
+            roleH = cur.r.includes('\n') || nxt.r.includes('\n') ? 5 : 3.2,
             L = (who, kf, d, t0, step) =>
-              `<div style="position:absolute;left:2.4cqw;top:1.1cqw;perspective:30cqw;${T(3.7, ink, 800)}">${textUnits30(
+              `<div data-lt-fit-viewport="" data-lt-fit-mode="scale" data-lt-fit-group="NW-20-name" style="position:absolute;left:2.4cqw;right:2.4cqw;top:1.1cqw;height:4.3cqw;perspective:30cqw;${T(3.7, ink, 800)}">${textUnits30(
                 who.n,
               )
                 .map(
@@ -3936,10 +4025,11 @@ export const buildAuthored30 = (s, names) => {
             pc({
               x: 5,
               b: 4.6,
-              w: 37,
-              h: 3.2,
+              w: width,
+              fit: { key: 'NW-20', width: width, max: 90 },
+              h: roleH,
               z: 3,
-              faces: box(37, 3.2, 1, P.strip, {
+              faces: box(width, roleH, 1, P.strip, {
                 front: sw((x) => left(x.r, 1.55, P.stripC, 2.4), 'wSd', 0.6),
               }),
               i: [tp(-50), 0.6, 0],
@@ -3948,12 +4038,13 @@ export const buildAuthored30 = (s, names) => {
             }),
             pc({
               x: 5,
-              b: 7.9,
-              w: 37,
+              b: 4.7 + roleH,
+              w: width,
+              fit: { key: 'NW-20', width: width, max: 90 },
               h: 6.4,
               z: 2,
               org: '50% 100%',
-              faces: box(37, 6.4, 1.6, P.plate, {
+              faces: box(width, 6.4, 1.6, P.plate, {
                 front:
                   ph === 'in'
                     ? L(cur, 'lDrop', 0.7, 0.45, 0.07)
@@ -3981,6 +4072,7 @@ export const buildAuthored30 = (s, names) => {
         nd: 1450,
         f: (g) => {
           const { P, F, a, box, pc, sw, wd, half, one, hold, abs, vars, ph, range } = g,
+            width = grownWidth('NW-21', 33, 83),
             D = 13,
             pet = (k, n0, s, turn, r0, open, c1, c2, dly) => {
               const b = `rotateZ(${((k * 360) / n0 + turn).toFixed(1)}deg) translateZ(${r0}cqw) `,
@@ -4000,11 +4092,12 @@ export const buildAuthored30 = (s, names) => {
             pc({
               x: 12,
               b: 6.2,
-              w: 33,
+              w: width,
+              fit: { key: 'NW-21', width, max: 83 },
               h: 7.8,
               z: 1,
               org: '0% 50%',
-              faces: box(33, 7.8, 1.8, P.plate, { front: sw((x) => wd(x, { p: 7.2 }), 'wSd', 0.35) }),
+              faces: box(width, 7.8, 1.8, P.plate, { front: sw((x) => wd(x, { p: 7.2 }), 'wSd', 0.35) }),
               i: [tp(-20, 0, -4, 0, 0, 0, 0.2, 1), 0.6, 0.5],
               n: null,
               o: [tp(-18, 0, -4, 0, 0, 0, 0.1, 1), 0.4, 0],
@@ -4061,7 +4154,7 @@ export const buildAuthored30 = (s, names) => {
         nd: 1650,
         f: (g) => {
           const { P, F, a, abs, box, pc, half, wd, metal, ph } = g,
-            w = 34,
+            w = grownWidth('NW-22', 34, 88),
             shut = tp(-w + 1.6, 0, 0, 0, -720),
             rod = (x, o) =>
               pc({
@@ -4095,6 +4188,7 @@ export const buildAuthored30 = (s, names) => {
               x: 6,
               b: 5.6,
               w,
+              fit: { key: 'NW-22', width: w, max: 88 },
               h: 9.8,
               z: 1,
               faces: [
@@ -4174,37 +4268,56 @@ export const buildAuthored30 = (s, names) => {
         pal: { plate: '#0f2a5c', acc: '#d4af37', met: '#d4af37', strip: '#ffffff' },
         nd: 1900,
         f: (g) => {
-          const { P, a, pc, half, wd, cut, one, hold, chain, ph } = g,
+          const { P, a, pc, half, wd, cut, one, hold, abs, fill, vars, ph } = g,
             w = 8.9,
+            textWidth = grownWidth('NW-24', 26.7, 81.1),
+            panelWidth = textWidth / 3,
             D = 1.75;
+          // The initial cube keeps its authored footprint; only the three unfolding word leaves widen.
+          const textChain = (front, anim) => {
+            let inner = '';
+            for (let k = 3; k >= 0; k--) {
+              const pw = k ? panelWidth : w,
+                left = k ? (k === 1 ? w : panelWidth) : 0,
+                shut = k ? 'rotateY(90deg)' : 'rotateY(0deg)',
+                open = 'rotateY(0deg)',
+                motion = anim(k),
+                pose =
+                  ph === 'in'
+                    ? vars(shut, null, open) + motion
+                    : ph === 'next'
+                      ? vars(open, shut, open) + motion
+                      : ph === 'out'
+                        ? vars(open, null, shut) + motion
+                        : vars(open, null, open);
+              inner = `<div style="${abs(left, 0, pw, w)}transform-style:preserve-3d;transform-origin:0 50%;${pose}"><div style="${fill}overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;${front(k)}</div><div style="${fill}transform:rotateY(180deg);backface-visibility:hidden;-webkit-backface-visibility:hidden;background:${P.A};"></div>${inner}</div>`;
+            }
+            return inner;
+          };
           return [
             pc({
               x: 5,
               b: 5.6,
-              w,
+              w: w + textWidth,
               h: w,
-              org: `50% 50% ${-w / 2}cqw`,
+              fit: { key: 'NW-24', width: textWidth, max: 81.1 },
+              org: `${w / 2}cqw 50% ${-w / 2}cqw`,
               i: [tp(34, -16, -70, 0, -540), 1, 0],
               n: [tp(0, 0, 0, 0, 360), 0.75, 0.5],
               o: [tp(0, -4, -80, 0, 400), 0.55, 0.35],
               faces: [
                 hold(
-                  chain(
-                    4,
-                    w,
-                    w,
-                    () => 90,
+                  textChain(
                     (k) =>
                       k
                         ? `background:${P.plate.front};box-shadow:inset 0 .18cqw 0 ${P.M},inset 0 -.18cqw 0 ${P.M};">${cut(
                             half((x) => wd(x, { p: 2 }), D),
-                            (k - 1) * w,
+                            (k - 1) * panelWidth,
                             0,
-                            w * 3,
+                            textWidth,
                             w,
                           )}`
                         : `background:${P.acc.front};">${half((x) => one(x.i, 3.5, P.accC), D)}`,
-                    P.A,
                     (k) =>
                       ph === 'in'
                         ? a('t3', 0.5, 0.95 + k * 0.13)
@@ -4262,6 +4375,10 @@ export const buildAuthored30 = (s, names) => {
         nd: 1750,
         f: (g) => {
           const { P, a, pc, box, wd, half, hold, nd, dv, sv, flat, ext3, ph, n } = g,
+            width = grownWidth('OB-01', 34, 81.4),
+            delta = width - 34,
+            doorWidth = (width + 0.8) / 2,
+            roofWidth = width + 10,
             st = flat(P.A),
             dk = mixc(P.A, K, 0.45),
             up = tp(0, 0, 0, 0, 0, 0, 1, 0);
@@ -4271,7 +4388,7 @@ export const buildAuthored30 = (s, names) => {
             return nd(
               0,
               0,
-              17.4,
+              doorWidth,
               9.8,
               {
                 org: s > 0 ? '0% 50%' : '100% 50%',
@@ -4283,7 +4400,7 @@ export const buildAuthored30 = (s, names) => {
               dv(
                 0,
                 0,
-                17.4,
+                doorWidth,
                 9.8,
                 `background:radial-gradient(circle,${P.M} 0 22%,transparent 24%) 0 0/2.9cqw 2.45cqw,linear-gradient(90deg,${mixc(P.P, W, 0.12)},${P.P});box-shadow:inset 0 0 0 .35cqw ${P.M};opacity:0;${ph === 'in' ? a('fadeOut', 0.2, 1.25) : n ? a('peek', 1.6, 0, 'lin') : ph === 'out' ? a('fade', 0.12, 0) : ''}`,
               ),
@@ -4292,12 +4409,17 @@ export const buildAuthored30 = (s, names) => {
           const roof = (front, j) => {
             const c = front ? P.A : mixc(P.A, K, 0.2 + j * 0.02),
               m = front ? P.M : mixc(P.M, K, 0.3),
+              span = roofWidth * 10,
+              shift = delta * 10,
               d = (x, w) =>
-                `<path fill="${c}" d="M${x - w},50C${x - w},30 ${x - w * 0.3},26 ${x},12C${x + w * 0.3},26 ${x + w},30 ${x + w},50Z"/>${front ? `<circle cx="${x}" cy="10" r="4" fill="${m}"/>` : ''}`;
+                `<path fill="${c}" d="M${x - w},50C${x - w},30 ${x - w * 0.3},26 ${x},12C${x + w * 0.3},26 ${x + w},30 ${x + w},50Z"/>${front ? `<circle cx="${x}" cy="10" r="4" fill="${m}"/>` : ''}`,
+              dots = Math.max(2, Math.round((span - 40) / 20) + 1),
+              scallops = Math.max(1, Math.round((span - 72) / 23));
+            // Extend beams and repeat their small ornaments; domes and the central spire retain their own shape.
             return sv(
-              440,
+              span,
               90,
-              `${d(24, 22)}${d(416, 22)}<path fill="${c}" d="M110,56V48H136V40H160V32H180C180,8 208,4 220,-26C232,4 260,8 260,32H280V40H304V48H330V56Z"/>${front ? `<path d="M220,-30V-43" stroke="${m}" stroke-width="3"/><path fill="${P.S}" d="M221,-44L242,-38.5L221,-33Z"/><circle cx="220" cy="-27" r="5" fill="${m}"/>` : ''}<rect y="50" width="440" height="9" fill="${m}"/><rect y="58" width="440" height="20" fill="${c}"/>${front ? [...Array(21).keys()].map((k) => `<circle cx="${20 + k * 20}" cy="68" r="4.5" fill="${m}"/>`).join('') : ''}<path fill="${m}" d="M36,78${[...Array(16).keys()].map(() => 'q11.5,18 23,0').join('')}Z"/>`,
+              `${d(24, 22)}${d(416 + shift, 22)}<g transform="translate(${shift / 2} 0)"><path fill="${c}" d="M110,56V48H136V40H160V32H180C180,8 208,4 220,-26C232,4 260,8 260,32H280V40H304V48H330V56Z"/>${front ? `<path d="M220,-30V-43" stroke="${m}" stroke-width="3"/><path fill="${P.S}" d="M221,-44L242,-38.5L221,-33Z"/><circle cx="220" cy="-27" r="5" fill="${m}"/>` : ''}</g><rect y="50" width="${span}" height="9" fill="${m}"/><rect y="58" width="${span}" height="20" fill="${c}"/>${front ? [...Array(dots).keys()].map((k) => `<circle cx="${20 + (k * (span - 40)) / (dots - 1)}" cy="68" r="4.5" fill="${m}"/>`).join('') : ''}<path fill="${m}" d="M36,78${[...Array(scallops).keys()].map(() => 'q11.5,18 23,0').join('')}Z"/>`,
             );
           };
           const pillar = (x, t) =>
@@ -4322,11 +4444,13 @@ export const buildAuthored30 = (s, names) => {
             pc({
               x: 8.2,
               b: 5,
-              w: 34.8,
+              w: width + 0.8,
               h: 9.8,
               z: 1,
               org: '50% 100%',
-              faces: [hold(nd(0, 0, 17.4, 9.8, {}, leaf(1)) + nd(17.4, 0, 17.4, 9.8, {}, leaf(-1)))],
+              faces: [
+                hold(nd(0, 0, doorWidth, 9.8, {}, leaf(1)) + nd(doorWidth, 0, doorWidth, 9.8, {}, leaf(-1))),
+              ],
               i: [up, 0.5, 0.15],
               n: null,
               o: [up, 0.35, 0.4],
@@ -4334,11 +4458,12 @@ export const buildAuthored30 = (s, names) => {
             pc({
               x: 8.6,
               b: 5.4,
-              w: 34,
+              w: width,
+              fit: { key: 'OB-01', width, max: 81.4 },
               h: 8.8,
               z: 2,
               faces: box(
-                34,
+                width,
                 8.8,
                 0.6,
                 P.plate,
@@ -4350,14 +4475,14 @@ export const buildAuthored30 = (s, names) => {
               o: [tp(0, 0, -20), 0.3, 0],
             }),
             pillar(5, 0),
-            pillar(42.8, 0.08),
+            pillar(42.8 + delta, 0.08),
             pc({
               x: 3.8,
               b: 3.9,
-              w: 43.6,
+              w: 43.6 + delta,
               h: 1.1,
               z: 0,
-              faces: box(43.6, 1.1, 3, st),
+              faces: box(43.6 + delta, 1.1, 3, st),
               i: [tp(0, 0, 0, 0, 0, 0, 0, 1), 0.4, 0, { e: 'wipe' }],
               n: null,
               o: [tp(0, 0, 0, 0, 0, 0, 0, 1), 0.3, 0.55],
@@ -4365,10 +4490,10 @@ export const buildAuthored30 = (s, names) => {
             pc({
               x: 3.6,
               b: 15.4,
-              w: 44,
+              w: roofWidth,
               h: 9,
               z: 5,
-              faces: [hold(ext3(5, 0.5, 0, 0, 44, 9, roof))],
+              faces: [hold(ext3(5, 0.5, 0, 0, roofWidth, 9, roof))],
               i: [tp(0, -26), 0.6, 0.35, { mid: tp(0, 0.4) }],
               n: null,
               o: [tp(0, -20), 0.4, 0.4],
@@ -4483,6 +4608,7 @@ export const buildAuthored30 = (s, names) => {
         nd: 1900,
         f: (g) => {
           const { P, F, pc, box, wd, half, hold, nd, dv, sv, range } = g,
+            width = grownWidth('OB-03', 32.5, 87.5),
             N = 17;
           const bloom = (c) => {
             const d = mixc(c, K, 0.22),
@@ -4541,13 +4667,14 @@ export const buildAuthored30 = (s, names) => {
             pc({
               x: 7.5,
               b: 5,
-              w: 32.5,
+              w: width,
+              fit: { key: 'OB-03', width, max: 87.5 },
               h: 8.4,
               z: 1,
               org: '50% -62%',
               faces: [
                 ...box(
-                  32.5,
+                  width,
                   8.4,
                   1.1,
                   P.plate,
@@ -4721,6 +4848,7 @@ export const buildAuthored30 = (s, names) => {
         nd: 1700,
         f: (g) => {
           const { P, pc, wd, half, hold, nd, dv, solid } = g,
+            width = grownWidth('OB-05', 38, 70),
             shut = tp(0, 0, 0, -88),
             up = (h, w, l, z, t, html) =>
               nd(
@@ -4752,8 +4880,9 @@ export const buildAuthored30 = (s, names) => {
           return [
             pc({
               x: 5,
-              b: 7.4,
-              w: 38,
+              b: 11.4,
+              w: width,
+              fit: { key: 'OB-05', width, max: 70 },
               h: 13.5,
               bz: -8,
               pv: '24% 14%',
@@ -4766,35 +4895,49 @@ export const buildAuthored30 = (s, names) => {
                   dv(
                     0,
                     0,
-                    38,
+                    width,
                     13.5,
                     `transform-origin:50% 100%;transform:rotateX(-90deg);background:linear-gradient(0deg,${mixc(P.S, K, 0.22)},${P.S});box-shadow:inset 0 0 0 .2cqw ${P.M};`,
                   ) +
-                    dv(0, 13.5, 38, 0.8, `transform:translateZ(13.5cqw);background:${P.A};`) +
+                    dv(0, 13.5, width, 0.8, `transform:translateZ(13.5cqw);background:${P.A};`) +
                     up(
                       13.5,
-                      38,
+                      width,
                       0,
                       0,
                       0,
                       dv(
                         0,
                         0,
-                        38,
+                        width,
                         13.5,
                         `background:linear-gradient(180deg,${mixc(P.A, W, 0.25)},${mixc(P.M, W, 0.45)});box-shadow:inset 0 0 0 .3cqw ${P.S};`,
                       ),
                     ) +
-                    up(12, 38, 0, 2.4, 0.1, dv(0, 0, 38, 12, '', sky(mixc(P.A, K, 0.28), P.M, 0))) +
-                    up(8.6, 38, 0, 5, 0.2, dv(0, 0, 38, 8.6, '', sky(mixc(P.P, W, 0.3), P.S, 22))) +
+                    up(
+                      12,
+                      38,
+                      (width - 38) / 2,
+                      2.4,
+                      0.1,
+                      dv(0, 0, 38, 12, '', sky(mixc(P.A, K, 0.28), P.M, 0)),
+                    ) +
+                    up(
+                      8.6,
+                      38,
+                      (width - 38) / 2,
+                      5,
+                      0.2,
+                      dv(0, 0, 38, 8.6, '', sky(mixc(P.P, W, 0.3), P.S, 22)),
+                    ) +
                     up(
                       6.4,
-                      34,
+                      width - 4,
                       2,
                       8.4,
                       0.3,
                       solid(
-                        34,
+                        width - 4,
                         6.4,
                         0.5,
                         P.plate,
@@ -4818,12 +4961,12 @@ export const buildAuthored30 = (s, names) => {
         nd: 1450,
         f: (g) => {
           const { P, a, pc, wd, cut, cur, nxt, hold, nd, dv, sv, range, loop, ph } = g,
-            w = 3.9,
             N = 9,
-            WW = w * N,
+            WW = grownWidth('OB-06', 35.1, 78.1),
+            w = WW / N,
             h = 7.6;
           const side = (who, k, back) =>
-            `<div style="position:absolute;inset:0;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:linear-gradient(180deg,${P.plate.front.includes('gradient') ? (P.plate.front.match(/#[0-9a-f]{6}/g) || [P.P]).slice(0, 2).join(',') : P.P + ',' + P.P});box-shadow:inset 0 .3cqw 0 ${P.M},inset 0 -.3cqw 0 ${P.M};${back ? 'transform:rotateX(180deg);' : ''}">${cut(wd(who), k * w, 0, WW, h)}</div>`;
+            `<div style="position:absolute;inset:0;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:linear-gradient(180deg,${P.plate.front.includes('gradient') ? (P.plate.front.match(/#[0-9a-f]{6}/g) || [P.P]).slice(0, 2).join(',') : P.P + ',' + P.P});box-shadow:inset 0 .3cqw 0 ${P.M},inset 0 -.3cqw 0 ${P.M};${back ? 'transform:rotateX(180deg);' : ''}">${back && ph === 'rest' ? '' : cut(wd(who), k * w, 0, WW, h)}</div>`;
           const strip = (k) =>
             nd(
               k * w,
@@ -4863,6 +5006,7 @@ export const buildAuthored30 = (s, names) => {
               x: 5,
               b: 5.4,
               w: WW,
+              fit: { key: 'OB-06', width: WW, max: 78.1 },
               h,
               z: 1,
               i: [tp(-64, -5), 1.35, 0, { solid: 1 }],
@@ -4871,7 +5015,7 @@ export const buildAuthored30 = (s, names) => {
               faces: [hold(range(N).map(strip).join(''))],
             }),
             pc({
-              x: 40,
+              x: WW + 4.9,
               b: 5.4,
               w: 12,
               h: 24,
@@ -4921,9 +5065,10 @@ export const buildAuthored30 = (s, names) => {
         nd: 2100,
         f: (g) => {
           const { P, a, F, pc, hold, cur, nxt, ph, n, sw, left, abs, range } = g,
+            width = grownWidth('OB-07', 37, 90),
             rows = (who, kf, d, t0) => {
               const L = textUnits30(who.n);
-              return `<div style="position:absolute;left:2.6cqw;top:.85cqw;transform-style:preserve-3d;${T(3.7, P.nameC, 800)}">${L.map(
+              return `<div data-lt-fit-viewport="" data-lt-fit-mode="scale" data-lt-fit-group="OB-07-name" style="position:absolute;left:2.6cqw;right:2.6cqw;top:.85cqw;transform-style:preserve-3d;${T(3.7, P.nameC, 800)}">${L.map(
                 (c, i) => {
                   const x = `translateX(${(16 - i * 1.95).toFixed(2)}cqw) `,
                     y = (i * 360) / L.length;
@@ -4942,13 +5087,14 @@ export const buildAuthored30 = (s, names) => {
             pc({
               x: 8,
               b: 4.2,
-              w: 29,
+              w: width - 8,
+              fit: { key: 'OB-07', width: width, max: 90 },
               h: 3.6,
               z: 0,
               org: '0% 50%',
               faces: range(5).map((k) =>
                 pill(
-                  29,
+                  width - 8,
                   3.6,
                   k,
                   k === 4
@@ -4963,11 +5109,12 @@ export const buildAuthored30 = (s, names) => {
             pc({
               x: 5,
               b: 8.4,
-              w: 37,
+              w: width,
+              fit: { key: 'OB-07', width: width, max: 90 },
               h: 6.2,
               z: 1,
               org: '0% 50%',
-              faces: range(5).map((k) => pill(37, 6.2, k)),
+              faces: range(5).map((k) => pill(width, 6.2, k)),
               i: [flat0, 0.7, 0.85, { e: 'wipe' }],
               n: [TP0, 1.9, 0, { kf: 'fold', mid: tp(0, 0, -3) }],
               o: [flat0, 0.4, 0.3],
@@ -4975,7 +5122,8 @@ export const buildAuthored30 = (s, names) => {
             pc({
               x: 5,
               b: 8.4,
-              w: 37,
+              w: width,
+              fit: { key: 'OB-07', width: width, max: 90 },
               h: 6.2,
               z: 2,
               pv: '23% 66%',
@@ -5109,7 +5257,7 @@ export const buildAuthored30 = (s, names) => {
         pal: { plate: '#14346e', acc: '#e0b53c', met: '#e0b53c', strip: '#ffffff' },
         nd: 1900,
         f: (g) => {
-          const { P, pc, box, wd, cut, cur, nxt, half, one, hold, nd, dv, metal, range } = g,
+          const { P, pc, box, wd, cut, cur, nxt, half, one, hold, nd, dv, metal, range, ph } = g,
             N = 8,
             w = 4.5,
             h = 7.8,
@@ -5141,7 +5289,10 @@ export const buildAuthored30 = (s, names) => {
                   h,
                   0.8,
                   P.plate,
-                  { front: cut(wd(cur), k * w, 0, WW, h), back: cut(wd(nxt), k * w, 0, WW, h) },
+                  {
+                    front: cut(wd(cur), k * w, 0, WW, h),
+                    back: ph === 'rest' ? '' : cut(wd(nxt), k * w, 0, WW, h),
+                  },
                   `box-shadow:inset 0 .16cqw 0 ${P.M};`,
                 ),
                 i: [tp(0, 0, 0, 88), 0.45, 0.2 + k * 0.085, { e: 'pop' }],
@@ -5990,7 +6141,9 @@ export const buildAuthored30 = (s, names) => {
               w,
               h,
               z: 1,
-              faces: box(w, h, 1.4, P.plate, { front: sw((x) => wd(x), 'wZm', 0.35, 0.4) }),
+              faces: box(w, h, 1.4, P.plate, {
+                front: sw((x) => wd(x, { x: 'padding-top:.75cqw;padding-bottom:.75cqw;' }), 'wZm', 0.35, 0.4),
+              }),
               i: [tp(0, 0, -50), 0.7, 0.55],
               n: [TP0, 1.1, 0, { mid: tp(0, 0, -4) }],
               o: [tp(0, 0, -30), 0.4, 0.1],
@@ -6019,7 +6172,7 @@ export const buildAuthored30 = (s, names) => {
         nd: 1250,
         f: (g) => {
           const { P, F, abs, pc, wd, half, hold, nd, dv, range, loop } = g,
-            w = 37,
+            w = grownWidth('OB-17', 37, 90),
             h = 8.8,
             S = 4,
             sh = h / S,
@@ -6059,7 +6212,7 @@ export const buildAuthored30 = (s, names) => {
                 w,
                 sh + 0.02,
                 'overflow:hidden;',
-                `<div style="position:absolute;left:0;top:${-k * sh}cqw;width:${w}cqw;height:${h}cqw;">${face(half((x) => wd(x), 1.1))}</div>`,
+                `<div data-lt-fit-viewport="" style="position:absolute;left:0;top:${-k * sh}cqw;width:${w}cqw;height:${h}cqw;">${face(half((x) => wd(x), 1.1))}</div>`,
               ),
             );
           const ringD = (r, y, c, lp) =>
@@ -6073,7 +6226,7 @@ export const buildAuthored30 = (s, names) => {
             );
           return [
             pc({
-              x: 14.5,
+              x: 5 + (w - 18) / 2,
               b: 4,
               w: 18,
               h: 10,
@@ -6081,7 +6234,7 @@ export const buildAuthored30 = (s, names) => {
               org: '50% 100%',
               faces: [
                 F(
-                  abs(-9.5, 0, 37, 8.2) +
+                  abs(-(w - 18) / 2, 0, w, 8.2) +
                     `background:linear-gradient(0deg,${P.A}bb,${P.A}22 85%,transparent);clip-path:polygon(0 0,100% 0,62% 100%,38% 100%);${loop('glo', 2.3, 'soft')}`,
                 ),
               ],
@@ -6090,7 +6243,7 @@ export const buildAuthored30 = (s, names) => {
               o: [tp(0, 0, 0, 0, 0, 0, 0.1, 0), 0.25, 0.3],
             }),
             pc({
-              x: 14.5,
+              x: 5 + (w - 18) / 2,
               b: 4,
               w: 18,
               h: 4,
@@ -6118,6 +6271,7 @@ export const buildAuthored30 = (s, names) => {
               b: 11,
               w,
               h,
+              fit: { key: 'OB-17', width: w, max: 90 },
               z: 2,
               faces: [hold(range(S).map(sl).join(''))],
               i: [tp(0, 9, 0, 0, 540, 0, 0.04), 0.95, 0.7, {}],
@@ -6138,6 +6292,7 @@ export const buildAuthored30 = (s, names) => {
         nd: 1250,
         f: (g) => {
           const { P, a, pc, box, wd, sw, half, one, hold, dv, range, ph } = g,
+            width = grownWidth('OB-18', 36, 82),
             D = 12.6,
             r = 4.7,
             op = 'rotate(-62deg)',
@@ -6159,12 +6314,13 @@ export const buildAuthored30 = (s, names) => {
             pc({
               x: 13,
               b: 5.8,
-              w: 36,
+              w: width,
+              fit: { key: 'OB-18', width, max: 82 },
               h: 8.6,
               z: 1,
               org: '0% 50%',
               faces: box(
-                36,
+                width,
                 8.6,
                 2,
                 { ...P.plate, top: P.A },
@@ -6220,5 +6376,20 @@ export const buildAuthored30 = (s, names) => {
     ],
   ];
 
-  return { on: mk(true), off: mk(false), more: MORE, draw: mk2, fresh: NEW3, odd: ODD, draw3: mk3 };
+  const authored = (on) =>
+    Object.fromEntries(
+      Object.entries(mk(on)).map(([tier, entries]) => [
+        tier,
+        entries.map(([id, title, description, pieces]) => [id, title, description, pieces.filter(Boolean)]),
+      ]),
+    );
+  return {
+    on: authored(true),
+    off: authored(false),
+    more: MORE,
+    draw: mk2,
+    fresh: NEW3,
+    odd: ODD,
+    draw3: mk3,
+  };
 };

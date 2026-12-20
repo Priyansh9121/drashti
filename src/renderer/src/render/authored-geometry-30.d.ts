@@ -7,6 +7,7 @@ interface Face30 {
   words: { t: string; s: string }[];
 }
 export interface Piece30 {
+  fit?: { key: string; width: number; max: number };
   o: string;
   r: string;
   faces: Face30[];
@@ -19,7 +20,13 @@ interface Name30 {
 }
 type Spec30 = Record<string, unknown>;
 export function buildAuthored30(
-  s: { acc: string; met: string; nameSlots?: number },
+  s: {
+    acc: string;
+    met: string;
+    nameSlots?: number;
+    now?: number;
+    fitWidths?: Readonly<Record<string, number>>;
+  },
   names: Name30[],
 ): {
   on: Record<string, [string, string, string, Piece30[]][]>;
