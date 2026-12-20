@@ -50,3 +50,15 @@ it('keeps the selected row counts readable on the actual accent tint', () => {
     expect(contrastRatio(ink, ground)).toBeGreaterThanOrEqual(7);
   }
 });
+
+it('uses the authored deep live badge fill with readable white words', () => {
+  const css = readFileSync(join(__dirname, '../renderer/src/styles/console-look30.css'), 'utf8');
+  expect(contrastRatio('#ffffff', '#d91e2a')).toBeGreaterThanOrEqual(4.5);
+  expect(css).toMatch(/:not\(\[data-appearance\^='own-'\]\)\s+\[data-badge\]\.bg-live\s*\{[^}]*background-color:\s*#d91e2a;[^}]*color:\s*#ffffff/u);
+});
+
+it('uses the authored faint header edge and contextual off-cover words', () => {
+  const css = readFileSync(join(__dirname, '../renderer/src/styles/console-look30.css'), 'utf8');
+  expect(css).toMatch(/\[data-header\]\s*\{[^}]*border-bottom-color:\s*var\(--console-ln\);[^}]*box-shadow:\s*none/u);
+  expect(css).toContain('--bar-faint: var(--console-quiet-s3)');
+});
