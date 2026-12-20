@@ -3,6 +3,14 @@ import { choicePlan30, pillFrames30, type ChoiceRect30 } from '../motion/console
 import { useConsoleMotion30 } from './use-console-motion30';
 import './console-choice-motion30.css';
 const remembered = new WeakMap<Document, Map<string, ChoiceRect30>>();
+export function consoleChoicePaintOwned30(): boolean {
+  if (typeof document === 'undefined') return false;
+  return (
+    document.documentElement.dataset['arrangement'] === 'console' &&
+    document.body.matches('.operator,.editor,[data-console-private30]') &&
+    !document.body.matches('.output,.web,.program')
+  );
+}
 /** One inert painted pill; the original controls, hit boxes and commands stay in their native layout. */
 export function ConsoleChoicePill({
   group,
@@ -75,5 +83,6 @@ export function ConsoleChoicePill({
       animation.current?.cancel();
     };
   }, [group, measure]);
+  if (!consoleChoicePaintOwned30()) return null;
   return <span ref={pill} data-console-choice-pill="" aria-hidden="true" />;
 }

@@ -3,8 +3,8 @@ import type { KeyboardEvent, ReactNode, RefObject } from 'react';
 import { cx } from './cx';
 import { newMotionNow, whenArrived } from './fold';
 import type { Icon } from './icons';
-import { duration } from './motion';
-import { ConsoleChoicePill } from './ConsoleChoicePill';
+import { duration, glideFrom } from './motion';
+import { ConsoleChoicePill, consoleChoicePaintOwned30 } from './ConsoleChoicePill';
 
 export interface TabItem<T extends string> {
   id: T;
@@ -50,6 +50,15 @@ export function Tabs<T extends string>({
   className?: string;
 }) {
   const list = useRef<HTMLDivElement>(null);
+  const legacyUnderline = useRef<HTMLSpanElement>(null),
+    legacyWas = useRef<DOMRect | null>(null);
+  const ownsChoice = consoleChoicePaintOwned30();
+  useLayoutEffect(() => {
+    if (ownsChoice) return;
+    const node = legacyUnderline.current;
+    glideFrom(node, legacyWas.current);
+    legacyWas.current = node?.getBoundingClientRect() ?? null;
+  }, [value, ownsChoice]);
   const move = (e: KeyboardEvent) => {
     const i = items.findIndex((t) => t.id === value);
     let next = -1;
@@ -101,6 +110,14 @@ export function Tabs<T extends string>({
             )}
             {shrink ? <span className="min-w-0 truncate">{t.label}</span> : t.label}
             {t.extra}
+            {selected && !ownsChoice && (
+              <span
+                ref={legacyUnderline}
+                aria-hidden="true"
+                data-glide=""
+                className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-second"
+              />
+            )}
           </button>
         );
       })}
