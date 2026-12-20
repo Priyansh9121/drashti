@@ -199,7 +199,7 @@ function MuteSwitch({ kind, muted, nameId }: { kind: SoundKind; muted: boolean; 
       )}
     >
       <ConsoleIcon30 icon={Icon} size={14} aria-hidden="true" className="shrink-0" />
-      <span id={wordsId} className="[@media(max-height:699px)]:sr-only">
+      <span id={wordsId} data-sound-mute-words="" className="[@media(max-height:699px)]:sr-only">
         {muted ? 'Muted' : 'Sound on'}
       </span>
     </button>

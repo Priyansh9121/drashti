@@ -71,7 +71,7 @@
 }
 
 .sound-desk [data-testid='sound-levels'] output,
-.sound-desk [data-testid^='sound-mute-'] > span {
+.sound-desk [data-testid^='sound-mute-'] > [data-sound-mute-words] {
   position: absolute;
   width: 1px;
   height: 1px;

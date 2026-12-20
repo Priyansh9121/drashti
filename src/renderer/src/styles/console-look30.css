@@ -425,14 +425,14 @@
     [data-header]
     [data-testid='screen-switches']
     [data-on='true']
-    > span[aria-hidden='true'] {
+    > span[aria-hidden='true'].rounded-full {
     background-color: var(--console-hdd);
   }
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
     [data-header]
     [data-testid='screen-switches']
     [data-on='false']
-    > span[aria-hidden='true'] {
+    > span[aria-hidden='true'].rounded-full {
     background-color: var(--console-live);
     opacity: 0.65;
   }
