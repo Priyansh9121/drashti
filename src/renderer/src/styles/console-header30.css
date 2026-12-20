@@ -1,0 +1,87 @@
+/* The old/custom and forced-colour interfaces keep their native mode action and name. */
+.console-brand-tile,
+.console-mode-current,
+.console-mode-label-short {
+  display: none;
+}
+.console-mode-group {
+  display: contents;
+}
+
+@media not (forced-colors: active) {
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    .console-brand-tile {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background-color: var(--console-acb);
+    background-image: var(--console-acbi);
+    background-size: 250% 100%;
+    color: var(--console-act);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 22%);
+    font-family: 'Noto Sans Gujarati', var(--font-sans);
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1;
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    .console-mode-group {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0;
+    padding: 2px;
+    border-radius: 10px;
+    background: rgb(128 128 128 / 16%);
+    color: var(--console-hdt);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    .console-mode-current {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 32px;
+    padding-inline: 10px;
+    border-radius: 8px;
+    background: rgb(128 128 128 / 26%);
+    color: var(--console-hdt);
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-console-mode]
+    [data-console-mode-action] {
+    width: auto;
+    min-width: 44px;
+    height: 32px;
+    gap: 0;
+    padding-inline: 10px !important;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--console-hdt);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1;
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-console-mode]
+    [data-console-mode-action]:hover {
+    background: rgb(128 128 128 / 16%);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-console-mode]
+    :is(svg, [data-header-words], .console-mode-label-full) {
+    display: none;
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-console-mode]
+    .console-mode-label-short {
+    display: inline;
+  }
+}

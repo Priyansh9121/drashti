@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import './console-look30.css';
+@import './console-header30.css';
 /* The Layouts (alpha.28 UI pass): the tokens and hooks every Layout shares (styles/layouts.css). */
 @import './layouts.css';
 

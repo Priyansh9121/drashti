@@ -1,3 +1,4 @@
+import { ConsoleBrandTile, ConsoleModeGroup } from '../ui/ConsoleHeaderParts';
 import type { ReactNode } from 'react';
 import { HeaderCalendar } from './HeaderCalendar';
 import type { ToolRailPlacement } from './tool-dock-navigation';
@@ -217,6 +218,7 @@ export function Header({
             title face (alpha.28 UI pass, P1; top-bar.ts holds room for the widest of the three). */}
         <div className={arranged ? 'arrangement-header-brand' : 'flex shrink-0 items-center gap-2.5'}>
           {/* The name is the way back to Today (alpha.28 UI pass, P8; build-plan C4): the welcome over the middle. */}
+          <ConsoleBrandTile />
           <h1 className="shrink-0 font-display text-base font-bold tracking-wide">
             <button
               type="button"
@@ -269,24 +271,31 @@ export function Header({
           <ScreenSwitchButtons platform={platform} iconWords={arranged} />
           <Divider />
           {/* Its tooltip names it, as it may show its icon alone (top-bar.ts). */}
-          <Tooltip
-            content="Simple Mode: double-click (or press Enter twice) for this window with only what a sabha with one projector needs, for volunteers."
-            side="bottom"
-          >
-            <Button
-              variant="ghost"
-              icon={LayoutGrid}
-              onClick={toSimple.onClick}
-              onDoubleClick={toSimple.onDoubleClick}
-              data-space-next=""
-              data-testid="simple-mode-switch"
-              className={iconClass('simple', crowded)}
+          <ConsoleModeGroup mode="pro">
+            <Tooltip
+              content="Simple Mode: double-click (or press Enter twice) for this window with only what a sabha with one projector needs, for volunteers."
+              side="bottom"
             >
-              <Words button="simple" crowded={crowded}>
-                Simple Mode
-              </Words>
-            </Button>
-          </Tooltip>
+              <Button
+                variant="ghost"
+                aria-label="Simple Mode"
+                data-console-mode-action=""
+                icon={LayoutGrid}
+                onClick={toSimple.onClick}
+                onDoubleClick={toSimple.onDoubleClick}
+                data-space-next=""
+                data-testid="simple-mode-switch"
+                className={iconClass('simple', crowded)}
+              >
+                <Words button="simple" crowded={crowded}>
+                  <span className="console-mode-label-full">Simple Mode</span>
+                </Words>
+                <span className="console-mode-label-short" aria-hidden="true">
+                  Simple
+                </span>
+              </Button>
+            </Tooltip>
+          </ConsoleModeGroup>
           {extra}
         </div>
       </header>
