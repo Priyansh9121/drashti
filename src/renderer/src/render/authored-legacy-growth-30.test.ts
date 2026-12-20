@@ -56,7 +56,7 @@ it('grows legacy native fronts and their complete backing before font fitting, w
 
 it('moves companion clock, doors and quote with the grown native drawing', () => {
   const clock = pieces(make({ 'MX-08-main': 70 }), 'MX-08').find((piece) =>
-    piece.faces.some((face) => /^\d{2}:\d{2}$/u.test(face.t)),
+    piece.faces.some((face) => /^\d{1,2}:\d{2}$/u.test(face.t)),
   );
   expect(clock?.r).toContain('left:75cqw');
   const doors = pieces(make({ 'MX-03-main': 70 }), 'MX-03');

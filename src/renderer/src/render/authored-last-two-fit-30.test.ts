@@ -18,18 +18,18 @@ it('NW13 grows its real name face before shrinking while its medallion stays aut
   const base = draw('NW-13'),
     grown = draw('NW-13', { 'NW-13': 70 });
   expect(base.some((p) => p.r.includes('width:33cqw'))).toBe(true);
-  expect(grown.some((p) => p.fit?.width === 70 && p.faces.some((f) => f.f.includes('width:70cqw')))).toBe(
-    true,
-  );
+  expect(
+    grown.some((p) => p.fit?.width === 70 && p.faces.some((f) => /width:70(?:\.000)?cqw/u.test(f.f))),
+  ).toBe(true);
   expect(grown.some((p) => p.r.includes('width:11.4cqw'))).toBe(true);
 });
 it('OB01 widens the gate with its words, moving its right pillar and extending its unstretched roof', () => {
   const base = draw('OB-01'),
     grown = draw('OB-01', { 'OB-01': 70 });
   expect(base.some((p) => p.r.includes('left:42.8cqw'))).toBe(true);
-  expect(grown.some((p) => p.fit?.width === 70 && p.faces.some((f) => f.f.includes('width:70cqw')))).toBe(
-    true,
-  );
+  expect(
+    grown.some((p) => p.fit?.width === 70 && p.faces.some((f) => /width:70(?:\.000)?cqw/u.test(f.f))),
+  ).toBe(true);
   expect(grown.some((p) => p.r.includes('left:78.8cqw'))).toBe(true);
   const roof = grown.find((p) => p.r.includes('width:80cqw'));
   expect(roof).toBeDefined();

@@ -1,3 +1,4 @@
+import { columnFitScale30 } from '../../../shared/lower-third-column-fit-30';
 import {
   requestedPlateWidth30,
   textFitScale30,
@@ -248,7 +249,7 @@ export function fitIntrinsicLowerThird30(root: HTMLElement, options: IntrinsicFi
         (parseFloat(css.marginBottom) || 0),
       0,
     );
-    const ratio = total > height ? Math.max(0, height - 2) / total : 1;
+    const ratio = columnFitScale30(height, [total], []);
     if (ratio >= 1) continue;
     entries.forEach(({ row, css }) => {
       save(row);
