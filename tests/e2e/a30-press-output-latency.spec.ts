@@ -74,7 +74,7 @@ async function observeInput(win: Page) {
         at: event.timeStamp > 1e12 ? event.timeStamp : performance.timeOrigin + event.timeStamp,
         heardAt: Date.now(),
         trusted: event.isTrusted,
-        target: target.getAttribute('data-testid') ?? target.textContent?.trim() ?? '',
+        target: target.getAttribute('data-testid') ?? target.textContent.trim(),
       });
     };
     document.addEventListener('pointerdown', press, true);
@@ -181,6 +181,7 @@ test('native rapid show controls: trusted press to command acknowledgement and o
   let stream: Page | undefined;
   try {
     win = await operatorPage(app);
+    const operator = win;
     await operatorReady(win);
     await setUpScreen(win, 'Main Hall', 0);
     const hall = await outputPage(app);
@@ -201,6 +202,7 @@ test('native rapid show controls: trusted press to command acknowledgement and o
     await expect(win.getByTestId('slide-thumb')).toHaveCount(3);
     await win.getByTestId('slide-thumb').first().click();
     stream = await streamWatched(app, win);
+    const program = stream;
     await observeInput(win);
     await observeStream(stream);
     const actions = [
@@ -259,7 +261,7 @@ test('native rapid show controls: trusted press to command acknowledgement and o
         await button.dblclick({ delay: 10 });
         await expect
           .poll(() =>
-            win!.evaluate(() => (globalThis as unknown as InputGlobals).a30PressProbe?.acks.length ?? 0),
+            operator.evaluate(() => (globalThis as unknown as InputGlobals).a30PressProbe?.acks.length ?? 0),
           )
           .toBe(2);
         const observed = await win.evaluate(() => {
@@ -270,10 +272,9 @@ test('native rapid show controls: trusted press to command acknowledgement and o
         });
         expect(observed.presses).toHaveLength(2);
         expect(observed.presses.every((press) => press.trusted)).toBe(true);
-        expect(
-          observed.presses[1]!.at - observed.presses[0]!.at,
-          'the second real press is genuinely rapid',
-        ).toBeLessThan(100);
+        const [firstPress, secondPress] = observed.presses;
+        if (!firstPress || !secondPress) throw new Error('Both native rapid presses must be recorded');
+        expect(secondPress.at - firstPress.at, 'the second real press is genuinely rapid').toBeLessThan(100);
         expect(
           observed.acks.map((ack) => ack.state),
           `${action.name}: both native state transitions`,
@@ -282,7 +283,7 @@ test('native rapid show controls: trusted press to command acknowledgement and o
         await expect(hall.getByTestId('output-root')).toHaveAttribute('data-painted-rev', String(before + 2));
         await expect
           .poll(() =>
-            stream!.evaluate(
+            program.evaluate(
               (revision) =>
                 (globalThis as unknown as StreamGlobals).a30PressFrames?.some(
                   (frame) => frame.rev >= revision,
