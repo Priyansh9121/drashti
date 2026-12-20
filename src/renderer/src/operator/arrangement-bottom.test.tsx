@@ -49,7 +49,9 @@ describe('the arranged bottom strip, with Wallpaper hosted above it', () => {
 
   it('keeps the full Lower Thirds name, inherited identity and studio-opener cue', () => {
     const lower = button(bar({ arranged: true }), 'data-testid="bar-lower-thirds"');
-    expect(lower).toContain('<span>Lower Thirds</span>');
+    expect(lower).toContain(
+      '<span data-console-label30="" data-console-motion-paint30="">Lower Thirds</span>',
+    );
     expect(lower).toContain('data-clear-identity="lower-thirds"');
     expect(lower).toContain('--identity-clear-edge:var(--clear-lower-thirds-edge)');
     expect(lower).toContain('data-opener=""');
@@ -102,7 +104,7 @@ describe('the arranged bottom strip, with Wallpaper hosted above it', () => {
       ['messages', 'Messages', 'F6'],
     ] as const) {
       const clear = button(markup, `aria-label="Clear ${layer}"`);
-      expect(clear).toContain(`<span>${label}</span>`);
+      expect(clear).toContain(`<span data-console-label30="" data-console-motion-paint30="">${label}</span>`);
       expect(clear).toContain('disabled=""');
       expect(clear).toContain('data-dimmed="true"');
       expect(clear).toContain(`aria-keyshortcuts="${key}"`);
@@ -125,7 +127,7 @@ describe('the arranged bottom strip, with Wallpaper hosted above it', () => {
     const audio = button(bar({ arranged: true }), 'aria-label="Clear audio \\(on screen\\)"');
     expect(audio).toContain('data-lit="true"');
     expect(audio).not.toContain('disabled=""');
-    expect(audio).toContain('<span>Audio</span>');
+    expect(audio).toContain('<span data-console-label30="" data-console-motion-paint30="">Audio</span>');
     expect(audio).toContain('F5');
     state.layers.audio = null;
     state.layers.timer = { timerId: 'placeholder', shownAt: 0 };

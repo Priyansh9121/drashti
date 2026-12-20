@@ -1,7 +1,6 @@
 import { beginWork30, settleWork30, streamPhaseWork30 } from '../operator/operator-work30';
-import { STREAM_FAILED } from './stream-failed-words';
 import { create } from 'zustand';
-import type { StreamProfiles, StreamStatus } from '../../../shared/stream';
+import type { StreamProfiles, StreamStatus, StreamResult } from '../../../shared/stream';
 
 /*
  * The stream as the operator window sees it: its status (on air, recording,
@@ -34,13 +33,12 @@ function observeGoLiveWork(status: StreamStatus): void {
   settleWork30('stream-go-live', goLiveWork, outcome);
   goLiveWork = null;
 }
-export async function requestGoLive30(): Promise<void> {
+export function beginGoLiveWork30(): string {
   const id = beginWork30('stream-go-live');
   goLiveWork = id;
-  const result = await streamAction(
-    () => window.drashti.stream.goLive({ confirmed: true }),
-    STREAM_FAILED.goLive,
-  );
+  return id;
+}
+export function settleGoLiveRequest30(id: string, result: StreamResult): void {
   if (goLiveWork !== id) return;
   if (!result.ok) {
     settleWork30('stream-go-live', id, false);

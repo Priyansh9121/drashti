@@ -9,7 +9,7 @@ import { Notice } from '../ui/Notice';
 import { SectionTitle } from '../ui/Panel';
 import { RecordButton } from './RecordButton';
 import { useWorkHold30, useWorkProps30 } from '../operator/operator-work30';
-import { requestGoLive30, streamAction, useStream } from './stream-store';
+import { beginGoLiveWork30, settleGoLiveRequest30, streamAction, useStream } from './stream-store';
 import { STREAM_FAILED } from './stream-failed-words';
 import { YouTubeEndLine, YouTubeGoLiveLine, YouTubeOnAir } from './YouTubeOnAir';
 
@@ -86,7 +86,10 @@ function GoLiveConfirm({ status, onDone }: { status: StreamStatus; onDone: () =>
       onCancel={onDone}
       onConfirm={() => {
         onDone();
-        void requestGoLive30();
+        const workId = beginGoLiveWork30();
+        void streamAction(() => window.drashti.stream.goLive({ confirmed: true }), STREAM_FAILED.goLive).then(
+          (result) => settleGoLiveRequest30(workId, result),
+        );
       }}
     >
       <p>Everyone with the stream’s link will see and hear it, from now until you end it.</p>
