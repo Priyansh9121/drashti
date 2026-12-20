@@ -2,6 +2,8 @@ import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 // A button that is not a show control answers the pointer and the keyboard (alpha.24, ui/motion.css).
 import './motion.css';
 import { cx } from './cx';
+import { ButtonPaint30, ConsoleIcon30, buttonWords30, useButtonPaint30 } from './ConsoleButtonPaint30';
+import type { ButtonWork30 } from './ConsoleButtonPaint30';
 import type { Icon } from './icons';
 import { Kbd } from './Kbd';
 import { Tooltip } from './Tooltip';
@@ -81,7 +83,7 @@ export function buttonClass(variant: ButtonVariant = 'secondary', size: ButtonSi
   return cx(base, 'whitespace-nowrap', fade, weight(variant), variants[variant], sizes[size]);
 }
 
-export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>, ButtonWork30 {
   variant?: ButtonVariant;
   size?: ButtonSize;
   /** An icon before the words (decorative: the words are the label). */
@@ -119,9 +121,14 @@ export function Button({
   className,
   children,
   type = 'button',
+  workState,
+  workProgress,
+  workId,
+  successKey,
   ...props
 }: ButtonProps) {
   const iconPx = iconSizes[size];
+  const paint = useButtonPaint30({ workState, successKey });
   return (
     <button
       type={type}
@@ -136,11 +143,23 @@ export function Button({
       )}
       data-show-control={instant ? '' : undefined}
       data-variant={variant}
+      data-console-button30=""
+      data-work-id30={workId}
+      aria-busy={workState === 'busy' || undefined}
+      aria-label={workState && typeof children === 'string' ? children : undefined}
       {...props}
     >
-      {IconBefore && <IconBefore size={iconPx} aria-hidden="true" className="shrink-0" />}
-      {children}
-      {IconAfter && <IconAfter size={iconPx} aria-hidden="true" className="shrink-0" />}
+      <ButtonPaint30 {...paint} workState={workState} workProgress={workProgress} />
+      {IconBefore && <ConsoleIcon30 icon={IconBefore} size={iconPx} className="shrink-0" />}
+      {workState ? (
+        <span data-console-work-label30="" data-done={paint.done ? '' : undefined}>
+          <span aria-hidden={paint.done || undefined}>{buttonWords30(children)}</span>
+          <span aria-hidden={!paint.done}>Done</span>
+        </span>
+      ) : (
+        buttonWords30(children)
+      )}
+      {IconAfter && <ConsoleIcon30 icon={IconAfter} size={iconPx} className="shrink-0" />}
       {kbd && <Kbd className={kbdClassName ?? 'ml-1'}>{kbd}</Kbd>}
     </button>
   );
@@ -183,6 +202,7 @@ export function IconButton({
         type={type}
         aria-label={label}
         data-variant={variant}
+        data-console-button30=""
         data-show-control={instant ? '' : undefined}
         className={cx(
           base,
@@ -196,7 +216,7 @@ export function IconButton({
         )}
         {...props}
       >
-        <IconShape size={iconSizes[size]} aria-hidden="true" />
+        <ConsoleIcon30 icon={IconShape} size={iconSizes[size]} />
       </button>
     </Tooltip>
   );
