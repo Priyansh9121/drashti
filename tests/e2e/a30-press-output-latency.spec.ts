@@ -185,7 +185,7 @@ test('native rapid show controls: trusted press to command acknowledgement and o
     await setUpScreen(win, 'Main Hall', 0);
     const hall = await outputPage(app);
     await outputReady(hall);
-    const deck = await win.evaluate(async (labels) => {
+    await win.evaluate(async (labels) => {
       const result = await (globalThis as PageGlobals).drashti.library.newFromWords(
         'Native latency fixture',
         labels.join('\n\n'),
