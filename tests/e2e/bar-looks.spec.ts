@@ -1,4 +1,4 @@
-import { ACTIVE_APPEARANCES, DEFAULT_DARK, DEFAULT_LIGHT } from './approved-appearance-axis';
+import { ACTIVE_APPEARANCES, activePaint, DEFAULT_DARK, DEFAULT_LIGHT } from './approved-appearance-axis';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { PageGlobals } from './helpers';
@@ -6,7 +6,7 @@ import { launchApp, OWN_APPEARANCE, operatorPage, operatorReady, setUpScreen } f
 
 /*
  * The bar of clears' own looks (alpha.24, the a25 list's items 28 and 33; operator/LayerBar.tsx). The Wallpaper and
- * Black-out off are an edge with no fill, pressable, so their edge is the only thing that marks them out from the bar:
+ * Black-out retain their strong edge and invariant hover appearance in increased contrast:
  * at least 3:1 against what is round it (WCAG 1.4.11), in Depth (Follow the computer, light and dark, Pro and Simple
  * Mode) and in every appearance chosen by name; it was the appearance's divider, 1.17-1.49:1. And a show control's look
  * says what is up, so no button along the bar changes its look while it is pointed at, in any state: a lit Black-out
@@ -116,7 +116,7 @@ const turnComputer = (app: ElectronApplication, source: 'light' | 'dark') =>
     nativeTheme.themeSource = s;
   }, source);
 
-test('the Wallpaper and Black-out, off: an edge at 3:1 against the bar, in Depth light and dark (Pro and Simple Mode) and in every appearance chosen by name', async () => {
+test('in increased contrast, the Wallpaper and Black-out, off: an edge at 3:1 against the bar, in Depth light and dark (Pro and Simple Mode) and in every appearance chosen by name', async () => {
   // A second for each of the catalogue's sets on top of the 150 s (the built-in list had fewer to choose).
   test.setTimeout(150_000 + 1_000 * SETS.length);
   // Follow the computer (CI's Black job would start every other Drashti in Black, chosen by name).
@@ -124,6 +124,7 @@ test('the Wallpaper and Black-out, off: an edge at 3:1 against the bar, in Depth
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1024, height: 645 });
   await operatorReady(win);
+  await win.emulateMedia({ contrast: 'more' });
   const html = win.locator('html');
   for (const [source, id] of [
     ['light', DEFAULT_LIGHT.id],
@@ -196,12 +197,13 @@ async function samePointedAt(win: Page, button: Locator, what: string): Promise<
   expect.soft(await lookOf(button), `${what}: its look, pointed at`).toEqual(away);
 }
 
-test('no button along the bar changes its look while pointed at, in any state: the Wallpaper and Black-out off and on, Clear all, a lit clear, Put it back (Pro and Simple Mode)', async () => {
+test('in increased contrast, no button along the bar changes its look while pointed at, in any state: the Wallpaper and Black-out off and on, Clear all, a lit clear, Put it back (Pro and Simple Mode)', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1024, height: 645 });
   await operatorReady(win);
+  await win.emulateMedia({ contrast: 'more' });
   await setUpScreen(win);
   const [first] = await win.evaluate(() => (globalThis as PageGlobals).drashti.library.listPresentations());
   const goLive = { type: 'goLive', presentationId: first?.id ?? '', slideIndex: 0 } as const;
@@ -258,4 +260,40 @@ test('no button along the bar changes its look while pointed at, in any state: t
     await expect(putBack).toHaveCount(0);
   }
   await app.close();
+});
+
+
+test('normal Console OFF covers use authored soft surfaces at rest and hover in both modes', async () => {
+  test.setTimeout(150_000 + 2_000 * SETS.length);
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await win.emulateMedia({ contrast: 'no-preference' });
+    for (const mode of ['pro', 'simple'] as const) {
+      expect(await win.evaluate((value) => (globalThis as PageGlobals).drashti.app.setMode(value), mode)).toMatchObject({ ok: true });
+      await expect(win.getByTestId(mode === 'simple' ? 'simple-buttons' : 'layer-bar')).toBeVisible();
+      for (const a of SETS) {
+        expect(await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.choose(id), a.id)).toMatchObject({ ok: true });
+        await expect(win.locator('html')).toHaveAttribute('data-appearance', a.id);
+        const paint = activePaint(a.id);
+        const rgb = (hex: string) => `rgb(${[1, 3, 5].map((offset) => parseInt(hex.slice(offset, offset + 2), 16)).join(', ')})`;
+        for (const id of mode === 'simple' ? SIMPLE_COVERS : COVERS) {
+          const cover = win.getByTestId(id);
+          await expect(cover).toHaveAttribute('data-dimmed', 'true');
+          await win.mouse.move(0, 0);
+          await expect(cover).toHaveCSS('background-color', rgb(paint.s2));
+          await expect(cover).toHaveCSS('border-radius', '11px');
+          const shadow = await cover.evaluate((el) => getComputedStyle(el).boxShadow);
+          expect(shadow).toContain(rgb(paint.ln));
+          expect(shadow).toContain('inset');
+          await cover.hover();
+          await expect(cover).toHaveCSS('background-color', rgb(paint.s3));
+          await expect(cover).toHaveAttribute('data-dimmed', 'true');
+        }
+      }
+    }
+  } finally {
+    await app.close();
+  }
 });
