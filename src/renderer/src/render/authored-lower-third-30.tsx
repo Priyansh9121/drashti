@@ -186,14 +186,23 @@ export function AuthoredLowerThird30({
         }
       }
     // Discover once per geometry commit; ticks never walk the scene. Finite rest effects settle at their end.
-    animations.current = (root.current?.getAnimations({ subtree: true }) ?? []).map((animation) => {
-      const endTime = animation.effect?.getComputedTiming().endTime;
-      return {
-        animation,
-        loops: animation.effect?.getTiming().iterations === Infinity,
-        endTime: typeof endTime === 'number' && Number.isFinite(endTime) ? endTime : 0,
-      };
-    });
+    animations.current = (root.current?.getAnimations({ subtree: true }) ?? [])
+      .filter(
+        (animation) =>
+          !(
+            animation.effect instanceof KeyframeEffect &&
+            animation.effect.target instanceof Element &&
+            animation.effect.target.closest('[data-lt30-user-logo]')
+          ),
+      )
+      .map((animation) => {
+        const endTime = animation.effect?.getComputedTiming().endTime;
+        return {
+          animation,
+          loops: animation.effect?.getTiming().iterations === Infinity,
+          endTime: typeof endTime === 'number' && Number.isFinite(endTime) ? endTime : 0,
+        };
+      });
     const idle = animations.current.some((handle) => handle.loops);
     onPainter?.((elapsed) => {
       const second =
@@ -238,6 +247,7 @@ export function AuthoredLowerThird30({
     <div ref={root} data-lt30={id} style={{ position: 'absolute', inset: 0, containerType: 'inline-size' }}>
       {userLogo && (
         <div
+          data-lt30-user-logo
           style={{
             position: 'absolute',
             right: '5cqw',
