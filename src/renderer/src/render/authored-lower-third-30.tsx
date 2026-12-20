@@ -84,6 +84,7 @@ function CssBox({ css, children, face }: { css: string; children?: ReactNode; fa
   return (
     <div
       data-lt30-face={face ? '' : undefined}
+      className={face ? 'fc' : undefined}
       ref={(el) => {
         if (el) el.style.cssText = `box-sizing:border-box;${css}`;
       }}
@@ -118,6 +119,19 @@ export function AuthoredLowerThird30({
   onPainter?: (paint: ((elapsed: number) => void) | null, idle?: boolean) => void;
 }) {
   const [fallbackSecond, setFallbackSecond] = useState(false);
+  const [wallClock, setWallClock] = useState(() => Date.now());
+  const hasClock = id === 'PR-09' || id === 'MX-08' || id === 'MX-09';
+  useLayoutEffect(() => {
+    if (!hasClock) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      const now = Date.now();
+      setWallClock(now);
+      timer = setTimeout(tick, 60_000 - (now % 60_000) + 1);
+    };
+    tick();
+    return () => clearTimeout(timer);
+  }, [hasClock, id]);
   const root = useRef<HTMLDivElement>(null);
   const animations = useRef<{ animation: Animation; loops: boolean; endTime: number }[]>([]);
   const units = new Intl.Segmenter('gu', { granularity: 'grapheme' });
@@ -136,7 +150,7 @@ export function AuthoredLowerThird30({
     const changing = geometryPhase === 'next';
     const fallback = changing && !design.nextMs;
     const generate = (includeThird: boolean): Piece30[] => {
-      const lib = buildAuthored30({ acc: 'own', met: 'own', nameSlots }, [
+      const lib = buildAuthored30({ acc: 'own', met: 'own', nameSlots, now: wallClock }, [
         nameRecord(
           changing && (!fallback || !fallbackAtRender) ? (previousLines ?? lines) : lines,
           includeThird,
@@ -160,7 +174,7 @@ export function AuthoredLowerThird30({
     const result = generate(false);
     const third = escapeText(lines[2] ?? '');
     return third && !JSON.stringify(result).includes(third) ? generate(true) : result;
-  }, [design, id, lines, previousLines, geometryPhase, fallbackAtRender, nameSlots]);
+  }, [design, id, lines, previousLines, geometryPhase, fallbackAtRender, nameSlots, wallClock]);
   const paint = (elapsed: number) => {
     if (!root.current || !design) return;
     const clock = lowerThirdFrame30(design, phase, elapsed, reducedMotion);
@@ -272,7 +286,6 @@ export function AuthoredLowerThird30({
       key={key}
       css={`
         position: absolute;
-        transform-style: preserve-3d;
         ${recolour30(face.f, look)}
       `}
     >
@@ -316,6 +329,7 @@ export function AuthoredLowerThird30({
     <div
       ref={root}
       data-lt30={id}
+      className="lt30-scene"
       data-lt-style={look.style}
       data-lt-font={look.font}
       data-lt-template-phase={phase === 'next' ? 'takeover' : phase === 'rest' ? 'hold' : phase}
