@@ -158,3 +158,21 @@ export function ButtonPaint30({
     </>
   );
 }
+
+/** Confirmed show feedback paints one inert ring without rerendering the LIVE transport. */
+export function pulseButton30(target: HTMLButtonElement | null): void {
+  if (!target || target.ownerDocument.documentElement.dataset['consoleMotion30'] !== 'on') return;
+  target.querySelector(':scope > [data-console-ring30]')?.remove();
+  const paint = target.ownerDocument.createElement('span');
+  paint.setAttribute('aria-hidden', 'true');
+  paint.dataset['consoleRing30'] = '';
+  paint.dataset['consoleMotionPaint30'] = '';
+  const remove = () => {
+    paint.removeEventListener('animationend', remove);
+    paint.removeEventListener('animationcancel', remove);
+    paint.remove();
+  };
+  paint.addEventListener('animationend', remove, { once: true });
+  paint.addEventListener('animationcancel', remove, { once: true });
+  target.append(paint);
+}

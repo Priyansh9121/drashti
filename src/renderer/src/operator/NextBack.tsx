@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { ArrangementTransport } from './ArrangementTransport';
 import type { OperatorAction } from '../../../shared/keymap';
 import { keyText, shortcutText } from '../../../shared/keymap';
@@ -6,6 +6,7 @@ import { useLibrary } from '../library/library-store';
 import { usePractice, useShowState } from '../practice/practice-store';
 import { useWhatIsThis } from '../help/WhatIsThis';
 import { Button } from '../ui/Button';
+import { pulseButton30 } from '../ui/ConsoleButtonPaint30';
 import { cx } from '../ui/cx';
 import { NEXT_FLAME_INSIDE, NEXT_FLAME_UNDER, UP_NEXT_DOT } from '../ui/signature';
 import { ChevronLeft, ChevronRight, Undo2 } from '../ui/icons';
@@ -168,11 +169,11 @@ export function NextBack({
     backgroundKey,
   ]);
   const waitingForUp = useRef<string | null>(null);
-  const [upSuccess, setUpSuccess] = useState(0);
+  const nextNode = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (waitingForUp.current === null || waitingForUp.current === upKey) return;
     waitingForUp.current = null;
-    setUpSuccess((value) => value + 1);
+    pulseButton30(nextNode.current);
   }, [upKey]);
   const practising = usePractice((s) => s.on);
   // What the middle shows: Next starts it when nothing is live yet (actions.ts).
@@ -245,7 +246,7 @@ export function NextBack({
       className={cx('relative', NEXT_CENTRED)}
       disabled={!canNext}
       data-testid="show-next"
-      successKey={upSuccess}
+      ref={nextNode}
       onClick={() => {
         waitingForUp.current = upKey;
         run('next');
