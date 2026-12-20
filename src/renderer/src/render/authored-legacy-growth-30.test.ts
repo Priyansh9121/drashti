@@ -89,3 +89,18 @@ it('gives supplied multi-line roles a real height without appending invented wor
   expect(floatingRole?.r).toContain('height:4cqw');
   expect(JSON.stringify(duet)).toContain('Supplied third');
 });
+
+it('grows a third-line label cube and reserves its complete width before the adjacent name', () => {
+  for (const [id, origin, gap] of [
+    ['PR-11', 5, 3],
+    ['MX-10', 4, 2.5],
+  ] as const) {
+    const lib = make({ [`${id}-label`]: 25 }, 'Supplied role', 'Exact third');
+    const cube = pieces(lib, id).find((piece) => piece.faces.some((face) => face.t === 'Exact third'));
+    expect(cube).toMatchObject({ fit: { key: `${id}-label`, width: 25, max: 30 } });
+    expect(cube?.r).toContain('width:25cqw');
+    expect(
+      main(lib, id).faces.some((face) => face.f.includes(`padding:0 5cqw 0 ${origin + 25 + gap}cqw`)),
+    ).toBe(true);
+  }
+});
