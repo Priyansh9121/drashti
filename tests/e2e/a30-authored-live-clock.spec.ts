@@ -115,7 +115,8 @@ async function dateInk(page: Page, id: string, text: string) {
 }
 
 for (const id of ['PR-09', 'MX-08', 'MX-09'])
-  test(`${id}: native clock advances across Melbourne midnight while the same lower third stays live`, async ({}, info) => {
+  test(`${id}: native clock advances across Melbourne midnight while the same lower third stays live`, async () => {
+    const info = test.info();
     await dispatch(win, { type: 'hideLowerThird' });
     for (const page of [hall, stream]) {
       await page.clock.fastForward(10_000);

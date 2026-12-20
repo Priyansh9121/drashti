@@ -11,6 +11,7 @@ import {
   lowerThirdFrame30,
   type LowerThirdPhase30,
 } from '../../../shared/lower-third-clock-30';
+import { engineNow } from './clock';
 import './lt30-keyframes.css';
 
 const escapeText = (s: string) =>
@@ -140,13 +141,13 @@ export function AuthoredLowerThird30({
   onPainter?: (paint: ((elapsed: number) => void) | null, idle?: boolean) => void;
 }) {
   const [fallbackSecond, setFallbackSecond] = useState(false);
-  const [wallClock, setWallClock] = useState(() => Date.now());
+  const [wallClock, setWallClock] = useState(() => engineNow());
   const hasClock = id === 'PR-09' || id === 'MX-08' || id === 'MX-09';
   useLayoutEffect(() => {
     if (!hasClock) return;
     let timer: ReturnType<typeof setTimeout>;
     const tick = () => {
-      const now = Date.now();
+      const now = engineNow();
       setWallClock(now);
       timer = setTimeout(tick, 60_000 - (now % 60_000) + 1);
     };
