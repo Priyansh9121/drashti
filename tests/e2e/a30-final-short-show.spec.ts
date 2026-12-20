@@ -27,6 +27,7 @@ test('final quiet short show: native Go Next Back video name change mode switch 
   const ffmpeg = testFfmpeg();
   if (!ffmpeg) throw new Error('Existing bundled FFmpeg is required');
   const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_FAKE_DEVICES: '1' });
+  const nativeProcess = app.process();
   let receiver: ChildProcess | null = null,
     closed = false;
   const steps: { name: string; at: number }[] = [];
@@ -156,11 +157,11 @@ test('final quiet short show: native Go Next Back video name change mode switch 
     mark('Encoded local stream ended with frames');
     await app.close();
     closed = true;
-    expect(app.process().exitCode).toBe(0);
+    await expect.poll(() => nativeProcess.exitCode).toBe(0);
     mark('Main quit cleanly');
     writeFileSync(
       test.info().outputPath('short-show.json'),
-      JSON.stringify({ steps, streamFacts, received, exitCode: app.process().exitCode }, null, 2),
+      JSON.stringify({ steps, streamFacts, received, exitCode: nativeProcess.exitCode }, null, 2),
     );
   } finally {
     if (!closed) await app.close();
