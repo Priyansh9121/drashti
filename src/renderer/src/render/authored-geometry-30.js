@@ -427,9 +427,10 @@ export const buildAuthored30 = (s, names) => {
           'A thick white plate with a red top edge. It swings in from the left like a door closing.',
           [
             plate({
+              fit: { key: 'ST-02-main', width: grownWidth('ST-02-main', 36, 90), max: 90 },
               x: 5,
               b: 7,
-              w: 36,
+              w: grownWidth('ST-02-main', 36, 90),
               h: 9.2,
               d: 2.2,
               c: Object.assign({}, C.wht, { top: RT }),
@@ -573,9 +574,10 @@ export const buildAuthored30 = (s, names) => {
           'For kirtans: a black block with gold edges swings in from the right, the Gujarati title on its face.',
           [
             plate({
+              fit: { key: 'ST-08-main', width: grownWidth('ST-08-main', 34, 90), max: 90 },
               x: 5,
               b: 7,
-              w: 34,
+              w: grownWidth('ST-08-main', 34, 90),
               h: 10,
               d: 2,
               c: C.bkg,
@@ -611,11 +613,11 @@ export const buildAuthored30 = (s, names) => {
                 i: CAPS(
                   1.5,
                   AT,
-                  `height:100%;display:flex;align-items:center;padding:0 2.4cqw 0 5cqw;background:${R};`,
+                  `height:100%;display:flex;align-items:center;padding:0 2.4cqw 0 5cqw;max-width:65%;flex-shrink:0;min-width:0;background:${R};`,
                 ),
-                t: names[0].n,
-                i2: T(2.2, W, 600, 'margin-left:2.4cqw'),
-                t2: names[0].r,
+                t: `<div data-lt-fit-viewport="" style="width:100%;">${names[0].n}</div>`,
+                i2: T(2.2, W, 600, 'margin-left:2.4cqw;flex:1;min-width:0;'),
+                t2: `<div data-lt-fit-viewport="" style="width:100%;">${names[0].r}</div>`,
               },
               org: '50% 100%',
               from: 'rotateX(-95deg)',
@@ -676,10 +678,14 @@ export const buildAuthored30 = (s, names) => {
                 BK,
                 'border-radius:2.7cqw;',
                 {
-                  i: CAPS(1.3, AT, `background:${R};padding:.7cqw 1.4cqw;border-radius:2cqw;`),
-                  t: names[0].n,
-                  i2: T(1.9, W, 600, 'margin-left:1.6cqw'),
-                  t2: names[0].r,
+                  i: CAPS(
+                    1.3,
+                    AT,
+                    `background:${R};padding:.7cqw 1.4cqw;border-radius:2cqw;max-width:65%;flex-shrink:0;min-width:0;`,
+                  ),
+                  t: `<div data-lt-fit-viewport="" style="width:100%;">${names[0].n}</div>`,
+                  i2: T(1.9, W, 600, 'margin-left:1.6cqw;flex:1;min-width:0;'),
+                  t2: `<div data-lt-fit-viewport="" style="width:100%;">${names[0].r}</div>`,
                 },
                 `${ROW}padding:0 .8cqw;box-shadow:inset 0 0 0 .14cqw ${G};`,
               ),
@@ -692,9 +698,10 @@ export const buildAuthored30 = (s, names) => {
           'A white slab with a gold cube that stands out from it, for a link people should visit. Swings in from the right.',
           [
             obj({
+              fit: { key: 'ST-12-main', width: grownWidth('ST-12-main', 38, 89.8), max: 89.8 },
               x: 5,
               b: 7,
-              w: 38,
+              w: grownWidth('ST-12-main', 38, 89.8),
               h: 8.4,
               org: '100% 50%',
               from: 'rotateY(95deg)',
@@ -702,7 +709,7 @@ export const buildAuthored30 = (s, names) => {
               an: a('t3', 0.6),
               faces: [
                 ...slab(
-                  31,
+                  grownWidth('ST-12-main', 38, 89.8) - 7,
                   8.4,
                   2,
                   C.wht,
@@ -714,7 +721,16 @@ export const buildAuthored30 = (s, names) => {
                   },
                   '',
                 ),
-                ...slab(6.4, 6.4, 6.4, C.goldX, { i: T(3, K, 800), t: '↗' }, MID, 31.8, 1),
+                ...slab(
+                  6.4,
+                  6.4,
+                  6.4,
+                  C.goldX,
+                  { i: T(3, K, 800), t: '↗' },
+                  MID,
+                  grownWidth('ST-12-main', 38, 89.8) - 6.2,
+                  1,
+                ),
               ],
             }),
           ],
