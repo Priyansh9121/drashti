@@ -15,7 +15,8 @@ const LONG_NAME = 'Evening sabha with a long programme name and Gujarati guests 
 const rgb = (hex: string) => `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(', ')})`;
 
 for (const id of ['15', '63']) {
-  test(`${id}: Third look keeps one gold mark, soft bar and spaced rail, and readable narrow header`, async ({}, testInfo) => {
+  test(`${id}: Third look keeps one gold mark, soft bar and spaced rail, and readable narrow header`, async () => {
+    const testInfo = test.info();
     const { app } = await launchApp({
       DRASHTI_TEST_MOTION_AT_START: 'off',
       DRASHTI_TEST_SEED_PLACEHOLDERS: '',
