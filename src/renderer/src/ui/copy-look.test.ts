@@ -173,6 +173,7 @@ describe('approved Console paint in a leaving copy', () => {
       "html[data-arrangement='console'][data-window-look='depth'][data-chip='yes']:not([data-appearance^='own-']) .x",
       "html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])[data-interface-motion='lively'] .x",
       "html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']):hover .x",
+      "html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']):is([data-interface-motion='calm'], [data-interface-motion='lively']) [data-variant='primary']",
       ":where(html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])) .x",
     ])
       expect(inCopy(selector), selector).toBe(selector);
