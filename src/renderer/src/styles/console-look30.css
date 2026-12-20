@@ -40,3 +40,17 @@
     color: var(--color-fg);
   }
 }
+
+/* HeaderStates uses panel utilities in both modes. Keep those surfaces on the authored header,
+   including light-body/dark-header palettes, rather than inheriting the body's pale panels. */
+@media not (forced-colors: active) {
+  html[data-arrangement='console']:not([data-appearance^='own-']) [data-header] {
+    --color-panel: var(--color-header);
+    --color-panel-2: var(--color-header);
+    --color-panel-3: var(--color-header);
+    --color-fg: var(--color-on-header);
+    --color-muted: var(--color-on-header-muted);
+    --color-faint: var(--color-on-header-muted);
+    background-color: var(--color-header);
+  }
+}
