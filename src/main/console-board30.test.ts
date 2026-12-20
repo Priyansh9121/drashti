@@ -1,3 +1,5 @@
+import { APPROVED_COLOURS_30, approvedConsoleVars30 } from '../shared/appearance/approved-look30';
+import { contrastRatio } from '../shared/contrast';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
@@ -10,4 +12,16 @@ it('uses the authored Console region surfaces, soft controls and red live words'
   expect(css).toContain('border-radius: 11px');
   expect(css).toContain('inset 3px 0 0 var(--console-ac)');
   expect(css).toMatch(/#live-preview-title[^}]*color:\s*var\(--console-live\)/u);
+});
+
+it('uses authored muted ink exactly on each readable ground, retaining seven-to-one words', () => {
+  for (const { t } of APPROVED_COLOURS_30) {
+    const vars = approvedConsoleVars30(t);
+    for (const ground of ['bg', 's1', 's2', 's3'] as const) {
+      const ink = vars[`--console-quiet-${ground}`];
+      expect(ink).toBe(contrastRatio(t.mu, t[ground]) >= 7 ? t.mu : t.tx);
+      if (!ink) throw new Error('Missing contextual quiet paint');
+      expect(contrastRatio(ink, t[ground])).toBeGreaterThanOrEqual(7);
+    }
+  }
 });
