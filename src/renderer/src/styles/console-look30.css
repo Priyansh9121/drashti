@@ -451,7 +451,8 @@
     .placed-tools[data-tool-placement='rail']
     :is(.placed-tool-trigger, .placed-tool-more)[data-variant]:not(:disabled) {
     height: auto;
-    padding-block: 8px;
+    /* The 20px SVG sits 5px inside its 30px identity box; centre the visible marks. */
+    padding-block: 5px 11px;
     gap: 0;
     border-radius: 14px;
     box-shadow:

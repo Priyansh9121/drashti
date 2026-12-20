@@ -117,7 +117,7 @@ for (const id of ['15', '63']) {
                 const mark = icon.getBoundingClientRect();
                 const svg = shape.getBoundingClientRect();
                 return {
-                  above: mark.top - target.top,
+                  above: svg.top - target.top,
                   below: target.bottom - text.bottom,
                   left: text.left - target.left,
                   right: target.right - text.right,
