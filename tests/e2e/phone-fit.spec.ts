@@ -871,7 +871,6 @@ for (const engine of ENGINES)
       await expect(p.getByTestId('pair-code')).toBeVisible();
       await everySize('the pairing page');
       await p.getByTestId('pair-code').fill('000000');
-      await p.getByRole('button', { name: 'Pair' }).click();
       await expect(p.getByRole('alert')).toBeVisible();
       await everySize('the pairing page with a wrong code');
       await p.goto(`${base}/pair?why=stopped`);

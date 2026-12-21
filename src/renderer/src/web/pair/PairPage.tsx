@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BYE_TEXT, type ByeReason, DEVICE_KIND_LABEL, type DeviceKind } from '../../../../shared/network';
 import { Mark } from '../../ui/Mark';
 import { Button } from '../../ui/Button';
@@ -78,27 +78,45 @@ export function PairPage() {
   const [problem, setProblem] = useState<string | null>(null);
   const [done, setDone] = useState<{ name: string; kind: DeviceKind } | null>(null);
   const reason = why();
+  const input = useRef<HTMLInputElement>(null),
+    pairing = useRef(false);
+  const [retry, setRetry] = useState(0);
+  useLayoutEffect(() => {
+    if (retry > 0) {
+      input.current?.focus();
+      input.current?.closest('form')?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [retry]);
 
   const pair = async (typed: string) => {
+    if (pairing.current || done) return;
     const digits = typed.replace(/\D/gu, '');
     if (digits.length !== 6) {
       setProblem('Type the six numbers Drashti shows.');
+      setRetry((n) => n + 1);
       return;
     }
+    pairing.current = true;
     setBusy(true);
     setProblem(null);
-    const r = await api<{ token: string; device: { name: string; kind: DeviceKind } }>('/api/v1/pair', {
-      method: 'POST',
-      body: { code: digits },
-    });
-    setBusy(false);
-    if (!r.ok) {
-      setProblem(r.message);
-      return;
+    try {
+      const r = await api<{ token: string; device: { name: string; kind: DeviceKind } }>('/api/v1/pair', {
+        method: 'POST',
+        body: { code: digits },
+      });
+      if (!r.ok) {
+        setProblem(r.message);
+        if (r.status === 400 || r.status === 403) setCode('');
+        setRetry((n) => n + 1);
+        return;
+      }
+      keepPairing({ token: r.token, name: r.device.name, kind: r.device.kind });
+      setDone(r.device);
+      location.replace(PAGE_OF[r.device.kind]);
+    } finally {
+      pairing.current = false;
+      setBusy(false);
     }
-    keepPairing({ token: r.token, name: r.device.name, kind: r.device.kind });
-    setDone(r.device);
-    location.replace(PAGE_OF[r.device.kind]);
   };
 
   useEffect(() => {
@@ -146,8 +164,14 @@ export function PairPage() {
             <label className="block space-y-2">
               <span className="block text-base text-fg">The code Drashti shows</span>
               <input
+                ref={input}
                 value={code}
-                onChange={(e) => setCode(e.target.value)}
+                onChange={(e) => {
+                  const next = e.target.value,
+                    digits = next.replace(/\D/gu, '');
+                  setCode(next);
+                  if (digits.length === 6 && digits !== code.replace(/\D/gu, '')) void pair(next);
+                }}
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 maxLength={7}

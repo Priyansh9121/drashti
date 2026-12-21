@@ -59,14 +59,14 @@ test('the Network panel turns it on, pairs a phone by QR code and another by typ
     const again = await device('webkit');
     await again.page.goto(`${base}/pair`);
     await again.page.getByTestId('pair-code').fill(code);
-    await again.page.getByRole('button', { name: 'Pair' }).click();
+
     await expect(again.page.getByRole('alert')).toContainText('wrong or has expired');
     await again.close();
   } finally {
     await android.close();
   }
 
-  // An iPhone pairs by typing a new code.
+  // An iPhone pairs on the last digit of a newly typed code (alpha.30).
   await panel.getByTestId('pair-stage').click();
   const typed = (await panel.getByTestId('pairing-code').innerText()).replace(/\s/gu, '');
   const iphone = await device('webkit');
@@ -84,7 +84,7 @@ test('the Network panel turns it on, pairs a phone by QR code and another by typ
       await ipad.close();
     }
     await iphone.page.getByTestId('pair-code').fill(`${typed.slice(0, 3)} ${typed.slice(3)}`);
-    await iphone.page.getByRole('button', { name: 'Pair' }).click();
+
     await iphone.page.waitForURL(`${base}/stage`);
     await expect(panel.getByTestId('device-row')).toHaveCount(2);
   } finally {
@@ -389,12 +389,12 @@ for (const engine of ['chromium', 'webkit'] as Engine[]) {
       await expectNoSeriousA11yIssues(phone.page, `the pairing page (${engine})`);
       for (let i = 0; i < 5; i++) {
         await phone.page.getByTestId('pair-code').fill(wrong);
-        await phone.page.getByRole('button', { name: 'Pair' }).click();
+
         await expect(phone.page.getByRole('alert')).toContainText('wrong or has expired');
       }
       // The sixth try in a minute is refused, the right code too.
       await phone.page.getByTestId('pair-code').fill(code);
-      await phone.page.getByRole('button', { name: 'Pair' }).click();
+
       await expect(phone.page.getByRole('alert')).toContainText('Too many wrong codes');
     } finally {
       await phone.close();
