@@ -462,7 +462,7 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
                   >
                     <RecordButton compact />
                   </div>
-                  <div className="mt-1.5 border-t border-line [@media(max-height:699px)]:mt-0 [@media(max-height:699px)]:min-w-0 [@media(max-height:699px)]:flex-1 [@media(max-height:699px)]:border-t-0 [@media(max-height:699px)]:@container/strip">
+                  <div className="@container/strip mt-1.5 border-t border-line [@media(max-height:699px)]:mt-0 [@media(max-height:699px)]:min-w-0 [@media(max-height:699px)]:flex-1 [@media(max-height:699px)]:border-t-0">
                     <SoundLevels />
                   </div>
                 </div>

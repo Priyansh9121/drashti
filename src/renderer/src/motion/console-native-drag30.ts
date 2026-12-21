@@ -143,6 +143,9 @@ export function beginConsoleNativeDrag30(
     attributes: true,
     attributeFilter: ['data-console-motion30', 'data-console-pointer30'],
   });
+  // Chromium can enter a new target without another dragover until the pointer
+  // moves again. Paint that first position too, including just beyond the list.
+  doc.addEventListener('dragenter', move, true);
   doc.addEventListener('dragover', move, true);
   let cancelledDrop = false;
   const ended = (event: DragEvent) => {
@@ -159,6 +162,7 @@ export function beginConsoleNativeDrag30(
       from = { translate: style.translate, rotate: style.rotate, scale: style.scale };
     activeWindow.clearTimeout(timer);
     observer.disconnect();
+    doc.removeEventListener('dragenter', move, true);
     doc.removeEventListener('dragover', move, true);
     activeWindow.removeEventListener('dragend', ended, true);
     rotation?.cancel();

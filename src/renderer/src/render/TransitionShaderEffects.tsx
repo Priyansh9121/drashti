@@ -84,7 +84,7 @@ export function TransitionShaderEffects({
                 outgoing,
               ]),
       ...(shader === 'letter-portal' ? { outgoingShape: () => roots([outgoing]) } : {}),
-      ...(shader === 'gold-dust' || shader === 'line-drawing'
+      ...(shader === 'gold-dust' || shader === 'line-drawing' || shader === 'photo-tunnel'
         ? {
             incomingBackground: () => roots([incomingPictures]),
             outgoingBackground: () => roots([outgoingPictures]),

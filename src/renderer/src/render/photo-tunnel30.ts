@@ -75,6 +75,8 @@ export function createPhotoTunnelBackend30(canvas: HTMLCanvasElement): OutputEff
         kind !== 'photo-tunnel' ||
         !frame.incoming ||
         !frame.outgoing ||
+        !frame.incomingBackground ||
+        !frame.outgoingBackground ||
         context.isContextLost()
       )
         return false;
@@ -85,6 +87,14 @@ export function createPhotoTunnelBackend30(canvas: HTMLCanvasElement): OutputEff
       }
       context.clearRect(0, 0, width, height);
       const p = Math.min(1, Math.max(0, frame.progress));
+      const t = p * p * (3 - 2 * p);
+      context.globalCompositeOperation = 'source-over';
+      context.globalAlpha = 1 - t;
+      context.drawImage(frame.outgoingBackground, 0, 0, width, height);
+      context.globalCompositeOperation = 'lighter';
+      context.globalAlpha = t;
+      context.drawImage(frame.incomingBackground, 0, 0, width, height);
+      context.globalCompositeOperation = 'source-over';
       photoTunnelPose30(p, pose);
       context.globalAlpha = Math.sin(Math.PI * p) * 0.22;
       context.strokeStyle = '#d4af37';
@@ -96,8 +106,10 @@ export function createPhotoTunnelBackend30(canvas: HTMLCanvasElement): OutputEff
       }
       context.stroke();
       // Far picture first, then this one flying past its own left side.
+      context.globalCompositeOperation = 'lighten';
       plane(frame.incoming, width, height, 6);
       plane(frame.outgoing, width, height, 0);
+      context.globalCompositeOperation = 'source-over';
       context.globalAlpha = 1;
       return true;
     },
