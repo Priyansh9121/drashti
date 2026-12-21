@@ -123,7 +123,7 @@ export const buildAuthored30 = (s, names) => {
   const XG = ext([GLL, G], 7, 0.07);
   const XGB = ext([GLL, G], 10, 0.1, '2cqw');
 
-  const SH = 'text-shadow:0 .25cqw 1.2cqw rgba(0,0,0,.75);';
+  const SH = 'text-shadow:.12cqw .25cqw 1.2cqw rgba(0,0,0,.75);';
   const C = {
     blk: { front: BK, top: '#3b3b3b', right: '#171717', bottom: '#050505', left: '#262626' },
     blkX: {
@@ -146,7 +146,7 @@ export const buildAuthored30 = (s, names) => {
     redX: { front: RD, top: RT, right: RR, bottom: '#0b0b0b', left: RL, back: R },
     gold: { front: GG, top: GT, right: G, bottom: '#0b0b0b', left: GLL },
     goldX: { front: GG, top: GT, right: G, bottom: '#0b0b0b', left: GLL, back: G },
-    bkg: { front: BK, top: GL, right: G, bottom: '#050505', left: G },
+    bkg: { front: BK, top: GL, right: G, bottom: '#050505', left: GLL },
     bkr: { front: BK, top: '#3b3b3b', right: '#171717', bottom: '#050505', left: R },
   };
   const PER = 'perspective:42cqw;perspective-origin:50% 18%;';
@@ -533,8 +533,8 @@ export const buildAuthored30 = (s, names) => {
               w: 34,
               h: 9.8,
               d: 0.8,
-              c: { front: BK, top: GL, right: G, left: G, bottom: '#050505' },
-              fx: `box-shadow:inset 0 0 0 .18cqw ${G},0 1.4cqw 3cqw rgba(0,0,0,.45);`,
+              c: { front: BK, top: GL, right: G, left: GLL, bottom: '#050505' },
+              fx: `box-shadow:inset 0 0 0 .18cqw ${G},.63cqw 1.4cqw 3cqw rgba(0,0,0,.45);`,
               ct: { i: NAME(), t: names[0].n, i2: ROLE(GL), t2: names[0].r },
               org: '0% 50%',
               from: 'rotateY(75deg) rotateX(6deg)',
@@ -2054,7 +2054,7 @@ export const buildAuthored30 = (s, names) => {
       L.push(
         F(
           at(0, 0, 0, (h - d) / 2, w, d) +
-            `background:${c.top};transform:rotateX(-90deg) translateZ(${h / 2}cqw);`,
+            `background:${c.bottom};transform:rotateX(-90deg) translateZ(${h / 2}cqw);`,
         ),
       );
       L.push(
@@ -2341,7 +2341,7 @@ export const buildAuthored30 = (s, names) => {
       }
       const faces = [
         F(
-          `left:0;top:0;width:36cqw;height:10cqw;border-radius:.5cqw;background:linear-gradient(180deg,${g[0]},${g[1]});box-shadow:inset 0 0 0 .16cqw ${M},0 .25cqw 0 ${mixc(bg, K, 0.45)},0 1.2cqw 2.6cqw rgba(0,0,0,.45);${COL}padding:0 3cqw;`,
+          `left:0;top:0;width:36cqw;height:10cqw;border-radius:.5cqw;background:linear-gradient(180deg,${g[0]},${g[1]});box-shadow:inset 0 0 0 .16cqw ${M},.12cqw .25cqw 0 ${mixc(bg, K, 0.45)},.54cqw 1.2cqw 2.6cqw rgba(0,0,0,.45);${COL}padding:0 3cqw;`,
           NAMEc(tc, tx),
           who.n,
           { i2: ROLEc(rc, tx), t2: who.r },
@@ -3574,7 +3574,7 @@ export const buildAuthored30 = (s, names) => {
             gl = (c, al, who, h = 8.8, w = 35) => [
               F(
                 abs(0, 0, w, h) +
-                  `border-radius:.7cqw;background:linear-gradient(180deg,${c}${al},${mixc(c, K, 0.25)}${al});box-shadow:inset 0 0 0 .12cqw rgba(255,255,255,.7),inset 0 1.6cqw 2cqw rgba(255,255,255,.12),0 1.4cqw 3cqw rgba(0,0,0,.4);`,
+                  `border-radius:.7cqw;background:linear-gradient(180deg,${c}${al},${mixc(c, K, 0.25)}${al});box-shadow:inset 0 0 0 .12cqw rgba(255,255,255,.7),inset 0 1.6cqw 2cqw rgba(255,255,255,.12),.63cqw 1.4cqw 3cqw rgba(0,0,0,.4);`,
                 who ? wd(who) : '',
               ),
             ];
@@ -4254,7 +4254,7 @@ export const buildAuthored30 = (s, names) => {
                 faces: [
                   F(
                     abs(0, 0, w, h) +
-                      `border:.42cqw solid ${cs[k]};backface-visibility:visible;box-shadow:0 .3cqw .8cqw rgba(0,0,0,.4);transform:translateZ(${(-q * 0.5).toFixed(2)}cqw);`,
+                      `border:.42cqw solid ${cs[k]};backface-visibility:visible;box-shadow:.14cqw .3cqw .8cqw rgba(0,0,0,.4);transform:translateZ(${(-q * 0.5).toFixed(2)}cqw);`,
                   ),
                 ],
                 i: [tp(0, 0, -160, 0, 0, 120), 0.9, q * 0.1],
@@ -5929,7 +5929,7 @@ export const buildAuthored30 = (s, names) => {
                       2.1,
                       3 * w + 2 * gap - 1.4,
                       5.5,
-                      `transform:translateZ(2cqw);background:${P.plate.front};box-shadow:inset 0 0 0 .18cqw ${P.M},0 .2cqw .5cqw rgba(0,0,0,.45);`,
+                      `transform:translateZ(2cqw);background:${P.plate.front};box-shadow:inset 0 0 0 .18cqw ${P.M},.09cqw .2cqw .5cqw rgba(0,0,0,.45);`,
                       wd(who, { p: 1.6, n: 2.9, r: 1.5, x: 'padding-bottom:.9cqw;' }),
                     ) +
                     en +

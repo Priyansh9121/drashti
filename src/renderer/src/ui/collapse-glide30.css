@@ -1,0 +1,4 @@
+/* Height is owned only during a private disclosure gesture. Children retain their authored layout. */
+body:is(.operator, .editor) [data-collapse-body30] {
+  display: flow-root;
+}

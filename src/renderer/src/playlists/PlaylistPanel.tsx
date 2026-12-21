@@ -1,3 +1,4 @@
+import { GlideDetails30 } from '../ui/GlideDetails30';
 import { importPlaylistFile, M3uReport } from './m3u-actions';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, DragEvent, MouseEvent } from 'react';
@@ -366,7 +367,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                   : 'A playlist is the sabha’s running order.'}
                 {/* Closed, its lines take no box at all, as unseen as a closed details keeps them anyway, so nothing
                     measures them as lying over New playlist and Import (operator-fit at 1024 × 645). */}
-                <details
+                <GlideDetails30
                   className="mt-2 text-left [&:not([open])>:not(summary)]:hidden"
                   data-testid="what-each-is-more"
                 >
@@ -378,7 +379,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                     <span className="block">{WHAT_EACH_IS.folder.line}</span>
                     <span className="block">{WHAT_EACH_IS.smart.line}</span>
                   </span>
-                </details>
+                </GlideDetails30>
               </EmptyState>
             </div>
           </div>

@@ -1,3 +1,10 @@
+import '../ui/arrow-hover30.css';
+import { installCollapseGlide30 } from '../ui/collapse-glide30';
+import '../ui/collapse-glide30.css';
+import { installHitAreas30 } from '../ui/hit-areas30';
+import '../ui/hit-areas30.css';
+import { installScrollEdges30 } from '../ui/scroll-edges30';
+import '../ui/scroll-edges30.css';
 import { startLiveHealth } from '../engine/start-live-health';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -24,6 +31,17 @@ import { connectSlowVideoNotice } from './slow-video-notice';
 import { watchMediaReady } from '../render/media-attempts';
 import { installOperatorMotion } from '../motion/operator-bindings';
 import { followCapability } from '../render/capability';
+
+const stopCollapseGlide30 = installCollapseGlide30(document);
+window.addEventListener('pagehide', stopCollapseGlide30, { once: true });
+if (import.meta.hot) import.meta.hot.dispose(stopCollapseGlide30);
+
+const stopHitAreas30 = installHitAreas30(document);
+window.addEventListener('pagehide', stopHitAreas30, { once: true });
+if (import.meta.hot) import.meta.hot.dispose(stopHitAreas30);
+const stopScrollEdges30 = installScrollEdges30(document);
+window.addEventListener('pagehide', stopScrollEdges30, { once: true });
+if (import.meta.hot) import.meta.hot.dispose(stopScrollEdges30);
 
 // Verified file repairs also reach the page's still cache while its thumbnails are unmounted.
 watchMediaReady();

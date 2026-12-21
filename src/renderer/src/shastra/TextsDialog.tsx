@@ -1,3 +1,4 @@
+import { HumanDate30 } from '../ui/HumanDate30';
 import { useState } from 'react';
 import type { Lang } from '../../../shared/model';
 import { LANGS } from '../../../shared/model';
@@ -86,7 +87,7 @@ export function TextsDialog() {
                   <span className="block font-medium">{t.name}</span>
                   <span className="block text-xs text-muted">
                     Type “{t.abbreviation}”{t.sectionCount > 0 ? ', a section' : ''} and a number · loaded{' '}
-                    {new Date(t.loadedAt).toLocaleDateString()}
+                    <HumanDate30 value={t.loadedAt} />
                   </span>
                 </td>
                 <td className="py-2 pr-3 text-muted tabular-nums">

@@ -1,6 +1,7 @@
+import { playKirtanFilter30 } from '../library/filter-motion30';
 import { useWorkProps30 } from './operator-work30';
 import { OperatorSkeleton30 } from './OperatorSkeleton30';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { PresentationSummary } from '../../../shared/library';
 import { actionFor, LIBRARY_KEYMAP } from '../../../shared/keymap';
@@ -298,6 +299,7 @@ export function PresentationList({ platform }: { platform: string }) {
   }, [heights]);
   // Its rows measured only when they can have moved, never on a scroll (structure-motion.ts, review S3).
   useListMotion(listRef, rowIds, presentationsView(tab, searching, filters), 'data-structure-row', layout);
+  useLayoutEffect(() => playKirtanFilter30(listRef.current), [filters]);
   const { start, end } = visibleRows(layout, view.top, view.height, MARGIN);
   // Many chosen at once (Session 44): a box dragged from an empty place in the list (rows drawn or not, by
   // their places), Cmd-A, and Shift and Cmd clicks as before.
@@ -350,8 +352,9 @@ export function PresentationList({ platform }: { platform: string }) {
     const index = now.findIndex((r) => r.kind === 'item' && r.p.id === selectedId);
     // With its focus ring's room in view on both sides (alpha.27, review11 of ui-centre11 pass 2): brought back up,
     // the first presentation was scrolled to its place, 4, past the room above it, and its ring was cut 3 px.
-    const to = scrollToShow(at, sizes, index, ul.scrollTop + RING_ROOM, ul.clientHeight - 2 * RING_ROOM);
-    if (to !== null) ul.scrollTop = Math.max(0, to - RING_ROOM);
+    const clear = ul.hasAttribute('data-scroll-edges30') ? 16 : RING_ROOM;
+    const to = scrollToShow(at, sizes, index, ul.scrollTop, ul.clientHeight, clear);
+    if (to !== null) ul.scrollTop = to;
   }, [selectedId, tab, searching]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLUListElement>) => {

@@ -1,5 +1,6 @@
 import { consoleKeyboardEpoch30, consolePointerMotion30 } from '../ui/use-console-motion30';
 import { useEffect, useRef, type ReactNode } from 'react';
+import { NextCaptionName30 } from './NextCaptionName30';
 import { ArrangementTransport } from './ArrangementTransport';
 import type { OperatorAction } from '../../../shared/keymap';
 import { keyText, shortcutText } from '../../../shared/keymap';
@@ -337,6 +338,7 @@ export function NextBack({
         // left the sound's line a pixel under the show controls at four (the lead's ruling, 13 Dec).
         <div
           className="relative min-h-6.5 px-3 text-sm text-fg before:invisible before:block before:pt-1.5 before:break-words before:content-[attr(data-words)] ek:before:pt-[5px] [@media(max-height:699px)]:max-h-[calc(4lh_+_0.375rem)] ek:[@media(max-height:699px)]:max-h-[calc(3lh_+_5px)]! [@media(max-height:699px)]:overflow-hidden"
+          data-next-compact30={next?.kind === 'slide' && !captionParts.extra ? '' : undefined}
           data-words={captionLine ? words : ''}
           data-testid="next-line"
         >
@@ -351,14 +353,7 @@ export function NextBack({
               >
                 {next?.kind === 'slide' ? (
                   <>
-                    <span className="flex min-w-0">
-                      <span className="min-w-0 truncate" data-next-name30="">
-                        {captionParts.label}
-                      </span>
-                      <span className="shrink-0" data-next-ordinal30="">
-                        {captionParts.ordinal}
-                      </span>
-                    </span>
+                    <NextCaptionName30 label={captionParts.label} ordinal={captionParts.ordinal} />
                     {captionParts.extra}
                   </>
                 ) : (

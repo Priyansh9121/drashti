@@ -302,12 +302,15 @@ export function useWhatIsThis(
             size="sm"
             variant="ghost"
             data-testid="what-is-this-manual"
+            data-help-text-link30=""
             tabIndex={-1}
             onClick={() => {
               void openManual(help);
             }}
           >
-            Open the manual
+            <span data-help-link-words30="" data-console-label30="" data-console-motion-paint30="">
+              Open the manual
+            </span>
           </Button>
           <Button size="sm" tabIndex={-1} data-got-it="" aria-describedby={`${id}-text`} onClick={close}>
             Got it

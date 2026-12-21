@@ -1,3 +1,4 @@
+import { privatePhoneBadge30 } from './unread-motion30';
 import { retargetConsole30, trackConsoleAnimation30 } from '../motion/console-transition30';
 import { useLayoutEffect, useRef } from 'react';
 import { CONSOLE_MOTION30, CONSOLE_OUT30 } from '../motion/console-motion30';
@@ -11,7 +12,7 @@ export function numberRollFrames30(from: number, to: number, enabled: boolean): 
       ];
 }
 /** Text is always the real current value. A departing clone is inert, excluded from reading and removed on reversal. */
-export function RollNumber30({ value }: { value: number }) {
+export function RollNumber30({ value, phone = false }: { value: number; phone?: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);
   const last = useRef(value);
   const enabled = useConsoleMotion30();
@@ -27,7 +28,11 @@ export function RollNumber30({ value }: { value: number }) {
     const position = { transform: observed.transform, opacity: observed.opacity };
     running.current.outgoing?.cancel();
     host.querySelector('[data-roll-old30]')?.remove();
-    const frames = numberRollFrames30(before, value, enabled && consolePointerMotion30());
+    const frames = numberRollFrames30(
+      before,
+      value,
+      (enabled && consolePointerMotion30()) || (phone && privatePhoneBadge30(host.ownerDocument)),
+    );
     if (!frames) {
       running.current.incoming?.cancel();
       Object.assign((current as HTMLElement).style, { transform: 'none', opacity: '1' });
@@ -39,13 +44,25 @@ export function RollNumber30({ value }: { value: number }) {
     old.dataset['rollOld30'] = '';
     Object.assign(old.style, { position: 'absolute', inset: '0', ...position });
     host.append(old);
-    const incoming = retargetConsole30(
-      current as HTMLElement,
-      { transform: 'none', opacity: '1' },
-      { duration: CONSOLE_MOTION30.swap, easing: CONSOLE_OUT30 },
-      true,
-      { transform: String(frames[0]?.['transform']), opacity: '0' },
-    );
+    const liveIncoming = running.current.incoming;
+    const phoneMotion = phone && privatePhoneBadge30(host.ownerDocument);
+    const wasMoving = liveIncoming?.playState === 'running' || liveIncoming?.playState === 'paused';
+    if (phoneMotion) liveIncoming?.cancel();
+    const incoming = phoneMotion
+      ? trackConsoleAnimation30(
+          current.animate(wasMoving ? [position, { transform: 'none', opacity: 1 }] : frames, {
+            duration: CONSOLE_MOTION30.swap,
+            easing: CONSOLE_OUT30,
+            fill: 'none',
+          }),
+        )
+      : retargetConsole30(
+          current as HTMLElement,
+          { transform: 'none', opacity: '1' },
+          { duration: CONSOLE_MOTION30.swap, easing: CONSOLE_OUT30 },
+          true,
+          { transform: String(frames[0]?.['transform']), opacity: '0' },
+        );
     const outgoing = old.animate(
       [position, { transform: `translateY(${value > before ? -70 : 70}%)`, opacity: 0 }],
       { duration: CONSOLE_MOTION30.swap, easing: CONSOLE_OUT30 },
@@ -55,7 +72,7 @@ export function RollNumber30({ value }: { value: number }) {
     outgoing.onfinish = () => old.remove();
     outgoing.oncancel = () => old.remove();
     running.current = { ...(incoming ? { incoming } : {}), outgoing, old };
-  }, [value, enabled]);
+  }, [value, enabled, phone]);
   useLayoutEffect(
     () => () => {
       running.current.incoming?.cancel();

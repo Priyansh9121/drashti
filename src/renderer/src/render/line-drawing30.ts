@@ -134,7 +134,16 @@ export function createLineDrawingBackend30(canvas: HTMLCanvasElement): OutputEff
   const phase = new Float32Array(3);
   return {
     draw(kind, frame) {
-      if (disposed || kind !== 'line-drawing' || !frame.incoming || context.isContextLost()) return false;
+      if (
+        disposed ||
+        kind !== 'line-drawing' ||
+        !frame.incoming ||
+        !frame.outgoing ||
+        !frame.incomingBackground ||
+        !frame.outgoingBackground ||
+        context.isContextLost()
+      )
+        return false;
       const { width, height } = frame.size;
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width;
@@ -149,9 +158,28 @@ export function createLineDrawingBackend30(canvas: HTMLCanvasElement): OutputEff
       }
       lineDrawingPhase30(frame.progress, phase);
       context.clearRect(0, 0, width, height);
+      const p = Math.max(0, Math.min(1, frame.progress)),
+        t = p * p * (3 - 2 * p);
+      context.shadowBlur = 0;
+      context.globalCompositeOperation = 'source-over';
+      context.globalAlpha = 1 - t;
+      context.drawImage(frame.outgoingBackground, 0, 0, width, height);
+      context.globalCompositeOperation = 'lighter';
+      context.globalAlpha = t;
+      context.drawImage(frame.incomingBackground, 0, 0, width, height);
+      context.globalCompositeOperation = 'source-over';
+      const leave = Math.max(0, Math.min(1, p / 0.22));
+      context.globalAlpha = 1 - leave * leave * (3 - 2 * leave);
+      context.drawImage(frame.outgoing, 0, 0, width, height);
+      context.globalAlpha = phase[2] ?? 0;
+      context.drawImage(frame.incoming, 0, 0, width, height);
       context.globalAlpha = phase[1] ?? 0;
-      context.strokeStyle = '#d4af37';
-      context.lineWidth = Math.max(0.8, (width / 1920) * 1.3);
+      context.strokeStyle = '#f5d56d';
+      context.lineWidth = (height / 1080) * 3;
+      context.lineCap = 'round';
+      context.lineJoin = 'round';
+      context.shadowColor = '#efd075aa';
+      context.shadowBlur = (height / 1080) * 5;
       context.beginPath();
       const end = Math.floor((segments.length / 4) * (phase[0] ?? 0)) * 4;
       for (let i = 0; i < end; i += 4) {

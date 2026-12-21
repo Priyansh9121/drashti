@@ -231,8 +231,13 @@ export function paintCatalogueLayers(
   if (!effects) return;
   if (frame.gpu) {
     const result = paintBoundTransitionShader(effects, progress, frame.gpuProgress ?? progress, size);
-    if (isBigMoment30(kind) && layers.wordsIn) layers.wordsIn.style.zIndex = '4';
-    if ((kind === 'photo-tunnel' || kind === 'letter-portal') && result === 'painted') {
+    if (isBigMoment30(kind) && layers.wordsIn)
+      layers.wordsIn.style.zIndex =
+        kind === 'gold-dust' || kind === 'letter-portal' || kind === 'photo-tunnel' ? '' : '4';
+    if (
+      (kind === 'photo-tunnel' || kind === 'letter-portal' || kind === 'gold-dust') &&
+      result === 'painted'
+    ) {
       paint(layers.in, { opacity: 0, transform: '', clip: '' });
       paint(layers.out, { opacity: 0, transform: '', clip: '' });
     }

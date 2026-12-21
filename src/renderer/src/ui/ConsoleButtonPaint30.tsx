@@ -87,7 +87,7 @@ export function ConsoleIcon30({
       outgoingNode = node.children[0];
     if (!(incomingNode instanceof HTMLElement) || !(outgoingNode instanceof HTMLElement)) return;
     const options = { duration: CONSOLE_MOTION30.swap, easing: CONSOLE_OUT30 };
-    const eligible = enabled && consolePointerMotion30();
+    const eligible = enabled && consolePointerMotion30() && node.closest('[data-show-control]') === null;
     const incoming = retargetConsole30(
       incomingNode,
       { opacity: '1', transform: 'scale(1)', filter: 'blur(0px)' },

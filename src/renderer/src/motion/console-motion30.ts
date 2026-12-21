@@ -14,7 +14,7 @@ export const CONSOLE_MOTION30 = {
   doneHold: 1100,
   sheen: 1300,
   shine: 520,
-  pressScale: 0.96,
+  pressScale: 0.97,
   iconScale: 0.6,
   ringX: 1.12,
   ringY: 1.4,

@@ -1,5 +1,10 @@
-import { expect, it } from 'vitest';
-import { lineDrawingSegments30, lineDrawingPhase30, LINE_DRAWING_LIMIT30 } from './line-drawing30';
+import { expect, it, vi } from 'vitest';
+import {
+  lineDrawingSegments30,
+  lineDrawingPhase30,
+  LINE_DRAWING_LIMIT30,
+  createLineDrawingBackend30,
+} from './line-drawing30';
 import { PHASE2_TRANSITIONS } from '../../../shared/phase2-transition-registry';
 import { resolveTransitionKind } from './catalogue-motion';
 import { transitionPhase2Frame } from './transitions-phase2';
@@ -90,4 +95,51 @@ it('keeps a black native glyph edge when its slide background is transparent', (
     data = new Uint8ClampedArray(width * height * 4);
   for (let y = 3; y < 9; y++) for (let x = 5; x < 14; x++) data[(y * width + x) * 4 + 3] = 255;
   expect(lineDrawingSegments30({ data, width, height }).length).toBeGreaterThan(40);
+});
+
+it('draws3px bright glowing strokes over the actual crossfading slide backgrounds', () => {
+  const ctx = {
+    clearRect: vi.fn(),
+    drawImage: vi.fn<(image: CanvasImageSource, ...geometry: number[]) => void>(),
+    beginPath: vi.fn(),
+    moveTo: vi.fn(),
+    lineTo: vi.fn(),
+    stroke: vi.fn(),
+    isContextLost: () => false,
+    lineWidth: 0,
+    shadowBlur: 0,
+  };
+  const pen = {
+    clearRect: vi.fn(),
+    drawImage: vi.fn(),
+    getImageData: () => ({ width: 8, height: 8, data: new Uint8ClampedArray(8 * 8 * 4) }),
+  };
+  const sampler = { width: 0, height: 0, getContext: () => pen };
+  const canvas = {
+    width: 1920,
+    height: 1080,
+    dataset: {},
+    getContext: () => ctx,
+    ownerDocument: { createElement: () => sampler },
+  } as unknown as HTMLCanvasElement;
+  const old = {} as CanvasImageSource,
+    next = {} as CanvasImageSource,
+    oldBg = {} as CanvasImageSource,
+    nextBg = {} as CanvasImageSource;
+  const backend = createLineDrawingBackend30(canvas);
+  expect(
+    backend.draw('line-drawing', {
+      progress: 0.3,
+      size: { width: 1920, height: 1080 },
+      outgoing: old,
+      incoming: next,
+      outgoingBackground: oldBg,
+      incomingBackground: nextBg,
+    }),
+  ).toBe(true);
+  expect(ctx.drawImage.mock.calls[0]?.[0]).toBe(oldBg);
+  expect(ctx.drawImage.mock.calls[1]?.[0]).toBe(nextBg);
+  expect(ctx.lineWidth).toBe(3);
+  expect(ctx.shadowBlur).toBeGreaterThan(0);
+  backend.dispose();
 });

@@ -1,3 +1,5 @@
+import { GlideDetails30 } from '../ui/GlideDetails30';
+import { humanDate30 } from '../ui/human-date30';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import {
   DEVICE_KIND_HELP,
@@ -48,7 +50,7 @@ export function seenWords(iso: string | null, now: number): string {
   if (!Number.isFinite(ms) || ms < 60_000) return 'Seen just now';
   if (ms < 3_600_000) return `Seen ${Math.floor(ms / 60_000)} min ago`;
   if (ms < 86_400_000) return `Seen ${Math.floor(ms / 3_600_000)} h ago`;
-  return `Seen ${new Date(iso).toLocaleDateString()}`;
+  return `Seen ${humanDate30(iso, now).label}`;
 }
 
 const spaced = (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`;
@@ -183,7 +185,7 @@ export function OnOff({ status }: { status: NetworkStatus }) {
  */
 function FirstTime({ secure, trustUrl }: { secure: SecureAddressView; trustUrl: string }) {
   return (
-    <details className="border-t border-line pt-3 text-sm" data-testid="pairing-first-time">
+    <GlideDetails30 className="border-t border-line pt-3 text-sm" data-testid="pairing-first-time">
       <summary className="cursor-pointer font-medium text-fg">First time on this phone?</summary>
       <div className="mt-3 flex flex-wrap items-center gap-4">
         <QrCode text={trustUrl} label="QR code for Drashti’s trust guide" testId="trust-qr-code" />
@@ -201,7 +203,7 @@ function FirstTime({ secure, trustUrl }: { secure: SecureAddressView; trustUrl: 
           </p>
         </div>
       </div>
-    </details>
+    </GlideDetails30>
   );
 }
 
@@ -365,7 +367,16 @@ function DeviceRow({ device, now }: { device: DeviceInfo; now: number }) {
         <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
           <Badge tone="neutral">{DEVICE_KIND_LABEL[device.kind]}</Badge>
           <span className={cx(device.connected ? 'text-success-fg' : 'text-muted')} data-testid="device-seen">
-            {device.connected ? 'Connected' : seenWords(device.lastSeenAt, now)}
+            <span
+              title={device.lastSeenAt ? humanDate30(device.lastSeenAt, now).full : undefined}
+              aria-label={
+                !device.connected && device.lastSeenAt && now - Date.parse(device.lastSeenAt) >= 86400000
+                  ? `Seen ${humanDate30(device.lastSeenAt, now).full}`
+                  : undefined
+              }
+            >
+              {device.connected ? 'Connected' : seenWords(device.lastSeenAt, now)}
+            </span>
           </span>
           {notUsed(device, now) && (
             <>

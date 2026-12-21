@@ -1,0 +1,73 @@
+import { expect, test } from '@playwright/test';
+import { openLibrary, type PageGlobals } from './helpers';
+import { launchMotionApp } from './ui29-operator-motion-native';
+import { sizeOperatorWindow } from './window-size';
+test('small controls:97% private press, invisible targets and warm tooltip without motion', async () => {
+  const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
+  try {
+    await sizeOperatorWindow(app, win, { width: 1440, height: 860 });
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.choose('15'));
+    const help = win.getByTestId('help-toggle');
+    const visible = await help.boundingBox();
+    if (!visible) throw new Error('No Help');
+    // Console Help may already be32px; only genuinely small painted controls need an extension.
+    const extra = help.locator('[data-hit-area30]');
+    const area = await ((await extra.count()) ? extra : help).boundingBox();
+    if (!area) throw new Error('No invisible Help area');
+    expect(area.height).toBeGreaterThanOrEqual(32);
+    expect(area.width).toBeGreaterThanOrEqual(visible.width);
+    expect(await help.boundingBox()).toEqual(visible);
+    await win.mouse.click(visible.x + visible.width / 2, area.y + 1);
+    await expect(help).toHaveAttribute('aria-pressed', 'true');
+    await help.click();
+    const small = win.locator('[data-hit-control30]').first();
+    await expect(small.locator('[data-hit-area30]')).toHaveCount(1);
+    const smallBox = await small.boundingBox(),
+      smallArea = await small.locator('[data-hit-area30]').boundingBox();
+    if (!smallBox || !smallArea) throw new Error('No compact native target');
+    expect(smallArea.width).toBeGreaterThanOrEqual(smallBox.width);
+    expect(smallArea.height).toBeGreaterThanOrEqual(smallBox.height);
+    const sheet = await openLibrary(win),
+      button = sheet.getByRole('button', { name: 'Import…', exact: true });
+    await sheet.evaluate(async (n) => {
+      await Promise.all(
+        n
+          .getAnimations({ subtree: true })
+          .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+          .map((a) => a.finished.catch(() => undefined)),
+      );
+    });
+    await expect(win.locator('html')).toHaveCSS('--a30-press-scale', '0.97');
+    await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
+    const box = await button.boundingBox();
+    if (!box) throw new Error('No Import');
+    await win.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await win.mouse.down();
+    await expect(button).toHaveJSProperty('disabled', false);
+    expect(await button.evaluate((n) => n.matches(':active'))).toBe(true);
+    const label = button
+      .locator(':scope > [data-console-work-label30],:scope > [data-console-label30]')
+      .first();
+    await expect
+      .poll(() => label.evaluate((n) => new DOMMatrix(getComputedStyle(n).transform).a))
+      .toBeCloseTo(0.97, 2);
+    expect(await button.boundingBox()).toEqual(box);
+    await win.mouse.move(1, 1);
+    await win.mouse.up();
+    const tips = sheet.locator('span[data-tip-words]').filter({ has: win.locator('button:enabled') });
+    expect(await tips.count()).toBeGreaterThanOrEqual(2);
+    await tips.nth(0).hover();
+    await expect(win.locator('[role="tooltip"]')).toBeVisible();
+    await expect(win.locator('[role="tooltip"]')).not.toHaveAttribute('data-tooltip-instant30', '');
+    await tips.nth(1).hover();
+    const tip = win.locator('[role="tooltip"]');
+    await expect(tip).toHaveAttribute('data-tooltip-instant30', '');
+    expect(await tip.evaluate((n) => n.getAnimations({ subtree: true }).length)).toBe(0);
+    await win.screenshot({ path: test.info().outputPath('small-controls.png') });
+    await win.keyboard.press('Tab');
+    await expect.poll(() => label.evaluate((n) => getComputedStyle(n).transform)).toBe('none');
+    expect(await win.locator('[data-show-control] [data-hit-area30]').count()).toBe(0);
+  } finally {
+    await app.close();
+  }
+});

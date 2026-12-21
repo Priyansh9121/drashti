@@ -25,6 +25,8 @@ export interface ShaderBindingOptions extends OutputEffectOptions {
   incoming: () => readonly HTMLElement[];
   outgoing: () => readonly HTMLElement[];
   outgoingShape?: () => readonly HTMLElement[];
+  incomingBackground?: () => readonly HTMLElement[];
+  outgoingBackground?: () => readonly HTMLElement[];
   onCaptureFailure?: () => void;
   /**
    * Asked to draw again after it gave this canvas's context back (its words settled and it was sought back, or its page
@@ -88,13 +90,21 @@ export function bindTransitionShader(
     outgoing: HTMLCanvasElement;
     size: Size;
     shape: HTMLCanvasElement | undefined;
+    incomingBackground: HTMLCanvasElement | undefined;
+    outgoingBackground: HTMLCanvasElement | undefined;
   } | null = null;
   let session: OutputEffectSession | null = null;
   let last: { progress: number; wordProgress: number; size: Size } | null = null;
   const roots = () => [...options.incoming(), ...options.outgoing()];
   const restore = () => {
     options.canvas.style.display = 'none';
-    if (nativeMoment) return;
+    if (
+      nativeMoment &&
+      options.shader !== 'gold-dust' &&
+      options.shader !== 'letter-portal' &&
+      options.shader !== 'photo-tunnel'
+    )
+      return;
     const p = Math.min(1, Math.max(0, last?.progress ?? 0));
     const alpha = (last?.wordProgress ?? 0) >= 1 ? 1 : p * p * (3 - 2 * p);
     for (const root of options.incoming()) root.style.opacity = String(alpha);
@@ -147,12 +157,26 @@ export function bindTransitionShader(
     Promise.all([
       capture(options.outgoing(), size, signal),
       capture(options.incoming(), size, signal),
-      options.outgoingShape ? capture(options.outgoingShape(), size, signal) : Promise.resolve(undefined),
+      options.outgoingShape
+        ? capture(
+            options.outgoingShape(),
+            size,
+            signal,
+            false,
+            Math.min(4, 4096 / size.width, 2304 / size.height),
+          )
+        : Promise.resolve(undefined),
+      options.incomingBackground
+        ? capture(options.incomingBackground(), size, signal, true)
+        : Promise.resolve(undefined),
+      options.outgoingBackground
+        ? capture(options.outgoingBackground(), size, signal, true)
+        : Promise.resolve(undefined),
     ]).then(
-      ([outgoing, incoming, shape]) => {
+      ([outgoing, incoming, shape, incomingBackground, outgoingBackground]) => {
         if (disposed || signal.aborted || requested !== generation || failed || superseded) return;
         pending = false;
-        images = { outgoing, incoming, size, shape };
+        images = { outgoing, incoming, size, shape, incomingBackground, outgoingBackground };
         // Decode completion may draw the last supplied clock value; it never invents a time or schedules a loop.
         if (last) binding.paint(last.progress, last.wordProgress, last.size);
       },
@@ -264,13 +288,21 @@ export function bindTransitionShader(
           outgoing: images.outgoing,
           incoming: images.incoming,
           ...(images.shape ? { shape: images.shape } : {}),
+          incomingBackground: images.incomingBackground,
+          outgoingBackground: images.outgoingBackground,
         })
       ) {
         failure();
         return 'fallback';
       }
       options.canvas.style.display = '';
-      if (!nativeMoment) for (const root of roots()) root.style.opacity = '0';
+      if (
+        !nativeMoment ||
+        options.shader === 'gold-dust' ||
+        options.shader === 'letter-portal' ||
+        options.shader === 'photo-tunnel'
+      )
+        for (const root of roots()) root.style.opacity = '0';
       return 'painted';
     },
     dispose() {

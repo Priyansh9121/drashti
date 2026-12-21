@@ -65,9 +65,9 @@ export function TransitionShaderEffects({
       onCaptureFailure: () => onFailure(kind, false),
       incoming: () =>
         shader === 'photo-tunnel'
-          ? roots([incomingPictures])
+          ? roots([incomingPictures, incomingOrnaments, incoming])
           : shader === 'letter-portal'
-            ? roots([incomingPictures, incomingOrnaments])
+            ? roots([incomingPictures, incomingOrnaments, incoming])
             : roots([
                 ...(shader === 'gold-dust' || shader === 'line-drawing' ? [incomingPictures] : []),
                 incomingOrnaments,
@@ -75,15 +75,21 @@ export function TransitionShaderEffects({
               ]),
       outgoing: () =>
         shader === 'photo-tunnel'
-          ? roots([outgoingPictures])
+          ? roots([outgoingPictures, outgoingOrnaments, outgoing])
           : shader === 'letter-portal'
-            ? roots([outgoingPictures, outgoingOrnaments])
+            ? roots([outgoingPictures, outgoingOrnaments, outgoing])
             : roots([
                 ...(shader === 'gold-dust' || shader === 'line-drawing' ? [outgoingPictures] : []),
                 outgoingOrnaments,
                 outgoing,
               ]),
       ...(shader === 'letter-portal' ? { outgoingShape: () => roots([outgoing]) } : {}),
+      ...(shader === 'gold-dust' || shader === 'line-drawing'
+        ? {
+            incomingBackground: () => roots([incomingPictures]),
+            outgoingBackground: () => roots([outgoingPictures]),
+          }
+        : {}),
       onCanvasSpent: () => setSurface((value) => value + 1),
     });
     return () => binding?.dispose();

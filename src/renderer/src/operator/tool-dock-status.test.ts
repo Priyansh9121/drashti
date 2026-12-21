@@ -327,7 +327,10 @@ const markOf = (html: string, id: ToolId) =>
   new RegExp(
     `<span[^>]*data-testid="tool-status-${id}"[^>]*>.*?data-tool-status-words=""[^>]*>[^<]*</span></span>`,
     'su',
-  ).exec(html)?.[0] ?? '';
+  ).exec(
+    // Rolling-number wrappers change paint, not the exact status words checked below.
+    html.replace(/<span data-roll-number30=""[^>]*><span[^>]*>([^<]*)<\/span><\/span>/gu, '$1'),
+  )?.[0] ?? '';
 
 describe("each tool's status in its own button (alpha.28, ui29 P4c)", () => {
   const running = projectToolStatuses(allRunningFacts());

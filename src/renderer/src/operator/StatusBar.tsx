@@ -235,7 +235,7 @@ function TaskStatus() {
  * buttons' row where that row shows it (LibrarySheet.tsx). In the warning colour on a festival; its words are its name
  * and tooltip. In Pro Mode it opens the Calendar; in Simple Mode it only says the day.
  */
-export function TodayCalendar({ label }: { label?: ReactNode } = {}) {
+export function TodayCalendar({ label, fullLabel }: { label?: ReactNode; fullLabel?: string } = {}) {
   const day = useEngine((s) => s.state?.calendar ?? null);
   const pro = useMode((s) => s.mode === 'pro');
   // Its room held before the calendar gives the day, so nothing beside it moves when it comes.
@@ -246,7 +246,7 @@ export function TodayCalendar({ label }: { label?: ReactNode } = {}) {
   const words =
     label === undefined
       ? calendarWords
-      : `Calendar${typeof label === 'string' ? `. ${label}` : ''}${day ? ` · ${calendarWords}` : ''}`;
+      : `Calendar${fullLabel ? `. ${fullLabel}` : typeof label === 'string' ? `. ${label}` : ''}${day ? ` · ${calendarWords}` : ''}`;
   const onOpen = pro
     ? () => {
         openCalendar();

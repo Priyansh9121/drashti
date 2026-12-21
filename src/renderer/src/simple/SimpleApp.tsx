@@ -458,6 +458,7 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
                   <div
                     className="px-3 pt-[calc(0.5rem_-_var(--live-give-row,0px))] [@media(max-height:699px)]:shrink-0 [@media(max-height:699px)]:empty:hidden [@media(max-height:699px)]:pt-0 [@media(max-height:699px)]:pr-0"
                     data-live-give="row"
+                    data-simple-record30=""
                   >
                     <RecordButton compact />
                   </div>

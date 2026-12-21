@@ -19,6 +19,7 @@ import { makeTestVideo } from './test-media';
 import { writeFileSync } from 'node:fs';
 import { pressDuringMoment } from './big-moment-controls';
 import { streamWatched } from './hall-looks';
+import { momentOccupancy } from './big-moment-occupancy';
 
 const asked = process.env['A30_MOMENT'];
 if (asked && !BIG_MOMENTS_30.some((item) => item.kind === asked))
@@ -39,7 +40,7 @@ async function outputFor(app: ElectronApplication, screen: string) {
 }
 for (const moment of moments)
   test(`${moment.kind}: real shapes in default Calm, exact Fade end, Stage immediate, reduced fallback`, async () => {
-    test.setTimeout(180_000);
+    test.setTimeout(360_000);
     const { app } = await launchApp({
       DRASHTI_TEST_CLOCK_HOLD: '1',
       DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
@@ -115,8 +116,12 @@ for (const moment of moments)
         if (!at) throw new Error('No real shownAt');
         return at;
       };
+      const occupancy = [];
       for (const index of [1, 2, 3]) {
+        await holdClock(app, (await start(index)) + moment.durationMs + 80);
+        const endInk = (await momentOccupancy(app, hall, await hall.screenshot())).ink;
         await holdClock(app, (await start(index - 1)) + moment.durationMs + 80);
+        const baseline = await momentOccupancy(app, hall, await hall.screenshot());
         console.log('MOMENT_CASE', index);
         const at = await start(index);
         // Photo decode can begin the real reveal after Main's request. Freeze the actual output clock,
@@ -166,6 +171,35 @@ for (const moment of moments)
             path: test.info().outputPath(`${moment.kind}-${index}-${label}-middle.png`),
           });
         }
+        // Every100ms, on both real outputs: no nearly empty middle even when the endpoint is sparse words.
+        // The floor is15% of the sparser actual endpoint's ink, never fewer than24px at320px wide.
+        const floor = Math.max(24, Math.min(baseline.ink, endInk) * 0.15);
+        for (let elapsed = 100; elapsed < moment.durationMs; elapsed += 100) {
+          await holdClock(app, revealAt + elapsed);
+          for (const [label, page] of [
+            ['hall', hall],
+            ['stream', stream],
+          ] as const) {
+            const png = await page.screenshot({
+              path: test
+                .info()
+                .outputPath(`${moment.kind}-${index}-${label}-${String(elapsed).padStart(4, '0')}ms.png`),
+            });
+            const sample = await momentOccupancy(app, page, png);
+            occupancy.push({ index, label, elapsed, floor, baseline: baseline.ink, endInk, ...sample });
+            expect
+              .soft(sample.ink, `${moment.kind} ${index} ${label} ${elapsed}ms: no nearly empty middle`)
+              .toBeGreaterThanOrEqual(floor);
+            if (moment.kind === 'gold-dust' && index === 1)
+              for (const [channel, want] of [16, 27, 46].entries())
+                expect
+                  .soft(
+                    Math.abs((sample.corner[channel] ?? 0) - want),
+                    'unchanged navy background must not dip to black',
+                  )
+                  .toBeLessThanOrEqual(2);
+          }
+        }
         if (index === 1) await expect(stage.getByTestId('stage-view')).toContainText('જય સ્વામિનારાયણ');
         if (index === 3) await expect(stage.getByTestId('stage-view')).toContainText('स्वागत और कीर्तन');
         await expect(stage.locator('[data-transition]')).toHaveCount(0);
@@ -192,6 +226,10 @@ for (const moment of moments)
           ).toBe(true);
         await setTransition(win, id, { kind: moment.kind, durationMs: moment.durationMs });
       }
+      writeFileSync(
+        test.info().outputPath(`${moment.kind}-occupancy.json`),
+        JSON.stringify(occupancy, null, 2),
+      );
       const controls = [];
       for (const action of [
         { selector: '[data-testid="show-next"]', from: 1, to: [{ slide: 2, blackout: false }] },

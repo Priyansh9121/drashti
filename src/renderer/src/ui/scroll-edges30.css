@@ -1,0 +1,26 @@
+/* Imported only by the operator entry. Masks never reach output or LIVE scenes. */
+[data-scroll-edges30] {
+  scroll-padding-block: 16px;
+  --edge-top30: 0px;
+  --edge-bottom30: 0px;
+}
+[data-scroll-edges30]:not([data-scroll-edges30='']) {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--edge-top30),
+    #000 calc(100% - var(--edge-bottom30)),
+    transparent 100%
+  );
+}
+[data-scroll-edges30~='top'] {
+  --edge-top30: 16px;
+}
+[data-scroll-edges30~='bottom'] {
+  --edge-bottom30: 16px;
+}
+@media (forced-colors: active) {
+  [data-scroll-edges30] {
+    mask-image: none !important;
+  }
+}

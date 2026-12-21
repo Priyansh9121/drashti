@@ -55,11 +55,11 @@ describe('Today’s greeting and date', () => {
     const now = new Date(2026, 11, 12, 14, 15);
     expect(dayWords(new Date(2026, 11, 12, 8, 0).toISOString(), now)).toBe('Today');
     expect(dayWords(new Date(2026, 11, 11, 23, 0).toISOString(), now)).toBe('Yesterday');
-    expect(dayWords(new Date(2026, 11, 7, 9, 0).toISOString(), now)).toBe('Monday');
-    expect(dayWords(new Date(2026, 11, 6, 9, 0).toISOString(), now)).toBe('Sunday');
-    // A week ago is never its weekday (it would read as today's).
-    expect(dayWords(new Date(2026, 11, 5, 9, 0).toISOString(), now)).toBe('5 Dec');
-    expect(dayWords(new Date(2025, 10, 9, 9, 0).toISOString(), now)).toBe('9 Nov 2025');
+    expect(dayWords(new Date(2026, 11, 7, 9, 0).toISOString(), now)).toBe('Mon 7 Dec');
+    expect(dayWords(new Date(2026, 11, 6, 9, 0).toISOString(), now)).toBe('Sun 6 Dec');
+    // Older dates always include their day/month; the weekday alone is ambiguous.
+    expect(dayWords(new Date(2026, 11, 5, 9, 0).toISOString(), now)).toBe('Sat 5 Dec');
+    expect(dayWords(new Date(2025, 10, 9, 9, 0).toISOString(), now)).toBe('Sun 9 Nov 2025');
     expect(dayWords('not a date', now)).toBe('');
   });
 });

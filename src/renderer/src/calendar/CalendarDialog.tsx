@@ -1,3 +1,4 @@
+import { HumanDate30 } from '../ui/HumanDate30';
 import { useEffect, useState } from 'react';
 import type { CalendarDay, CalendarInfo } from '../../../shared/calendar';
 import { CALENDAR_LANGS, festivalsLine, samvatLine } from '../../../shared/calendar';
@@ -39,7 +40,7 @@ function CalendarRow({ c, onRemove }: { c: CalendarInfo; onRemove: () => void })
     <tr data-testid="calendar-row" className="border-t border-line">
       <td className="py-1.5 pr-3 font-medium">{c.name}</td>
       <td className="py-1.5 pr-3 whitespace-nowrap text-muted tabular-nums">
-        {c.firstDate} to {c.lastDate}
+        <HumanDate30 value={c.firstDate} /> to <HumanDate30 value={c.lastDate} />
       </td>
       <td className="py-1.5 pr-3 text-right text-muted tabular-nums">{c.dayCount.toLocaleString('en')}</td>
       <td className="py-1.5 text-right">

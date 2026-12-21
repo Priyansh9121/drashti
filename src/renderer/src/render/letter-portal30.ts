@@ -16,7 +16,60 @@ interface PortalShape30 {
   x: number;
   y: number;
   radius: number;
+  coverZoom?: number;
 }
+/** Minimum camera zoom whose complete viewport lies inside the actual antialiased native opening. Capture-time only. */
+export function portalCoverageZoom30(shape: PortalShape30): number {
+  const alpha = (x: number, y: number) => {
+    const px = x - 0.5,
+      py = y - 0.5,
+      ix = Math.floor(px),
+      iy = Math.floor(py),
+      fx = px - ix,
+      fy = py - iy;
+    const at = (a: number, b: number) =>
+      a < 0 || b < 0 || a >= shape.width || b >= shape.height
+        ? 0
+        : (shape.data[(b * shape.width + a) * 4 + 3] ?? 0);
+    return (
+      at(ix, iy) * (1 - fx) * (1 - fy) +
+      at(ix + 1, iy) * fx * (1 - fy) +
+      at(ix, iy + 1) * (1 - fx) * fy +
+      at(ix + 1, iy + 1) * fx * fy
+    );
+  };
+  const covered = (zoom: number) => {
+    const hx = shape.sourceWidth / (2 * zoom),
+      hy = shape.sourceHeight / (2 * zoom),
+      x0 = shape.localX - hx,
+      x1 = shape.localX + hx,
+      y0 = shape.localY - hy,
+      y1 = shape.localY + hy;
+    if (x0 < 0 || y0 < 0 || x1 > shape.width || y1 > shape.height) return false;
+    if (alpha(x0, y0) < 254.5 || alpha(x1, y0) < 254.5 || alpha(x0, y1) < 254.5 || alpha(x1, y1) < 254.5)
+      return false;
+    for (let y = Math.ceil(y0 - 0.5) + 0.5; y < y1; y++) {
+      if (alpha(x0, y) < 254.5 || alpha(x1, y) < 254.5) return false;
+      for (let x = Math.ceil(x0 - 0.5) + 0.5; x < x1; x++) if (alpha(x, y) < 254.5) return false;
+    }
+    for (let x = Math.ceil(x0 - 0.5) + 0.5; x < x1; x++)
+      if (alpha(x, y0) < 254.5 || alpha(x, y1) < 254.5) return false;
+    return true;
+  };
+  let low = 1,
+    high = 2;
+  while (high < 1e9 && !covered(high)) high *= 2;
+  for (let i = 0; i < 32; i++) {
+    const mid = (low + high) / 2;
+    if (covered(mid)) high = mid;
+    else low = mid;
+  }
+  return high * 1.0001;
+}
+const completeShape30 = (shape: PortalShape30) => {
+  shape.coverZoom = portalCoverageZoom30(shape);
+  return shape;
+};
 /** Find a hole in Chromium's real shaped glyphs; without one use their widest connected ink stroke. */
 export function portalShape30(image: ShapeImage30): PortalShape30 {
   const { width, height, data } = image,
@@ -93,8 +146,9 @@ export function portalShape30(image: ShapeImage30): PortalShape30 {
       pixels = new Uint8ClampedArray(size * size * 4);
     for (let y = 0; y < size; y++)
       for (let x = 0; x < size; x++)
-        if (Math.hypot(x - 31.5, y - 31.5) < 30) pixels.fill(255, (y * size + x) * 4, (y * size + x) * 4 + 4);
-    return {
+        if (Math.hypot(x + 0.5 - 32, y + 0.5 - 32) < 29)
+          pixels.fill(255, (y * size + x) * 4, (y * size + x) * 4 + 4);
+    return completeShape30({
       mode: 'middle',
       width: size,
       height: size,
@@ -106,7 +160,7 @@ export function portalShape30(image: ShapeImage30): PortalShape30 {
       x: 0.5,
       y: 0.5,
       radius: 29,
-    };
+    });
   }
   let minX = width,
     minY = height,
@@ -120,6 +174,10 @@ export function portalShape30(image: ShapeImage30): PortalShape30 {
     minY = Math.min(minY, y);
     maxY = Math.max(maxY, y);
   }
+  minX = Math.max(0, minX - 1);
+  minY = Math.max(0, minY - 1);
+  maxX = Math.min(width - 1, maxX + 1);
+  maxY = Math.min(height - 1, maxY + 1);
   const w = maxX - minX + 1,
     h = maxY - minY + 1,
     pixels = new Uint8ClampedArray(w * h * 4),
@@ -153,9 +211,27 @@ export function portalShape30(image: ShapeImage30): PortalShape30 {
         centreDistance = toCentre;
       }
     }
+  // Retain the native glyph's edge coverage, including its adjacent antialias pixels.
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const k = y * w + x,
+        source = ((minY + y) * width + minX + x) * 4,
+        inside = (pixels[k * 4 + 3] ?? 0) > 0;
+      const near =
+        inside ||
+        (x > 0 && (distance[k - 1] ?? 0) > 0) ||
+        (x < w - 1 && (distance[k + 1] ?? 0) > 0) ||
+        (y > 0 && (distance[k - w] ?? 0) > 0) ||
+        (y < h - 1 && (distance[k + w] ?? 0) > 0);
+      if (near) {
+        const a = data[source + 3] ?? 0;
+        pixels[k * 4] = pixels[k * 4 + 1] = pixels[k * 4 + 2] = 255;
+        pixels[k * 4 + 3] = mode === 'hole' ? 255 - a : a;
+      }
+    }
   const localX = (centre % w) + 0.5,
     localY = Math.floor(centre / w) + 0.5;
-  return {
+  return completeShape30({
     mode,
     width: w,
     height: h,
@@ -167,7 +243,7 @@ export function portalShape30(image: ShapeImage30): PortalShape30 {
     x: (minX + localX) / width,
     y: (minY + localY) / height,
     radius: Math.max(1, radius),
-  };
+  });
 }
 /** Centre, mask x/y scales, old-scene scale and x/y shift. Pure clock seek, caller-owned floats. */
 export function portalPose30(
@@ -178,21 +254,19 @@ export function portalPose30(
   out: Float32Array,
 ): Float32Array {
   const p = Math.min(1, Math.max(0, progress)),
-    t = p * p * (3 - 2 * p),
-    q = Math.min(1, p / 0.85),
-    e = q * q * (3 - 2 * q);
+    t = p * p * (3 - 2 * p);
   const pixelX = width / shape.sourceWidth,
     pixelY = height / shape.sourceHeight;
-  const target = (Math.hypot(width, height) * 1.5) / (shape.radius * Math.min(pixelX, pixelY));
-  const zoom = Math.expm1(Math.log1p(target) * e),
-    scale = 1 + 0.45 * t;
+  const target = shape.coverZoom ?? portalCoverageZoom30(shape);
+  // One physical camera zoom: the real glyph and its hole grow together, continuously to full coverage.
+  const scale = Math.exp(Math.log(target) * t);
   out[0] = (shape.x * (1 - t) + 0.5 * t) * width;
   out[1] = (shape.y * (1 - t) + 0.5 * t) * height;
-  out[2] = pixelX * zoom * scale;
-  out[3] = pixelY * zoom * scale;
+  out[2] = pixelX * scale;
+  out[3] = pixelY * scale;
   out[4] = scale;
   out[5] = out[0] - shape.x * width * scale;
-  out[6] = p >= 1 ? 0 : out[1] - shape.y * height * scale;
+  out[6] = out[1] - shape.y * height * scale;
   return out;
 }
 
@@ -246,7 +320,12 @@ export function createLetterPortalBackend30(canvas: HTMLCanvasElement): OutputEf
     oldPen = oldLayer.getContext('2d');
   const sampler = doc.createElement('canvas'),
     pen = sampler.getContext('2d', { willReadFrequently: true });
-  if (!context || !oldPen || !pen) throw new Error('Letter portal surface unavailable');
+  const fine = doc.createElement('canvas'),
+    finePen = fine.getContext('2d', { willReadFrequently: true }),
+    mask = doc.createElement('canvas'),
+    maskPen = mask.getContext('2d');
+  if (!context || !oldPen || !pen || !finePen || !maskPen)
+    throw new Error('Letter portal surface unavailable');
   sampler.width = 960;
   sampler.height = 540;
   let previous: CanvasImageSource | undefined,
@@ -277,7 +356,30 @@ export function createLetterPortalBackend30(canvas: HTMLCanvasElement): OutputEf
         previous = frame.shape;
         pen.clearRect(0, 0, 960, 540);
         if (frame.shape) pen.drawImage(frame.shape, 0, 0, 960, 540);
-        shape = portalShape30(pen.getImageData(0, 0, 960, 540));
+        const rough = portalShape30(pen.getImageData(0, 0, 960, 540));
+        shape = rough;
+        if (frame.shape && rough.mode !== 'middle') {
+          const source = frame.shape as HTMLCanvasElement;
+          const x = Math.max(0, ((rough.x * 960 - rough.localX - 4) * source.width) / 960),
+            y = Math.max(0, ((rough.y * 540 - rough.localY - 4) * source.height) / 540);
+          const w = Math.min(source.width - x, ((rough.width + 8) * source.width) / 960),
+            h = Math.min(source.height - y, ((rough.height + 8) * source.height) / 540);
+          fine.width = Math.max(1, Math.ceil(w));
+          fine.height = Math.max(1, Math.ceil(h));
+          finePen.clearRect(0, 0, fine.width, fine.height);
+          finePen.drawImage(source, x, y, w, h, 0, 0, fine.width, fine.height);
+          shape = portalShape30(finePen.getImageData(0, 0, fine.width, fine.height));
+          shape.x = (x + shape.x * w) / source.width;
+          shape.y = (y + shape.y * h) / source.height;
+          shape.sourceWidth = (source.width * fine.width) / w;
+          shape.sourceHeight = (source.height * fine.height) / h;
+          shape.coverZoom = portalCoverageZoom30(shape);
+        }
+        mask.width = shape.width;
+        mask.height = shape.height;
+        const coverage = maskPen.createImageData(shape.width, shape.height);
+        coverage.data.set(shape.data);
+        maskPen.putImageData(coverage, 0, 0);
         edge = new Path2D();
         for (const loop of portalContours30(shape)) {
           const count = loop.length / 2;
@@ -292,6 +394,10 @@ export function createLetterPortalBackend30(canvas: HTMLCanvasElement): OutputEf
           }
           edge.closePath();
         }
+        if (shape.mode === 'middle') {
+          edge = new Path2D();
+          edge.arc(shape.localX, shape.localY, shape.radius, 0, Math.PI * 2);
+        }
         canvas.dataset['portalShape'] = shape.mode;
         canvas.dataset['portalAt'] = `${shape.x},${shape.y}`;
       }
@@ -299,7 +405,7 @@ export function createLetterPortalBackend30(canvas: HTMLCanvasElement): OutputEf
       context.clearRect(0, 0, width, height);
       context.globalAlpha = 1;
       context.drawImage(frame.incoming, 0, 0, width, height);
-      if (p >= 0.9) return true;
+
       portalPose30(shape, p, width, height, pose);
       const x = pose[0] ?? 0,
         y = pose[1] ?? 0,
@@ -314,7 +420,12 @@ export function createLetterPortalBackend30(canvas: HTMLCanvasElement): OutputEf
       if (sx > 0 && sy > 0) {
         oldPen.globalCompositeOperation = 'destination-out';
         oldPen.setTransform(sx, 0, 0, sy, x - shape.localX * sx, y - shape.localY * sy);
-        if (edge) oldPen.fill(edge, 'evenodd');
+        if (shape.mode === 'middle' && edge) oldPen.fill(edge, 'evenodd');
+        else {
+          oldPen.imageSmoothingEnabled = true;
+          oldPen.imageSmoothingQuality = 'high';
+          oldPen.drawImage(mask, 0, 0);
+        }
       }
       oldPen.setTransform(1, 0, 0, 1, 0, 0);
       oldPen.globalCompositeOperation = 'source-over';
@@ -336,7 +447,7 @@ export function createLetterPortalBackend30(canvas: HTMLCanvasElement): OutputEf
       shape = null;
       previous = undefined;
       edge = null;
-      for (const surface of [canvas, oldLayer, sampler]) surface.width = surface.height = 0;
+      for (const surface of [canvas, oldLayer, sampler, fine, mask]) surface.width = surface.height = 0;
     },
   };
 }

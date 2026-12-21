@@ -1,3 +1,4 @@
+import { useSheetDrag30 } from './sheet-drag30';
 import { type ReactNode, useEffect, useId, useRef } from 'react';
 import { Button } from '../../ui/Button';
 import { useFocusTrap } from '../../ui/Dialog';
@@ -56,19 +57,26 @@ export function PhoneSheet({
   const titleId = useId();
   const root = useRef<HTMLDivElement>(null);
   const notice = useTapNotice((s) => s.text);
+  const sheetDrag30 = useSheetDrag30(root, onClose);
   useFocusTrap(root, onClose);
   useBackCloses(onClose);
   return (
     <div
       ref={root}
       role="dialog"
+      data-phone-sheet30=""
       aria-modal="true"
       aria-labelledby={titleId}
       tabIndex={-1}
       className="fixed inset-0 z-40 flex flex-col bg-ink focus:outline-none"
       data-testid={testId}
     >
-      <header className="flex shrink-0 items-center gap-2 border-b border-line bg-panel pt-[max(0.5rem,env(safe-area-inset-top))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-2 pl-[max(0.75rem,env(safe-area-inset-left))]">
+      <header
+        {...sheetDrag30}
+        data-phone-sheet-handle30=""
+        style={{ touchAction: 'none' }}
+        className="flex shrink-0 items-center gap-2 border-b border-line bg-panel pt-[max(0.5rem,env(safe-area-inset-top))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-2 pl-[max(0.75rem,env(safe-area-inset-left))]"
+      >
         <div className="min-w-0 flex-1">
           <h2 id={titleId} className="text-base font-bold break-words text-fg">
             {title}

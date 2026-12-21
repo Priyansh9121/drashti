@@ -43,6 +43,9 @@ export const FIRST_ON_MAC = [
  * one of the two lists.
  */
 export const WEBKIT_ON_MAC = [
+  'a30-auto-pair',
+  'a30-phone-sheet-drag',
+  'a30-phone-viewport',
   'access-devices',
   'audience-pixels',
   'chat-remote-keyboard',

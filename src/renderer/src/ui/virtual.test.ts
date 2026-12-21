@@ -31,3 +31,11 @@ describe('long lists', () => {
     expect(scrollToShow(layout, heights, 99_999, 0, 560)).toBeNull();
   });
 });
+
+it('leaves a16px clear border when a selected virtual row is scrolled into view', () => {
+  const sizes = Array(10).fill(20),
+    layout = layoutRows(sizes);
+  expect(scrollToShow(layout, sizes, 2, 35, 100, 16)).toBe(24);
+  expect(scrollToShow(layout, sizes, 6, 0, 100, 16)).toBe(56);
+  expect(scrollToShow(layout, sizes, 3, 0, 100, 16)).toBeNull();
+});
