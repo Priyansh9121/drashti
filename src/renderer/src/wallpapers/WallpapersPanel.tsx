@@ -377,8 +377,14 @@ export function WallpapersPanel({
           heading to "Wallpap"); its icon alone narrower, named Import… either way. On the left column's lines (alpha.27,
           ui-top11): Import… ends 8 px in, where the pills, the rows and the tiles end. */}
       {/* One heading height in the column (alpha.28 UI P2, left audit A6): h-10, as the others. */}
-      <div className="@container/wallpapers flex h-10 shrink-0 items-center gap-1 pr-2 pl-3" data-strip="">
-        <h2 id={headingId} className="flex flex-1 items-center gap-1.5 px-1 font-display text-sm font-bold">
+      <div
+        className={`@container/wallpapers flex shrink-0 items-center gap-1 pr-2 pl-3 ${picker ? 'h-10' : 'min-h-10 flex-wrap py-1'}`}
+        data-strip=""
+      >
+        <h2
+          id={headingId}
+          className={`flex flex-1 items-center gap-1.5 px-1 font-display text-sm font-bold ${picker ? '' : 'min-w-max'}`}
+        >
           {!picker && <WallpaperIcon size={15} aria-hidden="true" className="shrink-0 text-muted" />}
           Wallpapers
           {picker && <span data-testid="wallpaper-picker-count">{wallpapers.length}</span>}
@@ -388,6 +394,7 @@ export function WallpapersPanel({
         {!picker && help.button}
         <Button
           size="sm"
+          className={picker ? undefined : 'ml-auto'}
           icon={picker ? Upload : ImagePlus}
           data-testid="wallpapers-import"
           // Its title begins with its name, as it may show its icon alone (middlehelp; the top bar's rule).

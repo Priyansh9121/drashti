@@ -133,7 +133,8 @@
 
 .arrangement-list-column [data-testid='playlists'] [data-strip],
 .arrangement-list-column [data-testid='playlist-folders'] [data-strip] {
-  height: var(--room-list-strip-height, 28px);
+  min-height: var(--room-list-strip-height, 28px);
+  height: auto;
   padding-inline: var(--room-list-strip-pad, 0px);
 }
 

@@ -74,6 +74,7 @@ import { TrackDelete } from './TrackDelete';
 import { trackRowClass } from './track-row';
 import { TrashButton } from '../ui/TrashButton';
 import { openLinkForAudio } from '../links/link-store';
+import './music-panel.css';
 
 /*
  * Audio playlists (Session 14) in the live column: music on the audio layer,
