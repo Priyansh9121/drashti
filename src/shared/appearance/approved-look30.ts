@@ -53,6 +53,11 @@ export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<
   return {
     ...quiet,
     '--console-quiet-selected': selectedQuiet,
+    '--console-rail-ring': paints
+      ? [paints.s1, paints.s2, paints.s3].every((ground) => contrastRatio(paints.fr, ground) >= 3)
+        ? paints.fr
+        : paints.tx
+      : 'initial',
     ...Object.fromEntries(
       Object.keys(APPROVED_COLOURS_30[0]?.t ?? {}).map((key) => [`--console-${key}`, 'initial']),
     ),

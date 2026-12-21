@@ -240,6 +240,17 @@
     [data-variant]:focus-visible {
     outline-color: var(--console-fr);
   }
+  /* Header and rail use their own ground; a low-contrast accent falls back to that palette's words. */
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-header]
+    [data-variant]:focus-visible {
+    outline-color: var(--color-header-ring);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    .placed-tools[data-tool-placement='rail']
+    [data-variant]:focus-visible {
+    outline-color: var(--console-rail-ring);
+  }
 }
 
 /* The approved board uses this solid kumkum pill in every palette; LIVE's frame keeps its own red. */

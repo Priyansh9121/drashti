@@ -23,6 +23,35 @@ describe('owner approved alpha.30 colours', () => {
       }
     });
   });
+  it('keeps every header ring at least 3:1 using only its own accent or words', () => {
+    let fallbacks = 0;
+    APPROVED_APPEARANCES_30.forEach((appearance, index) => {
+      const source = APPROVED_COLOURS_30[index];
+      if (!source) throw new Error('Missing source palette.');
+      const { t } = source;
+      const ring = appearance.decoration['header-ring'];
+      expect(ring).toBe(contrastRatio(t.fr, t.hd) >= 3 ? t.fr : t.hdt);
+      expect(contrastRatio(ring, t.hd)).toBeGreaterThanOrEqual(3);
+      if (ring !== t.fr) fallbacks++;
+      expect(appearance.decoration['header-field']).toBe(t.fr);
+      expect(appearance.colours['primary-edge']).toBe(t.fr);
+    });
+    expect(fallbacks).toBe(2);
+  });
+  it('keeps the rail ring at 3:1 at rest, active and hover without changing authored paints', () => {
+    let fallbacks = 0;
+    for (const { t } of APPROVED_COLOURS_30) {
+      const vars = approvedConsoleVars30(t);
+      const ring = vars['--console-rail-ring'];
+      expect([t.fr, t.tx]).toContain(ring);
+      for (const ground of [t.s1, t.s2, t.s3])
+        expect(contrastRatio(ring ?? '', ground)).toBeGreaterThanOrEqual(3);
+      expect(vars['--console-fr']).toBe(t.fr);
+      if (ring !== t.fr) fallbacks++;
+    }
+    expect(fallbacks).toBe(9);
+    expect(approvedConsoleVars30()['--console-rail-ring']).toBe('initial');
+  });
   it('meets the final words and button contrast budgets', () => {
     for (const { t } of APPROVED_COLOURS_30) {
       expect(contrastRatio(t.tx, t.bg)).toBeGreaterThanOrEqual(7);
