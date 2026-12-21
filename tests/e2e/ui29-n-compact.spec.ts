@@ -1,7 +1,8 @@
 import { _electron as electron, expect, test, type Locator, type Page } from '@playwright/test';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEFAULT_DARK, expectedRolePaint } from './approved-appearance-axis';
+import { DEFAULT_DARK, activePaint } from './approved-appearance-axis';
+import { contrastRatio } from '../../src/shared/contrast';
 import { letInBeforeStart } from './access';
 import { closeLibrary, openLibrary, operatorPage, operatorReady, type PageGlobals } from './helpers';
 import { chooseView } from './playlist-view';
@@ -18,12 +19,20 @@ function appEnv(extra: Record<string, string>): Record<string, string> {
 
 /** Actual native content, original commands, no borrowed/fake CSS or gallery fixture. */
 async function assertOwnNColours(win: Page) {
-  const roles = ['--zone-middle-text', '--zone-middle-surface', '--zone-middle-muted', '--zone-middle-line'];
-  const expected = Object.fromEntries(roles.map((role) => [role, expectedRolePaint(DEFAULT_DARK.id, role)]));
+  const t = activePaint(DEFAULT_DARK.id);
+  // Console's middle uses its authored bg, with exact live CSS tokens rather than retired zone aliases.
+  const expected = {
+    '--color-fg': t.tx,
+    '--color-ink': t.bg,
+    '--color-muted': contrastRatio(t.mu, t.bg) >= 7 ? t.mu : t.tx,
+    '--color-line': t.ln,
+  };
   const actual = await win.evaluate((names) => {
-    const style = getComputedStyle(document.documentElement);
+    const middle = document.querySelector('[data-zone="middle"]');
+    if (!middle) throw new Error('Missing Console middle');
+    const style = getComputedStyle(middle);
     return Object.fromEntries(names.map((role) => [role, style.getPropertyValue(role).trim()]));
-  }, roles);
+  }, Object.keys(expected));
   expect(actual, 'approved Console roles from the active provider').toEqual(expected);
 }
 
@@ -160,7 +169,8 @@ async function proveStrip(win: Page, host: Locator, name: string, nativeGutter: 
     expect(card.numberInside, `${name}: native number stays inside its card`).toBe(true);
     expect(card.pictureInside, `${name}: picture stays inside its card`).toBe(true);
     expect(card.text.lineHeight).toBe('16px');
-    expect(card.text.height).toBe(16);
+    // The16px line keeps1px at each end for English and Gujarati glyph ink (E4).
+    expect(card.text.height).toBe(18);
     expect(card.text.words).toContain('જય સ્વામિનારાયણ');
     expect(card.title).toMatch(/^પરીક્ષણ સભા · compact slide strip_/u);
     expect(card.name).toContain(card.title);
@@ -168,6 +178,10 @@ async function proveStrip(win: Page, host: Locator, name: string, nativeGutter: 
   }
   expect(await cutOff(cards.first())).toMatchObject({ height: 0, width: 0 });
   await cards.last().focus();
+  // A native keyboard arrival, after the earlier pointer interactions, owns :focus-visible.
+  await win.keyboard.press('Shift+Tab');
+  await win.keyboard.press('Tab');
+  await expect(cards.last()).toBeFocused();
   expect(
     await cards.last().evaluate((node) => ({
       keyboard: node.matches(':focus-visible'),
@@ -236,7 +250,11 @@ async function proveNativeCards(
   const userData = mkdtempSync(join(profiles, 'profile-'));
   const access = await letInBeforeStart(userData);
   const app = await electron.launch({
-    args: [process.env['DRASHTI_E2E_APP_DIR'] ?? '.', ...args],
+    args: [
+      ...(process.env['DRASHTI_E2E_DPR1'] === '1' ? ['--force-device-scale-factor=1'] : []),
+      process.env['DRASHTI_E2E_APP_DIR'] ?? '.',
+      ...args,
+    ],
     env: appEnv({
       ...access.env,
       DRASHTI_USER_DATA_DIR: userData,
