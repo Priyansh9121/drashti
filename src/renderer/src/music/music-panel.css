@@ -1,0 +1,20 @@
+/* In a short tool drawer the empty Audio card gives its decoration and padding back to its three actions.
+   The native controls and words keep their sizes; wider/taller drawers retain the approved full empty card. */
+@container (height < 200px) {
+  .arrangement-tool-body [data-testid='music-panel'] {
+    padding-bottom: 4px;
+  }
+
+  .arrangement-tool-body [data-testid='music-empty'] {
+    padding: 4px 0;
+    gap: 4px;
+  }
+
+  .arrangement-tool-body [data-testid='music-empty'] [data-empty-tile] {
+    display: none;
+  }
+
+  .arrangement-tool-body [data-testid='music-empty'] [data-empty-action] {
+    margin-top: 0;
+  }
+}
