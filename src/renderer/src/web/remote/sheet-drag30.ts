@@ -1,5 +1,5 @@
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
-import { CONSOLE_OUT30 } from '../../motion/console-motion30';
+import { CONSOLE_MOTION30, CONSOLE_OUT30 } from '../../motion/console-motion30';
 export const dismissSheet30 = (distance: number, height: number, velocity: number) =>
   distance > height / 3 || (distance >= 24 && velocity > 0.65);
 export const sheetDistance30 = (from: number, current: number, offset: number, height: number) =>
@@ -148,7 +148,7 @@ export function useSheetDrag30(root: RefObject<HTMLDivElement | null>, onClose: 
     const goal = original === undefined || original === '' ? 'none' : original;
     node.style.setProperty('translate', goal);
     const a = node.animate([{ translate: `0px ${state.distance}px` }, { translate: goal }], {
-      duration: 200,
+      duration: CONSOLE_MOTION30.page,
       easing: CONSOLE_OUT30,
       fill: 'none',
     });

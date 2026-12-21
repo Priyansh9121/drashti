@@ -23,6 +23,10 @@ const shown = vi.hoisted((): { engine: unknown } => ({ engine: null }));
 
 vi.mock('react', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
+  // Paint-only layout effects have no DOM in this announcement harness.
+  useLayoutEffect: () => {
+    hooks.at++;
+  },
   useState: (initial: unknown) => {
     const index = hooks.at++;
     if (!(index in hooks.slots))

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type HTMLAttributes, type RefObject } from 'react';
 import { trackConsoleAnimation30 } from '../motion/console-transition30';
-import { CONSOLE_OUT30 } from '../motion/console-motion30';
+import { CONSOLE_MOTION30, CONSOLE_OUT30 } from '../motion/console-motion30';
 import { consolePointerMotion30, useConsoleMotion30 } from './use-console-motion30';
 import { noteUnreadSource30, privatePhoneBadge30, unreadArrivalFrames30 } from './unread-motion30';
 import { RollNumber30 } from './RollNumber30';
@@ -33,7 +33,7 @@ export function useUnreadArrival30(
     if (!frames) return;
     running.current?.cancel();
     running.current = trackConsoleAnimation30(
-      node.animate(frames, { duration: 160, easing: CONSOLE_OUT30, fill: 'none' }),
+      node.animate(frames, { duration: CONSOLE_MOTION30.hover, easing: CONSOLE_OUT30, fill: 'none' }),
     );
   }, [ref, count, enabled, phone, source]);
   useLayoutEffect(() => () => running.current?.cancel(), []);

@@ -193,7 +193,7 @@ beforeEach(() => {
   // The tip's portal target (react-dom's createPortal is this file's stand-in, above), and the page saying whether
   // the window has opened.
   vi.stubGlobal('document', {
-    body: {},
+    body: { matches: () => false },
     documentElement: { hasAttribute: (name: string) => name === 'data-opened' && windowOpened },
   });
   vi.stubGlobal(

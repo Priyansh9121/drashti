@@ -520,6 +520,7 @@ export const LOOK_KEYS: readonly string[] = [
  * and every attribute an arrival keys on (src/renderer/src/ui/copy-look.test.ts), so nothing starts moving in a copy.
  */
 export const FRAME_DROPS: readonly string[] = [
+  'data-show-control',
   'id',
   'class',
   'style',

@@ -1,6 +1,6 @@
 import { consolePointerEnabled30 } from '../motion/console-pointer-bindings30';
 import { trackConsoleAnimation30 } from '../motion/console-transition30';
-import { CONSOLE_GLIDE30 } from '../motion/console-motion30';
+import { CONSOLE_MOTION30, CONSOLE_GLIDE30 } from '../motion/console-motion30';
 const captures = new WeakMap<
   Document,
   { list: HTMLElement; at: number; top: number; rows: Map<string, number> }
@@ -56,7 +56,7 @@ export function playKirtanFilter30(list: HTMLElement | null) {
     );
     if (!frames) continue;
     const a = trackConsoleAnimation30(
-      row.animate(frames, { duration: 200, easing: CONSOLE_GLIDE30, fill: 'none' }),
+      row.animate(frames, { duration: CONSOLE_MOTION30.page, easing: CONSOLE_GLIDE30, fill: 'none' }),
     );
     moves.set(row, a);
     row.setAttribute('data-filter-motion30', '');
