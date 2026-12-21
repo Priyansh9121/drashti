@@ -185,9 +185,9 @@ export async function nativePartTexture(
       if (
         backgroundOnly &&
         child.nodeType === 1 &&
-        (child as Element).matches(
-          '[data-element], [data-element-motion], [data-darken], [data-slide-backdrop="picture"]',
-        )
+        (child as Element).matches('[data-element], [data-element-motion], [data-darken]') &&
+        !(child as Element).matches('img, [data-slide-crop]') &&
+        !(child as Element).querySelector('img')
       )
         continue;
       clone.appendChild(child.nodeType === 1 ? await copy(child as Element) : child.cloneNode(true));
@@ -209,6 +209,12 @@ export async function nativePartTexture(
   );
   for (const root of roots) {
     const clone = (await copy(root)) as HTMLElement;
+    // Keep a soft field of the slide's actual pictures beneath the disappearing sharp
+    // content. A photo is not an empty/black background; words remain excluded above.
+    if (backgroundOnly) {
+      for (const picture of clone.querySelectorAll<HTMLElement>('img'))
+        picture.style.filter = `blur(${(24 * size.height) / 1080}px)`;
+    }
     clone.style.opacity = '1';
     clone.style.visibility = 'visible';
     clone.style.transform = 'none';

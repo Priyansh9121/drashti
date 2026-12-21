@@ -20,6 +20,42 @@ import { writeFileSync } from 'node:fs';
 import { pressDuringMoment } from './big-moment-controls';
 import { streamWatched } from './hall-looks';
 import { momentOccupancy } from './big-moment-occupancy';
+import { decodePng } from './png-decode';
+
+/** Diagnostics only: the assertion still compares the complete PNG bytes exactly. */
+function frameDifference(actual: Buffer, expected: Buffer) {
+  if (expected.length === 0) return { missingExpected: true };
+  const a = decodePng(actual),
+    b = decodePng(expected);
+  if (a.width !== b.width || a.height !== b.height)
+    return { actual: [a.width, a.height], expected: [b.width, b.height] };
+  let differingPixels = 0,
+    largestChannelDifference = 0,
+    left = a.width,
+    top = a.height,
+    right = -1,
+    bottom = -1;
+  for (let y = 0; y < a.height; y++)
+    for (let x = 0; x < a.width; x++) {
+      let difference = 0;
+      for (let c = 0; c < 4; c++) {
+        const i = (y * a.width + x) * 4 + c;
+        difference = Math.max(difference, Math.abs((a.rgba[i] ?? 0) - (b.rgba[i] ?? 0)));
+      }
+      if (difference === 0) continue;
+      differingPixels++;
+      largestChannelDifference = Math.max(largestChannelDifference, difference);
+      left = Math.min(left, x);
+      top = Math.min(top, y);
+      right = Math.max(right, x);
+      bottom = Math.max(bottom, y);
+    }
+  return {
+    differingPixels,
+    largestChannelDifference,
+    bounds: differingPixels ? { left, top, right, bottom } : null,
+  };
+}
 
 const asked = process.env['A30_MOMENT'];
 if (asked && !BIG_MOMENTS_30.some((item) => item.kind === asked))
@@ -219,11 +255,15 @@ for (const moment of moments)
         await setTransition(win, id, { kind: 'dissolve', durationMs: 500 });
         await holdClock(app, (await start(0)) + 600);
         await holdClock(app, (await start(index)) + 600);
-        for (const [i, page] of [hall, stream].entries())
+        for (const [i, page] of [hall, stream].entries()) {
+          const actual = await page.screenshot(),
+            expected = finals[i] ?? Buffer.alloc(0),
+            exact = actual.equals(expected);
           expect(
-            (await page.screenshot()).equals(finals[i] ?? Buffer.alloc(0)),
-            'exact incoming pixels as Fade',
+            exact,
+            `exact incoming pixels as Fade: ${moment.kind}, slide ${index}, ${i === 0 ? 'hall' : 'stream'}${exact ? '' : `; ${JSON.stringify(frameDifference(actual, expected))}`}`,
           ).toBe(true);
+        }
         await setTransition(win, id, { kind: moment.kind, durationMs: moment.durationMs });
       }
       writeFileSync(
