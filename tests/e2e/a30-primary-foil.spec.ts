@@ -44,8 +44,10 @@ for (const id of ['02', '15', '62', '63'])
         });
       await expect.poll(async () => (await read()).image).toBe(expected);
       expect((await read()).size).toBe('250% 100%');
+      // Owner ruling: Next's approved foil is stationary, including on hover.
+      expect((await read()).position).toBe('0% 0%');
       await next.hover();
-      await expect.poll(async () => (await read()).position).toBe('100% 0%');
+      await expect.poll(async () => (await read()).position).toBe('0% 0%');
       expect((await read()).image).toBe(expected);
       await win.mouse.down();
       try {
