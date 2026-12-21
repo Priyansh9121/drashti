@@ -1,10 +1,128 @@
-body.operator [data-hit-control30]:not(.absolute):not(.fixed):not(.sticky) {
-  position: relative;
+/* Owner item6/A1: only named compact controls. Native anchors keep an invisible target out of the button's
+ * scrolling box. No added nodes, page measurements, observers or synthetic clicks. Adjacent controls share gaps. */
+body:is(.operator, .editor)
+  button:is(
+    [data-testid='help-toggle'],
+    [data-testid='zoom-out'],
+    [data-testid='zoom-fit'],
+    [data-testid='zoom-in'],
+    [data-testid='live-zoom-out'],
+    [data-testid='live-zoom-in'],
+    [data-testid='live-zoom-reset'],
+    [data-testid='live-zoom-keep'],
+    [data-testid='flow-zoom-out'],
+    [data-testid='flow-zoom-in'],
+    [data-testid='flow-zoom-fit'],
+    [data-testid='sound-status'],
+    [data-testid='sound-warning'],
+    [data-testid='sound-mute-audio'],
+    [data-testid='sound-mute-video']
+  ):not([inert] *) {
+  anchor-name: --compact-target30;
+  anchor-scope: --compact-target30;
 }
-body.operator [data-hit-area30] {
-  position: absolute;
-  pointer-events: auto;
-  background: transparent;
+body:is(.operator, .editor)
+  button:is(
+    [data-testid='help-toggle'],
+    [data-testid='zoom-out'],
+    [data-testid='zoom-fit'],
+    [data-testid='zoom-in'],
+    [data-testid='live-zoom-out'],
+    [data-testid='live-zoom-in'],
+    [data-testid='live-zoom-reset'],
+    [data-testid='live-zoom-keep'],
+    [data-testid='flow-zoom-out'],
+    [data-testid='flow-zoom-in'],
+    [data-testid='flow-zoom-fit'],
+    [data-testid='sound-status'],
+    [data-testid='sound-warning'],
+    [data-testid='sound-mute-audio'],
+    [data-testid='sound-mute-video']
+  ):not([inert] *)::before {
+  content: '';
+  position: fixed;
+  position-anchor: --compact-target30;
+  --compact-x30: max(0px, (32px - anchor-size(width)) / 2);
+  --compact-y30: max(0px, (32px - anchor-size(height)) / 2);
+  --compact-left30: min(var(--compact-x30), var(--compact-left-cap30, 100vw));
+  --compact-right30: min(var(--compact-x30), var(--compact-right-cap30, 100vw));
+  --compact-top30: min(var(--compact-y30), var(--compact-y-cap30, 100vh));
+  left: calc(anchor(left) - var(--compact-left30));
+  top: calc(anchor(top) - var(--compact-top30));
+  width: calc(anchor-size(width) + var(--compact-left30) + var(--compact-right30));
+  height: calc(anchor-size(height) + 2 * var(--compact-top30));
   border: 0;
-  border-radius: inherit;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  pointer-events: auto;
+  cursor: inherit;
+}
+/* The editor zoom row has2px between buttons:1px belongs to either neighbour. */
+body.editor [data-testid='zoom-out'] {
+  --compact-right-cap30: 1px;
+}
+body.editor [data-testid='zoom-fit'] {
+  --compact-left-cap30: 1px;
+  --compact-right-cap30: 1px;
+}
+body.editor [data-testid='zoom-in'] {
+  --compact-left-cap30: 1px;
+}
+/* Operator zoom groups have4px gaps. Outside edges retain all their available target room. */
+body.operator [data-testid='live-zoom-out'],
+body.operator [data-testid='flow-zoom-out'] {
+  --compact-right-cap30: 2px;
+}
+body.operator [data-testid='live-zoom-in'],
+body.operator [data-testid='live-zoom-reset'],
+body.operator [data-testid='flow-zoom-in'] {
+  --compact-left-cap30: 2px;
+  --compact-right-cap30: 2px;
+}
+body.operator [data-testid='live-zoom-keep'],
+body.operator [data-testid='flow-zoom-fit'] {
+  --compact-left-cap30: 2px;
+}
+/* Level rows use6px vertically; the narrower level/mute gap is4px at compact heights,8px otherwise. */
+body.operator [data-testid='sound-status'],
+body.operator [data-testid='sound-warning'],
+body.operator [data-testid='sound-mute-audio'],
+body.operator [data-testid='sound-mute-video'] {
+  --compact-y-cap30: 3px;
+}
+body.operator [data-testid='sound-status'],
+body.operator [data-testid='sound-warning'] {
+  --compact-right-cap30: 4px;
+}
+body.operator [data-testid='sound-mute-audio'],
+body.operator [data-testid='sound-mute-video'] {
+  --compact-left-cap30: 4px;
+}
+body.operator .sound-desk [data-testid='sound-status'],
+body.operator .sound-desk [data-testid='sound-warning'],
+body.operator .sound-desk [data-testid='sound-mute-audio'],
+body.operator .sound-desk [data-testid='sound-mute-video'] {
+  --compact-y-cap30: 4px;
+}
+/* Range inputs cannot host a pseudo-element. Equal negative margins retain the painted rail's centre and row size. */
+body.operator [data-testid='sound-level-audio-slider'],
+body.operator [data-testid='sound-level-video-slider'] {
+  height: 30px;
+  margin-block: -3px;
+}
+body.operator .sound-desk [data-testid='sound-level-audio-slider'],
+body.operator .sound-desk [data-testid='sound-level-video-slider'] {
+  height: 32px;
+  margin-block: -4px;
+}
+@media (max-height: 699px) {
+  body.operator [data-testid='sound-status'],
+  body.operator [data-testid='sound-warning'] {
+    --compact-right-cap30: 2px;
+  }
+  body.operator [data-testid='sound-mute-audio'],
+  body.operator [data-testid='sound-mute-video'] {
+    --compact-left-cap30: 2px;
+  }
 }

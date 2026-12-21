@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { openLibrary, type PageGlobals } from './helpers';
 import { launchMotionApp } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
+import { compactHit30 } from './compact-hit30';
 test('small controls:97% private press, invisible targets and warm tooltip without motion', async () => {
   const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
   try {
@@ -10,23 +11,25 @@ test('small controls:97% private press, invisible targets and warm tooltip witho
     const help = win.getByTestId('help-toggle');
     const visible = await help.boundingBox();
     if (!visible) throw new Error('No Help');
-    // Console Help may already be32px; only genuinely small painted controls need an extension.
-    const extra = help.locator('[data-hit-area30]');
-    const area = await ((await extra.count()) ? extra : help).boundingBox();
-    if (!area) throw new Error('No invisible Help area');
+    // A1 replaces injected children with CSS-only targets on the named controls.
+    const area = await compactHit30(help);
     expect(area.height).toBeGreaterThanOrEqual(32);
     expect(area.width).toBeGreaterThanOrEqual(visible.width);
     expect(await help.boundingBox()).toEqual(visible);
     await win.mouse.click(visible.x + visible.width / 2, area.y + 1);
     await expect(help).toHaveAttribute('aria-pressed', 'true');
     await help.click();
-    const small = win.locator('[data-hit-control30]').first();
-    await expect(small.locator('[data-hit-area30]')).toHaveCount(1);
+    const small = win.getByTestId('sound-mute-audio');
+    await expect(small).toBeVisible();
     const smallBox = await small.boundingBox(),
-      smallArea = await small.locator('[data-hit-area30]').boundingBox();
-    if (!smallBox || !smallArea) throw new Error('No compact native target');
+      smallArea = await compactHit30(small);
+    if (!smallBox) throw new Error('No compact native target');
     expect(smallArea.width).toBeGreaterThanOrEqual(smallBox.width);
     expect(smallArea.height).toBeGreaterThanOrEqual(smallBox.height);
+    expect(await win.locator('[data-hit-area30]').count()).toBe(0);
+    expect(
+      await small.evaluate((n) => [n.scrollWidth <= n.clientWidth, n.scrollHeight <= n.clientHeight]),
+    ).toEqual([true, true]);
     const sheet = await openLibrary(win),
       button = sheet.getByRole('button', { name: 'Import…', exact: true });
     await sheet.evaluate(async (n) => {

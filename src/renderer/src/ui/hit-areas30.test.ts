@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { hitPadding30 } from './hit-areas30';
+import { hitPadding30 } from './hit-areas30.test-helper';
 import { tooltipWarm30 } from './tooltip-warm30';
 it('gives a20px target32px without changing its visible box', () => {
   const box = { left: 20, top: 20, right: 40, bottom: 40 };
