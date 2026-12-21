@@ -1,0 +1,73 @@
+/* Private paint only: targets, focus and command paths never move. */
+body:is(.operator, .editor) [data-help-link-words30] {
+  position: relative;
+  display: inline-block;
+}
+body:is(.operator, .editor) [data-help-link-words30]::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  pointer-events: none;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  html[data-console-motion30='on'][data-console-pointer30='yes'] body:is(.operator, .editor) {
+    :is(button, a[href]):not([data-show-control]):not([data-show-control] *):not(:disabled):not(
+        [aria-disabled='true']
+      ) {
+      :is(
+        svg[data-opens-window],
+        svg.lucide-arrow-up-right,
+        svg.lucide-chevron-right:not([data-fold-chevron])
+      ) {
+        transition: translate 200ms var(--a30-out);
+      }
+      &:hover :is(svg[data-opens-window], svg.lucide-arrow-up-right) {
+        translate: 2px -2px;
+      }
+      &:hover svg.lucide-chevron-right:not([data-fold-chevron]) {
+        translate: 2px 0;
+      }
+    }
+    [data-help-link-words30]::after {
+      transition: transform 200ms var(--a30-out);
+    }
+    :is(button[data-help-text-link30], a[data-help-text-link30]):not([data-show-control]):hover
+      [data-help-link-words30]::after {
+      transform: scaleX(1);
+    }
+  }
+}
+/* Leaving pointer mode cancels a transition in the same frame, including a partly drawn underline. */
+html:is(:not([data-console-motion30='on']), :not([data-console-pointer30='yes']))
+  body:is(.operator, .editor) {
+  :is(svg[data-opens-window], svg.lucide-arrow-up-right, svg.lucide-chevron-right:not([data-fold-chevron])) {
+    transition: none !important;
+    translate: none !important;
+  }
+  [data-help-link-words30]::after {
+    transition: none !important;
+    transform: scaleX(0) !important;
+  }
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active), (hover: none), (pointer: coarse) {
+  body:is(.operator, .editor) {
+    :is(
+      svg[data-opens-window],
+      svg.lucide-arrow-up-right,
+      svg.lucide-chevron-right:not([data-fold-chevron])
+    ) {
+      transition: none !important;
+      translate: none !important;
+    }
+    [data-help-link-words30]::after {
+      transition: none !important;
+      transform: scaleX(0) !important;
+    }
+  }
+}

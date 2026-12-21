@@ -142,12 +142,15 @@ function GuidesWindow() {
                 <li key={h.pid}>
                   <button
                     type="button"
+                    data-help-text-link30=""
                     onClick={() => {
                       go(shown, h.pid);
                     }}
                     className="w-full rounded-md px-2 py-1 text-left text-muted hover:bg-panel-2 hover:text-fg"
                   >
-                    {h.children.map((c) => (c.kind === 'text' ? c.text : '')).join('')}
+                    <span data-help-link-words30="">
+                      {h.children.map((c) => (c.kind === 'text' ? c.text : '')).join('')}
+                    </span>
                   </button>
                 </li>
               ))}

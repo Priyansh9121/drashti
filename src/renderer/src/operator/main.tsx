@@ -1,3 +1,4 @@
+import '../ui/arrow-hover30.css';
 import { installCollapseGlide30 } from '../ui/collapse-glide30';
 import '../ui/collapse-glide30.css';
 import { installHitAreas30 } from '../ui/hit-areas30';

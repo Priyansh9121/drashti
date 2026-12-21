@@ -200,6 +200,7 @@ function ManualWindow({ allowExport }: { allowExport: boolean }) {
               <li key={c.id}>
                 <button
                   type="button"
+                  data-help-text-link30=""
                   aria-current={c.id === chapter && query === '' ? 'true' : undefined}
                   onClick={() => {
                     go(c.id, null);
@@ -209,7 +210,7 @@ function ManualWindow({ allowExport }: { allowExport: boolean }) {
                     c.id === chapter && query === '' ? 'bg-panel-2 font-semibold text-fg' : 'text-muted',
                   )}
                 >
-                  {c.title}
+                  <span data-help-link-words30="">{c.title}</span>
                 </button>
               </li>
             ))}
