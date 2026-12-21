@@ -48,13 +48,19 @@
     .playlist-empty,
     [data-testid='playlist-folders'] > ul,
     [data-testid='library-drop'] > div
-  ),
+  ) {
+  padding-inline-start: var(--room-panel, 8px);
+  padding-inline-end: calc(var(--room-panel, 8px) - 8px);
+}
+
 [data-arrangement-before-line] .arrangement-list-column .arrangement-playlist-queue li > button {
   padding-inline-end: 0;
 }
 
 [data-arrangement-before-line] .arrangement-list-column [data-testid='presentation-list'] {
+  /* The enclosing Library body keeps the panel inset once, as its search and tabs do. */
   --presentation-row-end: 0px;
+  --presentation-row-start: 0px;
 }
 
 /* A row there runs to its scroller's end, where the window's ring, 2 px out (app.css), lost its 4 px end side
@@ -93,7 +99,7 @@
 }
 
 [data-arrangement-before-line] .arrangement-list-column [data-testid='sabha-flow'] > header[data-strip] {
-  padding-inline: 8px;
+  padding-inline: var(--room-panel, 8px);
 }
 
 [data-arrangement-before-line]
@@ -132,7 +138,8 @@
 }
 
 .arrangement-list-column [data-testid='playlists'] [data-strip],
-.arrangement-list-column [data-testid='playlist-folders'] [data-strip] {
+.arrangement-list-column [data-testid='playlist-folders'] [data-strip],
+.arrangement-list-column [data-testid='library-sheet'] > [data-strip] {
   min-height: var(--room-list-strip-height, 28px);
   height: auto;
   padding-inline: var(--room-list-strip-pad, 0px);
@@ -206,7 +213,8 @@
   flex: 1;
   overflow-y: auto;
   padding-block: 4px;
-  padding-inline: var(--room-panel, 0px);
+  /* The row's own 3px edge and5px start padding belong to the inset; the column already keeps8px at the end. */
+  padding-inline: calc(var(--room-panel, 8px) - 8px);
 }
 
 /* Its rows run its scroller's whole width in every arrangement, so the window's ring, 2 px out (app.css), lost 4 px at
@@ -316,5 +324,5 @@
 }
 
 :root[data-arrangement='console'] .arrangement-list-column [data-testid='playlist-tree'] {
-  padding: 4px calc(var(--room-panel) - 6px);
+  padding-block: 4px;
 }

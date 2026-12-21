@@ -43,6 +43,7 @@ import {
 import { addWhenEndsToMenu } from './when-ends';
 import { GOLD_EDGE, GOLD_SIGN } from '../ui/signature';
 import { chooseWallpaperFromPicker } from './wallpaper-picker';
+import './wallpaper-panel.css';
 
 /*
  * The wallpapers (Session 55, Part 6), in the Playlists panel itself: under the playlists (and the open folder
@@ -383,7 +384,7 @@ export function WallpapersPanel({
       >
         <h2
           id={headingId}
-          className={`flex flex-1 items-center gap-1.5 px-1 font-display text-sm font-bold ${picker ? '' : 'min-w-max'}`}
+          className={`flex flex-1 items-center gap-1.5 pr-0 pl-2 font-display text-sm font-bold ${picker ? '' : 'min-w-max'}`}
         >
           {!picker && <WallpaperIcon size={15} aria-hidden="true" className="shrink-0 text-muted" />}
           Wallpapers
@@ -394,7 +395,7 @@ export function WallpapersPanel({
         {!picker && help.button}
         <Button
           size="sm"
-          className={picker ? undefined : 'ml-auto'}
+          className={picker ? undefined : 'ml-auto @max-[224px]/wallpapers:px-1'}
           icon={picker ? Upload : ImagePlus}
           data-testid="wallpapers-import"
           // Its title begins with its name, as it may show its icon alone (middlehelp; the top bar's rule).

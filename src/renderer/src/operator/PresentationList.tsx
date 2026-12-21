@@ -456,7 +456,7 @@ export function PresentationList({ platform }: { platform: string }) {
               const place = {
                 position: 'absolute',
                 top: layout.offsets[i],
-                left: 8,
+                left: 'var(--presentation-row-start, 8px)',
                 // 8 px from the list's end; the arranged playlists' column, whose body keeps those 8 px where its
                 // divider's target straddles the line, sets 0 (arrangement-left.css).
                 right: 'var(--presentation-row-end, 8px)',
