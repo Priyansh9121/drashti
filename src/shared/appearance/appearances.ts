@@ -240,7 +240,8 @@ export const familyOf = (a: Appearance): string =>
  * paint as Black's and White's do, and they are measured as Black and White are.
  */
 export const onOwnGround = (a: Appearance): boolean => OWN_GROUND.has(a.id);
-const OWN_GROUND: ReadonlySet<string> = new Set(['black', 'white', ...COMBOS.map((a) => a.id)]);
+const OWN_GROUND: ReadonlySet<string> = /* @__PURE__ */ (() =>
+  new Set(['black', 'white', ...COMBOS.map((a) => a.id)]))();
 
 /**
  * The decoration of an appearance with no colours of its own there (Black and White): exactly what the window
@@ -560,7 +561,9 @@ const zone = (
  */
 
 /** The built-in appearances, in the menu’s order (after Follow the computer): each one whole in its own entry. */
-const AS_WRITTEN: readonly Appearance[] = [
+// Catalogue construction only allocates local data. Keep it removable from pages
+// that use the approved Console or the two base token sets, not this legacy list.
+const AS_WRITTEN: readonly Appearance[] = /* @__PURE__ */ ((): readonly Appearance[] => [
   BLACK,
   WHITE,
   // The colour combos (alpha.28): White's and Black's own colour combinations, after them.
@@ -4088,9 +4091,9 @@ const AS_WRITTEN: readonly Appearance[] = [
     tints: { left: [90, 0.035], middle: [280, 0.025], right: [10, 0.03], bar: [100, 0.03] },
   },
   ...PROFESSIONAL_APPEARANCES,
-];
+])();
 /** The built-in appearances, a re-coloured look the owner turned down as it was (signals.ts AMBER_FALLBACK). */
-export const BUILT_IN: readonly Appearance[] = AS_WRITTEN.map((a) => withAmberFallback(a));
+export const BUILT_IN: readonly Appearance[] = /* @__PURE__ */ AS_WRITTEN.map((a) => withAmberFallback(a));
 /** A built-in appearance by its id. */
 export const builtIn = (id: string): Appearance | undefined => BUILT_IN.find((a) => a.id === id);
 

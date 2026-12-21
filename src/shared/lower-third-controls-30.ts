@@ -1,4 +1,4 @@
-import { designForStyle30 } from './lower-third-clock-30';
+import { isLowerThirdStyle30 } from './lower-third-identity-30';
 import { DEFAULT_LOWER_THIRD_LOOK, type LowerThirdLook } from './lower-thirds';
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 export function controls30(look: LowerThirdLook, bounds = { left: 0, right: 25 }) {
@@ -14,7 +14,7 @@ export function controls30(look: LowerThirdLook, bounds = { left: 0, right: 25 }
     x,
     y: DEFAULT_LOWER_THIRD_LOOK.bottom - look.bottom,
     opacity: clamp(
-      designForStyle30(look.style)
+      isLowerThirdStyle30(look.style)
         ? look.bandOpacity
         : look.bandOpacity / DEFAULT_LOWER_THIRD_LOOK.bandOpacity,
       0,
