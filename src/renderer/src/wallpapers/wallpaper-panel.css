@@ -1,0 +1,9 @@
+/* Import's work label measures its words too. Where the original words give way to the icon, that measuring
+   label must give way with them, including its reserved Done state, rather than forcing a second heading row. */
+@container wallpapers (width < 14rem) {
+  [data-testid='wallpapers']:not([data-wallpaper-picker-panel])
+    [data-testid='wallpapers-import']
+    [data-console-work-label30] {
+    display: none;
+  }
+}

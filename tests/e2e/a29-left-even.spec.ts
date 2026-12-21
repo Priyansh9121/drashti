@@ -11,6 +11,7 @@ import {
   type PageGlobals,
 } from './helpers';
 import { sizeOperatorWindow } from './window-size';
+import { settledRead } from './help';
 
 /*
  * alpha.29, Pro Mode's arrangements: the playlists' column is even at its two ends, 8 px in from the window's edge (or
@@ -45,8 +46,10 @@ const SIZES = [
 
 const ARRANGEMENTS = ACTIVE_ARRANGEMENTS;
 
-/** The mock's list head: 8 px at both ends. */
-const INSET = 8;
+/** Owner's20Dec room-1220/room-trial.css:16px panels,12px below1200wide or780tall.
+ * Independent approved values, never read from the app under test. Equality and±1px limits stay unchanged. */
+const approvedInset = (size: { width: number; height: number }) =>
+  size.width < 1200 || size.height < 780 ? 12 : 16;
 /** Where the rail meets the list's line, the divider's room at the list's end (arrangement-grid.css). */
 const RAIL_AFTER_LIST: readonly string[] = ['inner-spine', 'paired-bays'];
 const GUTTER = 24;
@@ -290,14 +293,14 @@ const choose = async (win: Page, id: string) => {
 };
 
 /**
- * Each part at INSET from both ends, or the end beside the rail at INSET + GUTTER (its Wallpaper row not), and a part
+ * Each part at its approved inset from both ends, or the end beside the rail at inset + GUTTER (its Wallpaper row not), and a part
  * in a scroller that much from its scrollbar's track where the track takes room.
  */
-const uneven = (parts: Read['parts'], railed: boolean) => {
+const uneven = (parts: Read['parts'], railed: boolean, inset: number) => {
   const end = (p: Read['parts'][number]) =>
-    (railed && p.what !== 'the Wallpaper row' ? INSET + GUTTER : INSET) + (p.track ?? 0);
+    (railed && p.what !== 'the Wallpaper row' ? inset + GUTTER : inset) + (p.track ?? 0);
   return parts.flatMap((p) =>
-    (p.start !== null && Math.abs(p.start - INSET) > 1) || (p.end !== null && Math.abs(p.end - end(p)) > 1)
+    (p.start !== null && Math.abs(p.start - inset) > 1) || (p.end !== null && Math.abs(p.end - end(p)) > 1)
       ? [
           `${p.what}: ${p.start === null ? '' : `${p.start.toFixed(1)} px from the start, `}${p.end === null ? '?' : p.end.toFixed(1)} px from the end${p.track ? ` (its scrollbars ${p.track.toFixed(1)} px)` : ''}`,
         ]
@@ -305,7 +308,7 @@ const uneven = (parts: Read['parts'], railed: boolean) => {
   );
 };
 
-test('alpha.29 Pro: the playlists’ column is even, 8 px at both ends, in every arrangement at 1024, 1280 and 1512, and the divider beside it keeps a 24 px target that takes no press from a control', async () => {
+test('alpha.30 Pro: the playlists’ column is even at the approved12/16px insets in every active arrangement at 1024, 1280 and 1512, and the divider beside it keeps a 24 px target that takes no press from a control', async () => {
   test.setTimeout(300_000);
   const { app } = await launchApp();
   try {
@@ -327,8 +330,8 @@ test('alpha.29 Pro: the playlists’ column is even, 8 px at both ends, in every
         // Soft, so one arrangement's faults do not hide the next's.
         expect
           .soft(
-            uneven(got.parts, railed),
-            `${at}: the column's parts, ${String(INSET)} px in at both ends${railed ? ' (32 at its end beside the rail)' : ''}`,
+            uneven(got.parts, railed, approvedInset(size)),
+            `${at}: the column's parts, ${String(approvedInset(size))} px in at both ends${railed ? ' (32 at its end beside the rail)' : ''}`,
           )
           .toEqual([]);
         expect.soft(got.faults, `${at}: the dividers on its edges`).toEqual([]);
@@ -339,7 +342,7 @@ test('alpha.29 Pro: the playlists’ column is even, 8 px at both ends, in every
   }
 });
 
-test('alpha.29 Pro: the Library sheet and the Sabha flow’s space over the playlists keep 8 px at both ends, and the divider beside them takes no press from their controls nor their scrollbars', async () => {
+test('alpha.30 Pro: the Library sheet and the Sabha flow’s space keep approved12/16px at both ends, and the divider beside them takes no press from their controls nor their scrollbars', async () => {
   test.setTimeout(180_000);
   const { app } = await launchApp();
   try {
@@ -348,31 +351,52 @@ test('alpha.29 Pro: the Library sheet and the Sabha flow’s space over the play
     await placeholders(win);
     for (const size of SIZES.slice(0, 2)) {
       await sizeOperatorWindow(app, win, size);
-      for (const id of ['console', 'cross-desk', 'inner-spine']) {
-        const at = `${id} at ${String(size.width)} × ${String(size.height)}`;
+      // Owner's one Console replaces the retired three arrangements; retain three complete runs in
+      // approved navy/dark,light and warm palettes, with all pointer/scrollbar assertions intact.
+      for (const { id, colour } of ['01', '36', '47'].map((colour) => ({ id: 'console', colour }))) {
+        expect(
+          await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.choose(id), colour),
+        ).toEqual({ ok: true });
+        const at = `${id}, colour ${colour}, at ${String(size.width)} × ${String(size.height)}`;
         await choose(win, id);
         const railed = RAIL_AFTER_LIST.includes(id);
         await win.getByTestId('library-button').click();
         await expect(win.getByTestId('presentation-row').first()).toBeVisible();
-        const library = await read(win, railed, 'library');
+        // Owner motion item4 adds an18px incoming page and staggered rows. Measure the real settled page,
+        // using the existing at-rest oracle; every edge, scrollbar and pointer assertion below is unchanged.
+        const library = await settledRead(
+          win,
+          size,
+          () => read(win, railed, 'library'),
+          `${at}: Library arrived`,
+        );
         expect(
           library.parts.map((p) => p.what),
           at,
         ).toEqual(['the Library sheet’s Close', 'a row of the library']);
-        expect.soft(uneven(library.parts, railed), `${at}: the Library sheet`).toEqual([]);
+        expect
+          .soft(uneven(library.parts, railed, approvedInset(size)), `${at}: the Library sheet`)
+          .toEqual([]);
         expect.soft(library.faults, `${at}: the Library sheet, the dividers on its edges`).toEqual([]);
         await win.getByTestId('library-close').click();
         await expect(win.getByTestId('library-sheet')).toBeHidden();
         await win.getByTestId('sabha-flow-button').click();
         await expect(win.getByTestId('sabha-flow-close')).toBeVisible();
-        const flow = await read(win, railed, 'flow');
+        const flow = await settledRead(
+          win,
+          size,
+          () => read(win, railed, 'flow'),
+          `${at}: Sabha flow arrived`,
+        );
         expect(
           flow.parts.map((p) => p.what),
           at,
         ).toEqual(['the Sabha flow’s Close', 'the Sabha flow’s strip, its first part']);
         // Its strip is 8 px in where the target straddles the line; elsewhere its own 6 px, as it was.
         if (!railed && id !== 'mirror')
-          expect.soft(uneven(flow.parts, false), `${at}: the Sabha flow's space`).toEqual([]);
+          expect
+            .soft(uneven(flow.parts, false, approvedInset(size)), `${at}: the Sabha flow's space`)
+            .toEqual([]);
         expect.soft(flow.faults, `${at}: the Sabha flow's space, the dividers on its edges`).toEqual([]);
         await win.getByTestId('sabha-flow-close').click();
         await expect(win.getByTestId('sabha-flow')).toBeHidden();
@@ -383,7 +407,7 @@ test('alpha.29 Pro: the Library sheet and the Sabha flow’s space over the play
   }
 });
 
-test('alpha.29 Pro: with a presentation’s slides in the middle, the divider after the playlists takes no press from a slide, its filmstrip too (Big live, Video watch)', async () => {
+test('alpha.29 Pro: with a presentation’s slides in the middle, the divider after the playlists takes no press from a slide, in four approved colour families', async () => {
   test.setTimeout(180_000);
   const { app } = await launchApp();
   try {
@@ -397,8 +421,13 @@ test('alpha.29 Pro: with a presentation’s slides in the middle, the divider af
     await expect(win.getByTestId('slide-grid')).toBeVisible();
     for (const size of SIZES.slice(0, 2)) {
       await sizeOperatorWindow(app, win, size);
-      for (const id of ['console', 'big-live', 'video-watch', 'cross-desk']) {
-        const at = `${id} at ${String(size.width)} × ${String(size.height)}, slides in the middle`;
+      // Four replaced arrangements become four approved palette runs:navy,black,white,warm.
+      // The divider's real pointer coverage and thresholds are unchanged in each run.
+      for (const { id, colour } of ['01', '15', '36', '47'].map((colour) => ({ id: 'console', colour }))) {
+        expect(
+          await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.choose(id), colour),
+        ).toEqual({ ok: true });
+        const at = `${id}, colour ${colour}, at ${String(size.width)} × ${String(size.height)}, slides in the middle`;
         await choose(win, id);
         await expect(win.getByTestId('slide-thumb').first()).toBeVisible();
         const got = await read(win, RAIL_AFTER_LIST.includes(id));

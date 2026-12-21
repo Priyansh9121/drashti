@@ -336,7 +336,8 @@ test('the left column’s pills, headings, rows, tiles (Pro Mode: the Wallpaper 
         if (n.textContent?.trim() && !n.parentElement?.closest('.sr-only')) runs.push(n.textContent.trim());
       return runs.join(' ');
     });
-    expect(said, `${at}: the summary's count`).toBe('0');
+    // The approved Simple top bar says Screens beside its count; Pro's icon slot keeps the count alone.
+    expect(said, `${at}: the summary's count`).toBe(mode === 'simple' ? '0 screens' : '0');
     // Each against its own slot only: at half size a 1 px line may be drawn as a whole screen pixel, so the bar's
     // centre is checked at full size above.
     const faults: string[] = [];
@@ -467,16 +468,21 @@ test('Stream’s and Phones’ ? are in their panels’ headers, not the top bar
   await app.close();
 });
 
-test('Simple Mode’s header states are one height: its Simple Mode badge as tall as the network’s badge beside it, both on the header’s middle (ui-top11’s pass 2, ui-live11’s finding: 18 px among 22 px)', async () => {
+test('Simple Mode’s approved Pro/Simple segments are one height, and both mode and network state sit on the header’s middle', async () => {
   const { app } = await launchApp(NETWORK_ENV);
   const win = await operatorPage(app);
   await operatorReady(win);
   await networkOn(win);
   await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
   const header = win.getByTestId('simple-mode').locator('[data-header]');
-  const simple = header.locator('[data-badge]', { hasText: 'Simple Mode' });
+  // Owner's Console replaces the separate Simple Mode badge with the two-segment mode control.
+  const simple = header.locator('[data-console-mode-current]');
+  const pro = header.getByTestId('simple-leave');
   const network = header.getByTestId('network-badge');
   await expect(simple).toBeVisible();
+  await expect(simple).toHaveText('Simple');
+  await expect(pro).toBeVisible();
+  await expect(header.locator('.console-mode-group')).toHaveAccessibleName('Interface mode: Simple');
   await expect(network).toBeVisible();
   const size = await win.evaluate(() => ({ width: innerWidth, height: innerHeight }));
   const got = await settledRead(
@@ -491,24 +497,27 @@ test('Simple Mode’s header states are one height: its Simple Mode badge as tal
         const hb = h.getBoundingClientRect();
         const s = getComputedStyle(h);
         return {
-          simple: box(
-            [...h.querySelectorAll('[data-badge]')].find((b) => b.textContent === 'Simple Mode') ?? null,
-          ),
+          simple: box(h.querySelector('[data-console-mode-current]')),
+          pro: box(h.querySelector('[data-testid="simple-leave"]')),
           network: box(h.querySelector('[data-testid="network-badge"]')),
           middle: (hb.top + hb.bottom - parseFloat(s.borderBottomWidth)) / 2,
         };
       }),
     'Simple Mode’s header settled, the network on',
   );
-  expect(got.simple, 'the Simple Mode badge').not.toBeNull();
+  expect(got.simple, 'the current Simple segment').not.toBeNull();
+  expect(got.pro, 'the Pro segment').not.toBeNull();
   expect(got.network, 'the network’s badge').not.toBeNull();
-  expect(
-    Math.abs((got.simple?.height ?? 0) - (got.network?.height ?? 0)),
-    'their heights',
-  ).toBeLessThanOrEqual(0.5);
+  expect(Math.abs((got.simple?.height ?? 0) - (got.pro?.height ?? 0)), 'their heights').toBeLessThanOrEqual(
+    0.5,
+  );
   expect(
     Math.abs((got.simple?.middle ?? 0) - got.middle),
-    'the Simple Mode badge on the header’s middle',
+    'the Simple segment on the header’s middle',
+  ).toBeLessThanOrEqual(0.5);
+  expect(
+    Math.abs((got.pro?.middle ?? 0) - got.middle),
+    'the Pro segment on the header’s middle',
   ).toBeLessThanOrEqual(0.5);
   expect(
     Math.abs((got.network?.middle ?? 0) - got.middle),

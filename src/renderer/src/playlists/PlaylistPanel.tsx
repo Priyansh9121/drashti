@@ -268,7 +268,10 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
     <>
       {/* On the left column's lines (alpha.27, ui-top11): its heading's icon 16 px in, under the Library and Sabha flow
           pills' icons; New ending 8 px in, where the pills, the rows and the wallpapers' tiles end. */}
-      <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-1 py-1 pr-2 pl-3" data-strip="">
+      <div
+        className="@container/playlist-head flex min-h-10 shrink-0 flex-wrap items-center gap-1 py-1 pr-2 pl-3"
+        data-strip=""
+      >
         <ViewTabs simple={simple} />
         {/* Its ? before New (alpha.27, ui-top11, the lead's call C): its room, held while Help is off, lies in the
             heading's own free space, so New ends on the column's edge with Help off as on. */}
@@ -276,44 +279,46 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
         {/* + New (Session 26a: words, not just an icon): a playlist, a folder, or a smart playlist
             following a folder on the computer (Session 26c), each with a line saying what it is (Session 56);
             Repeat Slides (Session 26d) is Pro Mode's. */}
-        <MenuButton
-          label="New"
-          className="ml-auto"
-          magnetic
-          title="New playlist or folder"
-          icon={Plus}
-          variant="secondary"
-          entries={[
-            {
-              label: 'New playlist',
-              icon: ListPlus,
-              note: WHAT_EACH_IS.playlist.note,
-              onSelect: () => void createNode(false),
-            },
-            {
-              label: 'New folder',
-              icon: FolderPlus,
-              note: WHAT_EACH_IS.folder.note,
-              onSelect: () => void createNode(true),
-            },
-            ...(!simple
-              ? [{ label: 'Import a Playlist File (M3U)…', onSelect: () => void importPlaylistFile() }]
-              : []),
-            {
-              label: 'Smart Playlist from a Folder…',
-              icon: FolderSync,
-              note: WHAT_EACH_IS.smart.note,
-              separatorBefore: true,
-              onSelect: () => void createSmartPlaylist(),
-            },
-            // Session 26d: its slides go round by themselves.
-            ...(simple
-              ? []
-              : [{ label: 'Repeat Slides', icon: Repeat2, onSelect: () => void createRepeatPlaylist() }]),
-          ]}
-        >
-          New
-        </MenuButton>
+        <span className="ml-auto inline-flex shrink-0">
+          <MenuButton
+            label="New"
+            className="@max-[250px]/playlist-head:px-1"
+            magnetic
+            title="New playlist or folder"
+            icon={Plus}
+            variant="secondary"
+            entries={[
+              {
+                label: 'New playlist',
+                icon: ListPlus,
+                note: WHAT_EACH_IS.playlist.note,
+                onSelect: () => void createNode(false),
+              },
+              {
+                label: 'New folder',
+                icon: FolderPlus,
+                note: WHAT_EACH_IS.folder.note,
+                onSelect: () => void createNode(true),
+              },
+              ...(!simple
+                ? [{ label: 'Import a Playlist File (M3U)…', onSelect: () => void importPlaylistFile() }]
+                : []),
+              {
+                label: 'Smart Playlist from a Folder…',
+                icon: FolderSync,
+                note: WHAT_EACH_IS.smart.note,
+                separatorBefore: true,
+                onSelect: () => void createSmartPlaylist(),
+              },
+              // Session 26d: its slides go round by themselves.
+              ...(simple
+                ? []
+                : [{ label: 'Repeat Slides', icon: Repeat2, onSelect: () => void createRepeatPlaylist() }]),
+            ]}
+          >
+            New
+          </MenuButton>
+        </span>
       </div>
       <TabPanel group="playlist-view" id="playlists" className="flex min-h-0 flex-1 flex-col">
         {/* A read that failed is said, with Try again (Session 39): what was read before stays below. */}
@@ -914,7 +919,7 @@ function ViewTabs({ simple }: { simple: boolean }) {
   // Simple Mode (Session 56) has the playlists, never the templates.
   if (!extras || simple)
     return (
-      <h2 className="flex min-w-max flex-1 items-center gap-1.5 px-1 font-display text-sm font-bold">
+      <h2 className="flex min-w-max flex-1 items-center gap-1.5 pr-0 pl-2 font-display text-sm font-bold">
         <ListMusic size={16} aria-hidden="true" className="shrink-0 text-muted" />
         Playlists
       </h2>
