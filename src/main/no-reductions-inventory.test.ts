@@ -113,6 +113,7 @@ import {
 import { BUNDLED_CATALOGUE_TEXTS } from './appearance/bundled-catalogue-texts';
 import { createBundledAppearanceService, type ComputerTheme } from './appearance/appearance-service';
 import { appearanceChoices, installLockedMenu, installMenu, installNodeMenu, type MenuActions } from './menu';
+import { packaged } from './switches';
 
 /*
  * Pin the complete operator inventory, retaining alpha.29 features except the owner's explicit alpha.30 cuts:
@@ -326,6 +327,9 @@ function onPlatform<T>(platform: 'darwin' | 'win32', run: () => T): T {
 }
 
 function menuLines(): string[] {
+  // Ask once, on this computer's own platform, before onPlatform pretends to be another: packaged() keeps its
+  // first answer, and a Windows path read with Mac rules looks packaged, which hides Developer Tools.
+  expect(packaged(), 'the unit run is a development run').toBe(false);
   const { service } = appearanceService();
   const choices = appearanceChoices(service.list());
   const lines: string[] = [];
