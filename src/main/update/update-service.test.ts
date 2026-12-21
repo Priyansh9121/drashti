@@ -289,7 +289,9 @@ describe('a pending update, after a restart (Session 30)', () => {
     const file = pend(t.dir, '1.0.1', body);
     writeFileSync(file, Buffer.alloc(50_000, 5));
     const u = t.make();
-    await new Promise((r) => setTimeout(r, 300));
+    // The check runs in the background: wait for its refusal (the note gone), not a fixed 300 ms, which a busy
+    // computer can miss (alpha.30's macOS CI run 50724376669).
+    await until(() => !existsSync(join(t.dir, 'pending.json')));
     u.quit();
     expect(t.installed).toEqual([]);
     expect(existsSync(join(t.dir, 'pending.json'))).toBe(false);

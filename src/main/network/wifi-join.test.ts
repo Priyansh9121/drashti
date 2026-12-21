@@ -118,7 +118,14 @@ describe('Wi-Fi details only for the authenticated operator page', () => {
  * the mode or the window can change meanwhile (sec27c SHOULD-1). Its turn asks again: what is refused by then is not
  * done. The real store here, its record in a folder of the test's own.
  */
-describe('a Wi-Fi Save or Forget asked again when its turn comes (sec27c SHOULD-1)', () => {
+/*
+ * On Windows these use the real store, whose protection starts Windows PowerShell with its 10 s limit
+ * (wifi-windows-acl.ts). A busy computer can pass that limit once (alpha.30's Windows CI run 50724376669, 10,042 ms):
+ * one more try there, as the owner's rule for CI allows (O108: a test that passes on retry does not fail CI).
+ * Every assertion stands, and a store that is wrong fails both tries.
+ */
+const WINDOWS_ONE_MORE = { retry: process.platform === 'win32' ? 1 : 0 };
+describe('a Wi-Fi Save or Forget asked again when its turn comes (sec27c SHOULD-1)', WINDOWS_ONE_MORE, () => {
   let root = '';
   /** The real store, registered as the operator's IPC uses it. */
   function realStore(): WifiCredentialStore {
