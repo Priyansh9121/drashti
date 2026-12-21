@@ -18,6 +18,8 @@ import { CI_WINDOW, liveColumnToTop, sizeOperatorWindow } from './window-size';
 import { headingProblems, layoutPicture, liveRowProblems } from './operator-layout';
 import { makeTestImage, makeTestTone } from './test-media';
 import { EXPECTED_LIVE_TOOLS } from './live-tools';
+import { arrangementGrid } from '../../src/renderer/src/operator/arrangement-grid';
+import { arrangementColumns } from '../../src/renderer/src/operator/arrangement-columns';
 
 /*
  * The operator window as CI's displays leave it, about 1024 × 645 (Session 51). Start here's three steps had been
@@ -65,22 +67,17 @@ const fixedLiveRects = (win: Page) =>
   );
 
 /*
- * alpha.29, Pro Mode (Simple Mode keeps alpha.28's Layout: ui29 CHANGES-29.md Layout §9): the console arrangement's
- * columns (6883eeb92 grid, 96a5ae10b sizing, 68105b6ba the arrangement Pro opens in; design-zones/BUILD-SPEC.md §2:
- * 224 · 1fr · 300 at 1024, 258 · 1fr · 340 at 1280, the 1280 values held above it). The live column's default is 300
- * at 1024 and 340 from 1280; its most is the window less the 400 px middle and the playlists' least, 224, up to 620
- * (arrangement-columns.ts `liveMax`; arrangement-columns.test.tsx: [224, '1fr', 400] at 1024); its least stays 300. The
- * splitters lie over the columns with no room of their own (arrangement-grid.css `.arrangement-divider`), so the three
- * columns fill the window and each divider's 25 px target is 24 px over the column before it and its 1 px line the next
- * column's first pixel (as a25-motionpanels-column-reset.spec.ts reads them since 497cf2c05), but the playlists': its
- * line the same, its target 24 px, 8 px over the playlists and 16 px on (option 2, the lead's ruling of 16 Dec).
+ * alpha.30: the owner's Console has three content columns and a side tool rail. Its authoritative widths/minima come
+ * from arrangementGrid and arrangementColumns; the rail participates in the viewport sum. Splitters still lie over
+ * the columns: LIVE's25px target is24px over the preceding column, while the playlists'24px target is8px before and
+ *16px after its line (the16Dec owner ruling). Simple Mode retains its own unchanged Layout dimensions and dividers.
  */
 for (const mode of ['pro', 'simple'] as const) {
   for (const size of [
-    { width: 1024, height: 645, resetWidth: 380, liveMax: 380, pro: { resetWidth: 300, liveMax: 400 } },
-    { width: 1280, height: 720, resetWidth: 380, liveMax: 620, pro: { resetWidth: 340, liveMax: 620 } },
+    { width: 1024, height: 645, resetWidth: 380, liveMax: 380 },
+    { width: 1280, height: 720, resetWidth: 380, liveMax: 620 },
     // P3b: the live column's default is 420 from 1400 px wide (Layout.tsx).
-    { width: 1440, height: 820, resetWidth: 420, liveMax: 620, pro: { resetWidth: 340, liveMax: 620 } },
+    { width: 1440, height: 820, resetWidth: 420, liveMax: 620 },
   ]) {
     for (const tool of mode === 'pro' ? EXPECTED_LIVE_TOOLS : [EXPECTED_LIVE_TOOLS[0]])
       test(`${mode}: LIVE controls, keys and panel headings fit at ${String(size.width)} × ${String(size.height)}, ${tool.name} selected`, async () => {
@@ -98,14 +95,20 @@ for (const mode of ['pro', 'simple'] as const) {
         const soft = expect.configure({ soft: true });
         const splitter = win.getByRole('separator', { name: 'Resize the live column', exact: true });
         const pro = mode === 'pro';
-        // This mode's live column: Simple Mode's alpha.28 numbers, Pro Mode's the console arrangement's (above).
-        const live = pro ? size.pro : size;
-        // Two 1 px dividers (alpha.28 UI, Layout.tsx COLUMN_SPLITTER_SPACE): at 1024 the live column's most is 380.
-        // Pro Mode's: 400 at 1024 (above).
+        // Owner-approved Console includes the side rail. Read its normative
+        // geometry, not alpha.29's removed three-column numbers; Simple is unchanged.
+        const grid = arrangementGrid('console', size.width),
+          columns = arrangementColumns(grid, size.width),
+          bounds = columns.dividers.find((divider) => divider.column === 'live');
+        if (!bounds) throw new Error('Missing Console live bounds');
+        const railWidth = grid.railIndex === null ? 0 : grid.columns[grid.railIndex];
+        if (typeof railWidth !== 'number') throw new Error('Console rail needs a fixed width');
+        const live = pro ? { resetWidth: bounds.defaultValue, liveMax: bounds.max } : size;
+        const narrow = arrangementGrid('console', 1024);
         await expect(splitter).toHaveAttribute('aria-valuemax', String(live.liveMax));
         for (const [key, columnWidth] of [
           ['Enter', live.resetWidth],
-          ['Home', 300],
+          ['Home', pro ? bounds.min : 300],
         ] as const) {
           // Check a fresh layout and the narrowest remembered column, at each window size and in both modes.
           await splitter.press(key);
@@ -113,48 +116,52 @@ for (const mode of ['pro', 'simple'] as const) {
           // Fixed size fixtures also check real rectangles; ARIA alone cannot certify the available layout room.
           await expect
             .poll(() =>
-              win.evaluate((pro) => {
-                const columns = ['column-left', 'column-middle', 'column-right'].map((id) => {
-                  const el = document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
-                  if (!el) throw new Error(`Missing ${id}`);
-                  return el;
-                });
-                const boxes = columns.map((el) => el.getBoundingClientRect());
-                const splitters = [
-                  ...document.querySelectorAll<HTMLElement>(
-                    '[role="separator"][aria-orientation="vertical"]',
-                  ),
-                ];
-                return {
-                  rightWidth: boxes[2]?.width,
-                  columnMinima: [
-                    // The playlists' least: Simple Mode's alpha.28 242; Pro Mode's 224 (above).
-                    (boxes[0]?.width ?? 0) >= (pro ? 223.5 : 241.5),
-                    (boxes[1]?.width ?? 0) >= 399.5,
-                    (boxes[2]?.width ?? 0) >= 299.5,
-                  ],
-                  targets: splitters.map((el) => {
-                    const box = el.getBoundingClientRect();
-                    // Pro Mode: the two columns it divides (the playlists | the middle, the middle | LIVE), not its
-                    // own neighbours in the page, since it lies over them (above).
-                    const at = el.getAttribute('aria-label') === 'Resize the playlists' ? 0 : 1;
-                    const before =
-                      (pro ? boxes[at] : el.previousElementSibling?.getBoundingClientRect()) ?? null;
-                    const after =
-                      (pro ? boxes[at + 1] : el.nextElementSibling?.getBoundingClientRect()) ?? null;
-                    return [
-                      box.width,
-                      before ? before.right - box.left : null,
-                      after && before ? after.left - before.right : null,
-                    ];
-                  }),
-                  fillsViewport:
-                    // Two column dividers of 1 px each (alpha.28 UI, Direction A: ui/Splitter.tsx COLUMN_SPLITTER_SPACE).
-                    // Pro Mode: none, the splitters lying over the columns (above).
-                    Math.abs(boxes.reduce((sum, box) => sum + box.width, (pro ? 0 : 2) - innerWidth)) <= 1,
-                  noSidewaysScroll: columns.every((el) => el.scrollWidth <= el.clientWidth + 1),
-                };
-              }, pro),
+              win.evaluate(
+                ({ pro, minimums, railWidth }) => {
+                  const columns = ['column-left', 'column-middle', 'column-right'].map((id) => {
+                    const el = document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+                    if (!el) throw new Error(`Missing ${id}`);
+                    return el;
+                  });
+                  const boxes = columns.map((el) => el.getBoundingClientRect());
+                  const splitters = [
+                    ...document.querySelectorAll<HTMLElement>(
+                      '[role="separator"][aria-orientation="vertical"]',
+                    ),
+                  ];
+                  return {
+                    rightWidth: boxes[2]?.width,
+                    columnMinima: [...boxes.map((box, i) => box.width >= (minimums[i] ?? Infinity) - 0.5)],
+                    targets: splitters.map((el) => {
+                      const box = el.getBoundingClientRect();
+                      // Pro Mode: the two columns it divides (the playlists | the middle, the middle | LIVE), not its
+                      // own neighbours in the page, since it lies over them (above).
+                      const at = el.getAttribute('aria-label') === 'Resize the playlists' ? 0 : 1;
+                      const before =
+                        (pro ? boxes[at] : el.previousElementSibling?.getBoundingClientRect()) ?? null;
+                      const after =
+                        (pro ? boxes[at + 1] : el.nextElementSibling?.getBoundingClientRect()) ?? null;
+                      return [
+                        box.width,
+                        before ? before.right - box.left : null,
+                        after && before ? after.left - before.right : null,
+                      ];
+                    }),
+                    fillsViewport:
+                      // Two column dividers of 1 px each (alpha.28 UI, Direction A: ui/Splitter.tsx COLUMN_SPLITTER_SPACE).
+                      // Pro Mode: the rail, with both dividers lying over content columns.
+                      Math.abs(
+                        boxes.reduce((sum, box) => sum + box.width, (pro ? railWidth : 2) - innerWidth),
+                      ) <= 1,
+                    noSidewaysScroll: columns.every((el) => el.scrollWidth <= el.clientWidth + 1),
+                  };
+                },
+                {
+                  pro,
+                  minimums: pro ? [narrow.listColumn, grid.flexMinimum, bounds.min] : [242, 400, 300],
+                  railWidth,
+                },
+              ),
             )
             .toEqual({
               rightWidth: columnWidth,
@@ -208,9 +215,9 @@ for (const mode of ['pro', 'simple'] as const) {
           await soft.poll(() => headingProblems(win)).toEqual([]);
           if (mode === 'pro') {
             const trigger = win.getByTestId(`tool-rail-${tool.id}`);
-            // alpha.29: a tool the top bar folds into More is reached through More, as the operator does (live-tools.ts
-            // selectLiveTool; the lead's ruling: folded or not, whatever the width the fold starts at).
-            if (!(await trigger.isVisible())) await win.getByTestId('tool-more').click();
+            // Owner-approved rail keeps the tile visible instead of folding it
+            // into More. The original selected-body close behaviour is unchanged.
+            await expect(trigger).toBeVisible();
             await trigger.click();
             await expect(trigger).toHaveAttribute('aria-expanded', 'false');
             await expect(win.locator('[data-tool-slot]:not([hidden])')).toHaveCount(0);
