@@ -10,3 +10,30 @@ body.web {
   /* A phone browser's own grey tap flash would cover the pressed fill (web/press.ts). */
   -webkit-tap-highlight-color: transparent;
 }
+/* Only keyboard-entry pages opt in; the document itself never jumps under a software keyboard. */
+html[data-phone-viewport30] body.web {
+  overflow: hidden;
+}
+html[data-phone-viewport30] #root {
+  position: fixed;
+  left: env(safe-area-inset-left);
+  right: env(safe-area-inset-right);
+  top: calc(var(--phone-top30, 0px) + env(safe-area-inset-top));
+  height: calc(var(--phone-height30, 100dvh) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-behavior: auto;
+}
+html[data-phone-viewport30] :is([data-testid='remote'], [data-testid='chat-page']) {
+  height: 100%;
+}
+html[data-phone-viewport30] [data-phone-sheet30] {
+  top: var(--phone-top30, 0px);
+  bottom: auto;
+  height: var(--phone-height30, 100dvh);
+}
+
+/* Preserve enough internal form room under a keyboard; only the root pane scrolls. */
+html[data-phone-keyboard30] :is([data-testid='remote'], [data-testid='chat-page']) {
+  min-height: 560px;
+}

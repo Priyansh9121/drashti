@@ -62,6 +62,7 @@ export function PhoneSheet({
     <div
       ref={root}
       role="dialog"
+      data-phone-sheet30=""
       aria-modal="true"
       aria-labelledby={titleId}
       tabIndex={-1}
