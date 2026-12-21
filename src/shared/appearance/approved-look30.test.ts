@@ -52,6 +52,22 @@ describe('owner approved alpha.30 colours', () => {
     expect(fallbacks).toBe(9);
     expect(approvedConsoleVars30()['--console-rail-ring']).toBe('initial');
   });
+  it('keeps live and on-air words at 4.5:1 in all 51 without changing state fills', () => {
+    for (const { t } of APPROVED_COLOURS_30) {
+      const vars = approvedConsoleVars30(t);
+      for (const [key, ground] of [
+        ['live', 'live'],
+        ['onair', 'ac'],
+      ] as const) {
+        const words = vars[`--console-${key}-words`] ?? '';
+        expect(['#ffffff', t.act, t.tx, t.hdt, t.bg, t.hd]).toContain(words);
+        expect(contrastRatio(words, t[ground])).toBeGreaterThanOrEqual(4.5);
+        expect(vars[`--console-${ground}`]).toBe(t[ground]);
+      }
+    }
+    expect(approvedConsoleVars30()['--console-live-words']).toBe('initial');
+    expect(approvedConsoleVars30()['--console-onair-words']).toBe('initial');
+  });
   it('meets the final words and button contrast budgets', () => {
     for (const { t } of APPROVED_COLOURS_30) {
       expect(contrastRatio(t.tx, t.bg)).toBeGreaterThanOrEqual(7);

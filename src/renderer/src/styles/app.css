@@ -1194,7 +1194,10 @@ body
  * 2.25:1 in Simple Mode). The set's colour itself is kept, as the appearance service keeps every colour it supplies.
  */
 .bg-onair.text-white {
-  color: var(--set-onair-words, #fff);
+  color: var(--console-onair-words, var(--set-onair-words, #fff));
+}
+.bg-live.text-white {
+  color: var(--console-live-words, #fff);
 }
 @layer utilities {
   .text-accent {
