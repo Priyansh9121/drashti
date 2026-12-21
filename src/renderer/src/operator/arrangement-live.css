@@ -218,6 +218,10 @@
     container-type: size;
   }
 }
+/* Console reserves the tool's own room at every window height. Chat must use that room rather than the viewport. */
+:root[data-arrangement='console'] .arrangement-tool-body {
+  container-type: size;
+}
 
 @media (max-width: 1100px) {
   [data-arrangement='daylight'] .arrangement-program {

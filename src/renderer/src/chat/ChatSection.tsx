@@ -57,22 +57,13 @@ import {
  */
 
 /**
- * No taller than the tools' box it scrolls in, up to 740 px tall (that box a size container there), less the 1 px the
- * arranged box keeps at each end when it scrolls something into view (arrangement-live.css's `scroll-padding-block`):
- * at exactly its height (`100cqh`) the messages, scrolled to, lay 1 px over its top at the fractional heights of CI's
- * short windows, 1008 × 681 and 1280 × 690 (a25-rail-drawer.spec.ts, "the messages are seen whole in the drawer").
- * With 2 px to spare, a scroll offset rounded to a whole pixel still leaves them whole inside it.
+ * Cap scrollable content to the tool's actual room, leaving its 1 px scroll padding at each end.
+ * Console keeps LIVE fixed at every height, so this applies above 740 px as well as in short windows.
+ * Without a size container the viewport fallback does not constrain the existing clamped height.
  */
-const WHOLE_IN_ROOM = '[@media(max-height:740px)]:max-h-[calc(100cqh-2px)]';
+const WHOLE_IN_ROOM = 'max-h-[calc(100cqh-2px)]';
 
-/**
- * The messages' box: one height for a window's size, empty or full (a22-review-chat O-S1). Up to 740 px tall, while
- * LIVE stands, no taller than the tools' box it scrolls in (ToolDock's tool-drawer-scroll, a size container there):
- * the open panel scrolls in its own room and LIVE never moves (live-stand.ts OWN_ROOM_WINDOW: below 700 since alpha.28's
- * ui29 P4e, the lead's ruling; up to 740 since the owner's "Yes, up to 740", 11 Dec 2026), so the messages are still
- * seen whole once scrolled to, as alpha.25's C had them (chat-operator.spec.ts). With no such box round it (the whole
- * column scrolling) the limit is the window's height and changes nothing.
- */
+/** One stable message-box height per window, capped to the room available without moving LIVE. */
 const MESSAGES_BOX = `h-[clamp(10rem,30vh,20rem)] min-h-0 ${WHOLE_IN_ROOM}`;
 
 /** What Report a Problem's picture of the window blanks (the chat's words and names). */
