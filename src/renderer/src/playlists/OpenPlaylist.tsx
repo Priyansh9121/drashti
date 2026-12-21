@@ -345,7 +345,7 @@ export function ItemBody({
         >
           {name}
         </span>
-        <span className="block truncate text-xs text-muted" data-testid="item-what">
+        <span className="block text-xs text-muted [overflow-wrap:anywhere]" data-testid="item-what">
           {kindWord(item)}
           {size ? ` · ${size}` : ''}
           {/* Added from a phone (Session 54): the device's name. */}
