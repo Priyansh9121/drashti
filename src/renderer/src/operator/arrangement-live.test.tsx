@@ -67,7 +67,7 @@ describe('arrangement LIVE composition', () => {
 });
 
 describe('arrangement transport', () => {
-  it('keeps every warning between Up next and Back · Next · Oops, outside the tool scroller', () => {
+  it('keeps every warning after Back · Next · Oops, outside the tool scroller', () => {
     const html = renderToStaticMarkup(
       createElement(ArrangementTransport, {
         upNext: mark('up-next'),
@@ -77,7 +77,7 @@ describe('arrangement transport', () => {
         oops: mark('oops'),
       }),
     );
-    order(html, ['up-next', 'missing-file', 'missing-sound', 'back', 'next', 'oops']);
+    order(html, ['up-next', 'back', 'next', 'oops', 'missing-file', 'missing-sound']);
     expect(html).toContain('data-testid="live-warnings"');
     expect(html).toContain('data-testid="live-transport"');
     expect(html).not.toMatch(/overflow-(?:auto|scroll|hidden)|tool-drawer-scroll/u);
@@ -111,7 +111,7 @@ describe('arrangement transport', () => {
     expect(arranged).toContain(part('warning'));
     expect(arranged).toContain('data-testid="show-oops"');
     expect(arranged.indexOf('data-testid="up-next"')).toBeLessThan(arranged.indexOf(part('warning')));
-    expect(arranged.indexOf(part('warning'))).toBeLessThan(arranged.indexOf('data-testid="show-back"'));
+    expect(arranged.indexOf(part('warning'))).toBeGreaterThan(arranged.indexOf('data-testid="show-back"'));
     expect(legacy).not.toContain('data-testid="show-oops"');
     expect(legacy.indexOf('data-testid="show-back"')).toBeLessThan(legacy.indexOf('data-testid="up-next"'));
   });

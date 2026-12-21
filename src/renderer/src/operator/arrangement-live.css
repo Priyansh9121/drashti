@@ -55,6 +55,14 @@
   max-width: calc(var(--arrangement-preview-max) + 24px);
   justify-self: center;
 }
+/* The approved short-window step: give the tool 190 px at 1008 × 681 without moving any control when a cue,
+   warning, tool or sound changes. The 216 px frame keeps its 12 px sides and existing whole-pixel 16:9 picture.
+   Taller windows retain their approved geometry. The Sound desk keeps its complete 116 px playing transport. */
+@media (height < 700px) {
+  :root[data-arrangement='console'] .arrangement-program {
+    max-width: 240px;
+  }
+}
 .arrangement-live[data-live-presentation='studio'] .arrangement-monitors {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }

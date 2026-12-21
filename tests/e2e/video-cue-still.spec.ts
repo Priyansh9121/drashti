@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { cocoaRtf, pp6Presentation } from '../../src/main/import/testing/pp6-fixtures';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { PageGlobals } from './helpers';
@@ -767,86 +768,87 @@ test('Pro Mode at 1024 × 645 and 1410 × 900: a cued video waiting while a vide
   }
 });
 
-for (const tool of EXPECTED_LIVE_TOOLS)
-  test(`Pro Mode at 1024 × 645 with ${tool.name} selected, a video playing, LIVE’s rows up and a notice: the cued video’s card is one row and its Go is in sight, whole, without scrolling`, async () => {
-    test.setTimeout(180_000);
-    const { app, win, ids } = await setupVideoCue();
-    const rows: Geometry[] = [];
-    try {
-      const timerId = await makeTimer(win);
-      await slidesUp(win);
-      await sizeOperatorWindow(app, win, CI_WINDOW);
-      expect(
-        (
-          await dispatch(win, {
-            type: 'setBackground',
-            background: { kind: 'media', mediaId: ids[0] ?? '', media: 'video', fit: 'fill', loop: true },
-          })
-        ).ok,
-      ).toBe(true);
-      await expect(win.locator('[data-testid="time-bar-row"][data-playing="background"]')).toBeVisible();
-      await selectLiveTool(win, tool.id);
-      await rowsUp(win, timerId);
-      await app.evaluate(({ BrowserWindow }) => {
-        for (const w of BrowserWindow.getAllWindows())
-          if (w.webContents.getURL().includes('index.html'))
-            w.webContents.send('app:notice', { text: 'Placeholder notice' });
-      });
-      await expect(win.getByTestId('operator-notice')).toBeVisible();
-      // alpha.29 (lead-approved, 16 Dec): LIVE is the arranged LIVE in the grid's live slot (overflow hidden,
-      // arrangement-grid.css), the open tool and the notices' place in their own slot under it (2d2aa5976, d10581c36;
-      // BUILD-SPEC.md §1), so the live slot and the arranged LIVE in it are what alpha.28's live column and its
-      // live-scroll were, as in the Go-in-sight test above.
-      await liveSlotToTop(win);
-      expect((await dispatch(win, { type: 'cueVideo', mediaId: ids[1] ?? '' })).ok).toBe(true);
-      await cueReady(win);
-      await expect(goButton(win)).toBeEnabled();
-      rows.push(
-        await geometry(
-          win,
-          `Pro Mode at 1024 × 645: ${tool.name} selected, a video, LIVE’s rows, a notice, a cue`,
-        ),
-      );
-      // One row at CI's width: no taller than its Go and Cancel with the card's own room around them. Unchanged in
-      // alpha.29, where LIVE's column is 300 px at 1024 (arrangement-grid.ts `console`): 53cb15f95 "the cued video card
-      // stays one row at LIVE's 300 px (CUE-CARD-ROWS)" keeps the first frame, the name, the state, Go and Cancel in one
-      // row there (VideoCueStrip.tsx).
-      const card = await win.getByTestId('video-cue').boundingBox();
-      const go = await goButton(win).boundingBox();
-      if (!card || !go) throw new Error('no card or no Go');
-      expect(
-        card.height,
-        `the card (${String(card.height)} px) is one row, about its Go (${String(go.height)} px)`,
-      ).toBeLessThanOrEqual(go.height + 18.5);
-      await expect(goButton(win)).toBeInViewport({ ratio: 1 });
-      // Go inside the arranged LIVE and within its slot (±0.5), both unscrolled (alpha.28: inside live-scroll, it and
-      // the column unscrolled), and nothing over Go's middle.
-      const seen = await liveSlot(win).evaluate((slot) => {
-        const live = slot.querySelector('[data-testid="arrangement-live"]');
-        const go = live?.querySelector('button[aria-label="Go cued video"]');
-        if (!live || !go) return 'no arranged LIVE or no Go in the live slot';
-        const s = slot.getBoundingClientRect();
-        const g = go.getBoundingClientRect();
-        const out: string[] = [];
-        if (g.top < s.top - 0.5 || g.bottom > s.bottom + 0.5)
-          out.push(
-            `Go ${g.top.toFixed(1)}-${g.bottom.toFixed(1)} outside the live slot ${s.top.toFixed(1)}-${s.bottom.toFixed(1)}`,
-          );
-        if (slot.scrollTop !== 0) out.push(`the live slot scrolled ${String(slot.scrollTop)}`);
-        if (live.scrollTop !== 0) out.push(`the arranged LIVE scrolled ${String(live.scrollTop)}`);
-        const hit = document.elementFromPoint(g.left + g.width / 2, g.top + g.height / 2);
-        if (!hit || !go.contains(hit))
-          out.push(
-            `Go's middle is under ${hit?.closest('[data-testid]')?.getAttribute('data-testid') ?? 'nothing'}`,
-          );
-        return out.join('; ');
-      });
-      expect(seen, 'Go in sight without scrolling').toBe('');
-    } finally {
-      await attachGeometry(rows);
-      await app.close();
-    }
-  });
+for (const size of [CI_WINDOW, { width: 1024, height: 700 }, { width: 1440, height: 860 }])
+  for (const tool of EXPECTED_LIVE_TOOLS)
+    test(`Pro Mode at ${sizeName(size)} with ${tool.name} selected, a video playing, LIVE’s rows up and a notice: the cued video’s card is one row and its Go is in sight, whole, without scrolling`, async () => {
+      test.setTimeout(180_000);
+      const { app, win, ids } = await setupVideoCue();
+      const rows: Geometry[] = [];
+      try {
+        const timerId = await makeTimer(win);
+        await slidesUp(win);
+        await sizeOperatorWindow(app, win, size);
+        expect(
+          (
+            await dispatch(win, {
+              type: 'setBackground',
+              background: { kind: 'media', mediaId: ids[0] ?? '', media: 'video', fit: 'fill', loop: true },
+            })
+          ).ok,
+        ).toBe(true);
+        await expect(win.locator('[data-testid="time-bar-row"][data-playing="background"]')).toBeVisible();
+        await selectLiveTool(win, tool.id);
+        await rowsUp(win, timerId);
+        await app.evaluate(({ BrowserWindow }) => {
+          for (const w of BrowserWindow.getAllWindows())
+            if (w.webContents.getURL().includes('index.html'))
+              w.webContents.send('app:notice', { text: 'Placeholder notice' });
+        });
+        await expect(win.getByTestId('operator-notice')).toBeVisible();
+        // alpha.29 (lead-approved, 16 Dec): LIVE is the arranged LIVE in the grid's live slot (overflow hidden,
+        // arrangement-grid.css), the open tool and the notices' place in their own slot under it (2d2aa5976, d10581c36;
+        // BUILD-SPEC.md §1), so the live slot and the arranged LIVE in it are what alpha.28's live column and its
+        // live-scroll were, as in the Go-in-sight test above.
+        await liveSlotToTop(win);
+        expect((await dispatch(win, { type: 'cueVideo', mediaId: ids[1] ?? '' })).ok).toBe(true);
+        await cueReady(win);
+        await expect(goButton(win)).toBeEnabled();
+        rows.push(
+          await geometry(
+            win,
+            `Pro Mode at 1024 × 645: ${tool.name} selected, a video, LIVE’s rows, a notice, a cue`,
+          ),
+        );
+        // One row at CI's width: no taller than its Go and Cancel with the card's own room around them. Unchanged in
+        // alpha.29, where LIVE's column is 300 px at 1024 (arrangement-grid.ts `console`): 53cb15f95 "the cued video card
+        // stays one row at LIVE's 300 px (CUE-CARD-ROWS)" keeps the first frame, the name, the state, Go and Cancel in one
+        // row there (VideoCueStrip.tsx).
+        const card = await win.getByTestId('video-cue').boundingBox();
+        const go = await goButton(win).boundingBox();
+        if (!card || !go) throw new Error('no card or no Go');
+        expect(
+          card.height,
+          `the card (${String(card.height)} px) is one row, about its Go (${String(go.height)} px)`,
+        ).toBeLessThanOrEqual(go.height + 18.5);
+        await expect(goButton(win)).toBeInViewport({ ratio: 1 });
+        // Go inside the arranged LIVE and within its slot (±0.5), both unscrolled (alpha.28: inside live-scroll, it and
+        // the column unscrolled), and nothing over Go's middle.
+        const seen = await liveSlot(win).evaluate((slot) => {
+          const live = slot.querySelector('[data-testid="arrangement-live"]');
+          const go = live?.querySelector('button[aria-label="Go cued video"]');
+          if (!live || !go) return 'no arranged LIVE or no Go in the live slot';
+          const s = slot.getBoundingClientRect();
+          const g = go.getBoundingClientRect();
+          const out: string[] = [];
+          if (g.top < s.top - 0.5 || g.bottom > s.bottom + 0.5)
+            out.push(
+              `Go ${g.top.toFixed(1)}-${g.bottom.toFixed(1)} outside the live slot ${s.top.toFixed(1)}-${s.bottom.toFixed(1)}`,
+            );
+          if (slot.scrollTop !== 0) out.push(`the live slot scrolled ${String(slot.scrollTop)}`);
+          if (live.scrollTop !== 0) out.push(`the arranged LIVE scrolled ${String(live.scrollTop)}`);
+          const hit = document.elementFromPoint(g.left + g.width / 2, g.top + g.height / 2);
+          if (!hit || !go.contains(hit))
+            out.push(
+              `Go's middle is under ${hit?.closest('[data-testid]')?.getAttribute('data-testid') ?? 'nothing'}`,
+            );
+          return out.join('; ');
+        });
+        expect(seen, 'Go in sight without scrolling').toBe('');
+      } finally {
+        await attachGeometry(rows);
+        await app.close();
+      }
+    });
 
 /*
  * An opened tool is followed into view as its panel settles, until the operator acts (tool-accordion.ts
@@ -1731,3 +1733,70 @@ test('Pro Mode at 1410 × 900 and 1410 × 860: a video goes live (its time bar c
     await app.close();
   }
 });
+
+// A warning must never move the operator's next press, including a cue already waiting. Generated missing-file
+// input makes the CI warning deterministic; no rendering speed or absent computer font is needed to trigger it.
+for (const mode of ['pro', 'simple'] as const)
+  for (const size of [CI_WINDOW, { width: 1440, height: 860 }])
+    test(`${mode} Mode at ${sizeName(size)}: a missing-background warning appears and leaves without moving a show control or waiting cue`, async () => {
+      const { app, win, ids, dir } = await setupVideoCue();
+      try {
+        const path = join(dir, 'Placeholder warning geometry.pro6');
+        const text = { text: [{ rtf: cocoaRtf([['Placeholder warning proof', 80, [255, 255, 255]]]) }] };
+        writeFileSync(
+          path,
+          pp6Presentation({
+            uuid: 'E2E-WARNING-GEOMETRY',
+            groups: [
+              {
+                name: 'Verse',
+                slides: [
+                  text,
+                  {
+                    ...text,
+                    background: { path: '/Volumes/Placeholder missing/Backdrop.png', kind: 'image' },
+                  },
+                ],
+              },
+            ],
+          }),
+        );
+        const [presentationId = ''] = await importAndGetIds(win, [path]);
+        expect((await dispatch(win, { type: 'goLive', presentationId, slideIndex: 0 })).ok).toBe(true);
+        await sizeOperatorWindow(app, win, size);
+        expect((await dispatch(win, { type: 'cueVideo', mediaId: ids[1] ?? '' })).ok).toBe(true);
+        await cueReady(win);
+        const cue = (await snapshot(win)).videoCue?.id;
+        expect(cue).toBeTruthy();
+        if (mode === 'simple') {
+          await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+          await expect(win.getByTestId('simple-mode')).toBeVisible();
+          await expect(goButton(win)).toHaveCount(0);
+        }
+        const selector = mode === 'pro' ? waitingCueParts : stillOf(mode);
+        const before = await settledStill(win, selector, 'before the deterministic warning');
+        expect(before).toHaveLength(mode === 'pro' ? 6 : 3);
+        expect(await startWatching(win, selector)).toBe(before.length);
+        expect((await dispatch(win, { type: 'goLive', presentationId, slideIndex: 1 })).ok).toBe(true);
+        const warning = win.getByTestId('live-file-missing');
+        await expect(warning).toContainText('Backdrop.png');
+        await expect(warning).toBeInViewport({ ratio: 1 });
+        expect((await snapshot(win)).videoCue?.id).toBe(cue);
+        await sampleFrames(win, 'warning visible');
+        expect(await stillParts(win, selector)).toEqual(before);
+        if (mode === 'pro') {
+          await expect(goButton(win)).toBeInViewport({ ratio: 1 });
+          await expect(cancelButton(win)).toBeInViewport({ ratio: 1 });
+        }
+        expect((await dispatch(win, { type: 'goLive', presentationId, slideIndex: 0 })).ok).toBe(true);
+        await expect(warning).toHaveCount(0);
+        expect((await snapshot(win)).videoCue?.id).toBe(cue);
+        await sampleFrames(win, 'warning gone');
+        const watched = await stopWatching(win);
+        expect(watched.looks).toBeGreaterThan(10);
+        expect(watched.moved).toEqual([]);
+        expect(await stillParts(win, selector)).toEqual(before);
+      } finally {
+        await app.close();
+      }
+    });
