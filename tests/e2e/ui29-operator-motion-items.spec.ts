@@ -245,20 +245,26 @@ const knobGates = (toggle: Locator) =>
       owner: document.documentElement.dataset['editorToggleMotion'] !== undefined,
     };
   });
-/** The centre of a button's own words (its first text), where a press lands on the button itself. */
+/** The button's own words, including Console's paint wrapper; the hit must belong to this exact button. */
 const onItsWords = (button: Locator) =>
   button.evaluate((node) => {
-    const text = [...node.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim());
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    let text = walker.nextNode();
+    while (
+      text &&
+      (!text.textContent?.trim() || text.parentElement?.closest('kbd,svg,[aria-hidden="true"],[hidden]'))
+    )
+      text = walker.nextNode();
     if (!text) return null;
     const range = document.createRange();
     range.selectNodeContents(text);
     const box = range.getBoundingClientRect();
     const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-    return document.elementFromPoint(at.x, at.y) === node ? at : null;
+    return document.elementFromPoint(at.x, at.y)?.closest('button') === node ? at : null;
   });
 /**
- * The centre of a button's first icon, where a press lands on the svg (or a path in it), inside the button: a case
- * pressed there presses the icon, as an operator's pointer often does. Null where a press there lands elsewhere.
+ * The centre of a button's first icon. Inert Console paint can pass the hit directly to its button; a foreign
+ * control or overlay is still rejected. Null where a press there lands elsewhere.
  */
 const atItsIcon = (button: Locator) =>
   button.evaluate((node) => {
@@ -267,7 +273,7 @@ const atItsIcon = (button: Locator) =>
     const box = icon.getBoundingClientRect();
     const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     const hit = document.elementFromPoint(at.x, at.y);
-    return hit instanceof SVGElement && node.contains(hit) ? at : null;
+    return hit?.closest('button') === node ? at : null;
   });
 const CASES: ItemCase[] = [
   {
@@ -2398,38 +2404,91 @@ test('M1-08: a dialog’s pointer close leaves a wordless ghost drawn as its pan
  * starts the show's quiet window at once (operator-bindings.ts showPressedAt), so nothing starts as the show changes.
  * The press is held, so the show does not change before the owner is read: only the press itself can have started it.
  */
-test('a show control pressed on its icon is a show press, as one pressed on its words is (Next’s chevron)', async () => {
-  test.setTimeout(90_000);
-  const { app, win } = await launchMotionApp();
-  try {
-    const problem = await win.evaluate(async () => {
-      const d = (globalThis as PageGlobals).drashti;
-      const id = (await d.library.listPresentations()).find((p) => p.name === 'Language test slides')?.id;
-      if (!id) return 'no placeholder presentation';
-      await d.engine.dispatch({ type: 'goLive', presentationId: id, slideIndex: 0 });
-      return '';
-    });
-    expect(problem).toBe('');
-    const next = win.getByTestId('show-next');
-    await expect(next).toBeEnabled();
-    await expect(next).toHaveAttribute('data-show-control', '');
-    for (const [where, at] of [
-      ['its words', await onItsWords(next)],
-      ['its icon', await atItsIcon(next)],
-    ] as const) {
-      if (!at) throw new Error(`a press at Next's centre of ${where} lands elsewhere`);
-      await win.mouse.move(2, 2);
-      await expect.poll(async () => (await owner(win)).sinceShow ?? 0, where).toBeGreaterThan(800);
-      await win.mouse.move(at.x, at.y);
-      await win.mouse.down();
-      const held = (await owner(win)).sinceShow ?? Number.NaN;
-      await win.mouse.up();
-      expect(held, `Next pressed on ${where} starts the show's quiet window`).toBeLessThan(500);
+for (const mode of ['pro', 'simple'] as const)
+  test(`a show control pressed on its icon is a show press, as one pressed on its words is (Next’s chevron, ${mode})`, async () => {
+    test.setTimeout(90_000);
+    const { app, win } = await launchMotionApp();
+    try {
+      await win.evaluate((mode) => (globalThis as PageGlobals).drashti.app.setMode(mode), mode);
+      if (mode === 'simple') await expect(win.getByTestId('simple-mode')).toBeVisible();
+      const problem = await win.evaluate(async () => {
+        const d = (globalThis as PageGlobals).drashti;
+        const id = (await d.library.listPresentations()).find((p) => p.name === 'Language test slides')?.id;
+        if (!id) return 'no placeholder presentation';
+        await d.engine.dispatch({ type: 'goLive', presentationId: id, slideIndex: 0 });
+        return '';
+      });
+      expect(problem).toBe('');
+      const next = win.getByTestId('show-next');
+      await expect(next).toBeEnabled();
+      await expect(next).toHaveAttribute('data-show-control', '');
+      const slideIndex = () =>
+        win.evaluate(
+          async () =>
+            (await (globalThis as PageGlobals).drashti.engine.snapshot()).state.layers.slide?.slideIndex ??
+            -1,
+        );
+      await expect.poll(slideIndex).toBe(0);
+      const before = await next.boundingBox();
+      expect(
+        await next.evaluate((node) => {
+          const r = node.getBoundingClientRect(),
+            x = r.x + r.width / 2,
+            y = r.y + r.height / 2;
+          return [
+            [x, y],
+            [r.left + 1, y],
+            [r.right - 1, y],
+            [x, r.top + 1],
+            [x, r.bottom - 1],
+          ].map(([x, y]) =>
+            document
+              .elementFromPoint(x ?? 0, y ?? 0)
+              ?.closest('button')
+              ?.getAttribute('data-testid'),
+          );
+        }),
+        'every face edge and centre belongs to Next',
+      ).toEqual(Array(5).fill('show-next'));
+      console.log(
+        'NEXT_HIT_MARKUP',
+        await next.evaluate((node) => {
+          const label = [...node.querySelectorAll('[data-console-label30]')].find(
+            (el) => el.textContent.trim() === 'Next',
+          );
+          const box = (label ?? node).getBoundingClientRect();
+          const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+          return {
+            directTextCount: [...node.childNodes].filter(
+              (n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim(),
+            ).length,
+            hitTag: hit?.tagName,
+            owner: hit?.closest('button')?.getAttribute('data-testid'),
+          };
+        }),
+      );
+      for (const [where, at] of [
+        ['its words', await onItsWords(next)],
+        ['its icon', await atItsIcon(next)],
+      ] as const) {
+        if (!at) throw new Error(`a press at Next's centre of ${where} lands elsewhere`);
+        await win.mouse.move(2, 2);
+        await expect.poll(async () => (await owner(win)).sinceShow ?? 0, where).toBeGreaterThan(800);
+        const previous = await slideIndex();
+        await win.mouse.move(at.x, at.y);
+        await win.mouse.down();
+        const held = (await owner(win)).sinceShow ?? Number.NaN;
+        await win.mouse.up();
+        expect(held, `Next pressed on ${where} starts the show's quiet window`).toBeLessThan(500);
+        await expect
+          .poll(slideIndex, `a real press on Next's ${where} advances the slide`)
+          .toBe(previous + 1);
+        expect(await next.boundingBox(), 'the show control never moves').toEqual(before);
+      }
+    } finally {
+      await app.close();
     }
-  } finally {
-    await app.close();
-  }
-});
+  });
 
 /*
  * The other half of D-02's cause (the lead's design B, 16 Dec): a write no press on a card started never sweeps, even
