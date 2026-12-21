@@ -11,6 +11,7 @@ import { showFocusedControl } from '../markers/bar-room';
 import { ResumeOffers } from '../markers/ResumeOffers';
 import { SoundDeskConnected } from '../sound/SoundDeskConnected';
 import { Header } from './Header';
+import { LiveLines } from './LivePreview';
 import { LiveMonitor } from './ArrangementLive';
 import { ArrangementTools } from './ArrangementTools';
 import { ToolDock } from './ToolDock';
@@ -103,6 +104,9 @@ export function ArrangementLiveTools({
                     details={
                       <>
                         <PlayingBars excludeAudio className="px-3 pt-2" under={<VideoCueStrip />} />
+                        {/* A warning cannot move Next or a waiting cue. Keep it whole directly after the cue,
+                            outside the lower rows that give way when LIVE has little room. */}
+                        <LiveLines part="warnings" />
                         {/* The rows after Go and Cancel, in alpha.28's order: at a squeeze they scroll in their share
                             of LIVE, under Go, as the bar's room does over it (use-live-tool-split.ts; the lead's B). */}
                         <div
@@ -112,6 +116,7 @@ export function ArrangementLiveTools({
                             showFocusedControl(event.currentTarget, event.target);
                           }}
                         >
+                          <LiveLines part="details" />
                           <ResumeOffers />
                           <MarkerJumps />
                         </div>

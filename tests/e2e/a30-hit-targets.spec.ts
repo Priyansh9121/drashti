@@ -1,0 +1,101 @@
+import { expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { launchMotionApp } from './ui29-operator-motion-native';
+import type { PageGlobals } from './helpers';
+import { compactHit30 } from './compact-hit30';
+import { hitPadding30 } from '../../src/renderer/src/ui/hit-areas30.test-helper';
+
+test('named CSS targets:32px, half gaps, native edge clicks and no scrolling inflation or injected nodes', async () => {
+  const { app, win } = await launchMotionApp();
+  try {
+    expect(await win.evaluate(() => CSS.supports('anchor-scope', '--compact-target30'))).toBe(true);
+    expect(await win.locator('[data-hit-area30]').count()).toBe(0);
+    const before = await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.snapshot());
+    const css = readFileSync(join(process.cwd(), 'src/renderer/src/ui/hit-areas30.css'), 'utf8');
+    await win.evaluate(async (css) => {
+      const f = document.createElement('iframe');
+      f.id = 'compact-target-fixture30';
+      f.style.cssText =
+        'position:fixed;left:40px;top:80px;width:620px;height:350px;z-index:2147483647;border:0;background:white';
+      const loaded = new Promise<void>((resolve) =>
+        f.addEventListener('load', () => resolve(), { once: true }),
+      );
+      f.srcdoc = `<style>${css}button{position:absolute;width:28px;height:28px;padding:0;border:0;background:#ddd;color:#111;box-sizing:border-box}#help{left:60px;top:60px;width:20px;height:20px}#out{left:60px;top:140px}#fit{left:90px;top:140px}#in{left:120px;top:140px}#ordinary{left:250px;top:60px;width:20px;height:20px}</style><body class="editor"><button id="help" data-testid="help-toggle">?</button><button id="out" data-testid="zoom-out">−</button><button id="fit" data-testid="zoom-fit">Fit</button><button id="in" data-testid="zoom-in">+</button><button id="ordinary">X</button></body>`;
+      document.body.append(f);
+      await loaded;
+      const d = f.contentDocument;
+      if (!d) throw new Error('No target fixture');
+      for (const n of d.querySelectorAll('button'))
+        n.addEventListener('click', () => {
+          n.dataset['clicks'] = String(Number(n.dataset['clicks'] ?? 0) + 1);
+        });
+    }, css);
+    const frame = win.frameLocator('#compact-target-fixture30');
+    const help = frame.locator('#help'),
+      hb = await help.boundingBox(),
+      ht = await compactHit30(help);
+    if (!hb) throw new Error('No Help box');
+    expect([ht.width, ht.height]).toEqual([32, 32]);
+    expect(
+      await help.evaluate((n) => [
+        n.clientWidth,
+        n.scrollWidth,
+        n.clientHeight,
+        n.scrollHeight,
+        n.childElementCount,
+      ]),
+    ).toEqual([20, 20, 20, 20, 0]);
+    await win.mouse.click(ht.x + 1, ht.y + ht.height / 2);
+    await expect(help).toHaveAttribute('data-clicks', '1');
+    expect(await help.boundingBox()).toEqual(hb);
+    const zoom = [frame.locator('#out'), frame.locator('#fit'), frame.locator('#in')];
+    const boxes = await Promise.all(zoom.map((n) => n.boundingBox()));
+    if (boxes.some((b) => !b)) throw new Error('Missing zoom box');
+    const rects = boxes.map((b) => {
+      if (!b) throw new Error('No box');
+      return { left: b.x, top: b.y, right: b.x + b.width, bottom: b.y + b.height };
+    });
+    const targets = await Promise.all(zoom.map((n) => compactHit30(n)));
+    for (const [i, n] of zoom.entries()) {
+      const b = boxes[i],
+        r = rects[i],
+        t = targets[i];
+      if (!b || !r || !t) throw new Error('Missing target');
+      const pad = hitPadding30(r, rects);
+      expect(t).toEqual({
+        x: b.x - pad.left,
+        y: b.y - pad.top,
+        width: b.width + pad.left + pad.right,
+        height: b.height + pad.top + pad.bottom,
+      });
+      expect(
+        await n.evaluate((e) => [
+          e.scrollWidth <= e.clientWidth,
+          e.scrollHeight <= e.clientHeight,
+          e.childElementCount,
+        ]),
+      ).toEqual([true, true, 0]);
+      await win.mouse.click(t.x + t.width / 2, t.y + 1);
+      await expect(n).toHaveAttribute('data-clicks', '1');
+      expect(await n.boundingBox()).toEqual(b);
+    }
+    for (let i = 0; i < targets.length - 1; i++) {
+      const a = targets[i],
+        b = targets[i + 1];
+      if (!a || !b) throw new Error('No adjacent targets');
+      expect(a.x + a.width).toBeLessThanOrEqual(b.x);
+    }
+    expect(await frame.locator('#ordinary').evaluate((n) => getComputedStyle(n, '::before').content)).toBe(
+      'none',
+    );
+    expect(await win.locator('[data-hit-area30]').count()).toBe(0);
+    await win.evaluate(() => document.getElementById('compact-target-fixture30')?.remove());
+    const after = await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.snapshot());
+    expect(after.state).toEqual(before.state);
+    expect(after.rev).toBe(before.rev);
+    expect(after.session).toBe(before.session);
+  } finally {
+    await app.close();
+  }
+});

@@ -13,9 +13,6 @@ export function ArrangementTransport({ upNext, warnings, back, next, oops }: Arr
   return (
     <div className="arrangement-transport">
       {upNext}
-      <div data-testid="live-warnings" className="arrangement-live-warnings">
-        {warnings}
-      </div>
       <div
         data-testid="live-transport"
         className="arrangement-live-actions"
@@ -25,6 +22,9 @@ export function ArrangementTransport({ upNext, warnings, back, next, oops }: Arr
         {back}
         {next}
         {oops}
+      </div>
+      <div data-testid="live-warnings" className="arrangement-live-warnings">
+        {warnings}
       </div>
     </div>
   );

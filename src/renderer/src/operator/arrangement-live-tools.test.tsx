@@ -143,7 +143,7 @@ describe('Header and live tools on the actual approved twenty grids', () => {
       expect(html.indexOf('data-testid="today-calendar"')).toBeLessThan(
         html.indexOf('data-testid="header-states"'),
       );
-      expect(html.indexOf('data-testid="live-warnings"')).toBeLessThan(
+      expect(html.indexOf('data-testid="live-warnings"')).toBeGreaterThan(
         html.indexOf('data-testid="live-transport"'),
       );
       expect(html.indexOf('data-testid="live-transport"')).toBeLessThan(

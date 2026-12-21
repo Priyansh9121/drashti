@@ -2,7 +2,6 @@ import { LivePreviewSlot as LivePreview } from './PersistentLive';
 import type { ReactNode } from 'react';
 import type { OperatorAction } from '../../../shared/keymap';
 import { useShowState } from '../practice/practice-store';
-import { LiveLines } from './LivePreview';
 import { LiveZoomControls } from './LiveZoom';
 import { NextBack } from './NextBack';
 import { NextPicture, useNextCaption } from './NextPreview';
@@ -82,19 +81,10 @@ export function LiveMonitor({
           </div>
         </section>
       }
-      controls={
-        <NextBack
-          platform={platform}
-          run={run}
-          arranged
-          warnings={<LiveLines part="warnings" />}
-          tools={<LiveZoomControls />}
-        />
-      }
+      controls={<NextBack platform={platform} run={run} arranged tools={<LiveZoomControls />} />}
       details={
         <>
           {accessory}
-          <LiveLines part="details" />
           {details}
         </>
       }
