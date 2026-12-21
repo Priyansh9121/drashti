@@ -552,10 +552,18 @@ async function dayPlaylistOwnName(layout: Layout): Promise<void> {
     `simple, the day's playlist “${name}”, 1024 × 645: ${String(findings.length)} findings; its name ends in “…” ${cutIn.length > 0 ? cutIn.join('; ') : 'nowhere'}\n${findings.join('\n')}`,
   );
   expect(findings).toEqual([]);
-  // Re-pinned 12 Dec 2026 (alpha.28 UI P2, the lead's ruling B; was cut with both columns at their least, on today's
-  // date): the chevron's slot is kept only where a folder is (the left audit's A4), so this day's name is whole in the
-  // left column in every state. A September date's is still cut (the case below), and so is a longer name (the case after).
-  expect(cutIn, `“${name}” whole in the left column in every state`).toEqual([]);
+  // QA23-STAGE8-5 expressly permits this one left-column name to end in “…”. The lead's12Dec pin described the old
+  // spacing: approved Depth now leaves110.125px for128.219px of ink (18.094px short, beyond the owner's10px gap-only
+  // repair budget). Pin the exact measured states; the one-element exception, title, screen-reader and whole middle
+  // header checks above stay unchanged. The wider left column still must show the complete name.
+  expect(cutIn, `“${name}”: exact permitted left-column ellipsis states (QA23-STAGE8-5)`).toEqual([
+    'as Simple Mode opens',
+    'as Simple Mode opens, scrolled to the end',
+    'both columns at their least',
+    'both columns at their least, scrolled to the end',
+    'the live column at its most',
+    'the live column at its most, scrolled to the end',
+  ]);
   await app.close();
 }
 
