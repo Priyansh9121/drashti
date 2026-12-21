@@ -1,3 +1,5 @@
+import { installHitAreas30 } from '../ui/hit-areas30';
+import '../ui/hit-areas30.css';
 import { installScrollEdges30 } from '../ui/scroll-edges30';
 import '../ui/scroll-edges30.css';
 import { startLiveHealth } from '../engine/start-live-health';
@@ -27,6 +29,9 @@ import { watchMediaReady } from '../render/media-attempts';
 import { installOperatorMotion } from '../motion/operator-bindings';
 import { followCapability } from '../render/capability';
 
+const stopHitAreas30 = installHitAreas30(document);
+window.addEventListener('pagehide', stopHitAreas30, { once: true });
+if (import.meta.hot) import.meta.hot.dispose(stopHitAreas30);
 const stopScrollEdges30 = installScrollEdges30(document);
 window.addEventListener('pagehide', stopScrollEdges30, { once: true });
 if (import.meta.hot) import.meta.hot.dispose(stopScrollEdges30);

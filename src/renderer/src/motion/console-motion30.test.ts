@@ -21,7 +21,7 @@ it('uses the owner sample times and distances without changing the existing pane
     skeletonDelay: 150,
     doneHold: 1100,
     sheen: 1300,
-    pressScale: 0.96,
+    pressScale: 0.97,
     iconScale: 0.6,
     ringX: 1.12,
     ringY: 1.4,

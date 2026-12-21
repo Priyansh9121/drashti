@@ -1,6 +1,7 @@
 import { cloneElement, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { tooltipWarm30 } from './tooltip-warm30';
 import { Kbd } from './Kbd';
 import { cx } from './cx';
 import { isQuietFocus } from './quiet-focus';
@@ -60,6 +61,7 @@ function onIt(own: Box | null, words: Box | null, x: number, y: number): boolean
  * The tip the pointer opened, if one is open: another tooltip's element the pointer reaches takes over at once, or,
  * under its words or the gap to them, once the pointer is off them (lead ruling (b) on codex a11y27 MUST 2).
  */
+let lastPointerTip30: number | null = null;
 let pointed: { owner: object; release: () => void; covers: (x: number, y: number) => boolean } | null = null;
 
 export function Tooltip({
@@ -122,6 +124,8 @@ export function Tooltip({
   // data-opened). The window opens settled: a tip begun while it was opening is simply there, though its moment is up
   // after (motion.spec :684: Started again in Lively under a resting pointer, the Lower Thirds tip moved just after).
   const afterOpening = useRef(true);
+  const [instant30, setInstant30] = useState(false);
+  const pointerOpen30 = useRef(false);
   const [open, setOpen] = useState(false);
   // Open only for a screen reader: the keyboard was given quietly (ui/quiet-focus.ts).
   const [quietly, setQuietly] = useState(false);
@@ -157,11 +161,25 @@ export function Tooltip({
       }
       return;
     }
+    setInstant30(false);
+    pointerOpen30.current = false;
     if (now) {
       setOpenedBy('keyboard');
       setQuietly(false);
       setOpen(true);
-    } else
+    } else {
+      const fast =
+        document.body.matches('.operator,.editor') &&
+        window.matchMedia('(hover:hover) and (pointer:fine)').matches &&
+        tooltipWarm30(lastPointerTip30, Date.now());
+      setInstant30(fast);
+      pointerOpen30.current = true;
+      if (fast) {
+        setOpenedBy('pointer');
+        setQuietly(false);
+        setOpen(true);
+        return;
+      }
       timer.current = window.setTimeout(() => {
         // The row can be resized in the moment before it shows.
         if (holds.current?.(anchor.current) !== false) {
@@ -170,8 +188,11 @@ export function Tooltip({
           setOpen(true);
         }
       }, DELAY_MS);
+    }
   };
   const hide = useCallback(() => {
+    if (pointerOpen30.current && tip.current) lastPointerTip30 = Date.now();
+    pointerOpen30.current = false;
     clear();
     held.current = false;
     waiting.current = false;
@@ -262,8 +283,8 @@ export function Tooltip({
   }, [visible, side, content]);
 
   useLayoutEffect(() => {
-    if (place && !quietly) arriveTransient(tip.current, 'pop', afterOpening.current);
-  }, [place, quietly]);
+    if (place && !quietly) arriveTransient(tip.current, 'pop', afterOpening.current && !instant30);
+  }, [place, quietly, instant30]);
 
   const enter = (x: number, y: number) => {
     if (pointed && pointed.owner !== anchor) {
@@ -306,8 +327,10 @@ export function Tooltip({
               inside.current = false;
               waiting.current = false;
               held.current = false;
-              if (open) linger();
-              else clear();
+              if (open) {
+                if (pointerOpen30.current) lastPointerTip30 = Date.now();
+                linger();
+              } else clear();
             }
           : undefined
       }
@@ -331,6 +354,7 @@ export function Tooltip({
             role="tooltip"
             aria-hidden={describes ? undefined : 'true'}
             data-opened-by={openedBy}
+            data-tooltip-instant30={instant30 ? '' : undefined}
             style={{
               position: 'fixed',
               left: place?.x ?? -9999,
@@ -339,7 +363,7 @@ export function Tooltip({
             }}
             className={cx(
               'pointer-events-none z-[60] flex max-w-72 items-center gap-2 rounded-md border border-line-strong bg-panel-3 px-2 py-1 text-xs text-fg shadow-overlay',
-              place && !quietly && 'motionui-tooltip',
+              place && !quietly && !instant30 && 'motionui-tooltip',
             )}
           >
             <span className="break-words">{content}</span>

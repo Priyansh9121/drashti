@@ -433,6 +433,7 @@ export function installOperatorMotion(doc: Document): () => void {
     }
   });
   const surfaceFor = (node: HTMLElement): M1Item | null => {
+    if (node.hasAttribute('data-tooltip-instant30')) return null;
     if (node.matches('[role="menu"][data-console-choice-menu]')) return null;
     if (node.id === 'wallpaper-picker' || node.matches('[role="menu"], [role="tooltip"]')) return 'M1-07';
     if (node.matches('[role="dialog"], [role="alertdialog"]')) return 'M1-08';

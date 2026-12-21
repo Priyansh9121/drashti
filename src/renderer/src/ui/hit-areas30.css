@@ -1,0 +1,10 @@
+body.operator [data-hit-control30]:not(.absolute):not(.fixed):not(.sticky) {
+  position: relative;
+}
+body.operator [data-hit-area30] {
+  position: absolute;
+  pointer-events: auto;
+  background: transparent;
+  border: 0;
+  border-radius: inherit;
+}
