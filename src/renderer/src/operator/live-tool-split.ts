@@ -172,7 +172,15 @@ export function squeezeLive({
   const split = splitLiveTool({ shared, fixed, lower: sum(own), liveLeast, toolLeast });
   const first = own[0];
   if (between <= 0 || first === undefined || own.length < 2) {
-    const shares = split.lowerScrolls ? shareLowerRows(split.lowerShown, own) : own;
+    let shares = split.lowerScrolls ? shareLowerRows(split.lowerShown, own) : own;
+    // With no Go between them, avoid cutting both rows when the bar can be whole and every other row keeps its least.
+    // Total LIVE/tool room is unchanged; a squeezed column still uses the original proportional split.
+    if (between <= 0 && split.lowerScrolls && first !== undefined && own.length > 1) {
+      const rest = own.slice(1);
+      const restLeast = sum(rest.map((height) => Math.min(height, LOWER_ROW_PX)));
+      if (split.lowerShown >= first + restLeast)
+        shares = [first, ...shareLowerRows(split.lowerShown - first, rest)];
+    }
     return { live: split.live, tool: split.tool, shares, scrolls: split.lowerScrolls };
   }
   const most = Math.max(liveLeast, Math.floor(shared - toolLeast));
