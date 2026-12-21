@@ -190,7 +190,7 @@
 .arrangement-live-actions > button[data-testid='show-next'] > kbd {
   inset-inline: auto 2px;
 }
-:root:not([data-keys-hidden]) .arrangement-live-actions > button > svg {
+:root:not([data-keys-hidden]) .arrangement-live-actions > button > :is(svg, [data-console-icon30]) {
   opacity: 0;
 }
 .arrangement-live-actions > button svg {
