@@ -19,6 +19,8 @@ import {
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 import { EXPECTED_LIVE_TOOLS, selectLiveTool } from './live-tools';
 import { editorClosed, openEditor, openToolPanel } from './tool-window';
+import { arrangementGrid } from '../../src/renderer/src/operator/arrangement-grid';
+import { arrangementColumns } from '../../src/renderer/src/operator/arrangement-columns';
 
 /*
  * The redesigned operator window: no serious or critical accessibility
@@ -402,6 +404,11 @@ for (const [width, height] of [
 }
 
 test('the columns change from the keyboard, and are kept after a restart; the slides are rows, one a line', async () => {
+  // Owner-approved alpha.30 Console defaults include its rail. Keyboard step
+  // sizes and every native rectangle/persistence assertion remain unchanged.
+  const initial = arrangementColumns(arrangementGrid('console', 1600), 1600);
+  const widenedList = initial.listColumn + 64;
+  const widenedLive = initial.liveColumn + 16;
   const first = await launchApp();
   const win = await operatorPage(first.app);
   await win.setViewportSize({ width: 1600, height: 900 });
@@ -415,22 +422,19 @@ test('the columns change from the keyboard, and are kept after a restart; the sl
   await library.focus();
   // The focus ring shows where the keyboard is.
   await expect(library).toBeFocused();
-  // From the first widths at 1600: alpha.29's Console arrangement (6883eeb92 grid, 96a5ae10b sizing;
-  // design-zones/BUILD-SPEC.md §2: 224 · 1fr · 300 at 1024, 258 · 1fr · 340 at 1280, the 1280 ends held above:
-  // arrangement-grid.ts `console` and its `fraction`), the playlists 258, the live column 340 (alpha.28's Direction A:
-  // 316 and 420). Shift+→ widens the playlists by 64 and ← the live column by 16 (Splitter.tsx BIG_STEP, STEP; the live
-  // column grows leftwards, arrangement-columns.ts `grow`), within their most at 1600 (520 and 620).
+  // From the approved Console defaults at1600: Shift+→ widens the playlists64px
+  // and ← widens LIVE16px (Splitter BIG_STEP/STEP); LIVE grows leftwards.
   await expect(win.getByTestId('arrangement-grid')).toHaveAttribute('data-window-width', '1600');
-  await expect(library).toHaveAttribute('aria-valuenow', '258');
-  await expect(live).toHaveAttribute('aria-valuenow', '340');
+  await expect(library).toHaveAttribute('aria-valuenow', String(initial.listColumn));
+  await expect(live).toHaveAttribute('aria-valuenow', String(initial.liveColumn));
   await win.keyboard.press('Shift+ArrowRight');
-  await expect(library).toHaveAttribute('aria-valuenow', '322');
+  await expect(library).toHaveAttribute('aria-valuenow', String(widenedList));
   await live.focus();
   await win.keyboard.press('ArrowLeft');
-  await expect(live).toHaveAttribute('aria-valuenow', '356');
+  await expect(live).toHaveAttribute('aria-valuenow', String(widenedLive));
   // The playlists' column is the splitter's width (the grid's `left` area, ArrangementGrid.tsx `column-left`).
   const leftWidth = await win.getByTestId('column-left').evaluate((el) => el.getBoundingClientRect().width);
-  expect(leftWidth).toBe(322);
+  expect(leftWidth).toBe(widenedList);
   // A button shows a visible focus ring.
   await win.getByRole('button', { name: 'Screens', exact: true }).focus();
   await win.keyboard.press('Shift+Tab');
@@ -450,11 +454,11 @@ test('the columns change from the keyboard, and are kept after a restart; the sl
   await expect(win2.getByTestId('arrangement-grid')).toHaveAttribute('data-window-width', '1600');
   await expect(win2.getByRole('separator', { name: 'Resize the playlists' })).toHaveAttribute(
     'aria-valuenow',
-    '322',
+    String(widenedList),
   );
   await expect(win2.getByRole('separator', { name: 'Resize the live column' })).toHaveAttribute(
     'aria-valuenow',
-    '356',
+    String(widenedLive),
   );
   expect(
     await win2.evaluate(async () => (await (globalThis as PageGlobals).drashti.app.getInfo()).name),
