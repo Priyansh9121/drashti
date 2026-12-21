@@ -1,3 +1,5 @@
+import { RollNumber30 } from '../../ui/RollNumber30';
+import { UnreadBadge30, useUnreadSource30 } from '../../ui/UnreadBadge30';
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { EngineState } from '../../../../shared/engine/state';
@@ -822,9 +824,12 @@ function next(): Promise<void> {
  * tab's own corner it stood 20-40 px off the icon on a phone, and a tablet's side tab, alone).
  */
 function UnreadCount({ count, inline = false }: { count: number; inline?: boolean }) {
+  useUnreadSource30(count);
   if (count === 0) return null;
   return (
-    <span
+    <UnreadBadge30
+      count={count}
+      phone
       data-badge
       data-testid="chat-unread"
       className={cx(
@@ -832,9 +837,12 @@ function UnreadCount({ count, inline = false }: { count: number; inline?: boolea
         inline ? 'inline-block' : 'absolute top-0.5 left-[calc(50%+0.25rem)]',
       )}
     >
-      {count > 99 ? '99+' : count}
-      <span className="sr-only"> not read</span>
-    </span>
+      <span aria-hidden="true">
+        <RollNumber30 value={Math.min(99, count)} phone />
+        {count > 99 ? '+' : null}
+      </span>
+      <span className="sr-only">{count > 99 ? '99+' : count} not read</span>
+    </UnreadBadge30>
   );
 }
 

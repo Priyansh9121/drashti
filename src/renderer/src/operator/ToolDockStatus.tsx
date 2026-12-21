@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useUnreadArrival30, useUnreadSource30 } from '../ui/UnreadBadge30';
+import { RollNumber30 } from '../ui/RollNumber30';
+import { useRef, useState } from 'react';
 import type { EngineState } from '../../../shared/engine/state';
 import { playingOf } from '../../../shared/engine/playing';
 import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
@@ -48,6 +50,7 @@ function useCanonicalToolStatuses(eligible: readonly ToolId[]): readonly ToolSta
   const engine = useEngine((s) => s.state);
   const chatAvailable = useChat((s) => s.view !== null);
   const chatUnread = useChatUnread();
+  useUnreadSource30(chatUnread);
   const chatError = useChat((s) => s.error !== null);
   const background = engine?.layers.background;
   const inputId = background?.kind === 'input' ? background.inputId : null;
@@ -142,6 +145,11 @@ export function useToolStatuses(
  * screen readers: the button's name is the tool's, its description the status, and the status region says changes.
  */
 export function ToolStatusMark({ status }: { status: ToolStatus }) {
+  const arrival = useRef<HTMLSpanElement>(null);
+  const words = statusWords(status);
+  const match = status.toolId === 'chat' ? /^(\d+)(.*)$/u.exec(words) : null;
+  const count = match ? Number(match[1]) : 0;
+  useUnreadArrival30(arrival, count, false, status.toolId === 'chat');
   const ToneIcon = TONE_ICON[status.tone];
   const privatePart = status.private ? { [REPORT_PRIVATE_ATTR]: '' } : {};
   return (
@@ -149,17 +157,34 @@ export function ToolStatusMark({ status }: { status: ToolStatus }) {
       aria-hidden="true"
       data-testid={`tool-status-${status.toolId}`}
       data-tool-status={status.tone}
+      ref={arrival}
+      data-unread-arrival30={status.toolId === 'chat' ? '' : undefined}
+      data-unread-count30={status.toolId === 'chat' ? count : undefined}
       className="ml-auto flex shrink-[100] items-center gap-1 pl-1 text-2xs font-medium text-muted tabular-nums"
       {...privatePart}
     >
       <ToneIcon size={12} aria-hidden="true" className={cx('shrink-0', TONE_MARK[status.tone])} />
       {status.badge !== undefined && (
         <span data-tool-status-badge="" className="shrink-0 leading-none min-[1360px]:hidden">
-          {status.badge}
+          {status.toolId === 'chat' ? (
+            <>
+              <RollNumber30 value={Math.min(99, count)} />
+              {count > 99 ? '+' : null}
+            </>
+          ) : (
+            status.badge
+          )}
         </span>
       )}
       <span data-tool-status-words="" className="hidden min-w-0 truncate min-[1360px]:inline">
-        {statusWords(status)}
+        {match ? (
+          <>
+            <RollNumber30 value={count} />
+            {match[2]}
+          </>
+        ) : (
+          words
+        )}
       </span>
     </span>
   );

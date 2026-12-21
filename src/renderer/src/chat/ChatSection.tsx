@@ -1,3 +1,5 @@
+import { UnreadBadge30, useUnreadSource30 } from '../ui/UnreadBadge30';
+import { RollNumber30 } from '../ui/RollNumber30';
 import { useChatOpen } from './ChatPop';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Badge } from '../ui/Badge';
@@ -540,7 +542,9 @@ export function ChatContents({ operateOnly }: { operateOnly: boolean }) {
 export function ChatSection() {
   const openAsked = useChatOpen((s) => s.asked);
   const operateOnly = useOperateOnly();
-  const unread = unreadWords(useChatUnread());
+  const unreadCount = useChatUnread();
+  useUnreadSource30(unreadCount);
+  const unread = unreadWords(unreadCount);
   const empty = useChat((s) => (s.view?.messages.length ?? 0) === 0);
   const [clearing, setClearing] = useState(false);
   useEffect(() => {
@@ -562,10 +566,15 @@ export function ChatSection() {
         bodyClassName="relative space-y-2 px-3 pb-3"
         badge={
           unread && (
-            <Badge tone="info" className="ml-1" data-testid="chat-unread">
-              <span aria-hidden="true">{unread.badge}</span>
-              <span className="sr-only">{`, ${unread.words}`}</span>
-            </Badge>
+            <UnreadBadge30 count={unreadCount}>
+              <Badge tone="info" className="ml-1" data-testid="chat-unread">
+                <span aria-hidden="true">
+                  <RollNumber30 value={Math.min(99, unreadCount)} />
+                  {unreadCount > 99 ? '+' : null}
+                </span>
+                <span className="sr-only">{`, ${unread.words}`}</span>
+              </Badge>
+            </UnreadBadge30>
           )
         }
         actions={

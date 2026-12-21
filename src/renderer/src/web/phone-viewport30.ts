@@ -84,6 +84,14 @@ export function installPhoneViewport30(doc: Document): () => void {
     if (!saved && editing()) saved = { height: previous, scroll: doc.getElementById('root')?.scrollTop ?? 0 };
     sync();
   };
+  const pointerInput = () => {
+    if (!stopped) html.setAttribute('data-phone-input30', 'pointer');
+  };
+  const keyboardInput = () => {
+    if (!stopped) html.setAttribute('data-phone-input30', 'keyboard');
+  };
+  doc.addEventListener('pointerdown', pointerInput, { capture: true });
+  doc.addEventListener('keydown', keyboardInput, { capture: true });
   view?.addEventListener('resize', sync);
   view?.addEventListener('scroll', sync);
   win.addEventListener('resize', sync);
@@ -92,6 +100,9 @@ export function installPhoneViewport30(doc: Document): () => void {
   sync();
   return () => {
     stopped = true;
+    doc.removeEventListener('pointerdown', pointerInput, { capture: true });
+    doc.removeEventListener('keydown', keyboardInput, { capture: true });
+    html.removeAttribute('data-phone-input30');
     view?.removeEventListener('resize', sync);
     view?.removeEventListener('scroll', sync);
     win.removeEventListener('resize', sync);

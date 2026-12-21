@@ -31,7 +31,12 @@ it('tracks viewport changes without reloading and detaches every listener on dis
   viewport.height = 330;
   viewport.dispatchEvent(new Event('resize'));
   expect(values.get('--phone-height30')).toBe('330px');
+  doc.dispatchEvent(new Event('keydown'));
+  expect(html.setAttribute).toHaveBeenCalledWith('data-phone-input30', 'keyboard');
   stop();
+  html.setAttribute.mockClear();
+  doc.dispatchEvent(new Event('keydown'));
+  expect(html.setAttribute).not.toHaveBeenCalled();
   viewport.height = 700;
   viewport.dispatchEvent(new Event('resize'));
   expect(values.has('--phone-height30')).toBe(false);
