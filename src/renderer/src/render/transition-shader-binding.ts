@@ -98,7 +98,13 @@ export function bindTransitionShader(
   const roots = () => [...options.incoming(), ...options.outgoing()];
   const restore = () => {
     options.canvas.style.display = 'none';
-    if (nativeMoment && options.shader !== 'gold-dust' && options.shader !== 'letter-portal') return;
+    if (
+      nativeMoment &&
+      options.shader !== 'gold-dust' &&
+      options.shader !== 'letter-portal' &&
+      options.shader !== 'photo-tunnel'
+    )
+      return;
     const p = Math.min(1, Math.max(0, last?.progress ?? 0));
     const alpha = (last?.wordProgress ?? 0) >= 1 ? 1 : p * p * (3 - 2 * p);
     for (const root of options.incoming()) root.style.opacity = String(alpha);
@@ -282,7 +288,12 @@ export function bindTransitionShader(
         return 'fallback';
       }
       options.canvas.style.display = '';
-      if (!nativeMoment || options.shader === 'gold-dust' || options.shader === 'letter-portal')
+      if (
+        !nativeMoment ||
+        options.shader === 'gold-dust' ||
+        options.shader === 'letter-portal' ||
+        options.shader === 'photo-tunnel'
+      )
         for (const root of roots()) root.style.opacity = '0';
       return 'painted';
     },

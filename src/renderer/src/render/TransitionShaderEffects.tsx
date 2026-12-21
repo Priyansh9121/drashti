@@ -65,7 +65,7 @@ export function TransitionShaderEffects({
       onCaptureFailure: () => onFailure(kind, false),
       incoming: () =>
         shader === 'photo-tunnel'
-          ? roots([incomingPictures])
+          ? roots([incomingPictures, incomingOrnaments, incoming])
           : shader === 'letter-portal'
             ? roots([incomingPictures, incomingOrnaments, incoming])
             : roots([
@@ -75,7 +75,7 @@ export function TransitionShaderEffects({
               ]),
       outgoing: () =>
         shader === 'photo-tunnel'
-          ? roots([outgoingPictures])
+          ? roots([outgoingPictures, outgoingOrnaments, outgoing])
           : shader === 'letter-portal'
             ? roots([outgoingPictures, outgoingOrnaments, outgoing])
             : roots([
@@ -84,7 +84,7 @@ export function TransitionShaderEffects({
                 outgoing,
               ]),
       ...(shader === 'letter-portal' ? { outgoingShape: () => roots([outgoing]) } : {}),
-      ...(shader === 'gold-dust'
+      ...(shader === 'gold-dust' || shader === 'line-drawing'
         ? {
             incomingBackground: () => roots([incomingPictures]),
             outgoingBackground: () => roots([outgoingPictures]),

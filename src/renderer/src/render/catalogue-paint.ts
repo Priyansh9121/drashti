@@ -232,7 +232,8 @@ export function paintCatalogueLayers(
   if (frame.gpu) {
     const result = paintBoundTransitionShader(effects, progress, frame.gpuProgress ?? progress, size);
     if (isBigMoment30(kind) && layers.wordsIn)
-      layers.wordsIn.style.zIndex = kind === 'gold-dust' || kind === 'letter-portal' ? '' : '4';
+      layers.wordsIn.style.zIndex =
+        kind === 'gold-dust' || kind === 'letter-portal' || kind === 'photo-tunnel' ? '' : '4';
     if (
       (kind === 'photo-tunnel' || kind === 'letter-portal' || kind === 'gold-dust') &&
       result === 'painted'
