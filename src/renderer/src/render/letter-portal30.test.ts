@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { portalShape30, portalPose30, portalContours30 } from './letter-portal30';
+import { portalShape30, portalPose30, portalContours30, portalCoverageZoom30 } from './letter-portal30';
 import { PHASE2_TRANSITIONS } from '../../../shared/phase2-transition-registry';
 import { resolveTransitionKind } from './catalogue-motion';
 const image = (solid: (x: number, y: number) => boolean) => {
@@ -92,4 +92,25 @@ it('keeps the real outgoing scene and its letter on one continuous ease-in/out z
     expect(pose[2]).toBeCloseTo((1920 / shape.sourceWidth) * (pose[4] ?? 0), 2);
     expect([...pose].every(Number.isFinite)).toBe(true);
   }
+});
+
+it('does not complete the opening at1200ms; reaches only its actual mask coverage at1500ms', () => {
+  const shape = portalShape30(
+      image((x, y) => x >= 2 && x <= 9 && y >= 2 && y <= 9 && (x === 2 || x === 9 || y === 2 || y === 9)),
+    ),
+    pose = new Float32Array(7);
+  const needed = portalCoverageZoom30(shape);
+  portalPose30(shape, 1200 / 1500, 1920, 1080, pose);
+  expect(pose[4]).toBeLessThan(needed);
+  portalPose30(shape, 1, 1920, 1080, pose);
+  expect(pose[4]).toBeGreaterThanOrEqual(needed * 0.99999);
+  expect(pose[4]).toBeLessThan(needed * 1.002);
+});
+it('keeps native antialias coverage around the selected inner curve instead of thresholding it into square steps', () => {
+  const shaped = image(
+    (x, y) => x >= 2 && x <= 9 && y >= 2 && y <= 9 && (x === 2 || x === 9 || y === 2 || y === 9),
+  );
+  for (let x = 3; x <= 8; x++) shaped.data[(3 * 12 + x) * 4 + 3] = 127;
+  const shape = portalShape30(shaped);
+  expect([...shape.data].some((v, i) => i % 4 === 3 && v > 0 && v < 255)).toBe(true);
 });

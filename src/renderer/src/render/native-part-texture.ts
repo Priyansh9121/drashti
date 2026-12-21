@@ -56,6 +56,7 @@ export async function nativePartTexture(
   size: Size,
   signal: AbortSignal,
   backgroundOnly = false,
+  resolution = 1,
 ): Promise<HTMLCanvasElement> {
   const doc = roots[0]?.ownerDocument ?? (typeof document === 'undefined' ? undefined : document);
   if (
@@ -67,6 +68,7 @@ export async function nativePartTexture(
   )
     throw new Error('Native part geometry is unavailable');
   const view = doc.defaultView;
+  const rasterScale30 = Number.isFinite(resolution) && resolution > 0 ? resolution : 1;
   const resources = new Map<string, Promise<string>>();
   const resource = (value: string, base = doc.baseURI): Promise<string> => {
     if (value.startsWith('#') || value.startsWith('data:')) {
@@ -194,8 +196,8 @@ export async function nativePartTexture(
   };
   const outer = doc.createElementNS(svgNS, 'svg');
   outer.setAttribute('xmlns', svgNS);
-  outer.setAttribute('width', String(Math.round(size.width)));
-  outer.setAttribute('height', String(Math.round(size.height)));
+  outer.setAttribute('width', String(Math.round(size.width * rasterScale30)));
+  outer.setAttribute('height', String(Math.round(size.height * rasterScale30)));
   outer.setAttribute('viewBox', `0 0 ${size.width} ${size.height}`);
   const foreign = doc.createElementNS(svgNS, 'foreignObject');
   foreign.setAttribute('width', '100%');
@@ -247,8 +249,8 @@ export async function nativePartTexture(
     await image.decode();
     signal.throwIfAborted();
     const canvas = doc.createElement('canvas');
-    canvas.width = Math.round(size.width);
-    canvas.height = Math.round(size.height);
+    canvas.width = Math.round(size.width * rasterScale30);
+    canvas.height = Math.round(size.height * rasterScale30);
     const context = canvas.getContext('2d');
     if (!context) throw new Error('Native part canvas is unavailable');
     context.drawImage(image, 0, 0, canvas.width, canvas.height);

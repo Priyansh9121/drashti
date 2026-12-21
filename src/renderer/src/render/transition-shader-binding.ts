@@ -157,7 +157,15 @@ export function bindTransitionShader(
     Promise.all([
       capture(options.outgoing(), size, signal),
       capture(options.incoming(), size, signal),
-      options.outgoingShape ? capture(options.outgoingShape(), size, signal) : Promise.resolve(undefined),
+      options.outgoingShape
+        ? capture(
+            options.outgoingShape(),
+            size,
+            signal,
+            false,
+            Math.min(4, 4096 / size.width, 2304 / size.height),
+          )
+        : Promise.resolve(undefined),
       options.incomingBackground
         ? capture(options.incomingBackground(), size, signal, true)
         : Promise.resolve(undefined),
