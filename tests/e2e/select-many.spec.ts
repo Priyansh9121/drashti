@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { expectNoSeriousA11yIssues } from './a11y';
+import { expectNoSeriousA11yIssues, settled } from './a11y';
 import type { PageGlobals } from './helpers';
 import {
   importAndGetIds,
@@ -181,6 +181,9 @@ test('playlists, the library’s presentations and Audio’s lists and sounds: m
 
   // The library's presentations: Cmd-A, the bar's Delete: one question for all, one Undo.
   const sheet = await openLibrary(win);
+  // Console now arrives18px from the side. Measure its rest geometry only after
+  // that real finite arrival; every held-box stability and selection check stays.
+  await settled(win);
   const rows = sheet.getByTestId('presentation-row');
   const before = await rows.count();
   // A box from the list's left edge over the first two rows (it draws only the rows in view; the box goes by
@@ -260,6 +263,7 @@ test('a box held over the library’s second presentation keeps it chosen: the l
     }
   });
   const sheet = await openLibrary(win);
+  await settled(win);
   const library = sheet.getByTestId('presentation-list');
   const rows = sheet.getByTestId('presentation-row');
   await expect(rows.nth(2)).toBeVisible();
@@ -323,6 +327,7 @@ test('a box held over one row while the chosen bar is shown keeps the bar’s ro
     }
   });
   const sheet = await openLibrary(win);
+  await settled(win);
   const frames = () =>
     win.evaluate(
       () =>

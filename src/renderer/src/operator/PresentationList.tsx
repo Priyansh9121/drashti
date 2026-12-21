@@ -457,8 +457,8 @@ export function PresentationList({ platform }: { platform: string }) {
                 position: 'absolute',
                 top: layout.offsets[i],
                 left: 'var(--presentation-row-start, 8px)',
-                // 8 px from the list's end; the arranged playlists' column, whose body keeps those 8 px where its
-                // divider's target straddles the line, sets 0 (arrangement-left.css).
+                // The empty8px list edges remain available for box selection.
+                // Console offsets the list box equally, preserving visible row geometry.
                 right: 'var(--presentation-row-end, 8px)',
                 height: heights[i],
               } as const;
