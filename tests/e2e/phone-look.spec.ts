@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { settled } from './a11y';
 import { expect, test } from '@playwright/test';
 import { CHAT_API } from '../../src/shared/chat';
 import {
@@ -89,6 +90,8 @@ for (const engine of ['webkit', 'chromium'] as const satisfies readonly Engine[]
       ).toBe(200);
       const unread = p.getByTestId('remote-tab-chat').getByTestId('chat-unread');
       await expect(unread).toHaveText(/^1/u);
+      // Measure the resting badge after its approved finite arrival, without finishing or cancelling it.
+      await settled(p);
       const icon = await box(p, '[data-testid="remote-tab-chat"] svg');
       const count = await box(p, '[data-testid="remote-tab-chat"] [data-testid="chat-unread"]');
       if (!icon || !count) throw new Error('No Chat icon or count');

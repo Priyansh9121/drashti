@@ -19,6 +19,7 @@
 }
 
 .today {
+  container: today / inline-size;
   display: grid;
   gap: var(--room-gap, 1.75rem);
   width: min(46rem, 100%);
@@ -488,5 +489,20 @@
   :root[data-arrangement='console'] .today-card .today-actions {
     grid-column: 1 / -1;
     margin-top: var(--room-gap);
+  }
+}
+
+/* When Continue cannot hold its128px picture plus12rem of words and scrollbar clearance, words use a whole row. */
+@media (width < 1200px), (height < 780px) {
+  @container today (width < 24rem) {
+    :root[data-arrangement='console'] .today-card {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    :root[data-arrangement='console'] .today-card > .today-thumb {
+      grid-row: auto;
+    }
+    :root[data-arrangement='console'] .today-card :is(.today-kicker, .today-card-name, .today-card-meta) {
+      grid-column: 1;
+    }
   }
 }

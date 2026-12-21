@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import type { PageGlobals } from './helpers';
 import { launchApp, operatorPage, operatorReady, relaunchApp } from './helpers';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
+import { DEFAULT_DARK, DEFAULT_LIGHT } from './approved-appearance-axis';
 
 /*
  * Today (alpha.28 UI pass, P8: operator/Today.tsx, today-store.ts): the middle's welcome, in place of Start here.
@@ -28,7 +29,11 @@ const continueProblems = (win: Page) =>
     if (!middle) return ['no middle'];
     if (c.left < middle.left - 0.5 || c.right > middle.right + 0.5)
       out.push('the card sticks out of the middle');
-    const words = card.querySelector('[data-today-words]')?.getBoundingClientRect();
+    const group = card.querySelector('[data-today-words]');
+    const words =
+      group && getComputedStyle(group).display === 'contents'
+        ? group.querySelector('.today-card-name')?.getBoundingClientRect()
+        : group?.getBoundingClientRect();
     const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
     if (!words) return ['no words'];
     if (words.width - SCROLLBAR < 12 * rem - 0.5)
@@ -97,10 +102,28 @@ test('Today greets an operator with somewhere to continue, simply there; it puts
   await expect(today.getByRole('heading', { level: 2 })).toHaveText('જય સ્વામિનારાયણ');
   expect(
     await today.evaluate((place) =>
-      document.getAnimations().filter((a) => {
-        const target = a.effect instanceof KeyframeEffect ? a.effect.target : null;
-        return target instanceof Element && place.contains(target);
-      }),
+      document
+        .getAnimations()
+        .filter((a) => {
+          const target = a.effect instanceof KeyframeEffect ? a.effect.target : null;
+          if (!(target instanceof Element) || !place.contains(target)) return false;
+          // Button hover arrival/departure may change colour under the owner's motion rule; it cannot move Today.
+          if (
+            a instanceof CSSTransition &&
+            target.closest('button') &&
+            ['background-color', 'border-color', 'color'].includes(a.transitionProperty)
+          )
+            return false;
+          return true;
+        })
+        .map((a) => ({
+          state: a.playState,
+          node:
+            a.effect instanceof KeyframeEffect && a.effect.target instanceof Element
+              ? a.effect.target.outerHTML.slice(0, 450)
+              : '',
+          frames: a.effect instanceof KeyframeEffect ? a.effect.getKeyframes() : [],
+        })),
     ),
   ).toHaveLength(0);
   const card = today.getByTestId('today-continue');
@@ -156,17 +179,22 @@ test('Today greets an operator with somewhere to continue, simply there; it puts
     await expect(today).toHaveCount(0);
   }
 
-  // Continue in a 1024 × 645 window leaves room for Windows' scrollbar, in Saral and in Ek (its pills; set as P0's
-  // preload sets it), at 1280 × 720 too.
+  // Continue leaves the same scrollbar/word room at both windows in both approved light/dark paints; runtime Saral replaces the retired Ek axis.
   await again.getByTestId('drashti-home').click();
   await expect(today.getByTestId('today-continue')).toBeVisible();
   for (const size of [CI_WINDOW, { width: 1280, height: 720 }]) {
     await sizeOperatorWindow(app, again, size);
-    for (const layout of ['saral', 'ek'] as const) {
-      await again.evaluate((l) => document.documentElement.setAttribute('data-layout', l), layout);
+    for (const appearance of [DEFAULT_DARK, DEFAULT_LIGHT]) {
+      expect(
+        await again.evaluate(
+          (id) => (globalThis as PageGlobals).drashti.appearance.choose(id),
+          appearance.id,
+        ),
+      ).toEqual({ ok: true });
+      await expect(again.locator('html')).toHaveAttribute('data-layout', 'saral');
       await expect
         .poll(() => continueProblems(again), {
-          message: `Continue at ${String(size.width)} × ${String(size.height)} in ${layout}`,
+          message: `Continue at ${String(size.width)} × ${String(size.height)} in ${appearance.name}`,
         })
         .toEqual([]);
     }
