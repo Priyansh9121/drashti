@@ -1,3 +1,5 @@
+import { installCollapseGlide30 } from '../ui/collapse-glide30';
+import '../ui/collapse-glide30.css';
 import { installHitAreas30 } from '../ui/hit-areas30';
 import '../ui/hit-areas30.css';
 import { installScrollEdges30 } from '../ui/scroll-edges30';
@@ -28,6 +30,10 @@ import { connectSlowVideoNotice } from './slow-video-notice';
 import { watchMediaReady } from '../render/media-attempts';
 import { installOperatorMotion } from '../motion/operator-bindings';
 import { followCapability } from '../render/capability';
+
+const stopCollapseGlide30 = installCollapseGlide30(document);
+window.addEventListener('pagehide', stopCollapseGlide30, { once: true });
+if (import.meta.hot) import.meta.hot.dispose(stopCollapseGlide30);
 
 const stopHitAreas30 = installHitAreas30(document);
 window.addEventListener('pagehide', stopHitAreas30, { once: true });

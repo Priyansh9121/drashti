@@ -1,3 +1,4 @@
+import { GlideDetails30 } from '../ui/GlideDetails30';
 import { useState } from 'react';
 import type { ScreenGroupConfig } from '../../../shared/screens';
 import type { TextElement } from '../../../shared/model';
@@ -141,7 +142,7 @@ export function TranslationDialog({ onClose, readOnly }: { onClose: () => void; 
           {checked} of {rows.length} text boxes checked for {LANG_NAMES[to]}. Changes stay in Edit slides
           until you save.
         </p>
-        <details>
+        <GlideDetails30>
           <summary className="cursor-pointer py-2 text-sm font-medium">
             Where checked translations show
           </summary>
@@ -198,7 +199,7 @@ export function TranslationDialog({ onClose, readOnly }: { onClose: () => void; 
               </div>
             ))}
           </div>
-        </details>
+        </GlideDetails30>
         {rows.length === 0 && (
           <p>
             No editable slide text boxes. Imported pages, pictures, movies and mixed-language text need
@@ -274,7 +275,7 @@ export function TranslationDialog({ onClose, readOnly }: { onClose: () => void; 
                 </Button>
                 <Button onClick={() => setPreview(slide.id)}>Preview this slide</Button>
               </div>
-              <details>
+              <GlideDetails30>
                 <summary className="cursor-pointer py-2 text-xs">Reserved translation area</summary>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
                   {(['x', 'y', 'width', 'height'] as const).map((key) => (
@@ -305,7 +306,7 @@ export function TranslationDialog({ onClose, readOnly }: { onClose: () => void; 
                     />
                   </Field>
                 </div>
-              </details>
+              </GlideDetails30>
             </section>
           );
         })}

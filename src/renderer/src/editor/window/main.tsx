@@ -1,3 +1,5 @@
+import { installCollapseGlide30 } from '../../ui/collapse-glide30';
+import '../../ui/collapse-glide30.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../../render/fonts.css';
@@ -18,6 +20,10 @@ import { installEditorToggleMotion } from '../../motion/editor-toggle-bindings';
  * slides edited while the show goes on in the operator window. It asks the main process for everything: the library
  * is the main process's, and a save comes back to the operator window as one change for its Undo.
  */
+const stopCollapseGlide30 = installCollapseGlide30(document);
+window.addEventListener('pagehide', stopCollapseGlide30, { once: true });
+if (import.meta.hot) import.meta.hot.dispose(stopCollapseGlide30);
+
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root');
 const disposeToggleMotion = installEditorToggleMotion(document);

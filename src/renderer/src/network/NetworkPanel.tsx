@@ -1,3 +1,4 @@
+import { GlideDetails30 } from '../ui/GlideDetails30';
 import { humanDate30 } from '../ui/human-date30';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import {
@@ -184,7 +185,7 @@ export function OnOff({ status }: { status: NetworkStatus }) {
  */
 function FirstTime({ secure, trustUrl }: { secure: SecureAddressView; trustUrl: string }) {
   return (
-    <details className="border-t border-line pt-3 text-sm" data-testid="pairing-first-time">
+    <GlideDetails30 className="border-t border-line pt-3 text-sm" data-testid="pairing-first-time">
       <summary className="cursor-pointer font-medium text-fg">First time on this phone?</summary>
       <div className="mt-3 flex flex-wrap items-center gap-4">
         <QrCode text={trustUrl} label="QR code for Drashti’s trust guide" testId="trust-qr-code" />
@@ -202,7 +203,7 @@ function FirstTime({ secure, trustUrl }: { secure: SecureAddressView; trustUrl: 
           </p>
         </div>
       </div>
-    </details>
+    </GlideDetails30>
   );
 }
 
