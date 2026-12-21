@@ -87,7 +87,7 @@ async function expectInTheCorner(win: Page, under: keyof typeof FOOT, lines: num
           ?.parentElement?.getBoundingClientRect();
         const foot = document.querySelector(selector)?.getBoundingClientRect();
         if (!corner || !foot) return 'not drawn';
-        const right = document.documentElement.clientWidth - corner.right;
+        const right = foot.right - corner.right; // The rail is outside the notice's own column.
         const above = foot.top - corner.bottom;
         return right <= 24 && above >= 0 && above <= 16
           ? 'in the corner'

@@ -1,3 +1,5 @@
+import { arrangementGrid } from '../../src/renderer/src/operator/arrangement-grid';
+import { arrangementColumns } from '../../src/renderer/src/operator/arrangement-columns';
 import { expect, test } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { gzipSync, gunzipSync } from 'node:zlib';
@@ -154,7 +156,7 @@ const nextBackFit = (win: Page) =>
       gridTemplateColumns: oopsBox
         ? `minmax(0, 1fr) minmax(0, 1.6fr) ${String(oopsBox.width)}px`
         : 'minmax(0, 1fr) minmax(0, 1.8fr)',
-      columnGap: oopsBox ? '6px' : '8px',
+      columnGap: style.columnGap,
       width: `${String(contentWidth)}px`,
       padding: '0',
       border: '0',
@@ -169,7 +171,17 @@ const nextBackFit = (win: Page) =>
       expectedNext.getBoundingClientRect().width,
     ];
     oracle.remove();
+    const card = picture.closest<HTMLElement>('[data-testid="up-next"]');
+    const cardBox = card?.getBoundingClientRect();
+    const cardStyle = card ? getComputedStyle(card) : null;
     return {
+      upNextCard:
+        card && cardBox && cardStyle
+          ? {
+              left: cardBox.left,
+              pictureStart: cardBox.left + card.clientLeft + parseFloat(cardStyle.paddingLeft),
+            }
+          : null,
       expectedWidths,
       contentWidth: group.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
       gap: style.columnGap,
@@ -205,8 +217,17 @@ const nextBackFit = (win: Page) =>
  */
 async function sweepNextBackFit(win: Page, pro: boolean) {
   const splitter = win.getByRole('separator', { name: 'Resize the live column', exact: true });
-  await expect(splitter).toHaveAttribute('aria-valuemin', '300');
-  await expect(splitter).toHaveAttribute('aria-valuemax', '620');
+  const viewport = await win.evaluate(() => innerWidth);
+  const roomy = await win.evaluate(() => innerWidth >= 1200 && innerHeight >= 780);
+  const inset = roomy ? 16 : 12;
+  const approved = arrangementColumns(arrangementGrid('console', viewport), viewport).dividers.find(
+    (d) => d.column === 'live',
+  );
+  if (!approved) throw new Error('Missing approved Console live bounds');
+  const least = pro ? approved.min : 300;
+  const most = pro ? approved.max : 620;
+  await expect(splitter).toHaveAttribute('aria-valuemin', String(least));
+  await expect(splitter).toHaveAttribute('aria-valuemax', String(most));
   const initial = Number(await splitter.getAttribute('aria-valuenow'));
   const box = await splitter.boundingBox();
   if (!box) throw new Error('Missing actual live-column splitter');
@@ -216,7 +237,7 @@ async function sweepNextBackFit(win: Page, pro: boolean) {
   await win.mouse.move(x, y);
   await win.mouse.down();
   try {
-    for (let width = 300; width <= 620; width++) {
+    for (let width = least; width <= most; width++) {
       await win.mouse.move(x + initial - width, y);
       await expect(splitter).toHaveAttribute('aria-valuenow', String(width));
       const fit = await nextBackFit(win);
@@ -244,7 +265,7 @@ async function sweepNextBackFit(win: Page, pro: boolean) {
         // The owner's review of 8 Dec, item 2: the words and chevron in the button's middle, the key shown or not.
         expect(
           Math.abs(button.wordsOffCentre),
-          `${button.id}'s words and chevron centred at column ${String(width)}`,
+          `${button.id}'s words and chevron centred at column ${String(width)}: ${JSON.stringify(button)}`,
         ).toBeLessThanOrEqual(1);
         // The arranged row's key, out of the flow (90427b4a45): inside its button's edge, over none of its words.
         expect(
@@ -260,6 +281,7 @@ async function sweepNextBackFit(win: Page, pro: boolean) {
         // ArrangementTransport), the row's sides on LIVE's, 12 px in (arrangement-live.css), to the sweep's half
         // pixel; Up next's picture over the row (BUILD-SPEC.md:65, :82), from Back's left edge as before.
         const { oops, live } = fit;
+        expect(fit.gap, 'approved Console spacing').toBe(roomy ? '10px' : '8px');
         if (!oops || !live) throw new Error('Missing actual Oops or arranged LIVE');
         expect(
           next.rect.x + next.rect.width,
@@ -268,12 +290,12 @@ async function sweepNextBackFit(win: Page, pro: boolean) {
         expect(next.rect.y, `Next on Back's row at column ${String(width)}`).toBe(back.rect.y);
         expect(oops.y, `Oops on Back's row at column ${String(width)}`).toBe(back.rect.y);
         expect(
-          Math.abs(back.rect.x - (live.left + 12)),
-          `the row's start 12 px in from LIVE's at column ${String(width)}`,
+          Math.abs(back.rect.x - (live.left + inset)),
+          `the row's approved${String(inset)}px start inset at column ${String(width)}`,
         ).toBeLessThanOrEqual(0.5);
         expect(
-          Math.abs(oops.x + oops.width - (live.right - 12)),
-          `the row's end 12 px in from LIVE's at column ${String(width)}`,
+          Math.abs(oops.x + oops.width - (live.right - inset)),
+          `the row's approved${String(inset)}px end inset at column ${String(width)}`,
         ).toBeLessThanOrEqual(0.5);
         expect(
           fit.picture.y + fit.picture.height,
@@ -283,7 +305,16 @@ async function sweepNextBackFit(win: Page, pro: boolean) {
         // Simple Mode (alpha.28 UI P5, unchanged): the next picture on the line under Back and Next.
         expect(fit.picture.y).toBeGreaterThanOrEqual(back.rect.y + back.rect.height);
       }
-      expect(Math.abs(fit.picture.x - back.rect.x)).toBeLessThanOrEqual(0.5);
+      if (pro) {
+        if (!fit.upNextCard) throw new Error('Missing approved Up next card');
+        expect(Math.abs(fit.upNextCard.left - back.rect.x), 'the card aligns with Back').toBeLessThanOrEqual(
+          0.5,
+        );
+        expect(
+          Math.abs(fit.picture.x - fit.upNextCard.pictureStart),
+          'the picture respects its card padding',
+        ).toBeLessThanOrEqual(0.5);
+      } else expect(Math.abs(fit.picture.x - back.rect.x)).toBeLessThanOrEqual(0.5);
       records.push({ width, ...fit });
     }
   } finally {
@@ -418,12 +449,12 @@ for (const { name, contentWidth } of [
       };
       await settleControls();
       // The separate default case keeps the original 1024px Alt/Help and fixed-geometry checks.
-      // Native gutters vary: 330px needs a 365px column on the CI Mac, above the 1024px layout's 364px max.
-      // Use fixed, supported room for this exact-width fixture, then reach 330px with real pointer input.
+      // The approved rail/middle budget leaves335.25px of LIVE at1040, below this target's354.25px.
+      // Retain exact330px content and real pointer input at the approved1280px fixture instead.
       if (contentWidth !== null) {
-        await sizeOperatorWindow(app, win, { width: 1040, height: 645 });
+        await sizeOperatorWindow(app, win, { width: 1280, height: 645 });
         await settleControls();
-        expect((await read()).viewport).toEqual([1040, 645]);
+        expect((await read()).viewport).toEqual([1280, 645]);
         const splitter = win.getByRole('separator', { name: 'Resize the live column', exact: true });
         const before = Number(await splitter.getAttribute('aria-valuenow'));
         const delta = (await read()).group.contentWidth - contentWidth;
@@ -494,7 +525,7 @@ for (const { name, contentWidth } of [
           message:
             contentWidth === null
               ? "Pro Mode at 1024 × 645: Next's key shown with Alt (same verdict as help-switch:319)"
-              : 'Pro Mode at 1040 × 645: Next’s key shown with Alt at exactly 330px effective content',
+              : 'Pro Mode at 1280 × 645: Next’s key shown with Alt at exactly 330px effective content',
         })
         .toBe(true);
       await win.keyboard.up('Alt');

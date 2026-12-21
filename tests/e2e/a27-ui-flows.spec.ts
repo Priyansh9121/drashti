@@ -946,7 +946,7 @@ function wallpaperParts(tiles: Element[]) {
     return {
       name: name?.title ?? '',
       own: box(t),
-      picture: box(t.querySelector(':scope > span:first-child')),
+      picture: box(t.querySelector('[data-wallpaper-picture]')),
       words: box(name),
       cut: name ? name.scrollWidth > name.clientWidth + 1 : true,
       tick: box(t.querySelector('[data-testid="wallpaper-chosen"]')),
