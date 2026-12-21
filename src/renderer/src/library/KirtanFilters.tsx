@@ -1,3 +1,4 @@
+import { captureKirtanFilter30 } from './filter-motion30';
 import { useId, useMemo } from 'react';
 import { create } from 'zustand';
 import type { PresentationSummary } from '../../../shared/library';
@@ -108,6 +109,7 @@ export function KirtanFilters() {
               className="h-7 min-w-0 text-xs"
               value={f[key] ?? ''}
               onChange={(e) => {
+                captureKirtanFilter30(e.currentTarget.ownerDocument);
                 const v = e.target.value === '' ? null : e.target.value;
                 useFilters.setState((s) => ({ f: { ...s.f, [key]: v } }));
               }}
@@ -125,7 +127,14 @@ export function KirtanFilters() {
       {filtering(f) && (
         <p className="flex items-center gap-2 text-xs text-muted" role="status" data-testid="filter-count">
           <span className="flex-1">{plural(count, 'kirtan')} with these details</span>
-          <Button size="sm" variant="ghost" onClick={clearFilters}>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={(e) => {
+              captureKirtanFilter30(e.currentTarget.ownerDocument);
+              clearFilters();
+            }}
+          >
             Clear filters
           </Button>
         </p>
