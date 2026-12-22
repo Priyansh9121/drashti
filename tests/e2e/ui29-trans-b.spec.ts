@@ -1,3 +1,4 @@
+import { DEFAULT_LIGHT, DEFAULT_DARK } from './approved-appearance-axis';
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import type { InterfaceMotion } from '../../src/shared/appearance/appearances';
@@ -131,7 +132,7 @@ async function expectParts(page: Page, kind: string): Promise<void> {
 const operatorMotion = (win: Page, motion: InterfaceMotion) =>
   win.evaluate((motion) => (globalThis as PageGlobals).drashti.appearance.setMotion(motion), motion);
 
-for (const appearance of ['white', 'black']) {
+for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id]) {
   test(`T10–T18 seek the same engine frame on audience and program in ${appearance}`, async ({
     browserName: _browserName,
   }, info) => {

@@ -23,6 +23,62 @@ describe('owner approved alpha.30 colours', () => {
       }
     });
   });
+  it('keeps every header ring at least 3:1 using only its own accent or words', () => {
+    let fallbacks = 0;
+    APPROVED_APPEARANCES_30.forEach((appearance, index) => {
+      const source = APPROVED_COLOURS_30[index];
+      if (!source) throw new Error('Missing source palette.');
+      const { t } = source;
+      const ring = appearance.decoration['header-ring'];
+      expect(ring).toBe(contrastRatio(t.fr, t.hd) >= 3 ? t.fr : t.hdt);
+      expect(contrastRatio(ring, t.hd)).toBeGreaterThanOrEqual(3);
+      if (ring !== t.fr) fallbacks++;
+      expect(appearance.decoration['header-field']).toBe(t.fr);
+      expect(appearance.colours['primary-edge']).toBe(t.fr);
+    });
+    expect(fallbacks).toBe(2);
+  });
+  it('keeps the rail ring at 3:1 at rest, active and hover without changing authored paints', () => {
+    let fallbacks = 0;
+    for (const { t } of APPROVED_COLOURS_30) {
+      const vars = approvedConsoleVars30(t);
+      const ring = vars['--console-rail-ring'];
+      expect([t.fr, t.tx]).toContain(ring);
+      for (const ground of [t.s1, t.s2, t.s3])
+        expect(contrastRatio(ring ?? '', ground)).toBeGreaterThanOrEqual(3);
+      expect(vars['--console-fr']).toBe(t.fr);
+      if (ring !== t.fr) fallbacks++;
+    }
+    expect(fallbacks).toBe(9);
+    expect(approvedConsoleVars30()['--console-rail-ring']).toBe('initial');
+  });
+  it('keeps live and on-air words at 4.5:1 in all 51 without changing state fills', () => {
+    for (const { t } of APPROVED_COLOURS_30) {
+      const vars = approvedConsoleVars30(t);
+      for (const [key, ground] of [
+        ['live', 'live'],
+        ['onair', 'ac'],
+      ] as const) {
+        const words = vars[`--console-${key}-words`] ?? '';
+        expect(['#ffffff', t.act, t.tx, t.hdt, t.bg, t.hd]).toContain(words);
+        expect(contrastRatio(words, t[ground])).toBeGreaterThanOrEqual(4.5);
+        expect(vars[`--console-${ground}`]).toBe(t[ground]);
+      }
+    }
+    expect(approvedConsoleVars30()['--console-live-words']).toBe('initial');
+    expect(approvedConsoleVars30()['--console-onair-words']).toBe('initial');
+  });
+  it('keeps active divider paint at 3:1 on every adjacent surface in all 51 palettes', () => {
+    for (const { t } of APPROVED_COLOURS_30) {
+      const vars = approvedConsoleVars30(t);
+      const paint = vars['--console-divider-active'] ?? '';
+      expect([t.ac, t.fr, t.tx]).toContain(paint);
+      for (const ground of [t.bg, t.s1, t.s2, t.s3])
+        expect(contrastRatio(paint, ground)).toBeGreaterThanOrEqual(3);
+      expect(vars['--console-ln']).toBe(t.ln);
+    }
+    expect(approvedConsoleVars30()['--console-divider-active']).toBe('initial');
+  });
   it('meets the final words and button contrast budgets', () => {
     for (const { t } of APPROVED_COLOURS_30) {
       expect(contrastRatio(t.tx, t.bg)).toBeGreaterThanOrEqual(7);

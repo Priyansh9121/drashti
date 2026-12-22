@@ -1,3 +1,4 @@
+import { expectLiveWords } from './live-words';
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { PageGlobals } from './helpers';
@@ -32,10 +33,17 @@ test('Sabha flow in Pro Mode: F2 after clicking a row (Now) clears the slide on 
     await outputReady(output);
 
     // A slide up on the hall screen.
-    const first = await win.evaluate(
-      async () => (await (globalThis as PageGlobals).drashti.library.listPresentations())[0]?.id ?? '',
-    );
-    expect(first, 'a presentation to show').not.toBe('');
+    const first = await win.evaluate(async () => {
+      const d = (globalThis as PageGlobals).drashti;
+      const first = (await d.library.listPresentations())[0];
+      const doc = first ? await d.library.getPresentation(first.id) : null;
+      return {
+        id: first?.id ?? '',
+        name: first?.name ?? '',
+        slides: doc?.groups.reduce((count, group) => count + group.slides.length, 0) ?? 0,
+      };
+    });
+    expect(first.id, 'a presentation to show').not.toBe('');
     await win.evaluate(
       (presentationId) =>
         (globalThis as PageGlobals).drashti.engine.dispatch({
@@ -43,10 +51,10 @@ test('Sabha flow in Pro Mode: F2 after clicking a row (Now) clears the slide on 
           presentationId,
           slideIndex: 0,
         }),
-      first,
+      first.id,
     );
     await expect(output.locator('[data-layer="slide"]')).not.toHaveCount(0);
-    await expect(win.getByTestId('live-text')).toHaveText(/^Live: /u);
+    await expectLiveWords(win, `${first.name} · slide 1 of ${first.slides}`);
     const live = await shown(win, output);
 
     // The flow open, and item 2 clicked: Now, the keyboard on its row, the slide still up.
@@ -63,7 +71,7 @@ test('Sabha flow in Pro Mode: F2 after clicking a row (Now) clears the slide on 
     await win.keyboard.press('F2');
     await expect
       .poll(() => shown(win, output), { message: 'F2 on the clicked row' })
-      .toEqual({ live: live.live.replace(/^Live: /u, 'Cleared: '), slideOnHall: 0, editDialog: 0 });
+      .toEqual({ live: `Cleared: ${live.live}`, slideOnHall: 0, editDialog: 0 });
     await expect(rows.nth(1)).toBeFocused();
     console.log(`BH_OPUI K22 clicked row, F2: ${JSON.stringify(await shown(win, output))}`);
 
@@ -86,7 +94,7 @@ test('Sabha flow in Pro Mode: F2 after clicking a row (Now) clears the slide on 
           presentationId,
           slideIndex: 1,
         }),
-      first,
+      first.id,
     );
     await expect(output.locator('[data-layer="slide"]')).not.toHaveCount(0);
     await rows.nth(2).click();

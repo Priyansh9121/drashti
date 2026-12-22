@@ -1,4 +1,4 @@
-import { type LowerThirdStyle30, LOWER_THIRD_DESIGNS_30 } from './lower-third-clock-30';
+import { type LowerThirdStyle30, LOWER_THIRD_NAMES_30 } from './lower-third-identity-30';
 import {
   type BandLayer29,
   blendFloor29,
@@ -80,7 +80,7 @@ const LEGACY_STYLE_NAMES: Record<(typeof LOWER_THIRD_STYLES)[number], string> = 
 /** The exact finite registration list supplies names; no prefix-derived style is admitted. */
 export const STYLE_NAMES = Object.fromEntries([
   ...Object.entries(LEGACY_STYLE_NAMES),
-  ...LOWER_THIRD_DESIGNS_30.map(({ id, name }) => [`lt30-${id}`, name] as const),
+  ...Object.entries(LOWER_THIRD_NAMES_30),
   ...TEMPLATE_REGISTRATIONS_29.map(({ style, name }) => [style, name]),
 ]) as Record<LowerThirdStyle, string>;
 

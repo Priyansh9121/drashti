@@ -1,3 +1,5 @@
+import { LOWER_THIRD_NAMES_30, isLowerThirdStyle30 } from './lower-third-identity-30';
+
 /** Approved alpha.30 catalogue. All times are milliseconds on the shared show clock. */
 export interface LowerThirdDesign30 {
   id: string;
@@ -13,7 +15,7 @@ export interface LowerThirdDesign30 {
 export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   {
     id: 'ST-01',
-    name: 'Black slab, red edge',
+    name: LOWER_THIRD_NAMES_30['lt30-ST-01'],
     words:
       'A black plate with real thickness and a red edge. It stands up from its bottom edge, like a sign.',
     group: 'std',
@@ -23,7 +25,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'ST-02',
-    name: 'White slab, red top',
+    name: LOWER_THIRD_NAMES_30['lt30-ST-02'],
     words: 'A thick white plate with a red top edge. It swings in from the left like a door closing.',
     group: 'std',
     movements: ['in', 'out'],
@@ -32,7 +34,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'ST-03',
-    name: 'Black slab, gold edges',
+    name: LOWER_THIRD_NAMES_30['lt30-ST-03'],
     words: 'Black with gold edges all round. It comes forward from far away and settles.',
     group: 'std',
     movements: ['in', 'out'],
@@ -41,7 +43,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'ST-04',
-    name: 'Red tag on a black block',
+    name: LOWER_THIRD_NAMES_30['lt30-ST-04'],
     words: 'A red tag sits on a black block; together they drop down from the top edge, like a hanging sign.',
     group: 'std',
     movements: ['in', 'out'],
@@ -50,7 +52,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'ST-05',
-    name: 'Ivory slab, gold top',
+    name: LOWER_THIRD_NAMES_30['lt30-ST-05'],
     words: 'Warm white with a gold top and side. It turns in from an angle and lands straight.',
     group: 'std',
     movements: ['in', 'out'],
@@ -59,7 +61,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'ST-06',
-    name: 'Gold-rimmed card',
+    name: LOWER_THIRD_NAMES_30['lt30-ST-06'],
     words: 'A thin black card with a gold rim that swings open from its left edge and stops straight.',
     group: 'std',
     movements: ['in', 'out'],
@@ -68,7 +70,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'ST-07',
-    name: 'Gold letters with depth',
+    name: LOWER_THIRD_NAMES_30['lt30-ST-07'],
     words: 'No box: the name is cast in gold letters you can see the depth of. It stands up into place.',
     group: 'std',
     movements: ['in', 'out'],
@@ -77,7 +79,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'ST-08',
-    name: 'Kirtan block',
+    name: LOWER_THIRD_NAMES_30['lt30-ST-08'],
     words:
       'For kirtans: a black block with gold edges swings in from the right, the Gujarati title on its face.',
     group: 'std',
@@ -87,7 +89,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'ST-09',
-    name: 'Full-width strip',
+    name: LOWER_THIRD_NAMES_30['lt30-ST-09'],
     words:
       'A thick strip across the screen with a gold top and a red TODAY block. It stands up from the bottom.',
     group: 'std',
@@ -97,7 +99,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'ST-10',
-    name: 'Two languages',
+    name: LOWER_THIRD_NAMES_30['lt30-ST-10'],
     words:
       'English name with the Gujarati under it on a slab with a gold top. It comes forward from far away.',
     group: 'std',
@@ -107,7 +109,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'ST-11',
-    name: 'Notice pill',
+    name: LOWER_THIRD_NAMES_30['lt30-ST-11'],
     words: 'A thick rounded notice built in layers, with a red label. It springs forward from far away.',
     group: 'std',
     movements: ['in', 'out'],
@@ -116,7 +118,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'ST-12',
-    name: 'Website card',
+    name: LOWER_THIRD_NAMES_30['lt30-ST-12'],
     words:
       'A white slab with a gold cube that stands out from it, for a link people should visit. Swings in from the right.',
     group: 'std',
@@ -126,7 +128,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'PR-01',
-    name: 'Plate, strip and a turning cube',
+    name: LOWER_THIRD_NAMES_30['lt30-PR-01'],
     words:
       'A red cube spins in, the black plate stands up, the name rises, a white strip drops below, light sweeps.',
     group: 'pro',
@@ -136,7 +138,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'PR-02',
-    name: 'Gold cube and a swinging plate',
+    name: LOWER_THIRD_NAMES_30['lt30-PR-02'],
     words:
       'A gold cube rolls in, a black plate with gold edges swings open from it, the name tracks in, light sweeps.',
     group: 'pro',
@@ -146,7 +148,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'PR-03',
-    name: 'Red pillar',
+    name: LOWER_THIRD_NAMES_30['lt30-PR-03'],
     words:
       'A square red pillar grows up from the floor, the black plate slides out from behind it, the words rise.',
     group: 'pro',
@@ -156,7 +158,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'PR-04',
-    name: 'Steps in depth',
+    name: LOWER_THIRD_NAMES_30['lt30-PR-04'],
     words:
       'Black name slab, a white role slab standing in front of it, and a red cube that drops onto the end.',
     group: 'pro',
@@ -166,7 +168,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'PR-05',
-    name: 'Two-sided card',
+    name: LOWER_THIRD_NAMES_30['lt30-PR-05'],
     words: 'A gold SPEAKER card rises, holds, then turns over to show the name on its black back.',
     group: 'pro',
     movements: ['in', 'out'],
@@ -175,7 +177,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'PR-06',
-    name: 'Kirtan doors',
+    name: LOWER_THIRD_NAMES_30['lt30-PR-06'],
     words:
       'Red doors come forward closed, then open into the screen to show the panel; the Gujarati title rises word by word.',
     group: 'pro',
@@ -185,7 +187,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'PR-07',
-    name: 'Ivory editorial',
+    name: LOWER_THIRD_NAMES_30['lt30-PR-07'],
     words: 'An ivory slab turns in from far away, a red rule grows out under it, a gold corner finishes it.',
     group: 'pro',
     movements: ['in', 'out'],
@@ -194,7 +196,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'PR-08',
-    name: 'Language cube',
+    name: LOWER_THIRD_NAMES_30['lt30-PR-08'],
     words: 'A long cube turns between English and Gujarati every few seconds, on a red fin.',
     group: 'pro',
     movements: ['in', 'out'],
@@ -203,7 +205,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'PR-09',
-    name: 'Date cube',
+    name: LOWER_THIRD_NAMES_30['lt30-PR-09'],
     words: 'A red date cube tumbles in and lands, then the event plate swings open from its side.',
     group: 'pro',
     movements: ['in', 'out'],
@@ -212,7 +214,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'PR-10',
-    name: 'Two speakers',
+    name: LOWER_THIRD_NAMES_30['lt30-PR-10'],
     words:
       'A red tag stands up, then two black slabs one after the other, with a gold bar rising between them.',
     group: 'pro',
@@ -222,7 +224,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'PR-11',
-    name: 'Notice band',
+    name: LOWER_THIRD_NAMES_30['lt30-PR-11'],
     words:
       'A thick band with a gold top stands up across the screen, a red NOTICE block drops onto it, the words rise.',
     group: 'pro',
@@ -232,7 +234,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'PR-12',
-    name: 'Thought card',
+    name: LOWER_THIRD_NAMES_30['lt30-PR-12'],
     words:
       'A black card with a gold top comes forward from far away, a gold quote mark with depth turns in, the words rise.',
     group: 'pro',
@@ -242,7 +244,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'MX-01',
-    name: 'Royal package',
+    name: LOWER_THIRD_NAMES_30['lt30-MX-01'],
     words:
       'A gold coin spins in from far away, a gold-edged slab flies in and lands straight, the name rises, a white strip drops, a red cube pops, light sweeps.',
     group: 'max',
@@ -252,7 +254,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'MX-02',
-    name: 'Gold prism',
+    name: LOWER_THIRD_NAMES_30['lt30-MX-02'],
     words:
       'A red base grows out, a three-sided gold prism rolls up showing the Sabha, holds, then turns to the name, light sweeps.',
     group: 'max',
@@ -262,7 +264,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'MX-03',
-    name: 'Red doors',
+    name: LOWER_THIRD_NAMES_30['lt30-MX-03'],
     words:
       'Red doors swing shut toward you, then open into the screen; the slab behind comes forward, gold rails grow, the name rises.',
     group: 'max',
@@ -272,7 +274,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'MX-04',
-    name: 'Gold lines into the distance',
+    name: LOWER_THIRD_NAMES_30['lt30-MX-04'],
     words:
       'Four gold lines run back into the screen from the corners, the name slab travels down them from far away, a red cube lights up, light sweeps.',
     group: 'max',
@@ -282,7 +284,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'MX-05',
-    name: 'Card deck',
+    name: LOWER_THIRD_NAMES_30['lt30-MX-05'],
     words:
       'Red, gold and black cards are dealt in from far away and land in a straight stack; light sweeps the top card.',
     group: 'max',
@@ -292,7 +294,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'MX-06',
-    name: 'Coin and banner',
+    name: LOWER_THIRD_NAMES_30['lt30-MX-06'],
     words:
       'A thick gold coin spins in, a black banner swings out from behind it, the name rises, light sweeps the banner and the coin.',
     group: 'max',
@@ -302,7 +304,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'MX-07',
-    name: 'Kirtan package',
+    name: LOWER_THIRD_NAMES_30['lt30-MX-07'],
     words:
       'The panel stands up, a red edge grows, a gold line draws, the Gujarati title flies in word by word from far away.',
     group: 'max',
@@ -312,7 +314,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'MX-08',
-    name: 'Broadcast stack',
+    name: LOWER_THIRD_NAMES_30['lt30-MX-08'],
     words:
       'A gold tab rolls in, the black plate stands up, the name flips up word by word, a red time cube spins down and lands.',
     group: 'max',
@@ -322,7 +324,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'MX-09',
-    name: 'Event hero',
+    name: LOWER_THIRD_NAMES_30['lt30-MX-09'],
     words:
       'A big gold date with real depth swings in, a gold bar grows, the month tracks in, the event rises, a red rule runs out.',
     group: 'max',
@@ -332,7 +334,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'MX-10',
-    name: 'Announcement banner',
+    name: LOWER_THIRD_NAMES_30['lt30-MX-10'],
     words:
       'A thick band stands up, gold rails run out along it, a red cube tumbles in, two lines rise, light sweeps.',
     group: 'max',
@@ -342,7 +344,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'MX-11',
-    name: 'Two-language duo',
+    name: LOWER_THIRD_NAMES_30['lt30-MX-11'],
     words:
       'A gold cube spins in, a red bar grows, the English and Gujarati bars roll over into place one after the other.',
     group: 'max',
@@ -352,7 +354,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'MX-12',
-    name: 'Thought from far away',
+    name: LOWER_THIRD_NAMES_30['lt30-MX-12'],
     words:
       'A gold quote mark turns in from far away, each Gujarati word flies forward into place, a gold bar grows out from the middle.',
     group: 'max',
@@ -362,7 +364,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'RP-01',
-    name: 'Royal blue night',
+    name: LOWER_THIRD_NAMES_30['lt30-RP-01'],
     words:
       'Like MX-01: the gold coin spins in from far away, the slab flies in and lands straight, the strip drops, light sweeps.',
     group: 'like',
@@ -374,7 +376,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'RP-02',
-    name: 'Emerald crest',
+    name: LOWER_THIRD_NAMES_30['lt30-RP-02'],
     words:
       'The coin drops in and bounces, the slab and strip slide out from behind it, the end cap bounces on.',
     group: 'like',
@@ -386,7 +388,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'RP-03',
-    name: 'Maroon and champagne',
+    name: LOWER_THIRD_NAMES_30['lt30-RP-03'],
     words: 'The coin rolls in like a wheel, the slab swings open from it like a door, the strip flips down.',
     group: 'like',
     movements: ['in', 'next', 'out'],
@@ -397,7 +399,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'RP-04',
-    name: 'Ivory, red and gold',
+    name: LOWER_THIRD_NAMES_30['lt30-RP-04'],
     words:
       'The coin is tossed up, spins and lands, the ivory slab stands up from its base, the black strip slides in.',
     group: 'like',
@@ -409,7 +411,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'RP-05',
-    name: 'Black and rose gold',
+    name: LOWER_THIRD_NAMES_30['lt30-RP-05'],
     words:
       'The slab builds itself from three slices that fly in from far away, then the rose-gold coin pops on.',
     group: 'like',
@@ -421,7 +423,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'RP-06',
-    name: 'Purple and gold',
+    name: LOWER_THIRD_NAMES_30['lt30-RP-06'],
     words: 'The whole package stands up from the floor together, the coin turning as it rises.',
     group: 'like',
     movements: ['in', 'next', 'out'],
@@ -432,7 +434,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'RP-07',
-    name: 'White, navy and silver',
+    name: LOWER_THIRD_NAMES_30['lt30-RP-07'],
     words: 'The silver coin turns in, the white slab grows out of it, the navy strip grows after it.',
     group: 'like',
     movements: ['in', 'next', 'out'],
@@ -443,7 +445,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'RP-08',
-    name: 'Teal and copper',
+    name: LOWER_THIRD_NAMES_30['lt30-RP-08'],
     words: 'The copper coin flies in on a curve from the top right, the slab swings in from the right.',
     group: 'like',
     movements: ['in', 'next', 'out'],
@@ -454,7 +456,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'CD-01',
-    name: 'Black, gold and red deck',
+    name: LOWER_THIRD_NAMES_30['lt30-CD-01'],
     words: 'Like MX-05: the cards are dealt in from far away and land in a straight stack.',
     group: 'like',
     movements: ['in', 'next', 'out'],
@@ -465,7 +467,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'CD-02',
-    name: 'Sapphire deck',
+    name: LOWER_THIRD_NAMES_30['lt30-CD-02'],
     words: 'The cards fall in from above one by one and bounce into a straight stack.',
     group: 'like',
     movements: ['in', 'next', 'out'],
@@ -476,7 +478,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'CD-03',
-    name: 'Kesari deck',
+    name: LOWER_THIRD_NAMES_30['lt30-CD-03'],
     words: 'A face-down pile on the right turns over card by card, each landing behind the last.',
     group: 'like',
     movements: ['in', 'next', 'out'],
@@ -487,7 +489,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'CD-04',
-    name: 'Emerald and ivory deck',
+    name: LOWER_THIRD_NAMES_30['lt30-CD-04'],
     words: 'The cards are shuffled in from the right, the back one first.',
     group: 'like',
     movements: ['in', 'next', 'out'],
@@ -498,7 +500,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'CD-05',
-    name: 'Royal and white deck',
+    name: LOWER_THIRD_NAMES_30['lt30-CD-05'],
     words: 'The cards come forward from far behind, one after the other.',
     group: 'like',
     movements: ['in', 'next', 'out'],
@@ -509,7 +511,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'CD-06',
-    name: 'Black and rose deck',
+    name: LOWER_THIRD_NAMES_30['lt30-CD-06'],
     words: 'The top card rises in, then the others spread out from behind it.',
     group: 'like',
     movements: ['in', 'next', 'out'],
@@ -520,7 +522,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'CD-07',
-    name: 'Wine and champagne deck',
+    name: LOWER_THIRD_NAMES_30['lt30-CD-07'],
     words: 'Each card drops down from its top edge like a hanging sign.',
     group: 'like',
     movements: ['in', 'next', 'out'],
@@ -531,7 +533,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'CD-08',
-    name: 'White, red and navy deck',
+    name: LOWER_THIRD_NAMES_30['lt30-CD-08'],
     words: 'The cards spin in from three sides and settle straight.',
     group: 'like',
     movements: ['in', 'next', 'out'],
@@ -542,7 +544,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'NW-01',
-    name: 'Rolling bar',
+    name: LOWER_THIRD_NAMES_30['lt30-NW-01'],
     words:
       'A long bar rolls in from far away and stops on the name. Next name: it rolls a quarter turn to its next side.',
     group: 'new',
@@ -554,7 +556,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'NW-02',
-    name: 'Row of cubes',
+    name: LOWER_THIRD_NAMES_30['lt30-NW-02'],
     words:
       'Five cubes drop in one after the other and make the name. Next name: each cube turns to its next side in a wave.',
     group: 'new',
@@ -566,7 +568,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'NW-03',
-    name: 'Airport board',
+    name: LOWER_THIRD_NAMES_30['lt30-NW-03'],
     words:
       'Letters flap over like a departures board until the name is spelled. Next name: every letter flaps again.',
     group: 'new',
@@ -578,7 +580,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'NW-04',
-    name: 'Spinning drums',
+    name: LOWER_THIRD_NAMES_30['lt30-NW-04'],
     words:
       'Two six-sided drums spin like a slot machine, one for the name and one for the role, and stop together.',
     group: 'new',
@@ -590,7 +592,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'NW-05',
-    name: 'Vertical blinds',
+    name: LOWER_THIRD_NAMES_30['lt30-NW-05'],
     words:
       'Nine slats swing open to show the name, like window blinds. Next name: they turn over from the middle outwards.',
     group: 'new',
@@ -602,7 +604,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'NW-06',
-    name: 'Mosaic',
+    name: LOWER_THIRD_NAMES_30['lt30-NW-06'],
     words:
       'Twelve tiles fly in from all over the stage and lock together. Next name: they turn over in a diagonal wave.',
     group: 'new',
@@ -614,7 +616,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'NW-07',
-    name: 'Folding screen',
+    name: LOWER_THIRD_NAMES_30['lt30-NW-07'],
     words:
       'Three panels unfold from the left like a folding screen. Next name: it folds shut and opens again on the new name.',
     group: 'new',
@@ -626,7 +628,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'NW-08',
-    name: 'Opening line',
+    name: LOWER_THIRD_NAMES_30['lt30-NW-08'],
     words:
       'A thin bright line draws itself, then the name opens upwards from it and the role opens downwards.',
     group: 'new',
@@ -638,7 +640,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'NW-09',
-    name: 'Desk calendar',
+    name: LOWER_THIRD_NAMES_30['lt30-NW-09'],
     words: 'Pages drop down one after another on gold rings. Next name: the top page flips up and over.',
     group: 'new',
     movements: ['in', 'next', 'out'],
@@ -649,7 +651,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'NW-10',
-    name: 'Telescope',
+    name: LOWER_THIRD_NAMES_30['lt30-NW-10'],
     words:
       'A block lands, then the name slides out of it in three stages like a telescope. Next name: it slides in and out again.',
     group: 'new',
@@ -661,7 +663,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'NW-11',
-    name: 'Sheets of glass',
+    name: LOWER_THIRD_NAMES_30['lt30-NW-11'],
     words:
       'Three sheets of coloured glass slide in from different sides at different depths. Next name: the front sheet flies past you and the next one steps forward.',
     group: 'new',
@@ -673,7 +675,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'NW-12',
-    name: 'Gold frame',
+    name: LOWER_THIRD_NAMES_30['lt30-NW-12'],
     words:
       'A see-through gold box frame spins around the name and comes to rest. Next name: the frame turns over and the words wipe across.',
     group: 'new',
@@ -685,7 +687,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'NW-13',
-    name: 'Landing ring',
+    name: LOWER_THIRD_NAMES_30['lt30-NW-13'],
     words:
       'A wide gold ring spins down out of the air, shrinks and lands as a medallion; the name slides out of it.',
     group: 'new',
@@ -697,7 +699,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'NW-14',
-    name: 'Orbiting cube',
+    name: LOWER_THIRD_NAMES_30['lt30-NW-14'],
     words:
       'A small cube circles the name in 3D, passing in front and behind, then parks at the end. Next name: it goes round once and wipes the new name in.',
     group: 'new',
@@ -709,7 +711,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'NW-15',
-    name: 'Music bars',
+    name: LOWER_THIRD_NAMES_30['lt30-NW-15'],
     words:
       'For kirtan: solid bars rise from the floor and keep dancing beside the name. Next name: the words roll up like a scoreboard.',
     group: 'new',
@@ -721,7 +723,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'NW-16',
-    name: 'Twister',
+    name: LOWER_THIRD_NAMES_30['lt30-NW-16'],
     words:
       'Five bars spin around their middle one after the other, like a twisting tower, and line up as the name.',
     group: 'new',
@@ -733,7 +735,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'NW-17',
-    name: 'Full-width wave',
+    name: LOWER_THIRD_NAMES_30['lt30-NW-17'],
     words:
       'Ten blocks swing up across the whole width of the screen in a wave. Next name: the wave runs through again.',
     group: 'new',
@@ -745,7 +747,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'NW-18',
-    name: 'Column and arms',
+    name: LOWER_THIRD_NAMES_30['lt30-NW-18'],
     words:
       'A column rises and two arms swing out of it like gates. Next name: the arms shut, the column turns, the arms open.',
     group: 'new',
@@ -757,7 +759,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'NW-19',
-    name: 'Flying gold letters',
+    name: LOWER_THIRD_NAMES_30['lt30-NW-19'],
     words:
       'Solid gold letters fly in one at a time, each spinning, and land on a red slab. Next name: they spin away and new ones land.',
     group: 'new',
@@ -769,7 +771,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'NW-20',
-    name: 'Falling letters',
+    name: LOWER_THIRD_NAMES_30['lt30-NW-20'],
     words:
       'Letters drop from above and bounce upright on a white block. Next name: they fall through the floor and new ones drop in.',
     group: 'new',
@@ -781,7 +783,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'NW-21',
-    name: 'Opening lotus',
+    name: LOWER_THIRD_NAMES_30['lt30-NW-21'],
     words:
       'A gold lotus opens petal by petal and the name slides out from under it. Next name: the lotus closes and opens again.',
     group: 'new',
@@ -793,7 +795,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'NW-22',
-    name: 'Unrolling scroll',
+    name: LOWER_THIRD_NAMES_30['lt30-NW-22'],
     words: 'An ivory scroll unrolls between two gold rods. Next name: it rolls up and unrolls again.',
     group: 'new',
     movements: ['in', 'next', 'out'],
@@ -804,7 +806,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'NW-23',
-    name: 'Tunnel of frames',
+    name: LOWER_THIRD_NAMES_30['lt30-NW-23'],
     words:
       'Five frames rush out of the distance, turning, and stack up around the name. Next name: they turn over in a ripple.',
     group: 'new',
@@ -816,7 +818,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'NW-24',
-    name: 'Cube that unrolls',
+    name: LOWER_THIRD_NAMES_30['lt30-NW-24'],
     words:
       'A cube spins in from far away, stops, and unrolls into the name. Next name: it rolls back into a cube, spins, and unrolls again.',
     group: 'new',
@@ -828,7 +830,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'OB-01',
-    name: 'Temple gate',
+    name: LOWER_THIRD_NAMES_30['lt30-OB-01'],
     words:
       'A stone gateway rises with its spire and flag, the doors open and the name comes out. Next name: the doors close and open again.',
     group: 'scene',
@@ -840,7 +842,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'OB-02',
-    name: 'Diya',
+    name: LOWER_THIRD_NAMES_30['lt30-OB-02'],
     words:
       'A brass lamp turns in and lights. Its glow spreads out and shows the name. Next name: the flame dips to dark and lights again.',
     group: 'scene',
@@ -852,7 +854,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'OB-03',
-    name: 'Flower garland',
+    name: LOWER_THIRD_NAMES_30['lt30-OB-03'],
     words:
       'Marigolds drop in one by one and make a garland, and the name swings from it on two cords. Next name: the sign swings over.',
     group: 'scene',
@@ -864,7 +866,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'OB-04',
-    name: 'Rangoli',
+    name: LOWER_THIRD_NAMES_30['lt30-OB-04'],
     words:
       'A rangoli draws itself on the floor, ring by ring, and the name stands up from its middle. Next name: the rangoli spins and the name stands up again.',
     group: 'scene',
@@ -876,7 +878,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'OB-05',
-    name: 'Pop-up book',
+    name: LOWER_THIRD_NAMES_30['lt30-OB-05'],
     words:
       'A book lands and opens, and a mandir skyline and the name pop up out of the page. Next name: it shuts and opens on a new page.',
     group: 'scene',
@@ -888,7 +890,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'OB-06',
-    name: 'Kite and banner',
+    name: LOWER_THIRD_NAMES_30['lt30-OB-06'],
     words:
       'A kite flies in and pulls the name behind it on a waving banner, which settles flat. Next name: the kite loops and the banner turns over strip by strip.',
     group: 'scene',
@@ -900,7 +902,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'OB-07',
-    name: 'Ring of letters',
+    name: LOWER_THIRD_NAMES_30['lt30-OB-07'],
     words:
       'The letters fly round in a 3D ring, then unwind into a straight name. Next name: they wind back up and new ones unwind.',
     group: 'scene',
@@ -912,7 +914,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'OB-08',
-    name: 'Stage curtain',
+    name: LOWER_THIRD_NAMES_30['lt30-OB-08'],
     words:
       'Velvet curtains drop in, then fold back to both sides and show the name. Next name: they close and open again.',
     group: 'scene',
@@ -924,7 +926,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'OB-09',
-    name: 'Rolling ball',
+    name: LOWER_THIRD_NAMES_30['lt30-OB-09'],
     words:
       'A gold ball rolls in and knocks the tiles up one by one as it passes. Next name: it rolls back along the row and turns every tile over.',
     group: 'scene',
@@ -936,7 +938,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'OB-10',
-    name: 'Temple bell',
+    name: LOWER_THIRD_NAMES_30['lt30-OB-10'],
     words:
       'A brass bell swings and rings, and its sound waves push the name out. Next name: it rings again and the name changes with the wave.',
     group: 'scene',
@@ -948,7 +950,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'OB-11',
-    name: 'Neon sign',
+    name: LOWER_THIRD_NAMES_30['lt30-OB-11'],
     words:
       'A dark sign drops on two chains and its neon tube flickers on. Next name: the lights go out, then buzz on with the new name.',
     group: 'scene',
@@ -960,7 +962,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'OB-12',
-    name: 'Clockwork',
+    name: LOWER_THIRD_NAMES_30['lt30-OB-12'],
     words:
       'Three gears mesh and turn, and drive the name in on a toothed rail. Next name: the gears run backwards, then bring in the next one.',
     group: 'scene',
@@ -972,7 +974,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'OB-13',
-    name: 'Peacock fan',
+    name: LOWER_THIRD_NAMES_30['lt30-OB-13'],
     words:
       'Feathers open one by one into a fan behind the initials, and the name slides out. Next name: the fan folds shut and opens again.',
     group: 'scene',
@@ -984,7 +986,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'OB-14',
-    name: 'Little train',
+    name: LOWER_THIRD_NAMES_30['lt30-OB-14'],
     words:
       'A train rolls in along its track, puffing, with the name on its wagons. Next name: it drives off and the next train arrives.',
     group: 'scene',
@@ -996,7 +998,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'OB-15',
-    name: 'Sunrise',
+    name: LOWER_THIRD_NAMES_30['lt30-OB-15'],
     words:
       'The sky unfolds, the sun climbs from behind the name and its rays turn. Next name: the sun sets and the moon rises with the new name.',
     group: 'scene',
@@ -1008,7 +1010,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'OB-16',
-    name: 'Gold dust',
+    name: LOWER_THIRD_NAMES_30['lt30-OB-16'],
     words:
       'Hundreds of sparks swirl out of nowhere and settle as a gold frame round the name. Next name: the frame bursts, swirls and settles again.',
     group: 'scene',
@@ -1020,7 +1022,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'OB-17',
-    name: 'Hologram',
+    name: LOWER_THIRD_NAMES_30['lt30-OB-17'],
     words:
       'A projector lands, throws up a beam of light and the name spins up out of it as a hologram. Next name: the picture breaks into slices and comes back.',
     group: 'scene',
@@ -1032,7 +1034,7 @@ export const LOWER_THIRD_DESIGNS_30: readonly LowerThirdDesign30[] = [
   },
   {
     id: 'OB-18',
-    name: 'Camera shutter',
+    name: LOWER_THIRD_NAMES_30['lt30-OB-18'],
     words:
       'A lens rolls in, its blades open on the initials, and the name slides out. Next name: the shutter snaps shut with a flash and opens on the next one.',
     group: 'scene',
@@ -1069,107 +1071,10 @@ export function lowerThirdFrame30(
   return { phase, timeMs, durationMs, progress: durationMs ? timeMs / durationMs : 1, complete };
 }
 
-export const LOWER_THIRD_STYLE_KEYS_30 = [
-  'lt30-ST-01',
-  'lt30-ST-02',
-  'lt30-ST-03',
-  'lt30-ST-04',
-  'lt30-ST-05',
-  'lt30-ST-06',
-  'lt30-ST-07',
-  'lt30-ST-08',
-  'lt30-ST-09',
-  'lt30-ST-10',
-  'lt30-ST-11',
-  'lt30-ST-12',
-  'lt30-PR-01',
-  'lt30-PR-02',
-  'lt30-PR-03',
-  'lt30-PR-04',
-  'lt30-PR-05',
-  'lt30-PR-06',
-  'lt30-PR-07',
-  'lt30-PR-08',
-  'lt30-PR-09',
-  'lt30-PR-10',
-  'lt30-PR-11',
-  'lt30-PR-12',
-  'lt30-MX-01',
-  'lt30-MX-02',
-  'lt30-MX-03',
-  'lt30-MX-04',
-  'lt30-MX-05',
-  'lt30-MX-06',
-  'lt30-MX-07',
-  'lt30-MX-08',
-  'lt30-MX-09',
-  'lt30-MX-10',
-  'lt30-MX-11',
-  'lt30-MX-12',
-  'lt30-RP-01',
-  'lt30-RP-02',
-  'lt30-RP-03',
-  'lt30-RP-04',
-  'lt30-RP-05',
-  'lt30-RP-06',
-  'lt30-RP-07',
-  'lt30-RP-08',
-  'lt30-CD-01',
-  'lt30-CD-02',
-  'lt30-CD-03',
-  'lt30-CD-04',
-  'lt30-CD-05',
-  'lt30-CD-06',
-  'lt30-CD-07',
-  'lt30-CD-08',
-  'lt30-NW-01',
-  'lt30-NW-02',
-  'lt30-NW-03',
-  'lt30-NW-04',
-  'lt30-NW-05',
-  'lt30-NW-06',
-  'lt30-NW-07',
-  'lt30-NW-08',
-  'lt30-NW-09',
-  'lt30-NW-10',
-  'lt30-NW-11',
-  'lt30-NW-12',
-  'lt30-NW-13',
-  'lt30-NW-14',
-  'lt30-NW-15',
-  'lt30-NW-16',
-  'lt30-NW-17',
-  'lt30-NW-18',
-  'lt30-NW-19',
-  'lt30-NW-20',
-  'lt30-NW-21',
-  'lt30-NW-22',
-  'lt30-NW-23',
-  'lt30-NW-24',
-  'lt30-OB-01',
-  'lt30-OB-02',
-  'lt30-OB-03',
-  'lt30-OB-04',
-  'lt30-OB-05',
-  'lt30-OB-06',
-  'lt30-OB-07',
-  'lt30-OB-08',
-  'lt30-OB-09',
-  'lt30-OB-10',
-  'lt30-OB-11',
-  'lt30-OB-12',
-  'lt30-OB-13',
-  'lt30-OB-14',
-  'lt30-OB-15',
-  'lt30-OB-16',
-  'lt30-OB-17',
-  'lt30-OB-18',
-] as const;
-export type LowerThirdStyle30 = (typeof LOWER_THIRD_STYLE_KEYS_30)[number];
+export { LOWER_THIRD_STYLE_KEYS_30, type LowerThirdStyle30 } from './lower-third-identity-30';
+
 export function designForStyle30(style: unknown) {
-  return typeof style === 'string' && LOWER_THIRD_STYLE_KEYS_30.includes(style as LowerThirdStyle30)
-    ? lowerThirdDesign30(style.slice(5))
-    : undefined;
+  return isLowerThirdStyle30(style) ? lowerThirdDesign30(style.slice(5)) : undefined;
 }
 
 /** Missing authored name changes use off then in, accelerated together to fit the owner's 2500ms limit. */

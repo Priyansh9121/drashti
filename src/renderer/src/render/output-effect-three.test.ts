@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createOutputEffectBackend } from './output-effect-three';
+import { GPU_RELEASE_AFTER_MS } from './gpu-release';
 
 const observed = vi.hoisted(() => ({
   rendererOptions: [] as unknown[],
@@ -115,6 +116,7 @@ vi.mock('three', () => {
 });
 
 beforeEach(() => {
+  vi.useFakeTimers();
   observed.rendererOptions.length = 0;
   observed.textures.length = 0;
   observed.materials.length = 0;
@@ -122,7 +124,11 @@ beforeEach(() => {
   observed.size = [0, 0];
   observed.failShader = false;
 });
-const canvas = {} as HTMLCanvasElement;
+afterEach(() => {
+  vi.runOnlyPendingTimers();
+  vi.useRealTimers();
+});
+const canvas = { style: { display: '' } } as HTMLCanvasElement;
 const a = {} as HTMLCanvasElement;
 const b = {} as HTMLCanvasElement;
 const c = {} as HTMLCanvasElement;
@@ -166,6 +172,12 @@ describe('the bundled three output adapter (resource contract, not a GPU/perform
     expect(observed.textures.find((texture) => texture.image === b)?.disposed).toBe(1);
     backend.dispose();
     backend.dispose();
+    expect(canvas.style.display).toBe('none');
+    expect(backend.draw('page', frame)).toBe(false);
+    vi.advanceTimersByTime(GPU_RELEASE_AFTER_MS - 1);
+    expect(observed.contextReleased).toBe(0);
+    expect(observed.rendererDisposed).toBe(0);
+    vi.advanceTimersByTime(1);
     expect(observed.textures.every((texture) => texture.disposed === 1)).toBe(true);
     expect(observed.materials.every((material) => material.disposed === 1)).toBe(true);
     expect(observed.geometryDisposed).toBe(1);

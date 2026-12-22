@@ -113,7 +113,16 @@ test('the window opens settled with what its first data shows; what comes later 
               el.matches('[data-variant]') &&
               st.transitionProperty === 'color, background-color, border-color' &&
               times.every((t) => t <= 0.12);
-            if (!colours)
+            // Owner-added magnetic paint declares its transition while idle. No target is transformed and the
+            // running-animation guard below still rejects any startup movement (E9's retained protection).
+            const idleMagnetic =
+              pseudo === null &&
+              st.transitionProperty === 'transform' &&
+              times.every((t) => t <= 0.24) &&
+              st.transform === 'none' &&
+              st.translate === 'none' &&
+              (st.scale === 'none' || st.scale === '1');
+            if (!colours && !idleMagnetic)
               found.push(`${name}: a transition of ${st.transitionProperty} over ${st.transitionDuration}`);
           }
       for (const a of document.getAnimations()) {

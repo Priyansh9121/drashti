@@ -1,3 +1,4 @@
+import { expectLiveWords } from './live-words';
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../src/shared/lower-thirds';
@@ -94,19 +95,19 @@ test('anything on the audience screens, the stream or the hall’s sound is LIVE
     {
       what: 'a lower third',
       up: lowerThird('both'),
-      words: 'Live: Lower third · Placeholder speaker',
+      words: 'Lower third · Placeholder speaker',
       off: { type: 'hideLowerThird' },
     },
     {
       what: 'a lower third for the stream alone',
       up: lowerThird('stream'),
-      words: 'Live: Lower third · Placeholder speaker',
+      words: 'Lower third · Placeholder speaker',
       off: { type: 'hideLowerThird' },
     },
     {
       what: 'a message',
       up: { type: 'showMessage', message: { id: 'placeholder-m', text: 'Placeholder message' } },
-      words: 'Live: Message · Placeholder message',
+      words: 'Message · Placeholder message',
       off: { type: 'hideMessage', messageId: 'placeholder-m' },
     },
     {
@@ -115,19 +116,19 @@ test('anything on the audience screens, the stream or the hall’s sound is LIVE
         type: 'playAudio',
         audio: { id: 'placeholder-a', title: 'Placeholder audio', mediaId: null, volume: 1, loop: true },
       },
-      words: 'Live: Audio',
+      words: 'Audio',
       off: { type: 'clearLayer', layer: 'audio' },
     },
     {
       what: 'the audience’s timer',
       up: { type: 'showAudienceTimer', timerId: timer },
-      words: 'Live: Timer · Placeholder countdown',
+      words: 'Timer · Placeholder countdown',
       off: { type: 'hideAudienceTimer' },
     },
     {
       what: 'the longest message',
       up: { type: 'showMessage', message: { id: 'placeholder-long', text: LONG } },
-      words: `Live: Message · ${LONG}`,
+      words: `Message · ${LONG}`,
       off: { type: 'hideMessage', messageId: 'placeholder-long' },
     },
   ] as const;
@@ -148,7 +149,7 @@ test('anything on the audience screens, the stream or the hall’s sound is LIVE
     for (const { what, up, words, off } of ups) {
       expect((await dispatch(win, up as never)).ok, `${mode}: ${what} up`).toBe(true);
       await expect(bar.badge, `${mode}: ${what}`).toHaveText('Live');
-      await expect(bar.text, `${mode}: ${what}`).toHaveText(words);
+      await expectLiveWords(win, words);
       expect(await barBoxes(win), `${mode}: ${what} up, nothing in the top bar moved`).toEqual(atRest);
       expect(topBarFaults(await foldBar(win)), `${mode}: ${what} up, the top bar as measured`).toEqual([]);
       if (what === 'the longest message') {
@@ -176,7 +177,7 @@ test('anything on the audience screens, the stream or the hall’s sound is LIVE
   await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
   await slidesOf(win, KIRTAN).nth(1).click();
   await expect(bar.badge).toHaveText('Live');
-  await expect(bar.text).toHaveText(`Live: ${KIRTAN} · slide 2 of 5`);
+  await expectLiveWords(win, `${KIRTAN} · slide 2 of 5`);
   const withSlide = await barBoxes(win);
   await win.keyboard.press('F2');
   await expect(bar.badge).toHaveText('Off');
@@ -184,9 +185,7 @@ test('anything on the audience screens, the stream or the hall’s sound is LIVE
   expect(await barBoxes(win), 'the slide cleared, nothing in the top bar moved').toEqual(withSlide);
   await dispatch(win, { type: 'showMessage', message: { id: 'placeholder-m', text: 'Placeholder message' } });
   await expect(bar.badge).toHaveText('Live');
-  await expect(bar.text).toHaveText(
-    `Live: ${KIRTAN} · slide 2 of 5 (cleared) · Message · Placeholder message`,
-  );
+  await expectLiveWords(win, `${KIRTAN} · slide 2 of 5 (cleared) · Message · Placeholder message`);
   expect(await barBoxes(win), 'a message up under the cleared slide, nothing moved').toEqual(withSlide);
   await app.close();
 });
@@ -217,8 +216,8 @@ test('the sound’s part beside the line gives way wholly before any tool folds,
       ).ok,
       `${where}: the audio up`,
     ).toBe(true);
-    await expect(bar.text, where).toHaveText('Live: Audio');
-    await expect(sameLine, `${where}: the audio up, the line not drawn anew`).toHaveText('Live: Audio');
+    await expectLiveWords(win, 'Audio');
+    await expect(sameLine, `${where}: the audio up, the line not drawn anew`).toHaveText('Audio');
     await settle(win);
     const up = await foldBar(win);
     expect(topBarFaults(up), `${where}: the audio up, the top bar as measured`).toEqual([]);
@@ -229,7 +228,7 @@ test('the sound’s part beside the line gives way wholly before any tool folds,
     if (up.soundHidden) {
       await bar.text.hover();
       await expect(win.locator('[role="tooltip"]'), `${where}: the line's tooltip`).toHaveText(
-        'Live: Audio · Placeholder audio',
+        'Audio · Placeholder audio',
       );
       await win.mouse.move(1, 1);
       await expect(win.locator('[role="tooltip"]'), `${where}: its tooltip gone`).toHaveCount(0);

@@ -58,9 +58,11 @@
 }
 
 [data-arrangement-before-line] .arrangement-list-column [data-testid='presentation-list'] {
-  /* The enclosing Library body keeps the panel inset once, as its search and tabs do. */
-  --presentation-row-end: 0px;
-  --presentation-row-start: 0px;
+  /* Keep the visible rows on the same panel inset, with an empty8px edge
+     inside the selection list where a real drag-to-choose can begin. */
+  margin-inline: -8px;
+  --presentation-row-end: 8px;
+  --presentation-row-start: 8px;
 }
 
 /* A row there runs to its scroller's end, where the window's ring, 2 px out (app.css), lost its 4 px end side

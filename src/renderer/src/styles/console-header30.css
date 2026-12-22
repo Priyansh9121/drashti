@@ -76,8 +76,9 @@
   }
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
     [data-console-mode]
-    :is(svg, [data-header-words], .console-mode-label-full) {
-    display: none;
+    :is(svg, [data-console-icon30], [data-header-words], .console-mode-label-full) {
+    /* The icon paint wrapper has inline display; its empty slot must disappear too. */
+    display: none !important;
   }
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
     [data-console-mode]

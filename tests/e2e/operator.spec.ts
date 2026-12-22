@@ -1,3 +1,4 @@
+import { expectLiveWords } from './live-words';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
@@ -85,7 +86,7 @@ test('operator: pick a presentation, go live by click and keyboard, clear layers
 
   // Click slide 2: it goes live everywhere.
   await thumbs.nth(1).click();
-  await expect(win.getByTestId('live-text')).toHaveText('Live: Language test slides · slide 2 of 3');
+  await expectLiveWords(win, 'Language test slides · slide 2 of 3');
   await expect(thumbs.nth(1)).toHaveAttribute('aria-current', 'true');
   await expect(output.locator('[data-lang="en"]')).toHaveText('Second test slide');
   await outputCaughtUp();
@@ -99,9 +100,9 @@ test('operator: pick a presentation, go live by click and keyboard, clear layers
   await outputCaughtUp();
   await win.keyboard.press('ArrowRight');
   await win.keyboard.press('Space');
-  await expect(win.getByTestId('live-text')).toHaveText('Live: Language test slides · slide 3 of 3');
+  await expectLiveWords(win, 'Language test slides · slide 3 of 3');
   await win.keyboard.press('ArrowLeft');
-  await expect(win.getByTestId('live-text')).toHaveText('Live: Language test slides · slide 2 of 3');
+  await expectLiveWords(win, 'Language test slides · slide 2 of 3');
   await outputCaughtUp();
 
   // Clear the slide (F2): the output empties but the cursor stays, so Next continues. The top bar says Off and the
@@ -127,7 +128,7 @@ test('operator: pick a presentation, go live by click and keyboard, clear layers
   await list.getByRole('button', { name: /^Sample kirtan/ }).click();
   await expect(thumbs).toHaveCount(3);
   await win.keyboard.press('Space');
-  await expect(win.getByTestId('live-text')).toHaveText('Live: Sample kirtan (placeholder) · slide 1 of 3');
+  await expectLiveWords(win, 'Sample kirtan (placeholder) · slide 1 of 3');
   await expect(output.locator('[data-lang="translit"]')).toHaveText('Namūnānī pahelī paṅkti');
 
   // A message and Clear all (F1) through the buttons and keys.
@@ -160,26 +161,36 @@ test('operator: pick a presentation, go live by click and keyboard, clear layers
 
   // Ten more slide changes, so the median below is of fifteen (five swung with a CI Mac's moods).
   await thumbs.nth(0).click();
-  await expect(win.getByTestId('live-text')).toHaveText('Live: Sample kirtan (placeholder) · slide 1 of 3');
+  await expectLiveWords(win, 'Sample kirtan (placeholder) · slide 1 of 3');
   for (let i = 0; i < 10; i++) {
     await win.keyboard.press(i % 2 === 0 ? 'ArrowRight' : 'ArrowLeft');
-    await expect(win.getByTestId('live-text')).toHaveText(
-      `Live: Sample kirtan (placeholder) · slide ${i % 2 === 0 ? 2 : 1} of 3`,
-    );
+    await expectLiveWords(win, `Sample kirtan (placeholder) · slide ${i % 2 === 0 ? 2 : 1} of 3`);
     await outputCaughtUp();
   }
 
   await stopRefreshTrace(app, traceFile);
+  const frameRecord = await paintFrames(output);
   const parts = paintParts(
     new Map(revs.map((rev, i) => [rev, latencies[i] ?? Infinity])),
-    await paintFrames(output),
+    frameRecord,
     outputRefreshes(traceFile),
   );
   // Every change reaches the very first frame the output begins after it is drawn into the page: Drashti adds no
   // frame of its own.
   expect(
     parts.filter((p) => !p.firstFrame).map((p) => p.rev),
-    'changes painted later than the first frame after they were drawn into the page',
+    `changes painted later than the first frame after they were drawn into the page: ${JSON.stringify(
+      parts
+        .filter((p) => !p.firstFrame)
+        .map((p) => ({
+          ...p,
+          paint: frameRecord.paints.find((paint) => paint.rev === p.rev),
+          frames: frameRecord.frames.filter(([time]) => {
+            const paint = frameRecord.paints.find((paint) => paint.rev === p.rev);
+            return paint && time >= paint.frameTime - 80 && time <= paint.frameTime + 20;
+          }),
+        })),
+    )}`,
   ).toEqual([]);
   // Updates reach a painted frame on the output within one 60 Hz frame (16.7 ms) of leaving
   // the main process. The median must meet that; the slow end too: the 12th of the 15 (about 3 in 4)

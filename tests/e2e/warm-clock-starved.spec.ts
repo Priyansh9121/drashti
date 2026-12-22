@@ -199,7 +199,9 @@ test('a stream throttled before navigation keeps every transition after a measur
         const phase2 = PHASE2_TRANSITIONS.find((entry) => entry.kind === kind);
         // The late GPU result has not been delivered yet: Program's context is still GPU-eligible.
         // Match drawnAs(..., true), including active shader/scene kinds, until say() below.
-        const fallback = isAddedTransition(kind) && movement === 'calm' && phase2?.tier !== 'standard';
+        const calmSafe = phase2 && 'calmSafe' in phase2 && phase2.calmSafe;
+        const fallback =
+          isAddedTransition(kind) && movement === 'calm' && phase2?.tier !== 'standard' && !calmSafe;
         if (fallback) {
           expect(scene?.kind, `${kind}/${movement} draws the established 500ms fallback to completion`).toBe(
             '',

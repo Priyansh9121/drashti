@@ -108,6 +108,7 @@ interface Sight {
   code: [number, number];
   offer: [number, number];
   box: number;
+  safeBox: number;
   scrollTop: number;
   panelTop: number;
 }
@@ -140,6 +141,7 @@ async function watchSights(panel: Locator): Promise<void> {
         code: at(code),
         offer: at(offer),
         box: box.clientHeight,
+        safeBox: box.clientHeight - (parseFloat(getComputedStyle(box).scrollPaddingBottom) || 0),
         scrollTop: box.scrollTop,
         panelTop: root.getBoundingClientRect().top,
       });
@@ -228,10 +230,11 @@ test('a new pairing code comes into view whole, at once and the least way, with 
       true,
     );
     expect(
-      Math.abs(first.offer[1] - first.box),
-      `the offer at the box's foot, no further. ${facts}`,
+      Math.abs(first.offer[1] - first.safeBox),
+      `the offer at the usable foot, clear of the owner-approved16px fade, no further. ${facts}`,
     ).toBeLessThanOrEqual(1);
     expect(first.panelTop, `the panel itself never moves. ${facts}`).toBe(before.panelTop);
+    expect(first.box - first.safeBox, 'owner-approved fade clearance').toBe(16);
     const offer = panel.getByTestId('pairing-offer');
     await expect(panel.getByTestId('pairing-code')).toBeInViewport({ ratio: 1 });
     // Shown, never focused: the keyboard is not moved into the offer.
@@ -300,6 +303,7 @@ async function watchReopen(win: Page): Promise<void> {
         code: at(code),
         offer: at(offer),
         box: box.clientHeight,
+        safeBox: box.clientHeight - (parseFloat(getComputedStyle(box).scrollPaddingBottom) || 0),
         scrollTop: box.scrollTop,
         panelTop: root.getBoundingClientRect().top,
         cardRead: root.querySelector('[data-testid="wifi-join-card"] [data-testid="qr-code"]') !== null,

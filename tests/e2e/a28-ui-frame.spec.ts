@@ -4,6 +4,8 @@ import type { PageGlobals } from './helpers';
 import { launchApp, operatorPage, operatorReady } from './helpers';
 import { inLayout, inLayoutTitle, withEachLayout } from './layouts';
 import { columnsLaidOutFor, sizeOperatorWindow } from './window-size';
+import { arrangementGrid } from '../../src/renderer/src/operator/arrangement-grid';
+import { arrangementColumns } from '../../src/renderer/src/operator/arrangement-columns';
 
 /*
  * The operator window's frame (alpha.28 UI, Direction A; ui29 R3): full-bleed columns with ONE line between them, as
@@ -98,21 +100,21 @@ for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id]) {
 }
 
 /*
- * The columns' widths. alpha.29 (the arrangements, 6883eeb92; ui29 design-zones/BUILD-SPEC.md §2: "Columns are given at
- * 1024 px and 1280 px; between those, interpolate linearly", and A `console`, the arrangement Drashti opens in, is
- * 224 · 1fr · 300 at 1024 and 258 · 1fr · 340 at 1280; 6883eeb92's arrangement-grid.test.ts keeps the approved endpoints
- * outside that range, so wider windows keep 1280's): the playlists 224 and LIVE 300 at 1024, and 258 and 340 from 1280
- * px wide, in every Layout. alpha.28's, for the record (the lead's ruling, 10 Dec): the live column 380, and 420 from
- * 1400 px wide (P3b); the playlists 316 where the window allowed it, giving way first at 1024 (242).
+ * The owner-approved alpha.30 Console replaces alpha.29's three-column defaults.
+ * Keep all five endpoint/breakpoint windows and exact native width assertions;
+ * derive the normative defaults (including rail budget) from the shared layout.
  */
 for (const [size, layout] of withEachLayout(
   [
-    { width: 1024, height: 645, left: 224, right: 300 },
-    { width: 1280, height: 720, left: 258, right: 340 },
-    { width: 1399, height: 900, left: 258, right: 340 },
-    { width: 1400, height: 900, left: 258, right: 340 },
-    { width: 1512, height: 982, left: 258, right: 340 },
-  ],
+    { width: 1024, height: 645 },
+    { width: 1280, height: 720 },
+    { width: 1399, height: 900 },
+    { width: 1400, height: 900 },
+    { width: 1512, height: 982 },
+  ].map((size) => {
+    const columns = arrangementColumns(arrangementGrid('console', size.width), size.width);
+    return { ...size, left: columns.listColumn, right: columns.liveColumn };
+  }),
   (s) => s,
 )) {
   test(`the live column keeps ${String(size.right)} and the playlists ${String(size.left)} at ${String(size.width)} × ${String(size.height)}${inLayoutTitle(layout)}`, async () => {

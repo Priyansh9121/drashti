@@ -77,8 +77,9 @@ export const BACK_CENTRED =
   '@min-[17.5rem]/nextback:gap-1 @min-[17.5rem]/nextback:pl-7 @min-[17.5rem]/nextback:pr-1 @max-[17.5rem]/nextback:gap-0.5 @max-[17.5rem]/nextback:pl-6 @max-[17.5rem]/nextback:pr-0.5';
 export const BACK_CHEVRON = 'shrink-0 @max-[21.25rem]/nextback:hidden';
 export const NEXT_KEY = 'w-10';
+// The narrow44/0 ends keep the same44px balance, leaving the40px key whole beside the bold Console words.
 export const NEXT_CENTRED =
-  '@min-[17.5rem]/nextback:gap-1 @min-[17.5rem]/nextback:pl-12 @min-[17.5rem]/nextback:pr-1 @max-[17.5rem]/nextback:gap-1 @max-[17.5rem]/nextback:pl-12 @max-[17.5rem]/nextback:pr-1';
+  '@min-[17.5rem]/nextback:gap-1 @min-[17.5rem]/nextback:pl-12 @min-[17.5rem]/nextback:pr-1 @max-[17.5rem]/nextback:gap-1 @max-[17.5rem]/nextback:pl-11 @max-[17.5rem]/nextback:pr-0';
 
 /** Up next's words with nothing to put up (alpha.28 UI P5, Direction A's empty state: what to do, not only what is). */
 export const NOTHING_NEXT = 'Nothing next · Choose a row';

@@ -329,8 +329,8 @@ test('the bar of clears: one row at 1024 × 645 and 1280 × 720, smaller; its bu
     await sizeTo(win, width, height);
     await expect.poll(() => barWords(bar)).toEqual(AT_REST);
     const tall = await oneRow(win, `${width} × ${height}`);
-    // Smaller than before (Session 54's bar was 57 px tall with its buttons' keys under their words).
-    expect(tall, `${width} × ${height}: the bar's height`).toBeLessThanOrEqual(44);
+    // Approved Console height; the one-row, fit and still-target guards remain below.
+    expect(tall, `${width} × ${height}: the bar's height`).toBe(54);
   }
   await expectNoSeriousA11yIssues(win, 'the bottom bar');
 

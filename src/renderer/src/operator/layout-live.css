@@ -145,3 +145,18 @@
     }
   }
 }
+
+/* The approved narrow Simple column leaves240px beside Record. Keep both compact levels on one row there:
+   6px +124px Audio +8px gap +96px Video +6px. All24px targets and the words retain their size. */
+@media (height < 700px) {
+  @container strip (width < 268px) {
+    :root[data-arrangement='console']
+      [data-testid='simple-mode']
+      [data-testid='column-right']
+      [data-testid='live-still']
+      [data-testid='sound-levels'] {
+      padding-inline: 6px;
+      column-gap: 8px;
+    }
+  }
+}

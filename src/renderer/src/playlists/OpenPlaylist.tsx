@@ -1219,7 +1219,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
         />
       )}
       {/* One row (alpha.24, hdrwrap): in CI's 1024 × 645 it had wrapped, Add files… alone on a first row. Its name gives
-          way down to 6rem; From a Link…, then Add files…, show their icons alone where the row has no room for their
+          way down to 5rem in Pro (6rem in Simple); From a Link…, then Add files…, show their icons alone where the row has no room for their
           words beside a name of that width (fromLinkWords, addFilesWords), named and titled either way. View is one
           icon with its menu (J1): the earlier list and slider had wrapped it again. No right padding of its own (the
           owner’s “A: trim the header’s right padding (Recommended)”, 11 Dec 2026): the 24 px the middle keeps before its
@@ -1237,7 +1237,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
           <ListMusic size={16} aria-hidden="true" className="shrink-0 text-muted" />
         )}
         {renaming === openId && renameIn === 'centre' ? (
-          <span className="min-w-24 flex-1">
+          <span className={cx('flex-1', simple ? 'min-w-24' : 'min-w-20')}>
             <RenameField
               value={node?.name ?? ''}
               label="Playlist name"
@@ -1253,8 +1253,8 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
             // ART-DIRECTION.md §7): Montserrat cut "Sabha, 30 Sept 2026" by 3 px in Simple Mode at 1024 wide
             // (operator-fit.spec.ts, "the middle's header whole"; a28-qa-joined).
             className={cx(
-              'min-w-24 flex-1 font-display text-base font-bold rekha:font-sans',
-              simple ? '[overflow-wrap:anywhere]' : 'truncate',
+              'flex-1 font-display text-base font-bold rekha:font-sans',
+              simple ? 'min-w-24 [overflow-wrap:anywhere]' : 'min-w-20 truncate',
             )}
             data-testid="playlist-title"
             // Simple Mode renames playlists too since Session 56 (its left column has them).

@@ -1,3 +1,11 @@
+/* A list's empty selection gutter stays inside its pointer surface. Move the
+   box out by the same8px so its rows retain their approved position and width. */
+[data-testid='music-playlists'],
+[data-testid='music-tracks'] {
+  margin-inline: -8px;
+  padding-inline: 8px;
+}
+
 /* In a short tool drawer the empty Audio card gives its decoration and padding back to its three actions.
    The native controls and words keep their sizes; wider/taller drawers retain the approved full empty card. */
 @container (height < 200px) {

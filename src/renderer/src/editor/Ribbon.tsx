@@ -500,7 +500,7 @@ export function MotionGroup() {
   const [seconds, setSeconds] = useState<string | null>(null);
   const [taking, setTaking] = useState<string | null>(null);
   return (
-    <div className={GROUP_ROW} data-testid="motion-group">
+    <div className={`${GROUP_ROW} max-[1100px]:[&>span[aria-hidden]]:mx-[3px]`} data-testid="motion-group">
       <Cluster name="Comes on with">
         {/* The kind over its seconds and, for alpha.29's forty new kinds, its pace beside them (E071). The kind 184 px
             (w-46, 176 before), the pace the rest of its line: "Steady" whole there, and the group as wide with the pace

@@ -1,13 +1,14 @@
+import { expectLiveWords } from './live-words';
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
 import { sizeOperatorWindow } from './window-size';
 
 /*
- * "Live: Audio" in the top bar names the sound (the lead's ruling of 16 Dec 2026, option 1 for top-bar-still:60): where
+ * Audio beside the visible LIVE badge names the sound (the lead's ruling of 16 Dec 2026, option 1 for top-bar-still:60): where
  * the top bar has too little room the sound's part gives way, wholly, before any tool folds, and its name stays
- * reachable, in the line's tooltip or accessible name. Here, in Pro Mode at CI's 1024 × 645 (where it gives way) and at
- * 1280 × 720 (where it has room): the sound's name is in what a screen reader reads of the live line, inside its polite
+ * reachable, in the line's tooltip or accessible name. Console moved tools to its rail, so the sound now has room at
+ * both 1024 × 645 and 1280 × 720: the sound's name is in what a screen reader reads of the live line, inside its polite
  * live region, so it is said as the sound goes live; and where its words are not drawn, pointing at the line shows it.
  * Placeholder names only.
  */
@@ -34,7 +35,7 @@ for (const size of [
         type: 'playAudio',
         audio: { id: 'placeholder-a', title: SOUND, mediaId: null, volume: 1, loop: true },
       });
-      await expect(status.getByTestId('live-text')).toHaveText('Live: Audio');
+      await expectLiveWords(win, 'Audio');
       // Said: the live line is a polite live region, and the sound's name is in what the accessibility tree has of it.
       await expect(status).toHaveAttribute('aria-live', 'polite');
       const read = await status.ariaSnapshot();
@@ -53,16 +54,25 @@ for (const size of [
         }
         return false;
       }, SOUND);
-      // At 1024 the sound's part gave way (option 1), so the name is not drawn: that is the case to read.
+      // E8: the old horizontal tools forced this sound away at 1024; the approved rail leaves it visible.
       const givenWay = (await win.locator('[data-header-sound-hidden]').count()) > 0;
       if (size.width === 1024)
-        expect({ givenWay, drawn }, 'at 1024 the sound’s part gives way').toEqual({
-          givenWay: true,
-          drawn: false,
+        expect({ givenWay, drawn }, 'Console rail leaves room for the named sound at 1024').toEqual({
+          givenWay: false,
+          drawn: true,
         });
       if (!drawn) {
         await status.getByTestId('live-text').hover();
         await expect(win.getByRole('tooltip'), 'the line’s tooltip names the sound').toContainText(SOUND);
+      } else {
+        const label = status.getByTestId('audio-status').getByText(SOUND, { exact: true });
+        await expect(label).toBeVisible();
+        if (await label.evaluate((el) => el.scrollWidth > el.clientWidth)) {
+          await label.hover();
+          const tooltip = win.getByRole('tooltip').filter({ hasText: SOUND });
+          await expect(tooltip, 'a shortened visible sound names itself on pointing').toBeVisible();
+          await expect(tooltip).toContainText(SOUND);
+        }
       }
     } finally {
       await app.close();

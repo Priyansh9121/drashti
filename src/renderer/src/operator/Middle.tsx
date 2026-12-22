@@ -228,7 +228,7 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
             10rem, with the ? beside it, the presentation's menu (⋯) had gone to a second row in CI's 1024 × 645. */}
         {/* The Layout's title face, but in Rekha a name the operator typed is set in its words' face (the art director,
             ART-DIRECTION.md §7): one face for the centre's title, a playlist or a presentation open. */}
-        <h2 className="min-w-24 flex-[1_1_6rem] font-display text-base font-bold rekha:font-sans">
+        <h2 className="min-w-24 flex-[1_1_6rem] font-display text-base font-bold xl:flex-[1_1_auto] rekha:font-sans">
           <Truncate text={doc.name} />
         </h2>
         {help.button}

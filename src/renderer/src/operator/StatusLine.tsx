@@ -347,7 +347,12 @@ export function ScreensSummary({ onOpen }: { onOpen: () => void }) {
         // It answers the pointer and a press (alpha.28 UI pass, P1: audit topbar S4, S5; layout-topbar.css).
         data-bar-answer={tone === 'muted' ? 'quiet' : tone}
         data-tone={tone}
-        className="inline-flex h-8 min-w-6 shrink-0 items-center justify-center rounded-md"
+        className={cx(
+          'inline-flex h-8',
+          // Reserve the plural count's room too:1 screen must not move the control compared with0/2 screens.
+          simple ? 'min-w-20' : 'min-w-6',
+          'shrink-0 items-center justify-center rounded-md',
+        )}
         data-testid="screens-summary"
       >
         <span className="sr-only">{text}</span>

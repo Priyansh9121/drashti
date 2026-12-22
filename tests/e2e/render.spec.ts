@@ -361,7 +361,9 @@ test('Hindi is drawn by Noto Sans Devanagari in a message, the stage’s message
 });
 
 test('an output draws shapes, outlines, shadows, rotation and shrink-to-fit', async () => {
-  const { app } = await launchApp();
+  // Exact RGB probes need the same sRGB capture on wide-gamut displays as on CI.
+  // Otherwise the visible #00ff00 shadow is captured as #75fb4c by this Mac.
+  const { app } = await launchApp({}, undefined, {}, ['--force-color-profile=srgb']);
   const win = await operatorPage(app);
   await setUpOneScreen(win);
   const output = await outputPage(app);

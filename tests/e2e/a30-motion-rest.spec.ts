@@ -21,6 +21,8 @@ for (const [mode, colour] of [
   test(`${mode}/${colour}: protected controls never move; settled private text stays sharp and fixed`, async () => {
     const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
     try {
+      await win.emulateMedia({ reducedMotion: 'no-preference' });
+      expect(await win.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(false);
       await sizeOperatorWindow(app, win, { width: 1440, height: 860 });
       await win.evaluate(
         async ({ colour }) => {

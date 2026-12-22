@@ -25,6 +25,9 @@ for (const colour of ['15', '63']) {
     });
     try {
       const win = await operatorPage(app);
+      // These cases ask for motion; Windows CI otherwise inherits the runner's reduced-motion setting.
+      await win.emulateMedia({ reducedMotion: 'no-preference' });
+      expect(await win.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(false);
       await operatorReady(win);
       await sizeOperatorWindow(app, win, { width: 1024, height: 700 });
       await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('pro'));

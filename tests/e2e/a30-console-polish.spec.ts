@@ -29,6 +29,9 @@ for (const id of ['15', '01', '36', '63']) {
     );
     try {
       const win = await operatorPage(app);
+      // These cases ask for motion; Windows CI otherwise inherits the runner's reduced-motion setting.
+      await win.emulateMedia({ reducedMotion: 'no-preference' });
+      expect(await win.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(false);
       await operatorReady(win);
       await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('pro'));
       const made = await win.evaluate(async (name) => {

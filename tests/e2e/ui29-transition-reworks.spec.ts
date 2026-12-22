@@ -1,3 +1,4 @@
+import { DEFAULT_LIGHT, DEFAULT_DARK } from './approved-appearance-axis';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { TRANSITION_REWORKS, type TransitionReworkKind } from '../../src/shared/transition-reworks-29';
@@ -107,7 +108,7 @@ async function programPage(app: ElectronApplication, win: Page) {
   return page;
 }
 
-for (const appearance of ['white', 'black'])
+for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id])
   for (const size of [
     { width: 1024, height: 645 },
     { width: 1280, height: 720 },
@@ -259,7 +260,7 @@ test('both real3D reworks automatically use Fade on a no-GPU computer and keep t
   mkdirSync(data, { recursive: true });
   const { app } = await launchApp(
     {
-      DRASHTI_TEST_APPEARANCE: 'white',
+      DRASHTI_TEST_APPEARANCE: DEFAULT_LIGHT.id,
       DRASHTI_TEST_CLOCK_HOLD: '1',
       DRASHTI_TEST_GPU_COMPOSITING: 'disabled_software',
     },

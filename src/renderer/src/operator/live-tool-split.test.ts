@@ -210,6 +210,15 @@ describe('Go never moves while a cue is up: the bar’s room over it is the colu
     });
   });
 
+  it('keeps the68px bar whole when the other details retain a complete minimum row', () => {
+    expect(squeezeLive({ shared: 574, above: 309, between: 0, naturals: [68, 150] })).toEqual({
+      live: 498,
+      tool: 76,
+      shares: [68, 121],
+      scrolls: true,
+    });
+  });
+
   it('at every column and every row under it: Go’s place is the same, Go is whole in LIVE, whole pixels', () => {
     for (let shared = 300; shared <= 760; shared += 7)
       for (const above of [285, 286, 307]) {

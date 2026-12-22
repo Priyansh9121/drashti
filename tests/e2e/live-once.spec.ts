@@ -1,3 +1,4 @@
+import { expectLiveWords } from './live-words';
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { launchApp, openLibrary, operatorPage, operatorReady, type PageGlobals, slidesOf } from './helpers';
@@ -132,12 +133,12 @@ test('with only a background or the picture-in-picture box up, the top bar still
     await dispatch(win, { type: 'setBackground', background: picture });
     await expect(frame, mode).toHaveClass(/border-live-edge/u);
     await expect(bar.badge, mode).toHaveText('Live');
-    await expect(bar.text, mode).toHaveText(`Live: Picture · ${named}`);
+    await expectLiveWords(win, `Picture · ${named}`);
     if (mode === 'pro') expect(await liveWordsSeen(win)).toEqual([true]);
     // A colour.
     await dispatch(win, { type: 'setBackground', background: { kind: 'color', color: '#1d4e89' } });
     await expect(bar.badge, mode).toHaveText('Live');
-    await expect(bar.text, mode).toHaveText('Live: Background colour');
+    await expectLiveWords(win, 'Background colour');
     await dispatch(win, { type: 'clearLayer', layer: 'background' });
     await expect(bar.badge, mode).toHaveText('Off');
     await expect(bar.text, mode).toHaveText('Nothing live');
@@ -147,7 +148,7 @@ test('with only a background or the picture-in-picture box up, the top bar still
     if (mode === 'simple') continue;
     expect((await dispatch(win, box)).ok, mode).toBe(true);
     await expect(bar.badge, mode).toHaveText('Live');
-    await expect(bar.text, mode).toHaveText(`Live: Picture in picture · ${named}`);
+    await expectLiveWords(win, `Picture in picture · ${named}`);
     await dispatch(win, { type: 'hidePip' });
     await expect(bar.badge, mode).toHaveText('Off');
     await expect(bar.text, mode).toHaveText('Nothing live');
@@ -158,7 +159,7 @@ test('with only a background or the picture-in-picture box up, the top bar still
   expect((await dispatch(win, box)).ok).toBe(true);
   await setMode('simple');
   await expect(topBar(win).badge, 'simple').toHaveText('Live');
-  await expect(topBar(win).text, 'simple').toHaveText(`Live: Picture in picture · ${named}`);
+  await expectLiveWords(win, `Picture in picture · ${named}`);
   await dispatch(win, { type: 'hidePip' });
   await expect(topBar(win).badge, 'simple').toHaveText('Off');
   await expect(topBar(win).text, 'simple').toHaveText('Nothing live');
@@ -170,12 +171,12 @@ test('with only a background or the picture-in-picture box up, the top bar still
   await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
   const slides = slidesOf(win, KIRTAN);
   await slides.nth(1).click();
-  await expect(bar.text).toHaveText(`Live: ${KIRTAN} · slide 2 of 5`);
+  await expectLiveWords(win, `${KIRTAN} · slide 2 of 5`);
   await dispatch(win, { type: 'setBackground', background: picture });
-  await expect(bar.text).toHaveText(`Live: ${KIRTAN} · slide 2 of 5`);
+  await expectLiveWords(win, `${KIRTAN} · slide 2 of 5`);
   await win.keyboard.press('F2');
   await expect(bar.badge).toHaveText('Live');
-  await expect(bar.text).toHaveText(`Live: ${KIRTAN} · slide 2 of 5 (cleared) · Picture · ${named}`);
+  await expectLiveWords(win, `${KIRTAN} · slide 2 of 5 (cleared) · Picture · ${named}`);
   // The background cleared too: Off, and the cleared slide's place said Cleared, never Live beside Off (topbar, a25
   // list item 32: it said "Live: … (cleared)").
   await dispatch(win, { type: 'clearLayer', layer: 'background' });

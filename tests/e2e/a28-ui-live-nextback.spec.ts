@@ -230,7 +230,10 @@ test("Simple Mode: words that fit the line's whole width but not beside the pict
         }),
       id,
     );
-    await expect(line.getByTestId('next-caption')).toContainText(name);
+    // DESIGN.md: long names shorten with…; the exact full name remains on hover and in the picture's accessible name.
+    await expect(line.getByTestId('next-caption')).toHaveAttribute('title', `${name}, slide 2`);
+    await expect(line.getByTestId('next-caption')).toContainText('…');
+    await expect(line.getByTestId('next-caption')).toContainText(', slide 2');
     await expect
       .poll(async () => (await block(win))?.line, { message: 'the words line, one line high' })
       .toBe(26);

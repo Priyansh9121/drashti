@@ -32,7 +32,12 @@ async function start(preference: string): Promise<ElectronApplication> {
   const access = await letInBeforeStart(userData);
   // The app path first; the native NSArgumentDomain takes the two macOS arguments after it.
   return electron.launch({
-    args: [process.env['DRASHTI_E2E_APP_DIR'] ?? '.', '-AppleShowScrollBars', preference],
+    args: [
+      ...(process.env['DRASHTI_E2E_DPR1'] === '1' ? ['--force-device-scale-factor=1'] : []),
+      process.env['DRASHTI_E2E_APP_DIR'] ?? '.',
+      '-AppleShowScrollBars',
+      preference,
+    ],
     env: appEnv({
       ...access.env,
       DRASHTI_USER_DATA_DIR: userData,

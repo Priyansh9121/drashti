@@ -38,13 +38,19 @@ export function ArrangementWallpapers({
     const element = root.current;
     if (!open || !element) return;
     const arrangement = element.closest<HTMLElement>('[data-arrangement]');
+    const slot = element.closest<HTMLElement>('[data-arrangement-slot="wallpaper"]') ?? element;
     const top =
       arrangement?.querySelector<HTMLElement>('[data-arrangement-slot="top"]') ??
       document.querySelector<HTMLElement>('[data-arrangement-slot="top"]');
     const measure = () => {
+      const anchor = element.getBoundingClientRect();
       setBox(
         wallpaperPickerBox(
-          element.getBoundingClientRect(),
+          {
+            left: anchor.left,
+            width: anchor.width,
+            top: Math.min(anchor.top, slot.getBoundingClientRect().top),
+          },
           top?.getBoundingClientRect().bottom ?? 0,
           window.innerHeight,
         ),
@@ -53,6 +59,7 @@ export function ArrangementWallpapers({
     };
     const resize = new ResizeObserver(measure);
     resize.observe(element);
+    if (slot !== element) resize.observe(slot);
     if (top) resize.observe(top);
     if (arrangement) resize.observe(arrangement);
     const attributes = new MutationObserver(measure);

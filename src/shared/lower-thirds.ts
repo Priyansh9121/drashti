@@ -1,4 +1,4 @@
-import { LOWER_THIRD_STYLE_KEYS_30 } from './lower-third-clock-30';
+import { LOWER_THIRD_STYLE_KEYS_30 } from './lower-third-identity-30';
 import { TEMPLATE_STYLE_KEYS_29 } from './lower-third-template-registration-29';
 import { z } from 'zod';
 import { DEFAULT_ANIMATION, isLowerThirdAnimation } from './lower-third-animations';

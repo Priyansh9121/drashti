@@ -3,6 +3,7 @@ import {
   closeLibrary,
   launchApp,
   openLibrary,
+  openSection,
   operatorPage,
   operatorReady,
   type PageGlobals,
@@ -30,20 +31,51 @@ for (const colour of ['15', '63']) {
         return made.id;
       });
       const library = await openLibrary(win);
+      // Owner ruling: show controls stay still. Keep shine/press coverage on a
+      // genuine non-show primary button instead of asking Next to move.
+      await library.getByRole('button', { name: 'New…', exact: true }).click();
+      const editor = win.getByTestId('words-editor'),
+        make = editor.getByRole('button', { name: /^Make slides/ });
+      await expect(make).toBeEnabled();
+      await expect(make).not.toHaveAttribute('data-show-control', '');
+      await make.hover();
+      await expect
+        .poll(() =>
+          make
+            .locator('[data-console-shine30] > span')
+            .evaluate((n) => n.getAnimations().some((a) => a.playState === 'running')),
+        )
+        .toBe(true);
+      const makeBefore = await make.boundingBox();
+      await win.mouse.down();
+      await expect
+        .poll(() =>
+          make
+            .locator('[data-console-label30]')
+            .evaluate((n) => new DOMMatrixReadOnly(getComputedStyle(n).transform).a),
+        )
+        // DESIGN.md, owner21Dec: press0.97; retain the original precision.
+        .toBeCloseTo(0.97, 2);
+      expect(await make.boundingBox()).toEqual(makeBefore);
+      await win.mouse.move(1, 1);
+      await win.mouse.up();
+      await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await expect(editor).toHaveCount(0);
       await library.getByTestId('presentation-row').filter({ hasText: 'Motion real slides' }).click();
       await win.getByTestId('slide-thumb').first().click();
       await closeLibrary(win);
       await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
       const next = win.getByTestId('show-next');
       const label = next.locator('[data-console-label30]').filter({ hasText: /^Next$/ });
+      const runningNext = () =>
+        next.evaluate(
+          (node) => node.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length,
+        );
+      expect(await runningNext()).toBe(0);
+      await expect(label).toHaveCSS('transform', 'none');
       await next.hover();
-      await expect
-        .poll(() =>
-          next
-            .locator('[data-console-shine30] > span')
-            .evaluate((n) => n.getAnimations().some((a) => a.playState === 'running')),
-        )
-        .toBe(true);
+      expect(await runningNext()).toBe(0);
+      await expect(label).toHaveCSS('transform', 'none');
       const before = await next.boundingBox();
       if (!before) throw new Error('Next target absent');
       await win.screenshot({ path: info.outputPath(`${colour}-button-idle.png`) });
@@ -52,7 +84,8 @@ for (const colour of ['15', '63']) {
       await expect.poll(() => next.evaluate((button) => button.matches(':active'))).toBe(true);
       await expect
         .poll(() => label.evaluate((n) => new DOMMatrixReadOnly(getComputedStyle(n).transform).a))
-        .toBeCloseTo(0.96, 2);
+        .toBeCloseTo(1, 2);
+      expect(await runningNext()).toBe(0);
       expect(await next.boundingBox()).toEqual(before);
       expect(
         (await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.snapshot())).state.layers.slide,
@@ -75,7 +108,28 @@ for (const colour of ['15', '63']) {
       await win.screenshot({ path: info.outputPath(`${colour}-button-rest.png`) });
       const mute = win.getByTestId('sound-mute-audio');
       await mute.click();
-      const glyph = mute.locator('[data-console-icon30]');
+      // The same owner no-motion ruling covers this marked show control. Its
+      // engine state and icon answer immediately; retain the swap proof on Pin.
+      await expect(mute).toHaveAttribute('aria-checked', 'false');
+      await expect(mute.locator('[data-console-icon30] svg')).toHaveCount(1);
+      expect(await mute.evaluate((node) => node.getAnimations({ subtree: true }).length)).toBe(0);
+      expect(
+        await win.evaluate(() =>
+          (globalThis as PageGlobals).drashti.messages.create({
+            name: 'Motion icon proof',
+            template: 'Placeholder notice',
+            fields: {},
+          }),
+        ),
+      ).toMatchObject({ ok: true });
+      await openSection(win, 'messages');
+      const pin = win
+        .getByTestId('message-row')
+        .filter({ hasText: 'Motion icon proof' })
+        .getByTestId('message-pin');
+      await expect(pin).not.toHaveAttribute('data-show-control', '');
+      await pin.click();
+      const glyph = pin.locator('[data-console-icon30]');
       await expect.poll(() => glyph.locator('svg').count()).toBe(2);
       const iconPlan = await glyph
         .locator(':scope > span')

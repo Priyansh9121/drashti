@@ -4,6 +4,8 @@ import type { PageGlobals } from './helpers';
 import { helpOn } from './help';
 import { launchApp, openSection, operatorPage, operatorReady } from './helpers';
 import { sizeOperatorWindow } from './window-size';
+import { arrangementGrid } from '../../src/renderer/src/operator/arrangement-grid';
+import { arrangementColumns } from '../../src/renderer/src/operator/arrangement-columns';
 
 /*
  * The live column at every width it can have (alpha.22, the owner's report on alpha.21, 24 Nov 2026: "UI Front end
@@ -79,19 +81,22 @@ const SIMPLE: Places = {
 };
 
 /**
- * Pro Mode (alpha.29): the Console arrangement's right column, LIVE's block in its `live` slot, Audio's body in the
- * `tool` slot under it and the Sound desk's switches in the `desk` slot; the tools in the top bar's toolbar; Next 1.6
- * times Back (BUILD-SPEC.md §1); the column's least, most and first width at 1280 (arrangement-columns.ts).
+ * Pro Mode: the approved Console's right column, LIVE in its live slot, Audio in the tool slot and Sound switches in
+ * the desk. Tools occupy the side rail. Next remains1.6 times Back; derive all live bounds/defaults from the shared
+ * layout function, including its rail budget, then measure every real width in that range.
  */
+const proColumns = arrangementColumns(arrangementGrid('console', WINDOW.width), WINDOW.width);
+const proLive = proColumns.dividers.find((divider) => divider.column === 'live');
+if (!proLive) throw new Error('Missing approved Console live bounds');
 const PRO: Places = {
   buttons:
     '[data-arrangement-slot="live"] [data-testid="arrangement-live"] button, [data-arrangement-slot="desk"] button, [data-arrangement-slot="tool"] [data-testid="audio-group"] button',
   live: '[data-arrangement-slot="live"]',
   audio: '[data-arrangement-slot="tool"]',
-  tools: '[data-arrangement-slot="top"] [data-testid="tool-rail-scroll"]',
-  least: 300,
-  most: 620,
-  first: 340,
+  tools: '[data-arrangement-slot="rail"] [data-testid="tool-rail-scroll"]',
+  least: proLive.min,
+  most: proLive.max,
+  first: proLive.defaultValue,
   ratio: 1.6,
 };
 

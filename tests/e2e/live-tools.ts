@@ -198,6 +198,14 @@ export type RailComponentGlobals = typeof globalThis & {
     samples(): RailComponentSample[];
     selected(): string | null;
     bodyMounts(): { mounted: string[]; unmounted: string[] };
+    captureBaseline(): string[];
+    listeners(boot?: boolean): {
+      addedKeys: number;
+      missingKeys: number;
+      addedFocus: number;
+      missingFocus: number;
+    };
+    unmount(): void;
   };
 };
 
@@ -252,8 +260,22 @@ document.removeEventListener = (type, listener, options) => {
   return remove(type, listener, options);
 };
 installFocusKeeper();
-const baseKeys = keyListeners.size;
-const baseFocus = focusListeners.size;
+const bootKeys = new Set(keyListeners);
+const bootFocus = new Set(focusListeners);
+let baselineKeys = null;
+let baselineFocus = null;
+let baseKeys = keyListeners.size;
+let baseFocus = focusListeners.size;
+const difference = (a, b) => [...a].filter((listener) => !b.has(listener)).length;
+const listeners = (boot = false) => {
+  const keys = boot ? bootKeys : baselineKeys;
+  const focus = boot ? bootFocus : baselineFocus;
+  if (!keys || !focus) throw new Error('Listener baseline not captured');
+  return {
+    addedKeys: difference(keyListeners, keys), missingKeys: difference(keys, keyListeners),
+    addedFocus: difference(focusListeners, focus), missingFocus: difference(focus, focusListeners),
+  };
+};
 const samples = [];
 const mounted = [];
 const unmounted = [];
@@ -308,8 +330,19 @@ Object.assign(window, { railComponents: {
   samples: () => [...samples],
   selected: () => { const state = controller.getSnapshot().state; return state.selected[state.mode]; },
   bodyMounts: () => ({ mounted: [...mounted], unmounted: [...unmounted] }),
+  captureBaseline: () => {
+    if (baselineKeys || dialogModalBoundary.hasModal()) throw new Error('Baseline must precede any dialog');
+    baselineKeys = new Set(keyListeners);
+    baselineFocus = new Set(focusListeners);
+    baseKeys = keyListeners.size;
+    baseFocus = focusListeners.size;
+    return [...keyListeners].map((listener) => listener.name).sort();
+  },
+  listeners,
+  unmount: () => root.unmount(),
 }});
-createRoot(document.getElementById('root')).render(<Fixture/>);
+const root = createRoot(document.getElementById('root'));
+root.render(<Fixture/>);
 `;
   writeFileSync(join(folder, 'entry.tsx'), entry);
   writeFileSync(
@@ -355,6 +388,16 @@ createRoot(document.getElementById('root')).render(<Fixture/>);
     const win = await next;
     await expect(win.getByTestId('tool-dock')).toBeVisible();
     await expect(win.locator('[data-component-body="audio"]')).toHaveCount(1);
+    // Capture persistent input/pointer listeners only after React's first effects have mounted.
+    await expect
+      .poll(() =>
+        win.evaluate(() => (globalThis as RailComponentGlobals).railComponents.bodyMounts().mounted),
+      )
+      .toEqual(['audio']);
+    console.log(
+      'RAIL_COMPONENT_BASELINE',
+      await win.evaluate(() => (globalThis as RailComponentGlobals).railComponents.captureBaseline()),
+    );
     return { app, win };
   } catch (error) {
     await app.close();

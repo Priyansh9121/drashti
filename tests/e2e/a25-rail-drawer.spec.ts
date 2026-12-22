@@ -202,6 +202,18 @@ for (const motion of ['calm', 'lively'] as const)
     }
   });
 
+/** Identity accounting catches added leaks and missing persistent listeners; final unmount checks all motion cleanup. */
+async function expectRailListenersClean(win: Page): Promise<void> {
+  const empty = { addedKeys: 0, missingKeys: 0, addedFocus: 0, missingFocus: 0 };
+  expect(await win.evaluate(() => (globalThis as RailComponentGlobals).railComponents.listeners())).toEqual(
+    empty,
+  );
+  await win.evaluate(() => (globalThis as RailComponentGlobals).railComponents.unmount());
+  await expect
+    .poll(() => win.evaluate(() => (globalThis as RailComponentGlobals).railComponents.listeners(true)))
+    .toEqual(empty);
+}
+
 // These mount the real components in a separate hidden native window. They do not certify App/Panel wiring.
 test('isolated components: actual nested Dialog cleanup restores focus before queued body replacement', async () => {
   const { app, win } = await launchRailComponents(test.info());
@@ -240,6 +252,7 @@ test('isolated components: actual nested Dialog cleanup restores focus before qu
     expect(
       await win.evaluate(() => (globalThis as RailComponentGlobals).railComponents.bodyMounts()),
     ).toEqual({ mounted: ['audio', 'chat'], unmounted: ['audio'] });
+    await expectRailListenersClean(win);
   } finally {
     await app.close();
   }
@@ -267,6 +280,7 @@ test('isolated components: on-top Dialog retains focus while a non-held portal c
     expect(await win.evaluate(() => (globalThis as RailComponentGlobals).railComponents.samples())).toEqual([
       { modal: false, activeId: 'top-audio', keyTraps: 0, topTraps: 0, bodies: ['audio'] },
     ]);
+    await expectRailListenersClean(win);
   } finally {
     await app.close();
   }

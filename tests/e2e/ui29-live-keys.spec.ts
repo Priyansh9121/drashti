@@ -3,6 +3,8 @@ import { expect, test } from '@playwright/test';
 import { helpOn } from './help';
 import { launchApp, operatorPage, operatorReady } from './helpers';
 import { sizeOperatorWindow } from './window-size';
+import { arrangementGrid } from '../../src/renderer/src/operator/arrangement-grid';
+import { arrangementColumns } from '../../src/renderer/src/operator/arrangement-columns';
 
 /*
  * RC9 (SC-RUN1, SC-SPECS2 class (a)): Back's, Next's and Oops's keys in Pro Mode's arranged LIVE (alpha.29,
@@ -14,7 +16,7 @@ import { sizeOperatorWindow } from './window-size';
  * - see-through while the keys are hidden, its button's icon in sight; with Help on or Alt held the key shows and the
  *   icon gives it its place (see-through, its box kept);
  * - nothing in the row moves as the keys come and go: each button's box and every part in its flow;
- * - at every width of the live column, 300 to 620 px (its splitter, every 4 px and both ends), with Help on: each key
+ * - at every width of the live column, the approved Console bounds (its splitter, every 4 px and both ends), with Help on: each key
  *   whole inside its button's edge, over none of its words.
  *
  * Placeholder content only.
@@ -63,7 +65,6 @@ const read = (win: Page) =>
             const range = document.createRange();
             range.selectNodeContents(part);
             const r = range.getBoundingClientRect();
-            words.push(r);
             flow.push(`“${(part.nodeValue ?? '').trim()}” ${at(r)}`);
           }
         }
@@ -72,9 +73,24 @@ const read = (win: Page) =>
           const style = getComputedStyle(el);
           if (style.visibility !== 'visible' || Number(style.opacity) < 0.05) keyShown = false;
         }
-        const icons = [...button.querySelectorAll(':scope > svg')];
+        // Console wraps the same words and icons in paint spans. Read their actual ink and effective visibility.
+        const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+        for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+          if (!(text.nodeValue ?? '').trim() || text.parentElement?.closest('kbd, svg, [aria-hidden="true"]'))
+            continue;
+          const range = document.createRange();
+          range.selectNodeContents(text);
+          const rect = range.getBoundingClientRect();
+          if (rect.width > 0 && rect.height > 0) words.push(rect);
+        }
+        const icons = [...button.querySelectorAll(':scope > svg, :scope > [data-console-icon30] svg')];
         const iconsHidden =
-          icons.length > 0 && icons.every((svg) => Number(getComputedStyle(svg).opacity) < 0.05);
+          icons.length > 0 &&
+          icons.every((svg) => {
+            for (let el: Element | null = svg; el && el !== button; el = el.parentElement)
+              if (Number(getComputedStyle(el).opacity) < 0.05) return true;
+            return false;
+          });
         const faults: string[] = [];
         const k = key.getBoundingClientRect();
         const inner = {
@@ -160,16 +176,19 @@ test('Pro Mode’s arranged LIVE: Back’s, Next’s and Oops’s keys in their 
 
     // The live column from its least to its most by its splitter, Help on: each key inside its button, over no word.
     const splitter = win.getByRole('separator', { name: 'Resize the live column', exact: true });
-    await expect(splitter).toHaveAttribute('aria-valuemin', '300');
-    await expect(splitter).toHaveAttribute('aria-valuemax', '620');
+    const columns = arrangementColumns(arrangementGrid('console', 1280), 1280);
+    const bounds = columns.dividers.find((divider) => divider.column === 'live');
+    if (!bounds) throw new Error('Missing Console live bounds');
+    await expect(splitter).toHaveAttribute('aria-valuemin', String(bounds.min));
+    await expect(splitter).toHaveAttribute('aria-valuemax', String(bounds.max));
     const initial = Number(await splitter.getAttribute('aria-valuenow'));
     const grip = await splitter.boundingBox();
     if (!grip) throw new Error('no live-column splitter');
     const x = grip.x + grip.width / 2;
     const y = grip.y + grip.height / 2;
-    const widths = [300];
-    for (let width = 304; width < 620; width += 4) widths.push(width);
-    widths.push(620);
+    const widths = [bounds.min];
+    for (let width = bounds.min + 4; width < bounds.max; width += 4) widths.push(width);
+    widths.push(bounds.max);
     const faults: string[] = [];
     await win.mouse.move(x, y);
     await win.mouse.down();

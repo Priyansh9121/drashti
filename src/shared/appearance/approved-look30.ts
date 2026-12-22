@@ -32,6 +32,15 @@ export function nearestApprovedColour30(id: string, background: string): Approve
   return closest;
 }
 
+/** Read state fills without introducing a paint outside this palette. */
+function stateWords(paints: ApprovedColour30['t'] | undefined, ground: 'live' | 'ac'): string {
+  if (!paints) return 'initial';
+  if (contrastRatio('#ffffff', paints[ground]) >= 4.5) return '#ffffff';
+  return [paints.act, paints.tx, paints.hdt, paints.bg, paints.hd].reduce((best, candidate) =>
+    contrastRatio(candidate, paints[ground]) > contrastRatio(best, paints[ground]) ? candidate : best,
+  );
+}
+
 /** Every authored paint is available to the Console; custom palettes clear the previous namespace. */
 export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<Record<string, string>> {
   const quiet = Object.fromEntries(
@@ -52,7 +61,19 @@ export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<
   }
   return {
     ...quiet,
+    '--console-live-words': stateWords(paints, 'live'),
+    '--console-onair-words': stateWords(paints, 'ac'),
+    '--console-divider-active': paints
+      ? ([paints.ac, paints.fr, paints.tx].find((paint) =>
+          [paints.bg, paints.s1, paints.s2, paints.s3].every((ground) => contrastRatio(paint, ground) >= 3),
+        ) ?? paints.tx)
+      : 'initial',
     '--console-quiet-selected': selectedQuiet,
+    '--console-rail-ring': paints
+      ? [paints.s1, paints.s2, paints.s3].every((ground) => contrastRatio(paints.fr, ground) >= 3)
+        ? paints.fr
+        : paints.tx
+      : 'initial',
     ...Object.fromEntries(
       Object.keys(APPROVED_COLOURS_30[0]?.t ?? {}).map((key) => [`--console-${key}`, 'initial']),
     ),

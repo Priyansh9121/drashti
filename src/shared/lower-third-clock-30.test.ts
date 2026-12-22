@@ -5,8 +5,27 @@ import {
   lowerThirdDesign30,
   LOWER_THIRD_DESIGNS_30,
 } from './lower-third-clock-30';
+import { isLowerThirdStyle30, LOWER_THIRD_STYLE_KEYS_30 } from './lower-third-identity-30';
+import { STYLE_NAMES } from './lower-third-styles';
+import { resolveLowerThirdTier } from './lower-third-tier-29';
 
 describe('alpha.30 approved lower-third clocks', () => {
+  it('keeps the compact startup registry equivalent to the full authored catalogue', () => {
+    expect(LOWER_THIRD_STYLE_KEYS_30).toEqual(LOWER_THIRD_DESIGNS_30.map((d) => `lt30-${d.id}`));
+    for (const design of LOWER_THIRD_DESIGNS_30) {
+      const style = `lt30-${design.id}`;
+      expect(isLowerThirdStyle30(style), style).toBe(true);
+      if (!isLowerThirdStyle30(style)) throw new Error(`Unregistered ${style}`);
+      expect(STYLE_NAMES[style], style).toBe(design.name);
+      expect(resolveLowerThirdTier({ animation: 'fade-steady', look: { style } }).tier, style).toBe(
+        design.group === 'std' ? 'standard' : design.group === 'pro' ? 'pro' : 'max',
+      );
+    }
+  });
+  it('never activates a style from a prefix, prototype name or non-string input', () => {
+    for (const style of ['lt30-ST-99', 'lt30-PR-13', 'lt30-MX-01-extra', '__proto__', '', null, 0, {}, []])
+      expect(isLowerThirdStyle30(style)).toBe(false);
+  });
   it('caps every one of the 36 fallback name changes at 2500ms', () => {
     const fallback = LOWER_THIRD_DESIGNS_30.filter((design) => design.nextMs === undefined);
     expect(fallback).toHaveLength(36);

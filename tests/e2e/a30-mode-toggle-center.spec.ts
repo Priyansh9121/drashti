@@ -1,3 +1,4 @@
+import { expectLiveWords } from './live-words';
 import { expect, test, type Page } from '@playwright/test';
 import { sizeWindow } from './fit-sweep';
 import { dispatch } from './hall-looks';
@@ -72,7 +73,10 @@ const boxRoom = (win: Page) =>
     const button = document.querySelector(`[data-testid="${id}"]`);
     if (!button) return 'no switch';
     const box = button.getBoundingClientRect();
-    const parts = [...button.querySelectorAll('svg'), ...button.querySelectorAll('[data-header-words]')]
+    const parts = [
+      ...button.querySelectorAll('svg'),
+      ...button.querySelectorAll('[data-header-words], .console-mode-label-short'),
+    ]
       .map((el) => el.getBoundingClientRect())
       .filter((r) => r.width > 1 && r.height > 1);
     if (!parts.length) return 'no box';
@@ -113,7 +117,7 @@ async function choose(
 const offCentre = (room: Room | string) =>
   typeof room === 'string' ? room : Math.abs(room.left - room.right) > 2 ? JSON.stringify(room) : null;
 
-test('A30-MODE-TOGGLE-CENTER: the top bar’s Simple Mode switch draws in the middle of its pill: Night with Ek at the owner’s 1960 px, then every arrangement and layout, nothing live and a long live line', async () => {
+test('A30-MODE-TOGGLE-CENTER: Console mode words draw in the middle of their pill at 1960 and 1280, idle and with a long live line', async () => {
   test.setTimeout(600_000);
   const { app } = await launchApp();
   try {
@@ -137,7 +141,8 @@ test('A30-MODE-TOGGLE-CENTER: the top bar’s Simple Mode switch draws in the mi
       if (live === 'a long live line') {
         await dispatch(win, { type: 'goLive', presentationId: longId, slideIndex: 0 });
         // The top bar's live line: what takes its room.
-        await expect(win.locator('header').first()).toContainText('Live: Placeholder evening sabha');
+        await expect(win.locator('header').first()).toContainText('Placeholder evening sabha');
+        await expectLiveWords(win, 'Placeholder evening sabha', true);
       }
       await sizeWindow(app, win, 'index.html', OWNERS_WINDOW);
       await choose(win, 'console', 'saral');
@@ -158,6 +163,14 @@ test('A30-MODE-TOGGLE-CENTER: the top bar’s Simple Mode switch draws in the mi
       `A30_MODE_TOGGLE_CENTER ${String(off.length)} of ${String(cases)} cases off centre\n  ${off.join('\n  ')}`,
     );
     expect(cases).toBe(2 * (1 + 2 * ACTIVE_ARRANGEMENTS.length * ACTIVE_LAYOUTS.length));
+    await win.getByTestId(SWITCH).screenshot({
+      path: test.info().outputPath('simple-mode-switch.png'),
+      scale: 'css',
+      animations: 'disabled',
+    });
+    await win
+      .getByRole('group', { name: 'Interface mode: Pro', exact: true })
+      .screenshot({ path: test.info().outputPath('mode-group.png'), scale: 'css', animations: 'disabled' });
     expect(off, 'every case: the switch draws in the middle of its pill').toEqual([]);
   } finally {
     await app.close();

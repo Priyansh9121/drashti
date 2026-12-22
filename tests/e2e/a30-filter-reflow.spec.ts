@@ -17,6 +17,8 @@ test('filter-only visible rows glide200ms, new rows fade; typing and Reduced do 
     DRASHTI_TEST_SEED_PLACEHOLDERS: '',
   });
   try {
+    await win.emulateMedia({ reducedMotion: 'no-preference' });
+    expect(await win.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(false);
     await sizeOperatorWindow(app, win, { width: 1440, height: 810 });
     await win.evaluate(async () => {
       const d = (globalThis as PageGlobals).drashti;

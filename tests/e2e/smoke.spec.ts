@@ -1,3 +1,4 @@
+import { expectLiveWords } from './live-words';
 import { expect, test } from '@playwright/test';
 import { TEST_LINES } from '../../src/main/db/seed';
 import { launchApp, openLibrary, operatorPage, useDisplay } from './helpers';
@@ -27,7 +28,7 @@ test('smoke: launch, go live on slide 1, the output window shows it', async () =
     .click();
   await operator.getByTestId('slide-thumb').first().click();
 
-  await expect(operator.getByTestId('live-text')).toHaveText('Live: Language test slides · slide 1 of 3');
+  await expectLiveWords(operator, 'Language test slides · slide 1 of 3');
   for (const [lang, text] of Object.entries(TEST_LINES)) {
     await expect(output.locator(`[data-lang="${lang}"]`)).toHaveText(text);
     await expect(output.locator(`[data-lang="${lang}"]`)).toBeVisible();

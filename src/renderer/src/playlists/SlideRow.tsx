@@ -423,7 +423,7 @@ function useRowBody({
           {line !== '' && (
             // Its whole line on hover where a long one is cut, as its name's (BASICS point 4: only its accessible name
             // had the words an ellipsis hides).
-            <span className="block truncate text-xs text-muted" data-testid="slide-line" title={line}>
+            <span className="block truncate py-px text-xs text-muted" data-testid="slide-line" title={line}>
               {line}
             </span>
           )}

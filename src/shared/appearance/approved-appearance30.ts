@@ -54,7 +54,7 @@ export function approvedAppearance30(entry: ApprovedColour30): Appearance {
       header: t.hd,
       'on-header': t.hdt,
       'on-header-muted': t.hdt,
-      'header-ring': t.fr,
+      'header-ring': contrastRatio(t.fr, t.hd) >= 3 ? t.fr : t.hdt,
       'header-field': t.fr,
       second: t.ac,
       heading: t.tx,

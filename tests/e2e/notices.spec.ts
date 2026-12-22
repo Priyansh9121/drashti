@@ -54,7 +54,7 @@ async function expectSmallSeeThroughInTheCorner(
   expect(await boxOf(above)).toEqual(before);
   const card = await boxOf(notice);
   const foot = await boxOf(under);
-  const width = await win.evaluate(() => document.documentElement.clientWidth);
+  const width = foot.x + foot.width; // The approved rail is outside Pro's notice/desk column.
   // In the bottom-right corner: its right edge near the window's, its foot just above the bars (Pro Mode: the desk).
   expect(width - (card.x + card.width)).toBeLessThanOrEqual(24);
   expect(card.y + card.height).toBeLessThanOrEqual(foot.y);

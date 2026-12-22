@@ -16,7 +16,13 @@ interface PaintFramesGlobals {
   /** Every frame from the hook on: its frame time and when its callbacks ran (the page's clock, ms). */
   drashtiTestFrames?: [number, number][];
   /** Each frame callback that showed a new revision as painted: when it was asked for, its frame, when it ran. */
-  drashtiTestPaints?: { rev: number; askedAt: number; frameTime: number; ranAt: number }[];
+  drashtiTestPaints?: {
+    rev: number;
+    askedAt: number;
+    frameTime: number;
+    ranAt: number;
+    askedInFrame?: boolean;
+  }[];
 }
 
 /**
@@ -34,6 +40,7 @@ export const watchPaintFrames = (output: Page, lateByAFrame = false) =>
     let inFrame = 0;
     window.requestAnimationFrame = (callback) => {
       const askedAt = performance.now();
+      const askedInFrame = inFrame > 0;
       const run = (time: number) => {
         const before = root()?.dataset['paintedRev'];
         inFrame++;
@@ -47,6 +54,7 @@ export const watchPaintFrames = (output: Page, lateByAFrame = false) =>
           g.drashtiTestPaints?.push({
             rev: Number(after),
             askedAt,
+            askedInFrame,
             frameTime: time,
             ranAt: performance.now(),
           });
