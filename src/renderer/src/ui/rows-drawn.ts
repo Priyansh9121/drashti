@@ -16,31 +16,53 @@ export interface RowsDrawn {
  * comes in the same draw as the change that made it, as its motion and the keyboard on it need. An empty list may
  * still be waiting for its rows, so it is not all drawn yet.
  */
-export function rowsDrawn(was: RowsDrawn, which: string, count: number, must: number): RowsDrawn {
-  const drawn = Math.max(was.which === which ? was.drawn : AT_ONCE, must + 1);
+export function rowsDrawn(
+  was: RowsDrawn,
+  which: string,
+  count: number,
+  must: number,
+  atOnce = AT_ONCE,
+): RowsDrawn {
+  const drawn = Math.max(was.which === which ? was.drawn : 0, atOnce, must + 1);
   const now = count > 0 && drawn >= count ? Infinity : drawn;
   return was.which === which && was.drawn === now ? was : { which, drawn: now };
 }
+
+/** The place after `from` by which so many `rows` are filled, each place holding `size` of them. */
+export function placesFor(rows: number, from: number, count: number, size: (at: number) => number): number {
+  let at = from;
+  for (let left = rows; left > 0 && at < count; at += 1) left -= size(at);
+  return at;
+}
+
+const ONE = () => 1;
 
 /**
  * How many of a long list's rows to draw now (alpha.31): more than a screenful at once, and the rest a few a turn, so a
  * deck of 300 slides opens as soon as one of ten does, and a press made meanwhile is answered between two turns. Every
  * row comes in the end, as Find, a drag, the keyboard and a screen reader need them. `which` names the list: another
  * one starts again. `must` is a row that has to be there now (it is live, or found): all up to it are drawn at once.
+ * `size`: how many rows each of them is, where they hold rows of their own.
  */
-export function useRowsDrawn(which: string, count: number, must = -1): number {
-  const [at, setAt] = useState<RowsDrawn>({ which, drawn: AT_ONCE });
-  const now = rowsDrawn(at, which, count, must);
+export function useRowsDrawn(
+  which: string,
+  count: number,
+  must = -1,
+  size: (at: number) => number = ONE,
+): number {
+  const draw = (was: RowsDrawn) => rowsDrawn(was, which, count, must, placesFor(AT_ONCE, 0, count, size));
+  const [at, setAt] = useState(() => draw({ which, drawn: 0 }));
+  const now = draw(at);
   if (now !== at) setAt(now);
-  const more = now.drawn < count;
+  const next = now.drawn < count ? placesFor(A_TURN, now.drawn, count, size) : 0;
   useEffect(() => {
-    if (!more) return;
+    if (next === 0) return;
     const turn = setTimeout(() => {
-      setAt((was) => (was.which === which ? { which, drawn: was.drawn + A_TURN } : was));
+      setAt((was) => (was.which === which ? { which, drawn: next } : was));
     });
     return () => {
       clearTimeout(turn);
     };
-  }, [which, now.drawn, more]);
+  }, [which, next]);
   return Math.min(now.drawn, count);
 }
