@@ -10,6 +10,7 @@ import {
   type PageGlobals,
 } from './helpers';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
+import { ACTIVE_APPEARANCES } from './approved-appearance-axis';
 
 /** An explicit profile is never enrolled in the general fixture's passing-profile sweep. */
 async function launchApp(env: Record<string, string>) {
@@ -88,6 +89,16 @@ async function motion(win: Page, mode: Observation['mode']) {
     await win.evaluate((m) => (globalThis as PageGlobals).drashti.appearance.setMotion(m), mode),
   ).toEqual({ ok: true });
   await expect(win.locator('html')).toHaveAttribute('data-interface-motion', mode);
+}
+
+/** A colour whose light stands still: a shiny one's passes over its bars by itself, whatever is pressed (LookMotion.tsx). */
+async function stillColour(win: Page) {
+  const plain = ACTIVE_APPEARANCES.find((a) => a.base === 'dark' && !a.moving?.kinds.length)?.id ?? '';
+  expect(await win.evaluate((c) => (globalThis as PageGlobals).drashti.appearance.choose(c), plain)).toEqual({
+    ok: true,
+  });
+  await expect(win.locator('html')).toHaveAttribute('data-appearance', plain);
+  await expect(win.locator('html')).toHaveAttribute('data-look-motion', '');
 }
 
 async function trackPaint(win: Page) {
@@ -246,6 +257,7 @@ for (const mode of ['calm', 'lively'] as const)
       await sizeOperatorWindow(app, win, CI_WINDOW);
       await win.emulateMedia({ reducedMotion: 'no-preference' });
       await motion(win, mode);
+      await stillColour(win);
       await expect(win.locator('html')).toHaveAttribute('data-opened', '');
       await expect.poll(async () => (await observation(win)).sinceShow).toBeGreaterThan(800);
       await trackPaint(win);
