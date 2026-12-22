@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { activePaint } from './approved-appearance-axis';
 import { launchApp, openLibrary, operatorPage, operatorReady, type PageGlobals } from './helpers';
 
-for (const id of ['15', '36', '63']) {
+for (const id of ['s58', 's75', 's37']) {
   test(`${id}: native Black-out keeps its box and readable OFF and ON paints`, async () => {
     const { app } = await launchApp({ DRASHTI_TEST_MOTION_AT_START: 'off' });
     try {

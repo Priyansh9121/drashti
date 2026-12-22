@@ -353,7 +353,7 @@ test('alpha.30 Pro: the Library sheet and the Sabha flow’s space keep approved
       await sizeOperatorWindow(app, win, size);
       // Owner's one Console replaces the retired three arrangements; retain three complete runs in
       // approved navy/dark,light and warm palettes, with all pointer/scrollbar assertions intact.
-      for (const { id, colour } of ['01', '36', '47'].map((colour) => ({ id: 'console', colour }))) {
+      for (const { id, colour } of ['s71', 's75', 's47'].map((colour) => ({ id: 'console', colour }))) {
         expect(
           await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.choose(id), colour),
         ).toEqual({ ok: true });
@@ -423,7 +423,10 @@ test('alpha.29 Pro: with a presentation’s slides in the middle, the divider af
       await sizeOperatorWindow(app, win, size);
       // Four replaced arrangements become four approved palette runs:navy,black,white,warm.
       // The divider's real pointer coverage and thresholds are unchanged in each run.
-      for (const { id, colour } of ['01', '15', '36', '47'].map((colour) => ({ id: 'console', colour }))) {
+      for (const { id, colour } of ['s71', 's58', 's75', 's47'].map((colour) => ({
+        id: 'console',
+        colour,
+      }))) {
         expect(
           await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.choose(id), colour),
         ).toEqual({ ok: true });

@@ -10,7 +10,7 @@ test('a real closed WAV gets one calm end card with its duration, exact file and
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
-    await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.choose('15'));
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.choose('s58'));
     await setUpStream(app, win, await freePort(), folder);
     expect(
       await win.evaluate(() => (globalThis as PageGlobals).drashti.stream.startSoundRecording()),
@@ -40,7 +40,7 @@ test('a real closed WAV gets one calm end card with its duration, exact file and
     await expect(card).toContainText(done.file);
     await expect(card.getByRole('button', { name: 'Open recording' })).toBeEnabled();
     await win.screenshot({ path: test.info().outputPath('15-recording-closed.png') });
-    await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.choose('63'));
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.choose('s37'));
     await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
     await expect(card).toHaveCount(1);
     await win.screenshot({ path: test.info().outputPath('63-simple-recording-closed.png') });

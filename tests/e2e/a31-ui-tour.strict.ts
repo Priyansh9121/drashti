@@ -19,13 +19,13 @@ import { sizeOperatorWindow } from './window-size';
 /*
  * alpha.31: pictures of the real operator window for the owner's review of the look, with a placeholder sabha running.
  * It judges nothing. The same moments again with a style sheet laid over the window show a change before it is built.
- *   A31_COLOURS=15,63        the colours                     A31_SIZES=1440x900,1280x720   the window's sizes
+ *   A31_COLOURS=s71,s37      the colours                     A31_SIZES=1440x900,1280x720   the window's sizes
  *   A31_TRIAL=/path/a.css    a style sheet to try            A31_OUT=now                   the pictures' folder
  *   A31_DOM=1                what is drawn, box by box, in dom.txt
  *   A31_PAGES=home,live,today,simple   which pictures, all when not said
  *   A31_TOOLS=1              each tool open, in the first colour and size
  */
-const colours = (process.env['A31_COLOURS'] ?? '15,63').split(',');
+const colours = (process.env['A31_COLOURS'] ?? 's58,s37').split(',');
 const sizes = (process.env['A31_SIZES'] ?? '1440x900').split(',').map((s) => {
   const [width = 1440, height = 900] = s.split('x').map(Number);
   return { width, height };
@@ -132,7 +132,7 @@ test('pictures of the operator window for the look', async () => {
       writeFileSync(join(out, 'dom.txt'), outline);
     }
     if (process.env['A31_TOOLS']) {
-      await choose(colours[0] ?? '15');
+      await choose(colours[0] ?? 's58');
       await sizeOperatorWindow(app, win, sizes[0] ?? { width: 1440, height: 900 });
       for (const tool of LIVE_SECTIONS) {
         await openSection(win, tool);

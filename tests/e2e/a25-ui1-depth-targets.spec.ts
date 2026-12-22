@@ -91,7 +91,7 @@ async function look(app: ElectronApplication, win: Page, id: string, source: 'li
   if (source) await app.evaluate(({ nativeTheme }, value) => (nativeTheme.themeSource = value), source);
   await expect(win.locator('html')).toHaveAttribute(
     'data-appearance',
-    source === 'light' ? '36' : source === 'dark' ? '01' : id,
+    source === 'light' ? 's75' : source === 'dark' ? 's71' : id,
   );
 }
 
@@ -574,10 +574,10 @@ for (const simple of [false, true]) {
         for (const [id, source] of [
           ['follow', 'light'],
           ['follow', 'dark'],
-          ['01', null],
-          ['36', null],
-          ['15', null],
-          ['63', null],
+          ['s71', null],
+          ['s75', null],
+          ['s58', null],
+          ['s37', null],
         ] as const) {
           await look(app, win, id, source);
           if (simple) {

@@ -25,8 +25,8 @@ import {
 
 /** What the window lists in Console, the first-run arrangement (68105b6ba): its catalogue, as the app presents it. */
 const CATALOGUE = ACTIVE_APPEARANCES;
-/** The families in the window's order: the ten defaults, then the catalogue's own families as they come in it. */
-const FAMILIES = ['Navy', 'Black', 'Charcoal', 'Brown', 'White', 'Beige', 'Silver', 'Signature'];
+/** The families in the window's order: the owner's (22 to 23 Dec 2026), the newest first. */
+const FAMILIES = ['Ultra Pro Max', 'Extreme master', 'Master', 'Shiny', 'Simple'];
 
 const sheet = (win: Page) => win.getByTestId('appearance-dialog');
 const choices = (win: Page) => sheet(win).locator('[data-testid="appearance-choice"]:visible');
@@ -66,12 +66,12 @@ test('every appearance in its family, in the window’s order; found by a word o
   expect(await win.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   // Found by a word of its name or of its family; nothing found says so in words.
   const search = sheet(win).getByRole('searchbox', { name: 'Find an appearance' });
-  await search.fill('navy');
+  await search.fill('shiny');
   await expect(choices(win)).toHaveCount(
-    CATALOGUE.filter((a) => `${a.name} ${familyOf(a)}`.toLowerCase().includes('navy')).length,
+    CATALOGUE.filter((a) => `${a.name} ${familyOf(a)}`.toLowerCase().includes('shiny')).length,
   );
-  await search.fill('Royal navy');
-  const named = CATALOGUE.filter((a) => a.name.includes('Royal navy'));
+  await search.fill('Royal blue');
+  const named = CATALOGUE.filter((a) => a.name.includes('Royal blue'));
   await expect(choices(win)).toHaveCount(named.length);
   for (const a of named) await expect(sheet(win).locator(`[data-choice="${a.id}"]`)).toBeVisible();
   await search.fill('no such look');
@@ -84,8 +84,7 @@ test('every appearance in its family, in the window’s order; found by a word o
 
 test('favourites: the chosen one starred, shown first after the ten defaults, kept over a restart and unstarred', async () => {
   // A choice kept over a restart gives its own switch (ci.yml's job in Black starts every other test in Black).
-  // One of the catalogue's own (not one of the ten defaults, which keep their place under Default when starred).
-  const STARRED = '02';
+  const STARRED = 's55';
   const first = await launchApp(OWN_APPEARANCE);
   let win = await operatorPage(first.app);
   await operatorReady(win);
@@ -94,7 +93,7 @@ test('favourites: the chosen one starred, shown first after the ten defaults, ke
   await expect(sheet(win).locator(`[data-choice="${STARRED}"]`)).toHaveAttribute('aria-checked', 'true');
   const star = sheet(win).getByTestId('appearance-favourite');
   await expect(star).toHaveAttribute('aria-pressed', 'false');
-  await expect(star).toHaveAccessibleName('Favourite: Royal navy and gold foil');
+  await expect(star).toHaveAccessibleName('Favourite: Royal blue and liquid gold');
   await star.click();
   await expect(star).toHaveAttribute('aria-pressed', 'true');
   await expect(family(win, 'Favourites').locator(`[data-choice="${STARRED}"]`)).toBeVisible();
@@ -115,28 +114,24 @@ test('favourites: the chosen one starred, shown first after the ten defaults, ke
 });
 
 /*
- * Moving (a lead-approved supersede, 16 Dec): no alpha.29 colour set moves, and alpha.28's Diwali is Follow the
- * computer now (CHANGES-29.md Colour §1, §4; cf6f14bd1 "Start Main with the twenty bundled colour catalogues",
- * bc490edcf "Prepare strict catalogue service mount": combinationAppearance has no `moving`; 59c653fd4 "Persist
- * arrangement choices": any old choice but Black or White is read as Follow). So "Diwali moves: … glow" and Off
- * stopping its glow are retired with the live looks (appearance-moving.spec.ts: a saved Diwali opens still). The switch
- * stays, kept per computer (CATALOGUE-MOUNT-API.md:25, "Moving … remain supported"): On at first, its words naming the
- * chosen one as still (AppearanceDialog.tsx MovingChoice), Off and On said on <html> at once. The keyboard and axe as
- * before, from Follow the computer, where Diwali starts now.
+ * Moving, kept per computer: On at first. Its words say what the shown colour moves, or that it is still (alpha.31's
+ * shiny colours move, the owner's "rich movable colours", 23 Dec 2026; the two simple ones do not); Off and On are said
+ * on <html> at once. What moves, and what holds it, is appearance-moving.spec.ts's.
  */
-test('Moving: On / Off says the chosen one is still, and Off and On are said at once; the keyboard and axe, dark and light', async () => {
+test('Moving: On / Off says what the shown colour moves, or that it is still, and Off and On are said at once; the keyboard and axe, dark and light', async () => {
   const { app } = await launchApp(OWN_APPEARANCE);
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1024, height: 645 });
   await operatorReady(win);
-  // Follow the computer shows Black on a dark computer and White on a light one (CHANGES-29 Colour §3).
+  // Follow the computer shows the first dark colour on a dark computer and the first light one on a light one.
   const shown = (await app.evaluate(({ nativeTheme }) => nativeTheme.shouldUseDarkColors))
-    ? DEFAULT_DARK.name
-    : DEFAULT_LIGHT.name;
+    ? DEFAULT_DARK
+    : DEFAULT_LIGHT;
   await openWindow(win, app);
   const moving = sheet(win).getByRole('switch', { name: 'Moving' });
   await expect(moving).toHaveAttribute('aria-checked', 'true');
-  await expect(sheet(win).getByTestId('appearance-moving-words')).toContainText(`${shown} is still.`);
+  const words = sheet(win).getByTestId('appearance-moving-words');
+  await expect(words).toContainText(`${shown.name} moves: ${shown.moving?.words ?? 'nothing'}.`);
   await moving.click();
   await expect(moving).toHaveAttribute('aria-checked', 'false');
   await expect(win.locator('html')).toHaveAttribute('data-moving', 'off');
@@ -151,6 +146,11 @@ test('Moving: On / Off says the chosen one is still, and Off and On are said at 
     sheet(win).locator('[data-testid="appearance-choice"][aria-checked="true"]'),
   ).not.toHaveAttribute('data-choice', FOLLOW);
   await expect(sheet(win).locator('[data-testid="appearance-choice"][aria-checked="true"]')).toBeFocused();
+  // A simple colour says it is still.
+  for (const still of CATALOGUE.filter((a) => !a.moving)) {
+    await sheet(win).locator(`[data-choice="${still.id}"]`).click();
+    await expect(words).toContainText(`${still.name} is still.`);
+  }
   // axe in a dark appearance and in a light one ("both modes").
   for (const id of [DEFAULT_DARK.id, DEFAULT_LIGHT.id]) {
     await sheet(win).locator(`[data-choice="${id}"]`).click();

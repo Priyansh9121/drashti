@@ -50,15 +50,26 @@ const hex = (rgb: string): string => {
 // A minimal, explicit contract fixture from the canonical shared palette. It exercises component inheritance;
 // it is never a catalogue, a saved appearance, a complete combination or the global application owned by piece4.
 
-const groundOf = async (part: Locator): Promise<string> =>
+/** What is really behind a part's own marks, or (`under`) behind the part: every ground from the window up, each drawn
+ * over the one below it, so a key of smoked glass on a metal bar is read as it is seen, in sRGB. */
+const groundOf = async (part: Locator, under = false): Promise<string> =>
   hex(
-    await part.evaluate((node) => {
-      for (let at: Element | null = node; at; at = at.parentElement) {
-        const colour = getComputedStyle(at).backgroundColor;
-        if (colour !== 'rgba(0, 0, 0, 0)') return colour;
+    await part.evaluate((node, below) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 1;
+      const dot = canvas.getContext('2d');
+      if (!dot) throw new Error('No canvas to read colours with');
+      const grounds: string[] = [];
+      for (let at = below ? node.parentElement : node; at; at = at.parentElement)
+        grounds.unshift(getComputedStyle(at).backgroundColor);
+      for (const ground of grounds) {
+        dot.fillStyle = ground;
+        dot.fillRect(0, 0, 1, 1);
       }
-      throw new Error('No opaque fixture surface');
-    }),
+      const [r = 0, g = 0, b = 0, a = 0] = dot.getImageData(0, 0, 1, 1).data;
+      if (a !== 255) throw new Error('No opaque fixture surface');
+      return `rgb(${String(r)}, ${String(g)}, ${String(b)})`;
+    }, under),
   );
 
 const fixtureHue = (id: CombinationToolId, ground: string): string => {
@@ -130,17 +141,12 @@ for (const size of [
         await expect(icon).toHaveAttribute('aria-hidden', 'true');
         const drawn = await icon.evaluate((node) => {
           const s = getComputedStyle(node);
-          let ground = 'rgba(0, 0, 0, 0)';
-          for (let at = node.parentElement; at; at = at.parentElement) {
-            ground = getComputedStyle(at).backgroundColor;
-            if (ground !== 'rgba(0, 0, 0, 0)') break;
-          }
-          return { fill: s.backgroundColor, glyph: s.color, ground };
+          return { fill: s.backgroundColor, glyph: s.color };
         });
         expect(hex(drawn.fill), `${name} supplied chip`).toBe(chip);
         expect(hex(drawn.glyph), `${name} supplied glyph`).toBe(glyph);
         expect(contrastRatio(hex(drawn.glyph), hex(drawn.fill)), name).toBeGreaterThanOrEqual(4.5);
-        expect(contrastRatio(hex(drawn.fill), hex(drawn.ground)), name).toBeGreaterThanOrEqual(3);
+        expect(contrastRatio(hex(drawn.fill), await groundOf(icon, true)), name).toBeGreaterThanOrEqual(3);
         expect((await cutOff(button)).width, name).toBe(0);
         if (folded) {
           await more.click();

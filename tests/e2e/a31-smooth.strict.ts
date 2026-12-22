@@ -65,7 +65,7 @@ async function start(): Promise<{ app: ElectronApplication; win: Page }> {
     if (folder.ok) await playlists.create('Placeholder inside', folder.ids[0] ?? null, false);
     await playlists.create('Placeholder other', null, false);
   });
-  await win.evaluate((c) => (globalThis as PageGlobals).drashti.appearance.choose(c), '15');
+  await win.evaluate((c) => (globalThis as PageGlobals).drashti.appearance.choose(c), 's58');
   await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
   await slidesOf(win, KIRTAN).nth(1).click();
   return { app, win };

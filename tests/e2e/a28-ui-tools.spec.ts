@@ -612,15 +612,15 @@ for (const size of [
         if (panel.bottom - panel.top <= got.view.bottom - got.view.top)
           expect(panel.bottom, `${id}: all of its panel in view`).toBeLessThanOrEqual(got.view.bottom + 0.5);
       }
-      // Pressed again, the open one closes: no panel, the line back under LIVE.
+      // Pressed again, the open one closes: no panel, and what is on the screens back under LIVE (alpha.31's list).
       const osc = win.getByTestId('tool-rail-osc');
       await pressTool(win, 'osc');
       await expect(osc).toHaveAttribute('aria-expanded', 'false');
       await expect(win.locator('[data-tool-slot]:not([hidden])')).toHaveCount(0);
-      const line = await win.getByTestId('tool-drawer-empty').boundingBox();
+      const line = await win.getByTestId('on-screen-list').boundingBox();
       const live = await win.locator(LIVE_SLOT).boundingBox();
-      if (!line || !live) throw new Error('No line or LIVE');
-      expect(line.y, 'the line under LIVE').toBeGreaterThanOrEqual(live.y + live.height);
+      if (!line || !live) throw new Error('No list or LIVE');
+      expect(line.y, 'the list under LIVE').toBeGreaterThanOrEqual(live.y + live.height);
     } finally {
       await app.close();
     }

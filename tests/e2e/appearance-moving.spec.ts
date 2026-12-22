@@ -1,75 +1,100 @@
 import { DEFAULT_DARK, DEFAULT_LIGHT } from './approved-appearance-axis';
-import type { Page } from '@playwright/test';
+import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { FOLLOW } from '../../src/shared/appearance/appearances';
-import { chooseMenuItem, holdStill, launchApp, operatorPage, operatorReady, OWN_APPEARANCE } from './helpers';
+import {
+  chooseMenuItem,
+  holdStill,
+  launchApp,
+  operatorPage,
+  operatorReady,
+  OWN_APPEARANCE,
+  type PageGlobals,
+} from './helpers';
 import { logText } from './log-lines';
+import { testFfmpeg } from './stream-helpers';
 
 /*
- * Live appearances (Session 60, the owner's Q60-36 (3), his motion safety rule "Yes, A" and Q60-45): a live look's
- * touch moves only in the header and the band, behind every word, by transform and opacity alone, never on LIVE or
- * the show's controls; it never moves without a graphics chip (CI's Windows draws without one: there it must never
- * appear), and Moving: Off, interface motion Off and Reduce motion hold it still, as does streaming or recording on
- * a slow computer (four logical cores or fewer); it comes back by itself. A still look never draws it. Placeholder
- * content only; recording into a folder of the test's own, never to the internet.
+ * Moving colours (Session 60, the owner's Q60-36 (3), his motion safety rule "Yes, A" and Q60-45; and the owner's
+ * "rich movable colours", 23 Dec 2026): soft lights behind the panels of an Extreme master or an Ultra Pro Max, a light
+ * along the metal under the top bar, and one that passes over a shiny top bar. Behind every word and every control,
+ * never on LIVE or the show's controls, by transform and opacity alone; never without a graphics chip (CI's Windows
+ * draws without one: there it must never move), and Moving: Off, interface motion Off and Reduce motion hold it still,
+ * as does streaming or recording on a slow computer (four logical cores or fewer); it comes back by itself. A still
+ * colour never draws it. Placeholder content only; recording into a folder of the test's own, never to the internet.
  *
- * alpha.29 (a lead-approved supersede, 16 Dec): the old appearances are gone, and the live (moving) ones with them
- * (CHANGES-29.md Colour §1 "The old appearances are gone", §4 "every other old appearance -> Black or White by that
- * setting"). Main starts with the bundled colour catalogues alone (cf6f14bd1 "Start Main with the twenty bundled colour
- * catalogues", on bc490edcf "Prepare strict catalogue service mount"; 0fa3a7e34 sc-pstart): every set is
- * combinationAppearance's, which has no `moving`, and no catalogue of the twenty has one, so <html>'s
- * data-look-motion is always empty (appearance-service.ts now(): `shown.moving?.kinds ?? []`) and LookMotion and
- * LiveSurfaces, still mounted, draw nothing. An alpha.28 choice other than Black or White is read as Follow the
- * computer (59c653fd4 "Persist arrangement choices": migrateLegacyColourChoice; legacy-appearance-ids.v1.json).
- * Retired with them, each test block removed:
- *  - "a live look moves in the header and the band only, behind every word, by transform and opacity; never LIVE or
- *    the show's controls, and never without a graphics chip" (Diwali): no look moves;
- *  - "Moving: Off, interface motion Off and Reduce motion hold a live look still, and it comes back by itself" (Dusk
- *    Slate): nothing moves to be held or to come back (the Moving switch itself: appearance-window.spec.ts);
- *  - "streaming or recording holds a live look still on a slow computer (four logical cores or fewer), and not on a
- *    faster one" (Sandhya): the same;
- *  - "without a graphics chip a live look never moves, and a still look never draws a touch": its live look
- *    (Uttarayan) is Follow now, so its first half had nothing to hold; its second half is kept, stricter, below.
- * One check stands: a saved alpha.28 live appearance opens without error in its still form, with nothing moving.
+ * alpha.29 had no moving colour set, so its tests of what moves were retired (16 Dec); alpha.31's shiny colours bring
+ * them back here, in the new lights' own terms. A saved alpha.28 choice other than Black or White is still read as
+ * Follow the computer (migrateLegacyColourChoice), which opens in the first dark or the first light colour of the list:
+ * an Ultra Pro Max, so its light moves, as anyone's on a new computer.
  */
 
-const look = (win: Page, where: 'header' | 'band') => win.getByTestId(`look-motion-${where}`);
+const html = (win: Page) => win.locator('html');
 
 /** The window has opened settled (ui/motion.ts): only then may anything move. */
 async function opened(win: Page): Promise<void> {
-  await expect(win.locator('html')).toHaveAttribute('data-opened', '');
+  await expect(html(win)).toHaveAttribute('data-opened', '');
 }
 
-/**
- * What could move for a live look: a touch animating in a look's layer (LookMotion.tsx), and a surface light's
- * clock (LiveSurfaces.tsx, live-surfaces.css), with the root's data-live-surfaces.
- */
-const motions = (win: Page) =>
-  win.evaluate(() => {
-    const all = document.getAnimations();
-    return {
-      touches: all.filter((a) => {
+/** Where each light is, with its strength: the pools behind the panels, and the run along the metal. */
+const lights = (win: Page) =>
+  win.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('.light31 [data-pool31], .light31[data-run31] > span')].map(
+      (el) => `${el.style.transform} ${el.style.opacity}`,
+    ),
+  );
+/** The light that passes over the bar has its layer only while it may move. */
+const passing = (win: Page) => win.getByTestId('look-motion-header');
+/** Touches of a look animating anywhere (Web Animations). */
+const touches = (win: Page) =>
+  win.evaluate(
+    () =>
+      document.getAnimations().filter((a) => {
         const target = (a.effect as KeyframeEffect | null)?.target ?? null;
-        return target !== null && target.closest('[data-touch-layer]') !== null;
+        return target !== null && target.closest('[data-touch-layer], .light31') !== null;
       }).length,
-      surfaces: all.filter((a) => a instanceof CSSAnimation && a.animationName === 'live-surface-drift')
-        .length,
-      state: document.documentElement.getAttribute('data-live-surfaces'),
-    };
+  );
+
+/** Every light moves (none is left standing), and the bar's own passing light has its layer. */
+async function expectMoving(win: Page, count: number, why: string): Promise<void> {
+  await expect(passing(win), why).toHaveCount(1);
+  await expect.poll(async () => (await lights(win)).length, why).toBe(count);
+  const before = await lights(win);
+  await expect.poll(async () => (await lights(win)).filter((at, n) => at === before[n]), why).toEqual([]);
+}
+
+/** Every light rests where it is, and nothing passes over the bar. */
+async function expectHeld(win: Page, count: number, why: string): Promise<void> {
+  await expect(passing(win), why).toHaveCount(0);
+  const before = await lights(win);
+  expect(before, why).toHaveLength(count);
+  await holdStill(
+    async () =>
+      JSON.stringify(await lights(win)) === JSON.stringify(before) &&
+      (await passing(win).count()) === 0 &&
+      (await touches(win)) === 0,
+    1500,
+    why,
+  );
+}
+
+/** An Ultra Pro Max: five pools and the run; an Extreme master: three pools; every other shiny one: only the bar's. */
+const ULTRA = 6;
+const EXTREME = 3;
+const choose = async (win: Page, id: string) => {
+  expect(await win.evaluate((c) => (globalThis as PageGlobals).drashti.appearance.choose(c), id)).toEqual({
+    ok: true,
   });
-/** No look's layer, no touch animating and no surface light. */
-const nothingMoves = async (win: Page) =>
-  (await look(win, 'header').count()) === 0 &&
-  (await look(win, 'band').count()) === 0 &&
-  JSON.stringify(await motions(win)) === JSON.stringify({ touches: 0, surfaces: 0, state: null });
+  await expect(html(win)).toHaveAttribute('data-appearance', id);
+};
 
 /** The tests' chip switch (stream-warm.spec.ts's WITH_A_CHIP): so a missing chip never holds a live look here. */
 const WITH_A_CHIP = { DRASHTI_TEST_GPU_COMPOSITING: 'enabled' };
 
-test('a saved alpha.28 live appearance (Diwali, Moving On) opens without error in its still form, Black or White by the computer, and a still look never draws a touch', async () => {
+test('a saved alpha.28 live appearance (Diwali, Moving On) opens without error as the first dark or light colour by the computer, whose light moves', async () => {
   // alpha.28's own file, as its writeAppearance wrote it (d516cc4d0 "Release 1.0.0-alpha.28": no arrangement, no
   // colourState), Diwali chosen (a live look: its glow in the header, its light on the surfaces) and Moving On. In Ek,
   // so the file is seen read: one set aside starts in Saral (CHANGES-29 Colour §4: "Saral, Ek and Rekha are
@@ -100,31 +125,29 @@ test('a saved alpha.28 live appearance (Diwali, Moving On) opens without error i
     await win.emulateMedia({ reducedMotion: 'no-preference' });
     await operatorReady(win);
     await opened(win);
-    const html = win.locator('html');
-    await expect(html).toHaveAttribute('data-chip', 'yes');
-    await expect(html).toHaveAttribute('data-window-visible', 'yes');
+    await expect(html(win)).toHaveAttribute('data-chip', 'yes');
+    await expect(html(win)).toHaveAttribute('data-window-visible', 'yes');
     // Opened without error: the file read, never set aside or said unreadable, its settings kept.
     expect(readdirSync(userData).filter((name) => name.startsWith('drashti-appearance.unreadable'))).toEqual(
       [],
     );
     expect(logText(userData)).not.toContain('drashti-appearance.json could not be read');
-    await expect(html).toHaveAttribute('data-layout', 'saral');
-    await expect(html).toHaveAttribute('data-interface-motion', 'calm');
-    await expect(html).toHaveAttribute('data-moving', 'on');
-    // Its still form: Follow the computer (59c653fd4), so Black on a dark computer and White on a light one
-    // (CHANGES-29 Colour §4), the shown set's motions none.
+    await expect(html(win)).toHaveAttribute('data-layout', 'saral');
+    await expect(html(win)).toHaveAttribute('data-interface-motion', 'calm');
+    await expect(html(win)).toHaveAttribute('data-moving', 'on');
+    // Follow the computer (59c653fd4), so the first dark colour on a dark computer and the first light one on a light one.
     const computer = await app.evaluate(({ nativeTheme }) => ({
       source: nativeTheme.themeSource,
       dark: nativeTheme.shouldUseDarkColors,
     }));
     expect(computer.source).toBe('system');
-    const first = computer.dark ? DEFAULT_DARK.id : DEFAULT_LIGHT.id;
-    await expect(html).toHaveAttribute('data-appearance', first);
-    await expect(html).toHaveAttribute('data-look-motion', '');
-    await holdStill(() => nothingMoves(win), 1500, `${first}: a still look never draws a touch`);
+    const first = computer.dark ? DEFAULT_DARK : DEFAULT_LIGHT;
+    await expect(html(win)).toHaveAttribute('data-appearance', first.id);
+    await expect(html(win)).toHaveAttribute('data-look-motion', 'light blaze sweep');
+    await expectMoving(win, ULTRA, `${first.id}: its light moves`);
     // No error notice: none in the operator window's notice place (Pro's, in the tool slot: ArrangementNotices.tsx;
     // a warning's or an error's card is an alert, Notice.tsx and StatusBar.tsx NoticeCard), none in the Appearance
-    // window, which has Follow chosen, Moving On and the shown set still, and offers no Diwali.
+    // window, which has Follow chosen, Moving On and says what the shown colour moves, and offers no Diwali.
     const notices = win.locator('[data-arrangement-slot="tool"] [data-testid="notice-place"]');
     await expect(notices).toHaveCount(1);
     await expect(notices.getByRole('alert')).toHaveCount(0);
@@ -133,31 +156,221 @@ test('a saved alpha.28 live appearance (Diwali, Moving On) opens without error i
     await expect(sheet).toBeVisible();
     const follow = sheet.locator(`[data-testid="appearance-choice"][data-choice="${FOLLOW}"]`);
     await expect(follow).toHaveAttribute('aria-checked', 'true');
-    await expect(follow).toContainText(`(now ${computer.dark ? DEFAULT_DARK.name : DEFAULT_LIGHT.name})`);
+    await expect(follow).toContainText(`(now ${first.name})`);
     await expect(sheet.locator('[data-testid="appearance-choice"][aria-checked="true"]')).toHaveCount(1);
     await expect(sheet.getByRole('switch', { name: 'Moving' })).toHaveAttribute('aria-checked', 'true');
     await expect(sheet.getByTestId('appearance-moving-words')).toContainText(
-      `${computer.dark ? DEFAULT_DARK.name : DEFAULT_LIGHT.name} is still.`,
+      `${first.name} moves: ${first.moving?.words ?? 'nothing'}.`,
     );
     await expect(sheet.locator('[data-choice="diwali"]')).toHaveCount(0);
     await expect(sheet.getByTestId('appearance-problem')).toHaveCount(0);
     await expect(sheet.getByRole('alert')).toHaveCount(0);
-    // The computer turning dark, then light (Electron's own setting stands in for it): each still form in turn.
-    for (const [source, set, name] of [
-      ['dark', DEFAULT_DARK.id, DEFAULT_DARK.name],
-      ['light', DEFAULT_LIGHT.id, DEFAULT_LIGHT.name],
+    // The computer turning dark, then light (Electron's own setting stands in for it): each with its own light, moving.
+    for (const [source, set] of [
+      ['dark', DEFAULT_DARK],
+      ['light', DEFAULT_LIGHT],
     ] as const) {
       await app.evaluate(({ nativeTheme }, s) => {
         nativeTheme.themeSource = s;
       }, source);
-      await expect(html).toHaveAttribute('data-appearance', set);
-      await expect(follow).toContainText(`(now ${name})`);
-      await expect(sheet.getByTestId('appearance-moving-words')).toContainText(`${name} is still.`);
-      await expect(html).toHaveAttribute('data-moving', 'on');
-      await expect(html).toHaveAttribute('data-look-motion', '');
-      await holdStill(() => nothingMoves(win), 1500, `${set}: a still look never draws a touch`);
+      await expect(html(win)).toHaveAttribute('data-appearance', set.id);
+      await expect(follow).toContainText(`(now ${set.name})`);
+      await expect(sheet.getByTestId('appearance-moving-words')).toContainText(`${set.name} moves: `);
+      await expect(html(win)).toHaveAttribute('data-moving', 'on');
+      await expectMoving(win, ULTRA, `${set.id}: its light moves`);
     }
   } finally {
     await app.close();
+  }
+});
+
+test('Moving: Off, interface motion Off and Reduce motion hold every light where it is, and it comes back by itself', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp({ ...WITH_A_CHIP, DRASHTI_TEST_MOTION_AT_START: 'calm' });
+  try {
+    const win = await operatorPage(app);
+    await win.emulateMedia({ reducedMotion: 'no-preference' });
+    await operatorReady(win);
+    await opened(win);
+    for (const [id, count] of [
+      [DEFAULT_DARK.id, ULTRA],
+      ['s55', EXTREME],
+      ['s31', 0],
+    ] as const) {
+      await choose(win, id);
+      await expectMoving(win, count, `${id}: moves`);
+      const setMoving = (on: boolean) =>
+        win.evaluate((v) => (globalThis as PageGlobals).drashti.appearance.setMoving(v), on);
+      await setMoving(false);
+      await expect(html(win)).toHaveAttribute('data-moving', 'off');
+      await expectHeld(win, count, `${id}: Moving Off`);
+      await setMoving(true);
+      await expectMoving(win, count, `${id}: Moving On again`);
+      const setMotion = (motion: 'off' | 'calm') =>
+        win.evaluate((v) => (globalThis as PageGlobals).drashti.appearance.setMotion(v), motion);
+      await setMotion('off');
+      await expect(html(win)).toHaveAttribute('data-interface-motion', 'off');
+      await expectHeld(win, count, `${id}: interface motion Off`);
+      await setMotion('calm');
+      await expectMoving(win, count, `${id}: interface motion Calm again`);
+      await win.emulateMedia({ reducedMotion: 'reduce' });
+      await expectHeld(win, count, `${id}: the computer reduces motion`);
+      await win.emulateMedia({ reducedMotion: 'no-preference' });
+      await expectMoving(win, count, `${id}: motion allowed again`);
+    }
+    // The two simple ones have none at all.
+    for (const id of ['s01', 's02']) {
+      await choose(win, id);
+      await expect(html(win)).toHaveAttribute('data-look-motion', '');
+      await expect(win.locator('.light31')).toHaveCount(0);
+      await expectHeld(win, 0, `${id}: a still colour draws no light`);
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+test('the light lies behind every word and control in Pro and Simple Mode, takes no press, moves by transform and opacity alone, and is gone in forced colours and with more contrast', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp({ ...WITH_A_CHIP, DRASHTI_TEST_MOTION_AT_START: 'calm' });
+  try {
+    const win = await operatorPage(app);
+    await win.emulateMedia({ reducedMotion: 'no-preference' });
+    await operatorReady(win);
+    await opened(win);
+    for (const mode of ['pro', 'simple'] as const) {
+      if (mode === 'simple') {
+        await win.getByTestId('simple-mode-switch').dblclick();
+        await expect(win.getByTestId('simple-mode')).toBeVisible();
+      } else await choose(win, DEFAULT_DARK.id);
+      await expectMoving(win, ULTRA, `${mode}: moves`);
+      const got = await win.evaluate(() => {
+        const layers = [...document.querySelectorAll<HTMLElement>('.light31, [data-touch-layer]')];
+        const facts = layers.map((el) => ({
+          hidden: el.getAttribute('aria-hidden'),
+          inert: el.inert,
+          press: getComputedStyle(el).pointerEvents,
+        }));
+        const over: string[] = [];
+        let read = 0;
+        // Drawn over it, not only pressed through it: with the lights able to be found, the control still comes first.
+        for (const layer of layers) {
+          layer.inert = false;
+          layer.style.pointerEvents = 'auto';
+        }
+        const controls = 'button, input, select, textarea, a[href], [role], h1, h2, h3, [data-badge]';
+        for (const el of document.querySelectorAll<HTMLElement>(controls)) {
+          const box = el.getBoundingClientRect();
+          if (box.width < 2 || box.height < 2 || el.closest('.light31, [data-touch-layer]')) continue;
+          if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+          const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+          if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+          read += 1;
+          if (document.elementFromPoint(x, y)?.closest('.light31, [data-touch-layer]'))
+            over.push(`${el.tagName} ${el.dataset['testid'] ?? el.textContent.slice(0, 24)}`);
+        }
+        for (const layer of layers) {
+          layer.inert = true;
+          layer.style.pointerEvents = '';
+        }
+        return {
+          read,
+          over,
+          facts,
+          // A script's own styles are a light's place and strength alone (its size is set once).
+          styles: [...document.querySelectorAll<HTMLElement>('[data-pool31], [data-run31] > span')].flatMap(
+            (el) =>
+              [...el.style].filter(
+                (p) => !['transform', 'opacity', 'left', 'top', 'width', 'height'].includes(p),
+              ),
+          ),
+        };
+      });
+      expect(got.read, `${mode}: controls and headings were asked`).toBeGreaterThan(20);
+      expect(got.over, `${mode}: nothing under a light`).toEqual([]);
+      expect(got.facts, mode).toEqual(
+        Array.from({ length: 3 }, () => ({ hidden: 'true', inert: true, press: 'none' })),
+      );
+      expect(got.styles, mode).toEqual([]);
+      for (const [what, on, off] of [
+        ['more contrast', { contrast: 'more' }, { contrast: 'no-preference' }],
+        ['forced colours', { forcedColors: 'active' }, { forcedColors: 'none' }],
+      ] as const) {
+        await win.emulateMedia(on);
+        for (const layer of await win.locator('.light31').all())
+          await expect(layer, `${mode}, ${what}`).toBeHidden();
+        await win.emulateMedia(off);
+      }
+      await expectMoving(win, ULTRA, `${mode}: moves again`);
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+test('without a graphics chip no light moves', async () => {
+  const { app } = await launchApp({
+    DRASHTI_TEST_GPU_COMPOSITING: 'disabled_software',
+    DRASHTI_TEST_MOTION_AT_START: 'calm',
+  });
+  try {
+    const win = await operatorPage(app);
+    await win.emulateMedia({ reducedMotion: 'no-preference' });
+    await operatorReady(win);
+    await opened(win);
+    await choose(win, DEFAULT_DARK.id);
+    await expect(html(win)).toHaveAttribute('data-chip', 'no');
+    await expectHeld(win, ULTRA, 'no graphics chip');
+  } finally {
+    await app.close();
+  }
+});
+
+/** Recording begun, into a folder of the test's own (stream-pictures.spec.ts's way): never to the internet. */
+async function record(app: ElectronApplication, win: Page): Promise<void> {
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-look-record-'));
+  await app.evaluate(({ dialog }, into) => {
+    dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [into] });
+  }, dir);
+  const began = await win.evaluate(async () => {
+    const d = (globalThis as PageGlobals).drashti;
+    const folder = await d.stream.pickFolder();
+    if (!folder.ok) return folder.message;
+    const r = await d.stream.startRecording();
+    return r.ok ? 'ok' : r.message;
+  });
+  expect(began, 'recording begun').toBe('ok');
+}
+
+test('recording holds the light still on a slow computer (four logical cores or fewer), and not on a faster one', async () => {
+  // CI fetches FFmpeg first (scripts/fetch-ffmpeg.mjs): there, a missing one is a failure, not a skip.
+  test.skip(
+    !testFfmpeg() && !process.env['CI'],
+    'FFmpeg is not fetched here: run node scripts/fetch-ffmpeg.mjs',
+  );
+  test.setTimeout(180_000);
+  for (const cores of ['4', '8']) {
+    const { app } = await launchApp({
+      ...WITH_A_CHIP,
+      DRASHTI_TEST_MOTION_AT_START: 'calm',
+      DRASHTI_TEST_CORES: cores,
+      DRASHTI_TEST_FAKE_DEVICES: '1',
+    });
+    try {
+      const win = await operatorPage(app);
+      await win.emulateMedia({ reducedMotion: 'no-preference' });
+      await operatorReady(win);
+      await opened(win);
+      await choose(win, DEFAULT_DARK.id);
+      await expect(html(win)).toHaveAttribute('data-slow', cores === '4' ? 'true' : 'false');
+      await expectMoving(win, ULTRA, `${cores} cores`);
+      await record(app, win);
+      if (cores === '4') await expectHeld(win, ULTRA, 'recording on four cores');
+      else await expectMoving(win, ULTRA, 'recording on eight cores');
+      await win.evaluate(() => (globalThis as PageGlobals).drashti.stream.stopRecording());
+      await expectMoving(win, ULTRA, `${cores} cores, the recording ended`);
+    } finally {
+      await app.close();
+    }
   }
 });

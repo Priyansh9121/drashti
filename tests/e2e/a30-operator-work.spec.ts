@@ -11,7 +11,7 @@ import { contrastRatio } from '../../src/shared/contrast';
 
 // The existing update fixture downloads generated local bytes, never an actual installer.
 // The button is pressed natively; only the existing on-air gate holds its real operation at zero.
-for (const colour of ['15', '63']) {
+for (const colour of ['s58', 's37']) {
   test(`${colour}: real Download keeps its target through zero, cancellation and checked success`, async () => {
     const info = test.info();
     test.setTimeout(90_000);
@@ -64,10 +64,10 @@ for (const colour of ['15', '63']) {
       };
       await assertTarget();
       await expect(dialog.getByRole('button', { name: 'Stop', exact: true })).toBeEnabled();
-      if (colour === '15') {
+      if (colour === 's58') {
         // The native download remains genuinely held at zero. Only its real appearance changes; evaluating
         // the actual fill's full-coverage colour does not advance or fabricate any operation progress.
-        expect(ACTIVE_PAINTS).toHaveLength(51);
+        expect(ACTIVE_PAINTS).toHaveLength(54);
         for (const paint of ACTIVE_PAINTS) {
           expect(
             await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.choose(id), paint.id),

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { activePaint } from './approved-appearance-axis';
 import { launchApp, operatorPage, operatorReady, type PageGlobals, openLibrary } from './helpers';
 
-for (const id of ['02', '15', '62', '63'])
+for (const id of ['s55', 's58', 's59', 's37'])
   test(`${id}: approved foil reaches zoned Next at rest, hover and press`, async () => {
     const { app } = await launchApp();
     try {

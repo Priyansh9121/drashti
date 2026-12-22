@@ -31,7 +31,7 @@ async function step(target: Locator, at: number) {
 async function finish(target: Locator) {
   await target.evaluate((n) => n.getAnimations().forEach((a) => a.finish()));
 }
-for (const id of ['15', '63'])
+for (const id of ['s58', 's37'])
   test(`${id}: native choice paint keeps commands immediate and targets still, including Reduced and Off`, async () => {
     test.setTimeout(180_000);
     const info = test.info();

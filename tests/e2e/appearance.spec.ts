@@ -32,7 +32,7 @@ import { holdClock } from './placeholder-slides';
  * Simple Mode and the Appearance window, and forced colours still work; and the audience screens draw exactly
  * the same in every one. Placeholder content only.
  *
- * alpha.30: the owner's final 51 paints, in Console. Follow chooses the first approved entry of the computer's
+ * alpha.31: the owner's 54 colours, in Console. Follow chooses the first approved entry of the computer's
  * base; saved old palettes/layouts are migrated by the production service. Legacy catalogue conversion is unit-tested.
  */
 const CATALOGUE = ACTIVE_APPEARANCES;
@@ -100,7 +100,7 @@ const ticked = (app: ElectronApplication) =>
   );
 
 test('choosing each appearance changes the window at once, its own colour and the native parts too, and lasts over a restart', async () => {
-  // The owner's 51 final colours are exercised through the actual runtime picker.
+  // The owner's 54 colours are exercised through the actual runtime picker.
   test.setTimeout(180_000);
   const { app, userData } = await launchApp(OWN_APPEARANCE);
   const win = await operatorPage(app);
@@ -301,7 +301,7 @@ test('a node’s own window takes its computer’s appearance from its first fra
   // (appearance-file.ts writeAppearance; 59c653fd4, 7e3040ea4), and an old file's one choice is taken as Black, White
   // or Follow (CHANGES-29 Colour §4; arrangement-colour-state.ts), so the file is written as alpha.29 writes it. Tulsi
   // (alpha.28's dark Nature green) is gone; one of the catalogue's own dark greens, Earth's Olive Grove, is in its place.
-  const kept = colourSet('02').id;
+  const kept = colourSet('s44').id;
   writeFileSync(
     join(userData, 'drashti-appearance.json'),
     JSON.stringify({

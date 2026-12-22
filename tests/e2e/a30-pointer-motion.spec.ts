@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { chooseMenuItem, closeLibrary, openLibrary, type PageGlobals } from './helpers';
 import { launchMotionApp } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
-for (const id of ['15', '63'])
+for (const id of ['s58', 's37'])
   test(`${id}: private faces, liquid heart and real native drag stay bounded and preserve Undo`, async () => {
     test.setTimeout(120_000);
     const { app, win } = await launchMotionApp({

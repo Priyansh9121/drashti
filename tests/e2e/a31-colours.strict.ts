@@ -4,9 +4,22 @@ import { APPROVED_COLOURS_30 } from '../../src/shared/appearance/approved-look30
 import { launchApp, operatorPage, operatorReady, setUpScreen, type PageGlobals } from './helpers';
 
 /*
- * alpha.31: each of the owner's 51 colours chosen in the real operator window, in Pro and in Simple Mode. Every word
- * drawn is read against what is really behind it, and no part of the window may be green, aqua, purple or pink.
+ * alpha.31: each of the owner's 54 colours chosen in the real operator window, in Pro and in Simple Mode. Every word
+ * drawn is read against what is really behind it, and no part of the window may be green, aqua, purple or pink (the jade
+ * and the rose of the owner's own two palettes, s52 and s54, are the two named exceptions). Behind the glass of a colour
+ * with moving light, the words are read a second time with the light at its strongest: every pool met behind that panel.
  */
+const OWNERS_OWN = ['s52', 's54'];
+
+/** The window's ground where the light is strongest: `wbg` is it, or (the middle on glass too) what glass makes of it. */
+function strongest(t: (typeof APPROVED_COLOURS_30)[number]['t']): string | null {
+  if (t.p1 === 'transparent') return null;
+  if (t.p4 === 'transparent') return t.wbg;
+  const glass = Number.parseFloat(t.pa) / 100;
+  const part = (hex: string, at: number) => Number.parseInt(hex.slice(at, at + 2), 16);
+  const back = [1, 3, 5].map((at) => (part(t.wbg, at) - part(t.s1, at) * glass) / (1 - glass));
+  return `rgb(${back.map((v) => String(Math.min(255, Math.max(0, Math.round(v))))).join(' ')})`;
+}
 
 interface Seen {
   hard: string[];
@@ -18,10 +31,27 @@ interface Seen {
 const lookAt = (win: Page): Promise<Seen> =>
   win.evaluate(() => {
     type Rgba = [number, number, number, number];
+    const one = document.createElement('canvas');
+    one.width = one.height = 1;
+    const dot = one.getContext('2d', { willReadFrequently: true });
+    /** Any colour as CSS writes it: a mixed or an oklch one is said in its own space, never as rgb(). */
     const read = (css: string): Rgba | null => {
-      const m = /rgba?\(([^)]+)\)/u.exec(css);
-      const [r = 0, g = 0, b = 0, a = 1] = (m?.[1] ?? '').split(/[\s,/]+/u).map(Number);
-      return m ? [r, g, b, a] : null;
+      const m = /^rgba?\(([^)]+)\)$/u.exec(css.trim());
+      if (m) {
+        const [r = 0, g = 0, b = 0, a = 1] = (m[1] ?? '').split(/[\s,/]+/u).map(Number);
+        return [r, g, b, a];
+      }
+      const mixed = /^color\(srgb ([^)]+)\)$/u.exec(css.trim());
+      if (mixed) {
+        const [r = 0, g = 0, b = 0, a = 1] = (mixed[1] ?? '').split(/[\s/]+/u).map(Number);
+        return [r * 255, g * 255, b * 255, a];
+      }
+      if (!css.trim() || !dot) return null;
+      dot.clearRect(0, 0, 1, 1);
+      dot.fillStyle = css;
+      dot.fillRect(0, 0, 1, 1);
+      const [r = 0, g = 0, b = 0, a = 0] = dot.getImageData(0, 0, 1, 1).data;
+      return [r, g, b, a / 255];
     };
     const over = (top: Rgba, under: Rgba): Rgba => [
       top[0] * top[3] + under[0] * (1 - top[3]),
@@ -53,7 +83,9 @@ const lookAt = (win: Page): Promise<Seen> =>
       for (let el: Element | null = from; el; el = el.parentElement) {
         const s = getComputedStyle(el);
         if (s.backgroundImage.includes('url(') || el.matches('video, canvas, img')) return null;
-        const stops = [...s.backgroundImage.matchAll(/rgba?\([^)]+\)/gu)].flatMap((m) => read(m[0]) ?? []);
+        const stops = [...s.backgroundImage.matchAll(/(?:rgba?|color|oklch|oklab)\([^)]+\)/gu)].flatMap(
+          (m) => read(m[0]) ?? [],
+        );
         const colour = read(s.backgroundColor);
         const solid = colour && colour[3] >= 0.99;
         if (stops.length >= 4) {
@@ -158,7 +190,24 @@ for (const c of APPROVED_COLOURS_30)
       const seen = await lookAt(win);
       expect(seen.words, `${mode}: words were read`).toBeGreaterThan(10);
       expect.soft(seen.hard, `${mode}: words too faint to read`).toEqual([]);
-      expect.soft(seen.banned, `${mode}: green, aqua, purple or pink`).toEqual([]);
+      if (!OWNERS_OWN.includes(c.id))
+        expect.soft(seen.banned, `${mode}: green, aqua, purple or pink`).toEqual([]);
+      const light = strongest(c.t);
+      if (light) {
+        const ground = win.locator('[data-light-ground31]');
+        await expect(ground, `${mode}: the moving light has its ground`).toHaveCount(1);
+        const paint = (value: string) =>
+          ground.evaluate((el, v) => {
+            el.style.setProperty('background-color', v, 'important');
+            return getComputedStyle(el).backgroundColor;
+          }, value);
+        const rest = await paint('');
+        expect(await paint(light), `${mode}: the strongest light is behind the words`).not.toBe(rest);
+        const lit = await lookAt(win);
+        await paint('');
+        expect(lit.words).toBe(seen.words);
+        expect.soft(lit.hard, `${mode}: words too faint where the light ${light} is behind them`).toEqual([]);
+      }
       // Kept, passed or not, for the owner to look through.
       await win.screenshot({ path: join('test-results', 'a31-colour-pictures', `${c.id}-${mode}.png`) });
     }

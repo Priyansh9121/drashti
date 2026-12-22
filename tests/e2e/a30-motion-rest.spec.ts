@@ -2,23 +2,32 @@ import { expect, test, type Locator } from '@playwright/test';
 import { openLibrary, closeLibrary, letTimePass, type PageGlobals } from './helpers';
 import { launchMotionApp } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
+/** What lies on a key (its words, its icon), each with where it really stands from the key's own top left. */
 async function controlPaint30(control: Locator) {
-  return control.evaluate((n) =>
-    [
+  return control.evaluate((n) => {
+    const key = n.getBoundingClientRect();
+    return [
       ...n.querySelectorAll<HTMLElement>(
         '[data-console-label30],[data-console-icon30],[data-console-motion-paint30]',
       ),
     ].map((p) => {
-      const style = getComputedStyle(p);
-      return { text: p.textContent, transform: style.transform, translate: style.translate };
-    }),
-  );
+      const r = p.getBoundingClientRect();
+      const tenth = (v: number) => Math.round(v * 10) / 10;
+      return {
+        text: p.textContent,
+        left: tenth(r.left - key.left),
+        top: tenth(r.top - key.top),
+        width: tenth(r.width),
+        height: tenth(r.height),
+      };
+    });
+  });
 }
 for (const [mode, colour] of [
-  ['pro', '15'],
-  ['simple', '63'],
+  ['pro', 's58'],
+  ['simple', 's37'],
 ] as const)
-  test(`${mode}/${colour}: protected controls never move; settled private text stays sharp and fixed`, async () => {
+  test(`${mode}/${colour}: protected controls never move, their words go down 3 px with the key and no further; settled private text stays sharp and fixed`, async () => {
     const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
     try {
       await win.emulateMedia({ reducedMotion: 'no-preference' });
@@ -68,15 +77,19 @@ for (const [mode, colour] of [
         if (!box) throw new Error('No protected target');
         const baseline = await controlPaint30(control);
         await win.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        const name = (await control.getAttribute('data-testid')) ?? (await control.innerText());
+        expect(baseline.length, `${name}: its words were read`).toBeGreaterThan(0);
+        // alpha.31's 3D keys (the owner, 22 Dec 2026): the face goes down 3 px into its tray, the words with it, in the
+        // same frame on what changes the screens, never shrunk or moved aside. The key itself does not move at all.
+        const down = baseline.map((p) => ({ ...p, top: Math.round((p.top + 3) * 10) / 10 }));
         await win.mouse.down();
-        await letTimePass(win, 130, 'a protected control remains held past the private90ms press transition');
-        const held = await controlPaint30(control);
-        expect
-          .soft(held, (await control.getAttribute('data-testid')) ?? (await control.innerText()))
-          .toEqual(baseline);
-        expect.soft(await control.boundingBox()).toEqual(box);
+        expect.soft(await controlPaint30(control), `${name}: down at once`).toEqual(down);
+        await letTimePass(win, 130, 'a protected control remains held past every press transition');
+        expect.soft(await controlPaint30(control), `${name}: still 3 px down, no further`).toEqual(down);
+        expect.soft(await control.boundingBox(), `${name}: the key itself`).toEqual(box);
         await win.mouse.move(1, 1);
         await win.mouse.up();
+        await expect.poll(() => controlPaint30(control), `${name}: back up`).toEqual(baseline);
       }
       const after = await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.snapshot());
       expect(after.state).toEqual(before.state);
