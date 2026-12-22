@@ -5,7 +5,7 @@ import { dragKind, droppedIds, droppedPaths, hasFiles } from '../playlists/drag'
 import { addWallpaperFiles, addWallpapers } from './wallpaper-store';
 import { WallpaperRow } from './WallpaperRow';
 import { WallpaperPicker } from './WallpaperPicker';
-import { wallpaperPickerBox, type WallpaperPickerBox } from './wallpaper-picker';
+import { dismissWallpaperPicker, wallpaperPickerBox, type WallpaperPickerBox } from './wallpaper-picker';
 
 const takes = (event: DragEvent) => hasFiles(event) || dragKind(event) === 'media';
 
@@ -24,9 +24,11 @@ export function ArrangementWallpapers({
   const close = useCallback(() => {
     setOpen(false);
   }, []);
+  // Closed by its own button it leaves as it does by a press anywhere else (alpha.31): until then it only vanished.
   const toggle = useCallback(() => {
-    setOpen((shown) => !shown);
-  }, []);
+    if (open) dismissWallpaperPicker(document.getElementById('wallpaper-picker'), close);
+    else setOpen((shown) => !shown);
+  }, [open, close]);
   const opener = useCallback(
     () => root.current?.querySelector<HTMLElement>('[data-testid="wallpaper-choose"]') ?? null,
     [],
