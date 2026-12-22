@@ -101,6 +101,8 @@ export function preloadFirstFonts(): void {
     void document.fonts.load(`${weight} 1em "Noto Sans Gujarati"`, 'ક');
   }
   for (const family of BUNDLED_FAMILIES) void document.fonts.load(`500 1em "${family}"`, SAMPLES[family]);
+  // An arrow is looked for in two more faces, and styled again with the whole window as each came.
+  void document.fonts.load('500 1em "Noto Sans Gujarati"', '→');
 }
 
 /**
