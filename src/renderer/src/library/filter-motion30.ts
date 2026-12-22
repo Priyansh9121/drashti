@@ -11,10 +11,10 @@ export function filterRowFrames30(previous: number | undefined, current: number)
   const by = Math.round(previous - current);
   return by ? [{ translate: `0px ${by}px` }, { translate: 'none' }] : null;
 }
-const visibleRows30 = (list: HTMLElement) => {
+const visibleRows30 = (list: HTMLElement, attribute: string) => {
   const pane = list.getBoundingClientRect(),
     win = list.ownerDocument.defaultView;
-  return [...list.querySelectorAll<HTMLElement>('[data-structure-row]')].filter((row) => {
+  return [...list.querySelectorAll<HTMLElement>(`[${attribute}]`)].filter((row) => {
     const box = row.getBoundingClientRect();
     return (
       box.bottom > Math.max(0, pane.top) && box.top < Math.min(win?.innerHeight ?? pane.bottom, pane.bottom)
@@ -23,22 +23,25 @@ const visibleRows30 = (list: HTMLElement) => {
 };
 /** Only the filter's own change handlers can request this; search and virtual scrolling never do. */
 export function captureKirtanFilter30(doc: Document) {
+  captureRows30(doc, doc.querySelector<HTMLElement>('[data-testid="presentation-list"]'));
+}
+/** Where a list's rows are, just before a press changes which of them show (a playlist folder too, alpha.31). */
+export function captureRows30(doc: Document, list: HTMLElement | null, attribute = 'data-structure-row') {
   captures.delete(doc);
-  const list = doc.querySelector<HTMLElement>('[data-testid="presentation-list"]');
   if (!list || !consolePointerEnabled30(doc)) return;
   captures.set(doc, {
     list,
     at: performance.now(),
     top: list.getBoundingClientRect().top,
     rows: new Map(
-      visibleRows30(list).map((row) => [
-        row.getAttribute('data-structure-row') ?? '',
+      visibleRows30(list, attribute).map((row) => [
+        row.getAttribute(attribute) ?? '',
         row.getBoundingClientRect().top,
       ]),
     ),
   });
 }
-export function playKirtanFilter30(list: HTMLElement | null) {
+export function playRows30(list: HTMLElement | null, attribute = 'data-structure-row') {
   if (!list) return;
   const doc = list.ownerDocument,
     before = captures.get(doc);
@@ -46,8 +49,8 @@ export function playKirtanFilter30(list: HTMLElement | null) {
   if (before?.list !== list || performance.now() - before.at > 500 || !consolePointerEnabled30(doc)) return;
   const top = list.getBoundingClientRect().top,
     by = top - before.top;
-  for (const row of visibleRows30(list)) {
-    const prior = before.rows.get(row.getAttribute('data-structure-row') ?? '');
+  for (const row of visibleRows30(list, attribute)) {
+    const prior = before.rows.get(row.getAttribute(attribute) ?? '');
     const old = moves.get(row);
     old?.cancel();
     const frames = filterRowFrames30(

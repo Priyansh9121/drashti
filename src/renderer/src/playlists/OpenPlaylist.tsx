@@ -42,8 +42,6 @@ import {
   ArrowUp,
   BookOpen,
   BookTemplate,
-  ChevronDown,
-  ChevronRight,
   CopyPlus,
   FilePlus,
   Film,
@@ -85,6 +83,7 @@ import { rowClass } from '../ui/ListRow';
 import { CARD_UNDER_MOUSE, RowDelete } from '../ui/RowDelete';
 import { EmptyState } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
+import { TurningChevron } from '../ui/TurningChevron';
 import { plural } from '../ui/text';
 import { BoxOverlay, boxChoice, ChosenBar, isSelectAll, rowsTouching, useBoxSelect } from '../ui/select-many';
 import { SteadyRoom, useSteadyRoom } from '../ui/steady-room';
@@ -321,7 +320,6 @@ export function ItemBody({
   const size = sizeWord(item);
   const problem = item.kind === 'media' ? mediaProblem(item, conversion) : null;
   const identity = playlistIdentity(item);
-  const Chevron = fold ? ChevronRight : ChevronDown;
   return (
     <span className="flex items-center gap-2.5" data-item-body>
       {liveEdge}
@@ -329,7 +327,7 @@ export function ItemBody({
         <RowNumber number={number} />
       ) : (
         <span className="flex w-6 shrink-0 justify-end text-muted" data-testid="fold-mark" aria-hidden="true">
-          <Chevron size={16} />
+          <TurningChevron open={!fold} size={16} inShowRow />
         </span>
       )}
       <ItemPicture item={item} />

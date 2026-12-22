@@ -10,8 +10,6 @@ import { DROP_AREA } from '../ui/drop-area';
 import { GOLD_TICK } from '../ui/signature';
 import {
   BookTemplate,
-  ChevronDown,
-  ChevronRight,
   CopyPlus,
   Folder,
   FolderPlus,
@@ -36,6 +34,8 @@ import { useScrolls } from '../ui/scrolls';
 import { Tooltip } from '../ui/Tooltip';
 import { TabPanel, Tabs } from '../ui/Tabs';
 import { Truncate } from '../ui/Truncate';
+import { captureRows30, playRows30 } from '../library/filter-motion30';
+import { TurningChevron } from '../ui/TurningChevron';
 import { RowDelete, RowRename } from '../ui/RowDelete';
 import { useExtras } from '../library/extras-store';
 import { importWithDialog } from '../library/import-store';
@@ -227,6 +227,10 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
     glideHighlight(list ?? null, chosenWas.current, row, rowClass({ selected: true }));
     chosenWas.current = now;
   }, [selectedNodeId]);
+  // A folder pressed open or shut: the rows under it glide to their places, and its own fade in.
+  useLayoutEffect(() => {
+    playRows30(listRef.current, 'data-select-id');
+  }, [closed]);
 
   // The rows to show: everything not inside a shut folder, with how deep it is.
   /** Folders' names, for a screen reader: a playlist in a folder says which. */
@@ -437,7 +441,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
             const indent = { paddingLeft: 7 + depth * 14 };
             const chevron = hasFolder && (
               <span aria-hidden="true" className="flex w-4 shrink-0 justify-center text-muted">
-                {node.isFolder ? open ? <ChevronDown size={14} /> : <ChevronRight size={14} /> : null}
+                {node.isFolder ? <TurningChevron open={open} /> : null}
               </span>
             );
             const icon = (
@@ -518,6 +522,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                 // On its child rows' icon line: their 1 px edge, the chevron's slot and its gap (left audit A5).
                 style={{ paddingLeft: 7 + (depth + 1) * 14 + 23 }}
                 data-testid="folder-empty"
+                data-reveal31=""
               >
                 {WHAT_EACH_IS.folder.line} Use its ⋯ menu (or right-click it) for New playlist here.
               </li>
@@ -574,8 +579,10 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                         return;
                       }
                       usePlaylists.setState({ markedNodes: [node.id], nodeAnchor: node.id });
-                      if (node.isFolder) toggleFolder(node.id);
-                      else void clickPlaylist(node.id);
+                      if (node.isFolder) {
+                        captureRows30(document, listRef.current, 'data-select-id');
+                        toggleFolder(node.id);
+                      } else void clickPlaylist(node.id);
                     }}
                     onContextMenu={(e) => {
                       openMenu(e, node);

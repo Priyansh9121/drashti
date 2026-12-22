@@ -24,7 +24,9 @@
   transition: none !important;
 }
 :root[data-operator-motion-layer] body.operator .d-row::before,
-:root[data-operator-motion-layer] body.operator [data-fold-chevron] {
+:root[data-operator-motion-layer]:not([data-console-motion30='on'][data-console-pointer30='yes'])
+  body.operator
+  [data-fold-chevron] {
   animation: none !important;
   transition-property: color, background-color, border-color !important;
 }
