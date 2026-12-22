@@ -306,6 +306,11 @@ export function paintStructuralWarmUp(root: HTMLElement, frame: number): void {
   // The separately covered window tile must also reach a real partial raster, not a coalesced final turn.
   for (const canvas of root.querySelectorAll<HTMLCanvasElement>('canvas'))
     nativePictures.get(canvas)?.(frame);
+  // LOOK31 BEGIN again
+  // Its curve is drawn again each turn, and what lies on it with it, in part of its tile.
+  for (const curve of root.querySelectorAll<SVGElement>('[data-warm-look31] path'))
+    curve.style.strokeOpacity = frame % 2 === 0 ? '1' : '0.99';
+  // LOOK31 END again
   root.querySelectorAll<HTMLElement>('[data-warm-structure-copy]').forEach((copy, index) => {
     copy.style.visibility = index === shown ? 'visible' : 'hidden';
     if (index !== shown) return;
@@ -809,6 +814,50 @@ function StructuralDrawing({
           style={{ left: 144, top: 80, width: 128, height: 32, zIndex: 1, willChange: 'transform' }}
         />
         {/* WARM11 END border */}
+        {/* LOOK31 BEGIN look */}
+        {/* alpha.31's own drawings, by its own sheets, as the first Library, drag and open tool draw them. A curve is
+            drawn again each turn, and in that part of the tile with it: a chosen row's shadow without its row, a key
+            (buttons31.css), a chosen row's light, and a round edge thicker on one side, as the queue's marked row has
+            (arrangement-left.css). The row stands above that part and is as high as the Library's: the shadow of a
+            lower one is drawn another way. Beside it the metal line, alone on its tile (shine31.css). */}
+        <div
+          data-warm-look31=""
+          style={{
+            position: 'absolute',
+            left: 8,
+            top: 8,
+            width: 224,
+            height: 112,
+            zIndex: 1,
+            willChange: 'transform',
+          }}
+        >
+          <span
+            data-queue-item=""
+            aria-current="true"
+            className={rowClass({ selected: true }) + ' absolute top-0 left-0 h-14'}
+            style={{ width: 128 }}
+          />
+          <svg width={160} height={54} viewBox="0 0 160 54" className="absolute left-0" style={{ top: 58 }}>
+            <path d="M0 0C220 0 0 54 160 54" fill="none" stroke="#3c4a5a" strokeWidth={2} />
+          </svg>
+          <span data-variant="secondary" className="absolute top-16 left-1 h-8 w-18 rounded-md border" />
+          <span data-row-backing="" className="absolute top-16 left-20 h-8 w-8" />
+          <span className="absolute top-16 left-29 h-8 w-10 rounded-lg border border-l-3 border-line/60" />
+        </div>
+        <span
+          className="absolute"
+          style={{
+            left: 144,
+            top: 120,
+            width: 128,
+            height: 2,
+            zIndex: 1,
+            backgroundImage: 'var(--sh-across)',
+            willChange: 'transform',
+          }}
+        />
+        {/* LOOK31 END look */}
         <div data-warm-structure-copy="" className="absolute inset-0">
           <Sheet surface={false} />
         </div>

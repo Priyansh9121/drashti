@@ -8,8 +8,16 @@ const hash = (s: string) => createHash('sha256').update(s).digest('hex');
 // and an early selected-row border. Outside them (and the four-command paint) the old source is unchanged, as pinned.
 const warm11 =
   /^[\t ]*(?:\/\/|\{\/\*) WARM11 BEGIN (\w+)(?: \*\/\})?\n[\s\S]*?^[\t ]*(?:\/\/|\{\/\*) WARM11 END \1(?: \*\/\})?\n/gmu;
+// alpha.31 (23 Dec 2026) adds two marked blocks more, the new look's own drawings: a chosen row's shadow and light, a key
+// and an edge thicker on one side, on a curve drawn again each turn, and a metal line. The final pass found their kinds made on the
+// first Library, drag and open tool (motionpanels-warm-pipelines.spec.ts). Outside them the source is unchanged: each
+// hash below is the one it had.
+const look31 =
+  /^[\t ]*(?:\/\/|\{\/\*) LOOK31 BEGIN (\w+)(?: \*\/\})?\n[\s\S]*?^[\t ]*(?:\/\/|\{\/\*) LOOK31 END \1(?: \*\/\})?\n/gmu;
 it('preserves the entire old warm-up source outside the single four-command border paint', () => {
-  const marked = readFileSync('src/renderer/src/ui/structure-warm-up.tsx', 'utf8');
+  const looked = readFileSync('src/renderer/src/ui/structure-warm-up.tsx', 'utf8');
+  expect([...looked.matchAll(look31)].map((block) => block[1])).toEqual(['again', 'look']);
+  const marked = looked.replace(look31, '');
   expect([...marked.matchAll(warm11)].map((block) => block[1])).toEqual(['analytic', 'paint', 'border']);
   // Alpha.30 warms the actual shared Video launcher (f9076c77e5), whose five native
   // pipeline cases pass both drawings. Pin that exact addition separately, then retain
