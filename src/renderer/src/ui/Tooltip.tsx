@@ -153,6 +153,8 @@ export function Tooltip({
     lingering.current = false;
   }, []);
   const show = (now: boolean, quiet = false) => {
+    // A late enter from a removed/moved anchor is not a new pointer owner.
+    if (!now && (!anchor.current?.isConnected || !anchor.current.matches(':hover'))) return;
     pendingOpening?.cancel();
     clear();
     afterOpening.current = document.documentElement.hasAttribute('data-opened');

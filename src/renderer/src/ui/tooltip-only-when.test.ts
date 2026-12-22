@@ -239,6 +239,18 @@ describe('pending tooltip ownership', () => {
     expect(open()).toBe(true);
   });
 
+  it('a stale enter for an anchor no longer hovered cannot cancel the current real hover', () => {
+    wrapper().onPointerEnter?.(onButton);
+    draw();
+    wait(200);
+    const stale = nextButton({ ...anchor, matches: () => false });
+    stale.reach(500, 500);
+    wait(250);
+    expect(open()).toBe(true);
+    expect(stale.open()).toBe(false);
+    stale.leave();
+  });
+
   it('only lets the latest real hover open, even if the previous element never received pointerout', () => {
     wrapper().onPointerEnter?.(onButton);
     draw();
@@ -381,7 +393,7 @@ function wait(ms: number) {
   draw();
 }
 /** Another tooltip's button, drawn with hooks of its own: the pointer reaching it, moving on it, leaving it. */
-function nextButton() {
+function nextButton(node = anchor) {
   const own = { slots: [] as unknown[], at: 0, effects: new Map<number, Effect>() };
   const drawn = () => {
     const mine = { slots: hooks.slots, effects: hooks.effects };
@@ -390,7 +402,7 @@ function nextButton() {
       Tooltip({ content: 'Open Messages tool', describes: false, children: button('Messages') }),
     );
     const wrapper = all.find((p) => p.onFocus);
-    if (wrapper?.ref) wrapper.ref.current = anchor;
+    if (wrapper?.ref) wrapper.ref.current = node;
     Object.assign(hooks, mine);
     return all;
   };
