@@ -1,7 +1,14 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { CHAT_API } from '../../src/shared/chat';
 import { apiCall, NETWORK_ENV, networkOn, pairToken } from './devices';
-import { launchApp, openLibrary, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import {
+  launchApp,
+  letTimePass,
+  openLibrary,
+  operatorPage,
+  operatorReady,
+  type PageGlobals,
+} from './helpers';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
 interface Exit {
@@ -108,14 +115,6 @@ const style = (el: Locator) =>
     };
   });
 
-async function arrives(el: Locator, max: number): Promise<void> {
-  const seen = await style(el);
-  expect(seen.name).toBe('surface-in');
-  expect(seen.ms).toBeGreaterThan(0);
-  expect(seen.ms).toBeLessThanOrEqual(max);
-  expect(seen.delay).toBe('0s');
-}
-
 /** A blank face the operator window's motion owner starts (alpha.29), with the surface it is drawn in. */
 interface Face {
   host: Element;
@@ -139,13 +138,15 @@ async function watchFaces(win: Page): Promise<void> {
       ?.value as Element['animate'];
     Element.prototype.animate = function (this: Element, frames, options) {
       const paint = this.closest('[data-operator-motion-paint]');
-      if (paint?.parentElement) {
+      const choice = this.closest('[role="menu"][data-console-choice-menu]');
+      const host = choice ?? paint?.parentElement;
+      if (host) {
         const timing = typeof options === 'number' ? { duration: options } : (options ?? {});
         const keys = Array.isArray(frames)
           ? frames.flatMap((frame) => Object.keys(frame))
           : Object.keys(frames ?? {});
         w.surfaceFaces.push({
-          host: paint.parentElement,
+          host,
           ms: Number(timing.duration ?? 0),
           delay: timing.delay ?? 0,
           properties: [...new Set(keys.filter((key) => !['offset', 'easing', 'composite'].includes(key)))],
@@ -208,6 +209,7 @@ test('Calm tooltips, menus, notices and sheets arrive and leave within budget wi
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
+    await win.emulateMedia({ reducedMotion: 'no-preference' });
     await expect(win.locator('html')).toHaveAttribute('data-chip', 'yes');
     await sizeOperatorWindow(app, win, CI_WINDOW);
     await expect(win.locator('html')).toHaveAttribute('data-opened', '');
@@ -221,7 +223,7 @@ test('Calm tooltips, menus, notices and sheets arrive and leave within budget wi
 
     const screens = win.getByRole('button', { name: 'Screens', exact: true });
     await screens.hover();
-    const tip = win.locator('[role="tooltip"].motionui-tooltip');
+    const tip = win.locator('[role="tooltip"]');
     await expect(tip).toBeVisible();
     await paints(tip, 120);
     expect(await show.boundingBox()).toEqual(before);
@@ -233,7 +235,8 @@ test('Calm tooltips, menus, notices and sheets arrive and leave within budget wi
     await openLibrary(win);
     await row.focus();
     await row.click({ button: 'right' });
-    await arrives(win.getByRole('menu').locator('.motionui-visual').first(), 180);
+    // E9: the owner's Console menu grows from its origin in240ms; the old180ms CSS surface-in is retired.
+    await paints(win.getByRole('menu'), 240);
     await win.keyboard.press('Escape');
     await expect(row).toBeFocused();
 
@@ -247,6 +250,8 @@ test('Calm tooltips, menus, notices and sheets arrive and leave within budget wi
     await expect(sheet).toHaveCount(0);
     expect(await show.boundingBox()).toEqual(before);
 
+    // This is the pointer-positive notice path; the preceding Escape correctly suppresses keyboard motion.
+    await win.mouse.move(1, 1);
     await app.evaluate(({ BrowserWindow }) => {
       for (const w of BrowserWindow.getAllWindows())
         if (w.webContents.getURL().includes('index.html'))
@@ -254,7 +259,7 @@ test('Calm tooltips, menus, notices and sheets arrive and leave within budget wi
     });
     const notice = win.getByTestId('operator-notice');
     await expect(notice).toBeVisible();
-    await arrives(notice.locator(':scope > p'), 180);
+    await paints(notice, 180);
     expect(await show.boundingBox()).toEqual(before);
     await notice.getByRole('button', { name: 'Dismiss', exact: true }).click();
     await expect(notice).toHaveCount(0);
@@ -273,6 +278,7 @@ test('a transient containing, inside, or itself a show control stays completely 
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
+    await win.emulateMedia({ reducedMotion: 'no-preference' });
     for (const mode of ['calm', 'lively'] as const) {
       expect(
         await win.evaluate(
@@ -336,6 +342,7 @@ test('secondary desktop exits retain their original timing, curve and animation'
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
+    await win.emulateMedia({ reducedMotion: 'no-preference' });
     const defaults = await win.evaluate(() => {
       const was = document.body.className;
       const fixture = document.createElement('div');
@@ -395,7 +402,7 @@ type PressWindow = typeof globalThis & { edgePress: { down: number; up: number; 
 /** Native input does not wait for a stable locator. Advance the entrance while the same edge press is held. */
 async function pressThroughEntrance(win: Page, surface: Locator, action: Locator): Promise<void> {
   const animations = await surface.evaluate((node) => {
-    const moving = node.getAnimations({ subtree: true }).filter((a) => a instanceof CSSAnimation);
+    const moving = node.getAnimations({ subtree: true });
     for (const a of moving) {
       a.pause();
       a.currentTime = 0;
@@ -441,6 +448,7 @@ for (const simple of [false, true]) {
       try {
         const win = await operatorPage(app);
         await operatorReady(win);
+        await win.emulateMedia({ reducedMotion: 'no-preference' });
         await sizeOperatorWindow(app, win, CI_WINDOW);
         await expect(win.locator('html')).toHaveAttribute('data-opened', '');
         const { port } = await networkOn(win);
@@ -536,6 +544,7 @@ for (const simple of [false, true]) {
     try {
       const win = await operatorPage(app);
       await operatorReady(win);
+      await win.emulateMedia({ reducedMotion: 'no-preference' });
       const { port } = await networkOn(win);
       const token = await pairToken(win, port, 'remote', 'Placeholder phone');
       expect(
@@ -585,6 +594,7 @@ for (const simple of [false, true]) {
       });
       await win.reload();
       await operatorReady(win);
+      await win.emulateMedia({ reducedMotion: 'no-preference' });
       await expect(win.locator('html')).not.toHaveAttribute('data-opened');
       // A DOM click, without pointer/key down, reads the initial chat view without settling opening.
       const toggle = win.getByTestId('tool-rail-chat');
@@ -595,7 +605,7 @@ for (const simple of [false, true]) {
       // A tooltip of the window's own: the screens' count's in the top bar (the version's in the status bar until
       // alpha.28.1, when the bar went).
       await win.getByTestId('screens-summary').hover();
-      const tip = win.locator('[role="tooltip"].motionui-tooltip');
+      const tip = win.locator('[role="tooltip"]');
       await expect(tip).toBeVisible();
       await send('Placeholder chat during opening');
       const chat = win.getByTestId('chat-pop');
@@ -625,6 +635,8 @@ for (const simple of [false, true]) {
       await win.mouse.move(1, 1);
       await expect(tip).toHaveCount(0);
       await watchFaces(win);
+      // The owner makes a second tooltip within300ms immediate; test a genuinely cold new entrance here.
+      await letTimePass(win, 301, 'past the approved second-tooltip warm interval');
       await win.getByTestId('screens-summary').hover();
       await expect(tip).toBeVisible();
       await expect(tip).toHaveAttribute('data-motion', 'pop');

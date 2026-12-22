@@ -451,11 +451,7 @@ test('A: Motion’s “Starts at” and “Lasts” each under the middle of its
     const motion = ed.getByRole('tab', { name: 'Motion', exact: true });
     await motion.click();
     await expect(motion).toHaveAttribute('aria-selected', 'true');
-    const middle = async (l: Locator) => {
-      const box = await l.boundingBox();
-      if (!box) throw new Error('not drawn');
-      return box.x + box.width / 2;
-    };
+    await ed.evaluate(() => document.fonts.ready.then(() => undefined));
     for (const [phase, name] of [
       ['in', 'Comes in'],
       ['emphasis', 'Draws attention'],
@@ -467,8 +463,16 @@ test('A: Motion’s “Starts at” and “Lasts” each under the middle of its
         ['Starts at', `motion-${phase}-delay`],
         ['Lasts', `motion-${phase}-duration`],
       ] as const) {
-        const off =
-          (await middle(cluster.getByText(word, { exact: true }))) - (await middle(ed.getByTestId(field)));
+        const input = await ed.getByTestId(field).elementHandle();
+        // Read both boxes in one browser task, after fonts: separate IPC reads can straddle a layout frame.
+        const off = await cluster.getByText(word, { exact: true }).evaluate((caption, input) => {
+          if (!(input instanceof HTMLElement) || !input.isConnected || !caption.isConnected)
+            throw new Error('Missing timing field');
+          const labelBox = caption.getBoundingClientRect();
+          const inputBox = input.getBoundingClientRect();
+          if (labelBox.width <= 0 || inputBox.width <= 0) throw new Error('Timing field not drawn');
+          return labelBox.left + labelBox.width / 2 - inputBox.left - inputBox.width / 2;
+        }, input);
         expect(
           Math.abs(off),
           `${name}: “${word}” under the middle of its box (${off.toFixed(1)} px off)`,
