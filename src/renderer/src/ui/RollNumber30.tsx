@@ -31,11 +31,14 @@ export function RollNumber30({ value, phone = false }: { value: number; phone?: 
     const frames = numberRollFrames30(
       before,
       value,
-      (enabled && consolePointerMotion30()) || (phone && privatePhoneBadge30(host.ownerDocument)),
+      // A shared count can live on a row that operates the show. Its real value updates without any roll there.
+      !host.closest('[data-show-control], [data-a11y-picture], body.output') &&
+        ((enabled && consolePointerMotion30()) || (phone && privatePhoneBadge30(host.ownerDocument))),
     );
     if (!frames) {
       running.current.incoming?.cancel();
       Object.assign((current as HTMLElement).style, { transform: 'none', opacity: '1' });
+      running.current = {};
       return;
     }
     const old = current.cloneNode(true) as HTMLElement;
