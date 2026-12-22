@@ -16,7 +16,18 @@ let forced: MediaQueryList | undefined;
 let stop: (() => void) | undefined;
 let active = false;
 let pointer = false;
+let hand: Element | null = null;
 let keyboardEpoch = 0;
+/**
+ * The one button the mouse is on: it alone may swell, shine or give (styles/buttons31.css). A key leaves it as it is
+ * drawn, so nothing moves, and only takes its give away: Space presses a button too.
+ */
+function handOn(target: EventTarget | null): void {
+  const next = target instanceof Element ? target.closest('button, a[href], .today-tile') : null;
+  if (hand !== next) hand?.removeAttribute('data-hand31');
+  hand = next;
+  if (hand?.getAttribute('data-hand31') !== 'yes') hand?.setAttribute('data-hand31', 'yes');
+}
 export const consoleKeyboardEpoch30 = (): number => keyboardEpoch;
 export function consolePointerMotion30(): boolean {
   return active && pointer;
@@ -96,6 +107,8 @@ export function subscribe(listener: () => void): () => void {
       const next = event.type !== 'keydown' && (event as PointerEvent).pointerType !== 'touch';
       // What a key opens stands there at once (transient-motion.css).
       document.body.toggleAttribute('data-by-key', event.type === 'keydown');
+      if (event.type === 'keydown') hand?.setAttribute('data-hand31', 'key');
+      else handOn(next ? event.target : null);
       if (pointer === next && root.dataset['consolePointer30'] !== undefined) return;
       pointer = next;
       root.dataset['consolePointer30'] = pointer ? 'yes' : 'no';
@@ -124,6 +137,7 @@ export function subscribe(listener: () => void): () => void {
       document.removeEventListener('pointermove', input, true);
       window.removeEventListener('keydown', input, true);
       pointer = false;
+      handOn(null);
       delete root.dataset['consolePointer30'];
       document.body.removeAttribute('data-by-key');
       observer.disconnect();

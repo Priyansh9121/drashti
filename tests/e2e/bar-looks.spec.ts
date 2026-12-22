@@ -1,8 +1,9 @@
-import { ACTIVE_APPEARANCES, activePaint, DEFAULT_DARK, DEFAULT_LIGHT } from './approved-appearance-axis';
+import { ACTIVE_APPEARANCES, DEFAULT_DARK, DEFAULT_LIGHT } from './approved-appearance-axis';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { PageGlobals } from './helpers';
 import { launchApp, OWN_APPEARANCE, operatorPage, operatorReady, setUpScreen } from './helpers';
+import { filledAs } from './panel-paints';
 
 /*
  * The bar of clears' own looks (alpha.24, the a25 list's items 28 and 33; operator/LayerBar.tsx). The Wallpaper and
@@ -262,7 +263,32 @@ test('in increased contrast, no button along the bar changes its look while poin
   await app.close();
 });
 
-test('normal Console OFF covers use authored soft surfaces at rest and hover in both modes', async () => {
+/** A key as the page draws it, its face and its light, wall and tray, at rest or pointed at (styles/buttons31.css, 1 and 3). */
+const keyDrawn = (win: Page, pointed: boolean) =>
+  win.evaluate((on) => {
+    const probe = document.createElement('div');
+    probe.style.backgroundImage =
+      'linear-gradient(180deg, var(--k3-face-a) 0%, var(--k3-face-b) 46%, var(--k3-foot) 100%)';
+    probe.style.boxShadow = [
+      'inset 0 1px 0 var(--k3-top)',
+      'inset 0 0 0 1px var(--k3-rim)',
+      'inset 0 -7px 8px -6px var(--k3-roll)',
+      `inset 0 0 0 99px ${on ? 'light-dark(rgb(255 255 255 / 45%), rgb(255 255 255 / 6%))' : 'transparent'}`,
+      '0 1px 0 color-mix(in oklab, var(--k3-wall), var(--k3-foot) 55%)',
+      '0 4px 0 var(--k3-wall)',
+      '0 4px 0 1px var(--k3-tray)',
+      '0 5px 0 1px var(--k3-lip)',
+      `${on ? '0 18px 20px -9px' : '0 12px 14px -7px'} var(--k3-cast)`,
+    ].join(', ');
+    document.body.append(probe);
+    const { backgroundImage: face, boxShadow: shadow } = getComputedStyle(probe);
+    probe.remove();
+    return { face, shadow };
+  }, pointed);
+
+// alpha.31 (the owner's 3D keys, 22 Dec 2026): off, a cover is a key like its neighbours. Pointed at, only the light on
+// it and its shadow change, never its paint, so it cannot be taken for one that is on.
+test('normal Console OFF covers are keys in the colour’s own paint, the same paint pointed at, in both modes', async () => {
   test.setTimeout(150_000 + 2_000 * SETS.length);
   const { app } = await launchApp();
   try {
@@ -271,7 +297,6 @@ test('normal Console OFF covers use authored soft surfaces at rest and hover in 
     await win.emulateMedia({ contrast: 'no-preference' });
     // Each colour is chosen in Pro Mode, the only one that chooses (Simple refuses), then read in both.
     for (const a of SETS) {
-      const paint = activePaint(a.id);
       for (const mode of ['pro', 'simple'] as const) {
         expect(
           await win.evaluate((value) => (globalThis as PageGlobals).drashti.app.setMode(value), mode),
@@ -282,25 +307,20 @@ test('normal Console OFF covers use authored soft surfaces at rest and hover in 
             await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.choose(id), a.id),
           ).toMatchObject({ ok: true });
         await expect(win.locator('html')).toHaveAttribute('data-appearance', a.id);
-        const rgb = (hex: string) =>
-          `rgb(${[1, 3, 5].map((offset) => parseInt(hex.slice(offset, offset + 2), 16)).join(', ')})`;
+        const fill = await filledAs(win, 'var(--k3-face-b)');
+        const [rest, pointed] = [await keyDrawn(win, false), await keyDrawn(win, true)];
         for (const id of mode === 'simple' ? SIMPLE_COVERS : COVERS) {
           const cover = win.getByTestId(id);
           await expect(cover).toHaveAttribute('data-dimmed', 'true');
           await win.mouse.move(0, 0);
-          await expect(cover).toHaveCSS('background-color', rgb(paint.s2));
+          await expect(cover).toHaveCSS('background-color', fill);
+          await expect(cover).toHaveCSS('background-image', rest.face);
           await expect(cover).toHaveCSS('border-radius', '11px');
-          const expectedShadow = await win.evaluate((line) => {
-            const probe = document.createElement('div');
-            probe.style.boxShadow = `inset 0 0 0 1px ${line}`;
-            document.body.append(probe);
-            const shadow = getComputedStyle(probe).boxShadow;
-            probe.remove();
-            return shadow;
-          }, paint.ln);
-          await expect(cover).toHaveCSS('box-shadow', expectedShadow);
+          await expect(cover).toHaveCSS('box-shadow', rest.shadow);
           await cover.hover();
-          await expect(cover).toHaveCSS('background-color', rgb(paint.s3));
+          await expect(cover).toHaveCSS('box-shadow', pointed.shadow);
+          await expect(cover).toHaveCSS('background-color', fill);
+          await expect(cover).toHaveCSS('background-image', rest.face);
           await expect(cover).toHaveAttribute('data-dimmed', 'true');
         }
       }

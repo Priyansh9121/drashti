@@ -220,8 +220,8 @@ test('the live slide’s red mark, a bar down its start (with more contrast a gl
  * decoration's gradient never moves and is never on a show control or the live picture, and no words are ever
  * filled with one. Slides themselves (inside a scene) are the audience's. So is the graphics chip's own warm-up
  * (Session 60, X21: operator/PanelWarmUp.tsx, marked data-chip-warm-up): it draws only where Chromium draws WITH a
- * chip, the chip's ways of drawing made ahead or kept, and chipWarmUps holds it to its own rules. Three ways of the
- * new look were measured and are allowed, each by its exact name (measured-ways.ts).
+ * chip, the chip's ways of drawing made ahead or kept, and chipWarmUps holds it to its own rules. The new look's
+ * measured ways are allowed, each by its exact name (measured-ways.ts).
  */
 async function newWaysToDraw(page: Page) {
   const ways = await page.evaluate(() => {
@@ -241,8 +241,11 @@ async function newWaysToDraw(page: Page) {
       if (part.trim() !== '') out.push(part);
       return out;
     };
+    // The moving light is named as such, and whether the page says a graphics chip is there (measured-ways.ts).
     const name = (el: Element, pseudo: string | null) =>
-      `${el.getAttribute('data-testid') ?? el.tagName.toLowerCase()}${pseudo ?? ''} ${(el.getAttribute('class') ?? '').slice(0, 60)}`;
+      el.closest('.light31')
+        ? `the moving light${document.documentElement.dataset['chip'] === 'yes' ? '' : ', without a chip'}: ${el.tagName.toLowerCase()}${pseudo ?? ''}`
+        : `${el.getAttribute('data-testid') ?? el.tagName.toLowerCase()}${pseudo ?? ''} ${(el.getAttribute('class') ?? '').slice(0, 60)}`;
     for (const el of document.querySelectorAll('body *')) {
       if (el.closest('[data-testid="scene"]')) continue;
       // The graphics chip's own warm-up (chipWarmUps below holds it to its own rules).
@@ -499,6 +502,7 @@ for (const { family, list } of FAMILY_IDS)
     // Each new way of drawing costs a computer without a graphics chip a pause the first time (CI's Mac:
     // 100–600 ms each, in the Performance check's slide changes), and each layer costs it every frame,
     // so every appearance keeps to the few ways it needs and adds no layer.
+    // Said softly: a way not allowed fails the test, and every later colour and window is looked at all the same.
     test.setTimeout(90_000 * list.length);
     const { app } = await launchApp({ DRASHTI_DIAGNOSTICS: '1' });
     const win = await operatorPage(app);
@@ -510,7 +514,7 @@ for (const { family, list } of FAMILY_IDS)
         await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'clearAll' }));
         await chooseMenuItem(app, `appearance-${a.id}`);
         await expect(win.locator('html')).toHaveAttribute('data-appearance', a.id);
-        expect(await newWaysToDraw(win), 'the window, nothing live').toEqual([]);
+        expect.soft(await newWaysToDraw(win), 'the window, nothing live').toEqual([]);
         await chipWarmUps(win, 'the window, nothing live');
         await win.evaluate(async () => {
           const d = (globalThis as PageGlobals).drashti;
@@ -518,18 +522,21 @@ for (const { family, list } of FAMILY_IDS)
           await d.engine.dispatch({ type: 'goLive', presentationId: p?.id ?? '', slideIndex: 0 });
         });
         await expect(win.getByTestId('live-preview')).toHaveClass(/border-live/u);
-        expect(await newWaysToDraw(win), 'the window in a show').toEqual([]);
+        expect.soft(await newWaysToDraw(win), 'the window in a show').toEqual([]);
         await chipWarmUps(win, 'the window in a show');
         await chooseMenuItem(app, 'keyboard-shortcuts');
         await expect(win.getByRole('dialog')).toBeVisible();
-        expect(await newWaysToDraw(win), 'a dialog').toEqual([]);
+        expect.soft(await newWaysToDraw(win), 'a dialog').toEqual([]);
         await win.keyboard.press('Escape');
         await expect(win.getByRole('dialog')).toHaveCount(0);
         await chooseMenuItem(app, 'appearance-window');
         await expect(win.getByTestId('appearance-dialog')).toBeVisible();
         // Mac's large appearance sheet needs its actual entrance paint before background timelines are enumerated.
         await settled(win);
-        await expect.poll(() => newWaysToDraw(win), { message: 'the Appearance window' }).toEqual([]);
+        await expect
+          .configure({ soft: true, timeout: 5000 })
+          .poll(() => newWaysToDraw(win), { message: 'the Appearance window' })
+          .toEqual([]);
         await win.keyboard.press('Escape');
         await expect(win.getByRole('dialog')).toHaveCount(0);
 
@@ -537,15 +544,16 @@ for (const { family, list } of FAMILY_IDS)
         await chooseMenuItem(app, 'component-gallery');
         const gallery: Page = await opened;
         await expect(gallery.getByRole('heading', { name: 'Component gallery' })).toBeVisible();
-        expect(await newWaysToDraw(gallery), 'the component gallery').toEqual([]);
+        expect.soft(await newWaysToDraw(gallery), 'the component gallery').toEqual([]);
         await gallery.getByRole('button', { name: 'Open a dialog' }).click();
         await expect(gallery.getByRole('dialog')).toBeVisible();
-        expect(await newWaysToDraw(gallery), 'the gallery’s dialog').toEqual([]);
+        expect.soft(await newWaysToDraw(gallery), 'the gallery’s dialog').toEqual([]);
         await gallery.close();
 
         await win.getByRole('button', { name: 'Simple Mode' }).dblclick();
         await expect(win.getByTestId('simple-mode')).toBeVisible();
-        expect(await newWaysToDraw(win), 'Simple Mode').toEqual([]);
+        await settled(win);
+        expect.soft(await newWaysToDraw(win), 'Simple Mode').toEqual([]);
         await lookTouches(win, a);
       });
     await app.close();

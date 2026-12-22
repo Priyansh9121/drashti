@@ -270,13 +270,16 @@ const LIVE_STILL_TAB_CONTROLS: readonly LiveTabFixtureControl[] = [
   { key: 'sound-mute-video', selector: '[data-testid="sound-mute-video"]' },
 ];
 
+/** A button by exactly its words, which stand in a part of their own inside it (ui/ConsoleButtonPaint30.tsx). */
+const worded = (words: string) => `button:has(:text-is("${words}"))`;
+
 const TOOL_TAB_CONTROLS: Record<ExpectedLiveTool, readonly LiveTabFixtureControl[]> = {
   audio: [
     { key: 'audio-add', selector: '[data-testid="audio-add"]' },
     { key: 'music-steps-aside-switch', selector: '[data-testid="music-steps-aside-switch"]' },
-    { key: 'audio-create-playlist', selector: 'button:text-is("Create playlist")' },
-    { key: 'audio-import-sounds', selector: 'button:text-is("Import sounds…")' },
-    { key: 'audio-from-link', selector: 'button:text-is("From a Link…")' },
+    { key: 'audio-create-playlist', selector: worded('Create playlist') },
+    { key: 'audio-import-sounds', selector: worded('Import sounds…') },
+    { key: 'audio-from-link', selector: worded('From a Link…') },
   ],
   stage: [
     { key: 'stage-preview-open', selector: '[data-testid="stage-preview-open"]' },
@@ -284,7 +287,7 @@ const TOOL_TAB_CONTROLS: Record<ExpectedLiveTool, readonly LiveTabFixtureControl
     { key: 'stage-set-up', selector: '[data-testid="stage-set-up"]' },
     { key: 'stage-layout-choice', selector: '[data-testid="stage-layout-choice"]' },
     { key: 'stage-message-text', selector: 'input[aria-label="Message for the stage"]' },
-    { key: 'stage-message-show', selector: 'button:text-is("Show")', disabled: true },
+    { key: 'stage-message-show', selector: worded('Show'), disabled: true },
     { key: 'stage-message-size', selector: 'select[aria-label="Size of the stage message"]' },
     { key: 'stage-message-flash', selector: 'input[type="checkbox"]' },
     { key: 'stage-message-colours', selector: 'select[aria-label="Colours of the stage message"]' },
@@ -299,15 +302,15 @@ const TOOL_TAB_CONTROLS: Record<ExpectedLiveTool, readonly LiveTabFixtureControl
     },
     {
       key: 'stage-audience-show',
-      selector: '[data-testid="stage-audience-timer"] button:text-is("Show for the audience")',
+      selector: `[data-testid="stage-audience-timer"] ${worded('Show for the audience')}`,
     },
   ],
   messages: [
-    { key: 'message-new', selector: 'button:text-is("New message")' },
+    { key: 'message-new', selector: worded('New message') },
     { key: 'message-pin', selector: '[data-testid="message-pin"]' },
     { key: 'message-plate', selector: '[data-testid="message-row"] input[aria-label="plate"]' },
-    { key: 'message-show', selector: '[data-testid="message-row"] button:text-is("Show")' },
-    { key: 'message-edit', selector: '[data-testid="message-row"] button:text-is("Edit")' },
+    { key: 'message-show', selector: `[data-testid="message-row"] ${worded('Show')}` },
+    { key: 'message-edit', selector: `[data-testid="message-row"] ${worded('Edit')}` },
     { key: 'message-delete', selector: '[data-testid="message-delete"]' },
   ],
   chat: [
@@ -319,13 +322,13 @@ const TOOL_TAB_CONTROLS: Record<ExpectedLiveTool, readonly LiveTabFixtureControl
   ],
   timers: [
     { key: 'open-calendar', selector: '[data-testid="open-calendar"]' },
-    { key: 'timer-new', selector: 'button:text-is("New timer")' },
-    { key: 'timer-countdown-to-start', selector: 'button:text-is("Countdown to the start…")' },
+    { key: 'timer-new', selector: worded('New timer') },
+    { key: 'timer-countdown-to-start', selector: worded('Countdown to the start…') },
     { key: 'timer-start', selector: '[data-testid="timer-row"] button[aria-label="Start"]' },
     { key: 'timer-reset', selector: '[data-testid="timer-row"] button[aria-label="Reset"]' },
     { key: 'timer-show', selector: '[data-testid="timer-show"]' },
     { key: 'timer-look-open', selector: '[data-testid="timer-look-open"]' },
-    { key: 'timer-edit', selector: '[data-testid="timer-row"] button:text-is("Edit")' },
+    { key: 'timer-edit', selector: `[data-testid="timer-row"] ${worded('Edit')}` },
   ],
   'lower-thirds': [
     { key: 'lower-third-studio', selector: '[data-testid="lower-third-studio"]' },

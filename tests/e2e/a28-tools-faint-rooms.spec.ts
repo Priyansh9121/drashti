@@ -23,11 +23,8 @@ import { columnsLaidOutFor } from './window-size';
  * chip, flush with the chip's top right corner (±0.5), clipped by nothing, its words not drawn, at every width here. Its
  * icon's colour is held exactly as before. A timer's badge draws no number (tool-dock-status.ts: only Chat's status has
  * one, its unread count), and that is held too.
- * That colour is LIVE's mark where the badge is drawn: --color-live-edge resolved beside it in its own chip (the lead's
- * ruling of 16 Dec 2026). In a colour set each zone has its own LIVE mark, readable on that zone's grounds (set-words.ts
- * liveMarks), and in White (what a light computer follows) the top zone's is not the window's, which is the left zone's:
- * resolved in the page's body, it failed :98 on Windows, whose CI follows a light computer. So it cannot pass by being
- * no colour, that mark is held at set-words' 3:1 (MARK_CONTRAST_MIN) on the badge's own ground.
+ * alpha.31: that colour is a red lamp on a dark disc of its own, the same in all 54 colours (shine31.css), so it is read
+ * at 3:1 on its disc in each of them; before, it was LIVE's mark of the zone the badge is drawn in.
  * alpha.31: the tools are the approved Console's rail (DESIGN.md, "tools down the far right"), all ten in it at every
  * width, so the marks add none to ten buttons; and its badge has no fill of its own, so the ground is what is drawn
  * under it: every background from the window's to the badge's, laid one on another.
@@ -37,6 +34,8 @@ const WIDTHS = [1280, 1920] as const;
 
 /** set-words.ts's MARK_CONTRAST_MIN: LIVE's mark at 3:1 or more on every ground of its zone. */
 const MARK_CONTRAST_MIN = 3;
+/** The lamp of a tool that runs, in every colour (alpha.31). */
+const LAMP = 'rgb(255, 69, 58)';
 
 /** "rgb(r, g, b)" as "#rrggbb" (an opaque colour only: anything else fails the test that reads it). */
 const hex = (rgb: string | null | undefined): string => {
@@ -77,23 +76,12 @@ const marks = (win: Page) =>
         el !== undefined &&
         getComputedStyle(el).display !== 'none' &&
         el.getBoundingClientRect().width > 0;
-      // LIVE's mark where the badge is drawn: --color-live-edge resolved beside it, in its own chip (each zone of a colour
-      // set has its own), and the badge's own ground.
-      let live: string | null = null;
+      // The badge's own ground, and everything behind it.
       const grounds: string[] = [];
-      for (let el: Element | null = mark; el; el = el.parentElement)
+      for (let el: Element | null = icon ?? null; el; el = el.parentElement)
         grounds.unshift(getComputedStyle(el).backgroundColor);
-      if (mark) {
-        const probe = document.createElement('span');
-        probe.style.position = 'absolute';
-        probe.style.color = 'var(--color-live-edge)';
-        (mark.parentElement ?? button).append(probe);
-        live = getComputedStyle(probe).color;
-        probe.remove();
-      }
       return {
         id: (button.dataset['testid'] ?? '').replace('tool-rail-', ''),
-        live,
         grounds,
         mark: mark
           ? {
@@ -168,18 +156,16 @@ test('a tool running: only its own button holds its mark, unseen, no control, dr
         `${at}: the one mark`,
       ).toEqual(['timers']);
       const timer = now.find((b) => b.id === 'timers');
-      // LIVE's mark of the zone the badge is drawn in, readable there, so the colour below is no vacuous match.
-      const lit = timer?.live;
       // Glass over the moving light, and the key's own face: each painted over the last, as the page shows them.
       const ground = await seenOver(win, timer?.grounds ?? []);
       expect(
-        contrastRatio(hex(lit), ground),
-        `${at}: LIVE's mark where the badge is drawn (${String(lit)}) on the badge's ground (${ground})`,
+        contrastRatio(hex(LAMP), ground),
+        `${at}: the lamp (${LAMP}) on the badge's ground (${ground})`,
       ).toBeGreaterThanOrEqual(MARK_CONTRAST_MIN);
       expect(timer?.mark, `${at}: the timer's mark`).toEqual({
         hidden: true,
         focusable: false,
-        icon: lit,
+        icon: LAMP,
         // In its chip's top right corner, whole, with no number and no words drawn (2d2aa5976f; lead-approved, 16 Dec),
         // in place of alpha.28's middle of the button's line and its words from 1360 px.
         corner: true,
@@ -198,9 +184,10 @@ test('a tool running: only its own button holds its mark, unseen, no control, dr
         `${at}: one Tab stop in the rail`,
       ).toBe(1);
     }
-    // And in every colour: LIVE's red, on the button's own face, whatever metal the tools' icons are in (alpha.31).
+    // And in every colour, whatever metal the tools' icons are in: the lead's red lamp on a dark disc of its own, 3 px
+    // wider than the mark all round (alpha.31, shine31.css), so what runs reads the same on a key of any colour.
     await win.emulateMedia({ reducedMotion: 'reduce' });
-    for (const { id, t } of ACTIVE_PAINTS) {
+    for (const { id } of ACTIVE_PAINTS) {
       expect(await win.evaluate((c) => (globalThis as PageGlobals).drashti.appearance.choose(c), id)).toEqual(
         {
           ok: true,
@@ -208,12 +195,16 @@ test('a tool running: only its own button holds its mark, unseen, no control, dr
       );
       await expect(win.locator('html')).toHaveAttribute('data-appearance', id);
       const icon = win.getByTestId('tool-status-timers').locator('svg');
-      await expect(icon, `${id}: the running mark`).toHaveCSS('color', cssPaint30(t.live));
+      await expect(icon, `${id}: the lamp`).toHaveCSS('color', LAMP);
       const timer = (await marks(win)).find((b) => b.id === 'timers');
-      expect(
-        contrastRatio(t.live, await seenOver(win, timer?.grounds ?? [])),
-        `${id}: the running mark on its button`,
-      ).toBeGreaterThanOrEqual(MARK_CONTRAST_MIN);
+      const disc = await seenOver(win, timer?.grounds ?? []);
+      await expect(icon, `${id}: its disc reaches past it`).toHaveCSS(
+        'box-shadow',
+        `${cssPaint30(disc)} 0px 0px 0px 3px`,
+      );
+      expect(contrastRatio(hex(LAMP), disc), `${id}: the lamp on its disc`).toBeGreaterThanOrEqual(
+        MARK_CONTRAST_MIN,
+      );
     }
   } finally {
     await app.close();

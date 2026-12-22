@@ -183,6 +183,13 @@ function pinned(where: string, gutter: number, got: number, overlay: number, ciM
  */
 const LIVE_SLOT = '[data-arrangement-slot="live"]';
 
+/**
+ * A tall window whose LIVE block is the one of a window `height` px tall, giving nothing. The look itself draws the block
+ * larger in tall windows: from 780 px the owner's room of 20 Dec is 16 and 10 px, not 12 and 8 (console-look30.css), and
+ * from 820 px alpha.31's Up next is larger (look31.css). So a short window is held against 779, the tallest with its look.
+ */
+const tallAs = (height: number) => (height >= 820 ? 982 : 779);
+
 /** Pro Mode in the Console arrangement: no live column, LIVE's block and picture in their slot. */
 async function expectConsole(win: Page): Promise<void> {
   await expect(win.getByTestId('arrangement-grid'), 'Pro Mode in the Console arrangement').toHaveAttribute(
@@ -344,7 +351,7 @@ test("Simple Mode at 1024 × 700 and 701: LIVE stands with nothing open, the blo
     for (const { size, overlay, ciMac } of sizes) {
       const where = `Simple Mode, ${String(size.width)} × ${String(size.height)}`;
       if (size.height >= 700) {
-        await sizeOperatorWindow(app, win, { width: size.width, height: 982 });
+        await sizeOperatorWindow(app, win, { width: size.width, height: tallAs(size.height) });
         held = await heldBlock(win);
       }
       const up = await upAt(size, where, overlay, ciMac);
@@ -355,15 +362,16 @@ test("Simple Mode at 1024 × 700 and 701: LIVE stands with nothing open, the blo
       expect((await given())?.room, `${where}: the room under it`).toBeGreaterThanOrEqual(140);
     }
     // alpha.29 (lead-approved, 16 Dec (ARR-CONSOLE); 68105b6ba, d10581c36): Pro Mode's step is the Console's equal.
-    // alpha.28 held its block at 1024 × 982 and pinned its top up 0 at 1024 × 700 with LIVE standing. Here LIVE stands
+    // alpha.28 held its block in a tall window and pinned its top up 0 at 1024 × 700 with LIVE standing. Here LIVE stands
     // at 1024 × 700 (its slot whole and unscrolled, its picture in sight). Its top is up 0 (the pin; the slot gives
     // nothing), and nothing is given: LIVE's block, its picture, Back and Next are as in the tall window as wide, and
     // the desk is as tall, on the bar.
     await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('pro'));
     await expect(win.getByTestId('simple-mode')).toHaveCount(0);
-    await sizeOperatorWindow(app, win, { width: 1024, height: 982 });
+    const proTall = tallAs(700);
+    await sizeOperatorWindow(app, win, { width: 1024, height: proTall });
     await expectConsole(win);
-    await expectConsoleStands(win, 'Pro Mode, 1024 × 982: LIVE stands');
+    await expectConsoleStands(win, `Pro Mode, 1024 × ${String(proTall)}: LIVE stands`);
     const proHeld = await consoleParts(win);
     expect(partsMissing(proHeld), "Pro Mode: LIVE's parts and the desk").toEqual([]);
     await sizeOperatorWindow(app, win, { width: 1024, height: 700 });
@@ -372,7 +380,7 @@ test("Simple Mode at 1024 × 700 and 701: LIVE stands with nothing open, the blo
     expect(
       await consoleParts(win),
       'Pro Mode, 1024 × 700: nothing given, LIVE as in a tall window, the desk on the bar',
-    ).toEqual(consoleShorter(proHeld, 982 - 700));
+    ).toEqual(consoleShorter(proHeld, proTall - 700));
   } finally {
     await app.close();
   }
@@ -499,20 +507,28 @@ test("wide and short: LIVE stands with nothing open at 1400 × 700, 710, 720 and
     await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
     await expect(win.getByTestId('simple-mode')).toBeVisible();
     const wide = await at({ width: 1512, height: 982 }, 'Simple Mode, 1512 × 982', null);
-    // Its picture as wide as the column's inside, less the column's kept gutter where scrollbars take room (17 px ones
-    // leave 379 of 420's picture; 380's is 356 less its gutter).
+    // Its picture as wide as the column's inside, less the column's kept gutter where scrollbars take room: 420, less 8
+    // px round the column's card and the 16 px the owner's "more room" of 20 Dec gives inside it, each side.
     expect(
       wide.picture.width + wide.gutter,
       `Simple Mode, 1512 × 982: LIVE 420 wide (P3b), its picture with the column's ${String(wide.gutter)} px gutter`,
-    ).toBeGreaterThan(380);
+    ).toBe(420 - 2 * 8 - 2 * 16);
+    // In a shorter window that room is 12 px a side, so the picture is 8 px wider.
+    const short = await at({ width: 1512, height: tallAs(720) }, 'Simple Mode, 1512 × 779', null);
+    expect(short.picture.width + short.gutter, 'Simple Mode, 1512 × 779: its picture').toBe(
+      420 - 2 * 8 - 2 * 12,
+    );
     // What was short of 140 there, measured on the H28 b3 preview: 1400 × 700 left 115, 710 125, 720 135 (LIVE 420);
     // with CI's Mac's 11 px scrollbars, 122 at 1400 × 700 (rehearsal 2). Since alpha.28.1 the status bar's 28 px more:
     // 143, 153, 163 (150 on CI's Mac), nothing short, nothing given.
+    // alpha.31: the approved look's bars and its card's edges leave the column 582 px at 1400 × 700, and the block takes
+    // 465 with the owner's room of 20 Dec in it. So 117, 127, 137: LIVE gives what is short, 23, 13, 3 of its empty
+    // spacing, as it was made to, its picture whole and the tools' 140 kept.
     const simple: readonly { size: { width: number; height: number }; overlay: number; ciMac?: number }[] = [
-      { size: { width: 1400, height: 700 }, overlay: 0, ciMac: 0 },
-      { size: { width: 1400, height: 710 }, overlay: 0 },
-      { size: { width: 1400, height: 720 }, overlay: 0 },
-      { size: { width: 1512, height: 720 }, overlay: 0 },
+      { size: { width: 1400, height: 700 }, overlay: 23 },
+      { size: { width: 1400, height: 710 }, overlay: 13 },
+      { size: { width: 1400, height: 720 }, overlay: 3 },
+      { size: { width: 1512, height: 720 }, overlay: 3 },
       { size: { width: 1400, height: 725 }, overlay: 0 },
       { size: { width: 1400, height: 740 }, overlay: 0 },
       { size: { width: 1512, height: 982 }, overlay: 0 },
@@ -521,7 +537,7 @@ test("wide and short: LIVE stands with nothing open at 1400 × 700, 710, 720 and
       await expectAt(
         size,
         `Simple Mode, ${String(size.width)} × ${String(size.height)}`,
-        wide,
+        size.height >= 820 ? wide : short,
         overlay,
         ciMac,
       );
@@ -603,7 +619,10 @@ test("wide and short: LIVE stands with nothing open at 1400 × 700, 710, 720 and
       ).toEqual(consoleShorter(tall.parts, tall.height - size.height));
       await expect.poll(() => consoleTopUp(win), { message: `${where}: its top up 0 px` }).toBe(0);
     };
-    const pro = await consoleAt({ width: 1280, height: 982 }, 'Pro Mode with a video input, 1280 × 982');
+    const pro = await consoleAt(
+      { width: 1280, height: tallAs(700) },
+      'Pro Mode with a video input, 1280 × 779',
+    );
     // 134 left at 1280 × 700 until alpha.28.1 (6 given), 162 since.
     await consoleUntouched({ width: 1280, height: 700 }, 'Pro Mode with a video input, 1280 × 700', pro);
     await consoleUntouched({ width: 1280, height: 740 }, 'Pro Mode with a video input, 1280 × 740', pro);
@@ -615,15 +634,17 @@ test("wide and short: LIVE stands with nothing open at 1400 × 700, 710, 720 and
     // or of the gap under Back and Next; 140.5 at 701 and 141.5 at 702, nothing given.
     // alpha.29: the Console's LIVE is 340 from 1280 wide (BUILD-SPEC §2; arrangement-grid.ts DEFINITIONS.console, the
     // 1280 endpoints held above, 6883eeb92), and nothing in it gives.
-    const proWide = await consoleAt({ width: 1400, height: 982 }, 'Pro Mode with a video input, 1400 × 982');
+    const proWide = await consoleAt(
+      { width: 1400, height: tallAs(700) },
+      'Pro Mode with a video input, 1400 × 779',
+    );
     /*
      * The gap under Back and Next (px). In alpha.28 it was the 6 px down to the top of what Up next's line shows, the
      * gap a remainder came out of. In the Console, Up next is over them (ArrangementTransport.tsx), and the gap is their
-     * row's own room under them: 8 px under the 32 px buttons, in a 44 px row (arrangement-live.css
-     * .arrangement-live-actions, padding 4px 12px 8px). Nothing gives from it, so it is 8 in every window (6 − 0 in
-     * alpha.28's words).
+     * row's own room under them (arrangement-live.css .arrangement-live-actions): the owner's room's gap and 4 px more,
+     * 12 under the 38 px buttons in these windows. Nothing gives from it.
      */
-    const UNDER_BACK_NEXT = 8;
+    const UNDER_BACK_NEXT = 12;
     const underBackNext = () =>
       win
         .locator(LIVE_SLOT)
@@ -637,7 +658,7 @@ test("wide and short: LIVE stands with nothing open at 1400 × 700, 710, 720 and
             Math.max(back.getBoundingClientRect().bottom, next.getBoundingClientRect().bottom)
           );
         });
-    expect(await underBackNext(), 'Pro Mode with a video input, 1400 × 982: under Back and Next').toBe(
+    expect(await underBackNext(), 'Pro Mode with a video input, 1400 × 779: under Back and Next').toBe(
       UNDER_BACK_NEXT,
     );
     await consoleUntouched({ width: 1400, height: 700 }, 'Pro Mode with a video input, 1400 × 700', proWide);
@@ -764,7 +785,7 @@ for (const mode of ['pro', 'simple'] as const)
         if (pro) {
           expect(partsMissing(before), "LIVE's parts, the desk and its levels").toEqual([]);
           await watchLiveScrolls(win);
-          // The ten tools: the top bar's chips, and More's items as the top bar measures its fold (./top-bar-fold.ts).
+          // The ten tools, in the rail.
           await expectProToolInventory(win);
         }
         const tools = [];
@@ -777,7 +798,6 @@ for (const mode of ['pro', 'simple'] as const)
             'Chat among them',
           ).toEqual(TALL_PANELS);
         for (const tool of tools) {
-          // A tool folded into More (Pro Mode, as the top bar measures) is reached through More (selectLiveTool).
           await selectLiveTool(win, tool.id);
           await expectStands(win, pro, `${tool.name}: LIVE stands`);
           expect(await partsOf(win, pro), `${tool.name}: LIVE did not move as it opened`).toEqual(before);
@@ -870,10 +890,9 @@ for (const mode of ['pro', 'simple'] as const)
  * control, across and down.
  * alpha.29 (lead-approved, 16 Dec (ARR-CONSOLE)): in Pro Mode, the Console's equals (at LIVE_SLOT above). LIVE's whole
  * picture is in its own slot. LIVE's block, with the Sound desk under it where the levels now are (CHANGES-29 Layout
- * §6), keeps every control inside the column's width, LIVE's slot's. The tool buttons are the top bar's chips, and where
- * the top bar measures no room for its last tools at 1008 wide, More and exactly the measured fold's items, each whole
- * (./top-bar-fold.ts; the lead's rulings of 16 Dec 2026, in place of 0f80bde1a's QR code, MIDI and OSC below 1280 px).
- * Each open panel is in the tool slot's drawer.
+ * §6), keeps every control inside the column's width, LIVE's slot's. The tool buttons are the ten of the rail down the
+ * far right (alpha.30's approved Console, DESIGN.md: all ten in view), with no More. Each open panel is in the tool
+ * slot's drawer.
  */
 const WINDOWS_UNSIZED = { width: 1008, height: 681 } as const;
 
@@ -941,18 +960,18 @@ for (const mode of ['pro', 'simple'] as const)
               .map((el) => el.getAttribute('data-testid') ?? el.getAttribute('aria-label') ?? '?');
           });
       expect(blockOut, "LIVE's block: every control inside the column's width").toEqual([]);
-      // The tools' buttons: each brought into sight in the room under LIVE (Simple Mode) or in the top bar (Pro Mode),
+      // The tools' buttons: each brought into sight in the room under LIVE (Simple Mode) or in the rail (Pro Mode),
       // whole, its words uncut, a 24 px target.
       const toolbar = win.getByRole('toolbar', { name: 'Tools', exact: true });
       if (pro) {
-        // The ten: the top bar's chips, then More's items at 1008, by design (live-tools.ts expectProToolInventory).
+        // The ten, in their order, in the rail (live-tools.ts expectProToolInventory).
         await expectProToolInventory(win);
         expect(
           await toolbar.evaluate(
             (el) => el.closest('[data-arrangement-slot]')?.getAttribute('data-arrangement-slot') ?? null,
           ),
-          'the tools in the top bar',
-        ).toBe('top');
+          'the tools in the rail',
+        ).toBe('rail');
       }
       const buttons = toolbar.locator('[data-testid^="tool-rail-"]');
       const count = await buttons.count();
@@ -975,35 +994,15 @@ for (const mode of ['pro', 'simple'] as const)
         const button = buttons.nth(i);
         await expectWhole(button, (await button.getAttribute('data-testid')) ?? String(i));
       }
-      // Pro Mode: the tools the top bar folds into More at 1008, as it measures the room its live status needs, the
-      // fewest from the last, never one alone (./top-bar-fold.ts; 9f117c0018; the lead's rulings of 16 Dec 2026, in place
-      // of 0f80bde1a's QR code, MIDI and OSC below 1280 px).
-      const inMore = pro ? await expectTopBarFold(win, 'the top bar at 1008 × 681') : [];
-      if (pro) await expect(win.getByTestId('tool-more')).toHaveCount(inMore.length > 0 ? 1 : 0);
-      if (inMore.length > 0) {
-        // More whole in the top bar, and each of its items whole in its open menu, exactly the measured fold's, in
-        // order. The menu is then shut again by More.
-        const more = win.getByTestId('tool-more');
-        await expectWhole(more, 'tool-more');
-        await more.click();
-        const menu = win.getByTestId('tool-more-menu');
-        await expect(menu).toBeVisible();
-        const items = menu.locator('[data-testid^="tool-rail-"]');
-        expect(
-          await items.evaluateAll((all) => all.map((el) => el.getAttribute('data-testid'))),
-          "More's items at 1008: the measured fold's",
-        ).toEqual(inMore.map((id) => `tool-rail-${id}`));
-        const folded = await items.count();
-        for (let i = 0; i < folded; i++) {
-          const item = items.nth(i);
-          await expectWhole(item, (await item.getAttribute('data-testid')) ?? `More's ${String(i)}`);
-        }
-        await more.click();
-        await expect(menu).toBeHidden();
+      // Pro Mode: the top bar right by its own rules, and no tool folded away: all ten are in the rail, with no More.
+      if (pro) {
+        expect(count, 'all ten tools in the rail').toBe(EXPECTED_LIVE_TOOLS.length);
+        expect(await expectTopBarFold(win, 'the top bar at 1008 × 681'), 'no tool folded').toEqual([]);
+        await expect(win.getByTestId('tool-more')).toHaveCount(0);
       }
       expect(await partsOf(win, pro), 'reaching every tool button moved nothing of LIVE').toEqual(before);
       // Each tool open in the column: everything it shows inside the column's width, the room never scrolling sideways.
-      // Pro Mode: in the tool slot's drawer under LIVE; a tool folded into More reached through More (selectLiveTool).
+      // Pro Mode: in the tool slot's drawer under LIVE.
       for (const tool of EXPECTED_LIVE_TOOLS) {
         if ((await win.getByTestId(`tool-rail-${tool.id}`).count()) === 0) continue;
         await selectLiveTool(win, tool.id);

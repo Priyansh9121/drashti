@@ -15,6 +15,7 @@ import {
   windowShowing,
   type PageGlobals,
 } from './helpers';
+import { settled } from './a11y';
 import { EXPECTED_LIVE_TOOLS, expectProToolInventory, selectLiveTool } from './live-tools';
 import { sizeOperatorWindow } from './window-size';
 import { nativeSpacingRoom30 } from './a30-spacing-room-oracle';
@@ -50,6 +51,8 @@ async function railRoom(win: Page) {
   await expect.soft(rail).toHaveAttribute('aria-orientation', 'vertical');
   const tools = rail.locator('.placed-tool-trigger');
   await expect.soft(tools).toHaveCount(10);
+  // An icon just pressed springs back first: each is measured at rest.
+  await settled(win);
   const seen = await rail.evaluate((bar) => {
     const area = bar.getBoundingClientRect();
     const buttons = [...bar.querySelectorAll<HTMLElement>('.placed-tool-trigger')].map((button) => {

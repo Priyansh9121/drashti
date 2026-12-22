@@ -308,7 +308,18 @@ test('the light lies behind every word and control in Pro and Simple Mode, takes
   }
 });
 
-test('without a graphics chip no light moves', async () => {
+/** What of the light asks for a layer of its own, or would be given one (a 3D transform). */
+const layersAsked = (win: Page) =>
+  win
+    .locator('.light31 > canvas, .light31[data-run31] > span')
+    .evaluateAll((all) =>
+      all.map((el) => [
+        getComputedStyle(el).willChange,
+        /3d|translateZ/iu.test((el as HTMLElement).style.transform),
+      ]),
+    );
+
+test('without a graphics chip no light moves, and none of it is a layer of its own', async () => {
   const { app } = await launchApp({
     DRASHTI_TEST_GPU_COMPOSITING: 'disabled_software',
     DRASHTI_TEST_MOTION_AT_START: 'calm',
@@ -321,6 +332,8 @@ test('without a graphics chip no light moves', async () => {
     await choose(win, DEFAULT_DARK.id);
     await expect(html(win)).toHaveAttribute('data-chip', 'no');
     await expectHeld(win, ULTRA, 'no graphics chip');
+    // A layer is put together again at every frame, which such a computer pays for even while the light rests.
+    expect(await layersAsked(win)).toEqual(Array(ULTRA).fill(['auto', false]));
   } finally {
     await app.close();
   }

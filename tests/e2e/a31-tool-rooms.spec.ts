@@ -48,8 +48,8 @@ test('Chat’s box to type in is whole and in sight with no messages, a few and 
     await networkOn(win);
     await seenAtEverySize('no messages');
     let said = 0;
-    // Six fill the box over and over; Chat takes no more than seven said this fast.
-    for (const many of [2, 6]) {
+    // Five fill the box over and over, and Chat takes no more said this fast.
+    for (const many of [2, 5]) {
       while (said < many) {
         said += 1;
         await operatorSays(
