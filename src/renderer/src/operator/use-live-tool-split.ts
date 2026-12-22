@@ -95,7 +95,8 @@ export function useLiveToolSplit(mark: RefObject<HTMLElement | null>): void {
     // What the ResizeObserver hears, changed only where the boxes changed (a box newly heard is measured once).
     let boxes = new Set<Element>();
     const listen = () => {
-      const now = new Set<Element>([right, live]);
+      const desk = right.querySelector('[data-arrangement-slot="desk"]');
+      const now = new Set<Element>(desk ? [right, live, desk] : [right, live]);
       for (const lower of live.querySelectorAll('[data-live-lower]'))
         for (let el: Element | null = lower; el && el !== right; el = el.parentElement) {
           now.add(el);
