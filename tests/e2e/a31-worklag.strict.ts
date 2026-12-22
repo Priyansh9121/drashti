@@ -971,7 +971,7 @@ async function windowPart(s: Stage): Promise<void> {
     },
     { settle: 900 },
   );
-  const simple = win.getByRole('button', { name: 'Simple Mode', exact: true });
+  const simple = win.getByTestId('simple-mode-switch');
   await act(s, 'mode: to Simple', () => simple.dblclick(), {
     until: '[data-testid="simple-mode"]',
     settle: 3000,
@@ -1042,7 +1042,8 @@ async function measured(build: { name: string; dir: string }, part: string, roun
     const win = await operatorPage(app);
     await operatorReady(win);
     // A button that is not there ends the run soon: others wait for the lane.
-    win.setDefaultTimeout(20_000);
+    // Watched closely (a profile, a trace), the app is several times slower.
+    win.setDefaultTimeout((profiles ?? traces) === undefined ? 20_000 : 90_000);
     const hall = await outputPage(app);
     await outputReady(hall);
     await app.evaluate(({ BrowserWindow }) => {
