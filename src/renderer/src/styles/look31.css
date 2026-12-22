@@ -48,6 +48,10 @@
     }
     & [data-header] [data-header-states],
     & [data-header] [data-header-states] > div,
+    /* The LIVE line keeps the lit pill's room while it says Off, so its badge never steps aside as something goes live. */
+    & [data-header] [data-testid='live-status'] {
+      padding: 3px 12px 3px 4px;
+    }
     & [data-header] [data-testid='live-status']:not(:has(> [data-live-badge-room] > [data-badge].bg-live)) {
       background-color: transparent;
       border-color: transparent;
