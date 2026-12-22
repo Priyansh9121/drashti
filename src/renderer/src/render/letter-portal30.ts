@@ -343,6 +343,7 @@ export function createLetterPortalBackend30(canvas: HTMLCanvasElement): OutputEf
         context.isContextLost()
       )
         return false;
+      if (frame.reuseSnapshot) return true;
       const { width, height } = frame.size;
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width;

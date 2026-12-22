@@ -2,6 +2,8 @@ import type { Size } from '../../../shared/scaling';
 import { maxEffectsAllowed } from './capability';
 
 export interface OutputEffectFrame {
+  /** The binding already drew these exact immutable native snapshots on this canvas. Lifecycle checks still run. */
+  reuseSnapshot?: boolean;
   progress: number;
   size: Size;
   outgoing?: CanvasImageSource;

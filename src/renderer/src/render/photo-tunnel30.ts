@@ -54,13 +54,15 @@ export function createPhotoTunnelBackend30(canvas: HTMLCanvasElement): OutputEff
       const left = cx + (a * width * sx) / da,
         right = cx + (b * width * sx) / db;
       const h = (height * sy) / Math.min(da, db);
+      // Extend source and destination equally: filling strip seams must not stretch glyphs at rest.
+      const sourcePerPixel = width / 128 / (right - left);
       context.drawImage(
         image,
-        (i * width) / 128,
+        (i * width) / 128 - 0.35 * sourcePerPixel,
         0,
-        width / 128,
+        width / 128 + 0.7 * sourcePerPixel,
         height,
-        left,
+        left - 0.35,
         cy - h / 2,
         right - left + 0.7,
         h,
@@ -80,6 +82,7 @@ export function createPhotoTunnelBackend30(canvas: HTMLCanvasElement): OutputEff
         context.isContextLost()
       )
         return false;
+      if (frame.reuseSnapshot) return true;
       const { width, height } = frame.size;
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width;

@@ -137,6 +137,7 @@ export function createGoldDustBackend30(canvas: HTMLCanvasElement): OutputEffect
         context.isContextLost()
       )
         return false;
+      if (frame.reuseSnapshot) return true;
       if (canvas.width !== frame.size.width || canvas.height !== frame.size.height) {
         canvas.width = frame.size.width;
         canvas.height = frame.size.height;
