@@ -15,7 +15,7 @@ import { contrastRatio } from '../../src/shared/contrast';
 const LONG_NAME = 'Evening sabha with a long programme name and Gujarati guests — '.repeat(3).trim();
 const rgb = (hex: string) => `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(', ')})`;
 
-for (const id of ['15', '01', '36', '63']) {
+for (const id of ['s58', 's71', 's75', 's37']) {
   test(`${id}: Third look keeps one gold mark, soft bar and spaced rail, and readable narrow header`, async () => {
     const testInfo = test.info();
     const { app } = await launchApp(

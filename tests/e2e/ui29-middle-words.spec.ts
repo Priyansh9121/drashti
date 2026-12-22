@@ -15,11 +15,11 @@ import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
  */
 
 const SAMPLES = [
-  { arrangement: 'console', id: '01' },
-  { arrangement: 'console', id: '32' },
-  { arrangement: 'console', id: '36' },
-  { arrangement: 'console', id: '63' },
-  { arrangement: 'console', id: '66' },
+  { arrangement: 'console', id: 's71' },
+  { arrangement: 'console', id: 's52' },
+  { arrangement: 'console', id: 's75' },
+  { arrangement: 'console', id: 's37' },
+  { arrangement: 'console', id: 's45' },
 ] as const;
 
 type AxeWindow = typeof globalThis & { axe?: typeof axe };

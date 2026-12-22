@@ -15,15 +15,15 @@ import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
  */
 
 const SAMPLES = [
-  { arrangement: 'console', id: '01', why: 'dark navy and gold' },
-  { arrangement: 'console', id: '14', why: 'dark onyx and gold' },
-  { arrangement: 'console', id: '32', why: 'dark espresso and champagne' },
-  { arrangement: 'console', id: '36', why: 'light white and gold' },
-  { arrangement: 'console', id: '42', why: 'light ivory and gold' },
-  { arrangement: 'console', id: '63', why: 'light body with navy header' },
-  { arrangement: 'console', id: '64', why: 'light ivory with black header' },
-  { arrangement: 'console', id: '65', why: 'light silver with navy header' },
-  { arrangement: 'console', id: '66', why: 'light beige with espresso header' },
+  { arrangement: 'console', id: 's71', why: 'dark navy, gold header, five lights' },
+  { arrangement: 'console', id: 's15', why: 'dark onyx with a silver header' },
+  { arrangement: 'console', id: 's52', why: 'dark oxblood and jade, three lights' },
+  { arrangement: 'console', id: 's75', why: 'light, orange header, five lights' },
+  { arrangement: 'console', id: 's59', why: 'light pearl and gold, three lights' },
+  { arrangement: 'console', id: 's36', why: 'light body with a blue header' },
+  { arrangement: 'console', id: 's37', why: 'light body with a black header' },
+  { arrangement: 'console', id: 's38', why: 'light silver with a blue header' },
+  { arrangement: 'console', id: 's45', why: 'light body with a ruby header' },
 ] as const;
 
 type AxeWindow = typeof globalThis & { axe?: typeof axe };

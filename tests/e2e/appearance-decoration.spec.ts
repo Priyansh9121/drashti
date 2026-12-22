@@ -459,7 +459,7 @@ async function zonesDrawn(win: Page) {
  * Saffron (Mandir, one of the ten defaults), Holi's namesake in the catalogue (Festival's Holi Register: alpha.28's holi
  * is a legacy id now, legacy-appearance-ids.v1.json), Black and White (CHANGES-29 Colour §2).
  */
-for (const id of [DEFAULT_DARK.id, '02', DEFAULT_LIGHT.id, '63']) {
+for (const id of [DEFAULT_DARK.id, 's55', DEFAULT_LIGHT.id, 's37']) {
   test(`${id}: each zone, the header, the title strips and the layer buttons in its colours (Session 44)`, async () => {
     const a = colourSet(id);
     const { app } = await launchApp();

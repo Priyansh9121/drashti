@@ -9,7 +9,7 @@ import {
   type PageGlobals,
 } from './helpers';
 import { sizeOperatorWindow } from './window-size';
-for (const colour of ['15', '63']) {
+for (const colour of ['s58', 's37']) {
   test(`${colour}: native button paint leaves its target still and Next rings only once the slide is up`, async () => {
     const info = test.info();
     const { app } = await launchApp({

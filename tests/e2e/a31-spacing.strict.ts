@@ -62,7 +62,7 @@ test('controls have room around them at every size, and nothing runs over', asyn
         'Placeholder one\n\nPlaceholder two\n\nPlaceholder three',
       );
       if (!made.ok) throw new Error(made.message);
-      await drashti.appearance.choose('15');
+      await drashti.appearance.choose('s58');
       return made.id;
     });
     expect(await dispatch(win, { type: 'goLive', presentationId, slideIndex: 0 })).toMatchObject({

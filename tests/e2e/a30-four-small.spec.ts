@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { launchApp, operatorPage, operatorReady, openLibrary, type PageGlobals } from './helpers';
 import { sizeOperatorWindow } from './window-size';
-for (const colour of ['15', '63'])
+for (const colour of ['s58', 's37'])
   test(`scroll edges ${colour}: real operator lists and clear selected row`, async () => {
     const { app } = await launchApp({ DRASHTI_TEST_MOTION_AT_START: 'off' });
     try {
@@ -75,7 +75,7 @@ for (const colour of ['15', '63'])
     }
   });
 
-for (const colour of ['15', '63'])
+for (const colour of ['s58', 's37'])
   test(`human dates ${colour}: Today headings retain full date`, async () => {
     const { app } = await launchApp({ DRASHTI_TEST_MOTION_AT_START: 'off' });
     try {

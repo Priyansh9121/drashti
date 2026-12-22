@@ -36,7 +36,7 @@ test('final quiet short show: native Go Next Back video name change mode switch 
     const win = await operatorPage(app);
     await operatorReady(win);
     await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('pro'));
-    await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.choose('15'));
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.choose('s58'));
     await setUpScreen(win, 'Final short-show hall', 0);
     const hall = await outputPage(app);
     await outputReady(hall);

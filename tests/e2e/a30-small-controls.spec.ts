@@ -9,7 +9,7 @@ test('small controls:97% private press, invisible targets and warm tooltip witho
     await win.emulateMedia({ reducedMotion: 'no-preference' });
     expect(await win.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(false);
     await sizeOperatorWindow(app, win, { width: 1440, height: 860 });
-    await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.choose('15'));
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.choose('s58'));
     const help = win.getByTestId('help-toggle');
     const visible = await help.boundingBox();
     if (!visible) throw new Error('No Help');

@@ -27,6 +27,11 @@ import { sizeOperatorWindow } from './window-size';
  * - Up next's dot, 6 px, in next's colour;
  * - (the brand's gold on the status bar's top edge until alpha.28.1, when the bar went).
  *
+ * alpha.31 (the owner's approved picture and "one gold button in a place", 22 Dec 2026; styles/look31.css): the approved
+ * colours draw none of those small marks. LIVE is one red frame, 3 px, a thin quiet line while nothing is up; Next is the
+ * metal key itself, with no line under it; and Up next is said in a caption of its own instead of a dot. With more
+ * contrast asked for (or a colour of one's own) every mark above is still drawn, so both are checked, at each size.
+ *
  * LIVE's height and Next's width against Back's stay a28-ui-live-nextback.spec.ts's and a28-ui-live-size.spec.ts's:
  * none of these takes room. Placeholder content only.
  */
@@ -39,6 +44,8 @@ const SIZES = [
 ] as const;
 
 const CLEAR = 'rgba(0, 0, 0, 0)';
+/** LIVE's red, the same in every colour. */
+const LIVE_RED = '#d91e2a';
 
 /** A colour as Chromium's computed style says it: rgb(), or rgba() with its alpha to the hundredth. */
 const said = (hex: string) => {
@@ -70,7 +77,7 @@ const corners = (win: Page) =>
     const f = frame.getBoundingClientRect();
     const b = box.getBoundingClientRect();
     const fs = getComputedStyle(frame);
-    // The line is the box's ::before, on its whole box (a border on the box would move the corners in).
+    // The line is the box's ::before (a border on the box would move the corners in): on its whole box, or 1 px out.
     const bs = getComputedStyle(box, '::before');
     // The frame's edge colour: its line's, drawn above the picture since GA28b (the frame's own border paints nothing).
     const frameEdge = bs.borderTopColor;
@@ -82,6 +89,8 @@ const corners = (win: Page) =>
       // nothing. Drawn under the picture, the picture's rounded clip covered its inner curve's antialiased pixels one way
       // in one frame and another in the next.
       line: {
+        out: [bs.top, bs.right, bs.bottom, bs.left],
+        content: bs.content !== 'none' && bs.position === 'absolute',
         onFrame:
           [b.left - f.left, b.top - f.top, b.right - f.right, b.bottom - f.bottom].every(
             (d) => Math.abs(d) < 0.01,
@@ -157,7 +166,14 @@ const nextMarks = (win: Page) =>
     };
     const dot = column?.querySelector('[data-testid="up-next-dot"]');
     const d = dot?.getBoundingClientRect();
+    const caption = [...(column?.querySelectorAll('[data-testid="up-next-words"] > span') ?? [])].find(
+      (el) => el.textContent === 'Up next',
+    );
     return {
+      caption: caption && {
+        colour: getComputedStyle(caption).color,
+        shown: caption.getBoundingClientRect().height > 0,
+      },
       inside: flame('inside'),
       under: flame('under'),
       dot:
@@ -172,9 +188,10 @@ const nextMarks = (win: Page) =>
     };
   });
 
-async function checkLook(app: ElectronApplication, win: Page, a: Appearance) {
+/** Every mark, as with more contrast asked for: the corners outside the frame, Next's flame and Up next's dot. */
+async function checkMarks(app: ElectronApplication, win: Page, a: Appearance) {
   for (const size of SIZES) {
-    const where = `${a.name}, ${String(size.width)} × ${String(size.height)}`;
+    const where = `${a.name}, more contrast, ${String(size.width)} × ${String(size.height)}`;
     await sizeOperatorWindow(app, win, size);
     // Nothing up yet: the corners in the frame's quiet edge.
     await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'clearAll' }));
@@ -244,6 +261,55 @@ async function checkLook(app: ElectronApplication, win: Page, a: Appearance) {
   }
 }
 
+/** The approved picture's: one frame round LIVE, no corner, flame or dot, and Up next said in its own caption. */
+async function checkLook(app: ElectronApplication, win: Page, a: Appearance) {
+  for (const size of SIZES) {
+    const where = `${a.name}, ${String(size.width)} × ${String(size.height)}`;
+    await sizeOperatorWindow(app, win, size);
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'clearAll' }));
+    for (const lit of [false, true]) {
+      if (lit) await goLive(win, 0);
+      await expect
+        .poll(async () => (await corners(win))?.lit, {
+          message: `${where}: ${lit ? 'a slide' : 'nothing'} up`,
+        })
+        .toBe(String(lit));
+      const drawn = await corners(win);
+      const state = `${where}, ${lit ? 'lit' : 'quiet'}`;
+      expect(drawn?.hidden, `${state}: hidden from screen readers`).toBe('true');
+      expect(
+        drawn?.list.map((c) => [c.corner, c.size]),
+        `${state}: no corner drawn over the frame`,
+      ).toEqual(['top-left', 'top-right', 'bottom-right', 'bottom-left'].map((corner) => [corner, [0, 0]]));
+      const line = drawn?.line;
+      const thick = lit ? '3px' : '1px';
+      expect(line?.content, `${state}: the frame's line, above the picture`).toBe(true);
+      // 1 px out and 3 px thick: its inner 2 px lie on the frame's own border, which paints nothing. Never on the picture.
+      expect(line?.out, `${state}: the frame's line, 1 px outside the frame's box`).toEqual(
+        Array(4).fill('-1px'),
+      );
+      expect(line?.width, `${state}: the frame's line, ${thick} all round`).toEqual(Array(4).fill(thick));
+      expect(line?.under, `${state}: the frame's own border, under the picture, paints nothing`).toEqual([
+        '2px',
+        CLEAR,
+      ]);
+      expect(line?.style, `${state}: the frame's line, solid`).toBe('solid');
+      expect(line?.colours, `${state}: the frame's line, one colour all round`).toBe(1);
+      expect(line?.colour, `${state}: red while something is up, else the quiet line`).toBe(
+        said(lit ? LIVE_RED : activePaint(a.id).ln),
+      );
+    }
+    const marks = await nextMarks(win);
+    for (const flame of [marks?.inside, marks?.under]) {
+      expect(flame?.height, `${where}: no line under Next, which is the metal key`).toBe(0);
+      expect(flame?.hidden, `${where}: hidden from screen readers`).toBe('true');
+    }
+    expect(marks?.dot?.size, `${where}: no dot by Up next`).toEqual([0, 0]);
+    expect(marks?.caption?.shown, `${where}: Up next in a caption of its own`).toBe(true);
+    await expect(win.locator('footer[aria-label="Status"]'), `${where}: no status bar`).toHaveCount(0);
+  }
+}
+
 /*
  * alpha.29 (CHANGES-29 Colour §1–2: the old appearances are gone, each layout has its own colour sets, White and Black
  * among the ten defaults; the lead's ruling APPEARANCE-CATALOGUE = alpha.29 catalogue): White and Black are the Console
@@ -260,7 +326,7 @@ function colourSet(id: 'white' | 'black'): Appearance {
 }
 
 for (const a of [colourSet('white'), colourSet('black')]) {
-  test(`${a.name}: LIVE's viewfinder corners outside its frame, Next's flame and Up next's dot at four sizes, and no status bar`, async () => {
+  test(`${a.name}: LIVE in one frame, Next a key with no line under it, no status bar; with more contrast LIVE's viewfinder corners outside its frame, Next's flame and Up next's dot; at four sizes`, async () => {
     test.setTimeout(120_000);
     const { app } = await launchApp();
     try {
@@ -275,19 +341,22 @@ for (const a of [colourSet('white'), colourSet('black')]) {
       });
       expect(vars).toEqual([brandGold(a).tick, nextFlame(a) ?? 'transparent']);
       await checkLook(app, win, a);
+      await win.emulateMedia({ contrast: 'more' });
+      await checkMarks(app, win, a);
     } finally {
       await app.close();
     }
   });
 }
 
-test('Depth (Follow the computer): the corners outside the frame and seen, where the frame reaches into the inset', async () => {
+test('Depth (Follow the computer), more contrast: the corners outside the frame and seen, where the frame reaches into the inset', async () => {
   test.setTimeout(60_000);
   const { app } = await launchApp(OWN_APPEARANCE);
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
     await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
+    await win.emulateMedia({ contrast: 'more' });
     for (const size of [SIZES[0], SIZES[2]]) {
       const where = `Depth, ${String(size.width)} × ${String(size.height)}`;
       await sizeOperatorWindow(app, win, size);

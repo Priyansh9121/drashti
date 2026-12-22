@@ -7,13 +7,13 @@ test('Console uses one soft Library and Sabha flow segment while both native spa
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
-    expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.choose('15'))).toEqual({
+    expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.choose('s58'))).toEqual({
       ok: true,
     });
-    await expect(win.locator('html')).toHaveAttribute('data-appearance', '15');
+    await expect(win.locator('html')).toHaveAttribute('data-appearance', 's58');
     const library = win.getByTestId('library-button');
     const flow = win.getByTestId('sabha-flow-button');
-    const paint = activePaint('15');
+    const paint = activePaint('s58');
     const rgb = (hex: string) =>
       `rgb(${[1, 3, 5].map((offset) => parseInt(hex.slice(offset, offset + 2), 16)).join(', ')})`;
     const actual = await library.evaluate((button) => {
