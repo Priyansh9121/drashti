@@ -68,6 +68,55 @@ function Words({
 const PIP_LIT =
   'bg-live/15! text-fg! hover:bg-live/15! shadow-[inset_0_0_0_1px_var(--color-live-edge)] hover:shadow-[inset_0_0_0_2px_var(--color-live-edge)]!';
 
+/** Picture in Picture ↗ in the top bar, Pro Mode's and (alpha.31) Simple Mode's: it opens the tool's own window. */
+export function TopPip({ crowded = false }: { crowded?: boolean }) {
+  // The box on the screens now (the show's): lit, red with a dot (alpha.28 P6).
+  // Lit for the show's box alone: the practice show never has one (it leaves the hall's alone), as the bottom
+  // strip's Take off was unlit there until alpha.28.
+  const practising = usePractice((s) => s.on);
+  const pipOn = usePipOn() && !practising;
+  return (
+    <span className={cx('inline-flex rounded-md', pipOn && 'bg-panel-2')} data-top-pip="">
+      <Tooltip
+        content={
+          pipOn
+            ? 'Picture in Picture is on the screens: opens its window, to change it or go off'
+            : 'Picture in Picture: opens its own window, to show something small in a corner of the screens'
+        }
+        side="bottom"
+      >
+        <Button
+          variant="ghost"
+          icon={pipOn ? undefined : PictureInPicture2}
+          onClick={() => {
+            openPip();
+          }}
+          data-testid="open-pip"
+          data-tool-icon-owner="picture-in-picture"
+          style={toolIdentityStyle('picture-in-picture')}
+          data-live={pipOn ? 'true' : undefined}
+          className={cx(iconClass('pip', crowded), pipOn && PIP_LIT)}
+        >
+          {pipOn && (
+            <span aria-hidden="true" className="flex h-4 w-4 shrink-0 items-center justify-center">
+              <span className="h-2 w-2 rounded-full bg-live-edge forced-colors:bg-[Highlight]" />
+            </span>
+          )}
+          <Words button="pip" crowded={crowded}>
+            Picture in Picture
+          </Words>
+          <ArrowUpRight
+            size={14}
+            aria-hidden="true"
+            data-opens-window=""
+            className={cx('shrink-0', wordsClass('pip', crowded))}
+          />
+        </Button>
+      </Tooltip>
+    </span>
+  );
+}
+
 /** A hairline between the top bar group's parts (alpha.24, uitop): decoration only. */
 function Divider() {
   return <span aria-hidden="true" className="h-5 w-px shrink-0 bg-header-field/40" />;
@@ -109,11 +158,6 @@ export function Header({
   const crowded = useNetwork((s) => s.status?.on ?? false);
   // To Simple Mode: a double-click (or Enter twice), nothing else (the owner, 11 Nov 2026); one click says so.
   const toSimple = useDoubleClickSwitch('Simple Mode', () => void enterSimpleMode());
-  // The box on the screens now (the show's): Picture in Picture lit, red with a dot (alpha.28 P6).
-  // Lit for the show's box alone: the practice show never has one (it leaves the hall's alone), as the bottom
-  // strip's Take off was unlit there until alpha.28.
-  const practising = usePractice((s) => s.on);
-  const pipOn = usePipOn() && !practising;
   const headerStates = (
     <HeaderStates>
       <OnAirBadges />
@@ -159,46 +203,7 @@ export function Header({
       </Tooltip>
     </>
   );
-  const pip = (
-    <span className={cx('inline-flex rounded-md', pipOn && 'bg-panel-2')} data-top-pip="">
-      <Tooltip
-        content={
-          pipOn
-            ? 'Picture in Picture is on the screens: opens its window, to change it or go off'
-            : 'Picture in Picture: opens its own window, to show something small in a corner of the screens'
-        }
-        side="bottom"
-      >
-        <Button
-          variant="ghost"
-          icon={pipOn ? undefined : PictureInPicture2}
-          onClick={() => {
-            openPip();
-          }}
-          data-testid="open-pip"
-          data-tool-icon-owner="picture-in-picture"
-          style={toolIdentityStyle('picture-in-picture')}
-          data-live={pipOn ? 'true' : undefined}
-          className={cx(iconClass('pip', crowded), pipOn && PIP_LIT)}
-        >
-          {pipOn && (
-            <span aria-hidden="true" className="flex h-4 w-4 shrink-0 items-center justify-center">
-              <span className="h-2 w-2 rounded-full bg-live-edge forced-colors:bg-[Highlight]" />
-            </span>
-          )}
-          <Words button="pip" crowded={crowded}>
-            Picture in Picture
-          </Words>
-          <ArrowUpRight
-            size={14}
-            aria-hidden="true"
-            data-opens-window=""
-            className={cx('shrink-0', wordsClass('pip', crowded))}
-          />
-        </Button>
-      </Tooltip>
-    </span>
-  );
+  const pip = <TopPip crowded={crowded} />;
   const pipInTools = arranged && toolPlacement === 'topbar';
   return (
     <>

@@ -43,9 +43,10 @@ describe('Simple Mode Features (alpha.22)', () => {
       expect(isSimpleFeature(id), id).toBe(false);
   });
 
-  it('none to begin with; what was saved is read back in the column’s order, anything unknown or doubled left out, never more than three', () => {
+  it('Picture in Picture alone to begin with (alpha.31); what was saved is read back in the column’s order, anything unknown or doubled left out, never more than three', () => {
     expect(SIMPLE_FEATURES_MAX).toBe(3);
-    expect(readSimpleFeatures(undefined)).toEqual([]);
+    expect(readSimpleFeatures(undefined)).toEqual(['picture-in-picture']);
+    expect(readSimpleFeatures([])).toEqual([]);
     expect(readSimpleFeatures(null)).toEqual([]);
     expect(readSimpleFeatures('messages')).toEqual([]);
     expect(readSimpleFeatures(['picture-in-picture', 'messages'])).toEqual([

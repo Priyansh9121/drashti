@@ -3,7 +3,8 @@
  * and simple mode. in edit, saying that the features can be brought to simple mode, only 1-2 and max 3. so that the
  * meaning of simple mode doesnt go away, the features can be toggled and can be brought to simple mode, like an on and
  * off button"): Edit › Simple Mode Features…, in Pro Mode only, an on/off switch for each of Pro Mode's tools under
- * LIVE that run the show and Simple Mode lacks, up to three, none to begin with. In Simple Mode each chosen tool is its
+ * LIVE that run the show and Simple Mode lacks, up to three; Picture in Picture alone to begin with (alpha.31, the owner,
+ * 23 Dec 2026: "no picture in picture, in simple mode"; none until then). In Simple Mode each chosen tool is its
  * own folding section under Audio, folded to begin with, with only what runs the show: what sets it up stays Pro
  * Mode's (main/simple-mode.ts SIMPLE_FEATURE_CHANNELS, shared/mode.ts SIMPLE_FEATURE_COMMANDS, and the sections'
  * operate-only parts in the window). Kept with this computer's library, as the mode is (main/simple-features.ts).
@@ -75,6 +76,9 @@ export const SIMPLE_FEATURES: readonly SimpleFeatureWords[] = [
 /** At most this many at once (the owner: "only 1-2 and max 3"). */
 export const SIMPLE_FEATURES_MAX = 3;
 
+/** What Simple Mode has until any is turned on or off. */
+const SIMPLE_FEATURES_AT_FIRST: readonly SimpleFeature[] = ['picture-in-picture'];
+
 /** What the window says above the switches. */
 export const SIMPLE_FEATURES_LINE =
   'Bring up to 3 of Pro Mode’s tools into Simple Mode. Keeping it to one or two keeps Simple Mode simple.';
@@ -92,10 +96,12 @@ const inOrder = (chosen: ReadonlySet<SimpleFeature>): SimpleFeature[] => ORDER.f
 
 /**
  * The tools as saved, read back: in the column's order, anything unknown or doubled left out, and never more than three
- * (the first three in that order). Nothing saved, or what cannot be read: none, the default. A tool that is gone since it
+ * (the first three in that order). Nothing saved yet: Picture in Picture (SIMPLE_FEATURES_AT_FIRST); what cannot be read:
+ * none. A tool that is gone since it
  * was saved (Show a Stream Link…, removed after alpha.25) is one unknown now, so it is left out and frees its place.
  */
 export function readSimpleFeatures(saved: unknown): SimpleFeature[] {
+  if (saved === undefined) return [...SIMPLE_FEATURES_AT_FIRST];
   if (!Array.isArray(saved)) return [];
   return inOrder(new Set(saved.filter(isSimpleFeature))).slice(0, SIMPLE_FEATURES_MAX);
 }

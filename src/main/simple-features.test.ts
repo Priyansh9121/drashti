@@ -21,8 +21,9 @@ function keeper(saved: unknown) {
 }
 
 describe('SimpleFeaturesKeeper (alpha.22)', () => {
-  it('starts with none; with what was saved, read as the rule reads it', () => {
-    expect(keeper(undefined).k.chosen()).toEqual([]);
+  it('starts with Picture in Picture (alpha.31); with what was saved, none included, read as the rule reads it', () => {
+    expect(keeper(undefined).k.chosen()).toEqual(['picture-in-picture']);
+    expect(keeper([]).k.chosen()).toEqual([]);
     expect(keeper(['picture-in-picture', 'messages', 'midi']).k.chosen()).toEqual([
       'messages',
       'picture-in-picture',

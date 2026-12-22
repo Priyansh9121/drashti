@@ -47,6 +47,7 @@ import { RecoveryBanner } from '../operator/RecoveryBanner';
 import { AppInfoMark, NoticeArea, TodayCalendar } from '../operator/StatusBar';
 import { AccessOfflineNotice } from '../access/AccessOfflineNotice';
 import { openDashboard } from '../nodes/nodes-store';
+import { TopPip } from '../operator/Header';
 import { ScreensSummary } from '../operator/StatusLine';
 import { LiveStatus } from '../operator/StatusLine';
 import { useKeymap } from '../operator/useKeymap';
@@ -260,6 +261,7 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
   // column, its space over the playlists (alpha.27 flowspace27).
   const flowChosen = useSimpleFeatures((s) => s.chosen.includes('sabha-flow'));
   const flowOpen = useFlowPanel((s) => s.open);
+  const pipHere = useSimpleFeatures((s) => s.chosen.includes('picture-in-picture'));
   const items = usePlaylists((s) => s.items);
   const openId = usePlaylists((s) => s.openId);
   const treeUnread = usePlaylists((s) => s.unread.playlists);
@@ -337,6 +339,7 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
         {/* The way back to Pro Mode (Session 20: small, at the top, far from the show's controls; Windows hides the
             menu bar). With Simple access (Session 55) there is none: one line says so in its place. */}
         {/* How many screens show, opening the screens dashboard (alpha.28.1: in the status bar until then). */}
+        {pipHere && <TopPip />}
         <ScreensSummary onOpen={openDashboard} />
         {/* Today's date and festivals (alpha.28.1: in the status bar until then): Pro Mode has it at the end of the left
             column's space buttons, which Simple Mode shows only with the Sabha flow chosen; here it is always in sight. */}

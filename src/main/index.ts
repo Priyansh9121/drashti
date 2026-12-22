@@ -4957,7 +4957,7 @@ function start(): void {
     },
   });
   // Simple Mode Features (alpha.22; the owner's "the features can be brought to simple mode, only 1-2 and max 3"): which
-  // of Pro Mode's tools Simple Mode has, kept with the library as the mode is, none to begin with. Simple Mode's lock
+  // of Pro Mode's tools Simple Mode has, kept with the library as the mode is (Picture in Picture to begin with). Simple Mode's lock
   // and the engine read it as each request comes, so a tool turned off ends at once.
   const simpleFeatures = new SimpleFeaturesKeeper({
     saved: settings.get('simpleFeatures'),

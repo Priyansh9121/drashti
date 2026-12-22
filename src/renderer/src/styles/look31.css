@@ -68,19 +68,6 @@
     & [data-header] [data-top-pip] [data-opens-window] {
       display: none;
     }
-    /* Its icon alone is drawn; its words stay, as its name. */
-    & [data-header] [data-top-pip] [data-header-words] {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
-    & [data-header] [data-top-pip] button {
-      width: 32px !important;
-      padding-inline: 0 !important;
-    }
     & [data-header] [data-testid='live-status']:has(> [data-live-badge-room] > [data-badge].bg-live) {
       background-color: var(--console-lvp, #d91e2a);
       padding: 3px 12px 3px 4px;
