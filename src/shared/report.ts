@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { ACCESS_REPORT, ACCESS_TOKEN_ALPHABET } from './access-protocol';
 import { formatBytes } from './format';
 import { isLogPeriod, type LogPeriod } from './log-period';
-import { cutText, joinConjuncts } from './text';
+import { cutText, joinConjuncts, letters } from './text';
 
 /*
  * Help › Report a Problem… (x49, the owner's Q60-38 and his "Yes, all A" to Q60-42 on 20 Nov 2026): what a report is,
@@ -132,15 +132,13 @@ export function reportCleanLines(value: unknown): string {
     .replace(/^\n+|\n+$/gu, '');
 }
 
-const SEGMENTER =
-  typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
-
 /**
  * Letters as people see them (a conjunct, a letter with its vowel sign, an emoji: one each), as the list counts. A
  * conjunct is one on a browser's engine before Unicode 15.1 too (joinConjuncts), as on Electron's.
  */
 export function reportLetters(text: string): number {
-  return SEGMENTER ? joinConjuncts(SEGMENTER.segment(text)).length : Array.from(text).length;
+  const cutter = letters();
+  return cutter ? joinConjuncts(cutter.segment(text)).length : Array.from(text).length;
 }
 
 /** The subject: the first features (up to three, then how many more) and the reference, 160 characters at most. */
