@@ -146,3 +146,11 @@ it('keeps the moving light under everything, where no press lands on it, and out
     /@media \(forced-colors: active\) or \(prefers-contrast: more\) \{\s*\.light31 \{\s*display: none;/u,
   );
 });
+
+// approved-look30.ts keyTop30 works this top out, so that a ring on the key keeps 3:1 there.
+it('draws a key from the light top its ring is measured on', () => {
+  const css = readFileSync(join(__dirname, '../renderer/src/styles/buttons31.css'), 'utf8');
+  expect(css.replace(/\s+/gu, ' ')).toContain(
+    '--k3-face-a: light-dark( color-mix(in oklab, var(--console-s1), #ffffff 70%), color-mix(in oklab, var(--console-s3), #ffffff 15%) );',
+  );
+});

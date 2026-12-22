@@ -1,7 +1,13 @@
 import { contrastRatio, over } from '../contrast';
 import { describe, expect, it } from 'vitest';
 import { APPROVED_APPEARANCES_30 } from './approved-appearance30';
-import { APPROVED_COLOURS_30, approvedConsoleVars30, nearestApprovedColour30 } from './approved-look30';
+import {
+  APPROVED_COLOURS_30,
+  approvedConsoleVars30,
+  keyTop30,
+  nearestApprovedColour30,
+} from './approved-look30';
+import { oklabMix } from './set-words';
 
 /** `from` to `to`, as the colours' own ids are written. */
 const ids = (from: number, to: number) =>
@@ -90,18 +96,22 @@ describe('the owner’s colours: 52 shiny ones and two simple (alpha.31)', () =>
     expect(fallbacks).toBe(21);
   });
   it('keeps the rail ring at 3:1 at rest, active and hover without changing authored paints', () => {
-    let fallbacks = 0;
-    for (const { t } of APPROVED_COLOURS_30) {
+    const inWords: string[] = [];
+    for (const { id, dark, t } of APPROVED_COLOURS_30) {
       const vars = approvedConsoleVars30(t);
       const ring = vars['--console-rail-ring'];
       expect([t.fr, t.tx]).toContain(ring);
-      // On the rail's glass too, with the whole of the colour's own light behind it (w1).
-      for (const ground of [t.s1, t.s2, t.s3, t.w1])
-        expect(contrastRatio(ring ?? '', ground)).toBeGreaterThanOrEqual(3);
+      // On the rail's glass too, with the whole of the colour's own light behind it (w1), and on the light top of its key
+      // (held to styles/buttons31.css in console-board30.test.ts).
+      const top = dark ? oklabMix('#ffffff', 0.15, t.s3) : oklabMix('#ffffff', 0.7, t.s1);
+      expect(keyTop30(t), id).toBe(top);
+      for (const ground of [t.s1, t.s2, t.s3, t.w1, top])
+        expect(contrastRatio(ring ?? '', ground), `${id} on ${ground}`).toBeGreaterThanOrEqual(3);
       expect(vars['--console-fr']).toBe(t.fr);
-      if (ring !== t.fr) fallbacks++;
+      if (ring !== t.fr) inWords.push(id);
     }
-    expect(fallbacks).toBe(0);
+    // Midnight indigo's copper is 2.8:1 on its key's top: its ring is its words' colour.
+    expect(inWords).toEqual(['s53']);
     expect(approvedConsoleVars30()['--console-rail-ring']).toBe('initial');
   });
   it('keeps live and on-air words at 4.5:1 in all 54 without changing state fills', () => {
