@@ -12,7 +12,7 @@ import { sizeOperatorWindow } from './window-size';
 
 /*
  * What stands in the open tool's place while no tool is open, in Pro Mode, which starts with none.
- * alpha.31 (the owner's approved picture, 22 Dec 2026): the "On screen" list, five rows, one for each layer of the
+ * alpha.31 (the owner's approved picture, 22 Dec 2026): the "On screen" list, six rows, one for each layer of the
  * screens, in place of the line "Choose a tool.". Its box starts at LIVE's foot, as an open tool's does; every row is
  * whole in the window at every size from CI's to full HD, with nothing to scroll to; and a layer coming up or going off
  * changes a row's words, never its place. The tools, in the rail beside it, never show steps.
@@ -26,7 +26,7 @@ const SIZES = [
   { width: 1440, height: 900 },
   { width: 1920, height: 1080 },
 ] as const;
-const ROWS = ['Slide', 'Background', 'Audio', 'Messages', 'Lower thirds'];
+const ROWS = ['Slide', 'Background', 'Picture in Picture', 'Lower thirds', 'Messages', 'Audio'];
 
 const read = (win: Page) =>
   win.evaluate(() => {

@@ -350,7 +350,7 @@ test('the chosen playlist’s backing under Rename and Delete is the row’s own
           backing: seen([getComputedStyle(r).color, getComputedStyle(b).backgroundColor]),
         };
       }, id);
-    for (const look of ['36', '01', '15', '47']) {
+    for (const look of ['s75', 's71', 's58', 's47']) {
       await chooseMenuItem(app, `appearance-${look}`);
       await expect(win.locator('html')).toHaveAttribute('data-appearance', look);
       await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');

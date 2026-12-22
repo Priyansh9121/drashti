@@ -473,7 +473,7 @@ for (const proof of [
     mkdirSync(pictures, { recursive: true });
     const { app } = await launchApp(
       {
-        DRASHTI_TEST_APPEARANCE: '36',
+        DRASHTI_TEST_APPEARANCE: 's36',
         DRASHTI_TEST_CLOCK_HOLD: '1',
         DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
       },
@@ -918,7 +918,7 @@ test('without a graphics chip the 7 GL and 4 native transitions take the Fade an
   mkdirSync(pictures, { recursive: true });
   const { app } = await launchApp(
     {
-      DRASHTI_TEST_APPEARANCE: '36',
+      DRASHTI_TEST_APPEARANCE: 's36',
       DRASHTI_TEST_CLOCK_HOLD: '1',
       DRASHTI_TEST_GPU_COMPOSITING: 'disabled_software',
     },
@@ -985,7 +985,7 @@ test('a GL transition draws its shader again when sought back or shown again, an
   mkdirSync(pictures, { recursive: true });
   const { app } = await launchApp(
     {
-      DRASHTI_TEST_APPEARANCE: '36',
+      DRASHTI_TEST_APPEARANCE: 's36',
       DRASHTI_TEST_CLOCK_HOLD: '1',
       DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
     },
@@ -1133,7 +1133,7 @@ test('a rework draws again when shown again mid-transition, and a real context l
   mkdirSync(pictures, { recursive: true });
   const { app } = await launchApp(
     {
-      DRASHTI_TEST_APPEARANCE: '36',
+      DRASHTI_TEST_APPEARANCE: 's36',
       DRASHTI_TEST_CLOCK_HOLD: '1',
       DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
     },
