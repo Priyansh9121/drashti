@@ -60,10 +60,11 @@ async function comesOverThePlaylists(space: Locator): Promise<void> {
 }
 
 /**
- * The left column's head row in Pro Mode (alpha.29, BUILD-SPEC.md §1a: "Library takes its own width and Sabha flow
- * takes the rest"; 781956238, arrangement-left.css; alpha.28: equal halves), each in px: how far Library is from its own
- * width (its icon, words, padding and edges), how far Sabha flow starts from the row's gap after Library, and how far
- * it ends from the row's own end (inside its padding).
+ * The left column's head row in Pro Mode, each in px: how far Library is from its own width (its icon, words, padding
+ * and edges), how far the two are from equal halves, how far Sabha flow starts from the row's gap after Library, and
+ * how far it ends from the row's own end (inside its padding). In a window 1200 px wide or more they are a switch in two
+ * halves (alpha.31's look, look31.css); in a narrower one Library takes its own width and Sabha flow the rest
+ * (alpha.29, BUILD-SPEC.md §1a; 781956238, arrangement-left.css).
  */
 const headRow = (win: Page) =>
   win.getByTestId('column-left').evaluate((column) => {
@@ -88,6 +89,7 @@ const headRow = (win: Page) =>
     const flowBox = flow.getBoundingClientRect();
     return {
       libraryOwn: Math.abs(libraryBox.width - ownWidth),
+      halves: Math.abs(libraryBox.width - flowBox.width),
       flowStart: Math.abs(flowBox.left - libraryBox.right - px(rowStyle.columnGap)),
       flowEnd: Math.abs(flowBox.right - rowEnd),
     };
@@ -112,8 +114,8 @@ test('Sabha flow opens in a space of its own over the playlists, like Library: b
   await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
   const { space, button, library } = parts(win);
 
-  // Shut to begin with: where both names fit, the two buttons stay side by side, Library at its own width and Sabha
-  // flow the rest of the row (alpha.29, BUILD-SPEC.md §1a; alpha.28: equal halves).
+  // Shut to begin with: where both names fit, the two buttons stay side by side, in two halves of the row at this
+  // width (alpha.31; alpha.29: Library at its own width, Sabha flow the rest).
   await expect(space).toHaveCount(0);
   await expect(library).toBeVisible();
   await expect(button).toHaveText('Sabha flow');
@@ -123,7 +125,7 @@ test('Sabha flow opens in a space of its own over the playlists, like Library: b
   expect(buttonBox?.x ?? 0).toBeGreaterThan(libraryBox?.x ?? Infinity);
   const row = await headRow(win);
   expect(row, 'Library and Sabha flow in one head row').not.toBeNull();
-  expect(row?.libraryOwn ?? Infinity, 'Library at its own width').toBeLessThan(1);
+  expect(row?.halves ?? Infinity, 'Library and Sabha flow in two halves').toBeLessThan(1);
   expect(row?.flowStart ?? Infinity, 'Sabha flow from the gap after Library').toBeLessThan(1);
   expect(row?.flowEnd ?? Infinity, 'Sabha flow to the row’s end').toBeLessThan(1);
   await sizeOperatorWindow(app, win, CI_WINDOW);
@@ -181,6 +183,8 @@ test('Sabha flow opens in a space of its own over the playlists, like Library: b
   // Sabha flow; the library shut, both buttons are back.
   await button.click();
   await expect(space).toHaveCount(1);
+  // Each once it has come in from the side (DESIGN.md's Movement), not on the way.
+  await settled(win);
   const spaceBox = await space.boundingBox();
   await win.keyboard.press(process.platform === 'darwin' ? 'Meta+f' : 'Control+f');
   const sheet = win.getByTestId('library-sheet');
@@ -188,6 +192,7 @@ test('Sabha flow opens in a space of its own over the playlists, like Library: b
   await expect(win.locator('#library-search')).toBeFocused();
   await expect(space).toHaveCount(0);
   await expect(button).toHaveCount(0);
+  await settled(win);
   expect(await sheet.boundingBox()).toEqual(spaceBox);
   await win.getByTestId('library-close').click();
   await expect(sheet).toHaveCount(0);
@@ -355,14 +360,16 @@ test('the Library and Sabha flow controls keep their complete names and targets 
       const libraryBox = await library.boundingBox();
       const flowBox = await button.boundingBox();
       // alpha.29 keeps them side by side in the head row here too (BUILD-SPEC.md §1a: Library its own width, Sabha flow
-      // the rest; in a list column under 220 px their icons drop, never the words), where alpha.28 gave each its own row.
+      // the rest; two halves from 1200 px since alpha.31; in a list column under 220 px their icons drop, never the
+      // words), where alpha.28 gave each its own row.
       expect(Math.round(flowBox?.y ?? 0), 'the intact names side by side in one row here').toBe(
         Math.round(libraryBox?.y ?? -1),
       );
       expect(flowBox?.x ?? 0, 'Sabha flow after Library').toBeGreaterThan(libraryBox?.x ?? Infinity);
       const row = await headRow(win);
       expect(row, 'Library and Sabha flow in one head row').not.toBeNull();
-      expect(row?.libraryOwn ?? Infinity, 'Library at its own width').toBeLessThan(1);
+      if (size.width < 1200) expect(row?.libraryOwn ?? Infinity, 'Library at its own width').toBeLessThan(1);
+      else expect(row?.halves ?? Infinity, 'Library and Sabha flow in two halves').toBeLessThan(1);
       expect(row?.flowStart ?? Infinity, 'Sabha flow from the gap after Library').toBeLessThan(1);
       expect(row?.flowEnd ?? Infinity, 'Sabha flow fills the rest of the row').toBeLessThan(1);
       await library.click();
