@@ -127,6 +127,12 @@ export function keepEditing(): void {
   keptOpen(asking);
 }
 
+/** The question could not be loaded: kept open and said, never closed or changed without asking. */
+export function couldNotAsk(): void {
+  keepEditing();
+  useStudio.setState({ problem: 'Your changes are not saved yet. Save them, then try again.' });
+}
+
 /** The question's Save changes: saved, then on; not saved (its problem shown), kept open. */
 export function saveThenGo(): void {
   const asking = useStudio.getState().asking;

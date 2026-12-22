@@ -130,6 +130,30 @@ async function openStudio(app: ElectronApplication, win: Page): Promise<Page> {
   return studio;
 }
 
+/**
+ * Typed, and main told it has changes not saved: its page says so from an effect after the change, and one more of its
+ * own requests two frames later reaches main after it (a renderer's requests arrive in order).
+ */
+async function typed(studio: Page, words: string): Promise<void> {
+  await studio.getByTestId('lower-third-line').first().fill(words);
+  await expect(studio.getByTestId('lower-third-save')).toBeEnabled();
+  await settledWithMain(studio);
+}
+
+/** Two frames on (the change's effects have run: React runs them after the frame that shows it), and main has answered. */
+async function settledWithMain(studio: Page): Promise<void> {
+  await studio.evaluate(async () => {
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          resolve();
+        });
+      });
+    });
+    await (globalThis as PageGlobals).drashti.lowerThirds.list();
+  });
+}
+
 async function tab(studio: Page, name: string): Promise<void> {
   await studio.getByRole('tab', { name }).click();
   await expect(studio.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true');
@@ -1329,24 +1353,6 @@ test('review 10: an open studio with changes not saved asks before the practice 
       await win.getByRole('menuitem', { name: 'Practise this playlist' }).click();
     };
     const notice = win.getByTestId('notice-area');
-    // Typed, and main told it has changes not saved: its page says so from an effect after the change, and one more
-    // of its own requests two frames later reaches main after it (a renderer's requests arrive in order).
-    const typed = async (studio: Page, words: string) => {
-      await studio.getByTestId('lower-third-line').first().fill(words);
-      await expect(studio.getByTestId('lower-third-save')).toBeEnabled();
-      await studio.evaluate(async () => {
-        // Two frames: the change's effects have run (React runs them after the frame that shows it).
-        await new Promise<void>((resolve) => {
-          requestAnimationFrame(() => {
-            requestAnimationFrame(() => {
-              resolve();
-            });
-          });
-        });
-        await (globalThis as PageGlobals).drashti.lowerThirds.list();
-      });
-    };
-
     // Practice with changes not saved: the studio asks, saying why; Stop practising keeps it, and practice stops.
     let studio = await openStudio(app, win);
     await typed(studio, 'Placeholder unsaved name');
@@ -1411,4 +1417,72 @@ test('review 10: an open studio with changes not saved asks before the practice 
   } finally {
     await app.close();
   }
+});
+
+test('the studio’s question, a file of its own since alpha.31, is never skipped: asked to close before the file is in, the studio stays and asks once it is; where it cannot be had, the studio stays and says so', async () => {
+  test.setTimeout(120_000);
+  const { app, win } = await start();
+  const closeIt = (studio: Page) =>
+    app
+      .evaluate(({ BrowserWindow }) => {
+        BrowserWindow.getAllWindows()
+          .find((w) => w.webContents.getURL().includes('lower-thirds.html'))
+          ?.close();
+      })
+      .then(() => settledWithMain(studio));
+  type Held = typeof globalThis & { question?: { refuse: boolean; asked: number; held: (() => void)[] } };
+  // The question's own file only (StudioQuestion.tsx, lower-thirds/studio/later-part.ts): refused, then held back.
+  await app.evaluate(({ session }) => {
+    const question = { refuse: true, asked: 0, held: [] as (() => void)[] };
+    (globalThis as Held).question = question;
+    session.defaultSession.webRequest.onBeforeRequest((details, answer) => {
+      if (!/\/StudioQuestion-[^/]+\.js$/u.test(details.url)) {
+        answer({});
+        return;
+      }
+      question.asked += 1;
+      if (question.refuse) answer({ cancel: true });
+      else
+        question.held.push(() => {
+          answer({});
+        });
+    });
+  });
+  const asked = () => app.evaluate(() => (globalThis as Held).question?.asked ?? 0);
+
+  // It cannot be had: the window stays, its words with it, and says what to do; saved, there is nothing to ask.
+  let studio = await openStudio(app, win);
+  await typed(studio, 'Placeholder kept name');
+  await closeIt(studio);
+  await expect(
+    studio.getByText('Your changes are not saved yet. Save them, then try again.', { exact: true }),
+  ).toBeVisible();
+  expect(await asked(), 'the file was asked for, and refused').toBeGreaterThan(0);
+  await expect(studio.getByTestId('keep-changes')).toHaveCount(0);
+  await expect(studio.getByTestId('lower-third-line').first()).toHaveValue('Placeholder kept name');
+  await studio.getByTestId('lower-third-save').click();
+  await expect(studio.getByTestId('studio-row')).toHaveAttribute('data-saved', 'true');
+  await settledWithMain(studio);
+  await Promise.all([studio.waitForEvent('close'), closeIt(studio).catch(() => undefined)]);
+
+  // It is slow: nothing closes before it is in, and it asks once it is.
+  await app.evaluate(() => {
+    const { question } = globalThis as Held;
+    if (question) question.refuse = false;
+  });
+  const before = await asked();
+  studio = await openStudio(app, win);
+  await typed(studio, 'Placeholder unsaved name');
+  await closeIt(studio);
+  await expect.poll(asked).toBeGreaterThan(before);
+  await expect(studio.getByTestId('keep-changes')).toHaveCount(0);
+  expect(app.windows().some(isStudio), 'open until it is answered').toBe(true);
+  await app.evaluate(() => {
+    const { question } = globalThis as Held;
+    if (question) for (const go of question.held.splice(0)) go();
+  });
+  await expect(studio.getByTestId('keep-changes')).toBeVisible();
+  await clickClosingStudio(app, win, studio, 'Throw them away');
+  await expect.poll(() => app.windows().some(isStudio)).toBe(false);
+  await app.close();
 });

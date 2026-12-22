@@ -7,7 +7,6 @@ import { Button } from '../../ui/Button';
 import { choiceCard } from '../../ui/choice';
 import { cx } from '../../ui/cx';
 import { Captions, Play, Plus, Trash2 } from '../../ui/icons';
-import { KeepChangesDialog, settingsChanged } from '../../ui/KeepChanges';
 import { Notice } from '../../ui/Notice';
 import { radioKeys, radioTabIndex } from '../../ui/radio';
 import { Truncate } from '../../ui/Truncate';
@@ -20,24 +19,22 @@ import {
   rememberedBackdrop,
   watchesLive,
 } from './backdrop';
+import { useLaterPart } from './later-part';
 import { StudioPreview } from './StudioPreview';
 import { AnimationTab, BackgroundTab, StyleTab, TimingTab, WordsTab } from './StudioTabs';
 import { TemplatePicker } from './LazyTemplatePicker';
 import {
   askedToClose,
-  askWords,
   choose,
   connectStudio,
+  couldNotAsk,
   isDirty,
-  keepEditing,
   makeNew,
   playAgain,
   remove,
   save,
-  saveThenGo,
   showOrHide,
   type StudioTab,
-  throwAway,
   undoDelete,
   useStudio,
 } from './studio-store';
@@ -57,6 +54,8 @@ const TABS: readonly { id: StudioTab; name: string }[] = [
   { id: 'background', name: 'Background' },
   { id: 'timing', name: 'Timing' },
 ];
+
+const loadQuestion = () => import('./StudioQuestion');
 
 /**
  * Closing the window with changes not saved: the main process keeps it open and says so (it knows from here whether
@@ -188,7 +187,8 @@ export function StudioApp() {
   const play = useStudio((s) => s.play);
   const saving = useStudio((s) => s.saving);
   const problem = useStudio((s) => s.problem);
-  const asking = useStudio((s) => s.asking);
+  const asking = useStudio((s) => s.asking !== null);
+  const question = useLaterPart(loadQuestion, asking, couldNotAsk);
   const deleted = useStudio((s) => s.deleted);
   const upId = useEngine((s) => s.state?.layers.lowerThird?.id ?? null);
   const [templatesOpen, setTemplatesOpen] = useState(false);
@@ -396,22 +396,7 @@ export function StudioApp() {
           </footer>
         </main>
       </div>
-      {asking && (
-        <KeepChangesDialog
-          name={id === null ? 'the new lower third' : `“${lowerThirdName(draft.lines)}”`}
-          lost={
-            saved === null
-              ? 'This new lower third is not saved yet.'
-              : `You changed ${String(Math.max(1, settingsChanged(saved, draft)))} setting${settingsChanged(saved, draft) === 1 ? '' : 's'}.`
-          }
-          {...(up ? { live: 'Saving changes it at once on the screens.' } : {})}
-          {...askWords(asking.why)}
-          onKeepEditing={keepEditing}
-          onSave={saveThenGo}
-          onThrowAway={throwAway}
-          saving={saving}
-        />
-      )}
+      {asking && question && <question.StudioQuestion up={up} />}
     </div>
   );
 }
