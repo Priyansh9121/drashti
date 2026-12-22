@@ -397,11 +397,14 @@ test('dialogs, sheets, menus and notices: still where a key opens them, painted 
       mode.plays === 'none' ? 'none 0s' : 'surface-in 0.16s',
     );
     await letTimePass(win, 400, 'long enough for an arrival to have started');
-    // M1-09, the approved arrival of a notice (operator-items.ts): in Lively its face rises 6 px, once; nothing else.
+    // M1-09, the approved arrival of a notice (operator-items.ts), once: in Lively its face rises 6 px, where Calm plays
+    // it comes from three quarters; nothing else, and nothing at all with reduced motion.
     expect(await paints(), said('the notice paints its arrival alone')).toEqual(
-      mode.plays === 'bold'
-        ? ['face on operator-notice: transform translateY(6px) → translateY(0px), 200 ms']
-        : [],
+      {
+        bold: ['face on operator-notice: transform translateY(6px) → translateY(0px), 200 ms'],
+        calm: ['face on operator-notice: opacity 0.75 → 1, 90 ms'],
+        none: [],
+      }[mode.plays],
     );
     await closeLibrary(win);
   });
