@@ -1,7 +1,7 @@
 {
   "version": "1.0.0-alpha.30",
   "restoreIn": "1.0.0-alpha.31",
-  "approval": "Owner, 22 Dec 2026 14:42: skip known obsolete checks and duplicate Black round; mandatory safety/release checks remain.",
+  "approval": "Owner, 22 Dec 2026 14:42: named obsolete UI checks; superseded push policy, 18:44: secret scan, types and lint only. Units must pass locally; unchanged release.yml builds, signs, installs and starts both apps. Restore for alpha.31.",
   "omittedDuplicateJobs": [
     "End-to-end in Black, part 1 of 3 (windows-latest)",
     "End-to-end in Black, part 2 of 3 (windows-latest)",

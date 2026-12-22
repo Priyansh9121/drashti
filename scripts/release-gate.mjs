@@ -12,7 +12,7 @@
 // It asks git (ls-remote, no credentials: the repository is public) and the GitHub CLI (the workflow's own
 // token, with actions: read and checks: read) and runs neither through a shell.
 import { spawnSync } from 'node:child_process';
-import { alpha30Deferrals, requiredJobsForVersion } from './alpha30-reviewed-deferrals.mjs';
+import { requiredJobsForVersion } from './alpha30-reviewed-deferrals.mjs';
 import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
