@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { contrastRatio } from '../../../shared/contrast';
 import { MAY_SHOW_ICON_ALONE, WORDS_FROM } from './top-bar';
 
 /*
@@ -6,7 +7,7 @@ import { MAY_SHOW_ICON_ALONE, WORDS_FROM } from './top-bar';
  * header near Screens/Stream/Phones"), where Ready? was (item 10 took it to the Tools menu). Since alpha.28 (P6 and P8
  * of the ui29 audit; the owner on 10 Dec: "a button in the top bar only, opening a simple window to go live or off")
  * it opens Picture in Picture's own window, marked ↗ as a window of its own, as Tools › Picture in Picture… does, and
- * never picks a source itself; while the box is up it is lit, a red tint and a red dot in its icon's place.
+ * never picks a source itself; while the box is up it is lit, a dark key with a red dot in its icon's place.
  */
 
 // Header.tsx's own text (the header draws only in a window: its states read the page). Vite hands it over.
@@ -66,7 +67,7 @@ describe('Picture in Picture in the top bar', () => {
     expect(source).toMatch(/import \{[^}]*\bArrowUpRight\b[^}]*\} from '\.\.\/ui\/icons'/u);
   });
 
-  it('is lit while the box is up: a red tint and edge, a red dot in its icon’s place, its tooltip saying so (alpha.28 P6)', () => {
+  it('is lit while the box is up: a dark key, a red dot in its icon’s place, its tooltip saying so (alpha.28 P6)', () => {
     const pip = pipButton();
     // The show's box alone: never lit in the practice show.
     expect(source).toMatch(/const practising = usePractice\(\(s\) => s\.on\);/u);
@@ -75,16 +76,17 @@ describe('Picture in Picture in the top bar', () => {
     expect(pip).toMatch(/data-live=\{pipOn \? 'true' : undefined\}/u);
     expect(pip).toMatch(/className=\{cx\(iconClass\('pip', crowded\), pipOn && PIP_LIT\)\}/u);
     const lit = /const PIP_LIT =\s*'([^']*)';/u.exec(source)?.[1] ?? '';
-    expect(lit).toMatch(/\bbg-live\/\d+!/u);
-    expect(lit).toContain('var(--color-live-edge)');
-    // Under the pointer the red stays, never the plain hover fill (alpha.28 UI pass, P1: audit topbar T3): the same tint,
-    // so its words and dot keep the contrast a28-a11y.spec measures at rest (a deeper tint took the dot under 3:1 on
-    // Black), and its red edge deepens to 2 px as the answer.
-    const tint = /(?:^| )bg-live\/(\d+)!/u.exec(lit)?.[1];
-    expect(tint).toBeDefined();
-    expect(lit.split(' ')).toContain(`hover:bg-live/${tint ?? ''}!`);
-    expect(lit.split(' ')).toContain('hover:shadow-[inset_0_0_0_2px_var(--color-live-edge)]!');
-    expect(lit).not.toMatch(/\bhover:bg-panel/u);
+    // One dark key with a red lamp, at rest and under the pointer, whatever the bar's colour (alpha.31).
+    expect(lit.split(' ')).toEqual([
+      'bg-[#1b1519]!',
+      'text-white!',
+      'hover:bg-[#33262b]!',
+      '[--color-live-edge:#ff453a]',
+    ]);
+    for (const face of ['#1b1519', '#33262b']) {
+      expect(contrastRatio('#ff453a', face)).toBeGreaterThanOrEqual(3);
+      expect(contrastRatio('#ffffff', face)).toBeGreaterThanOrEqual(7);
+    }
     // The dot stands in the icon's 16 px room, so nothing moves as the box goes up or comes off.
     expect(pip).toMatch(/\{pipOn && \(\s*<span aria-hidden="true" className="flex h-4 w-4 shrink-0[^"]*">/u);
     expect(pip).toMatch(/bg-live-edge/u);

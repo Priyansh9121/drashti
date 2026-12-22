@@ -95,7 +95,7 @@ test('Put it back is amber beside the bar’s other keys', async () => {
   });
 });
 
-test('a sound starting or stopping never moves a cued video’s Go and Cancel', async () => {
+test('a sound starting never moves a cued video’s Go and Cancel', async () => {
   test.setTimeout(90_000);
   await inMovingLight(async (app, win, dir) => {
     const video = await makeTestVideo(win, join(dir, 'Placeholder cue.webm'), { seconds: 4, hue: 0 });
@@ -121,11 +121,8 @@ test('a sound starting or stopping never moves a cued video’s Go and Cancel', 
       await expect(win.locator('.sound-desk [data-testid="time-bar-row"]')).toHaveCount(1);
       await letTimePass(win, 200, `${at}: its bar up`);
       expect(await places(win, still), `${at}: a sound up`).toEqual(before);
+      // Clear sound takes the waiting video with it, as it always has.
       await dispatch(win, { type: 'clearLayer', layer: 'audio' });
-      await expect(win.locator('.sound-desk [data-testid="time-bar-row"]')).toHaveCount(0);
-      await letTimePass(win, 200, `${at}: its bar gone`);
-      expect(await places(win, still), `${at}: the sound gone`).toEqual(before);
-      await dispatch(win, { type: 'cancelVideoCue' });
       await expect(win.getByTestId('video-cue')).toHaveCount(0);
     }
   });
