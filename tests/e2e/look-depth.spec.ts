@@ -260,7 +260,8 @@ const barTrim = (win: Page, id: string) =>
 /**
  * What would cost a computer without a graphics chip a new way of drawing (appearance-drawing.spec's rules): a blur
  * round a rounded corner, a gradient but the primary's and the decoration's, a layer of its own. The measured ways of the
- * new look are allowed, each by its exact name (measured-ways.ts).
+ * new look are allowed, each by its exact name (measured-ways.ts). Said softly below: a way that is not still fails the test,
+ * and what comes after it is checked all the same.
  */
 async function newWaysToDraw(win: Page) {
   const ways = await win.evaluate(() => {
@@ -735,7 +736,7 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
         .evaluateAll((slots) => slots.map((slot) => slot.getAttribute('data-arrangement-slot'))),
       `${a.name}: Pro Mode, each part under LIVE one of ${UNDER_LIVE}`,
     ).toEqual(['tool', 'desk']);
-    expect(await newWaysToDraw(win), `${a.name}: nothing live`).toEqual([]);
+    expect.soft(await newWaysToDraw(win), `${a.name}: nothing live`).toEqual([]);
     expect(await overCorners(win), `${a.name}: the columns' corners`).toEqual([]);
 
     // A slide live. alpha.31 (the owner's approved picture, 22 Dec 2026): one clean red frame round the live picture, 3 px
@@ -780,7 +781,7 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
     );
     for (const under of own.light ? [paint.bg, paint.s1] : [paint.s1])
       expect(contrastRatio(paint.live, under), `${a.name}: the frame on ${under}`).toBeGreaterThanOrEqual(3);
-    expect(await newWaysToDraw(win), `${a.name}: in a show`).toEqual([]);
+    expect.soft(await newWaysToDraw(win), `${a.name}: in a show`).toEqual([]);
     expect(await overCorners(win), `${a.name}: the columns' corners in a show`).toEqual([]);
     // Back and Next in line with the live picture's edges, Oops at the end of the LIVE word's line, the next picture
     // from the picture's left edge on Up next's line (alpha.28 UI P5). alpha.29, Pro Mode: the Console's LIVE
@@ -833,7 +834,7 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
     true,
     '2px',
   ]);
-  expect(await newWaysToDraw(win), 'Simple Mode').toEqual([]);
+  expect.soft(await newWaysToDraw(win), 'Simple Mode').toEqual([]);
   expect(await overCorners(win), "Simple Mode: the columns' corners").toEqual([]);
   // Simple Mode's Back and Next in line with its live picture, the next picture from its left edge (it has no Oops).
   expect(
