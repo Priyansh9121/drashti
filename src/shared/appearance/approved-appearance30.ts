@@ -1,12 +1,12 @@
 import { contrastRatio } from '../contrast';
 import { BLACK, WHITE, type Appearance, type Colours } from './appearances';
 import { plainZones } from './zones';
-import { APPROVED_COLOURS_30, type ApprovedColour30 } from './approved-look30';
+import { APPROVED_COLOURS_30, type ApprovedColour30, quietAnywhere } from './approved-look30';
 
 export function approvedAppearance30(entry: ApprovedColour30): Appearance {
   const t = entry.t;
   const base = entry.dark ? BLACK : WHITE;
-  const quiet = [t.bg, t.s1, t.s2, t.s3].every((surface) => contrastRatio(t.mu, surface) >= 7) ? t.mu : t.tx;
+  const quiet = quietAnywhere(t);
   const colours: Colours = {
     ...base.colours,
     ink: t.bg,
