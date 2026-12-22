@@ -360,19 +360,21 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
       <LookMotion where="band" />
       {/* When access ends (Session 54): in the flow, never over the show's controls. No internet is said in the status
           bar, in place of the version, as in Pro Mode (alpha.24). */}
-      <AccessEndsNotice />
-      <RecoveryBanner />
-      {/* A hall screen that stopped (Session 26h), or no sound on the stream (Session 31): in the flow, so
-          they never cover the show's controls. */}
-      <EngineUnread />
-      <StoppedScreens />
-      {/* A display plugged in, given its job by itself (Session 55), and Stage on with no Stage screen: said in the
-          status bar, as in Pro Mode (alpha.24), with no Change… (Simple Mode changes no screen). */}
-      <NoSoundNotice />
-      <StreamPageStopped />
-      {/* Drashti's sound stopped: its sound player kept failing (x53): said here too. */}
-      <SoundPlayerStopped />
-      <VideoInputNotice platform={platform} />
+      <div className="arrangement-alerts" data-arrangement-alerts="simple">
+        <AccessEndsNotice />
+        <RecoveryBanner />
+        {/* A hall screen that stopped (Session 26h), or no sound on the stream (Session 31): in the flow, so
+            they never cover the show's controls. */}
+        <EngineUnread />
+        <StoppedScreens />
+        {/* A display plugged in, given its job by itself (Session 55), and Stage on with no Stage screen: said in the
+            status bar, as in Pro Mode (alpha.24), with no Change… (Simple Mode changes no screen). */}
+        <NoSoundNotice />
+        <StreamPageStopped />
+        {/* Drashti's sound stopped: its sound player kept failing (x53): said here too. */}
+        <SoundPlayerStopped />
+        <VideoInputNotice platform={platform} />
+      </div>
       <SimpleFirstRun platform={platform} />
       <KeysSheet platform={platform} simple />
       <Columns
