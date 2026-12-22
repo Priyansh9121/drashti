@@ -63,6 +63,11 @@ export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<
     ...quiet,
     '--console-live-words': stateWords(paints, 'live'),
     '--console-onair-words': stateWords(paints, 'ac'),
+    '--console-divider-active': paints
+      ? ([paints.ac, paints.fr, paints.tx].find((paint) =>
+          [paints.bg, paints.s1, paints.s2, paints.s3].every((ground) => contrastRatio(paint, ground) >= 3),
+        ) ?? paints.tx)
+      : 'initial',
     '--console-quiet-selected': selectedQuiet,
     '--console-rail-ring': paints
       ? [paints.s1, paints.s2, paints.s3].every((ground) => contrastRatio(paints.fr, ground) >= 3)

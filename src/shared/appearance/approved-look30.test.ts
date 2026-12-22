@@ -68,6 +68,17 @@ describe('owner approved alpha.30 colours', () => {
     expect(approvedConsoleVars30()['--console-live-words']).toBe('initial');
     expect(approvedConsoleVars30()['--console-onair-words']).toBe('initial');
   });
+  it('keeps active divider paint at 3:1 on every adjacent surface in all 51 palettes', () => {
+    for (const { t } of APPROVED_COLOURS_30) {
+      const vars = approvedConsoleVars30(t);
+      const paint = vars['--console-divider-active'] ?? '';
+      expect([t.ac, t.fr, t.tx]).toContain(paint);
+      for (const ground of [t.bg, t.s1, t.s2, t.s3])
+        expect(contrastRatio(paint, ground)).toBeGreaterThanOrEqual(3);
+      expect(vars['--console-ln']).toBe(t.ln);
+    }
+    expect(approvedConsoleVars30()['--console-divider-active']).toBe('initial');
+  });
   it('meets the final words and button contrast budgets', () => {
     for (const { t } of APPROVED_COLOURS_30) {
       expect(contrastRatio(t.tx, t.bg)).toBeGreaterThanOrEqual(7);

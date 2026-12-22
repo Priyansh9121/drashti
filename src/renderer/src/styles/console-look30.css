@@ -534,3 +534,12 @@
     padding-top: calc(10px - var(--live-give-row, 0px));
   }
 }
+
+/* Active dividers keep the quiet rest line; only their interaction paint gains contrast. */
+@media not (forced-colors: active) {
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    .splitter-column-target:is(:hover, :focus-visible, :active)
+    > span {
+    background-color: var(--console-divider-active);
+  }
+}
