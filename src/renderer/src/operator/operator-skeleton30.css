@@ -38,12 +38,10 @@
   border-radius: 7px;
   background: var(--color-panel-2);
 }
-:root[data-console-motion30='on'] body:not([data-by-key]) [data-operator-skeleton30] {
+:root[data-console-motion30='on'] [data-operator-skeleton30][data-moves30] {
   transition: opacity 220ms var(--a30-out);
 }
-:root[data-console-motion30='on']
-  body:not([data-by-key])
-  [data-operator-skeleton30][data-phase='shown']::after {
+:root[data-console-motion30='on'] [data-operator-skeleton30][data-moves30][data-phase='shown']::after {
   animation: operator-skeleton-sheen30 1300ms linear infinite;
 }
 @keyframes operator-skeleton-sheen30 {

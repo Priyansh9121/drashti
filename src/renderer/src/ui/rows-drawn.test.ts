@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { A_TURN, AT_ONCE, rowsDrawn, type RowsDrawn } from './rows-drawn';
+import { A_TURN, AT_ONCE, placesFor, rowsDrawn, type RowsDrawn } from './rows-drawn';
 
 /*
  * alpha.31: a long list draws more than a screenful at once and the rest a few rows a turn (useRowsDrawn). Placeholder
@@ -40,6 +40,18 @@ describe('how many of a long list’s rows are drawn', () => {
     expect(drawnOf(rowsDrawn(all, 'b', 300, -1), 300)).toBe(AT_ONCE);
     const waiting = rowsDrawn(opened('a'), 'a', 0, -1);
     expect(drawnOf(rowsDrawn(waiting, 'a', 300, -1), 300)).toBe(AT_ONCE);
+  });
+
+  it('counts the rows a row holds: a playlist of open presentations draws a screenful of slides, not thirty decks', () => {
+    const fiveEach = () => 5;
+    const atOnce = placesFor(AT_ONCE, 0, 36, fiveEach);
+    expect(atOnce).toBe(6);
+    expect(drawnOf(rowsDrawn({ which: 'a', drawn: 0 }, 'a', 36, -1, atOnce), 36)).toBe(6);
+    expect(placesFor(A_TURN, 6, 36, fiveEach)).toBe(10);
+    // One long deck, then songs: the songs still come so many a turn.
+    expect(placesFor(A_TURN, 1, 100, (at) => (at === 0 ? AT_ONCE + 1 : 1))).toBe(1 + A_TURN);
+    // What is live further down is there at once all the same.
+    expect(drawnOf(rowsDrawn({ which: 'a', drawn: 0 }, 'a', 36, 20, atOnce), 36)).toBe(21);
   });
 
   it('changes nothing once settled, so the list is not drawn again for it', () => {

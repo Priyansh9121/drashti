@@ -70,6 +70,22 @@ const quietOn = (paints: ApprovedColour30['t'], ground: string, lit: string): st
   inkOn(paints, paints.mu, [ground], [lit]);
 /** A plate's ground where the light along its top edge falls (styles/shine31.css: 6 and 7 in a hundred of white). */
 const plate = (ground: string): string => over('#ffffff', 0.07, ground);
+/** What is chosen: the colour's own tint laid on its panel, solid. Over a panel of glass the moving light would show
+    through it, under its words. */
+function chosenOn(paints: ApprovedColour30['t']): string {
+  const [r = 0, g = 0, b = 0, strength = 0] = (paints.acs.match(/[\d.]+/gu) ?? []).map(Number);
+  const tint = `#${[r, g, b].map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
+  return over(tint, strength, paints.s1);
+}
+/** Quiet words on any ground of the colour's: where nothing says which they are on (what is pointed at, open or chosen,
+    in every window). */
+export const quietAnywhere = (paints: ApprovedColour30['t']): string =>
+  inkOn(
+    paints,
+    paints.mu,
+    [paints.bg, paints.s1, paints.s2, paints.s3, chosenOn(paints)],
+    [paints.wbg, paints.w1, plate(chosenOn(paints))],
+  );
 
 /** The Pro / Simple knob (alpha.31): the colour's own metal where it stands out of the dark groove, else polished steel. */
 const GROOVE = '#141417';
@@ -95,18 +111,7 @@ export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<
     ]),
   );
   const [knobFace, knobWords, knobFoot] = knob(paints);
-  let selectedQuiet = paints?.tx ?? 'initial';
-  let selected = paints?.s2 ?? 'initial';
-  const tint = paints?.acs.match(/[\d.]+/gu)?.map(Number);
-  if (paints && tint?.length === 4) {
-    const colour = `#${tint
-      .slice(0, 3)
-      .map((channel) => channel.toString(16).padStart(2, '0'))
-      .join('')}`;
-    // The tint laid on its panel, solid: over a panel of glass the moving light would show through it, under its words.
-    selected = over(colour, tint[3] ?? 0, paints.s1);
-    selectedQuiet = quietOn(paints, selected, plate(selected));
-  }
+  const chosen = paints && chosenOn(paints);
   return {
     ...quiet,
     '--console-knob': knobFace,
@@ -119,8 +124,8 @@ export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<
           [paints.bg, paints.s1, paints.s2, paints.s3].every((ground) => contrastRatio(paint, ground) >= 3),
         ) ?? paints.tx)
       : 'initial',
-    '--console-selected': selected,
-    '--console-quiet-selected': selectedQuiet,
+    '--console-selected': chosen ?? 'initial',
+    '--console-quiet-selected': paints && chosen ? quietOn(paints, chosen, plate(chosen)) : 'initial',
     // "Up next", in the main button's metal as far as that reads: on its own plate, and on Simple Mode's panel.
     '--console-next-s2': paints ? inkOn(paints, paints.nxt, [paints.s2, plate(paints.s2)]) : 'initial',
     '--console-next-s1': paints ? inkOn(paints, paints.nxt, [paints.w1]) : 'initial',

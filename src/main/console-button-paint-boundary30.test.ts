@@ -14,7 +14,9 @@ const PAINT =
   /^(?:box-shadow|background(?:-color|-image|-position)?|color|transition(?:-duration)?|--[\w-]+)$/u;
 const MOVES = /^(?:transform|translate|scale|rotate)$/u;
 const pressed = styleRulesOf('styles/buttons31.css', keys).filter((r) =>
-  r.selectors.some((s) => PRESSED.test(s.replaceAll(/:not\((?:\[data-hand31='yes'\])?:active\)/gu, ''))),
+  r.selectors.some((s) =>
+    PRESSED.test(s.replaceAll(/:not\(\s*(?:\[data-hand31='yes'\])?:active\s*\)/gu, '')),
+  ),
 );
 
 it('keeps the public press target still and moves only private words/icons, never a picture', () => {

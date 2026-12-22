@@ -22,7 +22,11 @@ export function OperatorSkeleton30({
 }
 function SkeletonPaint30({ pending, rows, motion }: { pending?: boolean; rows: boolean; motion: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);
-  const [phase, setPhase] = useState<SkeletonPhase30>('hidden');
+  // Whether the mouse is in use as it comes or goes: with 114 of these in a window, not asked of the page at every key.
+  const [{ phase, moves }, setPhase] = useState<{ phase: SkeletonPhase30; moves: boolean }>({
+    phase: 'hidden',
+    moves: false,
+  });
   const pendingRef = useRef(pending);
   useLayoutEffect(() => {
     pendingRef.current = pending;
@@ -48,7 +52,7 @@ function SkeletonPaint30({ pending, rows, motion }: { pending?: boolean; rows: b
             ),
           );
       }
-      setPhase(next);
+      setPhase({ phase: next, moves: consolePointerMotion30() });
     }, motion);
     clockRef.current = clock;
     const update = () =>
@@ -80,6 +84,7 @@ function SkeletonPaint30({ pending, rows, motion }: { pending?: boolean; rows: b
       aria-hidden="true"
       data-operator-skeleton30=""
       data-phase={phase}
+      data-moves30={moves ? '' : undefined}
       data-rows={rows ? '' : undefined}
     >
       <span data-skeleton-shape30="" />
