@@ -32,7 +32,9 @@
     /* 2. The top bar: the tile and the name, what is live, the screens; no third mark and no fences. */
     & [data-header] {
       background-image: var(--console-hdi, none);
-      background-size: 100% 100%;
+      /* A little larger than the bar: a rendered strip's own rim stays outside it. */
+      background-position: center;
+      background-size: calc(100% + 8px) calc(100% + 2px);
       border-bottom: 1px solid var(--console-ln);
     }
     & [data-header] [data-wordmark],

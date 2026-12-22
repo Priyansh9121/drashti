@@ -7,9 +7,10 @@ import {
   operatorPage,
   operatorReady,
   setUpScreen,
+  slidesOf,
   type PageGlobals,
 } from './helpers';
-import { PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
+import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -39,6 +40,9 @@ test('pictures of the buttons moving', async () => {
     await setUpScreen(win, 'Main Hall', 0);
     await setUpPlaceholderShow(win);
     await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
+    // Something is on the screens, or Next and Black-out have nothing to do.
+    await slidesOf(win, KIRTAN).nth(1).click();
+    const said: string[] = [];
     const buttons: Record<string, Locator> = {
       add: win.getByTestId('playlist-add-files'),
       new: win.getByRole('button', { name: 'New playlist or folder' }),
@@ -55,8 +59,14 @@ test('pictures of the buttons moving', async () => {
         const box = await b.boundingBox();
         if (!box) throw new Error(`${name} is not there.`);
         const clip = { x: box.x - 10, y: box.y - 10, width: box.width + 20, height: box.height + 20 };
-        const shot = (n: string) =>
-          win.screenshot({ path: join(out, `${colour}-${name}-${n}.png`), clip, scale: 'device' });
+        const shot = async (n: string) => {
+          await win.screenshot({ path: join(out, `${colour}-${name}-${n}.png`), clip, scale: 'device' });
+          const now = await b.evaluate((e) => {
+            const s = getComputedStyle(e);
+            return `${e.matches(':hover') ? 'hover ' : ''}${e.matches(':active') ? 'active ' : ''}${e.matches(':disabled,[aria-disabled=true]') ? 'DISABLED ' : ''}scale ${s.scale} at ${s.backgroundPositionX} ${s.backgroundColor}`;
+          });
+          said.push(`${colour} ${name} ${n}: ${now}`);
+        };
         await shot('0rest');
         await win.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 3 });
         for (const n of ['1hover', '2hover', '3hover', '4hover']) await shot(n);
@@ -70,6 +80,7 @@ test('pictures of the buttons moving', async () => {
         await shot('7back');
       }
     }
+    console.log(said.join('\n'));
   } finally {
     await app.close();
   }
