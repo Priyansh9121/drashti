@@ -43,7 +43,6 @@ function allRunningFacts(): ToolDockStatusFacts {
   facts.timers.runningCount = 2;
   facts.lowerThirdShown = true;
   facts.input.onAudience = true;
-  facts.pipShown = true;
   Object.assign(facts.midi, { access: 'on', configured: true, connected: true });
   Object.assign(facts.osc, { available: true, enabled: true, state: 'listening' });
   return facts;
@@ -237,7 +236,6 @@ describe('tool status facts without content or commands', () => {
       'timers',
       'lower-thirds',
       'video-inputs',
-      'picture-in-picture',
       'midi',
       'osc',
     ]);
@@ -245,9 +243,6 @@ describe('tool status facts without content or commands', () => {
     expect(statuses.find((status) => status.toolId === 'messages')?.label).toMatch(/Messages.*2/iu);
     expect(statuses.find((status) => status.toolId === 'lower-thirds')?.label).toMatch(
       /Lower Thirds.*shown/iu,
-    );
-    expect(statuses.find((status) => status.toolId === 'picture-in-picture')?.label).toMatch(
-      /Picture in Picture.*shown/iu,
     );
   });
 
@@ -344,7 +339,6 @@ describe("each tool's status in its own button (alpha.28, ui29 P4c)", () => {
       ['timers', '2 running'],
       ['lower-thirds', 'Shown'],
       ['video-inputs', 'On the audience'],
-      ['picture-in-picture', 'Shown'],
       ['midi', 'Connected'],
       ['osc', 'Listening'],
     ]);

@@ -15,9 +15,9 @@ import {
   eligibleToolIds,
   initialToolDockState,
   nextRovingTool,
-  PRO_TOOL_IDS,
   reduceToolDock,
   TOOL_IDS,
+  type ToolId,
   toolNeedingFocusRecovery,
 } from './tool-dock-state';
 import { createToolDockStore } from './tool-dock-store';
@@ -51,8 +51,8 @@ function combinations(items: readonly SimpleFeature[], maximum: number): SimpleF
 
 describe('one selected tool with independent run-only Pro and Simple choices', () => {
   // Picture in Picture is the top bar's alone in Pro Mode (the owner, 11 Dec 2026 ~18:27: "remove picture in picture
-  // from right side. only keep on top."; this replaces his earlier "Keep both for 28"). Simple Mode's chosen Picture in
-  // Picture keeps its section among Simple's tools (Edit › Simple Mode Features…), so it stays a tool identity.
+  // from right side. only keep on top."; this replaces his earlier "Keep both for 28"), and since alpha.31 in Simple
+  // Mode too, chosen for it or not (his 10 Dec 2026 "only on top, i click and a new window opens"): no tool of the dock.
   it('starts with ten Pro identities, Picture in Picture only on top, Pro closed and Simple Audio', () => {
     const state = initialToolDockState();
     expect(eligibleToolIds(state)).toEqual([
@@ -68,25 +68,24 @@ describe('one selected tool with independent run-only Pro and Simple choices', (
       'osc',
     ]);
     expect(eligibleToolIds(state)).not.toContain('picture-in-picture');
-    expect(TOOL_IDS).toContain('picture-in-picture');
-    expect(eligibleToolIds(initialToolDockState('simple', ['picture-in-picture']))).toEqual([
-      'audio',
-      'picture-in-picture',
-    ]);
+    expect(TOOL_IDS).not.toContain('picture-in-picture');
+    expect(eligibleToolIds(initialToolDockState('simple', ['picture-in-picture']))).toEqual(['audio']);
     expect(state.selected).toEqual({ pro: null, simple: 'audio' });
   });
 
-  it('never opens Picture in Picture in Pro Mode, whoever asks', () => {
-    const state = initialToolDockState();
-    expect(reduceToolDock(state, { type: 'select', id: 'picture-in-picture' })).toBe(state);
-    expect(reduceToolDock(state, { type: 'focus', id: 'picture-in-picture' })).toBe(state);
+  it('never opens Picture in Picture here in either mode, whoever asks', () => {
+    // No tool id any more: asked for all the same (a saved or stale name).
+    const id = 'picture-in-picture' as ToolId;
+    for (const state of [initialToolDockState(), initialToolDockState('simple', ['picture-in-picture'])]) {
+      expect(reduceToolDock(state, { type: 'select', id })).toBe(state);
+      expect(reduceToolDock(state, { type: 'focus', id })).toBe(state);
+    }
   });
 
   it('replaces every directed pair atomically, closes on reactivation and never mutates old state', () => {
-    // Every pair of Pro Mode's tools: Picture in Picture is the top bar's alone there since the owner's "only keep on
-    // top" (11 Dec 2026), and never opens in Pro Mode (the test above).
-    for (const first of PRO_TOOL_IDS)
-      for (const second of PRO_TOOL_IDS) {
+    // Every pair of Pro Mode's tools: Picture in Picture is the top bar's alone (the test above).
+    for (const first of TOOL_IDS)
+      for (const second of TOOL_IDS) {
         const initial = initialToolDockState();
         const opened = reduceToolDock(initial, { type: 'select', id: first });
         const next = reduceToolDock(opened, { type: 'select', id: second, toggle: true });
@@ -111,7 +110,7 @@ describe('one selected tool with independent run-only Pro and Simple choices', (
     expect(initialToolDockState().selected).toEqual({ pro: null, simple: 'audio' });
   });
 
-  it('covers all 93 permitted feature combinations, keeping Sabha flow out of the rail', () => {
+  it('covers all 93 permitted feature combinations, keeping Sabha flow and Picture in Picture out of the rail', () => {
     // Eight Simple features, up to three chosen: 1 + 8 + 28 + 56.
     const choices = combinations(FEATURES, 3);
     expect(choices).toHaveLength(93);
@@ -124,6 +123,10 @@ describe('one selected tool with independent run-only Pro and Simple choices', (
         expect(reduceToolDock(state, { type: 'select', id })).toBe(state);
     }
     expect(eligibleToolIds(initialToolDockState('simple', ['sabha-flow']))).toEqual(['audio']);
+    // Each still takes one of the three places, so with one other chosen the rail has two tools.
+    expect(
+      eligibleToolIds(initialToolDockState('simple', ['sabha-flow', 'picture-in-picture', 'chat'])),
+    ).toEqual(['audio', 'chat']);
   });
 
   it('repairs a removed selected feature and retains the existing saved-choice normalization', () => {

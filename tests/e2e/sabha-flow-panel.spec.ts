@@ -295,7 +295,7 @@ test('Simple Mode has the Sabha flow only when chosen in Simple Mode Features…
   // Chosen: there, as in Pro Mode, marking Now, and nothing that sets it up.
   expect(
     await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setSimpleFeature('sabha-flow', true)),
-  ).toEqual({ ok: true, chosen: ['sabha-flow'] });
+  ).toEqual({ ok: true, chosen: ['picture-in-picture', 'sabha-flow'] });
   await setMode('simple');
   const panel = win.getByTestId('sabha-flow');
   await expect(win.getByTestId('column-left').getByTestId('sabha-flow')).toHaveCount(1);

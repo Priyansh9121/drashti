@@ -126,8 +126,11 @@ describe('alpha.24 explicit window/channel policy', () => {
       expect(ipcChannelAllowed('tools', channel), channel).toBe(false);
   });
 
-  it('keeps the Picture in Picture window (alpha.28 P8) to the box: its commands through tools.command, reading the show, the cameras, Media and the remembered place, and (the P10 join) reading and choosing a layout and asking for the editor; nothing else', () => {
+  it('keeps the Picture in Picture window (alpha.28 P8) to the box: its commands through tools.command, reading the show, the cameras, Media, the remembered place and the mode, and (the P10 join) reading and choosing a layout and asking for the editor; nothing else', () => {
     for (const channel of [
+      // The mode, to read alone (alpha.31): Simple Mode's window leaves out what is Pro Mode's. Never to change it, nor
+      // Simple Mode's features (below).
+      IPC.app.getMode,
       IPC.pip.layouts,
       IPC.pip.chooseLayout,
       IPC.pip.openLayoutEditor,
@@ -165,6 +168,8 @@ describe('alpha.24 explicit window/channel policy', () => {
       IPC.media.remove,
       IPC.library.importPaths,
       IPC.app.setMode,
+      IPC.app.simpleFeatures,
+      IPC.app.setSimpleFeature,
       IPC.app.getInfo,
       IPC.manual.read,
       IPC.stream.goLive,
@@ -184,6 +189,8 @@ describe('alpha.24 explicit window/channel policy', () => {
     expect([...PAGE_METHODS.pip].sort()).toEqual(
       [
         'health.report',
+        'app.getMode',
+        'app.onModeChanged',
         'app.renderError',
         'engine.onMessage',
         'engine.snapshot',

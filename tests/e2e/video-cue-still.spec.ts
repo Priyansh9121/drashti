@@ -680,7 +680,7 @@ for (const mode of ['pro', 'simple'] as const)
       const timerId = await makeTimer(win);
       await slidesUp(win);
       if (mode === 'simple') {
-        // PiP must be chosen in Pro Mode before Simple Mode may show or hide it (as in simple-features.spec.ts).
+        // Simple Mode may show or hide PiP only while it is chosen for it (it is to begin with: simple-features.spec.ts).
         const enabled = await win.evaluate(() =>
           (globalThis as PageGlobals).drashti.app.setSimpleFeature('picture-in-picture', true),
         );

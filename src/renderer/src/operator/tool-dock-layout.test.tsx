@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { ToolDock } from './ToolDock';
 import type { ToolDockLayoutParts } from './tool-dock-layout';
 import { createToolDockStore } from './tool-dock-store';
-import { PRO_TOOL_IDS } from './tool-dock-state';
+import { TOOL_IDS } from './tool-dock-state';
 import { ToolRail } from './ToolRail';
 
 describe('one canonical dock inside an arrangement layout', () => {
@@ -41,7 +41,7 @@ describe('one canonical dock inside an arrangement layout', () => {
       expect(html.match(/role="toolbar"/gu)).toHaveLength(1);
       expect(html.match(/data-testid="tool-drawer-scroll"/gu)).toHaveLength(1);
       expect(html.match(/data-testid="notice-place"/gu)).toHaveLength(1);
-      for (const id of PRO_TOOL_IDS) {
+      for (const id of TOOL_IDS) {
         expect(html.match(new RegExp(`data-tool-slot="${id}"`, 'gu'))).toHaveLength(1);
         expect(html.match(new RegExp(`data-owned-body="${id}"`, 'gu'))).toHaveLength(1);
       }

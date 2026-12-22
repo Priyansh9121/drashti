@@ -248,7 +248,7 @@ test('Simple Mode’s Sabha flow takes no drop: a PDF dropped on it goes into Si
   // Simple Mode with the Sabha flow chosen in Simple Mode Features….
   expect(
     await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setSimpleFeature('sabha-flow', true)),
-  ).toEqual({ ok: true, chosen: ['sabha-flow'] });
+  ).toEqual({ ok: true, chosen: ['picture-in-picture', 'sabha-flow'] });
   await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
   await expect(win.getByTestId('simple-mode')).toHaveCount(1);
   const panel = win.getByTestId('sabha-flow');

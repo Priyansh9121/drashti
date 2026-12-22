@@ -19,7 +19,7 @@ import { helpOn, settledRead } from './help';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 import { CI_WINDOW } from './window-size';
 import { openPanel } from './sabha-flow';
-import { EXPECTED_LIVE_TOOLS, SIMPLE_ONLY_LIVE_TOOLS, selectLiveTool, visitEachLiveTool } from './live-tools';
+import { EXPECTED_LIVE_TOOLS, selectLiveTool, visitEachLiveTool } from './live-tools';
 import { expectTopBarFold } from './top-bar-fold';
 
 /*
@@ -67,11 +67,7 @@ test('What is this? opens a panel’s words by its heading, never over the show 
   ] as const;
   // Picture in Picture's topic is its window's since the owner's "only keep on top" (11 Dec 2026): still one of the
   // union, visited there below.
-  const expectedTopics = [
-    ...globalTopics,
-    ...EXPECTED_LIVE_TOOLS.map((tool) => tool.help),
-    ...SIMPLE_ONLY_LIVE_TOOLS.map((tool) => tool.help),
-  ].sort();
+  const expectedTopics = [...globalTopics, ...EXPECTED_LIVE_TOOLS.map((tool) => tool.help), 'pip'].sort();
   // Stream's and Phones' ? are in their panels' headers since alpha.27 (ui-top11, the lead's call A), not the window's.
   const inPanels = ['stream', 'phones'] as const;
   const inWindow = globalTopics.filter((id) => !(inPanels as readonly string[]).includes(id));
@@ -152,25 +148,20 @@ test('What is this? opens a panel’s words by its heading, never over the show 
   await win.getByTestId('open-pip').click();
   const pip = await opening;
   await pip.waitForURL(/pip\.html/u);
-  for (const tool of SIMPLE_ONLY_LIVE_TOOLS) {
-    const pipAsk = pip.getByTestId(`what-is-this-${tool.help}`);
-    await expect(pipAsk, `${tool.name}: its ? in its window's header`).toHaveCount(1);
-    await expect(pipAsk).toBeVisible();
-    await expect(pipAsk).toHaveAccessibleName(`What is this? ${PANEL_HELP[tool.help].title}`);
-    expect(
-      await win.getByTestId(`what-is-this-${tool.help}`).count(),
-      `${tool.name}: none in the main window`,
-    ).toBe(0);
-    await pipAsk.click();
-    const pipCard = pip.getByTestId('what-is-this');
-    await expect(pipCard).toContainText(PANEL_HELP[tool.help].text);
-    await expect(pipCard.getByRole('button', { name: 'Got it' })).toBeFocused();
-    await expect(pipAsk).toHaveAttribute('aria-expanded', 'true');
-    await pip.keyboard.press('Enter');
-    await expect(pipCard).toHaveCount(0);
-    await expect(pipAsk).toBeFocused();
-    coveredTopics.add(tool.help);
-  }
+  const pipAsk = pip.getByTestId('what-is-this-pip');
+  await expect(pipAsk, 'its ? in its window’s header').toHaveCount(1);
+  await expect(pipAsk).toBeVisible();
+  await expect(pipAsk).toHaveAccessibleName(`What is this? ${PANEL_HELP.pip.title}`);
+  expect(await win.getByTestId('what-is-this-pip').count(), 'none in the main window').toBe(0);
+  await pipAsk.click();
+  const pipCard = pip.getByTestId('what-is-this');
+  await expect(pipCard).toContainText(PANEL_HELP.pip.text);
+  await expect(pipCard.getByRole('button', { name: 'Got it' })).toBeFocused();
+  await expect(pipAsk).toHaveAttribute('aria-expanded', 'true');
+  await pip.keyboard.press('Enter');
+  await expect(pipCard).toHaveCount(0);
+  await expect(pipAsk).toBeFocused();
+  coveredTopics.add('pip');
   await app.evaluate(({ BrowserWindow }) => {
     BrowserWindow.getAllWindows()
       .find((w) => w.webContents.getURL().includes('/pip.html'))

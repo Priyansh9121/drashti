@@ -4,66 +4,33 @@ import type { LiveGroupLook } from '../../../shared/looks';
 import type { Size } from '../../../shared/scaling';
 import { usePractice } from '../practice/practice-store';
 import { droppedPlace, type PipBand, PIP_NO_BAND, pipRect, pipShownFor } from '../render/pip';
-import { Button, IconButton } from '../ui/Button';
+import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
-import { ArrowLeftRight, PictureInPicture2, Settings, X } from '../ui/icons';
+import { ArrowLeftRight, PictureInPicture2, X } from '../ui/icons';
 import { dispatch, useNotice } from './actions';
 import { useToolHere } from '../simple/simple-features-store';
-import { useMode } from './mode-store';
 import { openPip } from './pip-open';
-import { openPipDialog, placeBox, takeOffPip, useBoxName, usePipBox } from './pip-store';
+import { placeBox, takeOffPip, useBoxName, usePipBox } from './pip-store';
 
 /*
  * The picture-in-picture box under LIVE (Session 50, Pro Mode): what is in it, in words, with Swap and Take off a
- * click away and its settings (Picture in Picture…); and over the LIVE picture, the box itself to drag anywhere
- * on the screen, let go near a corner to put it there. Dragging is never the only way: the dialog's corners do it
- * from the keyboard. The practice show has no box. Simple Mode (whose LIVE this is too) only names the box and
+ * click away and its settings (Change…); and over the LIVE picture, the box itself to drag anywhere on the screen,
+ * let go near a corner to put it there. Dragging is never the only way: the corners in Picture in Picture's own window
+ * do it from the keyboard. The practice show has no box. Simple Mode (whose LIVE this is too) only names the box and
  * takes it off: setting one up, swapping and moving it are Pro Mode's, and (alpha.22) Simple Mode's too while
  * Picture in Picture is chosen for it in Pro Mode's Edit › Simple Mode Features….
  */
 
 /**
- * In the Picture in Picture section (operator/SetupTools.tsx), first, while a box is up (the owner's review, 8 Dec
- * 2026, item 4: "I can't find how to take it off"): what is in it, and Take off Picture in Picture, where the box
- * was set up. Before, the section only had Picture in Picture… and the preview, and Take off was in LIVE's line and
- * inside the dialog. The section is the show's: the practice show has no tools.
- */
-export function PipSectionNow() {
-  const box = usePipBox();
-  const name = useBoxName(box);
-  if (!box) return null;
-  return (
-    <div
-      role="status"
-      data-testid="pip-section-now"
-      className="flex flex-wrap items-center gap-2 rounded-md border border-live bg-panel-2 px-2.5 py-2 text-xs"
-    >
-      <span className="min-w-0 flex-1">
-        <span className="block font-bold">On the screens now</span>
-        <span className="block truncate" title={name}>
-          {name}
-          {box.swapped ? ' · swapped' : ''}
-        </span>
-      </span>
-      <Button size="sm" instant icon={X} data-testid="pip-section-take-off" onClick={() => void takeOffPip()}>
-        Take off Picture in Picture
-      </Button>
-    </div>
-  );
-}
-
-/**
- * What is in the box, with Swap and Take off, while one is up. In Pro Mode, Change… (alpha.27, pipux10: an icon-only
- * gear opening the dialog before) opens Picture in Picture's own window (pip-open.ts), where the corner, the size and
- * what is in the box change; Pro Mode has no Picture in Picture panel since the owner's 11 Dec 2026 "only keep on top".
- * Simple Mode's keeps its gear, opening the dialog, as before.
+ * What is in the box, with Swap and Take off, while one is up. Change… (alpha.27, pipux10: an icon-only gear opening the
+ * dialog before) opens Picture in Picture's own window (pip-open.ts), where the corner, the size and what is in the box
+ * change. In Simple Mode too since alpha.31, while Picture in Picture is chosen for it (its gear until then).
  */
 export function PipLiveStrip() {
   const box = usePipBox();
   const name = useBoxName(box);
   const practising = usePractice((s) => s.on);
   const boxLocked = !useToolHere('picture-in-picture');
-  const pro = useMode((s) => s.mode !== 'simple');
   if (!box || practising) return null;
   // `data-live-own`: in LIVE's block, under its levels, its coming is the operator's own (a box put up), so where it
   // comes alone what the block gives is judged afresh (LiveColumn.tsx, comingHeight): a box up at 1280 × 740 leaves
@@ -102,7 +69,7 @@ export function PipLiveStrip() {
       >
         Take off
       </Button>
-      {pro ? (
+      {!boxLocked && (
         <Button
           size="sm"
           data-testid="live-pip-change"
@@ -113,16 +80,6 @@ export function PipLiveStrip() {
         >
           Change…
         </Button>
-      ) : (
-        !boxLocked && (
-          <IconButton
-            icon={Settings}
-            size="sm"
-            label="Picture in Picture settings"
-            data-testid="live-pip-settings"
-            onClick={openPipDialog}
-          />
-        )
       )}
     </div>
   );

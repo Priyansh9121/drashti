@@ -237,7 +237,7 @@ test('Simple Mode with Sabha flow chosen: its button alone at the top of the lef
   await setMode('pro');
   expect(
     await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setSimpleFeature('sabha-flow', true)),
-  ).toEqual({ ok: true, chosen: ['sabha-flow'] });
+  ).toEqual({ ok: true, chosen: ['picture-in-picture', 'sabha-flow'] });
   await setMode('simple');
 
   // Chosen: its button alone, no Library.

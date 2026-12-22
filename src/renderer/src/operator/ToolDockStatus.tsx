@@ -87,7 +87,6 @@ function useCanonicalToolStatuses(eligible: readonly ToolId[]): readonly ToolSta
       lowerThirdShown: Boolean(engine?.layers.lowerThird),
       chat: { available: chatAvailable, unreadCount: chatUnread, hasError: chatError },
       input: { onAudience: inputId !== null, stoppedCurrentInput: inputStopped, access: inputAccess },
-      pipShown: Boolean(engine?.layers.pip),
       midi: {
         access: midiAccess,
         configured: midiConfigured,

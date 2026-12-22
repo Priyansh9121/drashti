@@ -5003,6 +5003,9 @@ function start(): void {
         cameras.cancelPairings();
         if (closeStudio()) sendToOperator(IPC.app.notice, { text: STUDIO_CLOSED_SIMPLE });
         closeStagePreview();
+        // Picture in Picture's own window is Simple Mode's only while it is chosen for it: without it, the window's
+        // button is gone there, so the window goes too. What is on the screens stays (LIVE's line takes it off).
+        if (!simpleFeatures.chosen().includes('picture-in-picture')) toolWindows?.close('pip');
       }
       sendToOperator(IPC.app.modeChanged, { mode: next });
       // A phone's Add photos (Session 55, Part 8) go to Pro Mode's open playlist, and in Simple Mode its pictures to

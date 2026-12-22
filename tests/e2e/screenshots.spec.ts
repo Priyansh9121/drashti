@@ -83,6 +83,7 @@ import { expectPhoneRefuses } from './phone-refuses';
 import { PDF_ENV, phoneAsks, placeholderPdf, playlistOf } from './pro-phone';
 import { linkFinished, linkView, pasteLink } from './paste-link';
 import { importItem } from './import-details';
+import { closePipWindow, openPipWindow } from './pip-window';
 import { cutOff, liveColumnToTop, sizeOperatorWindow } from './window-size';
 import { choosePreviewSize, chooseView } from './playlist-view';
 import { chooseInPanel, ENGLISH, openPanel, rowAction, writeFlows } from './sabha-flow';
@@ -3495,24 +3496,20 @@ test('the Drashti Manual’s pictures: the manual, the guides, the levels, a tim
   await lastTool.scrollIntoViewIfNeeded();
   await expect(firstTool).toBeInViewport({ ratio: 1 });
   await expect(lastTool).toBeInViewport({ ratio: 1 });
-  expect(await rail.locator('[data-testid^="tool-rail-"]').count()).toBe(11);
+  expect(await rail.locator('[data-testid^="tool-rail-"]').count()).toBe(LIVE_SECTIONS.length);
   await expect(dock.locator('[data-tool-slot]:not([hidden])')).toHaveCount(1);
   await expect(dock.getByTestId('add-video-input')).toBeVisible();
   await part(win, 'manual-more-tools', [dock]);
   await win.setViewportSize({ width: 1280, height: 720 });
 
-  // Picture in Picture's panel beside LIVE (alpha.27, pipux10), as a newcomer meets it: opened from its tool in the
-  // rail (along the bottom until alpha.28, P7), with a picture chosen under What to show small, Show on the screens and
-  // its line, then Where and Size. Nothing is put up, so the hall is never touched and the first-time hint shows.
-  await win.setViewportSize({ width: 1280, height: 1100 });
-  await win.getByTestId('tool-rail-picture-in-picture').click();
-  const pipPanel = win.getByTestId('pip-panel');
-  await expect(pipPanel).toBeVisible();
-  await pipPanel.getByTestId('pip-panel-kind-media').click();
-  await expect(pipPanel.getByTestId('pip-panel-show')).toBeEnabled();
-  await toTop();
-  await part(win, 'manual-pip', [live]);
-  await win.setViewportSize({ width: 1280, height: 720 });
+  // Picture in Picture's own window (alpha.28, P8), as a newcomer meets it: opened from the button at the top, with a
+  // picture chosen under What to show small, the preview, Where and how big, and Go live. Nothing is put up, so the hall
+  // is never touched and the first-time hint shows.
+  const pip = await openPipWindow(app, win);
+  await pip.getByTestId('pip-window-kind-media').click();
+  await expect(pip.getByTestId('pip-window-go-live')).toBeEnabled();
+  await part(pip, 'manual-pip', [pip.getByRole('main', { name: 'Picture in Picture window', exact: true })]);
+  await closePipWindow(app);
   await openSection(win, 'qr-code');
   await win.getByTestId('qr-code-open').click();
   const qr = win.getByTestId('qr-dialog');

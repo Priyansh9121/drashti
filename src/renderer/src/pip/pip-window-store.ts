@@ -9,12 +9,14 @@ import { CLASSIC_ONLY, layoutsBridge, layoutsView } from './pip-layouts-seam';
 /*
  * What Picture in Picture's own window (alpha.28 P8) reads, and its one way of sending. Its bridge is its own
  * (preload/page-groups.ts `pip`, shared/ipc-policy.ts): the cameras' list and Media's (read only, to choose from), the
- * place the next box goes (read only), and the box's four commands through tools.command, which the main process
- * checks are the box's (shared/tool-windows.ts). Nothing here reaches the operator window's stores: those reach much more
+ * place the next box goes (read only), the mode (read only), and the box's four commands through tools.command, which
+ * the main process checks are the box's (shared/tool-windows.ts). Nothing here reaches the operator window's stores: those reach much more
  * of the bridge than this window is given (release-checks/page-groups.test.ts walks what each page's code reaches).
  */
 
 export interface PipWindowView {
+  /** Simple Mode now: what sets things up (the layout editor) is Pro Mode's, and its words name Simple Mode's places. */
+  simple: boolean;
   /** The cameras named on this computer (null: still looking), and the one the main window chose. */
   inputs: VideoInput[] | null;
   chosenInput: string | null;
@@ -27,6 +29,7 @@ export interface PipWindowView {
 }
 
 export const usePipWindow = create<PipWindowView>(() => ({
+  simple: false,
   inputs: null,
   chosenInput: null,
   media: null,
@@ -60,6 +63,16 @@ let started = false;
 export function connectPipWindow(boxUp: (listener: (up: boolean) => void) => void): void {
   if (started) return;
   started = true;
+  // The window stays open through a change of mode (with Picture in Picture chosen for Simple Mode), so it follows it.
+  void window.drashti.app.getMode().then(
+    (mode) => {
+      usePipWindow.setState({ simple: mode === 'simple' });
+    },
+    () => undefined,
+  );
+  window.drashti.app.onModeChanged((mode) => {
+    usePipWindow.setState({ simple: mode === 'simple' });
+  });
   void window.drashti.videoInputs.list().then(
     (view) => {
       usePipWindow.setState({ inputs: view.inputs, chosenInput: view.chosenId ?? null });

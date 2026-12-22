@@ -295,7 +295,7 @@ test('Now and Next up in the Sabha flow panel: Next and Back, a row, two quick p
   const tableId = (await flowNow(win))?.flowId ?? '';
   expect(
     await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setSimpleFeature('sabha-flow', true)),
-  ).toEqual({ ok: true, chosen: ['sabha-flow'] });
+  ).toEqual({ ok: true, chosen: ['picture-in-picture', 'sabha-flow'] });
   await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
   await expect(win.getByTestId('simple-mode')).toHaveCount(1);
   const simple = win.getByTestId('sabha-flow');
@@ -736,7 +736,7 @@ test('the panel holds steady through a sabha: Next and Back through every item n
   await expect.poll(now).toBeNull();
   expect(
     await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setSimpleFeature('sabha-flow', true)),
-  ).toEqual({ ok: true, chosen: ['sabha-flow'] });
+  ).toEqual({ ok: true, chosen: ['picture-in-picture', 'sabha-flow'] });
   await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
   await expect(win.getByTestId('simple-mode')).toHaveCount(1);
   const simple = win.getByTestId('column-left').getByTestId('sabha-flow');

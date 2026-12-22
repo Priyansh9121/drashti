@@ -22,7 +22,6 @@ export interface ToolDockStatusFacts {
     stoppedCurrentInput: boolean;
     access: 'unread' | 'granted' | 'denied' | 'not-determined' | 'restricted' | 'unknown';
   };
-  pipShown: boolean;
   midi: {
     access: 'off' | 'asking' | 'on' | 'refused' | 'unsupported';
     configured: boolean;
@@ -77,7 +76,6 @@ export function emptyToolDockFacts(): ToolDockStatusFacts {
     lowerThirdShown: false,
     chat: { available: false, unreadCount: 0, hasError: false },
     input: { onAudience: false, stoppedCurrentInput: false, access: 'unread' },
-    pipShown: false,
     midi: { access: 'off', configured: false, connected: false, learning: false, hasProblem: false },
     osc: { available: false, enabled: false, state: 'off', hasError: false },
   };
@@ -133,7 +131,6 @@ export function projectToolStatuses(
       );
 
     if (facts.lowerThirdShown) add('lower-thirds', 'running', 'Lower Thirds: shown');
-    if (facts.pipShown) add('picture-in-picture', 'running', 'Picture in Picture: shown');
   }
 
   const input = facts.input;

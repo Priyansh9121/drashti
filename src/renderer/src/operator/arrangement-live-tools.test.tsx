@@ -5,7 +5,7 @@ import type { ArrangementId } from '../../../shared/appearance/arrangements';
 import type { ApprovedArrangementId } from '../../../shared/appearance/arrangement-registration';
 import { endWindow, freshWindow } from '../help/fresh-window';
 import { createToolDockStore } from './tool-dock-store';
-import { PRO_TOOL_IDS } from './tool-dock-state';
+import { TOOL_IDS } from './tool-dock-state';
 import type { ArrangementLiveToolsProps } from './ArrangementLiveTools';
 import { arrangementChoices } from './arrangement-grid';
 
@@ -90,7 +90,7 @@ describe('Header and live tools on the actual approved twenty grids', () => {
         expect(html.match(new RegExp(`data-testid="${name}"`, 'gu')), name).toHaveLength(1);
       }
       expect(html.match(/role="toolbar"/gu)).toHaveLength(1);
-      for (const tool of PRO_TOOL_IDS) {
+      for (const tool of TOOL_IDS) {
         expect(html.match(new RegExp(`data-testid="tool-rail-${tool}"`, 'gu')), tool).toHaveLength(1);
         expect(html.match(new RegExp(`data-tool-slot="${tool}"`, 'gu')), tool).toHaveLength(1);
       }

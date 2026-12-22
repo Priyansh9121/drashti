@@ -1,13 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { usePractice } from '../practice/practice-store';
-import { openPip, PIP_TOOL } from './pip-open';
+import { openPip } from './pip-open';
 import { usePipUi } from './pip-store';
 
 /*
  * Where Picture in Picture opens (alpha.28 P8; the owner, 10 Dec 2026: "not on right side, only on top, i click and a
  * new window opens"): the top bar's Picture in Picture ↗, Tools › Picture in Picture… and LIVE's Change… open its own
  * window, never the panel beside LIVE or a dialog over everything (alpha.27's pipux10 opened the panel; the lead's
- * answer 3). The bottom strip has no Picture in Picture since P7. The practice show has no box: there they open the
+ * answer 3), in Simple Mode too since alpha.31 (its section under LIVE and that section's dialog are gone). The bottom
+ * strip has no Picture in Picture since P7. The practice show has no box: there they open the
  * dialog, which chooses and previews only (rc4 review 9).
  */
 
@@ -47,7 +48,6 @@ describe('openPip', () => {
     // The window as every tool window opens (tool-windows.ts openToolWindow): never the panel's tool dock.
     expect(opener).toMatch(/open: \(kind: 'pip'\) => unknown = openToolWindow/u);
     expect(opener).not.toContain('toolDockStore');
-    expect(PIP_TOOL).toBe('picture-in-picture');
   });
 
   it('practising: the dialog, which only chooses and previews there (rc4 review 9); no window', () => {
@@ -82,19 +82,31 @@ describe('every way in opens the window', () => {
 describe('LIVE’s line while a box is up', () => {
   const strip = live.slice(live.indexOf('export function PipLiveStrip'), live.indexOf('/** Its edge'));
 
-  it('Pro Mode: Change…, in words, opens the window (an icon-only gear opening the dialog before)', () => {
+  it('Change…, in words, opens the window in both modes, where the tool is (an icon-only gear opening the dialog before)', () => {
     const at = strip.indexOf('data-testid="live-pip-change"');
     const change = strip.slice(strip.lastIndexOf('<Button', at), strip.indexOf('</Button>', at));
     expect(change).toMatch(/onClick=\{\(\) => \{\s*openPip\(\);\s*\}\}/u);
     expect(change).toContain('Change…');
-    expect(strip).toMatch(/\{pro \? \(\s*<Button/u);
+    // Not in Simple Mode without Picture in Picture chosen for it, as Swap (pip-take-off.test.ts draws each).
+    expect(strip.slice(0, at)).toMatch(/\{!boxLocked && \(\s*<Button[^{}]*$/u);
+    expect(live).not.toContain('openPipDialog');
   });
+});
 
-  it('Simple Mode keeps its gear, opening the dialog, as before', () => {
-    const at = strip.indexOf('data-testid="live-pip-settings"');
-    const gear = strip.slice(strip.lastIndexOf('<IconButton', at), strip.indexOf('/>', at));
-    expect(gear).toContain('onClick={openPipDialog}');
-    expect(gear).toContain('label="Picture in Picture settings"');
+describe('Simple Mode', () => {
+  const simple = Object.values(
+    import.meta.glob<string>(['../simple/SimpleApp.tsx', '../simple/SimpleFeatureSections.tsx'], {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    }),
+  ).join('\n');
+
+  it('has the top bar’s button alone: no section under LIVE and no dialog', () => {
+    expect(simple).toMatch(/pipHere && <TopPip|<TopPip/u);
+    expect(simple).toContain("f.id === 'picture-in-picture') return null;");
+    expect(simple).not.toContain('PipDialog');
+    expect(tools).not.toContain('PictureInPictureSection');
   });
 });
 

@@ -22,20 +22,31 @@ const pipButton = (): string => {
 };
 
 describe('Picture in Picture in the top bar', () => {
-  it('sits after Stream and Phones, before Screens, and opens its own window (openPip), never a source by itself', () => {
+  it('sits after Stream and Phones (or after the tools, where the top bar has them), before Screens, and opens its own window (openPip), never a source by itself', () => {
+    // One part since alpha.31 (TopPip, which Simple Mode's top bar draws too), written before the bar: so where the bar
+    // draws it is what is read.
+    expect(source).toContain('const pip = <TopPip crowded={crowded} />;');
+    const from = source.indexOf('const auxiliaryControls = (');
+    const header = source.indexOf('<header');
     const at = [
-      'data-testid="open-stream"',
-      'data-testid="open-network"',
-      'data-testid="open-pip"',
-      // Screens' count first since alpha.28.1 (in its icon's place), then Screens.
-      '<ScreensSummary onOpen={openDashboard} />',
-      'onClick={onOpenScreens}',
-    ].map((mark) => source.indexOf(mark));
+      from,
+      source.indexOf('data-testid="open-stream"', from),
+      source.indexOf('data-testid="open-network"', from),
+      header,
+      ...[
+        '{auxiliaryControls}',
+        '{!pipInTools && pip}',
+        // Screens' count first since alpha.28.1 (in its icon's place), then Screens.
+        '<ScreensSummary onOpen={openDashboard} />',
+        'onClick={onOpenScreens}',
+      ].map((mark) => source.indexOf(mark, header)),
+    ];
     expect(
       at.every((i) => i >= 0),
       String(at),
     ).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(source.slice(header)).toMatch(/\{tools\}\s*\{pipInTools && pip\}/u);
     const pip = pipButton();
     expect(pip).toMatch(/onClick=\{\(\) => \{\s*openPip\(\);\s*\}\}/u);
     expect(pip).not.toMatch(/showPip|dispatch|toolDock/u);

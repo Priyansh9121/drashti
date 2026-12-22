@@ -881,7 +881,8 @@ export async function showExtras(page: Page): Promise<void> {
 /**
  * The sections under LIVE, in their order, by the name each one's fold button goes by (`group-<name>-toggle`):
  * alpha.22 took More tools away and gave each tool a section of its own, and every section is folded at each start
- * (the owner, 24 Nov 2026: "by default it should be collapsed, we can uncollapse it when we want").
+ * (the owner, 24 Nov 2026: "by default it should be collapsed, we can uncollapse it when we want"). Picture in Picture
+ * is none of them, in either mode: the button at the top opens its own window (pip-window.ts).
  */
 export const LIVE_SECTIONS = [
   'audio',
@@ -892,7 +893,6 @@ export const LIVE_SECTIONS = [
   'timers',
   'lower-thirds',
   'video-inputs',
-  'picture-in-picture',
   'qr-code',
   'midi',
   'osc',

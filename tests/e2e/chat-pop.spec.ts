@@ -47,7 +47,7 @@ for (const simple of [false, true]) {
       // Chat chosen for Simple Mode, so a click opens it there too (QA24-CHATPOP-2 = B); without it: the last test.
       expect(
         await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setSimpleFeature('chat', true)),
-      ).toEqual({ ok: true, chosen: ['chat'] });
+      ).toEqual({ ok: true, chosen: ['chat', 'picture-in-picture'] });
       await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
       await expect(win.getByTestId('simple-mode')).toHaveCount(1);
     } else {
@@ -251,7 +251,9 @@ test('a popup click opens Chat only where it is this mode’s: in Simple Mode wi
   await expect(pop).toHaveCount(0);
   await settled(win);
   await expect(chat).toHaveCount(0);
-  expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.app.simpleFeatures())).toEqual([]);
+  expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.app.simpleFeatures())).toEqual([
+    'picture-in-picture',
+  ]);
   // Pro Mode: Chat folded as at each start (nothing from Simple Mode's click), and a click opens it.
   await setMode('pro');
   const toggle = win.getByTestId('tool-rail-chat');
