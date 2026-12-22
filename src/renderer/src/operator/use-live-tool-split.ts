@@ -47,7 +47,10 @@ export function useLiveToolSplit(mark: RefObject<HTMLElement | null>): void {
       // The Sound desk where the arrangement stands it in this column (not where it has a row of its own).
       const desk = right.querySelector('[data-arrangement-slot="desk"]');
       const rows = squeezeLive({
-        shared: right.clientHeight - (desk ? height(desk) : 0),
+        // Less any of its room it lends to what stands over it (look31.css: a margin under zero).
+        shared:
+          right.clientHeight -
+          (desk ? height(desk) + (parseFloat(getComputedStyle(desk).marginBlockStart) || 0) : 0),
         above,
         between,
         under: Math.max(0, fixed - above - between),
@@ -95,7 +98,9 @@ export function useLiveToolSplit(mark: RefObject<HTMLElement | null>): void {
     // What the ResizeObserver hears, changed only where the boxes changed (a box newly heard is measured once).
     let boxes = new Set<Element>();
     const listen = () => {
-      const now = new Set<Element>([right, live]);
+      // The tool slot too: it is given the Sound desk's empty row, and gives it back as a sound starts or a tool opens.
+      const tool = right.querySelector('[data-arrangement-slot="tool"]');
+      const now = new Set<Element>(tool ? [right, live, tool] : [right, live]);
       for (const lower of live.querySelectorAll('[data-live-lower]'))
         for (let el: Element | null = lower; el && el !== right; el = el.parentElement) {
           now.add(el);
