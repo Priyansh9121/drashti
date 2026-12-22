@@ -165,6 +165,7 @@ export const MOTION_KINDS = [
   'kites',
   'clouds',
   'light',
+  'blaze',
   'sweep',
 ] as const;
 export type MotionKind = (typeof MOTION_KINDS)[number];

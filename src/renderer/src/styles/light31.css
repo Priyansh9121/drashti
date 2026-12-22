@@ -12,24 +12,33 @@
 }
 .light31 > [data-pool31] {
   position: absolute;
-  left: -36vmax;
-  top: -36vmax;
-  width: 72vmax;
-  height: 72vmax;
-  will-change: transform;
+  color: var(--console-p1);
+  will-change: transform, opacity;
+  &[data-pool31='2'] {
+    color: var(--console-p2);
+  }
+  &[data-pool31='3'] {
+    color: var(--console-p3);
+  }
+  &[data-pool31='4'] {
+    color: var(--console-p4);
+  }
+  &[data-pool31='5'] {
+    color: var(--console-p5);
+  }
 }
-.light31 > [data-pool31='1'] {
-  background: radial-gradient(closest-side in oklab, var(--console-p1), transparent);
-}
-.light31 > [data-pool31='2'] {
-  background: radial-gradient(closest-side in oklab, var(--console-p2), transparent);
-}
-.light31 > [data-pool31='3'] {
-  left: -24vmax;
-  top: -24vmax;
-  width: 48vmax;
-  height: 48vmax;
-  background: radial-gradient(closest-side in oklab, var(--console-p3), transparent);
+/* The light that runs along the metal under the top bar, set there by MovingLight31.tsx. */
+.light31[data-run31] {
+  z-index: 2;
+  bottom: auto;
+  height: 2px;
+  & > span {
+    display: block;
+    width: 40vw;
+    height: 2px;
+    background: linear-gradient(90deg, var(--console-run));
+    will-change: transform;
+  }
 }
 /* One long curve, lit along its middle, as the owner's picture. */
 .light31 > [data-arc31] {
@@ -82,7 +91,7 @@
         [data-arrangement-slot='rail']
       ) {
       background-color: var(--l31-glass);
-      & :is([data-zone], .arrangement-list-column) {
+      & :is([data-zone], .arrangement-list-column, [data-testid='tool-drawer-scroll']) {
         background-color: transparent;
       }
     }
@@ -92,6 +101,13 @@
     }
     & :is([data-zone='middle'], [data-today-place]) {
       background-color: transparent;
+    }
+    /* Five stronger lights: the middle's words are on glass too, so none is ever on the bare light. */
+    &[data-look-motion~='blaze'] [data-zone='middle'] {
+      background-color: var(--l31-glass);
+      & [data-zone='middle'] {
+        background-color: transparent;
+      }
     }
     & :is(.today-card, .today-tile, .today-step, .today-chip, .today-quick-menu[data-variant]) {
       background-color: var(--l31-glass);

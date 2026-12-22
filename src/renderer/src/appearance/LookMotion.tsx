@@ -34,6 +34,7 @@ const COUNTS: Readonly<Record<MotionKind, number>> = {
   kites: 3,
   clouds: 3,
   light: 0,
+  blaze: 0,
   sweep: 1,
 };
 
@@ -177,7 +178,8 @@ function animateKind(kind: MotionKind, touches: HTMLElement[]): Running[] {
     touches.forEach((el, i) => all.push(f(el, i)));
   };
   switch (kind) {
-    case 'light': // drawn behind the whole window (MovingLight31.tsx)
+    case 'light': // both drawn behind the whole window (MovingLight31.tsx)
+    case 'blaze':
       break;
     case 'sweep':
       // Once over the shiny bar, then nothing runs at all until the next: a resting light costs no frame.
@@ -371,7 +373,9 @@ function Layer({ where, kinds }: { where: 'header' | 'band'; kinds: readonly Mot
  */
 export function LookMotion({ where }: { where: 'header' | 'band' }) {
   const { now, look } = useLookMoving();
-  const kinds = look.filter((k) => k !== 'light' && HEADER_MOTIONS.includes(k) === (where === 'header'));
+  const kinds = look.filter(
+    (k) => k !== 'light' && k !== 'blaze' && HEADER_MOTIONS.includes(k) === (where === 'header'),
+  );
   if (now !== 'moving' || kinds.length === 0) return null;
   return <Layer where={where} kinds={kinds} />;
 }

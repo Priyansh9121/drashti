@@ -1,7 +1,10 @@
 import { contrastRatio, over } from '../contrast';
 import approved from './approved-colours30.json';
 
-/** Exact final round-one selections; later unmarked rounds are deliberately excluded. */
+/**
+ * The colours: the owner's two simple ones and the shiny ones (23 Dec 2026). A new computer opens in the first dark one,
+ * or the first light one. alpha.30's 51 are gone from the list; each says which of these it opens as.
+ */
 export const APPROVED_COLOURS_30 = approved.keep;
 export type ApprovedColour30 = (typeof APPROVED_COLOURS_30)[number];
 
@@ -10,9 +13,11 @@ function rgb(value: string): number[] | null {
   return [1, 3, 5].map((offset) => parseInt(value.slice(offset, offset + 2), 16));
 }
 
-/** Preserve an approved ID; migrate a retired colour to the closest approved background. */
+/** An approved colour as itself; a retired one as the one it names, else the closest approved background. */
 export function nearestApprovedColour30(id: string, background: string): ApprovedColour30 {
-  const exact = APPROVED_COLOURS_30.find((colour) => colour.id === id);
+  const retired = approved.dropped.find((colour) => colour.id === id);
+  const now = retired && 'opens' in retired ? retired.opens : id;
+  const exact = APPROVED_COLOURS_30.find((colour) => colour.id === now);
   if (exact) return exact;
   const old = rgb(background);
   const first = APPROVED_COLOURS_30[0];

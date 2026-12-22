@@ -47,11 +47,19 @@ export function approvedAppearance30(entry: ApprovedColour30): Appearance {
     id: entry.id,
     name: entry.name,
     family: entry.group,
-    ...(t.p1 !== 'transparent'
-      ? { moving: { words: 'soft light drifts slowly behind the panels', kinds: ['light', 'sweep'] } }
-      : t.shn !== '0'
-        ? { moving: { words: 'a soft light passes over the top bar', kinds: ['sweep'] } }
-        : {}),
+    ...(t.p4 !== 'transparent'
+      ? {
+          moving: {
+            words:
+              'five lights drift behind the panels, their colours always changing, and one runs along the metal under the top bar',
+            kinds: ['light', 'blaze', 'sweep'],
+          },
+        }
+      : t.p1 !== 'transparent'
+        ? { moving: { words: 'soft light drifts slowly behind the panels', kinds: ['light', 'sweep'] } }
+        : t.shn !== '0'
+          ? { moving: { words: 'a soft light passes over the top bar', kinds: ['sweep'] } }
+          : {}),
     base: entry.dark ? 'dark' : 'light',
     colours,
     zones: plainZones(colours),
