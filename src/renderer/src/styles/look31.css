@@ -230,6 +230,15 @@
           width: 100px;
           height: 56px;
         }
+        /* A long name on two lines, as tall as the picture beside it. */
+        & [data-testid='up-next-words'] {
+          white-space: normal;
+          & > span:last-child {
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+          }
+        }
       }
     }
 
