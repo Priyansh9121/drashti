@@ -257,6 +257,45 @@ for (const mode of ['calm', 'lively'] as const)
       const show = await protectedBoxes(win);
       expect(show.length).toBeGreaterThan(0);
       const before = await observation(win);
+      // Read from the press on, for 600 ms, what the press itself starts: it gives within 80 ms (alpha.31), over before
+      // the checks below have come back.
+      await button.evaluate((node) => {
+        const paints: { owned: boolean; show: boolean }[] = [];
+        const seen = new Set<Animation>();
+        Reflect.set(
+          globalThis,
+          '__pressPaint',
+          new Promise<typeof paints>((resolve) => {
+            node.addEventListener(
+              'pointerdown',
+              () => {
+                const pressed = performance.now();
+                const at = Number(document.timeline.currentTime);
+                const look = () => {
+                  for (const a of node.getAnimations({ subtree: true })) {
+                    if (seen.has(a) || a.startTime === null || Number(a.startTime) < at) continue;
+                    seen.add(a);
+                    const effect = a.effect as KeyframeEffect;
+                    if (!effect.getKeyframes().some((f) => 'transform' in f || 'opacity' in f)) continue;
+                    const target = effect.target;
+                    paints.push({
+                      owned:
+                        target instanceof Element &&
+                        target !== node &&
+                        target.closest('[data-console-button30]') === node,
+                      show: target instanceof Element && target.closest('[data-show-control]') !== null,
+                    });
+                  }
+                  if (performance.now() - pressed < 600) requestAnimationFrame(look);
+                  else resolve(paints);
+                };
+                requestAnimationFrame(look);
+              },
+              { once: true, capture: true },
+            );
+          }),
+        );
+      });
       await win.mouse.move(beforeBox.x + beforeBox.width / 2, beforeBox.y + beforeBox.height / 2);
       await win.mouse.down();
       const during = await button.boundingBox();
@@ -277,31 +316,8 @@ for (const mode of ['calm', 'lively'] as const)
       const after = await observation(win);
       // E9: Console CSS owns the approved press; the replaced legacy factory must stay idle.
       expect(after.factoryStarts).toBe(before.factoryStarts);
-      await expect
-        .poll(() =>
-          button.evaluate(
-            (node) => node.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length,
-          ),
-        )
-        .toBeGreaterThan(0);
-      const activePaint = await button.evaluate((node) =>
-        node
-          .getAnimations({ subtree: true })
-          .filter((a) =>
-            (a.effect as KeyframeEffect)
-              .getKeyframes()
-              .some((frame) => frame['transform'] !== undefined || frame['opacity'] !== undefined),
-          )
-          .map((a) => {
-            const target = (a.effect as KeyframeEffect).target;
-            return {
-              owned:
-                target instanceof Element &&
-                target !== node &&
-                target.closest('[data-console-button30]') === node,
-              show: target instanceof Element && target.closest('[data-show-control]') !== null,
-            };
-          }),
+      const activePaint = await win.evaluate(
+        () => Reflect.get(globalThis, '__pressPaint') as Promise<{ owned: boolean; show: boolean }[]>,
       );
       expect(activePaint.length).toBeGreaterThan(0);
       for (const paint of activePaint) expect(paint).toEqual({ owned: true, show: false });

@@ -340,7 +340,7 @@ for (const scene of [
       expect(await madeOn(win, 'library-sheet'), 'and paints it only where no page comes').toEqual(
         scene.sheet,
       );
-      /** For 700 ms: how long each ghost's own animation is. */
+      /** For 700 ms: how long each ghost's own animation is (its face's, the paint inside it: operator-bindings.ts). */
       const leaving = win.evaluate(
         () =>
           new Promise<number[]>((resolve) => {
@@ -349,7 +349,7 @@ for (const scene of [
             const look = () => {
               for (const a of document.getAnimations()) {
                 const target = (a.effect as KeyframeEffect | null)?.target;
-                if (target instanceof HTMLElement && target.dataset['operatorMotionPaint'] === 'ghost')
+                if (target?.closest('[data-operator-motion-paint="ghost"]'))
                   seen.set(a, Number(a.effect?.getComputedTiming().duration));
               }
               if (performance.now() - from < 700) requestAnimationFrame(look);
