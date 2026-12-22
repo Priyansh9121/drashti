@@ -177,8 +177,8 @@ const latchOpening = (win: Page) =>
       framesAtRelease: null,
     };
     (globalThis as LatchGlobals).openingLatch = latch;
-    const sample = () => {
-      const player = document.querySelector('[data-testid="opening"]');
+    const sample = (observed?: Element) => {
+      const player = observed ?? document.querySelector('[data-testid="opening"]');
       if (!player) return;
       if (latch.stillAt === null && player.getAttribute('data-opening-motion') === 'still')
         latch.stillAt = performance.now();
@@ -191,11 +191,25 @@ const latchOpening = (win: Page) =>
         observer.disconnect();
       }
     };
-    const observer = new MutationObserver(sample);
+    const observer = new MutationObserver((changes) => {
+      // A release and removal can commit before this microtask. Read the actual attribute
+      // mutation's player, not just the current document; removal alone never counts as release.
+      for (const change of changes)
+        if (
+          change.type === 'attributes' &&
+          change.target instanceof Element &&
+          change.target.matches('[data-testid="opening"]') &&
+          ((change.attributeName === 'data-opening-held' && change.oldValue === 'true') ||
+            change.attributeName === 'data-opening-motion')
+        )
+          sample(change.target);
+      sample();
+    });
     observer.observe(document.documentElement, {
       subtree: true,
       childList: true,
       attributes: true,
+      attributeOldValue: true,
       attributeFilter: ['data-opening-held', 'data-opening-motion'],
     });
     sample();
@@ -687,6 +701,48 @@ test('the default photo’s file missing: the lamp lights alone, with no words, 
   await win.keyboard.press('Escape');
   await expect(opening(win)).toHaveCount(0);
   await app.close();
+});
+
+test('the opening latch retains a real release committed before removal and never invents one from removal alone', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await expect(opening(win)).toHaveCount(0);
+    const putHeldPlayer = () =>
+      win.evaluate(() => {
+        const player = document.createElement('div');
+        player.dataset['testid'] = 'opening';
+        player.dataset['openingHeld'] = 'true';
+        player.dataset['openingMotion'] = 'still';
+        const photo = document.createElement('span');
+        photo.dataset['openingPhoto'] = '0';
+        player.append(photo);
+        document.body.append(player);
+      });
+    await putHeldPlayer();
+    await latchOpening(win);
+    await win.evaluate(() => {
+      const player = document.querySelector<HTMLElement>('[data-testid="opening"]');
+      if (!player) throw new Error('Missing held player');
+      player.dataset['openingHeld'] = 'false';
+      player.remove();
+    });
+    const released = await latched(win, 'releasedAt', 'the explicit release survives removal');
+    expect(released.photosAtRelease).toBe(1);
+    expect(released.wordsAndSparklesAtRelease).toBe(0);
+    await putHeldPlayer();
+    await latchOpening(win);
+    const removedWithoutRelease = await win.evaluate(async () => {
+      document.querySelector('[data-testid="opening"]')?.remove();
+      await Promise.resolve();
+      await Promise.resolve();
+      return (globalThis as LatchGlobals).openingLatch?.releasedAt;
+    });
+    expect(removedWithoutRelease, 'removing a held player is not a release').toBeNull();
+  } finally {
+    await app.close();
+  }
 });
 
 test('while the hall’s screens are still getting ready its photo is up at once, and its hand-off waits for them, at most two seconds, then it plays still', async () => {
