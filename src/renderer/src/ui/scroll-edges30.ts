@@ -36,7 +36,6 @@ export function installScrollEdges30(doc: Document): () => void {
       panes.add(pane);
       sizes.add(pane);
       for (const child of pane.children) sizes.add(child);
-      paint(pane);
     }
     for (const old of observed)
       if (!sizes.has(old)) {
@@ -48,12 +47,18 @@ export function installScrollEdges30(doc: Document): () => void {
         resize.observe(node);
         observed.add(node);
       }
+    // Read again once this frame is laid out, as an observer started afresh is told then. Read here, after each change
+    // to the page, it laid the whole window out again each time (alpha.31: most of the wait in a long list scrolled).
+    for (const pane of panes) {
+      resize.unobserve(pane);
+      resize.observe(pane);
+    }
   };
   const isPaint = (node: Node) => node instanceof Element && node.hasAttribute('data-operator-motion-paint');
   const schedule = () => {
     if (!queued && !stopped) {
       queued = true;
-      queueMicrotask(scan);
+      requestAnimationFrame(scan);
     }
   };
   const resize = new ResizeObserver(() => {

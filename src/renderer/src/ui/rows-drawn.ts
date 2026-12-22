@@ -1,0 +1,46 @@
+import { useEffect, useState } from 'react';
+
+/** Drawn at once: more rows than the tallest window shows. */
+export const AT_ONCE = 30;
+/** Then so many a turn: one takes an older Mac well under the 100 ms a press is answered in. */
+export const A_TURN = 20;
+
+/** What a list has drawn: `drawn` of its rows, or every one it has and will have. */
+export interface RowsDrawn {
+  readonly which: string;
+  readonly drawn: number;
+}
+
+/**
+ * What to draw of the list `which` with `count` rows, after `was`. Once all are drawn they stay so: a row put in later
+ * comes in the same draw as the change that made it, as its motion and the keyboard on it need. An empty list may
+ * still be waiting for its rows, so it is not all drawn yet.
+ */
+export function rowsDrawn(was: RowsDrawn, which: string, count: number, must: number): RowsDrawn {
+  const drawn = Math.max(was.which === which ? was.drawn : AT_ONCE, must + 1);
+  const now = count > 0 && drawn >= count ? Infinity : drawn;
+  return was.which === which && was.drawn === now ? was : { which, drawn: now };
+}
+
+/**
+ * How many of a long list's rows to draw now (alpha.31): more than a screenful at once, and the rest a few a turn, so a
+ * deck of 300 slides opens as soon as one of ten does, and a press made meanwhile is answered between two turns. Every
+ * row comes in the end, as Find, a drag, the keyboard and a screen reader need them. `which` names the list: another
+ * one starts again. `must` is a row that has to be there now (it is live, or found): all up to it are drawn at once.
+ */
+export function useRowsDrawn(which: string, count: number, must = -1): number {
+  const [at, setAt] = useState<RowsDrawn>({ which, drawn: AT_ONCE });
+  const now = rowsDrawn(at, which, count, must);
+  if (now !== at) setAt(now);
+  const more = now.drawn < count;
+  useEffect(() => {
+    if (!more) return;
+    const turn = setTimeout(() => {
+      setAt((was) => (was.which === which ? { which, drawn: was.drawn + A_TURN } : was));
+    });
+    return () => {
+      clearTimeout(turn);
+    };
+  }, [which, now.drawn, more]);
+  return Math.min(now.drawn, count);
+}
