@@ -118,10 +118,13 @@ describe('"What is this?" on the operator panels', () => {
   it('every text is used by a panel or a column heading', () => {
     const used = new Set(
       sources.flatMap(({ text }) =>
-        // A panel dialog's ? (DialogAsk, alpha.27: Stream's and Phones' left the top bar for their panels) too.
+        // A panel dialog's ? (DialogAsk, alpha.27: Stream's and Phones' left the top bar for their panels) too, and the
+        // ? in Picture in Picture's own window, which reads its words itself (pip/PipAsk.tsx).
         [
-          ...text.matchAll(/\bhelp="([a-z]+)"|useWhatIsThis\('([a-z]+)'[,)]|<DialogAsk topic="([a-z]+)"/gu),
-        ].map((m) => m[1] ?? m[2] ?? m[3]),
+          ...text.matchAll(
+            /\bhelp="([a-z]+)"|useWhatIsThis\('([a-z]+)'[,)]|<DialogAsk topic="([a-z]+)"|\bhelp = PANEL_HELP\.([a-z]+);/gu,
+          ),
+        ].map((m) => m[1] ?? m[2] ?? m[3] ?? m[4]),
       ),
     );
     expect(Object.keys(PANEL_HELP).filter((id) => !used.has(id))).toEqual([]);
