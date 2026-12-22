@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { ACCESS_FILE } from '../../src/main/access/store';
 import { DEFAULT_LOWER_THIRD_LOOK, lowerThirdInputSchema } from '../../src/shared/lower-thirds';
 import { NEW_LOWER_THIRD_TEMPLATES_29 } from '../../src/shared/lower-third-designs-29';
+import { nextElectron } from './a31-electron-copy';
 import type { PageGlobals } from './helpers';
 import {
   importAndGetIds,
@@ -325,7 +326,7 @@ test('a31: what the GPU rehearsal costs at the start, and saves in the show', as
         if (!ELECTRONS) return;
         const dist = join(ELECTRONS, String(copy++));
         if (!existsSync(dist)) throw new Error(`no Electron copy ${dist}`);
-        process.env['ELECTRON_OVERRIDE_DIST_PATH'] = dist;
+        nextElectron(dist);
       };
       nextCopy();
       process.env['DRASHTI_E2E_APP_DIR'] = arm.dir;
@@ -345,6 +346,8 @@ test('a31: what the GPU rehearsal costs at the start, and saves in the show', as
         ]);
         try {
           const began = await app.evaluate(() => Date.now() - process.uptime() * 1000);
+          const ran = await app.evaluate(() => process.execPath);
+          if (ELECTRONS) expect(ran).toContain(`/${String(copy - 1)}/Electron.app/`);
           const win = await operatorPage(app);
           await operatorReady(win);
           const operatorReadyAt = Date.now() - began;

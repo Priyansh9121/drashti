@@ -858,7 +858,7 @@ const warmedBefore = new WarmedBefore({
     const { electron, chrome } = process.versions;
     return JSON.stringify([
       [app.getVersion(), await drawingCode(rendererDir())],
-      [electron, chrome, process.platform, osRelease(), process.arch],
+      [electron, chrome, process.platform, osRelease(), process.getSystemVersion(), process.arch],
       chip,
       app.getGPUFeatureStatus(),
       [
@@ -869,6 +869,9 @@ const warmedBefore = new WarmedBefore({
   log: (line) => {
     log.info(line);
   },
+});
+stops.add('warm-ups kept', () => {
+  warmedBefore.quits();
 });
 /**
  * Tests only (never a packaged Drashti; warm-up.spec.ts): with DRASHTI_TEST_GPU_SAID=late, Chromium's word reaches

@@ -249,19 +249,30 @@ export function structuralWarmSlot(frame: number): number {
  * its frames. They start again at the pictures' decode: `decoded(after)`, with at least `after` frames still to come, says
  * how many bounded frames to draw before them so that the turns after the decode make one whole cycle at the least.
  * Every native Cover and drawing then has its turns with the pictures decoded, as in C every Cover had its own in every
- * steady pass, however many frames the first pass took (review S1 of s60-motion).
+ * steady pass, however many frames the first pass took (review S1 of s60-motion). `left()`: how many turns that cycle
+ * still lacks (alpha.31: its steady passes are shorter at its cap, and a cycle not whole is never said to be).
  */
-export function structuralWarmTurns(): { next: () => number; decoded: (after: number) => number } {
+export function structuralWarmTurns(): {
+  next: () => number;
+  decoded: (after: number) => number;
+  left: () => number;
+} {
   // Offer the late drawing in the first cold callbacks too: a slow page can meet the cap before its first steady pass.
   // Rotating the cycle preserves every Cover and drawing turn, without adding frames or waiting longer.
   let turn = STRUCTURAL_WARM_TURNS - 4;
+  let drawn = 0;
   return {
-    next: () => turn++,
+    next: () => {
+      drawn++;
+      return turn++;
+    },
     decoded: (after) => {
       // Give the decoded picture its upload and resumed draws before a slow cycle can meet the overall cap.
       turn = STRUCTURAL_WARM_TURNS - 4;
+      drawn = 0;
       return Math.max(0, STRUCTURAL_WARM_TURNS - after);
     },
+    left: () => Math.max(0, STRUCTURAL_WARM_TURNS - drawn),
   };
 }
 
