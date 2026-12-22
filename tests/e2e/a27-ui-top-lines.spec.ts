@@ -32,7 +32,7 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
  * Mode keeps alpha.28's column and top bar (CHANGES-29.md Layout §9).
  * alpha.31, Pro Mode (the owner's approved picture, 22 Dec 2026): a column's heading is its words alone, no icon, and the
  * Library and Sabha flow switch is two halves of one tray with each one's icon and words in the middle of its half. So
- * the headings' words start on the line the rows' own words or icons start on, the tray runs from the rows' edge to their
+ * the heading's words start on the line the rows' own words or icons start on, the tray runs from the rows' edge to their
  * edge with its halves 3 px inside it all round, and each half's contents are centred in it.
  * Placeholder content only.
  */
@@ -260,11 +260,11 @@ test('the left column’s pills, headings, rows, tiles (Pro Mode: the Wallpaper 
         );
       // Pro Mode's Library and Sabha flow pills (Simple Mode shows Sabha flow only when chosen there).
       if (mode === 'pro') expect(got.pills.length, `${at}: the pills`).toBe(2);
+      // Simple Mode's two headings on one line; Pro Mode's on its rows' own.
+      const line = mode === 'pro' ? got.rowWords[0] : got.headingWords[0];
       for (const words of got.headingWords)
-        if (!near(words, got.rowWords[0]))
-          faults.push(
-            `the headings' words start at ${String(got.headingWords)}, the rows' at ${String(got.rowWords[0])}`,
-          );
+        if (!near(words, line))
+          faults.push(`the headings' words start at ${String(got.headingWords)}, not ${String(line)}`);
       // The pills side by side, or one under the other where the column is narrow: each line of them starts where the
       // rows start, in the tray's rim, and ends where the rows end (with the calendar's
       // 24 px box, on its line, since alpha.28.1: the line's last part then).

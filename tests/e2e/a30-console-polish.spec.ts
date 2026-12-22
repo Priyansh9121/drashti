@@ -337,14 +337,14 @@ for (const id of ['s58', 's71', 's75', 's37']) {
                 [0.25, rail.fill],
                 [0.75, rail.rail],
               ] as const) {
-                // A pixel under the middle: alpha.31's groove has its own shade along its upper edge.
-                const actual = pixel(rail.x + rail.width * fraction, rail.y + rail.height / 2 + 1);
-                expected.forEach((channel, index) =>
-                  expect(
-                    Math.abs((actual[index] ?? -255) - channel),
-                    `${id} ${width}: actual slider ${fraction < 0.5 ? 'level' : 'rail'} pixel`,
-                  ).toBeLessThanOrEqual(2),
-                );
+                // alpha.31's groove (the owner, 22 Dec 2026) is 4 px deep under a shade of black, 65 % at its edge: in its
+                // middle, 1.5 px from either edge, that leaves the colour itself at most 5 % darker, never another hue.
+                const actual = pixel(rail.x + rail.width * fraction, rail.y + rail.height / 2);
+                const what = `${id} ${width}: actual slider ${fraction < 0.5 ? 'level' : 'rail'} pixel`;
+                expected.forEach((channel, index) => {
+                  expect(actual[index], what).toBeGreaterThanOrEqual(channel * 0.95 - 2);
+                  expect(actual[index], what).toBeLessThanOrEqual(channel + 2);
+                });
               }
             }
             const ground = [1, 3, 5].map((at) => parseInt(paint.s1.slice(at, at + 2), 16));
