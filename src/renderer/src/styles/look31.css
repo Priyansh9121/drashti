@@ -545,8 +545,12 @@
         }
       }
     }
-    /* The open playlist's name: whole on two lines where one is too short for it. */
+    /* The open playlist's name: whole on two lines where one is too short for it, and the lines under it starting where
+       it starts without its icon. */
     @media (max-width: 1199px) {
+      & [data-zone='middle'] {
+        --under-name: 12px;
+      }
       & [data-strip]:has(> [data-testid='playlist-title']) > svg:first-child {
         display: none;
       }

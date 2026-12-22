@@ -54,8 +54,8 @@ export function PlaylistTiming({
   const endsAt = chain !== null && chain > 0 ? now + chain : null;
   return (
     // Under the playlist's name, not its icon (alpha.27, ui-centre11): 12 px of the header's edge, the 16 px icon and its
-    // 6 px gap.
-    <div className="flex shrink-0 flex-wrap gap-x-3 gap-y-0.5 border-b border-line py-1 pr-3 pl-8.5 text-xs text-muted">
+    // 6 px gap; where the icon goes, --under-name says so (styles/look31.css).
+    <div className="flex shrink-0 flex-wrap gap-x-3 gap-y-0.5 border-b border-line py-1 pr-3 pl-[var(--under-name,34px)] text-xs text-muted">
       <span data-testid="playlist-totals">
         {plural(totals.rows, 'row')}
         {items.some((item) => item.kind === 'media' && item.media !== 'image')

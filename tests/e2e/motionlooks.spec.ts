@@ -1,4 +1,4 @@
-import { DEFAULT_LIGHT } from './approved-appearance-axis';
+import { DEFAULT_DARK, DEFAULT_LIGHT } from './approved-appearance-axis';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { expectNoSeriousA11yIssues, settled } from './a11y';
@@ -244,12 +244,19 @@ test('chip-enabled dark/light appearance changes keep header words at 4.5:1 in e
     await observe(win);
     for (const size of SIZES) {
       await sizeOperatorWindow(app, win, size);
-      for (const look of ['black', 'white', 'black']) {
+      for (const look of [DEFAULT_DARK.id, DEFAULT_LIGHT.id, DEFAULT_DARK.id]) {
+        // The mode change before this has ended: its word turns light as the knob slides off it (buttons31.css, 200 ms).
+        // What is read here is the colour's change alone.
+        await expect
+          .poll(() =>
+            win.locator('.console-mode-group').evaluate((el) => el.getAnimations({ subtree: true }).length),
+          )
+          .toBe(0);
         // Start before the preload draws; do not wait for animations to finish before reading contrast.
         const samples = win.evaluate(
           (want) =>
-            new Promise<{ ratio: number; opacity: number }[]>((resolve) => {
-              const seen: { ratio: number; opacity: number }[] = [];
+            new Promise<{ what: string; ratio: number; opacity: number }[]>((resolve) => {
+              const seen: { what: string; ratio: number; opacity: number }[] = [];
               const rgb = (text: string) => (text.match(/[\d.]+/gu) ?? []).slice(0, 3).map(Number);
               const luminance = (c: number[]) =>
                 c
@@ -262,15 +269,30 @@ test('chip-enabled dark/light appearance changes keep header words at 4.5:1 in e
               const sample = () => {
                 const header = document.querySelector('[data-header]');
                 if (!header) throw new Error('No header');
-                const bg = luminance(rgb(getComputedStyle(header).backgroundColor));
+                const bar = [luminance(rgb(getComputedStyle(header).backgroundColor))];
                 for (const el of header.querySelectorAll<HTMLElement>("[data-variant='ghost']")) {
                   if (el.getBoundingClientRect().width === 0 || el.matches(':hover, :disabled')) continue;
                   const st = getComputedStyle(el);
                   const fg = luminance(rgb(st.color));
+                  // Pro / Simple's words stand in a dark groove of its own (buttons31.css 9), not on the bar: there
+                  // they are read on each end of the groove's paint.
+                  const groove = el.closest('.console-mode-group');
+                  const grounds = groove
+                    ? (getComputedStyle(groove).backgroundImage.match(/rgb\([^)]*\)/gu) ?? []).map((stop) =>
+                        luminance(rgb(stop)),
+                      )
+                    : bar;
+                  if (grounds.length === 0) throw new Error('The groove of Pro / Simple has no paint');
                   let opacity = 1;
                   for (let parent: Element | null = el; parent; parent = parent.parentElement)
                     opacity *= Number(getComputedStyle(parent).opacity);
-                  seen.push({ ratio: (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05), opacity });
+                  const ratio = Math.min(
+                    ...grounds.map((bg) => (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05)),
+                  );
+                  const what = `${el.getAttribute('aria-label') ?? el.textContent}, ${st.color} on ${
+                    groove ? 'the groove' : getComputedStyle(header).backgroundColor
+                  }`;
+                  seen.push({ what, ratio, opacity });
                 }
                 if (document.documentElement.dataset['appearance'] === want) frames += 1;
                 if (frames === 20) resolve(seen);
@@ -285,8 +307,8 @@ test('chip-enabled dark/light appearance changes keep header words at 4.5:1 in e
         const readings = await samples;
         expect(readings.length).toBeGreaterThan(0);
         for (const reading of readings) {
-          expect(reading.ratio).toBeGreaterThanOrEqual(4.5);
-          expect(reading.opacity).toBe(1);
+          expect(reading.ratio, reading.what).toBeGreaterThanOrEqual(4.5);
+          expect(reading.opacity, reading.what).toBe(1);
         }
         await noCapture(win);
       }

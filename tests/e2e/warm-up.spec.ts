@@ -810,11 +810,12 @@ test('where Chromium draws with a graphics chip the LIVE picture’s warm-up is 
     const box = document.querySelector<HTMLElement>('[data-testid="live-preview"]');
     if (!box) throw new Error('no LIVE picture');
     box.style.borderColor = '#000';
-    // The frame's line, drawn above the picture since GA28b (operator/live-corners.css): from these two colours.
+    // The frame's line, drawn above the picture since GA28b (operator/live-corners.css): from these colours, the last
+    // two alpha.31's look (styles/look31.css, console-look30.css).
     const line = document.querySelector<HTMLElement>('[data-testid="live-corners"]');
     if (!line) throw new Error('no LIVE frame line');
-    line.style.setProperty('--color-line-strong', '#000');
-    line.style.setProperty('--color-live-edge', '#000');
+    for (const colour of ['--color-line-strong', '--color-live-edge', '--console-ln', '--console-live'])
+      line.style.setProperty(colour, '#000');
     // The card's inset highlight keeps its geometry and alpha; its white is neutralised too.
     box.style.boxShadow = getComputedStyle(box).boxShadow.replace(
       /rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+(?:\s*,\s*([\d.]+))?\s*\)/gu,
