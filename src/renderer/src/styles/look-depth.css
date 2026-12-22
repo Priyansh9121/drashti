@@ -253,8 +253,8 @@
    * place then needs no -mr-1 to span the whole middle, and reaches no further than it.
    */
   /* alpha.28 UI (Direction A): no inset, so the left column and the middle keep their own 8 px for the divider's reach. */
-  /* The open playlist lies on the middle's own panel, so its light shows. */
-  :root[data-window-look='depth'] [data-testid='centre-playlist'] {
+  /* The open playlist and an open presentation lie on the middle's own panel, so its light shows. */
+  :root[data-window-look='depth'] :is([data-testid='centre-playlist'], [data-testid='slide-grid']) {
     background-color: transparent;
   }
 

@@ -107,10 +107,12 @@ describe('the playlists’ column, even at both ends in Pro', () => {
     expect(rule(left, `${BODY} .arrangement-playlist-queue li > button`)).toEqual({
       'padding-inline-end': '0',
     });
-    // Keep the actual 8 px drag-to-choose strip inside the list (owner D2 repair), with rows inset equally.
+    // Keep the actual 8 px drag-to-choose strip inside the list at its start (owner D2 repair). At its end the list
+    // reaches its panel's edge and no further (alpha.31: 8 px there made the panel scroll sideways in a small window),
+    // so what it reaches is exactly the panel's own end, and its rows end where every other row does.
     expect(rule(left, `${BODY} [data-testid='presentation-list']`)).toEqual({
-      'margin-inline': '-8px',
-      '--presentation-row-end': '8px',
+      'margin-inline': '-8px calc(8px - var(--room-panel, 8px))',
+      '--presentation-row-end': 'calc(var(--room-panel, 8px) - 8px)',
       '--presentation-row-start': '8px',
     });
   });
