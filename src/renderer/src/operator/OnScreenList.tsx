@@ -12,9 +12,10 @@ import { cx } from '../ui/cx';
 const ROWS: readonly { layer: LayerName; label: string }[] = [
   { layer: 'slide', label: 'Slide' },
   { layer: 'background', label: 'Background' },
-  { layer: 'audio', label: 'Audio' },
-  { layer: 'messages', label: 'Messages' },
+  { layer: 'pip', label: 'Picture in Picture' },
   { layer: 'lowerThird', label: 'Lower thirds' },
+  { layer: 'messages', label: 'Messages' },
+  { layer: 'audio', label: 'Audio' },
 ];
 
 export function OnScreenList() {

@@ -84,10 +84,10 @@ describe('arranged ToolDock navigation', () => {
       expect(html).toContain('tabindex="0"');
       expect(html).not.toContain('role="toolbar"');
       expect(html).not.toContain('Choose a tool');
-      // The same five rows whatever is up, so nothing moves as a layer comes or goes; its state in words, not a dot alone.
+      // The same six rows whatever is up, so nothing moves as a layer comes or goes; its state in words, not a dot alone.
       const list = html.slice(html.indexOf('data-testid="on-screen-list"'));
       expect([...list.matchAll(/<li\b.*?<\/li>/gu)].map(([row]) => row.replace(/<[^>]*>/gu, '|'))).toEqual(
-        ['Slide', 'Background', 'Audio', 'Messages', 'Lower thirds'].map((name) =>
+        ['Slide', 'Background', 'Picture in Picture', 'Lower thirds', 'Messages', 'Audio'].map((name) =>
           expect.stringMatching(new RegExp(`\\|${name}\\|+Off\\|`, 'u')),
         ),
       );

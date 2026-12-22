@@ -404,7 +404,7 @@
         align-items: center;
         gap: 12px;
         min-width: 0;
-        min-height: clamp(22px, calc((100cqh - 46px) / 5), 34px);
+        min-height: clamp(22px, calc((100cqh - 46px) / 6), 34px);
         padding-inline: 4px;
         font-size: 14px;
         color: var(--console-quiet-s1);
@@ -413,7 +413,7 @@
           font-weight: 600;
         }
       }
-      @container (height < 158px) {
+      @container (height < 180px) {
         padding-top: 4px;
         & ul {
           grid-template-columns: repeat(2, minmax(0, 1fr));
