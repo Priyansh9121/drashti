@@ -2776,12 +2776,14 @@ function start(): void {
   const displayCopies = new DisplayCopies({
     mediaDir,
     targets: displayTargets,
-    canStart: () => !sharpened.working && noTransitionRunning(),
+    // Never as Drashti quits: a worker window opened then (its first sweep, or the next picture once the quit had closed
+    // it) stops the quit, and Drashti ran on (alpha.31).
+    canStart: () => !quitStarted && !sharpened.working && noTransitionRunning(),
     // Held while a transition runs: a new picture's import says it waits for the screens' transitions (QA22-L8-1).
     held: (waiting) => {
       importDisplayHeld?.(waiting && transitionsEndAt(engine.current, Date.now()) !== null);
     },
-    canWork: () => nothingUp(engine.current.layers) && !displayOnAir(),
+    canWork: () => !quitStarted && nothingUp(engine.current.layers) && !displayOnAir(),
     open: (gone) => {
       const win = createSharpenWindow(gone, true, displaySession);
       const id = win.webContents.id;
