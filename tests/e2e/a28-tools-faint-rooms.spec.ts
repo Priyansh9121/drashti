@@ -1,7 +1,9 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { contrastRatio } from '../../src/shared/contrast';
-import { launchApp, operatorPage, operatorReady } from './helpers';
+import { ACTIVE_PAINTS } from './approved-appearance-axis';
+import { cssPaint30 } from './css-paint30';
+import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
 import { seenOver } from './panel-paints';
 import { EXPECTED_LIVE_TOOLS, selectLiveTool } from './live-tools';
 import { editorClosed, openEditor } from './tool-window';
@@ -195,6 +197,23 @@ test('a tool running: only its own button holds its mark, unseen, no control, dr
         ),
         `${at}: one Tab stop in the rail`,
       ).toBe(1);
+    }
+    // And in every colour: LIVE's red, on the button's own face, whatever metal the tools' icons are in (alpha.31).
+    await win.emulateMedia({ reducedMotion: 'reduce' });
+    for (const { id, t } of ACTIVE_PAINTS) {
+      expect(await win.evaluate((c) => (globalThis as PageGlobals).drashti.appearance.choose(c), id)).toEqual(
+        {
+          ok: true,
+        },
+      );
+      await expect(win.locator('html')).toHaveAttribute('data-appearance', id);
+      const icon = win.getByTestId('tool-status-timers').locator('svg');
+      await expect(icon, `${id}: the running mark`).toHaveCSS('color', cssPaint30(t.live));
+      const timer = (await marks(win)).find((b) => b.id === 'timers');
+      expect(
+        contrastRatio(t.live, await seenOver(win, timer?.grounds ?? [])),
+        `${id}: the running mark on its button`,
+      ).toBeGreaterThanOrEqual(MARK_CONTRAST_MIN);
     }
   } finally {
     await app.close();

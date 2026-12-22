@@ -33,8 +33,9 @@
       -webkit-text-fill-color: transparent;
     }
 
-    /* 3. The tools' icons in metal; the open tool's words stay the words' own colour. */
-    & .placed-tools [data-variant] :is([data-tool-icon], svg) {
+    /* 3. The tools' icons in metal; the open tool's words stay the words' own colour, and a tool's mark its own: red for
+       one that is running (ToolDockStatus.tsx). */
+    & .placed-tools [data-variant] :is([data-tool-icon], svg:where(:not([data-tool-status] svg))) {
       color: var(--console-ic);
     }
     & :is([data-testid='playlist-title'], [data-section-title]) ~ [data-variant] svg {

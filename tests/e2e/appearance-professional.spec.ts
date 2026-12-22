@@ -20,7 +20,7 @@ import {
   OWN_APPEARANCE,
   relaunchApp,
 } from './helpers';
-import { panelsDrawn, panelsOf } from './panel-paints';
+import { filledAs, panelsDrawn, panelsOf } from './panel-paints';
 import type { PageGlobals } from './helpers';
 import { PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 
@@ -152,6 +152,10 @@ async function depthPalette(win: Page, appearance: Appearance): Promise<void> {
     );
     if (!header || !right || !live || lines.some((line) => !line))
       throw new Error('Missing real operator palette surfaces');
+    // LIVE's frame as it is drawn, a slide being live (the test puts one up).
+    const lit = document.querySelector('[data-testid="live-corners"][data-lit="true"]');
+    if (!lit) throw new Error('LIVE’s frame is not lit');
+    const frame = getComputedStyle(lit, '::before');
     const rootProbe = document.createElement('span');
     const ringProbe = document.createElement('span');
     Object.assign(rootProbe.style, {
@@ -169,7 +173,6 @@ async function depthPalette(win: Page, appearance: Appearance): Promise<void> {
       visibility: 'hidden',
       pointerEvents: 'none',
       backgroundColor: 'var(--state-live-ring)',
-      borderTopColor: 'var(--zone-right-live-edge)',
     });
     document.body.append(rootProbe);
     live.append(ringProbe);
@@ -211,7 +214,8 @@ async function depthPalette(win: Page, appearance: Appearance): Promise<void> {
         columns,
         lines: lines.map((line) => (line ? getComputedStyle(line).backgroundColor : '')),
         ring: getComputedStyle(ringProbe).backgroundColor,
-        frame: getComputedStyle(ringProbe).borderTopColor,
+        frame: [frame.borderTopColor, frame.borderTopWidth, frame.borderTopStyle],
+        frameLine: frame.boxShadow,
       };
     } finally {
       ringProbe.remove();
@@ -256,17 +260,19 @@ async function depthPalette(win: Page, appearance: Appearance): Promise<void> {
   const grounds = (own.light ? [paint.bg, paint.s1] : [paint.s1]).map((g) => channels(rgb(g)).slice(0, 3));
   const least = (colour: string) =>
     Math.min(...grounds.map((ground) => computedRatio(composite(colour, ground), ground)));
-  // Pure White stays crisp: the divider's line, the one line between two columns, stands 3:1 off each of them.
-  if (appearance.id === DEFAULT_LIGHT.id)
-    for (const line of native.lines)
-      expect(least(line), 'White: the line between two columns').toBeGreaterThanOrEqual(3);
+  // Between two columns "one faint line. Never a bright outline" (the owner's approved DESIGN.md, 19 Dec 2026), the
+  // colour's own; pointed at or held it is 3:1 on every ground beside it (approved-look30.test.ts, all 54).
+  expect(native.lines, `${appearance.name}: the faint line of each divider`).toEqual([
+    await filledAs(win, paint.ln),
+    await filledAs(win, paint.ln),
+  ]);
   expect(least(native.ring), `${appearance.name}: actual composited ring paint`).toBeGreaterThanOrEqual(1.5);
-  expect(native.frame, `${appearance.name}: native LIVE frame paint`).toBe(
-    rgb(appearance.colours['live-edge']),
-  );
-  expect(least(native.frame), `${appearance.name}: native LIVE frame paint contrast`).toBeGreaterThanOrEqual(
-    3,
-  );
+  expect(native.frame, `${appearance.name}: native LIVE frame`).toEqual([rgb(paint.live), '3px', 'solid']);
+  expect(least(rgb(paint.live)), `${appearance.name}: native LIVE frame contrast`).toBeGreaterThanOrEqual(3);
+  if (own.light)
+    expect(native.frameLine, `${appearance.name}: the line of the ground round the frame, on the light`).toBe(
+      `${rgb(paint.bg)} 0px 0px 0px 1px`,
+    );
 }
 
 /** Include every ancestor background: idle rows are transparent; hovering and selection supply their own fill. */
@@ -617,6 +623,13 @@ test('every colour, and both Follow bases: the ground, header, layer bar, column
     await win.setViewportSize({ width: 1024, height: 645 });
     await win.emulateMedia({ reducedMotion: 'reduce' });
     await operatorReady(win);
+    // A slide live throughout, so LIVE's frame is read as it is drawn.
+    await win.evaluate(async () => {
+      const d = (globalThis as PageGlobals).drashti;
+      const [p] = await d.library.listPresentations();
+      await d.engine.dispatch({ type: 'goLive', presentationId: p?.id ?? '', slideIndex: 0 });
+    });
+    await expect(win.getByTestId('live-corners')).toHaveAttribute('data-lit', 'true');
     for (const { looks } of CONTRAST_GROUPS)
       for (const { a, source } of looks)
         await test.step(source ? `Follow ${source}` : a.name, async () => {
