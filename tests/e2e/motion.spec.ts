@@ -237,8 +237,8 @@ test('show controls, thumbnails and the live picture never move, in Pro Mode and
  * and a notice's own frames already were, and the layer paints an arrival instead, for the pointer only
  * (operator-bindings.ts). A key opens and closes the keys sheet with nothing painted and no copy left. The Screens sheet
  * holds the pictures of the screens (data-a11y-picture), so nothing paints on it (operator-bindings.ts:382,
- * operator-paint.ts:2-7): only the pressed Screens answers. Help and a notice from the main process paint nothing
- * (operator-bindings.ts surfaceFor names neither; operator-notice.ts). Their pointer-free insides still arrive by CSS over
+ * operator-paint.ts:2-7): only the pressed Screens answers. Help paints nothing (operator-bindings.ts
+ * surfaceFor does not name it), a notice its arrival alone (M1-09). Their pointer-free insides still arrive by CSS over
  * 160 ms, as before (transient-motion.css:48-64), and with reduced motion not at all. The lead's C041 ruling, 16 Dec
  * 2026: the same moments, the same or stricter limits, each mode pinned.
  *
@@ -397,7 +397,15 @@ test('dialogs, sheets, menus and notices: still where a key opens them, painted 
       mode.plays === 'none' ? 'none 0s' : 'surface-in 0.16s',
     );
     await letTimePass(win, 400, 'long enough for an arrival to have started');
-    expect(await paints(), said('the notice paints nothing')).toEqual([]);
+    // M1-09, the approved arrival of a notice (operator-items.ts), once: in Lively its face rises 6 px, where Calm plays
+    // it comes from three quarters; nothing else, and nothing at all with reduced motion.
+    expect(await paints(), said('the notice paints its arrival alone')).toEqual(
+      {
+        bold: ['face on operator-notice: transform translateY(6px) → translateY(0px), 200 ms'],
+        calm: ['face on operator-notice: opacity 0.75 → 1, 90 ms'],
+        none: [],
+      }[mode.plays],
+    );
     await closeLibrary(win);
   });
 });

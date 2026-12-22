@@ -103,7 +103,9 @@ test('a notice is small and see-through, in the bottom-right corner, taking no r
   await operatorReady(win);
 
   // Pro Mode: one click on Simple Mode says to double-click it. The notice stands in the right column's tool slot, just
-  // above the levels of the Sound desk fixed at its foot (alpha.29, alpha.31), and the desk stays where it was.
+  // above the Sound desk fixed at its foot (alpha.29), and the desk stays where it was. With no tool open and no sound
+  // playing the desk's empty row is lent to the list over it (alpha.31, styles/look31.css), so what is seen of the desk
+  // starts at its levels: the notice stands above those, over the empty row, and its Dismiss takes the click there.
   const header = win.getByTestId('app-header');
   const desk = win.locator('[data-arrangement-slot="desk"]');
   const place = win.locator('[data-arrangement-slot="tool"] [data-testid="notice-place"]');
@@ -162,7 +164,7 @@ test('a long notice’s lines and its card are whole pixels tall in every Layout
       await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.setLayout(id), layout),
     ).toMatchObject({ ok: true });
     await expect(html).toHaveAttribute('data-layout', layout);
-    // Where it stands, not on its way in: a box that moves is read a rounding off (207.99997 px).
+    // At rest: while it rises into place its boxes are read through the move, a hair off whole (207.99997).
     await settled(win);
     // The line, the words' block of whole lines and the card (a glyph's own box is the font's, not the line's).
     const measured = await notice.evaluate((card) => {

@@ -67,7 +67,8 @@ function place(el: HTMLElement, at: number, pool: Pool, n: number): void {
   el.style.transform = `translate(${x.toFixed(2)}vw, ${y.toFixed(2)}vh)`;
 }
 
-export function MovingLight31() {
+/** `bar`: which top bar stands over it now (the practice show draws its own): the run along the metal follows the new one. */
+export function MovingLight31({ bar: over = 'show' }: { bar?: string }) {
   const { now, look } = useLookMoving();
   const host = useRef<HTMLDivElement>(null);
   const seconds = useRef(0);
@@ -127,7 +128,7 @@ export function MovingLight31() {
       chosen.disconnect();
       sized.disconnect();
     };
-  }, [blaze, lit, moving]);
+  }, [blaze, lit, moving, over]);
   if (!lit) return null;
   return (
     <>
