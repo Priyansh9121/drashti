@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import type { Appearance } from '../../src/shared/appearance/appearances';
 import { DEFAULT_DARK, DEFAULT_LIGHT } from './approved-appearance-axis';
 import consoleCatalogue from '../../src/shared/appearance/catalogues/console.json';
-import { combinationAppearance } from '../../src/shared/appearance/combination-appearance';
+import { combinationAppearance } from '../../src/shared/appearance/combination-appearance.fixture';
 import { parseDraftCatalogue } from '../../src/shared/appearance/draft-combination-schema';
 import {
   chooseMenuItem,

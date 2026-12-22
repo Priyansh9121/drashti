@@ -7,13 +7,19 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import {
   createCombinationProvider,
   type CombinationProvider,
-} from '../../shared/appearance/combination-provider';
+} from '../../shared/appearance/combination-provider.fixture';
 import { deriveAppearance } from '../../shared/appearance/derive';
 import { DRAFT_ARRANGEMENTS, combinationManifest } from '../../shared/appearance/combination-manifest';
 import { contrastRatio } from '../../shared/contrast';
 import { APPEARANCE_FILE } from './appearance-file';
-import { AppearanceService, createMountedAppearanceService, type ComputerTheme } from './appearance-service';
-import { REAL_MOUNT_CATALOGUES, REAL_MOUNT_IDS, mountUnitInput } from './combination-mount.fixture';
+import { AppearanceService, type ComputerTheme } from './appearance-service';
+import {
+  createMountedAppearanceService,
+  earlierColoursOf,
+  REAL_MOUNT_CATALOGUES,
+  REAL_MOUNT_IDS,
+  mountUnitInput,
+} from './combination-mount.fixture';
 
 const folder = () => mkdtempSync(join(tmpdir(), 'drashti-provider-mount-'));
 const own = { id: 'own-abc123', name: 'સાંજની સભા', base: 'dark' as const, accent: '#5aa2ff' };
@@ -43,7 +49,11 @@ beforeAll(() => {
 const start = (arrangement: string, dark: boolean, selections: Record<string, unknown> = {}) => {
   const dir = folder();
   store(dir, seeded(arrangement, selections));
-  const service = new AppearanceService({ userData: dir, say: () => undefined, combinations: ready });
+  const service = new AppearanceService({
+    userData: dir,
+    say: () => undefined,
+    earlier: earlierColoursOf(ready),
+  });
   const computer = new Computer(dark);
   service.start(computer);
   return { dir, service, computer };
@@ -118,7 +128,11 @@ describe('prepared provider mount: real A-I/N data, unit-only invalid absent10, 
     expect(service.choose('arrangement:video-watch')).toBe(false);
     expect(service.now().arrangement).toBe('console');
     expect(service.choose('s31')).toBe(true);
-    const restarted = new AppearanceService({ userData: dir, say: () => undefined, combinations: ready });
+    const restarted = new AppearanceService({
+      userData: dir,
+      say: () => undefined,
+      earlier: earlierColoursOf(ready),
+    });
     restarted.start(new Computer(true));
     expect(restarted.choice).toBe('s31');
     expect(restarted.shown().id).toBe('s31');
@@ -190,11 +204,11 @@ describe('prepared provider mount: real A-I/N data, unit-only invalid absent10, 
     });
   });
 
-  it('refuses forged provider objects that bypassed the strict all20 constructor', () => {
+  it('refuses forged provider objects given for the catalogues', () => {
     for (const forged of [{}, { ...ready }, Object.create(ready) as object, null, [], 42]) {
       const dir = folder();
       expect(() => {
-        Reflect.construct(AppearanceService, [{ userData: dir, say: () => undefined, combinations: forged }]);
+        createMountedAppearanceService({ userData: dir, say: () => undefined }, forged);
       }).toThrow();
       expect(readdirSync(dir)).toEqual([]);
     }
@@ -207,7 +221,11 @@ describe('prepared provider mount: real A-I/N data, unit-only invalid absent10, 
       for (const arrangement of DRAFT_ARRANGEMENTS) {
         const dir = folder();
         store(dir, { ...seeded(arrangement), own: [custom] });
-        const service = new AppearanceService({ userData: dir, say: () => undefined, combinations: ready });
+        const service = new AppearanceService({
+          userData: dir,
+          say: () => undefined,
+          earlier: earlierColoursOf(ready),
+        });
         service.start(new Computer(base === 'dark'));
         expect(service.choose(custom.id)).toBe(true);
         const now = service.now();

@@ -1,6 +1,6 @@
 import { APPROVED_APPEARANCES_30 } from '../../shared/appearance/approved-appearance30';
 import { nearestApprovedColour30 } from '../../shared/appearance/approved-look30';
-import { createCombinationProvider } from '../../shared/appearance/combination-provider';
+import { createCombinationProvider } from '../../shared/appearance/combination-provider.fixture';
 import { BUNDLED_CATALOGUES } from './bundled-catalogues';
 import { EventEmitter } from 'node:events';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';

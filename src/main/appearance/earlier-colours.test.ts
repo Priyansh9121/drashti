@@ -8,7 +8,7 @@ import { DRAFT_ARRANGEMENTS } from '../../shared/appearance/combination-manifest
 import {
   createCombinationProvider,
   type CombinationProvider,
-} from '../../shared/appearance/combination-provider';
+} from '../../shared/appearance/combination-provider.fixture';
 import { APPEARANCE_FILE } from './appearance-file';
 import {
   AppearanceService,
@@ -17,7 +17,8 @@ import {
   type ComputerTheme,
 } from './appearance-service';
 import { BUNDLED_CATALOGUES } from './bundled-catalogues';
-import { EARLIER_COLOURS, earlierColoursOf } from './earlier-colours';
+import { earlierColoursOf } from './combination-mount.fixture';
+import { EARLIER_COLOURS } from './earlier-colours';
 import kept from './earlier-colours.v1.json';
 
 /*
@@ -128,7 +129,7 @@ describe('the colours Main keeps of the twenty arrangements (alpha.31)', () => {
           const before = readFileSync(join(dir, APPEARANCE_FILE), 'utf8');
           const now = opened(createConsoleAppearanceService, dir, dark);
           const strict = opened(
-            (deps) => new AppearanceService({ ...deps, combinations: provider }),
+            (deps) => new AppearanceService({ ...deps, earlier: earlierColoursOf(provider) }),
             dir,
             dark,
           );
