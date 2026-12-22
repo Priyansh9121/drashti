@@ -4,7 +4,7 @@
 
 ## Phones and tablets
 
-**What it is.** The Phones panel: **1. Join the Wi-Fi** at its top, **Let paired phones and tablets connect**, the paired devices (each **Connected** or when it was last seen), **Pair a device**, **Show the Chat QR code** and **Files from phones**. **1. Join the Wi-Fi** shows a QR code that a phone's camera scans to join the mandir's Wi-Fi. It gives the phone nothing in Drashti, which it still pairs with its own QR code. In Pro Mode, **Set up Wi-Fi QR** makes it from the Wi-Fi's name, security and password; anyone who photographs that QR code can join the Wi-Fi.
+**What it is.** The Phones panel: **1. Join the Wi-Fi** at its top, **Let paired phones and tablets connect**, the paired devices (each **Connected** or when it was last seen), **Pair a device** and **Show the Chat QR code**. **1. Join the Wi-Fi** shows a QR code that a phone's camera scans to join the mandir's Wi-Fi. It gives the phone nothing in Drashti, which it still pairs with its own QR code. In Pro Mode, **Set up Wi-Fi QR** makes it from the Wi-Fi's name, security and password; anyone who photographs that QR code can join the Wi-Fi.
 
 **When you would use it.** Before a sabha where a phone remote, a stage tablet or the chat are used.
 
@@ -15,6 +15,8 @@
 3. Turn on **Let paired phones and tablets connect**. A note under it says which phones connect securely (Remote and Stage, paired at the secure address) and which do not: keep those on a Wi-Fi that visitors do not join.
 4. Check each device in the list says **Connected**.
 5. Press **Remove** beside a phone that is lost: it is cut off at once.
+
+Phones no longer send or receive files (since alpha.23). Copy a volunteer's files to this computer, then press **Add files…** above the playlist, or drop them on it.
 
 ![The Phones panel](../screenshots/phones-panel.png)
 
@@ -106,32 +108,6 @@ When this computer's address changes, Drashti makes a new certificate for it the
 ![The Chat section under LIVE: a phone’s messages and the operator’s reply, with Chat logs beside Clear chat](../screenshots/chat-section.png)
 
 ![A message’s Delete, asked first: Delete this message for everyone?](../screenshots/chat-delete.png)
-
-## Files from phones
-
-**What it is.** **Phones and tablets may add files**, under **Files from phones** in **Phones**. Phones no longer send or receive files (since alpha.23): Drashti refuses every file a phone sends, whether the switch is on or off. The switch stays for now.
-
-**When you would use it.** Not any more. Bring a volunteer's files in on this computer.
-
-**How:**
-
-1. Leave **Phones and tablets may add files** as it is: it changes nothing for phones.
-2. Copy the files to this computer, then press **Add files…** above the playlist, or drop them on it.
-
-![Files from phones in the Phones panel](../screenshots/phones-panel-files.png)
-
-## Sharing a playlist with phones
-
-**What it is.** **Share with Phones and Tablets**, in a playlist's right-click menu, and its mark on the playlist's row. Since alpha.23 phones no longer see shared playlists. The menu and the mark stay for now.
-
-**When you would use it.** Not any more. A presenter reads the night's PowerPoint and PDF items in the phone's **Playlist**, in Pro Mode.
-
-**How:**
-
-1. To take the mark off, right-click the playlist on the left.
-2. Choose **Stop Sharing**.
-
-![A playlist's menu, with Share with Phones and Tablets](../screenshots/share-with-phones.png)
 
 Opening Chat brings its newest messages into view. On a phone, type your name in the chat’s name field before sending; it remains editable while you type.
 

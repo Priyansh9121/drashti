@@ -5,7 +5,7 @@ import { basename, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { device, networkOn, NETWORK_ENV, pairByQr, pairingCode } from './devices';
 import { closePlaylistIfOpen, launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
-import { expectPhoneRefuses } from './phone-refuses';
+import { addFilesLeftOn, expectPhoneRefuses } from './phone-refuses';
 import { makeTestImage, makeTestTone } from './test-media';
 
 /*
@@ -13,19 +13,13 @@ import { makeTestImage, makeTestTone } from './test-media';
  * refused (alpha.23, QA23-PHONE-1, the owner: "no video access in either of simple or pro mode in phone, they cant
  * change videos, only ppts an pdfs"; the rule's words: "Phones cannot add or share files with Drashti."): a paired
  * phone's Add photos and Add from this Phone… are refused in those words, before a byte is read, in Pro Mode with a
- * playlist open on Drashti and with none, and in Simple Mode, with files from phones turned on all the while; the
+ * playlist open on Drashti and with none, and in Simple Mode, with files from phones left on by an earlier Drashti; the
  * playlist, Media and Added from Phones stay as they were, nothing waits in the uploads folder and nothing goes live.
  * The phone's own buttons and words for it went with the rule (its page, the UI builder's). At 375 × 812. Placeholder
  * pictures and tones only, made here; codes and tokens are made at run time and never printed.
  */
 
 const snapshot = (win: Page) => win.evaluate(() => (globalThis as PageGlobals).drashti.engine.snapshot());
-
-const setAddFiles = (win: Page, on: boolean) =>
-  win.evaluate(async (value) => {
-    const result = await (globalThis as PageGlobals).drashti.network.setAddFiles(value);
-    if (!result.ok) throw new Error(result.message);
-  }, on);
 
 /** What phones are sending, in Drashti's media folder: empty, as nothing is ever taken. */
 const uploadsLeft = (userData: string) => {
@@ -63,6 +57,7 @@ test('Add photos on a paired phone at 375 × 812 is refused in words, with a pla
   const { app, userData } = await launchApp(NETWORK_ENV);
   const win = await operatorPage(app);
   await operatorReady(win);
+  addFilesLeftOn(userData);
   const { base } = await networkOn(win);
   const code = await pairingCode(win, 'remote', 'Placeholder phone');
   const dir = mkdtempSync(join(tmpdir(), 'drashti-phone-photos-'));
@@ -83,7 +78,6 @@ test('Add photos on a paired phone at 375 × 812 is refused in words, with a pla
   });
   await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder sabha' }).click();
   await expect(win.getByTestId('open-playlist').getByTestId('playlist-item')).toHaveCount(1);
-  await setAddFiles(win, true);
   const desk = deskOf(win, userData, playlistId);
 
   const phone = await device('chromium');
@@ -132,6 +126,7 @@ test('in Simple Mode a paired phone’s photos and other files are refused in wo
   const { app, userData } = await launchApp(NETWORK_ENV);
   const win = await operatorPage(app);
   await operatorReady(win);
+  addFilesLeftOn(userData);
   const { base } = await networkOn(win);
   const code = await pairingCode(win, 'remote', 'Placeholder phone');
   const dir = mkdtempSync(join(tmpdir(), 'drashti-phone-photos-'));
@@ -153,7 +148,6 @@ test('in Simple Mode a paired phone’s photos and other files are refused in wo
   });
   await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder sabha' }).click();
   await expect(win.getByTestId('playlist-title')).toHaveText('Placeholder sabha');
-  await setAddFiles(win, true);
   await win.getByTestId('app-header').getByRole('button', { name: 'Simple Mode', exact: true }).dblclick();
   await expect(win.getByTestId('simple-mode')).toBeVisible();
   expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.app.simplePlaylist())).toBe(playlistId);

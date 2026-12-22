@@ -125,17 +125,6 @@ export function registerPlaylistIpc({
   handle(IPC.playlists.today, (e): TodayFacts =>
     fromOperator(e) ? { continueAt: continueAt(), recent: repo.recent() } : { continueAt: null, recent: [] },
   );
-  // Shared with phones and tablets, or not (Session 54): a playlist (a folder playlist too), never a folder of
-  // playlists or a template. The phones hear of it as of any change to the playlists.
-  handle(IPC.playlists.share, (e, playlistId, on) =>
-    change(e, () => {
-      const id = playlistIdSchema.safeParse(playlistId);
-      if (!id.success || typeof on !== 'boolean') return failed('Share it, or stop sharing it?');
-      return repo.setShared(id.data, on)
-        ? { ok: true, ids: [id.data] }
-        : failed('Only a playlist can be shared with phones and tablets.');
-    }),
-  );
   // The changes themselves, the operator window's and a phone's alike (Session 54).
   const changes: PlaylistChanges = {
     create: (name, parentId, isFolder) => {

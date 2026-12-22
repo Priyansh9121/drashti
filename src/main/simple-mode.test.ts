@@ -490,14 +490,13 @@ describe('Simple Mode locks', () => {
     expect(simpleModeRefusesWhole(IPC.playlists.createSmartFrom)).toBe(true);
   });
 
-  it('what is Pro Mode’s stays as strict as before (Session 56): templates and slots, sharing with phones, Repeat Slides and its settings, Duplicate, a row’s timers and a header’s name, the missing taken out of a smart playlist', () => {
+  it('what is Pro Mode’s stays as strict as before (Session 56): templates and slots, Repeat Slides and its settings, Duplicate, a row’s timers and a header’s name, the missing taken out of a smart playlist', () => {
     for (const channel of [
       IPC.playlists.saveAsTemplate,
       IPC.playlists.newFromTemplate,
       IPC.playlists.addSlot,
       IPC.playlists.editSlot,
       IPC.playlists.fillPlaceholder,
-      IPC.playlists.share,
       IPC.playlists.createRepeat,
       IPC.playlists.setRepeat,
       IPC.playlists.duplicate,

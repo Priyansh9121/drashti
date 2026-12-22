@@ -8770,7 +8770,6 @@ function start(): void {
     fromOperator(e) ? net.renameDevice(id, name) : notNetworkOperator,
   );
   handle(IPC.network.revokeDevice, (e, id) => (fromOperator(e) ? net.revokeDevice(id) : notNetworkOperator));
-  handle(IPC.network.setAddFiles, (e, on) => (fromOperator(e) ? net.setAddFiles(on) : notNetworkOperator));
 
   // The chat (alpha.23): the operator window's Chat section only. Simple Mode's lock answers Clear chat, Remove and
   // the Chat QR (simple-mode.ts); sending as the operator is Simple Mode Features' (a22-chat-operator).

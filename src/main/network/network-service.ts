@@ -59,13 +59,7 @@ import {
 import { musicPlaySchema } from '../../shared/music';
 import { PHONE_LIBRARY_IDS_MAX } from '../../shared/network-desktop';
 import { PLAYLIST_IDS_MAX, type PlaylistItemInfo, type PlaylistNode } from '../../shared/playlists';
-import type {
-  AddFilesView,
-  ArrivedFile,
-  ArrivedOutcome,
-  SharedPlaylist,
-  UploadPolicy,
-} from '../../shared/phone-files';
+import type { ArrivedFile, ArrivedOutcome, SharedPlaylist, UploadPolicy } from '../../shared/phone-files';
 import type { ScreenSwitches } from '../../shared/screen-switches';
 import type { SimpleFeature } from '../../shared/simple-features';
 import type { SearchResult } from '../../shared/search';
@@ -237,8 +231,6 @@ export interface NetworkDeps {
   chatNow?(): number;
   /** Files between Drashti and its phones (Session 54, phone-files.ts): shared playlists, and files phones add. */
   files?: {
-    view(): AddFilesView;
-    setOn(on: boolean): void;
     policy(): UploadPolicy;
     shared(): SharedPlaylist[];
     sharedItems(playlistId: string): PlaylistItemInfo[] | null;
@@ -688,7 +680,6 @@ export class NetworkService implements EngineTransport {
       connected: devices.filter((d) => d.connected).length,
       devices,
       pairing,
-      ...(this.deps.files ? { addFiles: this.deps.files.view() } : {}),
       ...(this.deps.chat ? { chatInvite } : {}),
       ...(secure ? { secure } : {}),
       here: {
@@ -915,16 +906,7 @@ export class NetworkService implements EngineTransport {
     return { ok: true, status: this.status() };
   }
 
-  /** "Phones and tablets may add files" (Session 54): every person's. Turned off, what is coming stops. */
-  setAddFiles(raw: unknown): NetworkResult {
-    if (typeof raw !== 'boolean' || !this.deps.files) return { ok: false, message: 'On or off?' };
-    this.deps.files.setOn(raw);
-    this.uploadsChanged();
-    this.changed();
-    return { ok: true, status: this.status() };
-  }
-
-  /** The switch, or the stream on or off air, changed: the worker is told, and the phones read it again. */
+  /** The stream on or off air, or the open playlist, changed: the worker is told, and the phones read it again. */
   uploadsChanged(): void {
     this.pushUploads();
     this.hint('files');

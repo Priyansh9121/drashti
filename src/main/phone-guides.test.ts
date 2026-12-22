@@ -12,7 +12,8 @@ import { PHONE_REFUSAL, REMOTE_PHONE_COMMANDS, REMOTE_PHONE_OPS } from '../share
  * running in live, and chat", then "Only PPT and PDF"). The phone's guide, the operator's and the admin's guides, the
  * Manual, the API's guide and the set-up day tell the rule as Main enforces it (shared/phone-rule.ts): what a phone
  * shows and does in each mode, the refusals word for word, nothing the rule takes away still offered, Companion and
- * the Stream Deck on OSC, and phones no longer sending or seeing files (the owner's Q11, "Words now, hide later").
+ * the Stream Deck on OSC, and phones no longer sending or seeing files (the owner's Q11, "Words now, hide later":
+ * the two controls went in alpha.31).
  * Read from the real files, never a fixture.
  */
 
@@ -292,24 +293,22 @@ describe('the phone rule’s words (alpha.23, QA23-PHONE-1)', () => {
     expect(read('api.md')).not.toContain('**Generic HTTP** connection drives Drashti');
   });
 
-  it('the operator window says phones no longer send or receive files, where its controls stay for now (Q11)', () => {
-    const section = readFileSync(
-      join(app, 'src', 'renderer', 'src', 'network', 'AddFilesSection.tsx'),
-      'utf8',
-    );
-    const share = readFileSync(
-      join(app, 'src', 'renderer', 'src', 'playlists', 'share-with-phones.tsx'),
-      'utf8',
-    );
-    expect(section).toContain('Phones no longer send files to Drashti');
-    expect(section).not.toContain('Add from this Phone');
-    expect(share).toContain('Phones no longer see shared playlists');
-    expect(PANEL_HELP.phones.text).toContain('Phones no longer send or receive files');
-    expect(`${PANEL_HELP.phones.text} ${PANEL_HELP.playlists.text}`).not.toMatch(
-      /Add from this Phone|Add photos|Shared from Drashti/u,
-    );
+  it('phones no longer send or receive files, and no help card or guide offers the two controls gone in alpha.31 (Q11)', () => {
+    const cards = `${PANEL_HELP.phones.text} ${PANEL_HELP.playlists.text}`;
+    expect(cards).toContain('Phones no longer send or receive files');
     for (const file of ['manual/phones.md', 'operator-guide.md', 'admin-guide.md'])
       expect(read(file), file).toContain('Phones no longer send or receive files');
+    const gone =
+      /may add files|Share with Phones|Stop Sharing|Files from phones|Add from this Phone|Add photos|Shared from Drashti/u;
+    expect(cards).not.toMatch(gone);
+    for (const file of [
+      'manual/phones.md',
+      'operator-guide.md',
+      'admin-guide.md',
+      'setup-day.md',
+      'parallel-run.md',
+    ])
+      expect(read(file), file).not.toMatch(gone);
   });
 
   it('pairing a Remote says what it does in both modes, true to the rule', () => {

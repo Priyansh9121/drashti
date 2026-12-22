@@ -127,8 +127,9 @@ export function readQaRun(): QaRun {
     stdio: 'pipe',
   });
   assert.equal(baseline.baseline, QA_BASELINE);
-  assert.equal(baseline.rows.length, 3504);
-  assert.equal(new Set(baseline.rows.map((r) => r.id)).size, 3504);
+  // alpha.28's 3,504, less the five of the two phone controls taken out in alpha.31 (ui29-qa-run.md).
+  assert.equal(baseline.rows.length, 3499);
+  assert.equal(new Set(baseline.rows.map((r) => r.id)).size, 3499);
   assert.equal(
     new Set(handoff.catalogues.map((c) => c.arrangement)).size,
     8,
@@ -609,7 +610,7 @@ export async function requireAllParityRows(run: QaRun, coverage: QaCoverage[], m
   });
   expect(
     faults.length,
-    `All3504 indexed features require actual mode-appropriate journeys. First findings: ${faults.slice(0, 15).join('; ')}`,
+    `All3499 indexed features require actual mode-appropriate journeys. First findings: ${faults.slice(0, 15).join('; ')}`,
   ).toBe(0);
 }
 export async function expectFlowMemory(win: Page, open: boolean) {

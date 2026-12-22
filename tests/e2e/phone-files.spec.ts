@@ -7,16 +7,16 @@ import { basename, join } from 'node:path';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { apiCall, device, networkOn, NETWORK_ENV, pairByQr, pairingCode, pairToken, TABLET } from './devices';
 import { importAndGetIds, launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
-import { expectPhoneRefuses } from './phone-refuses';
+import { addFilesLeftOn, expectPhoneRefuses, leftShared } from './phone-refuses';
 import { PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 import { makeTestImage, makeTestTone } from './test-media';
 
 /*
  * Files between Drashti and its phones (Session 54, D3 and D4), under the phone rule (alpha.23, QA23-PHONE-1, the
  * owner: "no video access in either of simple or pro mode in phone, they cant change videos, only ppts an pdfs"; the
- * rule's words: "Phones cannot add or share files with Drashti."). The operator window keeps what it had (the owner's
- * Q11: "Words now, hide later"): a playlist's right-click menu shares it with phones and stops sharing it, its row says
- * so, a folder playlist shares whole, and Phones and tablets turns files from phones on and off. A phone or tablet
+ * rule's words: "Phones cannot add or share files with Drashti."). The operator window's two controls for it went in
+ * alpha.31 (the owner's Q11: "Words now, hide later"): what an earlier Drashti left on, a playlist shared (a folder
+ * playlist whole) or Phones and tablets may add files, shows nowhere and changes nothing. A phone or tablet
  * (Safari's engine as an iPhone or iPad, Chrome's as an Android phone, against the app's real server on this computer)
  * is refused all of it in words, the show and the library as they were: Shared from Drashti and its items, a file's
  * own bytes and a link to them (a sound played there), a click's picture, and adding a file (its start, its pieces,
@@ -26,22 +26,6 @@ import { makeTestImage, makeTestTone } from './test-media';
  */
 
 const snapshot = (win: Page) => win.evaluate(() => (globalThis as PageGlobals).drashti.engine.snapshot());
-
-/** A playlist shared with phones, or no longer, as its right-click menu does it. */
-const setShared = (win: Page, playlistId: string, on: boolean) =>
-  win.evaluate(
-    async ({ id, value }) => {
-      const result = await (globalThis as PageGlobals).drashti.playlists.share(id, value);
-      if (!result.ok) throw new Error(result.message);
-    },
-    { id: playlistId, value: on },
-  );
-
-const setAddFiles = (win: Page, on: boolean) =>
-  win.evaluate(async (value) => {
-    const result = await (globalThis as PageGlobals).drashti.network.setAddFiles(value);
-    if (!result.ok) throw new Error(result.message);
-  }, on);
 
 /** What phones are sending, in Drashti's media folder: empty, as nothing is ever taken from one. */
 const uploadsLeft = (userData: string) => {
@@ -76,20 +60,14 @@ async function refusedSending(phone: { win: Page; page: Page }, file: string, de
   await expectPhoneRefuses(phone, 'GET', '/api/v1/uploads', undefined, 'files', desk);
 }
 
-test('a playlist shared with phones: Share and Stop Sharing in its menu, while a phone at 375 × 812 is refused Shared from Drashti, its items, their files and pictures in words; never for a Stage device', async () => {
+test('a playlist an earlier Drashti shared with phones: nothing of it in the window, while a phone at 375 × 812 is refused Shared from Drashti, its items, their files and pictures in words; never for a Stage device', async () => {
   test.setTimeout(180_000);
-  const { app } = await launchApp(NETWORK_ENV);
+  const { app, userData } = await launchApp(NETWORK_ENV);
   const win = await operatorPage(app);
   await operatorReady(win);
   const show = await setUpPlaceholderShow(win);
   const { port, base } = await networkOn(win);
   const node = win.getByTestId('playlist-node').filter({ hasText: PLAYLIST });
-
-  // With no remote paired there is no one to share it with.
-  await node.click({ button: 'right' });
-  await expect(win.getByRole('menuitem', { name: 'Open' })).toBeVisible();
-  await expect(win.getByRole('menuitem', { name: 'Share with Phones and Tablets' })).toHaveCount(0);
-  await win.keyboard.press('Escape');
 
   const code = await pairingCode(win, 'remote', 'Placeholder phone');
   const phone = await device('webkit');
@@ -103,12 +81,22 @@ test('a playlist shared with phones: Share and Stop Sharing in its menu, while a
     // Nothing shared yet: the phone's list of shared playlists is refused all the same.
     await expectPhoneRefuses(fromPhone, 'GET', '/api/v1/shared', undefined, 'files');
 
-    // A remote is paired: Share with Phones and Tablets, and the playlist's row says so.
+    // Shared by an earlier Drashti, a remote paired: the window is told nothing of it, and its menu neither shares it
+    // nor stops sharing it.
+    leftShared(userData, show.playlistId);
     await expect(win.getByTestId('network-badge')).toHaveText(/\b1 device\b/u);
+    const listed = await win.evaluate(() => (globalThis as PageGlobals).drashti.playlists.tree());
+    expect(listed.find((n) => n.id === show.playlistId)).not.toHaveProperty('shared');
     await node.click({ button: 'right' });
-    await win.getByRole('menuitem', { name: 'Share with Phones and Tablets' }).click();
-    await expect(node.getByTestId('playlist-shared')).toBeVisible();
-    await expectNoSeriousA11yIssues(win, 'a playlist shared with phones, in the operator window');
+    await expect(win.getByRole('menuitem')).toHaveText([
+      'Open',
+      'Practise this playlist',
+      'Duplicate',
+      'Rename…',
+      'Delete…',
+    ]);
+    await win.keyboard.press('Escape');
+    await expectNoSeriousA11yIssues(win, 'a phone paired, in the operator window');
 
     // On the phone (was Shared from Drashti, the library's third choice, and D1's viewer): the shared playlists, its
     // items, the picture's own file and a click's picture are each refused, and nothing changes on the screens.
@@ -145,22 +133,16 @@ test('a playlist shared with phones: Share and Stop Sharing in its menu, while a
     const stage = await pairToken(win, port, 'stage', 'Placeholder stage');
     expect((await apiCall(port, '/api/v1/shared', { token: stage })).status, 'stage').toBe(403);
     expect((await apiCall(port, items, { token: stage })).status, 'stage').toBe(403);
-
-    // Stop Sharing: gone from its row; the phone and the script refused as before (no longer "no such playlist").
-    await node.click({ button: 'right' });
-    await win.getByRole('menuitem', { name: 'Stop Sharing' }).click();
-    await expect(node.getByTestId('playlist-shared')).toHaveCount(0);
     await expectPhoneRefuses({ win, port, token: script }, 'GET', items, undefined, 'files');
-    await expectPhoneRefuses(fromPhone, 'GET', '/api/v1/shared', undefined, 'files');
   } finally {
     await phone.close();
   }
   await app.close();
 });
 
-test('a shared playlist’s sound is refused to a phone in words, its own file and a link to it, shared or not; Drashti plays nothing, and Stop Sharing is the window’s as before', async () => {
+test('a shared playlist’s sound is refused to a phone in words, its own file and a link to it, shared or not; Drashti plays nothing', async () => {
   test.setTimeout(180_000);
-  const { app } = await launchApp(NETWORK_ENV);
+  const { app, userData } = await launchApp(NETWORK_ENV);
   const win = await operatorPage(app);
   await operatorReady(win);
   const show = await setUpPlaceholderShow(win);
@@ -190,7 +172,7 @@ test('a shared playlist’s sound is refused to a phone in words, its own file a
     await p.setViewportSize({ width: 375, height: 812 });
     await pairByQr(p, base, code, '/remote');
     await expect(p.getByTestId('connection')).toHaveText('Connected');
-    await setShared(win, show.playlistId, true);
+    leftShared(userData, show.playlistId);
     // Shared: still refused, to the script and to the phone (was played on the phone by a link made for it, in
     // pieces, with B's time bar), its link too.
     const fromPhone = { win, page: p };
@@ -200,10 +182,6 @@ test('a shared playlist’s sound is refused to a phone in words, its own file a
     await expectPhoneRefuses(fromPhone, 'GET', original, undefined, 'media');
     // Drashti plays nothing.
     expect((await snapshot(win)).state.layers.audio).toBeNull();
-
-    // Stop Sharing, in the window: refused as before.
-    await setShared(win, show.playlistId, false);
-    await expectPhoneRefuses({ win, port, token: script }, 'GET', original, undefined, 'media');
   } finally {
     await phone.close();
     rmSync(dir, { recursive: true, force: true });
@@ -211,12 +189,12 @@ test('a shared playlist’s sound is refused to a phone in words, its own file a
   await app.close();
 });
 
-test('a folder playlist shared whole: a smart playlist following a folder, shared from its menu; a remote is refused it and its items in words', async () => {
+test('a folder playlist an earlier Drashti shared whole, a smart playlist following a folder: a remote is refused it and its items in words', async () => {
   test.setTimeout(180_000);
   const work = mkdtempSync(join(tmpdir(), 'drashti-phone-files-folder-'));
   const folder = join(work, 'Placeholder Sabha');
   mkdirSync(join(folder, 'Week 1'), { recursive: true });
-  const { app } = await launchApp({
+  const { app, userData } = await launchApp({
     ...NETWORK_ENV,
     DRASHTI_TEST_SMART_SCAN_MS: '1000',
     DRASHTI_TEST_SMART_SETTLE_MS: '500',
@@ -251,10 +229,7 @@ test('a folder playlist shared whole: a smart playlist following a folder, share
     await p.setViewportSize({ width: 375, height: 812 });
     await pairByQr(p, base, code, '/remote');
     await expect(p.getByTestId('connection')).toHaveText('Connected');
-    await expect(win.getByTestId('network-badge')).toHaveText(/\b1 device\b/u);
-    await node.click({ button: 'right' });
-    await win.getByRole('menuitem', { name: 'Share with Phones and Tablets' }).click();
-    await expect(node.getByTestId('playlist-shared')).toBeVisible();
+    leftShared(userData, playlistId);
     // Shared whole, its folder's files as they were; the phone is refused the list and the items (was: its own files,
     // then its folder's under the folder's name, opened in D1's viewer).
     const fromPhone = { win, page: p };
@@ -272,7 +247,7 @@ test('a folder playlist shared whole: a smart playlist following a folder, share
   rmSync(work, { recursive: true, force: true });
 });
 
-test('a file added from a phone at 375 × 812: refused in words with the switch off and on, its start, its pieces and how it stands; the switch is the window’s as before; nothing in Added from Phones or Media, never live', async () => {
+test('a file added from a phone at 375 × 812: refused in words with the switch off and on, its start, its pieces and how it stands; no switch for it in the window; nothing in Added from Phones or Media, never live', async () => {
   test.setTimeout(240_000);
   const { app, userData } = await launchApp(NETWORK_ENV);
   const win = await operatorPage(app);
@@ -292,17 +267,23 @@ test('a file added from a phone at 375 × 812: refused in words with the switch 
     const desk = filesOf(win, userData);
     // Off, as it starts: refused in the rule's words (no longer "Drashti does not take files from phones now").
     await refusedSending(fromPhone, tone, desk);
-    // The switch, in the operator window's Phones and tablets, as before.
+    // On, as an earlier Drashti left it, the network's own process told as a playlist opens: Phones and tablets has no
+    // switch for it any more, only the network's own.
+    addFilesLeftOn(userData);
+    await win.evaluate(async () => {
+      const d = (globalThis as PageGlobals).drashti;
+      const made = await d.playlists.create('Placeholder sabha', null, false);
+      if (!made.ok) throw new Error(made.message);
+      await d.playlists.opened(made.ids[0] ?? null);
+    });
     await win.getByTestId('open-network').click();
     const panel = win.getByTestId('network-panel');
-    const toggle = panel.getByTestId('network-add-files');
-    await expect(toggle).toHaveAttribute('aria-checked', 'false');
-    await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-checked', 'true');
-    await expectNoSeriousA11yIssues(win, 'the Phones and tablets panel with files from phones on');
+    await expect(panel.getByRole('switch')).toHaveText(['Let paired phones and tablets connect']);
+    await expect(panel).not.toContainText('Files from phones');
+    await expectNoSeriousA11yIssues(win, 'the Phones and tablets panel');
     await panel.getByRole('button', { name: 'Close phones and tablets' }).click();
 
-    // On: refused the same, before a byte is read.
+    // Refused the same, before a byte is read.
     await refusedSending(fromPhone, tone, desk);
     expect(uploadsLeft(userData)).toEqual([]);
     // In the operator window: no Added from Phones, nothing in Media from the phone.
@@ -322,7 +303,7 @@ test('a file added from a phone at 375 × 812: refused in words with the switch 
   await app.close();
 });
 
-test('at 768 × 1024: a tablet’s file is refused in words whatever its size or name, Cancel too, the switch on or off, and Drashti keeps nothing', async () => {
+test('at 768 × 1024: a tablet’s file is refused in words whatever its size or name, Cancel too, with the old switch left on, and Drashti keeps nothing', async () => {
   test.setTimeout(240_000);
   const { app, userData } = await launchApp({
     ...NETWORK_ENV,
@@ -330,8 +311,8 @@ test('at 768 × 1024: a tablet’s file is refused in words whatever its size or
   });
   const win = await operatorPage(app);
   await operatorReady(win);
+  addFilesLeftOn(userData);
   const { base } = await networkOn(win);
-  await setAddFiles(win, true);
   const code = await pairingCode(win, 'remote', 'Placeholder tablet');
   const dir = mkdtempSync(join(tmpdir(), 'drashti-phone-files-'));
   const tone = makeTestTone(join(dir, 'Placeholder tone.wav'), { seconds: 60, rate: 48_000 });
@@ -359,10 +340,6 @@ test('at 768 × 1024: a tablet’s file is refused in words whatever its size or
     for (const name of ['Placeholder tone.wav', 'Placeholder long tone.wav', 'Placeholder photo.jpg'])
       expect(names, name).not.toContain(name);
     expect(uploadsLeft(userData)).toEqual([]);
-
-    // Turned off in Drashti: refused the same (no longer "Drashti does not take files from phones now").
-    await setAddFiles(win, false);
-    await expectPhoneRefuses(fromTablet, 'POST', '/api/v1/uploads', sending(tone), 'files', desk);
   } finally {
     await tablet.close();
     rmSync(dir, { recursive: true, force: true });

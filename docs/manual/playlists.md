@@ -175,7 +175,7 @@ Picture in Picture and Lower Thirds work the hall's screens, so they stay off wh
 2. Choose **Duplicate**.
 3. Rename the copy. **Undo** deletes it again.
 
-![A playlist's menu](../screenshots/share-with-phones.png)
+![A playlist's menu](../screenshots/playlist-menu.png)
 
 ## Wallpapers
 

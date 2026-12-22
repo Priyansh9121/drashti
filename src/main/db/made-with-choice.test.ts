@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type ImportItemReport, NO_COUNTS } from '../../shared/import';
 import type { ArrivedFile } from '../../shared/phone-files';
 import { UPLOADS_DIR } from '../import/media-store';
-import { PhoneFiles } from '../network/phone-files';
+import { ADD_FILES_SETTING, PhoneFiles } from '../network/phone-files';
 import { type SecureStorage, StreamKeyStore } from '../stream/key-store';
 import { StreamService, type StreamServiceDeps } from '../stream/stream-service';
 import { type Db, openDatabase } from './database';
@@ -159,9 +159,11 @@ describe('the "Added from Phones" playlist and its setting (phone-files.ts added
       );
       return Promise.resolve({ ok: true, runId });
     };
+    const settings = new SettingsRepo(db);
+    settings.set(ADD_FILES_SETTING, true);
     const files = new PhoneFiles({
       db,
-      settings: new SettingsRepo(db),
+      settings,
       playlists,
       presentations,
       search: { update: () => undefined },
@@ -177,7 +179,6 @@ describe('the "Added from Phones" playlist and its setting (phone-files.ts added
       log: () => undefined,
       waitMs: 10,
     });
-    files.setOn(true);
     const sent = (bytes: Buffer, name: string): ArrivedFile => {
       const id = randomUUID();
       const file = join(uploads, `${id}.jpg`);

@@ -991,8 +991,6 @@ export const IPC = {
     /** A new Repeat Slides playlist (Session 26d), and its settings (Pro Mode's). */
     createRepeat: 'playlists:create-repeat',
     setRepeat: 'playlists:set-repeat',
-    /** Share a playlist with phones and tablets, or stop (Session 54): Remote devices view it, read-only. */
-    share: 'playlists:share',
     /** main -> operator: playlists changed. */
     changed: 'playlists:changed',
     /** main -> operator: how following the smart playlists' folders goes changed. */
@@ -1454,8 +1452,6 @@ export const IPC = {
     renameDevice: 'network:rename-device',
     /** Remove a device: cut off at once. */
     revokeDevice: 'network:revoke-device',
-    /** "Phones and tablets may add files" (Session 54), every person's. */
-    setAddFiles: 'network:set-add-files',
     /** main -> operator: the network's state changed. */
     changed: 'network:changed',
   },
@@ -1967,7 +1963,6 @@ export interface InvokeContract {
   [IPC.playlists.createSmartFrom]: { args: [paths: string[]]; result: SmartFromDrop };
   [IPC.playlists.removeMissing]: { args: [playlistId: string]; result: PlaylistResult };
   [IPC.playlists.createRepeat]: { args: [parentId: string | null]; result: PlaylistResult };
-  [IPC.playlists.share]: { args: [playlistId: string, on: boolean]; result: PlaylistResult };
   [IPC.playlists.setRepeat]: { args: [playlistId: string, settings: RepeatSettings]; result: PlaylistResult };
   [IPC.library.getPresentation]: { args: [id: string]; result: PresentationDoc | null };
   [IPC.library.slidesForEdit]: {
@@ -2400,7 +2395,6 @@ export interface InvokeContract {
   [IPC.network.cancelPairing]: { args: []; result: NetworkResult };
   [IPC.network.renameDevice]: { args: [deviceId: string, name: string]; result: NetworkResult };
   [IPC.network.revokeDevice]: { args: [deviceId: string]; result: NetworkResult };
-  [IPC.network.setAddFiles]: { args: [on: boolean]; result: NetworkResult };
   [IPC.chat.view]: { args: []; result: ChatOperatorView };
   [IPC.chat.send]: { args: [text: string]; result: ChatResult };
   [IPC.chat.clear]: { args: []; result: ChatResult };

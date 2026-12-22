@@ -9194,18 +9194,6 @@
       "owner": "10 sound"
     },
     {
-      "id": "P1533",
-      "feature": "UI control / named region: section: \"network-add-files-section\"",
-      "evidence": "src/renderer/src/network/AddFilesSection.tsx:17 (AddFilesSection); data-testid=\"network-add-files-section\"",
-      "owner": "lead / owning feature"
-    },
-    {
-      "id": "P1534",
-      "feature": "UI control / named region: Toggle: \"Phones and tablets may add files\"",
-      "evidence": "src/renderer/src/network/AddFilesSection.tsx:19 (AddFilesSection); label=\"Phones and tablets may add files\"; onChange={(on) =&gt; void networkAction(() =&gt; window.drashti.network.setAddFiles(on))}; data-testid=\"network-add-files\"",
-      "owner": "lead / owning feature"
-    },
-    {
       "id": "P1535",
       "feature": "UI control / named region: span: \"network-badge\"",
       "evidence": "src/renderer/src/network/NetworkBadge.tsx:33 (badge); role=\"status\"; data-testid=\"network-badge\"",
@@ -14447,24 +14435,6 @@
       "id": "P2408",
       "feature": "UI control / named region: Button: \"repeat-start\"",
       "evidence": "src/renderer/src/playlists/RepeatBar.tsx:171 (RepeatSettingsBar); data-testid=\"repeat-start\"; onClick={() =&gt; void startRepeat(playlistId)}; visible children=Start",
-      "owner": "6 assembly"
-    },
-    {
-      "id": "P2409",
-      "feature": "Menu / context-menu entry: label:'Stop Sharing'",
-      "evidence": "src/renderer/src/playlists/share-with-phones.tsx:33 (shareEntries); { label: 'Stop Sharing', icon: X, onSelect: () =&gt; void share(node.id, false), }",
-      "owner": "6 assembly"
-    },
-    {
-      "id": "P2410",
-      "feature": "Menu / context-menu entry: label:'Share with Phones and Tablets'",
-      "evidence": "src/renderer/src/playlists/share-with-phones.tsx:41 (shareEntries); { label: 'Share with Phones and Tablets', icon: Share2, onSelect: () =&gt; void share(node.id, true), }",
-      "owner": "6 assembly"
-    },
-    {
-      "id": "P2411",
-      "feature": "UI control / named region: span: {SHARED_MARK_WORDS}",
-      "evidence": "src/renderer/src/playlists/share-with-phones.tsx:52 (SharedMark); title={SHARED_MARK_WORDS}; data-testid=\"playlist-shared\"",
       "owner": "6 assembly"
     },
     {

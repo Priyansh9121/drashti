@@ -16,7 +16,7 @@ import {
   showExtras,
 } from './helpers';
 import { importItem } from './import-details';
-import { expectPhoneRefuses } from './phone-refuses';
+import { expectPhoneRefuses, leftShared } from './phone-refuses';
 
 /*
  * Books, never Shastra, wherever a person sees it (the owner's words, 3 Nov 2026, for alpha.15). The operator window
@@ -324,7 +324,7 @@ test('the operator window: the Books tab, its dialogs, notices and errors, a pas
 
 test('a phone’s pages say Books, never Shastra: its pairing page, every tab of the remote and its refusals, in Pro Mode and in Simple Mode', async () => {
   test.setTimeout(240_000);
-  const { app } = await launchApp(NETWORK_ENV);
+  const { app, userData } = await launchApp(NETWORK_ENV);
   const win = await operatorPage(app);
   await operatorReady(win);
   await showExtras(win);
@@ -383,10 +383,7 @@ test('a phone’s pages say Books, never Shastra: its pairing page, every tab of
     );
     await expectPhoneRefuses(fromPhone, 'GET', '/api/v1/shastra', undefined, 'library');
     await expectPhoneRefuses(fromPhone, 'POST', '/api/v1/shastra', { reference: 'PG 14' }, 'notDeck');
-    await win.evaluate(async (id) => {
-      const shared = await (globalThis as PageGlobals).drashti.playlists.share(id, true);
-      if (!shared.ok) throw new Error(shared.message);
-    }, playlistId);
+    leftShared(userData, playlistId);
     await expectPhoneRefuses(fromPhone, 'GET', '/api/v1/shared', undefined, 'files');
     await expectPhoneRefuses(fromPhone, 'GET', `/api/v1/shared/${playlistId}/items`, undefined, 'files');
     expect(Object.values(PHONE_REFUSAL).filter((words) => /shastra/iu.test(words))).toEqual([]);
