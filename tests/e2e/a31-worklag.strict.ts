@@ -1032,8 +1032,8 @@ async function columnsPart(s: Stage): Promise<void> {
       `divider: ${name}`,
       async () => {
         await win.mouse.down();
-        for (let i = 1; i <= 60; i++) {
-          await win.mouse.move(x + way * 4 * (i <= 30 ? i : 60 - i), y);
+        for (let i = 1; i <= 24; i++) {
+          await win.mouse.move(x + way * 10 * (i <= 12 ? i : 24 - i), y);
           await letTimePass(win, 16, 'as a hand drags');
         }
         await win.mouse.up();
