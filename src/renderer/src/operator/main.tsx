@@ -30,16 +30,17 @@ import { connectSlowVideoNotice } from './slow-video-notice';
 import { watchMediaReady } from '../render/media-attempts';
 import { installOperatorMotion } from '../motion/operator-bindings';
 import { followCapability } from '../render/capability';
-import { preloadFirstFonts } from '../render/fonts';
 import { connectAccess, useAccess } from '../access/access-store';
-import { followConsoleMotion30 } from '../ui/use-console-motion30';
-import { openStore } from '../ui/persist';
+import { subscribe as followConsoleMotion30 } from '../ui/use-console-motion30';
+import { readPersisted } from '../ui/persist';
+import { preloadFirstFonts } from './first-fonts';
 import { connectMode } from './mode-store';
 import { connectSingleKeys } from './single-keys-store';
 
 // What the first draw waits for, asked for as soon as it can be (a31, the owner's older computers): whether this
 // computer is let in; then, once it is, the two answers the App draws nothing without (each used to wait for the one
-// before); and the fonts and the store it draws from.
+// before); and the fonts and the store it draws from. The first read of that store waits for the main process, holding
+// the page (65 ms here): done while the page waits for that process anyway, the window's own reads then come at once.
 const stopAsking = useAccess.subscribe(({ view }) => {
   if (view?.phase !== 'in' && view?.phase !== 'warning') return;
   stopAsking();
@@ -48,8 +49,8 @@ const stopAsking = useAccess.subscribe(({ view }) => {
 });
 connectAccess();
 preloadFirstFonts();
-followConsoleMotion30();
-openStore();
+followConsoleMotion30(() => undefined);
+readPersisted('', null, (v): v is null => v === null);
 
 const stopCollapseGlide30 = installCollapseGlide30(document);
 window.addEventListener('pagehide', stopCollapseGlide30, { once: true });

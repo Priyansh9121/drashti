@@ -68,7 +68,7 @@ describe('fonts at a page’s start', () => {
 
   it('the operator window’s first draw waits for fewer: Hindi only in the weight its small slides are drawn in', async () => {
     const asked = page('file:');
-    const { preloadFirstFonts } = await import('./fonts');
+    const { preloadFirstFonts } = await import('../operator/first-fonts');
     preloadFirstFonts();
     expect(new Set(asked.map((font) => `${font.slice(0, 3)} ${familyOf(font)}`))).toEqual(
       new Set([

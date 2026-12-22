@@ -17,18 +17,6 @@ export type Keep = 'computer' | 'run';
 
 const storeFor = (keep: Keep): Storage => (keep === 'run' ? window.sessionStorage : window.localStorage);
 
-/**
- * The computer's store, opened. The first read of it waits for the main process, holding the page (65 ms here as the
- * operator window opened): done while the page waits for that process anyway, the window's own reads then come at once.
- */
-export function openStore(): void {
-  try {
-    window.localStorage.getItem(PREFIX);
-  } catch {
-    // None: the defaults, as readPersisted says.
-  }
-}
-
 export function readPersisted<T>(
   key: string,
   fallback: T,

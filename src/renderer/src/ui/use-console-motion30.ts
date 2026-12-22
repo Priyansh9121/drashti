@@ -45,7 +45,11 @@ function compute(): boolean {
     hidden: document.hidden,
   });
 }
-function subscribe(listener: () => void): () => void {
+/**
+ * Followed from a page's start, before its first draw (operator/main.tsx): its lengths and curves are custom properties
+ * on <html>, which every element inherits, so set by the first button to mount they restyled the whole window again.
+ */
+export function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   if (listeners.size === 1 && typeof document !== 'undefined') {
     reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -125,14 +129,6 @@ function subscribe(listener: () => void): () => void {
       active = false;
     }
   };
-}
-
-/**
- * Follow it for as long as the page lives, from before its first draw: its lengths and curves are custom properties on
- * <html>, which every element inherits, so set by the first button to mount they restyled the whole window again.
- */
-export function followConsoleMotion30(): void {
-  subscribe(() => undefined);
 }
 
 /** One document-local preference observer, irrespective of the number of buttons/icons. */
