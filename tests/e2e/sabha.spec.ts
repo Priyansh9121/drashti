@@ -1,3 +1,4 @@
+import { expectLiveWords } from './live-words';
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -170,7 +171,7 @@ test('a sabha from a playlist: the repeated chorus, headers stepped over, a pict
   await expect(slideText).toHaveCount(0);
   await expect(output.locator('[data-layer="background"] img[data-state="ready"]')).toHaveCount(1);
   await expect(items.nth(3)).toHaveAttribute('aria-current', 'true');
-  await expect(liveText).toHaveText('Live: Placeholder Welcome');
+  await expectLiveWords(win, 'Placeholder Welcome');
 
   // The next song's first slide is next, with its logo loaded ahead.
   await expect
