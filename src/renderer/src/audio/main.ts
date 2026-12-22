@@ -71,9 +71,11 @@ let contextTried = false;
 const CONTEXT_STALL_MS = 150;
 let contextProgress: { time: number; at: number } | null = null;
 let contextRecovering = false;
-/** What every sound goes through on its way out, and a meter on it (for the self-tests and the tests: data-level). */
+/** What every sound goes through on its way out, and a meter on it, in the tests alone (data-level: audio-window.ts). */
 let master: GainNode | null = null;
 let meter: AnalyserNode | null = null;
+const METERED =
+  new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('meter') === '1';
 
 function audioContext(): AudioContext | null {
   if (contextTried) return context;
@@ -85,10 +87,12 @@ function audioContext(): AudioContext | null {
       return null;
     }
     master = made.createGain();
-    meter = made.createAnalyser();
-    meter.fftSize = 2048;
     master.connect(made.destination);
-    master.connect(meter);
+    if (METERED) {
+      meter = made.createAnalyser();
+      meter.fftSize = 2048;
+      master.connect(meter);
+    }
     // Never left waiting: the page plays without a gesture, and an output that came back carries on.
     made.addEventListener('statechange', () => {
       if (made.state === 'suspended' && !contextRecovering) void made.resume().catch(() => undefined);
