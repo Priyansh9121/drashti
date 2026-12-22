@@ -595,6 +595,14 @@
             rotate 320ms var(--a30-out),
             transform 220ms var(--a30-out);
         }
+        /* Down with the words beside it: the times above are the hover's, and the way back's. */
+        &:active
+          > :is(
+            [data-console-icon30],
+            svg:is(.lucide-plus, .lucide-x, .lucide-settings, .lucide-settings-2)
+          ) {
+          transition-duration: 260ms, 320ms, 80ms;
+        }
         &:hover > [data-console-icon30] {
           scale: 1.1;
         }
