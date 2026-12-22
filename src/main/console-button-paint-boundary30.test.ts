@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { declarationsOf, styleRulesOf } from './testing/window-style-rules';
 const css = readFileSync(new URL('../renderer/src/ui/console-button-motion30.css', import.meta.url), 'utf8');
@@ -14,7 +14,7 @@ const PAINT =
   /^(?:box-shadow|background(?:-color|-image|-position)?|color|transition(?:-duration)?|--[\w-]+)$/u;
 const MOVES = /^(?:transform|translate|scale|rotate)$/u;
 const pressed = styleRulesOf('styles/buttons31.css', keys).filter((r) =>
-  r.selectors.some((s) => PRESSED.test(s.replaceAll(':not(:active)', ''))),
+  r.selectors.some((s) => PRESSED.test(s.replaceAll(/:not\((?:\[data-hand31='yes'\])?:active\)/gu, ''))),
 );
 
 it('keeps the public press target still and moves only private words/icons, never a picture', () => {
@@ -24,19 +24,21 @@ it('keeps the public press target still and moves only private words/icons, neve
     for (const { property } of declarationsOf(r.body)) expect(property, r.selectors.join()).toMatch(PAINT);
   // The words and icon of a button, those of what changes the screens, and the mode's knob.
   expect(moving).toHaveLength(3);
-  // Only for a real pointer with motion on: said by <html> to the button, which its own words and icon ask (--a30-hand).
+  // Only with motion on: said by <html> to the button, which its own words and icon ask (--a30-hand); and only for the
+  // mouse: on the one button it is on (data-hand31), and never on what a key works by itself (data-by-key).
   const hand = styleRulesOf('ui/console-button-motion30.css', css).filter((r) =>
     r.body.includes('--a30-hand'),
   );
-  expect(hand.map((r) => r.body)).toEqual(['--a30-hand: yes;']);
-  for (const s of hand[0]?.selectors ?? [''])
-    expect(s).toMatch(/^html\[data-console-motion30='on'\]\[data-console-pointer30='yes'\]\s/u);
+  expect(hand.map((r) => r.body)).toEqual(['--a30-hand: yes;', '--a30-hand: no;']);
+  for (const s of hand[0]?.selectors ?? ['']) expect(s).toMatch(/^html\[data-console-motion30='on'\]\s/u);
+  for (const s of hand[1]?.selectors ?? ['']) expect(s).toMatch(/^body\[data-by-key\]\s/u);
   const still = '@media (prefers-reduced-motion: no-preference) and (forced-colors: none)';
   for (const r of moving) {
     const asked = r.media.includes('@container style(--a30-hand: yes)');
     expect(r.media).toEqual(asked ? [still, '@container style(--a30-hand: yes)'] : [still]);
     for (const s of r.selectors) {
-      if (!asked) expect(s).toContain("[data-console-motion30='on'][data-console-pointer30='yes']");
+      if (asked) expect(s).toContain("[data-hand31='yes']");
+      else expect(s).toMatch(/\[data-console-motion30='on'\].*:not\(\[data-by-key\]\)/u);
       if (s.endsWith(' [data-console-choice-pill]')) continue;
       // Of the pressed button, only what lies in it.
       const [button = '', part = ''] = s.split(/:active\s*>\s*/u);
@@ -45,6 +47,14 @@ it('keeps the public press target still and moves only private words/icons, neve
       expect(button).toMatch(/:not\(\s*:disabled/u);
     }
   }
+});
+
+it('no rule hangs on whether the mouse or the keys are in use: every button was styled again at the first key', () => {
+  const src = new URL('../renderer/src/', import.meta.url);
+  const sheets = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.css'));
+  expect(sheets.length).toBeGreaterThan(20);
+  const said = (file: string) => readFileSync(new URL(file, src), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
+  expect(sheets.filter((file) => said(file).includes('data-console-pointer30'))).toEqual([]);
 });
 
 it('a press goes down 3 px (2 px on a small key) and what changes the screens takes no time over it', () => {

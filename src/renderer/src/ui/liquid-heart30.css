@@ -13,13 +13,13 @@
   stroke: var(--color-accent);
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  html[data-console-motion30='on'][data-console-pointer30='yes'] [data-heart-wave30] {
+  html[data-console-motion30='on'] body:not([data-by-key]) [data-heart-wave30] {
     transition: transform 480ms var(--a30-out);
   }
-  html[data-console-motion30='on'][data-console-pointer30='yes'] [data-liquid-heart30] {
+  html[data-console-motion30='on'] body:not([data-by-key]) [data-liquid-heart30] {
     transition: transform var(--a30-move) var(--a30-heart-spring, var(--a30-spring));
   }
-  html[data-console-motion30='on'][data-console-pointer30='yes'] button:active > [data-liquid-heart30] {
+  html[data-console-motion30='on'] body:not([data-by-key]) button:active > [data-liquid-heart30] {
     transform: scale(0.88);
   }
 }

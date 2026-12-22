@@ -85,11 +85,25 @@ const standing = (page: Page) =>
         document.querySelector(`[data-testid="${id}"]`) ??
         (id === 'clear-all-button' ? document.querySelector('[data-bar-room="clear-all"]') : null);
       const r = el?.getBoundingClientRect();
-      if (r && r.width > 0) out[id] = `${r.x.toFixed(0)},${r.y.toFixed(0)}`;
+      // Where Simple Mode's live column has too little room it scrolls as one (LiveColumn.tsx, since alpha.25): by the
+      // wheel only, and that is not a control that moved.
+      const scrolled = el?.closest('[data-testid="live-scroll"]')?.scrollTop ?? 0;
+      if (r && r.width > 0) out[id] = `${r.x.toFixed(0)},${(r.y + scrolled).toFixed(0)}`;
     }
     const root = document.scrollingElement;
+    // The live column's own parts and their heights, to say what grew when a control has moved.
+    const column = document
+      .querySelector('[data-testid="show-next"]')
+      ?.closest('[data-testid="column-right"]');
+    const parts = [...(column?.querySelectorAll('*') ?? [])].flatMap((el) => {
+      const r = el.getBoundingClientRect();
+      const name = el instanceof HTMLElement ? (el.dataset['testid'] ?? el.className.slice(0, 50)) : '';
+      return r.height > 0 && name !== '' ? [`${name} ${r.y.toFixed(0)}+${r.height.toFixed(0)}`] : [];
+    });
     return {
       out,
+      parts,
+      mode: document.querySelector('[data-testid="simple-mode"]') ? ('simple' as const) : ('pro' as const),
       sideways: root ? root.scrollWidth - root.clientWidth : 0,
       long: ((globalThis as Watched).a31Watch?.long ?? []).splice(0),
       gone: document.querySelector('.console-mode-group, [data-testid="column-right"]') === null,
@@ -151,6 +165,7 @@ test(`${String(STEPS)} random acts (seed ${String(SEED)}): Drashti answers after
     let size: readonly [number, number] = SIZES[1];
     let mode: 'pro' | 'simple' = 'pro';
     let places = new Map<string, string>();
+    let parts: string[] = [];
     const settle = async () => {
       await sizeOperatorWindow(app, win, { width: size[0], height: size[1] });
       places = new Map();
@@ -218,12 +233,23 @@ test(`${String(STEPS)} random acts (seed ${String(SEED)}): Drashti answers after
       }
       if (now.gone) problem('the window’s own parts are gone');
       if (now.sideways > 0) problem(`scrolls sideways by ${String(now.sideways)} px`);
+      // A double-click on Pro or Simple changed the mode, whose controls have their own places.
+      if (now.mode !== mode) {
+        mode = now.mode;
+        places = new Map();
+      }
       for (const [id, at] of Object.entries(now.out)) {
         const was = places.get(id);
-        if (was !== undefined && was !== at)
-          problem(`${id} moved ${was} -> ${at} (${mode} ${String(size[0])} × ${String(size[1])})`);
+        if (was !== undefined && was !== at) {
+          const added = now.parts.filter((part) => !parts.includes(part)).slice(0, 12);
+          const gone = parts.filter((part) => !now.parts.includes(part)).slice(0, 12);
+          problem(
+            `${id} moved ${was} -> ${at} (${mode} ${String(size[0])} × ${String(size[1])}); before: ${gone.join('; ')}; now: ${added.join('; ')}`,
+          );
+        }
         places.set(id, at);
       }
+      parts = now.parts;
       // What opened a window of its own is closed again, so the run stays with the operator's.
       if (step % 40 === 39)
         for (const page of app.windows())

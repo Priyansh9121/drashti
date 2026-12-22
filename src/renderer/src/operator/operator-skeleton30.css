@@ -38,10 +38,11 @@
   border-radius: 7px;
   background: var(--color-panel-2);
 }
-:root[data-console-motion30='on'][data-console-pointer30='yes'] [data-operator-skeleton30] {
+:root[data-console-motion30='on'] body:not([data-by-key]) [data-operator-skeleton30] {
   transition: opacity 220ms var(--a30-out);
 }
-:root[data-console-motion30='on'][data-console-pointer30='yes']
+:root[data-console-motion30='on']
+  body:not([data-by-key])
   [data-operator-skeleton30][data-phase='shown']::after {
   animation: operator-skeleton-sheen30 1300ms linear infinite;
 }
