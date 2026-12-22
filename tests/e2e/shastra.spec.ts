@@ -1,3 +1,4 @@
+import { expectLiveWords } from './live-words';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { copyFileSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -170,7 +171,7 @@ test('a book loads from its file, again unchanged, and updated; references, nons
   await grid.getByTestId('slide-thumb').first().click();
   await expect.poll(async () => (await live(win)).presentationId).toBe('shastra:pg#2');
   // The header names the passage by its reference (Session 13), as it names a presentation.
-  await expect(win.getByTestId('live-text')).toHaveText(/^Live: Placeholder Granth 2 · slide 1 of \d+$/u);
+  await expectLiveWords(win, /^Placeholder Granth 2 · slide 1 of \d+$/u);
 
   // Search by words in each language (accents ignored), the made transliteration too.
   const search = panel.getByTestId('shastra-search');
@@ -499,9 +500,7 @@ test('the remote and the API are refused a reference in words; the window’s Bo
     expect((seen.json['state'] as { live: { presentationId: string | null } }).live.presentationId).toBe(
       'shastra:pv/ppr#3',
     );
-    await expect(win.getByTestId('live-text')).toContainText(
-      'Live: Placeholder Vachan Placeholder Pratham 3',
-    );
+    await expectLiveWords(win, 'Placeholder Vachan Placeholder Pratham 3', true);
   } finally {
     await phone.close();
   }
