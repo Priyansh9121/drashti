@@ -58,10 +58,12 @@
 }
 
 [data-arrangement-before-line] .arrangement-list-column [data-testid='presentation-list'] {
-  /* Keep the visible rows on the same panel inset, with an empty8px edge
-     inside the selection list where a real drag-to-choose can begin. */
-  margin-inline: -8px;
-  --presentation-row-end: 8px;
+  /* Keep the visible rows on the same panel inset, with an empty 8 px edge
+     inside the selection list where a real drag-to-choose can begin. At its end the list takes only the room its panel
+     has there (4 px in a small window's room, 8 in the large): 8 px always made the panel scroll sideways, and cut the
+     list's scrollbar, in a small window. */
+  margin-inline: -8px calc(8px - var(--room-panel, 8px));
+  --presentation-row-end: calc(var(--room-panel, 8px) - 8px);
   --presentation-row-start: 8px;
 }
 
