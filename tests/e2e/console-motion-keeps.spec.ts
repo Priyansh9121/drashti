@@ -147,6 +147,8 @@ async function watchMotion(
           );
         if (properties.length === 0) return;
         const timing = effect.getComputedTiming();
+        // Nor one that takes no time: what a key opens keeps its arrival's name and stands there at once.
+        if (timing.duration === 0) return;
         const { transform, opacity } = (frames.at(-1) ?? {}) as {
           transform?: string;
           opacity?: string | number;
@@ -421,10 +423,14 @@ const quietPoint = (area: Locator) =>
       }
     return null;
   });
-const PRESS_PLAYS = [
-  { on: 'face', properties: ['transform'], ms: 90 },
-  { on: 'face', properties: ['transform'], ms: 240 },
+// alpha.31's buttons (styles/buttons31.css), asked for and approved by the owner: down in 80 ms, back in 220 ms, and an
+// icon swells a little as the pointer comes and goes. Until then 90 and 240 ms, and no swell.
+const PRESS_MS = 80;
+const pressOf = (on: string) => [
+  { on, properties: ['transform'], ms: PRESS_MS },
+  { on, properties: ['transform'], ms: 220 },
 ];
+const SWELL = { on: 'face', properties: ['scale'], ms: 260 };
 const KNOB_PLAYS = [
   { on: 'knob', properties: ['transform'], ms: 240 },
   { on: 'knob', properties: ['transform'], ms: 240 },
@@ -447,8 +453,12 @@ let chosenBefore: string[] = [];
 const CASES: KeepCase[] = [
   {
     name: 'M1-01, the Wallpaper row’s arrow gives under the pointer',
-    parts: { face: `[data-testid="wallpaper-choose"] > ${FACE}` },
-    plays: PRESS_PLAYS,
+    // The arrow turns with the picker it opens, in the sections' own 200 ms (ui/smooth31.css); the face around it gives.
+    parts: {
+      face: `[data-testid="wallpaper-choose"] > ${FACE}`,
+      turn: '[data-testid="wallpaper-choose"] [data-fold-chevron]',
+    },
+    plays: [...pressOf('face'), { on: 'turn', properties: ['rotate'], ms: 200 }],
     arm: async (win) => {
       const choose = win.getByTestId('wallpaper-choose');
       await expect(win.getByTestId('wallpaper-picker')).toHaveCount(0);
@@ -476,9 +486,12 @@ const CASES: KeepCase[] = [
   {
     name: 'M1-01, the Phones button gives when it is pressed on its icon',
     env: NETWORK_ENV,
-    parts: { face: `[data-testid="open-network"] > ${FACE}` },
+    parts: {
+      face: `[data-testid="open-network"] > ${FACE}`,
+      words: '[data-testid="open-network"] > [data-header-words]',
+    },
     opens: '[data-testid="network-panel"]',
-    plays: PRESS_PLAYS,
+    plays: [SWELL, SWELL, ...pressOf('face'), ...pressOf('words')],
     arm: async (win) => {
       await expect(win.getByTestId('network-panel')).toHaveCount(0);
       await neutral(win);
@@ -771,8 +784,7 @@ for (const c of CASES)
             if (p.on in c.parts && !c.leaves) {
               expect(p.end, `${run.label}: ${p.on} reaches its end`).toBe('finished');
               // A pressed face goes in first and comes back: only its return ends at rest.
-              if (!(p.on === 'face' && p.ms === 90))
-                expect(p.rest, `${run.label}: ${p.on} ends at rest`).toBe(true);
+              if (p.ms !== PRESS_MS) expect(p.rest, `${run.label}: ${p.on} ends at rest`).toBe(true);
             }
         } else expect(seen.played, `${run.label}: nothing moves`).toEqual([]);
         c.leaves?.(seen, moving);
@@ -794,7 +806,8 @@ for (const c of CASES)
       await c.reset?.(page);
 
       // Off half-way, for what a script plays (a pressed face is the pointer's own and ends as it is let go).
-      const cut = c.plays.length > 0 && c.plays !== PRESS_PLAYS ? Object.values(c.parts).at(-1) : undefined;
+      const byScript = c.plays.length > 0 && !c.plays.some((p) => p.ms === PRESS_MS);
+      const cut = byScript ? Object.values(c.parts).at(-1) : undefined;
       if (cut === undefined) return;
       const held = await c.arm(page);
       await atRest(page);
