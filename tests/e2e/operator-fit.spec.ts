@@ -410,6 +410,8 @@ for (const mode of ['pro', 'simple'] as const)
       const stageOff = win.getByTestId('switch-off-stage');
       const faultsNow = async (label: string) => {
         await win.evaluate(() => document.fonts.ready.then(() => undefined));
+        // Simple Mode's middle slides in for about a fifth of a second: its ends are read where it comes to rest.
+        await settled(win);
         console.log(
           `${mode}, Audience ${audience}, ${label}: the status cards ${JSON.stringify(await statusParts(win))}`,
         );
