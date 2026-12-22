@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DisplayCopies, type DisplayDeps } from './display-copies';
-import { PLAIN } from '../../shared/picture-look';
+import { PLAIN, type PixelSize } from '../../shared/picture-look';
 
 const SHA = 'aa'.repeat(32);
 const png = (width: number, height: number, animated = false) => {
@@ -103,6 +103,27 @@ describe('original-preserving display copies', () => {
       copy: { width: 1920, height: 1080, hash: createHash('sha256').update(output).digest('hex') },
     });
     expect(readFileSync(join(t.dir, t.candidate.path))).toEqual(png(6144, 3456));
+  });
+  it('reads the screens’ sizes once for a whole sweep, and for each new import by itself (alpha.31)', async () => {
+    const targets = vi.fn<() => PixelSize[]>(() => [{ width: 1920, height: 1080 }]);
+    const t = setup(png(640, 480), undefined, undefined, { targets });
+    const more = ['bb', 'cc'].map((two) => {
+      const sha256 = two.repeat(32);
+      writeFileSync(join(t.dir, `aa/${sha256}.png`), png(640, 480));
+      return { path: `aa/${sha256}.png`, sha256 };
+    });
+    await t.copies.refresh([t.candidate, ...more]);
+    expect(targets).toHaveBeenCalledTimes(1);
+    // A screen that changed since: the next sweep, and an import, see its size.
+    targets.mockReturnValue([{ width: 320, height: 240 }]);
+    const sweep = t.copies.refresh([t.candidate]);
+    await vi.waitFor(() => expect(targets).toHaveBeenCalledTimes(2));
+    const job = await t.copies.next(1);
+    expect(job).toMatchObject({ box: { width: 320, height: 240 } });
+    await t.made(1, job?.key, new Uint8Array(png(320, 240)));
+    await sweep;
+    expect(await t.copies.prepare(t.candidate)).toMatchObject({ ok: true, copy: { width: 320 } });
+    expect(targets).toHaveBeenCalledTimes(3);
   });
   it('reuses a checked cache after restart and a duplicate import', async () => {
     const t = setup();
