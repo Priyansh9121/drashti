@@ -1,4 +1,4 @@
-import { ACTIVE_APPEARANCES, DEFAULT_DARK } from './approved-appearance-axis';
+import { ACTIVE_APPEARANCES } from './approved-appearance-axis';
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -645,7 +645,8 @@ const CASES: ItemCase[] = [
       await bandAppearance(win);
       const first = await win.locator('html').getAttribute('data-appearance');
       if (!first) throw new Error('No chosen band appearance');
-      const second = DEFAULT_DARK.id;
+      // One whose light stands still: a shiny one's passes over its bars by itself, in the sweep's window too.
+      const second = ACTIVE_APPEARANCES.find((a) => a.base === 'dark' && !a.moving?.kinds.length)?.id ?? '';
       state['pair'] = `${first} ${second}`;
       await appearanceDialog(win)
         .locator(`[data-testid="appearance-choice"][data-choice="${second}"]`)
