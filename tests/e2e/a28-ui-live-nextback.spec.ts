@@ -53,9 +53,9 @@ const LIVE_BLOCK = { pro: 'arrangement-live', simple: 'live-column' } as const;
  * Back and Next, Next 1.8 times Back. Pro Mode's in the arrangement's LIVE: Up next's line over Back · Next · Oops's
  * row (`under` from Up next's foot to the row's top), Next 1.6 times Back, Oops in the row after Next (BUILD-SPEC §1).
  */
-const block = (win: Page, pro = false) => {
-  const at = { id: pro ? LIVE_BLOCK.pro : LIVE_BLOCK.simple, pro };
-  return win.evaluate(({ id, pro }) => {
+const block = (win: Page, pro = false, inset = 12) => {
+  const at = { id: pro ? LIVE_BLOCK.pro : LIVE_BLOCK.simple, pro, inset };
+  return win.evaluate(({ id, pro, inset }) => {
     const column = document.querySelector(`[data-testid="${id}"]`);
     const box = (selector: string) => column?.querySelector(selector)?.getBoundingClientRect() ?? null;
     const tenth = (n: number) => Math.round(n * 10) / 10;
@@ -76,7 +76,9 @@ const block = (win: Page, pro = false) => {
       // Next's width against 1.6 (Pro Mode) or 1.8 (Simple Mode) times Back's, to half a pixel.
       ratio: Math.abs(next.width - (pro ? 1.6 : 1.8) * back.width) <= 0.5,
       // The next picture first on the line, from Back's left edge.
-      pictureAtBack: Math.abs(picture.left - back.left) <= 0.5,
+      pictureAtBack:
+        Math.abs((pro ? line.left : picture.left) - back.left) <= 0.5 &&
+        (!pro || Math.abs(picture.left - line.left - inset) <= 0.5),
       // Oops on the LIVE word's line, inside it (alpha.28's Pro Mode; Simple Mode has none).
       oopsInHead: oops ? oops.top >= head.top - 0.5 && oops.bottom <= head.bottom + 0.5 : null,
       // Oops in Back · Next · Oops's row, inside it, after Next (alpha.29's Pro Mode).
@@ -120,18 +122,20 @@ for (const mode of ['pro', 'simple'] as const) {
         await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
         await expect(win.getByTestId('simple-mode')).toBeVisible();
       }
-      const expected = {
-        head: 24,
-        row: pro ? 44 : 48,
-        line: pro ? 32 : 26,
-        under: 0,
-        picture: 26,
-        ratio: true,
-        pictureAtBack: true,
-        oopsInHead: pro ? false : null,
-        oopsInRow: pro ? true : null,
-      };
       for (const size of SIZES) {
+        // Owner's room matrix:8px compact gaps,10px in the larger window,38px show controls.
+        const gap = size.width < 1200 || size.height < 780 ? 8 : 10;
+        const expected = {
+          head: 24,
+          row: pro ? 2 * gap + 42 : gap + 38,
+          line: pro ? 34 : 26,
+          under: pro ? 0 : 10,
+          picture: 26,
+          ratio: true,
+          pictureAtBack: true,
+          oopsInHead: pro ? false : null,
+          oopsInRow: pro ? true : null,
+        };
         const where = `${String(size.width)} × ${String(size.height)}`;
         await sizeOperatorWindow(app, win, size);
         // Something up with a slide after it: Up next names it.
@@ -140,14 +144,16 @@ for (const mode of ['pro', 'simple'] as const) {
           .poll(() => says(win, pro), { message: `${where}: what is next, named` })
           .toMatch(pro ? /^Up next \S.*slide 2/u : /slide 2/u);
         await expect
-          .poll(() => block(win, pro), { message: `${where}: with a slide next` })
+          .poll(() => block(win, pro, gap === 8 ? 12 : 16), { message: `${where}: with a slide next` })
           .toEqual(expected);
         // The last slide up, nothing after it: it says what to do, and nothing moves.
         await goLive(win, true);
         await expect
           .poll(() => says(win, pro), { message: `${where}: nothing next` })
           .toBe(pro ? `Up next ${NOTHING_NEXT}` : NOTHING_NEXT);
-        await expect.poll(() => block(win, pro), { message: `${where}: nothing next` }).toEqual(expected);
+        await expect
+          .poll(() => block(win, pro, gap === 8 ? 12 : 16), { message: `${where}: nothing next` })
+          .toEqual(expected);
       }
     } finally {
       await app.close();
