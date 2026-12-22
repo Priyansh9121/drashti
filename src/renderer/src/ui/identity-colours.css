@@ -62,49 +62,12 @@
   [data-clear-identity-dot] {
     background-color: var(--identity-clear-edge);
   }
-
-  [data-group-colour-bar='stage'] {
-    background-color: var(--identity-group-display, var(--identity-group-saved, var(--identity-group-stage)));
-  }
-
-  [data-group-colour-bar='card'] {
-    background-color: var(--identity-group-display, var(--identity-group-saved, var(--identity-group-card)));
-  }
-}
-
-/* Down the card's left, inside its LIVE/NEXT/focus frame, at every existing grid size. */
-[data-playlist-layout='grid'] [data-testid='slide-thumb'] {
-  position: relative;
-}
-
-[data-playlist-layout='grid'] [data-testid='group-color'][data-group-colour-bar] {
-  position: absolute;
-  inset-block: 6px;
-  left: 2px;
-  width: 4px;
-  height: auto;
-  margin-left: 0;
-  flex: none;
-}
-
-[data-group-colour-bar='card'] {
-  position: absolute;
-  z-index: 1;
-  inset-inline: 0;
-  top: 0;
-  height: 3px;
-  pointer-events: none;
 }
 
 @media (forced-colors: active) {
   [data-tool-icon],
   [data-playlist-identity] {
     outline: 1px solid CanvasText;
-  }
-
-  [data-group-colour-bar] {
-    background-color: CanvasText;
-    forced-color-adjust: none;
   }
 
   [data-clear-identity-dot] {

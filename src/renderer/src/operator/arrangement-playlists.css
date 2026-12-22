@@ -144,12 +144,6 @@
   border-radius: 0;
   object-fit: cover;
 }
-.arrangement-grid
-  [data-playlist-filmstrip='compact']
-  [data-testid='slide-thumb']
-  > [data-testid='group-color'] {
-  display: none;
-}
 /* Keep native cue/missing/preparing/overset marks and their tooltips; the existing reading extract wraps to3 lines. */
 .arrangement-grid [data-playlist-filmstrip='compact'] [data-slide-preview] + span {
   position: absolute;
@@ -250,14 +244,6 @@
   [data-playlist-layout='list']
   [data-testid='row-number'] {
   width: 24px;
-}
-
-:is(.arrangement-grid[data-arrangement='cue-list'], .arrangement-grid[data-arrangement='stage-cues'])
-  [data-arrangement-slot='middle']
-  [data-playlist-layout='list']
-  [data-testid='group-color'] {
-  width: 4px;
-  height: 20px;
 }
 
 :is(.arrangement-grid[data-arrangement='cue-list'], .arrangement-grid[data-arrangement='stage-cues'])

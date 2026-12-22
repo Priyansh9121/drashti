@@ -109,22 +109,14 @@ describe('UI29 tool identity', () => {
   );
 });
 
-describe('UI29 group bars', () => {
-  it('shows a named colour bar even when a group has no saved colour', () => {
-    const html = slideRow('Verse 2', null);
-    const bar = /<span[^>]*data-testid="group-color"[^>]*>/u.exec(html)?.[0] ?? '';
-    expect(bar).not.toContain('background:transparent');
-    expect(bar).toContain('data-group-name="Verse 2"');
-    expect(html).toContain('data-testid="slide-group"');
-    expect(html).toContain('Verse 2');
-  });
-
-  it('keeps a presentation’s saved colour ahead of its name’s fallback and leaves LIVE explicit', () => {
+describe('a slide’s group', () => {
+  it('is said in words, with no coloured line by the slide or its picture (the owner, 23 Dec 2026)', () => {
     const html = slideRow('Chorus', '#467abc', true, true);
-    expect(html).toContain('#467abc');
-    expect(html).toContain('aria-current="true"');
+    expect(html).toContain('data-testid="slide-group"');
     expect(html).toContain('Chorus (live)');
-    expect(html).toContain('data-testid="group-color"');
+    expect(html).toContain('aria-current="true"');
+    expect(html).not.toContain('#467abc');
+    expect(html).not.toContain('group-colo');
   });
 
   it('names the group for every slide, including slides after the visible group heading', () => {

@@ -163,8 +163,8 @@
 }
 
 /*
- * The slides of a deck in the Thumbnail grid: no nesting indent (their pictures fill their tiles), so the group's colour
- * bar spans its tile as before (audit middle M5).
+ * The slides of a deck in the Thumbnail grid: no nesting indent, their pictures fill their tiles (audit
+ * middle M5).
  */
 [data-playlist-layout='grid'] [data-testid='slide-rows'] {
   --slide-indent: 0px;

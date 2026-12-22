@@ -1667,10 +1667,6 @@ body.web [data-notice] {
   width: 100%;
   flex-basis: 100%;
 }
-[data-playlist-layout='grid'] [data-testid='group-color'] {
-  height: 0.375rem;
-  flex: 1;
-}
 [data-playlist-layout='cards'] :is([data-slide-preview], [data-item-preview]) {
   width: min(var(--playlist-preview-width), 40%);
 }

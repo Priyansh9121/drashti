@@ -4,8 +4,6 @@ import { expectNoSeriousA11yIssues, settled } from './a11y';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { displayGroupColour, surfaceColour } from '../../src/renderer/src/ui/identity-colours';
-import { contrastRatio, over } from '../../src/shared/contrast';
 import type { PageGlobals } from './helpers';
 import {
   closeLibrary,
@@ -68,29 +66,8 @@ async function rowTops(win: Page): Promise<number[]> {
 }
 
 /**
- * The surface a group's strip is drawn on, found as the app finds it (alpha.29, 6d606bdb4: Identity.tsx
- * `adjacentSurface`): from the strip's parent outwards, the first opaque background, with the translucent ones met
- * on the way laid over it; null if a background cannot be read or none is opaque.
- */
-function surfaceBehind(backgrounds: readonly string[]): string | null {
-  const layers: { colour: string; alpha: number }[] = [];
-  for (const css of backgrounds) {
-    const found = surfaceColour(css);
-    if (!found) return null;
-    if (found.alpha === 1)
-      return layers.reduceRight((bg, layer) => over(layer.colour, layer.alpha, bg), found.colour);
-    if (found.alpha > 0) layers.push(found);
-  }
-  return null;
-}
-
-/** "#rrggbb" as a computed style gives an opaque colour. */
-const asRgb = (hex: string) =>
-  `rgb(${[1, 3, 5].map((at) => String(parseInt(hex.slice(at, at + 2), 16))).join(', ')})`;
-
-/**
- * The slides as rows (Session 55, Part 4: the slide grid went), one slide a row in play order, each group's name where
- * it starts, and each slide's group colour beside it.
+ * The slides as rows (Session 55, Part 4: the slide grid went), one slide a row in play order, and each group's name
+ * where it starts.
  */
 async function expectSlideRows(win: Page, what: string): Promise<void> {
   await expect(win.getByTestId('slide-list')).toHaveCount(1);
@@ -107,37 +84,8 @@ async function expectSlideRows(win: Page, what: string): Promise<void> {
   expect(
     await win.getByTestId('slide-group').evaluateAll((els) => els.map((e) => e.getAttribute('data-group'))),
   ).toEqual(GROUPS.map(([name]) => name));
-  // Each slide's colour strip is its group's colour (verse indigo, chorus teal since Session 26g, bridge
-  // purple: shared/group-colors.ts), as alpha.29 draws a saved group colour (6d606bdb4 "Give tools and slide groups
-  // semantic colour identities"; design-zones/BUILD-SPEC.md §4: the 4 px group bar at 3:1 on the middle's surface, a
-  // stored colour untouched and any change for AA on display only, per surface): the saved colour where it has 3:1
-  // against the surface beside it, else its nearest black or white mix that has (identity-colours.ts
-  // `displayGroupColour`), exactly. On Black's middle (#555655, catalogues/console.json) that is rgb(141, 163, 235),
-  // rgb(64, 183, 169) and rgb(189, 151, 221), each lifted toward white; on White's (#c4c4c4) rgb(62, 98, 219),
-  // rgb(13, 121, 109) and rgb(141, 77, 196), each darkened. The surface is read beside each strip, so both hold.
-  const strips = await win.getByTestId('group-color').evaluateAll((els) =>
-    els.map((e) => {
-      const behind: string[] = [];
-      for (let at = e.parentElement; at; at = at.parentElement)
-        behind.push(getComputedStyle(at).backgroundColor);
-      return { drawn: getComputedStyle(e).backgroundColor, behind };
-    }),
-  );
-  const verse = '#3e63dd'; // rgb(62, 99, 221)
-  const chorus = '#12a594'; // rgb(18, 165, 148)
-  const bridge = '#8e4ec6'; // rgb(142, 78, 198)
-  const saved = [verse, chorus, chorus, verse, verse, verse, bridge, bridge, bridge, bridge];
-  expect(strips, `${what}: a colour strip a slide`).toHaveLength(saved.length);
-  const expected = strips.map(({ behind }, i) => {
-    const at = `${what}: slide ${String(i + 1)}'s strip`;
-    const surface = surfaceBehind(behind);
-    expect(surface, `${at}: the surface beside it`).not.toBeNull();
-    const shown = displayGroupColour(saved[i] ?? '', surface ?? '');
-    const ratio = contrastRatio(shown, surface ?? '');
-    expect(ratio, `${at}: ${shown} on ${String(surface)}`).toBeGreaterThanOrEqual(3);
-    return asRgb(shown);
-  });
-  expect(strips.map(({ drawn }) => drawn)).toEqual(expected);
+  // Its group in words alone: no coloured line by a slide or on its picture (the owner, 23 Dec 2026).
+  await expect(win.locator('[data-testid="group-color"], [data-group-colour-bar]'), what).toHaveCount(0);
 }
 
 /** Open the placeholder playlist and put the kirtan's second slide live. */

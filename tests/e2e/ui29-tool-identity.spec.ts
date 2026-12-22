@@ -185,23 +185,8 @@ for (const size of [
       await expect(slides).toHaveCount(2);
       await chooseView(open, 'grid');
       await expect(slides.first().getByTestId('slide-group')).toHaveText('Chorus');
-      for (const bar of await slides.getByTestId('group-color').all()) {
-        await expect(bar).toHaveAttribute('data-group-name', 'Chorus');
-        const drawn = await bar.evaluate((node) => {
-          let ground = 'rgba(0, 0, 0, 0)';
-          for (let at = node.parentElement; at; at = at.parentElement) {
-            ground = getComputedStyle(at).backgroundColor;
-            if (ground !== 'rgba(0, 0, 0, 0)') break;
-          }
-          return { colour: getComputedStyle(node).backgroundColor, ground };
-        });
-        const ground = hex(drawn.ground);
-        expect(contrastRatio(hex(drawn.colour), ground)).toBeGreaterThanOrEqual(3);
-        if (contrastRatio('#0080ff', ground) >= 3) expect(hex(drawn.colour)).toBe('#0080ff');
-        const box = await bar.boundingBox();
-        expect(box?.width).toBeGreaterThanOrEqual(3);
-        expect(box?.height).toBeGreaterThanOrEqual(12);
-      }
+      // In words alone: no coloured line by a slide or on its picture (the owner, 23 Dec 2026).
+      await expect(open.locator('[data-testid="group-color"], [data-group-colour-bar]')).toHaveCount(0);
       await slides.first().click();
       await expect(slides.first()).toHaveAttribute('aria-current', 'true');
       const bar = win.getByTestId('layer-bar');

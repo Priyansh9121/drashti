@@ -16,7 +16,6 @@ import { PlacedInParent } from '../render/Placed';
 import { SlideView } from '../render/SlideView';
 import { OversetMark, OversetWatch } from '../render/measure';
 import { Badge, LiveDot, MissingBadge } from '../ui/Badge';
-import { GroupColourBar } from '../ui/Identity';
 import { rowPointer } from './point-ahead';
 import { PreparingMark, preparingWords } from './PreparingMark';
 import { givenHandlers, rowBodyProps, type RowHandlers, type SlideRowBodyProps } from './slide-row-body';
@@ -376,20 +375,13 @@ function useRowBody({
         >
           <RollNumber30 value={number} />
         </span>
-        <GroupColourBar
-          name={group.name}
-          saved={group.color}
-          surfaceKey={`${live}/${isNext}/${found}`}
-          // A deck's slides under its name are nested by their picture, never their number (--slide-indent, M5).
-          className="ml-(--slide-indent,0px) h-9 w-1 shrink-0 rounded-sm"
-        />
         <span
-          className="pointer-events-none relative block aspect-video w-20 shrink-0 overflow-hidden rounded-sm border border-line bg-black"
+          // A deck's slides under its name are nested by their picture, never their number (--slide-indent, M5).
+          className="pointer-events-none relative ml-(--slide-indent,0px) block aspect-video w-20 shrink-0 overflow-hidden rounded-sm border border-line bg-black"
           data-a11y-picture
           data-slide-preview
           data-thumbnail-fit={compact ? 'cover' : undefined}
         >
-          <GroupColourBar name={group.name} saved={group.color} context="card" />
           {background && behind?.kind === 'media' && (
             <CueBackground cue={background} background={behind} cover={compact} />
           )}
