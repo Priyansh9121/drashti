@@ -192,27 +192,37 @@ export function useTopBarFolds(
     const states = header?.querySelector<HTMLElement>('[data-header-states]');
     if (!on || !host || !header || !states) return;
     let live = true;
-    const measure = () => {
+    let wordsRoom = 0;
+    // What is said in the states changes at every slide, and each width read after a change has the bar laid out anew
+    // (on an older computer a frame of it, alpha.31): the widths that stand are read first and together, the words'
+    // room only as the bar may have changed (`all`), the sound's part only while there is one.
+    const measure = (all: boolean) => {
       if (!live) return;
-      // The words' room: the worded parts with their words and without, the header put back as it was.
       const words = header.hasAttribute(WORDS_FIT);
-      const now = wordedWidth(header);
-      header.toggleAttribute(WORDS_FIT, !words);
-      const other = wordedWidth(header);
-      header.toggleAttribute(WORDS_FIT, words);
-      const wordsRoom = Math.max(0, words ? now - other : other - now);
+      const width = states.getBoundingClientRect().width;
       const chip = host
         .querySelector('[role="toolbar"] .placed-tool-trigger, [role="toolbar"] .placed-tool-more')
         ?.getBoundingClientRect().width;
+      if (all) {
+        // The words' room: the worded parts with their words and without, the header put back as it was.
+        const now = wordedWidth(header);
+        header.toggleAttribute(WORDS_FIT, !words);
+        const other = wordedWidth(header);
+        header.toggleAttribute(WORDS_FIT, words);
+        wordsRoom = Math.max(0, words ? now - other : other - now);
+      }
       // The states' need with the badge's words and the sound's part in it, and the floor with the sound's part given
       // way, the header put back as it was.
       const badgeIcon = header.hasAttribute(NETWORK_ICON);
       const soundHidden = header.hasAttribute(SOUND_HIDDEN);
       header.toggleAttribute(NETWORK_ICON, false);
-      header.toggleAttribute(SOUND_HIDDEN, true);
-      const without = topBarStatesNeed(states).floor;
       header.toggleAttribute(SOUND_HIDDEN, false);
       const { full, floor, badgeGives } = topBarStatesNeed(states);
+      let without = floor;
+      if (states.querySelector('[data-top-sound]')) {
+        header.toggleAttribute(SOUND_HIDDEN, true);
+        without = topBarStatesNeed(states).floor;
+      }
       header.toggleAttribute(NETWORK_ICON, badgeIcon);
       header.toggleAttribute(SOUND_HIDDEN, soundHidden);
       const measured: TopBarMeasure = {
@@ -221,7 +231,7 @@ export function useTopBarFolds(
         words,
         // A chip not drawn yet (no width) counts as the stylesheet's.
         chip: chip !== undefined && chip > 0 ? chip : TOP_BAR_CHIP,
-        has: states.getBoundingClientRect().width + (words ? wordsRoom : 0),
+        has: width + (words ? wordsRoom : 0),
         full,
         floor,
         badgeGives,
@@ -238,13 +248,18 @@ export function useTopBarFolds(
       if (useTopBarSoundHidden.getState().hidden !== hidden) useTopBarSoundHidden.setState({ hidden });
       setFolds(next.folds);
     };
-    measure();
-    const sizes = new ResizeObserver(measure);
+    const whole = () => {
+      measure(true);
+    };
+    whole();
+    const sizes = new ResizeObserver(whole);
     sizes.observe(header);
     sizes.observe(states);
-    const said = new MutationObserver(measure);
+    const said = new MutationObserver(() => {
+      measure(false);
+    });
     said.observe(states, { childList: true, characterData: true, subtree: true });
-    void document.fonts.ready.then(measure);
+    void document.fonts.ready.then(whole);
     return () => {
       live = false;
       sizes.disconnect();
