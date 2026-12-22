@@ -86,10 +86,11 @@ describe('arranged ToolDock navigation', () => {
       expect(html).not.toContain('Choose a tool');
       // The same five rows whatever is up, so nothing moves as a layer comes or goes; its state in words, not a dot alone.
       const list = html.slice(html.indexOf('data-testid="on-screen-list"'));
-      expect([...list.matchAll(/<li\b.*?<\/li>/gu)].map(([row]) => row.replace(/<[^>]*>/gu, '|'))).toEqual(
-        ['Slide', 'Background', 'Audio', 'Messages', 'Lower thirds'].map((name) =>
-          expect.stringMatching(new RegExp(`\\|${name}\\|+Off\\|`, 'u')),
-        ),
+      const rows = [...list.matchAll(/<li\b.*?<\/li>/gu)].map(([row]) =>
+        row.split(/<[^>]*>/u).filter(Boolean),
+      );
+      expect(rows).toEqual(
+        ['Slide', 'Background', 'Audio', 'Messages', 'Lower thirds'].map((name) => [name, 'Off']),
       );
       expect(list).toMatch(/<(h[1-6]|p)\b[^>]*data-section-title[^>]*>On screen</u);
     } finally {

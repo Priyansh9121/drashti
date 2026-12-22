@@ -124,3 +124,15 @@ it('keeps native rail captions whole with authored real gaps and unchanged icon 
   expect(native).toContain('width: var(--room-rail-width, 58px)');
   expect(css).not.toContain('inset 0 0 0 3px var(--console-s1)');
 });
+
+// alpha.31's moving light (appearance/MovingLight31.tsx): decoration, under every word and control of the window.
+it('keeps the moving light under everything, where no press lands on it, and out of forced colours and more contrast', () => {
+  const css = readFileSync(join(process.cwd(), 'src/renderer/src/styles/light31.css'), 'utf8');
+  expect(css).toMatch(/\.light31 \{[^}]*z-index: 0;[^}]*pointer-events: none;/u);
+  // All else stands over it, but for the line that runs along the metal, 2 px of the bar's own edge.
+  expect(css).toMatch(/& > :not\(\.light31\) \{\s*position: relative;\s*z-index: 1;/u);
+  expect(css).toMatch(/\.light31\[data-run31\] \{[^}]*height: 2px;/u);
+  expect(css).toMatch(
+    /@media \(forced-colors: active\) or \(prefers-contrast: more\) \{\s*\.light31 \{\s*display: none;/u,
+  );
+});

@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -151,7 +149,7 @@ describe('the moving light’s own layers', () => {
     expect(draw()).toContain('data-run31');
   });
 
-  it('is decoration only: hidden from a screen reader, inert, and no press ever lands on it', () => {
+  it('is decoration only: hidden from a screen reader, and inert (its place under everything: console-board30.test.ts)', () => {
     shown.look = ['light', 'blaze', 'sweep'];
     const layers = [...draw().matchAll(/<div\b[^>]*class="light31"[^>]*>/gu)].map(([tag]) => tag);
     expect(layers).toHaveLength(2);
@@ -159,10 +157,5 @@ describe('the moving light’s own layers', () => {
       expect(tag).toContain('aria-hidden="true"');
       expect(tag).toMatch(/\binert\b/u);
     }
-    const css = readFileSync(join(__dirname, '../styles/light31.css'), 'utf8');
-    expect(css).toMatch(/\.light31 \{[^}]*z-index: 0;[^}]*pointer-events: none;/u);
-    // Everything in the window stands over it, but for the line that runs along the metal, which is 2 px of the bar's edge.
-    expect(css).toMatch(/& > :not\(\.light31\) \{\s*position: relative;\s*z-index: 1;/u);
-    expect(css).toMatch(/\.light31\[data-run31\] \{[^}]*height: 2px;/u);
   });
 });

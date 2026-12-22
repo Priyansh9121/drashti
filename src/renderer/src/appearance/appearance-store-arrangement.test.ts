@@ -60,7 +60,7 @@ describe('global arrangement snapshot on the existing appearance store', () => {
     });
     vi.stubGlobal('window', { drashti: { appearance: { choose: () => pending } } });
     const store = await import('./appearance-store');
-    const choosing = store.chooseAppearance('01');
+    const choosing = store.chooseAppearance('s55');
     expect(store.useAppearance.getState().pending).toBe(true);
     rejectChoice?.(new Error('unavailable'));
     await expect(choosing).rejects.toThrow('unavailable');
