@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import { settled } from './a11y';
 import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
 import { FIT_LAYOUTS } from './layouts';
 
@@ -94,7 +95,9 @@ test('a notice is small and see-through, in the bottom-right corner, taking no r
   await operatorReady(win);
 
   // Pro Mode: one click on Simple Mode says to double-click it. The notice stands in the right column's tool slot, just
-  // above the Sound desk fixed at its foot (alpha.29), and the desk stays where it was.
+  // above the Sound desk fixed at its foot (alpha.29), and the desk stays where it was. With no tool open and no sound
+  // playing the desk's empty row is lent to the list over it (alpha.31, styles/look31.css), so what is seen of the desk
+  // starts at its levels: the notice stands above those, over the empty row, and its Dismiss takes the click there.
   const header = win.getByTestId('app-header');
   const desk = win.locator('[data-arrangement-slot="desk"]');
   const place = win.locator('[data-arrangement-slot="tool"] [data-testid="notice-place"]');
@@ -108,7 +111,7 @@ test('a notice is small and see-through, in the bottom-right corner, taking no r
       expect(await boxOf(desk)).toEqual(deskBefore);
     },
     win.locator('aside[aria-label="Live"]'),
-    desk,
+    desk.getByTestId('sound-levels'),
   );
 
   // Simple Mode: one click on Pro Mode says to double-click it.
@@ -144,6 +147,8 @@ test('a long notice’s lines and its card are whole pixels tall in every Layout
   }, words);
   const notice = win.getByTestId('operator-notice');
   await expect(notice.locator('p')).toHaveText(words);
+  // At rest: while it rises into place its boxes are read through the move, a hair off whole (207.99997).
+  await settled(win);
   const html = win.locator('html');
   expect(FIT_LAYOUTS.length).toBeGreaterThan(0);
   for (const layout of FIT_LAYOUTS) {
