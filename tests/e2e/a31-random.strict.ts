@@ -24,9 +24,9 @@ const SIZES = [
   [1920, 1080],
 ] as const;
 const COLOURS = ['s71', 's72', 's73', 's74', 's75', 's58', 's01', 's02'];
-/** Never pressed: what leaves this computer, ends Drashti, or writes a recording into the owner's folders. */
+/** Never pressed: what leaves this computer, opens its own boxes, ends Drashti, or writes into the owner's folders. */
 const NEVER =
-  /quit|sign out|check for updates|stream|broadcast|record|install|restart|start again|another computer|node|transfer|backup|back up|export|save (a|the) copy|report a problem|website|e-?mail/iu;
+  /quit|print|sign out|check for updates|stream|broadcast|record|install|restart|start again|another computer|node|transfer|backup|back up|export|save (a|the) copy|report a problem|website|e-?mail/iu;
 const KEYS = [
   ...['Space', 'ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Enter', 'Escape', 'Escape', 'Tab', 'Tab'],
   ...['Shift+Tab', 'F9', 'F2', 'Home', 'End', 'PageDown', '3', '9', 'b', 'Delete', 'Backspace'],

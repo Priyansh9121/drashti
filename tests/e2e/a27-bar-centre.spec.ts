@@ -34,7 +34,7 @@ async function help(win: Page, on: boolean): Promise<void> {
  * innerWidth), which comes a frame after the window is resized, and lays its columns out from it. GitHub's Mac read
  * the bar in that frame (run 49657544787, 26e20bbe4c): at 1280 Clear all's room was 212 px, 1024's first column less
  * 12, then 246 with the box up, 1280's. So: the window's width the one asked, the grid's own width
- * (`data-window-width`) the same, the first column's box what the grid gives it for that width
+ * (`data-window-width`) the same, the first column's box what the grid gives the bar for that width
  * (`--arrangement-first-column`), then two frames for the bar. It read :85's Pro bar in that frame too (job
  * 153118595923, 616294a05e): at 1920 Clear all was 208 px with Help off, a first column of 224 (1024's) less 16, and
  * 242 with Help on, whose re-render laid the grid out again. Simple Mode's columns (Layout.tsx Columns) take the width
@@ -56,7 +56,8 @@ async function sizedAndLaidOut(win: Page, width: number, simple = false): Promis
             };
           const grid = document.querySelector<HTMLElement>('[data-testid="arrangement-grid"]');
           const first = document.querySelector('[data-testid="column-left"]')?.getBoundingClientRect().width;
-          const given = Number.parseFloat(grid?.style.getPropertyValue('--arrangement-first-column') ?? '');
+          const bar = grid?.querySelector<HTMLElement>(':scope > [data-arrangement-slot="bar"]');
+          const given = Number.parseFloat(bar?.style.getPropertyValue('--arrangement-first-column') ?? '');
           return {
             window: window.innerWidth,
             grid: Number(grid?.dataset['windowWidth']),

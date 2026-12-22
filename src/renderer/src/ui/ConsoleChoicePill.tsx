@@ -4,11 +4,10 @@ import { choicePlan30, pillFrames30, type ChoiceRect30 } from '../motion/console
 import { consolePointerMotion30, useConsoleMotion30 } from './use-console-motion30';
 import './console-choice-motion30.css';
 /**
- * Where each group's pill was last seen, for the one that takes its place (Pro and Simple Mode's). Only for a moment: the
- * Library opened again much later has other things around it, and its mark dropped 42 px by itself (alpha.31).
+ * Where a pill that goes was seen, for the one that takes its place in the same change (Pro and Simple Mode's knob), and
+ * for no later one: the Library, shut and soon opened again, had its mark travel by itself (alpha.31).
  */
-const remembered = new WeakMap<Document, Map<string, ChoiceRect30 & { at: number }>>();
-const SEEN_MS = 500;
+const leaving = new Map<string, ChoiceRect30>();
 interface ChoiceSurface30 {
   documentElement?: { dataset?: DOMStringMap };
   body?: { matches?: (selector: string) => boolean };
@@ -58,26 +57,13 @@ export function ConsoleChoicePill({
         )
       )
         return;
-      const memory = remembered.get(node.ownerDocument) ?? new Map<string, ChoiceRect30 & { at: number }>();
-      remembered.set(node.ownerDocument, memory);
-      const seen = memory.get(group);
-      const now = performance.now();
-      const from = last.current
-        ? node.getBoundingClientRect()
-        : seen && now - seen.at < SEEN_MS
-          ? seen
-          : null;
+      const from = last.current ? node.getBoundingClientRect() : leaving.get(group);
       animation.current?.cancel();
       node.style.left = `${rect.left - box.left - host.clientLeft}px`;
       node.style.top = `${rect.top - box.top - host.clientTop}px`;
       node.style.width = `${rect.width}px`;
       node.style.height = `${rect.height}px`;
       last.current = target;
-      memory.set(group, { ...target, at: now });
-      if (memory.size > 128) {
-        const first = memory.keys().next().value;
-        if (first) memory.delete(first);
-      }
       const plan = choicePlan30('pill', enabled && consolePointerMotion30());
       if (move && from && plan && from.width > 0 && target.width > 0)
         animation.current = trackConsoleAnimation30(node.animate(frames(from, target), plan));
@@ -100,13 +86,9 @@ export function ConsoleChoicePill({
     return () => {
       observer.disconnect();
       const rect = node.getBoundingClientRect();
-      remembered.get(node.ownerDocument)?.set(group, {
-        left: rect.left,
-        top: rect.top,
-        width: rect.width,
-        height: rect.height,
-        at: performance.now(),
-      });
+      leaving.set(group, { left: rect.left, top: rect.top, width: rect.width, height: rect.height });
+      // React brings what takes its place before any microtask.
+      queueMicrotask(() => leaving.delete(group));
       animation.current?.cancel();
     };
   }, [group, measure]);

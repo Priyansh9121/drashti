@@ -20,7 +20,12 @@ import { logLines } from './log-lines';
  * driver, the shader cache gone, the GPU process stopped) is warmed-before.test.ts's.
  */
 
-const SCREENS = { DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_EXTRA_DISPLAYS: '1' };
+const SCREENS = {
+  DRASHTI_WINDOWED_OUTPUTS: '1',
+  DRASHTI_EXTRA_DISPLAYS: '1',
+  // Off in the app until the check of the system's own store is in (main/index.ts, skipsProven).
+  DRASHTI_TEST_WARMED_BEFORE: '1',
+};
 const NONE =
   /Warm-up of output ".+": none of its own, an earlier start drew it whole with this Drashti and graphics chip$/u;
 
@@ -83,6 +88,15 @@ test('a start after one that drew its warm-ups whole draws the show at once, wit
     } finally {
       await app.close();
     }
+  }
+  // As the app is for now: every start warms up, whatever is kept.
+  const off = await relaunchApp(userData, { ...SCREENS, DRASHTI_TEST_WARMED_BEFORE: '0' });
+  try {
+    const was = await started(off.app);
+    expect(was.hall).toBe('done');
+    expect(was.marks).toEqual(expect.arrayContaining(['drashti-warm-up:output', 'drashti-warm-up:live']));
+  } finally {
+    await off.app.close();
   }
   const next = await relaunchApp(userData, SCREENS);
   try {

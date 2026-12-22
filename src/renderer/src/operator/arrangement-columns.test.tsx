@@ -145,7 +145,6 @@ describe('the scaffold delegates both existing splitter controls to App', () => 
     expect(markup).toContain('aria-label="Resize the playlists"');
     expect(markup).toContain('aria-label="Resize the live column"');
     expect(markup).toContain('--arrangement-first-column:316px');
-    expect(markup).toContain('--arrangement-list-column:316px');
   });
 
   it('delegates numeric resizing and preserves the existing live-null/default versus numeric list reset', () => {

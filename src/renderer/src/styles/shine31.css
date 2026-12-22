@@ -33,10 +33,26 @@
       -webkit-text-fill-color: transparent;
     }
 
-    /* 3. The tools' icons in metal; the open tool's words stay the words' own colour, and a tool's mark its own: red for
-       one that is running (ToolDockStatus.tsx). */
-    & .placed-tools [data-variant] :is([data-tool-icon], svg:where(:not([data-tool-status] svg))) {
+    /* 3. The tools' icons in metal; the open tool's words stay the words' own colour. */
+    & .placed-tools [data-variant] :is([data-tool-icon], svg:not([data-tool-status] > *)) {
       color: var(--console-ic);
+    }
+    /* What runs: a lamp in the key's corner on a dark ground of its own, as the lit Picture in Picture key's is. */
+    & .placed-tools [data-tool-status] > :is(svg, [data-tool-status-badge]) {
+      translate: -5px 5px;
+    }
+    & .placed-tools [data-tool-status] > svg {
+      border-radius: 50%;
+      background: #1b1519;
+      box-shadow: 0 0 0 3px #1b1519;
+      color: #e6e4e8;
+    }
+    & .placed-tools [data-tool-status='running'] > svg {
+      color: #ff453a;
+      fill: currentcolor;
+    }
+    & .placed-tools [data-tool-status='attention'] > svg {
+      color: #f4bd2a;
     }
     & :is([data-testid='playlist-title'], [data-section-title]) ~ [data-variant] svg {
       color: inherit;
