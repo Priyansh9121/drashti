@@ -540,6 +540,7 @@ export const FRAME_DROPS: readonly string[] = [
   'data-console-ring30',
   'data-console-work30',
   'data-console-magnetic-face30',
+  'data-console-band31',
   'data-variant',
 ];
 
