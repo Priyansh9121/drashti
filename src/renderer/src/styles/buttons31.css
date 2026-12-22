@@ -580,7 +580,8 @@
           display: block;
         }
       }
-      & [data-variant][data-hand31]:hover:not([data-hand31='yes']:active)
+      &
+        [data-variant][data-hand31]:hover:not([data-hand31='yes']:active)
         > [data-console-magnetic-face30]
         > [data-console-band31] {
         display: block;
