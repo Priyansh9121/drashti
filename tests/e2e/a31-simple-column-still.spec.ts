@@ -40,7 +40,8 @@ test('Simple Mode’s right column stands still at every height of the window', 
           for (let i = 0; i < 20; i++) {
             await frame();
             places().forEach((top, n) => {
-              if (top !== at[n])
+              // One taken away meanwhile (a finished fade's old picture) has not moved.
+              if (top !== at[n] && parts[n]?.isConnected)
                 out.add(parts[n]?.getAttribute('data-testid') ?? parts[n]?.textContent ?? '');
             });
           }
