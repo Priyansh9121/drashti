@@ -72,12 +72,12 @@ describe('the owner’s shiny colours move (23 Dec 2026: "rich movable colours")
     APPROVED_APPEARANCES_30.filter((a) => a.family === group).map((a) => a.moving?.kinds ?? []);
 
   it('five lights and a run along the metal in each Ultra Pro Max, soft light in each Extreme master, a passing light in every other shiny one, and the two simple ones still', () => {
-    expect(kinds('Ultra Pro Max')).toEqual(Array(5).fill(['light', 'blaze', 'sweep']));
+    expect(kinds('Ultra Pro Max')).toEqual(Array(7).fill(['light', 'blaze', 'sweep']));
     expect(kinds('Extreme master')).toEqual(Array(13).fill(['light', 'sweep']));
     expect(kinds('Master')).toEqual(Array(17).fill(['sweep']));
     expect(kinds('Shiny')).toEqual(Array(17).fill(['sweep']));
     expect(kinds('Simple')).toEqual([[], []]);
-    expect(APPROVED_APPEARANCES_30).toHaveLength(5 + 13 + 17 + 17 + 2);
+    expect(APPROVED_APPEARANCES_30).toHaveLength(7 + 13 + 17 + 17 + 2);
   });
 
   it('says in words what moves in each, as the Appearance window tells it', () => {
@@ -88,7 +88,7 @@ describe('the owner’s shiny colours move (23 Dec 2026: "rich movable colours")
     // No touch of a colour of its own over the bar: the passing light is white, and its strength is the colour's own
     // (`shn`), held to the bar's words in a31-approved-colours.test.ts.
     expect(APPROVED_APPEARANCES_30.every((a) => a.moving?.touch === undefined)).toBe(true);
-    expect(APPROVED_COLOURS_30.filter((c) => c.t.shn !== '0')).toHaveLength(52);
+    expect(APPROVED_COLOURS_30.filter((c) => c.t.shn !== '0')).toHaveLength(54);
   });
 
   it.each([

@@ -4,7 +4,7 @@ import { over } from '../contrast';
 import { APPROVED_COLOURS_30, nearestApprovedColour30 } from './approved-look30';
 
 /**
- * The owner's rules for the 54: words at least 7 to 1, buttons 4.5, and never green, aqua, purple or pink, but for the
+ * The owner's rules for the 56: words at least 7 to 1, buttons 4.5, and never green, aqua, purple or pink, but for the
  * two they gave themself on 23 Dec 2026 from pictures of their own: smoked jade and velvet moss.
  */
 const WORDS = 7;

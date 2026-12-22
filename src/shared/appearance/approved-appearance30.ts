@@ -54,7 +54,9 @@ export function approvedAppearance30(entry: ApprovedColour30): Appearance {
       ? {
           moving: {
             words:
-              'five lights drift behind the panels, their colours always changing, and one runs along the metal under the top bar',
+              t.rm !== 'none'
+                ? 'the light on polished stone or silk behind the panels is always changing, and a spark runs along the metal under the top bar'
+                : 'five lights drift behind the panels, their colours always changing, and one runs along the metal under the top bar',
             kinds: ['light', 'blaze', 'sweep'],
           },
         }

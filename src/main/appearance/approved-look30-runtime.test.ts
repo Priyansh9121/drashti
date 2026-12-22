@@ -10,10 +10,10 @@ import { APPROVED_COLOURS_30 } from '../../shared/appearance/approved-look30';
 import approved from '../../shared/appearance/approved-colours30.json';
 import { BUNDLED_CATALOGUES } from './bundled-catalogues';
 
-it('offers all 54 approved colours and keeps Console through a retired arrangement command', () => {
+it('offers all 56 approved colours and keeps Console through a retired arrangement command', () => {
   const userData = mkdtempSync(join(tmpdir(), 'look30-'));
   const service = createMountedAppearanceService({ userData, say: () => undefined }, BUNDLED_CATALOGUES);
-  expect(service.list()).toHaveLength(54);
+  expect(service.list()).toHaveLength(56);
   expect(service.choose('s55')).toBe(true);
   expect(service.now().vars['--color-ink']).toBe('#071232');
   expect(service.now().vars['--wordmark']).toBe('#ffffff');

@@ -31,6 +31,22 @@
     color: var(--console-p5);
   }
 }
+/* The room behind a black and white one, a little larger than the window for its drift (MovingLight31.tsx). */
+.light31 > [data-room31] {
+  position: absolute;
+  left: -3vw;
+  top: -3vh;
+  width: max(106vw, 106vh * 1.6);
+  max-width: none;
+  height: auto;
+  aspect-ratio: 1.6;
+  &[hidden] {
+    display: none;
+  }
+  :root[data-chip='yes'] & {
+    will-change: transform, opacity;
+  }
+}
 /* The light that runs along the metal under the top bar, set there by MovingLight31.tsx. */
 .light31[data-run31] {
   z-index: 2;
@@ -45,6 +61,22 @@
       will-change: transform;
     }
   }
+}
+/* In a room of stone or silk the run is a spark on the metal, its glow a few pixels over and under it; there is no curve. */
+.light31[data-run31][data-room] {
+  height: 14px;
+  margin-top: -6px;
+  & > span {
+    height: 14px;
+    background:
+      radial-gradient(closest-side, #ffffff, rgb(255 255 255 / 55%) 18%, transparent) 50% 50% / 34px 14px,
+      radial-gradient(closest-side, rgb(255 255 255 / 70%), transparent) 50% 50% / 22vw 8px,
+      linear-gradient(90deg, var(--console-run)) 50% 50% / 100% 2px;
+    background-repeat: no-repeat;
+  }
+}
+.light31[data-room] > [data-arc31] {
+  display: none;
 }
 /* One long curve, lit along its middle, as the owner's picture. */
 .light31 > [data-arc31] {
@@ -68,6 +100,10 @@
     rgb(255 255 255 / var(--console-shn, 0)) 50%,
     transparent
   );
+}
+/* White Marble and White Silk: a little of their black bar in the live slide's row (look31.css) was a dirty grey on white. */
+:root:is([data-appearance='s79'], [data-appearance='s81']) {
+  --l31-live-row: var(--console-s3);
 }
 @media (forced-colors: active) or (prefers-contrast: more) {
   .light31 {

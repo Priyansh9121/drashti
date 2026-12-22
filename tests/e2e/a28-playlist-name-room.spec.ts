@@ -326,12 +326,13 @@ test('the chosen playlist’s backing under Rename and Delete is the row’s own
     const name = row.getByTestId('playlist-node-name');
     await name.click();
     await expect(row).toHaveAttribute('aria-current', 'true');
-    const backing = win.locator('[data-row-backing]');
+    // The row's own: the warm-up (ui/structure-warm-up.tsx) draws one more, once, out of sight.
+    const backing = win.locator('[data-row-backing][aria-hidden="true"]');
     // Read once the row's and the backing's colour changes have ended (the row's fill fades over P0's press time).
     const fills = () =>
       win.evaluate(async (nodeId) => {
         const r = document.querySelector(`[data-testid="playlist-node"][data-node-id="${nodeId}"]`);
-        const b = document.querySelector('[data-row-backing]');
+        const b = document.querySelector('[data-row-backing][aria-hidden="true"]');
         await Promise.all([r, b].flatMap((el) => el?.getAnimations().map((a) => a.finished) ?? []));
         const pixel = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
         if (!r || !b || !pixel) return { row: null, backing: null, light: ['', ''] };
@@ -352,7 +353,7 @@ test('the chosen playlist’s backing under Rename and Delete is the row’s own
           light: [getComputedStyle(r).backgroundImage, getComputedStyle(b).backgroundImage],
         };
       }, id);
-    for (const look of ['s75', 's71', 's58', 's47']) {
+    for (const look of ['s75', 's76', 's58', 's47']) {
       await chooseMenuItem(app, `appearance-${look}`);
       await expect(win.locator('html')).toHaveAttribute('data-appearance', look);
       await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');

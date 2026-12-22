@@ -61,7 +61,7 @@ test('an approved Console colour change restyles the operator page once, not twi
     await expect(dialog(win)).toBeVisible();
     // E9: the owner removed the alternative layout picker. The actual full-page
     // appearance-write successor is an approved colour change; preserve the trace's one-restyle guard.
-    const first = 's71';
+    const first = 's76';
     const second = 's75';
     await dialog(win).locator(`[data-choice="${first}"]`).click();
     await expect(win.locator('html')).toHaveAttribute('data-appearance', first);

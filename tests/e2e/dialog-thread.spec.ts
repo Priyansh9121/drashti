@@ -69,7 +69,7 @@ test('the thread is drawn once as the Appearance sheet arrives, never again as a
   await expect(
     sheet.locator('[data-testid="layout-choice-rekha"], [data-testid="layout-choice-ek"]'),
   ).toHaveCount(0);
-  for (const colour of ['s71', 's75', 's37']) {
+  for (const colour of ['s76', 's75', 's37']) {
     expect(
       await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.choose(id), colour),
     ).toEqual({ ok: true });
@@ -102,7 +102,7 @@ test('the thread is drawn once as the Appearance sheet arrives, never again as a
   // A reopened dialog still uses Saral after a further approved colour change, with one new arrival only.
   await chooseMenuItem(app, 'appearance-window');
   await expect(sheet).toBeVisible();
-  expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.choose('s71'))).toEqual({
+  expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.choose('s76'))).toEqual({
     ok: true,
   });
   await expect(html).toHaveAttribute('data-layout', 'saral');

@@ -15,7 +15,7 @@ import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
  */
 
 const SAMPLES = [
-  { arrangement: 'console', id: 's71', why: 'dark navy, gold header, five lights' },
+  { arrangement: 'console', id: 's76', why: 'black diamond, platinum header, shadow and light over it' },
   { arrangement: 'console', id: 's15', why: 'dark onyx with a silver header' },
   { arrangement: 'console', id: 's52', why: 'dark oxblood and jade, three lights' },
   { arrangement: 'console', id: 's75', why: 'light, orange header, five lights' },

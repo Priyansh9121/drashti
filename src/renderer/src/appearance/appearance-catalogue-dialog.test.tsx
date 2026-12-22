@@ -139,5 +139,5 @@ it('renders every actual approved palette exactly once in native family order', 
     ...expected,
   ]);
   expect(families).toEqual(['Ultra Pro Max', 'Extreme master', 'Master', 'Shiny', 'Simple']);
-  expect(expected).toHaveLength(54);
+  expect(expected).toHaveLength(56);
 });

@@ -124,7 +124,7 @@ async function railRoom(win: Page) {
   }
   return seen;
 }
-for (const id of ['s58', 's71', 's75', 's37'])
+for (const id of ['s58', 's76', 's75', 's37'])
   for (const size of SIZES)
     test(`${id} ${size.width}×${size.height}: native room in Simple, Audio, playlist and Today preserves LIVE`, async () => {
       test.setTimeout(180_000);

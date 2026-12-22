@@ -56,16 +56,16 @@ import { CORE_DISPLAY_GROUP } from '../../../shared/appearance/combination-manif
  */
 
 /**
- * Follow the computer's picture: Black and White in the same palette-preserving Depth structure as the
- * named appearances and one's own choices.
+ * Follow the computer's picture: the first dark colour and the first light one of the list, which are what it opens in,
+ * in the same Depth structure as every other choice.
  */
 export function FollowPreview({ defaults }: { defaults?: readonly Appearance[] }) {
-  const black = defaults?.find((appearance) => appearance.id === 'black') ?? BLACK;
-  const white = defaults?.find((appearance) => appearance.id === 'white') ?? WHITE;
+  const dark = defaults?.find((appearance) => appearance.base === 'dark') ?? BLACK;
+  const light = defaults?.find((appearance) => appearance.base === 'light') ?? WHITE;
   return (
     <div className="grid grid-cols-2 gap-1.5" aria-hidden="true">
-      <DepthPreview appearance={black} />
-      <DepthPreview appearance={white} />
+      <DepthPreview appearance={dark} />
+      <DepthPreview appearance={light} />
     </div>
   );
 }

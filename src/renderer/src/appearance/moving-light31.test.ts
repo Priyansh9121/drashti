@@ -86,10 +86,10 @@ const QUIET = 4.5;
 describe('the moving light at its strongest', () => {
   const together = { three: meetings(POOLS, 4), five: meetings(BLAZE, 9) };
 
-  it('is behind the eighteen Ultra Pro Max and Extreme master colours, five lights in the five', () => {
-    expect(five.map((c) => c.id)).toEqual(['s71', 's72', 's73', 's74', 's75']);
+  it('is behind the twenty Ultra Pro Max and Extreme master colours, five lights in the seven', () => {
+    expect(five.map((c) => c.id)).toEqual(['s75', 's76', 's77', 's78', 's79', 's80', 's81']);
     expect(lit.filter((c) => !five.includes(c)).every((c) => c.group === 'Extreme master')).toBe(true);
-    expect(lit).toHaveLength(18);
+    expect(lit).toHaveLength(20);
     for (const c of APPROVED_COLOURS_30)
       if (!lit.includes(c)) expect([c.t.pa, c.t.w1, c.t.wbg], c.id).toEqual(['100%', c.t.s1, c.t.bg]);
   });
@@ -99,7 +99,10 @@ describe('the moving light at its strongest', () => {
     const vars = approvedConsoleVars30(t);
     const blaze = five.includes(c);
     const pools = [t.p1, t.p2, t.p3, t.p4, t.p5].slice(0, blaze ? 5 : 3).map(see);
-    const [ground, panel, words] = [t.bg, t.s1, t.tx].map(channels) as [Rgb, Rgb, Rgb];
+    // In a room of stone or silk the ground is its shade most against the words (a31-rooms.spec.ts holds its pictures to it),
+    // and a pool that takes their side is left out: where it is not, the words still read.
+    const [ground, panel, words] = [t.rmx, t.s1, t.tx].map(channels) as [Rgb, Rgb, Rgb];
+    const helps = (pool: Rgb): boolean => t.rm !== 'none' && contrast(words, pool) > contrast(words, ground);
     const glass = Number.parseFloat(t.pa) / 100;
     const quiet = {
       panel: channels(vars['--console-quiet-s1'] ?? ''),
@@ -111,7 +114,7 @@ describe('the moving light at its strongest', () => {
       // One pool over the other, as the window draws them, each whole (a blaze's swell only ever takes from it).
       strengths.forEach((strength, n) => {
         const pool = pools[n];
-        if (pool) light = mixed(pool.colour, pool.strength * strength, light);
+        if (pool && !helps(pool.colour)) light = mixed(pool.colour, pool.strength * strength, light);
       });
       const behind = mixed(panel, glass, light);
       least.panel = Math.min(least.panel, contrast(words, behind));
@@ -126,7 +129,7 @@ describe('the moving light at its strongest', () => {
     expect(least.quietPanel, 'quiet words on the glass').toBeGreaterThanOrEqual(QUIET);
     expect(least.quietGround, 'quiet words over the light itself').toBeGreaterThanOrEqual(QUIET);
     expect(contrast(quiet.panel, panel), 'quiet words without the light').toBeGreaterThanOrEqual(WORDS);
-    expect(contrast(quiet.ground, ground)).toBeGreaterThanOrEqual(WORDS);
+    expect(contrast(quiet.ground, channels(t.bg))).toBeGreaterThanOrEqual(WORDS);
     // The colour's own worst case is this one: never a kinder one, or the quiet words chosen by it would be too quiet.
     expect(contrast(words, channels(t.w1)), 'w1').toBeCloseTo(least.panel, 1);
     expect(contrast(words, channels(t.wbg)), 'wbg').toBeCloseTo(least.ground, 1);
@@ -147,6 +150,9 @@ describe('the moving light’s own layers', () => {
     shown.look = ['light', 'blaze', 'sweep'];
     expect(draw().match(/data-pool31="/gu)).toHaveLength(5);
     expect(draw()).toContain('data-run31');
+    // A room's two lights, without a picture until the colour is one with a room.
+    expect(draw().match(/<img\b[^>]*data-room31="[12]"[^>]*hidden=""[^>]*>/gu)).toHaveLength(2);
+    expect(draw()).not.toContain('src=');
   });
 
   it('is decoration only: hidden from a screen reader, and inert (its place under everything: console-board30.test.ts)', () => {

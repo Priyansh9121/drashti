@@ -5,6 +5,7 @@ import { hasStrips, headerImage, stripImage } from '../../../shared/appearance/v
 import type { ZoneColours } from '../../../shared/appearance/zones';
 import { cx } from '../ui/cx';
 import { COMBO_DETAILS, type ComboDetail } from './combo-details';
+import { room31 } from './rooms31';
 
 /*
  * An appearance drawn as a small picture of the operator window (Sessions 39–40), as Themes drew a slide theme:
@@ -134,6 +135,12 @@ export function AppearancePreview({
   const ring =
     appearance.base === 'dark' ? `color-mix(in srgb, ${c['live-edge']} 45%, transparent)` : '#d42a314b';
   const metal = metalOf(appearance.id);
+  // A black and white Ultra Pro Max's room, behind panels of its own glass, as in the window.
+  const room = metal && room31(metal.rm, 's');
+  const pane = (colours: ZoneColours, side = false): CSSProperties =>
+    room
+      ? { ...zone(colours, side), background: `color-mix(in srgb, ${metal.s1} ${metal.pa}, transparent)` }
+      : zone(colours, side);
   const gradient = headerImage(appearance);
   // The chosen row's mark: an edge all round, or a combo's thicker frame or line under it.
   const chosenMark: CSSProperties =
@@ -188,12 +195,17 @@ export function AppearancePreview({
       )}
       <div
         className="flex min-h-0 flex-1 gap-[2.5%] p-[2.5%]"
-        style={{ background: depth ? c.ink : z.middle.ink }}
+        data-part="ground"
+        style={
+          room
+            ? { background: `url("${room}") center / cover` }
+            : { background: depth ? c.ink : z.middle.ink }
+        }
       >
         <div
           className={cx('flex w-[24%] flex-col gap-[6%] overflow-hidden p-[4%]', columnShape)}
           data-part="left"
-          style={zone(z.left, true)}
+          style={pane(z.left, true)}
         >
           <Strip appearance={appearance} width="60%" zone="left" />
           <span
@@ -217,7 +229,7 @@ export function AppearancePreview({
         <div
           className={cx('flex flex-1 flex-col gap-[5%] overflow-hidden p-[4%]', columnShape)}
           data-part="middle"
-          style={zone(z.middle)}
+          style={pane(z.middle)}
         >
           <Strip appearance={appearance} width="30%" zone="middle" />
           <div className="grid grid-cols-3 content-start gap-[5%]">
@@ -236,7 +248,7 @@ export function AppearancePreview({
         <div
           className={cx('flex w-[30%] flex-col gap-[6%] overflow-hidden p-[4%]', columnShape)}
           data-part="right"
-          style={zone(z.right, true)}
+          style={pane(z.right, true)}
         >
           <Bar colour={tokens?.['--zone-right-text'] ?? d.second} width="40%" />
           <span

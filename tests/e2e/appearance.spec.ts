@@ -32,7 +32,7 @@ import { holdClock } from './placeholder-slides';
  * Simple Mode and the Appearance window, and forced colours still work; and the audience screens draw exactly
  * the same in every one. Placeholder content only.
  *
- * alpha.31: the owner's 54 colours, in Console. Follow chooses the first approved entry of the computer's
+ * alpha.31: the owner's 56 colours, in Console. Follow chooses the first approved entry of the computer's
  * base; saved old palettes/layouts are migrated by the production service. Legacy catalogue conversion is unit-tested.
  */
 const CATALOGUE = ACTIVE_APPEARANCES;
@@ -100,7 +100,7 @@ const ticked = (app: ElectronApplication) =>
   );
 
 test('choosing each appearance changes the window at once, its own colour and the native parts too, and lasts over a restart', async () => {
-  // The owner's 54 colours are exercised through the actual runtime picker.
+  // The owner's 56 colours are exercised through the actual runtime picker.
   test.setTimeout(180_000);
   const { app, userData } = await launchApp(OWN_APPEARANCE);
   const win = await operatorPage(app);

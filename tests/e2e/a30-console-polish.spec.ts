@@ -34,7 +34,7 @@ async function expectBarKey(button: Locator): Promise<void> {
   await expect(button).toHaveCSS('border-radius', '11px');
 }
 
-for (const id of ['s58', 's71', 's75', 's37']) {
+for (const id of ['s58', 's76', 's75', 's37']) {
   test(`${id}: no second mark by Next, the bar's keys alike, a spaced rail, and a readable narrow header`, async () => {
     const testInfo = test.info();
     const { app } = await launchApp(

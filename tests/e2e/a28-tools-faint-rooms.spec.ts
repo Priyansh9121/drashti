@@ -23,7 +23,7 @@ import { columnsLaidOutFor } from './window-size';
  * chip, flush with the chip's top right corner (±0.5), clipped by nothing, its words not drawn, at every width here. Its
  * icon's colour is held exactly as before. A timer's badge draws no number (tool-dock-status.ts: only Chat's status has
  * one, its unread count), and that is held too.
- * alpha.31: that colour is a red lamp on a dark disc of its own, the same in all 54 colours (shine31.css), so it is read
+ * alpha.31: that colour is a red lamp on a dark disc of its own, the same in all 56 colours (shine31.css), so it is read
  * at 3:1 on its disc in each of them; before, it was LIVE's mark of the zone the badge is drawn in.
  * alpha.31: the tools are the approved Console's rail (DESIGN.md, "tools down the far right"), all ten in it at every
  * width, so the marks add none to ten buttons; and its badge has no fill of its own, so the ground is what is drawn

@@ -306,7 +306,7 @@
           color-mix(
             in oklab,
             color-mix(in oklab, var(--console-bg), var(--console-tx) 5%),
-            var(--console-hd) 14%
+            var(--l31-live-row, var(--console-hd)) 14%
           ),
           color-mix(in oklab, var(--console-bg), var(--console-tx) 9%)
         );

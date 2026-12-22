@@ -17,22 +17,23 @@ const ids = (from: number, to: number) =>
  * The owner, 23 Dec 2026: "Keep only shiny colours, with only 2 black and white simple, and rest all shiny colours."
  * alpha.30's 51 left the list (each opens as one of these: a31-approved-colours.test.ts).
  */
-describe('the owner’s colours: 52 shiny ones and two simple (alpha.31)', () => {
-  it('keeps exactly these 54, a family together, Ultra Pro Max first and the two simple ones last', () => {
+describe('the owner’s colours: 54 shiny ones and two simple (alpha.31)', () => {
+  it('keeps exactly these 56, a family together, Ultra Pro Max first and the two simple ones last', () => {
     const family = (group: string) => APPROVED_COLOURS_30.filter((c) => c.group === group).map((c) => c.id);
-    expect(family('Ultra Pro Max')).toEqual(ids(71, 75));
+    // 23 Dec, later: "Keep only palace sunrise, every 4 other remove. i want ultra pro max with white and black".
+    expect(family('Ultra Pro Max')).toEqual(ids(75, 81));
     expect(family('Extreme master')).toEqual(ids(51, 63));
     expect(family('Master')).toEqual(ids(31, 47));
     expect(family('Shiny')).toEqual(ids(11, 27));
     expect(family('Simple')).toEqual(ids(1, 2));
     expect(APPROVED_COLOURS_30.map((colour) => colour.id)).toEqual([
-      ...ids(71, 75),
+      ...ids(75, 81),
       ...ids(51, 63),
       ...ids(31, 47),
       ...ids(11, 27),
       ...ids(1, 2),
     ]);
-    expect(new Set(APPROVED_COLOURS_30.map((colour) => colour.name)).size).toBe(54);
+    expect(new Set(APPROVED_COLOURS_30.map((colour) => colour.name)).size).toBe(56);
   });
   it('is shiny, a metal bar and metal edges, in all but the two simple ones, which are plain black and plain white', () => {
     for (const { id, group, t } of APPROVED_COLOURS_30) {
@@ -49,7 +50,7 @@ describe('the owner’s colours: 52 shiny ones and two simple (alpha.31)', () =>
     ]);
   });
   it('opens a new computer in the first dark one or the first light one', () => {
-    expect(APPROVED_COLOURS_30.find((colour) => colour.dark)?.id).toBe('s71');
+    expect(APPROVED_COLOURS_30.find((colour) => colour.dark)?.id).toBe('s76');
     expect(APPROVED_COLOURS_30.find((colour) => !colour.dark)?.id).toBe('s75');
   });
   it('maps every supplied surface and button paint into app tokens', () => {
@@ -93,7 +94,7 @@ describe('the owner’s colours: 52 shiny ones and two simple (alpha.31)', () =>
       expect(appearance.colours['primary-edge']).toBe(t.fr);
     });
     // A gold ring on a gold bar would be lost: these wear the bar's own words' colour.
-    expect(fallbacks).toBe(21);
+    expect(fallbacks).toBe(22);
   });
   it('keeps the rail ring at 3:1 at rest, active and hover without changing authored paints', () => {
     const inWords: string[] = [];
@@ -114,7 +115,7 @@ describe('the owner’s colours: 52 shiny ones and two simple (alpha.31)', () =>
     expect(inWords).toEqual(['s53']);
     expect(approvedConsoleVars30()['--console-rail-ring']).toBe('initial');
   });
-  it('keeps live and on-air words at 4.5:1 in all 54 without changing state fills', () => {
+  it('keeps live and on-air words at 4.5:1 in all 56 without changing state fills', () => {
     for (const { t } of APPROVED_COLOURS_30) {
       const vars = approvedConsoleVars30(t);
       for (const [key, ground] of [
@@ -130,7 +131,7 @@ describe('the owner’s colours: 52 shiny ones and two simple (alpha.31)', () =>
     expect(approvedConsoleVars30()['--console-live-words']).toBe('initial');
     expect(approvedConsoleVars30()['--console-onair-words']).toBe('initial');
   });
-  it('keeps active divider paint at 3:1 on every adjacent surface in all 54 palettes', () => {
+  it('keeps active divider paint at 3:1 on every adjacent surface in all 56 palettes', () => {
     for (const { t } of APPROVED_COLOURS_30) {
       const vars = approvedConsoleVars30(t);
       const paint = vars['--console-divider-active'] ?? '';

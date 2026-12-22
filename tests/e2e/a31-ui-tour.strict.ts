@@ -19,7 +19,7 @@ import { sizeOperatorWindow } from './window-size';
 /*
  * alpha.31: pictures of the real operator window for the owner's review of the look, with a placeholder sabha running.
  * It judges nothing. The same moments again with a style sheet laid over the window show a change before it is built.
- *   A31_COLOURS=s71,s37      the colours                     A31_SIZES=1440x900,1280x720   the window's sizes
+ *   A31_COLOURS=s76,s37      the colours                     A31_SIZES=1440x900,1280x720   the window's sizes
  *   A31_TRIAL=/path/a.css    a style sheet to try            A31_OUT=now                   the pictures' folder
  *   A31_DOM=1                what is drawn, box by box, in dom.txt
  *   A31_PAGES=home,live,today,simple   which pictures, all when not said

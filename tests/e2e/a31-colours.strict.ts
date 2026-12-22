@@ -4,7 +4,7 @@ import { APPROVED_COLOURS_30 } from '../../src/shared/appearance/approved-look30
 import { launchApp, operatorPage, operatorReady, setUpScreen, type PageGlobals } from './helpers';
 
 /*
- * alpha.31: each of the owner's 54 colours chosen in the real operator window, in Pro and in Simple Mode. Every word
+ * alpha.31: each of the owner's 56 colours chosen in the real operator window, in Pro and in Simple Mode. Every word
  * drawn is read against what is really behind it, and no part of the window may be green, aqua, purple or pink (the jade
  * and the rose of the owner's own two palettes, s52 and s54, are the two named exceptions). Behind the glass of a colour
  * with moving light, the words are read a second time with the light at its strongest: every pool met behind that panel.
