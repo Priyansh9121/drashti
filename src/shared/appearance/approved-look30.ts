@@ -46,15 +46,28 @@ function stateWords(paints: ApprovedColour30['t'] | undefined, ground: 'live' | 
   );
 }
 
-/** Words of a colour's own on its grounds: as authored where they read (7 or more on each), else the nearest step towards
-    the full words that does. */
-function inkOn(paints: ApprovedColour30['t'], authored: string, ...grounds: readonly string[]): string {
-  for (let step = 0; step < 1; step += 0.05) {
-    const ink = over(paints.tx, step, authored);
-    if (grounds.every((ground) => contrastRatio(ink, ground) >= 7)) return ink;
+/** Words of a colour's own on its grounds: as authored where they read (7 or more on each), else the nearest hundredth
+    towards the full words that does. */
+function inkOn(
+  paints: ApprovedColour30['t'],
+  authored: string,
+  grounds: readonly string[],
+  lit: readonly string[] = [],
+): string {
+  for (let step = 0; step < 100; step++) {
+    const ink = over(paints.tx, step / 100, authored);
+    if (
+      grounds.every((ground) => contrastRatio(ink, ground) >= 7) &&
+      lit.every((ground) => contrastRatio(ink, ground) >= 4.5)
+    )
+      return ink;
   }
   return paints.tx;
 }
+/** Quiet words: 7 or more on their ground, and 4.5 where light is strongest on it. 7 there too made them the full words
+    in the colours with five lights; so the full ones stay 1.5 or more from them, in every colour. */
+const quietOn = (paints: ApprovedColour30['t'], ground: string, lit: string): string =>
+  inkOn(paints, paints.mu, [ground], [lit]);
 /** A plate's ground where the light along its top edge falls (styles/shine31.css: 6 and 7 in a hundred of white). */
 const plate = (ground: string): string => over('#ffffff', 0.07, ground);
 
@@ -73,12 +86,12 @@ function knob(
 
 /** Every authored paint is available to the Console; custom palettes clear the previous namespace. */
 export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<Record<string, string>> {
-  // On the ground and the panels, as they are with the whole of the colour's own light behind them.
+  // The ground and the panels, and each with the whole of the colour's own light behind it.
   const on = { bg: 'wbg', s1: 'w1', s2: 's2', s3: 's3' } as const;
   const quiet = Object.fromEntries(
     (['bg', 's1', 's2', 's3'] as const).map((ground) => [
       `--console-quiet-${ground}`,
-      paints ? inkOn(paints, paints.mu, paints[on[ground]]) : 'initial',
+      paints ? quietOn(paints, paints[ground], paints[on[ground]]) : 'initial',
     ]),
   );
   const [knobFace, knobWords, knobFoot] = knob(paints);
@@ -92,7 +105,7 @@ export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<
       .join('')}`;
     // The tint laid on its panel, solid: over a panel of glass the moving light would show through it, under its words.
     selected = over(colour, tint[3] ?? 0, paints.s1);
-    selectedQuiet = inkOn(paints, paints.mu, selected, plate(selected));
+    selectedQuiet = quietOn(paints, selected, plate(selected));
   }
   return {
     ...quiet,
@@ -109,8 +122,8 @@ export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<
     '--console-selected': selected,
     '--console-quiet-selected': selectedQuiet,
     // "Up next", in the main button's metal as far as that reads: on its own plate, and on Simple Mode's panel.
-    '--console-next-s2': paints ? inkOn(paints, paints.nxt, paints.s2, plate(paints.s2)) : 'initial',
-    '--console-next-s1': paints ? inkOn(paints, paints.nxt, paints.w1) : 'initial',
+    '--console-next-s2': paints ? inkOn(paints, paints.nxt, [paints.s2, plate(paints.s2)]) : 'initial',
+    '--console-next-s1': paints ? inkOn(paints, paints.nxt, [paints.w1]) : 'initial',
     '--console-rail-ring': paints
       ? [paints.s1, paints.s2, paints.s3].every((ground) => contrastRatio(paints.fr, ground) >= 3)
         ? paints.fr
