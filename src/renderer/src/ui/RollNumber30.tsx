@@ -21,7 +21,10 @@ export function RollNumber30({ value, phone = false }: { value: number; phone?: 
     const host = ref.current;
     const before = last.current;
     last.current = value;
-    if (!host) return;
+    // As it comes, or at rest: nothing to put right. A list brings its numbers by the hundred, and a style written on
+    // each made every picture beside them measure the window again (alpha.31).
+    const { incoming: was, outgoing: leaves } = running.current;
+    if (!host || (before === value && !was && !leaves)) return;
     const current = host.firstElementChild;
     if (!current) return;
     const frames = numberRollFrames30(
