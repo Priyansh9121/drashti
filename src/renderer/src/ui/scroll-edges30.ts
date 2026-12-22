@@ -49,6 +49,7 @@ export function installScrollEdges30(doc: Document): () => void {
         observed.add(node);
       }
   };
+  const isPaint = (node: Node) => node instanceof Element && node.hasAttribute('data-operator-motion-paint');
   const schedule = () => {
     if (!queued && !stopped) {
       queued = true;
@@ -62,6 +63,12 @@ export function installScrollEdges30(doc: Document): () => void {
     if (
       records.some((record) => {
         const node = record.target instanceof Element ? record.target : record.target.parentElement;
+        // A clock's words changing in a row change no pane unless they change its height, which `resize` tells: only a
+        // pane's own words are read again. Nor does the paint of its digits' roll, laid over it (motion/operator-paint.ts).
+        // Every tick of a video's time bars measured every list three or four times (alpha.31).
+        if (record.type === 'characterData' && node && !panes.has(node as HTMLElement)) return false;
+        const moved = [...record.addedNodes, ...record.removedNodes];
+        if (moved.length > 0 && moved.every(isPaint)) return false;
         return !node?.closest(excluded);
       })
     )
