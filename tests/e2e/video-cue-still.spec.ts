@@ -1,3 +1,4 @@
+import { consoleColumn } from './console-columns';
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -1039,16 +1040,31 @@ const cueFit = (win: Page) =>
     for (const button of buttons) {
       const b = button.getBoundingClientRect();
       if (!inside(b, cardBox)) faults.push(`${button.textContent} overflows the card`);
-      const content = document.createRange();
-      content.selectNodeContents(button);
+      // Console's inert shine spans occupy the whole border box, not the label's padding box.
+      // Measure actual text and visible icons, retaining every glyph's original containment/padding guard.
+      const ink: DOMRect[] = [];
+      const text = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+      while (text.nextNode()) {
+        if (!text.currentNode.textContent?.trim()) continue;
+        const content = document.createRange();
+        content.selectNodeContents(text.currentNode);
+        ink.push(...content.getClientRects());
+      }
+      for (const icon of button.querySelectorAll('svg')) {
+        const r = icon.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0 && getComputedStyle(icon).visibility !== 'hidden') ink.push(r);
+      }
+      if (ink.length === 0) throw new Error('Cue button has no measurable words or icon');
       const style = getComputedStyle(button);
-      for (const r of content.getClientRects()) {
+      for (const r of ink) {
         if (
           !inside(r, b) ||
           r.left < b.left + parseFloat(style.paddingLeft) - 0.5 ||
           r.right > b.right - parseFloat(style.paddingRight) + 0.5
         )
-          faults.push(`${button.textContent} is not whole inside its button`);
+          faults.push(
+            `${button.textContent} is not whole inside its button: ink ${edges(r)}, button ${edges(b)}, padding ${style.paddingLeft}/${style.paddingRight}, border ${style.borderLeftWidth}/${style.borderRightWidth}`,
+          );
       }
     }
     return faults;
@@ -1070,8 +1086,10 @@ test('Pro Mode, LIVE at its 300 px minimum: pending, ready and error words and b
       const splitter = win.getByRole('separator', { name: 'Resize the live column', exact: true });
       await splitter.focus();
       await splitter.press('Home');
-      await expect(splitter).toHaveAttribute('aria-valuenow', '300');
-      await expect.poll(async () => (await win.getByTestId('column-right').boundingBox())?.width).toBe(300);
+      await expect(splitter).toHaveAttribute('aria-valuenow', String(consoleColumn(1024, 'live').min));
+      await expect
+        .poll(async () => (await win.getByTestId('column-right').boundingBox())?.width)
+        .toBe(consoleColumn(1024, 'live').min);
       await liveColumnToTop(liveColumn(win));
       await win.evaluate(() => document.fonts.ready.then(() => undefined));
       // Hold the hall's actual source load, so this required page cannot prepare a frame until released.
@@ -1224,7 +1242,8 @@ const waitingZoomParts = (mode: 'pro' | 'simple') =>
 /** Fit the old single-line sound bar closely before any cue/zoom control is up, so a new A-B badge must wrap it.
  * Read intrinsic minimums and real insets; the repaired layout may already reserve two lines. */
 async function soundBarJustFits(win: Page): Promise<void> {
-  const target = await soundBar(win).evaluate((row) => {
+  const minLive = consoleColumn(1024, 'live').min;
+  const target = await soundBar(win).evaluate((row, minLive) => {
     const pause = row.querySelector('[data-testid="time-bar-pause"]');
     const name = row.querySelector(':scope > span[title]');
     const slider = row.querySelector('[role="slider"]');
@@ -1238,20 +1257,20 @@ async function soundBarJustFits(win: Page): Promise<void> {
       more.getBoundingClientRect().width +
       3 * parseFloat(getComputedStyle(row).columnGap);
     const insets = column.getBoundingClientRect().width - row.getBoundingClientRect().width;
-    return Math.max(300, Math.ceil(minimum + insets + 1));
-  });
+    return Math.max(minLive, Math.ceil(minimum + insets + 1));
+  }, minLive);
   expect(target, 'the fitted sound bar remains inside the supported LIVE widths').toBeLessThanOrEqual(620);
   const splitter = win.getByRole('separator', { name: 'Resize the live column', exact: true });
   await splitter.focus();
   await splitter.press('Home');
-  await expect(splitter).toHaveAttribute('aria-valuenow', '300');
+  await expect(splitter).toHaveAttribute('aria-valuenow', String(consoleColumn(1024, 'live').min));
   const box = await splitter.boundingBox();
   if (!box) throw new Error('no LIVE splitter');
   const x = box.x + box.width / 2,
     y = box.y + box.height / 2;
   await win.mouse.move(x, y);
   await win.mouse.down();
-  await win.mouse.move(x - (target - 300), y);
+  await win.mouse.move(x - (target - consoleColumn(1024, 'live').min), y);
   await win.mouse.up();
   await expect(splitter).toHaveAttribute('aria-valuenow', String(target));
 }
@@ -1547,7 +1566,14 @@ for (const mode of ['pro', 'simple'] as const)
           // that row.
           if (Math.abs(picture.right - box('show-oops').right) > 0.5) out.push('preview right misses Oops');
           const up = box('next-up');
-          if (Math.abs(up.left - picture.left) > 0.5) out.push('Next up misses the preview left');
+          // Owner's Console room gives Up next its own painted card; the thumbnail has12px inside it.
+          // Align that visible card with the preview/controls, retaining the thumbnail's exact inset and containment.
+          const upCard = box('up-next');
+          if (Math.abs(upCard.left - picture.left) > 0.5) out.push('Up next card misses the preview left');
+          if (Math.abs(up.left - upCard.left - 12) > 0.5)
+            out.push('Next up misses its approved12px card inset');
+          if (up.right > upCard.right + 0.5 || up.top < upCard.top - 0.5 || up.bottom > upCard.bottom + 0.5)
+            out.push('Next up thumbnail overflows its card');
           if (up.top < picture.bottom - 0.5) out.push('Next up is not under the preview');
           if (up.bottom > box('show-back').top + 0.5) out.push('Next up is not above Back, Next and Oops');
           return out;
@@ -1556,14 +1582,20 @@ for (const mode of ['pro', 'simple'] as const)
         // Next up first on the line under Back and Next, at the preview's left edge (alpha.28 UI P5, the owner's "B,
         // picture below"; in the row's middle, between Back and Next, from alpha.27, the owner's review of 8 Dec, item 2).
         const up = box('next-up');
-        if (Math.abs(up.left - picture.left) > 0.5) out.push('Next up misses the preview left');
+        if (Math.abs(up.left - picture.left) > 0.5)
+          out.push(
+            `Next up misses the preview left: ${String(up.left - picture.left)}px, rowLeft ${String(box('up-next').left)}, previewLeft ${String(picture.left)}, nextLeft ${String(up.left)}`,
+          );
         if (up.top < box('show-back').bottom - 0.5) out.push('Next up is not under Back and Next');
         return out;
       }, mode);
       const splitter = win.getByRole('separator', { name: 'Resize the live column', exact: true });
       await splitter.focus();
       await splitter.press('Home');
-      await expect(splitter).toHaveAttribute('aria-valuenow', '300');
+      await expect(splitter).toHaveAttribute(
+        'aria-valuenow',
+        String(mode === 'pro' ? consoleColumn(1024, 'live').min : 300),
+      );
       await settledStill(win, stillOf(mode), `${mode} minimum-width control padding`);
       faults.push(
         ...(await win.evaluate(() => {

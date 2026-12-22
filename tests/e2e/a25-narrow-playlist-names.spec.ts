@@ -1,3 +1,4 @@
+import { consoleColumn } from './console-columns';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { PageGlobals } from './helpers';
@@ -41,11 +42,11 @@ const PLAYLISTS_LEAST = 242;
 // alpha.29, Pro Mode (the arrangements, 6883eeb92 and 96a5ae10b; BUILD-SPEC.md §2, A `console`, the arrangement Drashti
 // opens in: the list column 224 px at 1024 and 258 px at 1280): the list column's least is its 1024 px width, at every
 // window width (arrangement-columns.ts). alpha.28's was 242, as Simple Mode's above.
-const PRO_PLAYLISTS_LEAST = 224;
+const PRO_PLAYLISTS_LEAST = consoleColumn(1024, 'list').min;
 // alpha.29, Pro Mode: as the playlists open in a window 1280 px wide or wider (the same notes: "Columns are given at
 // 1024 px and 1280 px; between those, interpolate linearly", and 6883eeb92's arrangement-grid.test.ts keeps the approved
 // endpoints outside that range). alpha.28's was 316.
-const PRO_PLAYLISTS_WIDE = 258;
+const PRO_PLAYLISTS_WIDE = consoleColumn(1410, 'list').defaultValue;
 
 type Key = 'repeat' | 'repeatIn' | 'inside' | 'ordinary' | 'folder';
 type Ids = Record<Key | 'filler', string>;

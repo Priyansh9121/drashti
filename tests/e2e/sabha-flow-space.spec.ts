@@ -1,3 +1,4 @@
+import { consoleColumn } from './console-columns';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { settled } from './a11y';
@@ -302,7 +303,7 @@ test('the Library and Sabha flow controls keep their complete names and targets 
       await splitter.press('Home');
       // The playlists' least in Pro Mode: 224 px at every width (alpha.29: the Console arrangement's 1024 width,
       // arrangement-columns.ts; 6883eeb92, 96a5ae10b); 242 px in alpha.28 (UI P3, column-budget.test.ts), 220 before.
-      await expect(splitter).toHaveAttribute('aria-valuenow', '224');
+      await expect(splitter).toHaveAttribute('aria-valuenow', String(consoleColumn(size.width, 'list').min));
       await win.evaluate(async () => {
         await document.fonts.ready;
       });

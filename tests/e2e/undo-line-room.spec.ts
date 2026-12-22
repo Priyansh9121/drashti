@@ -1,3 +1,4 @@
+import { consoleColumn } from './console-columns';
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { LowerThirdInput } from '../../src/shared/lower-thirds';
@@ -208,7 +209,7 @@ test('at 1024 × 645, with the playlists at their least, the column body’s foo
   await sizeOperatorWindow(app, win, CI_WINDOW);
   await expect(win.getByRole('separator', { name: 'Resize the playlists', exact: true })).toHaveAttribute(
     'aria-valuenow',
-    '224',
+    String(consoleColumn(CI_WINDOW.width, 'list').min),
   );
   await make(win, input(NAMES[0]));
   await openSection(win, 'lower-thirds');
@@ -245,7 +246,7 @@ test('at 1024 × 645, when the line’s own Undo takes it away under the pointer
   await sizeOperatorWindow(app, win, CI_WINDOW);
   await expect(win.getByRole('separator', { name: 'Resize the playlists', exact: true })).toHaveAttribute(
     'aria-valuenow',
-    '224',
+    String(consoleColumn(CI_WINDOW.width, 'list').min),
   );
   await make(win, input(NAMES[0]));
   await openSection(win, 'lower-thirds');

@@ -254,6 +254,8 @@ for (const simple of [false, true])
           // the left side is uneven"). The bar did not move with it.
           const column = document.querySelector('[data-testid="column-left"]')?.getBoundingClientRect();
           if (!column || column.width <= 0) throw new Error('The left column is drawn');
+          const grid = document.querySelector('[data-testid="arrangement-grid"]')?.getBoundingClientRect();
+          if (!simple && !grid) throw new Error('Missing Console grid');
           const parts = [...b.children].filter(seen).map((el) => el.getBoundingClientRect());
           const style = getComputedStyle(b);
           // The room left in the bar (labels10: 10.9 px at 1008 on this Mac's fonts, CI Windows' Segoe UI wider):
@@ -264,26 +266,26 @@ for (const simple of [false, true])
             spare: Math.round((Math.max(0, ...gaps) - Number.parseFloat(style.columnGap)) * 10) / 10,
             panels: panels.length,
             first: Math.min(...parts.map((r) => r.left)) - column.left,
-            last: Math.max(...panels.map((r) => r.right)) - Math.max(...parts.map((r) => r.right)),
+            last:
+              (simple ? innerWidth : (grid?.right ?? Number.NaN)) - Math.max(...parts.map((r) => r.right)),
             padding: [style.paddingLeft, style.paddingRight],
           };
         }, simple);
         expect(ends.panels, `${String(width)}: the panels above the bar`).toBeGreaterThan(0);
         // alpha.28 UI (Direction A): the columns are full-bleed, so the bar's start sits its 4 px in from theirs, and
         // its end its 12 px.
-        soft(
-          Math.abs(ends.first - 4),
-          `${String(width)}: the first button 4 px in from the columns' left edge`,
-        ).toBeLessThanOrEqual(0.5);
+        soft(Math.abs(ends.first - 12), `${String(width)}: the approved12px start inset`).toBeLessThanOrEqual(
+          0.5,
+        );
         soft(
           Math.abs(ends.last - 12),
           `${String(width)}: the last button 12 px in from the columns' right edge`,
         ).toBeLessThanOrEqual(0.5);
-        soft(ends.padding, `${String(width)}: a focus ring's 4 px at the start, 12 px at the end`).toEqual([
-          '4px',
+        soft(ends.padding, `${String(width)}: approved12px focus-ring room at both ends`).toEqual([
+          '12px',
           '12px',
         ]);
-        spares.push({ width, spare: ends.spare });
+        spares.push({ width, ...ends });
       }
       console.log(`A27_BAR_CENTRE_SPARE ${JSON.stringify({ mode: simple ? 'simple' : 'pro', spares })}`);
     } finally {

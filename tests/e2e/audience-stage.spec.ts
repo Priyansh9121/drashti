@@ -1,3 +1,4 @@
+import { consoleColumn } from './console-columns';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { IPC } from '../../src/shared/ipc';
@@ -469,7 +470,7 @@ async function atSize(win: Page, width: number, height: number): Promise<void> {
   await win.setViewportSize({ width, height });
   await expect(win.getByRole('separator', { name: 'Resize the live column', exact: true })).toHaveAttribute(
     'aria-valuemax',
-    String(Math.min(620, width - 400 - 224)),
+    String(consoleColumn(width, 'live').max),
   );
 }
 
@@ -545,7 +546,14 @@ const GROUP_WORDS: Record<IconAloneButton, string> = {
 async function iconsAloneNamed(win: Page, header: Locator, where: string): Promise<void> {
   for (const b of MAY_SHOW_ICON_ALONE) {
     const button = TOP_BAR_BUTTON[b](header);
-    expect((await button.boundingBox())?.width, `${where}: ${b}'s icon alone`).toBe(32);
+    if (b === 'simple') {
+      await expect(button.locator('.console-mode-label-short')).toBeVisible();
+      await expect(button.locator('.console-mode-label-short')).toHaveText('Simple');
+      expect(
+        (await button.boundingBox())?.width,
+        `${where}: the approved mode target`,
+      ).toBeGreaterThanOrEqual(44);
+    } else expect((await button.boundingBox())?.width, `${where}: ${b}'s icon alone`).toBe(32);
     await expect(button, `${where}: ${b}'s words its name`).toHaveAccessibleName(
       new RegExp(`^${GROUP_WORDS[b]}`, 'u'),
     );
@@ -580,6 +588,12 @@ test('the top bar’s words: below 1440 px each of Simple Mode, Picture in Pictu
     if (shown) withWords.push(where);
     for (const b of MAY_SHOW_ICON_ALONE) {
       const drawn = (await TOP_BAR_BUTTON[b](header).boundingBox())?.width ?? 0;
+      if (b === 'simple') {
+        await expect(TOP_BAR_BUTTON[b](header).locator('.console-mode-label-short')).toBeVisible();
+        await expect(TOP_BAR_BUTTON[b](header).locator('.console-mode-label-short')).toHaveText('Simple');
+        expect(drawn, `${where}: the approved Simple mode target`).toBeGreaterThanOrEqual(44);
+        continue;
+      }
       if (shown) expect(drawn, `${where}: ${b} with its words, the bar marking room`).toBeGreaterThan(40);
       else
         expect(drawn, `${where}: ${b}'s icon alone (${width < 1440 ? 'below 1440' : 'no room marked'})`).toBe(
@@ -637,7 +651,25 @@ test('at 1280 × 720 with Phones off Simple Mode, Picture in Picture, Phones and
   const said = async (where: string) => {
     for (const b of MAY_SHOW_ICON_ALONE) {
       const button = TOP_BAR_BUTTON[b](header);
-      expect((await button.boundingBox())?.width, `${where}: ${b}'s icon alone`).toBe(32);
+      if (b === 'simple') {
+        // Owner-approved Console uses the short Simple label, rather than the retired mode icon.
+        const label = button.locator('.console-mode-label-short');
+        await expect(label).toHaveText('Simple');
+        await expect(label).toBeVisible();
+        expect((await button.boundingBox())?.width, `${where}: the mode target`).toBeGreaterThanOrEqual(44);
+        expect(
+          await label.evaluate((el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const ink = range.getBoundingClientRect();
+            const button = el.closest('button')?.getBoundingClientRect();
+            return (
+              button !== undefined && ink.width > 0 && ink.left >= button.left && ink.right <= button.right
+            );
+          }),
+          `${where}: whole Simple label`,
+        ).toBe(true);
+      } else expect((await button.boundingBox())?.width, `${where}: ${b}'s icon alone`).toBe(32);
       await expect(button, `${where}: ${b}'s words its name`).toHaveAccessibleName(
         new RegExp(`^${GROUP_WORDS[b]}`, 'u'),
       );

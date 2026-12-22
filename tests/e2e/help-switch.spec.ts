@@ -520,8 +520,8 @@ const placeOf = (node: Locator) =>
 async function expectTopBarTools(win: Page): Promise<void> {
   const bar = win.getByRole('toolbar', { name: 'Tools', exact: true });
   await expect(bar).toBeVisible();
-  await expect(bar).toHaveAttribute('aria-orientation', 'horizontal');
-  expect(await placeOf(bar), 'the tools in the top bar').toBe('top');
+  await expect(bar).toHaveAttribute('aria-orientation', 'vertical');
+  expect(await placeOf(bar), 'the approved Console side rail').toBe('rail');
   const ids = (scope: Locator) =>
     scope
       .locator('[data-testid^="tool-rail-"]')
