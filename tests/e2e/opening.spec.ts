@@ -635,9 +635,9 @@ test('the push-in clip with Interface motion Off: today’s still photo, and the
   const win = await operatorPage(app);
   await expect(opening(win)).toBeVisible({ timeout: 15_000 });
   const player = win.getByTestId('opening');
-  await expect(player).toHaveAttribute('data-opening-motion', 'still');
-  await expect(player.locator('video')).toHaveCount(0);
+  // Held first, as the test below: on a busy computer it was over before the checks that came before this were done.
   await holdOpening(win);
+  await expect(player).toHaveAttribute('data-opening-motion', 'still');
   expect(await pathOf(win)).toBe('still');
   await expect(player.locator('video')).toHaveCount(0);
   // Today's still photo, up at once (the owner, 11 Dec ~23:54): no fade of its own.
