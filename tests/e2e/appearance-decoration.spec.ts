@@ -238,8 +238,20 @@ const PLACES = {
 
 async function fingerprint(win: Page) {
   const panelHeading = PANEL_HEADING;
-  // Every colour change has finished (a chosen row's colours change over 120 ms).
-  await expect.poll(() => win.evaluate(() => document.getAnimations().length)).toBe(0);
+  // Every colour change has finished (a chosen row's colours change over 120 ms). The moving light never does: it is the
+  // colour's own, behind everything, and no control's (appearance-moving.spec.ts).
+  await expect
+    .poll(() =>
+      win.evaluate(
+        () =>
+          document
+            .getAnimations()
+            .filter(
+              (a) => !(a.effect as KeyframeEffect | null)?.target?.closest('.light31, [data-touch-layer]'),
+            ).length,
+      ),
+    )
+    .toBe(0);
   // HEADER_GAP_V1: on CI only, where the header's parts sit (passive, never a verdict: headerGapLines below).
   await headerGapLines(win);
   return win.evaluate((panelHeading) => {

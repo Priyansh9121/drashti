@@ -41,16 +41,23 @@
       color: inherit;
     }
 
-    /* 4. What is chosen: a raised plate with a metal edge down its side. */
+    /* 4. What is chosen: a raised plate with a metal edge down its side; its end under Rename and Delete is the same
+       plate, or the light on it would stop there. */
+    --l31-plate: linear-gradient(
+      180deg,
+      light-dark(rgb(255 255 255 / 60%), rgb(255 255 255 / 7%)),
+      transparent 55%
+    );
+    & [data-row-backing] {
+      background-image: var(--l31-plate);
+    }
     &
       :is(
         [data-testid='playlist-node'],
         [data-testid='presentation-row'],
         [data-queue-item]:not([data-item-kind='header'])
       )[aria-current='true'] {
-      background-image:
-        linear-gradient(180deg, var(--console-eds)),
-        linear-gradient(180deg, light-dark(rgb(255 255 255 / 60%), rgb(255 255 255 / 7%)), transparent 55%);
+      background-image: linear-gradient(180deg, var(--console-eds)), var(--l31-plate);
       background-origin: border-box;
       background-repeat: no-repeat;
       background-size:
