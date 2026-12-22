@@ -90,6 +90,7 @@ const standing = (page: Page) =>
     const root = document.scrollingElement;
     return {
       out,
+      mode: document.querySelector('[data-testid="simple-mode"]') ? ('simple' as const) : ('pro' as const),
       sideways: root ? root.scrollWidth - root.clientWidth : 0,
       long: ((globalThis as Watched).a31Watch?.long ?? []).splice(0),
       gone: document.querySelector('.console-mode-group, [data-testid="column-right"]') === null,
@@ -218,6 +219,11 @@ test(`${String(STEPS)} random acts (seed ${String(SEED)}): Drashti answers after
       }
       if (now.gone) problem('the window’s own parts are gone');
       if (now.sideways > 0) problem(`scrolls sideways by ${String(now.sideways)} px`);
+      // A double-click on Pro or Simple changed the mode, whose controls have their own places.
+      if (now.mode !== mode) {
+        mode = now.mode;
+        places = new Map();
+      }
       for (const [id, at] of Object.entries(now.out)) {
         const was = places.get(id);
         if (was !== undefined && was !== at)
