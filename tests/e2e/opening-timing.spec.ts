@@ -569,6 +569,9 @@ test('with a hall screen here, the opening never holds for the window’s own GP
     await operatorReady(win);
     const line = () => logLines(first.userData).find((l) => l.includes('Opening: ended')) ?? '';
     await expect.poll(line, { timeout: OPENING_START_HOLD_MS + 15_000 }).toMatch(/Opening: ended by itself/u);
+    console.log(line());
+    // Let go before its limit: held for a warm-up that itself waits for its end, it would come to that.
+    expect(Number(/held (\d+) ms/u.exec(line())?.[1]), line()).toBeLessThan(OPENING_START_HOLD_MS);
     await expect(win.locator(LIVE_WARM_UP)).toHaveCount(0, { timeout: 60_000 });
     const record: ProbeRead | undefined = await win.evaluate(() =>
       window.drashtiMotionProbe?.read(0, Number.MAX_SAFE_INTEGER),
