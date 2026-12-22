@@ -15,6 +15,8 @@ async function controlPaint30(control: Locator) {
       const tenth = (v: number) => Math.round(v * 10) / 10;
       return {
         text: p.textContent,
+        // The band of light that crosses a gold key waits beside it: it is no part of the face, and stays.
+        light: p.matches('[data-console-shine30], [data-console-shine30] *'),
         left: tenth(r.left - key.left),
         top: tenth(r.top - key.top),
         width: tenth(r.width),
@@ -78,10 +80,13 @@ for (const [mode, colour] of [
         const baseline = await controlPaint30(control);
         await win.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
         const name = (await control.getAttribute('data-testid')) ?? (await control.innerText());
-        expect(baseline.length, `${name}: its words were read`).toBeGreaterThan(0);
+        expect(
+          baseline.filter((p) => !p.light && p.text).length,
+          `${name}: its words were read`,
+        ).toBeGreaterThan(0);
         // alpha.31's 3D keys (the owner, 22 Dec 2026): the face goes down 3 px into its tray, the words with it, in the
         // same frame on what changes the screens, never shrunk or moved aside. The key itself does not move at all.
-        const down = baseline.map((p) => ({ ...p, top: Math.round((p.top + 3) * 10) / 10 }));
+        const down = baseline.map((p) => (p.light ? p : { ...p, top: Math.round((p.top + 3) * 10) / 10 }));
         await win.mouse.down();
         expect.soft(await controlPaint30(control), `${name}: down at once`).toEqual(down);
         await letTimePass(win, 130, 'a protected control remains held past every press transition');

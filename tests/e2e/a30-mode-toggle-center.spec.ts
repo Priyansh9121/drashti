@@ -32,8 +32,9 @@ interface Room {
 }
 
 /**
- * The room left and right of what the switch draws, in its own pixels (the pill's commonest colour is its fill; its
- * rounded edge, 2 px, is left out), or why it cannot be read.
+ * The room left and right of what the switch draws, in its own pixels, or why it cannot be read. alpha.31's toggle is a
+ * dark groove, a little lighter towards its foot, whose end is round: so each row's commonest colour is that row's fill,
+ * and what lies outside the pill's round ends (the bar's metal) and its 2 px edge are left out.
  */
 async function pixelRoom(win: Page): Promise<Room | string> {
   const button = win.getByTestId(SWITCH);
@@ -42,19 +43,20 @@ async function pixelRoom(win: Page): Promise<Room | string> {
     await button.screenshot({ scale: 'css', animations: 'disabled' }),
   );
   const at = (x: number, y: number) => (y * width + x) * 4;
-  const counts = new Map<number, number>();
-  for (let y = 2; y < height - 2; y++)
-    for (let x = 2; x < width - 2; x++) {
+  let first = Infinity;
+  let last = -Infinity;
+  for (let y = 2; y < height - 2; y++) {
+    const radius = height / 2;
+    const end = Math.ceil(radius - Math.sqrt(Math.max(0, (radius - 2) ** 2 - (y + 0.5 - radius) ** 2)));
+    const counts = new Map<number, number>();
+    for (let x = end; x < width - end; x++) {
       const i = at(x, y);
       const key = ((rgba[i] ?? 0) << 16) | ((rgba[i + 1] ?? 0) << 8) | (rgba[i + 2] ?? 0);
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
-  const fill = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0;
-  const [fr, fg, fb] = [(fill >> 16) & 255, (fill >> 8) & 255, fill & 255];
-  let first = Infinity;
-  let last = -Infinity;
-  for (let y = 2; y < height - 2; y++)
-    for (let x = 2; x < width - 2; x++) {
+    const fill = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0;
+    const [fr, fg, fb] = [(fill >> 16) & 255, (fill >> 8) & 255, fill & 255];
+    for (let x = end; x < width - end; x++) {
       const i = at(x, y);
       const far =
         Math.abs((rgba[i] ?? 0) - fr) + Math.abs((rgba[i + 1] ?? 0) - fg) + Math.abs((rgba[i + 2] ?? 0) - fb);
@@ -63,6 +65,7 @@ async function pixelRoom(win: Page): Promise<Room | string> {
         last = Math.max(last, x);
       }
     }
+  }
   if (first > last) return 'draws nothing';
   return { left: first, right: width - 1 - last, width };
 }

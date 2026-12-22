@@ -696,10 +696,11 @@ for (const simple of [false, true])
                 })),
               );
               if (forcedColors === 'none') {
-                // Owner third-look: solid palette S2 with the same1pxedge painted inset, not a physical outline.
+                // alpha.31 (the owner's 3D keys, 22 Dec 2026): what cannot be pressed is no key. It lies flat in the bar,
+                // no fill of its own, inside the palette's one faint line, painted inset (no physical outline).
                 const paint = activePaint(look === 'depth-light' ? DEFAULT_LIGHT.id : DEFAULT_DARK.id);
-                expect(frame.outerFillColour).toBe(cssPaint30(paint.s2));
-                expect(frame.outerShadow).toBe(`${cssPaint30(paint.ln)} 0px 0px 0px 1px inset`);
+                expect(frame.outerFillColour).toBe('rgba(0, 0, 0, 0)');
+                expect(frame.outerShadow).toContain(`${cssPaint30(paint.ln)} 0px 0px 0px 1px inset`);
               }
             }
             // Pro's empty clears are native-disabled. Simple's remain keyboard stops with their ring.
@@ -723,7 +724,7 @@ for (const simple of [false, true])
         });
         expect(
           paintDefects,
-          'Console clears keep their solid paint; forced colours keep native edges with no fill; neither has an inner frame',
+          'Console clears lie flat in the bar inside their line; forced colours keep native edges with no fill; neither has an inner frame',
         ).toEqual([]);
       } finally {
         await app.close();
