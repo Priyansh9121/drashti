@@ -623,10 +623,15 @@ export function LayerBar({
           aria-label="Clear one layer"
           className="flex items-center gap-1 min-[1280px]:gap-1.5"
         >
-          {/* What these buttons do, said once in front of them: without it "Audio" read as a tool to open. */}
+          {/* What these buttons do, said once in front of them: without it "Audio" read as a tool to open. The practice
+              show's bar has the Wallpaper in it and larger words: no room for this below 1400 px, where it had pushed
+              Black-out past the window's edge (small-window.spec.ts). */}
           <span
             aria-hidden="true"
-            className="mr-1 ml-2 text-2xs font-bold tracking-wider whitespace-nowrap text-muted uppercase"
+            className={cx(
+              'mr-1 ml-2 text-2xs font-bold tracking-wider whitespace-nowrap text-muted uppercase',
+              !simple && !inArrangement && 'max-[1400px]:hidden',
+            )}
           >
             Clear only
           </span>
