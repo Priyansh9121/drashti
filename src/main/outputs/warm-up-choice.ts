@@ -72,12 +72,15 @@ export function warmUpEndOf(raw: unknown): OutputWarmUpEnd | null {
   const why = WHYS.find((w) => w === r['why']);
   // At its cap, the rest of it drawn at once (sc-warm): heard only as true, and only with 'cap'.
   const atOnce = how === 'cap' && r['atOnce'] === true;
+  // Every pass of it drawn (alpha.31): heard the same way.
+  const whole = (how === 'drawn' || how === 'cap') && r['whole'] === true;
   return {
     how,
     ms: Math.min(Math.max(0, Math.round(ms)), 3_600_000),
     at,
     ...(why ? { why } : {}),
     ...(atOnce ? { atOnce: true as const } : {}),
+    ...(whole ? { whole: true as const } : {}),
   };
 }
 

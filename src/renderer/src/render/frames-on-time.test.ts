@@ -22,7 +22,7 @@ function frames() {
 }
 
 /** Frames until they come on time, watched: whether it has resolved yet, and how many frames it asked for. */
-function watch(maxMs: number, live = () => true) {
+function watch(maxMs: number, live = () => true, enough?: () => boolean) {
   const page = frames();
   const seen: number[] = [];
   const kept: number[] = [];
@@ -32,6 +32,7 @@ function watch(maxMs: number, live = () => true) {
     each: (n) => seen.push(n),
     live,
     keep: (request) => kept.push(request),
+    ...(enough ? { enough } : {}),
     frame: page.frame,
   }).then(() => {
     done = true;
@@ -40,6 +41,23 @@ function watch(maxMs: number, live = () => true) {
 }
 
 describe('frames on time (the warm-up and its last step, Session 58 fault 2)', () => {
+  it('told it is enough, it ends as its second frame is drawn, late or not, and never on its first', async () => {
+    let enough = false;
+    const w = watch(3000, undefined, () => enough);
+    await w.page.at(0);
+    await w.page.at(800);
+    await w.page.at(1600);
+    expect(w.done(), 'late frames, waited for').toBe(false);
+    enough = true;
+    await w.page.at(2400);
+    expect(w.done()).toBe(true);
+    const next = watch(3000, undefined, () => enough);
+    await next.page.at(0);
+    expect(next.done(), 'its first frame: not yet drawn').toBe(false);
+    await next.page.at(800);
+    expect(next.done()).toBe(true);
+  });
+
   it('resolves once six frames in a row came on time, after a long wait such as the display compositor drawing a warm-up frame in software', async () => {
     const w = watch(3000);
     await w.page.at(0);

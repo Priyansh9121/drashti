@@ -1,5 +1,5 @@
 import type { EffectCallback } from 'react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WarmUp, warmScenes, type WarmUpEnd } from './WarmUp';
 import { clockHeld, engineNow, holdClock, onClockJump, pauseClock } from './clock';
 import { nextShowing } from './SlideLayerView';
@@ -78,12 +78,20 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function render(page: 'output' | 'stream', hold = false) {
+type Ended = (how: WarmUpEnd, ms: number, atOnce?: boolean, whole?: boolean) => void;
+function render(page: 'output' | 'stream', hold = false, onEnded?: Ended) {
   hooks.stateIndex = 0;
   hooks.refIndex = 0;
   hooks.effects = [];
   hooks.callbacks = [];
-  WarmUp({ page, canvas: { width: 1920, height: 1080 }, scaling: 'fit', hold, onDone: vi.fn() });
+  WarmUp({
+    page,
+    canvas: { width: 1920, height: 1080 },
+    scaling: 'fit',
+    hold,
+    onDone: vi.fn(),
+    ...(onEnded && { onEnded }),
+  });
   const phaseEffect = hooks.effects.find((effect) => String(effect.run).includes('startWarmUpBeforeFrames'));
   expect(phaseEffect, 'production warm-up phase effect').toBeDefined();
   const owner = hooks.effects.find(
@@ -92,8 +100,8 @@ function render(page: 'output' | 'stream', hold = false) {
   if (owner) unmount = owner.run() as (() => void) | undefined;
   return phaseEffect?.run;
 }
-function enterDuring(page: 'output' | 'stream', hold = false) {
-  const run = render(page, hold);
+function enterDuring(page: 'output' | 'stream', hold = false, onEnded?: Ended) {
+  const run = render(page, hold, onEnded);
   const cleanup = run?.();
   for (let n = 0; n < 8 && (hooks.states[0] as { phase: string }).phase !== 'during'; n++)
     frames.shift()?.(n * 16);
@@ -182,4 +190,42 @@ it('unmount after a held ready handoff releases the warm-up pause before any dur
   unmount?.();
   expect(clockHeld()).toBe(false);
   expect(engineNow()).toBe(AT + 7000);
+});
+
+describe('its cap come once it draws part-way (alpha.31)', () => {
+  /** Its frames part-way, slow ones (800 ms apart), until one has been drawn; then its cap. */
+  async function capped() {
+    const ended = vi.fn<Ended>();
+    enterDuring('output', false, ended);
+    render('output', false, ended)?.();
+    frames.splice(0, frames.length - 1);
+    let t = 0;
+    const next = async () => {
+      frames.shift()?.((t += 800));
+      for (let n = 0; n < 8; n++) await Promise.resolve();
+    };
+    for (let n = 0; n < 3; n++) await next();
+    finishPort()('cap');
+    expect(ended, 'its last passes still to draw').not.toHaveBeenCalled();
+    return { ended, next };
+  }
+
+  it('still draws its last passes, two frames each, and says it was all drawn', async () => {
+    const { ended, next } = await capped();
+    // The frame that ends its first pass; two with its pictures decoded; two a moment on.
+    for (let n = 0; n < 4; n++) await next();
+    expect(ended).not.toHaveBeenCalled();
+    await next();
+    expect(ended).toHaveBeenCalledExactlyOnceWith('cap', expect.any(Number), false, true);
+    expect(clockHeld()).toBe(false);
+  });
+
+  it('ends without them when they take too long, and never says it was all drawn', async () => {
+    const { ended } = await capped();
+    vi.advanceTimersByTime(8000);
+    expect(ended).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(900);
+    expect(ended).toHaveBeenCalledExactlyOnceWith('cap', expect.any(Number), false, false);
+    expect(clockHeld()).toBe(false);
+  });
 });

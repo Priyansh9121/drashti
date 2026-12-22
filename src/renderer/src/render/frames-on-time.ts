@@ -20,19 +20,22 @@ export type FrameSource = (tick: (t: number) => void) => number;
 /**
  * Resolves once the frames come on time, or once `maxMs` has gone by since the first (by the frames' own times, never a
  * clock of its own). `each` runs at every frame, given the waits measured before it (none at the first two); `live`
- * false ends it, never resolved (its caller has gone); `keep` is told each frame's request, to cancel it.
+ * false ends it, never resolved (its caller has gone); `keep` is told each frame's request, to cancel it; `enough` true
+ * ends the wait once two frames have been drawn (the second waits for the first).
  */
 export function framesOnTime({
   maxMs,
   each,
   live,
   keep,
+  enough = () => false,
   frame = (tick) => requestAnimationFrame(tick),
 }: {
   maxMs: number;
   each: (n: number) => void;
   live: () => boolean;
   keep: (request: number) => void;
+  enough?: () => boolean;
   frame?: FrameSource;
 }): Promise<void> {
   return new Promise<void>((resolve) => {
@@ -55,7 +58,8 @@ export function framesOnTime({
         steady = gap <= Math.max(ON_TIME_MS, 2 * middle) ? steady + 1 : 0;
       }
       last = t;
-      if (steady < STEADY_FRAMES && t - first < maxMs) keep(frame(tick));
+      const over = steady >= STEADY_FRAMES || t - first >= maxMs || (gaps.length > 0 && enough());
+      if (!over) keep(frame(tick));
       else resolve();
     };
     keep(frame(tick));
