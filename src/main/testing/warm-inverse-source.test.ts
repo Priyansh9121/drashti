@@ -14,7 +14,7 @@ it('preserves the entire old warm-up source outside the single four-command bord
   // Alpha.30 warms the actual shared Video launcher (f9076c77e5), whose five native
   // pipeline cases pass both drawings. Pin that exact addition separately, then retain
   // the original whole-source hash unchanged for every pre-existing warm-up command.
-  const launcher = /^        \{\/\* The first Video inputs fold[\s\S]*?^        <\/div>\n/gmu;
+  const launcher = /^ {8}\{\/\* The first Video inputs fold[\s\S]*?^ {8}<\/div>\n/gmu;
   const launchers = [...marked.matchAll(launcher)];
   expect(launchers).toHaveLength(1);
   expect(hash(launchers[0]?.[0] ?? '')).toBe(

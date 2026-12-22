@@ -228,8 +228,8 @@ function drawn(service: ReturnType<typeof appearanceService>['service'], id: str
   } else {
     for (const role of extension) expect(now.vars[`--console-${role}`]).toBe('initial');
   }
-  const pinned = { ...now.vars };
-  for (const role of extension) delete pinned[`--console-${role}`];
+  const omitted = new Set(extension.map((role) => `--console-${role}`));
+  const pinned = Object.fromEntries(Object.entries(now.vars).filter(([role]) => !omitted.has(role)));
   if (paints) pinned['--color-header-ring'] = paints.fr;
   return `${now.base} look=${canon(now.look)} vars=${Object.keys(pinned).length}:${digest(pinned)}`;
 }
