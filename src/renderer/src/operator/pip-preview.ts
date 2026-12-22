@@ -1,10 +1,4 @@
-import type {
-  BackgroundLayer,
-  EngineState,
-  PipLayer,
-  PipPlace,
-  SlideLayer,
-} from '../../../shared/engine/state';
+import type { BackgroundLayer, EngineState, PipPlace, SlideLayer } from '../../../shared/engine/state';
 import { nothingUpBehindBox } from '../../../shared/engine/state';
 import type { GroupLayer, LiveGroupLook } from '../../../shared/looks';
 import { PIP_CORNER_NAMES, PIP_SIZE_NAMES } from '../../../shared/pip';
@@ -22,7 +16,7 @@ import { type PipRect, pipRect } from '../render/pip';
  * playing video to the show's computer.
  */
 
-/** What the preview's box holds: the dialog's choice, the box up's own, or nothing yet (the section, no box up). */
+/** What the preview's box holds: the dialog's choice, or nothing yet. */
 export type PreviewSource =
   | { kind: 'slides' }
   | { kind: 'media'; mediaId: string; media: 'image' | 'video'; name: string }
@@ -60,19 +54,17 @@ export interface PreviewBehind {
   nothing: 'wallpaper' | 'black' | null;
   /** Black-out or the Wallpaper over the screens now: the box shows once it is off. */
   covered: 'blackout' | 'wallpaper' | null;
-  /** The box up now is swapped (the preview draws it as it goes up, not swapped). */
-  swapped: boolean;
   /** The state it comes from (the wallpaper's pictures and their looks). */
   state: PreviewState | null;
 }
 
 /**
  * What a Picture in Picture preview draws from the engine's state (the owner's review, 8 Dec 2026, item 3: lighter):
- * the background, the slide and the box, black-out and the Wallpaper, the chosen wallpaper and the pictures' looks.
+ * the background, the slide, black-out and the Wallpaper, the chosen wallpaper and the pictures' looks.
  * Nothing else the engine keeps (the live cursor, messages, timers, the audio, cues) is drawn in it.
  */
 export interface PreviewState {
-  layers: Pick<EngineState['layers'], 'background' | 'slide' | 'pip'>;
+  layers: Pick<EngineState['layers'], 'background' | 'slide'>;
   blackout: boolean;
   wallpaper: boolean;
   chosenWallpaper?: EngineState['chosenWallpaper'];
@@ -84,7 +76,6 @@ export interface PreviewParts {
   on: boolean;
   background: BackgroundLayer | null;
   slide: SlideLayer | null;
-  pip: PipLayer | null;
   blackout: boolean;
   wallpaper: boolean;
   chosenWallpaper: EngineState['chosenWallpaper'] | null;
@@ -105,7 +96,6 @@ export function previewParts(state: EngineState | null): PreviewParts {
     on: state !== null,
     background: state?.layers.background ?? null,
     slide: state?.layers.slide ?? null,
-    pip: state?.layers.pip ?? null,
     blackout: state?.blackout ?? false,
     wallpaper: state?.wallpaper ?? false,
     chosenWallpaper: state?.chosenWallpaper ?? null,
@@ -117,7 +107,7 @@ export function previewParts(state: EngineState | null): PreviewParts {
 export function previewState(parts: PreviewParts): PreviewState | null {
   if (!parts.on) return null;
   return {
-    layers: { background: parts.background, slide: parts.slide, pip: parts.pip },
+    layers: { background: parts.background, slide: parts.slide },
     blackout: parts.blackout,
     wallpaper: parts.wallpaper,
     chosenWallpaper: parts.chosenWallpaper,
@@ -125,7 +115,7 @@ export function previewState(parts: PreviewParts): PreviewState | null {
   };
 }
 
-/** The preview draws the box as it goes up: not swapped (the words say when the one up is). */
+/** The preview draws the box as it goes up: not swapped. */
 const AS_IT_GOES_UP = { swapped: false } as const;
 
 /** The picture the screens show now, behind a box that holds the slides (`holdsSlides`) or anything else. */
@@ -151,15 +141,9 @@ export function previewBehind(
     boxSlide: holdsSlides ? slideUp : null,
     nothing,
     covered: state?.blackout ? 'blackout' : state?.wallpaper ? 'wallpaper' : null,
-    swapped: state?.layers.pip?.swapped ?? false,
     state,
   };
 }
-
-/** Who says it: the dialog's preview, the section's with no box up (the next box), or with one up (the box now). */
-export type PreviewLead = 'preview' | 'next' | 'now';
-
-const LEADS: Record<PreviewLead, string> = { preview: 'Preview', next: 'The next box', now: 'The box now' };
 
 function where(place: PipPlace): string {
   if (place.corner) return `in the ${PIP_CORNER_NAMES[place.corner].toLowerCase()}`;
@@ -212,21 +196,15 @@ export const namesLive = (source: PreviewSource, behind: PreviewBehind): boolean
   source.kind === 'input' || namedBackground(behind.background) !== null;
 
 /** What the preview shows, in words: its text for everyone (the picture itself is for the eyes). */
-export function previewWords(
-  lead: PreviewLead,
-  place: PipPlace,
-  source: PreviewSource,
-  behind: PreviewBehind,
-): string {
+export function previewWords(place: PipPlace, source: PreviewSource, behind: PreviewBehind): string {
   const held = holding(source, behind);
   const first = [where(place), PIP_SIZE_NAMES[place.size].label, looks(place), ...(held ? [held] : [])];
-  const sentences = [`${LEADS[lead]}: ${first.join(', ')}, ${behindWords(behind)}.`];
+  const sentences = [`Preview: ${first.join(', ')}, ${behindWords(behind)}.`];
   if (namesLive(source, behind))
     sentences.push('The preview opens no camera: a video input shows here by name.');
   if (behind.covered === 'blackout')
     sentences.push('Black-out is on now: the screens show the box once it is off.');
   if (behind.covered === 'wallpaper')
     sentences.push('The Wallpaper is on now: the screens show the box once it is off.');
-  if (lead === 'now' && behind.swapped) sentences.push('It is swapped on the screens now.');
   return sentences.join(' ');
 }

@@ -25,7 +25,7 @@ const LAYOUTS: { id: StreamLayout; label: string; hint: string; icon: typeof Cam
  * Which is chosen, in Windows' contrast themes (forced colours) too: there the system draws every edge in one colour and
  * every background in the theme's Canvas, so the chosen one's accent edge and fill went and the two looked the same
  * (alpha.27, ui-top11's A pass). The chosen one's edge is the theme's highlight, 2 px, its padding 1 px less so nothing
- * in it moves; the other's is the button text's colour, as Picture in Picture's choices are (operator/PipPanel.tsx).
+ * in it moves; the other's is the button text's colour, as Picture in Picture's choices are (pip/Choices.tsx).
  */
 const CHOSEN =
   'border-accent bg-panel-3 forced-colors:border-2 forced-colors:border-[Highlight] forced-colors:px-[11px] forced-colors:py-[7px]';

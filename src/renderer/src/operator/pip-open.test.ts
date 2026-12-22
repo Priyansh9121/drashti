@@ -34,7 +34,7 @@ const opener = read(
 
 afterEach(() => {
   usePractice.setState({ on: false });
-  usePipUi.setState({ open: false, asked: 0 });
+  usePipUi.setState({ open: false });
 });
 
 describe('openPip', () => {
@@ -44,7 +44,6 @@ describe('openPip', () => {
     expect(open).toHaveBeenCalledOnce();
     expect(open).toHaveBeenCalledWith('pip');
     expect(usePipUi.getState().open).toBe(false);
-    expect(usePipUi.getState().asked).toBe(0);
     // The window as every tool window opens (tool-windows.ts openToolWindow): never the panel's tool dock.
     expect(opener).toMatch(/open: \(kind: 'pip'\) => unknown = openToolWindow/u);
     expect(opener).not.toContain('toolDockStore');
@@ -106,7 +105,7 @@ describe('Simple Mode', () => {
     expect(simple).toMatch(/pipHere && <TopPip|<TopPip/u);
     expect(simple).toContain("f.id === 'picture-in-picture') return null;");
     expect(simple).not.toContain('PipDialog');
-    expect(tools).not.toContain('PictureInPictureSection');
+    expect(tools).not.toMatch(/PipPanel|section-picture-in-picture/u);
   });
 });
 
