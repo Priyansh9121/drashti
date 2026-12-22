@@ -1,5 +1,5 @@
 import { PreparedTranslationStatus } from './PreparedTranslationStatus';
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { usePractice, useShowRev, useShowState } from '../practice/practice-store';
 import { preloadFonts, preloadWholeFonts } from '../render/fonts';
 import { onceDrawnAndIdle } from '../render/once-drawn-idle';
@@ -9,6 +9,7 @@ import { PlacedInParent } from '../render/Placed';
 import { Scene } from '../render/Scene';
 import { type PipBand, PIP_NO_BAND } from '../render/pip';
 import { SceneBoundary } from '../render/SceneBoundary';
+import { hallScreenHere, LIVE_WAITS, openingGone } from '../opening/opening-order';
 import { WarmUp } from '../render/LazyWarmUp';
 import type { WarmUpEnd } from '../render/WarmUp';
 import { loadOnceDrawnAndIdle } from '../render/once-drawn-idle';
@@ -165,19 +166,27 @@ export function LivePreview({
   // answered, once the hall's screens have warmed up. Asked once the window has drawn and is idle, as the warm-up itself
   // comes (LazyWarmUp.tsx): the hall's have begun theirs by then. A test that keeps the warm-up drawn still sees it.
   const [asked, setAsked] = useState(HOLD_WARM_UP);
+  // With a hall screen here the opening does not hold for it, so it begins once the opening has gone too (opening/
+  // opening-order.ts): from when the screens are known until then, whichever way they change.
+  const hallScreen = useScreens((s) => hallScreenHere(s.snapshot));
+  const [waits, setWaits] = useState(false);
+  if (hallScreen && !asked && !waits) setWaits(true);
+  const waitsNow = useRef(false);
+  useLayoutEffect(() => {
+    waitsNow.current = waits;
+  });
   useEffect(() => {
     if (HOLD_WARM_UP) return;
     let live = true;
-    const answered = (counts: boolean) => {
+    const answered = async (counts: boolean) => {
+      if (!counts && waitsNow.current) await openingGone();
       if (!live) return;
       if (counts) setWarmed(true);
       setAsked(true);
     };
     void loadOnceDrawnAndIdle(() => Promise.resolve())
       .then(() => window.drashti.app.liveWarmUp('asks'))
-      .then(answered, () => {
-        answered(false);
-      });
+      .then(answered, () => answered(false));
     return () => {
       live = false;
     };
@@ -217,8 +226,9 @@ export function LivePreview({
             the window carries on) and tries again with the next change (Session 23). */}
       <SceneBoundary resetKey={rev} fallbackClassName={cx(pictureBox, 'bg-black')}>
         <PlacedInParent content={canvas} mode="fit" className={pictureBox}>
-          {/* Marked as warming meanwhile, as while its chunk comes (LazyWarmUp.tsx): the opening holds for it. */}
-          {warming && !asked && <div hidden data-warm-up="coming" />}
+          {/* Marked as warming meanwhile, as while its chunk comes (LazyWarmUp.tsx): the opening holds for it, unless it
+              waits for a hall screen's. */}
+          {warming && !asked && <div hidden data-warm-up={waits ? LIVE_WAITS : 'coming'} />}
           {warming && asked && (
             <WarmUp
               page="live"
