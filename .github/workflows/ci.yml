@@ -193,6 +193,10 @@ jobs:
         run: for i in 1 2 3 4; do node -e "require('electron')" && break; echo "Electron fetch try $i failed; retrying"; sleep 20; done
       - name: Build Drashti
         run: pnpm build
+      # A chunk loaded before the launch guard could run other code before it refuses a switch such as
+      # --remote-debugging-port.
+      - name: The launch guard loads first in the real build
+        run: node scripts/check-launch-first.mjs out/main
       # The tests' temporary folders on the runner's own temp folder: why, at the app job's end-to-end steps (below).
       - name: The small set (Playwright + Electron)
         env:
