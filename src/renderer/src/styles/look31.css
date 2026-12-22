@@ -555,12 +555,15 @@
         display: none;
       }
       & [data-strip] > [data-testid='playlist-title'] {
-        display: -webkit-box;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 2;
         white-space: normal;
         font-size: 15px;
         line-height: 18px;
+        /* Pro Mode's ends at two lines; Simple Mode's is never cut (OpenPlaylist.tsx). */
+        &.truncate {
+          display: -webkit-box;
+          -webkit-box-orient: vertical;
+          -webkit-line-clamp: 2;
+        }
       }
     }
 
