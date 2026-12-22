@@ -17,9 +17,9 @@ name: Release
 # dry run, which publishes nothing.
 #
 # MAC_SIGN_P12_BASE64 and MAC_SIGN_P12_PASSWORD are release environment secrets, read only by build-mac's import
-# step (Drashti's own certificate, QA24-SIGN-1): both or neither (one alone fails the run). build-mac runs only on a
-# push or a manual run from main or release-dry-run, so a Release started from any other branch builds Windows
-# alone and goes no further (publish.sh dispatches from main; dry runs are pushes).
+# step (Drashti's own certificate, QA24-SIGN-1): both or neither (one alone fails the run). Both builds run only on a
+# push or a manual run from main or release-dry-run, so a Release started from any other branch builds nothing
+# (publish.sh dispatches from main; dry runs are pushes).
 # Other optional secrets go only to the packaging script; no signing secret is printed:
 #   MAC_CERT_P12, MAC_CERT_PASSWORD                       Developer ID Application certificate
 #   APPLE_API_KEY_P8, APPLE_API_KEY_ID, APPLE_API_ISSUER  App Store Connect key, for notarisation

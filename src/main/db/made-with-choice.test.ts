@@ -160,7 +160,6 @@ describe('the "Added from Phones" playlist and its setting (phone-files.ts added
       return Promise.resolve({ ok: true, runId });
     };
     const settings = new SettingsRepo(db);
-    settings.set(ADD_FILES_SETTING, true);
     const files = new PhoneFiles({
       db,
       settings,
@@ -179,6 +178,8 @@ describe('the "Added from Phones" playlist and its setting (phone-files.ts added
       log: () => undefined,
       waitMs: 10,
     });
+    // As an earlier Drashti left it on, whose switch is gone: Drashti itself turns it off at its start.
+    settings.set(ADD_FILES_SETTING, true);
     const sent = (bytes: Buffer, name: string): ArrivedFile => {
       const id = randomUUID();
       const file = join(uploads, `${id}.jpg`);

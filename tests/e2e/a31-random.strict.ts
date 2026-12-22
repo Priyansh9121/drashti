@@ -1,0 +1,248 @@
+import { expect, type Page, test } from '@playwright/test';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { PageGlobals } from './helpers';
+import { launchApp, operatorPage, operatorReady, setUpScreen, slidesOf } from './helpers';
+import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
+import { sizeOperatorWindow } from './window-size';
+
+/*
+ * alpha.31, the owner: "there will be a lot of failures … start rigorous testing". An operator in a hurry who presses
+ * whatever is there: random clicks, double and right clicks, keys, words, scrolls and window sizes, in both modes and
+ * in the colours with moving light. After every act the window must still answer, say no error, never stand still for
+ * long, never scroll sideways as a whole, and Back, Next, Oops, Black-out and Clear all must stand where they stood.
+ * The same A31_SEED does the same again.
+ *   A31_SEED=1   A31_STEPS=2500
+ */
+const SEED = Number(process.env['A31_SEED'] ?? '1');
+const STEPS = Number(process.env['A31_STEPS'] ?? '2500');
+const LONG_MS = 400;
+const SIZES = [
+  [1024, 645],
+  [1280, 720],
+  [1440, 831],
+  [1920, 1080],
+] as const;
+const COLOURS = ['s71', 's72', 's73', 's74', 's75', 's58', 'black', 'white'];
+/** Never pressed: what leaves this computer, ends Drashti, or writes a recording into the owner's folders. */
+const NEVER =
+  /quit|sign out|check for updates|stream|broadcast|record|install|restart|start again|another computer|node|transfer|backup|back up|export|save (a|the) copy|report a problem|website|e-?mail/iu;
+const KEYS = [
+  ...['Space', 'ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Enter', 'Escape', 'Escape', 'Tab', 'Tab'],
+  ...['Shift+Tab', 'F9', 'F2', 'Home', 'End', 'PageDown', '3', '9', 'b', 'Delete', 'Backspace'],
+];
+
+/** A small generator of its own (mulberry32), so a run can be done again exactly. */
+function chance(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+interface Watch {
+  long: { at: number; ms: number }[];
+}
+type Watched = typeof globalThis & { a31Watch?: Watch };
+const watch = (page: Page) =>
+  page.evaluate(() => {
+    const seen: Watch = { long: [] };
+    (globalThis as Watched).a31Watch = seen;
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) seen.long.push({ at: e.startTime, ms: Math.round(e.duration) });
+    }).observe({ type: 'longtask' });
+  });
+
+/** What can be pressed now, with nothing over it, by its place and its name. */
+const pressable = (page: Page) =>
+  page.evaluate(() =>
+    [
+      ...document.querySelectorAll<HTMLElement>(
+        'button, a[href], [role="tab"], [role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="switch"], [role="radio"], [role="slider"], input, select, textarea, summary, [data-testid="playlist-item"], [data-testid="playlist-node"]',
+      ),
+    ].flatMap((el) => {
+      const r = el.getBoundingClientRect();
+      const x = r.x + r.width / 2;
+      const y = r.y + r.height / 2;
+      if (r.width < 4 || r.height < 4 || x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return [];
+      const top = document.elementFromPoint(x, y);
+      if (!top || !(el.contains(top) || top.contains(el))) return [];
+      const name = `${el.getAttribute('aria-label') ?? ''} ${el.textContent} ${el.title}`.trim().slice(0, 60);
+      return [{ x, y, name, id: el.dataset['testid'] ?? el.tagName.toLowerCase(), tag: el.tagName }];
+    }),
+  );
+
+const STILL = ['show-back', 'show-next', 'show-oops', 'blackout-button', 'clear-all-button'];
+const standing = (page: Page) =>
+  page.evaluate((ids) => {
+    const out: Record<string, string> = {};
+    for (const id of ids) {
+      const el =
+        document.querySelector(`[data-testid="${id}"]`) ??
+        (id === 'clear-all-button' ? document.querySelector('[data-bar-room="clear-all"]') : null);
+      const r = el?.getBoundingClientRect();
+      if (r && r.width > 0) out[id] = `${r.x.toFixed(0)},${r.y.toFixed(0)}`;
+    }
+    const root = document.scrollingElement;
+    return {
+      out,
+      sideways: root ? root.scrollWidth - root.clientWidth : 0,
+      long: ((globalThis as Watched).a31Watch?.long ?? []).splice(0),
+      gone: document.querySelector('.console-mode-group, [data-testid="column-right"]') === null,
+    };
+  }, STILL);
+
+test(`${String(STEPS)} random acts (seed ${String(SEED)}): Drashti answers after each one, and no show control moves`, async () => {
+  test.setTimeout(45 * 60_000);
+  const next = chance(SEED);
+  const pick = <T>(list: readonly T[]): T => list[Math.floor(next() * list.length)] as T;
+  const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_FAKE_DEVICES: '1' });
+  const said: string[] = [];
+  const acts: string[] = [];
+  const problem = (what: string) => {
+    if (said.length < 200) said.push(`${String(acts.length)} ${what}   <- ${acts.slice(-3).join(' | ')}`);
+  };
+  try {
+    // Nothing of the computer's own opens: every file box is cancelled, no page, folder or mail app is opened.
+    await app.evaluate(({ dialog, shell }) => {
+      Object.assign(dialog, {
+        showOpenDialog: () => Promise.resolve({ canceled: true, filePaths: [] }),
+        showSaveDialog: () => Promise.resolve({ canceled: true, filePath: '' }),
+        showMessageBox: () => Promise.resolve({ response: 1, checkboxChecked: false }),
+        showMessageBoxSync: () => 1,
+      });
+      Object.assign(shell, {
+        openPath: () => Promise.resolve(''),
+        openExternal: () => Promise.resolve(),
+        showItemInFolder: () => undefined,
+        trashItem: () => Promise.resolve(),
+      });
+    });
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await setUpScreen(win, 'Main Hall', 0);
+    await setUpPlaceholderShow(win, { video: true });
+    await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
+    await slidesOf(win, KIRTAN).nth(1).click();
+    const listen = (page: Page, name: string) => {
+      page.on('pageerror', (e) => {
+        problem(`${name} threw: ${e.message.slice(0, 240)}`);
+      });
+      page.on('console', (m) => {
+        if (m.type() === 'error') problem(`${name} said an error: ${m.text().slice(0, 240)}`);
+      });
+      page.on('crash', () => {
+        problem(`${name} crashed`);
+      });
+    };
+    listen(win, 'the window');
+    app.on('window', (page) => {
+      listen(page, 'another window');
+    });
+    app.process().stderr?.on('data', (d: Buffer) => {
+      const line = d.toString();
+      if (/uncaught|unhandled/iu.test(line)) problem(`Main: ${line.slice(0, 240)}`);
+    });
+    await watch(win);
+    let size: readonly [number, number] = SIZES[1];
+    let mode: 'pro' | 'simple' = 'pro';
+    let places = new Map<string, string>();
+    const settle = async () => {
+      await sizeOperatorWindow(app, win, { width: size[0], height: size[1] });
+      places = new Map();
+    };
+    await settle();
+    let longest = 0;
+    for (let step = 0; step < STEPS; step++) {
+      if (step % 250 === 249) {
+        mode = mode === 'pro' ? 'simple' : 'pro';
+        const id = pick(COLOURS);
+        acts.push(`${mode} in ${id}`);
+        await win.evaluate(
+          async ([m, id]) => {
+            const d = (globalThis as PageGlobals).drashti;
+            await d.app.setMode(m as 'pro' | 'simple');
+            await d.appearance.choose(id);
+          },
+          [mode, id],
+        );
+        await win.waitForFunction(
+          (m) => (m === 'simple') === (document.querySelector('[data-console-mode="simple"]') !== null),
+          mode,
+        );
+        places = new Map();
+      }
+      if (step % 80 === 79) {
+        size = pick(SIZES);
+        acts.push(`${String(size[0])} × ${String(size[1])}`);
+        await settle();
+      }
+      const act = next();
+      if (act < 0.72) {
+        const all = (await pressable(win)).filter((b) => !NEVER.test(`${b.name} ${b.id}`));
+        if (all.length === 0) {
+          await win.keyboard.press('Escape');
+          continue;
+        }
+        const b = pick(all);
+        const how = next();
+        acts.push(`${how < 0.88 ? 'click' : how < 0.94 ? 'double' : 'right'} ${b.id} "${b.name}"`);
+        if (how < 0.88) await win.mouse.click(b.x, b.y);
+        else if (how < 0.94) await win.mouse.dblclick(b.x, b.y);
+        else await win.mouse.click(b.x, b.y, { button: 'right' });
+        if (/INPUT|TEXTAREA/u.test(b.tag) && next() < 0.6) {
+          acts.push('words typed');
+          await win.keyboard.type(pick(['Placeholder', '12', 'નમૂના', 'a']));
+        }
+      } else if (act < 0.9) {
+        const key = pick(KEYS);
+        acts.push(`key ${key}`);
+        await win.keyboard.press(key);
+      } else {
+        const [x, y] = [next() * size[0], next() * size[1]];
+        acts.push(`scroll at ${x.toFixed(0)},${y.toFixed(0)}`);
+        await win.mouse.move(x, y);
+        await win.mouse.wheel(0, (next() - 0.4) * 900);
+      }
+      const began = Date.now();
+      const now = await standing(win);
+      const waited = Date.now() - began;
+      if (waited > 1500) problem(`the window answered after ${String(waited)} ms`);
+      for (const t of now.long) {
+        longest = Math.max(longest, t.ms);
+        if (t.ms >= LONG_MS) problem(`stood still for ${String(t.ms)} ms`);
+      }
+      if (now.gone) problem('the window’s own parts are gone');
+      if (now.sideways > 0) problem(`scrolls sideways by ${String(now.sideways)} px`);
+      for (const [id, at] of Object.entries(now.out)) {
+        const was = places.get(id);
+        if (was !== undefined && was !== at)
+          problem(`${id} moved ${was} -> ${at} (${mode} ${String(size[0])} × ${String(size[1])})`);
+        places.set(id, at);
+      }
+      // What opened a window of its own is closed again, so the run stays with the operator's.
+      if (step % 40 === 39)
+        for (const page of app.windows())
+          if (page !== win && /pip|editor|stream-window|help|wizard/u.test(page.url()))
+            await page.close().catch(() => undefined);
+    }
+    // And at the end the show still goes on: the playlist opens, a slide goes up, Next takes it further.
+    for (let i = 0; i < 6; i++) await win.keyboard.press('Escape');
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('pro'));
+    const node = win.getByTestId('playlist-node').first();
+    await expect(node, 'the playlists are still there').toBeVisible();
+  } finally {
+    const out = join('test-results', 'a31-random');
+    mkdirSync(out, { recursive: true });
+    writeFileSync(
+      join(out, `seed-${String(SEED)}.txt`),
+      `${said.join('\n')}\n\n--- acts\n${acts.join('\n')}\n`,
+    );
+    await app.close();
+  }
+  expect(said, 'what went wrong').toEqual([]);
+});

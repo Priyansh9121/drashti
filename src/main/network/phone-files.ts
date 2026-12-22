@@ -116,6 +116,8 @@ export class PhoneFiles {
   private wasOnAir = false;
 
   constructor(private readonly deps: PhoneFilesDeps) {
+    // Left on by an earlier Drashti, whose switch went from the window in alpha.31: off, as nobody could turn it off.
+    if (this.on) deps.settings.set(ADD_FILES_SETTING, false);
     // What an earlier run left (a file half-sent, or sent and never imported): gone before the network starts.
     try {
       rmSync(deps.dir, { recursive: true, force: true });

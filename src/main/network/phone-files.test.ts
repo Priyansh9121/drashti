@@ -143,7 +143,7 @@ beforeEach(() => {
     openPlaylist: () => open?.id ?? null,
     simplePlaylist: () => (simple ? simpleOne : null),
   });
-  // As an earlier Drashti left it (its switch went from the window in alpha.31).
+  // The switch as an earlier Drashti had it on: only a test can, since it went from the window in alpha.31.
   settings.set(ADD_FILES_SETTING, true);
 });
 afterEach(() => {
@@ -516,7 +516,7 @@ describe('what the network is told', () => {
     expect(files.policy().slowed).toBe(true);
   });
 
-  it('a new start clears what an earlier one left in the uploads folder', () => {
+  it('a new start clears what an earlier one left in the uploads folder, and turns its old switch off', () => {
     writeFileSync(join(dir, 'left-behind.part'), 'half');
     files.close();
     files = new PhoneFiles({
@@ -537,6 +537,7 @@ describe('what the network is told', () => {
       log: () => undefined,
     });
     expect(readdirSync(dir)).toEqual([]);
+    expect(settings.get(ADD_FILES_SETTING)).toBe(false);
   });
 });
 
