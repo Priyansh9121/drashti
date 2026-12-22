@@ -1,4 +1,4 @@
-import { filledAs, panelsDrawn, panelsOf } from './panel-paints';
+import { barMetal, filledAs, keyFace, panelsDrawn, panelsOf } from './panel-paints';
 import { approvedConsoleVars30 } from '../../src/shared/appearance/approved-look30';
 import {
   ACTIVE_APPEARANCES,
@@ -337,18 +337,6 @@ async function fingerprint(win: Page) {
   }, panelHeading);
 }
 
-/** The face of a key that is chosen, as the window's own light and colour draw it (buttons31.css). */
-const keyFace = (win: Page) =>
-  win.evaluate(() => {
-    const probe = document.createElement('div');
-    probe.style.backgroundImage =
-      'linear-gradient(180deg, var(--k3-face-a), var(--k3-face-b) 46%, var(--k3-foot))';
-    document.body.append(probe);
-    const face = getComputedStyle(probe).backgroundImage;
-    probe.remove();
-    return face;
-  });
-
 /**
  * What a colour draws where Black and White always drew everything, from the approved list's own paints (alpha.31): the
  * top bar in its own paint and words, its edge the metal trim (an image, so the border's colour is clear), its buttons
@@ -481,7 +469,6 @@ for (const id of [DEFAULT_DARK.id, 's55', DEFAULT_LIGHT.id, 's37']) {
     // Each panel one glass over the moving light, or solid in a colour with none (panel-paints.ts).
     const { light, zones: panels } = await panelsOf(win, id);
     expect(await panelsDrawn(win)).toEqual(panels);
-    const metal = /--metal31-([a-z]+)/u.exec(paint.hdi)?.[1] ?? 'no metal';
     const { header, ...zones } = await zonesDrawn(win);
     // On the light at its strongest the red is 2 to 1: LIVE's frame and its dot stand in a thin line of the ground there.
     const edges = await win.evaluate(() => {
@@ -492,7 +479,7 @@ for (const id of [DEFAULT_DARK.id, 's55', DEFAULT_LIGHT.id, 's37']) {
     });
     if (light) expect(edges).toEqual(Array(2).fill(`${rgb(paint.bg)} 0px 0px 0px 1px`));
     // The top bar in the colour's own metal, a picture of a brushed strip.
-    expect(header).toContain(`/bar-${metal}-`);
+    expect(header).toContain(`/bar-${String(barMetal(id))}-`);
     expect(zones).toEqual({
       // The open playlist's title has no band of its own: the picture's calm middle.
       strip: 'none',
