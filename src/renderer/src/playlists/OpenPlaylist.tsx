@@ -85,6 +85,7 @@ import { rowClass } from '../ui/ListRow';
 import { CARD_UNDER_MOUSE, RowDelete } from '../ui/RowDelete';
 import { EmptyState } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
+import { useRowsDrawn } from '../ui/rows-drawn';
 import { plural } from '../ui/text';
 import { BoxOverlay, boxChoice, ChosenBar, isSelectAll, rowsTouching, useBoxSelect } from '../ui/select-many';
 import { SteadyRoom, useSteadyRoom } from '../ui/steady-room';
@@ -850,6 +851,12 @@ const PlaylistRow = memo(function PlaylistRow({
   // One of its slides is up: its name row is marked up too, its edge and dot (folded, its slides are not there
   // to say it).
   const slideUp = isSlideLive !== null;
+  // A long deck's rows a few at a time: its live one, and one Find is at, at once.
+  const drawn = useRowsDrawn(
+    item.id,
+    slides.length,
+    slides.findLastIndex((r) => r.key === foundKey || (isSlideLive?.(r) ?? false)),
+  );
   // A presentation's slide rows move (Part 4b), by a drag or from the keyboard: not a passage's, nor a Repeat
   // Slides playlist's steps.
   const canMoveSlides =
@@ -1067,7 +1074,7 @@ const PlaylistRow = memo(function PlaylistRow({
           {...strip}
           aria-label={`Slides of ${itemName(item)}`}
         >
-          {slides.map((r) => {
+          {slides.slice(0, drawn).map((r) => {
             const menu = fileMenuProps(
               () =>
                 slideRowTarget(
@@ -1424,8 +1431,17 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
     return up ? st.live.playlist.itemId : null;
   });
   const shownItem = useLibrary((s) => (s.item?.playlistId === openId ? s.item.id : null));
+  // A long playlist's rows a few at a time: the one on the screens, the one shown and the one Find is at, at once.
+  const drawn = useRowsDrawn(
+    `${openId}:${shownFolder}`,
+    rows.length,
+    rows.findLastIndex(
+      ({ item }) => item.id === liveItem || item.id === shownItem || item.id === found?.itemId,
+    ),
+  );
+  const rowsNow = useMemo(() => rows.slice(0, drawn), [rows, drawn]);
   // A download from a link, just in (Session 54): its card brought into view, never given the keyboard.
-  useLandedInView(listRef, rows);
+  useLandedInView(listRef, rowsNow);
   // A video's last 10 seconds (Session 55, Part 6, E): its row turns amber.
   const endingItem = useLastSecondsRow();
 
@@ -1866,7 +1882,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
           </li>
         )}
         <BoxOverlay box={box.box} as="li" />
-        {rows.map(({ item, index }, row) => {
+        {rowsNow.map(({ item, index }, row) => {
           const isMarked = markedSet.has(item.id);
           // Where a dragged item lands: the one drop line, centred in the gap (ui/drop-line.css, audit middle J5).
           const line =
