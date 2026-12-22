@@ -79,11 +79,17 @@ export function subscribe(listener: () => void): () => void {
     root.style.setProperty('--a30-glide', CONSOLE_GLIDE30);
     root.style.setProperty('--a30-heart-spring', CONSOLE_SPRING30);
     root.style.setProperty('--a30-spring', CONSOLE_SPRING30);
+    const say = () => {
+      for (const notify of listeners) notify();
+    };
     const changed = () => {
       active = compute();
       root.dataset['consoleMotion30'] = active ? 'on' : 'off';
       if (!active) stopConsoleAnimations30();
-      for (const notify of listeners) notify();
+      // Every button draws itself again as motion comes on: once the page is idle, or the window's first press waited for
+      // it (30 ms on a fast Mac; alpha.31).
+      if (active && !document.hidden) requestIdleCallback(say, { timeout: 1000 });
+      else say();
     };
     const input = (event: Event) => {
       if (event.type === 'keydown') keyboardEpoch++;
