@@ -111,7 +111,11 @@ class Resize {
 
 // The button's wrapper, in the row (200-272 across, 400-432 down), and the tip itself, drawn above it where it is
 // placed: 6 px above, centred, and wider than the button, as the rail's are (176-296 across, 370-394 down).
-const anchor = { getBoundingClientRect: () => ({ top: 400, bottom: 432, left: 200, width: 72 }) };
+const anchor = {
+  isConnected: true,
+  matches: () => true,
+  getBoundingClientRect: () => ({ top: 400, bottom: 432, left: 200, width: 72 }),
+};
 const tip = {
   getBoundingClientRect: () => ({ left: 176, top: 370, bottom: 394, width: 120, height: 24 }),
   classList: { contains: () => false },
@@ -185,6 +189,7 @@ beforeEach(() => {
   tipRef = undefined;
   Resize.all = [];
   wordsHidden = true;
+  anchor.matches = () => true;
   frames = vi.fn();
   windowOpened = true;
   arrivals.asked = [];
@@ -219,6 +224,35 @@ afterEach(() => {
   for (const effect of hooks.effects.values()) effect.stop?.();
   vi.unstubAllGlobals();
   vi.useRealTimers();
+});
+
+describe('pending tooltip ownership', () => {
+  it('rejects a stale delayed pointer request after the anchor stops being hovered, without pointerout', () => {
+    wrapper().onPointerEnter?.(onButton);
+    draw();
+    anchor.matches = () => false;
+    wait(450);
+    expect(open()).toBe(false);
+    anchor.matches = () => true;
+    wrapper().onPointerMove?.(onButton);
+    wait(450);
+    expect(open()).toBe(true);
+  });
+
+  it('only lets the latest real hover open, even if the previous element never received pointerout', () => {
+    wrapper().onPointerEnter?.(onButton);
+    draw();
+    wait(200);
+    const next = nextButton();
+    next.reach(500, 500);
+    wait(250);
+    expect(open()).toBe(false);
+    expect(next.open()).toBe(false);
+    wait(200);
+    expect(open()).toBe(false);
+    expect(next.open()).toBe(true);
+    next.leave();
+  });
 });
 
 describe('a tooltip shown only while its onlyWhen holds (rail review N6)', () => {
@@ -355,6 +389,8 @@ function nextButton() {
     const all = nodes(
       Tooltip({ content: 'Open Messages tool', describes: false, children: button('Messages') }),
     );
+    const wrapper = all.find((p) => p.onFocus);
+    if (wrapper?.ref) wrapper.ref.current = anchor;
     Object.assign(hooks, mine);
     return all;
   };

@@ -243,6 +243,32 @@ async function fits(win: Page, where: string) {
     .toEqual([]);
 }
 
+test('a stale pointer request without pointerout cannot replace the current Sound tooltip', async () => {
+  const { app, access } = await launchApp({ ...QUICK, DRASHTI_TEST_FAKE_DEVICES: '1' });
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await sizeOperatorWindow(app, win, { width: 1344, height: 720 });
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+    stopAnswering(access);
+    const old = win.getByTestId('access-offline-notice');
+    await expect(old).toBeVisible({ timeout: 30_000 });
+    await win.mouse.move(1, 1);
+    // Model Chromium's missing pointerout after a mode remount: queue the old anchor's enter,
+    // but leave the real pointer elsewhere. Sound's following hover is an actual pointer action.
+    await old.dispatchEvent('pointerover', { pointerType: 'mouse', clientX: 1, clientY: 1 });
+    await win.getByTestId('sound-status').hover();
+    const tip = win.getByRole('tooltip', { includeHidden: true });
+    await expect(tip).toHaveText(/Sound: System default/);
+    await win.waitForTimeout(500);
+    await expect(tip).toHaveText(/Sound: System default/);
+    await win.mouse.move(1, 1);
+    await expect(tip).toHaveCount(0);
+  } finally {
+    await app.close();
+  }
+});
+
 for (const mode of ['pro', 'simple'] as const)
   for (const size of SIZES)
     test(`MUST-1 ${mode} ${size.width}: mirroring, access countdown, both screens off, Audio muted and disconnected Sound all fit; steady controls never move`, async () => {
