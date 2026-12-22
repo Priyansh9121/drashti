@@ -1,0 +1,410 @@
+/*
+ * alpha.31's look, on trial (not built until the owner says yes). The approved picture's calm: one clean red frame, few
+ * outlines, one gold button in a place, room round what matters. Paint only, except Up next's own height.
+ */
+@media (forced-colors: none) {
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']) {
+    --l31-soft: inset 0 1px 0 oklch(from var(--console-tx) l c h / 0.05);
+
+    /* 1. LIVE: one red frame, no second corners over it, and no line under Next. */
+    & [data-testid='live-corners'] [data-corner],
+    & [data-next-flame] {
+      display: none;
+    }
+    & [data-testid='live-corners']::before {
+      border-width: 3px;
+      inset: -1px;
+      border-radius: 12px;
+    }
+    & [data-testid='live-corners']:not([data-lit='true'])::before {
+      border-width: 1px;
+      border-color: var(--console-ln);
+    }
+
+    /* 2. The top bar: the tile and the name, what is live, the screens; no third mark and no fences. */
+    & [data-header] {
+      background-image: var(--console-hdi, none);
+      border-bottom: 1px solid var(--console-ln);
+    }
+    & [data-header] [data-wordmark],
+    & [data-header] span.w-px {
+      display: none;
+    }
+    & [data-header] .console-brand-tile {
+      background-color: var(--console-tl);
+      background-image: var(--console-tli);
+      color: var(--console-tlt);
+    }
+    & [data-header] [data-header-states],
+    & [data-header] [data-header-states] > div,
+    & [data-header] [data-testid='live-status']:not(:has(> [data-live-badge-room] > [data-badge].bg-live)) {
+      background-color: transparent;
+      border-color: transparent;
+    }
+    /* Audience and Stage: a dot and the word, as the picture; the small screen only where the words have no room. */
+    & [data-header][data-header-words-fit] [data-testid='screen-switches'] [data-console-icon30] {
+      display: none;
+    }
+    & [data-header] h1 {
+      font-size: 17px;
+    }
+    & [data-header] [data-top-group] {
+      gap: 6px;
+    }
+    & [data-header] [data-testid='screen-switches'] [data-on='true'] [data-header-words] > span {
+      display: none;
+    }
+    & [data-header] [data-top-pip] :is([data-header-words], [data-opens-window]) {
+      display: none;
+    }
+    & [data-header] [data-top-pip] button {
+      width: 32px !important;
+      padding-inline: 0 !important;
+    }
+    & [data-header] [data-testid='live-status']:has(> [data-live-badge-room] > [data-badge].bg-live) {
+      background-color: var(--console-lvp, #d91e2a);
+      padding: 3px 12px 3px 4px;
+      & :is(*, [data-badge].bg-live) {
+        color: var(--console-lvpt, #ffffff);
+        background-color: transparent;
+        font-weight: 700;
+      }
+      & :is([data-badge].bg-live) > span {
+        background-color: var(--console-lvpt, #ffffff);
+      }
+    }
+
+    & [data-header] .bg-header-field\/25 {
+      background-color: var(--console-hdc, oklch(from var(--console-hdd) l c h / 0.25));
+    }
+    & [data-header] [data-badge]:not(.bg-live) {
+      border-color: transparent;
+      background-color: oklch(from var(--console-hdt) l c h / 0.12);
+      color: var(--console-hdt);
+    }
+
+    /* 3. The ten tools: quiet until pointed at; the open one in a gold ring, as the picture has it. */
+    &
+      .placed-tools[data-tool-placement='rail']
+      :is(.placed-tool-trigger, .placed-tool-more)[data-variant]:not(:disabled) {
+      background: transparent;
+      box-shadow: none;
+      color: var(--console-quiet-s1);
+      &:hover {
+        background: var(--console-s2);
+        color: var(--console-tx);
+      }
+      &[aria-expanded='true'],
+      &[aria-pressed='true'],
+      &[aria-selected='true'] {
+        background: var(--console-acs);
+        box-shadow: inset 0 0 0 2px var(--console-rail-ring);
+        color: var(--console-tx);
+        font-weight: 700;
+      }
+    }
+    & [data-tool-open-bar] {
+      display: none;
+    }
+    & [data-variant]:has(> [data-tool-open-bar]):not(.placed-tools *) {
+      box-shadow: inset 0 0 0 2px var(--console-rail-ring);
+    }
+    & .placed-tools [aria-expanded='true'] [data-tool-icon] {
+      outline: none;
+    }
+
+    /* 4. Buttons: filled and soft, told apart by their fill and never by an outline. */
+    & :is([data-variant='secondary'], [data-variant='strong']):not(:disabled):not([data-header] *) {
+      background-color: var(--console-s2);
+      box-shadow: var(--l31-soft);
+      &:hover {
+        background-color: var(--console-s3);
+      }
+    }
+    & [data-variant='ghost']:not(:disabled):not([data-header] *):not(.placed-tools *) {
+      background-color: transparent;
+      box-shadow: none;
+      &:hover {
+        background-color: var(--console-s2);
+      }
+    }
+    &
+      :is([data-variant='secondary'], [data-variant='strong'], [data-variant='ghost']):disabled:not(
+        [data-header] *
+      ) {
+      border-color: transparent;
+      background-color: var(--console-s2);
+    }
+    &
+      :is([data-testid='layer-bar'], [data-testid='simple-buttons'])
+      :is([data-clear-room] > button, [data-testid='bar-lower-thirds']) {
+      box-shadow: var(--l31-soft);
+    }
+    /* A button that shows its work is painted by a face of its own: the same fill as the buttons beside it, and no gold
+       while it cannot be pressed. */
+    & :is([data-variant='secondary'], [data-variant='strong']) {
+      --console-work-face-ground30: var(--console-s2);
+      &:not(:disabled):hover {
+        --console-work-face-ground30: var(--console-s3);
+      }
+    }
+    &
+      [data-variant='primary']:disabled:not(
+        [data-console-work-state30='busy'],
+        [data-console-work-state30='done']
+      ) {
+      --console-work-face-ground30: var(--console-s2);
+      --console-work-face-image30: none;
+      background-color: var(--console-s2);
+      background-image: none;
+      border-color: transparent;
+      color: var(--console-quiet-s3);
+    }
+    & [data-variant='primary']:not(:disabled) {
+      box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 35%),
+        0 1px 2px rgb(0 0 0 / 30%);
+      &:hover {
+        box-shadow:
+          inset 0 1px 0 rgb(255 255 255 / 45%),
+          0 2px 6px rgb(0 0 0 / 28%);
+      }
+    }
+
+    /* 5. Up next: the picture of what comes, large enough to read, its words in two lines. */
+    & [data-testid='up-next'] {
+      height: auto;
+      gap: 12px;
+      padding: 6px;
+      margin-top: 8px;
+      background-color: var(--console-s2);
+      & [data-testid='next-up'] {
+        width: 72px;
+        height: 40.5px;
+        border-radius: 7px;
+        border-width: 2px;
+        box-shadow: none;
+      }
+      & [data-testid='up-next-words'] {
+        font-size: 14px;
+        line-height: 19px;
+        & > span:nth-of-type(2) {
+          display: block;
+          font-size: 11px;
+          line-height: 15px;
+          font-weight: 700;
+          letter-spacing: 0.08em;
+          color: var(--console-nxt);
+        }
+        & > [data-testid='up-next-dot'] {
+          display: none;
+        }
+        & > span:last-child {
+          display: block;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+      }
+      @media (min-height: 820px) {
+        & [data-testid='next-up'] {
+          width: 100px;
+          height: 56px;
+        }
+      }
+    }
+
+    /* 6. The lists: what is live is tinted red with a bar at its start, what is next has a gold bar; no boxes. */
+    & [data-testid='slide-thumb'] {
+      border-color: transparent;
+      border-radius: 9px;
+      &[aria-current='true'] {
+        background-color: var(--console-lvs);
+        background-image: linear-gradient(var(--console-live), var(--console-live));
+        background-origin: border-box;
+        background-repeat: no-repeat;
+        background-size: 4px 100%;
+        box-shadow: none;
+      }
+      &[data-next='true'] {
+        background-color: var(--console-s1);
+        background-image: linear-gradient(var(--console-nx), var(--console-nx));
+        background-origin: border-box;
+        background-repeat: no-repeat;
+        background-size: 4px 100%;
+        box-shadow: none;
+      }
+    }
+    & [data-zone='middle'] [data-testid='playlist-item'] {
+      border-color: transparent;
+      border-radius: 9px;
+      &.list-row-selected {
+        background-color: var(--console-s1);
+      }
+    }
+    & :is([data-testid='playlist-node'], [data-testid='presentation-row'])[aria-current='true'] {
+      background-image: linear-gradient(var(--console-ac), var(--console-ac));
+      background-origin: border-box;
+      background-repeat: no-repeat;
+      background-size: 3px 100%;
+      box-shadow: none;
+    }
+    & [data-zone='middle'] [data-group-line] {
+      display: none;
+    }
+    & [data-queue-item] {
+      border-radius: 8px;
+      &[aria-current='true'] {
+        background-color: var(--console-s2);
+        background-image: linear-gradient(var(--console-ac), var(--console-ac));
+        background-origin: border-box;
+        background-repeat: no-repeat;
+        background-size: 3px 100%;
+        box-shadow: none;
+        border-inline-start-color: transparent;
+        font-weight: 600;
+      }
+      &[data-item-kind='header'] {
+        color: var(--console-quiet-s1);
+        font-size: 11px;
+        font-weight: 700;
+      }
+    }
+    & :is([data-testid='sound-mute-audio'], [data-testid='sound-mute-video']) {
+      border-color: transparent;
+      background-color: var(--console-s2);
+      &[data-muted='true'] {
+        background-color: var(--console-tx);
+        color: var(--console-s1);
+      }
+    }
+    & .sound-desk [data-testid^='sound-level-']:not(:has([data-muted='true'])) .live-level {
+      --live-level-fill: var(--console-sl, var(--color-primary));
+    }
+    & :is([data-testid='simple-buttons'], [data-testid='layer-bar']) {
+      border-top-color: var(--console-ln);
+    }
+    & [data-testid='sound-desk'] {
+      border-color: transparent;
+    }
+    &
+      :is(
+        [data-testid='blackout-button'],
+        [data-testid='simple-blackout'],
+        [data-testid='wallpaper-button'],
+        [data-testid='simple-wallpaper']
+      )[data-dimmed='true'] {
+      box-shadow: var(--l31-soft);
+    }
+
+    /* What is on the screens, where the open tool goes while none is open. */
+    & .on-screen-list {
+      padding: 10px 12px 0;
+      & ul {
+        margin-top: 4px;
+      }
+      & li {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 34px;
+        padding-inline: 4px;
+        font-size: 14px;
+        color: var(--console-quiet-s1);
+        &[data-up] {
+          color: var(--console-tx);
+          font-weight: 600;
+        }
+      }
+      @media (max-height: 819px) {
+        padding-top: 4px;
+        & ul {
+          margin-top: 3px;
+        }
+        & li {
+          min-height: 22px;
+          font-size: 13px;
+        }
+      }
+    }
+    & .on-screen-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      box-shadow: inset 0 0 0 2px var(--console-quiet-s1);
+      opacity: 0.7;
+    }
+    & .on-screen-dot-up {
+      background: var(--console-ac);
+      box-shadow: none;
+      opacity: 1;
+    }
+    & .on-screen-state {
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--console-quiet-s1);
+    }
+
+    /* 7. Small titles: the words alone, smaller. */
+    & [data-zone='left'] [data-strip] :is(h2, h3).font-display {
+      font-size: 12px;
+      letter-spacing: 0.1em;
+      & svg {
+        display: none;
+      }
+    }
+    & [data-section-title] {
+      letter-spacing: 0.1em;
+    }
+
+    /* 8. The wallpaper: its picture, then its name, from the left. */
+    & .arrangement-wallpaper-main {
+      justify-content: flex-start;
+      text-align: start;
+      gap: 10px;
+      & .arrangement-wallpaper-thumbnail {
+        border-radius: 4px;
+      }
+      & .arrangement-wallpaper-words {
+        flex: 1;
+        text-align: start;
+      }
+    }
+
+    /* 10. The opening page: room between its parts, filled cards, and its four starts alike. */
+    & .today {
+      gap: clamp(14px, 3.2vh, 30px);
+    }
+    & :is(.today-card, .today-tile, .today-step, .today-chip, .today-quick-menu[data-variant]) {
+      border-color: transparent;
+      background-color: var(--console-s1);
+      box-shadow: var(--l31-soft);
+    }
+    & :is(.today-tile, .today-quick-menu[data-variant]:not(:disabled)):hover {
+      background-color: var(--console-s2);
+    }
+    & .today-quick .today-icon {
+      border-color: transparent;
+      background-color: transparent;
+    }
+    & .today-quick-menu[data-variant] {
+      padding-inline: 12px;
+      gap: 10px;
+      font-weight: 500;
+      --console-work-face-ground30: var(--console-s1);
+      &:not(:disabled):hover {
+        --console-work-face-ground30: var(--console-s2);
+      }
+      & > :is([data-console-icon30], svg) {
+        margin-inline: 9px;
+      }
+    }
+
+    /* 9. No single word left on a last line. */
+    & p:not(.truncate) {
+      text-wrap: pretty;
+    }
+    & :is(h2, h3):not(.truncate, .truncate *, [data-strip] *) {
+      text-wrap: balance;
+    }
+  }
+}

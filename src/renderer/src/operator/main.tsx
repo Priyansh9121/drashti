@@ -13,6 +13,7 @@ import '../styles/app.css';
 import '../styles/look-depth.css';
 // The colour combos' line under the top bar and one detail each (alpha.28, shared/appearance/combos.ts).
 import '../styles/looks-combos.css';
+import '../styles/look31.css';
 import { App } from './App';
 import { AccessGate } from '../access/AccessGate';
 import { OpeningAtStart } from '../opening/OpeningAtStart';
