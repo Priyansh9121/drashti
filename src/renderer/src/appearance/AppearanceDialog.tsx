@@ -99,11 +99,9 @@ function MovingChoice({ on, shown }: { on: boolean; shown: Appearance | null }) 
         label="Moving"
         data-testid="appearance-moving"
       />
-      {/* Since alpha.29 no colour set moves (the live appearances went with the old ones: appearance-moving.spec.ts;
-          docs/manual/settings.md, "Moving appearances"), D092. */}
       <p className="text-xs text-muted" data-testid="appearance-moving-words">
-        {shown?.moving ? `${name} moves: ${shown.moving.words}.` : `${name} is still.`} Since alpha.29 every
-        colour set is still, so the window does not move in it. LIVE and the show’s controls stay still.
+        {shown?.moving ? `${name} moves: ${shown.moving.words}.` : `${name} is still.`} LIVE and the show’s
+        controls stay still.
       </p>
     </section>
   );

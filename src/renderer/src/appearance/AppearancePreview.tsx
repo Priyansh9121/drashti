@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { Appearance } from '../../../shared/appearance/appearances';
+import { APPROVED_COLOURS_30 } from '../../../shared/appearance/approved-look30';
 import { hasStrips, headerImage, stripImage } from '../../../shared/appearance/vars';
 import type { ZoneColours } from '../../../shared/appearance/zones';
 import { cx } from '../ui/cx';
@@ -17,7 +18,8 @@ import { COMBO_DETAILS, type ComboDetail } from './combo-details';
  * detail too (appearance/combo-details.ts, held equal to styles/looks-combos.css), so the 16 no longer look alike: the
  * line under the top bar in its colour (double, dotted or plain), a pill Next, rounder or square corners, the chosen row
  * framed or underlined, bolder line-work. Drawn with flat rectangles only, as the rest of the picture is: a dotted or
- * double border would be a new way of drawing for the window (appearance-drawing.spec).
+ * double border would be a new way of drawing for the window (appearance-drawing.spec). alpha.31: a shiny one's picture
+ * wears its own metal, as the window does: the top bar, the edge under it, the chosen row's edge and Next.
  */
 
 function Bar({ colour, width, className }: { colour: string; width: string; className?: string }) {
@@ -90,6 +92,12 @@ function ComboRule({ detail, header }: { detail: ComboDetail; header: string }) 
   return <div className="h-[3px] shrink-0" data-part="rule" data-rule="plain" style={{ background: line }} />;
 }
 
+/** A shiny colour's own metal for its picture; none for a simple one, whose edges are plain lines. */
+function metalOf(id: string) {
+  const t = APPROVED_COLOURS_30.find((entry) => entry.id === id)?.t;
+  return !t || t.ems.startsWith('var(') ? null : t;
+}
+
 export function AppearancePreview({
   appearance,
   className,
@@ -125,6 +133,7 @@ export function AppearancePreview({
     depth ? (appearance.base === 'dark' ? colours['panel-3'] : colours.panel) : colours['panel-2'];
   const ring =
     appearance.base === 'dark' ? `color-mix(in srgb, ${c['live-edge']} 45%, transparent)` : '#d42a314b';
+  const metal = metalOf(appearance.id);
   const gradient = headerImage(appearance);
   // The chosen row's mark: an edge all round, or a combo's thicker frame or line under it.
   const chosenMark: CSSProperties =
@@ -149,10 +158,12 @@ export function AppearancePreview({
       <div
         className={cx('flex h-[13%] shrink-0 items-center gap-[4%] px-[4%]', !detail && 'border-b')}
         data-part="header"
+        data-metal={metal ? '' : undefined}
         data-decoration={gradient === 'none' ? undefined : ''}
         style={{
           backgroundColor: d.header,
           backgroundImage: gradient === 'none' ? undefined : gradient,
+          ...(metal && { '--picture-bar': metal.hdi }),
           borderColor: c.line,
         }}
       >
@@ -161,6 +172,13 @@ export function AppearancePreview({
         <Bar colour={d['on-header-muted']} width="10%" className="ml-auto" />
       </div>
       {detail && <ComboRule detail={detail} header={d.header} />}
+      {metal && (
+        <span
+          className="block h-[2px] shrink-0"
+          data-part="metal"
+          style={{ backgroundImage: `linear-gradient(90deg,${metal.ems})` }}
+        />
+      )}
       {d.band.length > 0 && (
         <div className="flex h-[3px] shrink-0" data-testid="appearance-preview-band">
           {d.band.map((colour, i) => (
@@ -181,7 +199,17 @@ export function AppearancePreview({
           <span
             className={cx('block h-[14%] border', row)}
             data-part="chosen"
-            style={{ background: tokens?.['--zone-left-selected'] ?? z.left['panel-3'], ...chosenMark }}
+            style={{
+              background: tokens?.['--zone-left-selected'] ?? z.left['panel-3'],
+              ...chosenMark,
+              ...(metal && {
+                borderColor: 'transparent',
+                backgroundImage: `linear-gradient(180deg,${metal.eds})`,
+                backgroundSize: '3px 100%',
+                backgroundRepeat: 'no-repeat',
+                backgroundOrigin: 'border-box',
+              }),
+            }}
           />
           <span className={cx('block h-[14%]', row)} style={{ background: raised(z.left) }} />
           <span className={cx('block h-[14%]', row)} style={{ background: raised(z.left) }} />
@@ -237,6 +265,10 @@ export function AppearancePreview({
               style={{
                 background: tokens?.['--zone-right-text'] ?? c.primary,
                 color: tokens?.['--zone-right-surface'] ?? c['on-primary'],
+                ...(metal && {
+                  backgroundImage: metal.acbi,
+                  boxShadow: `inset 0 1px 0 ${metal.kg}, 0 2px 0 ${metal.kf}`,
+                }),
               }}
             >
               Next

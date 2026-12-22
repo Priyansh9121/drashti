@@ -114,3 +114,9 @@
     }
   }
 }
+
+/* A small picture of a shiny colour (appearance/AppearancePreview.tsx): its own bar. Here, where the bar's file is found. */
+[data-testid='appearance-preview'] > [data-part='header'][data-metal] {
+  background-image: var(--picture-bar);
+  background-size: 100% 100%;
+}
