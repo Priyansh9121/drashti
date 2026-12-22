@@ -367,8 +367,8 @@
       box-shadow: var(--l31-soft);
     }
 
-    /* The open tool's name beside its fold, as every small title. */
-    & .arrangement-tool-body [data-tool-strip] [data-panel-heading] > button[aria-label]::after {
+    /* The open tool's name beside its fold, as every small title, in both modes. */
+    & [data-testid='tool-drawer-scroll'] [data-tool-strip] [data-panel-heading] > button[aria-label]::after {
       content: attr(aria-label);
       margin-inline-start: 2px;
       font-size: 11px;
