@@ -78,7 +78,13 @@ async function outputFor(app: ElectronApplication, screenId: string): Promise<Pa
  */
 async function expectNoDay(win: Page): Promise<void> {
   const date = await win.evaluate(() =>
-    new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date()),
+    // Owner's natural-date rule keeps the full local date in the accessible name.
+    new Intl.DateTimeFormat('en-GB', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }).format(new Date()),
   );
   await expect(win.getByTestId('today-calendar')).toHaveCount(1);
   await expect(win.getByTestId('app-header').getByTestId('today-calendar')).toHaveAccessibleName(

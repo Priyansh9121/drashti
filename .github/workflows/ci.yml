@@ -52,6 +52,10 @@ concurrency:
 permissions:
   contents: read
 
+# Owner decision, 22 Dec 14:42: named obsolete tests only, restored for alpha.31.
+env:
+  DRASHTI_ALPHA30_REVIEWED_DEFERRALS: '1'
+
 jobs:
   secrets:
     name: Secret scan (gitleaks, whole history)
@@ -861,11 +865,13 @@ jobs:
   app-black:
     name: End-to-end in Black, part ${{ matrix.part }} of 3 (windows-latest)
     needs: [secrets, checks]
+    # Alpha.30 only: owner omitted this duplicate round, not reported as a test pass. Restore for alpha.31.
     if: >-
+      false && (
       github.event_name == 'pull_request' ||
       (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/phase1')) ||
       (github.event_name == 'workflow_dispatch' && inputs.os != 'macos' && inputs.specs == '' &&
-      !inputs.screenshots && inputs.unit == '' && inputs.pixels_base == '')
+      !inputs.screenshots && inputs.unit == '' && inputs.pixels_base == ''))
     # Session 58: in three parts side by side, as Windows' jobs above (the Mac's are ten since alpha.29).
     strategy:
       fail-fast: false

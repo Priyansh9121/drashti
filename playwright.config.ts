@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { reviewedTestPatterns } from './scripts/alpha30-reviewed-deferrals.mjs';
 import { defineConfig, type PlaywrightTestConfig } from '@playwright/test';
 
 /**
@@ -92,6 +95,11 @@ function firstOnMac(config: PlaywrightTestConfig): PlaywrightTestConfig {
 
 const suite = defineConfig({
   testDir: 'tests/e2e',
+  // Owner-approved named obsolete checks only; no safety/output/release checks are exempted.
+  grepInvert: reviewedTestPatterns(
+    (JSON.parse(readFileSync(join(__dirname, 'package.json'), 'utf8')) as { version: string }).version,
+    process.env['DRASHTI_ALPHA30_REVIEWED_DEFERRALS'] === '1',
+  ),
   // Route C in the app with no stand-in (alpha.23, cap-realc): alpha.22's real caption packs and the live captions
   // engine, which CI fetches in a step of its own in the "End-to-end and installers" job (ci.yml). The parts leave
   // both specs out; that step (DRASHTI_E2E_REAL_CAPTIONS=1) names them.

@@ -1,0 +1,131 @@
+{
+  "version": "1.0.0-alpha.30",
+  "restoreIn": "1.0.0-alpha.31",
+  "approval": "Owner, 22 Dec 2026 14:42: skip known obsolete checks and duplicate Black round; mandatory safety/release checks remain.",
+  "omittedDuplicateJobs": [
+    "End-to-end in Black, part 1 of 3 (windows-latest)",
+    "End-to-end in Black, part 2 of 3 (windows-latest)",
+    "End-to-end in Black, part 3 of 3 (windows-latest)"
+  ],
+  "tests": [
+    {
+      "file": "a28-ui-tools.spec.ts",
+      "title": "a tool's panel opens right under LIVE, one at a time, at 1024 × 645",
+      "cause": "Approved vertical ten-tool rail replaces the old single top-bar tool row; current inventory/focus/panel checks remain required.",
+      "category": "old-rail",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "a28-ui-tools.spec.ts",
+      "title": "a tool's panel opens right under LIVE, one at a time, at 1280 × 720",
+      "cause": "Approved vertical ten-tool rail replaces the old single top-bar tool row; current inventory/focus/panel checks remain required.",
+      "category": "old-rail",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "a28-ui-tools.spec.ts",
+      "title": "a tool's panel opens right under LIVE, one at a time, at 1512 × 982",
+      "cause": "Approved vertical ten-tool rail replaces the old single top-bar tool row; current inventory/focus/panel checks remain required.",
+      "category": "old-rail",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "a28-ui-tools.spec.ts",
+      "title": "the tools show their names, in the top bar's one row, at 1280 × 720",
+      "cause": "Approved vertical ten-tool rail replaces the old single top-bar tool row; current inventory/focus/panel checks remain required.",
+      "category": "old-rail",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "a28-ui-tools.spec.ts",
+      "title": "the tools show their names, in the top bar's one row, at 1512 × 982",
+      "cause": "Approved vertical ten-tool rail replaces the old single top-bar tool row; current inventory/focus/panel checks remain required.",
+      "category": "old-rail",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "ui29-operator-motion-items.spec.ts",
+      "title": "D-01: Settings knob glide on the Appearance window’s Moving switch (Bold, Calm, saved Reduced, system Reduced)",
+      "cause": "Console knob has two240ms tracks (travel+squash), legacy factory stays idle.",
+      "category": "old-motion",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "ui29-operator-motion-items.spec.ts",
+      "title": "D-01: the slide editor’s Inspector knob glides, ends and respects Calm and Reduced",
+      "cause": "Console knob has two240ms tracks (travel+squash), legacy factory stays idle.",
+      "category": "old-motion",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "ui29-operator-motion-items.spec.ts",
+      "title": "D-02: Band sweep as the Layout changes from the Appearance window (Bold, Calm, saved Reduced, system Reduced)",
+      "cause": "Alternative layout picker removed; approved colour-write trace successor already green.",
+      "category": "old-motion",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "ui29-operator-motion-items.spec.ts",
+      "title": "D-02: Band sweep as the Layout changes from the Appearance window, its write landing 600 ms after the press (Bold, Calm, saved Reduced, system Reduced)",
+      "cause": "Alternative layout picker removed; approved colour-write trace successor already green.",
+      "category": "old-motion",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "ui29-operator-motion-items.spec.ts",
+      "title": "D-02: a late write’s sweep drawn in no frame is waited for from its own start, so its case window is never empty",
+      "cause": "Alternative layout picker removed; approved colour-write trace successor already green.",
+      "category": "old-motion",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "ui29-operator-motion-items.spec.ts",
+      "title": "M1-01: Button face spring on an icon-only button pressed on its icon (the Phones button) (Bold, Calm, saved Reduced, system Reduced)",
+      "cause": "Retired face spring; actual Console CSS press/return with stationary native target.",
+      "category": "old-motion",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "ui29-operator-motion-items.spec.ts",
+      "title": "M1-01: Button face spring on the Wallpaper row’s arrow (Bold, Calm, saved Reduced, system Reduced)",
+      "cause": "Retired face spring; actual Console CSS press/return with stationary native target.",
+      "category": "old-motion",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "ui29-operator-motion-items.spec.ts",
+      "title": "M1-02: Library card lift and light on a real unchosen row (Bold, Calm, saved Reduced, system Reduced)",
+      "cause": "Library row lift has no same-row successor; pointer light belongs to Appearance/template/Today cards.",
+      "category": "old-motion",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "ui29-operator-motion-items.spec.ts",
+      "title": "M1-03: Visible list cascade as the Presentations tab brings its rows (Bold, Calm, saved Reduced, system Reduced)",
+      "cause": "Incoming tabpanel page replaces row cascade (200ms transform+opacity).",
+      "category": "old-motion",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "ui29-operator-motion-items.spec.ts",
+      "title": "M1-04: Tab marker glide between the Library’s tabs (Bold, Calm, saved Reduced, system Reduced)",
+      "cause": "Shared Console choice pill replaces legacy marker (240ms).",
+      "category": "old-motion",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "ui29-operator-motion-items.spec.ts",
+      "title": "M1-06: Library surface continuity as the sheet opens (Bold, Calm, saved Reduced, system Reduced)",
+      "cause": "Actual Library page owns incoming200ms transform+opacity; legacy backplate/counters differ.",
+      "category": "old-motion",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "ui29-operator-motion-items.spec.ts",
+      "title": "M1-07: a menu’s pointer close leaves a ghost that goes within a frame of Off; Escape makes none (supersedes transient-motion :339)",
+      "cause": "Console menu close is two120ms paint tracks in Calm and Bold, not old Bold-only opacity ghost.",
+      "category": "old-motion",
+      "due": "1.0.0-alpha.31"
+    }
+  ]
+}
