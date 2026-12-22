@@ -831,6 +831,19 @@ async function playlistPart(s: Stage): Promise<void> {
     presses: ['click'],
   });
   await act(s, 'next: in a playlist of 200', () => nextTimes(win, 12), { show: true, presses: ['click'] });
+  await act(
+    s,
+    'next: by key, a hand just off the mouse',
+    async () => {
+      for (let i = 0; i < 4; i++) {
+        await win.mouse.move(700 + i * 8, 400);
+        await letTimePass(win, 500, 'a hand goes to the keyboard');
+        await win.keyboard.press('ArrowRight');
+        await letTimePass(win, 500, 'between two presses');
+      }
+    },
+    { show: true, presses: ['keydown'] },
+  );
   await act(s, 'playlist: a row chosen', () => win.getByTestId('playlist-item').first().click(), {
     until: '[data-testid="playlist-item"][data-marked="true"]',
     presses: ['click'],
