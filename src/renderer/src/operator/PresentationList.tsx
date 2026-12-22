@@ -1,4 +1,4 @@
-import { playKirtanFilter30 } from '../library/filter-motion30';
+import { playRows30 } from '../library/filter-motion30';
 import { useWorkProps30 } from './operator-work30';
 import { OperatorSkeleton30 } from './OperatorSkeleton30';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -299,7 +299,7 @@ export function PresentationList({ platform }: { platform: string }) {
   }, [heights]);
   // Its rows measured only when they can have moved, never on a scroll (structure-motion.ts, review S3).
   useListMotion(listRef, rowIds, presentationsView(tab, searching, filters), 'data-structure-row', layout);
-  useLayoutEffect(() => playKirtanFilter30(listRef.current), [filters]);
+  useLayoutEffect(() => playRows30(listRef.current), [filters]);
   const { start, end } = visibleRows(layout, view.top, view.height, MARGIN);
   // Many chosen at once (Session 44): a box dragged from an empty place in the list (rows drawn or not, by
   // their places), Cmd-A, and Shift and Cmd clicks as before.

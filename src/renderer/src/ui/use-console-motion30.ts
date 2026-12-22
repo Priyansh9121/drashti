@@ -1,6 +1,7 @@
 import { installConsolePointer30 } from '../motion/console-pointer-bindings30';
 import { stopConsoleAnimations30 } from '../motion/console-transition30';
 import { useSyncExternalStore } from 'react';
+import './smooth31.css';
 import {
   CONSOLE_MOTION30,
   CONSOLE_OUT30,

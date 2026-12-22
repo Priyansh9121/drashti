@@ -232,7 +232,9 @@ export function Header({
               className="today-home"
               onClick={showToday}
             >
-              Drashti
+              <span data-press31="" className="inline-block">
+                Drashti
+              </span>
             </button>
           </h1>
           <GujaratiName className={wordmarkClass(crowded)} />
