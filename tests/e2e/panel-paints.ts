@@ -1,0 +1,67 @@
+import type { Page } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { activePaint } from './approved-appearance-axis';
+import { cssPaint30 } from './css-paint30';
+
+/*
+ * The window's panels in alpha.31's colours (the owner's "rich movable colours", 23 Dec 2026). A colour with moving light
+ * draws each panel in one glass over the ground the light is on, as clear as its own list says (`pa`), and never one
+ * glass on another, which would hide the light and change the words' contrast; the middle is glass only over the five
+ * strong lights, else the ground itself. A colour with no light has solid panels.
+ */
+
+/** The parts read: each column, and the show bar. */
+const PANELS = {
+  left: '[data-testid="column-left"]',
+  middle: '[data-testid="column-middle"]',
+  right: '[data-testid="column-right"] > [data-arrangement-slot="live"]',
+  bar: '[data-testid="layer-bar"]',
+} as const;
+
+/** A fill as the page draws it (a mix, a relative colour, a custom property), from a throwaway element in its body. */
+export const filledAs = (win: Page, fill: string) =>
+  win.evaluate((f) => {
+    const probe = document.createElement('div');
+    probe.style.backgroundColor = f;
+    document.body.append(probe);
+    const colour = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return colour;
+  }, fill);
+
+/** What is painted behind a part, from it outwards: every fill that is not clear, up to the first solid one. */
+export const paintsBehind = (win: Page, selector: string) =>
+  win.evaluate((sel) => {
+    const fills: string[] = [];
+    const part = document.querySelector(sel);
+    if (!part) throw new Error(`Missing ${sel}`);
+    for (let el: Element | null = part; el; el = el.parentElement) {
+      const fill = getComputedStyle(el).backgroundColor;
+      if (fill === 'rgba(0, 0, 0, 0)') continue;
+      fills.push(fill);
+      if (!/^rgba|\//u.test(fill)) break;
+    }
+    return fills;
+  }, selector);
+
+/** Every panel's paints, as paintsBehind reads them. */
+export async function panelsDrawn(win: Page): Promise<Record<keyof typeof PANELS, string[]>> {
+  const [left, middle, right, bar] = await Promise.all(
+    [PANELS.left, PANELS.middle, PANELS.right, PANELS.bar].map((part) => paintsBehind(win, part)),
+  );
+  return { left: left ?? [], middle: middle ?? [], right: right ?? [], bar: bar ?? [] };
+}
+
+/** What a panel of this colour is, and its middle: one glass and the ground, or one solid paint. */
+export async function panelsOf(win: Page, id: string) {
+  const paint = activePaint(id);
+  const looks = (await win.locator('html').getAttribute('data-look-motion'))?.split(' ') ?? [];
+  const light = looks.includes('light');
+  expect(light, `${id}: the light and the glass go together`).toBe(paint.pa !== '100%');
+  const ground = cssPaint30(paint.bg);
+  const panel = light
+    ? [await filledAs(win, `color-mix(in srgb, ${paint.s1} ${paint.pa}, transparent)`), ground]
+    : [cssPaint30(paint.s1)];
+  const middle = light && looks.includes('blaze') ? panel : [ground];
+  return { light, panel, zones: { left: panel, middle, right: panel, bar: panel } };
+}

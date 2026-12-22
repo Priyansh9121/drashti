@@ -169,7 +169,7 @@ test('the left column runs evenly to both edges: its parts as far from the windo
 /** What draws a picture (the Blender art's box or picture, the drawn mark, the unlit lamp) in this place. */
 const PICTURES = '[data-art], img, picture, svg[data-mark], [data-testid="unlit-lamp"]';
 
-test('no diya before “Drashti” in the top bar nor in the empty places, in Pro and Simple Mode; the Gujarati name stays on the name’s line, and the empty places keep their words and their icon (the owner, 11 Dec 2026: “Both of those”)', async () => {
+test('no picture in “Drashti” itself in the top bar nor in the empty places, in Pro and Simple Mode; the approved top bar has no Gujarati name, and with more contrast it stays on the name’s line; the empty places keep their words and their icon (the owner, 11 Dec 2026: “Both of those”)', async () => {
   test.setTimeout(120_000);
   // Nothing chosen in the middle, so its Start here shows (no placeholder presentation to open).
   const { app } = await launchApp(NO_PLACEHOLDERS);
@@ -182,15 +182,22 @@ test('no diya before “Drashti” in the top bar nor in the empty places, in Pr
     await expect(name).toHaveText('Drashti');
     await expect(name.locator(PICTURES)).toHaveCount(0);
     await expect(header.locator('[data-art]')).toHaveCount(0);
-    // The Gujarati name 6 px after "Drashti", on its line: their middles within half a pixel. alpha.29's arranged top bar
-    // (4dd45994e; ui29 design-zones/mock.src.html, the approved photos' `.brand small`: 6 px); alpha.28's was 10 px.
+    // alpha.31's approved top bar (look31.css, "The top bar") has the tile and the name alone: no Gujarati name.
     const gujarati = header.locator('[data-wordmark]');
+    await expect(gujarati).toHaveCount(1);
+    await expect(gujarati).toBeHidden();
+    // With more contrast the plain bar keeps it, 6 px after "Drashti", on its line: their middles within half a pixel.
+    // alpha.29's arranged top bar (4dd45994e; ui29 design-zones/mock.src.html, the approved photos' `.brand small`:
+    // 6 px); alpha.28's was 10 px.
+    await win.emulateMedia({ contrast: 'more' });
     await expect(gujarati).toBeVisible();
     const [a, b] = [await name.boundingBox(), await gujarati.boundingBox()];
     expect(Math.abs((a?.y ?? 0) + (a?.height ?? 0) / 2 - ((b?.y ?? 0) + (b?.height ?? 0) / 2))).toBeLessThan(
       0.5,
     );
     expect((b?.x ?? 0) - ((a?.x ?? 0) + (a?.width ?? 0))).toBeCloseTo(6, 0);
+    await win.emulateMedia({ contrast: 'no-preference' });
+    await expect(gujarati).toBeHidden();
     // The empty places: the playlists' (no playlist yet) and the middle's, Today's first steps (alpha.28 UI pass, P8).
     const playlists = win.locator('.lamp-empty').filter({ has: win.getByText('No playlists yet') });
     await expect(playlists).toBeVisible();
@@ -213,6 +220,8 @@ test('no diya before “Drashti” in the top bar nor in the empty places, in Pr
     await expect(simpleName).toHaveText('Drashti');
     await expect(simpleName.locator(PICTURES)).toHaveCount(0);
     await expect(simple.locator('header [data-art]')).toHaveCount(0);
+    // Simple Mode's top bar is the same approved one, so it has none either.
+    await expect(simple.locator('header [data-wordmark]')).toBeHidden();
     const empty = simple.locator('.lamp-empty');
     await expect(empty.first()).toBeVisible();
     await expect(empty.locator(PICTURES)).toHaveCount(0);

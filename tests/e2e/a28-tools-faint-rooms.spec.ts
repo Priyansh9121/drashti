@@ -48,9 +48,11 @@ const hex = (rgb: string | null | undefined): string => {
 /** What is seen under the badge: the page's backgrounds down to its own, each laid over the last (outermost first). */
 const seenGround = (layers: readonly string[] | undefined): string => {
   const over = (layers ?? []).reduce<number[] | null>((under, colour) => {
-    const [r = 0, g = 0, b = 0, alpha = 1] = (/^rgba?\(([^)]*)\)$/u.exec(colour)?.[1] ?? 'none')
-      .split(', ')
-      .map(Number);
+    // A panel over the moving light (alpha.31) is glass, a mix the page writes as `color(srgb r g b / a)`, each 0 to 1.
+    const mix = /^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)(?: \/ ([\d.]+))?\)$/u.exec(colour);
+    const [r = 0, g = 0, b = 0, alpha = 1] = mix
+      ? [...mix.slice(1, 4).map((c) => Number(c) * 255), Number(mix[4] ?? 1)]
+      : (/^rgba?\(([^)]*)\)$/u.exec(colour)?.[1] ?? 'none').split(', ').map(Number);
     if (Number.isNaN(r)) throw new Error(`Cannot read this background: ${colour}`);
     if (alpha === 0) return under;
     if (under === null && alpha < 1) throw new Error(`Nothing opaque under ${colour}`);
