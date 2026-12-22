@@ -34,15 +34,15 @@ test('Simple Mode’s right column stands still at every height of the window', 
           const parts = [...root.querySelectorAll('[data-testid], button')].filter(
             (el) => !el.closest('[data-chip-warm-up]'),
           );
-          const places = () => parts.map((el) => Math.round(el.getBoundingClientRect().top * 10) / 10);
-          const at = places();
+          const place = (el: Element) => Math.round(el.getBoundingClientRect().top * 10) / 10;
+          const at = parts.map(place);
           const out = new Set<string>();
           for (let i = 0; i < 20; i++) {
             await frame();
-            places().forEach((top, n) => {
+            parts.forEach((el, n) => {
               // One taken away meanwhile (a finished fade's old picture) has not moved.
-              if (top !== at[n] && parts[n]?.isConnected)
-                out.add(parts[n]?.getAttribute('data-testid') ?? parts[n]?.textContent ?? '');
+              if (el.isConnected && place(el) !== at[n])
+                out.add(el.getAttribute('data-testid') ?? el.textContent);
             });
           }
           return [...out];
