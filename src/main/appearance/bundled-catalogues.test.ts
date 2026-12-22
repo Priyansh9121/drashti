@@ -1,5 +1,5 @@
 import { APPROVED_APPEARANCES_30 } from '../../shared/appearance/approved-appearance30';
-import { createCombinationProvider } from '../../shared/appearance/combination-provider';
+import { createCombinationProvider } from '../../shared/appearance/combination-provider.fixture';
 import { EventEmitter } from 'node:events';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -7,7 +7,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DRAFT_ARRANGEMENTS } from '../../shared/appearance/combination-manifest';
 import { APPEARANCE_FILE } from './appearance-file';
-import { createMountedAppearanceService, type ComputerTheme } from './appearance-service';
+import type { ComputerTheme } from './appearance-service';
+import { createMountedAppearanceService } from './combination-mount.fixture';
 import { BUNDLED_CATALOGUES } from './bundled-catalogues';
 
 interface Entry {

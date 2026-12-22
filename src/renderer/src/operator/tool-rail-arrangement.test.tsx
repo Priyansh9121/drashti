@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { TOOL_BY_ID } from './live-tools';
-import { PRO_TOOL_IDS, type ToolId } from './tool-dock-state';
+import { TOOL_IDS, type ToolId } from './tool-dock-state';
 import type { ToolRailPlacement } from './tool-dock-navigation';
 import { ToolRail } from './ToolRail';
 import { GOLD_BAR } from '../ui/signature';
@@ -11,7 +11,7 @@ const draw = (placement: ToolRailPlacement, compact = false, selected: ToolId | 
   const props = {
     placement,
     compact,
-    eligible: PRO_TOOL_IDS,
+    eligible: TOOL_IDS,
     selected,
     statuses: [],
     roving: 'messages' as ToolId,
@@ -31,7 +31,7 @@ describe('one canonical tool renderer in each arrangement placement', () => {
       expect(html).toContain(`data-tool-placement="${placement}"`);
       expect(html.match(/role="toolbar"/gu)).toHaveLength(1);
       expect(html.match(/tabindex="0"/gu)).toHaveLength(1);
-      for (const id of PRO_TOOL_IDS) {
+      for (const id of TOOL_IDS) {
         expect(html.match(new RegExp(`data-testid="tool-rail-${id}"`, 'gu')), id).toHaveLength(1);
         expect(html).toContain(`aria-label="${TOOL_BY_ID[id].name}"`);
         expect(html).toContain(`data-tool-icon="${id}"`);
@@ -57,7 +57,7 @@ describe('one canonical tool renderer in each arrangement placement', () => {
 
 describe('chosen tools keep their gold bar inside their own trigger', () => {
   const cases = (['topbar', 'rail', 'grid'] as const).flatMap((placement) =>
-    [false, true].flatMap((compact) => PRO_TOOL_IDS.map((selected) => ({ placement, compact, selected }))),
+    [false, true].flatMap((compact) => TOOL_IDS.map((selected) => ({ placement, compact, selected }))),
   );
   it.each(cases)(
     '$placement compact=$compact chosen=$selected has one gold bar on its visible trigger',

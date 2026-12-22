@@ -79,11 +79,17 @@ export function subscribe(listener: () => void): () => void {
     root.style.setProperty('--a30-glide', CONSOLE_GLIDE30);
     root.style.setProperty('--a30-heart-spring', CONSOLE_SPRING30);
     root.style.setProperty('--a30-spring', CONSOLE_SPRING30);
+    const say = () => {
+      for (const notify of listeners) notify();
+    };
     const changed = () => {
       active = compute();
       root.dataset['consoleMotion30'] = active ? 'on' : 'off';
       if (!active) stopConsoleAnimations30();
-      for (const notify of listeners) notify();
+      // Every button draws itself again as motion comes on: once the page is idle, or the window's first press waited for
+      // it (30 ms on a fast Mac; alpha.31).
+      if (active && !document.hidden) requestIdleCallback(say, { timeout: 1000 });
+      else say();
     };
     const input = (event: Event) => {
       if (event.type === 'keydown') keyboardEpoch++;
@@ -96,7 +102,9 @@ export function subscribe(listener: () => void): () => void {
     root.dataset['consolePointer30'] = 'no';
     document.addEventListener('pointerdown', input, { capture: true, passive: true });
     document.addEventListener('pointermove', input, { capture: true, passive: true });
-    document.addEventListener('keydown', input, true);
+    // On the window: a menu, a number box and a find box take their own keys there and let them go no further, so heard
+    // on the document Escape left the pointer's motion on, and the menu it closed still played its exit (alpha.31).
+    window.addEventListener('keydown', input, true);
     const stopPointer = installConsolePointer30(document);
     changed();
     const observer = new MutationObserver(changed);
@@ -112,7 +120,7 @@ export function subscribe(listener: () => void): () => void {
       stopConsoleAnimations30();
       document.removeEventListener('pointerdown', input, true);
       document.removeEventListener('pointermove', input, true);
-      document.removeEventListener('keydown', input, true);
+      window.removeEventListener('keydown', input, true);
       pointer = false;
       delete root.dataset['consolePointer30'];
       observer.disconnect();

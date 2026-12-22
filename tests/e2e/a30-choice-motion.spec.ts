@@ -137,12 +137,17 @@ for (const id of ['s58', 's37'])
       await importer.click();
       const menu = win.getByRole('menu', { name: 'Import', exact: true });
       await expect(menu).toHaveAttribute('data-console-choice-menu', '');
-      await step(menu, 96);
+      // Only the menu's face grows (ui/Menu.tsx): the menu itself, and with it each choice's place, never moves.
+      const face = menu.locator('[data-console-choice-surface30]');
+      await step(face, 96);
+      expect(await menu.evaluate((n) => n.getAnimations().length), 'the menu itself never moves').toBe(0);
       expect(await importer.boundingBox(), 'native menu trigger stays stationary').toEqual(importBox);
       const origin = await menu.evaluate((n) => {
         const s = getComputedStyle(n);
+        const grows = n.querySelector('[data-console-choice-surface30]');
+        if (!grows) throw Error('Missing the menu face');
         return {
-          origin: s.transformOrigin.split(' ').map(Number.parseFloat),
+          origin: getComputedStyle(grows).transformOrigin.split(' ').map(Number.parseFloat),
           left: parseFloat(s.left),
           top: parseFloat(s.top),
         };

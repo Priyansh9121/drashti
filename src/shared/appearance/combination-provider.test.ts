@@ -9,7 +9,7 @@ import {
   combinationManifest,
   type DraftArrangement,
 } from './combination-manifest';
-import { createCombinationProvider, type CombinationProvider } from './combination-provider';
+import { createCombinationProvider, type CombinationProvider } from './combination-provider.fixture';
 import { drawAppearance, type AppearanceRoot } from './draw';
 import type { AppearanceNow } from './appearances';
 

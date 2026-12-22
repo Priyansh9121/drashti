@@ -122,7 +122,8 @@ export interface GoLive {
 
 /**
  * The big button and its line. `ready`: the show's state has come (until then nothing can be put up). Counts: how
- * many cameras, and pictures or videos, there are to choose from (null: still looking).
+ * many cameras, and pictures or videos, there are to choose from (null: still looking). `simple`: in Simple Mode, whose
+ * window has no Media and no Library: with none to choose, its line says where there one comes from.
  */
 export function goLive(o: {
   ready: boolean;
@@ -131,6 +132,7 @@ export function goLive(o: {
   choice: PipChoice | null;
   inputs: number | null;
   media: number | null;
+  simple?: boolean;
 }): GoLive {
   const up = o.box !== null;
   if (o.box !== null && o.choice !== null && sameSource(o.box.source, o.choice))
@@ -142,11 +144,17 @@ export function goLive(o: {
   if (o.kind === 'input' && o.inputs === null) return why('Looking for cameras…');
   if (o.kind === 'input' && o.inputs === 0)
     return why(
-      'No camera yet: add one in Drashti’s main window (Media, Video inputs), or choose a picture or video.',
+      o.simple
+        ? 'No camera yet: one is added in Pro Mode. Or choose a picture or video.'
+        : 'No camera yet: add one in Drashti’s main window (Media, Video inputs), or choose a picture or video.',
     );
   if (o.kind === 'media' && o.media === null) return why('Looking for pictures and videos…');
   if (o.kind === 'media' && o.media === 0)
-    return why('No pictures or videos yet: import some in the Library first.');
+    return why(
+      o.simple
+        ? 'No pictures or videos yet: add some to the playlist first.'
+        : 'No pictures or videos yet: import some in the Library first.',
+    );
   if (o.choice === null) return why('Choose what to show small first.');
   return up
     ? {

@@ -8,9 +8,10 @@ import { pipName } from '../render/pip';
 import { dispatch } from './actions';
 
 /*
- * Picture in picture in the operator window (Session 50): its dialog (Picture in Picture…, its section under LIVE
- * and the Tools menu, Pro Mode), the box's place as the library remembers it for next time, and
- * what the box holds in words. The box itself is the engine's (layers.pip): showPip, hidePip, swapPip, placePip.
+ * Picture in picture in the operator window (Session 50): its dialog (since alpha.31 the practice show's alone:
+ * pip-open.ts; the show has Picture in Picture's own window), the box's place as the library remembers it for next
+ * time, and what the box holds in words. The box itself is the engine's (layers.pip): showPip, hidePip, swapPip,
+ * placePip.
  */
 
 /**
@@ -27,8 +28,8 @@ export const usePipLast = create<{ kind: 'input' | 'media' | 'slides' | null }>(
 
 /**
  * The box up on the hall's screens now (the engine's layers.pip), or null: what every Take off and every "on" sign
- * reads (the owner's review, 8 Dec 2026, item 4), the section's, the dialog's, LIVE's line, and the top bar's and the
- * bottom strip's (rev8-layout's). The show's box, never the practice show's (which has none).
+ * reads (the owner's review, 8 Dec 2026, item 4), the dialog's, LIVE's line, and the top bar's and the bottom strip's
+ * (rev8-layout's). The show's box, never the practice show's (which has none).
  */
 export const usePipBox = (): PipLayer | null => useEngine((s) => s.state?.layers.pip ?? null);
 

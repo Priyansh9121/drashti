@@ -1365,9 +1365,12 @@ export const PAGE_METHODS = {
   // only the box's commands (tools.command, scoped by main/windows/operator-tool-windows.ts). It saves no place (a
   // box up is remembered by the main process as it moves), changes no camera, and opens or closes no window. With P10
   // joined: read the layouts and choose one, and ask for the editor (Edit layouts…), which the operator window opens
-  // (main/pip/pip-layouts-ipc.ts); making, changing and deleting one stay that editor's.
+  // (main/pip/pip-layouts-ipc.ts); making, changing and deleting one stay that editor's. It reads the mode (alpha.31,
+  // as the Tools page does): in Simple Mode it leaves out Edit layouts…, which is Pro Mode's.
   pip: [
     'health.report',
+    'app.getMode',
+    'app.onModeChanged',
     'app.renderError',
     'engine.onMessage',
     'engine.snapshot',

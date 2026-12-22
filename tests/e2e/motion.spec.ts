@@ -83,6 +83,29 @@ function moving(win: Page, selector: string) {
   }, selector);
 }
 
+/**
+ * The bar's buttons, but for Lower Thirds: it opens its studio and changes no screen (data-opener, alpha.28 P7), and
+ * answers a press as every such button does since alpha.30. Every other one is a show control, and never moves.
+ */
+const BAR_SHOW = '[data-testid="layer-bar"] button:not([data-opener])';
+
+/** Lower Thirds is the bar's one opener, no show control, and its own box has nothing to move it. */
+async function lowerThirdsAloneOpens(win: Page): Promise<void> {
+  const openers = await win.locator('[data-testid="layer-bar"] [data-opener]').evaluateAll((all) =>
+    all.map((el) => {
+      const moves = /transform|translate|scale|rotate|opacity|all/u.test(
+        getComputedStyle(el).transitionProperty,
+      );
+      return {
+        id: el.getAttribute('data-testid'),
+        show: el.closest('[data-show-control]') !== null || el.querySelector('[data-show-control]') !== null,
+        moves,
+      };
+    }),
+  );
+  expect(openers).toEqual([{ id: 'bar-lower-thirds', show: false, moves: false }]);
+}
+
 test('the window opens settled with what its first data shows; what comes later still arrives', async () => {
   // Opening is when a computer without a graphics chip can least spare frames (ui/motion.ts): the
   // empty playlist list that comes with the window's first data is simply there, with no smoke.
@@ -176,8 +199,8 @@ test('show controls, thumbnails and the live picture never move, in Pro Mode and
   await dispatch(win, { type: 'goLive', presentationId: presentation, slideIndex: 0 });
   await expect(win.getByTestId('slide-thumb').first()).toHaveAttribute('aria-current', 'true');
 
-  const SHOW =
-    '[data-testid="layer-bar"] button, [data-testid="show-next"], [data-testid="show-back"], [data-testid="slide-thumb"], [data-testid="playlist-item"], [data-testid="live-preview"]';
+  await lowerThirdsAloneOpens(win);
+  const SHOW = `${BAR_SHOW}, [data-testid="show-next"], [data-testid="show-back"], [data-testid="slide-thumb"], [data-testid="playlist-item"], [data-testid="live-preview"]`;
   expect(await moving(win, SHOW)).toEqual([]);
   // Hovered, pressed and lit too.
   await win.getByTestId('blackout-button').hover();
@@ -214,11 +237,15 @@ test('show controls, thumbnails and the live picture never move, in Pro Mode and
  * and a notice's own frames already were, and the layer paints an arrival instead, for the pointer only
  * (operator-bindings.ts). A key opens and closes the keys sheet with nothing painted and no copy left. The Screens sheet
  * holds the pictures of the screens (data-a11y-picture), so nothing paints on it (operator-bindings.ts:382,
- * operator-paint.ts:2-7): only the pressed Screens answers (M1-01). A menu arrives as M1-07: Bold 0.96 and a fade over --dur-menu (160 ms), Calm a fade from 0.7 over
- * --dur-press (90 ms). Help and a notice from the main process paint nothing (operator-bindings.ts surfaceFor names
- * neither; operator-notice.ts). Their pointer-free insides still arrive by CSS over 160 ms, as before
- * (transient-motion.css:48-64), and with reduced motion not at all. The lead's C041 ruling, 16 Dec 2026: the same
- * moments, the same or stricter limits, each mode pinned.
+ * operator-paint.ts:2-7): only the pressed Screens answers. Help and a notice from the main process paint nothing
+ * (operator-bindings.ts surfaceFor names neither; operator-notice.ts). Their pointer-free insides still arrive by CSS over
+ * 160 ms, as before (transient-motion.css:48-64), and with reduced motion not at all. The lead's C041 ruling, 16 Dec
+ * 2026: the same moments, the same or stricter limits, each mode pinned.
+ *
+ * alpha.31: Console's own approved motion took two of the layer's paints over (operator-bindings.ts play and surfaceFor
+ * pass them by): a press moves the pressed button's words and icon, and a menu grows from where it was asked for, its
+ * face over 240 ms and its words' fade over 120 ms (ui/Menu.tsx). So the layer paints nothing here any more, in any mode,
+ * and what does move is read as it starts: for the pointer alone, with a chip alone, never with reduced motion.
  */
 test('dialogs, sheets, menus and notices: still where a key opens them, painted by the operator layer where the pointer does, and they leave unseen by the show’s keys (847a5be00)', async () => {
   test.setTimeout(300_000);
@@ -233,6 +260,7 @@ test('dialogs, sheets, menus and notices: still where a key opens them, painted 
           return `${st.animationName} ${st.animationDuration}`;
         });
     const watched = await watchPaints(win);
+    const moves = await watchMoves(win);
     // Once the show's keys have put a presentation live, the live dot breathes on its own in Lively (M1-11, ambient,
     // operator-items.ts): not these moments', so not read here.
     const paints = async () => (await watched()).filter((line) => !line.startsWith('ring on live-dot:'));
@@ -241,6 +269,7 @@ test('dialogs, sheets, menus and notices: still where a key opens them, painted 
     // The keys sheet, by its key: there at once, its dim too, nothing painted.
     await quiet(win);
     await watchPaints(win);
+    await watchMoves(win);
     await win.keyboard.press('Shift+Slash');
     const keys = win.getByTestId('keys-sheet');
     await expect(keys).toBeVisible();
@@ -254,6 +283,7 @@ test('dialogs, sheets, menus and notices: still where a key opens them, painted 
     await expect(win.locator('[aria-modal="true"]')).toHaveCount(0);
     await letTimePass(win, 300, 'long enough for a paint or a leaving copy to have started');
     expect(await paints(), said('nothing paints for a key')).toEqual([]);
+    expect(await moves(), said('nothing moves for a key')).toEqual([]);
     await expect(win.locator('[data-leaving-host]')).toHaveCount(0);
     if (mode.first) {
       const presentation = await win.evaluate(
@@ -278,6 +308,7 @@ test('dialogs, sheets, menus and notices: still where a key opens them, painted 
     // so only Screens answers its press.
     await quiet(win);
     await watchPaints(win);
+    await watchMoves(win);
     await win.getByRole('button', { name: 'Screens', exact: true }).click();
     const sheet = win.locator('[data-motion="sheet"]');
     await expect(sheet).toBeVisible();
@@ -288,51 +319,45 @@ test('dialogs, sheets, menus and notices: still where a key opens them, painted 
       said('it holds what the layer never moves'),
     ).toBeGreaterThan(0);
     await letTimePass(win, 400, 'long enough for an arrival to have started');
-    expect(await paints(), said('only the pressed Screens answers')).toEqual(
-      {
-        bold: [
-          'face on Screens: transform scale(1) → scale(0.98), 500 ms',
-          'face on Screens: transform now → scale(1), 500 ms',
-        ],
-        calm: ['face on Screens: opacity 0.75 → 1, 90 ms'],
-        none: [],
-      }[mode.plays],
-    );
+    expect(await paints(), said('the layer paints nothing')).toEqual([]);
+    onlyThePressedAnswers(await moves(), 'Screens', mode, 'only the pressed Screens answers');
     await watchPaints(win);
+    await watchMoves(win);
     await win.keyboard.press('Escape');
     await expect(sheet).toHaveCount(0);
     await letTimePass(win, 300, 'long enough for a leaving copy to have started');
     expect(await paints(), said('it leaves by its key, nothing painted')).toEqual([]);
+    expect(await moves(), said('it leaves by its key, nothing moving')).toEqual([]);
 
-    // A menu, by the pointer: its frame there at once, M1-07's paint over it; its pointer-free visuals rise by CSS.
+    // A menu, by the pointer: its frame and its choices there at once; its face grows and its words fade in.
     await openLibrary(win);
     await quiet(win);
     await watchPaints(win);
+    await watchMoves(win);
     await win.getByTestId('presentation-list').getByRole('button').first().click({ button: 'right' });
     await expect(win.getByRole('menu')).toBeVisible();
     expect(await animationOf('[role="menu"]'), said('the menu')).toBe('none 0s');
-    expect(await animationOf('[role="menu"] .motionui-visual'), said('its visuals')).toBe(
-      mode.plays === 'none' ? 'none 0s' : 'surface-in 0.16s',
-    );
+    expect(await animationOf('[role="menu"] .motionui-visual'), said('its visuals')).toBe('none 0s');
     await letTimePass(win, 400, 'long enough for an arrival to have started');
+    expect(await paints(), said('the layer paints nothing over the menu')).toEqual([]);
     expect(
-      (await paints()).filter((line) => line.includes(' on menu:')),
-      said('the menu arrives as M1-07'),
-    ).toEqual(
-      {
-        bold: [
-          'face on menu: transform scale(0.96) → scale(1), 160 ms',
-          'face on menu: opacity 0 → 1, 160 ms',
-        ],
-        calm: ['face on menu: opacity 0.7 → 1, 90 ms'],
-        none: [],
-      }[mode.plays],
-    );
+      (await moves()).filter((line) => line.startsWith('menu: ')),
+      said('the menu grows once'),
+    ).toEqual(mode.console ? ['menu: transform 240', 'menu: opacity 120'] : []);
+    // Grown, nothing is left on it: its choices are drawn as they stand.
+    expect(
+      await win
+        .getByRole('menu')
+        .evaluate((menu) => [menu, ...menu.querySelectorAll('*')].flatMap((el) => el.getAnimations()).length),
+      said('the menu at rest'),
+    ).toBe(0);
     await watchPaints(win);
+    await watchMoves(win);
     await win.keyboard.press('Escape');
     await expect(win.getByRole('menu')).toHaveCount(0);
     await letTimePass(win, 300, 'long enough for a leaving copy to have started');
     expect(await paints(), said('it leaves by its key, nothing painted')).toEqual([]);
+    expect(await moves(), said('it leaves by its key, nothing moving')).toEqual([]);
 
     // Help, by the pointer: its frame and action rectangles there at once, its words fading in place.
     await quiet(win);
@@ -377,12 +402,11 @@ test('dialogs, sheets, menus and notices: still where a key opens them, painted 
 /*
  * alpha.28 slid a moved row to its place over 180 ms (ui/motion.ts slideRows). Under alpha.29's operator motion layer
  * (847a5be00) slideRows yields (operatorMotionOwned), and the layer never moves a playlist row (operator-paint.ts
- * OPERATOR_PROTECTED): the row is at its place at once and still, and only the pressed Up answers, with M1-01's press on
- * a paint of its own (operator-items.ts): Bold's 0.98 and back with a chip in Lively, Calm's fade over --dur-press
- * (90 ms) in Calm and without a chip, nothing with reduced motion. Buttons change only their colours
- * (operator-motion.css:18-21). The lead's C041 ruling, 16 Dec 2026: the same moment, a stricter limit, each mode pinned.
+ * OPERATOR_PROTECTED): the row is at its place at once and still. The lead's C041 ruling, 16 Dec 2026: the same moment,
+ * a stricter limit, each mode pinned. alpha.31: the layer's paint on the pressed Up is gone too (M1-01; Console's own
+ * press never moves anything in a row that is a show control), so nothing moves at all, in any mode.
  */
-test('a playlist row moved Up or Down is at its place at once and still; only the pressed Up answers, as the operator layer’s press (847a5be00; alpha.28’s 180 ms slide retired)', async () => {
+test('a playlist row moved Up or Down is at its place at once and still, and so is everything else (847a5be00; alpha.28’s 180 ms slide retired)', async () => {
   test.setTimeout(240_000);
   await eachOperatorMode(async (_app, win, mode) => {
     if (mode.first) {
@@ -440,21 +464,18 @@ test('a playlist row moved Up or Down is at its place at once and still; only th
           look();
         }),
     );
+    const moves = await watchMoves(win);
     await win.locator('[data-move="up"]').click();
     await expect(rows.first()).toHaveAttribute('data-item-id', moved ?? '');
     expect(await rowsMoving, `${mode.name}: nothing in the rows moves, no slide`).toEqual([]);
     // The move's Undo (undo-removal) is a notice, its arrival M1-09's (operator-notice.ts), not this row's.
     const pressed = (await paints()).filter((line) => !line.includes(' on undo-removal:'));
-    expect(pressed, `${mode.name}: only Up's own face answers its press`).toEqual(
-      {
-        bold: [
-          'face on up: transform scale(1) → scale(0.98), 500 ms',
-          'face on up: transform now → scale(1), 500 ms',
-        ],
-        calm: ['face on up: opacity 0.75 → 1, 90 ms'],
-        none: [],
-      }[mode.plays],
-    );
+    expect(pressed, `${mode.name}: the layer paints nothing`).toEqual([]);
+    // Up stands in the row, a show control: it answers by its colour alone, at once (app.css).
+    expect(
+      (await moves()).filter((line) => !line.startsWith('undo-removal: ')),
+      `${mode.name}: nothing in the window moves with it, nor Up itself`,
+    ).toEqual([]);
   });
 });
 
@@ -616,6 +637,8 @@ type OperatorPlays = 'bold' | 'calm' | 'none';
 interface OperatorMode {
   name: string;
   plays: OperatorPlays;
+  /** Whether Console's own motion plays (alpha.30, motion/console-motion30.ts): with a chip, Lively and Calm alike. */
+  console: boolean;
   /** The first of the modes in its window (each window starts with the placeholder library alone). */
   first: boolean;
 }
@@ -659,7 +682,9 @@ async function eachOperatorMode(
           }),
         )
         .toBe(layerMode);
-      await test.step(name, () => step(app, win, { name, plays, first }));
+      const console = chip && !reduced;
+      await expect(win.locator('html')).toHaveAttribute('data-console-motion30', console ? 'on' : 'off');
+      await test.step(name, () => step(app, win, { name, plays, console, first }));
       first = false;
     }
     await app.close();
@@ -720,6 +745,89 @@ async function watchPaints(win: Page): Promise<() => Promise<string[]>> {
     }).observe(document.documentElement, { childList: true, subtree: true });
   });
   return () => win.evaluate(() => (globalThis as unknown as { paintMoves?: string[] }).paintMoves ?? []);
+}
+
+/**
+ * From now, everything that starts to move in the window, by a script or by CSS: `<what holds it>: <what of it> <ms>`,
+ * each once. A colour, a shadow or a light on a button's own face moves nothing. The live dot's breath and the start's
+ * own unseen warm-ups are not a press's, and the line drawn over an arriving dialog's edge (sutra-thread,
+ * layout-dialogs.css) has its own test (src/main/dialog-parts.test.ts).
+ */
+async function watchMoves(win: Page): Promise<() => Promise<string[]>> {
+  await win.evaluate(() => {
+    const w = globalThis as unknown as { moves?: Set<string> };
+    if (w.moves) {
+      w.moves.clear();
+      return;
+    }
+    const moves = (w.moves = new Set<string>());
+    const keep = (target: Element | null | undefined, properties: string[], ms: unknown) => {
+      if (
+        !target ||
+        target.closest(
+          '[data-live-dot], [data-testid="live-dot"], [data-warm-up], [data-chip-warm-up], [data-warm-ui-drawing]',
+        )
+      )
+        return;
+      const what = properties.filter(
+        (p) => !/colou?r|^background|^fill$|^stroke|shadow|^outline|^visibility$/iu.test(p),
+      );
+      if (what.length === 0) return;
+      const host =
+        target.closest('[data-testid], [data-move], [role="menu"], [role="dialog"], button') ?? target;
+      const name =
+        host.getAttribute('data-testid') ??
+        host.getAttribute('data-move') ??
+        host.getAttribute('role') ??
+        host.getAttribute('aria-label') ??
+        (host.textContent.trim().slice(0, 24) || host.localName);
+      moves.add(`${name}: ${what.sort().join(' and ')} ${String(Math.round(Number(ms)))}`);
+    };
+    const own = Object.getOwnPropertyDescriptor(Element.prototype, 'animate')?.value as Element['animate'];
+    Element.prototype.animate = function (this: Element, frames, options) {
+      const animation = own.call(this, frames, options);
+      const drawn = (animation.effect as KeyframeEffect).getKeyframes();
+      const properties = [...new Set(drawn.flatMap((k) => Object.keys(k)))].filter(
+        (key) => !['offset', 'computedOffset', 'easing', 'composite'].includes(key),
+      );
+      keep(this, properties, animation.effect?.getComputedTiming().duration);
+      return animation;
+    };
+    const css = (event: Event) => {
+      const target = event.target as Element;
+      for (const animation of target.getAnimations({ subtree: true })) {
+        const effect = animation.effect as KeyframeEffect;
+        if (animation instanceof CSSTransition && event instanceof TransitionEvent) {
+          if (animation.transitionProperty === event.propertyName)
+            keep(effect.target, [event.propertyName], effect.getTiming().duration);
+        } else if (animation instanceof CSSAnimation && event instanceof AnimationEvent)
+          if (animation.animationName === event.animationName && event.animationName !== 'sutra-thread')
+            keep(effect.target, [`animation ${event.animationName}`], effect.getTiming().duration);
+      }
+    };
+    document.addEventListener('transitionrun', css, true);
+    document.addEventListener('animationstart', css, true);
+  });
+  return () => win.evaluate(() => [...((globalThis as unknown as { moves?: Set<string> }).moves ?? [])]);
+}
+
+/**
+ * Console's answer to a press (alpha.30's approved buttons, alpha.31's times): the pressed button's own words and icon,
+ * and nothing else in the window, each within 300 ms; nothing at all without a chip or with reduced motion.
+ */
+function onlyThePressedAnswers(moves: string[], pressed: string, mode: OperatorMode, what: string): void {
+  expect(
+    moves.filter((line) => !line.startsWith(`${pressed}: `)),
+    `${mode.name}: ${what}: nothing else moves`,
+  ).toEqual([]);
+  expect(
+    moves.length > 0,
+    `${mode.name}: ${what}: it answers where Console's motion plays (${moves.join('; ')})`,
+  ).toBe(mode.console);
+  for (const line of moves) {
+    expect(line, `${mode.name}: ${what}`).toMatch(/: (?:transform|scale|rotate|translate) \d+$/u);
+    expect(Number(line.split(' ').at(-1)), `${mode.name}: ${line}`).toBeLessThanOrEqual(300);
+  }
 }
 
 /** The pointer resting away from everything for longer than the layer's 800 ms after a show change (operator-runtime.ts). */
@@ -786,7 +894,7 @@ const watchClick = (win: Page, ms: number) =>
             if (!target || seen.has(a)) continue;
             const timing = effect.getComputedTiming();
             seen.set(a, {
-              what: `${target.getAttribute('data-testid') ?? (target.hasAttribute('data-glide') ? 'underline' : target.tagName)}${effect.pseudoElement ?? ''}`,
+              what: `${target.getAttribute('data-testid') ?? (target.hasAttribute('data-console-ring30') ? 'ring' : target.tagName)}${effect.pseudoElement ?? ''}`,
               ms: Number(timing.duration ?? 0),
               delay: effect.getTiming().delay ?? 0,
             });
@@ -863,7 +971,8 @@ test('Lively: a show control never answers a press, and appearance changes draw 
 
 /*
  * alpha.29 (lead-approved, 16 Dec): the band's sweep is the operator motion's D-02 (847a5be00; operator-bindings.ts
- * sweep), started by the pointer as the look changes: here, as the Layout changes from the Appearance window.
+ * sweep), started by the pointer as the look changes: here, as a colour is chosen in the Appearance window (the other
+ * Layouts, whose choice started it here too, left with alpha.30: Console is the one there is).
  * alpha.28's band-sweep-a/-b, the CSS sweep as the appearance changed, is retired by 847a5be00 (operator-motion.css
  * stops `[data-band] > *`'s animations): that an appearance change runs neither is pinned here, not just untested.
  * - Lively with a graphics chip: each band block's face is painted in turn, its opacity and its slide, each block's
@@ -872,10 +981,10 @@ test('Lively: a show control never answers a press, and appearance changes draw 
  * - Calm, and Lively without a graphics chip (Calm's channel, operator-bindings.ts mode()): no sweep, no slide.
  * - Reduced motion: nothing at all (the layer is off).
  * - From the menu, in every mode: no sweep (alpha.29's menu ids; a menu choice is no pointer gesture).
- * alpha.29's colour sets have no band, so the band is an appearance of one's own (Make your own…, as
- * ui29-operator-motion-items.spec's D-02), on the first Layout; the other Layout keeps its colour set, with none.
+ * The approved colours have no band, so the band is an appearance of one's own (Make your own…, as
+ * ui29-operator-motion-items.spec's D-02), chosen away from and back to; the other is Drashti's own dark, with none.
  */
-test('Lively: the band sweeps in once as the Layout changes, a block at a time; an appearance change runs no band-sweep-a/-b (847a5be00); never in Calm, nor with reduced motion (Session 42), nor without a graphics chip (alpha.24)', async () => {
+test('Lively: the band sweeps in once as its colour is chosen, a block at a time; an appearance change runs no band-sweep-a/-b (847a5be00); never in Calm, nor with reduced motion (Session 42), nor without a graphics chip (alpha.24)', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);
@@ -993,7 +1102,7 @@ test('Lively: the band sweeps in once as the Layout changes, a block at a time; 
   expect(await sweeps(), 'no band-sweep-a/-b as the appearance changes (847a5be00)').toEqual([]);
   expect(await bandPaints(), 'no band sweep for a menu choice').toEqual([]);
 
-  // The Layout change, from the Appearance window, by the pointer: away from the band's Layout and back to it.
+  // The colour's choice, in the Appearance window, by the pointer: away from the band's own and back to it.
   // In front and shown: by design the owner starts nothing in a hidden window (ui29-operator-motion-items).
   await win.bringToFront();
   const dialog = win.getByTestId('appearance-dialog');
@@ -1006,32 +1115,18 @@ test('Lively: the band sweeps in once as the Layout changes, a block at a time; 
     await expect(dialog).toHaveCount(0);
   };
   await openDialog();
-  const layouts = await dialog
-    .locator('[data-arrangement-choice]')
-    .evaluateAll((nodes) =>
-      nodes.map((n) => [
-        n.getAttribute('data-arrangement-choice') ?? '',
-        n.getAttribute('aria-checked') ?? '',
-      ]),
-    );
-  const first = layouts.find(([, checked]) => checked === 'true')?.[0] ?? '';
-  const second = layouts.find(([, checked]) => checked !== 'true')?.[0] ?? '';
-  expect(first, 'the band’s Layout').not.toBe('');
-  expect(second, 'another Layout').not.toBe('');
-  const toLayout = async (id: string) => {
-    const choice = dialog.locator(`[data-arrangement-choice="${id}"]`);
+  const toColour = async (id: string) => {
+    const choice = dialog.locator(`[data-testid="appearance-choice"][data-choice="${id}"]`);
     await choice.scrollIntoViewIfNeeded();
     await choice.click();
-    await expect(win.locator('html')).toHaveAttribute('data-arrangement', id);
+    await expect(win.locator('html')).toHaveAttribute('data-appearance', id);
   };
-  /** Away from the band's Layout and back to it, by the pointer: what is painted on the band from then. */
-  const layoutSweep = async () => {
-    await toLayout(second);
-    await expect(win.locator('html')).not.toHaveAttribute('data-appearance', own);
+  /** Away from the band's colour and back to it, by the pointer: what is painted on the band from then. */
+  const colourSweep = async () => {
+    await toColour(DEFAULT_DARK.id);
     await letTimePass(win, 900, 'the show has not changed for a moment, as Lively waits for');
     await listen();
-    await toLayout(first);
-    await expect(win.locator('html')).toHaveAttribute('data-appearance', own);
+    await toColour(own);
     await expect.poll(() => band.evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThan(0);
     await letTimePass(win, 600, 'long enough for a sweep to have started');
     expect(await sweeps(), 'no band-sweep-a/-b (847a5be00)').toEqual([]);
@@ -1040,11 +1135,11 @@ test('Lively: the band sweeps in once as the Layout changes, a block at a time; 
   const slides = (painted: { props: string[] }[]) => painted.filter((p) => p.props.includes('transform'));
   if (noChip) {
     // Calm's channel without a chip (operator-bindings.ts mode()): no slide, no sweep.
-    expect(slides(await layoutSweep()), 'no sweep without a graphics chip').toEqual([]);
+    expect(slides(await colourSweep()), 'no sweep without a graphics chip').toEqual([]);
   } else {
     // A block at a time: each block's face, its opacity and its slide, after the block before and starting later.
-    const painted = await layoutSweep();
-    expect(painted.length, 'the band swept as the Layout changed').toBeGreaterThan(0);
+    const painted = await colourSweep();
+    expect(painted.length, 'the band swept as its colour was chosen').toBeGreaterThan(0);
     expect(painted.length, 'within the layer’s three-at-a-time budget').toBeLessThanOrEqual(3);
     for (const p of painted)
       expect(p.props, `block ${String(p.block)}’s face`).toEqual(['opacity', 'transform']);
@@ -1058,18 +1153,18 @@ test('Lively: the band sweeps in once as the Layout changes, a block at a time; 
     // Once: then it is still, and nothing keeps moving.
     await expect.poll(bandMoving).toBe(0);
     // The next change plays it again.
-    expect((await layoutSweep()).length, 'again on the next Layout change').toBeGreaterThan(0);
+    expect((await colourSweep()).length, 'again on the next choice').toBeGreaterThan(0);
     await expect.poll(bandMoving).toBe(0);
   }
   await closeDialog();
 
-  // Calm: no sweep, from the menu or as the Layout changes (a crossfade at most: no slide, no block after block).
+  // Calm: no sweep, from the menu or by the pointer's choice (a crossfade at most: no slide, no block after block).
   await interfaceMotion(win, 'calm');
   await appearanceChange();
   expect(await sweeps()).toEqual([]);
   expect(await bandPaints()).toEqual([]);
   await openDialog();
-  expect(slides(await layoutSweep()), 'no sweep in Calm').toEqual([]);
+  expect(slides(await colourSweep()), 'no sweep in Calm').toEqual([]);
   await closeDialog();
   // Lively, with the computer set to reduce motion: none either, nothing painted at all.
   await win.emulateMedia({ reducedMotion: 'reduce' });
@@ -1078,7 +1173,7 @@ test('Lively: the band sweeps in once as the Layout changes, a block at a time; 
   expect(await sweeps()).toEqual([]);
   expect(await bandPaints()).toEqual([]);
   await openDialog();
-  expect(await layoutSweep(), 'no sweep with reduced motion').toEqual([]);
+  expect(await colourSweep(), 'no sweep with reduced motion').toEqual([]);
   await closeDialog();
   await app.close();
 });
@@ -1098,8 +1193,8 @@ test('Lively never moves a show control or the live picture, starts nothing as t
   await win.getByTestId('presentation-list').getByRole('button').first().click();
   await dispatch(win, { type: 'goLive', presentationId: presentation, slideIndex: 0 });
   await expect(win.getByTestId('slide-thumb').first()).toHaveAttribute('aria-current', 'true');
-  const SHOW =
-    '[data-testid="layer-bar"] button, [data-testid="show-next"], [data-testid="show-back"], [data-testid="slide-thumb"], [data-testid="live-preview"]';
+  await lowerThirdsAloneOpens(win);
+  const SHOW = `${BAR_SHOW}, [data-testid="show-next"], [data-testid="show-back"], [data-testid="slide-thumb"], [data-testid="live-preview"]`;
   expect(await moving(win, SHOW)).toEqual([]);
   // Next, pressed: the slide changes at once and nothing in the window starts moving with it.
   const started = watchClick(win, 700);
@@ -1112,7 +1207,8 @@ test('Lively never moves a show control or the live picture, starts nothing as t
   expect(beforeNext, 'the animation watch is still waiting for Next').toBe('waiting');
   await win.getByTestId('show-next').click();
   await expect(win.getByTestId('slide-thumb').nth(1)).toHaveAttribute('aria-current', 'true');
-  expect(await started).toEqual([]);
+  // But for the ring alpha.30 draws round Next once its slide is up, on a paint of its own (a30-button-motion.spec.ts).
+  expect(await started).toEqual([{ what: 'ring', ms: 420, delay: 0 }]);
   expect(await moving(win, SHOW)).toEqual([]);
   await app.close();
 
@@ -1259,7 +1355,7 @@ test('a button pointed at while the window opens starts nothing as it opens, in 
 async function consoleAt(win: Page, width: number): Promise<void> {
   const grid = win.getByTestId('arrangement-grid');
   await expect(grid).toHaveAttribute('data-arrangement', 'console');
-  await expect(grid).toHaveAttribute('data-tool-placement', 'topbar');
+  await expect(grid).toHaveAttribute('data-tool-placement', 'rail');
   // The grid sizes its columns as it hears the window's resize (ArrangementGrid.tsx): measured once it has.
   await expect(grid).toHaveAttribute('data-window-width', String(width));
 }
@@ -1368,15 +1464,15 @@ const arrival = (win: Page, id: ExpectedLiveTool = SECTION) =>
     });
 
 /**
- * Press a tool's fold (Video inputs' unless named), and what it set moving; then everything settled. Folded, its chip
- * in the top bar, then its body checked as selectLiveTool checks it; open, its heading's button in its slot, then its
+ * Press a tool's fold (Video inputs' unless named), and what it set moving; then everything settled. Folded, its button
+ * in the rail at the far right (the top bar's chip until alpha.30), then its body checked as selectLiveTool checks it; open, its heading's button in its slot, then its
  * chip no longer open.
  */
 async function pressFold(
   win: Page,
   id: ExpectedLiveTool = SECTION,
 ): Promise<FoldMoves & { topAtOnce: number }> {
-  const chip = win.locator(`[data-arrangement-slot="top"] [data-testid="tool-rail-${id}"]`);
+  const chip = win.locator(`[data-arrangement-slot="rail"] [data-testid="tool-rail-${id}"]`);
   await expect(chip).toBeVisible();
   const opening = (await chip.getAttribute('aria-expanded')) !== 'true';
   const watch = watchFold(win, 800);
@@ -1614,11 +1710,13 @@ test('a new install starts in Lively and keeps it; a computer that had Drashti b
 /*
  * alpha.28 sank a pressed button a pixel and Lively lifted one pointed at (ui/motion.css). Under alpha.29's operator
  * motion layer (847a5be00) neither moves the button itself: operator-motion.css:18-21 holds its translate at none and
- * lets only its colours change, and a press answers on a paint of its own instead (M1-01, operator-items.ts). The focus
- * ring is there at once, as before, and a show control never answers (operator-bindings.ts pointerDown). A menu's choices
- * change only their colours, at most over --dur-hover (120 ms), where alpha.24's had no transition at all
- * (operator-motion.css:18-21). The lead's C041 ruling, 16 Dec 2026: the same moments, the same or stricter limits, each
- * mode pinned.
+ * lets only its colours change. The focus ring is there at once, as before, and a show control never answers
+ * (operator-bindings.ts pointerDown). A menu's choices change only their colours and shadow, at most over Console's hover
+ * time (160 ms, --a30-hover; console-look30.css), where alpha.24's had no transition at all. The lead's C041 ruling,
+ * 16 Dec 2026: the same moments, the same or stricter limits, each mode pinned.
+ *
+ * alpha.31: the press's answer is Console's own, on the words and icon in the button (alpha.30's approved buttons), with a
+ * chip in Lively and in Calm; the layer's paint on it is gone (M1-01).
  */
 test('the controls that are not show controls answer by the operator layer: the button itself never sinks, lifts or dims, the focus ring is there at once; a show control never answers (847a5be00; was alpha.24’s, the Sutra’s alpha.28 UI pass)', async () => {
   test.setTimeout(300_000);
@@ -1645,6 +1743,7 @@ test('the controls that are not show controls answer by the operator layer: the 
     // Pressed and held, the button itself stays as it was, at once and after --dur-press: no sink, no dim, no scale.
     await quiet(win);
     const paints = await watchPaints(win);
+    const moves = await watchMoves(win);
     await win.locator(network).hover();
     await win.mouse.down();
     const still = '1 | none | none | none';
@@ -1662,27 +1761,18 @@ test('the controls that are not show controls answer by the operator layer: the 
     // Let go elsewhere, nothing is pressed and it is as it was.
     expect(await style(network, 'opacity', 'translate', 'transform'), said('let go')).toBe('1 | none | none');
     await letTimePass(win, 400, 'long enough for a paint to have started');
-    // Pressed where the pointer meets it, its icon (as alpha.28's press was read): the press and, let go, the release
-    // on its own face (operator-bindings.ts pointerDown and pointerUp). Its tooltip's own leaving is M1-07's, not read.
-    // The press had ended, so the release starts at its own first frame, scale(0.98) (operator-items.ts M1-01's
-    // pointer-release), not from a press still running (`now`, as a quick click's is: :285, :442).
-    // Soft, so every mode's other answers are read too (16 Dec 2026: a press on an icon reaches pointerDown as an SVG
-    // element, which operator-bindings.ts:411 passes over, so nothing paints: sent to sc-opmo, an app fix).
-    expect
-      .soft(
-        (await paints()).filter((line) => line.includes(' on open-network:')),
-        said('its press answers on a paint of its own'),
-      )
-      .toEqual(
-        {
-          bold: [
-            'face on open-network: transform scale(1) → scale(0.98), 500 ms',
-            'face on open-network: transform scale(0.98) → scale(1), 500 ms',
-          ],
-          calm: ['face on open-network: opacity 0.75 → 1, 90 ms'],
-          none: [],
-        }[mode.plays],
-      );
+    // What answered, down and let go: its own words or icon, and nothing of the layer's. Its tooltip's own coming and
+    // leaving is not the press's, so not read.
+    expect(
+      (await paints()).filter((line) => line.includes(' on open-network:')),
+      said('the layer paints nothing'),
+    ).toEqual([]);
+    onlyThePressedAnswers(
+      (await moves()).filter((line) => line.startsWith('open-network: ')),
+      'open-network',
+      mode,
+      'its press answers inside it',
+    );
     // Pointed at, in every mode: no lift (alpha.28's Lively pixel is retired).
     await quiet(win);
     await win.locator(network).hover();
@@ -1705,6 +1795,10 @@ test('the controls that are not show controls answer by the operator layer: the 
     await win.mouse.up();
     await letTimePass(win, 400, 'long enough for a paint to have started');
     expect(await paints(), said('a show control never answers')).toEqual([]);
+    expect(
+      (await moves()).filter((line) => line.startsWith('switch-stage: ')),
+      said('nothing in a show control moves'),
+    ).toEqual([]);
     // A show control, pointed at: no transition, no lift, no dimming.
     await win.getByTestId('show-next').hover();
     expect(
@@ -1719,9 +1813,15 @@ test('the controls that are not show controls answer by the operator layer: the 
     const [property, duration] = (await style(choice, 'transition-property', 'transition-duration')).split(
       ' | ',
     );
-    // In every mode, reduced motion too: the rule is the layer's, whatever moves (operator-motion.css:18-21).
-    expect(property, said('a choice changes only its colours')).toBe('color, background-color, border-color');
-    expect(Number.parseFloat(duration ?? ''), said('at most over --dur-hover')).toBeLessThanOrEqual(0.12);
+    // In every mode, reduced motion too (console-look30.css; with reduced motion operator-motion.css:18-21's own).
+    expect(
+      (property ?? '')
+        .split(', ')
+        .filter((p) => !['none', 'color', 'background-color', 'border-color', 'box-shadow'].includes(p)),
+      said('a choice changes only its colours and shadow'),
+    ).toEqual([]);
+    for (const each of (duration ?? '').split(','))
+      expect(Number.parseFloat(each), said('at most over --a30-hover')).toBeLessThanOrEqual(0.16);
     await win.keyboard.press('Escape');
     await closeLibrary(win);
   });

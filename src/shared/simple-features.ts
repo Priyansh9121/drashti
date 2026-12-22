@@ -5,9 +5,10 @@
  * off button"): Edit › Simple Mode Features…, in Pro Mode only, an on/off switch for each of Pro Mode's tools under
  * LIVE that run the show and Simple Mode lacks, up to three; Picture in Picture alone to begin with (alpha.31, the owner,
  * 23 Dec 2026: "no picture in picture, in simple mode"; none until then). In Simple Mode each chosen tool is its
- * own folding section under Audio, folded to begin with, with only what runs the show: what sets it up stays Pro
- * Mode's (main/simple-mode.ts SIMPLE_FEATURE_CHANNELS, shared/mode.ts SIMPLE_FEATURE_COMMANDS, and the sections'
- * operate-only parts in the window). Kept with this computer's library, as the mode is (main/simple-features.ts).
+ * own folding section under Audio, folded to begin with (Picture in Picture the button at the top of the window alone,
+ * which opens its own window), with only what runs the show: what sets it up stays Pro Mode's (main/simple-mode.ts
+ * SIMPLE_FEATURE_CHANNELS, shared/mode.ts SIMPLE_FEATURE_COMMANDS, and the sections' operate-only parts in the window).
+ * Kept with this computer's library, as the mode is (main/simple-features.ts).
  *
  * Which tools: those of Pro Mode's sections under LIVE that are used while the show runs. Not MIDI or OSC (they set a
  * controller or a console up), not QR code (it makes a new slide in the library, which Simple Mode does not show),
@@ -76,7 +77,7 @@ export const SIMPLE_FEATURES: readonly SimpleFeatureWords[] = [
 /** At most this many at once (the owner: "only 1-2 and max 3"). */
 export const SIMPLE_FEATURES_MAX = 3;
 
-/** What Simple Mode has until any is turned on or off. */
+/** What Simple Mode has until any is turned on or off: a new computer's, and one's whose saved choice cannot be read. */
 const SIMPLE_FEATURES_AT_FIRST: readonly SimpleFeature[] = ['picture-in-picture'];
 
 /** What the window says above the switches. */
@@ -96,14 +97,18 @@ const inOrder = (chosen: ReadonlySet<SimpleFeature>): SimpleFeature[] => ORDER.f
 
 /**
  * The tools as saved, read back: in the column's order, anything unknown or doubled left out, and never more than three
- * (the first three in that order). Nothing saved yet: Picture in Picture (SIMPLE_FEATURES_AT_FIRST); what cannot be read:
- * none. A tool that is gone since it
- * was saved (Show a Stream Link…, removed after alpha.25) is one unknown now, so it is left out and frees its place.
+ * (the first three in that order). A tool that is gone since it was saved (Show a Stream Link…, removed after alpha.25)
+ * is one unknown now, so it is left out and frees its place.
+ *
+ * What cannot be read opens as a new computer does, with Picture in Picture on (SIMPLE_FEATURES_AT_FIRST): nothing saved
+ * yet, damaged text (the settings read it as nothing saved), anything but a list, and a list with no name known here. An
+ * empty list is a choice: every one turned off.
  */
 export function readSimpleFeatures(saved: unknown): SimpleFeature[] {
-  if (saved === undefined) return [...SIMPLE_FEATURES_AT_FIRST];
-  if (!Array.isArray(saved)) return [];
-  return inOrder(new Set(saved.filter(isSimpleFeature))).slice(0, SIMPLE_FEATURES_MAX);
+  if (!Array.isArray(saved)) return [...SIMPLE_FEATURES_AT_FIRST];
+  const known = saved.filter(isSimpleFeature);
+  if (known.length === 0 && saved.length > 0) return [...SIMPLE_FEATURES_AT_FIRST];
+  return inOrder(new Set(known)).slice(0, SIMPLE_FEATURES_MAX);
 }
 
 export type SimpleFeatureResult = { ok: true; chosen: SimpleFeature[] } | { ok: false; message: string };

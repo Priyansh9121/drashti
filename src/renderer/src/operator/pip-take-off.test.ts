@@ -11,8 +11,12 @@ import { useEngine } from '../engine/engine-store';
 import type * as LibraryStore from '../library/library-store';
 import type * as PracticeStore from '../practice/practice-store';
 import { usePractice } from '../practice/practice-store';
+import type * as FeaturesStore from '../simple/simple-features-store';
+import { useSimpleFeatures } from '../simple/simple-features-store';
 import { PipDialog } from './PipDialog';
-import { PipSectionNow } from './PipLive';
+import type * as ModeStore from './mode-store';
+import { useMode } from './mode-store';
+import { PipLiveStrip } from './PipLive';
 import type * as PipStore from './pip-store';
 import { openPipDialog, takeOffPip, usePipUi } from './pip-store';
 
@@ -59,6 +63,24 @@ vi.mock('./pip-store', async (importOriginal) => {
         selector(actual.usePipUi.getState()),
       actual.usePipUi,
     ),
+  };
+});
+vi.mock('./mode-store', async (importOriginal) => {
+  const actual = await importOriginal<typeof ModeStore>();
+  return {
+    ...actual,
+    useMode: Object.assign(
+      (selector: (state: ReturnType<typeof actual.useMode.getState>) => unknown) =>
+        selector(actual.useMode.getState()),
+      actual.useMode,
+    ),
+  };
+});
+vi.mock('../simple/simple-features-store', async (importOriginal) => {
+  const actual = await importOriginal<typeof FeaturesStore>();
+  return {
+    ...actual,
+    useToolHere: (feature: Parameters<typeof actual.toolHereNow>[0]) => actual.toolHereNow(feature),
   };
 });
 // The dialog drawn in place (no portal in server rendering), its footer after its insides.
@@ -108,6 +130,8 @@ beforeEach(() => {
   withBox(null);
   usePipUi.setState({ open: false });
   usePractice.setState({ on: false });
+  useMode.setState({ mode: 'pro' });
+  useSimpleFeatures.setState({ chosen: ['picture-in-picture'] });
 });
 
 afterEach(() => {
@@ -123,18 +147,31 @@ describe('Take off Picture in Picture', () => {
     expect(sent).toEqual([{ type: 'hidePip' }]);
   });
 
-  it('is in the Picture in Picture section first while a box is up, saying what is in it', () => {
+  // Simple Mode's section under LIVE said this until alpha.31: LIVE's line and the window (PipWindow.tsx) do now.
+  it('is in LIVE’s line while a box is up, saying what is in it, with Swap and Change…, in both modes', () => {
     withBox(BOX);
-    const html = renderToStaticMarkup(createElement(PipSectionNow));
-    expect(count(html, 'pip-section-now')).toBe(1);
-    expect(count(html, 'pip-section-take-off')).toBe(1);
-    expect(html).toContain('Take off Picture in Picture');
-    expect(html).toContain('the slides');
+    for (const mode of ['pro', 'simple'] as const) {
+      useMode.setState({ mode });
+      const html = renderToStaticMarkup(createElement(PipLiveStrip));
+      for (const id of ['live-pip', 'live-pip-take-off', 'live-pip-swap', 'live-pip-change'])
+        expect(count(html, id), `${mode}: ${id}`).toBe(1);
+      expect(html).toContain('Take off Picture in Picture');
+      expect(html).toContain('the slides');
+    }
   });
 
-  it('is not in the section with no box up', () => {
+  it('is there alone in Simple Mode without Picture in Picture chosen for it: no Swap, no Change…', () => {
+    withBox(BOX);
+    useMode.setState({ mode: 'simple' });
+    useSimpleFeatures.setState({ chosen: ['messages'] });
+    const html = renderToStaticMarkup(createElement(PipLiveStrip));
+    expect(count(html, 'live-pip-take-off')).toBe(1);
+    expect(html.match(/<button\b/gu)).toHaveLength(1);
+  });
+
+  it('is not in LIVE with no box up', () => {
     withBox(null);
-    expect(renderToStaticMarkup(createElement(PipSectionNow))).toBe('');
+    expect(renderToStaticMarkup(createElement(PipLiveStrip))).toBe('');
   });
 
   it('is in the dialog’s footer while a box is up, once, beside Close', () => {

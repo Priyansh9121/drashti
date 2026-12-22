@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { engineCommandSchema } from '../../../shared/engine/commands';
 import { DEFAULT_PIP_PLACE } from '../../../shared/pip';
-import { lastKindFrom, showCommand } from './pip-window';
+import { goLive, lastKindFrom, showCommand } from './pip-window';
 
 /*
  * The pip/pipl join (alpha.28): every way the Picture in Picture window goes live sends the layout it shows chosen
@@ -21,6 +21,24 @@ describe('the Picture in Picture window’s Go live', () => {
       });
       expect(engineCommandSchema.safeParse(command).success, layoutId).toBe(true);
     }
+  });
+});
+
+describe('the line under Go live with nothing of the chosen kind to put in', () => {
+  const line = (kind: 'input' | 'media', simple: boolean) =>
+    goLive({ ready: true, box: null, kind, choice: null, inputs: 0, media: 0, simple });
+
+  it('says where one comes from: Media and the Library in Pro Mode; Pro Mode and the playlist in Simple Mode, which has neither', () => {
+    expect(line('input', false).line).toBe(
+      'No camera yet: add one in Drashti’s main window (Media, Video inputs), or choose a picture or video.',
+    );
+    expect(line('media', false).line).toBe('No pictures or videos yet: import some in the Library first.');
+    expect(line('input', true).line).toBe(
+      'No camera yet: one is added in Pro Mode. Or choose a picture or video.',
+    );
+    expect(line('media', true).line).toBe('No pictures or videos yet: add some to the playlist first.');
+    for (const kind of ['input', 'media'] as const)
+      for (const simple of [false, true]) expect(line(kind, simple).enabled).toBe(false);
   });
 });
 

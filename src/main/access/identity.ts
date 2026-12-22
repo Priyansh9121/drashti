@@ -90,6 +90,19 @@ export async function computerId(o: {
   }
 }
 
+/**
+ * The answer asked for while Chromium started (alpha.31), or, with none asked for or none in it, the question asked
+ * now: Main held for longer than runFile's limit then loses an answer that had come, and the lock would say that it
+ * cannot tell which computer this is.
+ */
+export async function earlyOrNow(
+  early: Promise<ComputerIdResult> | null,
+  ask: () => Promise<ComputerIdResult>,
+): Promise<ComputerIdResult> {
+  const said = await early;
+  return said?.ok ? said : ask();
+}
+
 /** This computer's name as the Access List shows it: its host name, without ".local", at most 60 letters. */
 export function computerName(name: string = hostname()): string {
   const clean = name.replace(/\.local$/iu, '').trim();

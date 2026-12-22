@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { z } from 'zod';
-import type { DisplayInfo } from '../../shared/screens';
+import type { DisplayInfo, ScreenConfig } from '../../shared/screens';
 import { powershellEnv, powershellPath } from '../system/powershell';
 
 /*
@@ -642,6 +642,16 @@ interface Known {
   pixelWidth: number;
   pixelHeight: number;
 }
+
+/**
+ * Whether a start reads the displays' own identities at once (alpha.31), not once the operator window has drawn: when
+ * it puts a show back, or opens a screen on a display. Two displays of one model could otherwise show each other's
+ * picture until then.
+ */
+export const readAtOnce = (
+  showPutBack: boolean,
+  screens: readonly Pick<ScreenConfig, 'enabled' | 'displayKey'>[],
+): boolean => showPutBack || screens.some((s) => s.enabled && s.displayKey !== null);
 
 /**
  * Each display's identity, as last read: read at the start and again after every change of the displays, one

@@ -6,10 +6,8 @@ import { EmptyState } from '../ui/States';
 import { LIVE_SECTION, Panel } from '../ui/Panel';
 import { openQrSlide } from '../library/QrSlideDialog';
 import { openAddInput } from '../video-inputs/video-inputs-store';
-import { openPipDialog, usePipOn } from './pip-store';
-import { PipSectionNow } from './PipLive';
+import { usePipOn } from './pip-store';
 import { openReady } from './ready-store';
-import { PipSectionPreview } from './PipPreview';
 import { openPip } from './pip-open';
 import { PipPanel } from './PipPanel';
 import { Badge } from '../ui/Badge';
@@ -30,18 +28,20 @@ import {
 
 /*
  * The tools' own sections under LIVE (alpha.22; the owner, 24 Nov 2026: "remove more tools, bring out all the features
- * with collapsable, like this. and by default it should be collapsed"): after Timers and Lower Thirds, Video inputs,
- * Picture in Picture and QR code (in the Tools menu's order; Show a Window, before them until alpha.25, is gone), then the MIDI controller
- * and OSC control, each a folding section of its own with its own "?", folded at each start as every section under
- * LIVE is. Each holds a line saying what the tool does and the button that opens its window. Their buttons were in
- * More tools from alpha.20 (Session 60, x36), and in the library's rows before. The menu bar's Tools menu opens the
- * same windows (openTool, below).
+ * with collapsable, like this. and by default it should be collapsed"): after Timers and Lower Thirds, Video inputs and
+ * QR code (in the Tools menu's order; Show a Window went in alpha.25, and Picture in Picture is the top bar's alone, in
+ * Simple Mode too since alpha.31), then the MIDI controller and OSC control, each a folding section of its own with its
+ * own "?", folded at each start as every section under LIVE is. Each holds a line saying what the tool does and the
+ * button that opens its window. Their buttons were in More tools from alpha.20 (Session 60, x36), and in the library's
+ * rows before. The menu bar's Tools menu opens the same windows (openTool, below).
  */
 
+/** A setup tool with a section and a button here: Picture in Picture has neither (the top bar opens its window). */
+type SectionTool = Exclude<SetupTool, 'picture-in-picture'>;
+
 /** Each tool's button: its test id (the same as when it was in the library), its icon, and what it opens. */
-const TOOL_PARTS: Record<SetupTool, { testId: string; icon: Icon; open: () => void }> = {
+const TOOL_PARTS: Record<SectionTool, { testId: string; icon: Icon; open: () => void }> = {
   'add-video-input': { testId: 'add-video-input', icon: Video, open: openAddInput },
-  'picture-in-picture': { testId: 'pip-open', icon: PictureInPicture2, open: openPipDialog },
   'qr-code': { testId: 'qr-code-open', icon: QrCode, open: openQrSlide },
 };
 
@@ -60,7 +60,7 @@ export function openTool(item: ToolsMenuItem): void {
 }
 
 /** A setup tool's line and button, its words from shared/setup-tools.ts. */
-function SetupToolLine({ id }: { id: SetupTool }) {
+function SetupToolLine({ id }: { id: SectionTool }) {
   const { line, label } = WORDS[id];
   return <ToolLine {...TOOL_PARTS[id]} line={line} label={label} />;
 }
@@ -121,41 +121,9 @@ export function VideoInputsSection() {
 }
 
 /**
- * Picture in Picture: something small in a corner of the screens; under its button, a preview of where the next box
- * goes and how it looks, over what the screens show now, or of the box up now (QA24-PIPPREVIEW-1). While a box is up
- * (the owner's review, 8 Dec 2026, item 4), its heading says On, folded or not, and its first line names the box
- * with Take off Picture in Picture (PipLive.tsx PipSectionNow).
- */
-export function PictureInPictureSection() {
-  const on = usePipOn();
-  return (
-    <Panel
-      {...LIVE_SECTION}
-      help="pip"
-      title="Picture in Picture"
-      icon={PictureInPicture2}
-      remember="picture-in-picture"
-      badge={
-        on ? (
-          <Badge tone="live" data-testid="pip-on-badge">
-            On
-          </Badge>
-        ) : undefined
-      }
-      bodyClassName="space-y-2 px-3 pb-3"
-      data-testid="section-picture-in-picture"
-    >
-      <PipSectionNow />
-      <SetupToolLine id="picture-in-picture" />
-      <PipSectionPreview />
-    </Panel>
-  );
-}
-
-/**
  * Picture in Picture in Pro Mode (alpha.27, pipux10; the owner, 9 Dec: "it was hard for users to figure out how to use
  * it, even with the guide"): its panel, the whole job beside LIVE (PipPanel.tsx), the dialog as its More choices….
- * Simple Mode's chosen Picture in Picture keeps its section as it was (PictureInPictureSection, above).
+ * Nothing shows it since the owner's 11 Dec 2026 "only keep on top": Picture in Picture's own window took its place.
  */
 export function PipPanelSection() {
   const on = usePipOn();

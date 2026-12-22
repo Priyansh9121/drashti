@@ -464,9 +464,6 @@ function ProApp({ info }: { info: AppInfo | null }) {
                 return <LowerThirdsPanel platform={platform} />;
               case 'video-inputs':
                 return <VideoInputsSection />;
-              // Native PiP remains in the top bar, outside the Pro tool inventory.
-              case 'picture-in-picture':
-                return null;
               case 'qr-code':
                 return <QrCodeSection />;
               case 'midi':

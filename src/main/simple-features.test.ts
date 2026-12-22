@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { SimpleFeature } from '../shared/simple-features';
 import { SIMPLE_FEATURES_FULL } from '../shared/simple-features';
+import { openDatabase } from './db/database';
+import { SettingsRepo } from './db/settings';
 import { SimpleFeaturesKeeper } from './simple-features';
 
 /*
@@ -28,6 +30,36 @@ describe('SimpleFeaturesKeeper (alpha.22)', () => {
       'messages',
       'picture-in-picture',
     ]);
+  });
+
+  it('opens as a new computer does when what the library holds cannot be read: damaged text, the wrong type, an unknown name; all off stays off', () => {
+    const db = openDatabase(':memory:');
+    const settings = new SettingsRepo(db);
+    const write = db.prepare(
+      'INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+    );
+    const opened = (text: string) => {
+      write.run('setting.simpleFeatures', text);
+      const { k, kept, told } = keeper(settings.get('simpleFeatures'));
+      // Opening writes nothing: what is there stays as it is until Pro Mode changes the choice.
+      expect(kept, text).toEqual([]);
+      expect(told, text).toEqual([]);
+      return k.chosen();
+    };
+    for (const text of [
+      '["messages"',
+      '',
+      'messages',
+      'null',
+      '"messages"',
+      '7',
+      '{"0":"messages"}',
+      '["midi"]',
+    ])
+      expect(opened(text), text).toEqual(['picture-in-picture']);
+    expect(opened('[]')).toEqual([]);
+    expect(opened('["midi","timers"]')).toEqual(['timers']);
+    db.close();
   });
 
   it('keeps each change, tells the window, and logs it; a refused one changes nothing', () => {

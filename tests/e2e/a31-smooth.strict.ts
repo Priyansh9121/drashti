@@ -87,7 +87,6 @@ const TOOLS: LiveSection[] = [
   'timers',
   'lower-thirds',
   'video-inputs',
-  'picture-in-picture',
   'qr-code',
   'midi',
   'osc',

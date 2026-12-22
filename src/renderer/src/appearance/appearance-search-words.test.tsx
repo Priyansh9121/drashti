@@ -2,7 +2,7 @@ import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { familyOf, type AppearanceView } from '../../../shared/appearance/appearances';
-import { combinationAppearance } from '../../../shared/appearance/combination-appearance';
+import { combinationAppearance } from '../../../shared/appearance/combination-appearance.fixture';
 import { parseDraftCatalogue } from '../../../shared/appearance/draft-combination-schema';
 import night from '../../../shared/appearance/catalogues/night.json';
 import { AppearanceDialog } from './AppearanceDialog';

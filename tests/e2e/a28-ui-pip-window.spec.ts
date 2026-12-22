@@ -318,7 +318,8 @@ test('the window’s bridge is its own: the box’s commands only, nothing of Me
       );
     });
     expect(bridge).toEqual({
-      app: ['renderError'],
+      // The mode to read alone (alpha.31): in Simple Mode it leaves out Edit layouts…. Never to change it.
+      app: ['getMode', 'onModeChanged', 'renderError'],
       engine: ['onMessage', 'snapshot', 'subscribe'],
       // Owner-approved numeric health reporting adds no output-control authority.
       health: ['report'],

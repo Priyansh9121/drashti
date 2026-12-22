@@ -1,7 +1,12 @@
 import type { SimpleFeature } from '../../../shared/simple-features';
 import { readSimpleFeatures } from '../../../shared/simple-features';
 
-/** Run-only disclosure identities; neither a show command nor a persisted feature setting. */
+/**
+ * Run-only disclosure identities; neither a show command nor a persisted feature setting. Picture in Picture is not one
+ * of them, in either mode: it is the top bar's alone (the owner, 11 Dec 2026 ~18:27, of Pro Mode: "remove picture in
+ * picture from right side. only keep on top."; Simple Mode's section went the same way in alpha.31). Its own window
+ * (pip/PipWindow.tsx) does the whole job.
+ */
 export const TOOL_IDS = [
   'audio',
   'stage',
@@ -10,7 +15,6 @@ export const TOOL_IDS = [
   'timers',
   'lower-thirds',
   'video-inputs',
-  'picture-in-picture',
   'qr-code',
   'midi',
   'osc',
@@ -18,12 +22,6 @@ export const TOOL_IDS = [
 
 export type ToolId = (typeof TOOL_IDS)[number];
 
-/**
- * Pro Mode's tools: every one but Picture in Picture, which is the top bar's alone there (the owner, 11 Dec 2026 ~18:27:
- * "remove picture in picture from right side. only keep on top."; it replaced his "Keep both for 28"). Its own window
- * (pip/PipWindow.tsx) does all its panel did. Simple Mode's chosen Picture in Picture keeps its section.
- */
-export const PRO_TOOL_IDS: readonly ToolId[] = TOOL_IDS.filter((id) => id !== 'picture-in-picture');
 export type ToolDockMode = 'pro' | 'simple';
 export type RovingToolKey = 'ArrowUp' | 'ArrowDown' | 'Home' | 'End';
 
@@ -73,9 +71,12 @@ export function initialToolDockState(
   };
 }
 
-/** Reuse saved-choice normalization, including Sabha flow's share of the existing three-feature limit. */
+/**
+ * Reuse saved-choice normalization, including the share of the existing three-feature limit that Sabha flow (the left
+ * column's) and Picture in Picture (the top bar's) take: neither is a tool here.
+ */
 export function eligibleToolIds(state: ToolDockState, mode = state.mode): readonly ToolId[] {
-  if (mode === 'pro') return PRO_TOOL_IDS;
+  if (mode === 'pro') return TOOL_IDS;
   return TOOL_IDS.filter((id) => id === 'audio' || state.chosen.some((feature) => feature === id));
 }
 

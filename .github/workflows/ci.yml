@@ -181,6 +181,11 @@ jobs:
           key: ffmpeg-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch-ffmpeg.mjs') }}
       - name: Fetch FFmpeg
         run: node scripts/fetch-ffmpeg.mjs
+      # Video out, built and proved on this runner before its tests: why, at the app job's steps (below).
+      - name: Build video out (Syphon or Spout) and the tests' receiver
+        run: node scripts/fetch-video-out.mjs
+      - name: Video out sends a picture that a receiver on this runner reads back
+        run: node scripts/check-video-out.mjs
       # Electron's binary fetched before anything starts Electron: why, at the checks job's step (above).
       - name: Fetch the Electron binary before the tests (a GitHub 504 retried here, never in a test)
         shell: bash
@@ -188,6 +193,10 @@ jobs:
         run: for i in 1 2 3 4; do node -e "require('electron')" && break; echo "Electron fetch try $i failed; retrying"; sleep 20; done
       - name: Build Drashti
         run: pnpm build
+      # A chunk loaded before the launch guard could run other code before it refuses a switch such as
+      # --remote-debugging-port.
+      - name: The launch guard loads first in the real build
+        run: node scripts/check-launch-first.mjs out/main
       # The tests' temporary folders on the runner's own temp folder: why, at the app job's end-to-end steps (below).
       - name: The small set (Playwright + Electron)
         env:

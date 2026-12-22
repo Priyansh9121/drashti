@@ -5,7 +5,16 @@ import type { SimpleFeature } from '../../src/shared/simple-features';
 import { SIMPLE_FEATURES, SIMPLE_FEATURES_FULL } from '../../src/shared/simple-features';
 import { expectNoSeriousA11yIssues } from './a11y';
 import type { PageGlobals } from './helpers';
-import { chooseMenuItem, launchApp, operatorPage, operatorReady, relaunchApp } from './helpers';
+import {
+  chooseMenuItem,
+  launchApp,
+  operatorPage,
+  operatorReady,
+  relaunchApp,
+  windowShowing,
+} from './helpers';
+import { closePipWindow, expectWindowPreviewAt, isPipWindow, openPipWindow, pipWindows } from './pip-window';
+import { DEFAULT_PIP_PLACE } from '../../src/shared/pip';
 import { engineState } from './placeholder-slides';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 
@@ -14,8 +23,10 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
  * to pro and simple mode. in edit, saying that the features can be brought to simple mode, only 1-2 and max 3. so that
  * the meaning of simple mode doesnt go away, the features can be toggled and can be brought to simple mode, like an on
  * and off button"): in Pro Mode only, an on/off switch for each of Pro Mode's tools under LIVE that Simple Mode lacks,
- * none on to begin with, up to three. In Simple Mode each chosen tool is its own folding section under Audio, folded
- * to begin with, with only what runs the show: its settings stay Pro Mode's, in the window and the main process.
+ * Picture in Picture alone on to begin with (alpha.31; none until then), up to three. In Simple Mode each chosen tool is
+ * its own folding section under Audio, folded to begin with, with only what runs the show: its settings stay Pro Mode's,
+ * in the window and the main process. Picture in Picture has no section: it is the button at the top of the window,
+ * which opens its own window (the owner, 10 Dec 2026: "only on top, i click and a new window opens").
  * Placeholder words only.
  */
 
@@ -44,13 +55,13 @@ const sectionsIn = (live: Locator) =>
     .locator('[data-testid^="tool-rail-"]')
     .evaluateAll((all) => all.map((el) => el.getAttribute('data-testid')));
 
-test('Edit › Simple Mode Features… in Pro Mode: a line saying to keep it to a few, an on/off switch for each tool, none on to begin with, at most three; Simple Mode has no such item and cannot change it', async () => {
+test('Edit › Simple Mode Features… in Pro Mode: a line saying to keep it to a few, an on/off switch for each tool, Picture in Picture alone on to begin with, at most three; Simple Mode has no such item and cannot change it', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
   await sizeOperatorWindow(app, win, CI_WINDOW);
-  expect(await chosen(win)).toEqual([]);
+  expect(await chosen(win)).toEqual(['picture-in-picture']);
   // The item is Pro Mode's Edit menu's.
   expect(await menuLabel(app, 'simple-features')).toBe('Simple Mode Features…');
   await chooseMenuItem(app, 'simple-features');
@@ -62,12 +73,21 @@ test('Edit › Simple Mode Features… in Pro Mode: a line saying to keep it to 
   for (const f of SIMPLE_FEATURES) {
     await expect(dialog.getByRole('switch', { name: f.name, exact: true })).toHaveAttribute(
       'aria-checked',
-      'false',
+      f.id === 'picture-in-picture' ? 'true' : 'false',
     );
     await expect(switchOf(f.id)).toBeEnabled();
     await expect(dialog.getByText(f.line, { exact: true })).toBeVisible();
   }
   await expect(dialog.getByTestId('simple-features-full')).toBeEmpty();
+  await expectNoSeriousA11yIssues(
+    win,
+    'Simple Mode Features, as a new library has them',
+    '[data-testid="simple-features-dialog"]',
+  );
+  // It can be turned off too: none on, which is kept as chosen (never Picture in Picture back by itself).
+  await switchOf('picture-in-picture').click();
+  await expect(switchOf('picture-in-picture')).toHaveAttribute('aria-checked', 'false');
+  await expect.poll(() => chosen(win)).toEqual([]);
   await expectNoSeriousA11yIssues(
     win,
     'Simple Mode Features, none on',
@@ -115,7 +135,7 @@ test('Edit › Simple Mode Features… in Pro Mode: a line saying to keep it to 
   await app.close();
 });
 
-test('in Simple Mode each chosen tool is its own section under Audio, folded to begin with, in Pro Mode’s order, with only what runs the show; turned off in Pro Mode, gone; kept over a restart', async () => {
+test('in Simple Mode each chosen tool is its own section under Audio, folded to begin with, in Pro Mode’s order, with only what runs the show, and Picture in Picture the button at the top, which opens its own window; turned off in Pro Mode, gone; kept over a restart', async () => {
   test.setTimeout(150_000);
   const { app, userData } = await launchApp();
   const win = await operatorPage(app);
@@ -133,23 +153,30 @@ test('in Simple Mode each chosen tool is its own section under Audio, folded to 
     if (!made.ok) throw new Error('could not make the placeholder message');
   });
 
-  // Before anything is chosen, Simple Mode is as it was: Audio alone under LIVE.
+  // Before anything is changed: Audio alone under LIVE, and Picture in Picture, chosen to begin with, at the top alone.
+  const topPip = win.getByTestId('open-pip');
   await setMode(win, 'simple');
   await expect(toggleOf('audio')).toBeVisible();
   expect(await sectionsIn(live)).toEqual(['tool-rail-audio']);
+  await expect(topPip).toBeVisible();
+  await expect(topPip).toHaveAccessibleName('Picture in Picture');
+  await expect(live.getByTestId('section-picture-in-picture')).toHaveCount(0);
+  await expect(win.getByTestId('pip-open')).toHaveCount(0);
   await setMode(win, 'pro');
 
-  // Two chosen in Pro Mode (Picture in Picture first: Simple Mode shows them in Pro Mode's order).
+  // Three chosen in Pro Mode (Picture in Picture again, Timers first): two sections, in Pro Mode's order, and the button.
+  expect(await set(win, 'picture-in-picture', false)).toEqual({ ok: true, chosen: [] });
   expect(await set(win, 'picture-in-picture', true)).toEqual({ ok: true, chosen: ['picture-in-picture'] });
-  expect(await set(win, 'messages', true)).toEqual({ ok: true, chosen: ['messages', 'picture-in-picture'] });
+  expect(await set(win, 'timers', true)).toEqual({ ok: true, chosen: ['timers', 'picture-in-picture'] });
+  expect(await set(win, 'messages', true)).toEqual({
+    ok: true,
+    chosen: ['messages', 'timers', 'picture-in-picture'],
+  });
   await setMode(win, 'simple');
   await expect(toggleOf('messages')).toBeVisible();
-  expect(await sectionsIn(live)).toEqual([
-    'tool-rail-audio',
-    'tool-rail-messages',
-    'tool-rail-picture-in-picture',
-  ]);
-  for (const id of ['messages', 'picture-in-picture'])
+  expect(await sectionsIn(live)).toEqual(['tool-rail-audio', 'tool-rail-messages', 'tool-rail-timers']);
+  await expect(topPip).toBeVisible();
+  for (const id of ['messages', 'timers'])
     await expect(toggleOf(id), id).toHaveAttribute('aria-expanded', 'false');
   await expectNoSeriousA11yIssues(win, 'Simple Mode with two tools, folded', '[data-testid="live-rest"]');
   // From the keyboard as in Pro Mode: Enter opens and folds a heading; Space stays Next, the heading as it was.
@@ -185,22 +212,25 @@ test('in Simple Mode each chosen tool is its own section under Audio, folded to 
     ),
   ).toEqual({ ok: false, message: SIMPLE_MODE_REFUSAL });
 
-  // Picture in Picture: its window from its section, the slides in the box, Swap and Take off under LIVE.
-  await toggleOf('picture-in-picture').click();
-  await live.getByTestId('pip-open').click();
-  const pip = win.getByTestId('pip-dialog');
-  await expect(pip).toBeVisible();
-  await pip.getByTestId('pip-kind-slides').click();
-  await expect(pip.getByTestId('pip-kind-slides')).toHaveAttribute('aria-checked', 'true');
-  await pip.getByTestId('pip-show').click();
-  await expect(pip).toHaveCount(0);
+  // Picture in Picture: its own window from the button at the top, the slides in the box, Swap and Take off under LIVE.
+  // What sets it up stays Pro Mode's: no Edit layouts… there, and no ? (Simple Mode has none anywhere).
+  const pip = await openPipWindow(app, win);
+  await expectWindowPreviewAt(pip, DEFAULT_PIP_PLACE);
+  await expect(pip.getByTestId('pip-window-edit-layouts')).toHaveCount(0);
+  await expect(pip.getByTestId('what-is-this-pip')).toHaveCount(0);
+  await expectNoSeriousA11yIssues(pip, 'the Picture in Picture window in Simple Mode');
+  await pip.getByTestId('pip-window-kind-slides').click();
+  await expect(pip.getByTestId('pip-window-kind-slides')).toHaveAttribute('aria-checked', 'true');
+  await pip.getByTestId('pip-window-go-live').click();
   await expect
     .poll(async () => (await engineState(win)).layers.pip?.source ?? null)
     .toEqual({ kind: 'slides' });
+  await expect(topPip).toHaveAttribute('data-live', 'true');
   await win.getByTestId('live-pip-swap').click();
   await expect.poll(async () => (await engineState(win)).layers.pip?.swapped ?? null).toBe(true);
   await win.getByTestId('live-pip-take-off').click();
   await expect.poll(async () => (await engineState(win)).layers.pip ?? null).toBeNull();
+  await expect(topPip).not.toHaveAttribute('data-live', 'true');
   await expectNoSeriousA11yIssues(win, 'Simple Mode with two tools, open', '[data-testid="live-rest"]');
 
   // What was not chosen stays Pro Mode's.
@@ -214,16 +244,30 @@ test('in Simple Mode each chosen tool is its own section under Audio, folded to 
   expect(refused.chooseInput).toEqual({ ok: false, message: SIMPLE_MODE_REFUSAL });
   expect(refused.input.ok).toBe(false);
 
-  // Turned off in Pro Mode: gone from Simple Mode, and its box refused again.
+  // Turned off in Pro Mode: gone from Simple Mode, and its box refused again. Its window, left open: Pro Mode's while
+  // Pro Mode is on (Edit layouts… back in it), and closed as Simple Mode comes without it.
   await setMode(win, 'pro');
+  await expect(pip.getByTestId('pip-window-edit-layouts')).toBeVisible();
+  expect(await set(win, 'timers', false)).toEqual({ ok: true, chosen: ['messages', 'picture-in-picture'] });
   expect(await set(win, 'picture-in-picture', false)).toEqual({ ok: true, chosen: ['messages'] });
+  expect(pipWindows(app)).toHaveLength(1);
   await setMode(win, 'simple');
+  await expect.poll(() => pipWindows(app).length).toBe(0);
   await expect(toggleOf('messages')).toBeVisible();
   expect(await sectionsIn(live)).toEqual(['tool-rail-audio', 'tool-rail-messages']);
+  await expect(topPip).toHaveCount(0);
   const box = await win.evaluate(() =>
     (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'showPip', source: { kind: 'slides' } }),
   );
   expect(box.ok).toBe(false);
+  // Its window opened there anyway can do no more: Go live is refused, saying why, and nothing goes up.
+  await win.evaluate(() => (globalThis as PageGlobals).drashti.tools.open('pip', null));
+  const anyway = await windowShowing(app, isPipWindow, 'Picture in Picture');
+  await anyway.getByTestId('pip-window-kind-slides').click();
+  await anyway.getByTestId('pip-window-go-live').click();
+  await expect(anyway.getByTestId('pip-window-problem')).toHaveText(SIMPLE_MODE_REFUSAL);
+  expect((await engineState(win)).layers.pip ?? null).toBeNull();
+  await closePipWindow(app);
 
   // A lifted request really runs in the main process: with Timers chosen, Countdown to the start (the one-minute
   // answer, the lead's S2); with Timers turned off again, refused as before.
@@ -287,7 +331,7 @@ test('the Stage screen in Simple Mode: the message and the stage’s timers; its
   await colours().selectOption({ label: 'Blue, white words' });
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  expect(await set(win, 'stage', true)).toEqual({ ok: true, chosen: ['stage'] });
+  expect(await set(win, 'stage', true)).toEqual({ ok: true, chosen: ['stage', 'picture-in-picture'] });
 
   await setMode(win, 'simple');
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');

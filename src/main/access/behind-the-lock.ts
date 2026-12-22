@@ -9,7 +9,7 @@ import { AccessClient, accessSwitches, accessTarget } from './client';
 import { electronTransport } from './electron-transport';
 import { isLetIn, onAccessChange } from './gate';
 import { mayRunWhileLocked } from './locked-requests';
-import { accessComputer, computerId, type ComputerIdResult } from './identity';
+import { accessComputer, computerId, type ComputerIdResult, earlyOrNow } from './identity';
 import { networkAddresses, networkFromFile, type NetworkNow, watchNetwork } from './network-watch';
 import { AccessService, AskedFile, keptAt, performanceAccessFolder } from './service';
 import { AccessStore } from './store';
@@ -36,20 +36,24 @@ export interface BehindTheLock {
   begin(): void;
 }
 
-let asked: Promise<ComputerIdResult> | null = null;
-/**
- * This computer's id, worked out once at each start (never the keychain, E6). A program of the system's own says it, so
- * index.ts asks as soon as Drashti knows it is the only one running, while Chromium starts; the lock waits for this
- * same answer (alpha.31).
- */
-export const thisComputer = (): Promise<ComputerIdResult> =>
-  (asked ??= computerId({
+/** This computer's id, worked out (never the keychain, E6). */
+const thisComputer = (): Promise<ComputerIdResult> =>
+  computerId({
     platform: process.platform,
     packaged: packaged(),
     switches: accessSwitches,
     // Windows' own folder, where reg.exe is (its MachineGuid), wherever Windows is installed.
     systemRoot: process.env['SystemRoot'],
-  }));
+  });
+
+let early: Promise<ComputerIdResult> | null = null;
+/**
+ * A program of the system's own says the id, so index.ts asks as soon as Drashti knows it is the only one running,
+ * while Chromium starts (alpha.31): the lock waits for this answer, and asks again when it brings none.
+ */
+export function askThisComputer(): void {
+  early = thisComputer();
+}
 
 /** The lock made ready: this computer's id, the list's calls, the requests' gate, the menu with Quit only. */
 export async function prepareTheLock(o: {
@@ -87,7 +91,7 @@ export async function prepareTheLock(o: {
   // Never the keychain at start (E6): the access is a file in the data folder; the computer's id is worked out.
   const computer = selfTest
     ? { ok: false as const, reason: 'a self-test asks nothing' }
-    : await thisComputer();
+    : await earlyOrNow(early, thisComputer);
   const target = selfTest ? null : accessTarget({ packaged: packaged(), switches: accessSwitches });
   let calls: AccessClient | null = null;
   if (target && computer.ok)

@@ -36,13 +36,8 @@ import { luminance, over } from '../../shared/contrast';
 import { IPC } from '../../shared/ipc';
 import { cleanRenameName } from '../../shared/rename-name';
 import { parseArrangementChoiceCommand } from '../../shared/appearance/combination-selection';
-import {
-  createCombinationProvider,
-  isCombinationProvider,
-  type CombinationProvider,
-} from '../../shared/appearance/combination-provider';
 import { ownCombinationVars } from '../../shared/appearance/own-combination-vars';
-import { EARLIER_COLOURS, earlierColoursOf, type EarlierColours } from './earlier-colours';
+import { EARLIER_COLOURS, type EarlierColours } from './earlier-colours';
 import type { ArrangementId } from '../../shared/appearance/arrangements';
 import { sendToPage } from '../windows/send';
 import {
@@ -80,8 +75,6 @@ export interface AppearanceDeps {
   userData: string;
   /** The Console look, with what it needs of the arrangements before it (earlier-colours.ts); none, the old list. */
   earlier?: EarlierColours;
-  /** Prepared mount input; the all-twenty factory supplies a complete provider at the final join. */
-  combinations?: CombinationProvider;
   say: (line: string) => void;
   /** Tests only (DRASHTI_TEST_APPEARANCE, never packaged): start in this appearance, kept or not (the guides' pictures in Black). */
   startIn?: string;
@@ -100,12 +93,6 @@ export interface AppearanceDeps {
    * (DRASHTI_TEST_MOTION_AT_START).
    */
   newInstall?: boolean;
-}
-
-/** Product mount boundary; incomplete catalogues must not start or change saved settings. */
-export function createMountedAppearanceService(deps: AppearanceDeps, catalogues: unknown): AppearanceService {
-  const combinations = createCombinationProvider(catalogues);
-  return new AppearanceService({ ...deps, combinations });
 }
 
 /** As Main starts (alpha.31, mainstart): the Console look, without the twenty catalogues (earlier-colours.ts). */
@@ -365,9 +352,7 @@ export class AppearanceService {
   private readonly saidFlat = new Set<string>();
 
   constructor(private readonly deps: AppearanceDeps) {
-    if (deps.combinations !== undefined && !isCombinationProvider(deps.combinations))
-      throw new Error('The appearance mount needs a complete twenty-catalogue provider.');
-    this.earlier = deps.earlier ?? (deps.combinations && earlierColoursOf(deps.combinations));
+    this.earlier = deps.earlier;
     this.settings = readAppearance(deps.userData, deps.say);
     if (this.earlier) {
       const own = this.settings.own.find((entry) => entry.id === this.settings.choice);

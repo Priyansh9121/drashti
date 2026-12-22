@@ -157,7 +157,7 @@ The camera address, certificate and phone trust must be supplied before setup; D
 
 ## Picture in Picture
 
-**What it is.** Something small in a corner of the hall's screens while the main picture carries on: a camera, a picture or video, or the slides. It opens in its own window, only from **Picture in Picture ↗** in the top bar.
+**What it is.** Something small in a corner of the hall's screens while the main picture carries on: a camera, a picture or video, or the slides. It opens in its own window, only from **Picture in Picture ↗** in the top bar. Simple Mode has it too, unless it is turned off in **Edit**, then **Simple Mode Features…**; **Edit layouts…** is in Pro Mode alone.
 
 **When you would use it.** To show the camera small beside the words, or to keep the slides in view while a video plays.
 

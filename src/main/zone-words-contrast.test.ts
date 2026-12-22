@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { combinationAppearance } from '../shared/appearance/combination-appearance';
+import { combinationAppearance } from '../shared/appearance/combination-appearance.fixture';
 import { DRAFT_ARRANGEMENTS } from '../shared/appearance/combination-manifest';
 import { parseDraftCatalogue, type DraftCombination } from '../shared/appearance/draft-combination-schema';
 import { SET_ZONES } from '../shared/appearance/set-words';

@@ -79,8 +79,9 @@ export function SimpleFeaturesDialog() {
           {full ? SIMPLE_FEATURES_FULL : ''}
         </p>
         <p className="text-xs text-muted">
-          In Simple Mode each one has a button after Audio’s under LIVE, and opens when pressed. Setting a
-          tool up stays in Pro Mode.
+          In Simple Mode each one has a button after Audio’s under LIVE, and opens when pressed; Picture in
+          Picture is at the top of the window, and Sabha flow at the top of the left column. Setting a tool up
+          stays in Pro Mode.
         </p>
         {problem && (
           <Notice tone="danger" compact onDismiss={() => setProblem(null)}>

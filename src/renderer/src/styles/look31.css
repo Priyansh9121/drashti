@@ -226,22 +226,9 @@
         }
       }
       @media (min-height: 820px) {
-        /* The picture beside two rows: what comes next has the whole width, the live zoom's buttons are under it. */
-        display: grid;
-        grid-template: 34px 22px / auto minmax(0, 1fr) auto;
-        row-gap: 0;
         & [data-testid='next-up'] {
-          grid-row: 1 / span 2;
           width: 100px;
           height: 56px;
-        }
-        & > [data-testid='up-next-words'] {
-          grid-area: 1 / 2 / auto / -1;
-          align-self: center;
-        }
-        & > :is(div, button) {
-          grid-row: 2;
-          justify-self: start;
         }
       }
     }
@@ -380,8 +367,8 @@
       box-shadow: var(--l31-soft);
     }
 
-    /* The open tool's name beside its fold, as every small title. */
-    & .arrangement-tool-body [data-tool-strip] [data-panel-heading] > button[aria-label]::after {
+    /* The open tool's name beside its fold, as every small title, in both modes. */
+    & [data-testid='tool-drawer-scroll'] [data-tool-strip] [data-panel-heading] > button[aria-label]::after {
       content: attr(aria-label);
       margin-inline-start: 2px;
       font-size: 11px;
@@ -454,19 +441,6 @@
         padding-block: 8px;
         & > [data-empty-tile] {
           display: none;
-        }
-      }
-    }
-    /* With no sound playing the strip's kept row is the list's: it only tells, so nothing anyone presses moves. */
-    & .arrangement-side:has(.on-screen-list) {
-      min-height: 0;
-      & [data-arrangement-slot='desk']:has(.sound-desk__row:empty) {
-        flex-basis: 48px;
-        height: 48px;
-        & > .sound-desk {
-          grid-template-rows: 0 minmax(0, 1fr);
-          height: 48px !important;
-          min-height: 0;
         }
       }
     }

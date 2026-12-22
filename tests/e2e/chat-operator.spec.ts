@@ -292,7 +292,7 @@ test('Simple Mode with Chat chosen: the section under Audio, reading and sending
   ).toBe(200);
   expect(
     await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setSimpleFeature('chat', true)),
-  ).toEqual({ ok: true, chosen: ['chat'] });
+  ).toEqual({ ok: true, chosen: ['chat', 'picture-in-picture'] });
   await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
   await expect(win.getByTestId('simple-mode')).toHaveCount(1);
 
@@ -471,7 +471,7 @@ test('Remove all chat phones (O4 NET-10 C): asked first in the owner’s words, 
   const back = await join((await showChatQr(win)).code, 'Placeholder Chat Back');
   expect(
     await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setSimpleFeature('chat', true)),
-  ).toEqual({ ok: true, chosen: ['chat'] });
+  ).toEqual({ ok: true, chosen: ['chat', 'picture-in-picture'] });
   await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
   await expect(win.getByTestId('simple-mode')).toHaveCount(1);
   const simple = await openChat(win);

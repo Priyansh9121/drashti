@@ -468,7 +468,7 @@ test('what Drashti keeps doing when nothing is asked of it', async () => {
           await nothingUp();
         },
       },
-      ...LIVE_SECTIONS.filter((t) => t !== 'picture-in-picture').map((tool) => ({
+      ...LIVE_SECTIONS.map((tool) => ({
         name: `tool-${tool}`,
         still: true,
         set: () => openSection(win, tool),

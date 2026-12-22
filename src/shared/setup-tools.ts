@@ -21,8 +21,8 @@ export type SetupTool = 'add-video-input' | 'picture-in-picture' | 'qr-code';
  */
 export type ToolsMenuItem = SetupTool | 'lower-thirds-studio' | 'midi' | 'osc' | 'ready';
 
-/** The Tools menu's items that are a tool under LIVE too (all but Ready?, which is a window of its own). */
-export type DockMenuItem = Exclude<ToolsMenuItem, 'ready'>;
+/** The Tools menu's items that are a tool under LIVE too (all but Ready? and Picture in Picture, windows of their own). */
+export type DockMenuItem = Exclude<ToolsMenuItem, 'ready' | 'picture-in-picture'>;
 
 export interface SetupToolWords {
   id: SetupTool;

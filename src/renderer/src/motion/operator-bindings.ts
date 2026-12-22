@@ -265,7 +265,7 @@ export function installOperatorMotion(doc: Document): () => void {
               delay: (channel.delayMs || 0) / 1000,
               ease,
               times: channel.keyframes.map((key) => key.offset),
-              repeat: request.ambient ? Infinity : 0,
+              repeat: channel.repeat,
             },
           );
           animations.push(controls);
@@ -810,6 +810,15 @@ export function installOperatorMotion(doc: Document): () => void {
     else recordValue(node);
   };
   doc.querySelectorAll<HTMLElement>('[data-testid$="-elapsed"]').forEach(recordValue);
+  /** A script moves it, or the page it comes with, already (Console's own): never two motions on one row (alpha.31). */
+  const alreadyMoved = (row: HTMLElement): boolean => {
+    for (let node: HTMLElement | null = row; node; node = node.parentElement)
+      if (
+        node.getAnimations().some((a) => !(a instanceof win.CSSTransition || a instanceof win.CSSAnimation))
+      )
+        return true;
+    return false;
+  };
   const observer = new win.MutationObserver((records) => {
     sync();
     bandCause.changed();
@@ -892,7 +901,7 @@ export function installOperatorMotion(doc: Document): () => void {
       const rows: HTMLElement[] = [];
       for (const row of addedRows) {
         if (rows.length === 3) break;
-        if (operatorTargetSafe(row) && operatorTargetVisible(row)) rows.push(row);
+        if (operatorTargetSafe(row) && operatorTargetVisible(row) && !alreadyMoved(row)) rows.push(row);
       }
       rows.forEach((row, i) => play('M1-03', row, 'play', 'face', { target: `row-face-${String(i)}` }));
     }
