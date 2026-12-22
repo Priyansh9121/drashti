@@ -84,7 +84,11 @@ function StudioList({ upId }: { upId: string | null }) {
   return (
     // Wider from xl (alpha.27, ui-editor12): a name such as "Placeholder Speaker Name" was cut at every size, at
     // 1920 × 1080 too, with the room there; below xl the preview keeps its width, a long name its … and tooltip.
-    <aside aria-label="Lower thirds" className="flex w-52 shrink-0 flex-col border-r border-line xl:w-64">
+    <aside
+      aria-label="Lower thirds"
+      data-window-side=""
+      className="flex w-52 shrink-0 flex-col border-r border-line xl:w-64"
+    >
       <ul data-testid="studio-list" className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2">
         {list === null ? null : list.length === 0 ? (
           <li className="px-2 py-1.5 text-xs text-muted">
@@ -205,7 +209,7 @@ export function StudioApp() {
   const tabIds = TABS.map((t) => t.id);
   return (
     <div data-testid="lt-studio" className="flex h-full min-h-0 min-w-0 flex-col bg-ink text-fg">
-      <header className="flex h-11 shrink-0 items-center gap-2 border-b border-line px-4">
+      <header data-window-bar="" className="flex h-11 shrink-0 items-center gap-2 border-b border-line px-4">
         <Captions size={18} aria-hidden="true" className="text-muted" />
         <h1 className="text-sm font-semibold">Lower Thirds</h1>
         <span className="truncate text-xs text-muted">
@@ -265,6 +269,7 @@ export function StudioApp() {
                         key={b}
                         type="button"
                         role="radio"
+                        data-key31=""
                         aria-checked={b === backdrop}
                         tabIndex={radioTabIndex(b === backdrop, i, true)}
                         // One choice card (X4): its fill and edge answer the pointer, not only its words.
@@ -338,7 +343,10 @@ export function StudioApp() {
               </div>
             </section>
           </div>
-          <footer className="flex shrink-0 items-center gap-2 border-t border-line px-4 py-2">
+          <footer
+            data-window-side=""
+            className="flex shrink-0 items-center gap-2 border-t border-line px-4 py-2"
+          >
             <Button
               variant="ghost"
               size="sm"

@@ -64,6 +64,7 @@ export function Choices<T extends string>({
             key={c.id}
             type="button"
             role="radio"
+            data-key31=""
             aria-checked={on}
             tabIndex={radioTabIndex(on, i, value !== null)}
             title={c.description}

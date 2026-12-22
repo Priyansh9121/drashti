@@ -717,6 +717,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
           wraps. */}
       <header
         ref={header}
+        data-window-bar=""
         className="@container/editor-top flex shrink-0 items-center gap-1.5 border-b border-line bg-panel px-3 py-1.5 max-xl:flex-wrap"
       >
         {/* In Rekha a name the operator typed is set in its words' face (the art director, ART-DIRECTION.md §7). */}

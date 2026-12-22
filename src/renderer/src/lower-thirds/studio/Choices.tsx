@@ -41,6 +41,7 @@ export function Choices<T extends string>({
             key={c}
             type="button"
             role="radio"
+            data-key31=""
             aria-checked={c === value}
             tabIndex={radioTabIndex(c === value, i, value !== null)}
             data-choice={c}
@@ -111,6 +112,7 @@ export function QuickWords({
             key={w.word}
             type="button"
             aria-pressed={on}
+            data-key31=""
             tabIndex={i === Math.min(stop, words.length - 1) ? 0 : -1}
             data-word={w.word}
             {...choiceCard(
