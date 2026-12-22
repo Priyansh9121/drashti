@@ -13,6 +13,7 @@ import { settled } from './a11y';
 import {
   chooseMenuItem,
   closeLibrary,
+  holdStill,
   openLibrary,
   launchApp,
   operatorPage,
@@ -514,11 +515,12 @@ for (const { group, looks } of CONTRAST_GROUPS) {
  * family, as the contrast tests above (CATALOGUE, familyOf), each of its sets a step with every check the old test
  * made on its look:
  * - its preview, found by its family's name (the search finds a word of a name or of a family, AppearanceDialog.tsx):
- *   the family's sets and no other, so as many choices as the family has sets;
+ *   the family's sets and whatever else has that word, no other (foundBy);
  * - the preview's header in the set's `--zone-top-surface` (its decoration.header, combination-appearance.ts), and its
  *   Next in the set's own Next fill: a catalogue picture draws Next in `--zone-right-text` (AppearancePreview.tsx;
  *   bc490edcf, held by appearance-catalogue-dialog.test.tsx), where alpha.28's drew the look's primary;
- * - Space selects it, and it is still; then Depth's palette, and the show's controls equal to Black's, the baseline in
+ * - Space selects it, and the window says how it moves, or that it is still (the owner's moving colours, 23 Dec 2026);
+ *   with Reduce motion on its light rests; then Depth's palette, and the show's controls equal to Black's, the baseline in
  *   Dhaja's place (Pro opens in Console, 68105b6ba; both read in Console);
  * - under forced colours, the system's drawing equal to Black's or White's by its base (the Follow pair, Colour §3);
  * - after a restart, the family's last set is kept.
@@ -527,6 +529,16 @@ const FAMILIES = [...new Set(CATALOGUE.map(familyOf))].map((family) => ({
   family,
   sets: CATALOGUE.filter((a) => familyOf(a) === family),
 }));
+
+/** What the search finds by a family's name: a word of a colour's name or of its family ("Master" is in two of them). */
+const foundBy = (words: string) =>
+  CATALOGUE.filter((a) => `${a.name}\n${familyOf(a)}`.toLowerCase().includes(words.toLowerCase()));
+
+/** Where each part of the moving light is, and how strong (appearance/MovingLight31.tsx). */
+const lightsNow = (win: Page) =>
+  win
+    .locator('.light31 > canvas, .light31[data-run31] > span')
+    .evaluateAll((all) => all.map((el) => el.getAttribute('style')));
 
 for (const { family, sets } of FAMILIES) {
   test(`${family} (${sets.map((a) => a.name).join(', ')}): each its own preview, selected by keyboard, flat controls in place, system colours and restart`, async () => {
@@ -554,7 +566,7 @@ for (const { family, sets } of FAMILIES) {
           const dialog = win.getByTestId('appearance-dialog');
           await expect(dialog).toBeVisible();
           await dialog.getByRole('searchbox', { name: 'Find an appearance' }).fill(family);
-          await expect(dialog.getByTestId('appearance-choice')).toHaveCount(sets.length);
+          await expect(dialog.getByTestId('appearance-choice')).toHaveCount(foundBy(family).length);
           const choice = dialog.locator(`[data-choice="${a.id}"]`);
           await expect(choice).toContainText(a.name);
           const preview = choice.getByTestId('appearance-preview');
@@ -573,13 +585,25 @@ for (const { family, sets } of FAMILIES) {
           await win.keyboard.press('Space');
           await expect(choice).toHaveAttribute('aria-checked', 'true');
           await expect(html).toHaveAttribute('data-appearance', a.id);
-          await expect(dialog.getByTestId('appearance-moving-words')).toContainText(`${a.name} is still.`);
+          await expect(dialog.getByTestId('appearance-moving-words')).toHaveText(
+            `${a.name}${a.moving ? ` moves: ${a.moving.words}` : ' is still'}. LIVE and the show’s controls stay still.`,
+          );
           await win.keyboard.press('Escape');
           await expect(dialog).toHaveCount(0);
           expect(await controls(win)).toEqual(before);
           await expect(html).toHaveAttribute('data-window-look', 'depth');
-          await expect(html).toHaveAttribute('data-look-motion', '');
+          // What of it moves, and with Reduce motion on (above) all of that rests.
+          await expect(html).toHaveAttribute('data-look-motion', a.moving?.kinds.join(' ') ?? '');
           await expect(win.locator('[data-touch-layer]')).toHaveCount(0);
+          const lights = await lightsNow(win);
+          expect(lights.length > 0, `${a.name}: its light is behind the panels`).toBe(
+            a.moving?.kinds.includes('light') ?? false,
+          );
+          await holdStill(
+            async () => JSON.stringify(await lightsNow(win)) === JSON.stringify(lights),
+            300,
+            `${a.name}: its light rests`,
+          );
 
           // Compare each base with the existing system-colour drawing, including the hidden decoration.
           const system = a.base === 'dark' ? DEFAULT_DARK.id : DEFAULT_LIGHT.id;
