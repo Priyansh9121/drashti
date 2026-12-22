@@ -4,6 +4,7 @@ import {
   mkdtempSync,
   readFileSync,
   renameSync,
+  rmSync,
   rmdirSync,
   writeFileSync,
 } from 'node:fs';
@@ -219,6 +220,70 @@ describe('no warm-up at a start whose drawing an earlier one already made (alpha
     expect(start(folder).warmed.mayHave('live')).toBe(false);
     await drewAt(folder, ['hall']);
     expect(start(folder).warmed.mayHave('hall')).toBe(true);
+  });
+
+  it('a file that cannot be written as it is forgotten is taken away, so the next start warms up again', async () => {
+    const folder = folderWith('GraphiteDawnCache');
+    await drewAt(folder, ['hall', 'live']);
+    const { warmed } = start(folder);
+    // A folder where the file is first written, beside its place: it cannot be.
+    mkdirSync(join(folder, 'warmed-before.json.writing'));
+    warmed.gpuGone();
+    expect(existsSync(join(folder, 'warmed-before.json'))).toBe(false);
+    expect(start(folder).warmed.mayHave('hall')).toBe(false);
+  });
+
+  it('nor taken away then, it is forgotten as Drashti quits; and what was drawn whole since is not', async () => {
+    const folder = folderWith('GraphiteDawnCache');
+    const file = join(folder, 'warmed-before.json');
+    await drewAt(folder, ['hall', 'live']);
+    const text = readFileSync(file, 'utf8');
+    // Something holds it, as a lock on Windows does: here a folder in its place, neither written over nor taken away.
+    const held = (doing: () => void) => {
+      rmSync(file);
+      mkdirSync(file);
+      doing();
+      rmdirSync(file);
+      writeFileSync(file, text);
+    };
+    const { warmed } = start(folder);
+    held(() => {
+      warmed.gpuGone();
+    });
+    expect(start(folder).warmed.mayHave('hall')).toBe(true);
+    warmed.quits();
+    expect(vi.mocked(writePrivateState).mock.lastCall?.[2], 'waits through a lock').toEqual({ flush: true });
+    expect(start(folder).warmed.mayHave('hall')).toBe(false);
+
+    writeFileSync(file, text);
+    const next = start(folder);
+    held(() => {
+      next.warmed.forget();
+    });
+    next.warmed.gpuSaid();
+    next.warmed.begins('live');
+    next.warmed.drewWhole('live');
+    await next.wait(KEEP_AFTER_MS);
+    next.warmed.quits();
+    expect(start(folder).warmed.mayHave('live')).toBe(true);
+    expect(start(folder).warmed.mayHave('hall')).toBe(false);
+  });
+
+  it('a shader store made again while Drashti starts: warmed up again', async () => {
+    for (const store of ['GraphiteDawnCache', 'ShaderCache', 'DawnGraphiteCache', 'GPUPersistentCache']) {
+      const folder = folderWith('GrShaderCache', store);
+      await drewAt(folder, ['hall']);
+      const { warmed } = start(folder);
+      warmed.gpuSaid();
+      expect(await warmed.answer('hall'), store).toBe(true);
+      renameSync(join(folder, store), join(folder, 'away'));
+      expect(await warmed.answer('hall'), store).toBe(false);
+      // Gone as Main started, then there with its old creation time, which Windows gives one made again within 15 s.
+      const next = start(folder);
+      renameSync(join(folder, 'away'), join(folder, store));
+      next.warmed.gpuSaid();
+      expect(await next.warmed.answer('hall'), store).toBe(false);
+    }
   });
 
   it('a chip not told in time, not told at all, or not readable: warmed up as before', async () => {
