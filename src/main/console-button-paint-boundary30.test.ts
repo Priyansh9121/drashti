@@ -24,10 +24,19 @@ it('keeps the public press target still and moves only private words/icons, neve
     for (const { property } of declarationsOf(r.body)) expect(property, r.selectors.join()).toMatch(PAINT);
   // The words and icon of a button, those of what changes the screens, and the mode's knob.
   expect(moving).toHaveLength(3);
+  // Only for a real pointer with motion on: said by <html> to the button, which its own words and icon ask (--a30-hand).
+  const hand = styleRulesOf('ui/console-button-motion30.css', css).filter((r) =>
+    r.body.includes('--a30-hand'),
+  );
+  expect(hand.map((r) => r.body)).toEqual(['--a30-hand: yes;']);
+  for (const s of hand[0]?.selectors ?? [''])
+    expect(s).toMatch(/^html\[data-console-motion30='on'\]\[data-console-pointer30='yes'\]\s/u);
+  const still = '@media (prefers-reduced-motion: no-preference) and (forced-colors: none)';
   for (const r of moving) {
-    expect(r.media).toEqual(['@media (prefers-reduced-motion: no-preference) and (forced-colors: none)']);
+    const asked = r.media.includes('@container style(--a30-hand: yes)');
+    expect(r.media).toEqual(asked ? [still, '@container style(--a30-hand: yes)'] : [still]);
     for (const s of r.selectors) {
-      expect(s).toContain("[data-console-motion30='on'][data-console-pointer30='yes']");
+      if (!asked) expect(s).toContain("[data-console-motion30='on'][data-console-pointer30='yes']");
       if (s.endsWith(' [data-console-choice-pill]')) continue;
       // Of the pressed button, only what lies in it.
       const [button = '', part = ''] = s.split(/:active\s*>\s*/u);
