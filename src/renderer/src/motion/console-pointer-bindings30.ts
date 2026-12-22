@@ -27,6 +27,12 @@ const forbidden =
   '[data-show-control], [data-live-preview], [data-slide-id], [data-testid="live-preview"], [data-testid="slide-grid"]';
 const buttons =
   '[data-console-magnetic30], [data-testid="empty-new-playlist"], [data-testid="playlist-new"], [data-testid="import-button"], [data-testid="library-import"]';
+/**
+ * The keys a band of light crosses, besides the leaning ones: the editor's. In the operator window no other key has it
+ * (motion/operator-motion.css), so that one pointed at is drawn once. Which of them now, styles/buttons31.css (12) says.
+ */
+const keys =
+  "body.editor :is([data-variant='secondary'], [data-variant='strong'], .placed-tool-trigger[data-variant], .placed-tool-more[data-variant]):not([data-show-control], [data-header] *)";
 const cards = '[data-console-pointer-light30], [data-today-tile], [data-today-card]';
 
 /** No clones or listeners per card. At most one card's light and one magnetic face are active. */
@@ -42,6 +48,23 @@ export function installConsolePointer30(doc: Document): () => void {
     HTMLElement,
     { face: HTMLElement; background: string; borderColor: string; boxShadow: string }
   >();
+  let bandHost: Element | null = null;
+  let band: HTMLSpanElement | null = null;
+  const bandOfLight = () => {
+    const cut = doc.createElement('span');
+    cut.setAttribute('data-console-band31', '');
+    cut.setAttribute('aria-hidden', 'true');
+    cut.append(doc.createElement('i'));
+    return cut;
+  };
+  /** One key at a time has it, and only while the pointer is there: no layer is left standing on the others. */
+  const cross = (key: Element | null) => {
+    if (key === bandHost) return;
+    band?.remove();
+    band = key && bandOfLight();
+    if (band) key?.prepend(band);
+    bandHost = key;
+  };
   const restoreSurface = (host: HTMLElement) => {
     const saved = surfaces.get(host);
     if (!saved) return;
@@ -73,6 +96,7 @@ export function installConsolePointer30(doc: Document): () => void {
       border: style.border,
       boxShadow: style.boxShadow,
     });
+    face.append(bandOfLight());
     surfaces.set(host, {
       face,
       background: host.style.background,
@@ -146,10 +170,10 @@ export function installConsolePointer30(doc: Document): () => void {
   const pointed = (event: Event) => {
     const e = event as PointerEvent;
     const target = e.target instanceof win.Element ? e.target : null;
-    if (
-      !target ||
-      !pointerCardAllowed30(consolePointerEnabled30(doc), e.pointerType, !!target.closest(forbidden))
-    ) {
+    const enabled = consolePointerEnabled30(doc);
+    const key = enabled && e.pointerType === 'mouse' ? target?.closest(keys) : null;
+    cross(key && !key.matches(buttons) ? key : null);
+    if (!target || !pointerCardAllowed30(enabled, e.pointerType, !!target.closest(forbidden))) {
       release(true);
       return;
     }
@@ -193,6 +217,7 @@ export function installConsolePointer30(doc: Document): () => void {
   const out = (event: Event) => {
     const e = event as PointerEvent;
     const related = e.relatedTarget instanceof win.Node ? e.relatedTarget : null;
+    if (!related) cross(null);
     if (!related || (held && !held.contains(related)) || (lightHost && !lightHost.contains(related)))
       release();
   };
@@ -225,6 +250,7 @@ export function installConsolePointer30(doc: Document): () => void {
   doc.addEventListener('visibilitychange', reset);
   win.addEventListener('blur', reset);
   return () => {
+    cross(null);
     reset();
     observer.disconnect();
     doc.removeEventListener('pointermove', pointed, true);
