@@ -1,6 +1,7 @@
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { settled } from './a11y';
+import { DEFAULT_DARK } from './approved-appearance-axis';
 import { chooseMenuItem, launchApp, openSection, operatorPage, operatorReady } from './helpers';
 import { CI_WINDOW, columnsLaidOutFor } from './window-size';
 import { EXPECTED_LIVE_TOOLS, selectLiveTool, type ExpectedLiveTool } from './live-tools';
@@ -26,7 +27,8 @@ import { EXPECTED_LIVE_TOOLS, selectLiveTool, type ExpectedLiveTool } from './li
  *   reaching 24 px back over the preceding column, which keeps those 24 px empty (ArrangementGrid.tsx dividers;
  *   arrangement-grid.css `.arrangement-divider` and `[data-arrangement-gutter='end']`; ui/splitter-targets.css), as
  *   a25-ui1-depth-targets.spec.ts reads them (81b681ec1).
- * Measured at 1024 × 645, 1280 × 720 and 1410 × 900, Pro and Simple, Depth and Black, both scrolled ends.
+ * Measured at 1024 × 645, 1280 × 720 and 1410 × 900, Pro and Simple, following the computer and the first dark colour
+ * by name, both scrolled ends.
  */
 
 const OWNERS_WINDOW = { width: 1410, height: 900 } as const;
@@ -67,9 +69,9 @@ async function scrollAll(win: Page, end: boolean): Promise<void> {
 }
 
 /**
- * Each way the operator window can be: Depth while it follows the computer, and Black chosen by name, which is Depth
- * too now that every appearance is (no named look draws flat: appearance-service.test.ts proves all 68, and covers the
- * flat path an unmeasurable palette still takes), each in Pro Mode and then Simple Mode (which keeps the look chosen in
+ * Each way the operator window can be: while it follows the computer, and the first dark colour chosen by name (Depth
+ * too, as every appearance is: appearance-service.test.ts proves them all, and covers the flat path an unmeasurable
+ * palette still takes), each in Pro Mode and then Simple Mode (which keeps the look chosen in
  * Pro Mode), at each size; `visit` measures it.
  */
 async function eachWay(
@@ -80,7 +82,7 @@ async function eachWay(
   includeSimple = true,
 ): Promise<void> {
   const simple = win.getByTestId('simple-mode');
-  for (const look of ['follow', 'black'] as const) {
+  for (const look of ['follow', DEFAULT_DARK.id]) {
     for (const mode of includeSimple ? (['pro', 'simple'] as const) : (['pro'] as const)) {
       if (mode === 'pro') {
         if (await simple.isVisible()) {
@@ -92,10 +94,7 @@ async function eachWay(
         await chooseMenuItem(app, 'switch-mode');
         await expect(simple).toBeVisible();
       }
-      await expect(win.locator('html')).toHaveAttribute(
-        'data-appearance',
-        look === 'follow' ? /.+/u : 'black',
-      );
+      await expect(win.locator('html')).toHaveAttribute('data-appearance', look === 'follow' ? /.+/u : look);
       await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
       await selectLiveTool(win, mode === 'simple' ? 'audio' : tool);
       for (const size of SIZES) {
@@ -108,7 +107,7 @@ async function eachWay(
         await columnsLaidOutFor(win, size.width);
         await laidOut(win);
         await visit(
-          `${mode === 'pro' ? 'Pro' : 'Simple'} Mode, ${look === 'follow' ? 'Depth' : 'Black'}, at ${String(size.width)} × ${String(size.height)}`,
+          `${mode === 'pro' ? 'Pro' : 'Simple'} Mode, ${look === 'follow' ? 'following the computer' : DEFAULT_DARK.name}, at ${String(size.width)} × ${String(size.height)}`,
           mode,
         );
       }
@@ -271,7 +270,9 @@ const readSplitters = (win: Page, pro: boolean) =>
       const columns = ['column-left', 'column-middle', 'column-right'].map((id) =>
         document.querySelector(`[data-testid="${id}"]`),
       );
-      const widths = columns.map((c) => c?.getBoundingClientRect().width ?? 0);
+      // The approved Console's tools stand in a rail of their own beside the three columns (alpha.30).
+      const rail = grid?.querySelector('[data-arrangement-slot="rail"]:not([hidden])');
+      const widths = [...columns, ...(rail ? [rail] : [])].map((c) => c?.getBoundingClientRect().width ?? 0);
       const gaps = splitters.reduce((sum, el) => {
         const style = getComputedStyle(el);
         return (
@@ -392,7 +393,7 @@ const readSplitters = (win: Page, pro: boolean) =>
     { controls: CONTROLS, pro },
   );
 
-test('the Music steps aside switch and the two sound sliders are targets of at least 24 × 24 px in the room they had, over no other target, in Pro and Simple Mode, Depth and Black, at 1024 × 645 and 1410 × 900', async () => {
+test('the Music steps aside switch and the two sound sliders are targets of at least 24 × 24 px in the room they had, over no other target, in Pro and Simple Mode, following the computer and in the first dark colour, at 1024 × 645 and 1410 × 900', async () => {
   test.setTimeout(240_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);
@@ -431,7 +432,7 @@ test('the Music steps aside switch and the two sound sliders are targets of at l
 });
 
 for (const tool of EXPECTED_LIVE_TOOLS)
-  test(`the column splitters have 24 px targets on their 1 px lines with 24 px protected before them, take every pointer edge and overlap no controls or customized scrollbars, preserving circle isolation, with ${tool.name} selected, in Pro${tool.id === 'audio' ? ' and Simple' : ''}, Depth and Black, at all three sizes and both scrolled ends`, async () => {
+  test(`the column splitters have 24 px targets on their 1 px lines with 24 px protected before them, take every pointer edge and overlap no controls or customized scrollbars, preserving circle isolation, with ${tool.name} selected, in Pro${tool.id === 'audio' ? ' and Simple' : ''}, following the computer and in the first dark colour, at all three sizes and both scrolled ends`, async () => {
     test.setTimeout(240_000);
     const { app } = await launchApp();
     const win = await operatorPage(app);

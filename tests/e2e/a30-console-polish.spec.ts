@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { activePaint } from './approved-appearance-axis';
 import {
   closeLibrary,
@@ -13,10 +13,29 @@ import { decodePng } from './png-decode';
 import { contrastRatio } from '../../src/shared/contrast';
 
 const LONG_NAME = 'Evening sabha with a long programme name and Gujarati guests — '.repeat(3).trim();
-const rgb = (hex: string) => `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(', ')})`;
+
+/**
+ * A button of the show bar as the owner chose it (alpha.31, 22 Dec 2026, "the buttons need to be like 3D"): the one key
+ * they all are, its side wall under it; what cannot be pressed is flat in the bar, no key at all. No outline in either.
+ */
+async function expectBarKey(button: Locator): Promise<void> {
+  const face = await button.evaluate((el) => {
+    const probe = document.createElement('i');
+    probe.style.backgroundColor = 'var(--k3-face-b)';
+    el.ownerDocument.body.append(probe);
+    const key = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return { key, disabled: el.matches(':disabled, [aria-disabled="true"]') };
+  });
+  expect(face.key, 'the key has a face of its own').not.toBe('rgba(0, 0, 0, 0)');
+  await expect(button).toHaveCSS('background-color', face.disabled ? 'rgba(0, 0, 0, 0)' : face.key);
+  await expect(button).toHaveCSS('background-image', face.disabled ? 'none' : /linear-gradient/u);
+  await expect(button).toHaveCSS('border-color', 'rgba(0, 0, 0, 0)');
+  await expect(button).toHaveCSS('border-radius', '11px');
+}
 
 for (const id of ['s58', 's71', 's75', 's37']) {
-  test(`${id}: Third look keeps one gold mark, soft bar and spaced rail, and readable narrow header`, async () => {
+  test(`${id}: no second mark by Next, the bar's keys alike, a spaced rail, and a readable narrow header`, async () => {
     const testInfo = test.info();
     const { app } = await launchApp(
       {
@@ -62,7 +81,7 @@ for (const id of ['s58', 's71', 's75', 's37']) {
           await expect(action).toBeVisible();
           await expect(win.getByTestId('show-next')).toBeEnabled();
           await expect(win.getByTestId('live-text')).toContainText(LONG_NAME);
-          await expect(win.getByTestId('live-status')).toHaveCSS('padding-inline-end', '6px');
+          await expect(win.getByTestId('live-status')).toHaveCSS('padding-inline-end', '12px');
           await expect(win.getByTestId('live-text')).toHaveCSS('text-overflow', 'ellipsis');
           const header = await win.locator('[data-header]').evaluate((n) => {
             const pill = n.querySelector('[data-testid="live-status"]');
@@ -93,11 +112,9 @@ for (const id of ['s58', 's71', 's75', 's37']) {
           expect(header.title).toContain(LONG_NAME);
           expect(header.pillRight).toBeGreaterThanOrEqual(6);
           await expect(win.getByTestId('live-text')).not.toContainText('Live:');
-          await expect(win.locator('[data-next-flame]:visible')).toHaveCount(1);
-          await expect(win.locator('[data-next-flame="under"]')).toHaveCSS(
-            'background-color',
-            rgb(paint.hdd),
-          );
+          // The approved picture (22 Dec 2026): Next is gold itself, with no mark over it and no line under it.
+          await expect(win.locator('[data-next-flame]')).not.toHaveCount(0);
+          await expect(win.locator('[data-next-flame]:visible')).toHaveCount(0);
           if (mode === 'simple') {
             await expect(win.getByTestId('screens-summary')).toContainText('screen');
             await expect(win.locator('[data-header]').getByText('Simple Mode', { exact: true })).toHaveCount(
@@ -141,11 +158,7 @@ for (const id of ['s58', 's71', 's75', 's37']) {
             expect(record.y - (preview.y + preview.height), 'usual10px before Record').toBeCloseTo(10, 0);
             const clears = win.getByTestId('simple-buttons').locator('[data-clear-room] > button');
             await expect(clears).toHaveCount(3);
-            for (const button of await clears.all()) {
-              await expect(button).toHaveCSS('background-color', rgb(paint.s2));
-              await expect(button).toHaveCSS('border-color', 'rgba(0, 0, 0, 0)');
-              await expect(button).toHaveCSS('border-radius', '11px');
-            }
+            for (const button of await clears.all()) await expectBarKey(button);
           }
           if (mode === 'pro') {
             await expect(win.getByTestId('sound-level-audio').getByTestId('sound-status')).toHaveCount(1);
@@ -192,11 +205,7 @@ for (const id of ['s58', 's71', 's75', 's37']) {
               '[data-testid="layer-bar"] :is([data-clear-room] > button,[data-testid="bar-lower-thirds"])',
             );
             await expect(bottom).toHaveCount(5);
-            for (const button of await bottom.all()) {
-              await expect(button).toHaveCSS('background-color', rgb(paint.s2));
-              await expect(button).toHaveCSS('border-color', 'rgba(0, 0, 0, 0)');
-              await expect(button).toHaveCSS('border-radius', '11px');
-            }
+            for (const button of await bottom.all()) await expectBarKey(button);
             await win.mouse.move(0, 0);
             const tools = win.locator('.placed-tools[data-tool-placement="rail"] .placed-tool-trigger');
             expect(await tools.count()).toBeGreaterThanOrEqual(8);
@@ -328,7 +337,8 @@ for (const id of ['s58', 's71', 's75', 's37']) {
                 [0.25, rail.fill],
                 [0.75, rail.rail],
               ] as const) {
-                const actual = pixel(rail.x + rail.width * fraction, rail.y + rail.height / 2);
+                // A pixel under the middle: alpha.31's groove has its own shade along its upper edge.
+                const actual = pixel(rail.x + rail.width * fraction, rail.y + rail.height / 2 + 1);
                 expected.forEach((channel, index) =>
                   expect(
                     Math.abs((actual[index] ?? -255) - channel),
@@ -346,10 +356,21 @@ for (const id of ['s58', 's71', 's75', 's37']) {
               'real spacing between complete tool targets',
             ).toBeGreaterThanOrEqual(expectedGap);
             const gapY = (box.y + box.height + nextBox.y) / 2;
+            // alpha.31's keys (the owner, 22 Dec 2026): in the room between two tiles stands the upper one's side wall
+            // and tray, darker than the rail's own ground, and it ends before the next tile begins.
+            const depth = await tools.first().evaluate((el) => {
+              return parseFloat(getComputedStyle(el).getPropertyValue('--k3-down'));
+            });
+            expect(depth, 'the key’s own depth').toBe(width < 1200 ? 2 : 4);
             expect(
-              pixel(box.x + box.width / 2, gapY),
-              'real pixels show the rail ground between tiles',
-            ).toEqual(ground);
+              depth + 2,
+              'its wall, tray and lit lip stand in the room between the tiles',
+            ).toBeLessThanOrEqual(nextBox.y - (box.y + box.height));
+            const between = hex(pixel(box.x + box.width / 2, gapY));
+            expect(
+              contrastRatio(between, '#000000'),
+              'real pixels: the wall between tiles is darker than the rail’s ground',
+            ).toBeLessThan(contrastRatio(hex(ground), '#000000'));
           }
           await win.screenshot({ path: testInfo.outputPath(`${id}-${mode}-${width}-polish.png`) });
         }
