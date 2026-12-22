@@ -73,4 +73,7 @@ export function approvedAppearance30(entry: ApprovedColour30): Appearance {
   };
 }
 
-export const APPROVED_APPEARANCES_30 = APPROVED_COLOURS_30.map(approvedAppearance30);
+// On trial: alpha.31's shiny ones first in the window's list.
+export const APPROVED_APPEARANCES_30 = [...APPROVED_COLOURS_30]
+  .sort((a, b) => Number(b.id.startsWith('s')) - Number(a.id.startsWith('s')))
+  .map(approvedAppearance30);

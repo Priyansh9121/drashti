@@ -4,9 +4,9 @@ import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 import { sizeOperatorWindow } from './window-size';
 
 /*
- * alpha.31's buttons as a finger feels them (styles/buttons31.css): each answers a press in the next picture, an
- * ordinary one gives and comes back, what changes the screens never moves (Next only gives), a press on the very edge is
- * never lost, and the keyboard moves nothing.
+ * alpha.31's buttons as a finger feels them (styles/buttons31.css): each is a key in a tray. Its face and its words go
+ * down 3 px under a press and come back; its own box never moves, so what changes the screens stays where it is and a
+ * press on the very edge is never lost; the keyboard moves nothing.
  */
 const look = (b: Locator) =>
   b.evaluate((n) => {
@@ -14,11 +14,16 @@ const look = (b: Locator) =>
     const c = getComputedStyle(n.querySelector(':scope > [data-console-magnetic-face30]') ?? n);
     return `${c.backgroundColor} ${c.boxShadow} ${c.filter} ${c.backgroundImage}`;
   });
-const scaleOf = (b: Locator) =>
+/** How far the words (or the icon) on the button have gone down, and how large they are. */
+const words = (b: Locator) =>
   b.evaluate((n) => {
-    const s = getComputedStyle(n).scale;
-    return s === 'none' ? 1 : parseFloat(s);
+    const on = n.querySelector(
+      ':scope > :is([data-console-label30], [data-console-icon30], [data-console-work-label30])',
+    );
+    const m = new DOMMatrixReadOnly(getComputedStyle(on ?? n.children[0] ?? n).transform);
+    return { down: Math.round(m.f * 10) / 10, size: Math.round(m.a * 1000) / 1000 };
   });
+const still = { down: 0, size: 1 };
 
 async function middle(win: Page, b: Locator): Promise<{ x: number; y: number }> {
   const box = await b.boundingBox();
@@ -65,24 +70,23 @@ test('every button answers a press, and none is lost', async () => {
       await letTimePass(win, 260, 'the light and the shadow of pointing at it have settled');
       const before = await look(b);
       await win.mouse.down();
-      await letTimePass(win, 140, 'it is held, longer than its 90 ms press');
+      await letTimePass(win, 140, 'it is held, longer than its 80 ms press');
       const held = await look(b);
-      const scale = await scaleOf(b);
-      said.push(`${name}: gives ${scale}, ${held === before ? 'NOTHING drawn' : 'pressed in'}`);
+      const on = await words(b);
+      said.push(
+        `${name}: words ${on.down} px down at ${on.size}, ${held === before ? 'NOTHING drawn' : 'pressed in'}`,
+      );
       expect.soft(held, `${name} shows its press`).not.toBe(before);
-      if (name in ordinary) expect.soft(scale, `${name} gives`).toBeLessThan(0.98);
-      else if (name === 'Next') expect.soft(scale, 'Next only gives').toBeCloseTo(0.985, 3);
-      else {
-        expect.soft(scale, `${name} never moves`).toBe(1);
-        expect.soft(await b.boundingBox(), `${name} never moves`).toEqual(rest);
-      }
+      expect.soft(on.down, `${name}: its words go down with it`).toBeGreaterThanOrEqual(2);
+      expect.soft(on.size, `${name}: its words' size`).toBeCloseTo(name in ordinary ? 0.97 : 1, 2);
+      expect.soft(await b.boundingBox(), `${name}'s own box never moves`).toEqual(rest);
       // Let go away from it: this press is only looked at.
       await win.mouse.move(700, 880);
       await win.mouse.up();
-      await expect.poll(() => scaleOf(b), { message: `${name} comes back whole` }).toBe(1);
+      await expect.poll(() => words(b), { message: `${name} comes back up` }).toEqual(still);
     }
 
-    // The four corners and the two ends of ordinary buttons: a click pressed there lands, though the face has shrunk.
+    // The four corners and the two ends of ordinary buttons: a click pressed there lands, though the face is down.
     for (const [name, b] of Object.entries(ordinary)) {
       const box = await b.boundingBox();
       if (!box) throw new Error(`${name} is not there.`);
@@ -109,7 +113,7 @@ test('every button answers a press, and none is lost', async () => {
       for (const [x, y] of spots) {
         await win.mouse.move(box.x + x, box.y + y);
         await win.mouse.down();
-        await letTimePass(win, 110, 'it is held, longer than its 90 ms press');
+        await letTimePass(win, 110, 'it is held, longer than its 80 ms press');
         await win.mouse.up();
         await letTimePass(win, 40, 'a finger between two presses');
       }
@@ -123,8 +127,9 @@ test('every button answers a press, and none is lost', async () => {
     await add.focus();
     await win.keyboard.down('Space');
     await letTimePass(win, 60, 'the key is held');
-    said.push(`Add files by the keyboard: gives ${await scaleOf(add)}`);
-    expect.soft(await scaleOf(add), 'the keyboard moves nothing').toBe(1);
+    const typed = await words(add);
+    said.push(`Add files by the keyboard: words ${typed.down} px down at ${typed.size}`);
+    expect.soft(typed, 'the keyboard moves nothing').toEqual(still);
     await win.keyboard.up('Space');
     console.log(said.join('\n'));
   } finally {

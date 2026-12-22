@@ -268,7 +268,11 @@ export function Header({
               the screens dashboard, in the warning colours while a screen is in trouble. */}
           <ScreensSummary onOpen={openDashboard} />
           <Tooltip content="Screens and sound" kbd={shortcutText('openScreens', platform)} side="bottom">
-            <Button variant="ghost" onClick={onOpenScreens} className={`${GROUP_BUTTON} pl-0.5!`}>
+            <Button
+              variant="ghost"
+              onClick={onOpenScreens}
+              className={`${GROUP_BUTTON} pl-0.5! min-[1200px]:pl-2.5!`}
+            >
               Screens
             </Button>
           </Tooltip>
