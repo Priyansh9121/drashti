@@ -30,14 +30,14 @@ describe('header-arrangement.css', () => {
     return blocks;
   };
 
-  it('keeps the icons alone from 1440 px wherever the tools are in the top bar, until the bar measured room for the words', () => {
+  it('keeps the icons alone from 1440 px for every tool placement, until the bar measured room for the words', () => {
     const measured = wide().filter((block) => block.includes('data-header-words-fit'));
     expect(measured).toHaveLength(1);
     const [block = ''] = measured;
     for (const part of [
-      "[data-header-arranged][data-header-tools='topbar']:not([data-header-words-fit]) [data-header-words]",
-      "[data-header-arranged][data-header-tools='topbar']:not([data-header-words-fit]) button:has(> [data-header-words])",
-      "[data-header-arranged][data-header-tools='topbar']:not([data-header-words-fit]) [data-top-pip] [data-opens-window]",
+      '[data-header-arranged]:not([data-header-words-fit]) [data-header-words]',
+      '[data-header-arranged]:not([data-header-words-fit]) button:has(> [data-header-words])',
+      '[data-header-arranged]:not([data-header-words-fit]) [data-top-pip] [data-opens-window]',
     ])
       expect(block).toContain(part);
     expect(block).toContain('width: 32px !important;');
@@ -49,7 +49,7 @@ describe('header-arrangement.css', () => {
     expect(css).not.toContain('[data-header-crowded]');
   });
 
-  it('leaves the rail and grid arrangements their 1440 px words, and દૃષ્ટિ its 1440 px everywhere', () => {
+  it('measures the arranged headers without changing દૃષ્ટિ’s 1440 px wordmark', () => {
     expect(wide().length).toBeGreaterThanOrEqual(2);
     expect(css).not.toMatch(/data-header-tools='(rail|grid)'/u);
     for (const block of wide().filter((b) => b.includes('data-header-words-fit')))

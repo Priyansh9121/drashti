@@ -1,3 +1,4 @@
+import { expectLiveWords } from './live-words';
 import { ACTIVE_ARRANGEMENTS } from './approved-appearance-axis';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -47,15 +48,17 @@ async function goLive(win: Page, title: string) {
       }),
     made.id,
   );
-  await expect(win.getByTestId('live-text')).toContainText(`${title} · slide 1 of 3`);
+  await expectLiveWords(win, `${title} · slide 1 of 3`, true);
   await settle(win);
   return topBar(win);
 }
 
 /** A deck name long enough to be shortened at every width the top bar is tried at here. */
-const LONG = 'Morning sabha · Shri Harililamrut, the long verses of the evening katha, sung twice';
+const LONG = 'Morning sabha · Shri Harililamrut, the long verses of the evening katha, sung twice · '
+  .repeat(2)
+  .trim();
 
-test('the top bar’s live status is whole in every Layout from 1024 to 1920 px, the fewest tools folded into More for it', async () => {
+test('Console’s live status stays whole from1024 to1920 with all ten tools in the approved rail', async () => {
   test.setTimeout(5 * 60_000);
   const { app } = await launchApp();
   const cells: (TopBar & { arrangement: string; width: number })[] = [];
@@ -85,6 +88,7 @@ test('the top bar’s live status is whole in every Layout from 1024 to 1920 px,
     await app.close();
   }
   expect(cells).toHaveLength(ARRANGEMENTS.length * SIZES.length);
+  for (const cell of cells) expect(cell.placement, 'Console reads its real rail').toBe('rail');
   const wrong = cells.flatMap((cell) =>
     faults(cell).map((line) => `${cell.arrangement} ${String(cell.width)}: ${line}`),
   );
@@ -105,7 +109,7 @@ test('a long live line at 1280 × 720 shortens, its full words in its title, and
     const long = await goLive(win, LONG);
     expect(faults(long)).toEqual([]);
     expect(long.short, 'the long line shortened').toBeGreaterThan(0);
-    expect(long.title).toBe(`Live: ${LONG} · slide 1 of 3`);
+    expect(long.title).toBe(`${LONG} · slide 1 of 3`);
     expect(long.folded, 'no tool folded for a live line').toEqual(idle.folded);
     // A shorter one ("Live: Om · slide 1 of 3", still wider than "Nothing live") is shortened less, and folds none.
     const short = await goLive(win, 'Om');
@@ -129,7 +133,7 @@ test('at 1440 × 900 with a slide live no fewer tools are in view than at 1410; 
     await settle(win);
     const at1440 = await topBar(win);
     for (const bar of [at1410, at1440]) {
-      expect(bar.placement).toBe('topbar');
+      expect(bar.placement).toBe('rail');
       expect(faults(bar)).toEqual([]);
       expect(bar.short, `the long line shortened (${bar.words})`).toBeGreaterThan(0);
       expect(bar.shownWords).toBe(false);
@@ -141,7 +145,7 @@ test('at 1440 × 900 with a slide live no fewer tools are in view than at 1410; 
   }
 });
 
-test('the access line at 1024 × 645 folds tools for itself; the live status stays whole, and the tools come back as it goes', async () => {
+test('the access line at1024 ×645 leaves live status whole and all rail tools available as it comes and goes', async () => {
   test.setTimeout(150_000);
   // As access-stop.spec.ts's QUICK: a check every 2 s, the line after 12 s with no answer; "the hour" 10 minutes.
   const { app, access } = await launchApp({
@@ -199,7 +203,7 @@ test('with Phones on the network badge gives up its words for its icon and count
       const where = `${String(size.width)} × ${String(size.height)}`;
       const bar = await topBar(win);
       bars[size.width] = bar;
-      expect(bar.placement, where).toBe('topbar');
+      expect(bar.placement, where).toBe('rail');
       expect(faults(bar), where).toEqual([]);
       // Nothing in the top bar over another (operator-fit:276 at 1280: "devices" over the Audio chip).
       expect(
@@ -228,11 +232,11 @@ test('with Phones on the network badge gives up its words for its icon and count
       mkdirSync(out, { recursive: true });
       writeFileSync(join(out, 'phones-on-folds.json'), JSON.stringify(folds, null, 1));
     }
-    // At 1280 the bar needs tools folded even without the badge, so the badge is its icon and count first, its words
-    // in its tooltip.
+    // The owner-approved side rail frees the former header tools' room (E8). At1280 the full badge now fits;
+    // retain its accessible name and tooltip, and the unchanged fit/give-way guards at every measured size.
     const at1280 = bars[1280];
-    expect(at1280?.badgeIcon, 'the badge its icon and count at 1280').toBe(true);
-    expect(at1280?.badgeWords).toBe(0);
+    expect(at1280?.badgeIcon, 'the full badge fits beside the approved rail at1280').toBe(false);
+    expect(at1280?.badgeWords).toBeGreaterThan(1);
     await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
     await settle(win);
     await badge.hover();

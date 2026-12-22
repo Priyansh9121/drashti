@@ -95,7 +95,9 @@ export function readTopBar(): TopBar {
     cut = Math.max(cut, right - box.right, box.left - left);
   }
   if (own.width === 0 || words.getBoundingClientRect().width === 0) cut = Math.max(cut, 1);
-  const tools = header.querySelector('[data-tool-placement]');
+  const tools =
+    header.querySelector('[data-tool-placement]') ??
+    document.querySelector('.placed-tools[data-tool-placement="rail"]');
   const ids = (root: Element | null | undefined) =>
     [...(root?.querySelectorAll('[data-testid^="tool-rail-"]') ?? [])].map(
       (node) => node.getAttribute('data-testid') ?? '',
@@ -226,7 +228,12 @@ export function topBarFaults(bar: TopBar): string[] {
         `"${bar.words}" shortened to ${String(bar.shown)} px, under "Nothing live"'s ${String(bar.floor)}`,
       );
   }
-  if (bar.placement !== 'topbar') return out;
+  if (bar.placement === 'rail') {
+    if (JSON.stringify(bar.chips) !== JSON.stringify(TOP_BAR_ORDER))
+      out.push(`rail tools out of order: ${bar.chips.join(' ')}`);
+    if (bar.folded.length !== 0) out.push(`Console rail folded tools: ${bar.folded.join(' ')}`);
+  }
+  if (bar.placement !== 'topbar' && bar.placement !== 'rail') return out;
   if (JSON.stringify([...bar.chips, ...bar.folded]) !== JSON.stringify(TOP_BAR_ORDER))
     out.push(`tools out of order: ${[...bar.chips, '|', ...bar.folded].join(' ')}`);
   if (bar.folded.length === 1) out.push(`one tool alone folded (${bar.folded.join('')})`);
