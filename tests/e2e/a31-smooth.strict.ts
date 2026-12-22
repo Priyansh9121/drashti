@@ -378,6 +378,23 @@ test('what a press opens, turns or moves', async () => {
       const menu = () => row.click({ button: 'right' });
       say({ what: 'Row menu opened', seen: await watch(page, null, 'contextmenu', menu, 480) });
       await escape();
+      // An item dragged to under the next one, then taken out: its notice comes, and goes as Undo is pressed.
+      const items = id('playlist-item');
+      const [from, to] = [await items.nth(-2).boundingBox(), await items.last().boundingBox()];
+      if (from && to) {
+        await page.mouse.move(from.x + 90, from.y + from.height / 2);
+        await letTimePass(page, 380, 'its hover has settled');
+        const drag = async () => {
+          await page.mouse.down();
+          await page.mouse.move(from.x + 90, from.y + from.height, { steps: 4 });
+          await page.mouse.move(to.x + 90, to.y + to.height - 3, { steps: 4 });
+          await page.mouse.up();
+        };
+        say({ what: 'An item dragged', seen: await watch(page, null, 'dragstart', drag, 480) });
+      }
+      await pointAt(items.last());
+      await act('Notice after taking an item out', page.getByRole('button', { name: /^Remove “/u }).last());
+      await act('Notice pressed away', id('undo-removal').getByRole('button').first());
       // The line between two columns, dragged 60 px and back.
       const line = await page.getByRole('separator').first().boundingBox();
       if (line) {
