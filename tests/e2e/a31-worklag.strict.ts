@@ -32,9 +32,10 @@ import { makeTestVideo } from './test-media';
  * files, a playlist of 200 rows, a deck of 300 slides; placeholder content only), and for each:
  *   answer   the press to the next frame painted after it (ms, the worst of its presses)
  *   shown    the press to the frame that shows what it asked for, where there is something to wait for
- *   task     the operator window's longest task
+ *   task     the operator window's longest task; tasks200: how many took over 200 ms; tasks50: the ms of all over 50 ms
  *   dropped  the frames missed while it went on
- *   gap      the longest time between two frames
+ *   gap      the longest time between two frames (neither counts under `taskpolicy -b`: there macOS itself asks for a
+ *            frame only every ~173 ms, whatever the app does; the tasks' lengths and the work do)
  *   main     how long Main's event loop was held at most
  *   sent     for a show action: the press to the change leaving Main for the hall; hall: to its painted frame
  *   blank    the most a scrolled list left undrawn of what is in view (CSS px)
@@ -534,6 +535,7 @@ interface Figures {
   shown: number | null;
   task: number;
   tasks200: number;
+  tasks50: number;
   dropped: number;
   gap: number;
   main: number;
@@ -702,6 +704,7 @@ async function act(
     shown: worst(seen.shown),
     task: worst(seen.tasks.map((t) => t.ms)) ?? 0,
     tasks200: seen.tasks.filter((t) => t.ms > 200).length,
+    tasks50: Math.round(seen.tasks.reduce((sum, t) => sum + t.ms, 0)),
     dropped: gaps.reduce((sum, gap) => sum + Math.max(0, Math.round(gap / beat) - 1), 0),
     gap: worst(gaps) ?? 0,
     main: Math.round(main.held * 10) / 10,
