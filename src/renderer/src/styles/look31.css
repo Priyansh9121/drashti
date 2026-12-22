@@ -390,6 +390,10 @@
       letter-spacing: 0.1em;
       color: var(--console-quiet-s1);
     }
+    /* Audio's + is the one metal key in such a line: room for its foot, which lay over the box under it. */
+    & [data-testid='tool-drawer-scroll'] [data-tool-strip]:has([data-testid='audio-add']) {
+      padding-block-end: 4px;
+    }
 
     /* The show bar: a dot large enough to see on each small button with something up. */
     & [data-clear-room] > button[data-lit] > span[aria-hidden='true']:last-child {

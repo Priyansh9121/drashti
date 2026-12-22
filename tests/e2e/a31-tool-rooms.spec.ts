@@ -7,7 +7,8 @@ import { sizeOperatorWindow } from './window-size';
 
 /*
  * alpha.31, the tools under LIVE in Pro Mode. Chat's messages took the tool's whole room, so its box to type in was out
- * of sight as it opened, with nothing to say it was there. Placeholder words only.
+ * of sight as it opened, with nothing to say it was there; and the foot of Audio's + lay over the box under it.
+ * Placeholder words only.
  */
 
 /** How much of `box` is out of sight in its tool's room with nothing scrolled (px). */
@@ -59,6 +60,24 @@ test('Chat’s box to type in is whole and in sight with no messages, a few and 
       await seenAtEverySize(`${String(many)} messages`);
       await expect(bubble(chat, `Placeholder message ${String(many)},`)).toBeInViewport();
     }
+  } finally {
+    await app.close();
+  }
+});
+
+test('Audio’s + stands clear of what is under its line', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await win.getByTestId('tool-rail-audio').click();
+    const plus = win.getByTestId('audio-add');
+    await expect(plus).toBeVisible();
+    const gap = await plus.evaluate((key) => {
+      const under = key.closest('[data-tool-strip]')?.nextElementSibling;
+      return under && under.getBoundingClientRect().top - key.getBoundingClientRect().bottom;
+    });
+    expect(gap, 'room for the key’s foot, 3 px').toBeGreaterThanOrEqual(3);
   } finally {
     await app.close();
   }
