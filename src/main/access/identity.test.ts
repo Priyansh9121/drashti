@@ -1,13 +1,15 @@
 import { createHash } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { switchesFor } from '../switches';
 import {
   accessComputer,
   computerId,
   computerIdOf,
   computerName,
+  earlyOrNow,
   macHardwareId,
   windowsHardwareId,
+  type ComputerIdResult,
   type RunFile,
 } from './identity';
 
@@ -119,6 +121,34 @@ describe('the computer id', () => {
         run,
       }),
     ).toEqual({ ok: true, id: computerIdOf(MAC_UUID) });
+  });
+});
+
+describe('the computer id asked for early, while Chromium starts (alpha.31)', () => {
+  const answer = { ok: true, id: 'placeholder-id' } as const;
+  const none = { ok: false, reason: 'Placeholder: no answer in time' } as const;
+
+  it('is the early answer, asked for once', async () => {
+    const ask = vi.fn(() => Promise.resolve(none));
+    expect(await earlyOrNow(Promise.resolve(answer), ask)).toBe(answer);
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it('is asked for once more when the early answer came back without one, and never a third time', async () => {
+    const ask = vi.fn(() => Promise.resolve<ComputerIdResult>(answer));
+    expect(await earlyOrNow(Promise.resolve(none), ask)).toBe(answer);
+    ask.mockResolvedValue({ ok: false, reason: 'Placeholder: none again' });
+    expect(await earlyOrNow(Promise.resolve(none), ask)).toEqual({
+      ok: false,
+      reason: 'Placeholder: none again',
+    });
+    expect(ask).toHaveBeenCalledTimes(2);
+  });
+
+  it('is asked for then when none was asked early (a first start, whose role is not known yet)', async () => {
+    const ask = vi.fn(() => Promise.resolve(answer));
+    expect(await earlyOrNow(null, ask)).toBe(answer);
+    expect(ask).toHaveBeenCalledOnce();
   });
 });
 

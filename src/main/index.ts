@@ -618,7 +618,7 @@ import { hostname } from 'node:os';
 import { cutText } from '../shared/text';
 import { mainClockStyle } from './clock-style';
 import { STOPPED_REFUSAL } from '../shared/access';
-import { type BehindTheLock, prepareTheLock, thisComputer } from './access/behind-the-lock';
+import { askThisComputer, type BehindTheLock, prepareTheLock } from './access/behind-the-lock';
 import { followAccess, showCounter, streamCounter } from './access/effects';
 import { accessState, isLetIn, onAccessChange, simpleAccess } from './access/gate';
 
@@ -11984,7 +11984,7 @@ if (!app.requestSingleInstanceLock()) {
   app.setMaxListeners(50);
   // The lock's first question, asked while Chromium starts instead of after it (alpha.31). A node and a self-test have
   // no lock.
-  if (!selfTestRun && readRole(app.getPath('userData')) === 'main') void thisComputer();
+  if (!selfTestRun && readRole(app.getPath('userData')) === 'main') askThisComputer();
   void app.whenReady().then(boot);
 
   app.on('window-all-closed', () => {
