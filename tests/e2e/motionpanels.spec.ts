@@ -270,13 +270,34 @@ async function structuralMotionReady(win: Page): Promise<void> {
  * motion in any scene, and a pointer opening paints the sheet once: Lively's channel, or Calm's in Calm and on a
  * computer without a graphics chip (operator-bindings.ts mode()), none in Off or reduced motion. A sheet's close makes
  * no ghost (only M1-07's and M1-08's do) and no exit copy.
+ *
+ * alpha.30 (c6209da78, the approved DESIGN.md "Movement"): with a chip, in Lively and in Calm, the sheet comes as Console's
+ * own page (ui/use-console-page30.ts), moved itself, once, for a pointer alone, and M1-06's face no longer plays beside it.
+ * alpha.31 (e7ab34058; the lead's ruling, 23 Dec 2026): shut by the pointer in Lively it leaves as a dialog does, one ghost
+ * over --dur-exit (M1-08's close, which Calm does not have); shut by a key it is gone at once.
  */
 for (const scene of [
-  { name: 'Lively', motion: 'lively', chip: 'enabled', reduced: false, sheet: true },
-  { name: 'Calm', motion: 'calm', chip: 'enabled', reduced: false, sheet: true },
-  { name: 'Off', motion: 'off', chip: 'enabled', reduced: false, sheet: false },
-  { name: 'reduced motion', motion: 'lively', chip: 'enabled', reduced: true, sheet: false },
-  { name: 'no chip', motion: 'lively', chip: 'disabled_software', reduced: false, sheet: true },
+  { name: 'Lively', motion: 'lively', chip: 'enabled', reduced: false, page: 1, sheet: [], leaves: [150] },
+  { name: 'Calm', motion: 'calm', chip: 'enabled', reduced: false, page: 1, sheet: [], leaves: [] },
+  { name: 'Off', motion: 'off', chip: 'enabled', reduced: false, page: 0, sheet: [], leaves: [] },
+  {
+    name: 'reduced motion',
+    motion: 'lively',
+    chip: 'enabled',
+    reduced: true,
+    page: 0,
+    sheet: [],
+    leaves: [],
+  },
+  {
+    name: 'no chip',
+    motion: 'lively',
+    chip: 'disabled_software',
+    reduced: false,
+    page: 0,
+    sheet: ['face'],
+    leaves: [],
+  },
 ] as const) {
   test(`Library structure: ${scene.name}, immediate focus, safe exit and no replay`, async () => {
     const { app } = await launchApp({ DRASHTI_TEST_GPU_COMPOSITING: scene.chip });
@@ -292,6 +313,8 @@ for (const scene of [
       await structuralMotionReady(win);
       await watch(win);
       await watchMade(win);
+      const pages = () => consoleMoves(win, ['[data-testid="library-sheet"]']);
+      await watchConsoleMoves(win);
       await win.mouse.move(0, 0);
       await win.getByTestId('library-button').focus();
       await win.keyboard.press('Enter');
@@ -302,29 +325,55 @@ for (const scene of [
         'the sheet’s own animations',
       ).toEqual([]);
       expect(await madeOn(win, 'library-sheet'), 'a keyboard opening paints nothing').toEqual([]);
-      await closeLibrary(win);
+      expect(await pages(), 'a keyboard opening moves nothing').toEqual([0]);
+      await win.getByTestId('library-close').press('Enter');
       await expect(win.getByTestId('library-button')).toBeFocused();
       await expect(win.getByTestId('library-sheet')).toHaveCount(0);
-      // The pointer opening (the layer's arrival), then its pointer close.
+      const ghosts = async () => (await made(win)).filter((m) => m.kind === 'ghost').length;
+      expect(await ghosts(), 'shut by a key it is gone at once').toBe(0);
+      // The pointer opening (Console's page, or the layer's arrival), then its pointer close.
+      await watchConsoleMoves(win);
       await win.getByTestId('library-button').click();
       await expect(win.getByTestId('library-sheet')).toBeVisible();
       await letTimePass(win, 600, 'the sheet’s surface motion (--dur-panel) has started and ended');
-      expect(await madeOn(win, 'library-sheet'), 'a pointer opening paints the sheet once').toEqual(
-        scene.sheet ? ['face'] : [],
+      expect(await pages(), 'a pointer opening brings the page once').toEqual([scene.page]);
+      expect(await madeOn(win, 'library-sheet'), 'and paints it only where no page comes').toEqual(
+        scene.sheet,
+      );
+      /** For 700 ms: how long each ghost's own animation is. */
+      const leaving = win.evaluate(
+        () =>
+          new Promise<number[]>((resolve) => {
+            const seen = new Map<Animation, number>();
+            const from = performance.now();
+            const look = () => {
+              for (const a of document.getAnimations()) {
+                const target = (a.effect as KeyframeEffect | null)?.target;
+                if (target instanceof HTMLElement && target.dataset['operatorMotionPaint'] === 'ghost')
+                  seen.set(a, Number(a.effect?.getComputedTiming().duration));
+              }
+              if (performance.now() - from < 700) requestAnimationFrame(look);
+              else resolve([...seen.values()]);
+            };
+            look();
+          }),
       );
       await closeLibrary(win);
       await expect(win.getByTestId('library-button')).toBeFocused();
       const exits = await win.evaluate(() => (globalThis as unknown as Probe).motionpanels.exits);
       expect(exits, 'no sheet or fold exit copy').toEqual([]);
+      expect(await leaving, 'shut by the pointer it leaves once, in Lively alone').toEqual(scene.leaves);
+      expect(await ghosts(), 'one ghost for it, or none').toBe(scene.leaves.length);
       expect(
-        (await made(win)).filter((m) => m.kind === 'ghost' || m.kind.startsWith('alpha.28')),
-        'no close ghost, no alpha.28 mark',
+        (await made(win)).filter((m) => m.kind.startsWith('alpha.28')),
+        'no alpha.28 mark',
       ).toEqual([]);
       expect((await records(win)).filter((r) => r.unsafe)).toEqual([]);
       await letTimePass(win, 500, 'the one-off sheet motion has finished');
       await expect(win.locator('[data-leaving-host]')).toHaveCount(0);
       await expect(win.locator('[data-operator-motion-paint]')).toHaveCount(0);
-      expect(await madeOn(win, 'library-sheet'), 'no replay').toEqual(scene.sheet ? ['face'] : []);
+      expect(await pages(), 'no replay').toEqual([scene.page]);
+      expect(await madeOn(win, 'library-sheet'), 'no replay').toEqual(scene.sheet);
     } finally {
       await app.close();
     }
