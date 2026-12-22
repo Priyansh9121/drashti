@@ -1,5 +1,6 @@
 import type { OutputWarmUpEnd, ScreenRole } from '../../shared/screens';
 import { WARMING_STALE_MS } from './heartbeat';
+import { drewEveryScene } from './warm-up-choice';
 
 /*
  * An output's own GPU warm-up once this GPU process has warmed one up (bh-outputs, the lead's ruling of 16 Dec 2026 for
@@ -148,10 +149,7 @@ export class OutputsWarmedHere {
    */
   ended(end: Pick<OutputWarmUpEnd, 'how' | 'atOnce' | 'whole'>, pageId?: number): void {
     const counts = pageId === undefined || this.began.get(pageId) === this.gpu;
-    if (
-      counts &&
-      (end.how === 'drawn' || (end.how === 'cap' && (end.atOnce === true || end.whole === true)))
-    ) {
+    if (counts && drewEveryScene(end)) {
       this.drew = 'hall';
       // Drawn whole (one whose turn ran out included): every page waiting draws at once now.
       this.letGo();
