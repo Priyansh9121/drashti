@@ -2,7 +2,7 @@
   min-width: 0;
   flex: none;
   background: var(--zone-right-surface);
-  color: var(--zone-right-text);
+  color: var(--color-fg);
 }
 .arrangement-monitors {
   display: grid;
@@ -20,16 +20,16 @@
   box-shadow: none;
 }
 .arrangement-live #live-preview-title {
-  color: var(--zone-right-text);
+  color: var(--color-fg);
 }
 .arrangement-live [data-testid='live-dot'] {
   background: var(--zone-right-edge);
 }
 .arrangement-live #live-preview-title[data-lit='true'] [data-testid='live-dot'] {
-  background: var(--zone-right-live-edge);
+  background: var(--color-live-edge);
 }
 .arrangement-live [data-testid='live-corners'][data-lit='true'] [data-corner] {
-  border-color: var(--zone-right-live-edge);
+  border-color: var(--color-live-edge);
 }
 /* BASICS point 10: the 16:9 picture's height is whole pixels, rounded down from its frame's own width (as the review
    mock's picture is), so the frame and everything under it in the column rest on whole pixels. Before this, 490 px of
@@ -77,7 +77,7 @@
   height: 24px;
   margin-bottom: 8px;
   align-items: center;
-  color: var(--zone-right-next-text);
+  color: var(--color-next-fg);
   font-size: 12px;
   font-weight: 700;
 }
@@ -112,19 +112,19 @@
   border-radius: var(--room-up-radius, 0px);
 }
 .arrangement-transport [data-testid='up-next-words'] {
-  color: var(--zone-right-text);
+  color: var(--color-fg);
 }
 .arrangement-transport [data-testid='up-next-words'] > span:last-child {
-  color: var(--zone-right-text);
+  color: var(--color-fg);
 }
 .arrangement-transport [data-testid='next-up'] {
-  border-color: var(--zone-right-next-text);
+  border-color: var(--color-next-fg);
 }
 .arrangement-transport [data-testid='up-next-dot'] {
-  background: var(--zone-right-next-text);
+  background: var(--color-next);
 }
 .arrangement-transport [data-testid='up-next-dot'] + span {
-  color: var(--zone-right-next-text);
+  color: var(--color-next-fg);
 }
 .arrangement-live-warnings {
   flex: none;
@@ -152,7 +152,7 @@
   padding: 0 var(--room-control-pad, 6px);
   border-color: var(--zone-right-edge);
   background: var(--zone-right-surface);
-  color: var(--zone-right-text);
+  color: var(--color-fg);
   font-size: var(--room-show-font, 12px);
   box-shadow: none;
 }

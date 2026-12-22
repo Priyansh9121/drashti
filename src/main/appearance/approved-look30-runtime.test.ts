@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { createMountedAppearanceService } from './appearance-service';
 import { APPEARANCE_FILE } from './appearance-file';
+import { contrastRatio } from '../../shared/contrast';
+import { APPROVED_COLOURS_30 } from '../../shared/appearance/approved-look30';
 import { BUNDLED_CATALOGUES } from './bundled-catalogues';
 
 it('offers all 51 approved colours and keeps Console through a retired arrangement command', () => {
@@ -50,4 +52,22 @@ it('keeps a saved custom appearance chosen through the Console upgrade', () => {
   expect(service.now().arrangement).toBe('console');
   expect(service.own()).toMatchObject([own]);
   expect(service.list().filter((entry) => entry.id === own.id)).toHaveLength(1);
+});
+
+it('resolves the public Next and LIVE indicator roles in every approved palette', () => {
+  const userData = mkdtempSync(join(tmpdir(), 'look30-indicators-'));
+  const service = createMountedAppearanceService({ userData, say: () => undefined }, BUNDLED_CATALOGUES);
+  for (const palette of APPROVED_COLOURS_30) {
+    expect(service.choose(palette.id)).toBe(true);
+    const vars = service.now().vars;
+    expect(vars['--color-next'], palette.id).toBe(palette.t.nx);
+    expect(vars['--color-live-edge'], palette.id).toBe(palette.t.live);
+    expect(contrastRatio(vars['--color-next'] ?? '', palette.t.s1), palette.id).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(vars['--color-live-edge'] ?? '', palette.t.s2), palette.id).toBeGreaterThanOrEqual(
+      3,
+    );
+    const words = vars['--color-next-fg'];
+    expect(typeof words).toBe('string');
+    expect(contrastRatio(words ?? '', palette.t.s1), palette.id).toBeGreaterThanOrEqual(4.5);
+  }
 });

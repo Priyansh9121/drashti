@@ -105,7 +105,7 @@
     [data-clear-room]
     > button[data-lit]
     > span[aria-hidden='true']:last-child {
-    background: var(--zone-right-live-edge);
+    background: var(--color-live-edge);
   }
 
   [data-arrangement-bottom='true'] [data-bar-divider] {
@@ -121,7 +121,7 @@
   [data-arrangement-bottom='true'] [data-testid='blackout-button'][data-lit] {
     /* LIVE's edge as a set gives it to the bar, at 3:1 on it (shared/appearance/set-words.ts: Cobalt Niche's own was
        under 3:1 on the bar, as in 49 of the 2,000 sets); the set's own with none. */
-    border-color: var(--set-live-edge-bar, var(--zone-right-live-edge));
+    border-color: var(--set-live-edge-bar, var(--color-live-edge));
     background: var(--zone-right-live-label);
     color: var(--zone-right-on-live-label);
   }
