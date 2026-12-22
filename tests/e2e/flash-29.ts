@@ -1231,6 +1231,18 @@ export const flashTemplates = (designs: readonly TemplateDesign29[], results: Re
 
 /** What the Lower Thirds Studio previews: a reviewed motion (its Animation tab) or a template (its gallery). */
 /** A motion from the Studio's Animation tab, or a template from its gallery: its animation, and whether it is alpha.29's. */
+/** One whole window recorded for `ms` as it stands, no Take in it (appearance-moving.spec.ts: a colour's moving light). */
+export async function flashWindow(page: Page, label: string, ms: number, results: Results): Promise<void> {
+  const rec = await Recorder.of(page);
+  try {
+    results[label] = await recordBoth([{ name: 'operator', page, rec }], label, async () => {
+      await letTimePass(page, ms, `${label}: what moves in the window, recorded`);
+    });
+  } finally {
+    await rec.close();
+  }
+}
+
 export type StudioPick =
   { motion: string } | { template: string; name: string; animation: string; design: boolean };
 
