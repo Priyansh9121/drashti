@@ -141,7 +141,9 @@ export function subscribe(listener: () => void): () => void {
       document.body.toggleAttribute('data-by-key', event.type === 'keydown');
       if (event.type === 'keydown')
         for (const button of [hand, ...left.keys()]) button?.setAttribute('data-hand31', 'key');
-      else handOn(next ? event.target : null);
+      // Dragged off with the button still down, it stays given until it is let go.
+      else if (event.type === 'pointerdown' || (event as PointerEvent).buttons === 0)
+        handOn(next ? event.target : null);
       if (event.type === 'pointerdown' && (event as PointerEvent).button === 0 && hand) give(hand);
       if (pointer === next && root.dataset['consolePointer30'] !== undefined) return;
       pointer = next;
