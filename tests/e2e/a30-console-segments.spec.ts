@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { activePaint } from './approved-appearance-axis';
 import { closeLibrary, launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
 
-test('Console uses one soft Library and Sabha flow segment while both native spaces still open and close', async () => {
+test('Console uses one Library and Sabha flow switch, its chosen half a key in a tray, while both native spaces still open and close', async () => {
   const { app } = await launchApp();
   try {
     const win = await operatorPage(app);
@@ -29,8 +29,17 @@ test('Console uses one soft Library and Sabha flow segment while both native spa
       const home = document.querySelector('[data-testid="drashti-home"]');
       return {
         group: group.backgroundColor,
-        panel: selected.getPropertyValue('--color-panel-3').trim(),
-        selected: selected.backgroundColor,
+        face: selected.backgroundImage,
+        key: (() => {
+          const probe = document.createElement('i');
+          probe.style.backgroundImage =
+            'linear-gradient(180deg, var(--k3-face-a), var(--k3-face-b) 46%, var(--k3-foot))';
+          document.body.append(probe);
+          const image = getComputedStyle(probe).backgroundImage;
+          probe.remove();
+          return image;
+        })(),
+        wall: selected.boxShadow,
         buttonPaint: own.backgroundColor,
         inert: selected.pointerEvents === 'none' && pill.getAttribute('aria-hidden') === 'true',
         aligned:
@@ -42,8 +51,10 @@ test('Console uses one soft Library and Sabha flow segment while both native spa
     });
     expect(actual.group).toBe(rgb(paint.s2));
     // Owner motion item4: one inert pill owns selection; the two native targets remain transparent and fixed.
-    expect(actual.panel).toBe(paint.s3);
-    expect(actual.selected).toBe(rgb(paint.s3));
+    // alpha.31 (the owner's 3D keys, 22 Dec 2026): that pill is a key standing in the tray, on its own side wall.
+    expect(actual.key).toContain('linear-gradient');
+    expect(actual.face).toBe(actual.key);
+    expect(actual.wall).toMatch(/ 0px 2px 0px 0px/u);
     expect(actual.buttonPaint).toBe('rgba(0, 0, 0, 0)');
     expect(actual.inert).toBe(true);
     expect(actual.aligned).toBe(true);

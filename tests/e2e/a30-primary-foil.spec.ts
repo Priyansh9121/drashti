@@ -31,11 +31,15 @@ for (const id of ['s55', 's58', 's59', 's37'])
         probe.remove();
         return image;
       }, paint.acbi);
+      // alpha.31's keys (the owner, 22 Dec 2026): the foil is the key's face, its last layer, with one light laid on it: a
+      // glow from above at rest, the tray's shade while it is down.
       const read = () =>
         next.evaluate((el) => {
           const style = getComputedStyle(el);
+          const at = Math.max(style.backgroundImage.lastIndexOf('linear-gradient('), 0);
           return {
-            image: style.backgroundImage,
+            image: style.backgroundImage.slice(at),
+            light: style.backgroundImage.slice(0, at),
             size: style.backgroundSize,
             position: style.backgroundPosition.replace(/\b0px\b/gu, '0%'),
             positionRaw: style.backgroundPosition,
@@ -43,16 +47,22 @@ for (const id of ['s55', 's58', 's59', 's37'])
           };
         });
       await expect.poll(async () => (await read()).image).toBe(expected);
-      expect((await read()).size).toBe('250% 100%');
+      expect((await read()).light).toMatch(/^radial-gradient\(.*, $/u);
+      // The whole foil in the key: no part of it waits outside the face.
+      expect((await read()).size).toBe('100% 100%, 100% 100%');
       // Owner ruling: Next's approved foil is stationary, including on hover.
-      expect((await read()).position).toBe('0% 0%');
+      expect((await read()).position).toBe('0% 0%, 0% 0%');
       await next.hover();
-      await expect.poll(async () => (await read()).position).toBe('0% 0%');
+      await expect.poll(async () => (await read()).position).toBe('0% 0%, 0% 0%');
       expect((await read()).image).toBe(expected);
       await win.mouse.down();
       try {
-        await expect.poll(async () => (await read()).image).toBe('none');
-        const colour = `rgb(${[1, 3, 5].map((offset) => parseInt(paint.acp.slice(offset, offset + 2), 16)).join(', ')})`;
+        // Down in its tray: the same foil in the tray's shade, over the key's own colour.
+        await expect
+          .poll(async () => (await read()).light)
+          .toMatch(/^linear-gradient\(rgba\(0, 0, 0, 0\.26\)/u);
+        expect((await read()).image).toBe(expected);
+        const colour = `rgb(${[1, 3, 5].map((offset) => parseInt(paint.acb.slice(offset, offset + 2), 16)).join(', ')})`;
         await expect.poll(async () => (await read()).background).toBe(colour);
         console.log(`FOIL ${id} ${JSON.stringify(await read())}`);
       } finally {

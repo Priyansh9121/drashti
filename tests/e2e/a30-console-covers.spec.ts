@@ -21,6 +21,14 @@ for (const id of ['s58', 's75', 's37']) {
       const paint = activePaint(id);
       const rgb = (hex: string) =>
         `rgb(${[1, 3, 5].map((offset) => parseInt(hex.slice(offset, offset + 2), 16)).join(', ')})`;
+      const key = await win.evaluate(() => {
+        const probe = document.createElement('i');
+        probe.style.backgroundColor = 'var(--k3-face-b)';
+        document.body.append(probe);
+        const face = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return face;
+      });
       const read = () =>
         cover.evaluate((button) => {
           const style = getComputedStyle(button);
@@ -34,7 +42,9 @@ for (const id of ['s58', 's75', 's37']) {
         });
       await expect(cover).toHaveAttribute('data-dimmed', 'true');
       const before = await read();
-      expect(before.background).toBe(rgb(paint.s2));
+      // alpha.31 (the owner, 22 Dec 2026, "the buttons need to be like 3D"): off, it is a key like the others.
+      expect(before.background).toBe(key);
+      expect(before.color).toBe(rgb(paint.tx));
       expect(before.radius).toBe('11px');
       await cover.click();
       await expect(cover).toHaveAttribute('data-lit', 'true');
@@ -45,10 +55,19 @@ for (const id of ['s58', 's75', 's37']) {
       expect(on.background).toBe('rgb(217, 30, 42)');
       expect(on.color).toBe('rgb(255, 255, 255)');
       expect(on.box).toEqual(before.box);
+      // Red with white words pointed at, too: its light never makes it look like a key at rest.
+      await cover.hover();
+      expect(await read()).toEqual(on);
       const badges = await win.locator('[data-badge].bg-live:visible').evaluateAll((nodes) =>
         nodes.map((node) => {
-          const style = getComputedStyle(node);
-          return { background: style.backgroundColor, color: style.color };
+          // alpha.31: one red pill holds the bar's words, its badges with no second red of their own.
+          let ground: Element | null = node;
+          while (ground && getComputedStyle(ground).backgroundColor === 'rgba(0, 0, 0, 0)')
+            ground = ground.parentElement;
+          return {
+            background: ground ? getComputedStyle(ground).backgroundColor : 'none',
+            color: getComputedStyle(node).color,
+          };
         }),
       );
       expect(badges.length).toBeGreaterThanOrEqual(2);
