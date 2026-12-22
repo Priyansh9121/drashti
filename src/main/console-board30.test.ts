@@ -17,26 +17,32 @@ it('uses the authored Console region surfaces, soft controls and red live words'
   expect(light).toMatch(/#live-preview-title\[data-lit='true'\] \{\s*color:\s*var\(--console-tx\)/u);
 });
 
-it('uses authored muted ink exactly on each readable ground, else the quietest that still reads seven to one', () => {
+it('uses authored muted ink exactly on each readable ground, else the quietest that still reads, always quieter than the words', () => {
   for (const { id, t } of APPROVED_COLOURS_30) {
     const vars = approvedConsoleVars30(t);
-    // The ground and the panels as they are with the colour's own light at its strongest behind them.
-    const grounds = { bg: t.wbg, s1: t.w1, s2: t.s2, s3: t.s3 };
+    // The ground and the panels as they are with the colour's own light at its strongest behind them: 4.5 there and 7
+    // without it, so a quiet word still looks quieter than a full one (the lead's numbers, 23 Dec 2026).
+    const lit = { bg: t.wbg, s1: t.w1, s2: t.s2, s3: t.s3 };
     for (const ground of ['bg', 's1', 's2', 's3'] as const) {
       const ink = vars[`--console-quiet-${ground}`];
       if (!ink) throw new Error('Missing contextual quiet paint');
       const what = `${id} on ${ground}`;
-      expect(contrastRatio(ink, grounds[ground]), what).toBeGreaterThanOrEqual(7);
-      expect(contrastRatio(ink, t[ground]), `${what}, without its light`).toBeGreaterThanOrEqual(7);
-      if (contrastRatio(t.mu, grounds[ground]) >= 7) {
+      const reads = (words: string) =>
+        contrastRatio(words, t[ground]) >= 7 && contrastRatio(words, lit[ground]) >= 4.5;
+      expect(contrastRatio(ink, t[ground]), what).toBeGreaterThanOrEqual(7);
+      expect(contrastRatio(ink, lit[ground]), `${what}, its light at its strongest`).toBeGreaterThanOrEqual(
+        4.5,
+      );
+      expect(contrastRatio(t.tx, ink), `${what}, quieter than the words`).toBeGreaterThanOrEqual(1.5);
+      if (reads(t.mu)) {
         expect(ink, what).toBe(t.mu);
         continue;
       }
-      // Never simply the full words: a step of a twentieth towards the muted ink would no longer read.
-      const steps = Array.from({ length: 21 }, (_, i) => over(t.tx, i / 20, t.mu));
+      // No further from the muted ink than reading needs: a hundredth back towards it would no longer read.
+      const steps = Array.from({ length: 101 }, (_, i) => over(t.tx, i / 100, t.mu));
       const at = steps.indexOf(ink);
       expect(at, `${what}: ${ink} is between the muted ink and the words`).toBeGreaterThan(0);
-      expect(contrastRatio(steps[at - 1] ?? '', grounds[ground]), `${what}: a step quieter`).toBeLessThan(7);
+      expect(reads(steps[at - 1] ?? ''), `${what}: a step quieter`).toBe(false);
     }
   }
 });
@@ -68,6 +74,7 @@ it('keeps the selected row counts readable on the actual accent tint, laid solid
     const ink = approvedConsoleVars30(t)['--console-quiet-selected'];
     if (!ink) throw new Error('Missing selected row quiet paint');
     expect(contrastRatio(ink, ground)).toBeGreaterThanOrEqual(7);
+    expect(contrastRatio(t.tx, ink)).toBeGreaterThanOrEqual(1.5);
   }
 });
 

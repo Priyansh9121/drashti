@@ -254,12 +254,12 @@ export const liveFill = (tokens: Readonly<Record<string, string>>) =>
 export const onairWords = (tokens: Readonly<Record<string, string>>) =>
   once(tokens, 'onair', () => readableOn('#ffffff', [role(tokens, '--tool-audio-list')]));
 
-/** The share of LIVE's fill the header's lit Picture in Picture opener lays over its ground (operator/Header.tsx). */
+/** The share of LIVE's fill a lit control lays over its ground. */
 export const PIP_LIT_TINT = 0.15;
 
 /**
  * LIVE's marks in a zone (--color-live-edge: LIVE's frame and dots, a lit control's edge and mark): LIVE's edge at 3:1
- * on every ground of the zone, and on a lit control's tint of LIVE's fill (the header's Picture in Picture opener).
+ * on every ground of the zone, and on a lit control's tint of LIVE's fill.
  */
 export const liveMarks = (
   tokens: Readonly<Record<string, string>>,

@@ -2,11 +2,12 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { Appearance } from '../../src/shared/appearance/appearances';
 import { familyOf } from '../../src/shared/appearance/appearances';
-import { ACTIVE_APPEARANCES } from './approved-appearance-axis';
+import { ACTIVE_APPEARANCES, activePaint, DEFAULT_DARK } from './approved-appearance-axis';
 import type { PageGlobals } from './helpers';
 import { chooseMenuItem, launchApp, operatorPage, operatorReady } from './helpers';
 import { settled } from './a11y';
 import { unmeasuredWays } from './measured-ways';
+import { barMetal } from './panel-paints';
 
 /*
  * What Drashti's own windows draw, in every appearance (Sessions 39–40; Session 26g's checks): the mark beside the
@@ -25,12 +26,6 @@ const style = (l: Locator, prop: string, pseudo: string | null = null) =>
 /** "#rrggbb" as getComputedStyle writes it. */
 const rgb = (hex: string) =>
   `rgb(${[1, 3, 5].map((at) => String(parseInt(hex.slice(at, at + 2), 16))).join(', ')})`;
-
-/** The header's gradient as the page reports it (Session 44): none in Black and White, and none in alpha.29's sets. */
-const headerGradient = (a: Appearance) =>
-  a.decoration.header === a.decoration['header-2']
-    ? 'none'
-    : `linear-gradient(90deg, ${rgb(a.decoration.header)}, ${rgb(a.decoration['header-2'])})`;
 
 /**
  * Drashti's Blender picture in a place (alpha.28, ui29 P13), once loaded: at its box's size, and the file for this
@@ -69,11 +64,17 @@ async function plainHeader(header: Locator, name: string, a: Appearance) {
   await expect(heading).toHaveText(name);
   await expect(heading.locator(PICTURES)).toHaveCount(0);
   await expect(header.locator('[data-art]')).toHaveCount(0);
-  // No light across the header and no hairline: the appearance's header colour (Session 42; Black's and White's
-  // their panel), and since Session 44 its static gradient to its far end (none in Black and White), nothing
-  // drawn before it.
+  // No light across the header and no hairline, nothing drawn before it: the colour's own top bar, and since alpha.31
+  // (the owner's shiny colours, 23 Dec 2026) its still picture of brushed metal, one file for each metal; the two simple
+  // colours are plain.
   expect(await style(header, 'background-color')).toBe(rgb(a.decoration.header));
-  expect(await style(header, 'background-image')).toBe(headerGradient(a));
+  const metal = barMetal(a.id);
+  const picture = await style(header, 'background-image');
+  if (metal === null) expect(picture).toBe('none');
+  else {
+    expect(picture, `${a.name}: its bar of ${metal}`).toContain(`/bar-${metal}-`);
+    expect(picture, `${a.name}: one picture and no more`).toMatch(/^url\("[^"]+\.webp"\)$/u);
+  }
   expect(await style(header, 'content', '::before')).toBe('none');
   // No light behind the name either.
   expect(await style(heading, 'content', '::before')).toBe('none');
@@ -83,8 +84,8 @@ async function plainHeader(header: Locator, name: string, a: Appearance) {
  * Every appearance (Session 60: 64, in families), one family to a launch: the same checks for every one, the suite's
  * time growing by the appearances and not by a start of Drashti for each.
  *
- * alpha.31: the owner's 51 colours (alpha.30: ids 01 to 66, in the eight groups the menu heads them with), as the app
- * itself lists them. alpha.29's 100 colour sets and their eleven families are gone from the app.
+ * alpha.31: the owner's 54 colours (23 Dec 2026) in the five families the menu heads them with, as the app itself lists
+ * them. alpha.29's 100 colour sets and their eleven families are gone from the app.
  */
 const CATALOGUE = ACTIVE_APPEARANCES;
 const FAMILY_IDS = [...new Set(CATALOGUE.map(familyOf))].map((family) => ({
@@ -163,27 +164,50 @@ for (const { family, list } of FAMILY_IDS) {
   });
 }
 
-test('the live slide’s red underglow sits under the live thumbnail and moves with it at once', async () => {
-  const { app } = await launchApp();
+/*
+ * alpha.31 (the owner's approved picture, 22 Dec 2026): the live slide is marked by a bar of LIVE's red down its start, 4
+ * px wide, in place of the red light under it; with more contrast the light under it stays. Either way it is on the live
+ * slide alone and moves with it in the same frame.
+ */
+test('the live slide’s red mark, a bar down its start (with more contrast a glow beneath), is on the live thumbnail alone and moves with it at once', async () => {
+  const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: DEFAULT_DARK.id });
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
   await operatorReady(win);
   const thumbs = win.getByTestId('slide-thumb');
   await expect(thumbs.first()).toBeVisible();
-  /** Which thumbnails glow red beneath (the live colour in their shadow). */
-  const glowing = () =>
-    thumbs.evaluateAll((all) =>
-      all.flatMap((t, i) => (getComputedStyle(t).boxShadow.includes('rgba(212, 42, 49') ? [i] : [])),
+  /** Which thumbnails have the bar, whole, and which glow red beneath (the live colour in their shadow). */
+  const red = rgb(activePaint(DEFAULT_DARK.id).live);
+  const marked = (how: 'bar' | 'glow') =>
+    thumbs.evaluateAll(
+      (all, { how, red }) =>
+        all.flatMap((t, i) => {
+          const s = getComputedStyle(t);
+          const bar =
+            s.backgroundImage === `linear-gradient(${red}, ${red})` &&
+            s.backgroundSize === '4px 100%' &&
+            s.backgroundRepeat === 'no-repeat';
+          return (how === 'bar' ? bar : s.boxShadow.includes('rgba(212, 42, 49')) ? [i] : [];
+        }),
+      { how, red },
     );
-  // Nothing live yet: no glow.
-  expect(await glowing()).toEqual([]);
+  // Nothing live yet: no mark.
+  expect(await marked('bar')).toEqual([]);
+  expect(await marked('glow')).toEqual([]);
   for (const i of [1, 0, 2]) {
     await thumbs.nth(i).click();
     await expect(thumbs.nth(i)).toHaveAttribute('aria-current', 'true');
     // In the same frame as the border: no transition or animation on it.
-    expect(await glowing()).toEqual([i]);
+    expect(await marked('bar')).toEqual([i]);
+    expect(await marked('glow'), 'one mark, never both').toEqual([]);
     expect(await style(thumbs.nth(i), 'transition-duration')).toBe('0s');
     expect(await style(thumbs.nth(i), 'animation-name')).toBe('none');
+  }
+  await win.emulateMedia({ contrast: 'more' });
+  for (const i of [1, 2]) {
+    await thumbs.nth(i).click();
+    await expect(thumbs.nth(i)).toHaveAttribute('aria-current', 'true');
+    expect(await marked('glow'), 'with more contrast').toEqual([i]);
   }
   await app.close();
 });
@@ -196,8 +220,8 @@ test('the live slide’s red underglow sits under the live thumbnail and moves w
  * decoration's gradient never moves and is never on a show control or the live picture, and no words are ever
  * filled with one. Slides themselves (inside a scene) are the audience's. So is the graphics chip's own warm-up
  * (Session 60, X21: operator/PanelWarmUp.tsx, marked data-chip-warm-up): it draws only where Chromium draws WITH a
- * chip, the chip's ways of drawing made ahead or kept, and chipWarmUps holds it to its own rules. Three ways of the
- * new look were measured and are allowed, each by its exact name (measured-ways.ts).
+ * chip, the chip's ways of drawing made ahead or kept, and chipWarmUps holds it to its own rules. The new look's
+ * measured ways are allowed, each by its exact name (measured-ways.ts).
  */
 async function newWaysToDraw(page: Page) {
   const ways = await page.evaluate(() => {
@@ -217,8 +241,11 @@ async function newWaysToDraw(page: Page) {
       if (part.trim() !== '') out.push(part);
       return out;
     };
+    // The moving light is named as such, and whether the page says a graphics chip is there (measured-ways.ts).
     const name = (el: Element, pseudo: string | null) =>
-      `${el.getAttribute('data-testid') ?? el.tagName.toLowerCase()}${pseudo ?? ''} ${(el.getAttribute('class') ?? '').slice(0, 60)}`;
+      el.closest('.light31')
+        ? `the moving light${document.documentElement.dataset['chip'] === 'yes' ? '' : ', without a chip'}: ${el.tagName.toLowerCase()}${pseudo ?? ''}`
+        : `${el.getAttribute('data-testid') ?? el.tagName.toLowerCase()}${pseudo ?? ''} ${(el.getAttribute('class') ?? '').slice(0, 60)}`;
     for (const el of document.querySelectorAll('body *')) {
       if (el.closest('[data-testid="scene"]')) continue;
       // The graphics chip's own warm-up (chipWarmUps below holds it to its own rules).

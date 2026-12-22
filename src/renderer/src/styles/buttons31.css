@@ -1,5 +1,5 @@
 /*
- * alpha.31's buttons, on trial (not built until the owner says yes): "the buttons need to be like 3D". Each is a key in
+ * alpha.31's buttons (the owner, 23 Dec 2026: "the buttons need to be like 3D"). Each is a key in
  * a tray of its own, as in the owner's skills (Raycast's key caps, the double bezel, polished chrome): a domed face with
  * light on its top edge, a side wall under it, a dark gap round it whose lip catches the light, and the shadow it casts.
  *
@@ -64,17 +64,14 @@
       color: var(--console-tx);
       border-color: transparent;
       background-color: var(--k3-face-b);
-      background-image:
-        linear-gradient(110deg, transparent 32%, var(--k3-band) 50%, transparent 68%),
-        linear-gradient(180deg, var(--k3-face-a) 0%, var(--k3-face-b) 46%, var(--k3-foot) 100%);
+      background-image: linear-gradient(
+        180deg,
+        var(--k3-face-a) 0%,
+        var(--k3-face-b) 46%,
+        var(--k3-foot) 100%
+      );
       background-origin: border-box;
       background-repeat: no-repeat;
-      background-size:
-        250% 100%,
-        100% 100%;
-      background-position:
-        130% 0,
-        0 0;
       box-shadow:
         inset 0 1px 0 var(--k3-top),
         inset 0 0 0 1px var(--k3-rim),
@@ -87,12 +84,13 @@
         0 12px 14px -7px var(--k3-cast);
     }
     & [data-console-magnetic-face30] {
-      background-image:
-        linear-gradient(110deg, transparent 32%, var(--k3-band) 50%, transparent 68%),
-        linear-gradient(180deg, var(--k3-face-a) 0%, var(--k3-face-b) 46%, var(--k3-foot) 100%) !important;
-      background-size:
-        250% 100%,
-        100% 100% !important;
+      background-image: linear-gradient(
+        180deg,
+        var(--k3-face-a) 0%,
+        var(--k3-face-b) 46%,
+        var(--k3-foot) 100%
+      ) !important;
+      background-size: 100% 100% !important;
     }
 
     /* The tools stand close together in a small window: lower keys, so none covers the next one's edge. */
@@ -274,7 +272,6 @@
       --k3-face-b: var(--color-warning-bg);
       --k3-foot: var(--color-warning-bg);
       --k3-rim: var(--color-warning);
-      --k3-band: transparent;
       color: var(--color-warning-fg);
     }
 
@@ -553,10 +550,9 @@
       transition:
         box-shadow 220ms var(--a30-out),
         background-color 160ms var(--a30-out),
-        color 160ms var(--a30-out),
-        background-position 0s;
+        color 160ms var(--a30-out);
       &:active {
-        transition-duration: 80ms, 80ms, 80ms, 0s;
+        transition-duration: 80ms;
       }
     }
     & :is([data-show-control], [data-show-control] *)[data-console-button30]:active {
@@ -567,7 +563,9 @@
     }
 
     @media (hover: hover) and (pointer: fine) {
-      /* 12. One band of light crosses the key pointed at, once in 700 ms, and is gone when the pointer leaves. */
+      /* 12. One band of light crosses the key pointed at, once in 700 ms, and is gone when the pointer leaves. It is a
+         piece of its own there only meanwhile (motion/console-pointer-bindings30.ts), cut by the key's edge and moved
+         by the graphics chip: as part of the key's own paint the page drew the key again at every frame. */
       &
         :is(
           [data-variant='secondary'],
@@ -577,17 +575,20 @@
         )[data-hand31]:not([data-show-control], :disabled, [data-header] *, [aria-expanded='true']):hover:not(
           [data-hand31='yes']:active
         ) {
-        background-position:
-          -30% 0,
-          0 0;
-        transition:
-          box-shadow 220ms var(--a30-out),
-          background-color 160ms var(--a30-out),
-          color 160ms var(--a30-out),
-          background-position 700ms var(--a30-out);
+        isolation: isolate;
+        & > [data-console-band31] {
+          display: block;
+        }
       }
-      & [data-variant][data-hand31]:hover:not([data-hand31='yes']:active) > [data-console-magnetic-face30] {
-        animation: b31-light 700ms var(--a30-out) both;
+      &
+        [data-variant][data-hand31]:hover:not([data-hand31='yes']:active)
+        > [data-console-magnetic-face30]
+        > [data-console-band31] {
+        display: block;
+      }
+      & [data-console-band31] > i {
+        background: linear-gradient(110deg, transparent 32%, var(--k3-band) 50%, transparent 68%);
+        animation: b31-light 700ms var(--a30-out);
       }
 
       /* 13. The icon answers: a small swell; a plus or a cross turns, a cog moves on by a tooth. */
@@ -621,14 +622,7 @@
   }
 }
 @keyframes b31-light {
-  from {
-    background-position:
-      130% 0,
-      0 0;
-  }
   to {
-    background-position:
-      -30% 0,
-      0 0;
+    transform: translateX(18%);
   }
 }

@@ -448,10 +448,10 @@
   }
   /*
    * Their edges are the LIVE picture's (alpha.27, ui-live11's audit: the Tools box, its rail and drawer, stood 4 px
-   * outside the picture on each side): the LIVE block's px-3 less the inset, as Back, Next and Oops (above).
+   * outside the picture on each side): the LIVE block's own room, as Back, Next and Oops (above).
    */
   :root[data-window-look='depth'] [data-testid='live-rest'] > div > * {
-    margin-inline: calc(var(--spacing) * 3 - var(--depth-gap));
+    margin-inline: var(--room-panel, calc(var(--spacing) * 3 - var(--depth-gap)));
     margin-bottom: 4px;
     border-width: 0;
     border-radius: var(--radius-row);

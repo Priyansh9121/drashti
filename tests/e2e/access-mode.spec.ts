@@ -50,7 +50,7 @@ const tryAll = (win: Page) =>
       // Pro Mode asked for, as its double-click asks (Session 55, Part 18: nothing typed).
       pro: await said(() => d.app.setMode('pro')),
       // A change Simple Mode refuses (a template made: Session 56 made a playlist Simple Mode's), and an engine command
-      // it refuses (picture in picture swapped: switching the Look, refused here before, went with Looks in Part 12).
+      // it refuses (a cued video cancelled: Picture in Picture, tried here before, is Simple Mode's since alpha.31).
       playlist: await said(async () => {
         const [first] = (await d.playlists.tree()).filter((n) => !n.isFolder);
         return d.playlists.saveAsTemplate(first?.id ?? 'placeholder-none', {
@@ -58,7 +58,7 @@ const tryAll = (win: Page) =>
           slots: [],
         });
       }),
-      look: await said(() => d.engine.dispatch({ type: 'swapPip' })),
+      look: await said(() => d.engine.dispatch({ type: 'cancelVideoCue' })),
     };
   });
 

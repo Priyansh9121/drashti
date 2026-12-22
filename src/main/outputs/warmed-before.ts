@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, rmSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readState, writePrivateState } from '../state-file';
@@ -23,8 +23,15 @@ import { readState, writePrivateState } from '../state-file';
 export type WarmedPage = 'hall' | 'live';
 type Kept = Partial<Record<WarmedPage, string>>;
 
-/** Chromium's shader stores in the data folder: Graphite's (Apple silicon), Ganesh's, and WebGL's (the Max effects). */
-const SHADER_STORES = ['GraphiteDawnCache', 'GrShaderCache', 'GPUCache'];
+/** Chromium's shader stores in the data folder: Graphite's (Apple silicon), Ganesh's, WebGL's (the Max effects), and the rest. */
+const SHADER_STORES = [
+  'GraphiteDawnCache',
+  'GrShaderCache',
+  'GPUCache',
+  'ShaderCache',
+  'DawnGraphiteCache',
+  'GPUPersistentCache',
+];
 
 /** Those there now, each with when it was made (one taken away and made again is empty); null where there is none. */
 function storesOf(folder: string): string | null {
@@ -78,6 +85,8 @@ export class WarmedBefore {
   });
   /** The GPU process stopped at this start: nothing here counts from then. */
   private stopped = false;
+  /** What no longer counts could not be taken off the disk: tried again as Drashti quits. */
+  private owed = false;
 
   constructor(private readonly deps: WarmedBeforeDeps) {
     this.file = join(deps.folder, 'warmed-before.json');
@@ -116,7 +125,9 @@ export class WarmedBefore {
         });
       }),
     ]);
-    return !this.stopped && kind !== null && `${String(this.stores)} ${kind}` === before;
+    // The stores as Main started, and still: Chromium may have made one again since.
+    const stores = storesOf(this.deps.folder);
+    return !this.stopped && kind !== null && stores === this.stores && `${String(stores)} ${kind}` === before;
   }
 
   /** This page's warm-up begins (its first here): what it is drawn with. */
@@ -146,10 +157,18 @@ export class WarmedBefore {
     this.forget();
   }
 
-  /** What earlier starts kept no longer counts, here or at the next start: only a warm-up drawn whole from now. */
-  forget(): void {
+  /**
+   * What earlier starts kept no longer counts, here or at the next start: only a warm-up drawn whole from now. A file
+   * that cannot be written is taken away; and where a lock holds that off too, it is tried again at quit.
+   */
+  forget(flush = false): void {
     this.kept = {};
-    if (existsSync(this.file)) this.write({});
+    this.owed = existsSync(this.file) && !this.write({}, flush) && !this.removed();
+  }
+
+  /** Drashti quits: what could not be forgotten is, now, waiting through a moment's lock (state-file.ts). */
+  quits(): void {
+    if (this.owed) this.forget(true);
   }
 
   /** Asked each time: a projector may be plugged in after the start. */
@@ -157,15 +176,27 @@ export class WarmedBefore {
     return this.chipSaid.then(() => this.deps.kind()).catch(() => null);
   }
 
-  private write(kept: Kept): void {
+  private removed(): boolean {
+    try {
+      rmSync(this.file, { force: true });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private write(kept: Kept, flush = false): boolean {
     this.kept = kept;
     try {
       // Never held for the disk, on Main's thread: lost to a power cut, the next start warms up again.
-      writePrivateState(this.file, JSON.stringify(kept), { flush: false });
+      writePrivateState(this.file, JSON.stringify(kept), { flush });
+      this.owed = false;
+      return true;
     } catch (error) {
       this.deps.log(
         `Warm-up: not kept for the next start, which warms up again (${error instanceof Error ? error.message : String(error)})`,
       );
+      return false;
     }
   }
 }

@@ -1,3 +1,4 @@
+import { barMetal, filledAs, keyFace, panelsDrawn, panelsOf } from './panel-paints';
 import { approvedConsoleVars30 } from '../../src/shared/appearance/approved-look30';
 import {
   ACTIVE_APPEARANCES,
@@ -28,7 +29,7 @@ import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
  */
 
 const CLEAR = 'rgba(0, 0, 0, 0)';
-/** The quiet words of a colour on its panels, 7:1 where its light is strongest: the small headings' (alpha.31). */
+/** The quiet words of a colour on its panels, 4.5:1 where its light is strongest: the small headings' (alpha.31). */
 const quietWords = (a: Appearance) => approvedConsoleVars30(activePaint(a.id))['--console-quiet-s1'] ?? '';
 
 /** "#rrggbb" as getComputedStyle writes it. */
@@ -237,8 +238,20 @@ const PLACES = {
 
 async function fingerprint(win: Page) {
   const panelHeading = PANEL_HEADING;
-  // Every colour change has finished (a chosen row's colours change over 120 ms).
-  await expect.poll(() => win.evaluate(() => document.getAnimations().length)).toBe(0);
+  // Every colour change has finished (a chosen row's colours change over 120 ms). The moving light never does: it is the
+  // colour's own, behind everything, and no control's (appearance-moving.spec.ts).
+  await expect
+    .poll(() =>
+      win.evaluate(
+        () =>
+          document
+            .getAnimations()
+            .filter(
+              (a) => !(a.effect as KeyframeEffect | null)?.target?.closest('.light31, [data-touch-layer]'),
+            ).length,
+      ),
+    )
+    .toBe(0);
   // HEADER_GAP_V1: on CI only, where the header's parts sit (passive, never a verdict: headerGapLines below).
   await headerGapLines(win);
   return win.evaluate((panelHeading) => {
@@ -323,29 +336,6 @@ async function fingerprint(win: Page) {
     };
   }, panelHeading);
 }
-
-/** A fill as the page draws it, from an element filled with this CSS colour (the chosen row's fill's own formula). */
-const filledAs = (win: Page, fill: string) =>
-  win.evaluate((f) => {
-    const probe = document.createElement('div');
-    probe.style.backgroundColor = f;
-    document.body.append(probe);
-    const colour = getComputedStyle(probe).backgroundColor;
-    probe.remove();
-    return colour;
-  }, fill);
-
-/** The face of a key that is chosen, as the window's own light and colour draw it (buttons31.css). */
-const keyFace = (win: Page) =>
-  win.evaluate(() => {
-    const probe = document.createElement('div');
-    probe.style.backgroundImage =
-      'linear-gradient(180deg, var(--k3-face-a), var(--k3-face-b) 46%, var(--k3-foot))';
-    document.body.append(probe);
-    const face = getComputedStyle(probe).backgroundImage;
-    probe.remove();
-    return face;
-  });
 
 /**
  * What a colour draws where Black and White always drew everything, from the approved list's own paints (alpha.31): the
@@ -446,10 +436,6 @@ async function zonesDrawn(win: Page) {
     // 32 px frame round its icon alone from alpha.25's UI2 B).
     const unlit = '[data-testid="layer-bar"] [data-clear-room] [data-show-control]:disabled';
     return {
-      left: css('[data-testid="column-left"]', 'background-color'),
-      middle: css('[data-testid="column-middle"]', 'background-color'),
-      right: css('[data-testid="column-right"] > [data-arrangement-slot="live"]', 'background-color'),
-      bar: css('[data-testid="layer-bar"]', 'background-color'),
       header: css('[data-testid="app-header"]', 'background-image'),
       strip: css('[data-testid="open-playlist"] [data-strip]', 'background-image'),
       lit: [css(lit, 'background-color'), css(lit, 'border-top-color')],
@@ -480,22 +466,21 @@ for (const id of [DEFAULT_DARK.id, 's55', DEFAULT_LIGHT.id, 's37']) {
     const paint = activePaint(id);
     // In Depth (every appearance since alpha.25).
     await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
-    // alpha.31 (the owner's "rich movable colours", 23 Dec 2026): a colour with moving light has its panels in glass over
-    // it, as clear as its own list says, once and never one glass on another; what lies in a panel is clear. The middle
-    // is glass only over the five strong lights, else the ground itself. A colour with no light is solid.
-    const looks = (await win.locator('html').getAttribute('data-look-motion'))?.split(' ') ?? [];
-    const light = looks.includes('light');
-    expect(light, 'the light and the glass go together').toBe(paint.pa !== '100%');
-    const glass = await filledAs(win, `color-mix(in srgb, ${paint.s1} ${paint.pa}, transparent)`);
-    const metal = /--metal31-([a-z]+)/u.exec(paint.hdi)?.[1] ?? 'no metal';
+    // Each panel one glass over the moving light, or solid in a colour with none (panel-paints.ts).
+    const { light, zones: panels } = await panelsOf(win, id);
+    expect(await panelsDrawn(win)).toEqual(panels);
     const { header, ...zones } = await zonesDrawn(win);
+    // On the light at its strongest the red is 2 to 1: LIVE's frame and its dot stand in a thin line of the ground there.
+    const edges = await win.evaluate(() => {
+      const frame = document.querySelector('[data-testid="live-corners"][data-lit="true"]');
+      const dot = document.querySelector('#live-preview-title[data-lit="true"] [data-testid="live-dot"]');
+      if (!frame || !dot) throw new Error('LIVE’s frame or dot is not lit');
+      return [getComputedStyle(frame, '::before').boxShadow, getComputedStyle(dot).boxShadow];
+    });
+    if (light) expect(edges).toEqual(Array(2).fill(`${rgb(paint.bg)} 0px 0px 0px 1px`));
     // The top bar in the colour's own metal, a picture of a brushed strip.
-    expect(header).toContain(`/bar-${metal}-`);
+    expect(header).toContain(`/bar-${String(barMetal(id))}-`);
     expect(zones).toEqual({
-      left: light ? glass : rgb(paint.s1),
-      middle: !light ? rgb(paint.bg) : looks.includes('blaze') ? glass : CLEAR,
-      right: light ? CLEAR : rgb(paint.s1),
-      bar: light ? CLEAR : rgb(paint.s1),
       // The open playlist's title has no band of its own: the picture's calm middle.
       strip: 'none',
       // A lit layer button: a key like the others, no edge, and LIVE's red on its dot.

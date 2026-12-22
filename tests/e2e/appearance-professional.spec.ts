@@ -2,6 +2,7 @@ import {
   ACTIVE_APPEARANCES,
   DEFAULT_DARK,
   DEFAULT_LIGHT,
+  activePaint,
   expectedRolePaint,
 } from './approved-appearance-axis';
 import type { Locator, Page } from '@playwright/test';
@@ -12,6 +13,7 @@ import { settled } from './a11y';
 import {
   chooseMenuItem,
   closeLibrary,
+  holdStill,
   openLibrary,
   launchApp,
   operatorPage,
@@ -19,6 +21,7 @@ import {
   OWN_APPEARANCE,
   relaunchApp,
 } from './helpers';
+import { filledAs, panelsDrawn, panelsOf } from './panel-paints';
 import type { PageGlobals } from './helpers';
 import { PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 
@@ -143,14 +146,17 @@ function computedRatio(a: readonly number[], b: readonly number[]): number {
 async function depthPalette(win: Page, appearance: Appearance): Promise<void> {
   const native = await win.evaluate(() => {
     const header = document.querySelector('[data-header]');
-    const bar = document.querySelector('[data-testid="layer-bar"]');
     const right = document.querySelector('[data-testid="column-right"]');
     const live = right?.querySelector(':scope > [data-arrangement-slot="live"]') ?? null;
     const lines = ['list', 'live'].map((column) =>
       document.querySelector(`[data-arrangement-divider="${column}"] > [role="separator"] > span`),
     );
-    if (!header || !bar || !right || !live || lines.some((line) => !line))
+    if (!header || !right || !live || lines.some((line) => !line))
       throw new Error('Missing real operator palette surfaces');
+    // LIVE's frame as it is drawn, a slide being live (the test puts one up).
+    const lit = document.querySelector('[data-testid="live-corners"][data-lit="true"]');
+    if (!lit) throw new Error('LIVE’s frame is not lit');
+    const frame = getComputedStyle(lit, '::before');
     const rootProbe = document.createElement('span');
     const ringProbe = document.createElement('span');
     Object.assign(rootProbe.style, {
@@ -168,7 +174,6 @@ async function depthPalette(win: Page, appearance: Appearance): Promise<void> {
       visibility: 'hidden',
       pointerEvents: 'none',
       backgroundColor: 'var(--state-live-ring)',
-      borderTopColor: 'var(--zone-right-live-edge)',
     });
     document.body.append(rootProbe);
     live.append(ringProbe);
@@ -188,8 +193,6 @@ async function depthPalette(win: Page, appearance: Appearance): Promise<void> {
         const own = getComputedStyle(column);
         return {
           zone,
-          // The right column's paint is its LIVE slot's (above); the other two are their slots' own.
-          paint: getComputedStyle(zone === 'right' ? room : column).backgroundColor,
           edgeShadow: own.boxShadow,
           ring: {
             content: edge.content,
@@ -209,12 +212,11 @@ async function depthPalette(win: Page, appearance: Appearance): Promise<void> {
         look: document.documentElement.dataset['windowLook'],
         ground: getComputedStyle(rootProbe).backgroundColor,
         header: getComputedStyle(header).backgroundColor,
-        bar: getComputedStyle(bar).backgroundColor,
         columns,
         lines: lines.map((line) => (line ? getComputedStyle(line).backgroundColor : '')),
         ring: getComputedStyle(ringProbe).backgroundColor,
-        frame: getComputedStyle(ringProbe).borderTopColor,
-        surface: getComputedStyle(live).backgroundColor,
+        frame: [frame.borderTopColor, frame.borderTopWidth, frame.borderTopStyle],
+        frameLine: frame.boxShadow,
       };
     } finally {
       ringProbe.remove();
@@ -235,25 +237,16 @@ async function depthPalette(win: Page, appearance: Appearance): Promise<void> {
       'White stays exactly the catalogue White’s own ground (its --zone-left-surface, console.json)',
     ).toBe(rgb(DEFAULT_LIGHT.colours.ink));
   expect(native.header, `${appearance.name}: native header`).toBe(rgb(appearance.decoration.header));
-  expect(native.bar, `${appearance.name}: native layer bar`).toBe(rgb(appearance.zones.bar.panel));
+  // The three columns and the show bar: solid, or since alpha.31 one glass over the moving light (panel-paints.ts).
+  const own = await panelsOf(win, appearance.id);
+  expect(await panelsDrawn(win), `${appearance.name}: its panels`).toEqual(own.zones);
   expect(native.columns).toHaveLength(3);
-  // The side columns as Saral, the default Layout, warms them: re-pinned 12 Dec 2026 (alpha.28 UI P2, with P0's
-  // Layouts; was each its zone's panel-2 as it is). White's stay its panel-2 exactly (13 Dec, GA28b).
-  // alpha.29: each its zone's catalogue surface as supplied, in every set (the arranged slots' own paint, above; a set's
-  // panel-2 is that surface, combination-appearance.ts), so no Saral warmth and no exception for White.
-  const sides = {
-    left: rgb(appearance.zones.left['panel-2']),
-    right: rgb(appearance.zones.right['panel-2']),
-  };
   // The square clip, the column's own (above): an arrangement slot's `hidden` for the left, Depth's `clip` for the middle
   // and the right column, as alpha.28 (the left column overflow-hidden, the middle and live column clip).
   const clips = { left: 'hidden', middle: 'clip', right: 'clip' } as const;
   for (const column of native.columns) {
     if (column.zone !== 'left' && column.zone !== 'middle' && column.zone !== 'right')
       throw new Error(`Unknown column ${column.zone}`);
-    expect(column.paint, `${appearance.name}: ${column.zone} native zone`).toBe(
-      column.zone === 'middle' ? rgb(appearance.zones.middle.panel) : sides[column.zone],
-    );
     expect(column.edgeShadow, `${appearance.name}: ${column.zone} has no edge of its own`).toBe('none');
     expect(column.ring.content, `${appearance.name}: ${column.zone} has no ground ring`).toBe('none');
     expect(column.room, `${appearance.name}: ${column.zone} full-bleed square inner room`).toEqual({
@@ -262,30 +255,25 @@ async function depthPalette(win: Page, appearance: Appearance): Promise<void> {
       y: clips[column.zone],
     });
   }
-  // Pure White stays crisp: the divider's line, the one line between two columns, stands 3:1 off each of them.
-  if (appearance.id === DEFAULT_LIGHT.id)
-    for (const [i, line] of native.lines.entries())
-      for (const column of [native.columns[i], native.columns[i + 1]])
-        expect(
-          computedRatio(
-            composite(line, channels(column?.paint ?? '').slice(0, 3)),
-            channels(column?.paint ?? '').slice(0, 3),
-          ),
-          `White: the line between the ${native.columns[i]?.zone ?? ''} column and the next, on the ${column?.zone ?? ''}`,
-        ).toBeGreaterThanOrEqual(3);
-  expect(native.surface).toBe(sides.right);
-  const surface = channels(native.surface).slice(0, 3);
-  expect(
-    computedRatio(composite(native.ring, surface), surface),
-    `${appearance.name}: actual composited ring paint`,
-  ).toBeGreaterThanOrEqual(1.5);
-  expect(native.frame, `${appearance.name}: native LIVE frame paint`).toBe(
-    rgb(appearance.colours['live-edge']),
-  );
-  expect(
-    computedRatio(composite(native.frame, surface), surface),
-    `${appearance.name}: native LIVE frame paint contrast`,
-  ).toBeGreaterThanOrEqual(3);
+  // The grounds the red and the lines stand on: the panel; and in a colour with moving light, where the red's frame has a
+  // thin line of the ground round it (light31.css; appearance-decoration.spec.ts), that ground too.
+  const paint = activePaint(appearance.id);
+  const grounds = (own.light ? [paint.bg, paint.s1] : [paint.s1]).map((g) => channels(rgb(g)).slice(0, 3));
+  const least = (colour: string) =>
+    Math.min(...grounds.map((ground) => computedRatio(composite(colour, ground), ground)));
+  // Between two columns "one faint line. Never a bright outline" (the owner's approved DESIGN.md, 19 Dec 2026), the
+  // colour's own; pointed at or held it is 3:1 on every ground beside it (approved-look30.test.ts, all 54).
+  expect(native.lines, `${appearance.name}: the faint line of each divider`).toEqual([
+    await filledAs(win, paint.ln),
+    await filledAs(win, paint.ln),
+  ]);
+  expect(least(native.ring), `${appearance.name}: actual composited ring paint`).toBeGreaterThanOrEqual(1.5);
+  expect(native.frame, `${appearance.name}: native LIVE frame`).toEqual([rgb(paint.live), '3px', 'solid']);
+  expect(least(rgb(paint.live)), `${appearance.name}: native LIVE frame contrast`).toBeGreaterThanOrEqual(3);
+  if (own.light)
+    expect(native.frameLine, `${appearance.name}: the line of the ground round the frame, on the light`).toBe(
+      `${rgb(paint.bg)} 0px 0px 0px 1px`,
+    );
 }
 
 /** Include every ancestor background: idle rows are transparent; hovering and selection supply their own fill. */
@@ -527,11 +515,12 @@ for (const { group, looks } of CONTRAST_GROUPS) {
  * family, as the contrast tests above (CATALOGUE, familyOf), each of its sets a step with every check the old test
  * made on its look:
  * - its preview, found by its family's name (the search finds a word of a name or of a family, AppearanceDialog.tsx):
- *   the family's sets and no other, so as many choices as the family has sets;
+ *   the family's sets and whatever else has that word, no other (foundBy);
  * - the preview's header in the set's `--zone-top-surface` (its decoration.header, combination-appearance.ts), and its
  *   Next in the set's own Next fill: a catalogue picture draws Next in `--zone-right-text` (AppearancePreview.tsx;
  *   bc490edcf, held by appearance-catalogue-dialog.test.tsx), where alpha.28's drew the look's primary;
- * - Space selects it, and it is still; then Depth's palette, and the show's controls equal to Black's, the baseline in
+ * - Space selects it, and the window says how it moves, or that it is still (the owner's moving colours, 23 Dec 2026);
+ *   with Reduce motion on its light rests; then Depth's palette, and the show's controls equal to Black's, the baseline in
  *   Dhaja's place (Pro opens in Console, 68105b6ba; both read in Console);
  * - under forced colours, the system's drawing equal to Black's or White's by its base (the Follow pair, Colour §3);
  * - after a restart, the family's last set is kept.
@@ -540,6 +529,16 @@ const FAMILIES = [...new Set(CATALOGUE.map(familyOf))].map((family) => ({
   family,
   sets: CATALOGUE.filter((a) => familyOf(a) === family),
 }));
+
+/** What the search finds by a family's name: a word of a colour's name or of its family ("Master" is in two of them). */
+const foundBy = (words: string) =>
+  CATALOGUE.filter((a) => `${a.name}\n${familyOf(a)}`.toLowerCase().includes(words.toLowerCase()));
+
+/** Where each part of the moving light is, and how strong (appearance/MovingLight31.tsx). */
+const lightsNow = (win: Page) =>
+  win
+    .locator('.light31 > canvas, .light31[data-run31] > span')
+    .evaluateAll((all) => all.map((el) => el.getAttribute('style')));
 
 for (const { family, sets } of FAMILIES) {
   test(`${family} (${sets.map((a) => a.name).join(', ')}): each its own preview, selected by keyboard, flat controls in place, system colours and restart`, async () => {
@@ -567,7 +566,7 @@ for (const { family, sets } of FAMILIES) {
           const dialog = win.getByTestId('appearance-dialog');
           await expect(dialog).toBeVisible();
           await dialog.getByRole('searchbox', { name: 'Find an appearance' }).fill(family);
-          await expect(dialog.getByTestId('appearance-choice')).toHaveCount(sets.length);
+          await expect(dialog.getByTestId('appearance-choice')).toHaveCount(foundBy(family).length);
           const choice = dialog.locator(`[data-choice="${a.id}"]`);
           await expect(choice).toContainText(a.name);
           const preview = choice.getByTestId('appearance-preview');
@@ -586,13 +585,25 @@ for (const { family, sets } of FAMILIES) {
           await win.keyboard.press('Space');
           await expect(choice).toHaveAttribute('aria-checked', 'true');
           await expect(html).toHaveAttribute('data-appearance', a.id);
-          await expect(dialog.getByTestId('appearance-moving-words')).toContainText(`${a.name} is still.`);
+          await expect(dialog.getByTestId('appearance-moving-words')).toHaveText(
+            `${a.name}${a.moving ? ` moves: ${a.moving.words}` : ' is still'}. LIVE and the show’s controls stay still.`,
+          );
           await win.keyboard.press('Escape');
           await expect(dialog).toHaveCount(0);
           expect(await controls(win)).toEqual(before);
           await expect(html).toHaveAttribute('data-window-look', 'depth');
-          await expect(html).toHaveAttribute('data-look-motion', '');
+          // What of it moves, and with Reduce motion on (above) all of that rests.
+          await expect(html).toHaveAttribute('data-look-motion', a.moving?.kinds.join(' ') ?? '');
           await expect(win.locator('[data-touch-layer]')).toHaveCount(0);
+          const lights = await lightsNow(win);
+          expect(lights.length > 0, `${a.name}: its light is behind the panels`).toBe(
+            a.moving?.kinds.includes('light') ?? false,
+          );
+          await holdStill(
+            async () => JSON.stringify(await lightsNow(win)) === JSON.stringify(lights),
+            300,
+            `${a.name}: its light rests`,
+          );
 
           // Compare each base with the existing system-colour drawing, including the hidden decoration.
           const system = a.base === 'dark' ? DEFAULT_DARK.id : DEFAULT_LIGHT.id;
@@ -626,8 +637,7 @@ for (const { family, sets } of FAMILIES) {
 /*
  * What each colour paints on the window's own parts (depthPalette). It was the first step of every test above, where a
  * changed paint hid their search, contrast, keyboard, forced colours and restart checks; since alpha.31 it stands alone,
- * for every colour and both Follow bases as before. Its expected paints are still the last approved ones: they are
- * brought up to date with the owner's yes to alpha.31's look.
+ * for every colour and both Follow bases as before, in the paints of the owner's 54 colours (23 Dec 2026).
  */
 test('every colour, and both Follow bases: the ground, header, layer bar, columns, dividers and LIVE frame in its own paints', async () => {
   test.setTimeout(20_000 * (CATALOGUE.length + 2));
@@ -637,6 +647,13 @@ test('every colour, and both Follow bases: the ground, header, layer bar, column
     await win.setViewportSize({ width: 1024, height: 645 });
     await win.emulateMedia({ reducedMotion: 'reduce' });
     await operatorReady(win);
+    // A slide live throughout, so LIVE's frame is read as it is drawn.
+    await win.evaluate(async () => {
+      const d = (globalThis as PageGlobals).drashti;
+      const [p] = await d.library.listPresentations();
+      await d.engine.dispatch({ type: 'goLive', presentationId: p?.id ?? '', slideIndex: 0 });
+    });
+    await expect(win.getByTestId('live-corners')).toHaveAttribute('data-lit', 'true');
     for (const { looks } of CONTRAST_GROUPS)
       for (const { a, source } of looks)
         await test.step(source ? `Follow ${source}` : a.name, async () => {

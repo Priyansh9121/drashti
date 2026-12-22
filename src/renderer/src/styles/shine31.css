@@ -34,23 +34,47 @@
     }
 
     /* 3. The tools' icons in metal; the open tool's words stay the words' own colour. */
-    & .placed-tools [data-variant] :is([data-tool-icon], svg) {
+    & .placed-tools [data-variant] :is([data-tool-icon], svg:not([data-tool-status] > *)) {
       color: var(--console-ic);
+    }
+    /* What runs: a lamp in the key's corner on a dark ground of its own, as the lit Picture in Picture key's is. */
+    & .placed-tools [data-tool-status] > :is(svg, [data-tool-status-badge]) {
+      translate: -5px 5px;
+    }
+    & .placed-tools [data-tool-status] > svg {
+      border-radius: 50%;
+      background: #1b1519;
+      box-shadow: 0 0 0 3px #1b1519;
+      color: #e6e4e8;
+    }
+    & .placed-tools [data-tool-status='running'] > svg {
+      color: #ff453a;
+      fill: currentcolor;
+    }
+    & .placed-tools [data-tool-status='attention'] > svg {
+      color: #f4bd2a;
     }
     & :is([data-testid='playlist-title'], [data-section-title]) ~ [data-variant] svg {
       color: inherit;
     }
 
-    /* 4. What is chosen: a raised plate with a metal edge down its side. */
+    /* 4. What is chosen: a raised plate with a metal edge down its side; its end under Rename and Delete is the same
+       plate, or the light on it would stop there. */
+    --l31-plate: linear-gradient(
+      180deg,
+      light-dark(rgb(255 255 255 / 60%), rgb(255 255 255 / 7%)),
+      transparent 55%
+    );
+    & [data-row-backing] {
+      background-image: var(--l31-plate);
+    }
     &
       :is(
         [data-testid='playlist-node'],
         [data-testid='presentation-row'],
         [data-queue-item]:not([data-item-kind='header'])
       )[aria-current='true'] {
-      background-image:
-        linear-gradient(180deg, var(--console-eds)),
-        linear-gradient(180deg, light-dark(rgb(255 255 255 / 60%), rgb(255 255 255 / 7%)), transparent 55%);
+      background-image: linear-gradient(180deg, var(--console-eds)), var(--l31-plate);
       background-origin: border-box;
       background-repeat: no-repeat;
       background-size:

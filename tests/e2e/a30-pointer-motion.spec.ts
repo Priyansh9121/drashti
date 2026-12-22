@@ -46,15 +46,24 @@ for (const id of ['s58', 's37'])
       await expect(favourite).toBeVisible();
       const heart = favourite.locator('[data-liquid-heart30]'),
         wave = heart.locator('[data-heart-wave30]');
+      // Held part-way by the page itself as it begins: on a busy computer its half second is over before a test can look.
+      await wave.evaluate((node) => {
+        node.addEventListener(
+          'transitionrun',
+          () => {
+            node.getAnimations().forEach((animation) => {
+              animation.pause();
+              animation.currentTime = 240;
+            });
+          },
+          { once: true },
+        );
+      });
       await favourite.click();
       await expect(heart).toHaveAttribute('data-filled', 'true');
-      await expect.poll(() => wave.evaluate((node) => node.getAnimations().length)).toBeGreaterThan(0);
-      await wave.evaluate((node) =>
-        node.getAnimations().forEach((animation) => {
-          animation.pause();
-          animation.currentTime = 240;
-        }),
-      );
+      await expect
+        .poll(() => wave.evaluate((node) => node.getAnimations().map((a) => [a.playState, a.currentTime])))
+        .toEqual([['paused', 240]]);
       await win.screenshot({ path: test.info().outputPath(`${id}-heart-half.png`) });
       await wave.evaluate((node) => node.getAnimations().forEach((animation) => animation.finish()));
       await expect(wave).toHaveCSS('transform', 'matrix(1, 0, 0, 1, -24, -3)');
