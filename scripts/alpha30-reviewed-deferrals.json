@@ -59,6 +59,48 @@
       "due": "1.0.0-alpha.31"
     },
     {
+      "file": "appearance-decoration.spec.ts",
+      "title": "01: each zone, the header, the title strips and the layer buttons in its colours (Session 44)",
+      "cause": "Old operator-only54px/header/zone/tab-underline/outlined-layer fingerprint; approved56px/header, S1/bg rooms, inert selection pill and solid controls. Real missing pill/dots are independently fixed/proved; actual contrast/output faults are not exempt.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-decoration.spec.ts",
+      "title": "02: each zone, the header, the title strips and the layer buttons in its colours (Session 44)",
+      "cause": "Old operator-only54px/header/zone/tab-underline/outlined-layer fingerprint; approved56px/header, S1/bg rooms, inert selection pill and solid controls. Real missing pill/dots are independently fixed/proved; actual contrast/output faults are not exempt.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-decoration.spec.ts",
+      "title": "36: each zone, the header, the title strips and the layer buttons in its colours (Session 44)",
+      "cause": "Old operator-only54px/header/zone/tab-underline/outlined-layer fingerprint; approved56px/header, S1/bg rooms, inert selection pill and solid controls. Real missing pill/dots are independently fixed/proved; actual contrast/output faults are not exempt.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-decoration.spec.ts",
+      "title": "63: each zone, the header, the title strips and the layer buttons in its colours (Session 44)",
+      "cause": "Old operator-only54px/header/zone/tab-underline/outlined-layer fingerprint; approved56px/header, S1/bg rooms, inert selection pill and solid controls. Real missing pill/dots are independently fixed/proved; actual contrast/output faults are not exempt.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-decoration.spec.ts",
+      "title": "Black, the Console catalogue’s since alpha.29, draws its own colours where Black always drew them: header, chosen tab and row, headings, and where everything sits",
+      "cause": "Old operator-only54px/header/zone/tab-underline/outlined-layer fingerprint; approved56px/header, S1/bg rooms, inert selection pill and solid controls. Real missing pill/dots are independently fixed/proved; actual contrast/output faults are not exempt.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-decoration.spec.ts",
+      "title": "White, the Console catalogue’s since alpha.29 (the paper White gone with the old appearances), draws its new colours where White always drew everything",
+      "cause": "Old operator-only54px/header/zone/tab-underline/outlined-layer fingerprint; approved56px/header, S1/bg rooms, inert selection pill and solid controls. Real missing pill/dots are independently fixed/proved; actual contrast/output faults are not exempt.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
       "file": "appearance-drawing.spec.ts",
       "title": "Daylight (Open Sky, Sunlit Atrium, Porcelain Room, Paper Terrace, Cloud Gallery, Clerestory, Chalk Ledger, Morning Screen): in the window, Simple Mode, the Appearance window and every component: no new way of drawing, no layer of its own",
       "cause": "Retired100-colour local catalogue and pre-Console prohibition of approved private sheen/skeleton/brand-foil/button shadows; no renderer/output exemption.",
@@ -221,10 +263,26 @@
     },
     {
       "file": "appearance-professional.spec.ts",
+      "title": "Beige (Warm beige and camel, Warm beige and terracotta, Warm beige and black, Champagne and black, Champagne and navy, Champagne and gold foil): search marks in all three row states and lit covers in Pro and Simple meet contrast",
+      "cause": "Retired per-zone/quiet-rest/family-count oracle. The actual lit-cover fault is repaired in9bbe7416e5; non-deferred a30-console-state-paint proves all51colours in Pro/Simple, rest/hover/press, 3:1fill, 4.5:1words and fixed targets in BOTH drawings. This exception covers only the obsolete original UI probe.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31",
+      "requiredReplacement": "tests/e2e/a30-console-state-paint.spec.ts (never deferred)"
+    },
+    {
+      "file": "appearance-professional.spec.ts",
       "title": "Black (Onyx and gold, Onyx and gold foil, Onyx and champagne, Onyx and royal blue, Onyx and silver, Onyx and terracotta): each its own preview, selected by keyboard, flat controls in place, system colours and restart",
       "cause": "Old zone-only probe, square/paint assumptions, quiet rest-divider3:1 and family-only name-search count. Actual lit-cover fault is NOT deferred: new focused current-app proof must pass first.",
       "category": "removed-look",
       "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-professional.spec.ts",
+      "title": "Black (Onyx and gold, Onyx and gold foil, Onyx and champagne, Onyx and royal blue, Onyx and silver, Onyx and terracotta): search marks in all three row states and lit covers in Pro and Simple meet contrast",
+      "cause": "Retired per-zone/quiet-rest/family-count oracle. The actual lit-cover fault is repaired in9bbe7416e5; non-deferred a30-console-state-paint proves all51colours in Pro/Simple, rest/hover/press, 3:1fill, 4.5:1words and fixed targets in BOTH drawings. This exception covers only the obsolete original UI probe.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31",
+      "requiredReplacement": "tests/e2e/a30-console-state-paint.spec.ts (never deferred)"
     },
     {
       "file": "appearance-professional.spec.ts",
@@ -235,10 +293,42 @@
     },
     {
       "file": "appearance-professional.spec.ts",
+      "title": "Brown (Espresso and champagne, Espresso and camel, Espresso and gold, Espresso and terracotta): search marks in all three row states and lit covers in Pro and Simple meet contrast",
+      "cause": "Retired per-zone/quiet-rest/family-count oracle. The actual lit-cover fault is repaired in9bbe7416e5; non-deferred a30-console-state-paint proves all51colours in Pro/Simple, rest/hover/press, 3:1fill, 4.5:1words and fixed targets in BOTH drawings. This exception covers only the obsolete original UI probe.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31",
+      "requiredReplacement": "tests/e2e/a30-console-state-paint.spec.ts (never deferred)"
+    },
+    {
+      "file": "appearance-professional.spec.ts",
       "title": "Charcoal (Charcoal and gold, Charcoal and red, Charcoal and royal blue, Charcoal and champagne, Charcoal and terracotta, Graphite and silver, Graphite and royal blue, Graphite and gold, Graphite and red): each its own preview, selected by keyboard, flat controls in place, system colours and restart",
       "cause": "Old zone-only probe, square/paint assumptions, quiet rest-divider3:1 and family-only name-search count. Actual lit-cover fault is NOT deferred: new focused current-app proof must pass first.",
       "category": "removed-look",
       "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-professional.spec.ts",
+      "title": "Charcoal (Charcoal and gold, Charcoal and red, Charcoal and royal blue, Charcoal and champagne, Charcoal and terracotta, Graphite and silver, Graphite and royal blue, Graphite and gold, Graphite and red): search marks in all three row states and lit covers in Pro and Simple meet contrast",
+      "cause": "Retired per-zone/quiet-rest/family-count oracle. The actual lit-cover fault is repaired in9bbe7416e5; non-deferred a30-console-state-paint proves all51colours in Pro/Simple, rest/hover/press, 3:1fill, 4.5:1words and fixed targets in BOTH drawings. This exception covers only the obsolete original UI probe.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31",
+      "requiredReplacement": "tests/e2e/a30-console-state-paint.spec.ts (never deferred)"
+    },
+    {
+      "file": "appearance-professional.spec.ts",
+      "title": "Follow dark: search marks in all three row states and lit covers in Pro and Simple meet contrast",
+      "cause": "Retired per-zone/quiet-rest/family-count oracle. The actual lit-cover fault is repaired in9bbe7416e5; non-deferred a30-console-state-paint proves all51colours in Pro/Simple, rest/hover/press, 3:1fill, 4.5:1words and fixed targets in BOTH drawings. This exception covers only the obsolete original UI probe.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31",
+      "requiredReplacement": "tests/e2e/a30-console-state-paint.spec.ts (never deferred)"
+    },
+    {
+      "file": "appearance-professional.spec.ts",
+      "title": "Follow light: search marks in all three row states and lit covers in Pro and Simple meet contrast",
+      "cause": "Retired per-zone/quiet-rest/family-count oracle. The actual lit-cover fault is repaired in9bbe7416e5; non-deferred a30-console-state-paint proves all51colours in Pro/Simple, rest/hover/press, 3:1fill, 4.5:1words and fixed targets in BOTH drawings. This exception covers only the obsolete original UI probe.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31",
+      "requiredReplacement": "tests/e2e/a30-console-state-paint.spec.ts (never deferred)"
     },
     {
       "file": "appearance-professional.spec.ts",
@@ -249,10 +339,26 @@
     },
     {
       "file": "appearance-professional.spec.ts",
+      "title": "Navy (Royal navy and gold, Royal navy and gold foil, Royal navy and red, Midnight navy and gold, Midnight navy and terracotta): search marks in all three row states and lit covers in Pro and Simple meet contrast",
+      "cause": "Retired per-zone/quiet-rest/family-count oracle. The actual lit-cover fault is repaired in9bbe7416e5; non-deferred a30-console-state-paint proves all51colours in Pro/Simple, rest/hover/press, 3:1fill, 4.5:1words and fixed targets in BOTH drawings. This exception covers only the obsolete original UI probe.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31",
+      "requiredReplacement": "tests/e2e/a30-console-state-paint.spec.ts (never deferred)"
+    },
+    {
+      "file": "appearance-professional.spec.ts",
       "title": "Signature (Royal day: white, navy bar, gold foil, Ivory, black bar and red, Silver, navy bar and royal blue, Beige, espresso bar and terracotta): each its own preview, selected by keyboard, flat controls in place, system colours and restart",
       "cause": "Old zone-only probe, square/paint assumptions, quiet rest-divider3:1 and family-only name-search count. Actual lit-cover fault is NOT deferred: new focused current-app proof must pass first.",
       "category": "removed-look",
       "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-professional.spec.ts",
+      "title": "Signature (Royal day: white, navy bar, gold foil, Ivory, black bar and red, Silver, navy bar and royal blue, Beige, espresso bar and terracotta): search marks in all three row states and lit covers in Pro and Simple meet contrast",
+      "cause": "Retired per-zone/quiet-rest/family-count oracle. The actual lit-cover fault is repaired in9bbe7416e5; non-deferred a30-console-state-paint proves all51colours in Pro/Simple, rest/hover/press, 3:1fill, 4.5:1words and fixed targets in BOTH drawings. This exception covers only the obsolete original UI probe.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31",
+      "requiredReplacement": "tests/e2e/a30-console-state-paint.spec.ts (never deferred)"
     },
     {
       "file": "appearance-professional.spec.ts",
@@ -263,10 +369,26 @@
     },
     {
       "file": "appearance-professional.spec.ts",
+      "title": "Silver (Silver and navy, Silver and royal blue, Silver and black, Porcelain and royal blue, Porcelain and gold, Porcelain and red): search marks in all three row states and lit covers in Pro and Simple meet contrast",
+      "cause": "Retired per-zone/quiet-rest/family-count oracle. The actual lit-cover fault is repaired in9bbe7416e5; non-deferred a30-console-state-paint proves all51colours in Pro/Simple, rest/hover/press, 3:1fill, 4.5:1words and fixed targets in BOTH drawings. This exception covers only the obsolete original UI probe.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31",
+      "requiredReplacement": "tests/e2e/a30-console-state-paint.spec.ts (never deferred)"
+    },
+    {
+      "file": "appearance-professional.spec.ts",
       "title": "White (White and gold, White and navy, White and royal blue, White and red, White and black, White and terracotta, Ivory and gold, Ivory and navy, Ivory and black, Ivory and red, Ivory and terracotta): each its own preview, selected by keyboard, flat controls in place, system colours and restart",
       "cause": "Old zone-only probe, square/paint assumptions, quiet rest-divider3:1 and family-only name-search count. Actual lit-cover fault is NOT deferred: new focused current-app proof must pass first.",
       "category": "removed-look",
       "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-professional.spec.ts",
+      "title": "White (White and gold, White and navy, White and royal blue, White and red, White and black, White and terracotta, Ivory and gold, Ivory and navy, Ivory and black, Ivory and red, Ivory and terracotta): search marks in all three row states and lit covers in Pro and Simple meet contrast",
+      "cause": "Retired per-zone/quiet-rest/family-count oracle. The actual lit-cover fault is repaired in9bbe7416e5; non-deferred a30-console-state-paint proves all51colours in Pro/Simple, rest/hover/press, 3:1fill, 4.5:1words and fixed targets in BOTH drawings. This exception covers only the obsolete original UI probe.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31",
+      "requiredReplacement": "tests/e2e/a30-console-state-paint.spec.ts (never deferred)"
     },
     {
       "file": "bar-looks.spec.ts",
@@ -294,6 +416,27 @@
       "file": "library-and-tools.spec.ts",
       "title": "the setup tools in their own sections under LIVE and a Tools menu: Add a Video Input…, Picture in Picture… and QR code…, each folded at the start, then with its line, after Lower Thirds and before the MIDI controller; the library keeps Import… and New…; none in Simple Mode",
       "cause": "Old tool-row/section placement and raw Import textContent include the inactive aria-hidden Done face of the owner-approved progress button. Current ten-tool inventory/native hit/placement/mode-denial proofs remain required.",
+      "category": "old-rail",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "live-appearances.spec.ts",
+      "title": "White has its exact ground, header and panels, each the Console catalogue White’s own (#f8fbf9 its ground; alpha.28’s one light cream #f3eee3 went with the old appearances: 1d450e89c, cf6f14bd1), with no live decoration",
+      "cause": "Old operator-only surface oracle: middle uses approved workspace bg (#f5f5f4), not the old zone-middle-surface S1 white; current roles literal, no output page.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "live-sections.spec.ts",
+      "title": "the selected Pro tool is retained across Simple Mode and back, each mode keeps its own selection, and a real restart resets Pro closed and Simple Audio",
+      "cause": "Both failures stop at the obsolete top arrangement slot locator: the ten Tools now live in the approved vertical rail. No selection/restart behavior failed; existing current rail/inventory/mode proofs remain required.",
+      "category": "old-rail",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "live-sections.spec.ts",
+      "title": "under LIVE: no More tools section, ten named tools in the top bar’s one toolbar (its last ones in its More, as it measures), Pro starts closed and each real body opens alone by pointer and Enter at 1024 × 645",
+      "cause": "Both failures stop at the obsolete top arrangement slot locator: the ten Tools now live in the approved vertical rail. No selection/restart behavior failed; existing current rail/inventory/mode proofs remain required.",
       "category": "old-rail",
       "due": "1.0.0-alpha.31"
     },
