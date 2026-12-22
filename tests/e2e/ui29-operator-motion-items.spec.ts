@@ -1,4 +1,4 @@
-import { DEFAULT_DARK } from './approved-appearance-axis';
+import { ACTIVE_APPEARANCES, DEFAULT_DARK } from './approved-appearance-axis';
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -547,6 +547,14 @@ const CASES: ItemCase[] = [
     ambient: true,
     silentIn: ['calm'],
     setup: async ({ win }) => {
+      // In a colour whose light stands still: a shiny one's passes over its bars by itself (LookMotion.tsx), in the aura's
+      // window too, on no paint of the operator layer's (alpha.31; the lead's ruling for motion.spec.ts).
+      const plain = ACTIVE_APPEARANCES.find((a) => a.base === 'dark' && !a.moving?.kinds.length)?.id ?? '';
+      expect(
+        await win.evaluate((c) => (globalThis as PageGlobals).drashti.appearance.choose(c), plain),
+      ).toEqual({ ok: true });
+      await expect(win.locator('html')).toHaveAttribute('data-appearance', plain);
+      await expect(win.locator('html')).toHaveAttribute('data-look-motion', '');
       const problem = await win.evaluate(async () => {
         const d = (globalThis as PageGlobals).drashti;
         const id = (await d.library.listPresentations()).find((p) => p.name === 'Language test slides')?.id;
