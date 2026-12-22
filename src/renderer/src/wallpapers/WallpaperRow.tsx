@@ -110,7 +110,10 @@ export function WallpaperRowView({
           title="Choose the wallpaper"
           onClick={onChoose}
         >
-          <TurningChevron open={pickerExpanded} from="down" />
+          {/* In a face of its own: what is straight in a button gives with its press, and this turns as well. */}
+          <span className="inline-flex">
+            <TurningChevron open={pickerExpanded} from="down" />
+          </span>
         </Button>
       </div>
       {missing && (
