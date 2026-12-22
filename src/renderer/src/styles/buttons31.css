@@ -459,7 +459,12 @@
   @container style(--a30-hand: yes) {
     html[data-arrangement='console'] body:is(.operator, .editor):not(#k3) {
       &
-        :is([data-console-button30], .today-tile):not(:disabled, [aria-disabled='true'], [role='tab'])
+        :is([data-console-button30], .today-tile)[data-hand31]:not(
+          :disabled,
+          [aria-disabled='true'],
+          [role='tab'],
+          [data-show-control]
+        )
         > :not(
           [data-console-shine30],
           [data-console-ring30],
@@ -544,8 +549,7 @@
     }
 
     /* 11. Down in 80 ms, up in 220 ms: the face, and the words and icon on it with it; never a slide's picture. */
-    & [data-console-button30],
-    & .today-tile,
+    & :is([data-console-button30], .today-tile)[data-hand31],
     & [data-console-magnetic-face30] {
       transition:
         box-shadow 220ms var(--a30-out),
@@ -592,7 +596,13 @@
       }
 
       /* 13. The icon answers: a small swell; a plus or a cross turns, a cog moves on by a tooth. */
-      & [data-variant]:not([data-show-control], [data-show-control] *, :disabled, [aria-disabled='true']) {
+      &
+        [data-variant][data-hand31]:not(
+          [data-show-control],
+          [data-show-control] *,
+          :disabled,
+          [aria-disabled='true']
+        ) {
         & > [data-console-icon30],
         & svg:is(.lucide-plus, .lucide-x, .lucide-settings, .lucide-settings-2) {
           transition:
@@ -608,13 +618,13 @@
           ) {
           transition-duration: 260ms, 320ms, 80ms;
         }
-        &[data-hand31]:hover > [data-console-icon30] {
+        &:hover > [data-console-icon30] {
           scale: 1.1;
         }
-        &[data-hand31]:hover svg:is(.lucide-plus, .lucide-x) {
+        &:hover svg:is(.lucide-plus, .lucide-x) {
           rotate: 90deg;
         }
-        &[data-hand31]:hover svg:is(.lucide-settings, .lucide-settings-2) {
+        &:hover svg:is(.lucide-settings, .lucide-settings-2) {
           rotate: 45deg;
         }
       }
