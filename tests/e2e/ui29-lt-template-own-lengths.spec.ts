@@ -29,6 +29,13 @@ const watch = (out: Page, ms: number) =>
     return seen;
   }, ms);
 
+/** The same, watching already as the command goes: on a busy computer the in can be over before a later watch starts. */
+const watchOver = async (out: Page, win: Page, command: unknown, ms: number) => {
+  const watching = watch(out, ms);
+  await dispatch(win, command);
+  return watching;
+};
+
 /** How long a phase was drawn: from its first frame to the first frame after it of the next phase. */
 const lasted = (seen: [number, string][], phase: string, next: string) => {
   const from = seen.find(([, p]) => p === phase)?.[0];
@@ -68,8 +75,12 @@ test('a Pro template saved with another animation comes in and goes out at its o
     await expect(out.locator('[data-lt-template]')).toHaveCount(0);
 
     // Quick: its in is not cut to the animation's 300 ms. Its out's end is not timed here (a quick out under load).
-    await dispatch(win, { type: 'showLowerThird', lowerThird: inputOf(design, 'quick', 'fade-quick') });
-    const quick = await watch(out, 2000);
+    const quick = await watchOver(
+      out,
+      win,
+      { type: 'showLowerThird', lowerThird: inputOf(design, 'quick', 'fade-quick') },
+      2000,
+    );
     const quickIn = lasted(quick, 'in', 'still');
     expect(quickIn, `fade-quick: its in (${quick.map(([, p]) => p).join(' ')})`).not.toBeNull();
     // Cut, it lasts at most the animation's 300 ms; its own is 760 ms, less the wait for the first frame drawn.
@@ -78,16 +89,16 @@ test('a Pro template saved with another animation comes in and goes out at its o
     await expect(out.locator('[data-lt-template]')).toHaveCount(0);
 
     // Slow: its in and its out end at its own 760 and 460 ms, not the animation's 3033 and 2123.
-    await dispatch(win, {
-      type: 'showLowerThird',
-      lowerThird: inputOf(design, 'slow', 'letter-type-band-fade-slow'),
-    });
-    const slow = await watch(out, 4000);
+    const slow = await watchOver(
+      out,
+      win,
+      { type: 'showLowerThird', lowerThird: inputOf(design, 'slow', 'letter-type-band-fade-slow') },
+      4000,
+    );
     const slowIn = lasted(slow, 'in', 'still');
     expect(slowIn, `slow: its in (${slow.map(([, p]) => p).join(' ')})`).not.toBeNull();
     expect(slowIn, 'slow: its in ends at its own length').toBeLessThan(own.in + 500);
-    await dispatch(win, { type: 'hideLowerThird' });
-    const going = await watch(out, 3000);
+    const going = await watchOver(out, win, { type: 'hideLowerThird' }, 3000);
     const slowOut = lasted(going, 'out', 'none');
     expect(slowOut, `slow: its out (${going.map(([, p]) => p).join(' ')})`).not.toBeNull();
     expect(slowOut, 'slow: its out ends at its own length').toBeLessThan(own.out + 500);
