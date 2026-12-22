@@ -261,11 +261,11 @@
 
 /* Shared native LIVE and Simple transport retain their old values outside Console. */
 .operator-live-preview {
-  padding: var(--room-gap, calc(0.75rem - var(--live-give-top, 0px))) var(--room-panel, 12px) 0;
+  padding: calc(var(--room-gap, 0.75rem) - var(--live-give-top, 0px)) var(--room-panel, 12px) 0;
 }
 .operator-next-actions {
   gap: var(--room-gap, 8px);
-  padding: var(--room-gap, calc(0.5rem - var(--live-give-next, 0px))) var(--room-panel, 12px) 0;
+  padding: calc(var(--room-gap, 0.5rem) - var(--live-give-next, 0px)) var(--room-panel, 12px) 0;
 }
 .operator-next-actions > button {
   height: var(--room-show-control, 40px);

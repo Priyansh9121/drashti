@@ -156,19 +156,6 @@ function slotsIn(block: HTMLElement): string[] {
   );
 }
 
-/** What the block gives now (px): what its slots there take, as set on it. */
-function givenNow(block: HTMLElement, slots: readonly string[]): number {
-  return slots.reduce(
-    (sum, slot) => sum + (Number.parseFloat(block.style.getPropertyValue(`--live-give-${slot}`)) || 0),
-    0,
-  );
-}
-
-/** What the block gives now from the gap under Back and Next (px), as set on it. */
-function underNow(block: HTMLElement): number {
-  return Number.parseFloat(block.style.getPropertyValue('--live-give-under')) || 0;
-}
-
 /**
  * The block's spacing set to give `takes` and `under` (its slots' variables, the gap's, and `data-give` for what it
  * gives in all).
@@ -282,11 +269,14 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
     // picture and show controls exactly the same width, and the measured block height needs no scrollbar estimate.
     const compact = window.matchMedia(COMPACT_WINDOW);
     const choose = () => {
-      // The block's height as it gives nothing: what its spacing gives now added back (its offsetHeight counts its
-      // paddings and its children's margins), so the judgement is made on the same height either way and never flips.
+      // The block's height as it gives nothing, measured so, never counted from what its slots say they give (alpha.31,
+      // the owner: the column "shaking like an earthquake" in Simple Mode): two of them gave nothing in Console's layout,
+      // so each judgement undid the last, at every frame. The same height either way, it never flips.
       const slots = slotsIn(b);
-      const now = givenNow(b, slots) + underNow(b);
-      const height = b.offsetHeight + now;
+      const was = given.current;
+      giveSpacing(b, {}, 0);
+      const height = b.offsetHeight;
+      const exact = b.getBoundingClientRect().height;
       f.style.maxHeight = `${String(noticesMaxHeight(c.clientHeight, height, wantedWhole(f)))}px`;
       // The room as the block leaves it giving nothing (givesRoom; spacingGive).
       const left = c.clientHeight - passingHeight(f) - height;
@@ -295,7 +285,7 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
       // judged on the room as it is.
       const size = `${String(c.clientWidth)} × ${String(c.clientHeight)}`;
       if (!compact.matches && size === judgedAt.current && !turned.current && comingHeight(b) > 0.5) {
-        const was = given.current;
+        giveSpacing(b, spacingTakes(was.spacing, slots), was.under);
         setStands(was.under > 0 || left + (was.give ? LIVE_GIVE_PX : 0) + was.spacing >= LIVE_REST_MIN_PX);
         return;
       }
@@ -312,11 +302,7 @@ export function LiveColumn({ still, rest }: { still: ReactNode; rest: ReactNode 
         (wanted === 0 || wanted === LIVE_SPACING_GIVE_MAX_PX) &&
         b.querySelector('[data-live-remainder]') !== null;
       const rest = edge
-        ? remainderGive(
-            c.getBoundingClientRect().height -
-              passingHeight(f, true) -
-              (b.getBoundingClientRect().height + now),
-          )
+        ? remainderGive(c.getBoundingClientRect().height - passingHeight(f, true) - exact)
         : 0;
       if (rest > 0) wanted = LIVE_SPACING_GIVE_MAX_PX;
       const takes = spacingTakes(wanted, slots);
