@@ -1578,6 +1578,8 @@ test('in a short window the tallest open panel, Chat, never makes LIVE give way,
   // and unchanged as Chat opens at every height from 645 to 740; with no rest to give way, LIVE stands at each range's
   // foot too, so the halving on Chat's messages fitting `tool-drawer-scroll` starts there; at the tightest fit, the same
   // 8 px bound, the messages seen whole on opening and the keyboard on Chat's button.
+  // alpha.31 (7e6460622): the messages leave Chat's box to type in its room, down to 40 px, so they fit at each range's
+  // foot already, 40 px tall there: that is their tightest, and is what is checked in place of the 8 px.
   test.setTimeout(240_000);
   const { app } = await launchApp(CAMERA);
   const win = await operatorPage(app);
@@ -1601,8 +1603,8 @@ test('in a short window the tallest open panel, Chat, never makes LIVE give way,
     await liveStands(win, `${where}, Chat opened: LIVE stands`, shut);
   }
 
-  /** LIVE's verdict at `height` and the drawer's room less the part's height, once settled: the same twice. */
-  const at = async (height: number): Promise<{ stands: boolean; spare: number }> => {
+  /** LIVE's verdict at `height`, the part's height and the drawer's room less it, once settled: the same twice. */
+  const at = async (height: number): Promise<{ stands: boolean; spare: number; tall: number }> => {
     await sizeOperatorWindow(app, win, { width, height });
     let was = '';
     await expect
@@ -1627,6 +1629,7 @@ test('in a short window the tallest open panel, Chat, never makes LIVE give way,
                     picture.bottom <= innerHeight &&
                     picture.right <= innerWidth,
                   spare: part && drawer ? drawer.clientHeight - part.offsetHeight : -1,
+                  tall: part?.offsetHeight ?? -1,
                 };
               },
               { part: CHAT_PART, live: LIVE_SLOT },
@@ -1639,18 +1642,18 @@ test('in a short window the tallest open panel, Chat, never makes LIVE give way,
         { intervals: [300], message: `${String(width)} × ${String(height)}: LIVE's verdict settles` },
       )
       .toBe(true);
-    return JSON.parse(was) as { stands: boolean; spare: number };
+    return JSON.parse(was) as { stands: boolean; spare: number; tall: number };
   };
-  /** At the tightest fit: LIVE stands, the part fits with less than 8 px to spare, all of it seen. */
+  /** At the tightest fit: LIVE stands, the part fits at its least height, all of it seen. */
   const tightest = async (height: number, where: string) => {
     await sizeOperatorWindow(app, win, { width, height });
     await closeChat(win);
     const shut = await liveBoxes(win);
     await openChat(win);
     await liveStands(win, `${where}: LIVE stands with Chat open`, shut);
-    const { spare } = await at(height);
+    const { spare, tall } = await at(height);
     expect(spare, `${where}: Chat’s messages fit the drawer`).toBeGreaterThanOrEqual(0);
-    expect(spare, `${where}: with less than 8 px to spare`).toBeLessThan(8);
+    expect(tall, `${where}: at their least height, the rest left to the box to type in`).toBe(40);
     await cameIntoSight(win, where, shut);
   };
 
