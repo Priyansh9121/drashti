@@ -42,7 +42,6 @@ import {
   type CombinationProvider,
 } from '../../shared/appearance/combination-provider';
 import { ownCombinationVars } from '../../shared/appearance/own-combination-vars';
-import { combinationProviderFromTexts, type CatalogueTexts } from './catalogue-texts';
 import { EARLIER_COLOURS, earlierColoursOf, type EarlierColours } from './earlier-colours';
 import type { ArrangementId } from '../../shared/appearance/arrangements';
 import { sendToPage } from '../windows/send';
@@ -107,19 +106,6 @@ export interface AppearanceDeps {
 export function createMountedAppearanceService(deps: AppearanceDeps, catalogues: unknown): AppearanceService {
   const combinations = createCombinationProvider(catalogues);
   return new AppearanceService({ ...deps, combinations });
-}
-
-/**
- * The same mount from the bundled catalogues' own texts, as Main starts (sc-pstart, alpha.29): the texts the build
- * checked go in as checked, and any others through createMountedAppearanceService's full check, with its refusals
- * (catalogue-texts.ts).
- */
-export function createBundledAppearanceService(
-  deps: AppearanceDeps,
-  texts: CatalogueTexts,
-  checked: string | null,
-): AppearanceService {
-  return new AppearanceService({ ...deps, combinations: combinationProviderFromTexts(texts, checked) });
 }
 
 /** As Main starts (alpha.31, mainstart): the Console look, without the twenty catalogues (earlier-colours.ts). */

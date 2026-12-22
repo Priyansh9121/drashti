@@ -7,8 +7,7 @@ import { APPROVED_ARRANGEMENT_IDS } from '../shared/appearance/arrangement-regis
 import { familyOf, FOLLOW, OWN_FAMILY } from '../shared/appearance/appearances';
 import { inWindowOrder } from '../shared/appearance/window-order';
 import { APPEARANCE_FILE } from './appearance/appearance-file';
-import { AppearanceService, createBundledAppearanceService } from './appearance/appearance-service';
-import { BUILD_CHECKED_CATALOGUES, BUNDLED_CATALOGUE_TEXTS } from './appearance/bundled-catalogue-texts';
+import { AppearanceService, createConsoleAppearanceService } from './appearance/appearance-service';
 import { appearanceChoices, installMenu, type MenuActions } from './menu';
 
 /*
@@ -131,11 +130,7 @@ describe('View › Appearance lists the colour sets in the Appearance window’s
   it.each(APPROVED_ARRANGEMENT_IDS)(
     '%s: each family headed once, its sets in the window’s order, Default first and one’s own last',
     (arrangement) => {
-      const service = createBundledAppearanceService(
-        { userData: userData(arrangement), say: nothing },
-        BUNDLED_CATALOGUE_TEXTS,
-        BUILD_CHECKED_CATALOGUES,
-      );
+      const service = createConsoleAppearanceService({ userData: userData(arrangement), say: nothing });
       const headings = checkMenu(service);
       expect(headings[0]).toBe('Navy');
       expect(headings.at(-1)).toBe(OWN_FAMILY);

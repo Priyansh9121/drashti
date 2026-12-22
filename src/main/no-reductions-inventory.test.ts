@@ -111,8 +111,7 @@ import {
   WALLPAPER_SECONDS_DEFAULT,
   WHEN_ENDS_NAMES,
 } from '../shared/wallpapers';
-import { BUNDLED_CATALOGUE_TEXTS } from './appearance/bundled-catalogue-texts';
-import { createBundledAppearanceService, type ComputerTheme } from './appearance/appearance-service';
+import { createConsoleAppearanceService, type ComputerTheme } from './appearance/appearance-service';
 import { appearanceChoices, installLockedMenu, installMenu, installNodeMenu, type MenuActions } from './menu';
 import { packaged } from './switches';
 
@@ -190,16 +189,12 @@ class Computer extends EventEmitter implements ComputerTheme {
 }
 
 function appearanceService() {
-  const service = createBundledAppearanceService(
-    {
-      userData: mkdtempSync(join(tmpdir(), 'drashti-inventory-')),
-      say: () => undefined,
-      cores: 8,
-      chip: () => 'yes',
-    },
-    BUNDLED_CATALOGUE_TEXTS,
-    null,
-  );
+  const service = createConsoleAppearanceService({
+    userData: mkdtempSync(join(tmpdir(), 'drashti-inventory-')),
+    say: () => undefined,
+    cores: 8,
+    chip: () => 'yes',
+  });
   const computer = new Computer(true);
   service.start(computer);
   return { service, computer };
