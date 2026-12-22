@@ -3,8 +3,9 @@ import { launchApp, operatorPage, type PageGlobals } from './helpers';
 
 test('opens a sandboxed, context-isolated operator window', async () => {
   // As an installed Drashti opens: without the e2e tests' held clock for Put it back (helpers.ts), which every other
-  // spec keeps because the offer's end also ends what Put it back and the library sweep can bring back.
-  const { app } = await launchApp({ DRASHTI_TEST_PUT_BACK: '0' });
+  // spec keeps because the offer's end also ends what Put it back and the library sweep can bring back; and without the
+  // sound page's reading of its own loudness (audio.html?meter=1), which the tests alone have since alpha.31.
+  const { app } = await launchApp({ DRASHTI_TEST_PUT_BACK: '0', DRASHTI_TEST_SOUND_METER: 'off' });
   const win = await operatorPage(app);
   await expect(win).toHaveTitle('Drashti');
   await expect(win.getByTestId('app-info')).toContainText('Electron');
