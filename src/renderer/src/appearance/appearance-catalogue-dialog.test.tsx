@@ -113,7 +113,7 @@ describe('prepared provider dialog compatibility', () => {
   });
 });
 
-it('renders every actual approved alpha.30 palette exactly once in native family order', () => {
+it('renders every actual approved palette exactly once in native family order', () => {
   const first = APPROVED_APPEARANCES_30[0];
   if (!first) throw new Error('Approved palette source is empty');
   state.view = {
@@ -138,5 +138,6 @@ it('renders every actual approved alpha.30 palette exactly once in native family
     'follow',
     ...expected,
   ]);
-  expect(expected).toHaveLength(51);
+  expect(families).toEqual(['Ultra Pro Max', 'Extreme master', 'Master', 'Shiny', 'Simple']);
+  expect(expected).toHaveLength(54);
 });

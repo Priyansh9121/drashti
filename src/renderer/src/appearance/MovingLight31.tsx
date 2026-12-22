@@ -24,12 +24,12 @@ const STEP_MS = 84;
  * Each pool's middle and reach, in hundredths of the window, its two slow turns, in seconds, and its half width, in
  * hundredths of the window's longer side. The colours' own sums know these numbers.
  */
-const POOLS = [
+export const POOLS = [
   { x: 26, y: 90, dx: 18, dy: 14, a: 71, b: 97, r: 36 },
   { x: 64, y: 16, dx: 18, dy: 18, a: 89, b: 61, r: 36 },
   { x: 54, y: 74, dx: 28, dy: 12, a: 53, b: 83, r: 24 },
 ] as const;
-const BLAZE = [
+export const BLAZE = [
   { x: 22, y: 84, dx: 24, dy: 20, a: 47, b: 61, r: 40 },
   { x: 72, y: 18, dx: 24, dy: 20, a: 59, b: 43, r: 40 },
   { x: 50, y: 54, dx: 34, dy: 22, a: 37, b: 53, r: 24 },
