@@ -90,3 +90,33 @@ it('the band of light that crosses a key pointed at is moved by the graphics chi
   // As a transition of the key's own background it was one drawing of the key a frame, for 700 ms.
   expect(keys).not.toMatch(/background-position\s+\d/u);
 });
+
+it('the windows of its own wear the same sheets, and no page of the screens, the stream or the phones does', () => {
+  const src = join(__dirname, '../renderer');
+  const sheet = /import '[./]*styles\/(?:windows31|look31|buttons31|shine31)\.css'/gu;
+  const own: string[] = [];
+  for (const page of readdirSync(src).filter((f) => f.endsWith('.html'))) {
+    const html = readFileSync(join(src, page), 'utf8');
+    const main = readFileSync(join(src, /src="\.\/([^"]+)"/u.exec(html)?.[1] ?? ''), 'utf8');
+    const worn = main.match(sheet) ?? [];
+    if (html.includes('data-console-private30') && worn.length > 0) own.push(page);
+    else if (page !== 'index.html') expect(worn, page).toEqual([]);
+  }
+  // The sound's page is never seen.
+  expect(own).toEqual([
+    'access-list.html',
+    'gallery.html',
+    'lock.html',
+    'lower-thirds.html',
+    'pip.html',
+    'slide-editor.html',
+    'tools.html',
+  ]);
+  // What it adds for them is paint: their layouts are the owner's, approved.
+  const added = readFileSync(join(src, 'src/styles/windows31.css'), 'utf8');
+  for (const r of styleRulesOf('styles/windows31.css', added))
+    for (const { property } of declarationsOf(r.body))
+      expect(property, r.selectors.join()).toMatch(
+        /^(?:background(?:-[a-z]+)?|border-(?:radius|bottom-color)|color|outline|translate|--[\w-]+)$/u,
+      );
+});

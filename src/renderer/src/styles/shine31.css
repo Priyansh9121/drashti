@@ -72,6 +72,7 @@
       :is(
         [data-testid='playlist-node'],
         [data-testid='presentation-row'],
+        [data-testid='studio-row'] > button,
         [data-queue-item]:not([data-item-kind='header'])
       )[aria-current='true'] {
       background-image: linear-gradient(180deg, var(--console-eds)), var(--l31-plate);

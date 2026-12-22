@@ -302,6 +302,7 @@ export function AccessListApp() {
       <header
         className="flex shrink-0 flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-line bg-panel px-4 py-2.5"
         data-testid="access-header"
+        data-window-bar=""
       >
         <h1 className="text-lg font-bold">Access List</h1>
         <p className="text-sm text-muted" data-testid="access-summary">

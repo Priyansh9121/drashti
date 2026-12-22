@@ -274,6 +274,7 @@ export function PipWindow() {
     <main
       ref={top}
       aria-label="Picture in Picture window"
+      data-window-ground=""
       className="relative flex h-screen min-h-0 flex-col bg-panel text-sm text-fg"
     >
       {/* Its header: the state line, and Picture in Picture's ? (PipAsk.tsx) at its end, the window being its panel.
@@ -282,6 +283,7 @@ export function PipWindow() {
           it); and the chip is as wide for OFF as for LIVE, so its words never slide. */}
       <div
         data-testid="pip-window-state"
+        data-window-bar=""
         data-live={state.live ? 'true' : undefined}
         className={cx(
           'flex shrink-0 items-center gap-2.5 border-b px-4 py-2.5',
@@ -405,7 +407,7 @@ export function PipWindow() {
         )}
       </div>
 
-      <div className="shrink-0 space-y-2 border-t border-line px-4 pt-3 pb-3">
+      <div data-window-side="" className="shrink-0 space-y-2 border-t border-line px-4 pt-3 pb-3">
         {/* The first time, what to do, over the button it names, with Got it (the panel's hint, in its line until the
             owner's "only keep on top", 11 Dec 2026). */}
         {hinted && (

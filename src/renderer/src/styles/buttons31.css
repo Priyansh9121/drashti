@@ -10,7 +10,7 @@
  */
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    body:is(.operator, .editor):not(#k3) {
+    body:is(.operator, .editor, [data-console-private30]):not(#k3) {
     /* The key's own light, for a window in dark or in light. */
     --k3-face-a: light-dark(
       color-mix(in oklab, var(--console-s1), #ffffff 70%),
@@ -48,12 +48,15 @@
         .placed-tool-trigger[data-variant],
         .placed-tool-more[data-variant],
         .today-tile,
+        [data-key31],
+        [data-window-bar] [data-variant='ghost'],
+        [data-console-private30] [data-variant='live'],
         [data-testid='layer-bar'] [data-console-button30],
         [data-testid='simple-buttons'] [data-console-button30]
       ):where(
         :not(
           :disabled,
-          [aria-disabled='true'],
+          [aria-disabled='true']:not([data-key31]),
           [data-header] *,
           [data-console-magnetic-active30],
           [data-console-work-face-owner30]
@@ -180,6 +183,9 @@
           .placed-tool-trigger[data-variant],
           .placed-tool-more[data-variant],
           .today-tile,
+          [data-key31],
+          [data-window-bar] [data-variant='ghost'],
+          [data-console-private30] [data-variant='live'],
           [data-testid='layer-bar'] [data-console-button30],
           [data-testid='simple-buttons'] [data-console-button30]
         ):where(
@@ -213,6 +219,9 @@
         .placed-tool-trigger[data-variant],
         .placed-tool-more[data-variant],
         .today-tile,
+        [data-key31],
+        [data-window-bar] [data-variant='ghost'],
+        [data-console-private30] [data-variant='live'],
         [data-testid='layer-bar'] [data-console-button30],
         [data-testid='simple-buttons'] [data-console-button30]
       ):not(
@@ -228,10 +237,10 @@
         inset 0 0 0 1px var(--k3-rim),
         inset 0 10px 9px -6px var(--k3-roll),
         inset 0 0 0 99px light-dark(rgb(30 30 40 / 9%), rgb(0 0 0 / 22%)),
-        0 3px 0 color-mix(in oklab, var(--k3-foot), #000000 12%),
-        0 4px 0 var(--k3-wall),
-        0 4px 0 1px var(--k3-tray),
-        0 5px 0 1px var(--k3-lip),
+        0 calc(var(--k3-set, 4px) - 1px) 0 color-mix(in oklab, var(--k3-foot), #000000 12%),
+        0 var(--k3-set, 4px) 0 var(--k3-wall),
+        0 var(--k3-set, 4px) 0 1px var(--k3-tray),
+        0 calc(var(--k3-set, 4px) + 1px) 0 1px var(--k3-lip),
         0 6px 5px -4px var(--k3-cast) !important;
     }
     &
@@ -245,14 +254,17 @@
         linear-gradient(180deg, rgb(0 0 0 / 26%), transparent 70%), var(--console-primary-image, none);
     }
 
-    /* 5. The open tool's tile: a key that stays down, in a ring of the colour's own. */
+    /* 5. The open tool's tile, and what is chosen or on in a window of its own: a key that stays down, in a ring of the
+       colour's own. */
     &
       .placed-tools
       :is(.placed-tool-trigger, .placed-tool-more)[data-variant]:is(
         [aria-expanded='true'],
         [aria-pressed='true'],
         [aria-selected='true']
-      ) {
+      ),
+    & [data-key31]:is([aria-checked='true'], [aria-pressed='true']),
+    &[data-console-private30] [data-variant]:not(:disabled)[aria-pressed='true'] {
       background-image: linear-gradient(var(--console-acs), var(--console-acs));
       background-size: 100% 100%;
       background-position: 0 0;
@@ -260,10 +272,10 @@
         inset 0 0 0 2px var(--console-rail-ring),
         inset 0 3px 0 2px var(--k3-gap),
         inset 0 12px 10px -8px var(--k3-roll),
-        0 3px 0 var(--k3-foot),
-        0 4px 0 var(--k3-wall),
-        0 4px 0 1px var(--k3-tray),
-        0 5px 0 1px var(--k3-lip);
+        0 calc(var(--k3-set, 4px) - 1px) 0 var(--k3-foot),
+        0 var(--k3-set, 4px) 0 var(--k3-wall),
+        0 var(--k3-set, 4px) 0 1px var(--k3-tray),
+        0 calc(var(--k3-set, 4px) + 1px) 0 1px var(--k3-lip);
     }
 
     /* The ten seconds to put it back: an amber key, never like its neighbours. */
@@ -318,6 +330,7 @@
         :disabled,
         [aria-disabled='true'],
         [data-header] *,
+        [data-window-bar] *,
         .placed-tools *,
         [data-console-choice-group] > *
       ) {
@@ -457,7 +470,7 @@
 /* A button's own words and icon under the finger: asked of the button (--a30-hand, ui/console-button-motion30.css). */
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   @container style(--a30-hand: yes) {
-    html[data-arrangement='console'] body:is(.operator, .editor):not(#k3) {
+    html[data-arrangement='console'] body:is(.operator, .editor, [data-console-private30]):not(#k3) {
       &
         :is([data-console-button30], .today-tile)[data-hand31]:not(
           :disabled,
@@ -515,7 +528,8 @@
 }
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  html[data-arrangement='console'][data-console-motion30='on'] body:is(.operator, .editor):not(#k3) {
+  html[data-arrangement='console'][data-console-motion30='on']
+    body:is(.operator, .editor, [data-console-private30]):not(#k3) {
     /* The mode's knob leans to the side it would go to, and stretches that way under the finger; its words turn as it goes. */
     &:not([data-by-key]) .console-mode-group {
       --knob-way: 1;
@@ -549,7 +563,7 @@
     }
 
     /* 11. Down in 80 ms, up in 220 ms: the face, and the words and icon on it with it; never a slide's picture. */
-    & :is([data-console-button30], .today-tile)[data-hand31],
+    & :is([data-console-button30], .today-tile, [data-key31])[data-hand31],
     & [data-console-magnetic-face30] {
       transition:
         box-shadow 220ms var(--a30-out),
