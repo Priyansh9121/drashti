@@ -468,12 +468,29 @@
     }
     /* With no tool open and no sound playing, the strip's empty row is lent to LIVE and the list. The strip itself never
        moves and keeps its size (operator/use-live-tool-split.ts reads this). */
-    & .arrangement-side:has(.on-screen-list) > [data-arrangement-slot='desk']:has(.sound-desk__row:empty) {
-      margin-block-start: -68px;
+    & .arrangement-side:has(.on-screen-list) > [data-arrangement-slot='desk'] {
+      /* While a sound plays, the empty foot of the list alone: with a video playing too, at 1280 × 720, it makes room for
+         one whole key in each of LIVE's two rows. */
+      margin-block-start: -8px;
+      &:has(.sound-desk__row:empty) {
+        margin-block-start: -68px;
+      }
     }
     /* The 15 s keys in line with the picture over them, with room for the keys' own edge under them. */
     & [data-testid='marker-jumps'] {
       padding: 8px var(--room-panel, 12px) 6px;
+    }
+    /* A short window: LIVE's own room over the bar is enough, and its 8 px go to the rows. By the window's height alone,
+       so nothing that comes or goes changes it. */
+    @media (height < 780px) {
+      & .arrangement-live :has(> [data-testid='time-bar-room']) {
+        padding-top: 0;
+      }
+    }
+    /* At a squeeze these rows are one key tall (operator/live-tool-split.ts): the key starts at the top, whole. As tall
+       in all as before, or the split would measure another height each time and never come to rest. */
+    & [data-live-lower-scrolls='true'] [data-testid='marker-jumps'] {
+      padding-block: 1px 13px;
     }
     /* An empty tool says its words and gives its keys whole in a short room; its picture waits for more. */
     & .arrangement-tool-body [data-empty='compact'] {

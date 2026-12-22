@@ -31,6 +31,13 @@
 [data-scroll-edges30~='bottom'] {
   --edge-bottom30: 16px;
 }
+/* One of LIVE's rows at a squeeze is a single key tall: a fade only at its very edge, never over the key. */
+[data-live-lower][data-scroll-edges30~='top'] {
+  --edge-top30: 2px;
+}
+[data-live-lower][data-scroll-edges30~='bottom'] {
+  --edge-bottom30: 2px;
+}
 @media (forced-colors: active) {
   [data-scroll-edges30] {
     mask-image: none !important;
