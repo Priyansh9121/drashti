@@ -2,7 +2,7 @@ import type { Locator } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { bubble, openChatSection, operatorSays } from './chat-people';
 import { NETWORK_ENV, networkOn } from './devices';
-import { launchApp, letTimePass, operatorPage, operatorReady } from './helpers';
+import { launchApp, letTimePass, operatorPage, operatorReady, type PageGlobals } from './helpers';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -60,6 +60,21 @@ test('Chat’s box to type in is whole and in sight with no messages, a few and 
       await seenAtEverySize(`${String(many)} messages`);
       await expect(bubble(chat, `Placeholder message ${String(many)},`)).toBeInViewport();
     }
+    // A video input chosen: its key takes a row from Chat, so Chat's own head scrolls away as it opens.
+    await win.evaluate(() =>
+      (globalThis as PageGlobals).drashti.videoInputs.add({
+        name: 'Placeholder input',
+        device: 'Placeholder device',
+        fit: 'fit',
+      }),
+    );
+    await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
+    await expect(win.getByTestId('input-on-audience')).toBeVisible();
+    await win.getByTestId('tool-rail-chat').click();
+    await expect(box).not.toBeVisible();
+    await win.getByTestId('tool-rail-chat').click();
+    await expect(box).toBeInViewport({ ratio: 0.99 });
+    await expect(chat.getByTestId('chat-messages-box')).toBeInViewport({ ratio: 0.99 });
   } finally {
     await app.close();
   }

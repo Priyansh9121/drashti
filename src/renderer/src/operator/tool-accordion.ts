@@ -91,7 +91,9 @@ export function scrollingBox(node: HTMLElement): HTMLElement | null {
  * Dec 2026, with the owner's rule that a tool's panel opens under its button and is scrolled into view; as Picture in
  * Picture's panel brought its first part). There it is no taller than that box (live-stand.ts), so it fits whole, the
  * button scrolled above it if need be. Only that box scrolls: never the column, and the keyboard stays where it is. In
- * a taller window, or where the whole column scrolls instead (LIVE giving way), nothing changes.
+ * a taller window, or where the whole column scrolls instead (LIVE giving way), nothing changes. What follows the part
+ * (Chat's box to type in) comes with it as far as the part stays whole (alpha.31: at 1280 × 720 with a video input
+ * chosen, 23 of its 54 px were in sight under the panel's own head).
  */
 export function revealWholePart(panel: HTMLElement): void {
   if (typeof matchMedia !== 'function' || !matchMedia(SHORT_WINDOW).matches) return;
@@ -101,9 +103,11 @@ export function revealWholePart(panel: HTMLElement): void {
   if (!box?.hasAttribute(WHOLE_BOX)) return;
   const b = box.getBoundingClientRect();
   const top = b.top + box.clientTop;
-  const shown = part.getBoundingClientRect();
   const delta = revealDelta(
-    { top: shown.top, bottom: shown.bottom },
+    {
+      top: part.getBoundingClientRect().top,
+      bottom: (part.nextElementSibling ?? part).getBoundingClientRect().bottom,
+    },
     { top, bottom: top + box.clientHeight },
   );
   if (delta !== 0) box.scrollTop += delta;
