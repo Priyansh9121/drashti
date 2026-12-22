@@ -1,4 +1,16 @@
 /* Imported only by the operator entry. Masks never reach output or LIVE scenes. */
+/* The list's own, never its rows': inherited, a fade that came or went styled everything in the list again (alpha.31: a
+ * long playlist's 18,000 parts, half a second of an older Mac, as it was first scrolled, or Next brought a row in). */
+@property --edge-top30 {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --edge-bottom30 {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
 [data-scroll-edges30] {
   scroll-padding-block: 16px;
   --edge-top30: 0px;
