@@ -31,9 +31,9 @@ function whenIdle(next: () => void): void {
  * face at a time, the next once the last has come (or could not be read) and the page is idle. Asked for all at once,
  * their loads took the page's main thread for ~0.4 s on CI's Mac (a21: in the operator window just after its first
  * show, so a live Next waited 306 ms behind them; source-preparation-responsiveness.spec.ts:101); one at a time,
- * anything the page must do waits for one face at most.
+ * anything the page must do waits for one face at most. After `before`, where a page has something to load before them.
  */
-export function preloadStudioFonts(): void {
+export function preloadStudioFonts(before?: () => Promise<void>): void {
   if (started || !ownWindow() || typeof document === 'undefined') return;
   started = true;
   const faces: string[] = [];
@@ -51,20 +51,27 @@ export function preloadStudioFonts(): void {
     };
     document.fonts.load(face, FONT_SAMPLE).then(next, next);
   };
-  whenIdle(() => {
-    ask(0);
-  });
+  const begin = () => {
+    whenIdle(() => {
+      ask(0);
+    });
+  };
+  if (before)
+    whenIdle(() => {
+      before().then(begin, begin);
+    });
+  else begin();
 }
 
 /**
  * The studio's fonts once this page has drawn the frame it is drawing now: two frames on, so they never share the
  * work of its first drawing. For an effect: its cancel, should the page go before.
  */
-export function preloadStudioFontsOnceDrawn(): () => void {
+export function preloadStudioFontsOnceDrawn(before?: () => Promise<void>): () => void {
   let next = 0;
   const first = requestAnimationFrame(() => {
     next = requestAnimationFrame(() => {
-      preloadStudioFonts();
+      preloadStudioFonts(before);
     });
   });
   return () => {

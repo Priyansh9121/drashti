@@ -93,6 +93,52 @@ describe('fonts at a page’s start', () => {
     expect(new Set(asked.map(familyOf))).toEqual(new Set(STUDIO.flatMap((c) => c.families)));
   });
 
+  it('Drashti’s own fonts whole before the studio’s, in the operator window: what no word has asked for yet, together', async () => {
+    const asked: string[] = [];
+    const face = (family: string, status: string) => ({
+      family,
+      status,
+      load: () => {
+        asked.push(`the rest of ${family}`);
+        return Promise.resolve();
+      },
+    });
+    vi.stubGlobal('location', { protocol: 'file:' });
+    vi.stubGlobal('document', {
+      fonts: {
+        load: (font: string) => {
+          asked.push(familyOf(font));
+          return Promise.resolve([]);
+        },
+        *[Symbol.iterator]() {
+          yield face('Noto Sans', 'loaded');
+          yield face('Noto Sans', 'unloaded');
+          yield face('"Noto Sans Gujarati"', 'unloaded');
+          yield face('Mukta', 'unloaded');
+        },
+      },
+    });
+    const { BUNDLED_FAMILIES, BUNDLED_WEIGHTS, preloadWholeFonts } = await import('./fonts');
+    const { preloadStudioFonts } = await import('./studio-fonts');
+    preloadStudioFonts(preloadWholeFonts);
+    const total = STUDIO.reduce((n, c) => n + c.families.length * c.weights.length, 0);
+    const own = BUNDLED_FAMILIES.length * BUNDLED_WEIGHTS.length;
+    await vi.waitFor(() => {
+      expect(asked).toHaveLength(own + 2 + total);
+    });
+    expect(asked.slice(own, own + 2)).toEqual(['the rest of Noto Sans', 'the rest of "Noto Sans Gujarati"']);
+    expect(asked.slice(own + 2)).not.toContain('Noto Sans');
+  });
+
+  it('should Drashti’s own not all come, the studio’s are asked for all the same', async () => {
+    const asked = page('file:');
+    const { preloadStudioFonts } = await import('./studio-fonts');
+    preloadStudioFonts(() => Promise.reject(new Error('Placeholder face that could not be read')));
+    await vi.waitFor(() => {
+      expect(asked).toHaveLength(STUDIO.reduce((n, c) => n + c.families.length * c.weights.length, 0));
+    });
+  });
+
   it('asks for the studio’s faces one at a time, the next once the last has come (or failed) and the page is idle (a21: all at once, their loads held the operator window ~0.4 s just after its first show, and a live Next waited)', async () => {
     const waiting: { font: string; settle: (ok: boolean) => void }[] = [];
     const idle: (() => void)[] = [];
