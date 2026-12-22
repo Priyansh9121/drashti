@@ -252,11 +252,7 @@ test('dialogs, sheets, menus and notices: still where a key opens them, painted 
   await eachOperatorMode(async (app, win, mode) => {
     if (mode.first) {
       await helpOn(win);
-      // In a colour whose light stands still: a shiny one's passes over its bars by itself, whatever is pressed.
-      const plain = ACTIVE_APPEARANCES.find((a) => a.base === 'dark' && !a.moving?.kinds.length)?.id ?? '';
-      await chooseMenuItem(app, `appearance-${plain}`);
-      await expect(win.locator('html')).toHaveAttribute('data-appearance', plain);
-      await expect(win.locator('html')).toHaveAttribute('data-look-motion', '');
+      await stillColour(app, win);
     }
     const animationOf = (sel: string) =>
       win
@@ -438,6 +434,9 @@ test('a playlist row moved Up or Down is at its place at once and still, and so 
     const moved = await rows.nth(1).getAttribute('data-item-id');
     // Up takes a click once it has been there a moment (Session 54: never a double click's second).
     await quiet(win);
+    // Up's icon swells as the mouse comes to it, as every button's does (buttons31.css, 13): over before the press.
+    await win.locator('[data-move="up"]').hover();
+    await letTimePass(win, 400, 'longer than the swell of an icon pointed at');
     const paints = await watchPaints(win);
     /** For 700 ms: anything in the rows that moves, other than a paint or a colour (operator-motion.css:18-21). */
     const rowsMoving = win.evaluate(
@@ -524,6 +523,14 @@ async function interfaceMotion(win: Page, motion: 'calm' | 'lively' | 'off'): Pr
  * a25-rail-drawer.spec.ts chooses it, and data-chip proves it took.
  */
 const WITH_CHIP = { DRASHTI_TEST_GPU_COMPOSITING: 'enabled' };
+
+/** A colour whose light stands still: a shiny one's passes over its bars by itself, whatever is pressed (LookMotion.tsx). */
+async function stillColour(app: ElectronApplication, win: Page): Promise<void> {
+  const plain = ACTIVE_APPEARANCES.find((a) => a.base === 'dark' && !a.moving?.kinds.length)?.id ?? '';
+  await chooseMenuItem(app, `appearance-${plain}`);
+  await expect(win.locator('html')).toHaveAttribute('data-appearance', plain);
+  await expect(win.locator('html')).toHaveAttribute('data-look-motion', '');
+}
 
 /** LIVE's place in Pro Mode's Console (d10581c36), the open tool's under it, and the Sound desk's under that. */
 const LIVE_SLOT = '[data-arrangement-slot="live"]';
@@ -1193,6 +1200,7 @@ test('Lively never moves a show control or the live picture, starts nothing as t
   await operatorReady(win);
   await expect(win.locator('html')).toHaveAttribute('data-chip', 'yes');
   await interfaceMotion(win, 'lively');
+  await stillColour(app, win);
   const presentation = await win.evaluate(
     async () => (await (globalThis as PageGlobals).drashti.library.listPresentations())[0]?.id ?? '',
   );
@@ -1255,7 +1263,15 @@ test('a button pointed at while the window opens starts nothing as it opens, in 
   const look = () =>
     network.evaluate((el) => {
       const style = getComputedStyle(el);
-      return `${style.translate} | ${style.boxShadow}`;
+      // All a key can answer the mouse with: the top bar's keys answer by their ground and ink (buttons31.css).
+      return [
+        style.translate,
+        style.boxShadow,
+        style.backgroundColor,
+        style.backgroundImage,
+        style.borderColor,
+        style.color,
+      ].join(' | ');
     });
   const moving = () => network.evaluate((el) => el.getAnimations({ subtree: true }).length);
   // Where the test rests the pointer (its own last move, until armed), and each pointer event elsewhere once armed.

@@ -20,6 +20,8 @@ let hand: Element | null = null;
 const left = new Map<Element, number>();
 /** Longer than any button's way back (styles/buttons31.css). */
 const WAY_BACK_MS = 400;
+/** The give's way down (styles/buttons31.css). */
+const GIVE_MS = 80;
 let keyboardEpoch = 0;
 /**
  * The one button the mouse is on, and those it has only just left, for their way back: they alone may swell, shine or
@@ -27,7 +29,9 @@ let keyboardEpoch = 0;
  * Space presses a button too.
  */
 function handOn(target: EventTarget | null): void {
-  const next = target instanceof Element ? target.closest('button, a[href], .today-tile') : null;
+  const at = target instanceof Element ? target.closest('button, a[href], .today-tile') : null;
+  // Audience and Stage change the hall's screens: nothing ever moves them (operator/ScreenSwitches.tsx, SWITCH_STILL).
+  const next = at?.closest("[data-testid='screen-switches']") ? null : at;
   const was = hand;
   hand = next;
   if (was && was !== next)
@@ -42,7 +46,19 @@ function handOn(target: EventTarget | null): void {
     window.clearTimeout(left.get(next));
     left.delete(next);
   }
-  if (hand?.getAttribute('data-hand31') !== 'yes') hand?.setAttribute('data-hand31', 'yes');
+  if (!['yes', 'down'].includes(hand?.getAttribute('data-hand31') ?? ''))
+    hand?.setAttribute('data-hand31', 'yes');
+}
+/**
+ * The press gives for as long as its way down takes, however short the tap: a trackpad's lets go within a few ms, before
+ * a frame is drawn, and :active alone then shows nothing. The click is not held up; a show control stays as it was.
+ */
+function give(button: Element): void {
+  if (button.closest('[data-show-control]')) return;
+  button.setAttribute('data-hand31', 'down');
+  window.setTimeout(() => {
+    if (button.getAttribute('data-hand31') === 'down') button.setAttribute('data-hand31', 'yes');
+  }, GIVE_MS);
 }
 export const consoleKeyboardEpoch30 = (): number => keyboardEpoch;
 export function consolePointerMotion30(): boolean {
@@ -126,6 +142,7 @@ export function subscribe(listener: () => void): () => void {
       if (event.type === 'keydown')
         for (const button of [hand, ...left.keys()]) button?.setAttribute('data-hand31', 'key');
       else handOn(next ? event.target : null);
+      if (event.type === 'pointerdown' && (event as PointerEvent).button === 0 && hand) give(hand);
       if (pointer === next && root.dataset['consolePointer30'] !== undefined) return;
       pointer = next;
       root.dataset['consolePointer30'] = pointer ? 'yes' : 'no';

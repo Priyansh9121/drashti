@@ -38,8 +38,10 @@ it('preserves the entire old warm-up source outside the single four-command bord
   // Re-pinned 14 Dec 2026 (was a7917e86…): 5a8e54123 (alpha.28 follow-up, "Warm cleared-pass even-odd pipelines at
   // startup") adds the native even-odd ring (nativeEvenOddRing and its data-warm-native-ring svg). Its parent hashes
   // to a7917e86… exactly, so nothing else changed.
+  // Re-pinned 23 Dec 2026 (was 7294b435…): bcdec4f43 (alpha.31) has structuralWarmTurns count the turns it drew, and say
+  // how many its cycle still lacks (`left`). Its parent hashes to 7294b435… exactly, so nothing else changed.
   expect(hash(source.replace(pattern, ''))).toBe(
-    '7294b4359a9c29b64d542779e50ce00bae24237d35521a431b136ee30a0bc18c',
+    '52df2eddd1bc1b448158fb03a8914401bcb565197ac928a19056e09f1dea8fe7',
   );
   const file = ts.createSourceFile('paint.ts', blocks[0]?.[1] ?? '', ts.ScriptTarget.Latest, true);
   expect(file.statements).toHaveLength(4);
