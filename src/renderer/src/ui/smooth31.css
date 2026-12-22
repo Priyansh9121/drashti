@@ -10,29 +10,29 @@
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   /* A chevron turns with what it opens: 200 ms open, 150 ms shut, as the sections it stands for (collapse-glide30). */
-  html[data-console-motion30='on'][data-console-pointer30='yes']
-    body:is(.operator, .editor, [data-console-private30])
+  html[data-console-motion30='on']
+    body:is(.operator, .editor, [data-console-private30]):not([data-by-key])
     [data-fold-chevron][data-turning] {
     transition: rotate 150ms var(--a30-out);
   }
-  html[data-console-motion30='on'][data-console-pointer30='yes']
-    body:is(.operator, .editor, [data-console-private30])
+  html[data-console-motion30='on']
+    body:is(.operator, .editor, [data-console-private30]):not([data-by-key])
     [data-fold-chevron][data-turning]:is(.rotate-90, .rotate-180) {
     transition-duration: 200ms;
   }
 
   /* What opens in place under the button that asked for it (no menu, no section): it settles in from the button's side
      and goes at once. Never put on what holds a show control. */
-  html[data-console-motion30='on'][data-console-pointer30='yes']
-    body:is(.operator, .editor, [data-console-private30])
+  html[data-console-motion30='on']
+    body:is(.operator, .editor, [data-console-private30]):not([data-by-key])
     [data-reveal31] {
     transition:
       opacity 160ms var(--a30-out),
       translate 160ms var(--a30-out);
   }
   @starting-style {
-    html[data-console-motion30='on'][data-console-pointer30='yes']
-      body:is(.operator, .editor, [data-console-private30])
+    html[data-console-motion30='on']
+      body:is(.operator, .editor, [data-console-private30]):not([data-by-key])
       [data-reveal31] {
       opacity: 0;
       translate: 0 -4px;
@@ -41,7 +41,7 @@
 
   /* A press answers in the press's own time: a tab, a row, a choice or a toggle took its hover's 160 ms. A Button has a
      press of its own (ui/Button.tsx). */
-  html[data-console-motion30='on'][data-console-pointer30='yes']
+  html[data-console-motion30='on']
     body:is(.operator, .editor, [data-console-private30])
     :is(button, [role='tab'], [role='option'], summary):not([data-variant]):not([data-show-control]):not(
       [data-show-control] *
@@ -49,13 +49,13 @@
     transition-duration: var(--a30-press);
   }
   /* A plain button with no pressed face of its own gives under the finger as every other: its words, never its target. */
-  html[data-console-motion30='on'][data-console-pointer30='yes']
-    body:is(.operator, .editor, [data-console-private30])
+  html[data-console-motion30='on']
+    body:is(.operator, .editor, [data-console-private30]):not([data-by-key])
     [data-press31] {
     transition: scale var(--a30-move) var(--a30-out);
   }
-  html[data-console-motion30='on'][data-console-pointer30='yes']
-    body:is(.operator, .editor, [data-console-private30])
+  html[data-console-motion30='on']
+    body:is(.operator, .editor, [data-console-private30]):not([data-by-key])
     button:not(:disabled):active
     > [data-press31] {
     scale: var(--a30-press-scale);
@@ -81,13 +81,13 @@
     }
   }
   /* A level's knob, taken hold of, grows a little (sound/SoundLevels.tsx): the level itself follows the hand at once. */
-  html[data-console-motion30='on'][data-console-pointer30='yes']
-    body:is(.operator, .editor, [data-console-private30])
+  html[data-console-motion30='on']
+    body:is(.operator, .editor, [data-console-private30]):not([data-by-key])
     .live-level::-webkit-slider-thumb {
     transition: scale var(--a30-move) var(--a30-out);
   }
-  html[data-console-motion30='on'][data-console-pointer30='yes']
-    body:is(.operator, .editor, [data-console-private30])
+  html[data-console-motion30='on']
+    body:is(.operator, .editor, [data-console-private30]):not([data-by-key])
     .live-level:enabled:active::-webkit-slider-thumb {
     scale: var(--a31-knob-pressed);
     transition-duration: var(--a30-press);

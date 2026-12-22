@@ -477,7 +477,7 @@
           [aria-disabled='true'],
           [role='tab'],
           [data-show-control]
-        ):active
+        )[data-hand31='yes']:active
         > :not(
           [data-console-shine30],
           [data-console-ring30],
@@ -491,7 +491,10 @@
         transition-duration: 80ms;
       }
       &
-        [data-console-button30][data-show-control]:not(:disabled, [aria-disabled='true']):active
+        [data-console-button30][data-show-control][data-hand31='yes']:not(
+          :disabled,
+          [aria-disabled='true']
+        ):active
         > :not(
           [data-console-shine30],
           [data-console-ring30],
@@ -507,10 +510,9 @@
 }
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  html[data-arrangement='console'][data-console-motion30='on'][data-console-pointer30='yes']
-    body:is(.operator, .editor):not(#k3) {
+  html[data-arrangement='console'][data-console-motion30='on'] body:is(.operator, .editor):not(#k3) {
     /* The mode's knob leans to the side it would go to, and stretches that way under the finger; its words turn as it goes. */
-    & .console-mode-group {
+    &:not([data-by-key]) .console-mode-group {
       --knob-way: 1;
       &[data-console-mode='simple'] {
         --knob-way: -1;
@@ -570,13 +572,17 @@
           [data-variant='strong'],
           .placed-tool-trigger[data-variant],
           .placed-tool-more[data-variant]
-        ):not([data-show-control], :disabled, [data-header] *, [aria-expanded='true']):hover:not(:active) {
+        )[data-hand31]:not([data-show-control], :disabled, [data-header] *, [aria-expanded='true']):hover:not(
+          [data-hand31='yes']:active
+        ) {
         isolation: isolate;
         & > [data-console-band31] {
           display: block;
         }
       }
-      & [data-variant]:hover:not(:active) > [data-console-magnetic-face30] > [data-console-band31] {
+      & [data-variant][data-hand31]:hover:not([data-hand31='yes']:active)
+        > [data-console-magnetic-face30]
+        > [data-console-band31] {
         display: block;
       }
       & [data-console-band31] > i {
@@ -601,13 +607,13 @@
           ) {
           transition-duration: 260ms, 320ms, 80ms;
         }
-        &:hover > [data-console-icon30] {
+        &[data-hand31]:hover > [data-console-icon30] {
           scale: 1.1;
         }
-        &:hover svg:is(.lucide-plus, .lucide-x) {
+        &[data-hand31]:hover svg:is(.lucide-plus, .lucide-x) {
           rotate: 90deg;
         }
-        &:hover svg:is(.lucide-settings, .lucide-settings-2) {
+        &[data-hand31]:hover svg:is(.lucide-settings, .lucide-settings-2) {
           rotate: 45deg;
         }
       }

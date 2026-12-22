@@ -16,10 +16,14 @@ describe('alpha.31, smooth in everything: what every control shares', () => {
     expect(css).toContain('@media (prefers-reduced-motion: no-preference) and (forced-colors: none)');
     expect(css.match(/@media/gu)).toHaveLength(1);
     expect(rules.length).toBeGreaterThan(5);
-    for (const { selector } of rules)
+    for (const { selector, body } of rules) {
       expect(selector).toMatch(
-        /^html\[data-console-motion30='on'\]\[data-console-pointer30='yes'\] body:is\(\.operator, \.editor, \[data-console-private30\]\) /u,
+        /^html\[data-console-motion30='on'\] body:is\(\.operator, \.editor, \[data-console-private30\]\)(?::not\(\[data-by-key\]\))? /u,
       );
+      // Whatever moves asks that no key was pressed last; a key's own press only takes the press's time for its colours.
+      if (!selector.includes(':not([data-by-key])'))
+        expect(body).toBe('transition-duration: var(--a30-press);');
+    }
   });
 
   it('moves scale, rotate, translate and opacity alone (and the colour of a line), on the one curve, in 200 ms at most but for a press let go (the sample’s 240)', () => {
