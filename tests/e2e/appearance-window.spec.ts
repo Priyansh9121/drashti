@@ -151,6 +151,20 @@ test('Moving: On / Off says what the shown colour moves, or that it is still, an
     await sheet(win).locator(`[data-choice="${still.id}"]`).click();
     await expect(words).toContainText(`${still.name} is still.`);
   }
+  // However long its words are, the cards under them keep their place: moved, they were scrolled back under the pointer,
+  // and any scroll ends the bar's sweep (D-02).
+  const cards = sheet(win).getByTestId('appearance-choices');
+  const places: Record<string, number> = {};
+  for (const kinds of new Set(CATALOGUE.map((a) => a.moving?.kinds.join(' ') ?? ''))) {
+    const one = CATALOGUE.filter((a) => (a.moving?.kinds.join(' ') ?? '') === kinds).sort(
+      (a, b) => b.name.length - a.name.length,
+    )[0];
+    if (!one) continue;
+    await sheet(win).locator(`[data-choice="${one.id}"]`).click();
+    await expect(words).toContainText(one.name);
+    places[one.name] = await cards.evaluate((el) => (el as HTMLElement).offsetTop);
+  }
+  expect(new Set(Object.values(places)).size, JSON.stringify(places)).toBe(1);
   // axe in a dark appearance and in a light one ("both modes").
   for (const id of [DEFAULT_DARK.id, DEFAULT_LIGHT.id]) {
     await sheet(win).locator(`[data-choice="${id}"]`).click();
