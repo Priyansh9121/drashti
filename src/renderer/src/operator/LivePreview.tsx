@@ -156,7 +156,7 @@ export function LivePreview({
   const panelWarmUpEnded = useCallback((_how: WarmUpEnd, _ms: number, _atOnce?: boolean, whole?: boolean) => {
     setPanelWarmUpOver(true);
     // Drawn whole, it is kept for the next start (Main's outputs/warmed-before.ts).
-    if (whole === true) void window.drashti.app.liveWarmUp(true).catch(() => undefined);
+    if (whole === true) void window.drashti.app.liveWarmUp('whole').catch(() => undefined);
   }, []);
   // None at a start whose drawing an earlier one already made (alpha.31): asked before it begins, and not begun until
   // answered, once the hall's screens have warmed up. Asked once the window has drawn and is idle, as the warm-up itself
@@ -171,7 +171,7 @@ export function LivePreview({
       setAsked(true);
     };
     void loadOnceDrawnAndIdle(() => Promise.resolve())
-      .then(() => window.drashti.app.liveWarmUp(false))
+      .then(() => window.drashti.app.liveWarmUp('asks'))
       .then(answered, () => {
         answered(false);
       });

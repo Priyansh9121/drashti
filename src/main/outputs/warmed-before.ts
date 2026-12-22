@@ -1,4 +1,6 @@
-import { existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, statSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readState, writePrivateState } from '../state-file';
 
@@ -9,19 +11,32 @@ import { readState, writePrivateState } from '../state-file';
  * M5: 0.4 ms in place of 5 ms each), and drawing the warm-up's hundreds of scenes again gains nothing.
  *
  * So once a hall screen, or the LIVE picture, has drawn its warm-up whole, Main keeps what it was drawn with: this
- * Drashti, its Chromium, the system, the graphics chip with its driver, how Chromium draws, and the displays' colours
- * (many pipelines change a picture's colours to its display's as they draw it). A later start with all of it the same,
- * and Chromium's shader cache still in the data folder, needs no warm-up. Anything new, missing, not readable or not
- * known in time warms up as before; so does the start after a crash or a power cut, and the one after the GPU process
- * stopped. LIVE is kept apart from the hall: it warms up kinds of its own (native Covers, the window's own parts).
+ * Drashti and its drawing's own code, its Chromium, the system, the graphics chip with its driver, how Chromium draws,
+ * the displays' colours (many pipelines change a picture's colours to its display's as they draw it), and Chromium's
+ * shader stores in the data folder. A later start with all of it the same needs no warm-up. Anything new, missing, not
+ * readable or not known in time warms up as before; so does the start after a crash or a power cut, and the one after
+ * the GPU process stopped. LIVE is kept apart from the hall: it warms up kinds of its own (native Covers, the window's
+ * own parts).
  */
 
 /** The pages kept apart, each for what it warmed up. */
 export type WarmedPage = 'hall' | 'live';
 type Kept = Partial<Record<WarmedPage, string>>;
 
-/** Chromium's shader caches in the data folder: Graphite's (Apple silicon) and Ganesh's. */
-const SHADER_CACHES = ['GraphiteDawnCache', 'GrShaderCache'];
+/** Chromium's shader stores in the data folder: Graphite's (Apple silicon), Ganesh's, and WebGL's (the Max effects). */
+const SHADER_STORES = ['GraphiteDawnCache', 'GrShaderCache', 'GPUCache'];
+
+/** Those there now, each with when it was made (one taken away and made again is empty); null where there is none. */
+function storesOf(folder: string): string | null {
+  const there = SHADER_STORES.flatMap((name) => {
+    try {
+      return [`${name} ${String(statSync(join(folder, name)).birthtimeMs)}`];
+    } catch {
+      return [];
+    }
+  });
+  return there.length > 0 ? there.join(', ') : null;
+}
 
 /** The longest a start waits for Chromium to say which chip it draws with: past it, warmed up as before. */
 export const KIND_WAIT_MS = 4000;
@@ -51,8 +66,12 @@ const parse = (raw: unknown): Kept | null => {
 export class WarmedBefore {
   private readonly file: string;
   private readonly after: (ms: number, fn: () => void) => void;
-  /** What earlier starts drew their warm-ups whole with; none where Chromium's shader cache has gone. */
+  /** What earlier starts drew their warm-ups whole with. */
   private kept: Kept;
+  /** Chromium's shader stores as Main started. */
+  private readonly stores: string | null;
+  /** What each page's warm-up began to be drawn with, at this start. */
+  private readonly begun: Partial<Record<WarmedPage, Promise<string | null>>> = {};
   private said: () => void = () => undefined;
   private readonly chipSaid = new Promise<void>((resolve) => {
     this.said = resolve;
@@ -67,10 +86,12 @@ export class WarmedBefore {
       ((ms, fn) => {
         setTimeout(fn, ms).unref();
       });
-    // Read as Main starts, before Chromium makes its folders again.
     const read = readState(this.file, parse);
-    const cached = SHADER_CACHES.some((name) => existsSync(join(deps.folder, name)));
-    this.kept = read.status === 'ok' && cached ? read.value : {};
+    this.kept = read.status === 'ok' ? read.value : {};
+    // Read as Main starts, before Chromium makes its folders again. Gone, what was kept goes too: the next start would
+    // find them made again, and empty.
+    this.stores = storesOf(deps.folder);
+    if (this.stores === null) this.forget();
   }
 
   /** Whether an earlier start kept anything for this page: if not, nothing is waited for. */
@@ -95,15 +116,26 @@ export class WarmedBefore {
         });
       }),
     ]);
-    return !this.stopped && kind === before;
+    return !this.stopped && kind !== null && `${String(this.stores)} ${kind}` === before;
   }
 
-  /** This page drew its warm-up whole: kept for the next start, a moment later. */
+  /** This page's warm-up begins (its first here): what it is drawn with. */
+  begins(page: WarmedPage): void {
+    this.begun[page] ??= this.kind();
+  }
+
+  /**
+   * This page drew its warm-up whole: kept for the next start, a moment later, if all of it was drawn with the same: a
+   * projector plugged in since it began has had nothing drawn in its colours.
+   */
   drewWhole(page: WarmedPage): void {
+    const { [page]: begun = null } = this.begun;
     this.after(KEEP_AFTER_MS, () => {
-      void this.kind().then((kind) => {
-        if (kind === null || this.stopped || this.kept[page] === kind) return;
-        this.write({ ...this.kept, [page]: kind });
+      void Promise.all([begun, this.kind()]).then(([first, now]) => {
+        const stores = storesOf(this.deps.folder);
+        if (now === null || first !== now || stores === null || this.stopped) return;
+        const kept = `${stores} ${now}`;
+        if (this.kept[page] !== kept) this.write({ ...this.kept, [page]: kept });
       });
     });
   }
@@ -128,13 +160,25 @@ export class WarmedBefore {
   private write(kept: Kept): void {
     this.kept = kept;
     try {
-      writePrivateState(this.file, JSON.stringify(kept));
+      // Never held for the disk, on Main's thread: lost to a power cut, the next start warms up again.
+      writePrivateState(this.file, JSON.stringify(kept), { flush: false });
     } catch (error) {
       this.deps.log(
         `Warm-up: not kept for the next start, which warms up again (${error instanceof Error ? error.message : String(error)})`,
       );
     }
   }
+}
+
+/**
+ * The drawing's own code, as this build has it: its two pages name every script and style they are made of, each by what
+ * is in it, so any change to what is drawn changes them. A build with the same version number too.
+ */
+export async function drawingCode(rendererDir: string): Promise<string> {
+  const pages = await Promise.all(
+    ['output.html', 'index.html'].map((page) => readFile(join(rendererDir, page))),
+  );
+  return createHash('sha256').update(Buffer.concat(pages)).digest('hex');
 }
 
 /**

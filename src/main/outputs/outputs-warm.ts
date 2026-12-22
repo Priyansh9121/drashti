@@ -142,12 +142,16 @@ export class OutputsWarmedHere {
 
   /**
    * A hall screen here said how its warm-up ended (Session 58, WU-2): drawn whole, or at its cap with the rest drawn at
-   * once (every scene drawn, as sc-warm's cap rule does), counts; ended otherwise (unseen, a failed scene, cut short) not.
+   * once or every pass of it drawn (every scene drawn, as sc-warm's cap rule does), counts; ended otherwise (unseen, a
+   * failed scene, cut short) not.
    * Said by page `pageId` (O47): it counts only if it began in this GPU process, and the pages waiting on it are let go.
    */
-  ended(end: Pick<OutputWarmUpEnd, 'how' | 'atOnce'>, pageId?: number): void {
+  ended(end: Pick<OutputWarmUpEnd, 'how' | 'atOnce' | 'whole'>, pageId?: number): void {
     const counts = pageId === undefined || this.began.get(pageId) === this.gpu;
-    if (counts && (end.how === 'drawn' || (end.how === 'cap' && end.atOnce === true))) {
+    if (
+      counts &&
+      (end.how === 'drawn' || (end.how === 'cap' && (end.atOnce === true || end.whole === true)))
+    ) {
       this.drew = 'hall';
       // Drawn whole (one whose turn ran out included): every page waiting draws at once now.
       this.letGo();

@@ -13,6 +13,8 @@ import { engineNow, holdClock } from '../render/clock';
 import { preloadFonts } from '../render/fonts';
 import { preloadStudioFontsOnceDrawn } from '../render/studio-fonts';
 import { preloadTemplateDesignsOnceDrawn29 } from '../render/template-designs-29';
+import { onceDrawnAndIdle } from '../render/once-drawn-idle';
+import { loadThreeBackends } from '../render/three-effects';
 import { PlacedInParent } from '../render/Placed';
 import { SceneBoundary } from '../render/SceneBoundary';
 import { StageScreen } from '../render/StageScreen';
@@ -363,6 +365,12 @@ function Output() {
     if (!ready) return;
     return preloadTemplateDesignsOnceDrawn29();
   }, [ready]);
+  // And what draws an effect on the graphics chip (three-effects.ts), which a warm-up of its own loads: with none
+  // (alpha.31), the first Max lower third or transition here never waits for it.
+  useEffect(() => {
+    if (!ready || stage || chipless) return;
+    return onceDrawnAndIdle(() => void loadThreeBackends().catch(() => undefined));
+  }, [ready, stage, chipless]);
   useEffect(() => {
     connectOutput();
     // Fonts first, so the first live slide never shows a fallback font.

@@ -47,6 +47,13 @@ describe('an output’s own warm-up once this GPU process has warmed one up (X21
     expect(warm.skips(1, NAME, 'audience')).toBe(true);
   });
 
+  it('one at its cap with every pass of it drawn counts too, so a second hall screen draws at once (alpha.31)', () => {
+    const { warm } = made();
+    expect(warm.skips(1, NAME, 'audience')).toBe(false);
+    warm.ended({ how: 'cap', whole: true }, 1);
+    expect(warm.skips(2, NAME, 'audience')).toBe(true);
+  });
+
   it('reset when the GPU process stops: a page decided after warms up again, one decided before keeps its answer', () => {
     const { warm, lines } = made();
     warm.ended({ how: 'drawn' });

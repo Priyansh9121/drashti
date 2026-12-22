@@ -477,7 +477,7 @@ import { applyStreamSessionSecurity, createProgramWindow, STREAM_PARTITION } fro
 import { createStreamSoundWindow } from './stream/stream-sound-window';
 import { StreamPageWarmUp } from './stream/stream-warm';
 import { OutputsWarmedHere } from './outputs/outputs-warm';
-import { chipOf, WarmedBefore } from './outputs/warmed-before';
+import { chipOf, drawingCode, WarmedBefore } from './outputs/warmed-before';
 import { applyCaptureRules } from './stream/capture-rules';
 import { PipPlaces } from './pip/pip-places';
 import { PipLayoutsLibrary } from './pip/pip-layouts';
@@ -857,7 +857,8 @@ const warmedBefore = new WarmedBefore({
     if (chip === null || !warmsUp(gpuStatus())) return null;
     const { electron, chrome } = process.versions;
     return JSON.stringify([
-      [app.getVersion(), electron, chrome, process.platform, osRelease(), process.arch],
+      [app.getVersion(), await drawingCode(rendererDir())],
+      [electron, chrome, process.platform, osRelease(), process.arch],
       chip,
       app.getGPUFeatureStatus(),
       [
@@ -3284,6 +3285,7 @@ function start(): void {
       setImmediate(() => {
         cuePagesChanged(engine, cueAcks);
       });
+    if (decision === 'warms' && role !== 'stage') warmedBefore.begins('hall');
     return decision === 'waits' ? 'waits' : decision === 'skips' ? { warmedHere: true } : fact;
   };
   const contextFor = (screenId: string): OutputContext | null => {
@@ -11377,14 +11379,16 @@ function start(): void {
   );
   // Its warm-up from start to start (alpha.31, outputs/warmed-before.ts): drawn whole; or asked, whether it needs none,
   // answered no only once the hall's screens have warmed up, as it begins then.
-  handle(IPC.app.liveWarmUp, async (e, drew) => {
+  handle(IPC.app.liveWarmUp, async (e, word) => {
     if (!fromOperator(e)) return false;
-    if (drew === true) warmedBefore.drewWhole('live');
-    else if (!(await warmedBefore.answer('live'))) {
-      await outputsWarmed.settled();
-      return false;
+    if (word === 'whole') {
+      warmedBefore.drewWhole('live');
+      return true;
     }
-    return true;
+    if (await warmedBefore.answer('live')) return true;
+    await outputsWarmed.settled();
+    warmedBefore.begins('live');
+    return false;
   });
   warmUps.follow(() =>
     operatorWindow && !operatorWindow.isDestroyed() && !operatorWindow.webContents.isDestroyed()

@@ -1,14 +1,29 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmdirSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type * as StateFile from '../state-file';
+import { writePrivateState } from '../state-file';
 import { OutputsWarmedHere } from './outputs-warm';
-import { chipOf, KEEP_AFTER_MS, KIND_WAIT_MS, WarmedBefore } from './warmed-before';
+import { chipOf, drawingCode, KEEP_AFTER_MS, KIND_WAIT_MS, WarmedBefore } from './warmed-before';
+
+vi.mock('../state-file', async (original) => {
+  const real = await original<typeof StateFile>();
+  return { ...real, writePrivateState: vi.fn(real.writePrivateState) };
+});
 
 /*
  * No GPU warm-up at a start whose drawing an earlier one already made (alpha.31): only with the same Drashti, Chromium,
- * system, graphics chip, driver and displays' colours, and Chromium's shader cache still there. Anything else warms up as
- * before.
+ * system, graphics chip, driver and displays' colours, and Chromium's shader stores as they were. Anything else warms up
+ * as before.
  */
 
 const folderWith = (...inside: string[]) => {
@@ -41,7 +56,10 @@ function start(folder: string, kind: string | null | Error | (() => string) = 'c
 async function drewAt(folder: string, pages: ('hall' | 'live')[], kind = 'chip A') {
   const { warmed, wait } = start(folder, kind);
   warmed.gpuSaid();
-  for (const page of pages) warmed.drewWhole(page);
+  for (const page of pages) {
+    warmed.begins(page);
+    warmed.drewWhole(page);
+  }
   await wait(KEEP_AFTER_MS);
 }
 
@@ -67,6 +85,7 @@ describe('no warm-up at a start whose drawing an earlier one already made (alpha
     first.warmed.gpuSaid();
     expect(await first.warmed.answer('hall')).toBe(false);
     displays = 'own, projector';
+    first.warmed.begins('hall');
     first.warmed.drewWhole('hall');
     await first.wait(KEEP_AFTER_MS);
     for (const [kind, needsNone] of [
@@ -77,6 +96,27 @@ describe('no warm-up at a start whose drawing an earlier one already made (alpha
       const { warmed } = start(folder, kind);
       warmed.gpuSaid();
       expect(await warmed.answer('hall'), kind).toBe(needsNone);
+    }
+  });
+
+  it('a projector plugged in while a warm-up is drawn, or in the moment after it, is not kept with it', async () => {
+    for (const plugged of ['as it is drawn', 'after it'] as const) {
+      const folder = folderWith('GraphiteDawnCache');
+      let displays = 'own';
+      const { warmed, wait } = start(folder, () => displays);
+      warmed.gpuSaid();
+      warmed.begins('hall');
+      await wait(0);
+      if (plugged === 'as it is drawn') displays = 'own, projector';
+      // Its page's facts sent again as the displays change: it began before.
+      warmed.begins('hall');
+      warmed.drewWhole('hall');
+      await Promise.resolve();
+      await Promise.resolve();
+      displays = 'own, projector';
+      await wait(KEEP_AFTER_MS);
+      for (const kind of ['own', 'own, projector'])
+        expect(start(folder, kind).warmed.mayHave('hall'), plugged).toBe(false);
     }
   });
 
@@ -92,6 +132,17 @@ describe('no warm-up at a start whose drawing an earlier one already made (alpha
     expect(await next.warmed.answer('hall')).toBe(true);
   });
 
+  it('is written without waiting for the disk: Main’s thread is never held for it', async () => {
+    vi.mocked(writePrivateState).mockClear();
+    const folder = folderWith('GraphiteDawnCache');
+    await drewAt(folder, ['hall']);
+    start(folder).warmed.forget();
+    expect(vi.mocked(writePrivateState).mock.calls.map(([, , how]) => how)).toEqual([
+      { flush: false },
+      { flush: false },
+    ]);
+  });
+
   it('the hall and LIVE are kept apart: one drawn whole says nothing of the other', async () => {
     const folder = folderWith('GrShaderCache');
     await drewAt(folder, ['hall']);
@@ -101,17 +152,46 @@ describe('no warm-up at a start whose drawing an earlier one already made (alpha
     expect(await next.warmed.answer('live')).toBe(false);
   });
 
-  it('Chromium’s shader cache gone from the data folder: warmed up again', async () => {
+  it('Chromium’s shader store gone as Drashti starts: warmed up again, at the next start too, when it is there again and empty', async () => {
+    const folder = folderWith('GraphiteDawnCache');
+    await drewAt(folder, ['hall', 'live']);
+    rmdirSync(join(folder, 'GraphiteDawnCache'));
+    const without = start(folder);
+    mkdirSync(join(folder, 'GraphiteDawnCache'));
+    without.warmed.gpuSaid();
+    expect(await without.warmed.answer('hall')).toBe(false);
+    const next = start(folder);
+    expect(next.warmed.mayHave('hall'), 'nothing kept from before it went').toBe(false);
+    next.warmed.gpuSaid();
+    expect(await next.warmed.answer('hall')).toBe(false);
+    expect(await next.warmed.answer('live')).toBe(false);
+  });
+
+  it('a shader store taken away and made again between two starts, or one of two gone: warmed up again', async () => {
+    for (const change of ['made again', 'gone'] as const) {
+      const folder = folderWith('GraphiteDawnCache', 'GPUCache');
+      await drewAt(folder, ['hall']);
+      // Kept aside, never emptied in place: the new one is made later than it.
+      renameSync(join(folder, 'GPUCache'), join(folder, 'aside'));
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      if (change === 'made again') mkdirSync(join(folder, 'GPUCache'));
+      const next = start(folder);
+      next.warmed.gpuSaid();
+      expect(await next.warmed.answer('hall'), change).toBe(false);
+    }
+  });
+
+  it('nothing is kept of a start whose shader store Chromium has not made', async () => {
     const folder = folderWith();
     await drewAt(folder, ['hall', 'live']);
-    expect(existsSync(join(folder, 'warmed-before.json'))).toBe(true);
-    expect(start(folder).warmed.mayHave('hall')).toBe(false);
+    expect(existsSync(join(folder, 'warmed-before.json'))).toBe(false);
   });
 
   it('closed before what it made is on the disk: warmed up again', async () => {
     const folder = folderWith('GraphiteDawnCache');
     const { warmed, wait } = start(folder);
     warmed.gpuSaid();
+    warmed.begins('hall');
     warmed.drewWhole('hall');
     await wait(KEEP_AFTER_MS - 1);
     expect(existsSync(join(folder, 'warmed-before.json'))).toBe(false);
@@ -124,6 +204,7 @@ describe('no warm-up at a start whose drawing an earlier one already made (alpha
     warmed.gpuSaid();
     warmed.gpuGone();
     expect(await warmed.answer('hall')).toBe(false);
+    warmed.begins('hall');
     warmed.drewWhole('hall');
     await wait(KEEP_AFTER_MS);
     expect(start(folder).warmed.mayHave('hall')).toBe(false);
@@ -161,13 +242,19 @@ describe('no warm-up at a start whose drawing an earlier one already made (alpha
       writeFileSync(file, text);
       expect(start(folder).warmed.mayHave('hall'), text).toBe(false);
       await drewAt(folder, ['hall']);
-      expect(JSON.parse(readFileSync(file, 'utf8')), text).toEqual({ hall: 'chip A' });
+      expect(JSON.parse(readFileSync(file, 'utf8')), text).toEqual({
+        hall: expect.stringMatching(/^GraphiteDawnCache [\d.]+ chip A$/u) as string,
+      });
     }
   });
 
   it('a folder it cannot write in: said in the log, never thrown', async () => {
-    const { warmed, wait, lines } = start(join(folderWith(), 'gone'));
+    const folder = folderWith('GraphiteDawnCache');
+    const { warmed, wait, lines } = start(folder);
+    // A folder where the file is first written, beside its place: it cannot be.
+    mkdirSync(join(folder, 'warmed-before.json.writing'));
     warmed.gpuSaid();
+    warmed.begins('hall');
     warmed.drewWhole('hall');
     await wait(KEEP_AFTER_MS);
     expect(lines).toHaveLength(1);
@@ -176,6 +263,26 @@ describe('no warm-up at a start whose drawing an earlier one already made (alpha
 });
 
 describe('the chip as Chromium’s details name it', () => {
+  it('the drawing’s own code: another build of the same version, with any script or style of its pages changed, is another', async () => {
+    const pages = folderWith();
+    const build = async (output: string, index: string) => {
+      writeFileSync(join(pages, 'output.html'), output);
+      writeFileSync(join(pages, 'index.html'), index);
+      return drawingCode(pages);
+    };
+    const was = await build('<script src="./assets/output-A.js">', '<script src="./assets/index-A.js">');
+    expect(await build('<script src="./assets/output-A.js">', '<script src="./assets/index-A.js">')).toBe(
+      was,
+    );
+    expect(await build('<script src="./assets/output-B.js">', '<script src="./assets/index-A.js">')).not.toBe(
+      was,
+    );
+    expect(await build('<script src="./assets/output-A.js">', '<script src="./assets/index-B.js">')).not.toBe(
+      was,
+    );
+    await expect(drawingCode(folderWith())).rejects.toThrow();
+  });
+
   it('changes with the chip, its driver and its renderer; none where the chip it draws with names no driver', () => {
     const info = (deviceId: number, driverVersion: string, glRenderer: string) =>
       chipOf({
