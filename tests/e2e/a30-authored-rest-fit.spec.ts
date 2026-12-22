@@ -46,7 +46,14 @@ test.beforeAll(async () => {
   test.setTimeout(240_000);
   expect(LOWER_THIRD_DESIGNS_30).toHaveLength(94);
   if (pictures) mkdirSync(pictures, { recursive: true });
-  ({ app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_CLOCK_HOLD: '1' }));
+  // The windowed hall is 960 px wide, half a real hall. Two device pixels each draw it at 1920, as a hall's screen does:
+  // at one (CI) a comma of a long name's second line is about a pixel of ink, too little to measure.
+  ({ app } = await launchApp(
+    { DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_CLOCK_HOLD: '1' },
+    undefined,
+    undefined,
+    ['--force-device-scale-factor=2'],
+  ));
   win = await operatorPage(app);
   await operatorReady(win);
   await setUpScreen(win, 'Main Hall', 0);
