@@ -227,7 +227,7 @@ function ProModeButton() {
     });
   });
   return (
-    <ConsoleModeGroup mode="simple">
+    <ConsoleModeGroup mode="simple" toggle={toPro}>
       <Tooltip content="Double-click (or press Enter twice) to switch to Pro Mode" side="bottom">
         <Button
           className="shrink-0"

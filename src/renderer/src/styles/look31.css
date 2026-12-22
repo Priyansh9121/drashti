@@ -65,8 +65,17 @@
     & [data-header] [data-testid='screen-switches'] [data-on='true'] [data-header-words] > span {
       display: none;
     }
-    & [data-header] [data-top-pip] :is([data-header-words], [data-opens-window]) {
+    & [data-header] [data-top-pip] [data-opens-window] {
       display: none;
+    }
+    /* Its icon alone is drawn; its words stay, as its name. */
+    & [data-header] [data-top-pip] [data-header-words] {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
     & [data-header] [data-top-pip] button {
       width: 32px !important;

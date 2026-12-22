@@ -355,16 +355,44 @@
         0 2px 0 var(--k3-wall),
         0 6px 8px -4px var(--k3-cast);
     }
+    /* Pro / Simple is a toggle: a dark groove in every colour, and a knob of metal in it with the mode's word on it. */
     & .console-mode-group {
-      background: rgb(0 0 0 / 30%);
+      border-radius: 999px;
+      background: linear-gradient(180deg, #050506, #1b1b1f);
       box-shadow:
-        inset 0 2px 4px rgb(0 0 0 / 45%),
-        0 1px 0 rgb(255 255 255 / 25%);
+        inset 0 2px 5px rgb(0 0 0 / 80%),
+        inset 0 0 0 1px rgb(0 0 0 / 60%),
+        0 1px 0 rgb(255 255 255 / 30%);
+      cursor: pointer;
+      user-select: none;
+      & [data-console-mode-action] {
+        border-radius: 999px;
+        background: transparent !important;
+        color: #f1f1f4 !important;
+        @media (hover: hover) and (pointer: fine) {
+          &:hover {
+            color: #ffffff !important;
+            /* The knob leans; a second button's edge is not drawn in the groove. */
+            &:not(:focus-visible) {
+              box-shadow: none !important;
+            }
+          }
+        }
+      }
+      & .console-mode-current {
+        min-width: 44px;
+        border-radius: 999px;
+        color: var(--console-knob-words);
+      }
       & [data-console-choice-pill] {
-        background: oklch(from var(--console-hdt) calc(1 - l) 0 0 / 62%) !important;
+        border-radius: 999px;
+        background: var(--console-knob) !important;
         box-shadow:
-          inset 0 1px 0 rgb(255 255 255 / 45%),
-          0 2px 0 rgb(0 0 0 / 55%) !important;
+          inset 0 1px 0 rgb(255 255 255 / 65%),
+          inset 0 -4px 5px -3px rgb(0 0 0 / 40%),
+          0 0 0 1px rgb(0 0 0 / 60%),
+          0 2px 0 var(--console-knob-foot),
+          0 5px 6px 1px rgb(0 0 0 / 65%) !important;
       }
     }
 
@@ -398,6 +426,38 @@
   html[data-arrangement='console'][data-console-motion30='on'][data-console-pointer30='yes']
     body:is(.operator, .editor):not(#k3) {
     --b31-heavy: var(--a30-out);
+
+    /* The mode's knob leans to the side it would go to, and stretches that way under the finger; its words turn as it goes. */
+    & .console-mode-group {
+      --knob-way: 1;
+      &[data-console-mode='simple'] {
+        --knob-way: -1;
+      }
+      & [data-console-choice-pill] {
+        transition:
+          translate 160ms var(--b31-heavy),
+          scale 220ms var(--b31-heavy);
+      }
+      &:hover [data-console-choice-pill] {
+        translate: calc(var(--knob-way) * 2px) 0;
+      }
+      &:active [data-console-choice-pill] {
+        translate: calc(var(--knob-way) * 5% - 5%) 0;
+        scale: 1.1 0.96;
+        transition-duration: 80ms;
+      }
+      & :is(.console-mode-current, [data-console-mode-action]) {
+        transition: color 200ms ease-in-out !important;
+      }
+      @starting-style {
+        & .console-mode-current {
+          color: #f1f1f4;
+        }
+        & [data-console-mode-action] {
+          color: var(--console-knob-words) !important;
+        }
+      }
+    }
 
     /* 11. Down in 80 ms, up in 220 ms: the face, and the words and icon on it with it. */
     & [data-console-button30],

@@ -280,7 +280,7 @@ export function Header({
           <ScreenSwitchButtons platform={platform} iconWords={arranged} />
           <Divider />
           {/* Its tooltip names it, as it may show its icon alone (top-bar.ts). */}
-          <ConsoleModeGroup mode="pro">
+          <ConsoleModeGroup mode="pro" toggle={toSimple}>
             <Tooltip
               content="Simple Mode: double-click (or press Enter twice) for this window with only what a sabha with one projector needs, for volunteers."
               side="bottom"

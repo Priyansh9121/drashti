@@ -26,7 +26,7 @@ Simple Mode is this window with only what a small sabha with one projector needs
 **How:**
 
 1. Open the night's playlist.
-2. Double-click **Simple Mode** at the top right (one click only says to double-click it).
+2. Double-click the **Pro / Simple** switch at the top right, on either side (one click only says to double-click it).
 3. Or choose **View**, then **Switch to Simple Mode**.
 
 ![Simple Mode with its playlist open](../screenshots/simple-mode-1280x720.png)
@@ -84,7 +84,7 @@ Simple Mode is this window with only what a small sabha with one projector needs
 
 **How:**
 
-1. Double-click **Pro Mode** at the top right.
+1. Double-click the **Pro / Simple** switch at the top right, on either side.
 2. Or choose **View**, then **Switch to Pro Mode**.
 3. With the keyboard on **Pro Mode**, press **Enter** twice.
 

@@ -51,6 +51,19 @@ function quietOn(paints: ApprovedColour30['t'], ground: string): string {
   return paints.tx;
 }
 
+/** The Pro / Simple knob (alpha.31): the colour's own metal where it stands out of the dark groove, else polished steel. */
+const GROOVE = '#141417';
+const STEEL =
+  'linear-gradient(100deg,#c9ccd3 0%,#ffffff 18%,#d5d8de 38%,#b9bdc6 54%,#f4f5f7 72%,#c9ccd3 100%)';
+function knob(
+  paints: ApprovedColour30['t'] | undefined,
+): readonly [face: string, words: string, foot: string] {
+  if (!paints) return ['initial', 'initial', 'initial'];
+  return contrastRatio(paints.acb, GROOVE) >= 3
+    ? [paints.acbi === 'none' ? paints.acb : paints.acbi, paints.act, paints.kf]
+    : [STEEL, '#121214', '#7d818b'];
+}
+
 /** Every authored paint is available to the Console; custom palettes clear the previous namespace. */
 export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<Record<string, string>> {
   // On the ground and the panels, as they are with the whole of the colour's own light behind them.
@@ -62,6 +75,7 @@ export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<
         : 'initial',
     ]),
   );
+  const [knobFace, knobWords, knobFoot] = knob(paints);
   let selectedQuiet = paints?.tx ?? 'initial';
   const tint = paints?.acs.match(/[\d.]+/gu)?.map(Number);
   if (paints && tint?.length === 4) {
@@ -74,6 +88,9 @@ export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<
   }
   return {
     ...quiet,
+    '--console-knob': knobFace,
+    '--console-knob-words': knobWords,
+    '--console-knob-foot': knobFoot,
     '--console-live-words': stateWords(paints, 'live'),
     '--console-onair-words': stateWords(paints, 'ac'),
     '--console-divider-active': paints

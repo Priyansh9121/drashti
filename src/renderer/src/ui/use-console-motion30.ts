@@ -47,7 +47,7 @@ function compute(): boolean {
 }
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
-  if (listeners.size === 1 && typeof document !== 'undefined') {
+  if (!stop && typeof document !== 'undefined') {
     reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     forced = window.matchMedia('(forced-colors: active)');
     const root = document.documentElement;
@@ -119,11 +119,15 @@ function subscribe(listener: () => void): () => void {
   }
   return () => {
     listeners.delete(listener);
-    if (listeners.size === 0) {
-      stop?.();
+    if (listeners.size > 0) return;
+    // Pro and Simple Mode take each other's place in one go: every listener leaves and the new ones come at once. Only
+    // when none has come is it over, or the mouse was forgotten and the mode's own movement stopped in its first frame.
+    queueMicrotask(() => {
+      if (listeners.size > 0 || !stop) return;
+      stop();
       stop = undefined;
       active = false;
-    }
+    });
   };
 }
 

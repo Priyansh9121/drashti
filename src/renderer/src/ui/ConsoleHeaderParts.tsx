@@ -2,6 +2,8 @@ import { useLayoutEffect } from 'react';
 import { enterConsolePage30 } from './use-console-page30';
 import { useConsoleMotion30 } from './use-console-motion30';
 import type { ReactNode } from 'react';
+import { knobFrames31 } from '../motion/console-choice-motion30';
+import type { DoubleClickSwitch } from '../operator/mode-switch';
 import { ConsoleChoicePill } from './ConsoleChoicePill';
 
 /** The approved Console's letter tile; the existing English and Gujarati names remain beside it. */
@@ -13,8 +15,19 @@ export function ConsoleBrandTile() {
   );
 }
 
-/** Skin the existing double-click action; the current segment is a status, never another mode command. */
-export function ConsoleModeGroup({ mode, children }: { mode: 'pro' | 'simple'; children: ReactNode }) {
+/**
+ * Pro / Simple: one toggle, a knob in a groove (alpha.31, the owner: "a toggle button"). A double-click anywhere on it
+ * switches: its other side is the button, with its name and its keys; the knob takes the same two clicks from a pointer.
+ */
+export function ConsoleModeGroup({
+  mode,
+  toggle,
+  children,
+}: {
+  mode: 'pro' | 'simple';
+  toggle?: DoubleClickSwitch;
+  children: ReactNode;
+}) {
   const motion = useConsoleMotion30();
   useLayoutEffect(() => {
     const page = document.querySelector<HTMLElement>(
@@ -23,7 +36,7 @@ export function ConsoleModeGroup({ mode, children }: { mode: 'pro' | 'simple'; c
     if (page) enterConsolePage30(page, 'mode-page', mode === 'pro' ? 0 : 1);
   }, [mode, motion]);
   const current = (
-    <span className="console-mode-current" data-console-mode-current="" aria-hidden="true">
+    <span className="console-mode-current" data-console-mode-current="" aria-hidden="true" {...toggle}>
       {mode === 'pro' ? 'Pro' : 'Simple'}
     </span>
   );
@@ -35,7 +48,12 @@ export function ConsoleModeGroup({ mode, children }: { mode: 'pro' | 'simple'; c
       role="group"
       aria-label={`Interface mode: ${mode === 'pro' ? 'Pro' : 'Simple'}`}
     >
-      <ConsoleChoicePill group="console-mode" value={mode} selected="[data-console-mode-current]" />
+      <ConsoleChoicePill
+        group="console-mode"
+        value={mode}
+        selected="[data-console-mode-current]"
+        frames={knobFrames31}
+      />
       {mode === 'pro' ? current : null}
       {children}
       {mode === 'simple' ? current : null}
