@@ -45,22 +45,6 @@ const hex = (rgb: string | null | undefined): string => {
     .join('')}`;
 };
 
-/** What is seen under the badge: the page's backgrounds down to its own, each laid over the last (outermost first). */
-const seenGround = (layers: readonly string[] | undefined): string => {
-  const over = (layers ?? []).reduce<number[] | null>((under, colour) => {
-    // A panel over the moving light (alpha.31) is glass, a mix the page writes as `color(srgb r g b / a)`, each 0 to 1.
-    const mix = /^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)(?: \/ ([\d.]+))?\)$/u.exec(colour);
-    const [r = 0, g = 0, b = 0, alpha = 1] = mix
-      ? [...mix.slice(1, 4).map((c) => Number(c) * 255), Number(mix[4] ?? 1)]
-      : (/^rgba?\(([^)]*)\)$/u.exec(colour)?.[1] ?? 'none').split(', ').map(Number);
-    if (Number.isNaN(r)) throw new Error(`Cannot read this background: ${colour}`);
-    if (alpha === 0) return under;
-    if (under === null && alpha < 1) throw new Error(`Nothing opaque under ${colour}`);
-    return [r, g, b].map((c, i) => Math.round(c * alpha + (under?.[i] ?? 0) * (1 - alpha)));
-  }, null);
-  return over ? `rgb(${over.join(', ')})` : 'nothing';
-};
-
 /** Each tool button: whether it holds a mark, and the mark's icon and words as drawn. */
 const marks = (win: Page) =>
   win.evaluate(() => {
@@ -96,7 +80,19 @@ const marks = (win: Page) =>
       const grounds: string[] = [];
       for (let el: Element | null = mark; el; el = el.parentElement)
         grounds.unshift(getComputedStyle(el).backgroundColor);
+      // What is seen under the badge: those backgrounds, outermost first, each painted over the last, as the page paints
+      // them, whatever form their colours are written in (glass over the moving light is a mix, a key's face an oklab).
+      let ground = 'nothing';
       if (mark) {
+        const pixel = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
+        if (!pixel) throw new Error('No canvas to paint the grounds on');
+        for (const fill of grounds) {
+          pixel.fillStyle = fill;
+          pixel.fillRect(0, 0, 1, 1);
+        }
+        const [red = 0, green = 0, blue = 0, seen = 0] = pixel.getImageData(0, 0, 1, 1).data;
+        if (seen !== 255) throw new Error(`Nothing opaque under the badge: ${grounds.join(' | ')}`);
+        ground = `rgb(${String(red)}, ${String(green)}, ${String(blue)})`;
         const probe = document.createElement('span');
         probe.style.position = 'absolute';
         probe.style.color = 'var(--color-live-edge)';
@@ -107,7 +103,7 @@ const marks = (win: Page) =>
       return {
         id: (button.dataset['testid'] ?? '').replace('tool-rail-', ''),
         live,
-        ground: grounds,
+        ground,
         mark: mark
           ? {
               hidden: mark.getAttribute('aria-hidden') === 'true',
@@ -183,10 +179,10 @@ test('a tool running: only its own button holds its mark, unseen, no control, dr
       const timer = now.find((b) => b.id === 'timers');
       // LIVE's mark of the zone the badge is drawn in, readable there, so the colour below is no vacuous match.
       const lit = timer?.live;
-      const ground = seenGround(timer?.ground);
+      const ground = timer?.ground;
       expect(
         contrastRatio(hex(lit), hex(ground)),
-        `${at}: LIVE's mark where the badge is drawn (${String(lit)}) on the badge's ground (${ground})`,
+        `${at}: LIVE's mark where the badge is drawn (${String(lit)}) on the badge's ground (${String(ground)})`,
       ).toBeGreaterThanOrEqual(MARK_CONTRAST_MIN);
       expect(timer?.mark, `${at}: the timer's mark`).toEqual({
         hidden: true,

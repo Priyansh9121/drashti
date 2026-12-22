@@ -209,6 +209,20 @@
     border-color: transparent;
     border-radius: 11px;
   }
+  /* The chosen row, and its end under Rename and Delete (PlaylistPanel.tsx), in one fill. Held down, both go a step
+     towards the ground, where the row's words read better still. */
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    :is(
+      [data-testid='playlist-node'][aria-current='true'],
+      [data-testid='presentation-row'][aria-current='true'],
+      [data-row-backing]
+    ) {
+    --d-press: color-mix(in oklab, var(--console-selected), var(--console-bg) 40%);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-row-backing] {
+    --state-fill: var(--console-selected);
+  }
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
     :is([data-testid='playlist-node'], [data-testid='presentation-row'])[aria-current='true'] {
     --color-muted: var(--console-quiet-selected);
@@ -217,6 +231,10 @@
     border-color: transparent;
     border-radius: 11px;
     box-shadow: inset 3px 0 0 var(--console-ac);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    :is([data-testid='playlist-node'], [data-testid='presentation-row'])[aria-current='true']:active {
+    background-color: var(--d-press);
   }
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
     .splitter-column-target
