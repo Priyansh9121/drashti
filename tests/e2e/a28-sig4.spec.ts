@@ -1,10 +1,8 @@
+import { ACTIVE_APPEARANCES, DEFAULT_DARK, DEFAULT_LIGHT, activePaint } from './approved-appearance-axis';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { Appearance } from '../../src/shared/appearance/appearances';
 import { brandGold } from '../../src/shared/appearance/brand';
-import consoleCatalogue from '../../src/shared/appearance/catalogues/console.json';
-import { combinationAppearance } from '../../src/shared/appearance/combination-appearance';
-import { parseDraftCatalogue } from '../../src/shared/appearance/draft-combination-schema';
 import { nextFlame } from '../../src/shared/appearance/flame';
 import {
   chooseMenuItem,
@@ -175,7 +173,6 @@ const nextMarks = (win: Page) =>
   });
 
 async function checkLook(app: ElectronApplication, win: Page, a: Appearance) {
-  const flame = nextFlame(a);
   for (const size of SIZES) {
     const where = `${a.name}, ${String(size.width)} × ${String(size.height)}`;
     await sizeOperatorWindow(app, win, size);
@@ -223,16 +220,11 @@ async function checkLook(app: ElectronApplication, win: Page, a: Appearance) {
     // A slide up with one after it: Next's flame and Up next's dot.
     const marks = await nextMarks(win);
     expect(marks?.inside?.hidden, `${where}: the flame hidden from screen readers`).toBe('true');
-    expect(marks?.inside?.height, `${where}: a 3 px flame`).toBe(3);
+    // Owner third-look: remove the duplicate inside mark; retain the under-mark and all fixed-target guards.
+    expect(marks?.inside?.height, `${where}: no duplicate inside mark paints`).toBe(0);
     expect(marks?.under?.height, `${where}: a 3 px flame`).toBe(3);
-    expect(marks?.inside?.inside, `${where}: the flame inside Next`).toBe(true);
     expect(marks?.under?.under, `${where}: the flame under Next, before Up next`).toBe(true);
-    expect(marks?.inside?.colour, `${where}: the flame inside Next`).toBe(
-      flame === null ? CLEAR : said(flame),
-    );
-    expect(marks?.under?.colour, `${where}: the flame under Next`).toBe(
-      flame === null ? said(a.colours.next) : CLEAR,
-    );
+    expect(marks?.under?.colour, `${where}: the approved under-mark`).toBe(said(activePaint(a.id).hdd));
     expect(marks?.dot, `${where}: Up next's dot`).toEqual({
       colour: said(a.colours.next),
       size: [6, 6],
@@ -259,10 +251,10 @@ async function checkLook(app: ElectronApplication, win: Page, a: Appearance) {
  * combinations.resolve(...) -> combinationAppearance), so their gold and flame are the catalogue set's own, through the
  * same brand.ts and flame.ts, and every check below is made in them (as appearance-professional.spec.ts reads its sets).
  */
-const CONSOLE = parseDraftCatalogue(consoleCatalogue).combinations.map(combinationAppearance);
+const CONSOLE = ACTIVE_APPEARANCES;
 
 function colourSet(id: 'white' | 'black'): Appearance {
-  const a = CONSOLE.find((one) => one.id === id);
+  const a = CONSOLE.find((one) => one.id === (id === 'black' ? DEFAULT_DARK.id : DEFAULT_LIGHT.id));
   if (!a) throw new Error(`${id} is not in the Console catalogue`);
   return a;
 }

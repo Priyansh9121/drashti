@@ -1,4 +1,5 @@
-import { DEFAULT_DARK, DEFAULT_LIGHT } from './approved-appearance-axis';
+import { cssPaint30 } from './css-paint30';
+import { DEFAULT_DARK, DEFAULT_LIGHT, activePaint } from './approved-appearance-axis';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { gunzipSync, gzipSync } from 'node:zlib';
@@ -673,6 +674,7 @@ for (const simple of [false, true])
                   edges: borders(button),
                   outerFill: visibleColour(getComputedStyle(button).backgroundColor),
                   outerFillColour: getComputedStyle(button).backgroundColor,
+                  outerShadow: getComputedStyle(button).boxShadow,
                   // No frame inside it any more (alpha.24-rc5's 32 px square round the icon alone).
                   innerFrames: [...button.querySelectorAll('*')].filter((el) =>
                     borders(el).some((edge) => edge.width > 0 && edge.style !== 'none'),
@@ -682,7 +684,7 @@ for (const simple of [false, true])
             });
             records.push({ width, forcedColors, paint });
             for (const frame of paint) {
-              if (frame.outerFill || frame.innerFrames > 0)
+              if ((forcedColors === 'active' && frame.outerFill) || frame.innerFrames > 0)
                 paintDefects.push(`${width}, ${forcedColors}: ${JSON.stringify(frame)}`);
               // Its own edge, the whole room's, 1 px all round, drawn in forced colours too (alpha.27).
               expect(frame.edges).toEqual(
@@ -690,9 +692,15 @@ for (const simple of [false, true])
                   side,
                   width: 1,
                   style: 'solid',
-                  visibleColour: true,
+                  visibleColour: forcedColors === 'active',
                 })),
               );
+              if (forcedColors === 'none') {
+                // Owner third-look: solid palette S2 with the same1pxedge painted inset, not a physical outline.
+                const paint = activePaint(look === 'depth-light' ? DEFAULT_LIGHT.id : DEFAULT_DARK.id);
+                expect(frame.outerFillColour).toBe(cssPaint30(paint.s2));
+                expect(frame.outerShadow).toBe(`${cssPaint30(paint.ln)} 0px 0px 0px 1px inset`);
+              }
             }
             // Pro's empty clears are native-disabled. Simple's remain keyboard stops with their ring.
             if (!simple) await sendState(app, win, fixture(15, 3), rev++);
@@ -715,7 +723,7 @@ for (const simple of [false, true])
         });
         expect(
           paintDefects,
-          'A dimmed clear paints its own edge and no fill or inner frame, including Windows contrast colours',
+          'Console clears keep their solid paint; forced colours keep native edges with no fill; neither has an inner frame',
         ).toEqual([]);
       } finally {
         await app.close();
