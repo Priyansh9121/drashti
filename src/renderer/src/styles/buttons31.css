@@ -459,7 +459,7 @@
       }
     }
 
-    /* 11. Down in 80 ms, up in 220 ms: the face, and the words and icon on it with it. */
+    /* 11. Down in 80 ms, up in 220 ms: the face, and the words and icon on it with it; never a slide's picture. */
     & [data-console-button30],
     & .today-tile,
     & [data-console-magnetic-face30] {
@@ -482,7 +482,9 @@
         [data-console-ring30],
         [data-console-work-face30],
         [data-console-magnetic-face30],
-        [data-console-choice-pill]
+        [data-console-choice-pill],
+        [data-a11y-picture],
+        [data-a11y-picture] *
       ) {
       transition: transform 220ms var(--b31-heavy);
     }
@@ -498,14 +500,22 @@
         [data-console-ring30],
         [data-console-work-face30],
         [data-console-magnetic-face30],
-        [data-console-choice-pill]
+        [data-console-choice-pill],
+        [data-a11y-picture],
+        [data-a11y-picture] *
       ) {
       transform: translateY(var(--k3-travel, 3px)) scale(0.97);
       transition-duration: 80ms;
     }
     &
       [data-console-button30][data-show-control]:not(:disabled, [aria-disabled='true']):active
-      > :not([data-console-shine30], [data-console-ring30], [data-console-work-face30]) {
+      > :not(
+        [data-console-shine30],
+        [data-console-ring30],
+        [data-console-work-face30],
+        [data-a11y-picture],
+        [data-a11y-picture] *
+      ) {
       transform: translateY(3px);
       transition-duration: 0s;
     }
