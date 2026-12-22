@@ -637,6 +637,9 @@ async function screens(setup: ScreenSetup = {}) {
   });
   const win = await operatorPage(app);
   await operatorReady(win);
+  // A live colour's own light never rests, and each Take waits here for every window to rest: Moving Off (its setting).
+  await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMoving(false));
+  await expect(win.locator('html')).toHaveAttribute('data-moving', 'off');
   const waits = await waitsFor(win);
   // The screens' fonts and the stream's fonts and warm-up: three waits widened on CI's virtual Mac (O93).
   allowTestTime(FLASH29_READY_VM_CAP, waits, 3);
