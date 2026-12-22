@@ -1,3 +1,4 @@
+import { DEFAULT_LIGHT, DEFAULT_DARK } from './approved-appearance-axis';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
@@ -95,7 +96,7 @@ async function sample(
   return layer;
 }
 
-for (const appearance of ['white', 'black']) {
+for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id]) {
   for (const size of [
     { width: 1024, height: 645 },
     { width: 1280, height: 720 },

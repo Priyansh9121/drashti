@@ -1,3 +1,4 @@
+import { DEFAULT_LIGHT, DEFAULT_DARK } from './approved-appearance-axis';
 import type { ElectronApplication } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
@@ -7,7 +8,7 @@ import { cutOff, sizeOperatorWindow } from './window-size';
 
 test.use({ screenshot: 'off', trace: 'off', video: 'off' });
 
-for (const appearance of ['white', 'black']) {
+for (const appearance of [DEFAULT_LIGHT.id, DEFAULT_DARK.id]) {
   test(`Motion choices, system preference and persistence in ${appearance} at both operator sizes`, async ({
     browserName: _browserName,
   }, info) => {
