@@ -198,7 +198,7 @@ export function AppearanceSheet({ view }: { view: AppearanceView | null }) {
   const follow: Choice = {
     id: FOLLOW,
     name: 'Follow the computer',
-    note: `Black or White, as this computer is set${following && shown ? ` (now ${shown.name})` : ''}`,
+    note: `Dark or light, as this computer is set${following && shown ? ` (now ${shown.name})` : ''}`,
     appearance: null,
     family: null,
   };
@@ -470,8 +470,8 @@ export function AppearanceSheet({ view }: { view: AppearanceView | null }) {
             void removeAppearance(id);
           }}
         >
-          It goes from this computer. If it is the one in use, Drashti follows the computer again: Black or
-          White, as the computer is set.
+          It goes from this computer. If it is the one in use, Drashti follows the computer again: dark or
+          light, as the computer is set.
         </ConfirmDialog>
       )}
     </Dialog>

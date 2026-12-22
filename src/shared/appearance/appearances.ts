@@ -269,7 +269,7 @@ export const plainDecoration = (c: Colours): Decoration => ({
   band: [],
 });
 
-/** Follow the computer (the default): Black or White, as macOS or Windows is set, changing when it changes. */
+/** Follow the computer (the default): the dark or the light default, as macOS or Windows is set, changing when it changes. */
 export const FOLLOW = 'follow';
 
 /**
