@@ -414,7 +414,7 @@
         }
       }
       @container (height < 180px) {
-        padding-top: 4px;
+        padding-top: 6px;
         & ul {
           grid-template-columns: repeat(2, minmax(0, 1fr));
           margin-top: 2px;
@@ -435,6 +435,10 @@
           grid-template-columns: repeat(3, minmax(0, auto));
         }
       }
+    }
+    /* The 15 s keys in line with the picture over them, with room for the keys' own edge under them. */
+    & [data-testid='marker-jumps'] {
+      padding: 8px var(--room-panel, 12px) 6px;
     }
     /* With no sound playing the strip's kept row is the list's: it only tells, so nothing anyone presses moves. */
     & .arrangement-side:has(.on-screen-list) {
