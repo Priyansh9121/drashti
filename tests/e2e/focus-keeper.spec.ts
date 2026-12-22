@@ -5,7 +5,6 @@ import { launchApp, operatorPage, operatorReady, type PageGlobals } from './help
 import { PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 import { CI_WINDOW, liveColumnToTop, sizeOperatorWindow } from './window-size';
 import { EXPECTED_LIVE_TOOLS, selectLiveTool, type ExpectedLiveTool } from './live-tools';
-import { expectTopBarFold } from './top-bar-fold';
 
 /*
  * Where the keyboard goes when the control it pressed goes away (alpha.24, lead 2's focus piece; alpha.25 list items
@@ -188,8 +187,9 @@ test('Simple Mode by Enter twice on its switch, and Pro Mode again by Enter twic
 
 /*
  * alpha.29, Pro Mode: what alpha.28's live column (its complementary "Live") held is in two places in the Console
- * arrangement Pro opens in (68105b6ba). The tools are one horizontal toolbar in the top bar (ToolRail.tsx PlacedToolRail,
- * placement 'topbar'; 2d2aa5976, eb8aa9072; CHANGES-29.md Layout §4); LIVE (the grid's `live` slot, `arrangement-live`),
+ * arrangement Pro opens in (68105b6ba). The tools are one vertical toolbar in the rail at the window's far right
+ * (ToolRail.tsx PlacedToolRail, placement 'rail': the approved Console, DESIGN.md "tools down the far right"; the top bar
+ * and its More until alpha.30), all ten in it at every width; LIVE (the grid's `live` slot, `arrangement-live`),
  * the open tool's place under it (the `tool` slot, its scroll box `tool-drawer-scroll`) and the Sound desk (the `desk`
  * slot: the sound output and the two levels, alpha.28.1's Audio and Video rows) are the grid's right column
  * (ArrangementGrid.tsx `column-right`; ArrangementLive.tsx: "the grid keeps the tool and fixed Sound desk in their own
@@ -198,8 +198,8 @@ test('Simple Mode by Enter twice on its switch, and Pro Mode again by Enter twic
  * (b1203b558).
  */
 const RIGHT_COLUMN = '[data-testid="arrangement-grid"] [data-testid="column-right"]';
-const TOP_BAR_TOOLS =
-  '[data-testid="arrangement-grid"] [data-arrangement-slot="top"] [role="toolbar"][aria-label="Tools"]';
+const RAIL_TOOLS =
+  '[data-testid="arrangement-grid"] [data-arrangement-slot="rail"] [role="toolbar"][aria-label="Tools"]';
 
 /**
  * Where the focused control's ring is cut (item 11): by each part around it that clips what it holds (its overflow not
@@ -374,14 +374,13 @@ const tabStopsIn = (win: Page, scope: string) =>
     );
 
 /**
- * The top bar toolbar's own Tab stops (alpha.29; alpha.28's were the rail's in the live column): its one roving stop,
- * `stop` (the selected tool's chip, or More where the top bar folds the selected tool into it), keyed by its test id.
+ * The tool rail's own Tab stops: its one roving stop, `stop` (the selected tool's button), keyed by its test id.
  */
 async function toolbarTabStops(win: Page, stop: string): Promise<string[]> {
-  const toolbar = win.locator(TOP_BAR_TOOLS);
+  const toolbar = win.locator(RAIL_TOOLS);
   await expect(toolbar.getByTestId(stop), `the toolbar's ${stop} is rendered`).toBeVisible();
   await toolbar.getByTestId(stop).evaluate((el, key) => el.setAttribute('data-focus-keeper-key', key), stop);
-  return tabStopsIn(win, TOP_BAR_TOOLS);
+  return tabStopsIn(win, RAIL_TOOLS);
 }
 
 /** Native DOM order is read only after exact completeness against the independent literal fixture manifest. */
@@ -390,7 +389,7 @@ async function liveTabIdentities(
   tool: (typeof EXPECTED_LIVE_TOOLS)[number],
   help: boolean,
 ): Promise<string[]> {
-  // alpha.29: the right column (above); the tools' one toolbar stop is the top bar's (toolbarTabStops).
+  // alpha.29: the right column (above); the tools' one toolbar stop is the rail's (toolbarTabStops).
   const live = win.locator(RIGHT_COLUMN);
   const manifest: LiveTabFixtureControl[] = [
     ...LIVE_STILL_TAB_CONTROLS,
@@ -447,7 +446,7 @@ async function liveTabIdentities(
 
 for (const help of [false, true])
   for (const tool of EXPECTED_LIVE_TOOLS)
-    test(`Pro Mode${help ? ' with Help on' : ''}, ${tool.name} selected, at 1024 × 645 and 1410 × 900: every native Tab stop and all eleven roving triggers keep their complete focus rings`, async () => {
+    test(`Pro Mode${help ? ' with Help on' : ''}, ${tool.name} selected, at 1024 × 645 and 1410 × 900: every native Tab stop and all ten roving triggers keep their complete focus rings`, async () => {
       test.setTimeout(150_000);
       const { app } = await launchApp();
       try {
@@ -466,25 +465,19 @@ for (const help of [false, true])
         expect(started.ok, 'the literal fixture welcome slide is up').toBe(true);
         await selectLiveTool(win, tool.id);
         if (help) await helpOn(win);
-        // alpha.29: the right column and the top bar's toolbar (above).
+        // alpha.29: the right column and the tools' toolbar (above).
         const live = win.locator(RIGHT_COLUMN);
-        const toolbar = win.locator(TOP_BAR_TOOLS);
-        const more = toolbar.getByTestId('tool-more');
-        const menu = win.getByTestId('tool-more-menu');
-        for (const size of [
-          { ...CI_WINDOW, folds: true },
-          { width: 1410, height: 900, folds: false },
-        ]) {
+        const toolbar = win.locator(RAIL_TOOLS);
+        for (const size of [CI_WINDOW, { width: 1410, height: 900 }]) {
           await sizeOperatorWindow(app, win, { width: size.width, height: size.height });
           const where = `${tool.name}, ${String(size.width)} × ${String(size.height)}`;
-          // The top bar's last tools in More at 1024, as it measures the room its live status needs, and all ten chips
-          // at 1410 (top-bar-fold.ts; the lead's rulings of 16 Dec 2026, in place of QR code, MIDI and OSC below 1280).
-          const inMore: readonly string[] = await expectTopBarFold(win, where);
-          expect(inMore.length > 0, `${where}: tools folded into More`).toBe(size.folds);
-          await expect(more, `${where}: More only where the top bar folds`).toHaveCount(size.folds ? 1 : 0);
-          // The toolbar's one roving Tab stop is the selected tool's: its chip, or More where More holds it (ToolRail.tsx,
-          // 2d2aa5976: a folded tool is no stop while its menu is shut, More is). Focused as before, so it is the stop.
-          const stop = inMore.includes(tool.id) ? 'tool-more' : `tool-rail-${tool.id}`;
+          // All ten in the rail at both sizes, none folded away (the top bar's More is no more).
+          await expect(toolbar.getByRole('button'), `${where}: the rail's ten`).toHaveCount(
+            EXPECTED_LIVE_TOOLS.length,
+          );
+          await expect(win.getByTestId('tool-more'), `${where}: no More`).toHaveCount(0);
+          // The toolbar's one roving Tab stop is the selected tool's. Focused as before, so it is the stop.
+          const stop = `tool-rail-${tool.id}`;
           await liveColumnToTop(live);
           await toolbar.getByTestId(stop).focus();
           const expected = await liveTabIdentities(win, tool, help);
@@ -517,68 +510,40 @@ for (const help of [false, true])
           // ring, and the next Tab leaves the toolbar.
           await toolbar.getByTestId(stop).focus();
           await win.keyboard.press('Shift+Tab');
-          expect((await ringCut(win, TOP_BAR_TOOLS))?.inside, `${where}: Shift+Tab leaves the toolbar`).toBe(
+          expect((await ringCut(win, RAIL_TOOLS))?.inside, `${where}: Shift+Tab leaves the toolbar`).toBe(
             false,
           );
           await win.keyboard.press('Tab');
-          const onStop = await ringCut(win, TOP_BAR_TOOLS);
+          const onStop = await ringCut(win, RAIL_TOOLS);
           expect(onStop?.identity, `${where}: Tab comes onto the toolbar's one stop`).toBe(stop);
           expect(onStop?.ring, `${where}: ${onStop?.name ?? stop} shows its at-least-2px ring`).toBe(true);
           const stopCuts = onStop?.cuts ?? [];
           if (stopCuts.length > 0) cut.push(`${onStop?.name ?? stop}: ${stopCuts.join(', ')}`);
           await win.keyboard.press('Tab');
-          expect(
-            (await ringCut(win, TOP_BAR_TOOLS))?.inside,
-            `${where}: the next Tab leaves the toolbar`,
-          ).toBe(false);
+          expect((await ringCut(win, RAIL_TOOLS))?.inside, `${where}: the next Tab leaves the toolbar`).toBe(
+            false,
+          );
           expect(cut, `${where}: no ring is clipped by more than0.5px`).toEqual([]);
 
-          // Arrow traversal visits every literal identity separately, so one Tab stop never drops rail coverage: along
-          // the toolbar with Right (laid along the top bar; tool-rail-layout.ts toolRailKey), and where it folds, onto
-          // More, whose Down opens its menu at the first folded tool, and Down on in it (388b23aa8;
-          // ui29-tool-more.spec.ts). More, a roving trigger of its own there, keeps its ring too.
-          const inMenu: (typeof EXPECTED_LIVE_TOOLS)[number][] = EXPECTED_LIVE_TOOLS.filter((item) =>
-            inMore.includes(item.id),
-          );
-          const chips = EXPECTED_LIVE_TOOLS.filter((item) => !inMenu.includes(item));
-          const walk = [
-            ...chips.map((item) => ({ id: `tool-rail-${item.id}`, name: item.name, key: 'ArrowRight' })),
-            ...(size.folds ? [{ id: 'tool-more', name: 'More', key: 'ArrowDown' }] : []),
-            ...inMenu.map((item) => ({ id: `tool-rail-${item.id}`, name: item.name, key: 'ArrowDown' })),
-          ];
+          // Arrow traversal visits every literal identity separately, so one Tab stop never drops rail coverage: Down
+          // the rail and round to its top, Up back round, and Home and End to its two ends.
           await toolbar.getByTestId('tool-rail-audio').focus();
           await win.keyboard.press('Home');
-          for (const [index, item] of walk.entries()) {
-            await expect(win.getByTestId(item.id)).toBeFocused();
-            const at = await ringCut(win, TOP_BAR_TOOLS);
-            expect(at?.identity).toBe(item.id);
+          for (const item of [...EXPECTED_LIVE_TOOLS, EXPECTED_LIVE_TOOLS[0]]) {
+            await expect(win.getByTestId(`tool-rail-${item.id}`)).toBeFocused();
+            const at = await ringCut(win, RAIL_TOOLS);
+            expect(at?.identity).toBe(`tool-rail-${item.id}`);
             expect(at?.ring, `${where}: ${item.name}'s ring`).toBe(true);
             expect(at?.cuts, `${where}: ${item.name}'s full ring`).toEqual([]);
-            if (index < walk.length - 1) await win.keyboard.press(item.key);
-          }
-          expect(
-            walk.filter((item) => item.id !== 'tool-more').map((item) => item.id),
-            `${where}: every tool reached, in order`,
-          ).toEqual(EXPECTED_LIVE_TOOLS.map((item) => `tool-rail-${item.id}`));
-          if (size.folds) {
-            // Escape: from the menu back to More.
-            await win.keyboard.press('Escape');
-            await expect(menu).toBeHidden();
-            await expect(more).toBeFocused();
+            await win.keyboard.press('ArrowDown');
           }
           await win.keyboard.press('Home');
           await expect(win.getByTestId('tool-rail-audio')).toBeFocused();
-          await win.keyboard.press('End');
-          if (size.folds) {
-            // The toolbar's end is More, whose Up opens its menu at the last tool.
-            await expect(more).toBeFocused();
-            await win.keyboard.press('ArrowUp');
-          }
+          await win.keyboard.press('ArrowUp');
           await expect(win.getByTestId('tool-rail-osc')).toBeFocused();
-          if (size.folds) {
-            await win.keyboard.press('Escape');
-            await expect(menu).toBeHidden();
-          }
+          await win.keyboard.press('Home');
+          await win.keyboard.press('End');
+          await expect(win.getByTestId('tool-rail-osc')).toBeFocused();
           await expect(win.getByTestId(`tool-rail-${tool.id}`)).toHaveAttribute('aria-expanded', 'true');
         }
       } finally {

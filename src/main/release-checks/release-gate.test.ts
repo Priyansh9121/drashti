@@ -5,9 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   accessCheck,
-  APP_JOBS,
   ciCheck,
-  MAC_JOBS,
   REQUIRED_JOBS,
   filesCheck,
   mainCheck,
@@ -17,15 +15,15 @@ import { accessConfigReal } from '../../shared/access-config';
 
 /*
  * The release gate (Session 30 step 5), on canned answers from git and GitHub: the tag new, the commit
- * main, a push CI run of that commit green on every app job (the Mac's, Windows', and since Session 41 Windows' in
- * Black; since Session 58 each in three parts), every file as its checksums say. Since alpha.29 (the owner's decision
- * B, 18 Dec 2026) the app jobs required are Windows'; the Mac's ten parts are said after a pass, for the owner's real Mac
- * to judge.
+ * main, a push CI run of that commit green on every job a release needs (since alpha.31 the secret scan, the Ubuntu
+ * checks and the small set on Windows, an Apple silicon Mac and an Intel Mac), every file as its checksums say.
  */
 
 const SHA = 'a'.repeat(40);
 const OTHER = 'b'.repeat(40);
-const green = APP_JOBS.map((name) => ({ name, conclusion: 'success' }));
+const green = REQUIRED_JOBS.map((name) => ({ name, conclusion: 'success' }));
+/** What a push's run also holds: the full round's jobs, which only a run by hand starts (ci.yml), so skipped. */
+const byHandOnly = ['app', 'app-parts', 'app-black'].map((name) => ({ name, conclusion: 'skipped' }));
 
 describe('the release gate', () => {
   it('the tag must be new', () => {
@@ -44,7 +42,7 @@ describe('the release gate', () => {
     });
   });
 
-  it('a push CI run of this very commit must have passed every app job; a run by hand never counts', () => {
+  it('a push CI run of this very commit must have passed every job a release needs; a run by hand never counts', () => {
     const push = { id: 7, event: 'push', head_sha: SHA, run_attempt: 1 };
     expect(ciCheck([push], { 7: green }, SHA)).toMatchObject({ ok: true });
     expect(ciCheck([], {}, SHA)).toMatchObject({
@@ -53,68 +51,46 @@ describe('the release gate', () => {
     });
     const byHand = { ...push, event: 'workflow_dispatch' };
     expect(ciCheck([byHand], { 7: green }, SHA)).toMatchObject({ ok: false });
-    // A failed part fails the gate, and the line names every part.
+    expect(ciCheck([push], { 7: [...green, ...byHandOnly] }, SHA)).toEqual({
+      ok: true,
+      line: 'CI run 7, from a push of aaaaaaa, passed every job a release needs.',
+    });
+    expect(REQUIRED_JOBS).toEqual([
+      'Secret scan (gitleaks, whole history)',
+      'Typecheck, lint, unit tests (Ubuntu)',
+      'Small set in the app (windows-latest)',
+      'Small set in the app (macos-latest)',
+      'Small set in the app (macos-15-intel)',
+    ]);
+    // Each of them, on its own, stops a release when it is missing or is anything but green: none is only said.
+    for (const name of REQUIRED_JOBS) {
+      const without = ciCheck([push], { 7: green.filter((j) => j.name !== name) }, SHA);
+      expect(without.ok, `${name} missing`).toBe(false);
+      expect(without.line).toContain(' missing');
+      for (const conclusion of ['failure', 'cancelled', 'skipped', 'timed_out', 'neutral', null])
+        expect(
+          ciCheck([push], { 7: green.map((j) => (j.name === name ? { ...j, conclusion } : j)) }, SHA).ok,
+          `${name}: ${String(conclusion)}`,
+        ).toBe(false);
+      const running = green.map((j) =>
+        j.name === name ? { ...j, status: 'in_progress', conclusion: null } : j,
+      );
+      expect(ciCheck([push], { 7: running }, SHA)).toMatchObject({ ok: false });
+    }
+    // The line names every job as it stands.
     const red = green.map((j) =>
-      j.name === 'End-to-end and installers (windows-latest)' ? { ...j, conclusion: 'failure' } : j,
+      j.name === 'Small set in the app (macos-15-intel)' ? { ...j, conclusion: 'failure' } : j,
     );
     expect(ciCheck([push], { 7: red }, SHA)).toEqual({
       ok: false,
-      line: 'No CI run from a push of aaaaaaa passed every app job (run 7: Windows part 1 failure, Windows part 2 success, Windows part 3 success, Windows in Black part 1 success, Windows in Black part 2 success, Windows in Black part 3 success).',
+      line: 'No CI run from a push of aaaaaaa passed every job a release needs (run 7: Secret scan success, Types, lint and units success, Small set on Windows success, Small set on Apple silicon success, Small set on an Intel Mac failure).',
     });
-    // Every part of every system counts (Session 58: each system's suite in three parts side by side; the Black ones
-    // since Session 41, the Mac in parts since Session 55, in four since alpha.27, in five since alpha.28, in ten since
-    // alpha.29): every one
-    // green is the only pass.
-    expect(APP_JOBS).toEqual([
-      'End-to-end and installers (macos-latest)',
-      'End-to-end, part 2 of 10 (macos-latest)',
-      'End-to-end, part 3 of 10 (macos-latest)',
-      'End-to-end, part 4 of 10 (macos-latest)',
-      'End-to-end, part 5 of 10 (macos-latest)',
-      'End-to-end, part 6 of 10 (macos-latest)',
-      'End-to-end, part 7 of 10 (macos-latest)',
-      'End-to-end, part 8 of 10 (macos-latest)',
-      'End-to-end, part 9 of 10 (macos-latest)',
-      'End-to-end, part 10 of 10 (macos-latest)',
-      'End-to-end and installers (windows-latest)',
-      'End-to-end, part 2 of 3 (windows-latest)',
-      'End-to-end, part 3 of 3 (windows-latest)',
-      'End-to-end in Black, part 1 of 3 (windows-latest)',
-      'End-to-end in Black, part 2 of 3 (windows-latest)',
-      'End-to-end in Black, part 3 of 3 (windows-latest)',
-    ]);
-    // Decision B (the owner, 18 Dec 2026): every Windows part is required; the Mac's ten are said, not required.
-    expect(MAC_JOBS).toEqual(APP_JOBS.filter((name) => name.endsWith('(macos-latest)')));
-    expect(MAC_JOBS).toHaveLength(10);
-    expect(REQUIRED_JOBS).toEqual(APP_JOBS.slice(10));
-    for (const name of REQUIRED_JOBS) {
-      const short = green.filter((j) => j.name !== name);
-      expect(ciCheck([push], { 7: short }, SHA).ok).toBe(false);
-      expect(ciCheck([push], { 7: short }, SHA).line).toContain(' missing');
-    }
-    for (const name of MAC_JOBS) {
-      const short = green.filter((j) => j.name !== name);
-      expect(ciCheck([push], { 7: short }, SHA).ok).toBe(true);
-      expect(ciCheck([push], { 7: short }, SHA).line).toMatch(
-        /The Mac's parts, said and not required .* missing/u,
-      );
-    }
-    // A Mac part failing, or still running, does not stop the gate; the pass says each part as it stands.
-    const macRed = green.map((j) =>
-      j.name === 'End-to-end, part 4 of 10 (macos-latest)'
-        ? { ...j, conclusion: 'failure' }
-        : j.name === 'End-to-end, part 7 of 10 (macos-latest)'
-          ? { ...j, status: 'in_progress', conclusion: null }
-          : j,
-    );
-    expect(ciCheck([push], { 7: macRed }, SHA)).toEqual({
-      ok: true,
-      line: "CI run 7, from a push of aaaaaaa, passed every app job. The Mac's parts, said and not required (the owner's decision B, 18 Dec 2026: the owner's real Mac judges them): macOS part 1 success, macOS part 2 success, macOS part 3 success, macOS part 4 failure, macOS part 5 success, macOS part 6 success, macOS part 7 still running, macOS part 8 success, macOS part 9 success, macOS part 10 success.",
-    });
-    const white = green.filter((j) => !j.name.startsWith('End-to-end in Black'));
-    expect(ciCheck([push], { 7: white }, SHA).line).toContain(
-      'Windows in Black part 1 missing, Windows in Black part 2 missing, Windows in Black part 3 missing',
-    );
+    // A job the gate does not name, added to CI later, stops a release too while it is red.
+    const more = [...green, { name: 'A job added later', conclusion: 'failure' }];
+    expect(ciCheck([push], { 7: more }, SHA).line).toContain('A job added later failure');
+    expect(ciCheck([push], { 7: more }, SHA).ok).toBe(false);
+    // Another commit's run never counts.
+    expect(ciCheck([push], { 7: green }, OTHER).ok).toBe(false);
     // A run from before the parts (alpha.17's names) reads as it did.
     const before = [
       'End-to-end and installers (macos-latest)',
@@ -128,12 +104,12 @@ describe('the release gate', () => {
     }));
     expect(ciCheck([push], { 7: old }, SHA, {}, before)).toEqual({
       ok: false,
-      line: 'No CI run from a push of aaaaaaa passed every app job (run 7: macOS part 1 success, Windows part 1 success, Windows in Black success, macOS second half failure).',
+      line: 'No CI run from a push of aaaaaaa passed every job a release needs (run 7: macOS part 1 success, Windows part 1 success, Windows in Black success, macOS second half failure).',
     });
     // Passed on a re-run: it counts, and says so.
     expect(ciCheck([{ ...push, run_attempt: 2 }], { 7: green }, SHA)).toEqual({
       ok: true,
-      line: "CI run 7, from a push of aaaaaaa, passed every app job (on attempt 2: a re-run counts). The Mac's parts, said and not required (the owner's decision B, 18 Dec 2026: the owner's real Mac judges them): macOS part 1 success, macOS part 2 success, macOS part 3 success, macOS part 4 success, macOS part 5 success, macOS part 6 success, macOS part 7 success, macOS part 8 success, macOS part 9 success, macOS part 10 success.",
+      line: 'CI run 7, from a push of aaaaaaa, passed every job a release needs (on attempt 2: a re-run counts).',
     });
   });
 

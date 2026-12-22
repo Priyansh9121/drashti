@@ -3,13 +3,13 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MAC_PARTS, PARTS, partsCover, partsHere, testsOf } from '../../../scripts/e2e-parts.mjs';
-import { APP_JOBS } from '../../../scripts/release-gate.mjs';
 
 /*
  * The end-to-end suite in parts (Session 58, the owner: "a faster gate, without running less"). Each system's suite
  * runs in PARTS jobs side by side (Playwright's --shard, whole spec files); before part 1 runs, CI checks on that
  * system that the parts hold exactly the whole suite (scripts/e2e-parts.mjs --check). Here: that check's rule, and
- * that ci.yml runs every part on every system (macOS, Windows, Windows in Black) and the release gate counts each.
+ * that ci.yml runs every part on every system (macOS, Windows, Windows in Black). Since alpha.31 this full round is
+ * started by hand; a release needs the small set (small-set.test.ts).
  */
 
 const CI = readFileSync(join(__dirname, '..', '..', '..', '.github', 'workflows', 'ci.yml'), 'utf8');
@@ -124,7 +124,7 @@ describe('the end-to-end suite in parts (Session 58)', () => {
       expect(() => partsHere({ E2E_PARTS: bad })).toThrow(/E2E_PARTS/u);
   });
 
-  it('ci.yml runs every part on every system, checks the parts first, and the gate counts each', () => {
+  it('ci.yml runs every part on every system, checks the parts first, and only when it is started by hand', () => {
     expect(PARTS).toBe(3);
     expect(MAC_PARTS).toBe(10);
     const parts = Array.from({ length: PARTS }, (_, i) => i + 1);
@@ -171,16 +171,11 @@ describe('the end-to-end suite in parts (Session 58)', () => {
     expect(black).toContain(`run: pnpm test:e2e "--shard=$PART/${String(PARTS)}"`);
     expect(black).not.toContain('E2E_PARTS');
     expect(black).not.toContain('PWTEST_SHARD_WEIGHTS');
-    // No other job runs end-to-end tests.
+    // By hand only (alpha.31), and no other job runs the whole suite.
+    for (const job of [app, rest, black]) {
+      expect(job).toMatch(/\n {4}if: (?:>-\n {6})?github\.event_name == 'workflow_dispatch'/u);
+      expect(job).not.toMatch(/github\.event_name == 'p/u);
+    }
     expect(CI.match(/pnpm test:e2e/gu)).toHaveLength(3);
-    // The release gate counts exactly these jobs, by the names ci.yml gives them.
-    const named = [
-      'End-to-end and installers (macos-latest)',
-      ...macParts.slice(1).map((p) => `End-to-end, part ${String(p)} of ${String(MAC_PARTS)} (macos-latest)`),
-      'End-to-end and installers (windows-latest)',
-      ...parts.slice(1).map((p) => `End-to-end, part ${String(p)} of ${String(PARTS)} (windows-latest)`),
-      ...parts.map((p) => `End-to-end in Black, part ${String(p)} of ${String(PARTS)} (windows-latest)`),
-    ];
-    expect(APP_JOBS).toEqual(named);
   });
 });

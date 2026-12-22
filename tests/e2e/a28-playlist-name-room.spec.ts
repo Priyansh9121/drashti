@@ -300,10 +300,13 @@ test('the chosen playlist’s name has the whole row, at 1920 × 1080 and 1024 �
 /*
  * The backing under Rename and Delete is the chosen row's own fill (a28-review-ui #4, 12 Dec 2026): in every Depth look
  * a control's --state-fill is a colour of its own (measured for the named looks, White's a 10 % mix of its words), so a
- * backing in it drew a block of another colour on the row. White and Saffron (a named one), pointed at and pressed (a
- * pressed row takes P0's --d-press).
+ * backing in it drew a block of another colour on the row. Pointed at and pressed (a pressed row takes P0's --d-press).
+ * alpha.31: White and Saffron went with the old colours (the owner's approved Console set, 19 Dec 2026), so the two
+ * default colours and a warm and a silver one are read instead; the check compares the two fills, never a fixed colour.
+ * Console's chosen fill lets the ground through (console-look30.css, --console-acs), so what is compared is what is seen:
+ * the row's fill on the ground it lies on, and the backing on the row's words, which it is there to cover.
  */
-test('the chosen playlist’s backing under Rename and Delete is the row’s own fill, pointed at and pressed, in White and a named look (a28-review-ui #4)', async () => {
+test('the chosen playlist’s backing under Rename and Delete is the row’s own fill, pointed at and pressed, in four of the approved colours (a28-review-ui #4)', async () => {
   test.setTimeout(90_000);
   const { app } = await launchApp();
   try {
@@ -330,12 +333,24 @@ test('the chosen playlist’s backing under Rename and Delete is the row’s own
         const r = document.querySelector(`[data-testid="playlist-node"][data-node-id="${nodeId}"]`);
         const b = document.querySelector('[data-row-backing]');
         await Promise.all([r, b].flatMap((el) => el?.getAnimations().map((a) => a.finished) ?? []));
+        const pixel = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
+        if (!r || !b || !pixel) return { row: null, backing: null };
+        const seen = (layers: string[]) => {
+          for (const layer of layers) {
+            pixel.fillStyle = layer;
+            pixel.fillRect(0, 0, 1, 1);
+          }
+          return `rgb(${[...pixel.getImageData(0, 0, 1, 1).data].slice(0, 3).join(', ')})`;
+        };
+        const under: string[] = [];
+        for (let el: Element | null = r; el; el = el.parentElement)
+          under.unshift(getComputedStyle(el).backgroundColor);
         return {
-          row: r ? getComputedStyle(r).backgroundColor : null,
-          backing: b ? getComputedStyle(b).backgroundColor : null,
+          row: seen(under),
+          backing: seen([getComputedStyle(r).color, getComputedStyle(b).backgroundColor]),
         };
       }, id);
-    for (const look of ['white', 'saffron']) {
+    for (const look of ['36', '01', '15', '47']) {
       await chooseMenuItem(app, `appearance-${look}`);
       await expect(win.locator('html')).toHaveAttribute('data-appearance', look);
       await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');

@@ -109,7 +109,8 @@ README's "Commands" has them all, and the switches (`DRASHTI_*`) under "Switches
   ships with. Some FFmpeg tests skip where FFmpeg has not been fetched; others need it to make their fixtures and
   fail without it. Fetch FFmpeg before running the full suite; on CI's Mac and Windows a missing FFmpeg fails the
   checks.
-- **End-to-end tests** are Playwright tests that start the real app. The whole suite runs on CI. On a computer
+- **End-to-end tests** are Playwright tests that start the real app. CI runs a small set of them for every push
+  (`playwright.small.config.ts`), and the whole suite when it is started by hand. On a computer
   someone is using, run one spec at a time, after a build: `pnpm build`, then
   `pnpm exec playwright test tests/e2e/smoke.spec.ts`. Runs outside CI are quiet: Drashti never comes to the front,
   covers the screen or makes a sound, and the few tests that need real focus or a whole display skip themselves.
@@ -164,10 +165,10 @@ each system. If you could check only one system, say so and ask the owner for th
 
 Only the owner and the release lead publish a release. The **Release** workflow (`.github/workflows/release.yml`)
 publishes only when it is started by hand from `main` with **publish** ticked, and only past the release gate: the
-tag new, the commit `main`, a CI run from a push of it green on every app job, and every file as its checksums say.
-Since alpha.29 (the owner's decision B, 18 Dec 2026) the app jobs it requires are Windows'; the Mac's ten parts still
-run on CI's virtual Mac and are said, and the release lead re-runs every test that failed there, or passed only on its
-retry, on a real Mac with no retries: a failure there, or a real bug, stops the release. Started any other way, or on a push to `release-dry-run`, it is a dry run that publishes nothing.
+tag new, the commit `main`, a CI run from a push of it green on every job a release needs (the secret scan, the
+Ubuntu checks and the small set on Windows, an Apple silicon Mac and an Intel Mac: none is only said), and every file
+as its checksums say. The heavy testing, the whole end-to-end suite with no retries, is done before that on the owner's
+Mac, and a failure there stops the release. Started any other way, or on a push to `release-dry-run`, it is a dry run that publishes nothing.
 
 So never start the Release workflow, push a `v…` tag, move `main`, or edit a release or its notes. A release's notes
 are its section of `CHANGELOG.md`, which the owner writes.
