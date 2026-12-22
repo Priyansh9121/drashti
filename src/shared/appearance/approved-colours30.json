@@ -40,80 +40,26 @@
         "hdc": "#424443"
       },
       "c": [
-        [
-          "Words",
-          "14.5"
-        ],
-        [
-          "Quiet words",
-          "7.8"
-        ],
-        [
-          "Button",
-          "8.9"
-        ],
-        [
-          "Hover",
-          "10.2"
-        ],
-        [
-          "Pressed",
-          "8.5"
-        ],
-        [
-          "Chosen",
-          "7.5"
-        ],
-        [
-          "Next label",
-          "7.5"
-        ],
-        [
-          "Focus",
-          "8.5"
-        ],
-        [
-          "On air",
-          "5.2"
-        ]
+        ["Words", "14.5"],
+        ["Quiet words", "7.8"],
+        ["Button", "8.9"],
+        ["Hover", "10.2"],
+        ["Pressed", "8.5"],
+        ["Chosen", "7.5"],
+        ["Next label", "7.5"],
+        ["Focus", "8.5"],
+        ["On air", "5.2"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#0c1634"
-        ],
-        [
-          "Panels",
-          "#122047"
-        ],
-        [
-          "Top bar",
-          "#122047"
-        ],
-        [
-          "Words",
-          "#f2f5fc"
-        ],
-        [
-          "Chosen",
-          "#d4af37"
-        ],
-        [
-          "Main button",
-          "#d4af37"
-        ],
-        [
-          "On hover",
-          "#dcbd5b"
-        ],
-        [
-          "Pressed",
-          "#cdac41"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#0c1634"],
+        ["Panels", "#122047"],
+        ["Top bar", "#122047"],
+        ["Words", "#f2f5fc"],
+        ["Chosen", "#d4af37"],
+        ["Main button", "#d4af37"],
+        ["On hover", "#dcbd5b"],
+        ["Pressed", "#cdac41"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#0c1634",
@@ -166,80 +112,26 @@
         "hdc": "#424443"
       },
       "c": [
-        [
-          "Words",
-          "14.5"
-        ],
-        [
-          "Quiet words",
-          "7.8"
-        ],
-        [
-          "Button",
-          "8.9"
-        ],
-        [
-          "Hover",
-          "10.5"
-        ],
-        [
-          "Pressed",
-          "8.6"
-        ],
-        [
-          "Chosen",
-          "7.5"
-        ],
-        [
-          "Next label",
-          "7.5"
-        ],
-        [
-          "Focus",
-          "8.5"
-        ],
-        [
-          "On air",
-          "5.2"
-        ]
+        ["Words", "14.5"],
+        ["Quiet words", "7.8"],
+        ["Button", "8.9"],
+        ["Hover", "10.5"],
+        ["Pressed", "8.6"],
+        ["Chosen", "7.5"],
+        ["Next label", "7.5"],
+        ["Focus", "8.5"],
+        ["On air", "5.2"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#0c1634"
-        ],
-        [
-          "Panels",
-          "#122047"
-        ],
-        [
-          "Top bar",
-          "#122047"
-        ],
-        [
-          "Words",
-          "#f2f5fc"
-        ],
-        [
-          "Chosen",
-          "#d4af37"
-        ],
-        [
-          "Main button",
-          "gold foil"
-        ],
-        [
-          "On hover",
-          "#e0bf55"
-        ],
-        [
-          "Pressed",
-          "#d1ac3e"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#0c1634"],
+        ["Panels", "#122047"],
+        ["Top bar", "#122047"],
+        ["Words", "#f2f5fc"],
+        ["Chosen", "#d4af37"],
+        ["Main button", "gold foil"],
+        ["On hover", "#e0bf55"],
+        ["Pressed", "#d1ac3e"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#0c1634",
@@ -292,80 +184,26 @@
         "hdc": "#432040"
       },
       "c": [
-        [
-          "Words",
-          "14.5"
-        ],
-        [
-          "Quiet words",
-          "7.8"
-        ],
-        [
-          "Button",
-          "5.1"
-        ],
-        [
-          "Hover",
-          "6.0"
-        ],
-        [
-          "Pressed",
-          "7.2"
-        ],
-        [
-          "Chosen",
-          "3.1"
-        ],
-        [
-          "Next label",
-          "4.7"
-        ],
-        [
-          "Focus",
-          "3.5"
-        ],
-        [
-          "On air",
-          "5.2"
-        ]
+        ["Words", "14.5"],
+        ["Quiet words", "7.8"],
+        ["Button", "5.1"],
+        ["Hover", "6.0"],
+        ["Pressed", "7.2"],
+        ["Chosen", "3.1"],
+        ["Next label", "4.7"],
+        ["Focus", "3.5"],
+        ["On air", "5.2"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#0c1634"
-        ],
-        [
-          "Panels",
-          "#122047"
-        ],
-        [
-          "Top bar",
-          "#122047"
-        ],
-        [
-          "Words",
-          "#f2f5fc"
-        ],
-        [
-          "Chosen",
-          "#d71f2b"
-        ],
-        [
-          "Main button",
-          "#d71f2b"
-        ],
-        [
-          "On hover",
-          "#c21c27"
-        ],
-        [
-          "Pressed",
-          "#ac1922"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#0c1634"],
+        ["Panels", "#122047"],
+        ["Top bar", "#122047"],
+        ["Words", "#f2f5fc"],
+        ["Chosen", "#d71f2b"],
+        ["Main button", "#d71f2b"],
+        ["On hover", "#c21c27"],
+        ["Pressed", "#ac1922"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#0c1634",
@@ -418,80 +256,26 @@
         "hdc": "#413f32"
       },
       "c": [
-        [
-          "Words",
-          "15.4"
-        ],
-        [
-          "Quiet words",
-          "7.8"
-        ],
-        [
-          "Button",
-          "8.9"
-        ],
-        [
-          "Hover",
-          "10.2"
-        ],
-        [
-          "Pressed",
-          "8.5"
-        ],
-        [
-          "Chosen",
-          "8.2"
-        ],
-        [
-          "Next label",
-          "8.2"
-        ],
-        [
-          "Focus",
-          "8.9"
-        ],
-        [
-          "On air",
-          "5.5"
-        ]
+        ["Words", "15.4"],
+        ["Quiet words", "7.8"],
+        ["Button", "8.9"],
+        ["Hover", "10.2"],
+        ["Pressed", "8.5"],
+        ["Chosen", "8.2"],
+        ["Next label", "8.2"],
+        ["Focus", "8.9"],
+        ["On air", "5.5"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#0a1222"
-        ],
-        [
-          "Panels",
-          "#101a30"
-        ],
-        [
-          "Top bar",
-          "#101a30"
-        ],
-        [
-          "Words",
-          "#eef2f9"
-        ],
-        [
-          "Chosen",
-          "#d4af37"
-        ],
-        [
-          "Main button",
-          "#d4af37"
-        ],
-        [
-          "On hover",
-          "#dcbd5b"
-        ],
-        [
-          "Pressed",
-          "#cdac41"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#0a1222"],
+        ["Panels", "#101a30"],
+        ["Top bar", "#101a30"],
+        ["Words", "#eef2f9"],
+        ["Chosen", "#d4af37"],
+        ["Main button", "#d4af37"],
+        ["On hover", "#dcbd5b"],
+        ["Pressed", "#cdac41"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#0a1222",
@@ -544,80 +328,26 @@
         "hdc": "#3a2830"
       },
       "c": [
-        [
-          "Words",
-          "15.4"
-        ],
-        [
-          "Quiet words",
-          "7.8"
-        ],
-        [
-          "Button",
-          "5.0"
-        ],
-        [
-          "Hover",
-          "5.9"
-        ],
-        [
-          "Pressed",
-          "7.0"
-        ],
-        [
-          "Chosen",
-          "3.5"
-        ],
-        [
-          "Next label",
-          "4.8"
-        ],
-        [
-          "Focus",
-          "3.8"
-        ],
-        [
-          "On air",
-          "5.5"
-        ]
+        ["Words", "15.4"],
+        ["Quiet words", "7.8"],
+        ["Button", "5.0"],
+        ["Hover", "5.9"],
+        ["Pressed", "7.0"],
+        ["Chosen", "3.5"],
+        ["Next label", "4.8"],
+        ["Focus", "3.8"],
+        ["On air", "5.5"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#0a1222"
-        ],
-        [
-          "Panels",
-          "#101a30"
-        ],
-        [
-          "Top bar",
-          "#101a30"
-        ],
-        [
-          "Words",
-          "#eef2f9"
-        ],
-        [
-          "Chosen",
-          "#b8502f"
-        ],
-        [
-          "Main button",
-          "#b8502f"
-        ],
-        [
-          "On hover",
-          "#a6482a"
-        ],
-        [
-          "Pressed",
-          "#934026"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#0a1222"],
+        ["Panels", "#101a30"],
+        ["Top bar", "#101a30"],
+        ["Words", "#eef2f9"],
+        ["Chosen", "#b8502f"],
+        ["Main button", "#b8502f"],
+        ["On hover", "#a6482a"],
+        ["Pressed", "#934026"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#0a1222",
@@ -670,80 +400,26 @@
         "hdc": "#443b1f"
       },
       "c": [
-        [
-          "Words",
-          "16.7"
-        ],
-        [
-          "Quiet words",
-          "7.7"
-        ],
-        [
-          "Button",
-          "8.9"
-        ],
-        [
-          "Hover",
-          "10.2"
-        ],
-        [
-          "Pressed",
-          "8.5"
-        ],
-        [
-          "Chosen",
-          "8.7"
-        ],
-        [
-          "Next label",
-          "8.7"
-        ],
-        [
-          "Focus",
-          "9.4"
-        ],
-        [
-          "On air",
-          "5.8"
-        ]
+        ["Words", "16.7"],
+        ["Quiet words", "7.7"],
+        ["Button", "8.9"],
+        ["Hover", "10.2"],
+        ["Pressed", "8.5"],
+        ["Chosen", "8.7"],
+        ["Next label", "8.7"],
+        ["Focus", "9.4"],
+        ["On air", "5.8"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#0b0b0d"
-        ],
-        [
-          "Panels",
-          "#141417"
-        ],
-        [
-          "Top bar",
-          "#141417"
-        ],
-        [
-          "Words",
-          "#f5f4f1"
-        ],
-        [
-          "Chosen",
-          "#d4af37"
-        ],
-        [
-          "Main button",
-          "#d4af37"
-        ],
-        [
-          "On hover",
-          "#dcbd5b"
-        ],
-        [
-          "Pressed",
-          "#cdac41"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#0b0b0d"],
+        ["Panels", "#141417"],
+        ["Top bar", "#141417"],
+        ["Words", "#f5f4f1"],
+        ["Chosen", "#d4af37"],
+        ["Main button", "#d4af37"],
+        ["On hover", "#dcbd5b"],
+        ["Pressed", "#cdac41"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#0b0b0d",
@@ -796,80 +472,26 @@
         "hdc": "#443b1f"
       },
       "c": [
-        [
-          "Words",
-          "16.7"
-        ],
-        [
-          "Quiet words",
-          "7.7"
-        ],
-        [
-          "Button",
-          "8.9"
-        ],
-        [
-          "Hover",
-          "10.5"
-        ],
-        [
-          "Pressed",
-          "8.6"
-        ],
-        [
-          "Chosen",
-          "8.7"
-        ],
-        [
-          "Next label",
-          "8.7"
-        ],
-        [
-          "Focus",
-          "9.4"
-        ],
-        [
-          "On air",
-          "5.8"
-        ]
+        ["Words", "16.7"],
+        ["Quiet words", "7.7"],
+        ["Button", "8.9"],
+        ["Hover", "10.5"],
+        ["Pressed", "8.6"],
+        ["Chosen", "8.7"],
+        ["Next label", "8.7"],
+        ["Focus", "9.4"],
+        ["On air", "5.8"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#0b0b0d"
-        ],
-        [
-          "Panels",
-          "#141417"
-        ],
-        [
-          "Top bar",
-          "#141417"
-        ],
-        [
-          "Words",
-          "#f5f4f1"
-        ],
-        [
-          "Chosen",
-          "#d4af37"
-        ],
-        [
-          "Main button",
-          "gold foil"
-        ],
-        [
-          "On hover",
-          "#e0bf55"
-        ],
-        [
-          "Pressed",
-          "#d1ac3e"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#0b0b0d"],
+        ["Panels", "#141417"],
+        ["Top bar", "#141417"],
+        ["Words", "#f5f4f1"],
+        ["Chosen", "#d4af37"],
+        ["Main button", "gold foil"],
+        ["On hover", "#e0bf55"],
+        ["Pressed", "#d1ac3e"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#0b0b0d",
@@ -922,80 +544,26 @@
         "hdc": "#48443b"
       },
       "c": [
-        [
-          "Words",
-          "16.7"
-        ],
-        [
-          "Quiet words",
-          "7.7"
-        ],
-        [
-          "Button",
-          "12.6"
-        ],
-        [
-          "Hover",
-          "13.6"
-        ],
-        [
-          "Pressed",
-          "10.1"
-        ],
-        [
-          "Chosen",
-          "12.4"
-        ],
-        [
-          "Next label",
-          "12.4"
-        ],
-        [
-          "Focus",
-          "13.2"
-        ],
-        [
-          "On air",
-          "5.8"
-        ]
+        ["Words", "16.7"],
+        ["Quiet words", "7.7"],
+        ["Button", "12.6"],
+        ["Hover", "13.6"],
+        ["Pressed", "10.1"],
+        ["Chosen", "12.4"],
+        ["Next label", "12.4"],
+        ["Focus", "13.2"],
+        ["On air", "5.8"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#0b0b0d"
-        ],
-        [
-          "Panels",
-          "#141417"
-        ],
-        [
-          "Top bar",
-          "#141417"
-        ],
-        [
-          "Words",
-          "#f5f4f1"
-        ],
-        [
-          "Chosen",
-          "#e6d2a8"
-        ],
-        [
-          "Main button",
-          "#e6d2a8"
-        ],
-        [
-          "On hover",
-          "#ebdab8"
-        ],
-        [
-          "Pressed",
-          "#cfbd97"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#0b0b0d"],
+        ["Panels", "#141417"],
+        ["Top bar", "#141417"],
+        ["Words", "#f5f4f1"],
+        ["Chosen", "#e6d2a8"],
+        ["Main button", "#e6d2a8"],
+        ["On hover", "#ebdab8"],
+        ["Pressed", "#cfbd97"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#0b0b0d",
@@ -1048,80 +616,26 @@
         "hdc": "#1b2648"
       },
       "c": [
-        [
-          "Words",
-          "16.7"
-        ],
-        [
-          "Quiet words",
-          "7.7"
-        ],
-        [
-          "Button",
-          "6.5"
-        ],
-        [
-          "Hover",
-          "7.6"
-        ],
-        [
-          "Pressed",
-          "8.8"
-        ],
-        [
-          "Chosen",
-          "3.2"
-        ],
-        [
-          "Next label",
-          "4.5"
-        ],
-        [
-          "Focus",
-          "3.4"
-        ],
-        [
-          "On air",
-          "5.8"
-        ]
+        ["Words", "16.7"],
+        ["Quiet words", "7.7"],
+        ["Button", "6.5"],
+        ["Hover", "7.6"],
+        ["Pressed", "8.8"],
+        ["Chosen", "3.2"],
+        ["Next label", "4.5"],
+        ["Focus", "3.4"],
+        ["On air", "5.8"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#0b0b0d"
-        ],
-        [
-          "Panels",
-          "#141417"
-        ],
-        [
-          "Top bar",
-          "#141417"
-        ],
-        [
-          "Words",
-          "#f5f4f1"
-        ],
-        [
-          "Chosen",
-          "#305ada"
-        ],
-        [
-          "Main button",
-          "#2350d8"
-        ],
-        [
-          "On hover",
-          "#2048c2"
-        ],
-        [
-          "Pressed",
-          "#1c40ad"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#0b0b0d"],
+        ["Panels", "#141417"],
+        ["Top bar", "#141417"],
+        ["Words", "#f5f4f1"],
+        ["Chosen", "#305ada"],
+        ["Main button", "#2350d8"],
+        ["On hover", "#2048c2"],
+        ["Pressed", "#1c40ad"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#0b0b0d",
@@ -1174,80 +688,26 @@
         "hdc": "#414246"
       },
       "c": [
-        [
-          "Words",
-          "16.7"
-        ],
-        [
-          "Quiet words",
-          "7.7"
-        ],
-        [
-          "Button",
-          "11.6"
-        ],
-        [
-          "Hover",
-          "12.7"
-        ],
-        [
-          "Pressed",
-          "9.4"
-        ],
-        [
-          "Chosen",
-          "11.4"
-        ],
-        [
-          "Next label",
-          "11.4"
-        ],
-        [
-          "Focus",
-          "12.2"
-        ],
-        [
-          "On air",
-          "5.8"
-        ]
+        ["Words", "16.7"],
+        ["Quiet words", "7.7"],
+        ["Button", "11.6"],
+        ["Hover", "12.7"],
+        ["Pressed", "9.4"],
+        ["Chosen", "11.4"],
+        ["Next label", "11.4"],
+        ["Focus", "12.2"],
+        ["On air", "5.8"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#0b0b0d"
-        ],
-        [
-          "Panels",
-          "#141417"
-        ],
-        [
-          "Top bar",
-          "#141417"
-        ],
-        [
-          "Words",
-          "#f5f4f1"
-        ],
-        [
-          "Chosen",
-          "#c8ccd2"
-        ],
-        [
-          "Main button",
-          "#c8ccd2"
-        ],
-        [
-          "On hover",
-          "#d2d5da"
-        ],
-        [
-          "Pressed",
-          "#b4b8bd"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#0b0b0d"],
+        ["Panels", "#141417"],
+        ["Top bar", "#141417"],
+        ["Words", "#f5f4f1"],
+        ["Chosen", "#c8ccd2"],
+        ["Main button", "#c8ccd2"],
+        ["On hover", "#d2d5da"],
+        ["Pressed", "#b4b8bd"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#0b0b0d",
@@ -1300,80 +760,26 @@
         "hdc": "#3d231d"
       },
       "c": [
-        [
-          "Words",
-          "16.7"
-        ],
-        [
-          "Quiet words",
-          "7.7"
-        ],
-        [
-          "Button",
-          "5.0"
-        ],
-        [
-          "Hover",
-          "5.9"
-        ],
-        [
-          "Pressed",
-          "7.0"
-        ],
-        [
-          "Chosen",
-          "3.7"
-        ],
-        [
-          "Next label",
-          "4.6"
-        ],
-        [
-          "Focus",
-          "4.0"
-        ],
-        [
-          "On air",
-          "5.8"
-        ]
+        ["Words", "16.7"],
+        ["Quiet words", "7.7"],
+        ["Button", "5.0"],
+        ["Hover", "5.9"],
+        ["Pressed", "7.0"],
+        ["Chosen", "3.7"],
+        ["Next label", "4.6"],
+        ["Focus", "4.0"],
+        ["On air", "5.8"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#0b0b0d"
-        ],
-        [
-          "Panels",
-          "#141417"
-        ],
-        [
-          "Top bar",
-          "#141417"
-        ],
-        [
-          "Words",
-          "#f5f4f1"
-        ],
-        [
-          "Chosen",
-          "#b8502f"
-        ],
-        [
-          "Main button",
-          "#b8502f"
-        ],
-        [
-          "On hover",
-          "#a6482a"
-        ],
-        [
-          "Pressed",
-          "#934026"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#0b0b0d"],
+        ["Panels", "#141417"],
+        ["Top bar", "#141417"],
+        ["Words", "#f5f4f1"],
+        ["Chosen", "#b8502f"],
+        ["Main button", "#b8502f"],
+        ["On hover", "#a6482a"],
+        ["Pressed", "#934026"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#0b0b0d",
@@ -1426,80 +832,26 @@
         "hdc": "#4c4327"
       },
       "c": [
-        [
-          "Words",
-          "14.7"
-        ],
-        [
-          "Quiet words",
-          "6.8"
-        ],
-        [
-          "Button",
-          "8.9"
-        ],
-        [
-          "Hover",
-          "10.2"
-        ],
-        [
-          "Pressed",
-          "8.5"
-        ],
-        [
-          "Chosen",
-          "7.8"
-        ],
-        [
-          "Next label",
-          "7.8"
-        ],
-        [
-          "Focus",
-          "8.6"
-        ],
-        [
-          "On air",
-          "5.3"
-        ]
+        ["Words", "14.7"],
+        ["Quiet words", "6.8"],
+        ["Button", "8.9"],
+        ["Hover", "10.2"],
+        ["Pressed", "8.5"],
+        ["Chosen", "7.8"],
+        ["Next label", "7.8"],
+        ["Focus", "8.6"],
+        ["On air", "5.3"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#161618"
-        ],
-        [
-          "Panels",
-          "#1f1f22"
-        ],
-        [
-          "Top bar",
-          "#1f1f22"
-        ],
-        [
-          "Words",
-          "#f2f2f2"
-        ],
-        [
-          "Chosen",
-          "#d4af37"
-        ],
-        [
-          "Main button",
-          "#d4af37"
-        ],
-        [
-          "On hover",
-          "#dcbd5b"
-        ],
-        [
-          "Pressed",
-          "#cdac41"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#161618"],
+        ["Panels", "#1f1f22"],
+        ["Top bar", "#1f1f22"],
+        ["Words", "#f2f2f2"],
+        ["Chosen", "#d4af37"],
+        ["Main button", "#d4af37"],
+        ["On hover", "#dcbd5b"],
+        ["Pressed", "#cdac41"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#161618",
@@ -1552,80 +904,26 @@
         "hdc": "#4d1f24"
       },
       "c": [
-        [
-          "Words",
-          "14.7"
-        ],
-        [
-          "Quiet words",
-          "6.8"
-        ],
-        [
-          "Button",
-          "5.1"
-        ],
-        [
-          "Hover",
-          "6.0"
-        ],
-        [
-          "Pressed",
-          "7.2"
-        ],
-        [
-          "Chosen",
-          "3.2"
-        ],
-        [
-          "Next label",
-          "4.9"
-        ],
-        [
-          "Focus",
-          "3.5"
-        ],
-        [
-          "On air",
-          "5.3"
-        ]
+        ["Words", "14.7"],
+        ["Quiet words", "6.8"],
+        ["Button", "5.1"],
+        ["Hover", "6.0"],
+        ["Pressed", "7.2"],
+        ["Chosen", "3.2"],
+        ["Next label", "4.9"],
+        ["Focus", "3.5"],
+        ["On air", "5.3"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#161618"
-        ],
-        [
-          "Panels",
-          "#1f1f22"
-        ],
-        [
-          "Top bar",
-          "#1f1f22"
-        ],
-        [
-          "Words",
-          "#f2f2f2"
-        ],
-        [
-          "Chosen",
-          "#d71f2b"
-        ],
-        [
-          "Main button",
-          "#d71f2b"
-        ],
-        [
-          "On hover",
-          "#c21c27"
-        ],
-        [
-          "Pressed",
-          "#ac1922"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#161618"],
+        ["Panels", "#1f1f22"],
+        ["Top bar", "#1f1f22"],
+        ["Words", "#f2f2f2"],
+        ["Chosen", "#d71f2b"],
+        ["Main button", "#d71f2b"],
+        ["On hover", "#c21c27"],
+        ["Pressed", "#ac1922"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#161618",
@@ -1678,80 +976,26 @@
         "hdc": "#263051"
       },
       "c": [
-        [
-          "Words",
-          "14.7"
-        ],
-        [
-          "Quiet words",
-          "6.8"
-        ],
-        [
-          "Button",
-          "6.5"
-        ],
-        [
-          "Hover",
-          "7.6"
-        ],
-        [
-          "Pressed",
-          "8.8"
-        ],
-        [
-          "Chosen",
-          "3.2"
-        ],
-        [
-          "Next label",
-          "5.0"
-        ],
-        [
-          "Focus",
-          "3.5"
-        ],
-        [
-          "On air",
-          "5.3"
-        ]
+        ["Words", "14.7"],
+        ["Quiet words", "6.8"],
+        ["Button", "6.5"],
+        ["Hover", "7.6"],
+        ["Pressed", "8.8"],
+        ["Chosen", "3.2"],
+        ["Next label", "5.0"],
+        ["Focus", "3.5"],
+        ["On air", "5.3"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#161618"
-        ],
-        [
-          "Panels",
-          "#1f1f22"
-        ],
-        [
-          "Top bar",
-          "#1f1f22"
-        ],
-        [
-          "Words",
-          "#f2f2f2"
-        ],
-        [
-          "Chosen",
-          "#3d65dd"
-        ],
-        [
-          "Main button",
-          "#2350d8"
-        ],
-        [
-          "On hover",
-          "#2048c2"
-        ],
-        [
-          "Pressed",
-          "#1c40ad"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#161618"],
+        ["Panels", "#1f1f22"],
+        ["Top bar", "#1f1f22"],
+        ["Words", "#f2f2f2"],
+        ["Chosen", "#3d65dd"],
+        ["Main button", "#2350d8"],
+        ["On hover", "#2048c2"],
+        ["Pressed", "#1c40ad"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#161618",
@@ -1804,80 +1048,26 @@
         "hdc": "#514c44"
       },
       "c": [
-        [
-          "Words",
-          "14.7"
-        ],
-        [
-          "Quiet words",
-          "6.8"
-        ],
-        [
-          "Button",
-          "12.6"
-        ],
-        [
-          "Hover",
-          "13.6"
-        ],
-        [
-          "Pressed",
-          "10.1"
-        ],
-        [
-          "Chosen",
-          "11.1"
-        ],
-        [
-          "Next label",
-          "11.1"
-        ],
-        [
-          "Focus",
-          "12.2"
-        ],
-        [
-          "On air",
-          "5.3"
-        ]
+        ["Words", "14.7"],
+        ["Quiet words", "6.8"],
+        ["Button", "12.6"],
+        ["Hover", "13.6"],
+        ["Pressed", "10.1"],
+        ["Chosen", "11.1"],
+        ["Next label", "11.1"],
+        ["Focus", "12.2"],
+        ["On air", "5.3"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#161618"
-        ],
-        [
-          "Panels",
-          "#1f1f22"
-        ],
-        [
-          "Top bar",
-          "#1f1f22"
-        ],
-        [
-          "Words",
-          "#f2f2f2"
-        ],
-        [
-          "Chosen",
-          "#e6d2a8"
-        ],
-        [
-          "Main button",
-          "#e6d2a8"
-        ],
-        [
-          "On hover",
-          "#ebdab8"
-        ],
-        [
-          "Pressed",
-          "#cfbd97"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#161618"],
+        ["Panels", "#1f1f22"],
+        ["Top bar", "#1f1f22"],
+        ["Words", "#f2f2f2"],
+        ["Chosen", "#e6d2a8"],
+        ["Main button", "#e6d2a8"],
+        ["On hover", "#ebdab8"],
+        ["Pressed", "#cfbd97"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#161618",
@@ -1930,80 +1120,26 @@
         "hdc": "#452b25"
       },
       "c": [
-        [
-          "Words",
-          "14.7"
-        ],
-        [
-          "Quiet words",
-          "6.8"
-        ],
-        [
-          "Button",
-          "5.0"
-        ],
-        [
-          "Hover",
-          "5.9"
-        ],
-        [
-          "Pressed",
-          "7.0"
-        ],
-        [
-          "Chosen",
-          "3.3"
-        ],
-        [
-          "Next label",
-          "4.6"
-        ],
-        [
-          "Focus",
-          "3.6"
-        ],
-        [
-          "On air",
-          "5.3"
-        ]
+        ["Words", "14.7"],
+        ["Quiet words", "6.8"],
+        ["Button", "5.0"],
+        ["Hover", "5.9"],
+        ["Pressed", "7.0"],
+        ["Chosen", "3.3"],
+        ["Next label", "4.6"],
+        ["Focus", "3.6"],
+        ["On air", "5.3"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#161618"
-        ],
-        [
-          "Panels",
-          "#1f1f22"
-        ],
-        [
-          "Top bar",
-          "#1f1f22"
-        ],
-        [
-          "Words",
-          "#f2f2f2"
-        ],
-        [
-          "Chosen",
-          "#b8502f"
-        ],
-        [
-          "Main button",
-          "#b8502f"
-        ],
-        [
-          "On hover",
-          "#a6482a"
-        ],
-        [
-          "Pressed",
-          "#934026"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#161618"],
+        ["Panels", "#1f1f22"],
+        ["Top bar", "#1f1f22"],
+        ["Words", "#f2f2f2"],
+        ["Chosen", "#b8502f"],
+        ["Main button", "#b8502f"],
+        ["On hover", "#a6482a"],
+        ["Pressed", "#934026"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#161618",
@@ -2056,80 +1192,26 @@
         "hdc": "#4c4f54"
       },
       "c": [
-        [
-          "Words",
-          "14.0"
-        ],
-        [
-          "Quiet words",
-          "7.0"
-        ],
-        [
-          "Button",
-          "11.6"
-        ],
-        [
-          "Hover",
-          "12.7"
-        ],
-        [
-          "Pressed",
-          "9.4"
-        ],
-        [
-          "Chosen",
-          "9.5"
-        ],
-        [
-          "Next label",
-          "9.5"
-        ],
-        [
-          "Focus",
-          "10.6"
-        ],
-        [
-          "On air",
-          "5.0"
-        ]
+        ["Words", "14.0"],
+        ["Quiet words", "7.0"],
+        ["Button", "11.6"],
+        ["Hover", "12.7"],
+        ["Pressed", "9.4"],
+        ["Chosen", "9.5"],
+        ["Next label", "9.5"],
+        ["Focus", "10.6"],
+        ["On air", "5.0"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#1a1c20"
-        ],
-        [
-          "Panels",
-          "#22252a"
-        ],
-        [
-          "Top bar",
-          "#22252a"
-        ],
-        [
-          "Words",
-          "#f3f4f6"
-        ],
-        [
-          "Chosen",
-          "#c8ccd2"
-        ],
-        [
-          "Main button",
-          "#c8ccd2"
-        ],
-        [
-          "On hover",
-          "#d2d5da"
-        ],
-        [
-          "Pressed",
-          "#b4b8bd"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#1a1c20"],
+        ["Panels", "#22252a"],
+        ["Top bar", "#22252a"],
+        ["Words", "#f3f4f6"],
+        ["Chosen", "#c8ccd2"],
+        ["Main button", "#c8ccd2"],
+        ["On hover", "#d2d5da"],
+        ["Pressed", "#b4b8bd"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#1a1c20",
@@ -2182,80 +1264,26 @@
         "hdc": "#293557"
       },
       "c": [
-        [
-          "Words",
-          "14.0"
-        ],
-        [
-          "Quiet words",
-          "7.0"
-        ],
-        [
-          "Button",
-          "6.5"
-        ],
-        [
-          "Hover",
-          "7.6"
-        ],
-        [
-          "Pressed",
-          "8.8"
-        ],
-        [
-          "Chosen",
-          "3.0"
-        ],
-        [
-          "Next label",
-          "4.7"
-        ],
-        [
-          "Focus",
-          "3.3"
-        ],
-        [
-          "On air",
-          "5.0"
-        ]
+        ["Words", "14.0"],
+        ["Quiet words", "7.0"],
+        ["Button", "6.5"],
+        ["Hover", "7.6"],
+        ["Pressed", "8.8"],
+        ["Chosen", "3.0"],
+        ["Next label", "4.7"],
+        ["Focus", "3.3"],
+        ["On air", "5.0"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#1a1c20"
-        ],
-        [
-          "Panels",
-          "#22252a"
-        ],
-        [
-          "Top bar",
-          "#22252a"
-        ],
-        [
-          "Words",
-          "#f3f4f6"
-        ],
-        [
-          "Chosen",
-          "#3d65dd"
-        ],
-        [
-          "Main button",
-          "#2350d8"
-        ],
-        [
-          "On hover",
-          "#2048c2"
-        ],
-        [
-          "Pressed",
-          "#1c40ad"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#1a1c20"],
+        ["Panels", "#22252a"],
+        ["Top bar", "#22252a"],
+        ["Words", "#f3f4f6"],
+        ["Chosen", "#3d65dd"],
+        ["Main button", "#2350d8"],
+        ["On hover", "#2048c2"],
+        ["Pressed", "#1c40ad"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#1a1c20",
@@ -2308,80 +1336,26 @@
         "hdc": "#4e482d"
       },
       "c": [
-        [
-          "Words",
-          "14.0"
-        ],
-        [
-          "Quiet words",
-          "7.0"
-        ],
-        [
-          "Button",
-          "8.9"
-        ],
-        [
-          "Hover",
-          "10.2"
-        ],
-        [
-          "Pressed",
-          "8.5"
-        ],
-        [
-          "Chosen",
-          "7.3"
-        ],
-        [
-          "Next label",
-          "7.3"
-        ],
-        [
-          "Focus",
-          "8.1"
-        ],
-        [
-          "On air",
-          "5.0"
-        ]
+        ["Words", "14.0"],
+        ["Quiet words", "7.0"],
+        ["Button", "8.9"],
+        ["Hover", "10.2"],
+        ["Pressed", "8.5"],
+        ["Chosen", "7.3"],
+        ["Next label", "7.3"],
+        ["Focus", "8.1"],
+        ["On air", "5.0"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#1a1c20"
-        ],
-        [
-          "Panels",
-          "#22252a"
-        ],
-        [
-          "Top bar",
-          "#22252a"
-        ],
-        [
-          "Words",
-          "#f3f4f6"
-        ],
-        [
-          "Chosen",
-          "#d4af37"
-        ],
-        [
-          "Main button",
-          "#d4af37"
-        ],
-        [
-          "On hover",
-          "#dcbd5b"
-        ],
-        [
-          "Pressed",
-          "#cdac41"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#1a1c20"],
+        ["Panels", "#22252a"],
+        ["Top bar", "#22252a"],
+        ["Words", "#f3f4f6"],
+        ["Chosen", "#d4af37"],
+        ["Main button", "#d4af37"],
+        ["On hover", "#dcbd5b"],
+        ["Pressed", "#cdac41"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#1a1c20",
@@ -2434,80 +1408,26 @@
         "hdc": "#4f242a"
       },
       "c": [
-        [
-          "Words",
-          "14.0"
-        ],
-        [
-          "Quiet words",
-          "7.0"
-        ],
-        [
-          "Button",
-          "5.1"
-        ],
-        [
-          "Hover",
-          "6.0"
-        ],
-        [
-          "Pressed",
-          "7.2"
-        ],
-        [
-          "Chosen",
-          "3.0"
-        ],
-        [
-          "Next label",
-          "4.6"
-        ],
-        [
-          "Focus",
-          "3.3"
-        ],
-        [
-          "On air",
-          "5.0"
-        ]
+        ["Words", "14.0"],
+        ["Quiet words", "7.0"],
+        ["Button", "5.1"],
+        ["Hover", "6.0"],
+        ["Pressed", "7.2"],
+        ["Chosen", "3.0"],
+        ["Next label", "4.6"],
+        ["Focus", "3.3"],
+        ["On air", "5.0"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#1a1c20"
-        ],
-        [
-          "Panels",
-          "#22252a"
-        ],
-        [
-          "Top bar",
-          "#22252a"
-        ],
-        [
-          "Words",
-          "#f3f4f6"
-        ],
-        [
-          "Chosen",
-          "#d71f2b"
-        ],
-        [
-          "Main button",
-          "#d71f2b"
-        ],
-        [
-          "On hover",
-          "#c21c27"
-        ],
-        [
-          "Pressed",
-          "#ac1922"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#1a1c20"],
+        ["Panels", "#22252a"],
+        ["Top bar", "#22252a"],
+        ["Words", "#f3f4f6"],
+        ["Chosen", "#d71f2b"],
+        ["Main button", "#d71f2b"],
+        ["On hover", "#c21c27"],
+        ["Pressed", "#ac1922"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#1a1c20",
@@ -2560,80 +1480,26 @@
         "hdc": "#514638"
       },
       "c": [
-        [
-          "Words",
-          "15.2"
-        ],
-        [
-          "Quiet words",
-          "7.8"
-        ],
-        [
-          "Button",
-          "12.6"
-        ],
-        [
-          "Hover",
-          "13.6"
-        ],
-        [
-          "Pressed",
-          "10.1"
-        ],
-        [
-          "Chosen",
-          "11.8"
-        ],
-        [
-          "Next label",
-          "11.8"
-        ],
-        [
-          "Focus",
-          "12.6"
-        ],
-        [
-          "On air",
-          "5.5"
-        ]
+        ["Words", "15.2"],
+        ["Quiet words", "7.8"],
+        ["Button", "12.6"],
+        ["Hover", "13.6"],
+        ["Pressed", "10.1"],
+        ["Chosen", "11.8"],
+        ["Next label", "11.8"],
+        ["Focus", "12.6"],
+        ["On air", "5.5"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#16110d"
-        ],
-        [
-          "Panels",
-          "#1f1813"
-        ],
-        [
-          "Top bar",
-          "#1f1813"
-        ],
-        [
-          "Words",
-          "#f6eee3"
-        ],
-        [
-          "Chosen",
-          "#e6d2a8"
-        ],
-        [
-          "Main button",
-          "#e6d2a8"
-        ],
-        [
-          "On hover",
-          "#ebdab8"
-        ],
-        [
-          "Pressed",
-          "#cfbd97"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#16110d"],
+        ["Panels", "#1f1813"],
+        ["Top bar", "#1f1813"],
+        ["Words", "#f6eee3"],
+        ["Chosen", "#e6d2a8"],
+        ["Main button", "#e6d2a8"],
+        ["On hover", "#ebdab8"],
+        ["Pressed", "#cfbd97"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#16110d",
@@ -2686,80 +1552,26 @@
         "hdc": "#483829"
       },
       "c": [
-        [
-          "Words",
-          "15.2"
-        ],
-        [
-          "Quiet words",
-          "7.8"
-        ],
-        [
-          "Button",
-          "7.2"
-        ],
-        [
-          "Hover",
-          "8.7"
-        ],
-        [
-          "Pressed",
-          "5.9"
-        ],
-        [
-          "Chosen",
-          "6.8"
-        ],
-        [
-          "Next label",
-          "6.8"
-        ],
-        [
-          "Focus",
-          "7.2"
-        ],
-        [
-          "On air",
-          "5.5"
-        ]
+        ["Words", "15.2"],
+        ["Quiet words", "7.8"],
+        ["Button", "7.2"],
+        ["Hover", "8.7"],
+        ["Pressed", "5.9"],
+        ["Chosen", "6.8"],
+        ["Next label", "6.8"],
+        ["Focus", "7.2"],
+        ["On air", "5.5"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#16110d"
-        ],
-        [
-          "Panels",
-          "#1f1813"
-        ],
-        [
-          "Top bar",
-          "#1f1813"
-        ],
-        [
-          "Words",
-          "#f6eee3"
-        ],
-        [
-          "Chosen",
-          "#c19a6b"
-        ],
-        [
-          "Main button",
-          "#c19a6b"
-        ],
-        [
-          "On hover",
-          "#ccac86"
-        ],
-        [
-          "Pressed",
-          "#ae8b60"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#16110d"],
+        ["Panels", "#1f1813"],
+        ["Top bar", "#1f1813"],
+        ["Words", "#f6eee3"],
+        ["Chosen", "#c19a6b"],
+        ["Main button", "#c19a6b"],
+        ["On hover", "#ccac86"],
+        ["Pressed", "#ae8b60"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#16110d",
@@ -2812,80 +1624,26 @@
         "hdc": "#4c3e1c"
       },
       "c": [
-        [
-          "Words",
-          "15.2"
-        ],
-        [
-          "Quiet words",
-          "7.8"
-        ],
-        [
-          "Button",
-          "8.9"
-        ],
-        [
-          "Hover",
-          "10.2"
-        ],
-        [
-          "Pressed",
-          "8.5"
-        ],
-        [
-          "Chosen",
-          "8.3"
-        ],
-        [
-          "Next label",
-          "8.3"
-        ],
-        [
-          "Focus",
-          "8.9"
-        ],
-        [
-          "On air",
-          "5.5"
-        ]
+        ["Words", "15.2"],
+        ["Quiet words", "7.8"],
+        ["Button", "8.9"],
+        ["Hover", "10.2"],
+        ["Pressed", "8.5"],
+        ["Chosen", "8.3"],
+        ["Next label", "8.3"],
+        ["Focus", "8.9"],
+        ["On air", "5.5"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#16110d"
-        ],
-        [
-          "Panels",
-          "#1f1813"
-        ],
-        [
-          "Top bar",
-          "#1f1813"
-        ],
-        [
-          "Words",
-          "#f6eee3"
-        ],
-        [
-          "Chosen",
-          "#d4af37"
-        ],
-        [
-          "Main button",
-          "#d4af37"
-        ],
-        [
-          "On hover",
-          "#dcbd5b"
-        ],
-        [
-          "Pressed",
-          "#cdac41"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#16110d"],
+        ["Panels", "#1f1813"],
+        ["Top bar", "#1f1813"],
+        ["Words", "#f6eee3"],
+        ["Chosen", "#d4af37"],
+        ["Main button", "#d4af37"],
+        ["On hover", "#dcbd5b"],
+        ["Pressed", "#cdac41"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#16110d",
@@ -2938,80 +1696,26 @@
         "hdc": "#45261a"
       },
       "c": [
-        [
-          "Words",
-          "15.2"
-        ],
-        [
-          "Quiet words",
-          "7.8"
-        ],
-        [
-          "Button",
-          "5.0"
-        ],
-        [
-          "Hover",
-          "5.9"
-        ],
-        [
-          "Pressed",
-          "7.0"
-        ],
-        [
-          "Chosen",
-          "3.5"
-        ],
-        [
-          "Next label",
-          "4.9"
-        ],
-        [
-          "Focus",
-          "3.8"
-        ],
-        [
-          "On air",
-          "5.5"
-        ]
+        ["Words", "15.2"],
+        ["Quiet words", "7.8"],
+        ["Button", "5.0"],
+        ["Hover", "5.9"],
+        ["Pressed", "7.0"],
+        ["Chosen", "3.5"],
+        ["Next label", "4.9"],
+        ["Focus", "3.8"],
+        ["On air", "5.5"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#16110d"
-        ],
-        [
-          "Panels",
-          "#1f1813"
-        ],
-        [
-          "Top bar",
-          "#1f1813"
-        ],
-        [
-          "Words",
-          "#f6eee3"
-        ],
-        [
-          "Chosen",
-          "#b8502f"
-        ],
-        [
-          "Main button",
-          "#b8502f"
-        ],
-        [
-          "On hover",
-          "#a6482a"
-        ],
-        [
-          "Pressed",
-          "#934026"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#16110d"],
+        ["Panels", "#1f1813"],
+        ["Top bar", "#1f1813"],
+        ["Words", "#f6eee3"],
+        ["Chosen", "#b8502f"],
+        ["Main button", "#b8502f"],
+        ["On hover", "#a6482a"],
+        ["Pressed", "#934026"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#16110d",
@@ -3064,80 +1768,26 @@
         "hdc": "#c4c4c4"
       },
       "c": [
-        [
-          "Words",
-          "18.7"
-        ],
-        [
-          "Quiet words",
-          "7.3"
-        ],
-        [
-          "Button",
-          "8.9"
-        ],
-        [
-          "Hover",
-          "10.2"
-        ],
-        [
-          "Pressed",
-          "8.5"
-        ],
-        [
-          "Chosen",
-          "18.7"
-        ],
-        [
-          "Next label",
-          "18.7"
-        ],
-        [
-          "Focus",
-          "17.2"
-        ],
-        [
-          "On air",
-          "4.6"
-        ]
+        ["Words", "18.7"],
+        ["Quiet words", "7.3"],
+        ["Button", "8.9"],
+        ["Hover", "10.2"],
+        ["Pressed", "8.5"],
+        ["Chosen", "18.7"],
+        ["Next label", "18.7"],
+        ["Focus", "17.2"],
+        ["On air", "4.6"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#f5f5f4"
-        ],
-        [
-          "Panels",
-          "#ffffff"
-        ],
-        [
-          "Top bar",
-          "#ffffff"
-        ],
-        [
-          "Words",
-          "#121214"
-        ],
-        [
-          "Chosen",
-          "#121214"
-        ],
-        [
-          "Main button",
-          "#d4af37"
-        ],
-        [
-          "On hover",
-          "#dcbd5b"
-        ],
-        [
-          "Pressed",
-          "#cdac41"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#f5f5f4"],
+        ["Panels", "#ffffff"],
+        ["Top bar", "#ffffff"],
+        ["Words", "#121214"],
+        ["Chosen", "#121214"],
+        ["Main button", "#d4af37"],
+        ["On hover", "#dcbd5b"],
+        ["Pressed", "#cdac41"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#f5f5f4",
@@ -3190,80 +1840,26 @@
         "hdc": "#c4cad6"
       },
       "c": [
-        [
-          "Words",
-          "18.7"
-        ],
-        [
-          "Quiet words",
-          "7.3"
-        ],
-        [
-          "Button",
-          "14.0"
-        ],
-        [
-          "Hover",
-          "14.9"
-        ],
-        [
-          "Pressed",
-          "15.7"
-        ],
-        [
-          "Chosen",
-          "14.0"
-        ],
-        [
-          "Next label",
-          "14.0"
-        ],
-        [
-          "Focus",
-          "12.9"
-        ],
-        [
-          "On air",
-          "4.6"
-        ]
+        ["Words", "18.7"],
+        ["Quiet words", "7.3"],
+        ["Button", "14.0"],
+        ["Hover", "14.9"],
+        ["Pressed", "15.7"],
+        ["Chosen", "14.0"],
+        ["Next label", "14.0"],
+        ["Focus", "12.9"],
+        ["On air", "4.6"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#f5f5f4"
-        ],
-        [
-          "Panels",
-          "#ffffff"
-        ],
-        [
-          "Top bar",
-          "#ffffff"
-        ],
-        [
-          "Words",
-          "#121214"
-        ],
-        [
-          "Chosen",
-          "#15295a"
-        ],
-        [
-          "Main button",
-          "#15295a"
-        ],
-        [
-          "On hover",
-          "#132551"
-        ],
-        [
-          "Pressed",
-          "#112148"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#f5f5f4"],
+        ["Panels", "#ffffff"],
+        ["Top bar", "#ffffff"],
+        ["Words", "#121214"],
+        ["Chosen", "#15295a"],
+        ["Main button", "#15295a"],
+        ["On hover", "#132551"],
+        ["Pressed", "#112148"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#f5f5f4",
@@ -3316,80 +1912,26 @@
         "hdc": "#c8d3f5"
       },
       "c": [
-        [
-          "Words",
-          "18.7"
-        ],
-        [
-          "Quiet words",
-          "7.3"
-        ],
-        [
-          "Button",
-          "6.5"
-        ],
-        [
-          "Hover",
-          "7.6"
-        ],
-        [
-          "Pressed",
-          "8.8"
-        ],
-        [
-          "Chosen",
-          "6.5"
-        ],
-        [
-          "Next label",
-          "6.5"
-        ],
-        [
-          "Focus",
-          "6.0"
-        ],
-        [
-          "On air",
-          "4.6"
-        ]
+        ["Words", "18.7"],
+        ["Quiet words", "7.3"],
+        ["Button", "6.5"],
+        ["Hover", "7.6"],
+        ["Pressed", "8.8"],
+        ["Chosen", "6.5"],
+        ["Next label", "6.5"],
+        ["Focus", "6.0"],
+        ["On air", "4.6"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#f5f5f4"
-        ],
-        [
-          "Panels",
-          "#ffffff"
-        ],
-        [
-          "Top bar",
-          "#ffffff"
-        ],
-        [
-          "Words",
-          "#121214"
-        ],
-        [
-          "Chosen",
-          "#2350d8"
-        ],
-        [
-          "Main button",
-          "#2350d8"
-        ],
-        [
-          "On hover",
-          "#2048c2"
-        ],
-        [
-          "Pressed",
-          "#1c40ad"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#f5f5f4"],
+        ["Panels", "#ffffff"],
+        ["Top bar", "#ffffff"],
+        ["Words", "#121214"],
+        ["Chosen", "#2350d8"],
+        ["Main button", "#2350d8"],
+        ["On hover", "#2048c2"],
+        ["Pressed", "#1c40ad"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#f5f5f4",
@@ -3442,80 +1984,26 @@
         "hdc": "#f5c7ca"
       },
       "c": [
-        [
-          "Words",
-          "18.7"
-        ],
-        [
-          "Quiet words",
-          "7.3"
-        ],
-        [
-          "Button",
-          "5.1"
-        ],
-        [
-          "Hover",
-          "6.0"
-        ],
-        [
-          "Pressed",
-          "7.2"
-        ],
-        [
-          "Chosen",
-          "5.1"
-        ],
-        [
-          "Next label",
-          "5.1"
-        ],
-        [
-          "Focus",
-          "4.7"
-        ],
-        [
-          "On air",
-          "4.6"
-        ]
+        ["Words", "18.7"],
+        ["Quiet words", "7.3"],
+        ["Button", "5.1"],
+        ["Hover", "6.0"],
+        ["Pressed", "7.2"],
+        ["Chosen", "5.1"],
+        ["Next label", "5.1"],
+        ["Focus", "4.7"],
+        ["On air", "4.6"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#f5f5f4"
-        ],
-        [
-          "Panels",
-          "#ffffff"
-        ],
-        [
-          "Top bar",
-          "#ffffff"
-        ],
-        [
-          "Words",
-          "#121214"
-        ],
-        [
-          "Chosen",
-          "#d71f2b"
-        ],
-        [
-          "Main button",
-          "#d71f2b"
-        ],
-        [
-          "On hover",
-          "#c21c27"
-        ],
-        [
-          "Pressed",
-          "#ac1922"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#f5f5f4"],
+        ["Panels", "#ffffff"],
+        ["Top bar", "#ffffff"],
+        ["Words", "#121214"],
+        ["Chosen", "#d71f2b"],
+        ["Main button", "#d71f2b"],
+        ["On hover", "#c21c27"],
+        ["Pressed", "#ac1922"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#f5f5f4",
@@ -3568,80 +2056,26 @@
         "hdc": "#c4c4c5"
       },
       "c": [
-        [
-          "Words",
-          "18.7"
-        ],
-        [
-          "Quiet words",
-          "7.3"
-        ],
-        [
-          "Button",
-          "18.4"
-        ],
-        [
-          "Hover",
-          "18.7"
-        ],
-        [
-          "Pressed",
-          "19.0"
-        ],
-        [
-          "Chosen",
-          "18.4"
-        ],
-        [
-          "Next label",
-          "18.4"
-        ],
-        [
-          "Focus",
-          "16.9"
-        ],
-        [
-          "On air",
-          "4.6"
-        ]
+        ["Words", "18.7"],
+        ["Quiet words", "7.3"],
+        ["Button", "18.4"],
+        ["Hover", "18.7"],
+        ["Pressed", "19.0"],
+        ["Chosen", "18.4"],
+        ["Next label", "18.4"],
+        ["Focus", "16.9"],
+        ["On air", "4.6"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#f5f5f4"
-        ],
-        [
-          "Panels",
-          "#ffffff"
-        ],
-        [
-          "Top bar",
-          "#ffffff"
-        ],
-        [
-          "Words",
-          "#121214"
-        ],
-        [
-          "Chosen",
-          "#141416"
-        ],
-        [
-          "Main button",
-          "#141416"
-        ],
-        [
-          "On hover",
-          "#121214"
-        ],
-        [
-          "Pressed",
-          "#101012"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#f5f5f4"],
+        ["Panels", "#ffffff"],
+        ["Top bar", "#ffffff"],
+        ["Words", "#121214"],
+        ["Chosen", "#141416"],
+        ["Main button", "#141416"],
+        ["On hover", "#121214"],
+        ["Pressed", "#101012"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#f5f5f4",
@@ -3694,80 +2128,26 @@
         "hdc": "#edd3cb"
       },
       "c": [
-        [
-          "Words",
-          "18.7"
-        ],
-        [
-          "Quiet words",
-          "7.3"
-        ],
-        [
-          "Button",
-          "5.0"
-        ],
-        [
-          "Hover",
-          "5.9"
-        ],
-        [
-          "Pressed",
-          "7.0"
-        ],
-        [
-          "Chosen",
-          "5.0"
-        ],
-        [
-          "Next label",
-          "5.0"
-        ],
-        [
-          "Focus",
-          "4.6"
-        ],
-        [
-          "On air",
-          "4.6"
-        ]
+        ["Words", "18.7"],
+        ["Quiet words", "7.3"],
+        ["Button", "5.0"],
+        ["Hover", "5.9"],
+        ["Pressed", "7.0"],
+        ["Chosen", "5.0"],
+        ["Next label", "5.0"],
+        ["Focus", "4.6"],
+        ["On air", "4.6"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#f5f5f4"
-        ],
-        [
-          "Panels",
-          "#ffffff"
-        ],
-        [
-          "Top bar",
-          "#ffffff"
-        ],
-        [
-          "Words",
-          "#121214"
-        ],
-        [
-          "Chosen",
-          "#b8502f"
-        ],
-        [
-          "Main button",
-          "#b8502f"
-        ],
-        [
-          "On hover",
-          "#a6482a"
-        ],
-        [
-          "Pressed",
-          "#934026"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#f5f5f4"],
+        ["Panels", "#ffffff"],
+        ["Top bar", "#ffffff"],
+        ["Words", "#121214"],
+        ["Chosen", "#b8502f"],
+        ["Main button", "#b8502f"],
+        ["On hover", "#a6482a"],
+        ["Pressed", "#934026"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#f5f5f4",
@@ -3820,80 +2200,26 @@
         "hdc": "#c6c3bd"
       },
       "c": [
-        [
-          "Words",
-          "17.4"
-        ],
-        [
-          "Quiet words",
-          "7.3"
-        ],
-        [
-          "Button",
-          "8.9"
-        ],
-        [
-          "Hover",
-          "10.2"
-        ],
-        [
-          "Pressed",
-          "8.5"
-        ],
-        [
-          "Chosen",
-          "17.4"
-        ],
-        [
-          "Next label",
-          "17.4"
-        ],
-        [
-          "Focus",
-          "15.8"
-        ],
-        [
-          "On air",
-          "4.5"
-        ]
+        ["Words", "17.4"],
+        ["Quiet words", "7.3"],
+        ["Button", "8.9"],
+        ["Hover", "10.2"],
+        ["Pressed", "8.5"],
+        ["Chosen", "17.4"],
+        ["Next label", "17.4"],
+        ["Focus", "15.8"],
+        ["On air", "4.5"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#f6f1e7"
-        ],
-        [
-          "Panels",
-          "#fffcf6"
-        ],
-        [
-          "Top bar",
-          "#fffcf6"
-        ],
-        [
-          "Words",
-          "#1b1711"
-        ],
-        [
-          "Chosen",
-          "#1b1711"
-        ],
-        [
-          "Main button",
-          "#d4af37"
-        ],
-        [
-          "On hover",
-          "#dcbd5b"
-        ],
-        [
-          "Pressed",
-          "#cdac41"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#f6f1e7"],
+        ["Panels", "#fffcf6"],
+        ["Top bar", "#fffcf6"],
+        ["Words", "#1b1711"],
+        ["Chosen", "#1b1711"],
+        ["Main button", "#d4af37"],
+        ["On hover", "#dcbd5b"],
+        ["Pressed", "#cdac41"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#f6f1e7",
@@ -3946,80 +2272,26 @@
         "hdc": "#c4c7cf"
       },
       "c": [
-        [
-          "Words",
-          "17.4"
-        ],
-        [
-          "Quiet words",
-          "7.3"
-        ],
-        [
-          "Button",
-          "14.0"
-        ],
-        [
-          "Hover",
-          "14.9"
-        ],
-        [
-          "Pressed",
-          "15.7"
-        ],
-        [
-          "Chosen",
-          "13.7"
-        ],
-        [
-          "Next label",
-          "13.7"
-        ],
-        [
-          "Focus",
-          "12.5"
-        ],
-        [
-          "On air",
-          "4.5"
-        ]
+        ["Words", "17.4"],
+        ["Quiet words", "7.3"],
+        ["Button", "14.0"],
+        ["Hover", "14.9"],
+        ["Pressed", "15.7"],
+        ["Chosen", "13.7"],
+        ["Next label", "13.7"],
+        ["Focus", "12.5"],
+        ["On air", "4.5"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#f6f1e7"
-        ],
-        [
-          "Panels",
-          "#fffcf6"
-        ],
-        [
-          "Top bar",
-          "#fffcf6"
-        ],
-        [
-          "Words",
-          "#1b1711"
-        ],
-        [
-          "Chosen",
-          "#15295a"
-        ],
-        [
-          "Main button",
-          "#15295a"
-        ],
-        [
-          "On hover",
-          "#132551"
-        ],
-        [
-          "Pressed",
-          "#112148"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#f6f1e7"],
+        ["Panels", "#fffcf6"],
+        ["Top bar", "#fffcf6"],
+        ["Words", "#1b1711"],
+        ["Chosen", "#15295a"],
+        ["Main button", "#15295a"],
+        ["On hover", "#132551"],
+        ["Pressed", "#112148"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#f6f1e7",
@@ -4072,80 +2344,26 @@
         "hdc": "#c4c2be"
       },
       "c": [
-        [
-          "Words",
-          "17.4"
-        ],
-        [
-          "Quiet words",
-          "7.3"
-        ],
-        [
-          "Button",
-          "18.4"
-        ],
-        [
-          "Hover",
-          "18.7"
-        ],
-        [
-          "Pressed",
-          "19.0"
-        ],
-        [
-          "Chosen",
-          "18.0"
-        ],
-        [
-          "Next label",
-          "18.0"
-        ],
-        [
-          "Focus",
-          "16.3"
-        ],
-        [
-          "On air",
-          "4.5"
-        ]
+        ["Words", "17.4"],
+        ["Quiet words", "7.3"],
+        ["Button", "18.4"],
+        ["Hover", "18.7"],
+        ["Pressed", "19.0"],
+        ["Chosen", "18.0"],
+        ["Next label", "18.0"],
+        ["Focus", "16.3"],
+        ["On air", "4.5"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#f6f1e7"
-        ],
-        [
-          "Panels",
-          "#fffcf6"
-        ],
-        [
-          "Top bar",
-          "#fffcf6"
-        ],
-        [
-          "Words",
-          "#1b1711"
-        ],
-        [
-          "Chosen",
-          "#141416"
-        ],
-        [
-          "Main button",
-          "#141416"
-        ],
-        [
-          "On hover",
-          "#121214"
-        ],
-        [
-          "Pressed",
-          "#101012"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#f6f1e7"],
+        ["Panels", "#fffcf6"],
+        ["Top bar", "#fffcf6"],
+        ["Words", "#1b1711"],
+        ["Chosen", "#141416"],
+        ["Main button", "#141416"],
+        ["On hover", "#121214"],
+        ["Pressed", "#101012"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#f6f1e7",
@@ -4198,80 +2416,26 @@
         "hdc": "#f5c5c3"
       },
       "c": [
-        [
-          "Words",
-          "17.4"
-        ],
-        [
-          "Quiet words",
-          "7.3"
-        ],
-        [
-          "Button",
-          "5.1"
-        ],
-        [
-          "Hover",
-          "6.0"
-        ],
-        [
-          "Pressed",
-          "7.2"
-        ],
-        [
-          "Chosen",
-          "5.0"
-        ],
-        [
-          "Next label",
-          "5.0"
-        ],
-        [
-          "Focus",
-          "4.5"
-        ],
-        [
-          "On air",
-          "4.5"
-        ]
+        ["Words", "17.4"],
+        ["Quiet words", "7.3"],
+        ["Button", "5.1"],
+        ["Hover", "6.0"],
+        ["Pressed", "7.2"],
+        ["Chosen", "5.0"],
+        ["Next label", "5.0"],
+        ["Focus", "4.5"],
+        ["On air", "4.5"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#f6f1e7"
-        ],
-        [
-          "Panels",
-          "#fffcf6"
-        ],
-        [
-          "Top bar",
-          "#fffcf6"
-        ],
-        [
-          "Words",
-          "#1b1711"
-        ],
-        [
-          "Chosen",
-          "#d71f2b"
-        ],
-        [
-          "Main button",
-          "#d71f2b"
-        ],
-        [
-          "On hover",
-          "#c21c27"
-        ],
-        [
-          "Pressed",
-          "#ac1922"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#f6f1e7"],
+        ["Panels", "#fffcf6"],
+        ["Top bar", "#fffcf6"],
+        ["Words", "#1b1711"],
+        ["Chosen", "#d71f2b"],
+        ["Main button", "#d71f2b"],
+        ["On hover", "#c21c27"],
+        ["Pressed", "#ac1922"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#f6f1e7",
@@ -4324,80 +2488,26 @@
         "hdc": "#edd1c4"
       },
       "c": [
-        [
-          "Words",
-          "17.4"
-        ],
-        [
-          "Quiet words",
-          "7.3"
-        ],
-        [
-          "Button",
-          "5.0"
-        ],
-        [
-          "Hover",
-          "5.9"
-        ],
-        [
-          "Pressed",
-          "7.0"
-        ],
-        [
-          "Chosen",
-          "4.9"
-        ],
-        [
-          "Next label",
-          "4.9"
-        ],
-        [
-          "Focus",
-          "4.4"
-        ],
-        [
-          "On air",
-          "4.5"
-        ]
+        ["Words", "17.4"],
+        ["Quiet words", "7.3"],
+        ["Button", "5.0"],
+        ["Hover", "5.9"],
+        ["Pressed", "7.0"],
+        ["Chosen", "4.9"],
+        ["Next label", "4.9"],
+        ["Focus", "4.4"],
+        ["On air", "4.5"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#f6f1e7"
-        ],
-        [
-          "Panels",
-          "#fffcf6"
-        ],
-        [
-          "Top bar",
-          "#fffcf6"
-        ],
-        [
-          "Words",
-          "#1b1711"
-        ],
-        [
-          "Chosen",
-          "#b8502f"
-        ],
-        [
-          "Main button",
-          "#b8502f"
-        ],
-        [
-          "On hover",
-          "#a6482a"
-        ],
-        [
-          "Pressed",
-          "#934026"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#f6f1e7"],
+        ["Panels", "#fffcf6"],
+        ["Top bar", "#fffcf6"],
+        ["Words", "#1b1711"],
+        ["Chosen", "#b8502f"],
+        ["Main button", "#b8502f"],
+        ["On hover", "#a6482a"],
+        ["Pressed", "#934026"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#f6f1e7",
@@ -4450,80 +2560,26 @@
         "hdc": "#c2bcb3"
       },
       "c": [
-        [
-          "Words",
-          "15.9"
-        ],
-        [
-          "Quiet words",
-          "7.1"
-        ],
-        [
-          "Button",
-          "7.2"
-        ],
-        [
-          "Hover",
-          "8.7"
-        ],
-        [
-          "Pressed",
-          "5.9"
-        ],
-        [
-          "Chosen",
-          "15.9"
-        ],
-        [
-          "Next label",
-          "15.9"
-        ],
-        [
-          "Focus",
-          "13.8"
-        ],
-        [
-          "On air",
-          "4.0"
-        ]
+        ["Words", "15.9"],
+        ["Quiet words", "7.1"],
+        ["Button", "7.2"],
+        ["Hover", "8.7"],
+        ["Pressed", "5.9"],
+        ["Chosen", "15.9"],
+        ["Next label", "15.9"],
+        ["Focus", "13.8"],
+        ["On air", "4.0"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#ede3d3"
-        ],
-        [
-          "Panels",
-          "#f9f3e9"
-        ],
-        [
-          "Top bar",
-          "#f9f3e9"
-        ],
-        [
-          "Words",
-          "#1e1812"
-        ],
-        [
-          "Chosen",
-          "#1e1812"
-        ],
-        [
-          "Main button",
-          "#c19a6b"
-        ],
-        [
-          "On hover",
-          "#ccac86"
-        ],
-        [
-          "Pressed",
-          "#ae8b60"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#ede3d3"],
+        ["Panels", "#f9f3e9"],
+        ["Top bar", "#f9f3e9"],
+        ["Words", "#1e1812"],
+        ["Chosen", "#1e1812"],
+        ["Main button", "#c19a6b"],
+        ["On hover", "#ccac86"],
+        ["Pressed", "#ae8b60"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#ede3d3",
@@ -4576,80 +2632,26 @@
         "hdc": "#e9caba"
       },
       "c": [
-        [
-          "Words",
-          "15.9"
-        ],
-        [
-          "Quiet words",
-          "7.1"
-        ],
-        [
-          "Button",
-          "5.0"
-        ],
-        [
-          "Hover",
-          "5.9"
-        ],
-        [
-          "Pressed",
-          "7.0"
-        ],
-        [
-          "Chosen",
-          "4.5"
-        ],
-        [
-          "Next label",
-          "4.5"
-        ],
-        [
-          "Focus",
-          "3.9"
-        ],
-        [
-          "On air",
-          "4.0"
-        ]
+        ["Words", "15.9"],
+        ["Quiet words", "7.1"],
+        ["Button", "5.0"],
+        ["Hover", "5.9"],
+        ["Pressed", "7.0"],
+        ["Chosen", "4.5"],
+        ["Next label", "4.5"],
+        ["Focus", "3.9"],
+        ["On air", "4.0"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#ede3d3"
-        ],
-        [
-          "Panels",
-          "#f9f3e9"
-        ],
-        [
-          "Top bar",
-          "#f9f3e9"
-        ],
-        [
-          "Words",
-          "#1e1812"
-        ],
-        [
-          "Chosen",
-          "#b8502f"
-        ],
-        [
-          "Main button",
-          "#b8502f"
-        ],
-        [
-          "On hover",
-          "#a6482a"
-        ],
-        [
-          "Pressed",
-          "#934026"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#ede3d3"],
+        ["Panels", "#f9f3e9"],
+        ["Top bar", "#f9f3e9"],
+        ["Words", "#1e1812"],
+        ["Chosen", "#b8502f"],
+        ["Main button", "#b8502f"],
+        ["On hover", "#a6482a"],
+        ["Pressed", "#934026"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#ede3d3",
@@ -4702,80 +2704,26 @@
         "hdc": "#c0bbb4"
       },
       "c": [
-        [
-          "Words",
-          "15.9"
-        ],
-        [
-          "Quiet words",
-          "7.1"
-        ],
-        [
-          "Button",
-          "18.4"
-        ],
-        [
-          "Hover",
-          "18.7"
-        ],
-        [
-          "Pressed",
-          "19.0"
-        ],
-        [
-          "Chosen",
-          "16.7"
-        ],
-        [
-          "Next label",
-          "16.7"
-        ],
-        [
-          "Focus",
-          "14.5"
-        ],
-        [
-          "On air",
-          "4.0"
-        ]
+        ["Words", "15.9"],
+        ["Quiet words", "7.1"],
+        ["Button", "18.4"],
+        ["Hover", "18.7"],
+        ["Pressed", "19.0"],
+        ["Chosen", "16.7"],
+        ["Next label", "16.7"],
+        ["Focus", "14.5"],
+        ["On air", "4.0"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#ede3d3"
-        ],
-        [
-          "Panels",
-          "#f9f3e9"
-        ],
-        [
-          "Top bar",
-          "#f9f3e9"
-        ],
-        [
-          "Words",
-          "#1e1812"
-        ],
-        [
-          "Chosen",
-          "#141416"
-        ],
-        [
-          "Main button",
-          "#141416"
-        ],
-        [
-          "On hover",
-          "#121214"
-        ],
-        [
-          "Pressed",
-          "#101012"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#ede3d3"],
+        ["Panels", "#f9f3e9"],
+        ["Top bar", "#f9f3e9"],
+        ["Words", "#1e1812"],
+        ["Chosen", "#141416"],
+        ["Main button", "#141416"],
+        ["On hover", "#121214"],
+        ["Pressed", "#101012"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#ede3d3",
@@ -4828,80 +2776,26 @@
         "hdc": "#bfc5d2"
       },
       "c": [
-        [
-          "Words",
-          "17.7"
-        ],
-        [
-          "Quiet words",
-          "7.1"
-        ],
-        [
-          "Button",
-          "14.0"
-        ],
-        [
-          "Hover",
-          "14.9"
-        ],
-        [
-          "Pressed",
-          "15.7"
-        ],
-        [
-          "Chosen",
-          "13.3"
-        ],
-        [
-          "Next label",
-          "13.3"
-        ],
-        [
-          "Focus",
-          "11.6"
-        ],
-        [
-          "On air",
-          "4.2"
-        ]
+        ["Words", "17.7"],
+        ["Quiet words", "7.1"],
+        ["Button", "14.0"],
+        ["Hover", "14.9"],
+        ["Pressed", "15.7"],
+        ["Chosen", "13.3"],
+        ["Next label", "13.3"],
+        ["Focus", "11.6"],
+        ["On air", "4.2"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#e8eaed"
-        ],
-        [
-          "Panels",
-          "#f8f9fa"
-        ],
-        [
-          "Top bar",
-          "#f8f9fa"
-        ],
-        [
-          "Words",
-          "#0f131a"
-        ],
-        [
-          "Chosen",
-          "#15295a"
-        ],
-        [
-          "Main button",
-          "#15295a"
-        ],
-        [
-          "On hover",
-          "#132551"
-        ],
-        [
-          "Pressed",
-          "#112148"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#e8eaed"],
+        ["Panels", "#f8f9fa"],
+        ["Top bar", "#f8f9fa"],
+        ["Words", "#0f131a"],
+        ["Chosen", "#15295a"],
+        ["Main button", "#15295a"],
+        ["On hover", "#132551"],
+        ["Pressed", "#112148"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#e8eaed",
@@ -4954,80 +2848,26 @@
         "hdc": "#c3cff2"
       },
       "c": [
-        [
-          "Words",
-          "17.7"
-        ],
-        [
-          "Quiet words",
-          "7.1"
-        ],
-        [
-          "Button",
-          "6.5"
-        ],
-        [
-          "Hover",
-          "7.6"
-        ],
-        [
-          "Pressed",
-          "8.8"
-        ],
-        [
-          "Chosen",
-          "6.2"
-        ],
-        [
-          "Next label",
-          "6.2"
-        ],
-        [
-          "Focus",
-          "5.4"
-        ],
-        [
-          "On air",
-          "4.2"
-        ]
+        ["Words", "17.7"],
+        ["Quiet words", "7.1"],
+        ["Button", "6.5"],
+        ["Hover", "7.6"],
+        ["Pressed", "8.8"],
+        ["Chosen", "6.2"],
+        ["Next label", "6.2"],
+        ["Focus", "5.4"],
+        ["On air", "4.2"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#e8eaed"
-        ],
-        [
-          "Panels",
-          "#f8f9fa"
-        ],
-        [
-          "Top bar",
-          "#f8f9fa"
-        ],
-        [
-          "Words",
-          "#0f131a"
-        ],
-        [
-          "Chosen",
-          "#2350d8"
-        ],
-        [
-          "Main button",
-          "#2350d8"
-        ],
-        [
-          "On hover",
-          "#2048c2"
-        ],
-        [
-          "Pressed",
-          "#1c40ad"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#e8eaed"],
+        ["Panels", "#f8f9fa"],
+        ["Top bar", "#f8f9fa"],
+        ["Words", "#0f131a"],
+        ["Chosen", "#2350d8"],
+        ["Main button", "#2350d8"],
+        ["On hover", "#2048c2"],
+        ["Pressed", "#1c40ad"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#e8eaed",
@@ -5080,80 +2920,26 @@
         "hdc": "#bfc0c1"
       },
       "c": [
-        [
-          "Words",
-          "17.7"
-        ],
-        [
-          "Quiet words",
-          "7.1"
-        ],
-        [
-          "Button",
-          "18.4"
-        ],
-        [
-          "Hover",
-          "18.7"
-        ],
-        [
-          "Pressed",
-          "19.0"
-        ],
-        [
-          "Chosen",
-          "17.5"
-        ],
-        [
-          "Next label",
-          "17.5"
-        ],
-        [
-          "Focus",
-          "15.3"
-        ],
-        [
-          "On air",
-          "4.2"
-        ]
+        ["Words", "17.7"],
+        ["Quiet words", "7.1"],
+        ["Button", "18.4"],
+        ["Hover", "18.7"],
+        ["Pressed", "19.0"],
+        ["Chosen", "17.5"],
+        ["Next label", "17.5"],
+        ["Focus", "15.3"],
+        ["On air", "4.2"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#e8eaed"
-        ],
-        [
-          "Panels",
-          "#f8f9fa"
-        ],
-        [
-          "Top bar",
-          "#f8f9fa"
-        ],
-        [
-          "Words",
-          "#0f131a"
-        ],
-        [
-          "Chosen",
-          "#141416"
-        ],
-        [
-          "Main button",
-          "#141416"
-        ],
-        [
-          "On hover",
-          "#121214"
-        ],
-        [
-          "Pressed",
-          "#101012"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#e8eaed"],
+        ["Panels", "#f8f9fa"],
+        ["Top bar", "#f8f9fa"],
+        ["Words", "#0f131a"],
+        ["Chosen", "#141416"],
+        ["Main button", "#141416"],
+        ["On hover", "#121214"],
+        ["Pressed", "#101012"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#e8eaed",
@@ -5206,80 +2992,26 @@
         "hdc": "#c8d3f5"
       },
       "c": [
-        [
-          "Words",
-          "18.4"
-        ],
-        [
-          "Quiet words",
-          "7.4"
-        ],
-        [
-          "Button",
-          "6.5"
-        ],
-        [
-          "Hover",
-          "7.6"
-        ],
-        [
-          "Pressed",
-          "8.8"
-        ],
-        [
-          "Chosen",
-          "6.5"
-        ],
-        [
-          "Next label",
-          "6.5"
-        ],
-        [
-          "Focus",
-          "5.8"
-        ],
-        [
-          "On air",
-          "4.4"
-        ]
+        ["Words", "18.4"],
+        ["Quiet words", "7.4"],
+        ["Button", "6.5"],
+        ["Hover", "7.6"],
+        ["Pressed", "8.8"],
+        ["Chosen", "6.5"],
+        ["Next label", "6.5"],
+        ["Focus", "5.8"],
+        ["On air", "4.4"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#edf1f7"
-        ],
-        [
-          "Panels",
-          "#ffffff"
-        ],
-        [
-          "Top bar",
-          "#ffffff"
-        ],
-        [
-          "Words",
-          "#0b1427"
-        ],
-        [
-          "Chosen",
-          "#2350d8"
-        ],
-        [
-          "Main button",
-          "#2350d8"
-        ],
-        [
-          "On hover",
-          "#2048c2"
-        ],
-        [
-          "Pressed",
-          "#1c40ad"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#edf1f7"],
+        ["Panels", "#ffffff"],
+        ["Top bar", "#ffffff"],
+        ["Words", "#0b1427"],
+        ["Chosen", "#2350d8"],
+        ["Main button", "#2350d8"],
+        ["On hover", "#2048c2"],
+        ["Pressed", "#1c40ad"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#edf1f7",
@@ -5332,80 +3064,26 @@
         "hdc": "#c2c4c9"
       },
       "c": [
-        [
-          "Words",
-          "18.4"
-        ],
-        [
-          "Quiet words",
-          "7.4"
-        ],
-        [
-          "Button",
-          "8.9"
-        ],
-        [
-          "Hover",
-          "10.2"
-        ],
-        [
-          "Pressed",
-          "8.5"
-        ],
-        [
-          "Chosen",
-          "18.4"
-        ],
-        [
-          "Next label",
-          "18.4"
-        ],
-        [
-          "Focus",
-          "16.2"
-        ],
-        [
-          "On air",
-          "4.4"
-        ]
+        ["Words", "18.4"],
+        ["Quiet words", "7.4"],
+        ["Button", "8.9"],
+        ["Hover", "10.2"],
+        ["Pressed", "8.5"],
+        ["Chosen", "18.4"],
+        ["Next label", "18.4"],
+        ["Focus", "16.2"],
+        ["On air", "4.4"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#edf1f7"
-        ],
-        [
-          "Panels",
-          "#ffffff"
-        ],
-        [
-          "Top bar",
-          "#ffffff"
-        ],
-        [
-          "Words",
-          "#0b1427"
-        ],
-        [
-          "Chosen",
-          "#0b1427"
-        ],
-        [
-          "Main button",
-          "#d4af37"
-        ],
-        [
-          "On hover",
-          "#dcbd5b"
-        ],
-        [
-          "Pressed",
-          "#cdac41"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#edf1f7"],
+        ["Panels", "#ffffff"],
+        ["Top bar", "#ffffff"],
+        ["Words", "#0b1427"],
+        ["Chosen", "#0b1427"],
+        ["Main button", "#d4af37"],
+        ["On hover", "#dcbd5b"],
+        ["Pressed", "#cdac41"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#edf1f7",
@@ -5458,80 +3136,26 @@
         "hdc": "#f5c7ca"
       },
       "c": [
-        [
-          "Words",
-          "18.4"
-        ],
-        [
-          "Quiet words",
-          "7.4"
-        ],
-        [
-          "Button",
-          "5.1"
-        ],
-        [
-          "Hover",
-          "6.0"
-        ],
-        [
-          "Pressed",
-          "7.2"
-        ],
-        [
-          "Chosen",
-          "5.1"
-        ],
-        [
-          "Next label",
-          "5.1"
-        ],
-        [
-          "Focus",
-          "4.5"
-        ],
-        [
-          "On air",
-          "4.4"
-        ]
+        ["Words", "18.4"],
+        ["Quiet words", "7.4"],
+        ["Button", "5.1"],
+        ["Hover", "6.0"],
+        ["Pressed", "7.2"],
+        ["Chosen", "5.1"],
+        ["Next label", "5.1"],
+        ["Focus", "4.5"],
+        ["On air", "4.4"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#edf1f7"
-        ],
-        [
-          "Panels",
-          "#ffffff"
-        ],
-        [
-          "Top bar",
-          "#ffffff"
-        ],
-        [
-          "Words",
-          "#0b1427"
-        ],
-        [
-          "Chosen",
-          "#d71f2b"
-        ],
-        [
-          "Main button",
-          "#d71f2b"
-        ],
-        [
-          "On hover",
-          "#c21c27"
-        ],
-        [
-          "Pressed",
-          "#ac1922"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#edf1f7"],
+        ["Panels", "#ffffff"],
+        ["Top bar", "#ffffff"],
+        ["Words", "#0b1427"],
+        ["Chosen", "#d71f2b"],
+        ["Main button", "#d71f2b"],
+        ["On hover", "#c21c27"],
+        ["Pressed", "#ac1922"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#edf1f7",
@@ -5584,80 +3208,26 @@
         "hdc": "#c3bfb9"
       },
       "c": [
-        [
-          "Words",
-          "17.0"
-        ],
-        [
-          "Quiet words",
-          "7.5"
-        ],
-        [
-          "Button",
-          "18.4"
-        ],
-        [
-          "Hover",
-          "18.7"
-        ],
-        [
-          "Pressed",
-          "19.0"
-        ],
-        [
-          "Chosen",
-          "17.4"
-        ],
-        [
-          "Next label",
-          "17.4"
-        ],
-        [
-          "Focus",
-          "15.6"
-        ],
-        [
-          "On air",
-          "4.3"
-        ]
+        ["Words", "17.0"],
+        ["Quiet words", "7.5"],
+        ["Button", "18.4"],
+        ["Hover", "18.7"],
+        ["Pressed", "19.0"],
+        ["Chosen", "17.4"],
+        ["Next label", "17.4"],
+        ["Focus", "15.6"],
+        ["On air", "4.3"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#f4ebdb"
-        ],
-        [
-          "Panels",
-          "#fdf8ef"
-        ],
-        [
-          "Top bar",
-          "#fdf8ef"
-        ],
-        [
-          "Words",
-          "#1c160d"
-        ],
-        [
-          "Chosen",
-          "#141416"
-        ],
-        [
-          "Main button",
-          "#141416"
-        ],
-        [
-          "On hover",
-          "#121214"
-        ],
-        [
-          "Pressed",
-          "#101012"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#f4ebdb"],
+        ["Panels", "#fdf8ef"],
+        ["Top bar", "#fdf8ef"],
+        ["Words", "#1c160d"],
+        ["Chosen", "#141416"],
+        ["Main button", "#141416"],
+        ["On hover", "#121214"],
+        ["Pressed", "#101012"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#f4ebdb",
@@ -5710,80 +3280,26 @@
         "hdc": "#c3c4ca"
       },
       "c": [
-        [
-          "Words",
-          "17.0"
-        ],
-        [
-          "Quiet words",
-          "7.5"
-        ],
-        [
-          "Button",
-          "14.0"
-        ],
-        [
-          "Hover",
-          "14.9"
-        ],
-        [
-          "Pressed",
-          "15.7"
-        ],
-        [
-          "Chosen",
-          "13.3"
-        ],
-        [
-          "Next label",
-          "13.3"
-        ],
-        [
-          "Focus",
-          "11.9"
-        ],
-        [
-          "On air",
-          "4.3"
-        ]
+        ["Words", "17.0"],
+        ["Quiet words", "7.5"],
+        ["Button", "14.0"],
+        ["Hover", "14.9"],
+        ["Pressed", "15.7"],
+        ["Chosen", "13.3"],
+        ["Next label", "13.3"],
+        ["Focus", "11.9"],
+        ["On air", "4.3"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#f4ebdb"
-        ],
-        [
-          "Panels",
-          "#fdf8ef"
-        ],
-        [
-          "Top bar",
-          "#fdf8ef"
-        ],
-        [
-          "Words",
-          "#1c160d"
-        ],
-        [
-          "Chosen",
-          "#15295a"
-        ],
-        [
-          "Main button",
-          "#15295a"
-        ],
-        [
-          "On hover",
-          "#132551"
-        ],
-        [
-          "Pressed",
-          "#112148"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#f4ebdb"],
+        ["Panels", "#fdf8ef"],
+        ["Top bar", "#fdf8ef"],
+        ["Words", "#1c160d"],
+        ["Chosen", "#15295a"],
+        ["Main button", "#15295a"],
+        ["On hover", "#132551"],
+        ["Pressed", "#112148"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#f4ebdb",
@@ -5836,80 +3352,26 @@
         "hdc": "#c5c0b6"
       },
       "c": [
-        [
-          "Words",
-          "17.0"
-        ],
-        [
-          "Quiet words",
-          "7.5"
-        ],
-        [
-          "Button",
-          "8.9"
-        ],
-        [
-          "Hover",
-          "10.5"
-        ],
-        [
-          "Pressed",
-          "8.6"
-        ],
-        [
-          "Chosen",
-          "17.0"
-        ],
-        [
-          "Next label",
-          "17.0"
-        ],
-        [
-          "Focus",
-          "15.2"
-        ],
-        [
-          "On air",
-          "4.3"
-        ]
+        ["Words", "17.0"],
+        ["Quiet words", "7.5"],
+        ["Button", "8.9"],
+        ["Hover", "10.5"],
+        ["Pressed", "8.6"],
+        ["Chosen", "17.0"],
+        ["Next label", "17.0"],
+        ["Focus", "15.2"],
+        ["On air", "4.3"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#f4ebdb"
-        ],
-        [
-          "Panels",
-          "#fdf8ef"
-        ],
-        [
-          "Top bar",
-          "#fdf8ef"
-        ],
-        [
-          "Words",
-          "#1c160d"
-        ],
-        [
-          "Chosen",
-          "#1c160d"
-        ],
-        [
-          "Main button",
-          "gold foil"
-        ],
-        [
-          "On hover",
-          "#e0bf55"
-        ],
-        [
-          "Pressed",
-          "#d1ac3e"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#f4ebdb"],
+        ["Panels", "#fdf8ef"],
+        ["Top bar", "#fdf8ef"],
+        ["Words", "#1c160d"],
+        ["Chosen", "#1c160d"],
+        ["Main button", "gold foil"],
+        ["On hover", "#e0bf55"],
+        ["Pressed", "#d1ac3e"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#f4ebdb",
@@ -5962,80 +3424,26 @@
         "hdc": "#3e3c35"
       },
       "c": [
-        [
-          "Words",
-          "18.7"
-        ],
-        [
-          "Quiet words",
-          "7.3"
-        ],
-        [
-          "Button",
-          "8.9"
-        ],
-        [
-          "Hover",
-          "10.5"
-        ],
-        [
-          "Pressed",
-          "8.6"
-        ],
-        [
-          "Chosen",
-          "18.7"
-        ],
-        [
-          "Next label",
-          "18.7"
-        ],
-        [
-          "Focus",
-          "17.2"
-        ],
-        [
-          "On air",
-          "4.6"
-        ]
+        ["Words", "18.7"],
+        ["Quiet words", "7.3"],
+        ["Button", "8.9"],
+        ["Hover", "10.5"],
+        ["Pressed", "8.6"],
+        ["Chosen", "18.7"],
+        ["Next label", "18.7"],
+        ["Focus", "17.2"],
+        ["On air", "4.6"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#f5f5f4"
-        ],
-        [
-          "Panels",
-          "#ffffff"
-        ],
-        [
-          "Top bar",
-          "#0c1634"
-        ],
-        [
-          "Words",
-          "#121214"
-        ],
-        [
-          "Chosen",
-          "#121214"
-        ],
-        [
-          "Main button",
-          "gold foil"
-        ],
-        [
-          "On hover",
-          "#e0bf55"
-        ],
-        [
-          "Pressed",
-          "#d1ac3e"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#f5f5f4"],
+        ["Panels", "#ffffff"],
+        ["Top bar", "#0c1634"],
+        ["Words", "#121214"],
+        ["Chosen", "#121214"],
+        ["Main button", "gold foil"],
+        ["On hover", "#e0bf55"],
+        ["Pressed", "#d1ac3e"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#f5f5f4",
@@ -6088,80 +3496,26 @@
         "hdc": "#45171b"
       },
       "c": [
-        [
-          "Words",
-          "17.4"
-        ],
-        [
-          "Quiet words",
-          "7.3"
-        ],
-        [
-          "Button",
-          "5.1"
-        ],
-        [
-          "Hover",
-          "6.0"
-        ],
-        [
-          "Pressed",
-          "7.2"
-        ],
-        [
-          "Chosen",
-          "5.0"
-        ],
-        [
-          "Next label",
-          "5.0"
-        ],
-        [
-          "Focus",
-          "4.5"
-        ],
-        [
-          "On air",
-          "4.5"
-        ]
+        ["Words", "17.4"],
+        ["Quiet words", "7.3"],
+        ["Button", "5.1"],
+        ["Hover", "6.0"],
+        ["Pressed", "7.2"],
+        ["Chosen", "5.0"],
+        ["Next label", "5.0"],
+        ["Focus", "4.5"],
+        ["On air", "4.5"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#f6f1e7"
-        ],
-        [
-          "Panels",
-          "#fffcf6"
-        ],
-        [
-          "Top bar",
-          "#141416"
-        ],
-        [
-          "Words",
-          "#1b1711"
-        ],
-        [
-          "Chosen",
-          "#d71f2b"
-        ],
-        [
-          "Main button",
-          "#d71f2b"
-        ],
-        [
-          "On hover",
-          "#c21c27"
-        ],
-        [
-          "Pressed",
-          "#ac1922"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#f6f1e7"],
+        ["Panels", "#fffcf6"],
+        ["Top bar", "#141416"],
+        ["Words", "#1b1711"],
+        ["Chosen", "#d71f2b"],
+        ["Main button", "#d71f2b"],
+        ["On hover", "#c21c27"],
+        ["Pressed", "#ac1922"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#f6f1e7",
@@ -6214,80 +3568,26 @@
         "hdc": "#464e64"
       },
       "c": [
-        [
-          "Words",
-          "17.7"
-        ],
-        [
-          "Quiet words",
-          "7.1"
-        ],
-        [
-          "Button",
-          "6.5"
-        ],
-        [
-          "Hover",
-          "7.6"
-        ],
-        [
-          "Pressed",
-          "8.8"
-        ],
-        [
-          "Chosen",
-          "6.2"
-        ],
-        [
-          "Next label",
-          "6.2"
-        ],
-        [
-          "Focus",
-          "5.4"
-        ],
-        [
-          "On air",
-          "4.2"
-        ]
+        ["Words", "17.7"],
+        ["Quiet words", "7.1"],
+        ["Button", "6.5"],
+        ["Hover", "7.6"],
+        ["Pressed", "8.8"],
+        ["Chosen", "6.2"],
+        ["Next label", "6.2"],
+        ["Focus", "5.4"],
+        ["On air", "4.2"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#e8eaed"
-        ],
-        [
-          "Panels",
-          "#f8f9fa"
-        ],
-        [
-          "Top bar",
-          "#0c1634"
-        ],
-        [
-          "Words",
-          "#0f131a"
-        ],
-        [
-          "Chosen",
-          "#2350d8"
-        ],
-        [
-          "Main button",
-          "#2350d8"
-        ],
-        [
-          "On hover",
-          "#2048c2"
-        ],
-        [
-          "Pressed",
-          "#1c40ad"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#e8eaed"],
+        ["Panels", "#f8f9fa"],
+        ["Top bar", "#0c1634"],
+        ["Words", "#0f131a"],
+        ["Chosen", "#2350d8"],
+        ["Main button", "#2350d8"],
+        ["On hover", "#2048c2"],
+        ["Pressed", "#1c40ad"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#e8eaed",
@@ -6340,80 +3640,26 @@
         "hdc": "#45261a"
       },
       "c": [
-        [
-          "Words",
-          "15.9"
-        ],
-        [
-          "Quiet words",
-          "7.1"
-        ],
-        [
-          "Button",
-          "5.0"
-        ],
-        [
-          "Hover",
-          "5.9"
-        ],
-        [
-          "Pressed",
-          "7.0"
-        ],
-        [
-          "Chosen",
-          "4.5"
-        ],
-        [
-          "Next label",
-          "4.5"
-        ],
-        [
-          "Focus",
-          "3.9"
-        ],
-        [
-          "On air",
-          "4.0"
-        ]
+        ["Words", "15.9"],
+        ["Quiet words", "7.1"],
+        ["Button", "5.0"],
+        ["Hover", "5.9"],
+        ["Pressed", "7.0"],
+        ["Chosen", "4.5"],
+        ["Next label", "4.5"],
+        ["Focus", "3.9"],
+        ["On air", "4.0"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#ede3d3"
-        ],
-        [
-          "Panels",
-          "#f9f3e9"
-        ],
-        [
-          "Top bar",
-          "#1f1813"
-        ],
-        [
-          "Words",
-          "#1e1812"
-        ],
-        [
-          "Chosen",
-          "#b8502f"
-        ],
-        [
-          "Main button",
-          "#b8502f"
-        ],
-        [
-          "On hover",
-          "#a6482a"
-        ],
-        [
-          "Pressed",
-          "#934026"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#ede3d3"],
+        ["Panels", "#f9f3e9"],
+        ["Top bar", "#1f1813"],
+        ["Words", "#1e1812"],
+        ["Chosen", "#b8502f"],
+        ["Main button", "#b8502f"],
+        ["On hover", "#a6482a"],
+        ["Pressed", "#934026"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#ede3d3",
@@ -6466,56 +3712,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "18.9"
-        ],
-        [
-          "Quiet words",
-          "8.2"
-        ],
-        [
-          "Button",
-          "8.8"
-        ]
+        ["Words", "18.9"],
+        ["Quiet words", "8.2"],
+        ["Button", "8.8"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#050506"
-        ],
-        [
-          "Panels",
-          "#0e0e10"
-        ],
-        [
-          "Top bar",
-          "#0e0e10"
-        ],
-        [
-          "Words",
-          "#f7f6f3"
-        ],
-        [
-          "Chosen",
-          "#e0a92e"
-        ],
-        [
-          "Main button",
-          "#e0a92e"
-        ],
-        [
-          "On hover",
-          "#e4b54b"
-        ],
-        [
-          "Pressed",
-          "#d5a12c"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#050506"],
+        ["Panels", "#0e0e10"],
+        ["Top bar", "#0e0e10"],
+        ["Words", "#f7f6f3"],
+        ["Chosen", "#e0a92e"],
+        ["Main button", "#e0a92e"],
+        ["On hover", "#e4b54b"],
+        ["Pressed", "#d5a12c"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#050506",
@@ -6568,56 +3778,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "18.9"
-        ],
-        [
-          "Quiet words",
-          "8.2"
-        ],
-        [
-          "Button",
-          "8.8"
-        ]
+        ["Words", "18.9"],
+        ["Quiet words", "8.2"],
+        ["Button", "8.8"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#050506"
-        ],
-        [
-          "Panels",
-          "#0e0e10"
-        ],
-        [
-          "Top bar",
-          "#0e0e10"
-        ],
-        [
-          "Words",
-          "#f7f6f3"
-        ],
-        [
-          "Chosen",
-          "#e0a92e"
-        ],
-        [
-          "Main button",
-          "#e0a92e"
-        ],
-        [
-          "On hover",
-          "#e4b54b"
-        ],
-        [
-          "Pressed",
-          "#d5a12c"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#050506"],
+        ["Panels", "#0e0e10"],
+        ["Top bar", "#0e0e10"],
+        ["Words", "#f7f6f3"],
+        ["Chosen", "#e0a92e"],
+        ["Main button", "#e0a92e"],
+        ["On hover", "#e4b54b"],
+        ["Pressed", "#d5a12c"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#050506",
@@ -6670,56 +3844,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "18.9"
-        ],
-        [
-          "Quiet words",
-          "8.2"
-        ],
-        [
-          "Button",
-          "6.7"
-        ]
+        ["Words", "18.9"],
+        ["Quiet words", "8.2"],
+        ["Button", "6.7"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#050506"
-        ],
-        [
-          "Panels",
-          "#0e0e10"
-        ],
-        [
-          "Top bar",
-          "#0e0e10"
-        ],
-        [
-          "Words",
-          "#f7f6f3"
-        ],
-        [
-          "Chosen",
-          "#f07a1a"
-        ],
-        [
-          "Main button",
-          "#f07a1a"
-        ],
-        [
-          "On hover",
-          "#f28d3a"
-        ],
-        [
-          "Pressed",
-          "#e47419"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#050506"],
+        ["Panels", "#0e0e10"],
+        ["Top bar", "#0e0e10"],
+        ["Words", "#f7f6f3"],
+        ["Chosen", "#f07a1a"],
+        ["Main button", "#f07a1a"],
+        ["On hover", "#f28d3a"],
+        ["Pressed", "#e47419"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#050506",
@@ -6772,56 +3910,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "18.9"
-        ],
-        [
-          "Quiet words",
-          "8.2"
-        ],
-        [
-          "Button",
-          "6.7"
-        ]
+        ["Words", "18.9"],
+        ["Quiet words", "8.2"],
+        ["Button", "6.7"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#050506"
-        ],
-        [
-          "Panels",
-          "#0e0e10"
-        ],
-        [
-          "Top bar",
-          "#0e0e10"
-        ],
-        [
-          "Words",
-          "#f7f6f3"
-        ],
-        [
-          "Chosen",
-          "#f07a1a"
-        ],
-        [
-          "Main button",
-          "#f07a1a"
-        ],
-        [
-          "On hover",
-          "#f28d3a"
-        ],
-        [
-          "Pressed",
-          "#e47419"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#050506"],
+        ["Panels", "#0e0e10"],
+        ["Top bar", "#0e0e10"],
+        ["Words", "#f7f6f3"],
+        ["Chosen", "#f07a1a"],
+        ["Main button", "#f07a1a"],
+        ["On hover", "#f28d3a"],
+        ["Pressed", "#e47419"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#050506",
@@ -6874,56 +3976,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "17.9"
-        ],
-        [
-          "Quiet words",
-          "9.1"
-        ],
-        [
-          "Button",
-          "6.7"
-        ]
+        ["Words", "17.9"],
+        ["Quiet words", "9.1"],
+        ["Button", "6.7"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#120b06"
-        ],
-        [
-          "Panels",
-          "#1c120b"
-        ],
-        [
-          "Top bar",
-          "#1c120b"
-        ],
-        [
-          "Words",
-          "#fdf4ea"
-        ],
-        [
-          "Chosen",
-          "#f07a1a"
-        ],
-        [
-          "Main button",
-          "#f07a1a"
-        ],
-        [
-          "On hover",
-          "#f28d3a"
-        ],
-        [
-          "Pressed",
-          "#e47419"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#120b06"],
+        ["Panels", "#1c120b"],
+        ["Top bar", "#1c120b"],
+        ["Words", "#fdf4ea"],
+        ["Chosen", "#f07a1a"],
+        ["Main button", "#f07a1a"],
+        ["On hover", "#f28d3a"],
+        ["Pressed", "#e47419"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#120b06",
@@ -6976,56 +4042,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "18.9"
-        ],
-        [
-          "Quiet words",
-          "8.2"
-        ],
-        [
-          "Button",
-          "5.8"
-        ]
+        ["Words", "18.9"],
+        ["Quiet words", "8.2"],
+        ["Button", "5.8"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#050506"
-        ],
-        [
-          "Panels",
-          "#0e0e10"
-        ],
-        [
-          "Top bar",
-          "#0e0e10"
-        ],
-        [
-          "Words",
-          "#f7f6f3"
-        ],
-        [
-          "Chosen",
-          "#f7f6f3"
-        ],
-        [
-          "Main button",
-          "#c81824"
-        ],
-        [
-          "On hover",
-          "#b41620"
-        ],
-        [
-          "Pressed",
-          "#a0131d"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#050506"],
+        ["Panels", "#0e0e10"],
+        ["Top bar", "#0e0e10"],
+        ["Words", "#f7f6f3"],
+        ["Chosen", "#f7f6f3"],
+        ["Main button", "#c81824"],
+        ["On hover", "#b41620"],
+        ["Pressed", "#a0131d"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#050506",
@@ -7078,56 +4108,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "18.9"
-        ],
-        [
-          "Quiet words",
-          "8.2"
-        ],
-        [
-          "Button",
-          "11.6"
-        ]
+        ["Words", "18.9"],
+        ["Quiet words", "8.2"],
+        ["Button", "11.6"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#050506"
-        ],
-        [
-          "Panels",
-          "#0e0e10"
-        ],
-        [
-          "Top bar",
-          "#0e0e10"
-        ],
-        [
-          "Words",
-          "#f7f6f3"
-        ],
-        [
-          "Chosen",
-          "#c8ccd2"
-        ],
-        [
-          "Main button",
-          "#c8ccd2"
-        ],
-        [
-          "On hover",
-          "#d0d3d8"
-        ],
-        [
-          "Pressed",
-          "#bec2c8"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#050506"],
+        ["Panels", "#0e0e10"],
+        ["Top bar", "#0e0e10"],
+        ["Words", "#f7f6f3"],
+        ["Chosen", "#c8ccd2"],
+        ["Main button", "#c8ccd2"],
+        ["On hover", "#d0d3d8"],
+        ["Pressed", "#bec2c8"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#050506",
@@ -7180,56 +4174,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "18.9"
-        ],
-        [
-          "Quiet words",
-          "8.2"
-        ],
-        [
-          "Button",
-          "16.9"
-        ]
+        ["Words", "18.9"],
+        ["Quiet words", "8.2"],
+        ["Button", "16.9"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#050506"
-        ],
-        [
-          "Panels",
-          "#0e0e10"
-        ],
-        [
-          "Top bar",
-          "#0e0e10"
-        ],
-        [
-          "Words",
-          "#f7f6f3"
-        ],
-        [
-          "Chosen",
-          "#f4f3f0"
-        ],
-        [
-          "Main button",
-          "#f4f3f0"
-        ],
-        [
-          "On hover",
-          "#f6f5f2"
-        ],
-        [
-          "Pressed",
-          "#e8e7e4"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#050506"],
+        ["Panels", "#0e0e10"],
+        ["Top bar", "#0e0e10"],
+        ["Words", "#f7f6f3"],
+        ["Chosen", "#f4f3f0"],
+        ["Main button", "#f4f3f0"],
+        ["On hover", "#f6f5f2"],
+        ["Pressed", "#e8e7e4"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#050506",
@@ -7282,56 +4240,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "17.2"
-        ],
-        [
-          "Quiet words",
-          "7.3"
-        ],
-        [
-          "Button",
-          "6.7"
-        ]
+        ["Words", "17.2"],
+        ["Quiet words", "7.3"],
+        ["Button", "6.7"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#f5f5f4"
-        ],
-        [
-          "Panels",
-          "#ffffff"
-        ],
-        [
-          "Top bar",
-          "#ffffff"
-        ],
-        [
-          "Words",
-          "#121214"
-        ],
-        [
-          "Chosen",
-          "#121214"
-        ],
-        [
-          "Main button",
-          "#f07a1a"
-        ],
-        [
-          "On hover",
-          "#f28d3a"
-        ],
-        [
-          "Pressed",
-          "#e47419"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#f5f5f4"],
+        ["Panels", "#ffffff"],
+        ["Top bar", "#ffffff"],
+        ["Words", "#121214"],
+        ["Chosen", "#121214"],
+        ["Main button", "#f07a1a"],
+        ["On hover", "#f28d3a"],
+        ["Pressed", "#e47419"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#f5f5f4",
@@ -7384,56 +4306,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "17.2"
-        ],
-        [
-          "Quiet words",
-          "7.3"
-        ],
-        [
-          "Button",
-          "6.7"
-        ]
+        ["Words", "17.2"],
+        ["Quiet words", "7.3"],
+        ["Button", "6.7"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#f5f5f4"
-        ],
-        [
-          "Panels",
-          "#ffffff"
-        ],
-        [
-          "Top bar",
-          "#ffffff"
-        ],
-        [
-          "Words",
-          "#121214"
-        ],
-        [
-          "Chosen",
-          "#121214"
-        ],
-        [
-          "Main button",
-          "#f07a1a"
-        ],
-        [
-          "On hover",
-          "#f28d3a"
-        ],
-        [
-          "Pressed",
-          "#e47419"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#f5f5f4"],
+        ["Panels", "#ffffff"],
+        ["Top bar", "#ffffff"],
+        ["Words", "#121214"],
+        ["Chosen", "#121214"],
+        ["Main button", "#f07a1a"],
+        ["On hover", "#f28d3a"],
+        ["Pressed", "#e47419"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#f5f5f4",
@@ -7486,56 +4372,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "17.2"
-        ],
-        [
-          "Quiet words",
-          "7.3"
-        ],
-        [
-          "Button",
-          "5.8"
-        ]
+        ["Words", "17.2"],
+        ["Quiet words", "7.3"],
+        ["Button", "5.8"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#f5f5f4"
-        ],
-        [
-          "Panels",
-          "#ffffff"
-        ],
-        [
-          "Top bar",
-          "#ffffff"
-        ],
-        [
-          "Words",
-          "#121214"
-        ],
-        [
-          "Chosen",
-          "#c81824"
-        ],
-        [
-          "Main button",
-          "#c81824"
-        ],
-        [
-          "On hover",
-          "#b41620"
-        ],
-        [
-          "Pressed",
-          "#a0131d"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#f5f5f4"],
+        ["Panels", "#ffffff"],
+        ["Top bar", "#ffffff"],
+        ["Words", "#121214"],
+        ["Chosen", "#c81824"],
+        ["Main button", "#c81824"],
+        ["On hover", "#b41620"],
+        ["Pressed", "#a0131d"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#f5f5f4",
@@ -7588,56 +4438,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "17.2"
-        ],
-        [
-          "Quiet words",
-          "7.3"
-        ],
-        [
-          "Button",
-          "11.6"
-        ]
+        ["Words", "17.2"],
+        ["Quiet words", "7.3"],
+        ["Button", "11.6"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#f5f5f4"
-        ],
-        [
-          "Panels",
-          "#ffffff"
-        ],
-        [
-          "Top bar",
-          "#ffffff"
-        ],
-        [
-          "Words",
-          "#121214"
-        ],
-        [
-          "Chosen",
-          "#121214"
-        ],
-        [
-          "Main button",
-          "#c8ccd2"
-        ],
-        [
-          "On hover",
-          "#d0d3d8"
-        ],
-        [
-          "Pressed",
-          "#bec2c8"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#f5f5f4"],
+        ["Panels", "#ffffff"],
+        ["Top bar", "#ffffff"],
+        ["Words", "#121214"],
+        ["Chosen", "#121214"],
+        ["Main button", "#c8ccd2"],
+        ["On hover", "#d0d3d8"],
+        ["Pressed", "#bec2c8"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#f5f5f4",
@@ -7690,56 +4504,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "17.2"
-        ],
-        [
-          "Quiet words",
-          "7.3"
-        ],
-        [
-          "Button",
-          "17.9"
-        ]
+        ["Words", "17.2"],
+        ["Quiet words", "7.3"],
+        ["Button", "17.9"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#f5f5f4"
-        ],
-        [
-          "Panels",
-          "#ffffff"
-        ],
-        [
-          "Top bar",
-          "#ffffff"
-        ],
-        [
-          "Words",
-          "#121214"
-        ],
-        [
-          "Chosen",
-          "#17171a"
-        ],
-        [
-          "Main button",
-          "#17171a"
-        ],
-        [
-          "On hover",
-          "#151517"
-        ],
-        [
-          "Pressed",
-          "#121215"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#f5f5f4"],
+        ["Panels", "#ffffff"],
+        ["Top bar", "#ffffff"],
+        ["Words", "#121214"],
+        ["Chosen", "#17171a"],
+        ["Main button", "#17171a"],
+        ["On hover", "#151517"],
+        ["Pressed", "#121215"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#f5f5f4",
@@ -7792,56 +4570,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "15.8"
-        ],
-        [
-          "Quiet words",
-          "7.3"
-        ],
-        [
-          "Button",
-          "8.8"
-        ]
+        ["Words", "15.8"],
+        ["Quiet words", "7.3"],
+        ["Button", "8.8"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#f6f1e7"
-        ],
-        [
-          "Panels",
-          "#fffcf6"
-        ],
-        [
-          "Top bar",
-          "#fffcf6"
-        ],
-        [
-          "Words",
-          "#1b1711"
-        ],
-        [
-          "Chosen",
-          "#1b1711"
-        ],
-        [
-          "Main button",
-          "#e0a92e"
-        ],
-        [
-          "On hover",
-          "#e4b54b"
-        ],
-        [
-          "Pressed",
-          "#d5a12c"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#f6f1e7"],
+        ["Panels", "#fffcf6"],
+        ["Top bar", "#fffcf6"],
+        ["Words", "#1b1711"],
+        ["Chosen", "#1b1711"],
+        ["Main button", "#e0a92e"],
+        ["On hover", "#e4b54b"],
+        ["Pressed", "#d5a12c"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#f6f1e7",
@@ -7894,56 +4636,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "18.9"
-        ],
-        [
-          "Quiet words",
-          "8.2"
-        ],
-        [
-          "Button",
-          "8.9"
-        ]
+        ["Words", "18.9"],
+        ["Quiet words", "8.2"],
+        ["Button", "8.9"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#050506"
-        ],
-        [
-          "Panels",
-          "#0e0e10"
-        ],
-        [
-          "Top bar",
-          "#d9b440"
-        ],
-        [
-          "Words",
-          "#f7f6f3"
-        ],
-        [
-          "Chosen",
-          "#d4af37"
-        ],
-        [
-          "Main button",
-          "#d4af37"
-        ],
-        [
-          "On hover",
-          "#daba53"
-        ],
-        [
-          "Pressed",
-          "#c9a634"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#050506"],
+        ["Panels", "#0e0e10"],
+        ["Top bar", "#d9b440"],
+        ["Words", "#f7f6f3"],
+        ["Chosen", "#d4af37"],
+        ["Main button", "#d4af37"],
+        ["On hover", "#daba53"],
+        ["Pressed", "#c9a634"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#050506",
@@ -7996,56 +4702,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "17.2"
-        ],
-        [
-          "Quiet words",
-          "7.3"
-        ],
-        [
-          "Button",
-          "8.9"
-        ]
+        ["Words", "17.2"],
+        ["Quiet words", "7.3"],
+        ["Button", "8.9"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#f5f5f4"
-        ],
-        [
-          "Panels",
-          "#ffffff"
-        ],
-        [
-          "Top bar",
-          "#d9b440"
-        ],
-        [
-          "Words",
-          "#121214"
-        ],
-        [
-          "Chosen",
-          "#121214"
-        ],
-        [
-          "Main button",
-          "#d4af37"
-        ],
-        [
-          "On hover",
-          "#daba53"
-        ],
-        [
-          "Pressed",
-          "#c9a634"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#f5f5f4"],
+        ["Panels", "#ffffff"],
+        ["Top bar", "#d9b440"],
+        ["Words", "#121214"],
+        ["Chosen", "#121214"],
+        ["Main button", "#d4af37"],
+        ["On hover", "#daba53"],
+        ["Pressed", "#c9a634"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#f5f5f4",
@@ -8098,56 +4768,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "18.9"
-        ],
-        [
-          "Quiet words",
-          "8.2"
-        ],
-        [
-          "Button",
-          "6.7"
-        ]
+        ["Words", "18.9"],
+        ["Quiet words", "8.2"],
+        ["Button", "6.7"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#050506"
-        ],
-        [
-          "Panels",
-          "#0e0e10"
-        ],
-        [
-          "Top bar",
-          "#f58a2c"
-        ],
-        [
-          "Words",
-          "#f7f6f3"
-        ],
-        [
-          "Chosen",
-          "#f07a1a"
-        ],
-        [
-          "Main button",
-          "#f07a1a"
-        ],
-        [
-          "On hover",
-          "#f28d3a"
-        ],
-        [
-          "Pressed",
-          "#e47419"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#050506"],
+        ["Panels", "#0e0e10"],
+        ["Top bar", "#f58a2c"],
+        ["Words", "#f7f6f3"],
+        ["Chosen", "#f07a1a"],
+        ["Main button", "#f07a1a"],
+        ["On hover", "#f28d3a"],
+        ["Pressed", "#e47419"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#050506",
@@ -8200,56 +4834,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "17.2"
-        ],
-        [
-          "Quiet words",
-          "7.3"
-        ],
-        [
-          "Button",
-          "6.7"
-        ]
+        ["Words", "17.2"],
+        ["Quiet words", "7.3"],
+        ["Button", "6.7"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#f5f5f4"
-        ],
-        [
-          "Panels",
-          "#ffffff"
-        ],
-        [
-          "Top bar",
-          "#f58a2c"
-        ],
-        [
-          "Words",
-          "#121214"
-        ],
-        [
-          "Chosen",
-          "#121214"
-        ],
-        [
-          "Main button",
-          "#f07a1a"
-        ],
-        [
-          "On hover",
-          "#f28d3a"
-        ],
-        [
-          "Pressed",
-          "#e47419"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#f5f5f4"],
+        ["Panels", "#ffffff"],
+        ["Top bar", "#f58a2c"],
+        ["Words", "#121214"],
+        ["Chosen", "#121214"],
+        ["Main button", "#f07a1a"],
+        ["On hover", "#f28d3a"],
+        ["Pressed", "#e47419"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#f5f5f4",
@@ -8302,56 +4900,20 @@
         "lvpt": "#b0111c"
       },
       "c": [
-        [
-          "Words",
-          "18.9"
-        ],
-        [
-          "Quiet words",
-          "8.2"
-        ],
-        [
-          "Button",
-          "5.8"
-        ]
+        ["Words", "18.9"],
+        ["Quiet words", "8.2"],
+        ["Button", "5.8"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#050506"
-        ],
-        [
-          "Panels",
-          "#0e0e10"
-        ],
-        [
-          "Top bar",
-          "#b0111c"
-        ],
-        [
-          "Words",
-          "#f7f6f3"
-        ],
-        [
-          "Chosen",
-          "#f7f6f3"
-        ],
-        [
-          "Main button",
-          "#c81824"
-        ],
-        [
-          "On hover",
-          "#b41620"
-        ],
-        [
-          "Pressed",
-          "#a0131d"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#050506"],
+        ["Panels", "#0e0e10"],
+        ["Top bar", "#b0111c"],
+        ["Words", "#f7f6f3"],
+        ["Chosen", "#f7f6f3"],
+        ["Main button", "#c81824"],
+        ["On hover", "#b41620"],
+        ["Pressed", "#a0131d"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#050506",
@@ -8404,56 +4966,20 @@
         "lvpt": "#b0111c"
       },
       "c": [
-        [
-          "Words",
-          "17.2"
-        ],
-        [
-          "Quiet words",
-          "7.3"
-        ],
-        [
-          "Button",
-          "5.8"
-        ]
+        ["Words", "17.2"],
+        ["Quiet words", "7.3"],
+        ["Button", "5.8"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#f5f5f4"
-        ],
-        [
-          "Panels",
-          "#ffffff"
-        ],
-        [
-          "Top bar",
-          "#b0111c"
-        ],
-        [
-          "Words",
-          "#121214"
-        ],
-        [
-          "Chosen",
-          "#c81824"
-        ],
-        [
-          "Main button",
-          "#c81824"
-        ],
-        [
-          "On hover",
-          "#b41620"
-        ],
-        [
-          "Pressed",
-          "#a0131d"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#f5f5f4"],
+        ["Panels", "#ffffff"],
+        ["Top bar", "#b0111c"],
+        ["Words", "#121214"],
+        ["Chosen", "#c81824"],
+        ["Main button", "#c81824"],
+        ["On hover", "#b41620"],
+        ["Pressed", "#a0131d"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#f5f5f4",
@@ -8506,56 +5032,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "18.9"
-        ],
-        [
-          "Quiet words",
-          "8.2"
-        ],
-        [
-          "Button",
-          "11.6"
-        ]
+        ["Words", "18.9"],
+        ["Quiet words", "8.2"],
+        ["Button", "11.6"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#050506"
-        ],
-        [
-          "Panels",
-          "#0e0e10"
-        ],
-        [
-          "Top bar",
-          "#cdd1d7"
-        ],
-        [
-          "Words",
-          "#f7f6f3"
-        ],
-        [
-          "Chosen",
-          "#c8ccd2"
-        ],
-        [
-          "Main button",
-          "#c8ccd2"
-        ],
-        [
-          "On hover",
-          "#d0d3d8"
-        ],
-        [
-          "Pressed",
-          "#bec2c8"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#050506"],
+        ["Panels", "#0e0e10"],
+        ["Top bar", "#cdd1d7"],
+        ["Words", "#f7f6f3"],
+        ["Chosen", "#c8ccd2"],
+        ["Main button", "#c8ccd2"],
+        ["On hover", "#d0d3d8"],
+        ["Pressed", "#bec2c8"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#050506",
@@ -8608,56 +5098,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "17.2"
-        ],
-        [
-          "Quiet words",
-          "7.3"
-        ],
-        [
-          "Button",
-          "11.6"
-        ]
+        ["Words", "17.2"],
+        ["Quiet words", "7.3"],
+        ["Button", "11.6"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#f5f5f4"
-        ],
-        [
-          "Panels",
-          "#ffffff"
-        ],
-        [
-          "Top bar",
-          "#cdd1d7"
-        ],
-        [
-          "Words",
-          "#121214"
-        ],
-        [
-          "Chosen",
-          "#121214"
-        ],
-        [
-          "Main button",
-          "#c8ccd2"
-        ],
-        [
-          "On hover",
-          "#d0d3d8"
-        ],
-        [
-          "Pressed",
-          "#bec2c8"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#f5f5f4"],
+        ["Panels", "#ffffff"],
+        ["Top bar", "#cdd1d7"],
+        ["Words", "#121214"],
+        ["Chosen", "#121214"],
+        ["Main button", "#c8ccd2"],
+        ["On hover", "#d0d3d8"],
+        ["Pressed", "#bec2c8"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#f5f5f4",
@@ -8710,56 +5164,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "18.9"
-        ],
-        [
-          "Quiet words",
-          "8.2"
-        ],
-        [
-          "Button",
-          "17.9"
-        ]
+        ["Words", "18.9"],
+        ["Quiet words", "8.2"],
+        ["Button", "17.9"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#050506"
-        ],
-        [
-          "Panels",
-          "#0e0e10"
-        ],
-        [
-          "Top bar",
-          "#151518"
-        ],
-        [
-          "Words",
-          "#f7f6f3"
-        ],
-        [
-          "Chosen",
-          "#f7f6f3"
-        ],
-        [
-          "Main button",
-          "#17171a"
-        ],
-        [
-          "On hover",
-          "#151517"
-        ],
-        [
-          "Pressed",
-          "#121215"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#050506"],
+        ["Panels", "#0e0e10"],
+        ["Top bar", "#151518"],
+        ["Words", "#f7f6f3"],
+        ["Chosen", "#f7f6f3"],
+        ["Main button", "#17171a"],
+        ["On hover", "#151517"],
+        ["Pressed", "#121215"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#050506",
@@ -8812,56 +5230,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "17.2"
-        ],
-        [
-          "Quiet words",
-          "7.3"
-        ],
-        [
-          "Button",
-          "16.9"
-        ]
+        ["Words", "17.2"],
+        ["Quiet words", "7.3"],
+        ["Button", "16.9"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#f5f5f4"
-        ],
-        [
-          "Panels",
-          "#ffffff"
-        ],
-        [
-          "Top bar",
-          "#f6f5f2"
-        ],
-        [
-          "Words",
-          "#121214"
-        ],
-        [
-          "Chosen",
-          "#121214"
-        ],
-        [
-          "Main button",
-          "#f4f3f0"
-        ],
-        [
-          "On hover",
-          "#f6f5f2"
-        ],
-        [
-          "Pressed",
-          "#e8e7e4"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#f5f5f4"],
+        ["Panels", "#ffffff"],
+        ["Top bar", "#f6f5f2"],
+        ["Words", "#121214"],
+        ["Chosen", "#121214"],
+        ["Main button", "#f4f3f0"],
+        ["On hover", "#f6f5f2"],
+        ["Pressed", "#e8e7e4"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#f5f5f4",
@@ -8914,56 +5296,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "17.2"
-        ],
-        [
-          "Quiet words",
-          "7.3"
-        ],
-        [
-          "Button",
-          "8.8"
-        ]
+        ["Words", "17.2"],
+        ["Quiet words", "7.3"],
+        ["Button", "8.8"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#f5f5f4"
-        ],
-        [
-          "Panels",
-          "#ffffff"
-        ],
-        [
-          "Top bar",
-          "#151518"
-        ],
-        [
-          "Words",
-          "#121214"
-        ],
-        [
-          "Chosen",
-          "#121214"
-        ],
-        [
-          "Main button",
-          "#e0a92e"
-        ],
-        [
-          "On hover",
-          "#e4b54b"
-        ],
-        [
-          "Pressed",
-          "#d5a12c"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#f5f5f4"],
+        ["Panels", "#ffffff"],
+        ["Top bar", "#151518"],
+        ["Words", "#121214"],
+        ["Chosen", "#121214"],
+        ["Main button", "#e0a92e"],
+        ["On hover", "#e4b54b"],
+        ["Pressed", "#d5a12c"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#f5f5f4",
@@ -9016,56 +5362,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "17.2"
-        ],
-        [
-          "Quiet words",
-          "7.3"
-        ],
-        [
-          "Button",
-          "6.7"
-        ]
+        ["Words", "17.2"],
+        ["Quiet words", "7.3"],
+        ["Button", "6.7"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#f5f5f4"
-        ],
-        [
-          "Panels",
-          "#ffffff"
-        ],
-        [
-          "Top bar",
-          "#151518"
-        ],
-        [
-          "Words",
-          "#121214"
-        ],
-        [
-          "Chosen",
-          "#121214"
-        ],
-        [
-          "Main button",
-          "#f07a1a"
-        ],
-        [
-          "On hover",
-          "#f28d3a"
-        ],
-        [
-          "Pressed",
-          "#e47419"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#f5f5f4"],
+        ["Panels", "#ffffff"],
+        ["Top bar", "#151518"],
+        ["Words", "#121214"],
+        ["Chosen", "#121214"],
+        ["Main button", "#f07a1a"],
+        ["On hover", "#f28d3a"],
+        ["Pressed", "#e47419"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#f5f5f4",
@@ -9118,56 +5428,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "17.2"
-        ],
-        [
-          "Quiet words",
-          "7.3"
-        ],
-        [
-          "Button",
-          "5.8"
-        ]
+        ["Words", "17.2"],
+        ["Quiet words", "7.3"],
+        ["Button", "5.8"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#f5f5f4"
-        ],
-        [
-          "Panels",
-          "#ffffff"
-        ],
-        [
-          "Top bar",
-          "#151518"
-        ],
-        [
-          "Words",
-          "#121214"
-        ],
-        [
-          "Chosen",
-          "#c81824"
-        ],
-        [
-          "Main button",
-          "#c81824"
-        ],
-        [
-          "On hover",
-          "#b41620"
-        ],
-        [
-          "Pressed",
-          "#a0131d"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#f5f5f4"],
+        ["Panels", "#ffffff"],
+        ["Top bar", "#151518"],
+        ["Words", "#121214"],
+        ["Chosen", "#c81824"],
+        ["Main button", "#c81824"],
+        ["On hover", "#b41620"],
+        ["Pressed", "#a0131d"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#f5f5f4",
@@ -9220,56 +5494,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "15.4"
-        ],
-        [
-          "Quiet words",
-          "7.1"
-        ],
-        [
-          "Button",
-          "17.9"
-        ]
+        ["Words", "15.4"],
+        ["Quiet words", "7.1"],
+        ["Button", "17.9"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#e8eaed"
-        ],
-        [
-          "Panels",
-          "#f8f9fa"
-        ],
-        [
-          "Top bar",
-          "#151518"
-        ],
-        [
-          "Words",
-          "#0f131a"
-        ],
-        [
-          "Chosen",
-          "#17171a"
-        ],
-        [
-          "Main button",
-          "#17171a"
-        ],
-        [
-          "On hover",
-          "#151517"
-        ],
-        [
-          "Pressed",
-          "#121215"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#e8eaed"],
+        ["Panels", "#f8f9fa"],
+        ["Top bar", "#151518"],
+        ["Words", "#0f131a"],
+        ["Chosen", "#17171a"],
+        ["Main button", "#17171a"],
+        ["On hover", "#151517"],
+        ["Pressed", "#121215"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#e8eaed",
@@ -9322,56 +5560,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "18.9"
-        ],
-        [
-          "Quiet words",
-          "8.2"
-        ],
-        [
-          "Button",
-          "11.6"
-        ]
+        ["Words", "18.9"],
+        ["Quiet words", "8.2"],
+        ["Button", "11.6"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#050506"
-        ],
-        [
-          "Panels",
-          "#0e0e10"
-        ],
-        [
-          "Top bar",
-          "#d9b440"
-        ],
-        [
-          "Words",
-          "#f7f6f3"
-        ],
-        [
-          "Chosen",
-          "#c8ccd2"
-        ],
-        [
-          "Main button",
-          "#c8ccd2"
-        ],
-        [
-          "On hover",
-          "#d0d3d8"
-        ],
-        [
-          "Pressed",
-          "#bec2c8"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#050506"],
+        ["Panels", "#0e0e10"],
+        ["Top bar", "#d9b440"],
+        ["Words", "#f7f6f3"],
+        ["Chosen", "#c8ccd2"],
+        ["Main button", "#c8ccd2"],
+        ["On hover", "#d0d3d8"],
+        ["Pressed", "#bec2c8"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#050506",
@@ -9424,56 +5626,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "15.8"
-        ],
-        [
-          "Quiet words",
-          "7.3"
-        ],
-        [
-          "Button",
-          "17.9"
-        ]
+        ["Words", "15.8"],
+        ["Quiet words", "7.3"],
+        ["Button", "17.9"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#f6f1e7"
-        ],
-        [
-          "Panels",
-          "#fffcf6"
-        ],
-        [
-          "Top bar",
-          "#d9b440"
-        ],
-        [
-          "Words",
-          "#1b1711"
-        ],
-        [
-          "Chosen",
-          "#17171a"
-        ],
-        [
-          "Main button",
-          "#17171a"
-        ],
-        [
-          "On hover",
-          "#151517"
-        ],
-        [
-          "Pressed",
-          "#121215"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#f6f1e7"],
+        ["Panels", "#fffcf6"],
+        ["Top bar", "#d9b440"],
+        ["Words", "#1b1711"],
+        ["Chosen", "#17171a"],
+        ["Main button", "#17171a"],
+        ["On hover", "#151517"],
+        ["Pressed", "#121215"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#f6f1e7",
@@ -9526,56 +5692,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "17.2"
-        ],
-        [
-          "Quiet words",
-          "7.3"
-        ],
-        [
-          "Button",
-          "5.8"
-        ]
+        ["Words", "17.2"],
+        ["Quiet words", "7.3"],
+        ["Button", "5.8"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#f5f5f4"
-        ],
-        [
-          "Panels",
-          "#ffffff"
-        ],
-        [
-          "Top bar",
-          "#d9b440"
-        ],
-        [
-          "Words",
-          "#121214"
-        ],
-        [
-          "Chosen",
-          "#c81824"
-        ],
-        [
-          "Main button",
-          "#c81824"
-        ],
-        [
-          "On hover",
-          "#b41620"
-        ],
-        [
-          "Pressed",
-          "#a0131d"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#f5f5f4"],
+        ["Panels", "#ffffff"],
+        ["Top bar", "#d9b440"],
+        ["Words", "#121214"],
+        ["Chosen", "#c81824"],
+        ["Main button", "#c81824"],
+        ["On hover", "#b41620"],
+        ["Pressed", "#a0131d"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#f5f5f4",
@@ -9628,56 +5758,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "18.9"
-        ],
-        [
-          "Quiet words",
-          "8.2"
-        ],
-        [
-          "Button",
-          "8.8"
-        ]
+        ["Words", "18.9"],
+        ["Quiet words", "8.2"],
+        ["Button", "8.8"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#050506"
-        ],
-        [
-          "Panels",
-          "#0e0e10"
-        ],
-        [
-          "Top bar",
-          "#f58a2c"
-        ],
-        [
-          "Words",
-          "#f7f6f3"
-        ],
-        [
-          "Chosen",
-          "#e0a92e"
-        ],
-        [
-          "Main button",
-          "#e0a92e"
-        ],
-        [
-          "On hover",
-          "#e4b54b"
-        ],
-        [
-          "Pressed",
-          "#d5a12c"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#050506"],
+        ["Panels", "#0e0e10"],
+        ["Top bar", "#f58a2c"],
+        ["Words", "#f7f6f3"],
+        ["Chosen", "#e0a92e"],
+        ["Main button", "#e0a92e"],
+        ["On hover", "#e4b54b"],
+        ["Pressed", "#d5a12c"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#050506",
@@ -9730,56 +5824,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "17.2"
-        ],
-        [
-          "Quiet words",
-          "7.3"
-        ],
-        [
-          "Button",
-          "17.9"
-        ]
+        ["Words", "17.2"],
+        ["Quiet words", "7.3"],
+        ["Button", "17.9"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#f5f5f4"
-        ],
-        [
-          "Panels",
-          "#ffffff"
-        ],
-        [
-          "Top bar",
-          "#f58a2c"
-        ],
-        [
-          "Words",
-          "#121214"
-        ],
-        [
-          "Chosen",
-          "#17171a"
-        ],
-        [
-          "Main button",
-          "#17171a"
-        ],
-        [
-          "On hover",
-          "#151517"
-        ],
-        [
-          "Pressed",
-          "#121215"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#f5f5f4"],
+        ["Panels", "#ffffff"],
+        ["Top bar", "#f58a2c"],
+        ["Words", "#121214"],
+        ["Chosen", "#17171a"],
+        ["Main button", "#17171a"],
+        ["On hover", "#151517"],
+        ["Pressed", "#121215"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#f5f5f4",
@@ -9832,56 +5890,20 @@
         "lvpt": "#b0111c"
       },
       "c": [
-        [
-          "Words",
-          "18.9"
-        ],
-        [
-          "Quiet words",
-          "8.2"
-        ],
-        [
-          "Button",
-          "8.8"
-        ]
+        ["Words", "18.9"],
+        ["Quiet words", "8.2"],
+        ["Button", "8.8"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#050506"
-        ],
-        [
-          "Panels",
-          "#0e0e10"
-        ],
-        [
-          "Top bar",
-          "#b0111c"
-        ],
-        [
-          "Words",
-          "#f7f6f3"
-        ],
-        [
-          "Chosen",
-          "#e0a92e"
-        ],
-        [
-          "Main button",
-          "#e0a92e"
-        ],
-        [
-          "On hover",
-          "#e4b54b"
-        ],
-        [
-          "Pressed",
-          "#d5a12c"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#050506"],
+        ["Panels", "#0e0e10"],
+        ["Top bar", "#b0111c"],
+        ["Words", "#f7f6f3"],
+        ["Chosen", "#e0a92e"],
+        ["Main button", "#e0a92e"],
+        ["On hover", "#e4b54b"],
+        ["Pressed", "#d5a12c"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#050506",
@@ -9934,56 +5956,20 @@
         "lvpt": "#b0111c"
       },
       "c": [
-        [
-          "Words",
-          "17.2"
-        ],
-        [
-          "Quiet words",
-          "7.3"
-        ],
-        [
-          "Button",
-          "8.9"
-        ]
+        ["Words", "17.2"],
+        ["Quiet words", "7.3"],
+        ["Button", "8.9"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#f5f5f4"
-        ],
-        [
-          "Panels",
-          "#ffffff"
-        ],
-        [
-          "Top bar",
-          "#b0111c"
-        ],
-        [
-          "Words",
-          "#121214"
-        ],
-        [
-          "Chosen",
-          "#121214"
-        ],
-        [
-          "Main button",
-          "#d4af37"
-        ],
-        [
-          "On hover",
-          "#daba53"
-        ],
-        [
-          "Pressed",
-          "#c9a634"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#f5f5f4"],
+        ["Panels", "#ffffff"],
+        ["Top bar", "#b0111c"],
+        ["Words", "#121214"],
+        ["Chosen", "#121214"],
+        ["Main button", "#d4af37"],
+        ["On hover", "#daba53"],
+        ["Pressed", "#c9a634"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#f5f5f4",
@@ -10036,56 +6022,20 @@
         "lvpt": "#b0111c"
       },
       "c": [
-        [
-          "Words",
-          "15.4"
-        ],
-        [
-          "Quiet words",
-          "7.1"
-        ],
-        [
-          "Button",
-          "17.9"
-        ]
+        ["Words", "15.4"],
+        ["Quiet words", "7.1"],
+        ["Button", "17.9"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#e8eaed"
-        ],
-        [
-          "Panels",
-          "#f8f9fa"
-        ],
-        [
-          "Top bar",
-          "#b0111c"
-        ],
-        [
-          "Words",
-          "#0f131a"
-        ],
-        [
-          "Chosen",
-          "#17171a"
-        ],
-        [
-          "Main button",
-          "#17171a"
-        ],
-        [
-          "On hover",
-          "#151517"
-        ],
-        [
-          "Pressed",
-          "#121215"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#e8eaed"],
+        ["Panels", "#f8f9fa"],
+        ["Top bar", "#b0111c"],
+        ["Words", "#0f131a"],
+        ["Chosen", "#17171a"],
+        ["Main button", "#17171a"],
+        ["On hover", "#151517"],
+        ["Pressed", "#121215"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#e8eaed",
@@ -10138,56 +6088,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "18.9"
-        ],
-        [
-          "Quiet words",
-          "8.2"
-        ],
-        [
-          "Button",
-          "6.7"
-        ]
+        ["Words", "18.9"],
+        ["Quiet words", "8.2"],
+        ["Button", "6.7"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#050506"
-        ],
-        [
-          "Panels",
-          "#0e0e10"
-        ],
-        [
-          "Top bar",
-          "#cdd1d7"
-        ],
-        [
-          "Words",
-          "#f7f6f3"
-        ],
-        [
-          "Chosen",
-          "#f07a1a"
-        ],
-        [
-          "Main button",
-          "#f07a1a"
-        ],
-        [
-          "On hover",
-          "#f28d3a"
-        ],
-        [
-          "Pressed",
-          "#e47419"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#050506"],
+        ["Panels", "#0e0e10"],
+        ["Top bar", "#cdd1d7"],
+        ["Words", "#f7f6f3"],
+        ["Chosen", "#f07a1a"],
+        ["Main button", "#f07a1a"],
+        ["On hover", "#f28d3a"],
+        ["Pressed", "#e47419"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#050506",
@@ -10240,56 +6154,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "18.9"
-        ],
-        [
-          "Quiet words",
-          "8.2"
-        ],
-        [
-          "Button",
-          "8.9"
-        ]
+        ["Words", "18.9"],
+        ["Quiet words", "8.2"],
+        ["Button", "8.9"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#050506"
-        ],
-        [
-          "Panels",
-          "#0e0e10"
-        ],
-        [
-          "Top bar",
-          "#cdd1d7"
-        ],
-        [
-          "Words",
-          "#f7f6f3"
-        ],
-        [
-          "Chosen",
-          "#d4af37"
-        ],
-        [
-          "Main button",
-          "#d4af37"
-        ],
-        [
-          "On hover",
-          "#daba53"
-        ],
-        [
-          "Pressed",
-          "#c9a634"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#050506"],
+        ["Panels", "#0e0e10"],
+        ["Top bar", "#cdd1d7"],
+        ["Words", "#f7f6f3"],
+        ["Chosen", "#d4af37"],
+        ["Main button", "#d4af37"],
+        ["On hover", "#daba53"],
+        ["Pressed", "#c9a634"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#050506",
@@ -10342,56 +6220,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "15.4"
-        ],
-        [
-          "Quiet words",
-          "7.1"
-        ],
-        [
-          "Button",
-          "5.8"
-        ]
+        ["Words", "15.4"],
+        ["Quiet words", "7.1"],
+        ["Button", "5.8"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#e8eaed"
-        ],
-        [
-          "Panels",
-          "#f8f9fa"
-        ],
-        [
-          "Top bar",
-          "#cdd1d7"
-        ],
-        [
-          "Words",
-          "#0f131a"
-        ],
-        [
-          "Chosen",
-          "#c81824"
-        ],
-        [
-          "Main button",
-          "#c81824"
-        ],
-        [
-          "On hover",
-          "#b41620"
-        ],
-        [
-          "Pressed",
-          "#a0131d"
-        ],
-        [
-          "On air",
-          "#d91e2a"
-        ]
+        ["Ground", "#e8eaed"],
+        ["Panels", "#f8f9fa"],
+        ["Top bar", "#cdd1d7"],
+        ["Words", "#0f131a"],
+        ["Chosen", "#c81824"],
+        ["Main button", "#c81824"],
+        ["On hover", "#b41620"],
+        ["Pressed", "#a0131d"],
+        ["On air", "#d91e2a"]
       ],
       "swc": [
         "#e8eaed",
@@ -10444,56 +6286,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "18.9"
-        ],
-        [
-          "Quiet words",
-          "8.2"
-        ],
-        [
-          "Button",
-          "8.8"
-        ]
+        ["Words", "18.9"],
+        ["Quiet words", "8.2"],
+        ["Button", "8.8"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#050506"
-        ],
-        [
-          "Panels",
-          "#0e0e10"
-        ],
-        [
-          "Top bar",
-          "#f6f5f2"
-        ],
-        [
-          "Words",
-          "#f7f6f3"
-        ],
-        [
-          "Chosen",
-          "#e0a92e"
-        ],
-        [
-          "Main button",
-          "#e0a92e"
-        ],
-        [
-          "On hover",
-          "#e4b54b"
-        ],
-        [
-          "Pressed",
-          "#d5a12c"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#050506"],
+        ["Panels", "#0e0e10"],
+        ["Top bar", "#f6f5f2"],
+        ["Words", "#f7f6f3"],
+        ["Chosen", "#e0a92e"],
+        ["Main button", "#e0a92e"],
+        ["On hover", "#e4b54b"],
+        ["Pressed", "#d5a12c"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#050506",
@@ -10546,56 +6352,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "18.9"
-        ],
-        [
-          "Quiet words",
-          "8.2"
-        ],
-        [
-          "Button",
-          "6.7"
-        ]
+        ["Words", "18.9"],
+        ["Quiet words", "8.2"],
+        ["Button", "6.7"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#050506"
-        ],
-        [
-          "Panels",
-          "#0e0e10"
-        ],
-        [
-          "Top bar",
-          "#f6f5f2"
-        ],
-        [
-          "Words",
-          "#f7f6f3"
-        ],
-        [
-          "Chosen",
-          "#f07a1a"
-        ],
-        [
-          "Main button",
-          "#f07a1a"
-        ],
-        [
-          "On hover",
-          "#f28d3a"
-        ],
-        [
-          "Pressed",
-          "#e47419"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#050506"],
+        ["Panels", "#0e0e10"],
+        ["Top bar", "#f6f5f2"],
+        ["Words", "#f7f6f3"],
+        ["Chosen", "#f07a1a"],
+        ["Main button", "#f07a1a"],
+        ["On hover", "#f28d3a"],
+        ["Pressed", "#e47419"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#050506",
@@ -10648,56 +6418,20 @@
         "lvpt": "#ffffff"
       },
       "c": [
-        [
-          "Words",
-          "18.9"
-        ],
-        [
-          "Quiet words",
-          "8.2"
-        ],
-        [
-          "Button",
-          "5.8"
-        ]
+        ["Words", "18.9"],
+        ["Quiet words", "8.2"],
+        ["Button", "5.8"]
       ],
       "sw": [
-        [
-          "Ground",
-          "#050506"
-        ],
-        [
-          "Panels",
-          "#0e0e10"
-        ],
-        [
-          "Top bar",
-          "#f6f5f2"
-        ],
-        [
-          "Words",
-          "#f7f6f3"
-        ],
-        [
-          "Chosen",
-          "#f7f6f3"
-        ],
-        [
-          "Main button",
-          "#c81824"
-        ],
-        [
-          "On hover",
-          "#b41620"
-        ],
-        [
-          "Pressed",
-          "#a0131d"
-        ],
-        [
-          "On air",
-          "#ff453a"
-        ]
+        ["Ground", "#050506"],
+        ["Panels", "#0e0e10"],
+        ["Top bar", "#f6f5f2"],
+        ["Words", "#f7f6f3"],
+        ["Chosen", "#f7f6f3"],
+        ["Main button", "#c81824"],
+        ["On hover", "#b41620"],
+        ["Pressed", "#a0131d"],
+        ["On air", "#ff453a"]
       ],
       "swc": [
         "#050506",
