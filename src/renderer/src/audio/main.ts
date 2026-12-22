@@ -71,11 +71,28 @@ let contextTried = false;
 const CONTEXT_STALL_MS = 150;
 let contextProgress: { time: number; at: number } | null = null;
 let contextRecovering = false;
-/** What every sound goes through on its way out, and a meter on it (for the self-tests and the tests: data-level). */
+/**
+ * With nothing playing for this long, the way out rests until the next sound (alpha.31): once a sound had played, the
+ * page went on working out silence some hundreds of times a second for the rest of the service. Chromium lets go of the
+ * output itself after 30 s of silence, so the next sound has no more to start than it had before.
+ */
+const REST_MS = 30_000;
+let rest: ReturnType<typeof setTimeout> | null = null;
+let resting = false;
+/** What every sound goes through on its way out, and a meter on it, in the tests alone (data-level: audio-window.ts). */
 let master: GainNode | null = null;
 let meter: AnalyserNode | null = null;
+const METERED =
+  new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('meter') === '1';
 
 function audioContext(): AudioContext | null {
+  // A sound is about to play (one cued too, well before its Go): no rest now, and none any more.
+  if (rest) clearTimeout(rest);
+  rest = null;
+  if (resting) {
+    resting = false;
+    void context?.resume().catch(() => undefined);
+  }
   if (contextTried) return context;
   contextTried = true;
   try {
@@ -85,13 +102,16 @@ function audioContext(): AudioContext | null {
       return null;
     }
     master = made.createGain();
-    meter = made.createAnalyser();
-    meter.fftSize = 2048;
     master.connect(made.destination);
-    master.connect(meter);
+    if (METERED) {
+      meter = made.createAnalyser();
+      meter.fftSize = 2048;
+      master.connect(meter);
+    }
     // Never left waiting: the page plays without a gesture, and an output that came back carries on.
     made.addEventListener('statechange', () => {
-      if (made.state === 'suspended' && !contextRecovering) void made.resume().catch(() => undefined);
+      if (made.state === 'suspended' && !contextRecovering && !resting)
+        void made.resume().catch(() => undefined);
     });
     void made.resume().catch(() => undefined);
     context = made;
@@ -193,9 +213,15 @@ function applyLevels(): void {
     // And how loud it is low down and high up (alpha.20, Sound and picture…'s tones): "low,high" in dB.
     document.body.dataset['bands'] = bandsText(meter, meterSpectrum);
   }
-  if (players.size === 0 && fadingOut.size === 0 && levels) {
-    clearInterval(levels);
+  if (players.size === 0 && fadingOut.size === 0) {
+    if (levels) clearInterval(levels);
     levels = null;
+    if (context && !resting)
+      rest ??= setTimeout(() => {
+        rest = null;
+        resting = true;
+        void context?.suspend().catch(() => undefined);
+      }, REST_MS);
   }
 }
 

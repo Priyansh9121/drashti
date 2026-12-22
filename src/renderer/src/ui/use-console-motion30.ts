@@ -1,6 +1,7 @@
 import { installConsolePointer30 } from '../motion/console-pointer-bindings30';
 import { stopConsoleAnimations30 } from '../motion/console-transition30';
 import { useSyncExternalStore } from 'react';
+import './smooth31.css';
 import {
   CONSOLE_MOTION30,
   CONSOLE_OUT30,
@@ -45,7 +46,11 @@ function compute(): boolean {
     hidden: document.hidden,
   });
 }
-function subscribe(listener: () => void): () => void {
+/**
+ * Followed from a page's start, before its first draw (operator/main.tsx): its lengths and curves are custom properties
+ * on <html>, which every element inherits, so set by the first button to mount they restyled the whole window again.
+ */
+export function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   if (!stop && typeof document !== 'undefined') {
     reduced = window.matchMedia('(prefers-reduced-motion: reduce)');

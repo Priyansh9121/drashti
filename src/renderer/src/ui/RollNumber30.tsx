@@ -24,10 +24,6 @@ export function RollNumber30({ value, phone = false }: { value: number; phone?: 
     if (!host) return;
     const current = host.firstElementChild;
     if (!current) return;
-    const observed = getComputedStyle(current);
-    const position = { transform: observed.transform, opacity: observed.opacity };
-    running.current.outgoing?.cancel();
-    host.querySelector('[data-roll-old30]')?.remove();
     const frames = numberRollFrames30(
       before,
       value,
@@ -35,7 +31,12 @@ export function RollNumber30({ value, phone = false }: { value: number; phone?: 
       !host.closest('[data-show-control], [data-a11y-picture], body.output') &&
         ((enabled && consolePointerMotion30()) || (phone && privatePhoneBadge30(host.ownerDocument))),
     );
-    if (!frames) {
+    // Where it is drawn now, read only when it rolls: read as each number mounts, it restyled the window each time.
+    const observed = frames ? getComputedStyle(current) : null;
+    const position = observed ? { transform: observed.transform, opacity: observed.opacity } : null;
+    running.current.outgoing?.cancel();
+    host.querySelector('[data-roll-old30]')?.remove();
+    if (!frames || !position) {
       running.current.incoming?.cancel();
       Object.assign((current as HTMLElement).style, { transform: 'none', opacity: '1' });
       running.current = {};

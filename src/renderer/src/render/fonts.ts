@@ -66,7 +66,7 @@ export function fontFamilyFor(family: string | null, lang: Lang | null): string 
 }
 
 /** Samples that pull in every unicode-range subset we render (Latin with diacritics, Gujarati, Devanagari). */
-const SAMPLES: Record<(typeof BUNDLED_FAMILIES)[number], string> = {
+export const SAMPLES: Record<(typeof BUNDLED_FAMILIES)[number], string> = {
   'Noto Sans': 'Aa āīūṣṇḍṁṭṅ',
   'Noto Sans Gujarati': 'ક્ષ સ્વ',
   'Noto Sans Devanagari': 'क्ष स्व',

@@ -902,11 +902,12 @@ export function installOperatorMotion(doc: Document): () => void {
   const releaseOwner = ownOperatorMotion({
     leave: (node, kind) => {
       if (node.hasAttribute('data-console-choice-menu')) return;
-      if (!operatorTargetSafe(node) || mode() === 'off') return;
+      // A page (the Library, Sabha flow) holds pictures and is no show control itself: its ghost has none of them.
+      if (!operatorTargetSafe(node, kind === 'page') || mode() === 'off') return;
       const item =
         kind === 'notice' || operatorNoticeHost(node)
           ? 'M1-09'
-          : kind === 'dialog' || kind === 'sheet'
+          : kind === 'dialog' || kind === 'sheet' || kind === 'page'
             ? 'M1-08'
             : 'M1-07';
       // The native UI has already acted; this ghost contains only paint, never a copied word or control.

@@ -1,4 +1,4 @@
-import { APPROVED_ARRANGEMENT_IDS } from './arrangement-registration';
+import { APPROVED_ARRANGEMENT_IDS } from './arrangement-ids';
 export { A_H_ARRANGEMENT_IDS, type ReferenceArrangementId } from './arrangement-reference-ids';
 
 /** Approved window arrangements, independent of the existing Saral/Ek/Rekha density setting. */

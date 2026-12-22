@@ -1,0 +1,108 @@
+/*
+ * alpha.31, the owner: "smooth in everything, in arrows, buttons, toggle, clicks". What every surface of Drashti's own
+ * windows shares, in the Console motion's own times and curve (motion/console-motion30.ts): only for a real pointer
+ * (nothing moves for a key), never with motion Off, reduced motion or a contrast theme, and only transform, rotate,
+ * scale and opacity.
+ */
+:root {
+  /* A pressed knob, of its own size (28 / 24 in the sample): use-console-toggle30.ts starts from it too. */
+  --a31-knob-pressed: 1.167;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  /* A chevron turns with what it opens: 200 ms open, 150 ms shut, as the sections it stands for (collapse-glide30). */
+  html[data-console-motion30='on'][data-console-pointer30='yes']
+    body:is(.operator, .editor, [data-console-private30])
+    [data-fold-chevron][data-turning] {
+    transition: rotate 150ms var(--a30-out);
+  }
+  html[data-console-motion30='on'][data-console-pointer30='yes']
+    body:is(.operator, .editor, [data-console-private30])
+    [data-fold-chevron][data-turning]:is(.rotate-90, .rotate-180) {
+    transition-duration: 200ms;
+  }
+
+  /* What opens in place under the button that asked for it (no menu, no section): it settles in from the button's side
+     and goes at once. Never put on what holds a show control. */
+  html[data-console-motion30='on'][data-console-pointer30='yes']
+    body:is(.operator, .editor, [data-console-private30])
+    [data-reveal31] {
+    transition:
+      opacity 160ms var(--a30-out),
+      translate 160ms var(--a30-out);
+  }
+  @starting-style {
+    html[data-console-motion30='on'][data-console-pointer30='yes']
+      body:is(.operator, .editor, [data-console-private30])
+      [data-reveal31] {
+      opacity: 0;
+      translate: 0 -4px;
+    }
+  }
+
+  /* A press answers in the press's own time: a tab, a row, a choice or a toggle took its hover's 160 ms. A Button has a
+     press of its own (ui/Button.tsx). */
+  html[data-console-motion30='on'][data-console-pointer30='yes']
+    body:is(.operator, .editor, [data-console-private30])
+    :is(button, [role='tab'], [role='option'], summary):not([data-variant]):not([data-show-control]):not(
+      [data-show-control] *
+    ):active {
+    transition-duration: var(--a30-press);
+  }
+  /* A plain button with no pressed face of its own gives under the finger as every other: its words, never its target. */
+  html[data-console-motion30='on'][data-console-pointer30='yes']
+    body:is(.operator, .editor, [data-console-private30])
+    [data-press31] {
+    transition: scale var(--a30-move) var(--a30-out);
+  }
+  html[data-console-motion30='on'][data-console-pointer30='yes']
+    body:is(.operator, .editor, [data-console-private30])
+    button:not(:disabled):active
+    > [data-press31] {
+    scale: var(--a30-press-scale);
+    transition-duration: var(--a30-press);
+  }
+  /* A line between two columns, taken hold of: it thickens to the 3 px the keyboard's has (ui/Splitter.tsx), by scale. */
+  html[data-console-motion30='on'][data-console-pointer30='yes']
+    body:is(.operator, .editor, [data-console-private30])
+    [role='separator'][aria-valuenow]
+    > span {
+    transition:
+      scale var(--a30-move) var(--a30-out),
+      background-color var(--a30-hover) var(--a30-out);
+  }
+  html[data-console-motion30='on'][data-console-pointer30='yes']
+    body:is(.operator, .editor, [data-console-private30])
+    [role='separator'][aria-valuenow]:active
+    > span {
+    scale: 3 1;
+    transition-duration: var(--a30-press);
+  }
+  html[data-console-motion30='on'][data-console-pointer30='yes']
+    body:is(.operator, .editor, [data-console-private30])
+    [role='separator'][aria-orientation='horizontal']:active
+    > span {
+    scale: 1 3;
+  }
+  /* A level's knob, taken hold of, grows a little (sound/SoundLevels.tsx): the level itself follows the hand at once. */
+  html[data-console-motion30='on'][data-console-pointer30='yes']
+    body:is(.operator, .editor, [data-console-private30])
+    .live-level::-webkit-slider-thumb {
+    transition: scale var(--a30-move) var(--a30-out);
+  }
+  html[data-console-motion30='on'][data-console-pointer30='yes']
+    body:is(.operator, .editor, [data-console-private30])
+    .live-level:enabled:active::-webkit-slider-thumb {
+    scale: var(--a31-knob-pressed);
+    transition-duration: var(--a30-press);
+  }
+  /* A toggle's knob widens under the finger, as in the approved sample (24 to 28 of its 30 px), then travels from that
+     width (use-console-toggle30.ts). */
+  html[data-console-motion30='on'][data-console-pointer30='yes']
+    body:is(.operator, .editor, [data-console-private30])
+    [data-console-choice-toggle]:not([data-show-control], :disabled):active
+    [data-toggle-track]
+    > span {
+    scale: var(--a31-knob-pressed) 1;
+    transition: scale var(--a30-press) var(--a30-out) !important;
+  }
+}

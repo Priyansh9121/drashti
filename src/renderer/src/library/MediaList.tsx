@@ -32,7 +32,7 @@ import { conversionLabel, convertingWords, jobBusy } from './converting';
 import { EmptyState } from '../ui/States';
 import { importWithDialog } from './import-store';
 import { Truncate } from '../ui/Truncate';
-import { layoutRows, visibleRows } from '../ui/virtual';
+import { layoutRows, showScrolledRows, visibleRows } from '../ui/virtual';
 import {
   BoxOverlay,
   boxChoice,
@@ -475,7 +475,7 @@ function MediaFiles({ platform }: { platform: string }) {
             void requestMediaRemoval();
           }}
           onScroll={(e) => {
-            setView({ top: e.currentTarget.scrollTop, height: e.currentTarget.clientHeight });
+            showScrolledRows(e.currentTarget, layout, MARGIN, { start, end }, setView);
           }}
         >
           <BoxOverlay box={box.box} as="li" />

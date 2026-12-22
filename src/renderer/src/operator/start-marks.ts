@@ -20,7 +20,12 @@ function markStart(name: keyof StartMarks): void {
  * The App's start, marked as it happens: the App itself shows only once the window's access lets it in (AccessGate),
  * and draws its controls once it knows its mode and the single-letter keys; the version comes on its own.
  */
-export function useStartMarks(modeKnown: boolean, keysKnown: boolean, infoKnown: boolean): void {
+export function useStartMarks(
+  modeKnown: boolean,
+  keysKnown: boolean,
+  infoKnown: boolean,
+  asked: boolean,
+): void {
   useEffect(() => {
     markStart('access');
   }, []);
@@ -34,6 +39,6 @@ export function useStartMarks(modeKnown: boolean, keysKnown: boolean, infoKnown:
     if (infoKnown) markStart('info');
   }, [infoKnown]);
   useEffect(() => {
-    if (modeKnown && keysKnown) markStart('drawn');
-  }, [modeKnown, keysKnown]);
+    if (modeKnown && keysKnown && asked) markStart('drawn');
+  }, [modeKnown, keysKnown, asked]);
 }

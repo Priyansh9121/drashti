@@ -40,15 +40,16 @@ function setup(
   mkdirSync(join(dir, 'aa'), { recursive: true });
   const path = `aa/${SHA}.png`;
   writeFileSync(join(dir, path), bytes);
-  const windows = { opened: 0, destroyed: 0 };
+  const windows = { opened: 0, destroyed: 0, gone: (): void => undefined };
   const blobs = new Map<string, Uint8Array>();
   const changed = vi.fn<() => void>();
   const copies = new DisplayCopies({
     mediaDir: dir,
     targets: () => [{ width: 1920, height: 1080 }],
     ...runtime,
-    open: () => {
+    open: (gone) => {
       windows.opened++;
+      windows.gone = gone;
       return {
         id: windows.opened,
         beforeBytes: () => undefined,
@@ -294,6 +295,21 @@ describe('original-preserving display copies', () => {
     await t.made(1, next.key, new Uint8Array(png(3840, 2160)));
     await larger;
     expect(t.copies.ready(SHA)).toMatchObject(target);
+  });
+  it('opens no worker again once Drashti quits, though the quit closes it in the middle of a sweep (alpha.31)', async () => {
+    let quitting = false;
+    const t = setup(png(6144, 3456), 10 * 1024 ** 3, undefined, {
+      canWork: () => !quitting,
+      canStart: () => !quitting,
+    });
+    const other = { ...t.candidate, sha256: SHA.replace(/^./u, (c) => (c === 'b' ? 'c' : 'b')) };
+    const swept = t.copies.refresh([t.candidate, other]);
+    expect(await t.copies.next(1)).not.toBeNull();
+    expect(t.windows.opened).toBe(1);
+    quitting = true;
+    t.windows.gone();
+    await swept;
+    expect(t.windows.opened).toBe(1);
   });
   it('will not read a candidate outside the owned media folder', async () => {
     const t = setup();

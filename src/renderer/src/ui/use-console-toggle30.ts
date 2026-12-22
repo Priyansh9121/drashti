@@ -4,6 +4,10 @@ import { useLayoutEffect, useRef } from 'react';
 import { choicePlan30, toggleSquashFrames30 } from '../motion/console-choice-motion30';
 import { consolePointerMotion30, useConsoleMotion30 } from './use-console-motion30';
 import './console-choice-motion30.css';
+
+/** smooth31.css --a31-knob-pressed. */
+const KNOB_PRESSED31 = 1.167;
+
 /** The knob's paint follows the already committed aria state; it never owns or delays a toggle command. */
 export function useConsoleToggle30(checked: boolean, disabled: boolean | undefined) {
   const knob = useRef<HTMLSpanElement>(null),
@@ -31,7 +35,8 @@ export function useConsoleToggle30(checked: boolean, disabled: boolean | undefin
           [{ transform: `translateX(${visual - target}px)` }, { transform: 'translateX(0px)' }],
           plan,
         ),
-        node.animate(toggleSquashFrames30(matrix.m11, matrix.m22), {
+        // From the width the press gave it (smooth31.css), so letting go never narrows it for a frame first.
+        node.animate(toggleSquashFrames30(matrix.m11 * KNOB_PRESSED31, matrix.m22), {
           duration: plan.duration,
           easing: CONSOLE_LINEAR30,
           composite: 'add',
