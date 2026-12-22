@@ -1,7 +1,7 @@
 import { OperatorSkeleton30 } from './OperatorSkeleton30';
 import { PlaylistLayoutPicker, usePlaylistLayout } from '../playlists/PlaylistLayout';
 import { filmstripProps } from '../playlists/filmstrip';
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import type { PresentationDoc } from '../../../shared/library';
 import { playOrder } from '../../../shared/order';
 import { useEngine } from '../engine/engine-store';
@@ -17,7 +17,7 @@ import { libraryRowsDropped, libraryRowsOver } from '../playlists/DropNewDialog'
 import { OpenPlaylist } from '../playlists/OpenPlaylist';
 import { usePlaylists } from '../playlists/playlist-store';
 import { fromNextKey, isNextRow, nextAt, nextKey } from '../playlists/next-row';
-import { presentationRows } from '../playlists/rows';
+import { type MiddleRow, presentationRows } from '../playlists/rows';
 import { SlideRow } from '../playlists/SlideRow';
 import { Button } from '../ui/Button';
 import { Field, Select } from '../ui/Field';
@@ -148,6 +148,70 @@ function LibraryRows({ platform }: { platform: string }) {
   return <PresentationRows doc={doc} platform={platform} />;
 }
 
+/**
+ * One of its slides' rows, drawn again only when what it shows changed: with each row's handlers made in the list, every
+ * Next drew a long deck's rows all again, for the two whose LIVE and NEXT moved (alpha.31).
+ */
+const LibrarySlideRow = memo(function LibrarySlideRow({
+  doc,
+  r,
+  compact,
+  found,
+  live,
+  next,
+  onNewTimer,
+}: {
+  doc: PresentationDoc;
+  r: Extract<MiddleRow, { kind: 'slide' }>;
+  compact: boolean;
+  found: boolean;
+  live: boolean;
+  next: boolean;
+  onNewTimer: (after: { slideId: string; position: number }) => void;
+}) {
+  const editable = !doc.passage && !doc.repeat;
+  return (
+    <SlideRow
+      compact={compact}
+      number={r.number}
+      label={r.label}
+      line={r.line}
+      at={r.at}
+      firstOfRun={r.firstOfRun}
+      found={found}
+      live={live}
+      next={next}
+      pointAt={{
+        presentationId: doc.id,
+        slideIndex: r.at.position,
+        arrangementId: r.arrangementId,
+      }}
+      onClick={(e) => {
+        // One click puts it up (a double click's second does nothing more); Cmd, Ctrl, Alt and Shift never.
+        if (e.detail > 1 || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+        leaveItem();
+        void goLive(doc.id, r.at.position, r.arrangementId, null);
+      }}
+      onDoubleClick={editable ? () => void openSlideEditor(doc.id, doc.name, r.at.slide.id) : undefined}
+      {...fileMenuProps(() =>
+        slideRowTarget(r, doc.name, null, [
+          ...(editable
+            ? [
+                {
+                  label: 'New Timer Slide…',
+                  icon: Timer,
+                  onSelect: () => {
+                    onNewTimer({ slideId: r.at.slide.id, position: r.at.position });
+                  },
+                },
+              ]
+            : []),
+        ]),
+      )}
+    />
+  );
+});
+
 function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: string }) {
   const layout = usePlaylistLayout('library');
   const selectedId = useLibrary((s) => s.selectedId);
@@ -204,6 +268,12 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
     },
   };
   const found = order.slides.find((o) => o.slide.id === focusSlideId)?.position ?? -1;
+  const isLive = (r: MiddleRow): boolean =>
+    liveHere &&
+    r.kind === 'slide' &&
+    (live.arrangementId === r.arrangementId
+      ? r.at.position === live.slideIndex
+      : r.at.slide.id === liveSlideId);
   // Until the newly selected presentation arrives, the old slides cannot be clicked: a quick click must never put the
   // previous presentation's slide live.
   const stale = doc.id !== selectedId;
@@ -316,21 +386,13 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
         >
           {rows.map((r) =>
             r.kind === 'slide' ? (
-              <SlideRow
-                compact={layout.filmstrip === 'compact'}
+              <LibrarySlideRow
                 key={r.key}
-                number={r.number}
-                label={r.label}
-                line={r.line}
-                at={r.at}
-                firstOfRun={r.firstOfRun}
+                doc={doc}
+                r={r}
+                compact={layout.filmstrip === 'compact'}
                 found={r.at.position === found}
-                live={
-                  liveHere &&
-                  (live.arrangementId === r.arrangementId
-                    ? r.at.position === live.slideIndex
-                    : r.at.slide.id === liveSlideId)
-                }
+                live={isLive(r)}
                 next={isNextRow(nextHere, {
                   presentationId: doc.id,
                   itemId: null,
@@ -338,35 +400,7 @@ function PresentationRows({ doc, platform }: { doc: PresentationDoc; platform: s
                   position: r.at.position,
                   slideId: r.at.slide.id,
                 })}
-                pointAt={{
-                  presentationId: doc.id,
-                  slideIndex: r.at.position,
-                  arrangementId: r.arrangementId,
-                }}
-                onClick={(e) => {
-                  // One click puts it up (a double click's second does nothing more); Cmd, Ctrl, Alt and Shift never.
-                  if (e.detail > 1 || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-                  leaveItem();
-                  void goLive(doc.id, r.at.position, r.arrangementId, null);
-                }}
-                onDoubleClick={
-                  editable ? () => void openSlideEditor(doc.id, doc.name, r.at.slide.id) : undefined
-                }
-                {...fileMenuProps(() =>
-                  slideRowTarget(r, doc.name, null, [
-                    ...(editable
-                      ? [
-                          {
-                            label: 'New Timer Slide…',
-                            icon: Timer,
-                            onSelect: () => {
-                              setTimerSlide({ slideId: r.at.slide.id, position: r.at.position });
-                            },
-                          },
-                        ]
-                      : []),
-                  ]),
-                )}
+                onNewTimer={setTimerSlide}
               />
             ) : null,
           )}
