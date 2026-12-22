@@ -3,6 +3,7 @@ import { contrastRatio } from '../../src/shared/contrast';
 import { ACTIVE_PAINTS } from './approved-appearance-axis';
 import { cssPaint30 } from './css-paint30';
 import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { filledAs, keyFace, seenOver } from './panel-paints';
 
 const hex = (rgb: string) => {
   const match = /^rgb\((\d+), (\d+), (\d+)\)$/u.exec(rgb);
@@ -15,15 +16,10 @@ const hex = (rgb: string) => {
 async function statePaint(button: Locator) {
   return button.evaluate((el) => {
     const style = getComputedStyle(el);
-    let ground = '';
-    for (let at = el.parentElement; at; at = at.parentElement) {
-      const colour = getComputedStyle(at).backgroundColor;
-      if (colour.startsWith('rgb(')) {
-        ground = colour;
-        break;
-      }
-      if (colour !== 'rgba(0, 0, 0, 0)') throw new Error(`Unexpected translucent state ground ${colour}`);
-    }
+    // Every ground under it, outermost first: over the moving light (alpha.31) a panel is glass on the window's ground.
+    const grounds: string[] = [];
+    for (let at = el.parentElement; at; at = at.parentElement)
+      grounds.unshift(getComputedStyle(at).backgroundColor);
     const candidates: string[] = [];
     if (style.backgroundColor !== 'rgb(217, 30, 42)') {
       const visit = (rules: CSSRuleList) => {
@@ -48,7 +44,7 @@ async function statePaint(button: Locator) {
     return {
       fill: style.backgroundColor,
       words: style.color,
-      ground,
+      grounds,
       root: document.documentElement.dataset,
       candidates,
       animations: el.getAnimations().map((a) => ({
@@ -60,7 +56,7 @@ async function statePaint(button: Locator) {
   });
 }
 
-test('approved Console list selection has its real S3 paint, readable words and fixed inert bounds in all51 palettes', async () => {
+test('approved Console list selection is a key in the colour’s own paint, with readable words and fixed inert bounds, in all 54 palettes', async () => {
   test.setTimeout(180_000);
   const { app } = await launchApp();
   try {
@@ -73,12 +69,18 @@ test('approved Console list selection has its real S3 paint, readable words and 
       ).toEqual({ ok: true });
       await expect(win.locator('html')).toHaveAttribute('data-appearance', palette.id);
       const pill = win.locator('.arrangement-list-head > [data-console-choice-pill]');
-      await expect(pill).toHaveCSS('background-color', cssPaint30(palette.t.s3));
+      // alpha.31 (the owner's 3D keys, 22 Dec 2026): a key standing in the tray, where it was a flat pill in S3.
+      await expect(pill).toHaveCSS('background-image', await keyFace(win));
       await expect(pill).toHaveCSS('pointer-events', 'none');
       await expect(pill).toHaveAttribute('aria-hidden', 'true');
       const selected = win.getByTestId('library-button');
       await expect(selected).toHaveCSS('color', cssPaint30(palette.t.tx));
-      expect(contrastRatio(palette.t.tx, palette.t.s3)).toBeGreaterThanOrEqual(4.5);
+      // Its face from its top to its foot, so wherever the words lie on it.
+      for (const part of ['var(--k3-face-a)', 'var(--k3-face-b)', 'var(--k3-foot)'])
+        expect(
+          contrastRatio(palette.t.tx, await seenOver(win, [await filledAs(win, part)])),
+          `${palette.id}: the words on ${part}`,
+        ).toBeGreaterThanOrEqual(4.5);
       expect(await pill.boundingBox()).toEqual(await selected.boundingBox());
     }
   } finally {
@@ -86,7 +88,7 @@ test('approved Console list selection has its real S3 paint, readable words and 
   }
 });
 
-test('approved Console selection and lit covers keep their real pixel paints and contrast in all51 palettes and both modes', async () => {
+test('approved Console selection and lit covers keep their real pixel paints and contrast in all 54 palettes and both modes', async () => {
   test.setTimeout(300_000);
   const { app } = await launchApp();
   try {
@@ -119,7 +121,8 @@ test('approved Console selection and lit covers keep their real pixel paints and
             console.log('LIT_STATE_DIAGNOSTIC', JSON.stringify({ palette: palette.id, id, ...actual }));
           await expect(button, `${palette.id} ${id} hover`).toHaveCSS('background-color', 'rgb(217, 30, 42)');
           await expect(button).toHaveCSS('color', 'rgb(255, 255, 255)');
-          expect(contrastRatio(hex(actual.fill), hex(actual.ground))).toBeGreaterThanOrEqual(3);
+          const ground = await seenOver(win, actual.grounds);
+          expect(contrastRatio(hex(actual.fill), ground)).toBeGreaterThanOrEqual(3);
           expect(contrastRatio(hex(actual.words), hex(actual.fill))).toBeGreaterThanOrEqual(4.5);
           expect(await button.boundingBox()).toEqual(before);
           await win.mouse.down();

@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { contrastRatio } from '../../src/shared/contrast';
 import { launchApp, operatorPage, operatorReady } from './helpers';
+import { seenOver } from './panel-paints';
 import { EXPECTED_LIVE_TOOLS, selectLiveTool } from './live-tools';
 import { editorClosed, openEditor } from './tool-window';
 import { columnsLaidOutFor } from './window-size';
@@ -80,19 +81,7 @@ const marks = (win: Page) =>
       const grounds: string[] = [];
       for (let el: Element | null = mark; el; el = el.parentElement)
         grounds.unshift(getComputedStyle(el).backgroundColor);
-      // What is seen under the badge: those backgrounds, outermost first, each painted over the last, as the page paints
-      // them, whatever form their colours are written in (glass over the moving light is a mix, a key's face an oklab).
-      let ground = 'nothing';
       if (mark) {
-        const pixel = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
-        if (!pixel) throw new Error('No canvas to paint the grounds on');
-        for (const fill of grounds) {
-          pixel.fillStyle = fill;
-          pixel.fillRect(0, 0, 1, 1);
-        }
-        const [red = 0, green = 0, blue = 0, seen = 0] = pixel.getImageData(0, 0, 1, 1).data;
-        if (seen !== 255) throw new Error(`Nothing opaque under the badge: ${grounds.join(' | ')}`);
-        ground = `rgb(${String(red)}, ${String(green)}, ${String(blue)})`;
         const probe = document.createElement('span');
         probe.style.position = 'absolute';
         probe.style.color = 'var(--color-live-edge)';
@@ -103,7 +92,7 @@ const marks = (win: Page) =>
       return {
         id: (button.dataset['testid'] ?? '').replace('tool-rail-', ''),
         live,
-        ground,
+        grounds,
         mark: mark
           ? {
               hidden: mark.getAttribute('aria-hidden') === 'true',
@@ -179,10 +168,11 @@ test('a tool running: only its own button holds its mark, unseen, no control, dr
       const timer = now.find((b) => b.id === 'timers');
       // LIVE's mark of the zone the badge is drawn in, readable there, so the colour below is no vacuous match.
       const lit = timer?.live;
-      const ground = timer?.ground;
+      // Glass over the moving light, and the key's own face: each painted over the last, as the page shows them.
+      const ground = await seenOver(win, timer?.grounds ?? []);
       expect(
-        contrastRatio(hex(lit), hex(ground)),
-        `${at}: LIVE's mark where the badge is drawn (${String(lit)}) on the badge's ground (${String(ground)})`,
+        contrastRatio(hex(lit), ground),
+        `${at}: LIVE's mark where the badge is drawn (${String(lit)}) on the badge's ground (${ground})`,
       ).toBeGreaterThanOrEqual(MARK_CONTRAST_MIN);
       expect(timer?.mark, `${at}: the timer's mark`).toEqual({
         hidden: true,
