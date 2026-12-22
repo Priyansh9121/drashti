@@ -1,7 +1,7 @@
-import { DEFAULT_DARK, DEFAULT_LIGHT, ACTIVE_LAYOUTS } from './approved-appearance-axis';
+import { ACTIVE_APPEARANCES, DEFAULT_DARK, DEFAULT_LIGHT, ACTIVE_LAYOUTS } from './approved-appearance-axis';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { launchApp, openLibrary, operatorPage, operatorReady, type PageGlobals } from './helpers';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -13,11 +13,15 @@ import { sizeOperatorWindow } from './window-size';
  * perimeter of the row. Read here side by side, stricter: each of the row's four sides gets a 2 px line of them (0.9 of
  * one or more, counting a pixel a line covers in part by how much), its start side among them.
  *
+ * The Library's chosen row, whose edge is on its own button, is read the same way (alpha.31).
+ *
  * Read from the window's own pixels, focused by the keyboard and not, the pointer away: in the Console, the one
  * arrangement left (the owner's approved look, 19 Dec 2026: Mirror, Inner spine and Paired bays went with the other
- * arrangements), in Follow, the light and the dark colour it follows, in each Layout.
+ * arrangements), in Follow, the light and the dark colour it follows, and a plain one, whose edge is no metal (alpha.31),
+ * in each Layout.
  */
-const COLOURS = ['follow', DEFAULT_LIGHT.id, DEFAULT_DARK.id] as const;
+const PLAIN = ACTIVE_APPEARANCES.find((a) => a.base === 'dark' && !a.moving?.kinds.length)?.id ?? '';
+const COLOURS = ['follow', DEFAULT_LIGHT.id, DEFAULT_DARK.id, PLAIN] as const;
 const PLAYLIST = 'Placeholder 01';
 
 interface Change {
@@ -257,14 +261,41 @@ test('a chosen row’s inset keyboard ring in the playlists’ column: a 2 px pe
     const queueRow = win.locator('.arrangement-playlist-queue li > button').nth(1);
     await expect(queueRow).toBeVisible();
     await queueRow.click();
+    /** One row, read focused and not: what it falls short by goes to `failures`. */
+    const read = async (colour: string, layout: string, what: string, row: Locator) => {
+      const shown = (await win.locator('html').getAttribute('data-appearance')) ?? '?';
+      await expect(row, `${colour} ${layout}: ${what}`).toBeVisible();
+      const shot = process.env['RING_SHOTS']
+        ? `${process.env['RING_SHOTS']}/${colour}-${layout}-${what.split(' ')[1]?.slice(0, 4) ?? ''}`
+        : undefined;
+      const got = await ringChange(win, row, shot);
+      const where = `${colour} (${shown}), ${layout}: ${what} ${got.width.toFixed(0)}×${got.height.toFixed(0)}`;
+      seen.push(
+        `${where}: ${got.changed.toFixed(0)} of ${got.perimeter.toFixed(0)} px², sides start ${got.startShare.toFixed(2)} end ${got.endShare.toFixed(2)} top ${got.topShare.toFixed(2)} bottom ${got.bottomShare.toFixed(2)} (start ${got.startUnfocused} → ${got.startFocused})`,
+      );
+      const short = (
+        [
+          ['start', got.startShare],
+          ['end', got.endShare],
+          ['top', got.topShare],
+          ['bottom', got.bottomShare],
+        ] as const
+      ).filter(([, share]) => share < 0.9);
+      if (short.length > 0)
+        failures.push(
+          `${where}: ${short.map(([side, share]) => `${side} ${share.toFixed(2)}`).join(', ')} of a 2 px line at 3:1 (start ${got.startUnfocused} unfocused, ${got.startFocused} focused)`,
+        );
+    };
+    const dress = async (colour: string, layout: (typeof ACTIVE_LAYOUTS)[number]) => {
+      await choose(win, colour);
+      expect(
+        await win.evaluate((l) => (globalThis as PageGlobals).drashti.appearance.setLayout(l), layout),
+      ).toMatchObject({ ok: true });
+      await expect(win.locator('html')).toHaveAttribute('data-layout', layout);
+    };
     for (const colour of COLOURS)
       for (const layout of ACTIVE_LAYOUTS) {
-        await choose(win, colour);
-        expect(
-          await win.evaluate((l) => (globalThis as PageGlobals).drashti.appearance.setLayout(l), layout),
-        ).toMatchObject({ ok: true });
-        await expect(win.locator('html')).toHaveAttribute('data-layout', layout);
-        const shown = (await win.locator('html').getAttribute('data-appearance')) ?? '?';
+        await dress(colour, layout);
         const tree = win
           .locator(
             "[data-testid='playlist-tree'] :is([aria-current='true'], [aria-selected='true'], .list-row-selected, [data-chosen])",
@@ -274,32 +305,17 @@ test('a chosen row’s inset keyboard ring in the playlists’ column: a 2 px pe
         const queue = win
           .locator(".arrangement-playlist-queue li > button:is([aria-current='true'], [aria-pressed='true'])")
           .first();
-        for (const [what, row] of [
-          ['the tree’s chosen row', tree],
-          ['the queue’s chosen row', queue],
-        ] as const) {
-          await expect(row, `${colour} ${layout}: ${what}`).toBeVisible();
-          const shot = process.env['RING_SHOTS']
-            ? `${process.env['RING_SHOTS']}/${colour}-${layout}-${what.includes('tree') ? 'tree' : 'queue'}`
-            : undefined;
-          const got = await ringChange(win, row, shot);
-          const where = `${colour} (${shown}), ${layout}: ${what} ${got.width.toFixed(0)}×${got.height.toFixed(0)}`;
-          seen.push(
-            `${where}: ${got.changed.toFixed(0)} of ${got.perimeter.toFixed(0)} px², sides start ${got.startShare.toFixed(2)} end ${got.endShare.toFixed(2)} top ${got.topShare.toFixed(2)} bottom ${got.bottomShare.toFixed(2)} (start ${got.startUnfocused} → ${got.startFocused})`,
-          );
-          const short = (
-            [
-              ['start', got.startShare],
-              ['end', got.endShare],
-              ['top', got.topShare],
-              ['bottom', got.bottomShare],
-            ] as const
-          ).filter(([, share]) => share < 0.9);
-          if (short.length > 0)
-            failures.push(
-              `${where}: ${short.map(([side, share]) => `${side} ${share.toFixed(2)}`).join(', ')} of a 2 px line at 3:1 (start ${got.startUnfocused} unfocused, ${got.startFocused} focused)`,
-            );
-        }
+        await read(colour, layout, 'the tree’s chosen row', tree);
+        await read(colour, layout, 'the queue’s chosen row', queue);
+      }
+    // The Library's, whose edge is on the row's own button (alpha.31); its sheet lies over the lists.
+    const inLibrary = (await openLibrary(win)).getByTestId('presentation-row').first();
+    await inLibrary.click();
+    await expect(inLibrary).toHaveAttribute('aria-current', 'true');
+    for (const colour of COLOURS)
+      for (const layout of ACTIVE_LAYOUTS) {
+        await dress(colour, layout);
+        await read(colour, layout, 'the Library’s chosen row', inLibrary);
       }
     console.log(seen.join('\n'));
     expect(failures, 'chosen rows whose ring falls short of focus appearance').toEqual([]);

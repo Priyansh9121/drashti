@@ -238,7 +238,9 @@
    clear of it, 4 px in (a pixel to spare, where a row's foot falls mid-pixel), while the row has the keyboard (it is
    the row's own fill, so nothing else is seen to change); and a 2 px line in the ring's colour lies just inside the
    start mark (the tree's just past its rail), on the chosen ground (3:1 or more from the edge in all 2,000 colour
-   sets). Nothing moves; the window is never right to left; in forced colours the system draws no shadow and the ring
+   sets). A look that draws a shadow of its own on a chosen row (styles/look31.css, shine31.css) takes the line into it as
+   --row-key-line: it reaches 6 px in, 2 px past the widest edge a look draws there, and the Library's own row, whose edge
+   is on its button, has it too (alpha.31). Nothing moves; the window is never right to left; in forced colours the system draws no shadow and the ring
    alone marks it. tests/e2e/ui29-chosen-row-ring.spec.ts reads it from the window's pixels. */
 [data-arrangement-before-line]
   .arrangement-list-column
@@ -259,11 +261,20 @@
   .arrangement-list-column
   :is([data-testid='playlist-tree'], [data-testid='playlist-folders'] > ul, [data-testid='presentation-list'])
   .d-row:is([aria-current='true'], [aria-selected='true'], .list-row-selected, [data-chosen]):focus-visible {
-  box-shadow: inset calc(var(--rail) + 2px) 0 0 var(--color-accent);
+  --row-key-line: inset calc(var(--rail) + 2px) 0 0 var(--color-accent);
+  box-shadow: var(--row-key-line);
+}
+
+[data-arrangement-before-line]
+  .arrangement-list-column
+  [data-testid='presentation-row'][aria-current='true']:focus-visible {
+  --row-key-line: inset 6px 0 0 var(--color-accent);
+  box-shadow: var(--row-key-line);
 }
 
 .arrangement-playlist-queue li > button:is([aria-current='true'], [aria-pressed='true']):focus-visible {
-  box-shadow: inset 2px 0 0 var(--color-accent);
+  --row-key-line: inset 3px 0 0 var(--color-accent);
+  box-shadow: var(--row-key-line);
 }
 
 .arrangement-playlist-queue li > button {

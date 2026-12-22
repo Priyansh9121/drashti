@@ -342,7 +342,8 @@
       background-origin: border-box;
       background-repeat: no-repeat;
       background-size: 3px 100%;
-      box-shadow: none;
+      /* The keyboard's line beside the edge, while it is on the row (operator/arrangement-left.css). */
+      box-shadow: var(--row-key-line, none);
     }
     /* A presentation's name starts where its slides' names do. */
     & [data-zone='middle'] [data-playlist-layout='list'] [data-item-body] > span:has(> [data-label]) {
@@ -361,7 +362,7 @@
         background-origin: border-box;
         background-repeat: no-repeat;
         background-size: 3px 100%;
-        box-shadow: none;
+        box-shadow: var(--row-key-line, none);
         border-inline-start-color: transparent;
         font-weight: 600;
       }
