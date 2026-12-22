@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import { settled } from './a11y';
 import { flowScanPage, flowTablePage } from '../../src/main/documents/testing/sabha-flow-pdfs';
 import { sizeWindow, smallestContent } from './fit-sweep';
 import type { PageGlobals } from './helpers';
@@ -159,6 +160,8 @@ for (const mode of ['pro', 'simple'] as const) {
           panel = await openPanel(win);
         }
         await expect(panel.locator('[data-measured="true"]')).toHaveCount(1);
+        // Its place once it has come in from the side (DESIGN.md's Movement), not on the way.
+        await settled(win);
         const beforeView = await outside(win);
         const pageTab = panel.getByRole('tab', { name: 'PDF page', exact: true });
         await pageTab.click();
