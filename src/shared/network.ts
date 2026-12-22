@@ -1,6 +1,5 @@
 import type { ChatEvent, ChatInvite } from './chat';
 import type { EngineMessage } from './engine/protocol';
-import type { AddFilesView } from './phone-files';
 
 /*
  * The local network (PLAN.md 5.2, Session 10): phones, tablets and browsers
@@ -87,8 +86,6 @@ export interface NetworkStatus {
   connected: number;
   devices: DeviceInfo[];
   pairing: PairingOffer | null;
-  /** Whether phones and tablets may add files, and how large (Session 54: "Phones and tablets may add files"). */
-  addFiles?: AddFilesView;
   /** The pairing dialog's "Chat" QR while it is shown (alpha.23, shared/chat.ts), or null. */
   chatInvite?: ChatInvite | null;
   /** The secure address for Remote and Stage phones (alpha.28); left out where Drashti has none to offer. */

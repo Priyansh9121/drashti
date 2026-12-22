@@ -11,7 +11,8 @@ import { cutText } from './text';
  * - "Add from this Phone…": a picture, video, sound, PDF, PowerPoint or Keynote file sent whole (never shrunk), in
  *   pieces, picking up again after a dropped connection, into a folder of Drashti's media folder by names Drashti
  *   makes; checked by what it is, then imported as a dropped file is, into the playlist "Added from Phones" and
- *   Media, marked with the device's name. It never goes live by itself. Off until someone turns the switch on.
+ *   Media, marked with the device's name. It never goes live by itself. Off unless an earlier Drashti
+ *   left its switch on (gone in alpha.31); on or off, no phone sends one since alpha.23 (phone-rule.ts).
  * - Since Session 55: Add photos puts pictures at the end of the playlist open in Pro Mode (Part 8); and while Drashti is
  *   in Simple Mode, every file, however it is sent, goes to the end of Simple Mode's one playlist (question 5, the
  *   owner's decisions of 3 and 4 Nov 2026), in Media (or the library, a deck) as ever.

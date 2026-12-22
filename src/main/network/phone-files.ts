@@ -6,7 +6,6 @@ import type { DeviceKind } from '../../shared/network';
 import {
   ADD_FILES_WORDS,
   ADDED_FROM_PHONES,
-  type AddFilesView,
   type ArrivedFile,
   type ArrivedOutcome,
   INTO_OPEN,
@@ -29,9 +28,10 @@ import { freeName, madeFrom } from '../playlists/folder-playlist';
  * Files between Drashti and its phones, as the main process keeps them (Session 54, D3 and D4;
  * shared/phone-files.ts):
  *
- * - The switch, "Phones and tablets may add files", off until someone turns it on (every person's, in the
- *   Phones and tablets panel). What the network's worker is told: the switch, the size limit, the 2 GB kept free,
- *   and whether the stream is on air or recording (pieces then come more slowly).
+ * - The switch, "Phones and tablets may add files", as an earlier Drashti left it: it went from the window in alpha.31,
+ *   and on or off no phone has sent a file since alpha.23 (shared/phone-rule.ts). What the network's worker is told:
+ *   the switch, the size limit, the 2 GB kept free, and whether the stream is on air or recording (pieces then come
+ *   more slowly).
  * - A file a phone sent, once the worker has all of it: checked again here (the switch, a Remote still paired, a
  *   name Drashti made in the uploads folder of the media folder and really there, and what is inside it), then
  *   imported as a dropped file is (so a deck comes in as any deck does, and what Drashti cannot play is
@@ -128,19 +128,8 @@ export class PhoneFiles {
     }
   }
 
-  get on(): boolean {
+  private get on(): boolean {
     return this.deps.settings.get(ADD_FILES_SETTING) === true;
-  }
-
-  /** Turn "Phones and tablets may add files" on or off. */
-  setOn(on: boolean): void {
-    if (on === this.on) return;
-    this.deps.settings.set(ADD_FILES_SETTING, on);
-    this.deps.log('info', `Files from phones: adding turned ${on ? 'on' : 'off'}`);
-  }
-
-  view(): AddFilesView {
-    return { on: this.on, maxBytes: this.deps.maxBytes ?? UPLOAD_MAX_BYTES };
   }
 
   private letIn(): boolean {

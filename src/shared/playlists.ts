@@ -87,8 +87,6 @@ export interface PlaylistNode {
    * from a link. The operator window shows it a folder at a time (shared/playlist-folders.ts).
    */
   fromFolder?: true;
-  /** Shared with phones and tablets (Session 54): Remote devices list it under "Shared from Drashti". */
-  shared?: true;
 }
 
 /** The order a playlist item plays its presentation in. */

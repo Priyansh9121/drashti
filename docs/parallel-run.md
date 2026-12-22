@@ -261,7 +261,7 @@ Drashti can take a phone as a remote and a tablet as a stage screen. It is off u
 
 **A presenter's phone or iPad** is a Remote too: the slide's **Notes** under the live picture, the Sabha flow and the chat, and in Pro Mode their own PowerPoint or PDF from the playlist. Give the presenter `docs/presenter-guide.md`: one page, from pairing and Add to Home Screen to using it.
 
-**Looking closer; no files.** In Pro Mode, **Look closer** (or a tap on the live picture) shows the picture full size and sharp, to zoom with two fingers on the phone alone; nothing there changes the screens. Phones no longer send or receive files (since alpha.23): **Share with Phones and Tablets** in a playlist's right-click menu only marks it, and **Phones and tablets may add files** in **Phones** changes nothing. Bring files in on this computer.
+**Looking closer; no files.** In Pro Mode, **Look closer** (or a tap on the live picture) shows the picture full size and sharp, to zoom with two fingers on the phone alone; nothing there changes the screens. Phones no longer send or receive files (since alpha.23): bring files in on this computer.
 
 **Simple Mode on the Drashti computer.** Since alpha.23 a phone in Simple Mode shows the Sabha flow, what is on the screens and the chat, with no controls; whatever else it asks is refused in words (“Simple Mode is on at Drashti’s computer: …”). Run the show on this computer.
 

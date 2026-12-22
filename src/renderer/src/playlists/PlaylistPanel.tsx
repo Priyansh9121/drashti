@@ -48,7 +48,6 @@ import './playlist-empty.css';
 import { libraryRowsDropped, libraryRowsOver } from './DropNewDialog';
 import { startRepeat, stopRepeat } from './repeat-actions';
 import { PlaylistsUnread } from './PlaylistsUnread';
-import { SharedMark, shareEntries } from './share-with-phones';
 import { practisePlaylist } from '../practice/practice-store';
 import { useEngine } from '../engine/engine-store';
 import { droppedItems, fromLibrary, isRemoveKey, RenameField } from './playlist-shared';
@@ -109,8 +108,8 @@ export const WHAT_EACH_IS = {
 
 /**
  * A playlist's or folder's menu. `simple` (Session 56: Simple Mode has the playlists and folders): Open, Rename… and
- * Delete…, and a folder's New playlist here and New folder here; sharing with phones, Practise and Duplicate stay Pro
- * Mode's (as the main process keeps them), and Simple Mode shows no template.
+ * Delete…, and a folder's New playlist here and New folder here; Practise and Duplicate stay Pro Mode's (as the main
+ * process keeps them), and Simple Mode shows no template.
  */
 function nodeMenu(node: PlaylistNode, simple: boolean): MenuEntry[] {
   const rename = { label: 'Rename…', icon: Pencil, onSelect: () => startRenaming(node.id) };
@@ -136,11 +135,9 @@ function nodeMenu(node: PlaylistNode, simple: boolean): MenuEntry[] {
   };
   if (!node.isFolder && simple)
     return [{ label: 'Open', icon: ListMusic, onSelect: () => void openPlaylist(node.id) }, rename, remove];
-  // Shared with phones and tablets, or not (Session 54).
   if (!node.isFolder)
     return [
       { label: 'Open', icon: ListMusic, onSelect: () => void openPlaylist(node.id) },
-      ...shareEntries(node),
       // Session 55, Part 4: practised in this window only, and duplicated (the owner's ideas T and P).
       { label: 'Practise this playlist', icon: Play, onSelect: () => void practisePlaylist(node.id) },
       { label: 'Duplicate', icon: CopyPlus, onSelect: () => void duplicatePlaylist(node.id) },
@@ -472,7 +469,6 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
                 />
                 {node.kind === 'smart' && <span className="sr-only">, a smart playlist</span>}
                 {node.kind === 'repeat' && <span className="sr-only">, Repeat Slides</span>}
-                {node.shared && <SharedMark />}
                 {node.parentId !== null && (
                   <span className="sr-only">, in {nameOf.get(node.parentId) ?? 'a folder'}</span>
                 )}

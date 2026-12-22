@@ -1,5 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { PHONE_REFUSAL, type PhoneWords } from '../../src/shared/phone-rule';
 import type { EngineState } from '../../src/shared/engine/state';
 import { apiCall } from './devices';
@@ -144,3 +146,29 @@ export async function expectPhoneRefuses(
     }
   });
 }
+
+/** One row written in the library beside the running Drashti, which reads it there each time. */
+function inLibrary(userData: string, sql: string, ...values: string[]): void {
+  const db = new DatabaseSync(join(userData, 'drashti.sqlite'), { timeout: 10_000 });
+  try {
+    const { changes } = db.prepare(sql).run(...values);
+    if (Number(changes) !== 1) throw new Error(`one row was expected, not ${String(changes)}`);
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * "Phones and tablets may add files" on, as an earlier Drashti left it (the switch went from the window in alpha.31).
+ * Before the network is turned on, whose own process is told it as it starts.
+ */
+export const addFilesLeftOn = (userData: string): void =>
+  inLibrary(userData, "INSERT INTO app_meta (key, value) VALUES ('setting.network.addFiles', 'true')");
+
+/** A playlist shared with phones, as an earlier Drashti left it (its menu for it went from the window in alpha.31). */
+export const leftShared = (userData: string, playlistId: string): void =>
+  inLibrary(
+    userData,
+    "UPDATE playlists SET shared_at = '2026-10-20T10:00:00.000Z' WHERE id = ? AND shared_at IS NULL",
+    playlistId,
+  );

@@ -2641,7 +2641,7 @@ test('an imported animated deck, a click up in LIVE and its transitions in the s
   await app.close();
 });
 
-test('phones and tablets: Files from phones and a playlist shared (the operator’s), Look closer zoomed on the device alone, and what a phone no longer has: Show this zoom on the screens, the clears, Shared from Drashti, a file on its way and More (Session 54; alpha.23)', async () => {
+test('phones and tablets: a playlist’s menu, Look closer zoomed on the device alone, and what a phone no longer has: Show this zoom on the screens, the clears, Shared from Drashti, a file on its way and More (Session 54; alpha.23)', async () => {
   test.setTimeout(300_000);
   const ffmpeg = testFfmpeg();
   test.skip(!ffmpeg, 'FFmpeg is not fetched here');
@@ -2665,26 +2665,11 @@ test('phones and tablets: Files from phones and a playlist shared (the operator�
     await expect(p.getByTestId('connection')).toHaveText('Connected');
     await expect(t.getByTestId('connection')).toHaveText('Connected');
 
-    // Files from phones, in the Phones panel: off until someone turns it on (the operator's switch stays in alpha.23,
-    // the owner's Q11: its words now, the control hidden later; a phone's files are refused meanwhile).
-    await win.getByTestId('open-network').click();
-    const panel = win.getByTestId('network-panel');
-    const addFiles = panel.getByTestId('network-add-files');
-    await addFiles.click();
-    await expect(addFiles).toHaveAttribute('aria-checked', 'true');
-    const section = panel.getByTestId('network-add-files-section');
-    await section.scrollIntoViewIfNeeded();
-    await part(win, 'phones-panel-files', [section]);
-    await panel.getByRole('button', { name: 'Close phones and tablets' }).click();
-
-    // The playlist shared from its menu, offered while a remote is paired; its row marked (the operator's, as above).
-    const node = win.getByTestId('playlist-node').filter({ hasText: PLAYLIST });
-    await node.click({ button: 'right' });
-    const share = win.getByRole('menuitem', { name: 'Share with Phones and Tablets' });
-    await expect(share).toBeVisible();
-    await shot(win, 'share-with-phones');
-    await share.click();
-    await expect(node.getByTestId('playlist-shared')).toBeVisible();
+    // A playlist's right-click menu (Files from phones in the Phones panel, and sharing in this menu, went in alpha.31).
+    await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click({ button: 'right' });
+    await expect(win.getByRole('menuitem', { name: 'Practise this playlist' })).toBeVisible();
+    await shot(win, 'playlist-menu');
+    await win.keyboard.press('Escape');
 
     // Look closer: the picture on the screens alone, zoomed on the device only (the owner's Q8: a view; no Show this
     // zoom on the screens since alpha.23, and the zoom on the screens refused); on a phone, and on an iPad held

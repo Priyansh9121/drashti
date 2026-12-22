@@ -23,7 +23,6 @@ import { SectionTitle } from '../ui/Panel';
 import { Toggle } from '../ui/Toggle';
 import { useNow } from '../render/useNow';
 import { closeNetwork, networkAction, useNetwork } from './network-store';
-import { AddFilesSection } from './AddFilesSection';
 import { ChatInviteSection } from '../chat/ChatInvite';
 import { QrCode } from './QrCode';
 import { WifiJoinCard } from './WifiJoinCard';
@@ -508,7 +507,6 @@ export function NetworkPanel() {
           {/* The chat's QR (alpha.23): more people into the chat, each phone paired by itself, for today. */}
           <ChatInviteSection status={status} />
           <Devices status={status} />
-          <AddFilesSection status={status} />
           <p className="text-xs text-faint">
             If a phone cannot connect: it must be on the same Wi-Fi as this computer. The first time the
             network is on, the computer may ask whether Drashti may accept connections: choose Allow on a Mac,
