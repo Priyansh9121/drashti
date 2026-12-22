@@ -357,7 +357,6 @@ root.render(<Fixture/>);
   const { app } = await launchApp();
   try {
     await operatorReady(await operatorPage(app));
-    const next = app.waitForEvent('window');
     await app.evaluate(
       async ({ BrowserWindow }, file) => {
         const window = new BrowserWindow({
@@ -375,7 +374,11 @@ root.render(<Fixture/>);
       },
       join(folder, 'bundle', 'index.html'),
     );
-    const win = await next;
+    // Its own page by its address: Drashti opens hidden windows of its own once the operator window has drawn (alpha.31).
+    const own = () => app.windows().find((page) => page.url().includes('/rail-components/'));
+    await expect.poll(() => own() !== undefined).toBe(true);
+    const win = own();
+    if (!win) throw new Error('The component page has no window');
     await expect(win.getByTestId('tool-dock')).toBeVisible();
     await expect(win.locator('[data-component-body="audio"]')).toHaveCount(1);
     // Capture persistent input/pointer listeners only after React's first effects have mounted.
