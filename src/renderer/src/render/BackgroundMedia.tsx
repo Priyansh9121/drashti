@@ -174,8 +174,12 @@ function VideoSlot({
     // Keep a private cue in the compositor below pixel precision, and require its trimmed native frame.
     // The armed Go lead then warms the same decoder silently before the shared moment (playback.ts).
     let settled = false;
+    let stopWatch = (): void => undefined;
     const ready = () => {
       settled = true;
+      // Started: its start is watched no more. Left to its own end, the watch asked Main twice a second for 30 s how
+      // much of the file it had sent, from every page that draws the video, just as an older computer starts it.
+      stopWatch();
       reportVideoCue(layer.cueId, 'picture', true);
       // Its first frame, as this page shows it: said, should this page have said it was starting (QA23-HALLDROP-1 (a)).
       if (!layer.cueId) tellPlaysHere(mediaId, startedAt);
@@ -234,7 +238,7 @@ function VideoSlot({
     // before staying meanwhile (background-slots.ts, Scene.tsx), so a page whose word Main only logs (LIVE, the stream,
     // a paired computer) shows it if its first frame comes after all.
     // A screen with no first frame 2 s after it went up says so (the owner's QA23-HALLDROP-1 (a)), not a cued one.
-    const stopWatch = watchStart(
+    stopWatch = watchStart(
       v,
       mediaId,
       (verdict, seen) => {
