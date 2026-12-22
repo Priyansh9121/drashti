@@ -244,6 +244,7 @@ for (const mode of ['calm', 'lively'] as const)
       evidenceWindow = win;
       await operatorReady(win);
       await sizeOperatorWindow(app, win, CI_WINDOW);
+      await win.emulateMedia({ reducedMotion: 'no-preference' });
       await motion(win, mode);
       await expect(win.locator('html')).toHaveAttribute('data-opened', '');
       await expect.poll(async () => (await observation(win)).sinceShow).toBeGreaterThan(800);
@@ -274,11 +275,40 @@ for (const mode of ['calm', 'lively'] as const)
           expect(Math.abs(a[key] - b[key])).toBeLessThanOrEqual(0.01);
       }
       const after = await observation(win);
-      expect(after.factoryStarts).toBeGreaterThan(before.factoryStarts);
+      // E9: Console CSS owns the approved press; the replaced legacy factory must stay idle.
+      expect(after.factoryStarts).toBe(before.factoryStarts);
+      await expect
+        .poll(() =>
+          button.evaluate(
+            (node) => node.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length,
+          ),
+        )
+        .toBeGreaterThan(0);
+      const activePaint = await button.evaluate((node) =>
+        node
+          .getAnimations({ subtree: true })
+          .filter((a) =>
+            (a.effect as KeyframeEffect)
+              .getKeyframes()
+              .some((frame) => frame['transform'] !== undefined || frame['opacity'] !== undefined),
+          )
+          .map((a) => {
+            const target = (a.effect as KeyframeEffect).target;
+            return {
+              owned:
+                target instanceof Element &&
+                target !== node &&
+                target.closest('[data-console-button30]') === node,
+              show: target instanceof Element && target.closest('[data-show-control]') !== null,
+            };
+          }),
+      );
+      expect(activePaint.length).toBeGreaterThan(0);
+      for (const paint of activePaint) expect(paint).toEqual({ owned: true, show: false });
       expect(after.peakTransient).toBeLessThanOrEqual(3);
       expect(after.peakAmbient).toBeLessThanOrEqual(1);
       const calls = await recordPaintCalls(win, `${mode}-before-assertion`);
-      expect(calls.length).toBeGreaterThan(0);
+      // CSS transition events are proved above; legacy WAAPI calls, if any, still obey their original guards.
       for (const call of calls) {
         expect(call.paint).toBe(true);
         expect(call.protected).toBe(false);
@@ -306,29 +336,26 @@ test('a live Off change cancels actual owned paint immediately and cannot replay
     await motion(win, 'lively');
     await expect(win.locator('html')).toHaveAttribute('data-opened', '');
     await expect.poll(async () => (await observation(win)).sinceShow).toBeGreaterThan(800);
-    const pair = await win.getByTestId('library-button').evaluate(async (button) => {
-      const read: unknown = Reflect.get(
-        document.documentElement,
-        Symbol.for('drashti.operator-motion.observation'),
-      );
-      if (typeof read !== 'function') throw new Error('Missing lifecycle observer');
-      const current = read as () => Observation;
-      const r = button.getBoundingClientRect();
-      button.dispatchEvent(
-        new PointerEvent('pointerdown', {
-          bubbles: true,
-          pointerType: 'mouse',
-          clientX: r.x + r.width / 2,
-          clientY: r.y + r.height / 2,
-        }),
-      );
-      const running = current();
-      document.documentElement.dataset['interfaceMotion'] = 'off';
-      await Promise.resolve();
-      return { running, stopped: current() };
-    });
-    expect(pair.running.activeTransient).toBeGreaterThan(0);
-    expect(pair.stopped).toMatchObject({
+    const button = win.getByTestId('library-button');
+    await win.emulateMedia({ reducedMotion: 'no-preference' });
+    await button.hover();
+    await win.mouse.down();
+    await expect
+      .poll(() =>
+        button.evaluate(
+          (node) => node.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length,
+        ),
+      )
+      .toBeGreaterThan(0);
+    await motion(win, 'off');
+    await expect
+      .poll(() =>
+        button.evaluate(
+          (node) => node.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length,
+        ),
+      )
+      .toBe(0);
+    expect(await observation(win)).toMatchObject({
       mode: 'off',
       activeTransient: 0,
       activeAmbient: 0,
@@ -336,10 +363,19 @@ test('a live Off change cancels actual owned paint immediately and cannot replay
       activeFrames: 0,
       paintNodes: 0,
     });
+    await win.mouse.move(1, 1);
+    await win.mouse.up();
     const before = await observation(win);
     await win.getByTestId('library-button').press('Enter');
     await expect(win.getByTestId('library-sheet')).toBeVisible();
     expect((await observation(win)).factoryStarts).toBe(before.factoryStarts);
+    expect(
+      await win
+        .getByTestId('library-sheet')
+        .evaluate(
+          (node) => node.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length,
+        ),
+    ).toBe(0);
   } finally {
     await app.close();
   }
