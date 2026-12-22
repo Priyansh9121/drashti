@@ -12,6 +12,8 @@ import {
   familyOf,
 } from './appearances';
 import { isSlow, movingNow, SLOW_CORES, type MovingFacts } from './moving';
+import { APPROVED_APPEARANCES_30 } from './approved-appearance30';
+import { APPROVED_COLOURS_30 } from './approved-look30';
 import { measureMoving } from './rules';
 
 /*
@@ -62,6 +64,46 @@ describe('when a live appearance moves (his safety rule)', () => {
     expect(SLOW_CORES).toBe(4);
     expect([1, 2, 3, 4].every(isSlow)).toBe(true);
     expect([5, 6, 8, 16].some(isSlow)).toBe(false);
+  });
+});
+
+describe('the owner’s shiny colours move (23 Dec 2026: "rich movable colours")', () => {
+  const kinds = (group: string) =>
+    APPROVED_APPEARANCES_30.filter((a) => a.family === group).map((a) => a.moving?.kinds ?? []);
+
+  it('five lights and a run along the metal in each Ultra Pro Max, soft light in each Extreme master, a passing light in every other shiny one, and the two simple ones still', () => {
+    expect(kinds('Ultra Pro Max')).toEqual(Array(5).fill(['light', 'blaze', 'sweep']));
+    expect(kinds('Extreme master')).toEqual(Array(13).fill(['light', 'sweep']));
+    expect(kinds('Master')).toEqual(Array(17).fill(['sweep']));
+    expect(kinds('Shiny')).toEqual(Array(17).fill(['sweep']));
+    expect(kinds('Simple')).toEqual([[], []]);
+    expect(APPROVED_APPEARANCES_30).toHaveLength(5 + 13 + 17 + 17 + 2);
+  });
+
+  it('says in words what moves in each, as the Appearance window tells it', () => {
+    for (const a of APPROVED_APPEARANCES_30.filter((x) => x.moving)) {
+      expect(a.moving?.words, a.name).toMatch(/light/u);
+      for (const k of a.moving?.kinds ?? []) expect(MOTION_KINDS, `${a.name} ${k}`).toContain(k);
+    }
+    // No touch of a colour of its own over the bar: the passing light is white, and its strength is the colour's own
+    // (`shn`), held to the bar's words in a31-approved-colours.test.ts.
+    expect(APPROVED_APPEARANCES_30.every((a) => a.moving?.touch === undefined)).toBe(true);
+    expect(APPROVED_COLOURS_30.filter((c) => c.t.shn !== '0')).toHaveLength(52);
+  });
+
+  it.each([
+    ['Moving: Off', { on: false }, 'off'],
+    ['interface motion Off', { interfaceOff: true }, 'reduced'],
+    ['the computer set to reduce motion', { reduced: true }, 'reduced'],
+    ['no graphics chip', { noGpu: true }, 'no-chip'],
+    ['streaming or recording on a slow computer', { busy: true, slow: true }, 'busy'],
+    ['the window hidden', { hidden: true }, 'hidden'],
+  ] as const)('every one of them is held by %s', (_what, change, why) => {
+    for (const a of APPROVED_APPEARANCES_30) {
+      const look = a.moving?.kinds ?? [];
+      expect(movingNow({ ...FREE, look }), a.name).toBe(look.length ? 'moving' : 'still');
+      expect(movingNow({ ...FREE, look, ...change }), a.name).toBe(look.length ? why : 'still');
+    }
   });
 });
 

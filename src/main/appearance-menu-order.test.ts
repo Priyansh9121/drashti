@@ -132,8 +132,7 @@ describe('View › Appearance lists the colour sets in the Appearance window’s
     (arrangement) => {
       const service = createConsoleAppearanceService({ userData: userData(arrangement), say: nothing });
       const headings = checkMenu(service);
-      expect(headings[0]).toBe('Navy');
-      expect(headings.at(-1)).toBe(OWN_FAMILY);
+      expect(headings).toEqual(['Ultra Pro Max', 'Extreme master', 'Master', 'Shiny', 'Simple', OWN_FAMILY]);
     },
   );
 

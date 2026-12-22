@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import approved from './approved-colours30.json';
+import { over } from '../contrast';
 import { APPROVED_COLOURS_30, nearestApprovedColour30 } from './approved-look30';
 
-/** The owner's rules for the 51: words at least 7 to 1, buttons 4.5, and never green, aqua, purple or pink. */
+/**
+ * The owner's rules for the 54: words at least 7 to 1, buttons 4.5, and never green, aqua, purple or pink, but for the
+ * two they gave themself on 23 Dec 2026 from pictures of their own: smoked jade and velvet moss.
+ */
 const WORDS = 7;
 const BUTTONS = 4.5;
 
@@ -30,8 +34,27 @@ const hue = (hex: string): { h: number; strength: number } => {
   const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
   return { h: (h * 60 + 360) % 360, strength: d };
 };
+/** alpha.30's 24 dark ones, by the ids its computers saved: its navies, blacks, charcoals, graphites and browns. */
+const OLD_DARK = new Set(
+  '01 02 06 08 11 14 15 16 18 19 22 23 24 25 26 27 28 29 30 31 32 33 34 35'.split(' '),
+);
 const solid = (value: unknown): value is string =>
   typeof value === 'string' && /^#[0-9a-f]{6}$/iu.test(value);
+/** Every colour written in a value: a plain one, each stop of a metal, a see-through light's own colour. */
+const inside = (value: string): string[] =>
+  [...value.matchAll(/#[0-9a-f]{6}|rgba\((\d+),(\d+),(\d+)/giu)].map(([whole, ...channels]) =>
+    whole.startsWith('#')
+      ? whole
+      : `#${channels.map((channel) => Number(channel).toString(16).padStart(2, '0')).join('')}`,
+  );
+/** Green to aqua, or purple to pink, strong enough to see: also a dark one, by its share of its own brightness. */
+const banned = (hex: string): boolean => {
+  const { h, strength } = hue(hex);
+  const share = strength / Math.max(...rgb(hex).map((v) => v / 255));
+  return strength >= 0.05 && share >= 0.2 && ((h >= 70 && h <= 195) || (h >= 255 && h <= 340));
+};
+/** The owner's own two (23 Dec 2026): Oxblood and smoked jade, Velvet moss and antique rose. */
+const OWNERS_EXCEPTIONS = ['s52', 's54'];
 
 describe.each(APPROVED_COLOURS_30.map((c) => [`${c.id} ${c.name}`, c] as const))('colour %s', (_, c) => {
   it('reads: words 7 to 1 on every surface', () => {
@@ -49,14 +72,32 @@ describe.each(APPROVED_COLOURS_30.map((c) => [`${c.id} ${c.name}`, c] as const))
       expect(contrast(c.t.act, face), `button ${c.t.act} on ${face}`).toBeGreaterThanOrEqual(BUTTONS);
   });
 
-  it('is never green, aqua, purple or pink', () => {
-    for (const [key, value] of Object.entries(c.t)) {
-      if (!solid(value)) continue;
+  it('is never green, aqua, purple or pink, in any value: its lights and its metal too', () => {
+    const seen = Object.entries(c.t).flatMap(([key, value]) =>
+      inside(value)
+        .filter(banned)
+        .map((colour) => `${key} ${colour}`),
+    );
+    // Only the owner's own two have one, and each really does: the list of exceptions can never grow by itself.
+    if (OWNERS_EXCEPTIONS.includes(c.id)) expect(seen.length).toBeGreaterThan(0);
+    else expect(seen).toEqual([]);
+    // Nor is either of the two ever strong in it: smoked, as the owner's pictures are.
+    for (const value of Object.values(c.t).flatMap(inside)) {
       const { h, strength } = hue(value);
-      if (strength < 0.2) continue;
-      expect(h >= 70 && h <= 195, `${key} ${value} is green or aqua`).toBe(false);
-      expect(h >= 255 && h <= 340, `${key} ${value} is purple or pink`).toBe(false);
+      if (strength >= 0.2) expect((h >= 70 && h <= 195) || (h >= 255 && h <= 340), value).toBe(false);
     }
+  });
+
+  it('reads: the top bar’s words on every stop of its metal, with the light that passes over it at its strongest', () => {
+    // The metal's own stops: the see-through white over them is the shine along the bar's upper edge, above the words.
+    for (const stop of [c.t.hd, ...(c.t.hdi.match(/#[0-9a-f]{6}/giu) ?? [])])
+      for (const [ground, what] of [
+        [stop, 'at rest'],
+        [over('#ffffff', Number(c.t.shn), stop), 'under the passing light'],
+      ] as const)
+        expect(contrast(c.t.hdt, ground), `words ${c.t.hdt} on ${stop} ${what}`).toBeGreaterThanOrEqual(
+          WORDS,
+        );
   });
 
   it('opens as itself when saved', () => {
@@ -65,10 +106,27 @@ describe.each(APPROVED_COLOURS_30.map((c) => [`${c.id} ${c.name}`, c] as const))
 });
 
 describe('colours the owner dropped', () => {
-  it('none is offered', () => {
+  const opens = approved.dropped.flatMap((d) => ('opens' in d ? [d] : []));
+
+  it('none is offered: the 15 of the first round, and alpha.30’s 51', () => {
     const kept = new Set(APPROVED_COLOURS_30.map((c) => c.id));
-    expect(approved.dropped).toHaveLength(15);
+    expect(approved.dropped).toHaveLength(66);
+    expect(approved.dropped.map((d) => d.id).sort()).toEqual(
+      Array.from({ length: 66 }, (_, i) => String(i + 1).padStart(2, '0')),
+    );
     expect(approved.dropped.filter((d) => kept.has(d.id))).toEqual([]);
+  });
+
+  it('each of alpha.30’s 51 opens as the one it names, in the list, as dark or as light as it was', () => {
+    expect(opens).toHaveLength(51);
+    for (const { id, name, opens: now } of opens) {
+      const colour = APPROVED_COLOURS_30.find((c) => c.id === now);
+      if (!colour) throw new Error(`${id} ${name} opens as ${now}, which is not in the list`);
+      expect(colour.dark, `${id} ${name} opens as ${colour.name}`).toBe(OLD_DARK.has(id));
+      // Whatever background was saved with it, even a wrong one: the name it had is enough.
+      for (const ground of ['#0c1634', '#ffffff', '', 'red'])
+        expect(nearestApprovedColour30(id, ground), `${id} saved with "${ground}"`).toBe(colour);
+    }
   });
 
   it('a saved one opens as a kept one, as dark or light as it was, whatever was saved', () => {

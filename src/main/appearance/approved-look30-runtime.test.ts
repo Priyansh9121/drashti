@@ -1,24 +1,49 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { createMountedAppearanceService } from './appearance-service';
+import { createConsoleAppearanceService, createMountedAppearanceService } from './appearance-service';
 import { APPEARANCE_FILE } from './appearance-file';
 import { contrastRatio } from '../../shared/contrast';
 import { APPROVED_COLOURS_30 } from '../../shared/appearance/approved-look30';
+import approved from '../../shared/appearance/approved-colours30.json';
 import { BUNDLED_CATALOGUES } from './bundled-catalogues';
 
-it('offers all 51 approved colours and keeps Console through a retired arrangement command', () => {
+it('offers all 54 approved colours and keeps Console through a retired arrangement command', () => {
   const userData = mkdtempSync(join(tmpdir(), 'look30-'));
   const service = createMountedAppearanceService({ userData, say: () => undefined }, BUNDLED_CATALOGUES);
-  expect(service.list()).toHaveLength(51);
-  expect(service.choose('01')).toBe(true);
-  expect(service.now().vars['--color-ink']).toBe('#0c1634');
-  expect(service.now().vars['--wordmark']).toBe('#f2f5fc');
+  expect(service.list()).toHaveLength(54);
+  expect(service.choose('s55')).toBe(true);
+  expect(service.now().vars['--color-ink']).toBe('#071232');
+  expect(service.now().vars['--wordmark']).toBe('#ffffff');
   expect(service.choose('arrangement:night')).toBe(false);
   expect(service.now().arrangement).toBe('console');
   const reopened = createMountedAppearanceService({ userData, say: () => undefined }, BUNDLED_CATALOGUES);
-  expect(reopened.shown().id).toBe('01');
+  expect(reopened.shown().id).toBe('s55');
+});
+
+it('opens each colour alpha.30 had as the one that took its place, and leaves its file as it was', () => {
+  const opens = approved.dropped.flatMap((d) => ('opens' in d ? [d] : []));
+  expect(opens).toHaveLength(51);
+  for (const { id, name, opens: now } of opens) {
+    const userData = mkdtempSync(join(tmpdir(), 'look30-gone-'));
+    const file = join(userData, APPEARANCE_FILE);
+    // As alpha.30 wrote it: its one arrangement, its one layout.
+    const saved = JSON.stringify({
+      version: 1,
+      choice: id,
+      motion: 'calm',
+      arrangement: 'console',
+      layout: 'saral',
+      colourState: { version: 1, selections: { console: { mode: 'chosen', id } } },
+    });
+    writeFileSync(file, saved);
+    // As Main starts it (createConsoleAppearanceService), without the twenty old catalogues.
+    const service = createConsoleAppearanceService({ userData, say: () => undefined });
+    expect(service.shown().id, name).toBe(now);
+    expect(service.now().id, name).toBe(now);
+    expect(readFileSync(file, 'utf8'), name).toBe(saved);
+  }
 });
 
 it('opens retired alpha.29 settings as Console and an approved colour', () => {
@@ -69,5 +94,8 @@ it('resolves the public Next and LIVE indicator roles in every approved palette'
     const words = vars['--color-next-fg'];
     expect(typeof words).toBe('string');
     expect(contrastRatio(words ?? '', palette.t.s1), palette.id).toBeGreaterThanOrEqual(4.5);
+    // Over the colour's own moving light at its strongest: Next's bar, and its word.
+    expect(contrastRatio(vars['--color-next'] ?? '', palette.t.w1), palette.id).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(words ?? '', palette.t.wbg), palette.id).toBeGreaterThanOrEqual(7);
   }
 });

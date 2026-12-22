@@ -117,11 +117,11 @@ describe('prepared provider mount: real A-I/N data, unit-only invalid absent10, 
     const { service, dir } = start('console', false, { 'video-watch': { mode: 'chosen', id: target.id } });
     expect(service.choose('arrangement:video-watch')).toBe(false);
     expect(service.now().arrangement).toBe('console');
-    expect(service.choose('01')).toBe(true);
+    expect(service.choose('s31')).toBe(true);
     const restarted = new AppearanceService({ userData: dir, say: () => undefined, combinations: ready });
     restarted.start(new Computer(true));
-    expect(restarted.choice).toBe('01');
-    expect(restarted.shown().id).toBe('01');
+    expect(restarted.choice).toBe('s31');
+    expect(restarted.shown().id).toBe('s31');
   });
 
   it('preserves all ten core payloads and one ordinary choice on every real available arrangement', () => {

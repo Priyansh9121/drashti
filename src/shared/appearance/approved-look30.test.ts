@@ -1,13 +1,50 @@
-import { contrastRatio } from '../contrast';
+import { contrastRatio, over } from '../contrast';
 import { describe, expect, it } from 'vitest';
 import { APPROVED_APPEARANCES_30 } from './approved-appearance30';
 import { APPROVED_COLOURS_30, approvedConsoleVars30, nearestApprovedColour30 } from './approved-look30';
 
-describe('owner approved alpha.30 colours', () => {
-  it('keeps exactly the 51 final round-one identities', () => {
-    expect(APPROVED_COLOURS_30).toHaveLength(51);
-    expect(new Set(APPROVED_COLOURS_30.map((colour) => colour.id)).size).toBe(51);
-    expect(APPROVED_COLOURS_30[0]?.name).toBe('Royal navy and gold');
+/** `from` to `to`, as the colours' own ids are written. */
+const ids = (from: number, to: number) =>
+  Array.from({ length: to - from + 1 }, (_, i) => `s${String(from + i).padStart(2, '0')}`);
+
+/*
+ * The owner, 23 Dec 2026: "Keep only shiny colours, with only 2 black and white simple, and rest all shiny colours."
+ * alpha.30's 51 left the list (each opens as one of these: a31-approved-colours.test.ts).
+ */
+describe('the owner’s colours: 52 shiny ones and two simple (alpha.31)', () => {
+  it('keeps exactly these 54, a family together, Ultra Pro Max first and the two simple ones last', () => {
+    const family = (group: string) => APPROVED_COLOURS_30.filter((c) => c.group === group).map((c) => c.id);
+    expect(family('Ultra Pro Max')).toEqual(ids(71, 75));
+    expect(family('Extreme master')).toEqual(ids(51, 63));
+    expect(family('Master')).toEqual(ids(31, 47));
+    expect(family('Shiny')).toEqual(ids(11, 27));
+    expect(family('Simple')).toEqual(ids(1, 2));
+    expect(APPROVED_COLOURS_30.map((colour) => colour.id)).toEqual([
+      ...ids(71, 75),
+      ...ids(51, 63),
+      ...ids(31, 47),
+      ...ids(11, 27),
+      ...ids(1, 2),
+    ]);
+    expect(new Set(APPROVED_COLOURS_30.map((colour) => colour.name)).size).toBe(54);
+  });
+  it('is shiny, a metal bar and metal edges, in all but the two simple ones, which are plain black and plain white', () => {
+    for (const { id, group, t } of APPROVED_COLOURS_30) {
+      const shiny = group !== 'Simple';
+      expect(t.hdi !== 'none', `${id}: its bar`).toBe(shiny);
+      expect(/#[0-9a-f]{6} 0%/u.test(t.ems), `${id}: the trim's metal`).toBe(shiny);
+      expect(/#[0-9a-f]{6} 0%/u.test(t.eds), `${id}: the chosen row's metal edge`).toBe(shiny);
+      expect(Number(t.shn) > 0, `${id}: a light passes over the bar`).toBe(shiny);
+    }
+    const simple = APPROVED_COLOURS_30.filter((c) => c.group === 'Simple');
+    expect(simple.map((c) => [c.name, c.dark])).toEqual([
+      ['Simple black', true],
+      ['Simple white', false],
+    ]);
+  });
+  it('opens a new computer in the first dark one or the first light one', () => {
+    expect(APPROVED_COLOURS_30.find((colour) => colour.dark)?.id).toBe('s71');
+    expect(APPROVED_COLOURS_30.find((colour) => !colour.dark)?.id).toBe('s75');
   });
   it('maps every supplied surface and button paint into app tokens', () => {
     APPROVED_APPEARANCES_30.forEach((appearance, index) => {
@@ -36,7 +73,8 @@ describe('owner approved alpha.30 colours', () => {
       expect(appearance.decoration['header-field']).toBe(t.fr);
       expect(appearance.colours['primary-edge']).toBe(t.fr);
     });
-    expect(fallbacks).toBe(2);
+    // A gold ring on a gold bar would be lost: these wear the bar's own words' colour.
+    expect(fallbacks).toBe(21);
   });
   it('keeps the rail ring at 3:1 at rest, active and hover without changing authored paints', () => {
     let fallbacks = 0;
@@ -44,15 +82,16 @@ describe('owner approved alpha.30 colours', () => {
       const vars = approvedConsoleVars30(t);
       const ring = vars['--console-rail-ring'];
       expect([t.fr, t.tx]).toContain(ring);
-      for (const ground of [t.s1, t.s2, t.s3])
+      // On the rail's glass too, with the whole of the colour's own light behind it (w1).
+      for (const ground of [t.s1, t.s2, t.s3, t.w1])
         expect(contrastRatio(ring ?? '', ground)).toBeGreaterThanOrEqual(3);
       expect(vars['--console-fr']).toBe(t.fr);
       if (ring !== t.fr) fallbacks++;
     }
-    expect(fallbacks).toBe(9);
+    expect(fallbacks).toBe(0);
     expect(approvedConsoleVars30()['--console-rail-ring']).toBe('initial');
   });
-  it('keeps live and on-air words at 4.5:1 in all 51 without changing state fills', () => {
+  it('keeps live and on-air words at 4.5:1 in all 54 without changing state fills', () => {
     for (const { t } of APPROVED_COLOURS_30) {
       const vars = approvedConsoleVars30(t);
       for (const [key, ground] of [
@@ -68,12 +107,12 @@ describe('owner approved alpha.30 colours', () => {
     expect(approvedConsoleVars30()['--console-live-words']).toBe('initial');
     expect(approvedConsoleVars30()['--console-onair-words']).toBe('initial');
   });
-  it('keeps active divider paint at 3:1 on every adjacent surface in all 51 palettes', () => {
+  it('keeps active divider paint at 3:1 on every adjacent surface in all 54 palettes', () => {
     for (const { t } of APPROVED_COLOURS_30) {
       const vars = approvedConsoleVars30(t);
       const paint = vars['--console-divider-active'] ?? '';
       expect([t.ac, t.fr, t.tx]).toContain(paint);
-      for (const ground of [t.bg, t.s1, t.s2, t.s3])
+      for (const ground of [t.bg, t.s1, t.s2, t.s3, t.w1, t.wbg])
         expect(contrastRatio(paint, ground)).toBeGreaterThanOrEqual(3);
       expect(vars['--console-ln']).toBe(t.ln);
     }
@@ -87,12 +126,50 @@ describe('owner approved alpha.30 colours', () => {
       expect(contrastRatio(t.act, t.acp)).toBeGreaterThanOrEqual(4.5);
     }
   });
+  it('reads every word on the glass and on the bare ground where the colour’s own light is strongest, and on what is chosen', () => {
+    APPROVED_APPEARANCES_30.forEach((appearance, index) => {
+      const source = APPROVED_COLOURS_30[index];
+      if (!source) throw new Error('Missing source palette.');
+      const { id, t } = source;
+      const vars = approvedConsoleVars30(t);
+      const reads = (words: string | undefined, ground: string, what: string) =>
+        expect(contrastRatio(words ?? '', ground), `${id}: ${what}`).toBeGreaterThanOrEqual(7);
+      for (const ground of [t.bg, t.s1, t.s2, t.s3, t.w1, t.wbg]) {
+        reads(t.tx, ground, `words on ${ground}`);
+        reads(appearance.colours['next-fg'], ground, `NEXT on ${ground}`);
+      }
+      // What is chosen has a solid ground, so the light behind the panel never shows through it.
+      const chosen = vars['--console-selected'] ?? '';
+      const lit = over('#ffffff', 0.07, chosen);
+      const [r = 0, g = 0, b = 0, strength = 0] = (t.acs.match(/[\d.]+/gu) ?? []).map(Number);
+      const tint = `#${[r, g, b].map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
+      expect(chosen, `${id}: the colour's own tint on its panel`).toBe(over(tint, strength, t.s1));
+      for (const ground of source.dark ? [chosen, lit] : [chosen]) {
+        reads(t.tx, ground, 'words of the chosen row');
+        reads(vars['--console-quiet-selected'], ground, 'quiet words of the chosen row');
+      }
+      reads(vars['--console-next-s2'], t.s2, '"Up next" on its plate');
+      if (source.dark)
+        reads(vars['--console-next-s2'], over('#ffffff', 0.06, t.s2), '"Up next" at its lit edge');
+      reads(vars['--console-next-s1'], t.w1, '"Up next" in Simple Mode');
+    });
+    for (const role of ['selected', 'next-s1', 'next-s2'])
+      expect(approvedConsoleVars30()[`--console-${role}`]).toBe('initial');
+  });
+  it('keeps "Up next" in the metal wherever that reads, and only as far from it as reading needs', () => {
+    for (const { id, t } of APPROVED_COLOURS_30) {
+      const vars = approvedConsoleVars30(t);
+      if (contrastRatio(t.nxt, over('#ffffff', 0.07, t.s2)) >= 7 && contrastRatio(t.nxt, t.s2) >= 7)
+        expect(vars['--console-next-s2'], id).toBe(t.nxt);
+      if (contrastRatio(t.nxt, t.w1) >= 7) expect(vars['--console-next-s1'], id).toBe(t.nxt);
+    }
+  });
   it('keeps exact saved colours and maps retired colours by background distance', () => {
-    const navy = APPROVED_COLOURS_30[0];
-    if (!navy) throw new Error('Missing navy palette.');
-    expect(nearestApprovedColour30(navy.id, '#ffffff').id).toBe(navy.id);
-    expect(nearestApprovedColour30('retired', navy.t.bg).id).toBe(navy.id);
-    expect(nearestApprovedColour30('retired', 'invalid').id).toBe(navy.id);
+    const first = APPROVED_COLOURS_30[0];
+    if (!first) throw new Error('Missing first palette.');
+    expect(nearestApprovedColour30(first.id, '#ffffff').id).toBe(first.id);
+    expect(nearestApprovedColour30('retired', first.t.bg).id).toBe(first.id);
+    expect(nearestApprovedColour30('retired', 'invalid').id).toBe(first.id);
   });
 });
 

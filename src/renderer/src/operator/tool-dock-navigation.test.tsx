@@ -76,13 +76,31 @@ describe('arranged ToolDock navigation', () => {
     }
   });
 
-  it('retains an accessible empty panel host without mounting a second toolbar', () => {
+  // alpha.31 (the owner's approved picture, 22 Dec 2026): what is on the screens, where "Choose a tool." was.
+  it('retains an accessible empty panel host, telling what is on the screens, without mounting a second toolbar', () => {
     const { html, detach } = draw(null);
     try {
       expect(html).toContain('aria-label="No tool open"');
       expect(html).toContain('tabindex="0"');
       expect(html).not.toContain('role="toolbar"');
-      expect(html).toContain('Choose a tool.');
+      expect(html).not.toContain('Choose a tool');
+      // The same five rows whatever is up, so nothing moves as a layer comes or goes; its state in words, not a dot alone.
+      const list = html.slice(html.indexOf('data-testid="on-screen-list"'));
+      expect([...list.matchAll(/<li\b.*?<\/li>/gu)].map(([row]) => row.replace(/<[^>]*>/gu, '|'))).toEqual(
+        ['Slide', 'Background', 'Audio', 'Messages', 'Lower thirds'].map((name) =>
+          expect.stringMatching(new RegExp(`\\|${name}\\|+Off\\|`, 'u')),
+        ),
+      );
+      expect(list).toMatch(/<(h[1-6]|p)\b[^>]*data-section-title[^>]*>On screen</u);
+    } finally {
+      detach();
+    }
+  });
+
+  it('gives the place to the open tool alone', () => {
+    const { html, detach } = draw('messages');
+    try {
+      expect(html).not.toContain('data-testid="on-screen-list"');
     } finally {
       detach();
     }
