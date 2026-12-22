@@ -1,4 +1,12 @@
 /* Private paint only. The pointer target and the native show-command path never move or wait. */
+/*
+ * A press lands on the button itself, never on the words or icon in it. The first press in a window still opening opens
+ * it (ui/motion.ts), and every button then draws its words and icon anew before that press's mousedown comes: Chromium
+ * gives no click once what the pointer went down on has left the page by then, so the press did nothing (alpha.31).
+ */
+[data-console-button30] > * {
+  pointer-events: none;
+}
 body:is(.operator, .editor, [data-console-private30])
   [data-console-button30]:not(.absolute):not(.fixed):not(.sticky) {
   position: relative;
