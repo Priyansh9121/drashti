@@ -1,0 +1,125 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expect, type Page, test } from '@playwright/test';
+import type { PageGlobals } from './helpers';
+import { importAndGetIds, launchApp, letTimePass, operatorPage, operatorReady, slidesOf } from './helpers';
+import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
+import { makeTestImage } from './test-media';
+import { sizeOperatorWindow } from './window-size';
+
+/*
+ * A picture on the screens brings the live zoom's buttons. In Simple Mode they opened the time bars' room with no bar in
+ * it, 76 px of nothing under Up next, while the tools at the foot of the column were cut; in Pro Mode they stood on the
+ * Up next line and cut what comes next to "Nothing n…". They are beside the LIVE word in both modes since alpha.31:
+ * they take nothing from what is under them, and Back, Next and Oops never move for them, nor for what comes next.
+ */
+
+const box = async (win: Page, id: string) => {
+  const at = await win.getByTestId(id).boundingBox();
+  if (!at) throw new Error(`${id} is not drawn`);
+  return at;
+};
+const putUp = (win: Page, mediaId: string) =>
+  win.evaluate(
+    (id) =>
+      (globalThis as PageGlobals).drashti.engine.dispatch({
+        type: 'setBackground',
+        background: { kind: 'media', mediaId: id, media: 'image', fit: 'fit', loop: false },
+      }),
+    mediaId,
+  );
+const clearAll = (win: Page) =>
+  win.evaluate(() => (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'clearAll' }));
+
+async function withPicture(
+  run: (app: Awaited<ReturnType<typeof launchApp>>['app'], win: Page, id: string) => Promise<void>,
+) {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await setUpPlaceholderShow(win);
+    await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
+    const file = join(mkdtempSync(join(tmpdir(), 'drashti-zoom-line-')), 'Placeholder picture.png');
+    const picture = await makeTestImage(win, file, { width: 640, height: 360, color: '#1d4e89' });
+    const [id = ''] = await importAndGetIds(win, [picture]);
+    await run(app, win, id);
+  } finally {
+    await app.close();
+  }
+}
+
+test('Simple Mode: a picture going up takes no room from what is under Up next', async () => {
+  await withPicture(async (app, win, id) => {
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+    for (const [width, height] of [
+      [1440, 831],
+      [1024, 645],
+    ] as const) {
+      await sizeOperatorWindow(app, win, { width, height });
+      await letTimePass(win, 300, 'the column at its new size');
+      const under = await box(win, 'live-rest');
+      await putUp(win, id);
+      await expect(win.getByTestId('live-zoom')).toBeVisible();
+      await letTimePass(win, 300, 'the picture up');
+      expect(await box(win, 'live-rest'), `${String(width)} × ${String(height)}`).toEqual(under);
+      await clearAll(win);
+      await expect(win.getByTestId('live-zoom')).toHaveCount(0);
+    }
+  });
+});
+
+test('Pro Mode: Back, Next and Oops stay where they are, something next or nothing, the zoom buttons up or not', async () => {
+  test.setTimeout(120_000);
+  await withPicture(async (app, win, id) => {
+    for (const [width, height] of [
+      [1024, 700],
+      [1280, 720],
+      [1440, 831],
+      [1920, 1080],
+    ] as const) {
+      const at = `${String(width)} × ${String(height)}`;
+      await sizeOperatorWindow(app, win, { width, height });
+      const places = async (state: string) => {
+        await letTimePass(win, 300, state);
+        const all = [];
+        for (const part of ['live-preview', 'show-back', 'show-next', 'show-oops'])
+          all.push(await box(win, part));
+        return all;
+      };
+      const words = win.getByTestId('up-next-words').locator('span').last();
+      const whole = async (state: string) => {
+        const cut = await words.evaluate((el) => el.scrollWidth - el.clientWidth);
+        expect(cut, `${state} at ${at}: what comes next is not cut`).toBeLessThanOrEqual(0);
+      };
+      const empty = await places('nothing up, nothing next');
+      await whole('nothing next');
+      await slidesOf(win, KIRTAN).nth(1).click();
+      await expect(win.getByTestId('next-up')).toHaveAttribute('data-kind', 'slide');
+      await expect(win.getByTestId('live-zoom')).toHaveCount(0);
+      expect(await places('a slide next'), `a slide next at ${at}`).toEqual(empty);
+      await clearAll(win);
+      await putUp(win, id);
+      await expect(win.getByTestId('live-zoom')).toBeVisible();
+      expect(await places('a picture up'), `the zoom buttons at ${at}`).toEqual(empty);
+      await whole('a picture up');
+      // All that line can hold at once: Black-out in words, and Keep this zoom.
+      await win.getByTestId('live-zoom-in').click();
+      await expect(win.getByTestId('live-zoom-keep')).toBeVisible();
+      await win.evaluate(() =>
+        (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'setBlackout', on: true }),
+      );
+      expect(await places('zoomed, black-out'), `zoomed and Black-out at ${at}`).toEqual(empty);
+      const [live, zoom] = [await box(win, 'live-preview'), await box(win, 'live-zoom')];
+      expect(zoom.y + zoom.height, `over LIVE’s picture at ${at}`).toBeLessThanOrEqual(live.y);
+      expect(zoom.x + zoom.width, `inside LIVE’s width at ${at}`).toBeLessThanOrEqual(
+        live.x + live.width + 0.5,
+      );
+      await win.evaluate(() =>
+        (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'setBlackout', on: false }),
+      );
+      await clearAll(win);
+    }
+  });
+});
