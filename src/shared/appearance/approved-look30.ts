@@ -1,5 +1,6 @@
-import { contrastRatio, over } from '../contrast';
+import { contrastRatio, luminance, over } from '../contrast';
 import approved from './approved-colours30.json';
+import { oklabMix } from './set-words';
 
 /**
  * The colours: the owner's two simple ones and the shiny ones (23 Dec 2026). A new computer opens in the first dark one,
@@ -100,6 +101,12 @@ function knob(
     : [STEEL, '#121214', '#7d818b'];
 }
 
+/** The light top of a key, where its face starts (styles/buttons31.css, --k3-face-a): the lightest a ring on it lies on. */
+export const keyTop30 = (paints: ApprovedColour30['t']): string =>
+  luminance(paints.bg) < luminance(paints.tx)
+    ? oklabMix('#ffffff', 0.15, paints.s3)
+    : oklabMix('#ffffff', 0.7, paints.s1);
+
 /** Every authored paint is available to the Console; custom palettes clear the previous namespace. */
 export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<Record<string, string>> {
   // The ground and the panels, and each with the whole of the colour's own light behind it.
@@ -130,7 +137,9 @@ export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<
     '--console-next-s2': paints ? inkOn(paints, paints.nxt, [paints.s2, plate(paints.s2)]) : 'initial',
     '--console-next-s1': paints ? inkOn(paints, paints.nxt, [paints.w1]) : 'initial',
     '--console-rail-ring': paints
-      ? [paints.s1, paints.s2, paints.s3].every((ground) => contrastRatio(paints.fr, ground) >= 3)
+      ? [paints.s1, paints.s2, paints.s3, keyTop30(paints)].every(
+          (ground) => contrastRatio(paints.fr, ground) >= 3,
+        )
         ? paints.fr
         : paints.tx
       : 'initial',
