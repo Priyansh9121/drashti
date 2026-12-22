@@ -43,8 +43,8 @@ it('keeps the public press target still and moves only private words/icons, neve
       if (asked) expect(s).toContain("[data-hand31='yes']");
       else expect(s).toMatch(/\[data-console-motion30='on'\].*:not\(\[data-by-key\]\)/u);
       if (s.endsWith(' [data-console-choice-pill]')) continue;
-      // Of the pressed button, only what lies in it.
-      const [button = '', part = ''] = s.split(/:active\s*>\s*/u);
+      // Of the pressed button, held or only tapped (data-hand31='down'), only what lies in it.
+      const [button = '', part = ''] = s.split(/:active(?:,\s*\[data-hand31='down'\]\))?\s*>\s*/u);
       expect(button).toContain('[data-console-button30]');
       expect(part).toMatch(/^:not\([^()]*\[data-a11y-picture\],\s*\[data-a11y-picture\] \*[^()]*\)$/u);
       expect(button).toMatch(/:not\(\s*:disabled/u);
