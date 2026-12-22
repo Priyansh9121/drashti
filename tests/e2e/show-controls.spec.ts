@@ -1,3 +1,4 @@
+import { cssPaint30 } from './css-paint30';
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { chooseMenuItem, launchApp, openLibrary, operatorPage, operatorReady } from './helpers';
@@ -102,7 +103,7 @@ async function changesAtOnce(
   win: Page,
   selector: string,
   property: 'backgroundColor' | 'borderTopColor',
-  token: string | { variable: string },
+  token: string | { variable: string } | { literal: string },
   act: () => Promise<void>,
   paintedChild?: string,
 ): Promise<void> {
@@ -112,7 +113,9 @@ async function changesAtOnce(
   const colour =
     typeof token === 'string'
       ? await tokenColour(win, token, property)
-      : await barVariableColour(win, token.variable, property);
+      : 'literal' in token
+        ? cssPaint30(token.literal)
+        : await barVariableColour(win, token.variable, property);
   expect(await seen(win)).toEqual({ colour, running: 0 });
 }
 
@@ -122,8 +125,9 @@ test('Black-out, the slide clear and the live border change in the same frame, i
   await win.setViewportSize({ width: 1280, height: 720 });
   await operatorReady(win);
 
+  // The approved Console's lit-cover red (console-board30), independent of the retired bg-live token.
   // Pro Mode: B turns Black-out live in the first frame (no fade), and says so once, in words.
-  await changesAtOnce(win, '[data-testid="blackout-button"]', 'backgroundColor', 'bg-live', () =>
+  await changesAtOnce(win, '[data-testid="blackout-button"]', 'backgroundColor', { literal: '#d91e2a' }, () =>
     win.keyboard.press('b'),
   );
   await expect(win.getByTestId('blackout-button')).toHaveAccessibleName(/^Black-out is on/u);
@@ -152,22 +156,59 @@ test('Black-out, the slide clear and the live border change in the same frame, i
   });
   const slideClear = win.getByRole('button', { name: 'Clear slide (on screen)' });
   await expect(slideClear).toBeVisible();
-  // alpha.29: the bottom strip's Slide clear wears its own 1 px edge, `--clear-slide-edge`, lit or dimmed
-  // (design-zones/BUILD-SPEC.md §1: "Slide · Background · Audio · Messages · Lower Thirds: each has a 1 px
-  // `--clear-<slug>-edge` and a dot"; 6d606bdb4, ui/identity-colours.css `[data-clear-identity]`), where alpha.28's
-  // dimmed clear took the divider's `border-layer-edge`.
-  await changesAtOnce(
-    win,
-    '[data-testid="layer-bar"] [data-lit]',
-    'borderTopColor',
-    { variable: '--clear-slide-edge' },
-    () => win.keyboard.press('F2'),
+  // The approved solid buttons keep a transparent physical border. Their on-screen state
+  // is the live corner dot: check its public live-edge paint, then its removal in the very
+  // class-change callback used above, before another frame can hide a transition.
+  const clearSelector = '[data-testid="layer-bar"] [data-clear-room="slide"] > button';
+  const dotSelector = ':scope > span.bg-live-edge';
+  const dot = slideClear.locator(dotSelector);
+  await expect(dot).toHaveCount(1);
+  await expect(dot).toBeVisible();
+  const dotColour = await dot.evaluate((node) => getComputedStyle(node).backgroundColor);
+  expect(dotColour).not.toBe('rgba(0, 0, 0, 0)');
+  expect(dotColour).toBe(await barVariableColour(win, '--color-live-edge', 'backgroundColor'));
+  interface ClearSeen {
+    lit: boolean;
+    disabled: boolean;
+    dots: number;
+    removed: boolean;
+    running: number;
+  }
+  await win.evaluate(
+    ({ selector, dotSelector }) => {
+      const button = document.querySelector<HTMLButtonElement>(selector);
+      const originalDot = button?.querySelector(dotSelector);
+      if (!button || !originalDot) throw new Error('No lit Slide clear and real corner dot');
+      const g = globalThis as { clearSeen?: ClearSeen };
+      delete g.clearSeen;
+      const observer = new MutationObserver(() => {
+        observer.disconnect();
+        g.clearSeen = {
+          lit: button.hasAttribute('data-lit'),
+          disabled: button.disabled,
+          dots: button.querySelectorAll(dotSelector).length,
+          removed: !originalDot.isConnected,
+          running: button.getAnimations({ subtree: true }).length,
+        };
+      });
+      observer.observe(button, {
+        attributes: true,
+        attributeFilter: ['class', 'data-lit', 'disabled'],
+        childList: true,
+      });
+    },
+    { selector: clearSelector, dotSelector },
   );
+  await win.keyboard.press('F2');
+  const clearSeen = () => win.evaluate(() => (globalThis as { clearSeen?: ClearSeen }).clearSeen ?? null);
+  await expect.poll(clearSeen).not.toBeNull();
+  expect(await clearSeen()).toEqual({ lit: false, disabled: true, dots: 0, removed: true, running: 0 });
+  await expect(win.getByRole('button', { name: 'Clear slide', exact: true })).toBeDisabled();
 
   // Simple Mode: the same Black-out, at once, in words.
   await chooseMenuItem(app, 'switch-mode');
   await expect(win.getByTestId('simple-mode')).toBeVisible();
-  await changesAtOnce(win, '[data-testid="simple-blackout"]', 'backgroundColor', 'bg-live', () =>
+  await changesAtOnce(win, '[data-testid="simple-blackout"]', 'backgroundColor', { literal: '#d91e2a' }, () =>
     win.keyboard.press('b'),
   );
   // Its words, then its key (Session 51: Simple Mode's big buttons show their keys, as Pro Mode's do).
