@@ -131,6 +131,8 @@ export async function applyRun(win: Page, run: MotionRun): Promise<void> {
 /** One Element.animate call, as the app's Motion made it, with how its playback ended. */
 export interface NativeCall {
   paintKind: string | null;
+  /** Console's own motion that the same press starts beside this one (alpha.31: the unread mark), named by a case. */
+  beside: boolean;
   protected: boolean;
   properties: string[];
   finals: Record<string, string>;
@@ -247,7 +249,7 @@ interface Collector {
   rebase: boolean;
   compared: number;
   raf: number | null;
-  animations: { animation: Animation; target: Element }[];
+  animations: { animation: Animation; target: Element; beside: boolean }[];
   page: PageDraws;
   restore: () => void;
 }
@@ -263,10 +265,11 @@ export async function beginEvidence(
   pressTypes: readonly string[],
   own: string,
   key = OPERATOR_OWNER,
+  beside: string | null = null,
 ): Promise<OwnerObservation | null> {
   await watchTargets(page, watch);
   return page.evaluate(
-    async ({ symbol, types, ownSelector }) => {
+    async ({ symbol, types, ownSelector, besideSelector }) => {
       const w = globalThis as typeof globalThis & { opmoEvidence?: Collector; opmoWatch?: Element[] };
       if (w.opmoEvidence) throw new Error('sc-opmo evidence already running');
       const read = () => {
@@ -374,6 +377,7 @@ export async function beginEvidence(
         );
         const call: NativeCall = {
           paintKind: paint?.getAttribute('data-operator-motion-paint') ?? null,
+          beside: !paint && besideSelector !== null && this.matches(besideSelector),
           protected:
             this.closest('[data-show-control], [data-a11y-picture], body.output') !== null ||
             this.querySelector('[data-show-control], [data-a11y-picture]') !== null,
@@ -397,7 +401,7 @@ export async function beginEvidence(
         };
         c.calls.push(call);
         const animation = nativeAnimate.call(this, keyframes, options);
-        c.animations.push({ animation, target: this });
+        c.animations.push({ animation, target: this, beside: call.beside });
         animation.finished.then(
           () => {
             call.status = 'finished';
@@ -584,7 +588,7 @@ export async function beginEvidence(
       };
       return read();
     },
-    { symbol: key, types: [...pressTypes], ownSelector: own },
+    { symbol: key, types: [...pressTypes], ownSelector: own, besideSelector: beside },
   );
 }
 
@@ -636,7 +640,9 @@ export async function endEvidence(page: Page, key?: string): Promise<NativeEvide
             o['activeTimers'],
             o['activeFrames'],
             o['paintNodes'],
-          ].every((n) => n === 0)
+          ].every((n) => n === 0) &&
+          // Console's own motion beside it is judged once it has ended too (alpha.31).
+          c.animations.every((a) => !a.beside || a.animation.playState !== 'running')
         );
       };
       const until = performance.now() + 3000;
@@ -744,7 +750,7 @@ export interface GuardFeed {
   declared: { property: string; durationMs: number; token: string; spring: boolean }[];
   /** The press that starts the case (its event type), or null where the owner is fed by a state change. */
   pressType: string;
-  /** Members of one stagger group (D-02's band blocks, M1-03's rows) and the group's whole span. */
+  /** Members of one stagger group (D-02's band blocks) and the group's whole span. */
   stagger?: { members: number; groupMs: number };
   setMs: number;
   /** Starts inside the show's quiet window where the owner does not report its own show clock (the editor). */
@@ -781,7 +787,7 @@ export function guardFaults(feed: GuardFeed): {
     staggerGroupMs: feed.stagger?.groupMs ?? 0,
     protectedMovingTargets: e.movedProtected,
     movingHitBoxes: e.movedWatched,
-    nonPaintTargets: e.calls.filter((call) => call.paintKind === null).length,
+    nonPaintTargets: e.calls.filter((call) => call.paintKind === null && !call.beside).length,
     startsBeforeSettle: e.calls.filter((call) => !call.opened).length,
     startsInShowQuietWindow:
       feed.quietStarts ??

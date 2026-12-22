@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DisplayCopies, type DisplayDeps } from './display-copies';
-import { PLAIN } from '../../shared/picture-look';
+import { PLAIN, type PixelSize } from '../../shared/picture-look';
 
 const SHA = 'aa'.repeat(32);
 const png = (width: number, height: number, animated = false) => {
@@ -40,15 +40,16 @@ function setup(
   mkdirSync(join(dir, 'aa'), { recursive: true });
   const path = `aa/${SHA}.png`;
   writeFileSync(join(dir, path), bytes);
-  const windows = { opened: 0, destroyed: 0 };
+  const windows = { opened: 0, destroyed: 0, gone: (): void => undefined };
   const blobs = new Map<string, Uint8Array>();
   const changed = vi.fn<() => void>();
   const copies = new DisplayCopies({
     mediaDir: dir,
     targets: () => [{ width: 1920, height: 1080 }],
     ...runtime,
-    open: () => {
+    open: (gone) => {
       windows.opened++;
+      windows.gone = gone;
       return {
         id: windows.opened,
         beforeBytes: () => undefined,
@@ -103,6 +104,27 @@ describe('original-preserving display copies', () => {
       copy: { width: 1920, height: 1080, hash: createHash('sha256').update(output).digest('hex') },
     });
     expect(readFileSync(join(t.dir, t.candidate.path))).toEqual(png(6144, 3456));
+  });
+  it('reads the screens’ sizes once for a whole sweep, and for each new import by itself (alpha.31)', async () => {
+    const targets = vi.fn<() => PixelSize[]>(() => [{ width: 1920, height: 1080 }]);
+    const t = setup(png(640, 480), undefined, undefined, { targets });
+    const more = ['bb', 'cc'].map((two) => {
+      const sha256 = two.repeat(32);
+      writeFileSync(join(t.dir, `aa/${sha256}.png`), png(640, 480));
+      return { path: `aa/${sha256}.png`, sha256 };
+    });
+    await t.copies.refresh([t.candidate, ...more]);
+    expect(targets).toHaveBeenCalledTimes(1);
+    // A screen that changed since: the next sweep, and an import, see its size.
+    targets.mockReturnValue([{ width: 320, height: 240 }]);
+    const sweep = t.copies.refresh([t.candidate]);
+    await vi.waitFor(() => expect(targets).toHaveBeenCalledTimes(2));
+    const job = await t.copies.next(1);
+    expect(job).toMatchObject({ box: { width: 320, height: 240 } });
+    await t.made(1, job?.key, new Uint8Array(png(320, 240)));
+    await sweep;
+    expect(await t.copies.prepare(t.candidate)).toMatchObject({ ok: true, copy: { width: 320 } });
+    expect(targets).toHaveBeenCalledTimes(3);
   });
   it('reuses a checked cache after restart and a duplicate import', async () => {
     const t = setup();
@@ -273,6 +295,21 @@ describe('original-preserving display copies', () => {
     await t.made(1, next.key, new Uint8Array(png(3840, 2160)));
     await larger;
     expect(t.copies.ready(SHA)).toMatchObject(target);
+  });
+  it('opens no worker again once Drashti quits, though the quit closes it in the middle of a sweep (alpha.31)', async () => {
+    let quitting = false;
+    const t = setup(png(6144, 3456), 10 * 1024 ** 3, undefined, {
+      canWork: () => !quitting,
+      canStart: () => !quitting,
+    });
+    const other = { ...t.candidate, sha256: SHA.replace(/^./u, (c) => (c === 'b' ? 'c' : 'b')) };
+    const swept = t.copies.refresh([t.candidate, other]);
+    expect(await t.copies.next(1)).not.toBeNull();
+    expect(t.windows.opened).toBe(1);
+    quitting = true;
+    t.windows.gone();
+    await swept;
+    expect(t.windows.opened).toBe(1);
   });
   it('will not read a candidate outside the owned media folder', async () => {
     const t = setup();

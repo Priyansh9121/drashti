@@ -293,7 +293,8 @@ test('the operator window: the Books tab, its dialogs, notices and errors, a pas
   // The menus, as on this computer (menu.test.ts builds them as on the Mac and on Windows).
   const menus = await menuWords(app);
   expect(menus).toContain('Show Books, Templates and Kirtan Details');
-  expect(menus).toContain('Live Captions…');
+  // No AI since alpha.30 (the owner, 18 Dec 2026; A30-REMOVED-CODE.md): neither its captions nor its helpers.
+  expect(menus).not.toContain('Live Captions…');
   expect(menus).not.toContain('AI helpers…');
   expect(menus.filter((w) => /shastra/iu.test(w))).toEqual([]);
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CiAnnotation, CiJob } from '../../../scripts/release-gate.mjs';
-import { APP_JOBS, ciCheck, jobState, neverStarted, ranNothing } from '../../../scripts/release-gate.mjs';
+import { ciCheck, jobState, neverStarted, ranNothing } from '../../../scripts/release-gate.mjs';
 import type { CiRun } from '../../../scripts/rerun-unstarted.mjs';
 import { MAX_ATTEMPTS, rerunPlan } from '../../../scripts/rerun-unstarted.mjs';
 import recordedJson from './ci-jobs-recorded.json';
@@ -120,7 +120,7 @@ describe('a CI job GitHub never started (Session 58), on runs recorded from GitH
       ciCheck([gate.run], { [gate.run.id]: gate.jobs }, sha, annotationsOf(gate), RECORDED_APP_JOBS),
     ).toEqual({
       ok: false,
-      line: 'No CI run from a push of 9befbc8 passed every app job (run 43361930288: macOS part 1 never started by GitHub (no runner), Windows part 1 success, Windows in Black success, macOS second half success). A job GitHub never started is not a test failure, and its re-run is not the one re-run a failure gets (nothing was tested): re-run it (CI re-runs such a job by itself as its run ends: .github/workflows/rerun-unstarted.yml) and wait for that attempt.',
+      line: 'No CI run from a push of 9befbc8 passed every job a release needs (run 43361930288: macOS part 1 never started by GitHub (no runner), Windows part 1 success, Windows in Black success, macOS second half success). A job GitHub never started is not a test failure, and its re-run is not the one re-run a failure gets (nothing was tested): re-run it (CI re-runs such a job by itself as its run ends: .github/workflows/rerun-unstarted.yml) and wait for that attempt.',
     });
     // Not read (no annotations): only "cancelled", as before.
     expect(ciCheck([gate.run], { [gate.run.id]: gate.jobs }, sha, {}, RECORDED_APP_JOBS).line).toContain(
@@ -130,7 +130,7 @@ describe('a CI job GitHub never started (Session 58), on runs recorded from GitH
     const rerun = take('flakyGateRerun');
     expect(ciCheck([rerun.run], { [rerun.run.id]: rerun.jobs }, sha, {}, RECORDED_APP_JOBS)).toEqual({
       ok: true,
-      line: 'CI run 43361930288, from a push of 9befbc8, passed every app job (on attempt 2: a re-run counts).',
+      line: 'CI run 43361930288, from a push of 9befbc8, passed every job a release needs (on attempt 2: a re-run counts).',
     });
   });
 
@@ -146,7 +146,7 @@ describe('a CI job GitHub never started (Session 58), on runs recorded from GitH
       ),
     ).toEqual({
       ok: false,
-      line: 'No CI run from a push of 9befbc8 passed every app job (run 43361930288: macOS part 1 failure, Windows part 1 success, Windows in Black success, macOS second half success).',
+      line: 'No CI run from a push of 9befbc8 passed every job a release needs (run 43361930288: macOS part 1 failure, Windows part 1 success, Windows in Black success, macOS second half success).',
     });
     const newer = take('newerPush');
     expect(
@@ -159,12 +159,8 @@ describe('a CI job GitHub never started (Session 58), on runs recorded from GitH
       ),
     ).toEqual({
       ok: false,
-      line: 'No CI run from a push of 27e8424 passed every app job (run 41497139815: macOS part 1 cancelled by a newer push, Windows part 1 failure, Windows in Black cancelled by a newer push, macOS second half missing).',
+      line: 'No CI run from a push of 27e8424 passed every job a release needs (run 41497139815: macOS part 1 cancelled by a newer push, Windows part 1 failure, Windows in Black cancelled by a newer push, macOS second half missing).',
     });
-    // Today's gate counts every part of every system (Session 58; the Mac in four since alpha.27, in five since
-    // alpha.28, in ten since alpha.29, Windows and Black in three); the names above are the recorded runs' own.
-    expect(APP_JOBS).toHaveLength(16);
-    expect(APP_JOBS).toContain(MAC);
   });
 });
 

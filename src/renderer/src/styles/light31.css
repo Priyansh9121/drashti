@@ -1,0 +1,128 @@
+/*
+ * The moving light behind an extreme colour (appearance/MovingLight31.tsx), and its panels of smoked glass over it.
+ * No blur and no blending: soft gradients, moved as pictures by the graphics chip.
+ */
+.light31 {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+.light31 > [data-pool31] {
+  position: absolute;
+  color: var(--console-p1);
+  will-change: transform, opacity;
+  &[data-pool31='2'] {
+    color: var(--console-p2);
+  }
+  &[data-pool31='3'] {
+    color: var(--console-p3);
+  }
+  &[data-pool31='4'] {
+    color: var(--console-p4);
+  }
+  &[data-pool31='5'] {
+    color: var(--console-p5);
+  }
+}
+/* The light that runs along the metal under the top bar, set there by MovingLight31.tsx. */
+.light31[data-run31] {
+  z-index: 2;
+  bottom: auto;
+  height: 2px;
+  & > span {
+    display: block;
+    width: 40vw;
+    height: 2px;
+    background: linear-gradient(90deg, var(--console-run));
+    will-change: transform;
+  }
+}
+/* One long curve, lit along its middle, as the owner's picture. */
+.light31 > [data-arc31] {
+  position: absolute;
+  left: -20%;
+  top: 74%;
+  width: 140%;
+  height: 120%;
+  border-radius: 50%;
+  border-top: 1px solid var(--console-p3);
+  mask-image: linear-gradient(90deg, transparent 12%, #000 50%, transparent 88%);
+}
+/* The light that passes over a shiny top bar (appearance/LookMotion.tsx), as strong as the bar's words allow. */
+.look-sweep {
+  inset-block: 0;
+  left: 0;
+  width: 34%;
+  background-image: linear-gradient(
+    100deg,
+    transparent,
+    rgb(255 255 255 / var(--console-shn, 0)) 50%,
+    transparent
+  );
+}
+@media (forced-colors: active) or (prefers-contrast: more) {
+  .light31 {
+    display: none;
+  }
+}
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  html[data-arrangement='console'][data-window-look='depth'][data-look-motion~='light']:not(
+      [data-appearance^='own-']
+    ) {
+    --l31-glass: color-mix(in srgb, var(--console-s1) var(--console-pa), transparent);
+    /* The window's ground, once, under the light; everything over it is clear or glass. */
+    & [data-light-ground31] {
+      background-color: var(--console-bg);
+      & > :not(.light31) {
+        position: relative;
+        z-index: 1;
+      }
+    }
+    &
+      :is(
+        [data-zone='left'],
+        [data-zone='right'],
+        [data-zone='desk'],
+        [data-zone='side'],
+        [data-zone='bar'],
+        [data-arrangement-slot='rail']
+      ) {
+      background-color: var(--l31-glass);
+      & :is([data-zone], .arrangement-list-column, [data-testid='tool-drawer-scroll']) {
+        background-color: transparent;
+      }
+    }
+    /* Red on the light at its strongest is 2 to 1: LIVE is said in the words' own colour here, and its red dot and frame
+       stand in a thin line of the ground, so their edge is as clear as on a plain panel. */
+    & #live-preview-title[data-lit='true'] {
+      color: var(--console-tx);
+    }
+    & #live-preview-title[data-lit='true'] [data-testid='live-dot'],
+    & [data-testid='live-corners'][data-lit='true']::before {
+      box-shadow: 0 0 0 1px var(--console-bg);
+    }
+    /* A small warm-up chip's cover, never seen on a plain panel, would be a flat box on glass. */
+    & [data-testid='panel-kind-keeper'] {
+      opacity: 0.01;
+    }
+    & :is([data-zone='middle'], [data-today-place]) {
+      background-color: transparent;
+    }
+    /* Five stronger lights: the middle's words are on glass too, so none is ever on the bare light. */
+    &[data-look-motion~='blaze'] [data-zone='middle'] {
+      background-color: var(--l31-glass);
+      & [data-zone='middle'] {
+        background-color: transparent;
+      }
+    }
+    & :is(.today-card, .today-tile, .today-step, .today-chip, .today-quick-menu[data-variant]) {
+      background-color: var(--l31-glass);
+      &:hover {
+        background-color: var(--console-s2);
+      }
+    }
+  }
+}

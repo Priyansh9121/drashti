@@ -25,6 +25,39 @@ export const useDocs = create<DocsView>(() => ({ docs: {} }));
 const asking = new Set<string>();
 let watching = false;
 
+/**
+ * Read, and not shown yet. Each answer comes in a turn of its own, and shown so, a sabha of sixty presentations had its
+ * whole list drawn again sixty times as it opened (alpha.31: seconds on an older Mac). They wait for one another: until
+ * about a screenful of slides has come, or the last of those asked for, and never longer than SHOWN_WITHIN_MS.
+ */
+const arrived = new Map<string, PresentationDoc | null>();
+const SLIDES_AT_ONCE = 40;
+const SHOWN_WITHIN_MS = 100;
+let within: ReturnType<typeof setTimeout> | undefined;
+
+const slidesOf = (doc: PresentationDoc | null) => doc?.groups.reduce((n, g) => n + g.slides.length, 0) ?? 0;
+
+/** Show what has arrived, in one change. */
+function show(): void {
+  clearTimeout(within);
+  within = undefined;
+  const { docs } = useDocs.getState();
+  const next = { ...docs };
+  let changed = false;
+  for (const [id, doc] of arrived) {
+    // Read again as it was (another presentation changed: every 2 s during an import), it stays the very same, and each
+    // unchanged slide of a changed one too, moved on by a slide put in or taken out or not (keep-slides.ts), so its rows
+    // draw again only where it changed (responsiveness, item 7; alpha.27 F3).
+    const had = docs[id];
+    const kept = had && doc ? keepSlides(had, keepSame(had, doc)) : doc;
+    if (Object.hasOwn(docs, id) && kept === had) continue;
+    next[id] = kept;
+    changed = true;
+  }
+  arrived.clear();
+  if (changed) useDocs.setState({ docs: next });
+}
+
 async function read(id: string): Promise<void> {
   if (asking.has(id)) return;
   asking.add(id);
@@ -36,18 +69,16 @@ async function read(id: string): Promise<void> {
   } finally {
     asking.delete(id);
   }
-  // Read again as it was (another presentation changed: every 2 s during an import), it stays the very same, and each
-  // unchanged slide of a changed one too, moved on by a slide put in or taken out or not (keep-slides.ts), so its rows
-  // draw again only where it changed (responsiveness, item 7; alpha.27 F3).
-  const { docs } = useDocs.getState();
-  const had = docs[id];
-  const kept = had && doc ? keepSlides(had, keepSame(had, doc)) : doc;
-  if (Object.hasOwn(docs, id) && kept === had) return;
-  useDocs.setState((s) => ({ docs: { ...s.docs, [id]: kept } }));
+  arrived.set(id, doc);
+  const slides = [...arrived.values()].reduce((n, d) => n + slidesOf(d), 0);
+  if (asking.size === 0 || slides >= SLIDES_AT_ONCE) show();
+  else within ??= setTimeout(show, SHOWN_WITHIN_MS);
 }
 
 /** Read again what the library changed: every presentation, a passage's text, or a Repeat Slides playlist's steps. */
 function forget(which: (id: string) => boolean): void {
+  // One read just before this change is known too, or it would stay as it was read.
+  show();
   const known = Object.keys(useDocs.getState().docs).filter(which);
   for (const id of known) void read(id);
 }
@@ -98,7 +129,7 @@ export function wantDocs(ids: readonly string[]): () => void {
   const these = [...new Set(ids)];
   for (const id of these) held.set(id, (held.get(id) ?? 0) + 1);
   const { docs } = useDocs.getState();
-  for (const id of these) if (!(id in docs)) void read(id);
+  for (const id of these) if (!(id in docs) && !arrived.has(id)) void read(id);
   let holding = true;
   return () => {
     if (!holding) return;
@@ -117,15 +148,16 @@ export function wantDocs(ids: readonly string[]): () => void {
 }
 
 /** Read one again (Try again). */
-export function readDocAgain(id: string): Promise<void> {
-  return read(id);
+export async function readDocAgain(id: string): Promise<void> {
+  await read(id);
+  show();
 }
 
 /**
  * The slides of these presentations, asked for as the list shows them (joined into one key, so it asks once), and let
- * go when it shows others or none (F2).
+ * go when it shows others or none (F2). In the list's order: its rows come from the top down, each numbered once.
  */
 export function useWantDocs(ids: readonly string[]): void {
-  const key = [...new Set(ids)].sort().join(' ');
+  const key = [...new Set(ids)].join(' ');
   useEffect(() => (key === '' ? undefined : wantDocs(key.split(' '))), [key]);
 }

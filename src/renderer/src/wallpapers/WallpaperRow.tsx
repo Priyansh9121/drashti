@@ -5,7 +5,8 @@ import { wallpaperMissing } from '../../../shared/wallpaper-missing';
 import type { WallpapersView } from '../../../shared/wallpapers';
 import { useShowState } from '../practice/practice-store';
 import { Button } from '../ui/Button';
-import { ChevronDown, ChevronUp, FileQuestion } from '../ui/icons';
+import { FileQuestion } from '../ui/icons';
+import { TurningChevron } from '../ui/TurningChevron';
 import { MediaStill } from '../render/MediaStill';
 import { ariaKeys } from '../operator/layer-clears';
 import { useKeymapNow } from '../operator/single-keys-store';
@@ -61,7 +62,6 @@ export function WallpaperRowView({
   // silent black thumbnail. alpha.28's panel said it under the playlists at all times; the picker holds that panel's
   // tile marks, notice and Find…, so the shut row carries the tile's mark and the panel's words (shared/wallpaper-missing).
   const missing = model.chosen ? wallpaperMissing(model.chosen) : null;
-  const Chevron = pickerExpanded ? ChevronUp : ChevronDown;
   return (
     <div className="arrangement-wallpaper-row-container">
       <div className="arrangement-wallpaper-row" role="group" aria-label="Wallpaper">
@@ -110,7 +110,10 @@ export function WallpaperRowView({
           title="Choose the wallpaper"
           onClick={onChoose}
         >
-          <Chevron size={14} aria-hidden="true" />
+          {/* In a face of its own: what is straight in a button gives with its press, and this turns as well. */}
+          <span className="inline-flex">
+            <TurningChevron open={pickerExpanded} from="down" />
+          </span>
         </Button>
       </div>
       {missing && (

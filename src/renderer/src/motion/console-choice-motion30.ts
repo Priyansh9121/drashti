@@ -33,6 +33,24 @@ export function pillFrames30(from: ChoiceRect30, to: ChoiceRect30): Keyframe[] {
     { transform: 'translate(0px, 0px) scaleX(1)' },
   ];
 }
+/**
+ * The Pro / Simple knob (alpha.31): across its groove, never out of it (the two modes' top bars are not one height),
+ * longer and a little flatter in the middle of the way.
+ */
+export function knobFrames31(from: ChoiceRect30, to: ChoiceRect30): Keyframe[] {
+  const way = (from.left - to.left) / 2;
+  const width = Math.max(from.width, to.width) * 1.12;
+  const middle = (from.width - to.width) / 4 + way + to.width / 2;
+  const [start = {}, end = {}] = pillFrames30({ ...from, top: to.top }, to);
+  return [
+    { ...start, offset: 0 },
+    {
+      offset: 0.5,
+      transform: `translate(${middle - width / 2}px, 0px) scaleX(${width / to.width}) scaleY(0.92)`,
+    },
+    { ...end, offset: 1 },
+  ];
+}
 export const menuFrames30 = (open: boolean): Keyframe[] =>
   open
     ? [

@@ -30,7 +30,11 @@ export function Progress({
       {...aria}
       {...data}
     >
-      <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${percent}%` }} />
+      {/* Slid along by transform, not widened: a copy or an export redraws it many times a second beside the show. */}
+      <div
+        className="h-full rounded-full bg-accent transition-transform"
+        style={{ transform: `translateX(${percent - 100}%)` }}
+      />
     </div>
   );
 }

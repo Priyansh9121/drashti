@@ -5,11 +5,11 @@ export function scrollEdges30(top: number, height: number, view: number): string
 }
 /** Operator entry only. No imports or effects in LIVE, rendering, phone, hall or stream pages. */
 export function installScrollEdges30(doc: Document): () => void {
-  const selector = '[class~="overflow-y-auto"],[class~="overflow-auto"]';
+  const selector = '[class~="overflow-y-auto"],[class~="overflow-auto"],[class~="arrangement-tool-body"]';
   const excluded =
     '[data-layer],[data-testid="live-preview"],[data-testid="live-still"],[data-testid="opening-player"]';
   const privateWhole =
-    '[data-testid="live-scroll"],[data-testid="live-rest"],[data-testid="notice-place"],[data-testid="tool-drawer-scroll"]';
+    '[data-testid="live-scroll"],[data-testid="live-rest"],[data-testid="notice-place"],[data-testid="tool-drawer-scroll"]:not([class~="arrangement-tool-body"])';
   const panes = new Set<HTMLElement>(),
     observed = new Set<Element>();
   let queued = false,
@@ -36,7 +36,6 @@ export function installScrollEdges30(doc: Document): () => void {
       panes.add(pane);
       sizes.add(pane);
       for (const child of pane.children) sizes.add(child);
-      paint(pane);
     }
     for (const old of observed)
       if (!sizes.has(old)) {
@@ -48,11 +47,18 @@ export function installScrollEdges30(doc: Document): () => void {
         resize.observe(node);
         observed.add(node);
       }
+    // Read again once this frame is laid out, as an observer started afresh is told then. Read here, after each change
+    // to the page, it laid the whole window out again each time (alpha.31: most of the wait in a long list scrolled).
+    for (const pane of panes) {
+      resize.unobserve(pane);
+      resize.observe(pane);
+    }
   };
+  const isPaint = (node: Node) => node instanceof Element && node.hasAttribute('data-operator-motion-paint');
   const schedule = () => {
     if (!queued && !stopped) {
       queued = true;
-      queueMicrotask(scan);
+      requestAnimationFrame(scan);
     }
   };
   const resize = new ResizeObserver(() => {
@@ -62,6 +68,12 @@ export function installScrollEdges30(doc: Document): () => void {
     if (
       records.some((record) => {
         const node = record.target instanceof Element ? record.target : record.target.parentElement;
+        // A clock's words changing in a row change no pane unless they change its height, which `resize` tells: only a
+        // pane's own words are read again. Nor does the paint of its digits' roll, laid over it (motion/operator-paint.ts).
+        // Every tick of a video's time bars measured every list three or four times (alpha.31).
+        if (record.type === 'characterData' && node && !panes.has(node as HTMLElement)) return false;
+        const moved = [...record.addedNodes, ...record.removedNodes];
+        if (moved.length > 0 && moved.every(isPaint)) return false;
         return !node?.closest(excluded);
       })
     )

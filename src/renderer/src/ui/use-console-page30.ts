@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { consoleLayout30 } from '../motion/console-pointer-bindings30';
 import { CONSOLE_MOTION30, CONSOLE_OUT30 } from '../motion/console-motion30';
 import { retargetConsole30 } from '../motion/console-transition30';
+import { leaveOperatorPaint } from '../motion/operator-owner';
 import { consolePointerMotion30, useConsoleMotion30 } from './use-console-motion30';
 const pages = new WeakMap<Document, Map<string, number>>();
 export function consolePageDirection30(before: number, after: number): number {
@@ -35,9 +36,26 @@ export function enterConsolePage30(node: HTMLElement, group: string, order: numb
     },
   );
 }
-/** Only the private incoming page moves; no show-control or output subtree is a target. */
-export function useConsolePage30(ref: RefObject<HTMLElement | null>, group: string, order: number): void {
+/**
+ * Only the private incoming page moves; no show-control or output subtree is a target. Shut, it leaves as a dialog does
+ * (alpha.31: until then what lay under it was there from one frame to the next), unless the group's other page takes its
+ * place, whose own arrival is the answer then (`replaced`).
+ */
+export function useConsolePage30(
+  ref: RefObject<HTMLElement | null>,
+  group: string,
+  order: number,
+  replaced: () => boolean,
+): void {
   const enabled = useConsoleMotion30();
+  const other = useRef(replaced);
+  useLayoutEffect(() => {
+    const node = ref.current;
+    const taken = other.current;
+    return () => {
+      if (node && consolePointerMotion30() && !taken()) leaveOperatorPaint(node, 'page');
+    };
+  }, [ref]);
   useLayoutEffect(() => {
     if (ref.current) enterConsolePage30(ref.current, group, order);
   }, [ref, group, order, enabled]);

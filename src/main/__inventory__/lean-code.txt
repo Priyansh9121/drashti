@@ -1,10 +1,10 @@
 copied 091801cde7f0 x2 src/shared/lower-third-animations.ts:pose | src/shared/lower-third-choreographies.ts:pose
 copied 0b3fa4a6793a x2 src/main/access/electron-transport.ts:(anonymous) | src/main/youtube/electron-google-transport.ts:(anonymous)
-copied 2a6d8246621e x2 src/renderer/src/ui/Panel.tsx:(anonymous) | src/renderer/src/ui/Panel.tsx:(anonymous)
 copied 2de877fa723a x2 src/main/import/codec-config.ts:boxesIn | src/main/import/probe.ts:boxesIn
 copied 35ee7d3fe642 x2 src/renderer/src/operator/LiveZoom.tsx:zoomTarget | src/renderer/src/web/viewer/live-zoom.ts:zoomTargetOf
 copied 94138ad8932d x2 src/main/lower-thirds/perf-lower-thirds.ts:screens | src/main/perf-animations.ts:screens
 copied a0d0a36235a1 x2 src/renderer/src/operator/PipPanel.tsx:PlacePicture | src/renderer/src/pip/PipLayoutSlot.tsx:PlacePicture
+copied fe3bad736c5d x2 src/renderer/src/ui/Panel.tsx:(anonymous) | src/renderer/src/ui/Panel.tsx:(anonymous)
 dead src/main/convert/relink.ts NOTHING_MOVED (const)
 dead src/main/import/model.ts propsFromPresentation (function)
 dead src/main/import/normalize-printed-pdf.ts TrustedPrintGeometryOptions (type)

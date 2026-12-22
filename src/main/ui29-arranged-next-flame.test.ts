@@ -14,10 +14,14 @@ import {
  * so Pro's Next had no flame in any arrangement or colour set (a28-sig4.spec.ts :267). Forced colours hide it, as
  * its own classes say (forced-colors:hidden). a28-sig4.spec.ts measures it in the window; this pins that no style
  * sheet hides both marks. The alpha.30 Third look explicitly keeps only the gold under-mark in approved Console.
+ * alpha.31's look (22 and 23 Dec 2026, "one gold button in a place"; styles/look31.css) has no line under Next at all in
+ * the approved colours: Next itself is the metal key. One rule takes both marks away there, and only there: a colour of
+ * one's own keeps both, and with more contrast asked for the gold one stays.
  */
 
-const APPROVED_INNER =
-  "html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']) [data-next-flame='inside']";
+const APPROVED = "html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])";
+const APPROVED_INNER = `${APPROVED} [data-next-flame='inside']`;
+const APPROVED_BOTH = `${APPROVED} [data-next-flame]`;
 
 const FLAME = /\[data-next-flame(=(['"])(inside|under)\2)?\]/u;
 
@@ -30,7 +34,7 @@ const hides = ({ property, value }: { property: string; value: string }) =>
   (/^(background|background-color)$/u.test(property) && value === 'transparent');
 
 describe('Next’s flame drawn in every arrangement (alpha.28 P12, Signature 3)', () => {
-  it('keeps the native flame, allowing only the approved Console inner-mark removal', () => {
+  it('keeps the native flame, allowing only the approved Console’s own two removals', () => {
     const hidden = windowStyleRules()
       .filter((r) => !forcedColoursOnly(r.media) && r.selectors.some((s) => subjectMatches(s, FLAME)))
       .flatMap((r) =>
@@ -39,9 +43,11 @@ describe('Next’s flame drawn in every arrangement (alpha.28 P12, Signature 3)'
           .filter(
             ({ property, value }) =>
               !(
-                r.file === 'styles/console-look30.css' &&
-                r.selectors.length === 1 &&
-                r.selectors[0] === APPROVED_INNER &&
+                ((r.file === 'styles/console-look30.css' &&
+                  r.selectors.length === 1 &&
+                  r.selectors[0] === APPROVED_INNER) ||
+                  (r.file === 'styles/look31.css' &&
+                    r.selectors.filter((s) => subjectMatches(s, FLAME)).join() === APPROVED_BOTH)) &&
                 property === 'display' &&
                 value === 'none'
               ),
@@ -54,6 +60,10 @@ describe('Next’s flame drawn in every arrangement (alpha.28 P12, Signature 3)'
     const innerRule = inner[0];
     if (!innerRule) throw new Error('Missing approved inner-mark rule');
     expect(declarationsOf(innerRule.body)).toContainEqual({ property: 'display', value: 'none' });
+    const both = windowStyleRules().filter((r) => r.selectors.includes(APPROVED_BOTH));
+    expect(both).toHaveLength(1);
+    // Never in forced colours or with more contrast asked for: the gold mark below stays there.
+    expect(both[0]?.media).toEqual(['@media (forced-colors: none) and (prefers-contrast: no-preference)']);
     const gold = windowStyleRules().find(
       (r) =>
         r.file === 'styles/console-look30.css' &&

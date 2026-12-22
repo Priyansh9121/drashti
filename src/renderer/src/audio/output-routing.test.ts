@@ -405,6 +405,39 @@ describe('the hall output during a device change', () => {
     expect(context.suspend).not.toHaveBeenCalled();
   });
 
+  it('rests the way out 30 s after the last sound, not before, and runs it again for the next (alpha.31)', async () => {
+    const context = new HallContext();
+    const h = await setup(context);
+    await h.choose(hall);
+    const { useEngine } = await import('../engine/engine-store');
+    const cleared = async () => {
+      const view = { ...useEngine.getState(), state: null, rev: 2 };
+      vi.mocked(useEngine.subscribe).mock.calls.at(-1)?.[0](view, view);
+      await vi.advanceTimersByTimeAsync(0);
+    };
+    await h.play();
+    await vi.advanceTimersByTimeAsync(60_000);
+    await cleared();
+    await vi.advanceTimersByTimeAsync(29_000);
+    // A sound within the 30 s: the way out ran on, and its 30 s are counted afresh after it.
+    await h.play();
+    await vi.advanceTimersByTimeAsync(5000);
+    await cleared();
+    await vi.advanceTimersByTimeAsync(29_000);
+    expect(context.suspend).not.toHaveBeenCalled();
+    context.resume.mockClear();
+    await vi.advanceTimersByTimeAsync(60_000);
+    // Rested once, and left at rest: its own word that it stopped is no fault to put right.
+    expect(context.suspend).toHaveBeenCalledTimes(1);
+    expect(context.resume).not.toHaveBeenCalled();
+    expect(context.state).toBe('suspended');
+    await h.play();
+    expect(context.resume).toHaveBeenCalledTimes(1);
+    expect(context.state).toBe('running');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(context.suspend).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the output after a failed enumeration and retries without another devicechange', async () => {
     const h = await setup();
     await h.choose(hall);

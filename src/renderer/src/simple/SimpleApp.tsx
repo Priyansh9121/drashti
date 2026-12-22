@@ -47,6 +47,7 @@ import { RecoveryBanner } from '../operator/RecoveryBanner';
 import { AppInfoMark, NoticeArea, TodayCalendar } from '../operator/StatusBar';
 import { AccessOfflineNotice } from '../access/AccessOfflineNotice';
 import { openDashboard } from '../nodes/nodes-store';
+import { TopPip } from '../operator/Header';
 import { ScreensSummary } from '../operator/StatusLine';
 import { LiveStatus } from '../operator/StatusLine';
 import { useKeymap } from '../operator/useKeymap';
@@ -72,6 +73,7 @@ import { StreamPageStopped } from '../stream/StreamPageStopped';
 import { SoundPlayerStopped } from '../operator/SoundPlayerStopped';
 import { Button } from '../ui/Button';
 import { LookMotion } from '../appearance/LookMotion';
+import { MovingLight31 } from '../appearance/MovingLight31';
 import { Band, HeaderStates } from '../ui/Decoration';
 import { ListMusic } from '../ui/icons';
 import { CentredPlace, EmptyState, Loading } from '../ui/States';
@@ -226,7 +228,7 @@ function ProModeButton() {
     });
   });
   return (
-    <ConsoleModeGroup mode="simple">
+    <ConsoleModeGroup mode="simple" toggle={toPro}>
       <Tooltip content="Double-click (or press Enter twice) to switch to Pro Mode" side="bottom">
         <Button
           className="shrink-0"
@@ -259,6 +261,7 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
   // column, its space over the playlists (alpha.27 flowspace27).
   const flowChosen = useSimpleFeatures((s) => s.chosen.includes('sabha-flow'));
   const flowOpen = useFlowPanel((s) => s.open);
+  const pipHere = useSimpleFeatures((s) => s.chosen.includes('picture-in-picture'));
   const items = usePlaylists((s) => s.items);
   const openId = usePlaylists((s) => s.openId);
   const treeUnread = usePlaylists((s) => s.unread.playlists);
@@ -302,7 +305,12 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
   }, [run]);
   return (
     // As Pro Mode's (Session 15): never narrower or shorter than the columns need.
-    <div className="flex h-full min-h-[540px] min-w-[960px] flex-col bg-ink" data-testid="simple-mode">
+    <div
+      className="relative flex h-full min-h-[540px] min-w-[960px] flex-col bg-ink"
+      data-testid="simple-mode"
+      data-light-ground31=""
+    >
+      <MovingLight31 />
       <header
         className="flex h-12 shrink-0 items-center gap-4 border-b border-line bg-header px-4 text-on-header"
         data-header=""
@@ -331,6 +339,7 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
         {/* The way back to Pro Mode (Session 20: small, at the top, far from the show's controls; Windows hides the
             menu bar). With Simple access (Session 55) there is none: one line says so in its place. */}
         {/* How many screens show, opening the screens dashboard (alpha.28.1: in the status bar until then). */}
+        {pipHere && <TopPip />}
         <ScreensSummary onOpen={openDashboard} />
         {/* Today's date and festivals (alpha.28.1: in the status bar until then): Pro Mode has it at the end of the left
             column's space buttons, which Simple Mode shows only with the Sabha flow chosen; here it is always in sight. */}

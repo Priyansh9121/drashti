@@ -1,0 +1,25 @@
+/*
+ * alpha.31: the shiny top bars' metal, rendered in Blender (long, soft reflections leaning across a polished strip) and
+ * saved as small still pictures. A colour names its own in approved-colours30.json (`hdi`), with a drawn one behind it.
+ */
+:root {
+  --metal31-gold: url('../assets/metal31/bar-gold.webp');
+  --metal31-orange: url('../assets/metal31/bar-orange.webp');
+  --metal31-red: url('../assets/metal31/bar-red.webp');
+  --metal31-silver: url('../assets/metal31/bar-silver.webp');
+  --metal31-white: url('../assets/metal31/bar-white.webp');
+  --metal31-black: url('../assets/metal31/bar-black.webp');
+  --metal31-blue: url('../assets/metal31/bar-blue.webp');
+  --metal31-copper: url('../assets/metal31/bar-copper.webp');
+  --metal31-amber: url('../assets/metal31/bar-amber.webp');
+  --metal31-navy: url('../assets/metal31/bar-navy.webp');
+  --metal31-oxblood: url('../assets/metal31/bar-oxblood.webp');
+  --metal31-indigo: url('../assets/metal31/bar-indigo.webp');
+  --metal31-moss: url('../assets/metal31/bar-moss.webp');
+  --metal31-champagne: url('../assets/metal31/bar-champagne.webp');
+  --metal31-gunmetal: url('../assets/metal31/bar-gunmetal.webp');
+  --metal31-platinum: url('../assets/metal31/bar-platinum.webp');
+  --metal31-ruby: url('../assets/metal31/bar-ruby.webp');
+  --metal31-saffron: url('../assets/metal31/bar-saffron.webp');
+  --metal31-sapphire: url('../assets/metal31/bar-sapphire.webp');
+}

@@ -19,6 +19,7 @@ import type { FlowView } from './FlowViews';
 import { FlowReadList, FlowStatusNotice, flowViews } from './FlowViews';
 import { FlowPage } from './FlowPage';
 import { TodayCalendar } from '../operator/StatusBar';
+import { useLibraryTab } from '../library/library-store';
 import { FlowItemDialog, type FlowItemTarget } from './FlowItemDialog';
 import {
   canAddItem,
@@ -154,7 +155,7 @@ function OpenFlowSpace() {
   const titleId = useId();
   const help = useWhatIsThis('sabhaflow', { compact: true });
   const ref = useRef<HTMLElement>(null);
-  useConsolePage30(ref, 'library-flow', 1);
+  useConsolePage30(ref, 'library-flow', 1, () => useLibraryTab.getState().open);
   useEffect(() => {
     connectFlow();
   }, []);

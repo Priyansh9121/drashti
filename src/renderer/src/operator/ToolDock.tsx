@@ -33,6 +33,7 @@ import {
 } from './tool-accordion';
 // Each Layout's drawing of the tools (alpha.28, ui29 P5): Saral, Ek and Rekha, never their boxes.
 import '../tools/layout-tools.css';
+import { OnScreenList } from './OnScreenList';
 
 type NavigationListener = (reason: ToolNavigationBoundary) => void;
 
@@ -305,11 +306,14 @@ export function ToolDock({
       {/* With no tool open, a line saying where the tools are, not an empty panel (alpha.27, the owner's review
                     of 8 Dec, item 1). No tool opens by itself: Pro Mode starts with none, and pressing an open tool closes
                     it. Just under the tools (alpha.28, a27-drawer-line): the grid's row after the last. */}
-      {selected === null && (
-        <p className={EMPTY_LINE} data-testid="tool-drawer-empty">
-          {arranged ? 'Choose a tool.' : 'Choose a tool above.'}
-        </p>
-      )}
+      {selected === null &&
+        (arranged ? (
+          <OnScreenList />
+        ) : (
+          <p className={EMPTY_LINE} data-testid="tool-drawer-empty">
+            Choose a tool above.
+          </p>
+        ))}
     </div>
   );
   const panel = (

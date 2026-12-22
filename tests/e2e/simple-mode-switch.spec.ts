@@ -130,6 +130,17 @@ test('Simple Mode in by a double-click on the header’s Simple Mode, out by a d
   await expect(win.locator('[aria-modal="true"]')).toHaveCount(0);
   await noRoles(win);
 
+  // One toggle (the owner, 23 Dec 2026): its knob, the side that is on, takes the same two clicks, each way.
+  const knob = win.locator('[data-console-mode-current]');
+  await knob.click();
+  await expect(win.getByTestId('operator-notice')).toContainText('Double-click Simple Mode');
+  expect(await modeOf(win)).toBe('pro');
+  await knob.dblclick();
+  await expect(win.getByTestId('simple-mode')).toBeVisible();
+  await knob.dblclick();
+  await expect(win.getByTestId('simple-mode')).toHaveCount(0);
+  expect(await modeOf(win)).toBe('pro');
+
   // From the keyboard, Enter twice (Space is Next everywhere in the window): the first press says to press it again.
   await simple.focus();
   await win.keyboard.press('Enter');

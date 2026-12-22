@@ -164,6 +164,9 @@ export const MOTION_KINDS = [
   'rain',
   'kites',
   'clouds',
+  'light',
+  'blaze',
+  'sweep',
 ] as const;
 export type MotionKind = (typeof MOTION_KINDS)[number];
 /** What draws over the header (the rest draw over the band). */
@@ -175,6 +178,7 @@ export const HEADER_MOTIONS: readonly MotionKind[] = [
   'rain',
   'kites',
   'clouds',
+  'sweep',
 ];
 
 export interface LookMoving {

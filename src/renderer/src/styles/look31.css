@@ -1,0 +1,578 @@
+/*
+ * alpha.31's look, on trial (not built until the owner says yes). The approved picture's calm: one clean red frame, few
+ * outlines, one gold button in a place, room round what matters. Paint only, except Up next's own height.
+ */
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']) {
+    --l31-soft: inset 0 0 0 1px var(--console-ln);
+
+    /* 1. LIVE: one red frame, no second corners over it, and no line under Next. */
+    & [data-testid='live-corners'] [data-corner],
+    & [data-next-flame] {
+      display: none;
+    }
+    & [data-testid='live-corners']::before {
+      border-width: 3px;
+      inset: -1px;
+      border-radius: 12px;
+    }
+    & [data-testid='live-corners']:not([data-lit='true'])::before {
+      border-width: 1px;
+      border-color: var(--console-ln);
+    }
+
+    & #live-preview-title[data-lit='false'] {
+      color: var(--console-quiet-s1);
+      & [data-testid='live-dot'] {
+        background: transparent;
+        box-shadow: inset 0 0 0 2px var(--console-quiet-s1);
+      }
+    }
+
+    /* 2. The top bar: the tile and the name, what is live, the screens; no third mark and no fences. */
+    & [data-header] {
+      background-image: var(--console-hdi, none);
+      /* A little larger than the bar: a rendered strip's own rim stays outside it. */
+      background-position: center;
+      background-size: calc(100% + 8px) calc(100% + 2px);
+      border-bottom: 1px solid var(--console-ln);
+    }
+    & [data-header] [data-wordmark],
+    & [data-header] span.w-px {
+      display: none;
+    }
+    & [data-header] .console-brand-tile {
+      background-color: var(--console-tl);
+      background-image: var(--console-tli);
+      color: var(--console-tlt);
+    }
+    & [data-header] [data-header-states],
+    & [data-header] [data-header-states] > div,
+    & [data-header] [data-testid='live-status']:not(:has(> [data-live-badge-room] > [data-badge].bg-live)) {
+      background-color: transparent;
+      border-color: transparent;
+    }
+    /* Audience and Stage: a dot and the word, as the picture; the small screen only where the words have no room. */
+    & [data-header][data-header-words-fit] [data-testid='screen-switches'] [data-console-icon30] {
+      display: none;
+    }
+    & [data-header] h1 {
+      font-size: 17px;
+    }
+    & [data-header] [data-top-group] {
+      gap: 6px;
+    }
+    & [data-header] [data-testid='screen-switches'] [data-on='true'] [data-header-words] > span {
+      display: none;
+    }
+    & [data-header] [data-top-pip] [data-opens-window] {
+      display: none;
+    }
+    & [data-header] [data-testid='live-status']:has(> [data-live-badge-room] > [data-badge].bg-live) {
+      background-color: var(--console-lvp, #d91e2a);
+      padding: 3px 12px 3px 4px;
+      & :is(*, [data-badge].bg-live) {
+        color: var(--console-lvpt, #ffffff);
+        background-color: transparent;
+        font-weight: 700;
+      }
+      & :is([data-badge].bg-live) > span {
+        background-color: var(--console-lvpt, #ffffff);
+      }
+    }
+
+    & [data-header] [data-badge]:not(.bg-live) {
+      border-color: transparent;
+      background-color: oklch(from var(--console-hdt) l c h / 0.12);
+      color: var(--console-hdt);
+    }
+
+    /* 3. The ten tools: a quiet tile each, past one faint line; the open one in a gold ring, as the picture has it. */
+    & [data-arrangement-slot='rail'] {
+      box-shadow: inset 1px 0 0 var(--console-ln);
+    }
+    &
+      .placed-tools[data-tool-placement='rail']
+      :is(.placed-tool-trigger, .placed-tool-more)[data-variant]:not(:disabled) {
+      background: var(--console-s2);
+      box-shadow: none;
+      color: var(--console-quiet-s2);
+      &:hover {
+        background: var(--console-s3);
+        color: var(--console-tx);
+      }
+      &[aria-expanded='true'],
+      &[aria-pressed='true'],
+      &[aria-selected='true'] {
+        background: var(--console-selected);
+        box-shadow: inset 0 0 0 2px var(--console-rail-ring);
+        color: var(--console-tx);
+        font-weight: 700;
+      }
+    }
+    & [data-tool-open-bar] {
+      display: none;
+    }
+    & [data-variant]:has(> [data-tool-open-bar]):not(.placed-tools *) {
+      box-shadow: inset 0 0 0 2px var(--console-rail-ring);
+    }
+    & .placed-tools [aria-expanded='true'] [data-tool-icon] {
+      outline: none;
+    }
+
+    /* 4. Buttons: filled and soft inside one faint line, as the picture. */
+    & :is([data-variant='secondary'], [data-variant='strong']):not(:disabled):not([data-header] *) {
+      background-color: var(--console-s2);
+      box-shadow: var(--l31-soft);
+      &:hover {
+        background-color: var(--console-s3);
+      }
+    }
+    & [data-variant='ghost']:not(:disabled):not([data-header] *):not(.placed-tools *) {
+      background-color: transparent;
+      box-shadow: none;
+      &:hover {
+        background-color: var(--console-s2);
+      }
+    }
+    &
+      :is([data-variant='secondary'], [data-variant='strong'], [data-variant='ghost']):disabled:not(
+        [data-header] *
+      ) {
+      border-color: transparent;
+      background-color: var(--console-s2);
+    }
+    &
+      :is([data-testid='layer-bar'], [data-testid='simple-buttons'])
+      :is([data-clear-room] > button, [data-testid='bar-lower-thirds']) {
+      box-shadow: var(--l31-soft);
+    }
+    /* In an open tool, whose cards have the buttons' own fill, and for the two that cover or empty the screens: a step up. */
+    & .arrangement-tool-body :is([data-variant='secondary'], [data-variant='strong']):not(:disabled),
+    & [data-bar-room='clear-all'] button:not(:disabled):not([data-header] *),
+    & :is([data-testid='blackout-button'], [data-testid='simple-blackout'])[data-dimmed='true'] {
+      --console-work-face-ground30: var(--console-s3);
+      background-color: var(--console-s3);
+      &:hover {
+        background-color: color-mix(in oklab, var(--console-s3), var(--console-tx) 6%);
+      }
+    }
+    /* A button that shows its work is painted by a face of its own: the same fill as the buttons beside it, and no gold
+       while it cannot be pressed. */
+    & :is([data-variant='secondary'], [data-variant='strong']) {
+      --console-work-face-ground30: var(--console-s2);
+      &:not(:disabled):hover {
+        --console-work-face-ground30: var(--console-s3);
+      }
+    }
+    &
+      [data-variant='primary']:disabled:not(
+        [data-console-work-state30='busy'],
+        [data-console-work-state30='done']
+      ) {
+      --console-work-face-ground30: var(--console-s2);
+      --console-work-face-image30: none;
+      background-color: var(--console-s2);
+      background-image: none;
+      border-color: transparent;
+      color: var(--console-quiet-s3);
+      opacity: 0.6;
+    }
+    & [data-variant='primary']:not(:disabled) {
+      box-shadow:
+        inset 0 0 0 1px var(--console-ned, transparent),
+        inset 0 1px 0 rgb(255 255 255 / 35%),
+        0 1px 2px rgb(0 0 0 / 30%);
+      &:hover {
+        box-shadow:
+          inset 0 0 0 1px var(--console-ned, transparent),
+          inset 0 1px 0 rgb(255 255 255 / 45%),
+          0 2px 6px rgb(0 0 0 / 28%);
+      }
+    }
+
+    /* 5. Up next: the picture of what comes, large enough to read, its words in two lines. */
+    & [data-testid='up-next'] {
+      height: auto;
+      gap: 12px;
+      padding: 6px;
+      margin-top: 8px;
+      background-color: var(--console-s2);
+      & [data-testid='next-up'] {
+        width: 72px;
+        height: 40.5px;
+        border-radius: 7px;
+        border-width: 2px;
+        box-shadow: none;
+      }
+      & [data-testid='up-next-words'] {
+        font-size: 14px;
+        line-height: 19px;
+        & > span:nth-of-type(2) {
+          display: block;
+          font-size: 11px;
+          line-height: 15px;
+          font-weight: 700;
+          letter-spacing: 0.08em;
+          color: var(--console-next-s2);
+        }
+        & > [data-testid='up-next-dot'] {
+          display: none;
+        }
+        & > span:last-child {
+          display: block;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+      }
+      @media (min-height: 820px) {
+        /* The picture beside two rows: what comes next has the whole width, the live zoom's buttons are under it. */
+        display: grid;
+        grid-template: 34px 22px / auto minmax(0, 1fr) auto;
+        row-gap: 0;
+        & [data-testid='next-up'] {
+          grid-row: 1 / span 2;
+          width: 100px;
+          height: 56px;
+        }
+        & > [data-testid='up-next-words'] {
+          grid-area: 1 / 2 / auto / -1;
+          align-self: center;
+        }
+        & > :is(div, button) {
+          grid-row: 2;
+          justify-self: start;
+        }
+      }
+    }
+
+    /* Simple Mode's next line, the same way: its name over its words, its picture large enough to read. */
+    @media (min-height: 820px) {
+      & [data-testid='next-line'] {
+        min-height: 48px;
+        & > div {
+          align-items: center;
+          padding-top: 6px;
+          gap: 12px;
+        }
+        & [data-testid='next-up'] {
+          width: 72px;
+          height: 40.5px;
+          border-radius: 7px;
+        }
+        & [data-testid='next-caption'] {
+          align-self: center;
+          padding-top: 0;
+          &::before {
+            content: 'Up next';
+            display: block;
+            font-size: 11px;
+            line-height: 15px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--console-next-s1);
+          }
+        }
+      }
+    }
+
+    /* 6. The lists: what is live is lifted, with a red bar and its red dot; what is next has a gold bar and its word; the
+       row pointed at a plain step. No boxes, and never red over a whole row: it turns pink on white and maroon on black. */
+    & [data-testid='slide-thumb'] {
+      border-color: transparent;
+      border-radius: 9px;
+      &[aria-current='true'] {
+        background-color: color-mix(in oklab, var(--console-bg), var(--console-tx) 9%);
+        background-image: linear-gradient(var(--console-live), var(--console-live));
+        background-origin: border-box;
+        background-repeat: no-repeat;
+        background-size: 4px 100%;
+        box-shadow: none;
+      }
+      &[data-next='true'] {
+        background-color: transparent;
+        background-image: linear-gradient(var(--console-nx), var(--console-nx));
+        background-origin: border-box;
+        background-repeat: no-repeat;
+        background-size: 4px 100%;
+        box-shadow: none;
+      }
+    }
+    & [data-zone='middle'] [data-testid='slide-thumb']:not([aria-current], [data-next]):hover,
+    & [data-zone='middle'] [data-testid='slide-thumb'][data-next='true']:hover {
+      background-color: color-mix(in oklab, var(--console-bg), var(--console-tx) 5%);
+      box-shadow: none;
+    }
+    & [data-zone='middle'] [data-testid='playlist-item'] {
+      border-color: transparent;
+      border-radius: 9px;
+      &.list-row-selected {
+        background-color: var(--console-s1);
+      }
+    }
+    & :is([data-testid='playlist-node'], [data-testid='presentation-row'])[aria-current='true'] {
+      background-image: linear-gradient(var(--console-ac), var(--console-ac));
+      background-origin: border-box;
+      background-repeat: no-repeat;
+      background-size: 3px 100%;
+      box-shadow: none;
+    }
+    /* A presentation's name starts where its slides' names do. */
+    & [data-zone='middle'] [data-playlist-layout='list'] [data-item-body] > span:has(> [data-label]) {
+      margin-inline-start: 7px;
+    }
+    & [data-zone='middle'] [data-group-line] {
+      display: none;
+    }
+    & [data-queue-item] {
+      width: calc(100% - var(--room-panel) + 8px);
+      margin-inline-start: calc(var(--room-panel) - 8px);
+      border-radius: 8px;
+      &[aria-current='true'] {
+        background-color: var(--console-s2);
+        background-image: linear-gradient(var(--console-ac), var(--console-ac));
+        background-origin: border-box;
+        background-repeat: no-repeat;
+        background-size: 3px 100%;
+        box-shadow: none;
+        border-inline-start-color: transparent;
+        font-weight: 600;
+      }
+      &[data-item-kind='header'] {
+        color: var(--console-quiet-s1);
+        font-size: 11px;
+        font-weight: 700;
+      }
+    }
+    & :is([data-testid='sound-mute-audio'], [data-testid='sound-mute-video']) {
+      border-color: transparent;
+      background-color: var(--console-s2);
+      &[data-muted='true'] {
+        background-color: var(--console-tx);
+        color: var(--console-s1);
+      }
+    }
+    & .sound-desk [data-testid^='sound-level-']:not(:has([data-muted='true'])) .live-level {
+      --live-level-fill: var(--console-sl, var(--color-primary));
+    }
+    & :is([data-testid='simple-buttons'], [data-testid='layer-bar']) {
+      border-top-color: var(--console-ln);
+    }
+    & [data-testid='sound-desk'] {
+      border-color: transparent;
+    }
+    &
+      :is(
+        [data-testid='blackout-button'],
+        [data-testid='simple-blackout'],
+        [data-testid='wallpaper-button'],
+        [data-testid='simple-wallpaper']
+      )[data-dimmed='true'] {
+      box-shadow: var(--l31-soft);
+    }
+
+    /* The open tool's name beside its fold, as every small title. */
+    & .arrangement-tool-body [data-tool-strip] [data-panel-heading] > button[aria-label]::after {
+      content: attr(aria-label);
+      margin-inline-start: 2px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: var(--console-quiet-s1);
+    }
+
+    /* The show bar: a dot large enough to see on each small button with something up. */
+    & [data-clear-room] > button[data-lit] > span[aria-hidden='true']:last-child {
+      width: 6px;
+      height: 6px;
+      top: 4px;
+      right: 4px;
+    }
+
+    /* What is on the screens, where the open tool goes while none is open. Its rows share the room they really have (their
+       box is a size container): one column while each row has 22 px, else two, else three, where the dot says the state. */
+    & .on-screen-list {
+      padding: 10px 12px 0;
+      & ul {
+        display: grid;
+        column-gap: 10px;
+        margin-top: 4px;
+      }
+      & li {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+        min-height: clamp(22px, calc((100cqh - 46px) / 6), 34px);
+        padding-inline: 4px;
+        font-size: 14px;
+        color: var(--console-quiet-s1);
+        &[data-up] {
+          color: var(--console-tx);
+          font-weight: 600;
+        }
+      }
+      @container (height < 180px) {
+        padding-top: 4px;
+        & ul {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          margin-top: 2px;
+        }
+        & li {
+          gap: 8px;
+          min-height: clamp(20px, calc((100cqh - 32px) / 3), 28px);
+          font-size: 13px;
+        }
+        /* Still said to a screen reader. */
+        & .on-screen-state {
+          position: absolute;
+          clip-path: inset(50%);
+        }
+      }
+      @container (height < 94px) {
+        & ul {
+          grid-template-columns: repeat(3, minmax(0, auto));
+        }
+      }
+    }
+    /* With no sound playing the strip's kept row is the list's: it only tells, so nothing anyone presses moves. */
+    & .arrangement-side:has(.on-screen-list) {
+      min-height: 0;
+      & [data-arrangement-slot='desk']:has(.sound-desk__row:empty) {
+        flex-basis: 48px;
+        height: 48px;
+        & > .sound-desk {
+          grid-template-rows: 0 minmax(0, 1fr);
+          height: 48px !important;
+          min-height: 0;
+        }
+      }
+    }
+    & .on-screen-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      box-shadow: inset 0 0 0 2px var(--console-quiet-s1);
+      opacity: 0.7;
+    }
+    & .on-screen-dot-up {
+      background: var(--console-ac);
+      box-shadow: none;
+      opacity: 1;
+    }
+    & .on-screen-state {
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--console-quiet-s1);
+    }
+
+    /* 7. Small titles: the words alone, smaller. */
+    & [data-zone='left'] [data-strip] :is(h2, h3).font-display {
+      font-size: 12px;
+      letter-spacing: 0.1em;
+      & svg {
+        display: none;
+      }
+    }
+    & [data-section-title] {
+      letter-spacing: 0.1em;
+    }
+
+    /* The Library and Sabha flow switch: level with the rows under it, in two halves. */
+    & .arrangement-list-head[data-list-column-head] {
+      padding-inline: calc(var(--room-panel) + 3px) calc(var(--room-panel) - 5px);
+      &::before {
+        inset: calc(var(--room-gap) - 3px) calc(var(--room-panel) - 8px) 3px var(--room-panel);
+        box-shadow: var(--l31-soft);
+      }
+      & > button {
+        justify-content: center;
+        @media (min-width: 1200px) {
+          flex: 1 1 0;
+        }
+      }
+    }
+    /* The open playlist's name: whole on two lines where one is too short for it. */
+    @media (max-width: 1199px) {
+      & [data-strip]:has(> [data-testid='playlist-title']) > svg:first-child {
+        display: none;
+      }
+      & [data-strip] > [data-testid='playlist-title'] {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        white-space: normal;
+        font-size: 15px;
+        line-height: 18px;
+      }
+    }
+
+    /* 8. The wallpaper: its picture, then its name, from the left. */
+    & .arrangement-wallpaper-main {
+      justify-content: flex-start;
+      text-align: start;
+      gap: 10px;
+      & .arrangement-wallpaper-thumbnail {
+        border-radius: 4px;
+      }
+      & .arrangement-wallpaper-words {
+        flex: 1;
+        text-align: start;
+      }
+    }
+
+    /* 10. The opening page: room between its parts, filled cards, and its four starts alike. */
+    & .today {
+      gap: clamp(14px, 3.2vh, 30px);
+    }
+    & :is(.today-card, .today-tile, .today-step, .today-chip, .today-quick-menu[data-variant]) {
+      border-color: var(--console-ln);
+      background-color: var(--console-s1);
+      box-shadow: none;
+    }
+    & :is(.today-tile, .today-quick-menu[data-variant]:not(:disabled)):hover {
+      background-color: var(--console-s2);
+    }
+    & .today-quick .today-icon {
+      border-color: transparent;
+      background-color: transparent;
+    }
+    @media (max-width: 1199px) {
+      & .today {
+        gap: 14px;
+      }
+      & .today-quick .today-icon {
+        width: 20px;
+      }
+      & .today-quick .today-tile-name {
+        white-space: normal;
+        text-wrap: balance;
+      }
+    }
+    /* A button with a painted face of its own hides an inner line: its line is its border. */
+    & [data-variant]:not([data-variant='primary']):has(> [data-console-work-face30]) {
+      border-color: var(--console-ln);
+    }
+    & .today-quick-menu[data-variant] {
+      padding-inline: 12px;
+      gap: 10px;
+      font-weight: 500;
+      --console-work-face-ground30: var(--console-s1);
+      &:not(:disabled):hover {
+        --console-work-face-ground30: var(--console-s2);
+      }
+      & > :is([data-console-icon30], svg) {
+        margin-inline: 9px;
+      }
+    }
+
+    /* 9. No single word left on a last line. */
+    & p:not(.truncate) {
+      text-wrap: pretty;
+    }
+    & :is(h2, h3):not(.truncate, .truncate *, [data-strip] *) {
+      text-wrap: balance;
+    }
+  }
+}

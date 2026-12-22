@@ -1,4 +1,5 @@
 import type { ElectronApplication, Page } from '@playwright/test';
+import { DEFAULT_DARK } from './approved-appearance-axis';
 import { expect, test } from '@playwright/test';
 import type { PageGlobals } from './helpers';
 import { chooseMenuItem, launchApp, operatorPage, operatorReady } from './helpers';
@@ -19,7 +20,6 @@ import { sizeOperatorWindow } from './window-size';
 /** The smallest operator window's content: Windows' least (1008 wide, 1024 - 16 border; 640 - 31 title - 8 border). */
 const SMALLEST = { width: 1008, height: 601 } as const;
 
-type Look = 'black' | 'white';
 type Mode = 'pro' | 'simple';
 
 /** Zoom the operator window as View > Zoom In does (1 is 100%). */
@@ -30,7 +30,7 @@ async function zoom(app: ElectronApplication, factor: number): Promise<void> {
   }, factor);
 }
 
-async function setUp(look: Look, mode: Mode, size: { width: number; height: number }, factor: number) {
+async function setUp(look: string, mode: Mode, size: { width: number; height: number }, factor: number) {
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
@@ -79,7 +79,7 @@ for (const { mode, size, factor } of MENU_CASES) {
   const what = `${mode === 'pro' ? 'Pro' : 'Simple'} Mode at ${String(size.width)} x ${String(size.height)}, text ${String(factor * 100)}%`;
   test(`${what}: every menu opened by the keyboard is whole in the window, its choices reached, and Esc gives the keyboard back`, async () => {
     test.setTimeout(240_000);
-    const { app, win } = await setUp('black', mode, size, factor);
+    const { app, win } = await setUp(DEFAULT_DARK.id, mode, size, factor);
     const root = mode === 'simple' ? '[data-testid="simple-mode"]' : '#root';
     const bad: string[] = [];
     const seen: string[] = [];

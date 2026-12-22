@@ -2,6 +2,18 @@
 
 Each version, newest first. A version's section is what Help › Check for Updates… and its release page show, so it is written for the people who run Drashti, in plain words: only "- " lists, no other formatting, and at most 4,000 characters. Changes not released yet wait under Unreleased, at the top; a release gives them their version's heading.
 
+## Unreleased
+
+- Untried on show hardware: test before going live.
+- Faster to open, on older Intel Macs and Windows too: the window is drawn first and what it does not need yet waits; the graphics rehearsal, half a minute on a slow computer, is skipped once this computer has done it whole. It runs again after an update, a new driver or another projector.
+- Smoother at work: long playlists and decks draw a screenful at once, scrolling never shows an empty list, dragging a divider moves only the columns, and a first press while the window opens is no longer lost.
+- Lighter at rest: with nothing playing Drashti wakes the computer about 11 times a second, not 190, and the sound page rests.
+- A new look: 54 colours, all shiny but two. Five Ultra Pro Max (Crown Jewels, Black Sun, Phoenix Fire, Diamond Royale, Palace Sunrise) with five slowly moving lights, 13 Extreme with moving light, 17 Master, 17 Shiny, and plain Black and White. An older colour opens as the nearest new one. The light stops with Motion Off and reduced motion.
+- 3D buttons that go down when pressed, one answer everywhere for arrows, folders, switches and levels, and a Pro and Simple switch that slides.
+- Simple Mode: the right column no longer shakes; Picture in Picture is in the top bar, on from the start.
+- Pro Mode: what is on the screens is listed under LIVE while no tool is open; what comes next is named in full.
+- Quitting no longer waits for a display copy.
+
 ## 1.0.0-alpha.30 (21 Dec 2026)
 
 - Untried on show hardware: test before going live. The longer show runs and full combinations checks follow in alpha.31.

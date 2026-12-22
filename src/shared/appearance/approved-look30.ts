@@ -1,7 +1,10 @@
 import { contrastRatio, over } from '../contrast';
 import approved from './approved-colours30.json';
 
-/** Exact final round-one selections; later unmarked rounds are deliberately excluded. */
+/**
+ * The colours: the owner's two simple ones and the shiny ones (23 Dec 2026). A new computer opens in the first dark one,
+ * or the first light one. alpha.30's 51 are gone from the list; each says which of these it opens as.
+ */
 export const APPROVED_COLOURS_30 = approved.keep;
 export type ApprovedColour30 = (typeof APPROVED_COLOURS_30)[number];
 
@@ -10,9 +13,11 @@ function rgb(value: string): number[] | null {
   return [1, 3, 5].map((offset) => parseInt(value.slice(offset, offset + 2), 16));
 }
 
-/** Preserve an approved ID; migrate a retired colour to the closest approved background. */
+/** An approved colour as itself; a retired one as the one it names, else the closest approved background. */
 export function nearestApprovedColour30(id: string, background: string): ApprovedColour30 {
-  const exact = APPROVED_COLOURS_30.find((colour) => colour.id === id);
+  const retired = approved.dropped.find((colour) => colour.id === id);
+  const now = retired && 'opens' in retired ? retired.opens : id;
+  const exact = APPROVED_COLOURS_30.find((colour) => colour.id === now);
   if (exact) return exact;
   const old = rgb(background);
   const first = APPROVED_COLOURS_30[0];
@@ -41,26 +46,59 @@ function stateWords(paints: ApprovedColour30['t'] | undefined, ground: 'live' | 
   );
 }
 
+/** Words of a colour's own on its grounds: as authored where they read (7 or more on each), else the nearest step towards
+    the full words that does. */
+function inkOn(paints: ApprovedColour30['t'], authored: string, ...grounds: readonly string[]): string {
+  for (let step = 0; step < 1; step += 0.05) {
+    const ink = over(paints.tx, step, authored);
+    if (grounds.every((ground) => contrastRatio(ink, ground) >= 7)) return ink;
+  }
+  return paints.tx;
+}
+/** A plate's ground where the light along its top edge falls (styles/shine31.css: 6 and 7 in a hundred of white). */
+const plate = (ground: string): string => over('#ffffff', 0.07, ground);
+
+/** The Pro / Simple knob (alpha.31): the colour's own metal where it stands out of the dark groove, else polished steel. */
+const GROOVE = '#141417';
+const STEEL =
+  'linear-gradient(100deg,#c9ccd3 0%,#ffffff 18%,#d5d8de 38%,#b9bdc6 54%,#f4f5f7 72%,#c9ccd3 100%)';
+function knob(
+  paints: ApprovedColour30['t'] | undefined,
+): readonly [face: string, words: string, foot: string] {
+  if (!paints) return ['initial', 'initial', 'initial'];
+  return contrastRatio(paints.acb, GROOVE) >= 3
+    ? [paints.acbi === 'none' ? paints.acb : paints.acbi, paints.act, paints.kf]
+    : [STEEL, '#121214', '#7d818b'];
+}
+
 /** Every authored paint is available to the Console; custom palettes clear the previous namespace. */
 export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<Record<string, string>> {
+  // On the ground and the panels, as they are with the whole of the colour's own light behind them.
+  const on = { bg: 'wbg', s1: 'w1', s2: 's2', s3: 's3' } as const;
   const quiet = Object.fromEntries(
     (['bg', 's1', 's2', 's3'] as const).map((ground) => [
       `--console-quiet-${ground}`,
-      paints ? (contrastRatio(paints.mu, paints[ground]) >= 7 ? paints.mu : paints.tx) : 'initial',
+      paints ? inkOn(paints, paints.mu, paints[on[ground]]) : 'initial',
     ]),
   );
+  const [knobFace, knobWords, knobFoot] = knob(paints);
   let selectedQuiet = paints?.tx ?? 'initial';
+  let selected = paints?.s2 ?? 'initial';
   const tint = paints?.acs.match(/[\d.]+/gu)?.map(Number);
   if (paints && tint?.length === 4) {
     const colour = `#${tint
       .slice(0, 3)
       .map((channel) => channel.toString(16).padStart(2, '0'))
       .join('')}`;
-    const ground = over(colour, tint[3] ?? 0, paints.s1);
-    if (contrastRatio(paints.mu, ground) >= 7) selectedQuiet = paints.mu;
+    // The tint laid on its panel, solid: over a panel of glass the moving light would show through it, under its words.
+    selected = over(colour, tint[3] ?? 0, paints.s1);
+    selectedQuiet = inkOn(paints, paints.mu, selected, plate(selected));
   }
   return {
     ...quiet,
+    '--console-knob': knobFace,
+    '--console-knob-words': knobWords,
+    '--console-knob-foot': knobFoot,
     '--console-live-words': stateWords(paints, 'live'),
     '--console-onair-words': stateWords(paints, 'ac'),
     '--console-divider-active': paints
@@ -68,7 +106,11 @@ export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<
           [paints.bg, paints.s1, paints.s2, paints.s3].every((ground) => contrastRatio(paint, ground) >= 3),
         ) ?? paints.tx)
       : 'initial',
+    '--console-selected': selected,
     '--console-quiet-selected': selectedQuiet,
+    // "Up next", in the main button's metal as far as that reads: on its own plate, and on Simple Mode's panel.
+    '--console-next-s2': paints ? inkOn(paints, paints.nxt, paints.s2, plate(paints.s2)) : 'initial',
+    '--console-next-s1': paints ? inkOn(paints, paints.nxt, paints.w1) : 'initial',
     '--console-rail-ring': paints
       ? [paints.s1, paints.s2, paints.s3].every((ground) => contrastRatio(paints.fr, ground) >= 3)
         ? paints.fr

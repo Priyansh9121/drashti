@@ -8,9 +8,10 @@ import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { ConfirmDialog } from '../ui/Dialog';
 import { Textarea } from '../ui/Field';
-import { ChevronDown, ChevronRight, FolderOpen, MessagesSquare, Send, Trash2 } from '../ui/icons';
+import { FolderOpen, MessagesSquare, Send, Trash2 } from '../ui/icons';
 import { LIVE_SECTION, Panel } from '../ui/Panel';
 import { useScrolls } from '../ui/scrolls';
+import { TurningChevron } from '../ui/TurningChevron';
 import { EmptyState, Loading } from '../ui/States';
 import { useNetwork } from '../network/network-store';
 import { useNow } from '../render/useNow';
@@ -112,7 +113,7 @@ export function ChatPeople({
         className="-ml-1 flex min-h-6 items-center gap-0.5 rounded-sm px-1 text-xs text-muted hover:text-fg"
         data-testid="chat-people-toggle"
       >
-        {open ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
+        <TurningChevron open={open} />
         {`People in the chat (${String(members.length)})`}
       </button>
       {open && onRemoveAll && (

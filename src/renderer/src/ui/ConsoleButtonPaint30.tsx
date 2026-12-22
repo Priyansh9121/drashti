@@ -17,15 +17,35 @@ import { consoleKeyboardEpoch30, consolePointerMotion30, useConsoleMotion30 } fr
 import './console-button-motion30.css';
 import { workPercent30 } from './work-morph30';
 
+/** A button's words. When they change under the pointer (Record, Stop) the new ones rise in, never on a show control. */
+function ButtonWord30({ children }: { children: string | number }) {
+  const host = useRef<HTMLSpanElement>(null);
+  const said = useRef(children);
+  useLayoutEffect(() => {
+    if (said.current === children) return;
+    said.current = children;
+    const node = host.current;
+    if (!node || !consolePointerMotion30() || node.closest('[data-show-control]') !== null) return;
+    node.animate(
+      [
+        { opacity: 0, translate: '0 5px' },
+        { opacity: 1, translate: '0 0' },
+      ],
+      { duration: CONSOLE_MOTION30.swap, easing: CONSOLE_OUT30 },
+    );
+  }, [children]);
+  return (
+    <span ref={host} data-console-label30="" data-console-motion-paint30="">
+      {children}
+    </span>
+  );
+}
+
 /** Only text nodes gain paint wrappers: a public button and its layout never move. */
 export function buttonWords30(children: ReactNode): ReactNode {
   return Children.map(children, (child) => {
     if ((typeof child === 'string' && child.trim()) || typeof child === 'number')
-      return (
-        <span data-console-label30="" data-console-motion-paint30="">
-          {child}
-        </span>
-      );
+      return <ButtonWord30>{child}</ButtonWord30>;
     if (isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment)
       return cloneElement(child, undefined, buttonWords30(child.props.children));
     return child;

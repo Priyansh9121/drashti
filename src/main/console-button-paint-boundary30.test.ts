@@ -1,19 +1,56 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
+import { declarationsOf, styleRulesOf } from './testing/window-style-rules';
 const css = readFileSync(new URL('../renderer/src/ui/console-button-motion30.css', import.meta.url), 'utf8');
-it('keeps the public press target still and gives only private words/icons, never a picture', () => {
-  const active = css.match(/[^{}]*:active[^{}]*\{([^{}]*)\}/g) ?? [];
-  expect(active).toHaveLength(1);
-  expect(active[0]).toMatch(/>\s*:is\(\s*\[data-console-label30]/);
-  expect(active[0]).toContain(':not([data-a11y-picture] *)');
-  expect(active[0]).toContain('var(--a30-press-scale)');
-  expect(active[0]).toContain('var(--a30-press)');
+const keys = readFileSync(new URL('../renderer/src/styles/buttons31.css', import.meta.url), 'utf8');
+
+/*
+ * alpha.31's keys ("the buttons need to be like 3D", 22 Dec 2026): a press sends the face down into its tray and the words
+ * and icon with it. The press moved from console-button-motion30.css to buttons31.css; what it may touch did not change.
+ */
+const PRESSED = /:active(?![\w-])/u;
+/** Paint inside the button's own box. Anything else on the pressed button itself could move it from under the finger. */
+const PAINT =
+  /^(?:box-shadow|background(?:-color|-image|-position)?|color|transition(?:-duration)?|--[\w-]+)$/u;
+const MOVES = /^(?:transform|translate|scale|rotate)$/u;
+const pressed = styleRulesOf('styles/buttons31.css', keys).filter((r) =>
+  r.selectors.some((s) => PRESSED.test(s.replaceAll(':not(:active)', ''))),
+);
+
+it('keeps the public press target still and moves only private words/icons, never a picture', () => {
+  expect(css).not.toMatch(/:active/u);
+  const moving = pressed.filter((r) => declarationsOf(r.body).some((d) => MOVES.test(d.property)));
+  for (const r of pressed.filter((one) => !moving.includes(one)))
+    for (const { property } of declarationsOf(r.body)) expect(property, r.selectors.join()).toMatch(PAINT);
+  // The words and icon of a button, those of what changes the screens, and the mode's knob.
+  expect(moving).toHaveLength(3);
+  for (const r of moving) {
+    expect(r.media).toEqual(['@media (prefers-reduced-motion: no-preference) and (forced-colors: none)']);
+    for (const s of r.selectors) {
+      expect(s).toContain("[data-console-motion30='on'][data-console-pointer30='yes']");
+      if (s.endsWith(' [data-console-choice-pill]')) continue;
+      // Of the pressed button, only what lies in it.
+      const [button = '', part = ''] = s.split(/:active\s*>\s*/u);
+      expect(button).toContain('[data-console-button30]');
+      expect(part).toMatch(/^:not\([^()]*\[data-a11y-picture\],\s*\[data-a11y-picture\] \*[^()]*\)$/u);
+      expect(button).toMatch(/:not\(\s*:disabled/u);
+    }
+  }
+});
+
+it('a press goes down 3 px (2 px on a small key) and what changes the screens takes no time over it', () => {
+  const words = pressed.filter((r) => r.body.includes('transform:')).map((r) => r.body);
+  expect(words).toEqual([
+    'transform: translateY(var(--k3-travel, 3px)) scale(0.97); transition-duration: 80ms;',
+    'transform: translateY(3px); transition-duration: 0s;',
+  ]);
+  expect(keys).toMatch(/--k3-travel:\s*2px;/u);
+});
+
+it('the ring and shine are inert private transform/opacity paint, held with the app’s and the computer’s motion', () => {
   expect(css).toContain('prefers-reduced-motion: no-preference');
   expect(css).toContain('forced-colors: none');
   expect(css).toContain("html[data-console-motion30='on']");
-  expect(css).toContain('transition: transform var(--a30-move) var(--a30-out)');
-});
-it('the ring and shine are inert private transform/opacity paint', () => {
   for (const name of ['console-shine30', 'console-ring30', 'console-work30']) {
     const start = css.indexOf('@keyframes ' + name);
     expect(start).toBeGreaterThan(0);

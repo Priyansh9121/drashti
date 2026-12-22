@@ -537,6 +537,8 @@ export const FRAME_DROPS: readonly string[] = [
   'data-console-shine30',
   'data-console-ring30',
   'data-console-work30',
+  'data-console-magnetic-face30',
+  'data-variant',
 ];
 
 /** The attribute a copy and its frame carry a test id as (and the copy's rules name): nothing querying test ids finds them. */

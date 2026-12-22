@@ -1,0 +1,581 @@
+/*
+ * alpha.31's buttons, on trial (not built until the owner says yes): "the buttons need to be like 3D". Each is a key in
+ * a tray of its own, as in the owner's skills (Raycast's key caps, the double bezel, polished chrome): a domed face with
+ * light on its top edge, a side wall under it, a dark gap round it whose lip catches the light, and the shadow it casts.
+ *
+ * A press sends the face down into the tray: the gap opens above it, the wall closes under it and its words go down with
+ * it. All of that is paint inside the button's own box. The box itself never moves, so a press on its edge is never lost
+ * and what changes the screens stays where it is; on those the face is down in the same frame.
+ * Nothing moves for the keyboard, with reduced motion or in forced colours.
+ */
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    body:is(.operator, .editor):not(#k3) {
+    /* The key's own light, for a window in dark or in light. */
+    --k3-face-a: light-dark(
+      color-mix(in oklab, var(--console-s1), #ffffff 70%),
+      color-mix(in oklab, var(--console-s3), #ffffff 15%)
+    );
+    --k3-face-b: light-dark(
+      color-mix(in oklab, var(--console-s2), #ffffff 35%),
+      color-mix(in oklab, var(--console-s3), #ffffff 3%)
+    );
+    --k3-foot: light-dark(var(--console-s3), var(--console-s2));
+    --k3-wall: light-dark(
+      color-mix(in oklab, var(--console-s3), #000000 22%),
+      color-mix(in oklab, var(--console-s2), #000000 30%)
+    );
+    --k3-top: light-dark(#ffffff, rgb(255 255 255 / 24%));
+    --k3-rim: light-dark(rgb(0 0 0 / 8%), rgb(255 255 255 / 7%));
+    --k3-roll: light-dark(rgb(30 30 40 / 13%), rgb(0 0 0 / 34%));
+    --k3-gap: light-dark(rgb(60 60 70 / 42%), rgb(0 0 0 / 88%));
+    --k3-tray: light-dark(rgb(30 30 40 / 20%), rgb(0 0 0 / 80%));
+    --k3-lip: light-dark(rgb(255 255 255 / 90%), rgb(255 255 255 / 9%));
+    --k3-cast: light-dark(rgb(30 30 40 / 30%), rgb(0 0 0 / 70%));
+    --k3-band: light-dark(rgb(255 255 255 / 85%), rgb(255 255 255 / 12%));
+    --k3-well: light-dark(
+      color-mix(in oklab, var(--console-s3), #000000 3%),
+      color-mix(in oklab, var(--console-bg), #000000 45%)
+    );
+    --k3-ball: radial-gradient(62% 62% at 38% 26%, #ffffff, #ececef 45%, #a4a6ad 100%);
+
+    /* 1. The key at rest. */
+    &
+      :where(
+        [data-variant='secondary'],
+        [data-variant='strong'],
+        [data-variant='primary'],
+        .placed-tool-trigger[data-variant],
+        .placed-tool-more[data-variant],
+        .today-tile,
+        [data-testid='layer-bar'] [data-console-button30],
+        [data-testid='simple-buttons'] [data-console-button30]
+      ):where(
+        :not(
+          :disabled,
+          [aria-disabled='true'],
+          [data-header] *,
+          [data-console-magnetic-active30],
+          [data-console-work-face-owner30]
+        )
+      ),
+    & [data-console-magnetic-face30] {
+      --k3-down: 4px;
+      color: var(--console-tx);
+      border-color: transparent;
+      background-color: var(--k3-face-b);
+      background-image:
+        linear-gradient(110deg, transparent 32%, var(--k3-band) 50%, transparent 68%),
+        linear-gradient(180deg, var(--k3-face-a) 0%, var(--k3-face-b) 46%, var(--k3-foot) 100%);
+      background-origin: border-box;
+      background-repeat: no-repeat;
+      background-size:
+        250% 100%,
+        100% 100%;
+      background-position:
+        130% 0,
+        0 0;
+      box-shadow:
+        inset 0 1px 0 var(--k3-top),
+        inset 0 0 0 1px var(--k3-rim),
+        inset 0 -7px 8px -6px var(--k3-roll),
+        inset 0 0 0 99px transparent,
+        0 1px 0 color-mix(in oklab, var(--k3-wall), var(--k3-foot) 55%),
+        0 var(--k3-down) 0 var(--k3-wall),
+        0 var(--k3-down) 0 1px var(--k3-tray),
+        0 calc(var(--k3-down) + 1px) 0 1px var(--k3-lip),
+        0 12px 14px -7px var(--k3-cast);
+    }
+    & [data-console-magnetic-face30] {
+      background-image:
+        linear-gradient(110deg, transparent 32%, var(--k3-band) 50%, transparent 68%),
+        linear-gradient(180deg, var(--k3-face-a) 0%, var(--k3-face-b) 46%, var(--k3-foot) 100%) !important;
+      background-size:
+        250% 100%,
+        100% 100% !important;
+    }
+
+    /* The tools stand close together in a small window: lower keys, so none covers the next one's edge. */
+    @media (max-width: 1199px), (max-height: 819px) {
+      & .placed-tools :is(.placed-tool-trigger, .placed-tool-more)[data-variant] {
+        --k3-down: 2px;
+        --k3-cast: transparent;
+      }
+    }
+
+    /* A button that shows its work wears the key on a face of its own (ui/console-button-motion30.css), until it becomes
+       the bar of its progress. */
+    &
+      [data-console-work-face-owner30]:not([data-console-work-morph30='bar'], :disabled)
+      > [data-console-work-face30] {
+      clip-path: inset(-3px -3px -24px round 11px);
+      background-image: linear-gradient(
+        180deg,
+        var(--k3-face-a) 0%,
+        var(--k3-face-b) 46%,
+        var(--k3-foot) 100%
+      ) !important;
+      box-shadow:
+        inset 0 1px 0 var(--k3-top),
+        inset 0 0 0 1px var(--k3-rim),
+        inset 0 -7px 8px -6px var(--k3-roll),
+        0 1px 0 color-mix(in oklab, var(--k3-wall), var(--k3-foot) 55%),
+        0 4px 0 var(--k3-wall),
+        0 4px 0 1px var(--k3-tray),
+        0 5px 0 1px var(--k3-lip),
+        0 12px 14px -7px var(--k3-cast);
+    }
+    &
+      [data-variant='primary'][data-console-work-face-owner30]:not(
+        [data-console-work-morph30='bar'],
+        :disabled
+      ) {
+      --k3-foot: var(--console-kf, oklch(from var(--console-acb) calc(l * 0.8) c h));
+      --k3-wall: oklch(from var(--k3-foot) calc(l * 0.66) c h);
+      --k3-top: rgb(255 255 255 / 75%);
+      --k3-rim: rgb(255 255 255 / 16%);
+      --k3-roll: rgb(0 0 0 / 30%);
+      & > [data-console-work-face30] {
+        background-image: var(--console-primary-image, none) !important;
+      }
+    }
+    &
+      [data-console-work-face-owner30]:not([data-console-work-morph30='bar'], :disabled):active
+      > [data-console-work-face30] {
+      box-shadow:
+        inset 0 3px 0 var(--k3-gap),
+        inset 0 0 0 1px var(--k3-rim),
+        inset 0 10px 9px -6px var(--k3-roll),
+        0 3px 0 color-mix(in oklab, var(--k3-foot), #000000 12%),
+        0 4px 0 var(--k3-wall),
+        0 4px 0 1px var(--k3-tray),
+        0 5px 0 1px var(--k3-lip),
+        0 6px 5px -4px var(--k3-cast);
+    }
+
+    /* 2. The main button of a place: the same key in the colour's own metal. */
+    & [data-variant='primary']:not(:disabled, [aria-disabled='true'], [data-console-work-face-owner30]) {
+      --k3-foot: var(--console-kf, oklch(from var(--console-acb) calc(l * 0.8) c h));
+      --k3-wall: oklch(from var(--k3-foot) calc(l * 0.66) c h);
+      --k3-top: rgb(255 255 255 / 75%);
+      --k3-rim: rgb(255 255 255 / 16%);
+      --k3-roll: rgb(0 0 0 / 30%);
+      --k3-gap: rgb(0 0 0 / 76%);
+      color: var(--console-act);
+      background-color: var(--console-acb);
+      background-image:
+        radial-gradient(72% 58% at 50% 0%, var(--console-kg, rgb(255 255 255 / 24%)), transparent 100%),
+        var(--console-primary-image, none);
+      background-size:
+        100% 100%,
+        var(--console-ks, 250% 100%);
+      background-position: 0 0;
+    }
+
+    /* 3. Pointed at: the light on it is stronger and its shadow longer, as if it had come nearer. */
+    @media (hover: hover) and (pointer: fine) {
+      &
+        :where(
+          [data-variant='secondary'],
+          [data-variant='strong'],
+          [data-variant='primary'],
+          .placed-tool-trigger[data-variant],
+          .placed-tool-more[data-variant],
+          .today-tile,
+          [data-testid='layer-bar'] [data-console-button30],
+          [data-testid='simple-buttons'] [data-console-button30]
+        ):where(
+          :not(
+            :disabled,
+            [aria-disabled='true'],
+            [data-header] *,
+            [data-console-magnetic-active30],
+            [data-console-work-face-owner30]
+          )
+        ):hover:not(:active) {
+        box-shadow:
+          inset 0 1px 0 var(--k3-top),
+          inset 0 0 0 1px var(--k3-rim),
+          inset 0 -7px 8px -6px var(--k3-roll),
+          inset 0 0 0 99px light-dark(rgb(255 255 255 / 45%), rgb(255 255 255 / 6%)),
+          0 1px 0 color-mix(in oklab, var(--k3-wall), var(--k3-foot) 55%),
+          0 var(--k3-down) 0 var(--k3-wall),
+          0 var(--k3-down) 0 1px var(--k3-tray),
+          0 calc(var(--k3-down) + 1px) 0 1px var(--k3-lip),
+          0 18px 20px -9px var(--k3-cast);
+      }
+    }
+
+    /* 4. Pressed: the face is down in its tray. */
+    &
+      :is(
+        [data-variant='secondary'],
+        [data-variant='strong'],
+        [data-variant='primary'],
+        .placed-tool-trigger[data-variant],
+        .placed-tool-more[data-variant],
+        .today-tile,
+        [data-testid='layer-bar'] [data-console-button30],
+        [data-testid='simple-buttons'] [data-console-button30]
+      ):not(
+        :disabled,
+        [aria-disabled='true'],
+        [data-header] *,
+        [data-console-magnetic-active30],
+        [data-console-work-face-owner30]
+      ):active,
+    & [data-variant]:active > [data-console-magnetic-face30] {
+      box-shadow:
+        inset 0 3px 0 var(--k3-gap),
+        inset 0 0 0 1px var(--k3-rim),
+        inset 0 10px 9px -6px var(--k3-roll),
+        inset 0 0 0 99px light-dark(rgb(30 30 40 / 9%), rgb(0 0 0 / 22%)),
+        0 3px 0 color-mix(in oklab, var(--k3-foot), #000000 12%),
+        0 4px 0 var(--k3-wall),
+        0 4px 0 1px var(--k3-tray),
+        0 5px 0 1px var(--k3-lip),
+        0 6px 5px -4px var(--k3-cast) !important;
+    }
+    &
+      [data-variant='primary']:not(
+        :disabled,
+        [aria-disabled='true'],
+        [data-console-work-face-owner30]
+      ):active {
+      background-color: var(--console-acb);
+      background-image:
+        linear-gradient(180deg, rgb(0 0 0 / 26%), transparent 70%), var(--console-primary-image, none);
+    }
+
+    /* 5. The open tool's tile: a key that stays down, in a ring of the colour's own. */
+    &
+      .placed-tools
+      :is(.placed-tool-trigger, .placed-tool-more)[data-variant]:is(
+        [aria-expanded='true'],
+        [aria-pressed='true'],
+        [aria-selected='true']
+      ) {
+      background-image: linear-gradient(var(--console-acs), var(--console-acs));
+      background-size: 100% 100%;
+      background-position: 0 0;
+      box-shadow:
+        inset 0 0 0 2px var(--console-rail-ring),
+        inset 0 3px 0 2px var(--k3-gap),
+        inset 0 12px 10px -8px var(--k3-roll),
+        0 3px 0 var(--k3-foot),
+        0 4px 0 var(--k3-wall),
+        0 4px 0 1px var(--k3-tray),
+        0 5px 0 1px var(--k3-lip);
+    }
+
+    /* 6. What cannot be pressed is not a key: flat in the bar, its tray empty. */
+    &
+      :is([data-testid='layer-bar'], [data-testid='simple-buttons'])
+      [data-console-button30]:is(:disabled, [aria-disabled='true']) {
+      background-color: transparent;
+      background-image: none;
+      box-shadow:
+        inset 0 1px 2px var(--k3-roll),
+        inset 0 0 0 1px var(--console-ln),
+        0 1px 0 var(--k3-lip);
+    }
+
+    /* 7. The quiet ones (an icon alone): flat until pointed at, then a low key. */
+    &
+      [data-variant='ghost']:not(
+        :disabled,
+        [aria-disabled='true'],
+        [data-header] *,
+        .placed-tools *,
+        [data-console-choice-group] > *
+      ) {
+      @media (hover: hover) and (pointer: fine) {
+        &:hover:not(:active) {
+          background-image: linear-gradient(180deg, var(--k3-face-a), var(--k3-face-b) 60%, var(--k3-foot));
+          box-shadow:
+            inset 0 1px 0 var(--k3-top),
+            inset 0 0 0 1px var(--k3-rim),
+            0 2px 0 var(--k3-wall),
+            0 7px 9px -5px var(--k3-cast);
+        }
+      }
+      &:active {
+        background-color: var(--k3-foot);
+        background-image: none;
+        box-shadow:
+          inset 0 2px 0 var(--k3-gap),
+          inset 0 0 0 1px var(--k3-rim),
+          0 2px 0 var(--k3-foot),
+          0 0 0 transparent;
+      }
+    }
+
+    /* 8. On the metal bar: keys of smoked glass, so the metal shows through and the words read better than on it. */
+    & .console-brand-tile {
+      box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 65%),
+        inset 0 -5px 6px -5px rgb(0 0 0 / 40%),
+        0 3px 0 oklch(from var(--console-tl) calc(l * 0.5) c h),
+        0 3px 0 1px rgb(0 0 0 / 45%),
+        0 8px 10px -5px rgb(0 0 0 / 55%);
+    }
+    & [data-header] [data-variant='ghost']:not(:disabled, [data-console-choice-group] *) {
+      background-color: oklch(from var(--console-hdt) calc(1 - l) 0 0 / 20%);
+      background-image: linear-gradient(180deg, rgb(255 255 255 / 14%), transparent 55%);
+      box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 42%),
+        inset 0 0 0 1px rgb(255 255 255 / 12%),
+        inset 0 -5px 6px -5px rgb(0 0 0 / 34%),
+        0 3px 0 rgb(0 0 0 / 46%),
+        0 4px 0 rgb(255 255 255 / 16%),
+        0 8px 9px -5px rgb(0 0 0 / 50%);
+      @media (hover: hover) and (pointer: fine) {
+        &:hover:not(:active) {
+          background-color: oklch(from var(--console-hdt) calc(1 - l) 0 0 / 34%);
+        }
+      }
+      &:active {
+        box-shadow:
+          inset 0 2px 0 rgb(0 0 0 / 60%),
+          inset 0 0 0 1px rgb(255 255 255 / 8%),
+          inset 0 8px 8px -6px rgb(0 0 0 / 45%),
+          0 3px 0 rgb(0 0 0 / 22%),
+          0 4px 0 rgb(255 255 255 / 16%),
+          0 4px 4px -4px rgb(0 0 0 / 40%);
+      }
+    }
+
+    /* 9. A choice of two or more: a well, and the chosen one a key standing in it. */
+    & :is([data-list-column-head], .console-mode-group)[data-console-choice-group] [data-console-choice-pill],
+    & [role='tablist'][data-console-choice-group] [data-console-choice-pill] {
+      background: linear-gradient(180deg, var(--k3-face-a), var(--k3-face-b) 46%, var(--k3-foot));
+      box-shadow:
+        inset 0 1px 0 var(--k3-top),
+        inset 0 0 0 1px var(--k3-rim),
+        0 2px 0 var(--k3-wall),
+        0 6px 8px -4px var(--k3-cast);
+    }
+    /* Pro / Simple is a toggle: a dark groove in every colour, and a knob of metal in it with the mode's word on it. */
+    & .console-mode-group {
+      border-radius: 999px;
+      background: linear-gradient(180deg, #050506, #1b1b1f);
+      box-shadow:
+        inset 0 2px 5px rgb(0 0 0 / 80%),
+        inset 0 0 0 1px rgb(0 0 0 / 60%),
+        0 1px 0 rgb(255 255 255 / 30%);
+      cursor: pointer;
+      user-select: none;
+      & [data-console-mode-action] {
+        border-radius: 999px;
+        background: transparent !important;
+        color: #f1f1f4 !important;
+        @media (hover: hover) and (pointer: fine) {
+          &:hover {
+            color: #ffffff !important;
+            /* The knob leans; a second button's edge is not drawn in the groove. */
+            &:not(:focus-visible) {
+              box-shadow: none !important;
+            }
+          }
+        }
+      }
+      & .console-mode-current {
+        min-width: 44px;
+        border-radius: 999px;
+        color: var(--console-knob-words);
+      }
+      & [data-console-choice-pill] {
+        border-radius: 999px;
+        background: var(--console-knob) !important;
+        box-shadow:
+          inset 0 1px 0 rgb(255 255 255 / 65%),
+          inset 0 -4px 5px -3px rgb(0 0 0 / 40%),
+          0 0 0 1px rgb(0 0 0 / 60%),
+          0 2px 0 var(--console-knob-foot),
+          0 5px 6px 1px rgb(0 0 0 / 65%) !important;
+      }
+    }
+
+    /* 10. Toggles and the two sound levels: a ball of steel in a groove. */
+    & [data-toggle-track] {
+      box-shadow:
+        inset 0 2px 4px light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 60%)),
+        0 1px 0 var(--k3-lip);
+      & > span {
+        background: var(--k3-ball);
+        box-shadow:
+          0 0 0 1px rgb(0 0 0 / 50%),
+          0 2px 4px rgb(0 0 0 / 50%) !important;
+      }
+    }
+    & .live-level::-webkit-slider-runnable-track {
+      box-shadow:
+        inset 0 1px 2px light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 65%)),
+        0 1px 0 var(--k3-lip);
+    }
+    & .live-level::-webkit-slider-thumb {
+      background: var(--k3-ball);
+      box-shadow:
+        0 0 0 1px rgb(0 0 0 / 50%),
+        0 2px 4px rgb(0 0 0 / 55%);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  html[data-arrangement='console'][data-console-motion30='on'][data-console-pointer30='yes']
+    body:is(.operator, .editor):not(#k3) {
+    --b31-heavy: var(--a30-out);
+
+    /* The mode's knob leans to the side it would go to, and stretches that way under the finger; its words turn as it goes. */
+    & .console-mode-group {
+      --knob-way: 1;
+      &[data-console-mode='simple'] {
+        --knob-way: -1;
+      }
+      & [data-console-choice-pill] {
+        transition:
+          translate 160ms var(--b31-heavy),
+          scale 220ms var(--b31-heavy);
+      }
+      &:hover [data-console-choice-pill] {
+        translate: calc(var(--knob-way) * 2px) 0;
+      }
+      &:active [data-console-choice-pill] {
+        translate: calc(var(--knob-way) * 5% - 5%) 0;
+        scale: 1.1 0.96;
+        transition-duration: 80ms;
+      }
+      & :is(.console-mode-current, [data-console-mode-action]) {
+        transition: color 200ms ease-in-out !important;
+      }
+      @starting-style {
+        & .console-mode-current {
+          color: #f1f1f4;
+        }
+        & [data-console-mode-action] {
+          color: var(--console-knob-words) !important;
+        }
+      }
+    }
+
+    /* 11. Down in 80 ms, up in 220 ms: the face, and the words and icon on it with it; never a slide's picture. */
+    & [data-console-button30],
+    & .today-tile,
+    & [data-console-magnetic-face30] {
+      transition:
+        box-shadow 220ms var(--b31-heavy),
+        background-color 160ms var(--b31-heavy),
+        color 160ms var(--b31-heavy),
+        background-position 0s;
+      &:active {
+        transition-duration: 80ms, 80ms, 80ms, 0s;
+      }
+    }
+    & :is([data-show-control], [data-show-control] *)[data-console-button30]:active {
+      transition-duration: 0s;
+    }
+    &
+      :is([data-console-button30], .today-tile):not(:disabled, [aria-disabled='true'], [role='tab'])
+      > :not(
+        [data-console-shine30],
+        [data-console-ring30],
+        [data-console-work-face30],
+        [data-console-magnetic-face30],
+        [data-console-choice-pill],
+        [data-a11y-picture],
+        [data-a11y-picture] *
+      ) {
+      transition: transform 220ms var(--b31-heavy);
+    }
+    &
+      :is([data-console-button30], .today-tile):not(
+        :disabled,
+        [aria-disabled='true'],
+        [role='tab'],
+        [data-show-control]
+      ):active
+      > :not(
+        [data-console-shine30],
+        [data-console-ring30],
+        [data-console-work-face30],
+        [data-console-magnetic-face30],
+        [data-console-choice-pill],
+        [data-a11y-picture],
+        [data-a11y-picture] *
+      ) {
+      transform: translateY(var(--k3-travel, 3px)) scale(0.97);
+      transition-duration: 80ms;
+    }
+    &
+      [data-console-button30][data-show-control]:not(:disabled, [aria-disabled='true']):active
+      > :not(
+        [data-console-shine30],
+        [data-console-ring30],
+        [data-console-work-face30],
+        [data-a11y-picture],
+        [data-a11y-picture] *
+      ) {
+      transform: translateY(3px);
+      transition-duration: 0s;
+    }
+    & :is([data-variant='ghost'], [data-header] *):not(.placed-tools *) {
+      --k3-travel: 2px;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      /* 12. One band of light crosses the key pointed at, once in 700 ms, and is gone when the pointer leaves. */
+      &
+        :is(
+          [data-variant='secondary'],
+          [data-variant='strong'],
+          .placed-tool-trigger[data-variant],
+          .placed-tool-more[data-variant]
+        ):not([data-show-control], :disabled, [data-header] *, [aria-expanded='true']):hover:not(:active) {
+        background-position:
+          -30% 0,
+          0 0;
+        transition:
+          box-shadow 220ms var(--b31-heavy),
+          background-color 160ms var(--b31-heavy),
+          color 160ms var(--b31-heavy),
+          background-position 700ms var(--b31-heavy);
+      }
+      & [data-variant]:hover:not(:active) > [data-console-magnetic-face30] {
+        animation: b31-light 700ms var(--b31-heavy) both;
+      }
+
+      /* 13. The icon answers: a small swell; a plus or a cross turns, a cog moves on by a tooth. */
+      & [data-variant]:not([data-show-control], [data-show-control] *, :disabled, [aria-disabled='true']) {
+        & > [data-console-icon30],
+        & svg:is(.lucide-plus, .lucide-x, .lucide-settings, .lucide-settings-2) {
+          transition:
+            scale 260ms var(--b31-heavy),
+            rotate 320ms var(--b31-heavy),
+            transform 220ms var(--b31-heavy);
+        }
+        &:hover > [data-console-icon30] {
+          scale: 1.1;
+        }
+        &:hover svg:is(.lucide-plus, .lucide-x) {
+          rotate: 90deg;
+        }
+        &:hover svg:is(.lucide-settings, .lucide-settings-2) {
+          rotate: 45deg;
+        }
+      }
+    }
+  }
+}
+@keyframes b31-light {
+  from {
+    background-position:
+      130% 0,
+      0 0;
+  }
+  to {
+    background-position:
+      -30% 0,
+      0 0;
+  }
+}

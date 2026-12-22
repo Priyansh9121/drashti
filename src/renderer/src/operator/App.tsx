@@ -1,3 +1,4 @@
+import { MovingLight31 } from '../appearance/MovingLight31';
 import { CaptionCleanHost } from '../video-captions/CaptionCleanHost';
 import { PersistentLive } from './PersistentLive';
 import { closeToolWindowsAsPracticeBegins, connectToolWindowChanges } from './tool-windows';
@@ -235,11 +236,18 @@ export function App() {
   // Both always come: a request that fails takes the safe default (Session 38), never a blank window.
   const keysKnown = useSingleKeys((s) => s.on !== null);
   useConnections(setInfo);
+  // The mode may be known already (main.tsx asks): drawn only once the rest is asked for too, so its answers come
+  // while the window draws, not after.
+  const [asked, setAsked] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the draw waits for the questions above, not for time
+    setAsked(true);
+  }, []);
   // Rare dialogs' and panels' chunks once the window has drawn and is idle (LazyDialogs.tsx).
   useDialogsWarm();
   // Where its start's time went, for the log (question 36 of Session 54).
-  useStartMarks(mode !== null, keysKnown, info !== null);
-  if (mode === null || !keysKnown) return null;
+  useStartMarks(mode !== null, keysKnown, info !== null, asked);
+  if (mode === null || !keysKnown || !asked) return null;
   return (
     <>
       <PersistentLive>
@@ -415,7 +423,8 @@ function ProApp({ info }: { info: AppInfo | null }) {
   );
 
   return (
-    <div className="flex h-full bg-ink min-h-[540px] min-w-[960px] flex-col">
+    <div className="relative flex h-full bg-ink min-h-[540px] min-w-[960px] flex-col" data-light-ground31="">
+      <MovingLight31 />
       {practising ? <Header platform={platform} onOpenScreens={openScreens} /> : null}
       {practising ? alerts : null}
       {practising ? (

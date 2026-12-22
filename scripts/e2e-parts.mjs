@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
-/** How many parts each system's end-to-end suite runs in (ci.yml's jobs and the release gate's APP_JOBS agree). */
+/** How many parts each system's end-to-end suite runs in (ci.yml's jobs of the full round agree). */
 export const PARTS = 3;
 /**
  * The Mac's suite runs in more (alpha.27, macspeed27: its parts were the gate's longest jobs; five since alpha.28,

@@ -25,10 +25,13 @@ export function ConsoleChoicePill({
   group,
   value,
   selected = '[aria-selected="true"]',
+  frames = pillFrames30,
 }: {
   group: string;
   value: string;
   selected?: string;
+  /** How it goes from one place to the next: a tab's pill, or the mode's knob. */
+  frames?: typeof pillFrames30;
 }) {
   const pill = useRef<HTMLSpanElement>(null),
     animation = useRef<Animation | null>(null),
@@ -66,9 +69,9 @@ export function ConsoleChoicePill({
       }
       const plan = choicePlan30('pill', enabled && consolePointerMotion30());
       if (move && from && plan && from.width > 0 && target.width > 0)
-        animation.current = trackConsoleAnimation30(node.animate(pillFrames30(from, target), plan));
+        animation.current = trackConsoleAnimation30(node.animate(frames(from, target), plan));
     },
-    [enabled, group, selected],
+    [enabled, frames, group, selected],
   );
   useLayoutEffect(() => {
     measure(true);

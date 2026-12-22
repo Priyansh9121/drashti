@@ -115,7 +115,12 @@ export function Today() {
             </ul>
           </Part>
         )}
-        {newHere ? <FirstSteps steps={steps} /> : <QuickStarts />}
+        {/* One gold button in a place: with a playlist to continue, its own leads and no step does (alpha.31). */}
+        {newHere ? (
+          <FirstSteps steps={card ? steps.map((step) => ({ ...step, now: false })) : steps} />
+        ) : (
+          <QuickStarts />
+        )}
         {shown && (
           <p data-today-foot="" className="today-foot">
             Show keys work at once · Esc or any pick opens your work · “Drashti” (top left) comes back here

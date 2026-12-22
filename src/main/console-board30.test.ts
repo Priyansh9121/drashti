@@ -12,16 +12,31 @@ it('uses the authored Console region surfaces, soft controls and red live words'
   expect(css).toContain('border-radius: 11px');
   expect(css).toContain('inset 3px 0 0 var(--console-ac)');
   expect(css).toMatch(/#live-preview-title\[data-lit='true'\][^}]*color:\s*var\(--console-live\)/u);
+  // Over a colour's moving light the red word would read 2 to 1: there LIVE is in the words' own colour, its dot red.
+  const light = readFileSync(join(__dirname, '../renderer/src/styles/light31.css'), 'utf8');
+  expect(light).toMatch(/#live-preview-title\[data-lit='true'\] \{\s*color:\s*var\(--console-tx\)/u);
 });
 
-it('uses authored muted ink exactly on each readable ground, retaining seven-to-one words', () => {
-  for (const { t } of APPROVED_COLOURS_30) {
+it('uses authored muted ink exactly on each readable ground, else the quietest that still reads seven to one', () => {
+  for (const { id, t } of APPROVED_COLOURS_30) {
     const vars = approvedConsoleVars30(t);
+    // The ground and the panels as they are with the colour's own light at its strongest behind them.
+    const grounds = { bg: t.wbg, s1: t.w1, s2: t.s2, s3: t.s3 };
     for (const ground of ['bg', 's1', 's2', 's3'] as const) {
       const ink = vars[`--console-quiet-${ground}`];
-      expect(ink).toBe(contrastRatio(t.mu, t[ground]) >= 7 ? t.mu : t.tx);
       if (!ink) throw new Error('Missing contextual quiet paint');
-      expect(contrastRatio(ink, t[ground])).toBeGreaterThanOrEqual(7);
+      const what = `${id} on ${ground}`;
+      expect(contrastRatio(ink, grounds[ground]), what).toBeGreaterThanOrEqual(7);
+      expect(contrastRatio(ink, t[ground]), `${what}, without its light`).toBeGreaterThanOrEqual(7);
+      if (contrastRatio(t.mu, grounds[ground]) >= 7) {
+        expect(ink, what).toBe(t.mu);
+        continue;
+      }
+      // Never simply the full words: a step of a twentieth towards the muted ink would no longer read.
+      const steps = Array.from({ length: 21 }, (_, i) => over(t.tx, i / 20, t.mu));
+      const at = steps.indexOf(ink);
+      expect(at, `${what}: ${ink} is between the muted ink and the words`).toBeGreaterThan(0);
+      expect(contrastRatio(steps[at - 1] ?? '', grounds[ground]), `${what}: a step quieter`).toBeLessThan(7);
     }
   }
 });
@@ -36,7 +51,11 @@ it('keeps the picture border transparent and draws matching red viewfinder paint
   expect(css).toContain('width: fit-content');
 });
 
-it('keeps the selected row counts readable on the actual accent tint', () => {
+it('keeps the selected row counts readable on the actual accent tint, laid solid on its panel', () => {
+  const css = readFileSync(join(__dirname, '../renderer/src/styles/console-look30.css'), 'utf8');
+  const look = readFileSync(join(__dirname, '../renderer/src/styles/look31.css'), 'utf8');
+  expect(css).toMatch(/\[aria-current='true'\] \{[^}]*background-color: var\(--console-selected\)/u);
+  expect(look).toMatch(/\[aria-selected='true'\] \{[^}]*background: var\(--console-selected\)/u);
   for (const { t } of APPROVED_COLOURS_30) {
     const parts = t.acs.match(/[\d.]+/gu)?.map(Number);
     if (parts?.length !== 4) throw new Error('Invalid authored selected tint');
@@ -45,6 +64,7 @@ it('keeps the selected row counts readable on the actual accent tint', () => {
       .map((channel) => channel.toString(16).padStart(2, '0'))
       .join('')}`;
     const ground = over(colour, parts[3] ?? 0, t.s1);
+    expect(approvedConsoleVars30(t)['--console-selected']).toBe(ground);
     const ink = approvedConsoleVars30(t)['--console-quiet-selected'];
     if (!ink) throw new Error('Missing selected row quiet paint');
     expect(contrastRatio(ink, ground)).toBeGreaterThanOrEqual(7);
@@ -74,9 +94,12 @@ it('keeps authored header ornaments and Next gold visible without recolouring st
     /\[data-on='true'\]\s*>\s*span\[aria-hidden='true'\][^}]*background-color:\s*var\(--console-hdd\)/u,
   );
   expect(css).toMatch(/\[data-next-flame='under'\][^}]*background-color:\s*var\(--console-hdd\)/u);
+  // The screens' count: a solid disc since alpha.31 (over a metal bar a see-through one read 5 to 1), also with more
+  // contrast asked for; its number keeps the bar's own ink.
+  expect(css).toMatch(/\.bg-header-field\\\/25\s*\{\s*background-color:\s*var\(--console-hdc\)/u);
   for (const { id, t } of APPROVED_COLOURS_30) {
-    // Header ornaments keep the original 25%-disc treatment; its number keeps header ink.
-    expect(contrastRatio(t.hdt, over(t.hdd, 0.25, t.hd)), id).toBeGreaterThanOrEqual(7);
+    expect(t.hdc, id).toMatch(/^#[0-9a-f]{6}$/u);
+    expect(contrastRatio(t.hdt, t.hdc), id).toBeGreaterThanOrEqual(7);
   }
 });
 
@@ -100,4 +123,16 @@ it('keeps native rail captions whole with authored real gaps and unchanged icon 
   expect(native).toContain('gap: var(--room-tool, 0px)');
   expect(native).toContain('width: var(--room-rail-width, 58px)');
   expect(css).not.toContain('inset 0 0 0 3px var(--console-s1)');
+});
+
+// alpha.31's moving light (appearance/MovingLight31.tsx): decoration, under every word and control of the window.
+it('keeps the moving light under everything, where no press lands on it, and out of forced colours and more contrast', () => {
+  const css = readFileSync(join(process.cwd(), 'src/renderer/src/styles/light31.css'), 'utf8');
+  expect(css).toMatch(/\.light31 \{[^}]*z-index: 0;[^}]*pointer-events: none;/u);
+  // All else stands over it, but for the line that runs along the metal, 2 px of the bar's own edge.
+  expect(css).toMatch(/& > :not\(\.light31\) \{\s*position: relative;\s*z-index: 1;/u);
+  expect(css).toMatch(/\.light31\[data-run31\] \{[^}]*height: 2px;/u);
+  expect(css).toMatch(
+    /@media \(forced-colors: active\) or \(prefers-contrast: more\) \{\s*\.light31 \{\s*display: none;/u,
+  );
 });

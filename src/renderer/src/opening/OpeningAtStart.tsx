@@ -375,7 +375,9 @@ export function OpeningAtStart({ children }: { children: ReactNode }) {
           still={still}
           held={held}
           prepare={openingPrepares({ windowUnseen })}
-          className="absolute inset-0"
+          // A press lands on the cover, which stays, never on the picture, which that press takes away: Chromium gives no
+          // click for that, so the cover stayed, unseen, 400 ms more over the window and took the next press (alpha.31).
+          className="pointer-events-none absolute inset-0"
           // The window starts under its warm field, which stays until the photo is ready.
           coverWhilePreparing
           onFrame={(frame) => {

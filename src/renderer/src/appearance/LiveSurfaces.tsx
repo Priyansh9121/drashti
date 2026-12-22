@@ -8,8 +8,9 @@ import '../styles/live-surfaces.css';
  * no control, word or ancestor moves. It uses the same motion holds as the header, and pauses hidden timelines.
  */
 export function LiveSurfaces() {
-  const { now } = useLookMoving();
-  const state = liveSurfaceState(now);
+  const { now, look } = useLookMoving();
+  // A shiny colour's light is behind the window or over its bar, never on its surfaces too.
+  const state = look.some((kind) => kind === 'light' || kind === 'sweep') ? null : liveSurfaceState(now);
   useLayoutEffect(() => {
     const root = document.documentElement;
     if (state) root.dataset['liveSurfaces'] = state;

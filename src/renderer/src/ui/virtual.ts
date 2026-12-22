@@ -1,3 +1,5 @@
+import { flushSync } from 'react-dom';
+
 /*
  * Row maths for long lists: only the rows in view (and a margin either side)
  * are drawn, so a library of thousands of presentations stays quick.
@@ -43,6 +45,25 @@ export function visibleRows(
   const start = rowAt(layout.offsets, layout.total, Math.max(0, scrollTop - margin));
   const last = rowAt(layout.offsets, layout.total, scrollTop + viewport + margin);
   return { start, end: Math.min(count, last + 1) };
+}
+
+/**
+ * A list scrolled: the rows now in view are drawn within this very frame, when they are others than the ones drawn. A
+ * turn later, a fast scroll showed an empty list first (alpha.31).
+ */
+export function showScrolledRows(
+  list: HTMLElement,
+  layout: RowLayout,
+  margin: number,
+  drawn: { start: number; end: number },
+  show: (view: { top: number; height: number }) => void,
+): void {
+  const { scrollTop: top, clientHeight: height } = list;
+  const now = visibleRows(layout, top, height, margin);
+  if (now.start === drawn.start && now.end === drawn.end) return;
+  flushSync(() => {
+    show({ top, height });
+  });
 }
 
 /** Where to scroll so row `index` is in view, or null when it already is. */

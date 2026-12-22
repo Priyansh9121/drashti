@@ -41,24 +41,33 @@ The tool buttons are in the top bar in A, D, E, G, H, K, L, Q and S; in a rail d
 
 ## Appearance
 
-**What it is.** **View › Appearance**: Drashti's own colours on this computer. Since alpha.29 each arrangement has a hundred colour sets. The first ten, under **Default**, are the same in every arrangement: **Black**, **White**, **Graphite**, **Slate**, **Ash**, **Saffron**, **Teal**, **Indigo**, **Plum** and **Rich gold**. Your **Favourites** come next, then ninety more in the arrangement's own families, then **Your own**. **Follow the computer**, the first choice, is **Black** when the computer is set to dark and **White** when it is set to light, and changes when the computer does. Each tool keeps its own colour on its icon. The hall's screens, the stream and the phones never change with it.
+**What it is.** **View › Appearance**: Drashti's own colours on this computer. Since alpha.31 there are 54, in five families:
 
-The appearances before alpha.29 (the colour combos, **Festivals**, **Jewels**, **Show tools** and the rest) are gone. A computer that had **Black** or **White** keeps it; any other becomes **Follow the computer**. Appearances of your own are kept, under **Your own** in every arrangement.
+- **Ultra Pro Max**: five colours with five lights that drift behind the panels.
+- **Extreme master**: thirteen with a softer moving light.
+- **Master**: seventeen with a metal top bar in a colour of its own.
+- **Shiny**: seventeen in one shiny colour each, on black or on white.
+- **Simple**: **Simple black** and **Simple white**, with no shine and nothing that moves.
+
+**Follow the computer**, the first choice, is **Crown Jewels** when the computer is set to dark and **Palace Sunrise** when it is set to light. It changes when the computer does. Your **Favourites** stand above the families, and **Your own** below them. Words stay easy to read in every colour. The hall's screens, the stream and the phones never change with it.
+
+The 51 colours of alpha.30 are gone. A computer that had one of them opens in the new colour nearest to it, dark if it was dark and light if it was light. Colours of your own are kept.
 
 **When you would use it.** To make the window easier on the eyes, or to suit the occasion.
 
 **How:**
 
-1. Choose **View**, then **Appearance**, then one of the colours listed. It changes at once. They are listed as the Appearance window lists them: **Follow the Computer**, the ten under **Default**, each family once, then **Your own**.
+1. Choose **View**, then **Appearance**, then one of the colours listed. It changes at once.
 2. Or choose **Appearance…** and look under **Colours**: each is a small picture of this window, in its family. Type a word of its name or its family in **Find an appearance** to see only those.
 3. Press **Favourite** to keep the one chosen at the top, under **Favourites**. Press it again to take it off.
-4. It stays chosen in this arrangement when Drashti starts again.
+4. It stays chosen when Drashti starts again.
+5. Choose it in Pro Mode. Simple Mode shows the same colour, with no way to change it.
 
 ![The Appearance window, as it was before alpha.29](../screenshots/appearance-window.png)
 
 ## Your own appearance
 
-**What it is.** An appearance you make from one of the colour sets: your name, **Dark** or **Light**, and the colour of the next thing to do. Drashti works out the rest, and says if a colour could be taken for LIVE or a warning.
+**What it is.** An appearance you make from one of the colours: your name, **Dark** or **Light**, and the colour of the next thing to do. Drashti works out the rest, and says if a colour could be taken for LIVE or a warning.
 
 **When you would use it.** For the mandir's own colours.
 
@@ -73,16 +82,17 @@ The appearances before alpha.29 (the colour combos, **Festivals**, **Jewels**, *
 
 ## Moving appearances
 
-**What it is.** Some appearances before alpha.29 moved gently in the top bar and the thin band under it. Since alpha.29 every colour set is still, so the window does not move in them; the Appearance window says **… is still.** under **Moving**. LIVE, Next, Back, the clears and the slides never moved.
+**What it is.** Since alpha.31 the shiny colours move, slowly. In **Ultra Pro Max**, five lights drift behind the panels, and one runs along the metal under the top bar. In **Extreme master**, a soft light drifts behind the panels. In every colour but the two **Simple** ones, a soft light passes over the top bar now and then. The light is always behind the words and the buttons. LIVE, Next, Back, the clears and the slides never move, and nothing of this shows on the hall's screens.
 
-**When you would use it.** To check that the window will stay still.
+**When you would use it.** Leave it on for the look. Turn it off if it draws your eye away from the show.
 
 **How:**
 
 1. Choose **View**, **Appearance**, then **Appearance…**
-2. Read the words under **Moving**: they say whether the chosen colours move.
-3. **Moving** off, or **Motion** set to **Reduced**, keeps any of them still.
-4. Drashti keeps it still by itself on a computer without a graphics chip, while streaming or recording on a computer with four cores or fewer, and when the computer is set to reduce motion.
+2. Read the words under **Moving**: they say what the chosen colour moves, or that it is still.
+3. Turn **Moving** off to hold the light still. The colour stays as it is.
+4. **Motion** set to **Reduced** holds it still too.
+5. Drashti holds it still by itself on a computer without a graphics chip, while streaming or recording on a computer with four cores or fewer, and when the computer is set to reduce motion. It moves again by itself afterwards.
 
 ![The Appearance window, as it was before alpha.29](../screenshots/appearance-window.png)
 

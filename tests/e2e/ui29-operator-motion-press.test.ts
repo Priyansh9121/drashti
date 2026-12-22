@@ -5,6 +5,7 @@ import { casePressAt, ownCalls, type CasePress } from './ui29-operator-motion-pr
 
 const call = (over: Partial<NativeCall>): NativeCall => ({
   paintKind: null,
+  beside: false,
   protected: false,
   properties: ['transform'],
   finals: {},
