@@ -10,8 +10,8 @@ import { PresentationRepo } from './presentations';
 
 /*
  * Files between Drashti and its phones (Session 54, migration 48): an alpha.12 library (schema 47, as its backups
- * hold it too) comes through whole, nothing shared and nothing from a phone, and can then share a playlist and
- * mark what a phone added. Placeholder content only.
+ * hold it too) comes through whole, nothing shared and nothing from a phone, and then keeps a playlist shared
+ * and what a phone added marked. Placeholder content only.
  */
 
 let dir: string;
@@ -59,9 +59,8 @@ describe('migration 48: files between Drashti and its phones', () => {
     const db = openDatabase(file);
     expect(schemaVersion(db)).toBe(LATEST_VERSION);
     const playlists = new PlaylistRepo(db);
-    expect(playlists.tree().map((n) => [n.name, n.itemCount, n.shared])).toEqual([
-      ['Placeholder Sunday', 2, undefined],
-    ]);
+    expect(playlists.tree().map((n) => [n.name, n.itemCount])).toEqual([['Placeholder Sunday', 2]]);
+    expect(playlists.sharedPlaylists()).toEqual([]);
     expect(playlists.itemsOf('sunday').map((i) => [i.label, 'fromDevice' in i])).toEqual([
       ['Placeholder hymn', false],
       ['Placeholder clip.mp4', false],
@@ -70,8 +69,8 @@ describe('migration 48: files between Drashti and its phones', () => {
       ['Placeholder clip.mp4', undefined],
     ]);
     expect(db.prepare('SELECT id, updated_at FROM playlists').all()).toEqual(stamps);
-    // Then it shares a playlist, and marks what a phone added.
-    expect(playlists.setShared('sunday', true)).toBe(true);
+    // Then a playlist shared (by a Drashti before alpha.31), and what a phone added marked.
+    db.prepare("UPDATE playlists SET shared_at = '2026-10-20T10:00:00.000Z' WHERE id = 'sunday'").run();
     db.prepare("UPDATE media SET from_device = 'Placeholder phone' WHERE id = 'clip'").run();
     expect(playlists.sharedPlaylists().map((p) => p.name)).toEqual(['Placeholder Sunday']);
     expect(playlists.itemsOf('sunday').at(1)).toMatchObject({ fromDevice: 'Placeholder phone' });

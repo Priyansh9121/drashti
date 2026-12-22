@@ -10,20 +10,19 @@ import { PLAIN } from '../../../shared/picture-look';
 import { DEFAULT_PIP_PLACE } from '../../../shared/pip';
 import type * as EngineStore from '../engine/engine-store';
 import { useEngine } from '../engine/engine-store';
-import type * as LibraryStore from '../library/library-store';
 import { previewBehind, previewParts, previewState } from './pip-preview';
-import { PipSectionPreview } from './PipPreview';
+import { PipPreview } from './PipPreview';
 
 /*
- * Picture in Picture, lighter (the owner's review, 8 Dec 2026, item 3). The two PiP previews (the dialog's and the
- * section's under LIVE) read from the engine's state only what they draw: the background, the slide and the box,
- * black-out and the Wallpaper, the chosen wallpaper and the pictures' looks (previewParts). They read it through
- * zustand's useShallow, which keeps its last answer while every part is the same object, so React does not draw a
- * preview again. Before, each took the WHOLE state, so any change the engine made (the live cursor, a message, a timer,
- * the audio) drew it again. The engine's patches keep every object they do not change (shared/engine/patch.ts), which
- * is what this test leans on: each change below goes through diffState and applyPatch as the window gets it, and the
- * comparison is zustand's own `shallow`, the one useShallow makes. Source and unit evidence only: what it saves on a
- * show computer is for CI to measure (S/status/rev8-pip-library.md), never claimed here. Placeholder names only.
+ * Picture in Picture, lighter (the owner's review, 8 Dec 2026, item 3). The dialog's preview reads from the engine's
+ * state only what it draws: the background, the slide, black-out and the Wallpaper, the chosen wallpaper and the
+ * pictures' looks (previewParts). It reads it through zustand's useShallow, which keeps its last answer while every
+ * part is the same object, so React does not draw the preview again. Before, it took the WHOLE state, so any change
+ * the engine made (the live cursor, a message, a timer, the audio) drew it again. The engine's patches keep every
+ * object they do not change (shared/engine/patch.ts), which is what this test leans on: each change below goes through
+ * diffState and applyPatch as the window gets it, and the comparison is zustand's own `shallow`, the one useShallow
+ * makes. Source and unit evidence only: what it saves on a show computer is for CI to measure
+ * (S/status/rev8-pip-library.md), never claimed here. Placeholder names only.
  */
 
 vi.mock('../engine/engine-store', async (importOriginal) => {
@@ -37,18 +36,6 @@ vi.mock('../engine/engine-store', async (importOriginal) => {
     ),
   };
 });
-vi.mock('../library/library-store', async (importOriginal) => {
-  const actual = await importOriginal<typeof LibraryStore>();
-  return {
-    ...actual,
-    useMedia: Object.assign(
-      (selector: (state: ReturnType<typeof actual.useMedia.getState>) => unknown) =>
-        selector(actual.useMedia.getState()),
-      actual.useMedia,
-    ),
-  };
-});
-
 const SLIDE: SlideLayer = {
   presentationId: 'p',
   slideIndex: 0,
@@ -84,7 +71,7 @@ function show(over: Partial<EngineState['layers']> = {}): EngineState {
 const patched = (state: EngineState, change: (s: EngineState) => EngineState): EngineState =>
   applyPatch(state, diffState(state, change(state)));
 
-describe('what the PiP previews read of the engine’s state', () => {
+describe('what the PiP preview reads of the engine’s state', () => {
   const unrelated: [string, (s: EngineState) => EngineState][] = [
     ['the live cursor moves to the next slide', (s) => ({ ...s, live: { ...s.live, slideIndex: 3 } })],
     [
@@ -107,15 +94,6 @@ describe('what the PiP previews read of the engine’s state', () => {
   const drawn: [string, (s: EngineState) => EngineState][] = [
     ['the background changes', (s) => ({ ...s, layers: { ...s.layers, background: null } })],
     ['the slide comes off', (s) => ({ ...s, layers: { ...s.layers, slide: null } })],
-    ['the box comes off', (s) => ({ ...s, layers: { ...s.layers, pip: null } })],
-    ['the box is swapped', (s) => ({ ...s, layers: { ...s.layers, pip: { ...BOX, swapped: true } } })],
-    [
-      'the box moves',
-      (s) => ({
-        ...s,
-        layers: { ...s.layers, pip: { ...BOX, place: { ...BOX.place, corner: 'top-left' } } },
-      }),
-    ],
     ['black-out goes on', (s) => ({ ...s, blackout: true })],
     ['the Wallpaper goes over the screens', (s) => ({ ...s, wallpaper: true })],
     ['a picture’s look changes', (s) => ({ ...s, pictures: { backdrop: { ...PLAIN, zoom: 2 } } })],
@@ -138,21 +116,18 @@ describe('what the PiP previews read of the engine’s state', () => {
   });
 });
 
-describe('the section’s preview, read through those parts', () => {
+describe('the dialog’s preview, read through those parts', () => {
   beforeEach(() => {
     useEngine.setState({ state: null });
   });
 
-  it('draws the box up now over the background', () => {
-    useEngine.setState({ state: show({ pip: BOX }) });
-    const html = renderToStaticMarkup(createElement(PipSectionPreview));
-    expect(html).toContain('data-testid="pip-section-preview"');
-    expect(html).toContain('The box now');
-    expect(html).toContain('data-preview-behind="media"');
-  });
-
-  it('with none up, draws where the next box goes', () => {
+  it('draws the box as chosen over the background the screens show', () => {
     useEngine.setState({ state: show() });
-    expect(renderToStaticMarkup(createElement(PipSectionPreview))).toContain('The next box');
+    const html = renderToStaticMarkup(
+      createElement(PipPreview, { place: DEFAULT_PIP_PLACE, source: { kind: 'slides' } }),
+    );
+    expect(html).toContain('data-testid="pip-preview"');
+    expect(html).toContain('data-pip-source="slides"');
+    expect(html).toContain('data-preview-behind="media"');
   });
 });

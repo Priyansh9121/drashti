@@ -76,27 +76,12 @@ const LOOKS = [DEFAULT_LIGHT.id, DEFAULT_DARK.id] as const;
 type Corner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 type Size = 'small' | 'medium' | 'large';
 
-/** The panel's words, as the design and pipux10's pip-panel.ts have them (test-owned: never read from the product). */
+/** The words checked here (test-owned: never read from the product). */
 const WORDS = {
-  show: 'Show on the screens',
-  instead: 'Put this in instead',
-  notYet: 'Not on the screens yet: nothing reaches the hall until you press Show on the screens.',
-  /** The first time, while Show can be pressed and nothing is up, the line says what to do (alpha.27 A). */
-  hint: 'Choose what to show small, then press Show on the screens. A corner or a size below moves it.',
-  waits: 'What is on the screens stays until you press Put this in instead.',
-  chooseFirst: 'Choose what to show small first.',
-  noCamera: 'No camera yet: add one, or choose a picture or video.',
-  noMedia: 'No pictures or videos yet: import some in the Library first.',
   practice: 'Practice is on: Picture in Picture works the hall’s screens. Stop practising first.',
-  onNow: 'On the screens now',
-  /** Swap big and small: its name, and its tooltip; the word on it (alpha.27 A, the owner's yes): Swap. */
-  swap: 'Swap big and small',
-  swapShown: 'Swap',
   takeOff: 'Take off',
   /** Take off's name for a screen reader (the bottom strip's lit button had the same until alpha.28). */
   takeOffName: 'Take off Picture in Picture',
-  more: 'More choices…',
-  addCamera: 'Add a camera…',
   gotIt: 'Got it',
 } as const;
 
@@ -108,55 +93,6 @@ const CORNER_NAMES: Record<Corner, string> = {
   'bottom-right': 'Bottom right',
 };
 const SIZE_NAMES: Record<Size, string> = { small: 'Small', medium: 'Medium', large: 'Large' };
-
-/**
- * The panel's parts, by pipux10's test ids (PipPanel.tsx at 2bacf6b60; one place to change them). Take off keeps the
- * tool's old id (pip-take-off.spec), and More choices… the old Picture in Picture…'s (pip-open).
- */
-const ID = {
-  panel: 'pip-panel',
-  hint: 'pip-panel-hint',
-  gotIt: 'pip-panel-hint-ok',
-  now: 'pip-panel-on',
-  nowLine: 'pip-panel-on-line',
-  swap: 'pip-panel-swap',
-  takeOff: 'pip-section-take-off',
-  tiles: 'pip-panel-kind',
-  camera: 'pip-panel-input',
-  picture: 'pip-panel-media',
-  noCamera: 'pip-panel-no-camera',
-  addCamera: 'pip-panel-add-camera',
-  show: 'pip-panel-show',
-  line: 'pip-panel-line',
-  corner: (c: Corner) => `pip-panel-corner-${c}`,
-  size: (s: Size) => `pip-panel-size-${s}`,
-  more: 'pip-open',
-} as const;
-
-function parts(win: Page) {
-  const panel = win.getByTestId(ID.panel);
-  const tiles = panel.getByRole('radiogroup', { name: 'What to show small', exact: true });
-  return {
-    panel,
-    hint: panel.getByTestId(ID.hint),
-    gotIt: panel.getByTestId(ID.gotIt),
-    now: panel.getByTestId(ID.now),
-    nowLine: panel.getByTestId(ID.nowLine),
-    swap: panel.getByTestId(ID.swap),
-    takeOff: panel.getByTestId(ID.takeOff),
-    tiles,
-    tile: (name: (typeof TILES)[number]) => tiles.getByRole('radio', { name, exact: true }),
-    camera: panel.getByTestId(ID.camera),
-    picture: panel.getByTestId(ID.picture),
-    noCamera: panel.getByTestId(ID.noCamera),
-    show: panel.getByTestId(ID.show),
-    status: panel.getByTestId(ID.line),
-    addCamera: panel.getByTestId(ID.addCamera),
-    corner: (c: Corner) => panel.getByTestId(ID.corner(c)),
-    size: (s: Size) => panel.getByTestId(ID.size(s)),
-    more: panel.getByTestId(ID.more),
-  };
-}
 
 const dispatch = (win: Page, command: unknown) =>
   win.evaluate((c) => (globalThis as PageGlobals).drashti.engine.dispatch(c as never), command);
@@ -1233,14 +1169,13 @@ test('the ways in (alpha.28 P8): the top bar, Tools › Picture in Picture… an
   await operatorReady(win);
   await wordsUp(win);
   await addCamera(win);
-  const p = parts(win);
 
   // The top bar and the Tools menu: the one window, nothing beside LIVE or over it in this one.
   const opened = async (how: string, open: () => Promise<void>) => {
     await open();
     await pipShowing(app);
     await expect.poll(() => pipWindows(app).length, { message: `${how}: one window` }).toBe(1);
-    await expect(p.panel, `${how}: no panel`).toHaveCount(0);
+    await expect(win.getByTestId('pip-panel'), `${how}: no panel`).toHaveCount(0);
     await expect(win.getByTestId('pip-dialog'), `${how}: no dialog`).toHaveCount(0);
   };
   await opened('the top bar', () => win.getByTestId('open-pip').click());
@@ -1261,8 +1196,8 @@ test('the ways in (alpha.28 P8): the top bar, Tools › Picture in Picture… an
   await expect(tools.getByRole('button', { name: 'Audio', exact: true })).toBeVisible();
   await expect(win.getByTestId('tool-rail-picture-in-picture')).toHaveCount(0);
   await expect(win.getByTestId('tool-slot-picture-in-picture')).toHaveCount(0);
-  await expect(p.panel).toHaveCount(0);
-  await expect(p.more).toHaveCount(0);
+  await expect(win.getByTestId('pip-panel')).toHaveCount(0);
+  await expect(win.getByTestId('pip-open')).toHaveCount(0);
 
   // A box put up from the window the top bar opens: The slides, Go live in Picture in Picture.
   await opened('the top bar again', () => win.getByTestId('open-pip').click());
@@ -1274,7 +1209,7 @@ test('the ways in (alpha.28 P8): the top bar, Tools › Picture in Picture… an
   await pip.getByTestId('pip-window-kind-slides').click();
   await pip.getByTestId('pip-window-go-live').click();
   await expect.poll(async () => (await pipNow(win))?.source ?? null).toEqual({ kind: 'slides' });
-  await expect(p.panel).toHaveCount(0);
+  await expect(win.getByTestId('pip-panel')).toHaveCount(0);
   await expect(win.getByTestId('pip-dialog')).toHaveCount(0);
   await app.evaluate(({ BrowserWindow }) => {
     BrowserWindow.getAllWindows()

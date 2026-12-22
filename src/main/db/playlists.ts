@@ -463,7 +463,7 @@ export class PlaylistRepo {
     // with no hint (Session 55: a playlist from a template counted its slots as missing).
     const rows = this.db
       .prepare(
-        `SELECT p.id, p.name, p.is_folder, p.parent_id, p.source_kind, p.kind, p.settings, p.shared_at, p.shuffle, p.repeat_all,
+        `SELECT p.id, p.name, p.is_folder, p.parent_id, p.source_kind, p.kind, p.settings, p.shuffle, p.repeat_all,
                 (SELECT COUNT(*) FROM playlist_items i WHERE i.playlist_id = p.id AND i.deleted_at IS NULL) AS item_count,
                 (SELECT COUNT(*) FROM playlist_items i
                   WHERE i.playlist_id = p.id AND i.deleted_at IS NULL AND i.kind = 'placeholder'
@@ -478,7 +478,6 @@ export class PlaylistRepo {
       source_kind: string | null;
       kind: PlaylistKind;
       settings: string | null;
-      shared_at: string | null;
       shuffle: number;
       repeat_all: number;
       item_count: number;
@@ -506,7 +505,6 @@ export class PlaylistRepo {
           imported: r.source_kind !== null,
           template: templates,
           ...(fromFolder.has(r.id) ? { fromFolder: true as const } : {}),
-          ...(r.shared_at === null ? {} : { shared: true as const }),
         });
         if (r.is_folder === 1) walk(r.id);
       }
@@ -710,21 +708,9 @@ export class PlaylistRepo {
   }
 
   /**
-   * Share a playlist with phones and tablets, or stop (Session 54): a playlist (a folder playlist too), never a
-   * folder of playlists or a template. Shared again, it keeps its first time. False when there is no such one.
+   * The playlists shared with phones (Session 54), in the order they were shared, with their items' count. Only those
+   * an earlier Drashti shared: its menu for it went in alpha.31, and no phone has read them since alpha.23.
    */
-  setShared(id: string, on: boolean): boolean {
-    return (
-      this.db
-        .prepare(
-          `UPDATE playlists SET shared_at = CASE WHEN ? = 1 THEN COALESCE(shared_at, ${NOW}) ELSE NULL END
-            WHERE id = ? AND deleted_at IS NULL AND is_folder = 0 AND is_template = 0`,
-        )
-        .run(on ? 1 : 0, id).changes > 0
-    );
-  }
-
-  /** The playlists shared with phones (Session 54), in the order they were shared, with their items' count. */
   sharedPlaylists(): { id: string; name: string; itemCount: number; fromFolder: boolean }[] {
     const fromFolder = this.fromFolderIds();
     return (

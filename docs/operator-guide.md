@@ -242,9 +242,7 @@ In the studio, **Save** keeps it, **Show** puts it up (**Save and show** when it
 
 **This computer from a phone** (alpha.13 to alpha.22). Until alpha.23 a phone also set up this computer's screens, **Audience** and **Stage**, its video inputs and windows, the picture-in-picture box, the library's playlists and MIDI. Since alpha.23 a phone does none of these: set them up here.
 
-**Files and phones.** Phones no longer send or receive files (since alpha.23). **Phones and tablets may add files**, under **Files from phones** in **Phones**, and **Share with Phones and Tablets**, in a playlist's right-click menu, stay for now but change nothing on a phone: Drashti refuses every file a phone sends, whether the switch is on or off, and a phone no longer lists a shared playlist. Bring files in here (**Add files…**, a drop or the drop folder). **Stop Sharing**, in the same menu, takes a playlist's mark off.
-
-![A playlist's menu, with Share with Phones and Tablets](screenshots/share-with-phones.png)
+**Files and phones.** Phones no longer send or receive files (since alpha.23): Drashti refuses every file a phone sends, and a phone lists no shared playlist. Bring files in here (**Add files…**, a drop or the drop folder).
 
 **Zooming the picture on the screens.** While a picture is up (a picture item, or a slide that is a picture, such as a PDF or PowerPoint page), scroll or pinch over the **LIVE** picture to zoom it and drag it to move it, or use **+** and **−** at the right of the word **LIVE**, over the picture; on a touch screen, two fingers pinch and move it. The picture moves with the pointer, on a turned or cropped PDF page too. Every screen follows smoothly, together. It lasts for that showing: the next slide comes up as it is kept. **Reset**, or a double click (or a double tap) on the picture, goes back; **Keep this zoom** (Pro Mode only: the bookmark after **Reset**, its name in its tooltip) saves it with the picture, so it shows that way wherever it shows from then on. Simple Mode zooms too. A picture's zoom and enhancements are set once in the **Picture editor** (`docs/admin-guide.md`, section 10).
 

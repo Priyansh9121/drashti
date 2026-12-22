@@ -76,7 +76,8 @@
     /* The window's ground, once, under the light; everything over it is clear or glass. */
     & [data-light-ground31] {
       background-color: var(--console-bg);
-      & > :not(.light31) {
+      /* Never the row's number typed to jump: it floats over the window, and standing in it it pushed LIVE and the bar. */
+      & > :not(.light31, [data-testid='jump-box']) {
         position: relative;
         z-index: 1;
       }

@@ -143,7 +143,8 @@ beforeEach(() => {
     openPlaylist: () => open?.id ?? null,
     simplePlaylist: () => (simple ? simpleOne : null),
   });
-  files.setOn(true);
+  // The switch as an earlier Drashti had it on: only a test can, since it went from the window in alpha.31.
+  settings.set(ADD_FILES_SETTING, true);
 });
 afterEach(() => {
   files.close();
@@ -173,6 +174,12 @@ function sent(
   writeFileSync(file, bytes);
   return { id, deviceId, name, file, ext: what.ext, kind: what.kind };
 }
+
+/** A playlist shared with phones, or not, as an earlier Drashti left it (its menu for it went in alpha.31). */
+const setShared = (id: string, on: boolean) =>
+  db
+    .prepare('UPDATE playlists SET shared_at = ? WHERE id = ?')
+    .run(on ? '2026-10-20T10:00:00.000Z' : null, id);
 
 const added = () => playlists.tree().filter((n) => n.name.startsWith('Added from Phones'));
 
@@ -271,8 +278,7 @@ describe('a file a phone added', () => {
   });
 
   it('nothing while the switch is off: refused, never imported, and the file sent removed', async () => {
-    files.setOn(false);
-    expect(settings.get(ADD_FILES_SETTING)).toBe(false);
+    settings.set(ADD_FILES_SETTING, false);
     const file = sent(JPEG, 'Placeholder.jpg');
     expect(await files.arrived(file)).toEqual({ ok: false, message: ADD_FILES_WORDS.off });
     expect(imported).toEqual([]);
@@ -497,8 +503,8 @@ describe('what the network is told', () => {
       // Question 5: Pro Mode, so no Simple Mode's playlist.
       simplePlaylist: null,
     });
-    files.setOn(false);
-    expect(files.view()).toEqual({ on: false, maxBytes: 2 * 1024 ** 3 });
+    settings.set(ADD_FILES_SETTING, false);
+    expect(files.policy()).toMatchObject({ on: false, maxBytes: 2 * 1024 ** 3 });
     let told = 0;
     files.watch(() => {
       told++;
@@ -510,7 +516,7 @@ describe('what the network is told', () => {
     expect(files.policy().slowed).toBe(true);
   });
 
-  it('a new start clears what an earlier one left in the uploads folder', () => {
+  it('a new start clears what an earlier one left in the uploads folder, and turns its old switch off', () => {
     writeFileSync(join(dir, 'left-behind.part'), 'half');
     files.close();
     files = new PhoneFiles({
@@ -531,11 +537,12 @@ describe('what the network is told', () => {
       log: () => undefined,
     });
     expect(readdirSync(dir)).toEqual([]);
+    expect(settings.get(ADD_FILES_SETTING)).toBe(false);
   });
 });
 
 describe('playlists shared with phones', () => {
-  it('are shared and stop being shared; a folder of playlists or a template never is', () => {
+  it('are those an earlier Drashti shared; a folder of playlists or a template never is', () => {
     const sunday = playlists.create('Placeholder Sunday', null, false) ?? '';
     const folder = playlists.create('Placeholder folder', null, true) ?? '';
     db.prepare(
@@ -544,24 +551,20 @@ describe('playlists shared with phones', () => {
     playlists.addItems(sunday, null, [{ kind: 'media', mediaId: 'clip' }]);
     expect(files.shared()).toEqual([]);
     expect(files.sharedItems(sunday)).toBeNull();
-    expect(playlists.setShared(sunday, true)).toBe(true);
-    expect(playlists.setShared(folder, true)).toBe(false);
+    const template = playlists.create('Placeholder template', null, false, true) ?? '';
+    for (const id of [sunday, folder, template]) setShared(id, true);
     expect(files.shared()).toEqual([
       { id: sunday, name: 'Placeholder Sunday', itemCount: 1, fromFolder: false },
     ]);
     expect(files.sharedItems(sunday)?.map((i) => i.label)).toEqual(['Placeholder clip.mp4']);
-    expect(playlists.tree().find((n) => n.id === sunday)?.shared).toBe(true);
     // Deleted, it is no longer shared; brought back (Undo), it is again.
     playlists.remove([sunday]);
     expect(files.shared()).toEqual([]);
     expect(files.sharedItems(sunday)).toBeNull();
     playlists.restore([sunday]);
     expect(files.shared().map((p) => p.id)).toEqual([sunday]);
-    expect(playlists.setShared(sunday, false)).toBe(true);
+    setShared(sunday, false);
     expect(files.shared()).toEqual([]);
-    expect(playlists.tree().find((n) => n.id === sunday)?.shared).toBeUndefined();
-    const template = playlists.create('Placeholder template', null, false, true) ?? '';
-    expect(playlists.setShared(template, true)).toBe(false);
   });
 
   it('let a phone play a sound of theirs, and only while a shared playlist has it (D3)', () => {
@@ -574,7 +577,7 @@ describe('playlists shared with phones', () => {
     playlists.addItems(sunday, null, [{ kind: 'media', mediaId: 'tone' }]);
     playlists.addItems(other, null, [{ kind: 'media', mediaId: 'chime' }]);
     expect(playlists.isSharedMedia('tone')).toBe(false);
-    playlists.setShared(sunday, true);
+    setShared(sunday, true);
     expect(playlists.isSharedMedia('tone')).toBe(true);
     // In a playlist that is not shared, or in none.
     expect(playlists.isSharedMedia('chime')).toBe(false);
@@ -589,7 +592,7 @@ describe('playlists shared with phones', () => {
     expect(playlists.isSharedMedia('tone')).toBe(false);
     playlists.restore([sunday]);
     expect(playlists.isSharedMedia('tone')).toBe(true);
-    playlists.setShared(sunday, false);
+    setShared(sunday, false);
     expect(playlists.isSharedMedia('tone')).toBe(false);
   });
 });

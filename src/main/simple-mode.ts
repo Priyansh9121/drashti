@@ -26,8 +26,8 @@ import type { SimpleFeature } from '../shared/simple-features';
  * column offers them: New playlist and New folder (at the top or in a folder), Rename…, Delete… and its Undo, and
  * Smart Playlist from a Folder…; the window opens any of them (main/simple-playlist.ts follows which). Also since
  * Session 56, Pro Mode's Audio, a row's Trim and When it ends, and Edit slides (SESSION_56_BOUNDED, below). A
- * template, a slot, sharing with phones, Repeat Slides and its settings, Duplicate and a row's timers stay Pro Mode's,
- * and so does everything else. This is the one list for Simple access too (Session 55, Part 19): the mode keeper
+ * template, a slot, Repeat Slides and its settings, Duplicate and a row's timers stay Pro Mode's, and so does
+ * everything else. This is the one list for Simple access too (Session 55, Part 19): the mode keeper
  * holds the mode in Simple, and so this lock.
  */
 
@@ -227,8 +227,6 @@ export const SIMPLE_MODE_LOCKED: readonly InvokeChannel[] = [
   IPC.network.cancelPairing,
   IPC.network.renameDevice,
   IPC.network.revokeDevice,
-  // Session 54: whether phones may add files, and which playlists they see, are Pro Mode's.
-  IPC.network.setAddFiles,
   // The chat (alpha.23): Clear chat and showing the Chat QR are Pro Mode's. Stopping the Chat QR is never refused, and
   // removing a chat phone is bounded below (review S5: neither touches the screens). Remove all chat phones (O4 NET-10
   // C) is Pro Mode's, as Clear chat, and so is opening the chat logs' folder (alpha.27).
@@ -236,7 +234,6 @@ export const SIMPLE_MODE_LOCKED: readonly InvokeChannel[] = [
   IPC.chat.openLogs,
   IPC.chat.invite,
   IPC.chat.removeChatPhones,
-  IPC.playlists.share,
   // Output nodes (Session 13): Simple Mode sees the dashboard and Identify, and changes nothing:
   // no pairing, removing, renaming, assigning, copying everything or reloading an output.
   IPC.nodes.startPairing,

@@ -52,8 +52,6 @@ export { CornerLeftUp } from 'lucide-react';
 // Book OCR (alpha.21): New presentation's Read Words from a Page….
 // Session 55, Part 7: Trim black and silence in a video's menu.
 export { Scissors } from 'lucide-react';
-// Session 54: a playlist shared with phones and tablets.
-export { Share2 } from 'lucide-react';
 // Session 26e: the Picture editor, and zooming the live picture.
 export { Minimize2, SlidersHorizontal, ZoomIn, ZoomOut } from 'lucide-react';
 // The slide editor's Words group (Session 55, Part 17a): size a step, bold, underline, strike through, lists, a line

@@ -292,7 +292,7 @@ test('none open: a new playlist; Add files… and files dropped bring in only wh
   await win.keyboard.press('Escape');
 
   // The main process lets Simple Mode change the playlists as Pro Mode's left column does (Session 56), never what of
-  // them is Pro Mode's, whatever a page sends: Duplicate, a template, a slot, sharing with phones, a row's timers.
+  // them is Pro Mode's, whatever a page sends: Duplicate, a template, a slot, a row's timers.
   const refused = await win.evaluate(async (otherId) => {
     const d = (globalThis as PageGlobals).drashti;
     const [first] = await d.playlists.items(otherId);
@@ -300,7 +300,6 @@ test('none open: a new playlist; Add files… and files dropped bring in only wh
       duplicate: await d.playlists.duplicate(otherId),
       template: await d.playlists.saveAsTemplate(otherId, { name: 'Placeholder template', slots: [] }),
       slot: await d.playlists.addSlot(otherId, null, { label: 'Placeholder slot', category: null }),
-      share: await d.playlists.share(otherId, true),
       timers: await d.playlists.setTimers(first?.id ?? '', []),
     };
   }, other.playlistId);
@@ -309,7 +308,6 @@ test('none open: a new playlist; Add files… and files dropped bring in only wh
     duplicate: no,
     template: no,
     slot: no,
-    share: no,
     timers: no,
   });
   expect(
