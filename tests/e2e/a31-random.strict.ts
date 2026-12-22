@@ -85,7 +85,10 @@ const standing = (page: Page) =>
         document.querySelector(`[data-testid="${id}"]`) ??
         (id === 'clear-all-button' ? document.querySelector('[data-bar-room="clear-all"]') : null);
       const r = el?.getBoundingClientRect();
-      if (r && r.width > 0) out[id] = `${r.x.toFixed(0)},${r.y.toFixed(0)}`;
+      // Where Simple Mode's live column has too little room it scrolls as one (LiveColumn.tsx, since alpha.25): by the
+      // wheel only, and that is not a control that moved.
+      const scrolled = el?.closest('[data-testid="live-scroll"]')?.scrollTop ?? 0;
+      if (r && r.width > 0) out[id] = `${r.x.toFixed(0)},${(r.y + scrolled).toFixed(0)}`;
     }
     const root = document.scrollingElement;
     // The live column's own parts and their heights, to say what grew when a control has moved.
