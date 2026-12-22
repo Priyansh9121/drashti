@@ -13,7 +13,11 @@
 .light31 > [data-pool31] {
   position: absolute;
   color: var(--console-p1);
-  will-change: transform, opacity;
+  /* A layer of its own only where a graphics chip moves it. Without one the light rests, and a layer would be put together
+     again at every frame. */
+  :root[data-chip='yes'] & {
+    will-change: transform, opacity;
+  }
   &[data-pool31='2'] {
     color: var(--console-p2);
   }
@@ -37,7 +41,9 @@
     width: 40vw;
     height: 2px;
     background: linear-gradient(90deg, var(--console-run));
-    will-change: transform;
+    :root[data-chip='yes'] & {
+      will-change: transform;
+    }
   }
 }
 /* One long curve, lit along its middle, as the owner's picture. */
