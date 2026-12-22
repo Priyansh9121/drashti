@@ -213,7 +213,7 @@
     :is([data-testid='playlist-node'], [data-testid='presentation-row'])[aria-current='true'] {
     --color-muted: var(--console-quiet-selected);
     --color-faint: var(--console-quiet-selected);
-    background-color: var(--console-acs);
+    background-color: var(--console-selected);
     border-color: transparent;
     border-radius: 11px;
     box-shadow: inset 3px 0 0 var(--console-ac);
@@ -451,6 +451,12 @@
 @media not (forced-colors: active) {
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']) [data-header] {
     --color-header-field: var(--console-hdd);
+  }
+  /* The screens' count, on a solid disc its number reads on (7:1), with more contrast asked for too. */
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [data-header]
+    .bg-header-field\/25 {
+    background-color: var(--console-hdc);
   }
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
     [data-header]

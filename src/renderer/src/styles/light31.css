@@ -95,6 +95,15 @@
         background-color: transparent;
       }
     }
+    /* Red on the light at its strongest is 2 to 1: LIVE is said in the words' own colour here, and its red dot and frame
+       stand in a thin line of the ground, so their edge is as clear as on a plain panel. */
+    & #live-preview-title[data-lit='true'] {
+      color: var(--console-tx);
+    }
+    & #live-preview-title[data-lit='true'] [data-testid='live-dot'],
+    & [data-testid='live-corners'][data-lit='true']::before {
+      box-shadow: 0 0 0 1px var(--console-bg);
+    }
     /* A small warm-up chip's cover, never seen on a plain panel, would be a flat box on glass. */
     & [data-testid='panel-kind-keeper'] {
       opacity: 0.01;
