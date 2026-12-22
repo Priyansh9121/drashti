@@ -75,6 +75,10 @@
     & [data-header] [data-testid='live-status']:has(> [data-live-badge-room] > [data-badge].bg-live) {
       background-color: var(--console-lvp, #d91e2a);
       padding: 3px 12px 3px 4px;
+    }
+    /* By a mark of its own, not by what it holds: one rule that finds by what is held and paints a * had whatever came
+       into a row or a column styled again with all of it (alpha.31). */
+    & [data-header] [data-testid='live-status'][data-on-air] {
       & :is(*, [data-badge].bg-live) {
         color: var(--console-lvpt, #ffffff);
         background-color: transparent;

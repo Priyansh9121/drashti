@@ -296,7 +296,12 @@ export function LiveStatus() {
   );
   const held = onAir ? <Badge className={BADGE_IN_ROOM}>Off</Badge> : <LiveBadge className={BADGE_IN_ROOM} />;
   return (
-    <div className="flex min-w-0 items-center gap-2 text-sm" data-testid="live-status" aria-live="polite">
+    <div
+      className="flex min-w-0 items-center gap-2 text-sm"
+      data-testid="live-status"
+      data-on-air={onAir || undefined}
+      aria-live="polite"
+    >
       <span className="inline-grid shrink-0" data-live-badge-room="">
         {shown}
         <span aria-hidden="true" className="invisible col-start-1 row-start-1 grid">

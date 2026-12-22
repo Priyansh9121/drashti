@@ -290,7 +290,7 @@
     white-space: nowrap;
   }
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
-    [data-testid='live-status']:has(> [data-live-badge-room] > [data-badge].bg-live)
+    [data-testid='live-status'][data-on-air]
     :is([data-badge].bg-live, .text-muted, .text-faint) {
     color: #ffffff;
   }
