@@ -328,3 +328,20 @@
 :root[data-arrangement='console'] .arrangement-list-column [data-testid='playlist-tree'] {
   padding-block: 4px;
 }
+
+/* Approved Console list rooms keep public paints locally: retired zone-selected roles must not erase inherited
+   palette colours. Geometry, saved custom appearances and forced system colours retain their own rules. */
+@media not (forced-colors: active) {
+  html[data-arrangement='console']:not([data-appearance^='own-']) .arrangement-list-column {
+    --color-panel: var(--console-s1);
+    --color-panel-2: var(--console-s2);
+    --color-panel-3: var(--console-s3);
+    --color-fg: var(--console-tx);
+    --color-muted: var(--console-quiet-s1);
+    --color-heading: var(--console-tx);
+    --color-field: var(--console-mu);
+    --color-line: var(--console-ln);
+    background: var(--console-s1);
+    color: var(--console-tx);
+  }
+}

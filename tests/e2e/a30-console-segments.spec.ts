@@ -21,16 +21,32 @@ test('Console uses one soft Library and Sabha flow segment while both native spa
       if (!parent) throw new Error('No native space button host');
       const group = getComputedStyle(parent, '::before');
       const own = getComputedStyle(button);
+      const pill = parent.querySelector('[data-console-choice-pill]');
+      if (!pill) throw new Error('Missing the owner-approved sliding selection pill');
+      const selected = getComputedStyle(pill);
+      const b = button.getBoundingClientRect(),
+        p = pill.getBoundingClientRect();
       const home = document.querySelector('[data-testid="drashti-home"]');
       return {
         group: group.backgroundColor,
-        selected: own.backgroundColor,
+        panel: selected.getPropertyValue('--color-panel-3').trim(),
+        selected: selected.backgroundColor,
+        buttonPaint: own.backgroundColor,
+        inert: selected.pointerEvents === 'none' && pill.getAttribute('aria-hidden') === 'true',
+        aligned:
+          [b.x, b.y, b.width, b.height].map((n) => Math.round(n * 64)).join() ===
+          [p.x, p.y, p.width, p.height].map((n) => Math.round(n * 64)).join(),
         border: own.borderColor,
         family: home ? getComputedStyle(home).fontFamily : '',
       };
     });
     expect(actual.group).toBe(rgb(paint.s2));
+    // Owner motion item4: one inert pill owns selection; the two native targets remain transparent and fixed.
+    expect(actual.panel).toBe(paint.s3);
     expect(actual.selected).toBe(rgb(paint.s3));
+    expect(actual.buttonPaint).toBe('rgba(0, 0, 0, 0)');
+    expect(actual.inert).toBe(true);
+    expect(actual.aligned).toBe(true);
     expect(actual.border).toBe('rgba(0, 0, 0, 0)');
     expect(actual.family).toContain('Noto Sans');
     await library.click();
