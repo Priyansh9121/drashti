@@ -1653,6 +1653,7 @@ test('in a short window the tallest open panel, Chat, never makes LIVE give way,
     await liveStands(win, `${where}: LIVE stands with Chat open`, shut);
     const { spare, tall } = await at(height);
     expect(spare, `${where}: Chat’s messages fit the drawer`).toBeGreaterThanOrEqual(0);
+    // Exactly their least: before 7e6460622 they took the whole room, and Chat's box to type in was out of sight.
     expect(tall, `${where}: at their least height, the rest left to the box to type in`).toBe(40);
     await cameIntoSight(win, where, shut);
   };
