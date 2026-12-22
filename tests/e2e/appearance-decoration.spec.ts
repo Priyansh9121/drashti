@@ -224,7 +224,7 @@ const PLACES = {
   name: [50, 14, 60, 26],
   stream: [938, 11, 32, 32],
   screens: [1082, 11, 68, 32],
-  live: [215, 16, 22],
+  live: [215, 13, 28],
   liveEnd: 8,
   under: [0, 56, 280, 562],
 } as const;
@@ -341,7 +341,7 @@ async function fingerprint(win: Page) {
  * What a colour draws where Black and White always drew everything, from the approved list's own paints (alpha.31): the
  * top bar in its own paint and words, its edge the metal trim (an image, so the border's colour is clear), its buttons
  * smoked glass so the metal shows through them; what is live said in the bar's words while nothing is; the chosen tab a
- * key standing in its tray; the chosen row its own solid tint and no edge; a panel's heading in the words' colour; each in
+ * key standing in its tray; the chosen row its own solid tint and no edge; a panel's heading in the quiet words; each in
  * its place (PLACES).
  */
 async function drawnFor(win: Page, a: Appearance) {
@@ -356,7 +356,7 @@ async function drawnFor(win: Page, a: Appearance) {
     live: [words, PLACES.live, PLACES.liveEnd],
     tab: [true, await keyFace(win)],
     row: [CLEAR, rgb(approvedConsoleVars30(paint)['--console-selected'] ?? '')],
-    heading: [rgb(paint.tx)],
+    heading: [rgb(quietWords(a))],
     under: PLACES.under,
     // The right column's first panel heading is Audio's since alpha.28, in the same colour (P5: FIRST_PANEL_HEADING).
     headingText: FIRST_PANEL_HEADING,
