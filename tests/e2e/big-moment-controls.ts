@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import type { EngineState } from '../../src/shared/engine/state';
 import type { OutputGlobals, PageGlobals } from './helpers';
 
@@ -18,6 +18,11 @@ interface Ack {
 interface Probe {
   presses: Press[];
   acks: Ack[];
+  stop: () => void;
+}
+interface HallProbe {
+  receipts: unknown[];
+  tasks: unknown[];
   stop: () => void;
 }
 interface Globals extends PageGlobals {
@@ -64,6 +69,42 @@ export async function pressDuringMoment(win: Page, hall: Page, selector: string,
       document.removeEventListener('pointerdown', pointer, true);
     };
   }, selector);
+  await hall.evaluate(() => {
+    const g = globalThis as PageGlobals &
+      OutputGlobals & {
+        momentHall?: HallProbe;
+      };
+    const probe: HallProbe = { receipts: [], tasks: [], stop: () => undefined };
+    g.momentHall = probe;
+    let live = true;
+    const unsubscribe = g.drashti.engine.onMessage((message) => {
+      probe.receipts.push({ kind: 'message', at: Date.now(), rev: message.rev });
+      requestAnimationFrame(() => {
+        if (!live) return;
+        probe.receipts.push({ kind: 'frame', at: Date.now(), rev: message.rev });
+      });
+    });
+    const observer = new PerformanceObserver((list) => {
+      for (const entry of list.getEntries())
+        probe.tasks.push({
+          at: performance.timeOrigin + entry.startTime,
+          duration: entry.duration,
+          name: entry.name,
+        });
+    });
+    if (PerformanceObserver.supportedEntryTypes.includes('longtask')) observer.observe({ type: 'longtask' });
+    probe.stop = () => {
+      live = false;
+      unsubscribe();
+      observer.disconnect();
+    };
+  });
+  const cpu =
+    process.env['A30_PROFILE_NATIVE_PRESS'] === '1' ? await hall.context().newCDPSession(hall) : null;
+  if (cpu) {
+    await cpu.send('Profiler.enable');
+    await cpu.send('Profiler.start');
+  }
   try {
     const control = win.locator(selector).first();
     if (expected.length === 2) await control.dblclick({ delay: 10 });
@@ -116,13 +157,36 @@ export async function pressDuringMoment(win: Page, hall: Page, selector: string,
     console.log(
       'MOMENT_INPUT_FAILURE',
       selector,
-      await win.evaluate(() => {
-        const probe = (globalThis as Globals).momentPress;
-        return probe ? { presses: probe.presses, acks: probe.acks } : null;
+      JSON.stringify({
+        operator: await win.evaluate(() => {
+          const probe = (globalThis as Globals).momentPress;
+          return probe ? { presses: probe.presses, acks: probe.acks } : null;
+        }),
+        hall: await hall.evaluate(() => {
+          const g = globalThis as OutputGlobals & {
+            momentHall?: HallProbe;
+          };
+          return {
+            probe: g.momentHall,
+            paint: g.drashtiPaintLog?.slice(-20),
+            slide: Object.fromEntries(
+              Object.entries(document.querySelector<HTMLElement>('[data-layer="slide"]')?.dataset ?? {}),
+            ),
+          };
+        }),
       }),
     );
     throw error;
   } finally {
+    if (cpu) {
+      const { profile } = await cpu.send('Profiler.stop');
+      await test.info().attach(`native-press-cpu-${selector}`, {
+        body: JSON.stringify(profile),
+        contentType: 'application/json',
+      });
+      await cpu.detach();
+    }
+    await hall.evaluate(() => (globalThis as { momentHall?: { stop: () => void } }).momentHall?.stop());
     await win.evaluate(() => (globalThis as Globals).momentPress?.stop());
   }
 }

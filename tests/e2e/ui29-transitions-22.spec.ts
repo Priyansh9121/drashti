@@ -1,5 +1,5 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gpuKindOf } from '../../src/shared/capability-profile';
 import type { TransitionKind } from '../../src/shared/model';
@@ -57,7 +57,7 @@ const MOVE_FLOOR = 0.5;
 const moveMoment = (kind: TransitionKind): number => (kind === 'gl-noise' ? 0.5 : 0.3);
 const words = [
   'Placeholder first slide\nપહેલી સ્લાઇડ',
-  'Placeholder second slide\nબીજી સ્લાઇડ',
+  'Placeholder second slide\nબીજી સ્લાઇડ\nदूसरी स्लाइड',
   'Placeholder third slide\nત્રીજી સ્લાઇડ',
 ] as const;
 const root = (page: Page) => page.locator('[data-layer="slide"]').first();
@@ -166,6 +166,7 @@ async function begin(
   kind: TransitionKind,
   ms: number,
   pages: Page[],
+  outgoingDevice?: Buffer[],
 ): Promise<number> {
   await holdClock(app, null);
   await setTransition(win, id, { kind: 'cut', durationMs: 0 });
@@ -176,6 +177,11 @@ async function begin(
     await page.evaluate(async () => {
       await document.fonts.ready;
     });
+    if (outgoingDevice) {
+      const box = await root(page).boundingBox();
+      if (!box) throw new Error('No outgoing slide box');
+      outgoingDevice.push(await page.screenshot({ scale: 'device', clip: box }));
+    }
   }
   await setTransition(win, id, { kind, durationMs: ms });
   expect(await holdClock(app, 0)).toBeGreaterThanOrEqual(pages.length);
@@ -387,7 +393,9 @@ async function expectClear(page: Page, scope: 'incoming' | 'settled', logo: stri
 async function signature(page: Page): Promise<number[]> {
   const box = await root(page).boundingBox();
   if (!box) throw new Error('The slide layer has no box');
-  const { width, height, rgba } = decodePng(await page.screenshot({ scale: 'css', clip: box }));
+  return pixelSignature(decodePng(await page.screenshot({ scale: 'css', clip: box })));
+}
+function pixelSignature({ width, height, rgba }: ReturnType<typeof decodePng>): number[] {
   const grid = 16;
   const sums = new Array<number>(grid * grid * 3).fill(0);
   const counts = new Array<number>(grid * grid).fill(0);
@@ -399,6 +407,35 @@ async function signature(page: Page): Promise<number[]> {
       counts[cell] = (counts[cell] ?? 0) + 1;
     }
   return sums.map((sum, index) => sum / Math.max(1, counts[Math.floor(index / 3)] ?? 1));
+}
+function referenceInk(
+  actual: ReturnType<typeof decodePng> | undefined,
+  reference: ReturnType<typeof decodePng>,
+  region: { x: number; y: number; right: number; bottom: number },
+) {
+  let ink = 0,
+    clear = 0;
+  for (
+    let y = Math.max(0, Math.floor(region.y * reference.height));
+    y < Math.min(reference.height, Math.ceil(region.bottom * reference.height));
+    y++
+  )
+    for (
+      let x = Math.max(0, Math.floor(region.x * reference.width));
+      x < Math.min(reference.width, Math.ceil(region.right * reference.width));
+      x++
+    ) {
+      const offset = (y * reference.width + x) * 4;
+      if (Math.max(...reference.rgba.subarray(offset, offset + 3)) <= 100) continue;
+      ink++;
+      if (
+        [0, 1, 2].every(
+          (c) => Math.abs((reference.rgba[offset + c] ?? 0) - (actual?.rgba[offset + c] ?? 0)) <= 13,
+        )
+      )
+        clear++;
+    }
+  return { ink, clear };
 }
 const difference = (a: number[], b: number[]) =>
   a.reduce((total, value, index) => total + Math.abs(value - (b[index] ?? 0)), 0) / Math.max(1, a.length);
@@ -413,138 +450,386 @@ async function expectSettled(page: Page, logo: string, label: string) {
   return expectClear(page, 'settled', logo, label);
 }
 
-test('the 22 non-rework transitions play frame by frame on audience and program and end clear', async ({
-  browserName: _browserName,
-}, info) => {
-  test.setTimeout(420_000);
-  expect(NEW22).toHaveLength(22);
-  expect(GL).toHaveLength(7);
-  const data = info.outputPath('retained-user-data');
-  const pictures = info.outputPath('generated-pictures');
-  mkdirSync(data, { recursive: true });
-  mkdirSync(pictures, { recursive: true });
-  const { app } = await launchApp(
-    {
-      DRASHTI_TEST_APPEARANCE: 'white',
-      DRASHTI_TEST_CLOCK_HOLD: '1',
-      DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
-    },
-    data,
-  );
-  try {
-    const win = await operatorPage(app);
-    await operatorReady(win);
-    await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
-    // The operator's own comfort preference never reaches a screen.
-    expect(
-      await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('off')),
-    ).toMatchObject({ ok: true });
-    const { id, logo } = await richSlides(win, pictures);
-    await setUpScreen(win);
-    const audience = await outputPage(app);
-    await outputReady(audience);
-    const program = await programPage(app, win);
-    const pages = [audience, program];
-    await setMovement(app, 'bold');
-    for (const page of pages) await page.emulateMedia({ reducedMotion: 'no-preference' });
-    const webgl = await webglRenderer(audience);
-    console.log(`TRPROOF webgl ${webgl.software ? 'software' : 'chip'}: ${webgl.name}`);
+// Keep the original22 and all four additions as required proofs, independently runnable while repairing their renderers.
+for (const proof of [
+  { name: '22 original non-rework transitions', rows: NEW22.filter((item) => !('nativeEffect' in item)) },
+  { name: 'four native big moments', rows: NEW22.filter((item) => 'nativeEffect' in item) },
+])
+  test(`the ${proof.name} play frame by frame on audience and program and end clear`, async ({
+    browserName: _browserName,
+  }, info) => {
+    test.setTimeout(420_000);
+    expect(NEW22).toHaveLength(26);
+    expect(NEW22.filter((item) => 'nativeEffect' in item).map((item) => item.kind)).toEqual([
+      'gold-dust',
+      'photo-tunnel',
+      'letter-portal',
+      'line-drawing',
+    ]);
+    expect(GL).toHaveLength(7);
+    const data = info.outputPath('retained-user-data');
+    const pictures = info.outputPath('generated-pictures');
+    mkdirSync(data, { recursive: true });
+    mkdirSync(pictures, { recursive: true });
+    const { app } = await launchApp(
+      {
+        DRASHTI_TEST_APPEARANCE: '36',
+        DRASHTI_TEST_CLOCK_HOLD: '1',
+        DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
+      },
+      data,
+    );
+    try {
+      const win = await operatorPage(app);
+      await operatorReady(win);
+      await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
+      // The operator's own comfort preference never reaches a screen.
+      expect(
+        await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('off')),
+      ).toMatchObject({ ok: true });
+      const { id, logo } = await richSlides(win, pictures);
+      await setUpScreen(win);
+      const audience = await outputPage(app);
+      await outputReady(audience);
+      const program = await programPage(app, win);
+      const pages = [audience, program];
+      await setMovement(app, 'bold');
+      for (const page of pages) await page.emulateMedia({ reducedMotion: 'no-preference' });
+      const webgl = await webglRenderer(audience);
+      console.log(`TRPROOF webgl ${webgl.software ? 'software' : 'chip'}: ${webgl.name}`);
 
-    for (const item of NEW22) {
-      const ms = item.durationMs;
-      const shader = 'shader' in item ? item.shader : null;
-      const at = await begin(app, win, id, item.kind, ms, pages);
+      for (const item of proof.rows) {
+        const ms = item.durationMs;
+        const shader = 'shader' in item ? item.shader : 'nativeEffect' in item ? item.nativeEffect : null;
+        const outgoingDevicePngs: Buffer[] = [];
+        const at = await begin(
+          app,
+          win,
+          id,
+          item.kind,
+          ms,
+          pages,
+          'nativeEffect' in item ? outgoingDevicePngs : undefined,
+        );
 
-      // Frame by frame: each held moment is drawn the same on both screens, moves on, and comes back identical.
-      const moments = [0.1, 0.3, 0.5];
-      const moveIndex = moments.indexOf(moveMoment(item.kind));
-      const first: Awaited<ReturnType<typeof sample>>[][] = [];
-      const pixels: number[][] = [];
-      for (const [index, p] of moments.entries()) {
-        await holdClock(app, at + ms * p);
-        const frames: Awaited<ReturnType<typeof sample>>[] = [];
-        for (const page of pages) {
-          await expect(root(page), item.kind).toHaveAttribute('data-transition', item.kind);
-          await expect(root(page), item.kind).toHaveAttribute('data-transition-requested', item.kind);
-          await expect(root(page).locator(`[data-transition-parts="${item.kind}"]`)).toHaveCount(1);
-          await expect
-            .poll(async () => (await sample(page)).pictures.in, { message: `${item.kind} at ${String(p)}` })
-            .toBeGreaterThan(0);
-          const frame = await sample(page);
-          expect(frame.pictures.in + frame.pictures.out, item.kind).toBeCloseTo(1, 6);
-          frames.push(frame);
-        }
-        expect(frames[0]?.pictures.in, item.kind).toBeCloseTo(frames[1]?.pictures.in ?? -1, 6);
-        if (!shader) expect(shared(frames[0]), item.kind).toEqual(shared(frames[1]));
-        first.push(frames);
-        if (shader && (index < 2 || index === moveIndex)) {
-          // The audience's words and ornaments are drawn by the shader while it runs (until its word clock settles).
-          await expect
-            .poll(async () => (await sample(audience)).shader, { message: `${item.kind} draws on the GPU` })
-            .toEqual({ name: shader, display: '' });
-          expect((await sample(audience)).motion.words.in?.opacity, item.kind).toBe('0');
-          const before = pixels[0];
-          if (before && index === moveIndex)
+        if ('nativeEffect' in item) {
+          // Full-slide native textures own pictures as well as words; DOM picture alpha is intentionally zero.
+          // Prove the actual surface moves and seeks, then retain the same clear/end/hold checks as the original22.
+          const firstPixels: number[][] = [];
+          for (const page of pages) {
+            await holdClock(app, at + ms * 0.1);
             await expect
-              .poll(async () => difference(await signature(audience), before), {
-                message: `${item.kind} moves on the GPU`,
+              .poll(async () => (await sample(page)).shader)
+              .toEqual({ name: item.nativeEffect, display: '' });
+            firstPixels.push(await signature(page));
+          }
+          await holdClock(app, at + ms * 0.3);
+          for (const [index, page] of pages.entries())
+            await expect
+              .poll(async () => difference(await signature(page), firstPixels[index] ?? []), {
+                message: `${item.kind} actual texture moves`,
               })
               .toBeGreaterThan(MOVE_FLOOR);
-          pixels.push(await signature(audience));
-        }
-        if (shader && index === 1) {
-          // A repeated moment draws the same pixels. Sought back before its word clock settles: at settle the binding
-          // releases its context for good (transition-shader-binding.test.ts pins it), as a live screen only runs on.
-          // gl-particles' clock settles before half way (1300 ms against a 600 ms word clock).
           await holdClock(app, at + ms * 0.1);
-          await expect
-            .poll(async () => (await sample(audience)).shader)
-            .toEqual({ name: shader, display: '' });
-          const again = pixels[0] ?? [];
-          await expect
-            .poll(async () => difference(await signature(audience), again), {
-              message: `${item.kind} seeks again`,
-            })
-            .toBeLessThan(2);
+          for (const [index, page] of pages.entries())
+            await expect
+              .poll(async () => difference(await signature(page), firstPixels[index] ?? []), {
+                message: `${item.kind} actual texture seeks`,
+              })
+              .toBeLessThan(2);
+          for (const [index, page] of pages.entries()) {
+            const cleared = await page.locator('canvas[data-transition-shader]').evaluate((node) => {
+              const canvas = node as HTMLCanvasElement;
+              const pen = canvas.getContext('2d');
+              if (!pen) throw new Error('No native 2D surface');
+              const visible = pen
+                .getImageData(0, 0, canvas.width, canvas.height)
+                .data.some((value, offset) => offset % 4 === 3 && value > 0);
+              pen.clearRect(0, 0, canvas.width, canvas.height);
+              const alpha = pen.getImageData(0, 0, 1, 1).data[3];
+              canvas.dispatchEvent(new Event('contextrestored'));
+              return { visible, alpha };
+            });
+            expect(cleared).toEqual({ visible: true, alpha: 0 });
+            await expect
+              .poll(async () => difference(await signature(page), firstPixels[index] ?? []), {
+                message: `${item.kind} restored context redraws the same held snapshot`,
+              })
+              .toBeLessThan(2);
+          }
+          await holdClock(app, at + ms - 1);
+          const lastPaint: ReturnType<typeof decodePng>[] = [];
+          const lastPngs: Buffer[] = [];
+          const lastGeometry: unknown[] = [];
+          for (const page of pages) {
+            const box = await root(page).boundingBox();
+            if (!box) throw new Error('No native slide box');
+            // Compare actual output pixels: CSS-scale screenshots rerasterize vectors but downsample canvases on Retina.
+            const image = await page.screenshot({ scale: 'device', clip: box });
+            lastPaint.push(decodePng(image));
+            lastPngs.push(image);
+            lastGeometry.push(
+              await page.evaluate(() => {
+                const layer = document.querySelector<HTMLElement>('[data-layer="slide"]');
+                const canvas = layer?.querySelector<HTMLCanvasElement>('canvas[data-transition-shader]');
+                const span = layer?.querySelector<HTMLElement>('[data-slide-in] [data-element] span');
+                const chain: unknown[] = [];
+                for (
+                  let node: Element | null = canvas ?? null;
+                  node && chain.length < 5;
+                  node = node.parentElement
+                ) {
+                  const css = getComputedStyle(node);
+                  chain.push({
+                    tag: node.tagName,
+                    rect: node.getBoundingClientRect().toJSON() as unknown,
+                    client: [node.clientWidth, node.clientHeight],
+                    transform: css.transform,
+                    origin: css.transformOrigin,
+                  });
+                }
+                return {
+                  dpr: devicePixelRatio,
+                  fade: layer?.dataset.fade,
+                  fadeStart: layer?.dataset.fadeStart,
+                  duration: layer?.dataset.transitionMs,
+                  buffer: canvas ? [canvas.width, canvas.height] : null,
+                  chain,
+                  word: span
+                    ? {
+                        rect: span.getBoundingClientRect().toJSON() as unknown,
+                        font: getComputedStyle(span).fontFamily,
+                        weight: getComputedStyle(span).fontWeight,
+                        size: getComputedStyle(span).fontSize,
+                      }
+                    : null,
+                };
+              }),
+            );
+          }
+          await holdClock(app, at + ms);
+          const ends: number[][] = [];
+          for (const page of pages) {
+            await expectSettled(page, logo, `${item.kind} end`);
+            ends.push(await signature(page));
+            const box = await root(page).boundingBox();
+            if (!box) throw new Error('No settled slide box');
+            const settledImage = await page.screenshot({ scale: 'device', clip: box });
+            const settledPaint = decodePng(settledImage);
+            const last = lastPaint[ends.length - 1];
+            expect(last?.width).toBe(settledPaint.width);
+            expect(last?.height).toBe(settledPaint.height);
+            const mismatch = async (region: unknown, ink: number, clear: number) => {
+              const index = ends.length - 1;
+              writeFileSync(
+                info.outputPath(`${item.kind}-last-native-${index}.png`),
+                lastPngs[index] ?? Buffer.alloc(0),
+              );
+              writeFileSync(info.outputPath(`${item.kind}-settled-dom-${index}.png`), settledImage);
+              await info.attach(`${item.kind}-last-native-${index}`, {
+                body: lastPngs[index] ?? Buffer.alloc(0),
+                contentType: 'image/png',
+              });
+              await info.attach(`${item.kind}-settled-dom-${index}`, {
+                body: settledImage,
+                contentType: 'image/png',
+              });
+              console.log(
+                'NATIVE_LAST_MISMATCH30',
+                JSON.stringify({
+                  kind: item.kind,
+                  page: index,
+                  region,
+                  ink,
+                  clear,
+                  requestedAt: at + ms - 1,
+                  geometry: lastGeometry[index],
+                  lastVsFirst: last ? difference(pixelSignature(last), firstPixels[index] ?? []) : null,
+                }),
+              );
+            };
+            // This fixture's ground is dark (<100). Compare actual bright word/logo/ornament ink,
+            // not the zero-alpha DOM copies hidden behind the full-slide texture.
+            const regions = await root(page).evaluate((layer, mediaId) => {
+              const base = layer.getBoundingClientRect();
+              const words = layer;
+              const targets = [
+                ...words.querySelectorAll('*'),
+                words,
+                ...layer.querySelectorAll(`[data-slide-in] img[data-media-id="${mediaId}"]`),
+              ];
+              return targets
+                .filter(
+                  (node) =>
+                    (node.tagName === 'IMG' && node.getAttribute('data-media-id') === mediaId) ||
+                    [...node.childNodes].some(
+                      (text) => text.nodeType === 3 && (text.textContent ?? '').trim(),
+                    ),
+                )
+                .flatMap((node) =>
+                  [...node.getClientRects()]
+                    .filter((r) => r.width > 1 && r.height > 1)
+                    .map((r) => ({
+                      name: node.tagName === 'IMG' ? 'logo' : node.textContent,
+                      isLogo: node.tagName === 'IMG',
+                      x: (r.left - base.left) / base.width,
+                      y: (r.top - base.top) / base.height,
+                      right: (r.right - base.left) / base.width,
+                      bottom: (r.bottom - base.top) / base.height,
+                    })),
+                );
+            }, logo);
+            expect(regions.length).toBeGreaterThan(1);
+            for (const region of regions) {
+              const { ink, clear } = referenceInk(last, settledPaint, region);
+              expect(ink, `${item.kind} ${region.name} has real reference ink`).toBeGreaterThan(0);
+              if (clear / ink < 0.95) await mismatch(region, ink, clear);
+              expect(
+                clear / ink,
+                `${item.kind} ${region.name} is clear in the actual last-frame texture`,
+              ).toBeGreaterThanOrEqual(0.95);
+            }
+            const wrong = decodePng(outgoingDevicePngs[ends.length - 1] ?? Buffer.alloc(0));
+            expect(wrong.width).toBe(settledPaint.width);
+            expect(wrong.height).toBe(settledPaint.height);
+            const wordRegions = regions.filter((region) => !region.isLogo);
+            expect(wordRegions.length).toBeGreaterThan(0);
+            const wrongScores = wordRegions.map((region) => referenceInk(wrong, settledPaint, region));
+            const wrongInk = wrongScores.reduce((sum, score) => sum + score.ink, 0),
+              wrongClear = wrongScores.reduce((sum, score) => sum + score.clear, 0);
+            expect(
+              wrongInk,
+              'outgoing negative control compares real incoming word ink, with the shared logo excluded',
+            ).toBeGreaterThan(100);
+            expect(
+              wrongClear / wrongInk,
+              `${item.kind} actual outgoing words cannot pass the incoming95% gate`,
+            ).toBeLessThan(0.95);
+            const scores = regions.map((region) => {
+              const score = referenceInk(last, settledPaint, region);
+              return { name: region.isLogo ? 'logo' : 'words', y: region.y, ratio: score.clear / score.ink };
+            });
+            console.log(
+              'NATIVE_PIXEL_PROOF30',
+              JSON.stringify({
+                kind: item.kind,
+                page: ends.length - 1,
+                size: [settledPaint.width, settledPaint.height],
+                scores,
+                wrongOutgoingWords: wrongClear / wrongInk,
+              }),
+            );
+            const { ink, clear } = referenceInk(last, settledPaint, { x: 0, y: 0, right: 1, bottom: 1 });
+            expect(ink, `${item.kind} final words and logo contain real ink`).toBeGreaterThan(100);
+            expect
+              .soft(clear / ink, `${item.kind} last-frame word/logo ink matches the clear settled paint`)
+              .toBeGreaterThanOrEqual(0.95);
+          }
+          await holdClock(app, at + ms + 1000);
+          for (const [index, page] of pages.entries()) {
+            await expectSettled(page, logo, `${item.kind} hold`);
+            expect(
+              difference(await signature(page), ends[index] ?? []),
+              `${item.kind} end versus hold`,
+            ).toBeLessThan(2);
+          }
+          await expect(
+            win.locator('canvas[data-transition-shader]'),
+            'the operator LIVE scene still draws no GPU effect',
+          ).toHaveCount(0);
+          continue;
         }
-      }
-      // The operator's own LIVE scene draws no GPU effect.
-      await expect(win.locator('canvas[data-transition-shader]')).toHaveCount(0);
-      if (!shader) {
-        for (const [index] of pages.entries()) {
-          const states = new Set(first.map((frames) => JSON.stringify(frames[index]?.motion)));
-          expect(states.size, `${item.kind} moves its words or ornaments`).toBeGreaterThan(1);
-        }
-        await holdClock(app, at + ms * 0.3);
-        for (const [index, page] of pages.entries())
-          await expect.poll(async () => (await sample(page)).motion).toEqual(first[1]?.[index]?.motion);
-      }
 
-      // Its last frame: still running, the incoming words and logo already clear.
-      await holdClock(app, at + ms - 1);
-      const points: number[] = [];
-      for (const page of pages) {
-        await expect(root(page)).toHaveAttribute('data-transition', item.kind);
-        await expect.poll(async () => (await sample(page)).shader?.display ?? 'none').toBe('none');
-        points.push((await expectClear(page, 'incoming', logo, `${item.kind} last frame`)).points);
+        // Frame by frame: each held moment is drawn the same on both screens, moves on, and comes back identical.
+        const moments = [0.1, 0.3, 0.5];
+        const moveIndex = moments.indexOf(moveMoment(item.kind));
+        const first: Awaited<ReturnType<typeof sample>>[][] = [];
+        const pixels: number[][] = [];
+        for (const [index, p] of moments.entries()) {
+          await holdClock(app, at + ms * p);
+          const frames: Awaited<ReturnType<typeof sample>>[] = [];
+          for (const page of pages) {
+            await expect(root(page), item.kind).toHaveAttribute('data-transition', item.kind);
+            await expect(root(page), item.kind).toHaveAttribute('data-transition-requested', item.kind);
+            await expect(root(page).locator(`[data-transition-parts="${item.kind}"]`)).toHaveCount(1);
+            await expect
+              .poll(async () => (await sample(page)).pictures.in, { message: `${item.kind} at ${String(p)}` })
+              .toBeGreaterThan(0);
+            const frame = await sample(page);
+            expect(frame.pictures.in + frame.pictures.out, item.kind).toBeCloseTo(1, 6);
+            frames.push(frame);
+          }
+          expect(frames[0]?.pictures.in, item.kind).toBeCloseTo(frames[1]?.pictures.in ?? -1, 6);
+          if (!shader) expect(shared(frames[0]), item.kind).toEqual(shared(frames[1]));
+          first.push(frames);
+          if (shader && (index < 2 || index === moveIndex)) {
+            // The audience's words and ornaments are drawn by the shader while it runs (until its word clock settles).
+            await expect
+              .poll(async () => (await sample(audience)).shader, { message: `${item.kind} draws on the GPU` })
+              .toEqual({ name: shader, display: '' });
+            expect((await sample(audience)).motion.words.in?.opacity, item.kind).toBe('0');
+            const before = pixels[0];
+            if (before && index === moveIndex)
+              await expect
+                .poll(async () => difference(await signature(audience), before), {
+                  message: `${item.kind} moves on the GPU`,
+                })
+                .toBeGreaterThan(MOVE_FLOOR);
+            pixels.push(await signature(audience));
+          }
+          if (shader && index === 1) {
+            // A repeated moment draws the same pixels. Sought back before its word clock settles: at settle the binding
+            // releases its context for good (transition-shader-binding.test.ts pins it), as a live screen only runs on.
+            // gl-particles' clock settles before half way (1300 ms against a 600 ms word clock).
+            await holdClock(app, at + ms * 0.1);
+            await expect
+              .poll(async () => (await sample(audience)).shader)
+              .toEqual({ name: shader, display: '' });
+            const again = pixels[0] ?? [];
+            await expect
+              .poll(async () => difference(await signature(audience), again), {
+                message: `${item.kind} seeks again`,
+              })
+              .toBeLessThan(2);
+          }
+        }
+        // The operator's own LIVE scene draws no GPU effect.
+        await expect(win.locator('canvas[data-transition-shader]')).toHaveCount(0);
+        if (!shader) {
+          for (const [index] of pages.entries()) {
+            const states = new Set(first.map((frames) => JSON.stringify(frames[index]?.motion)));
+            expect(states.size, `${item.kind} moves its words or ornaments`).toBeGreaterThan(1);
+          }
+          await holdClock(app, at + ms * 0.3);
+          for (const [index, page] of pages.entries())
+            await expect.poll(async () => (await sample(page)).motion).toEqual(first[1]?.[index]?.motion);
+        }
+
+        // Its last frame: still running, the incoming words and logo already clear.
+        await holdClock(app, at + ms - 1);
+        const points: number[] = [];
+        for (const page of pages) {
+          await expect(root(page)).toHaveAttribute('data-transition', item.kind);
+          await expect.poll(async () => (await sample(page)).shader?.display ?? 'none').toBe('none');
+          points.push((await expectClear(page, 'incoming', logo, `${item.kind} last frame`)).points);
+        }
+        const last = await signature(audience);
+        // The end, and the hold after it.
+        await holdClock(app, at + ms);
+        for (const page of pages) points.push((await expectSettled(page, logo, `${item.kind} end`)).points);
+        await holdClock(app, at + ms + 1500);
+        for (const page of pages) points.push((await expectSettled(page, logo, `${item.kind} hold`)).points);
+        // A GL tile's rule, for every one: its pixels at the end are the settled slide's (mean within 6 of 255).
+        const settle = difference(last, await signature(audience));
+        expect.soft(settle, `${item.kind} settled by its end`).toBeLessThanOrEqual(6);
+        console.log(
+          `TRPROOF ${item.kind} ${String(ms)}ms${shader ? ` gl=${shader} move=${difference(pixels[0] ?? [], pixels[moveIndex] ?? []).toFixed(2)} at=${String(moments[moveIndex])}` : ''} clearPoints=${points.join('/')} endVsHold=${settle.toFixed(2)}`,
+        );
       }
-      const last = await signature(audience);
-      // The end, and the hold after it.
-      await holdClock(app, at + ms);
-      for (const page of pages) points.push((await expectSettled(page, logo, `${item.kind} end`)).points);
-      await holdClock(app, at + ms + 1500);
-      for (const page of pages) points.push((await expectSettled(page, logo, `${item.kind} hold`)).points);
-      // A GL tile's rule, for every one: its pixels at the end are the settled slide's (mean within 6 of 255).
-      const settle = difference(last, await signature(audience));
-      expect.soft(settle, `${item.kind} settled by its end`).toBeLessThanOrEqual(6);
-      console.log(
-        `TRPROOF ${item.kind} ${String(ms)}ms${shader ? ` gl=${shader} move=${difference(pixels[0] ?? [], pixels[moveIndex] ?? []).toFixed(2)} at=${String(moments[moveIndex])}` : ''} clearPoints=${points.join('/')} endVsHold=${settle.toFixed(2)}`,
-      );
+    } finally {
+      await app.close();
     }
-  } finally {
-    await app.close();
-  }
-});
+  });
 
 test('Calm keeps only the Standard tier, and each screen’s own Reduced takes the 500 ms Fade', async ({
   browserName: _browserName,
@@ -578,7 +863,7 @@ test('Calm keeps only the Standard tier, and each screen’s own Reduced takes t
     // Calm: the Standard tier plays as itself at its own length; Pro and Max are the 500 ms Fade.
     await setMovement(app, 'calm');
     for (const item of NEW22) {
-      const standard = item.tier === 'standard';
+      const standard = item.tier === 'standard' || ('calmSafe' in item && item.calmSafe);
       const at = await begin(app, win, id, item.kind, item.durationMs, pages);
       await holdClock(app, at + 1);
       for (const page of pages) {
@@ -588,7 +873,9 @@ test('Calm keeps only the Standard tier, and each screen’s own Reduced takes t
           standard ? item.kind : 'dissolve',
         );
         await expect(page.locator('[data-transition-parts]')).toHaveCount(standard ? 1 : 0);
-        await expect(page.locator('canvas[data-transition-shader]')).toHaveCount(0);
+        await expect(page.locator('canvas[data-transition-shader]')).toHaveCount(
+          'nativeEffect' in item ? 1 : 0,
+        );
       }
       const length = standard ? item.durationMs : FADE_MS;
       await holdClock(app, at + length - 1);
@@ -621,7 +908,7 @@ test('Calm keeps only the Standard tier, and each screen’s own Reduced takes t
   }
 });
 
-test('without a graphics chip the 7 GL transitions take the Fade and the 15 others still play', async ({
+test('without a graphics chip the 7 GL and 4 native transitions take the Fade and the 15 others still play', async ({
   browserName: _browserName,
 }, info) => {
   test.setTimeout(300_000);
@@ -631,7 +918,7 @@ test('without a graphics chip the 7 GL transitions take the Fade and the 15 othe
   mkdirSync(pictures, { recursive: true });
   const { app } = await launchApp(
     {
-      DRASHTI_TEST_APPEARANCE: 'white',
+      DRASHTI_TEST_APPEARANCE: '36',
       DRASHTI_TEST_CLOCK_HOLD: '1',
       DRASHTI_TEST_GPU_COMPOSITING: 'disabled_software',
     },
@@ -647,7 +934,7 @@ test('without a graphics chip the 7 GL transitions take the Fade and the 15 othe
     await setMovement(app, 'bold');
     await audience.emulateMedia({ reducedMotion: 'no-preference' });
     for (const item of NEW22) {
-      const gl = 'shader' in item;
+      const gl = 'shader' in item || 'nativeEffect' in item;
       const at = await begin(app, win, id, item.kind, item.durationMs, [audience]);
       await holdClock(app, at + 250);
       await expect(root(audience), `no GPU ${item.kind}`).toHaveAttribute(
@@ -698,7 +985,7 @@ test('a GL transition draws its shader again when sought back or shown again, an
   mkdirSync(pictures, { recursive: true });
   const { app } = await launchApp(
     {
-      DRASHTI_TEST_APPEARANCE: 'white',
+      DRASHTI_TEST_APPEARANCE: '36',
       DRASHTI_TEST_CLOCK_HOLD: '1',
       DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
     },
@@ -846,7 +1133,7 @@ test('a rework draws again when shown again mid-transition, and a real context l
   mkdirSync(pictures, { recursive: true });
   const { app } = await launchApp(
     {
-      DRASHTI_TEST_APPEARANCE: 'white',
+      DRASHTI_TEST_APPEARANCE: '36',
       DRASHTI_TEST_CLOCK_HOLD: '1',
       DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
     },
