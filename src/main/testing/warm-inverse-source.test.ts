@@ -11,7 +11,23 @@ const warm11 =
 it('preserves the entire old warm-up source outside the single four-command border paint', () => {
   const marked = readFileSync('src/renderer/src/ui/structure-warm-up.tsx', 'utf8');
   expect([...marked.matchAll(warm11)].map((block) => block[1])).toEqual(['analytic', 'paint', 'border']);
-  const source = marked.replace(warm11, '');
+  // Alpha.30 warms the actual shared Video launcher (f9076c77e5), whose five native
+  // pipeline cases pass both drawings. Pin that exact addition separately, then retain
+  // the original whole-source hash unchanged for every pre-existing warm-up command.
+  const launcher = /^        \{\/\* The first Video inputs fold[\s\S]*?^        <\/div>\n/gmu;
+  const launchers = [...marked.matchAll(launcher)];
+  expect(launchers).toHaveLength(1);
+  expect(hash(launchers[0]?.[0] ?? '')).toBe(
+    '61ea928d832b2680390111caa18a78b4a7f409e484a6514dbcf390ba9dfac0b0',
+  );
+  const imported = "import { ToolLine } from './ToolLauncherLine';\n";
+  expect(marked.split(imported)).toHaveLength(2);
+  expect(marked.split('ListPlus, Search, Video, X')).toHaveLength(2);
+  const source = marked
+    .replace(warm11, '')
+    .replace(launcher, '')
+    .replace(imported, '')
+    .replace('ListPlus, Search, Video, X', 'ListPlus, Search, X');
   const pattern = /^[\t ]*\/\/ INVCOVER6 BEGIN paint\n([\s\S]*?)^[\t ]*\/\/ INVCOVER6 END paint\n/gmu;
   const blocks = [...source.matchAll(pattern)];
   expect(blocks).toHaveLength(1);

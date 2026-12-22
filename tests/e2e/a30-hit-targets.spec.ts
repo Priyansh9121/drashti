@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { launchMotionApp } from './ui29-operator-motion-native';
 import type { PageGlobals } from './helpers';
 import { compactHit30 } from './compact-hit30';
-import { hitPadding30 } from '../../src/renderer/src/ui/hit-areas30.test-helper';
+import { hitPadding30 } from '../../src/renderer/src/ui/hit-areas30.fixture';
 
 test('named CSS targets:32px, half gaps, native edge clicks and no scrolling inflation or injected nodes', async () => {
   const { app, win } = await launchMotionApp();
