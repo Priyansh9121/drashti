@@ -81,6 +81,29 @@ const readRing = (win: Page): Promise<RingRead | null> =>
         )
         .join('')}`;
     };
+    // alpha.31's key has a face of its own (buttons31.css): one gradient, straight down, of solid colours. Its colour
+    // at a height is what the ring lies on there; any other picture is still one this test cannot read.
+    const faceAt = (image: string, y: number): { hex: string; alpha: number } | null => {
+      const stops = /^linear-gradient\((?:180deg, )?((?:[a-z]+\([^()]*\) [\d.]+%(?:, )?)+)\)$/u.exec(
+        image,
+      )?.[1];
+      if (!stops) return null;
+      const parts = [...stops.matchAll(/([a-z]+\([^()]*\)) ([\d.]+)%/gu)].map(([, colour = '', share]) => ({
+        ...read(colour),
+        share: Number(share) / 100,
+      }));
+      if (parts.some((part) => part.alpha !== 1)) return null;
+      const top = el.getBoundingClientRect().top + el.clientTop;
+      const at = Math.min(1, Math.max(0, (y - top) / el.clientHeight));
+      const next = Math.max(
+        1,
+        parts.findIndex((part) => part.share >= at),
+      );
+      const [from, to] = [parts[next - 1], parts[next]];
+      if (!from || !to) return null;
+      const way = (at - from.share) / (to.share - from.share);
+      return { hex: mix({ hex: to.hex, alpha: way }, from.hex), alpha: 1 };
+    };
     const unresolved: string[] = [];
     const named = (box: Element) =>
       box instanceof HTMLElement
@@ -114,8 +137,9 @@ const readRing = (win: Page): Promise<RingRead | null> =>
         let opaque = false;
         for (const b of stack) {
           const s = getComputedStyle(b);
-          if (s.backgroundImage !== 'none') unresolved.push(`${at}: ${named(b)} has an image`);
-          const paint = read(s.backgroundColor);
+          const face = b === el ? faceAt(s.backgroundImage, y) : null;
+          if (!face && s.backgroundImage !== 'none') unresolved.push(`${at}: ${named(b)} has an image`);
+          const paint = face ?? read(s.backgroundColor);
           if (paint.alpha === 0) continue;
           layers.push(paint);
           by ||= named(b);
