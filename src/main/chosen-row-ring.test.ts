@@ -53,10 +53,21 @@ describe("a chosen row's keyboard ring in the playlists' column", () => {
       "'pointer-events-none absolute inset-y-px right-8 w-[3.75rem] bg-(--state-fill,var(--color-panel-3)) forced-colors:bg-[color:Canvas]'",
     );
     expect(left).toContain(
-      `${LISTS} .d-row:is([aria-current='true'], [aria-selected='true'], .list-row-selected, [data-chosen]):focus-visible { box-shadow: inset calc(var(--rail) + 2px) 0 0 var(--color-accent); }`,
+      `${LISTS} .d-row:is([aria-current='true'], [aria-selected='true'], .list-row-selected, [data-chosen]):focus-visible { --row-key-line: inset calc(var(--rail) + 2px) 0 0 var(--color-accent); box-shadow: var(--row-key-line); }`,
+    );
+    // The Library's row, whose edge is on its own button (alpha.31).
+    expect(left).toContain(
+      `[data-arrangement-before-line] .arrangement-list-column [data-testid='presentation-row'][aria-current='true']:focus-visible { --row-key-line: inset 6px 0 0 var(--color-accent); box-shadow: var(--row-key-line); }`,
     );
     expect(left).toContain(
-      `.arrangement-playlist-queue li > button:is([aria-current='true'], [aria-pressed='true']):focus-visible { box-shadow: inset 2px 0 0 var(--color-accent); }`,
+      `.arrangement-playlist-queue li > button:is([aria-current='true'], [aria-pressed='true']):focus-visible { --row-key-line: inset 3px 0 0 var(--color-accent); box-shadow: var(--row-key-line); }`,
+    );
+    // A look's own shadow on a chosen row takes the line in: written over it, the start side was gone (alpha.31).
+    expect(
+      flat(source('styles/look31.css')).match(/box-shadow: var\(--row-key-line, none\);/gu),
+    ).toHaveLength(2);
+    expect(flat(source('styles/shine31.css'))).toContain(
+      'box-shadow: var(--row-key-line, 0 0 #0000), inset 0 1px 0',
     );
     // What they lie on: the tree's row its 1 px frame and its rail, the queue's chosen row its 3 px edge.
     expect(source('ui/ListRow.tsx')).toContain(
