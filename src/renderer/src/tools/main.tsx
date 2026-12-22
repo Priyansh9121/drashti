@@ -3,6 +3,7 @@ import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../render/fonts.css';
 import '../styles/app.css';
+import '../styles/windows31.css';
 import type { MessageTemplate } from '../../../shared/messages';
 import type { TimerState } from '../../../shared/timers';
 import { connectEngine, useEngine } from '../engine/engine-store';

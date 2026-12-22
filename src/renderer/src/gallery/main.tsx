@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../render/fonts.css';
 import '../styles/app.css';
+import '../styles/windows31.css';
 import { Gallery } from './Gallery';
 import { reportRenderError } from '../ui/render-errors';
 

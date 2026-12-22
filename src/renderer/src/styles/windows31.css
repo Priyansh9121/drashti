@@ -1,0 +1,61 @@
+/*
+ * alpha.31's look in the windows that open from the operator's: the Lower Thirds studio, Picture in Picture, the slide
+ * editor, a message or a timer, the access list, the lock and the gallery. The same sheets as the main window's, so a key
+ * is drawn once for all of them; here, only what these windows have and the main one has not. They stay still: no moving
+ * light. Paint alone: nothing here has a size or a place.
+ */
+@import './look31.css';
+@import './buttons31.css';
+@import './shine31.css';
+
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    body[data-console-private30]:not(#k3) {
+    /* 1. The ground, and the panels round it, as the main window's middle, columns and bar. */
+    & [data-window-ground] {
+      background-color: var(--console-bg);
+    }
+    & :is([data-window-bar], [data-window-side]) {
+      --color-muted: var(--console-quiet-s1);
+      --color-faint: var(--console-quiet-s1);
+      background-color: var(--console-s1);
+    }
+    /* The preview in the same faint line as the main window's: on black glass a black picture has no edge of its own. */
+    & [data-testid='pip-window-preview'] > [data-a11y-picture] {
+      outline: 1px solid var(--console-ln);
+    }
+    /* 2. The colour's metal along the foot of the window's top bar, over the line that is there. */
+    & [data-window-bar]:not([data-live]) {
+      border-bottom-color: transparent;
+      background-image: var(--sh-across);
+      background-origin: border-box;
+      background-position: left bottom;
+      background-repeat: no-repeat;
+      background-size: 100% 2px;
+    }
+    /* 3. A choice's key stands close to the next, and the bar's to its line: a lower foot, up or down. */
+    & [data-key31],
+    & [data-window-bar] [data-variant] {
+      --k3-down: 2px;
+      --k3-set: 2px;
+      --k3-cast: transparent;
+    }
+    & [data-key31] {
+      border-radius: 11px;
+      translate: none;
+    }
+    /* 4. What goes live, or takes off what is: the same key in the red of a cover that is on (buttons31.css). */
+    & [data-variant='live']:not(:disabled) {
+      --k3-face-a: #d91e2a;
+      --k3-face-b: #d91e2a;
+      --k3-foot: #b01822;
+      --k3-wall: #7d1018;
+      --k3-top: rgb(255 255 255 / 45%);
+      --k3-rim: rgb(255 255 255 / 12%);
+      --k3-roll: rgb(0 0 0 / 30%);
+      --k3-gap: rgb(0 0 0 / 60%);
+      color: #ffffff;
+      border-radius: 11px;
+    }
+  }
+}
