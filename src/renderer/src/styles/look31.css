@@ -444,19 +444,6 @@
         }
       }
     }
-    /* With no sound playing the strip's kept row is the list's: it only tells, so nothing anyone presses moves. */
-    & .arrangement-side:has(.on-screen-list) {
-      min-height: 0;
-      & [data-arrangement-slot='desk']:has(.sound-desk__row:empty) {
-        flex-basis: 48px;
-        height: 48px;
-        & > .sound-desk {
-          grid-template-rows: 0 minmax(0, 1fr);
-          height: 48px !important;
-          min-height: 0;
-        }
-      }
-    }
     & .on-screen-dot {
       width: 9px;
       height: 9px;
