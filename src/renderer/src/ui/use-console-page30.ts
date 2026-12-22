@@ -53,9 +53,12 @@ export function useConsolePage30(
     const node = ref.current;
     const taken = other.current;
     return () => {
-      if (node && consolePointerMotion30() && !taken()) leaveOperatorPaint(node, 'page');
+      if (!node || taken()) return;
+      // Shut, it is nobody's last page: opened again it comes as it did the first time, not in one frame.
+      pages.get(node.ownerDocument)?.delete(group);
+      if (consolePointerMotion30()) leaveOperatorPaint(node, 'page');
     };
-  }, [ref]);
+  }, [ref, group]);
   useLayoutEffect(() => {
     if (ref.current) enterConsolePage30(ref.current, group, order);
   }, [ref, group, order, enabled]);

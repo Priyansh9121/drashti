@@ -3,7 +3,12 @@ import { useCallback, useLayoutEffect, useRef } from 'react';
 import { choicePlan30, pillFrames30, type ChoiceRect30 } from '../motion/console-choice-motion30';
 import { consolePointerMotion30, useConsoleMotion30 } from './use-console-motion30';
 import './console-choice-motion30.css';
-const remembered = new WeakMap<Document, Map<string, ChoiceRect30>>();
+/**
+ * Where each group's pill was last seen, for the one that takes its place (Pro and Simple Mode's). Only for a moment: the
+ * Library opened again much later has other things around it, and its mark dropped 42 px by itself (alpha.31).
+ */
+const remembered = new WeakMap<Document, Map<string, ChoiceRect30 & { at: number }>>();
+const SEEN_MS = 500;
 interface ChoiceSurface30 {
   documentElement?: { dataset?: DOMStringMap };
   body?: { matches?: (selector: string) => boolean };
@@ -50,16 +55,22 @@ export function ConsoleChoicePill({
         )
       )
         return;
-      const memory = remembered.get(node.ownerDocument) ?? new Map<string, ChoiceRect30>();
+      const memory = remembered.get(node.ownerDocument) ?? new Map<string, ChoiceRect30 & { at: number }>();
       remembered.set(node.ownerDocument, memory);
-      const from = last.current ? node.getBoundingClientRect() : memory.get(group);
+      const seen = memory.get(group);
+      const now = performance.now();
+      const from = last.current
+        ? node.getBoundingClientRect()
+        : seen && now - seen.at < SEEN_MS
+          ? seen
+          : null;
       animation.current?.cancel();
       node.style.left = `${rect.left - box.left - host.clientLeft}px`;
       node.style.top = `${rect.top - box.top - host.clientTop}px`;
       node.style.width = `${rect.width}px`;
       node.style.height = `${rect.height}px`;
       last.current = target;
-      memory.set(group, target);
+      memory.set(group, { ...target, at: now });
       if (memory.size > 128) {
         const first = memory.keys().next().value;
         if (first) memory.delete(first);
@@ -86,9 +97,13 @@ export function ConsoleChoicePill({
     return () => {
       observer.disconnect();
       const rect = node.getBoundingClientRect();
-      remembered
-        .get(node.ownerDocument)
-        ?.set(group, { left: rect.left, top: rect.top, width: rect.width, height: rect.height });
+      remembered.get(node.ownerDocument)?.set(group, {
+        left: rect.left,
+        top: rect.top,
+        width: rect.width,
+        height: rect.height,
+        at: performance.now(),
+      });
       animation.current?.cancel();
     };
   }, [group, measure]);
