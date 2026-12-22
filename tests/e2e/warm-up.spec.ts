@@ -437,13 +437,57 @@ const FADE_500 = 'the 500 ms Fade';
  * and Max transitions as Fade", "no GPU → fallback"). On Calm every added kind but the Standard tier's is the 500 ms
  * Fade (catalogue-motion.test.ts:30, :45); so is a WebGL or 3D one where its page draws without the GPU (`gpu`); a
  * refrain is held only where both kirtan slides share one, else it is a Focus pull (catalogue-motion.test.ts:58). Every
- * other kind is drawn as itself, for the length it is asked.
+ * other kind is drawn as itself, for the length it is asked. Alpha.30's four calmSafe native moments also play on Calm,
+ * and use Fade without a chip; a capable hall must paint each one before its first show.
  */
 function drawnAs(kind: TransitionKind, movement: Movement, gpu: boolean): TransitionKind | typeof FADE_500 {
   const item = PHASE2_TRANSITIONS.find((i) => i.kind === kind);
-  if (isAddedTransition(kind) && movement === 'calm' && item?.tier !== 'standard') return FADE_500;
-  if (item && ('shader' in item || 'scene' in item) && !gpu) return FADE_500;
+  const calmSafe = item && 'calmSafe' in item && item.calmSafe;
+  if (isAddedTransition(kind) && movement === 'calm' && item?.tier !== 'standard' && !calmSafe)
+    return FADE_500;
+  if (item && ('shader' in item || 'scene' in item || 'nativeEffect' in item) && !gpu) return FADE_500;
   return kind === 'refrain-hold' ? 'focus-pull' : kind;
+}
+
+async function expectNativeWarmPaint(page: Page, scope: string, what: string): Promise<void> {
+  const native = PHASE2_TRANSITIONS.filter((item) => 'nativeEffect' in item).map((item) => item.kind);
+  expect(native).toEqual(['gold-dust', 'photo-tunnel', 'letter-portal', 'line-drawing']);
+  // Before the first show, each native effect must actually paint part-way, not merely advertise its kind.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          ({ scope, native, movements }) => {
+            const tree = document.querySelector(scope)?.querySelector('[data-warm-up]')?.shadowRoot;
+            return movements.flatMap((movement) =>
+              native.map((kind) => {
+                const canvas = tree?.querySelector<HTMLCanvasElement>(
+                  `[data-warm-scene="${kind}/${movement}"] canvas[data-transition-shader]`,
+                );
+                if (!canvas || canvas.style.display === 'none' || !canvas.width || !canvas.height)
+                  return false;
+                const context = canvas.getContext('2d');
+                if (!context) return false;
+                for (let y = 1; y < 8; y++)
+                  for (let x = 1; x < 12; x++)
+                    if (
+                      (context.getImageData(
+                        Math.floor((canvas.width * x) / 12),
+                        Math.floor((canvas.height * y) / 8),
+                        1,
+                        1,
+                      ).data[3] ?? 0) > 0
+                    )
+                      return true;
+                return false;
+              }),
+            );
+          },
+          { scope, native, movements: [...MOVEMENTS] },
+        ),
+      { message: `${what}: all four native effects painted before first show` },
+    )
+    .toEqual(Array.from({ length: native.length * MOVEMENTS.length }, () => true));
 }
 
 /**
@@ -494,6 +538,7 @@ async function expectWarmUp(
             : '';
       expect(s?.apart, `${what}: ${kind} on ${movement}, the words`).toBe(apart);
     }
+  if (gpu) await expectNativeWarmPaint(page, scope, what);
   // A deck Drashti plays itself (Session 57, render/warm-up-deck.ts): each of its own transitions drawn as itself,
   // part-way (X15's EF-5: named by what it draws, not only by how far through).
   for (const effect of ['wipe', 'cover']) {
@@ -672,6 +717,30 @@ async function launchHeld(): Promise<{ app: ElectronApplication; win: Page }> {
   await operatorReady(win);
   return { app, win };
 }
+
+test('a capable hall paints all four native effects in both Movements before its first show', async () => {
+  test.setTimeout(180_000);
+  const { app } = await launchApp({
+    ...HOLD,
+    ...WITH_A_CHIP,
+    DRASHTI_TEST_PERFORMANCE: 'capable',
+    DRASHTI_WINDOWED_OUTPUTS: '1',
+  });
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await setUpScreen(win);
+    const out = await outputPage(app);
+    await expectNativeWarmPaint(out, '[data-testid="output-root"]', 'capable hall');
+    await expect(out.getByTestId('output-root')).toHaveAttribute('data-warm-up', 'warming');
+    expect(
+      (await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.snapshot())).state.layers.slide,
+    ).toBeNull();
+    expect(await brightest(out), 'native warm drawing stays behind black before the first show').toBe(0);
+  } finally {
+    await app.close();
+  }
+});
 
 test(`${FIRST_DRAW}: the LIVE picture`, async () => {
   test.setTimeout(180_000);
