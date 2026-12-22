@@ -590,9 +590,9 @@ for (const proof of [
                 }
                 return {
                   dpr: devicePixelRatio,
-                  fade: layer?.dataset.fade,
-                  fadeStart: layer?.dataset.fadeStart,
-                  duration: layer?.dataset.transitionMs,
+                  fade: layer?.dataset['fade'],
+                  fadeStart: layer?.dataset['fadeStart'],
+                  duration: layer?.dataset['transitionMs'],
                   buffer: canvas ? [canvas.width, canvas.height] : null,
                   chain,
                   word: span
