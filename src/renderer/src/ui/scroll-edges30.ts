@@ -5,7 +5,8 @@ export function scrollEdges30(top: number, height: number, view: number): string
 }
 /** Operator entry only. No imports or effects in LIVE, rendering, phone, hall or stream pages. */
 export function installScrollEdges30(doc: Document): () => void {
-  const selector = '[class~="overflow-y-auto"],[class~="overflow-auto"],[class~="arrangement-tool-body"]';
+  const selector =
+    '[class~="overflow-y-auto"],[class~="overflow-auto"],[class~="arrangement-tool-body"],[data-arrangement-alerts]';
   const excluded =
     '[data-layer],[data-testid="live-preview"],[data-testid="live-still"],[data-testid="opening-player"]';
   const privateWhole =
