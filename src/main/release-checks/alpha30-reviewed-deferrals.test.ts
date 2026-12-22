@@ -7,20 +7,32 @@ import {
 import { APP_JOBS, MAC_JOBS, REQUIRED_JOBS, ciCheck } from '../../../scripts/release-gate.mjs';
 
 describe('owner-reviewed alpha.30-only omissions', () => {
-  it('keeps the complete gate policy for every other version and omits only duplicate Black jobs in alpha.30', () => {
+  it('keeps every other version’s complete policy; alpha.30 requires secrets, types and lint from its push', () => {
     for (const version of ['1.0.0-alpha.29', '1.0.0-alpha.31', '1.0.0'])
       expect(requiredJobsForVersion(version, REQUIRED_JOBS)).toBe(REQUIRED_JOBS);
     const required = requiredJobsForVersion('1.0.0-alpha.30', REQUIRED_JOBS);
     expect(required).toEqual([
-      'End-to-end and installers (windows-latest)',
-      'End-to-end, part 2 of 3 (windows-latest)',
-      'End-to-end, part 3 of 3 (windows-latest)',
+      'Secret scan (gitleaks, whole history)',
+      'Typecheck, lint, unit tests (Ubuntu)',
     ]);
     const sha = 'a'.repeat(40),
       runs = [{ id: 1, event: 'push', head_sha: sha }];
-    const jobs = APP_JOBS.map((name) => ({ name, conclusion: 'success' }));
-    const withoutDuplicate = jobs.filter((job) => !alpha30Deferrals.omittedDuplicateJobs.includes(job.name));
-    expect(ciCheck(runs, { 1: withoutDuplicate }, sha, {}, required, MAC_JOBS).ok).toBe(true);
+    const jobs = [...new Set([...APP_JOBS, ...required])].map((name) => ({ name, conclusion: 'success' }));
+    const onlyRequired = jobs.filter((job) => required.includes(job.name));
+    expect(ciCheck(runs, { 1: onlyRequired }, sha, {}, required, MAC_JOBS).ok).toBe(true);
+    for (const job of onlyRequired)
+      for (const conclusion of ['failure', 'skipped', 'cancelled', null])
+        expect(
+          ciCheck(
+            runs,
+            { 1: onlyRequired.map((entry) => (entry === job ? { ...entry, conclusion } : entry)) },
+            sha,
+            {},
+            required,
+            MAC_JOBS,
+          ).ok,
+          `${job.name}: ${String(conclusion)}`,
+        ).toBe(false);
     for (const name of required)
       expect(
         ciCheck(runs, { 1: jobs.filter((job) => job.name !== name) }, sha, {}, required, MAC_JOBS).ok,

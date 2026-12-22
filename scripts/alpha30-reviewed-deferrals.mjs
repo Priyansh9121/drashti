@@ -38,9 +38,7 @@ export function reviewedTestPatterns(version, enabled = false) {
 }
 export function requiredJobsForVersion(version, allRequired) {
   if (version !== '1.0.0-alpha.30') return allRequired;
-  const omitted = alpha30Deferrals.omittedDuplicateJobs;
-  const expected = [1, 2, 3].map((part) => `End-to-end in Black, part ${part} of 3 (windows-latest)`);
-  if (JSON.stringify(omitted) !== JSON.stringify(expected))
-    throw new Error('Only the three owner-approved duplicate Black jobs may be omitted.');
-  return allRequired.filter((name) => !omitted.includes(name));
+  // Owner, 22 Dec 18:44: "PUSH CI ONLY secret scan+types+lint", alpha.30 only (restore for alpha.31).
+  // Release signing, installers and lifecycle checks stay on the unchanged release.yml route.
+  return ['Secret scan (gitleaks, whole history)', 'Typecheck, lint, unit tests (Ubuntu)'];
 }

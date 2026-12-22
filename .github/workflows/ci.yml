@@ -81,11 +81,18 @@ jobs:
 
   checks:
     name: Typecheck, lint, unit tests (Ubuntu)
+    outputs:
+      alpha30: ${{ steps.release-policy.outputs.alpha30 }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Owner, 22 Dec 18:44: "PUSH CI ONLY secret scan+types+lint", alpha.30 only; restore for alpha.31.
+      - name: Read the alpha.30-only CI policy
+        id: release-policy
+        shell: bash
+        run: node -e "console.log('alpha30=' + (require('./package.json').version === '1.0.0-alpha.30'))" >> "$GITHUB_OUTPUT"
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -117,19 +124,23 @@ jobs:
       # times; if it still cannot be had, a warning says why and those tests are skipped, as before. A download that
       # does not match its SHA-256 fails the job.
       - name: CI's Linux FFmpeg, its pinned SHA-256
+        if: steps.release-policy.outputs.alpha30 != 'true'
         id: ci-ffmpeg-pin
         run: echo "sha256=$(node scripts/fetch-ci-ffmpeg.mjs --sha256)" >> "$GITHUB_OUTPUT"
       - name: Restore CI's Linux FFmpeg download
+        if: steps.release-policy.outputs.alpha30 != 'true'
         id: ci-ffmpeg-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/drashti/ffmpeg-ci
           key: ffmpeg-ci-linux-x64-${{ steps.ci-ffmpeg-pin.outputs.sha256 }}
       - name: Fetch CI's Linux FFmpeg (if it cannot be had, its tests skip, with a warning)
+        if: steps.release-policy.outputs.alpha30 != 'true'
         id: ci-ffmpeg
         run: node scripts/fetch-ci-ffmpeg.mjs
       - name: Save CI's Linux FFmpeg download (pushes to main and phase1)
         if: >-
+          steps.release-policy.outputs.alpha30 != 'true' &&
           steps.ci-ffmpeg.outputs.ready == 'true' && steps.ci-ffmpeg-cache.outputs.cache-hit != 'true' &&
           github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/phase1')
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -137,19 +148,23 @@ jobs:
           path: ~/.cache/drashti/ffmpeg-ci
           key: ffmpeg-ci-linux-x64-${{ steps.ci-ffmpeg-pin.outputs.sha256 }}
       - name: Fetch the Electron binary before the tests (a GitHub 504 retried here, never in a test)
+        if: steps.release-policy.outputs.alpha30 != 'true'
         shell: bash
         continue-on-error: true
         run: for i in 1 2 3 4; do node -e "require('electron')" && break; echo "Electron fetch try $i failed; retrying"; sleep 20; done
       - name: Unit tests (inside Electron's Node)
+        if: steps.release-policy.outputs.alpha30 != 'true'
         run: pnpm test
 
   app:
     name: End-to-end and installers (${{ matrix.os }})
     needs: [secrets, checks]
+    # Owner, 22 Dec 18:44: alpha.30 push CI has no installer/unit/E2E jobs; release.yml is unchanged.
     if: >-
+      needs.checks.outputs.alpha30 != 'true' && (
       github.event_name == 'pull_request' ||
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/phase1'))
+      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/phase1')))
     strategy:
       fail-fast: false
       matrix:
@@ -688,11 +703,13 @@ jobs:
   app-parts:
     name: End-to-end, part ${{ matrix.part }} of ${{ matrix.os == 'macos-latest' && '10' || '3' }} (${{ matrix.os }})
     needs: [secrets, checks]
+    # Owner, 22 Dec 18:44: alpha.30 push CI is secrets/types/lint only; alpha.31 restores this matrix.
     if: >-
+      needs.checks.outputs.alpha30 != 'true' && (
       github.event_name == 'pull_request' ||
       (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/phase1')) ||
       (github.event_name == 'workflow_dispatch' && inputs.specs == '' &&
-      !inputs.screenshots && inputs.unit == '' && inputs.pixels_base == '')
+      !inputs.screenshots && inputs.unit == '' && inputs.pixels_base == ''))
     strategy:
       fail-fast: false
       matrix:
@@ -865,9 +882,9 @@ jobs:
   app-black:
     name: End-to-end in Black, part ${{ matrix.part }} of 3 (windows-latest)
     needs: [secrets, checks]
-    # Alpha.30 only: owner omitted this duplicate round, not reported as a test pass. Restore for alpha.31.
+    # Owner, 22 Dec 18:44: alpha.30 push CI is secrets/types/lint only; alpha.31 restores Black, never a test pass.
     if: >-
-      false && (
+      needs.checks.outputs.alpha30 != 'true' && (
       github.event_name == 'pull_request' ||
       (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/phase1')) ||
       (github.event_name == 'workflow_dispatch' && inputs.os != 'macos' && inputs.specs == '' &&
