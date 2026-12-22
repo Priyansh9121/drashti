@@ -1,16 +1,13 @@
 import { ToolLine } from '../ui/ToolLauncherLine';
 import { useState } from 'react';
 import type { Icon } from '../ui/icons';
-import { KeyboardMusic, PictureInPicture2, QrCode, SlidersHorizontal, Video } from '../ui/icons';
+import { KeyboardMusic, QrCode, SlidersHorizontal, Video } from '../ui/icons';
 import { EmptyState } from '../ui/States';
 import { LIVE_SECTION, Panel } from '../ui/Panel';
 import { openQrSlide } from '../library/QrSlideDialog';
 import { openAddInput } from '../video-inputs/video-inputs-store';
-import { usePipOn } from './pip-store';
 import { openReady } from './ready-store';
 import { openPip } from './pip-open';
-import { PipPanel } from './PipPanel';
-import { Badge } from '../ui/Badge';
 import { openStudio } from '../lower-thirds/lower-thirds-store';
 import { openMidiDialog } from '../midi/MidiTool';
 import { openOsc } from '../osc/osc-store';
@@ -116,35 +113,6 @@ export function VideoInputsSection() {
       data-testid="section-video-inputs"
     >
       {operateOnly ? <VideoInputsOperate /> : <SetupToolLine id="add-video-input" />}
-    </Panel>
-  );
-}
-
-/**
- * Picture in Picture in Pro Mode (alpha.27, pipux10; the owner, 9 Dec: "it was hard for users to figure out how to use
- * it, even with the guide"): its panel, the whole job beside LIVE (PipPanel.tsx), the dialog as its More choices….
- * Nothing shows it since the owner's 11 Dec 2026 "only keep on top": Picture in Picture's own window took its place.
- */
-export function PipPanelSection() {
-  const on = usePipOn();
-  return (
-    <Panel
-      {...LIVE_SECTION}
-      help="pip"
-      title="Picture in Picture"
-      icon={PictureInPicture2}
-      remember="picture-in-picture"
-      badge={
-        on ? (
-          <Badge tone="live" data-testid="pip-on-badge">
-            On
-          </Badge>
-        ) : undefined
-      }
-      bodyClassName="px-3 pb-3"
-      data-testid="section-picture-in-picture"
-    >
-      <PipPanel />
     </Panel>
   );
 }

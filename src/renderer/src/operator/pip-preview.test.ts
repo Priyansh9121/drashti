@@ -13,8 +13,7 @@ import { PipPreviewView } from './PipPreview';
 
 /*
  * Picture in Picture's preview (QA24-PIPPREVIEW-1, the owner: "in picture in picture, add a preview to see how it
- * looks"): the box over the picture the screens show now, before it goes up, in the dialog and in the section under
- * LIVE. Its place, size, border and corners are the screens' own (checked against the hall's Scene drawing the same
+ * looks"): the box over the picture the screens show now, before it goes up, in the dialog. Its place, size, border and corners are the screens' own (checked against the hall's Scene drawing the same
  * box), it follows each choice, it says in words what it shows, and it sends nothing anywhere: no command, no
  * capture. Rendered without a page: nothing loads, only what each draws is read. Placeholder names only.
  */
@@ -70,7 +69,6 @@ const view = (
       canvas,
       scaling: 'fit',
       languages: null,
-      lead: 'preview',
       testId: 'pip-preview',
     }),
   );
@@ -277,12 +275,7 @@ describe('what the preview draws, from stills only', () => {
     expect(html).toContain('data-a11y-picture');
     expect(html).toContain('data-testid="pip-preview-words"');
     expect(html).toContain(
-      previewWords(
-        'preview',
-        place(),
-        { kind: 'slides' },
-        previewBehind(show(), DEFAULT_LIVE_GROUP_LOOK, true),
-      ),
+      previewWords(place(), { kind: 'slides' }, previewBehind(show(), DEFAULT_LIVE_GROUP_LOOK, true)),
     );
   });
 });
@@ -291,18 +284,12 @@ describe('the preview’s words', () => {
   const behind = previewBehind(show(), DEFAULT_LIVE_GROUP_LOOK, false);
   it('say where the box sits, its size and look, what it holds and what is behind it', () => {
     expect(
-      previewWords(
-        'preview',
-        place(),
-        { kind: 'slides' },
-        previewBehind(show(), DEFAULT_LIVE_GROUP_LOOK, true),
-      ),
+      previewWords(place(), { kind: 'slides' }, previewBehind(show(), DEFAULT_LIVE_GROUP_LOOK, true)),
     ).toBe(
       'Preview: in the bottom right, Medium, with a thin border and rounded corners, holding the slides, over what the screens show now (a picture).',
     );
     expect(
       previewWords(
-        'preview',
         place({ corner: 'top-left', size: 'small', border: false, rounded: false }),
         { kind: 'media', mediaId: 'm', media: 'video', name: 'Placeholder clip.webm' },
         behind,
@@ -310,27 +297,18 @@ describe('the preview’s words', () => {
     ).toBe(
       'Preview: in the top left, Small, with no border and square corners, holding “Placeholder clip.webm”, over what the screens show now (a picture and a slide).',
     );
-    expect(
-      previewWords('preview', place({ corner: null, x: 0.4, y: 0.2 }), { kind: 'none' }, behind),
-    ).toContain('where it was dragged (40% across, 20% down)');
+    expect(previewWords(place({ corner: null, x: 0.4, y: 0.2 }), { kind: 'none' }, behind)).toContain(
+      'where it was dragged (40% across, 20% down)',
+    );
   });
 
   it('say a camera shows by its name, and when black-out or the Wallpaper covers the box', () => {
-    const camera = previewWords('preview', place(), { kind: 'input', name: 'Placeholder input' }, behind);
+    const camera = previewWords(place(), { kind: 'input', name: 'Placeholder input' }, behind);
     expect(camera).toContain('holding the video input “Placeholder input”');
     expect(camera).toContain('The preview opens no camera: a video input shows here by name.');
     const covered = previewBehind(show({}, { blackout: true }), DEFAULT_LIVE_GROUP_LOOK, false);
-    expect(previewWords('preview', place(), { kind: 'slides' }, covered)).toContain(
+    expect(previewWords(place(), { kind: 'slides' }, covered)).toContain(
       'Black-out is on now: the screens show the box once it is off.',
-    );
-  });
-
-  it('in the section: where the next box goes, or the box up now', () => {
-    expect(previewWords('next', place(), { kind: 'none' }, behind)).toMatch(
-      /^The next box: in the bottom right, Medium/u,
-    );
-    expect(previewWords('now', place(), { kind: 'slides' }, behind)).toMatch(
-      /^The box now: in the bottom right/u,
     );
   });
 });

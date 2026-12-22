@@ -1,12 +1,11 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { deckSlideAt } from '../../../shared/deck-show';
 import type { PipPlace, SlideLayer } from '../../../shared/engine/state';
 import { languageView } from '../../../shared/language-view';
 import { DEFAULT_LIVE_GROUP_LOOK } from '../../../shared/looks';
 import type { Lang } from '../../../shared/model';
-import { DEFAULT_PIP_PLACE } from '../../../shared/pip';
 import type { Size } from '../../../shared/scaling';
 import type { ScalingMode } from '../../../shared/screens';
 import { useEngine } from '../engine/engine-store';
@@ -22,20 +21,17 @@ import {
   type PreviewBehind,
   previewBehind,
   previewFrame,
-  type PreviewLead,
   previewParts,
   type PreviewSource,
   previewState,
   previewWords,
 } from './pip-preview';
-import { followRememberedPlace, useBoxName, usePipPlace } from './pip-store';
 
 /*
  * Picture in Picture's preview (QA24-PIPPREVIEW-1, the owner, 26 Nov 2026: "in picture in picture, add a preview to see
  * how it looks"), in the Lower Thirds studio's way (lower-thirds/studio/StudioPreview.tsx): a picture of the screens at
- * their shape, the box over what they show now, before it goes up, with its words beside it. In Picture in Picture…
- * it follows the choices as they are made (what goes in the box, where, the size, the border and corners); in the
- * section under LIVE it shows where the next box goes and how it looks, or the box up now.
+ * their shape, the box over what they show now, before it goes up, with its words beside it. It follows the dialog's
+ * choices as they are made (what goes in the box, where, the size, the border and corners).
  *
  * It sends nothing anywhere, and adds nothing to the show's computer: it draws stills only, as Next up's picture does
  * (operator/NextPreview.tsx): a picture with its look, a video's still frame, the slide with its videos as stills, the
@@ -182,7 +178,7 @@ function InBox({
     case 'input':
       return <StandIn kind="input" label="Video input:" name={source.name} />;
     case 'none':
-      // Only the section's, with no box up: where the next one goes.
+      // Nothing to choose yet: where the box goes.
       return <StandIn kind="none" label="Picture in picture" name="" />;
   }
 }
@@ -196,7 +192,6 @@ export interface PipPreviewViewProps {
   scaling: ScalingMode;
   /** A kirtan's languages, as the first audience group shows them (LIVE's). */
   languages: readonly Lang[] | null;
-  lead: PreviewLead;
   testId: string;
   className?: string;
 }
@@ -209,7 +204,6 @@ export function PipPreviewView({
   canvas,
   scaling,
   languages,
-  lead,
   testId,
   className,
 }: PipPreviewViewProps) {
@@ -262,7 +256,7 @@ export function PipPreviewView({
         </div>
       </div>
       <p data-testid={`${testId}-words`} className="text-xs text-muted">
-        {previewWords(lead, place, source, behind)}
+        {previewWords(place, source, behind)}
       </p>
     </div>
   );
@@ -307,39 +301,8 @@ export function PipPreview({
       canvas={canvas}
       scaling={scaling}
       languages={languages}
-      lead="preview"
       testId="pip-preview"
       {...(className ? { className } : {})}
-    />
-  );
-}
-
-/**
- * The section's preview, under LIVE: the box up now where the screens have it, with what is in it; with none up,
- * where the next box goes and how it looks, as the library remembers it (read as the section opens and each time the
- * box comes off, and kept as the dialog or a drag in LIVE changes it: pip-store.ts).
- */
-export function PipSectionPreview() {
-  const { state, look, canvas, scaling, languages } = useShown();
-  const box = state?.layers.pip ?? null;
-  const name = useBoxName(box);
-  const remembered = usePipPlace((s) => s.place);
-  useEffect(() => followRememberedPlace(), []);
-  let source: PreviewSource = { kind: 'none' };
-  if (box?.source.kind === 'slides') source = { kind: 'slides' };
-  else if (box?.source.kind === 'media') source = { ...box.source, name };
-  else if (box?.source.kind === 'input') source = { kind: 'input', name: box.source.name };
-  return (
-    <PipPreviewView
-      place={box?.place ?? remembered ?? DEFAULT_PIP_PLACE}
-      source={source}
-      behind={previewBehind(state, look, source.kind === 'slides')}
-      canvas={canvas}
-      scaling={scaling}
-      languages={languages}
-      lead={box ? 'now' : 'next'}
-      testId="pip-section-preview"
-      className="max-w-72"
     />
   );
 }
