@@ -361,9 +361,12 @@ test('flash safety: a moving colour’s light, the whole window, at most 3 swing
       const [p] = await d.library.listPresentations();
       await d.engine.dispatch({ type: 'goLive', presentationId: p?.id ?? '', slideIndex: 0 });
     });
-    expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMoving(true))).toEqual({
-      ok: true,
-    });
+    const moving = async (on: boolean) => {
+      expect(
+        await win.evaluate((to) => (globalThis as PageGlobals).drashti.appearance.setMoving(to), on),
+      ).toEqual({ ok: true });
+      await expect(html(win)).toHaveAttribute('data-moving', on ? 'on' : 'off');
+    };
     await expect(html(win)).toHaveAttribute('data-chip', 'yes');
     for (const [id, kinds, count] of [
       [DEFAULT_DARK.id, 'light blaze sweep', ULTRA],
@@ -371,7 +374,10 @@ test('flash safety: a moving colour’s light, the whole window, at most 3 swing
       ['s51', 'light sweep', EXTREME],
       ['s11', 'sweep', 0],
     ] as const) {
+      // Turned on just before, so the light over the bar, which passes 3 to 9 s after that and then rests, is in it.
+      await moving(false);
       await choose(win, id);
+      await moving(true);
       await expect(html(win)).toHaveAttribute('data-look-motion', kinds);
       await expectMoving(win, count, `${id}: moves before the recording`);
       await flashWindow(win, id, 14_000, results);
