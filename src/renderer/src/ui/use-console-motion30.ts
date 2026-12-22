@@ -102,7 +102,9 @@ export function subscribe(listener: () => void): () => void {
     root.dataset['consolePointer30'] = 'no';
     document.addEventListener('pointerdown', input, { capture: true, passive: true });
     document.addEventListener('pointermove', input, { capture: true, passive: true });
-    document.addEventListener('keydown', input, true);
+    // On the window: a menu, a number box and a find box take their own keys there and let them go no further, so heard
+    // on the document Escape left the pointer's motion on, and the menu it closed still played its exit (alpha.31).
+    window.addEventListener('keydown', input, true);
     const stopPointer = installConsolePointer30(document);
     changed();
     const observer = new MutationObserver(changed);
@@ -118,7 +120,7 @@ export function subscribe(listener: () => void): () => void {
       stopConsoleAnimations30();
       document.removeEventListener('pointerdown', input, true);
       document.removeEventListener('pointermove', input, true);
-      document.removeEventListener('keydown', input, true);
+      window.removeEventListener('keydown', input, true);
       pointer = false;
       delete root.dataset['consolePointer30'];
       observer.disconnect();
