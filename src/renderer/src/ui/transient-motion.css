@@ -79,7 +79,8 @@ body.operator[data-by-key]
     [data-motion='sheet'],
     [data-motion='pop'],
     [data-motion='pop'] > :is(p),
-    [data-motion='pop'] .motionui-visual
+    [data-motion='pop'] .motionui-visual,
+    [role='dialog'] [data-motion='notice'] .motionui-visual
   ),
 body.operator[data-by-key] :is([data-motion='dialog'], [data-motion='sheet']) > div > header::after {
   animation-duration: 0s !important;

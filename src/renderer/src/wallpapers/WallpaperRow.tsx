@@ -111,7 +111,7 @@ export function WallpaperRowView({
           onClick={onChoose}
         >
           {/* In a face of its own: what is straight in a button gives with its press, and this turns as well. */}
-          <span className="inline-flex">
+          <span data-console-motion-paint30="" className="inline-flex">
             <TurningChevron open={pickerExpanded} from="down" />
           </span>
         </Button>
