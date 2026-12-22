@@ -163,12 +163,12 @@ test(`${String(STEPS)} random acts (seed ${String(SEED)}): Drashti answers after
         const id = pick(COLOURS);
         acts.push(`${mode} in ${id}`);
         await win.evaluate(
-          async ([m, id]) => {
+          async ({ m, id }) => {
             const d = (globalThis as PageGlobals).drashti;
-            await d.app.setMode(m as 'pro' | 'simple');
+            await d.app.setMode(m);
             await d.appearance.choose(id);
           },
-          [mode, id],
+          { m: mode, id },
         );
         await win.waitForFunction(
           (m) => (m === 'simple') === (document.querySelector('[data-console-mode="simple"]') !== null),
