@@ -76,7 +76,8 @@ const outputWindows = (app: ElectronApplication) =>
         return url.includes('output.html') && !url.includes('identify=');
       })
       .map(
-        (w) => `${new URL(w.webContents.getURL()).searchParams.get('screen') ?? ''}:${String(w.isVisible())}`,
+        (w) =>
+          `${new URL(w.webContents.getURL() || 'about:blank').searchParams.get('screen') ?? ''}:${String(w.isVisible())}`,
       ),
   );
 

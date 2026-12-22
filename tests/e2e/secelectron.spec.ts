@@ -80,8 +80,9 @@ test('renderer navigation cannot replace the operator document; anchors and reco
     await operatorReady(operator);
     const original = operator.url();
     const result = await app.evaluate(async ({ BrowserWindow }) => {
+      // A window made just now has no address yet.
       const contents = BrowserWindow.getAllWindows().find((w) =>
-        new URL(w.webContents.getURL()).pathname.endsWith('/index.html'),
+        new URL(w.webContents.getURL() || 'about:blank').pathname.endsWith('/index.html'),
       )?.webContents;
       if (!contents) throw new Error('Operator missing');
       const prevented = new Promise<boolean>((resolve) => {
