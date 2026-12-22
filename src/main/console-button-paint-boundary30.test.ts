@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { declarationsOf, styleRulesOf } from './testing/window-style-rules';
 const css = readFileSync(new URL('../renderer/src/ui/console-button-motion30.css', import.meta.url), 'utf8');
@@ -52,10 +53,10 @@ it('keeps the public press target still and moves only private words/icons, neve
 });
 
 it('no rule hangs on whether the mouse or the keys are in use: every button was styled again at the first key', () => {
-  const src = new URL('../renderer/src/', import.meta.url);
+  const src = join(__dirname, '../renderer/src');
   const sheets = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.css'));
   expect(sheets.length).toBeGreaterThan(20);
-  const said = (file: string) => readFileSync(new URL(file, src), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
+  const said = (file: string) => readFileSync(join(src, file), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
   expect(sheets.filter((file) => said(file).includes('data-console-pointer30'))).toEqual([]);
 });
 
