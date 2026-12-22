@@ -32,7 +32,7 @@ import { conversionLabel, convertingWords, jobBusy } from './converting';
 import { EmptyState } from '../ui/States';
 import { importWithDialog } from './import-store';
 import { Truncate } from '../ui/Truncate';
-import { layoutRows, visibleRows } from '../ui/virtual';
+import { layoutRows, showScrolledRows, visibleRows } from '../ui/virtual';
 import {
   BoxOverlay,
   boxChoice,
@@ -475,13 +475,7 @@ function MediaFiles({ platform }: { platform: string }) {
             void requestMediaRemoval();
           }}
           onScroll={(e) => {
-            const { scrollTop: top, clientHeight: height } = e.currentTarget;
-            const now = visibleRows(layout, top, height, MARGIN);
-            // Drawn within this very frame: a turn later, a fast scroll showed an empty list first (alpha.31).
-            if (now.start !== start || now.end !== end)
-              flushSync(() => {
-                setView({ top, height });
-              });
+            showScrolledRows(e.currentTarget, layout, MARGIN, { start, end }, setView);
           }}
         >
           <BoxOverlay box={box.box} as="li" />

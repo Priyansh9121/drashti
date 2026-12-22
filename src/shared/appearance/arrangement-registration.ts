@@ -4,7 +4,6 @@ import approvedThroughT from './approved-arrangements-i-t.v2.json';
 import { ALL_EXPANSION_ARRANGEMENT_IDS, type ExpansionArrangementId } from './arrangement-ids';
 
 export {
-  ADDITIONAL_ARRANGEMENT_IDS,
   ALL_EXPANSION_ARRANGEMENT_IDS,
   APPROVED_ARRANGEMENT_IDS,
   type ApprovedArrangementId,

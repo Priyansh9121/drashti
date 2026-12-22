@@ -3,7 +3,6 @@ import { useWorkProps30 } from './operator-work30';
 import { OperatorSkeleton30 } from './OperatorSkeleton30';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
-import { flushSync } from 'react-dom';
 import type { PresentationSummary } from '../../../shared/library';
 import { actionFor, LIBRARY_KEYMAP } from '../../../shared/keymap';
 import { LANGS } from '../../../shared/model';
@@ -42,7 +41,7 @@ import { EmptyState } from '../ui/States';
 import { TabPanel, Tabs } from '../ui/Tabs';
 import { useListMotion } from '../ui/structure-motion';
 import { Truncate } from '../ui/Truncate';
-import { layoutRows, scrollToShow, visibleRows } from '../ui/virtual';
+import { layoutRows, scrollToShow, showScrolledRows, visibleRows } from '../ui/virtual';
 import {
   BoxOverlay,
   boxChoice,
@@ -448,13 +447,7 @@ export function PresentationList({ platform }: { platform: string }) {
             onPointerDown={box.onPointerDown}
             onKeyDown={onKeyDown}
             onScroll={(e) => {
-              const { scrollTop: top, clientHeight: height } = e.currentTarget;
-              const now = visibleRows(layout, top, height, MARGIN);
-              // Drawn within this very frame: a turn later, a fast scroll showed an empty list first (alpha.31).
-              if (now.start !== start || now.end !== end)
-                flushSync(() => {
-                  setView({ top, height });
-                });
+              showScrolledRows(e.currentTarget, layout, MARGIN, { start, end }, setView);
             }}
           >
             <BoxOverlay box={box.box} as="li" />

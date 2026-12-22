@@ -45,7 +45,7 @@ function unlayeredRules(sheet: string): Rule[] {
       const kept = (h: string) =>
         !h.startsWith('@layer') &&
         !h.startsWith('@keyframes') &&
-        !/not\s*\(\s*forced-colors:\s*active\s*\)/u.test(h);
+        !/not\s*\(\s*forced-colors:\s*active\s*\)|\(\s*forced-colors:\s*none\s*\)/u.test(h);
       if (!head.startsWith('@') && heads.every(kept))
         rules.push({
           sheet,

@@ -63,6 +63,6 @@ it('retains native transport padding and gap as the explicit Console room fallba
   const transport = css('operator/arrangement-live.css');
   expect(transport).toContain('gap: var(--room-gap, 8px);');
   expect(transport).toContain(
-    'padding: var(--room-gap, calc(0.5rem - var(--live-give-next, 0px))) var(--room-panel, 12px) 0;',
+    'padding: calc(var(--room-gap, 0.5rem) - var(--live-give-next, 0px)) var(--room-panel, 12px) 0;',
   );
 });
