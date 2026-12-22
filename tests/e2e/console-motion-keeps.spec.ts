@@ -384,7 +384,16 @@ async function heldPress(page: Page, button: Locator, at: { x: number; y: number
       .toEqual({ scale: 0.97, giving: 0, held: true, motion: 'on', pointer: 'yes', hidden: false });
   else {
     await letTimePass(page, 150, 'a press that would give has given');
-    expect(await faceScale(button), 'Reduced: the face stays').toBe(1);
+    // With no movement the button has no face of its own to give: neither it nor anything in it has moved.
+    expect(
+      await button.evaluate((node) =>
+        [node, ...node.children].map((part) => {
+          const { transform, scale } = getComputedStyle(part);
+          return `${transform} ${scale}`;
+        }),
+      ),
+      'Reduced: all of the button stays',
+    ).toEqual(await button.evaluate((node) => [node, ...node.children].map(() => 'none none')));
   }
   await page.mouse.up();
 }
