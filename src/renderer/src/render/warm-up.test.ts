@@ -13,6 +13,7 @@ import type { SlideLayer } from '../../../shared/engine/state';
 import { MOVEMENTS } from '../../../shared/looks';
 import { TRANSITION_KINDS } from '../../../shared/model';
 import { OPENING_START_HOLD_MS } from '../../../shared/opening';
+import { LIVE_WAITS, windowWarms } from '../opening/opening-order';
 import { deckTransitionFrame, deckWipeShows, wipeSlideMask } from './transition-frame';
 import {
   handOverWarmUp,
@@ -381,6 +382,11 @@ describe('the warm-up and the opening (Session 59)', () => {
     // later. On CI's Mac the warm-up reached its cap, and the opening moved for 17 frames while that step still ran
     // (opening-timing.spec.ts:243, Session 59's final quick check).
     expect(OPENING_START_HOLD_MS).toBeGreaterThan(WARM_UP_LONGEST_MS);
+  });
+
+  it('with a hall screen here that is two warm-ups in turn, longer than it holds: so it never waits for the window’s, which begins once it has gone (alpha.31)', () => {
+    expect(2 * WARM_UP_LONGEST_MS).toBeGreaterThan(OPENING_START_HOLD_MS);
+    expect(windowWarms([LIVE_WAITS])).toBe(false);
   });
 });
 

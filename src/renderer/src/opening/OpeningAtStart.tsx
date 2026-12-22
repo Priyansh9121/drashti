@@ -22,6 +22,7 @@ import {
   waitToBeSeen,
   watchFrame,
   windowMayStart,
+  windowWarms,
 } from './opening-order';
 import { OpeningPlayer } from './OpeningPlayer';
 import './opening-start.css';
@@ -77,9 +78,14 @@ const windowOpen = () => document.documentElement.hasAttribute('data-opened');
 
 /**
  * Whether the window's own GPU warm-up still draws: its LIVE picture's (render/WarmUp.tsx, there from when the window
- * starts until it is over; read as the Performance check's cold start reads it, main/perftest.ts).
+ * starts until it is over), but for one that waits for a hall screen's and for this opening's end (opening-order.ts).
  */
-const windowWarming = () => document.querySelector('[data-testid="live-preview"] [data-warm-up]') !== null;
+const windowWarming = () =>
+  windowWarms(
+    Array.from(document.querySelectorAll('[data-testid="live-preview"] [data-warm-up]'), (el) =>
+      el.getAttribute('data-warm-up'),
+    ),
+  );
 
 // Allow regular frames on slow displays and reject the long gaps caused by loading the operator window.
 const OPENING_FRAME_BUDGET_MS = 50;

@@ -1,6 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   afterCoverFrame,
+  hallScreenHere,
+  LIVE_WAITS,
+  openingGone,
   openingHolds,
   openingPrepares,
   photoWait,
@@ -11,8 +14,10 @@ import {
   waitToBeSeen,
   watchFrame,
   windowMayStart,
+  windowWarms,
 } from './opening-order';
 import { OPENING_UNSEEN_HOLD_MS } from '../../../shared/opening';
+import type { ScreenRole, ScreensSnapshot, ScreenState } from '../../../shared/screens';
 
 /*
  * The order of Drashti's start under the opening (Session 57, item 6). On CI's Mac the window starting underneath took
@@ -103,6 +108,18 @@ describe('the opening holds, black', () => {
     expect(openingHolds({ ...warming, waitedOut: true })).toBe(true);
   });
 
+  // alpha.31: with a hall screen here that warm-up waits for the hall's, seconds on a slow computer, and the opening held
+  // over the controls for all of it.
+  it('but never for a warm-up that waits for a hall screen’s: the opening goes as soon as the window is ready', () => {
+    const ready = { ...covered, windowOpened: true, windowFrameReady: true };
+    const holds = (...marks: string[]) => openingHolds({ ...ready, windowWarming: windowWarms(marks) });
+    expect(holds(LIVE_WAITS)).toBe(false);
+    expect(holds()).toBe(false);
+    // Its chunk to come, or any step of it: held, as with no hall screen.
+    for (const mark of ['coming', 'mounting', 'turning', 'before', 'during', 'settle'])
+      expect(holds(mark), mark).toBe(true);
+  });
+
   it('for OPENING_START_HOLD_MS at most for the window: then it moves, as it would', () => {
     const late = { ...covered, windowWarming: true, waitedOut: true, startWaitedOut: true };
     expect(openingHolds(late)).toBe(false);
@@ -127,6 +144,56 @@ describe('the opening holds, black', () => {
     expect(openingHolds({ ...covered, ended: true })).toBe(false);
     expect(openingHolds({ ...covered, plan: 'none' })).toBe(false);
     expect(openingHolds({ ...covered, plan: 'asking' })).toBe(false);
+  });
+});
+
+describe('the LIVE picture’s warm-up, with a hall screen here (alpha.31)', () => {
+  const screens = (role: ScreenRole, state: ScreenState, nodeId: string | null = null) =>
+    ({
+      groups: [{ id: 'g', name: 'Placeholder group', role, screens: [{ id: 's', nodeId }] }],
+      status: [{ screenId: 's', state, displayId: 1 }],
+    }) as unknown as ScreensSnapshot;
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('waits where one of this computer’s own that warm up is open: not a stage screen, a paired computer’s or one off', () => {
+    expect(hallScreenHere(screens('audience', 'showing'))).toBe(true);
+    expect(hallScreenHere(screens('keyfill', 'showing'))).toBe(true);
+    expect(hallScreenHere(screens('stage', 'showing'))).toBe(false);
+    expect(hallScreenHere(screens('audience', 'showing', 'a node'))).toBe(false);
+    expect(hallScreenHere(screens('audience', 'disabled'))).toBe(false);
+    expect(hallScreenHere(screens('audience', 'missing-display'))).toBe(false);
+    expect(hallScreenHere(null)).toBe(false);
+  });
+
+  it('then begins only once the opening has gone from the window; at once where none is over it', async () => {
+    let cover: object | null = {};
+    let changed: () => void = () => undefined;
+    const disconnect = vi.fn();
+    vi.stubGlobal('document', { body: {}, querySelector: () => cover });
+    vi.stubGlobal(
+      'MutationObserver',
+      class {
+        observe = vi.fn();
+        disconnect = disconnect;
+        constructor(run: () => void) {
+          changed = run;
+        }
+      },
+    );
+    const begins = vi.fn();
+    void openingGone().then(begins);
+    // Something else comes and goes on the page's body.
+    changed();
+    await Promise.resolve();
+    expect(begins).not.toHaveBeenCalled();
+    cover = null;
+    changed();
+    await Promise.resolve();
+    expect(begins).toHaveBeenCalledTimes(1);
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    await expect(openingGone()).resolves.toBeUndefined();
   });
 });
 
