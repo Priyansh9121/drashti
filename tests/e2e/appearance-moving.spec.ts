@@ -5,6 +5,7 @@ import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { FOLLOW } from '../../src/shared/appearance/appearances';
+import { failuresOf, flashWindow, type Results } from './flash-29';
 import {
   chooseMenuItem,
   holdStill,
@@ -337,6 +338,57 @@ test('without a graphics chip no light moves, and none of it is a layer of its o
   } finally {
     await app.close();
   }
+});
+
+/*
+ * At most 3 swings of light a second, over the window and each quarter, and of saturated red (flash-29.ts's judge, WCAG
+ * 2.3.1): the flash specs hold Moving Off, as each Take there waits for every window to rest, so the light is judged
+ * here alone, with a slide live and nothing taken. The two Ultra Pro Max defaults (dark, and light, where the pools are
+ * strongest), an Extreme master's three pools, and a shiny colour with only the light over its bar. 14 s each: one whole
+ * run along the metal is 13.
+ */
+test('flash safety: a moving colour’s light, the whole window, at most 3 swings a second, red too', async () => {
+  test.setTimeout(150_000);
+  const { app } = await launchApp({ ...WITH_A_CHIP, DRASHTI_TEST_MOTION_AT_START: 'calm' });
+  const results: Results = {};
+  try {
+    const win = await operatorPage(app);
+    await win.emulateMedia({ reducedMotion: 'no-preference' });
+    await operatorReady(win);
+    await opened(win);
+    await win.evaluate(async () => {
+      const d = (globalThis as PageGlobals).drashti;
+      const [p] = await d.library.listPresentations();
+      await d.engine.dispatch({ type: 'goLive', presentationId: p?.id ?? '', slideIndex: 0 });
+    });
+    const moving = async (on: boolean) => {
+      expect(
+        await win.evaluate((to) => (globalThis as PageGlobals).drashti.appearance.setMoving(to), on),
+      ).toEqual({ ok: true });
+      await expect(html(win)).toHaveAttribute('data-moving', on ? 'on' : 'off');
+    };
+    await expect(html(win)).toHaveAttribute('data-chip', 'yes');
+    for (const [id, kinds, count] of [
+      [DEFAULT_DARK.id, 'light blaze sweep', ULTRA],
+      [DEFAULT_LIGHT.id, 'light blaze sweep', ULTRA],
+      ['s51', 'light sweep', EXTREME],
+      ['s11', 'sweep', 0],
+    ] as const) {
+      // Turned on just before, so the light over the bar, which passes 3 to 9 s after that and then rests, is in it.
+      await moving(false);
+      await choose(win, id);
+      await moving(true);
+      await expect(html(win)).toHaveAttribute('data-look-motion', kinds);
+      await expectMoving(win, count, `${id}: moves before the recording`);
+      await flashWindow(win, id, 14_000, results);
+      await expectMoving(win, count, `${id}: moves after it`);
+    }
+  } finally {
+    await app.close();
+  }
+  console.log(`LIGHT-FLASH ${JSON.stringify(results)}`);
+  expect(Object.keys(results), 'colours recorded').toHaveLength(4);
+  expect(failuresOf(results)).toEqual([]);
 });
 
 /** Recording begun, into a folder of the test's own (stream-pictures.spec.ts's way): never to the internet. */

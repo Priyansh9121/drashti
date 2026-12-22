@@ -27,3 +27,11 @@ it('keeps room beside the live words and short mode labels at narrow widths', ()
     /\[data-console-mode-action\]\s*\{[^}]*width:\s*auto\s*!important;[^}]*min-width:\s*44px;[^}]*padding-inline:\s*10px\s*!important/u,
   );
 });
+
+it('colours every word of the LIVE line by its own mark, never by :has() before a *', () => {
+  // One such rule in the page, and whatever comes into a row or a column has all of it styled again: a change of
+  // mode styled the whole window twice (alpha.31).
+  const look = readFileSync(join(__dirname, '../renderer/src/styles/look31.css'), 'utf8');
+  expect(look).toMatch(/\[data-testid='live-status'\]\[data-on-air\]\s*\{\s*& :is\(\*/u);
+  expect(look).not.toMatch(/:has\([^{}]*\{[^{}]*&\s+(?::is\(\s*)?\*/u);
+});

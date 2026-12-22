@@ -84,7 +84,7 @@ import { CARD_UNDER_MOUSE, RowDelete } from '../ui/RowDelete';
 import { EmptyState } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
 import { TurningChevron } from '../ui/TurningChevron';
-import { useRowsDrawn } from '../ui/rows-drawn';
+import { AT_ONCE, useRowsDrawn } from '../ui/rows-drawn';
 import { plural } from '../ui/text';
 import { BoxOverlay, boxChoice, ChosenBar, isSelectAll, rowsTouching, useBoxSelect } from '../ui/select-many';
 import { SteadyRoom, useSteadyRoom } from '../ui/steady-room';
@@ -1436,6 +1436,10 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
     rows.findLastIndex(
       ({ item }) => item.id === liveItem || item.id === shownItem || item.id === found?.itemId,
     ),
+    // In the list, with its slides' rows under it: thirty open presentations were many screenfuls at once.
+    layout.layout === 'grid'
+      ? undefined
+      : (at) => 1 + Math.min(AT_ONCE, byItem.get(rows[at]?.item.id ?? '')?.slides.length ?? 0),
   );
   const rowsNow = useMemo(() => rows.slice(0, drawn), [rows, drawn]);
   // A download from a link, just in (Session 54): its card brought into view, never given the keyboard.

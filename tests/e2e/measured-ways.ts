@@ -7,8 +7,14 @@
  *
  * Each is its exact angle, stops and shadow as the page reports them; `C` stands for a colour, which is the shown
  * colour's own. Every other way still fails appearance-drawing.spec.ts and look-depth.spec.ts. So do the Pro / Simple
- * knob's own (its metal at 100deg and its shadow `0px 5px 6px 1px`): the first change of mode is 50 to 95 ms longer with
- * the look, and which way does that is not known yet.
+ * knob's own (its metal at 100deg and its shadow `0px 5px 6px 1px`): it is part of what makes a change of mode longer, at
+ * every change and not the first alone, mostly by 15 to 30 ms of some 90 (88 / 71 with the knob to Simple, 59 / 69 with
+ * it flat; to Pro 93 / 99 and 77 / 76; two turns, s71).
+ *
+ * And three more fail that nobody has timed with certainty: the same 100deg metal on the brand tile (26 dark bars; the
+ * two colours timed have none there) and on Next in the Appearance window's small pictures (both were gone in the build
+ * without the look, but whether one was in sight was not read), and a quiet button's face while pointed at (its stop at
+ * 60 %, its shadow `0px 7px 9px -5px`; the button timed was one of the top bar's, which has a face of its own).
  *
  * The numbers: the longest frame in ms, with the look / without it, s71 then s75.
  */
