@@ -23,7 +23,7 @@ const SIZES = [
   [1440, 831],
   [1920, 1080],
 ] as const;
-const COLOURS = ['s71', 's72', 's73', 's74', 's75', 's58', 'black', 'white'];
+const COLOURS = ['s71', 's72', 's73', 's74', 's75', 's58', 's01', 's02'];
 /** Never pressed: what leaves this computer, ends Drashti, or writes a recording into the owner's folders. */
 const NEVER =
   /quit|sign out|check for updates|stream|broadcast|record|install|restart|start again|another computer|node|transfer|backup|back up|export|save (a|the) copy|report a problem|website|e-?mail/iu;
@@ -163,12 +163,12 @@ test(`${String(STEPS)} random acts (seed ${String(SEED)}): Drashti answers after
         const id = pick(COLOURS);
         acts.push(`${mode} in ${id}`);
         await win.evaluate(
-          async ([m, id]) => {
+          async ({ m, id }) => {
             const d = (globalThis as PageGlobals).drashti;
-            await d.app.setMode(m as 'pro' | 'simple');
+            await d.app.setMode(m);
             await d.appearance.choose(id);
           },
-          [mode, id],
+          { m: mode, id },
         );
         await win.waitForFunction(
           (m) => (m === 'simple') === (document.querySelector('[data-console-mode="simple"]') !== null),

@@ -332,6 +332,16 @@ describe('every native Cover and drawing has its turns once the pictures are dec
   );
 });
 
+it('says how many turns the cycle since the decode still lacks', () => {
+  const turns = structuralWarmTurns();
+  for (let n = 0; n < 30; n++) turns.next();
+  expect(turns.left()).toBe(0);
+  turns.decoded(14);
+  expect(turns.left(), 'none of them counts from before the decode').toBe(STRUCTURAL_WARM_TURNS);
+  for (let n = 0; n < 12; n++) turns.next();
+  expect(turns.left()).toBe(STRUCTURAL_WARM_TURNS - 12);
+});
+
 it('gives the decoded rounded image four visible turns before the existing top-up can be cut', async () => {
   const turns = structuralWarmTurns();
   // The slow first cycle can end before the late image turn. Decode attempts then settle, as in WarmUp.

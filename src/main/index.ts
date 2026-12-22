@@ -477,6 +477,7 @@ import { applyStreamSessionSecurity, createProgramWindow, STREAM_PARTITION } fro
 import { createStreamSoundWindow } from './stream/stream-sound-window';
 import { StreamPageWarmUp } from './stream/stream-warm';
 import { OutputsWarmedHere } from './outputs/outputs-warm';
+import { chipOf, drawingCode, WarmedBefore } from './outputs/warmed-before';
 import { applyCaptureRules } from './stream/capture-rules';
 import { PipPlaces } from './pip/pip-places';
 import { PipLayoutsLibrary } from './pip/pip-layouts';
@@ -807,6 +808,7 @@ app.on('child-process-gone', (_event, details) => {
   liveLines.gpuStopped();
   // What the outputs' warm-ups made went with it: an output opened from now warms up again (outputs/outputs-warm.ts).
   outputsWarmed.gpuGone();
+  warmedBefore.gpuGone();
   log.warn(
     `The GPU process stopped (${details.reason}); its features now: ${JSON.stringify(app.getGPUFeatureStatus())}`,
   );
@@ -844,6 +846,34 @@ const outputsWarmed = new OutputsWarmedHere(
   () => !pagesSkipWarmUp(),
 );
 /**
+ * No warm-up at a start whose drawing an earlier one already made (alpha.31, outputs/warmed-before.ts): the same Drashti,
+ * Chromium, system, graphics chip and driver, drawn the same way on displays of the same colours.
+ */
+const warmedBefore = new WarmedBefore({
+  folder: app.getPath('userData'),
+  kind: async () => {
+    // On a Mac the complete details name the driver, and cost no more than the basic ones (windows/rendering-gpu.ts).
+    const chip = chipOf(await app.getGPUInfo(process.platform === 'darwin' ? 'complete' : 'basic'));
+    if (chip === null || !warmsUp(gpuStatus())) return null;
+    const { electron, chrome } = process.versions;
+    return JSON.stringify([
+      [app.getVersion(), await drawingCode(rendererDir())],
+      [electron, chrome, process.platform, osRelease(), process.getSystemVersion(), process.arch],
+      chip,
+      app.getGPUFeatureStatus(),
+      [
+        ...new Set(electronScreen.getAllDisplays().map((d) => `${d.colorSpace} ${String(d.colorDepth)}`)),
+      ].sort(),
+    ]);
+  },
+  log: (line) => {
+    log.info(line);
+  },
+});
+stops.add('warm-ups kept', () => {
+  warmedBefore.quits();
+});
+/**
  * Tests only (never a packaged Drashti; warm-up.spec.ts): with DRASHTI_TEST_GPU_SAID=late, Chromium's word reaches
  * the outputs only when a test calls drashtiTestGpuSaid, every page's warm-up kept drawn till then
  * (windows/renderer.ts), so an output is told after its warm-up began, as on a slow computer. On Main's next turn, as
@@ -863,6 +893,7 @@ app.on('gpu-info-update', () => {
     });
   if (gpuSaidLate) return;
   warmUps.gpuSaid();
+  warmedBefore.gpuSaid();
   // A live appearance's touch waits for this word (Session 60).
   appearance.chipMayHaveChanged();
 });
@@ -2030,6 +2061,14 @@ function start(): void {
     cleanMark: join(app.getPath('userData'), 'live-state.clean'),
   };
   const lastRun = quitOnPurpose(recoveryFiles);
+  // Warmed up again after a crash or a power cut: what the graphics chip's pipelines were kept in may be damaged.
+  if (lastRun === null) warmedBefore.forget();
+  if (warmedBefore.mayHave('hall')) {
+    outputsWarmed.asks();
+    void warmedBefore.answer('hall').then((counts) => {
+      outputsWarmed.before(counts);
+    });
+  }
   let opened = openLibrary(lastRun);
   // The library from before a restore, kept aside: who may connect is taken from it (once the restored
   // library has opened as it should).
@@ -3249,6 +3288,7 @@ function start(): void {
       setImmediate(() => {
         cuePagesChanged(engine, cueAcks);
       });
+    if (decision === 'warms' && role !== 'stage') warmedBefore.begins('hall');
     return decision === 'waits' ? 'waits' : decision === 'skips' ? { warmedHere: true } : fact;
   };
   const contextFor = (screenId: string): OutputContext | null => {
@@ -4579,6 +4619,10 @@ function start(): void {
   // What the warm-ups made went with a GPU process that stopped (Sessions 31–36, ROB-5: Chromium starts another).
   app.on('child-process-gone', (_event, details) => {
     if (details.type === 'GPU') streamPageWarmUp.gpuGone();
+  });
+  // A hall screen that needed no warm-up at this start (warmed-before.ts) drew an earlier start's: as one drawn now.
+  void warmedBefore.answer('hall').then((counts) => {
+    if (counts) streamPageWarmUp.hallEnded('drawn');
   });
   stream = new StreamService({
     clockStyle: mainClockStyle,
@@ -8586,6 +8630,8 @@ function start(): void {
       // so does an output (outputs/outputs-warm.ts).
       streamPageWarmUp.hallEnded(warmUpEnd.how);
       outputsWarmed.ended(warmUpEnd, e.sender.id);
+      // Every pass of it drawn: none at the next start (outputs/warmed-before.ts).
+      if (warmUpEnd.whole) warmedBefore.drewWhole('hall');
     }
     // Its page's first painted frame, once per page: the start's last phase line (Sessions 31–36, PERF-1).
     const first = r?.firstPaint;
@@ -11336,6 +11382,19 @@ function start(): void {
       ? warmUpFact(warmUps, operatorWindow, 'the LIVE picture').noGpu === true
       : false,
   );
+  // Its warm-up from start to start (alpha.31, outputs/warmed-before.ts): drawn whole; or asked, whether it needs none,
+  // answered no only once the hall's screens have warmed up, as it begins then.
+  handle(IPC.app.liveWarmUp, async (e, word) => {
+    if (!fromOperator(e)) return false;
+    if (word === 'whole') {
+      warmedBefore.drewWhole('live');
+      return true;
+    }
+    if (await warmedBefore.answer('live')) return true;
+    await outputsWarmed.settled();
+    warmedBefore.begins('live');
+    return false;
+  });
   warmUps.follow(() =>
     operatorWindow && !operatorWindow.isDestroyed() && !operatorWindow.webContents.isDestroyed()
       ? [

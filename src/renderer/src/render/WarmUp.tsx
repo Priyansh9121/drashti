@@ -159,6 +159,12 @@ const MAX_MS = 5000;
  */
 const CAP_MS = 8000;
 /**
+ * What its cap cuts short once it draws part-way: only the wait for its frames to come on time. The passes left (with
+ * its pictures decoded, and a moment on) are still drawn, two frames each, within this long (alpha.31): a slow computer
+ * comes to its cap at every start, and so never once drew all of it.
+ */
+const LAST_PASSES_MS = 900;
+/**
  * Its last step after drawing, including normal completion: remove the scenes and draw empty black frames before
  * the parent needs their tiles. A finished GPU warm-up can still hold the old tree's tile resources as the live
  * picture starts (L8, CI 61979); frames on time say it was drawn, not that its pictures have been retired.
@@ -174,8 +180,8 @@ const CAP_MS = 8000;
  * end it.
  */
 const SETTLE_MS = 6000;
-/** The longest a page warms up, all told: its cap, then its last step (the opening's window limit is longer). */
-export const WARM_UP_LONGEST_MS = CAP_MS + SETTLE_MS;
+/** The longest a page warms up, all told: its cap, its last passes, its last step (the opening's window limit is longer). */
+export const WARM_UP_LONGEST_MS = CAP_MS + LAST_PASSES_MS + SETTLE_MS;
 
 /*
  * The LIVE picture's drawing comes in at idle moments, a few scenes at a time (sc-warm, E188), never all in one
@@ -219,12 +225,16 @@ export function nextWarmSlice(size: number, tookMs: number): number {
  */
 const NOTCHED = 'polygon(0 0, 100% 0, 100% 40%, 22% 50%, 100% 60%, 100% 100%, 0 100%, 0 32%, 78% 22%, 0 12%)';
 
-/** A placeholder picture drawn in the page: a JPEG as a darshan picture is, or a PNG with see-through parts. */
+/**
+ * A placeholder picture drawn in the page: a JPEG as a darshan picture is, or a PNG with see-through parts. Drawn in
+ * memory (willReadFrequently), never on the graphics chip: read back from there, it waits for the GPU jobs queued before
+ * it and holds the page (alpha.31, gpu-queue.ts). What the warm-up draws is the picture as an image, the same either way.
+ */
 function makePicture(kind: 'jpeg' | 'png', hue: number): string {
   const c = document.createElement('canvas');
   c.width = kind === 'jpeg' ? 1280 : 512;
   c.height = kind === 'jpeg' ? 720 : 256;
-  const g = c.getContext('2d');
+  const g = c.getContext('2d', { willReadFrequently: true });
   if (!g) return '';
   const fill = g.createLinearGradient(0, 0, c.width, c.height);
   fill.addColorStop(0, `hsl(${String(hue)} 45% 40%)`);
@@ -1534,10 +1544,11 @@ export function watchWarmUpEnd({
  * Draws the warm-up for a few frames, then calls `onDone` (never, when `hold`: a test looks at it); at once when one
  * of its scenes fails as it draws (Session 57). The parent shows the show once it is done; nothing of the show is
  * drawn meanwhile. `onEnded` hears how it ended and how long it took from its start (ms), once (and whether its cap came
- * with the rest of it drawn at once). `stop`: the page draws without a graphics chip, told after the warm-up began
- * (Session 58, h-black2): it ends there, cut short, and calls `onStopped` once its last step is over. Ended before its frames came on time (stopped, at its cap, or by a scene that
- * failed) once it has drawn anything, its last step comes first: nothing drawn until the page's frames come on time
- * again (SETTLE_MS at most), so the show's first frames never come with their tiles missing.
+ * with the rest of it drawn at once, and whether every pass of it was drawn). `stop`: the page draws without a graphics
+ * chip, told after the warm-up began (Session 58, h-black2): it ends there, cut short, and calls `onStopped` once its
+ * last step is over. Ended before its frames came on time (stopped, at its cap, or by a scene that failed) once it has
+ * drawn anything, its last step comes first: nothing drawn until the page's frames come on time again (SETTLE_MS at
+ * most), so the show's first frames never come with their tiles missing.
  */
 export function WarmUp({
   page,
@@ -1561,7 +1572,7 @@ export function WarmUp({
   /** Main told the LIVE page it draws without a graphics chip: its structural drawing is left out (nothing to warm). */
   chipless?: boolean;
   onDone: () => void;
-  onEnded?: (how: WarmUpEnd, ms: number, atOnce?: boolean) => void;
+  onEnded?: (how: WarmUpEnd, ms: number, atOnce?: boolean, whole?: boolean) => void;
   onStopped?: () => void;
 }) {
   // Its step, and the moment it draws its scenes part-way at (`at`).
@@ -1615,15 +1626,20 @@ export function WarmUp({
   // window that draws none), or whose pictures never load, ends as its cap always ended it.
   const [hurry, setHurry] = useState(false);
   const hurried = useRef(false);
-  // Whether a frame of it part-way has been drawn: from then on, its cap ends it at once.
+  // Whether a frame of it part-way has been drawn: from then on, its cap leaves only its last passes (LAST_PASSES_MS).
   const drewPartWay = useRef(false);
+  const lastPasses = useRef(false);
   const finish = useCallback(
-    (how: 'drawn' | 'cap' | 'unseen' | 'error' | 'cut', atLast = false) => {
+    (how: 'drawn' | 'cap' | 'unseen' | 'error' | 'cut', short = false) => {
       // A test's held warm-up ends only when stopped (DRASHTI_TEST_GPU_SAID=late: until told).
       if (finished.current || (hold && how !== 'cut')) return;
-      if (how === 'cap' && !atLast && !drewPartWay.current) {
+      if (how === 'cap' && !short && !drewPartWay.current) {
         hurried.current = true;
         setHurry(true);
+        return;
+      }
+      if (how === 'cap' && !short && !hurried.current && !lastPasses.current) {
+        lastPasses.current = true;
         return;
       }
       finished.current = true;
@@ -1636,6 +1652,7 @@ export function WarmUp({
         how,
         lengthClock() - began.current,
         how === 'cap' && hurried.current && drewPartWay.current,
+        !short && (how === 'drawn' || how === 'cap'),
       );
       const then = how === 'cut' ? () => stopped.current?.() : () => done.current();
       // Retire a drawn scene before the parent needs its tiles: on-time frames do not release the old tree.
@@ -1852,7 +1869,7 @@ export function WarmUp({
     /** Each frame a new one for the GPU (a speck moves), which waits for the one before it to be drawn. */
     const each = (n: number) => {
       drewFrame.current = true;
-      // A frame of it part-way drawn (the one before this): its cap ends it at once from here on.
+      // A frame of it part-way drawn (the one before this): its cap leaves only its last passes from here on.
       if (step.phase === 'during' && n > 0) drewPartWay.current = true;
       if (pulse.current) pulse.current.style.transform = `translateX(${String(n % 2)}px)`;
       const drawing = uiDrawing.current;
@@ -1872,7 +1889,7 @@ export function WarmUp({
       if (page === 'live' && step.phase === 'settle' && made && painted && made.painted === painted)
         settleNativeCover(made, n);
     };
-    let settleCap: ReturnType<typeof setTimeout> | undefined;
+    let stepCap: ReturnType<typeof setTimeout> | undefined;
     if (step.phase === 'settle') {
       // Its last step (Session 58, h-black2): nothing drawn but black until the frames come on time again; the clock
       // is the show's already (let go as it ended), and nothing here reads it. SETTLE_MS at most by this computer's
@@ -1884,7 +1901,7 @@ export function WarmUp({
         afterSettle.current();
       };
       // eslint-disable-next-line no-restricted-syntax -- the last step's cap (a window that draws no frames): never a frame of the show
-      settleCap = setTimeout(end, SETTLE_MS);
+      stepCap = setTimeout(end, SETTLE_MS);
       void framesOnTime({ maxMs: SETTLE_MS, each, live, keep }).then(end);
     } else if (step.phase === 'before') {
       startWarmUpBeforeFrames({
@@ -1920,10 +1937,18 @@ export function WarmUp({
         });
       /**
        * Frames until they come on time (or MAX_MS): on time, all of it has been drawn (frames-on-time.ts). Hurried at its
-       * cap, drawn once: two frames, the second once the first has been drawn.
+       * cap, drawn once: two frames, the second once the first has been drawn; its cap come as they are drawn, the same.
        */
+      const atCap = () => lastPasses.current;
+      if (!hurry) {
+        const left = began.current + CAP_MS + LAST_PASSES_MS - lengthClock();
+        // eslint-disable-next-line no-restricted-syntax -- the limit of its last passes: never a frame of the show
+        stepCap = setTimeout(() => {
+          if (atCap()) finish('cap', true);
+        }, left);
+      }
       const steadyFrames = () =>
-        hurry ? boundedFrames(2) : framesOnTime({ maxMs: MAX_MS, each, live: warming, keep });
+        hurry ? boundedFrames(2) : framesOnTime({ maxMs: MAX_MS, each, live: warming, keep, enough: atCap });
       void (async () => {
         pauseClock(step.at);
         // The native image needs its upload and a resumed draw, not two compositor cache hits.
@@ -1957,14 +1982,20 @@ export function WarmUp({
         // A moment on: every change drawn again in part, as a show's next frame is.
         pauseClock(step.at + 50);
         await steadyFrames();
+        // At its cap those were two frames each: the native turns they lacked, within the last passes' time.
+        const native = page === 'live' && uiParent !== null;
+        if (native && atCap() && turns.left() > 0) await boundedFrames(turns.left());
         if (warming())
-          finish(page === 'live' && uiParent && !uiCopies.current ? 'error' : hurry ? 'cap' : 'drawn');
+          finish(
+            native && !uiCopies.current ? 'error' : hurry || atCap() ? 'cap' : 'drawn',
+            native && turns.left() > 0,
+          );
       })();
     }
     return () => {
       run.live = false;
       cancelAnimationFrame(frame);
-      clearTimeout(settleCap);
+      clearTimeout(stepCap);
       // The next phase may not commit for seconds: the warm-up owns the pause until finish/unmount.
     };
   }, [step, turning, tree, finish, page, uiParent, hold, hurry]);

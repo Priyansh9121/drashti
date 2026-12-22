@@ -47,6 +47,13 @@ describe('an output’s own warm-up once this GPU process has warmed one up (X21
     expect(warm.skips(1, NAME, 'audience')).toBe(true);
   });
 
+  it('one at its cap with every pass of it drawn counts too, so a second hall screen draws at once (alpha.31)', () => {
+    const { warm } = made();
+    expect(warm.skips(1, NAME, 'audience')).toBe(false);
+    warm.ended({ how: 'cap', whole: true }, 1);
+    expect(warm.skips(2, NAME, 'audience')).toBe(true);
+  });
+
   it('reset when the GPU process stops: a page decided after warms up again, one decided before keeps its answer', () => {
     const { warm, lines } = made();
     warm.ended({ how: 'drawn' });
@@ -162,5 +169,47 @@ describe('an output’s own warm-up once the stream’s page has drawn its warm-
     expect(lines).toEqual([]);
     expect(warm.skips(5, NAME, 'audience')).toBe(true);
     expect(lines).toEqual([BY_STREAM]);
+  });
+});
+
+describe('the LIVE picture’s warm-up begins once no output page here warms up or waits to (alpha.31)', () => {
+  const asked = (warm: OutputsWarmedHere) => {
+    const seen = { quiet: false };
+    void warm.settled().then(() => (seen.quiet = true));
+    return seen;
+  };
+  const turn = () => new Promise((resolve) => setImmediate(resolve));
+
+  it('at once with none warming; else as the last one ends, however it ends', async () => {
+    const { warm } = made();
+    warm.onRelease((ids) => {
+      for (const id of ids) warm.decide(id, NAME, 'audience');
+    });
+    const before = asked(warm);
+    await turn();
+    expect(before.quiet).toBe(true);
+    warm.decide(1, NAME, 'audience');
+    warm.decide(2, NAME, 'audience');
+    const held = asked(warm);
+    // The first cut short: the second warms up next, and is waited for too.
+    warm.ended({ how: 'cut' }, 1);
+    await turn();
+    expect(held.quiet).toBe(false);
+    warm.forget(2);
+    await turn();
+    expect(held.quiet).toBe(true);
+  });
+
+  it('as the one warming draws whole, the ones waiting drawn at once', async () => {
+    const { warm } = made();
+    warm.onRelease((ids) => {
+      for (const id of ids) warm.decide(id, NAME, 'audience');
+    });
+    warm.decide(1, NAME, 'audience');
+    warm.decide(2, NAME, 'audience');
+    const held = asked(warm);
+    warm.ended({ how: 'drawn' }, 1);
+    await turn();
+    expect(held.quiet).toBe(true);
   });
 });

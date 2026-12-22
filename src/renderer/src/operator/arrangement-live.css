@@ -222,6 +222,47 @@
 :root[data-arrangement='console'] .arrangement-tool-body {
   container-type: size;
 }
+/* The messages leave Chat's box to type in whole and in sight (alpha.31: at 1440 × 831 they took the whole room, and
+   nothing said there was a box under them). Its own line, the gap and the box are 98 px, 138 with the line that says
+   phones cannot reach it. One height still, empty or full. */
+:root[data-arrangement='console'] .arrangement-tool-body [data-testid='chat-contents'] {
+  --chat-rest: 98px;
+  &:has(> [data-testid='chat-unreachable']) {
+    --chat-rest: 138px;
+  }
+  & [data-testid='chat-messages-box'] {
+    max-height: max(2.5rem, 100cqh - var(--chat-rest));
+  }
+}
+/* An empty chat's picture waits for room for it over its words. */
+@container (height < 290px) {
+  :root[data-arrangement='console'] .arrangement-tool-body [data-testid='chat-empty'] {
+    padding-block: 8px;
+    & > [data-empty-tile] {
+      display: none;
+    }
+  }
+}
+/* A short room: that line comes after the box to type in, and an empty chat says only that it is empty. */
+@container (height < 230px) {
+  :root[data-arrangement='console'] .arrangement-tool-body [data-testid='chat-contents'] {
+    display: flex;
+    flex-direction: column;
+    --chat-rest: 98px;
+    & [data-testid='chat-composer'] ~ * {
+      order: 2;
+    }
+    & > [data-testid='chat-unreachable'] {
+      order: 1;
+    }
+    & [data-testid='chat-empty'] {
+      padding-block: 4px;
+      & > [data-empty-body] {
+        display: none;
+      }
+    }
+  }
+}
 
 @media (max-width: 1100px) {
   [data-arrangement='daylight'] .arrangement-program {

@@ -1,4 +1,5 @@
 import { type ComponentProps, useEffect, useRef, useState } from 'react';
+import { gpuQueueThrough } from './gpu-queue';
 import { loadLowerThirdDrawing } from './lower-third-drawing-load';
 import { loadOnceDrawnAndIdle } from './once-drawn-idle';
 import { loadTemplateDesigns29 } from './template-designs-29';
@@ -44,9 +45,13 @@ function loadAll(): Promise<typeof WarmUpModule> {
   return loadWarmUp();
 }
 
-/** The warm-up's chunk with what it draws from, for this page: at once, or (the LIVE picture's) once drawn and idle. */
+/**
+ * The warm-up's chunk with what it draws from, for this page: at once, or (the LIVE picture's) once drawn and idle, and
+ * the GPU through with what the hall's screens queued, so its first read never holds the window (gpu-queue.ts).
+ */
 export function loadWarmUpFor(page: Props['page']): Promise<typeof WarmUpModule> {
-  return page === 'live' ? loadOnceDrawnAndIdle(loadAll).then(loadAll) : loadAll();
+  if (page !== 'live') return loadAll();
+  return loadOnceDrawnAndIdle(loadAll).then(gpuQueueThrough).then(loadAll);
 }
 
 /** Its chunk could not load: the warm-up is over, as when one of its scenes fails (an error), so the show draws. */

@@ -59,14 +59,10 @@ function Words({
 }
 
 /**
- * Picture in Picture lit while the box is up (alpha.28 P6): a red tint, and LIVE's red edge inside it. A measured
- * panel behind the tint keeps its words and live mark readable even when the header itself is red or bright. Under the
- * pointer the tint stays, so the state stays in sight, and its red edge deepens to 2 px as the answer (alpha.28 UI
- * pass, P1: audit topbar T3; it gave way to the plain hover fill until then). The same tint, not a deeper one: the
- * live mark keeps the 3:1 a28-a11y.spec measures (a quarter's tint took it to 2.8:1 on Black).
+ * Picture in Picture lit while the box is up (alpha.28 P6): since alpha.31 one dark key with a red lamp in it, the same
+ * on every bar. A red tint on a gold, silver or red bar left the lamp at 1.5:1 (a28-a11y.spec measures it).
  */
-const PIP_LIT =
-  'bg-live/15! text-fg! hover:bg-live/15! shadow-[inset_0_0_0_1px_var(--color-live-edge)] hover:shadow-[inset_0_0_0_2px_var(--color-live-edge)]!';
+const PIP_LIT = 'bg-[#1b1519]! text-white! hover:bg-[#33262b]! [--color-live-edge:#ff453a]';
 
 /** Picture in Picture ↗ in the top bar, Pro Mode's and (alpha.31) Simple Mode's: it opens the tool's own window. */
 export function TopPip({ crowded = false }: { crowded?: boolean }) {
@@ -76,7 +72,7 @@ export function TopPip({ crowded = false }: { crowded?: boolean }) {
   const practising = usePractice((s) => s.on);
   const pipOn = usePipOn() && !practising;
   return (
-    <span className={cx('inline-flex rounded-md', pipOn && 'bg-panel-2')} data-top-pip="">
+    <span className="inline-flex rounded-md" data-top-pip="">
       <Tooltip
         content={
           pipOn

@@ -10,7 +10,7 @@ layouts.interface-motions = ["calm","lively","off"]
 layouts.appearance-families = ["Plain","Colour combos","Flags","Dusk","Festivals","Nature","Jewels","Crafts and textiles","Mandir materials","Show tools"]
 layouts.motion-kinds = ["drift","shimmer","sparkle","glint","glow","petals","puffs","rain","kites","clouds","light","blaze","sweep"]
 layouts.header-motions = ["drift","glow","petals","puffs","rain","kites","clouds","sweep"]
-colours.approved-30 = ids=["s71","s72","s73","s74","s75","s51","s52","s53","s54","s55","s56","s57","s58","s59","s60","s61","s62","s63","s31","s32","s33","s34","s35","s36","s37","s38","s39","s40","s41","s42","s43","s44","s45","s46","s47","s11","s12","s13","s14","s15","s16","s17","s18","s19","s20","s21","s22","s23","s24","s25","s26","s27","s01","s02"] size=101376 sha=75cf6d141891c27a
+colours.approved-30 = ids=["s71","s72","s73","s74","s75","s51","s52","s53","s54","s55","s56","s57","s58","s59","s60","s61","s62","s63","s31","s32","s33","s34","s35","s36","s37","s38","s39","s40","s41","s42","s43","s44","s45","s46","s47","s11","s12","s13","s14","s15","s16","s17","s18","s19","s20","s21","s22","s23","s24","s25","s26","s27","s01","s02"] size=101377 sha=8f8f4dcde8db4137
 colours.colour-tokens = ["ink","panel","panel-2","panel-3","line","line-strong","field","fg","muted","faint","accent","primary-hi","primary","primary-lo","on-primary","primary-edge","live","live-edge","next","next-fg","next-wash","warning","warning-bg","warning-fg","success","success-bg","success-fg","danger","danger-strong","danger-bg","danger-fg","onair","rec","guide","selection"]
 colours.decoration-tokens = ["header","on-header","on-header-muted","header-ring","header-field","second","heading","header-2","strip","strip-2","layer","layer-edge"]
 colours.editor-marks = {"guide":"#ff4fd8","selection":"#2563eb"}
@@ -541,7 +541,7 @@ colours.console.s71 = "Crown Jewels" "Ultra Pro Max" dark look=["light","blaze",
 colours.console.s72 = "Black Sun" "Ultra Pro Max" dark look=["light","blaze","sweep"] vars=406:e8761ad660187bdb
 colours.console.s73 = "Phoenix Fire" "Ultra Pro Max" dark look=["light","blaze","sweep"] vars=406:43cb3f93d53080c8
 colours.console.s74 = "Diamond Royale" "Ultra Pro Max" dark look=["light","blaze","sweep"] vars=406:3d9da05c568bf05d
-colours.console.s75 = "Palace Sunrise" "Ultra Pro Max" light look=["light","blaze","sweep"] vars=406:33a0bb356e913707
+colours.console.s75 = "Palace Sunrise" "Ultra Pro Max" light look=["light","blaze","sweep"] vars=406:9c9633107bf0cfc9
 colours.console.s51 = "Obsidian and molten amber" "Extreme master" dark look=["light","sweep"] vars=406:fa4c262f8a4ff5a8
 colours.console.s52 = "Oxblood and smoked jade" "Extreme master" dark look=["light","sweep"] vars=406:bf4b17e7d08014d5
 colours.console.s53 = "Midnight indigo and copper" "Extreme master" dark look=["light","sweep"] vars=406:8c9d0d4b23231047
@@ -550,7 +550,7 @@ colours.console.s55 = "Royal blue and liquid gold" "Extreme master" dark look=["
 colours.console.s56 = "Sapphire and platinum" "Extreme master" dark look=["light","sweep"] vars=406:732e5a8c17c0d710
 colours.console.s57 = "Saffron fire" "Extreme master" dark look=["light","sweep"] vars=406:7f8725ea12a479bf
 colours.console.s58 = "Black, gold and red eclipse" "Extreme master" dark look=["light","sweep"] vars=406:1040d19e430cdf28
-colours.console.s59 = "Pearl and dawn gold" "Extreme master" light look=["light","sweep"] vars=406:ce4453f6df6c0194
+colours.console.s59 = "Pearl and dawn gold" "Extreme master" light look=["light","sweep"] vars=406:9c1cdff3778b85db
 colours.console.s60 = "Ruby and champagne" "Extreme master" dark look=["light","sweep"] vars=406:2f86c0d4521f66aa
 colours.console.s61 = "Black diamond" "Extreme master" dark look=["light","sweep"] vars=406:4ed4c65c695a8923
 colours.console.s62 = "Royal sunrise" "Extreme master" dark look=["light","sweep"] vars=406:15812c5789e2bedf
@@ -592,5 +592,5 @@ colours.console.s27 = "Shiny platinum on white" "Shiny" light look=["sweep"] var
 colours.console.s01 = "Simple black" "Simple" dark look=[] vars=406:6eddfd69f4d2b56e
 colours.console.s02 = "Simple white" "Simple" light look=[] vars=406:84f4b24532e043b5
 colours.console.follow-dark = s71 dark look=["light","blaze","sweep"] vars=406:cd7a377a8d6380bb
-colours.console.follow-light = s75 light look=["light","blaze","sweep"] vars=406:33a0bb356e913707
+colours.console.follow-light = s75 light look=["light","blaze","sweep"] vars=406:9c9633107bf0cfc9
 colours.console.own-sample = dark look=[] vars=406:6069cdc187ab7622

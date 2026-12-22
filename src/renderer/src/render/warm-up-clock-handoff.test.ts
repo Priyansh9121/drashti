@@ -1,8 +1,9 @@
 import type { EffectCallback } from 'react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WarmUp, warmScenes, type WarmUpEnd } from './WarmUp';
 import { clockHeld, engineNow, holdClock, onClockJump, pauseClock } from './clock';
 import { nextShowing } from './SlideLayerView';
+import { STRUCTURAL_WARM_TURNS } from '../ui/structure-warm-up';
 
 // Execute WarmUp's real phase callbacks with deferred React effects; this is not a DOM/GPU mount.
 const hooks = vi.hoisted(() => ({
@@ -78,12 +79,20 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function render(page: 'output' | 'stream', hold = false) {
+type Ended = (how: WarmUpEnd, ms: number, atOnce?: boolean, whole?: boolean) => void;
+function render(page: 'output' | 'stream' | 'live', hold = false, onEnded?: Ended) {
   hooks.stateIndex = 0;
   hooks.refIndex = 0;
   hooks.effects = [];
   hooks.callbacks = [];
-  WarmUp({ page, canvas: { width: 1920, height: 1080 }, scaling: 'fit', hold, onDone: vi.fn() });
+  WarmUp({
+    page,
+    canvas: { width: 1920, height: 1080 },
+    scaling: 'fit',
+    hold,
+    onDone: vi.fn(),
+    ...(onEnded && { onEnded }),
+  });
   const phaseEffect = hooks.effects.find((effect) => String(effect.run).includes('startWarmUpBeforeFrames'));
   expect(phaseEffect, 'production warm-up phase effect').toBeDefined();
   const owner = hooks.effects.find(
@@ -92,8 +101,8 @@ function render(page: 'output' | 'stream', hold = false) {
   if (owner) unmount = owner.run() as (() => void) | undefined;
   return phaseEffect?.run;
 }
-function enterDuring(page: 'output' | 'stream', hold = false) {
-  const run = render(page, hold);
+function enterDuring(page: 'output' | 'stream' | 'live', hold = false, onEnded?: Ended) {
+  const run = render(page, hold, onEnded);
   const cleanup = run?.();
   for (let n = 0; n < 8 && (hooks.states[0] as { phase: string }).phase !== 'during'; n++)
     frames.shift()?.(n * 16);
@@ -182,4 +191,86 @@ it('unmount after a held ready handoff releases the warm-up pause before any dur
   unmount?.();
   expect(clockHeld()).toBe(false);
   expect(engineNow()).toBe(AT + 7000);
+});
+
+describe('its cap come once it draws part-way (alpha.31)', () => {
+  /** The LIVE picture's own drawing there, its native copies made: only its turns run here. */
+  function liveDrawing() {
+    const box = { width: 320, height: 180 };
+    const element = () => ({
+      nodeType: 1,
+      clientWidth: box.width,
+      clientHeight: box.height,
+      parentElement: null,
+      style: {},
+      getBoundingClientRect: () => box,
+      querySelectorAll: () => [],
+    });
+    vi.stubGlobal('window', { devicePixelRatio: 1 });
+    // Its states and refs in the order WarmUp makes them: all turned, then its tree and parent; its host and drawings.
+    [hooks.states[4], hooks.states[6], hooks.states[7]] = [true, element(), element()];
+    const parts = hooks.refs.filter((ref) => ref.current === null);
+    const [host, root, painted, , copies] = parts; // then its settled copies and its speck
+    expect(parts).toHaveLength(7);
+    if (host && root && painted && copies) {
+      [host.current, root.current, painted.current] = [element(), element(), element()];
+      copies.current = { root: root.current, painted: painted.current, ...box, copies: [], device: 1 };
+    }
+  }
+  /** Its frames part-way, slow ones (800 ms apart), until one has been drawn; then its cap. */
+  async function capped(page: 'output' | 'live' = 'output') {
+    const ended = vi.fn<Ended>();
+    enterDuring(page, false, ended);
+    if (page === 'live') liveDrawing();
+    render(page, false, ended)?.();
+    frames.splice(0, frames.length - 1);
+    let t = 0;
+    const next = async () => {
+      frames.shift()?.((t += 800));
+      for (let n = 0; n < 8; n++) await Promise.resolve();
+    };
+    for (let n = 0; n < 3; n++) await next();
+    finishPort()('cap');
+    expect(ended, 'its last passes still to draw').not.toHaveBeenCalled();
+    return { ended, next };
+  }
+
+  it('still draws its last passes, two frames each, and says it was all drawn', async () => {
+    const { ended, next } = await capped();
+    // The frame that ends its first pass; two with its pictures decoded; two a moment on.
+    for (let n = 0; n < 4; n++) await next();
+    expect(ended).not.toHaveBeenCalled();
+    await next();
+    expect(ended).toHaveBeenCalledExactlyOnceWith('cap', expect.any(Number), false, true);
+    expect(clockHeld()).toBe(false);
+  });
+
+  it('LIVE: draws every native turn with its pictures decoded, and only then says it was all drawn', async () => {
+    const { ended, next } = await capped('live');
+    // What is left of its first pass, then a whole cycle.
+    let more = 0;
+    while (ended.mock.calls.length === 0 && more < 60) {
+      await next();
+      more++;
+    }
+    expect(more).toBeGreaterThanOrEqual(STRUCTURAL_WARM_TURNS);
+    expect(ended).toHaveBeenCalledExactlyOnceWith('cap', expect.any(Number), false, true);
+  });
+
+  it('LIVE: never says so when its time is up before the last of them', async () => {
+    const { ended, next } = await capped('live');
+    for (let n = 0; n < STRUCTURAL_WARM_TURNS; n++) await next();
+    expect(ended).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(8900);
+    expect(ended).toHaveBeenCalledExactlyOnceWith('cap', expect.any(Number), false, false);
+  });
+
+  it('ends without them when they take too long, and never says it was all drawn', async () => {
+    const { ended } = await capped();
+    vi.advanceTimersByTime(8000);
+    expect(ended).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(900);
+    expect(ended).toHaveBeenCalledExactlyOnceWith('cap', expect.any(Number), false, false);
+    expect(clockHeld()).toBe(false);
+  });
 });

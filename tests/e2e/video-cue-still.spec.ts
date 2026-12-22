@@ -1566,12 +1566,13 @@ for (const mode of ['pro', 'simple'] as const)
           // that row.
           if (Math.abs(picture.right - box('show-oops').right) > 0.5) out.push('preview right misses Oops');
           const up = box('next-up');
-          // Owner's Console room gives Up next its own painted card; the thumbnail has12px inside it.
+          // Owner's Console room gives Up next its own painted card. alpha.31's card has a larger picture of what comes
+          // next, with 6 px of the card round it (look31.css), where the small one had 12.
           // Align that visible card with the preview/controls, retaining the thumbnail's exact inset and containment.
           const upCard = box('up-next');
           if (Math.abs(upCard.left - picture.left) > 0.5) out.push('Up next card misses the preview left');
-          if (Math.abs(up.left - upCard.left - 12) > 0.5)
-            out.push('Next up misses its approved12px card inset');
+          if (Math.abs(up.left - upCard.left - 6) > 0.5)
+            out.push('Next up misses its approved 6 px card inset');
           if (up.right > upCard.right + 0.5 || up.top < upCard.top - 0.5 || up.bottom > upCard.bottom + 0.5)
             out.push('Next up thumbnail overflows its card');
           if (up.top < picture.bottom - 0.5) out.push('Next up is not under the preview');
