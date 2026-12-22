@@ -39,7 +39,7 @@ const barVariableColour = (win: Page, variable: string, property: 'backgroundCol
 async function watch(
   win: Page,
   selector: string,
-  property: 'backgroundColor' | 'borderTopColor',
+  property: 'backgroundColor' | 'borderTopColor' | 'backgroundImage',
   paintedChild?: string,
 ): Promise<void> {
   await win.evaluate(
@@ -78,26 +78,18 @@ const tokenColour = (win: Page, className: string, property: 'backgroundColor' |
     },
     { className, property },
   );
-/** A class's colour where `beside` stands: a probe in its parent, so the colours of its zone (app.css [data-zone]). */
-const tokenColourBeside = (
-  win: Page,
-  beside: string,
-  className: string,
-  property: 'backgroundColor' | 'borderTopColor',
-) =>
-  win.evaluate(
-    ({ beside, className, property }) => {
-      const at = document.querySelector(beside)?.parentElement;
-      if (!at) throw new Error(`Nothing at ${beside}`);
-      const probe = document.createElement('div');
-      probe.className = className;
-      at.append(probe);
-      const colour = getComputedStyle(probe)[property];
-      probe.remove();
-      return colour;
-    },
-    { beside, className, property },
-  );
+/** The bar down a live slide's start edge (alpha.31, look31.css 6), as `beside`'s own place in the window draws it. */
+const liveBar = (win: Page, beside: string) =>
+  win.evaluate((beside) => {
+    const at = document.querySelector(beside)?.parentElement;
+    if (!at) throw new Error(`Nothing at ${beside}`);
+    const probe = document.createElement('div');
+    probe.style.backgroundImage = 'linear-gradient(var(--console-live), var(--console-live))';
+    at.append(probe);
+    const bar = getComputedStyle(probe).backgroundImage;
+    probe.remove();
+    return bar;
+  }, beside);
 
 async function changesAtOnce(
   win: Page,
@@ -119,7 +111,7 @@ async function changesAtOnce(
   expect(await seen(win)).toEqual({ colour, running: 0 });
 }
 
-test('Black-out, the slide clear and the live border change in the same frame, in both modes', async () => {
+test('Black-out, the slide clear and the live bar change in the same frame, in both modes', async () => {
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
@@ -134,24 +126,17 @@ test('Black-out, the slide clear and the live border change in the same frame, i
   await win.keyboard.press('b');
   await expect(win.getByTestId('blackout-button')).toHaveAccessibleName(/^Black-out(?! is on)/u);
 
-  // A slide going up: its thumbnail's border, and the slide's clear, light up in the same frame.
+  // A slide going up: its thumbnail's red bar, and the slide's clear, light up in the same frame.
   await openLibrary(win);
   await win.getByTestId('presentation-list').getByRole('button').first().click();
   const thumb = win.getByTestId('slide-thumb').first();
   await expect(thumb).toBeVisible();
-  await watch(win, '[data-testid="slide-thumb"]', 'borderTopColor');
+  await watch(win, '[data-testid="slide-thumb"]', 'backgroundImage');
   await thumb.click();
   await expect.poll(() => seen(win)).not.toBeNull();
   expect(await seen(win)).toEqual({
-    // LIVE's frame (Session 60: live-edge, LIVE's own red in Black and White), in the colours of the zone the row is in:
-    // since a11y batch 4 (fad93211e9) LIVE's marks are each zone's own, `--set-live-edge-<zone>` at 3:1 on it
-    // (app.css [data-zone]; set-words.ts liveMarks), and the body's, where this probe stood, is the left zone's.
-    colour: await tokenColourBeside(
-      win,
-      '[data-testid="slide-thumb"][aria-current="true"]',
-      'border-2 border-live-edge',
-      'borderTopColor',
-    ),
+    // LIVE's own red down the row's start edge, where its border was until alpha.30: alpha.31's lists have no boxes.
+    colour: await liveBar(win, '[data-testid="slide-thumb"][aria-current="true"]'),
     running: 0,
   });
   const slideClear = win.getByRole('button', { name: 'Clear slide (on screen)' });
