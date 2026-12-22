@@ -1,9 +1,10 @@
+import { ToolLine } from './ToolLauncherLine';
 import { useId, useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { TextInput } from './Field';
 import { rowClass } from './ListRow';
-import { BookOpen, FileText, ListMusic, ListPlus, Search, X } from './icons';
+import { BookOpen, FileText, ListMusic, ListPlus, Search, Video, X } from './icons';
 import { cx } from './cx';
 import { EMPTY_TILE } from './empty-tile';
 
@@ -747,6 +748,29 @@ function StructuralDrawing({
         style={{ position: 'absolute', width: 320, height: 180, transformOrigin: '0 0' }}
       >
         <EarlyStructuralCanvas />
+        {/* The first Video inputs fold paints this real launcher, including its card, tile and both native paths.
+            Its own composited layer preserves the unfiltered native draw; opacity keeps the warm sheets below live. */}
+        <div
+          data-warm-video-launcher=""
+          style={{
+            position: 'absolute',
+            left: 8,
+            top: 8,
+            width: 280,
+            zIndex: 2,
+            opacity: 0.65,
+            willChange: 'transform',
+          }}
+        >
+          <ToolLine
+            warm
+            testId="warm-video-launcher"
+            label="Aa"
+            line="Aa"
+            icon={Video}
+            open={() => undefined}
+          />
+        </div>
         <svg
           data-warm-native-ring=""
           viewBox="0 0 512 512"

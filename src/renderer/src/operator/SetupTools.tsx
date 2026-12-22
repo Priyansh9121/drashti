@@ -1,13 +1,7 @@
+import { ToolLine } from '../ui/ToolLauncherLine';
 import { useState } from 'react';
 import type { Icon } from '../ui/icons';
-import {
-  ChevronRight,
-  KeyboardMusic,
-  PictureInPicture2,
-  QrCode,
-  SlidersHorizontal,
-  Video,
-} from '../ui/icons';
+import { KeyboardMusic, PictureInPicture2, QrCode, SlidersHorizontal, Video } from '../ui/icons';
 import { EmptyState } from '../ui/States';
 import { LIVE_SECTION, Panel } from '../ui/Panel';
 import { openQrSlide } from '../library/QrSlideDialog';
@@ -63,56 +57,6 @@ export function openTool(item: ToolsMenuItem): void {
   // Its own window (alpha.28 P8; its panel beside LIVE in alpha.27), not the dialog.
   else if (item === 'picture-in-picture') openPip();
   else TOOL_PARTS[item].open();
-}
-
-/**
- * A tool whose panel only opens its window (Video inputs, QR code, MIDI, OSC; ui29 audit TL7): one launcher card, the
- * whole of it the button, so one press reaches the window. Its icon in a tile, its name (the button's name, as the
- * button's words were), the line saying what the tool does (its description, as before) and a chevron. Its test ids
- * stay. It answers the pointer as a tool's row does (operator/tools-layout.css), and a press as a button's.
- */
-function ToolLine({
-  testId,
-  line,
-  label,
-  icon: IconShape,
-  open,
-}: {
-  testId: string;
-  line: string;
-  label: string;
-  icon: Icon;
-  open: () => void;
-}) {
-  const lineId = `${testId}-line`;
-  return (
-    <button
-      type="button"
-      data-testid={testId}
-      data-tool-launcher=""
-      // A secondary button's answers to the pointer and a press (P0's, by data-variant; ui/motion.css).
-      data-variant="secondary"
-      aria-label={label}
-      aria-describedby={lineId}
-      onClick={open}
-      className="flex w-full min-w-0 items-center gap-3 rounded-md border border-field bg-panel-2 px-3 py-2 text-left transition-[background-color,border-color,color,box-shadow]"
-    >
-      <span
-        aria-hidden="true"
-        data-tool-tile=""
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-panel-3 text-heading"
-      >
-        <IconShape size={16} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium text-fg">{label}</span>
-        <span id={lineId} data-testid={lineId} className="block text-xs text-muted">
-          {line}
-        </span>
-      </span>
-      <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-muted" />
-    </button>
-  );
 }
 
 /** A setup tool's line and button, its words from shared/setup-tools.ts. */
