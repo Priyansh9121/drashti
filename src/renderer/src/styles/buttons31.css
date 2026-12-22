@@ -268,6 +268,16 @@
         0 5px 0 1px var(--k3-lip);
     }
 
+    /* The ten seconds to put it back: an amber key, never like its neighbours. */
+    & [data-console-button30][data-variant='warning']:not(:disabled) {
+      --k3-face-a: color-mix(in oklab, var(--color-warning-bg), #ffffff 12%);
+      --k3-face-b: var(--color-warning-bg);
+      --k3-foot: var(--color-warning-bg);
+      --k3-rim: var(--color-warning);
+      --k3-band: transparent;
+      color: var(--color-warning-fg);
+    }
+
     /* A cover that is on, Black-out or the wallpaper alone: its key stays down and red however it is pointed at or pressed,
        its words white. It must never look like a key at rest. */
     &
@@ -447,6 +457,58 @@
   }
 }
 
+/* A button's own words and icon under the finger: asked of the button (--a30-hand, ui/console-button-motion30.css). */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  @container style(--a30-hand: yes) {
+    html[data-arrangement='console'] body:is(.operator, .editor):not(#k3) {
+      &
+        :is([data-console-button30], .today-tile):not(:disabled, [aria-disabled='true'], [role='tab'])
+        > :not(
+          [data-console-shine30],
+          [data-console-ring30],
+          [data-console-work-face30],
+          [data-console-magnetic-face30],
+          [data-console-choice-pill],
+          [data-a11y-picture],
+          [data-a11y-picture] *
+        ) {
+        transition: transform 220ms var(--b31-heavy);
+      }
+      &
+        :is([data-console-button30], .today-tile):not(
+          :disabled,
+          [aria-disabled='true'],
+          [role='tab'],
+          [data-show-control]
+        ):active
+        > :not(
+          [data-console-shine30],
+          [data-console-ring30],
+          [data-console-work-face30],
+          [data-console-magnetic-face30],
+          [data-console-choice-pill],
+          [data-a11y-picture],
+          [data-a11y-picture] *
+        ) {
+        transform: translateY(var(--k3-travel, 3px)) scale(0.97);
+        transition-duration: 80ms;
+      }
+      &
+        [data-console-button30][data-show-control]:not(:disabled, [aria-disabled='true']):active
+        > :not(
+          [data-console-shine30],
+          [data-console-ring30],
+          [data-console-work-face30],
+          [data-a11y-picture],
+          [data-a11y-picture] *
+        ) {
+        transform: translateY(3px);
+        transition-duration: 0s;
+      }
+    }
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   html[data-arrangement='console'][data-console-motion30='on'][data-console-pointer30='yes']
     body:is(.operator, .editor):not(#k3) {
@@ -500,51 +562,7 @@
     & :is([data-show-control], [data-show-control] *)[data-console-button30]:active {
       transition-duration: 0s;
     }
-    &
-      :is([data-console-button30], .today-tile):not(:disabled, [aria-disabled='true'], [role='tab'])
-      > :not(
-        [data-console-shine30],
-        [data-console-ring30],
-        [data-console-work-face30],
-        [data-console-magnetic-face30],
-        [data-console-choice-pill],
-        [data-a11y-picture],
-        [data-a11y-picture] *
-      ) {
-      transition: transform 220ms var(--b31-heavy);
-    }
-    &
-      :is([data-console-button30], .today-tile):not(
-        :disabled,
-        [aria-disabled='true'],
-        [role='tab'],
-        [data-show-control]
-      ):active
-      > :not(
-        [data-console-shine30],
-        [data-console-ring30],
-        [data-console-work-face30],
-        [data-console-magnetic-face30],
-        [data-console-choice-pill],
-        [data-a11y-picture],
-        [data-a11y-picture] *
-      ) {
-      transform: translateY(var(--k3-travel, 3px)) scale(0.97);
-      transition-duration: 80ms;
-    }
-    &
-      [data-console-button30][data-show-control]:not(:disabled, [aria-disabled='true']):active
-      > :not(
-        [data-console-shine30],
-        [data-console-ring30],
-        [data-console-work-face30],
-        [data-a11y-picture],
-        [data-a11y-picture] *
-      ) {
-      transform: translateY(3px);
-      transition-duration: 0s;
-    }
-    & :is([data-variant='ghost'], [data-header] *):not(.placed-tools *) {
+    & [data-console-button30]:is([data-variant='ghost'], [data-header] *):not(.placed-tools *) {
       --k3-travel: 2px;
     }
 

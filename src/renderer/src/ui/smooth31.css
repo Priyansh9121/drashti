@@ -62,26 +62,23 @@
     transition-duration: var(--a30-press);
   }
   /* A line between two columns, taken hold of: it thickens to the 3 px the keyboard's has (ui/Splitter.tsx), by scale. */
-  html[data-console-motion30='on'][data-console-pointer30='yes']
-    body:is(.operator, .editor, [data-console-private30])
-    [role='separator'][aria-valuenow]
-    > span {
-    transition:
-      scale var(--a30-move) var(--a30-out),
-      background-color var(--a30-hover) var(--a30-out);
+  @container style(--a30-hand: yes) {
+    [role='separator'][aria-valuenow] > span {
+      transition:
+        scale var(--a30-move) var(--a30-out),
+        background-color var(--a30-hover) var(--a30-out);
+    }
   }
-  html[data-console-motion30='on'][data-console-pointer30='yes']
-    body:is(.operator, .editor, [data-console-private30])
-    [role='separator'][aria-valuenow]:active
-    > span {
-    scale: 3 1;
-    transition-duration: var(--a30-press);
+  @container style(--a30-hand: yes) {
+    [role='separator'][aria-valuenow]:active > span {
+      scale: 3 1;
+      transition-duration: var(--a30-press);
+    }
   }
-  html[data-console-motion30='on'][data-console-pointer30='yes']
-    body:is(.operator, .editor, [data-console-private30])
-    [role='separator'][aria-orientation='horizontal']:active
-    > span {
-    scale: 1 3;
+  @container style(--a30-hand: yes) {
+    [role='separator'][aria-orientation='horizontal'][aria-valuenow]:active > span {
+      scale: 1 3;
+    }
   }
   /* A level's knob, taken hold of, grows a little (sound/SoundLevels.tsx): the level itself follows the hand at once. */
   html[data-console-motion30='on'][data-console-pointer30='yes']
@@ -97,12 +94,10 @@
   }
   /* A toggle's knob widens under the finger, as in the approved sample (24 to 28 of its 30 px), then travels from that
      width (use-console-toggle30.ts). */
-  html[data-console-motion30='on'][data-console-pointer30='yes']
-    body:is(.operator, .editor, [data-console-private30])
-    [data-console-choice-toggle]:not([data-show-control], :disabled):active
-    [data-toggle-track]
-    > span {
-    scale: var(--a31-knob-pressed) 1;
-    transition: scale var(--a30-press) var(--a30-out) !important;
+  @container style(--a30-hand: yes) {
+    [data-console-choice-toggle]:not([data-show-control], :disabled):active [data-toggle-track] > span {
+      scale: var(--a31-knob-pressed) 1;
+      transition: scale var(--a30-press) var(--a30-out) !important;
+    }
   }
 }

@@ -246,6 +246,11 @@
     @media (min-height: 820px) {
       & [data-testid='next-line'] {
         min-height: 48px;
+        /* The unseen copy that sets its height: its name's line over it, and as wide as the words beside the picture. */
+        &::before {
+          padding-top: 21px;
+          padding-inline-start: 84px;
+        }
         & > div {
           align-items: center;
           padding-top: 6px;

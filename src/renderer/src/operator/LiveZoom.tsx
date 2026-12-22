@@ -31,6 +31,9 @@ import { useMode } from './mode-store';
  * pinch and move it; a double click or a double tap puts it back as kept.
  */
 
+/** Beside "Black-out" in the narrowest line (a window under 700 px tall) these two have no room: a double click resets. */
+const ROOM_BESIDE_COVER = 'group-data-covered/live-line:@max-[15rem]/live-line:hidden';
+
 /** Two taps this close in time and place are a double tap (a double click is two clicks). */
 const DOUBLE_TAP_MS = 350;
 const DOUBLE_TAP_PX = 24;
@@ -270,6 +273,7 @@ export function LiveZoomControls({ className }: { className?: string } = {}) {
         size="xs"
         instant
         data-testid="live-zoom-reset"
+        className={ROOM_BESIDE_COVER}
         disabled={!zoomedLive}
         onClick={() => {
           void window.drashti.engine.dispatch({ type: 'resetLiveZoom' });
@@ -282,6 +286,7 @@ export function LiveZoomControls({ className }: { className?: string } = {}) {
           size="xs"
           variant="secondary"
           data-testid="live-zoom-keep"
+          className={ROOM_BESIDE_COVER}
           onClick={() => {
             void window.drashti.media.keepLiveZoom().then((r) => {
               useNotice.setState({ text: r.ok ? null : r.message });

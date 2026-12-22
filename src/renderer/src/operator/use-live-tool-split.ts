@@ -46,11 +46,11 @@ export function useLiveToolSplit(mark: RefObject<HTMLElement | null>): void {
       const between = first && second ? Math.max(0, second.top - first.bottom) : 0;
       // The Sound desk where the arrangement stands it in this column (not where it has a row of its own).
       const desk = right.querySelector('[data-arrangement-slot="desk"]');
+      // Less any of its room it lends to what stands over it (look31.css: a margin under zero), but not while a cue is up:
+      // it is lent and taken back as a sound ends or a tool opens, and Go would move with it.
+      const lent = desk && between === 0 ? parseFloat(getComputedStyle(desk).marginBlockStart) || 0 : 0;
       const rows = squeezeLive({
-        // Less any of its room it lends to what stands over it (look31.css: a margin under zero).
-        shared:
-          right.clientHeight -
-          (desk ? height(desk) + (parseFloat(getComputedStyle(desk).marginBlockStart) || 0) : 0),
+        shared: right.clientHeight - (desk ? height(desk) : 0) - lent,
         above,
         between,
         under: Math.max(0, fixed - above - between),
