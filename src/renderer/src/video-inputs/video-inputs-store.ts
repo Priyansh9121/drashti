@@ -6,6 +6,7 @@ import type {
   VideoInputStatus,
 } from '../../../shared/video-inputs';
 import { dispatch } from '../operator/actions';
+import { loadOnceDrawnAndIdle } from '../render/once-drawn-idle';
 import { inputDeviceNames } from '../render/video-input-state';
 import { inputOfName } from './words';
 
@@ -83,7 +84,9 @@ export function connectVideoInputs(): void {
   void inputs.status().then(
     (status) => {
       useVideoInputs.setState({ status, access: status.access });
-      void sayCameras(status.access);
+      // Once the window has drawn: asking which cameras there are starts Chromium's camera process, whose own start took
+      // 260 to 450 ms of a slow processor just as the window was drawn (a31).
+      void loadOnceDrawnAndIdle(() => sayCameras(useVideoInputs.getState().access));
     },
     () => undefined,
   );

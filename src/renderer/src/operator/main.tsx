@@ -30,6 +30,26 @@ import { connectSlowVideoNotice } from './slow-video-notice';
 import { watchMediaReady } from '../render/media-attempts';
 import { installOperatorMotion } from '../motion/operator-bindings';
 import { followCapability } from '../render/capability';
+import { preloadFirstFonts } from '../render/fonts';
+import { connectAccess, useAccess } from '../access/access-store';
+import { followConsoleMotion30 } from '../ui/use-console-motion30';
+import { openStore } from '../ui/persist';
+import { connectMode } from './mode-store';
+import { connectSingleKeys } from './single-keys-store';
+
+// What the first draw waits for, asked for as soon as it can be (a31, the owner's older computers): whether this
+// computer is let in; then, once it is, the two answers the App draws nothing without (each used to wait for the one
+// before); and the fonts and the store it draws from.
+const stopAsking = useAccess.subscribe(({ view }) => {
+  if (view?.phase !== 'in' && view?.phase !== 'warning') return;
+  stopAsking();
+  connectMode();
+  connectSingleKeys();
+});
+connectAccess();
+preloadFirstFonts();
+followConsoleMotion30();
+openStore();
 
 const stopCollapseGlide30 = installCollapseGlide30(document);
 window.addEventListener('pagehide', stopCollapseGlide30, { once: true });

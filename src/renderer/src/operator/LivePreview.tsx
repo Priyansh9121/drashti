@@ -2,6 +2,7 @@ import { PreparedTranslationStatus } from './PreparedTranslationStatus';
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { usePractice, useShowRev, useShowState } from '../practice/practice-store';
 import { preloadFonts } from '../render/fonts';
+import { onceDrawnAndIdle } from '../render/once-drawn-idle';
 import { preloadStudioFontsOnceDrawn } from '../render/studio-fonts';
 import { preloadTemplateDesignsOnceDrawn29 } from '../render/template-designs-29';
 import { PlacedInParent } from '../render/Placed';
@@ -114,7 +115,8 @@ export function LivePreview({
   useEffect(() => {
     connectDrawingMode();
     connectNotOnScreens();
-    void preloadFonts();
+    // Once drawn: each face asked for has the whole window's styles worked out again (its own came first, main.tsx).
+    return onceDrawnAndIdle(() => void preloadFonts());
   }, []);
   const canvas = { width: first?.canvasWidth ?? 1920, height: first?.canvasHeight ?? 1080 };
   const scaling = first?.scaling ?? 'fit';

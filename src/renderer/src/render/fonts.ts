@@ -90,6 +90,20 @@ export function preloadFonts(): Promise<void> {
 }
 
 /**
+ * The faces the operator window is first drawn in, asked for as its page starts: come after its first draw, they had
+ * the computer's own fonts searched for each word they were to draw and then the whole window laid out again. The two
+ * scripts of its own words, and every script in the weight its lists' small slides are drawn in; the rest is left to
+ * preloadFonts, as each face read takes a few ms of an older computer.
+ */
+export function preloadFirstFonts(): void {
+  for (const weight of [400, 700]) {
+    void document.fonts.load(`${weight} 1em "Noto Sans"`);
+    void document.fonts.load(`${weight} 1em "Noto Sans Gujarati"`, 'ક');
+  }
+  for (const family of BUNDLED_FAMILIES) void document.fonts.load(`500 1em "${family}"`, SAMPLES[family]);
+}
+
+/**
  * The families named in CSS font-family lists (fontFamilyFor's) and the Lower Thirds studio's own, each as familyKey
  * gives it: in shared/font-families.ts, with no DOM, so the Node side reads a list as this does (r03-refits N2).
  */
