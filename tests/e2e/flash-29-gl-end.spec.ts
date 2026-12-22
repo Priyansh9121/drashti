@@ -14,8 +14,9 @@ import {
 /**
  * The WebGL transitions (Ripple, Noise dissolve, Curtain, Page turn, Particles to words, Swirl, Pixels settle) end with
  * no white frame, on the hall or the stream (bh-review, alpha.29's static review). Their layer
- * (render/transition-shader-binding.ts, TransitionShaderEffects.tsx) lets its WebGL context go at its end and as React
- * takes it away, at once; the GPU transitions drawn as volumes (Depth shutters, Nested frame passage) did so too, and
+ * (render/transition-shader-binding.ts, TransitionShaderEffects.tsx) used to let its context go before hiding its canvas;
+ * output-effect-three now hides it first and releases after the same delay as the volume transitions. Those too
+ * (Depth shutters, Nested frame passage) once released at once, and
  * the next frame on screen was white over the whole slide (sc-orn12's flash sweep), so theirs now goes 250 ms after the
  * layer leaves (render/gpu-release.ts; flash-29-gpu-end.spec.ts holds them to it). flash-29-gpu-end covers those two
  * only; this holds the seven shader kinds to the same bar: Bold (Calm draws them as the Fade), each run's GPU layer
@@ -33,6 +34,8 @@ import {
  * As of alpha.29 (GA29) that is no CI computer: it is judged only on a capable Mac run by hand (an M5, ×2, 17 Dec).
  */
 test.use({ screenshot: 'off', trace: 'off', video: 'off' });
+// A recorded white frame is a safety failure; a later clean run cannot clear it.
+test.describe.configure({ retries: 0 });
 
 const GL_KINDS: TransitionKind[] = PHASE2_TRANSITIONS.filter((t) => 'shader' in t).map((t) => t.kind);
 const REPEATS = 2;

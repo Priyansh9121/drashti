@@ -13,6 +13,7 @@ import {
   type Texture,
 } from 'three';
 import type { OutputEffectBackend } from './output-effect-session';
+import { leaveThenRelease } from './gpu-release';
 import { OUTPUT_EFFECT_VERTEX, outputEffectFragment } from './output-effect-shaders';
 
 /** Explicit factory only. The session gate runs before this module constructs any GPU resource. */
@@ -45,15 +46,19 @@ export function createOutputEffectBackend(canvas: HTMLCanvasElement): OutputEffe
   const dispose = () => {
     if (disposed) return;
     disposed = true;
-    for (const texture of textures.values()) texture.dispose();
-    textures.clear();
-    for (const material of materials.values()) material.dispose();
-    materials.clear();
-    blank.dispose();
-    geometry.dispose();
-    if (mesh) scene.remove(mesh);
-    renderer.dispose();
-    renderer.forceContextLoss();
+    // Hide before releasing: the compositor can still hold the last GL frame.
+    canvas.style.display = 'none';
+    leaveThenRelease(null, () => {
+      for (const texture of textures.values()) texture.dispose();
+      textures.clear();
+      for (const material of materials.values()) material.dispose();
+      materials.clear();
+      blank.dispose();
+      geometry.dispose();
+      if (mesh) scene.remove(mesh);
+      renderer.dispose();
+      renderer.forceContextLoss();
+    });
   };
   try {
     renderer.setPixelRatio(1);
