@@ -2,9 +2,11 @@ import { _electron as electron, expect, test, type Locator, type Page } from '@p
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DEFAULT_DARK, activePaint } from './approved-appearance-axis';
+import { approvedConsoleVars30 } from '../../src/shared/appearance/approved-look30';
 import { contrastRatio } from '../../src/shared/contrast';
 import { letInBeforeStart } from './access';
 import { closeLibrary, openLibrary, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { filledAs } from './panel-paints';
 import { chooseView } from './playlist-view';
 import { cutOff, sizeOperatorWindow } from './window-size';
 
@@ -20,11 +22,16 @@ function appEnv(extra: Record<string, string>): Record<string, string> {
 /** Actual native content, original commands, no borrowed/fake CSS or gallery fixture. */
 async function assertOwnNColours(win: Page) {
   const t = activePaint(DEFAULT_DARK.id);
+  // alpha.31's quiet words on the ground: 7:1 there, 4.5:1 where its moving light is strongest, 1.5:1 from the full ones.
+  const quiet = approvedConsoleVars30(t)['--console-quiet-bg'] ?? '';
+  expect(contrastRatio(quiet, t.bg)).toBeGreaterThanOrEqual(7);
+  expect(contrastRatio(quiet, t.wbg)).toBeGreaterThanOrEqual(4.5);
+  expect(contrastRatio(t.tx, quiet)).toBeGreaterThanOrEqual(1.5);
   // Console's middle uses its authored bg, with exact live CSS tokens rather than retired zone aliases.
   const expected = {
     '--color-fg': t.tx,
     '--color-ink': t.bg,
-    '--color-muted': contrastRatio(t.mu, t.bg) >= 7 ? t.mu : t.tx,
+    '--color-muted': quiet,
     '--color-line': t.ln,
   };
   const actual = await win.evaluate((names) => {
@@ -204,12 +211,36 @@ async function proveStrip(win: Page, host: Locator, name: string, nativeGutter: 
   const frames = await cards.evaluateAll((nodes) =>
     nodes.slice(0, 2).map((node) => {
       const css = getComputedStyle(node);
-      return { border: css.borderTopWidth, shadow: css.boxShadow };
+      return {
+        border: css.borderTopWidth,
+        shadow: css.boxShadow,
+        bar: css.backgroundImage,
+        at: [css.backgroundSize, css.backgroundPosition, css.backgroundRepeat, css.backgroundOrigin],
+        fill: css.backgroundColor,
+      };
     }),
   );
-  expect(frames[0]?.border, 'LIVE keeps its native 2px edge').toBe('2px');
-  expect(frames[0]?.shadow, 'LIVE emphasis remains visible').not.toBe('none');
-  expect(frames[1]?.shadow, 'NEXT keeps its native inset emphasis').not.toBe('none');
+  // alpha.31's lists have no boxes (look31.css 6, shine31.css): LIVE is lifted, with a red bar down its whole start
+  // edge; NEXT has the colour's metal there. The bar says which, where a ring and an inset did until alpha.30.
+  const bar = { border: '2px', shadow: 'none', at: ['4px 100%', '0% 0%', 'no-repeat', 'border-box'] };
+  const drawn = (paint: string) =>
+    win.evaluate((image) => {
+      const probe = document.createElement('div');
+      probe.style.backgroundImage = image;
+      document.body.append(probe);
+      const seen = getComputedStyle(probe).backgroundImage;
+      probe.remove();
+      return seen;
+    }, paint);
+  const red = await drawn('linear-gradient(var(--console-live), var(--console-live))');
+  const metal = await drawn('linear-gradient(180deg, var(--console-eds))');
+  expect(red, 'a bar of its own for each').not.toBe(metal);
+  expect(frames[0], 'LIVE: its red bar, on the lifted card').toEqual({
+    ...bar,
+    bar: red,
+    fill: await filledAs(win, 'color-mix(in oklab, var(--console-bg), var(--console-tx) 9%)'),
+  });
+  expect(frames[1], "NEXT: the metal's bar").toMatchObject({ ...bar, bar: metal });
   await win.screenshot({ path: test.info().outputPath(`${name}-current-next.png`) });
 }
 
