@@ -30,6 +30,10 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
  * from there (badcdf7ba; CHANGES-29.md Layout §3, "The date is the Calendar button"; PARITY-PHOTOS.md row 5). Where its
  * list column is under 220 px (CI's 1024 × 645), the pills draw their words alone (781956238; BUILD-SPEC.md §1a). Simple
  * Mode keeps alpha.28's column and top bar (CHANGES-29.md Layout §9).
+ * alpha.31, Pro Mode (the owner's approved picture, 22 Dec 2026): a column's heading is its words alone, no icon, and the
+ * Library and Sabha flow switch is two halves of one tray with each one's icon and words in the middle of its half. So
+ * the headings' words start on the line the rows' own words or icons start on, the tray runs from the rows' edge to their
+ * edge with its halves 3 px inside it all round, and each half's contents are centred in it.
  * Placeholder content only.
  */
 
@@ -51,6 +55,18 @@ const lines = (win: Page) =>
       column?.querySelector(`[data-testid="${id}"]`),
     );
     const strips = [...(column?.querySelectorAll('[data-strip]') ?? [])].filter(seen);
+    // What an element draws, from its first icon or letter to its last.
+    const drawnIn = (el: Element) => {
+      const drawn = [...el.querySelectorAll('svg')].filter(seen).map((svg) => svg.getBoundingClientRect());
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        if (!n.textContent?.trim() || n.parentElement?.closest('.sr-only')) continue;
+        const range = document.createRange();
+        range.selectNodeContents(n);
+        drawn.push(...[...range.getClientRects()].filter((r) => r.width > 0.5));
+      }
+      return { left: Math.min(...drawn.map((r) => r.left)), right: Math.max(...drawn.map((r) => r.right)) };
+    };
     const header = document.querySelector('[data-header]');
     const headerParts = header
       ? [
@@ -97,17 +113,8 @@ const lines = (win: Page) =>
           .filter(seen)
           .map((el) => {
             const own = el.getBoundingClientRect();
-            const drawn = [...el.querySelectorAll('svg')].map((svg) => svg.getBoundingClientRect());
-            const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-            for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-              if (!n.textContent?.trim() || n.parentElement?.closest('.sr-only')) continue;
-              const range = document.createRange();
-              range.selectNodeContents(n);
-              drawn.push(...[...range.getClientRects()].filter((r) => r.width > 0.5));
-            }
-            const from = Math.min(...drawn.map((r) => r.left));
-            const to = Math.max(...drawn.map((r) => r.right));
-            return { name: name(el), off: (from + to) / 2 - (own.left + own.width / 2) };
+            const drawn = drawnIn(el);
+            return { name: name(el), off: (drawn.left + drawn.right) / 2 - (own.left + own.width / 2) };
           })
       : [];
     // The top bar's group (Pro Mode): each of its buttons' heights.
@@ -121,9 +128,16 @@ const lines = (win: Page) =>
       pills: pills.flatMap((p) => {
         const icon = p?.querySelector('svg');
         return p && seen(p)
-          ? [{ ...box(p), icon: icon && seen(icon) ? (box(icon)?.left ?? null) : null }]
+          ? [{ ...box(p), icon: icon && seen(icon) ? (box(icon)?.left ?? null) : null, drawn: drawnIn(p) }]
           : [];
       }),
+      // The headings' words and the rows' own first icon or letter (Pro Mode since alpha.31).
+      headingWords: [...(column?.querySelectorAll('[data-strip] h2') ?? [])]
+        .filter(seen)
+        .map((h) => drawnIn(h).left),
+      rowWords: [...(column?.querySelectorAll('[data-testid="playlist-node"]') ?? [])]
+        .filter(seen)
+        .map((row) => drawnIn(row).left),
       // alpha.29, Pro Mode: a list column under 220 px draws its pills' words alone (781956238; ui29 design-zones/
       // BUILD-SPEC.md §1a "Narrow columns"; tests/e2e/ui29-left.ts expectArrangedListHead).
       listNarrow:
@@ -163,6 +177,9 @@ const lines = (win: Page) =>
       slotted,
     };
   });
+
+/** The rim of the Library and Sabha flow switch's tray round its halves (look31.css). */
+const TRAY = 3;
 
 /** Within half a pixel. */
 const near = (a: number | null | undefined, b: number | null | undefined) =>
@@ -228,7 +245,8 @@ test('the left column’s pills, headings, rows, tiles (Pro Mode: the Wallpaper 
       // Pro Mode (alpha.29): no tile and no Wallpapers heading in the column, the Wallpaper row in their place.
       expect(got.tiles.length, `${at}: wallpaper tiles`).toBe(mode === 'pro' ? 0 : 1);
       expect(got.wall !== null, `${at}: the Wallpaper row`).toBe(mode === 'pro');
-      expect(got.headingIcons.length, `${at}: Playlists and Wallpapers headings`).toBe(
+      expect(got.headingIcons, `${at}: a heading is its words alone`).toEqual([]);
+      expect(got.headingWords.length, `${at}: Playlists and Wallpapers headings`).toBe(
         mode === 'pro' ? 1 : 2,
       );
       const [row] = got.rows;
@@ -242,11 +260,13 @@ test('the left column’s pills, headings, rows, tiles (Pro Mode: the Wallpaper 
         );
       // Pro Mode's Library and Sabha flow pills (Simple Mode shows Sabha flow only when chosen there).
       if (mode === 'pro') expect(got.pills.length, `${at}: the pills`).toBe(2);
-      const headingIcon = got.headingIcons[0];
-      for (const icon of got.headingIcons)
-        if (!near(icon, headingIcon)) faults.push(`the headings' icons at ${String(got.headingIcons)}`);
+      for (const words of got.headingWords)
+        if (!near(words, got.rowWords[0]))
+          faults.push(
+            `the headings' words start at ${String(got.headingWords)}, the rows' at ${String(got.rowWords[0])}`,
+          );
       // The pills side by side, or one under the other where the column is narrow: each line of them starts where the
-      // rows start, its first pill's icon on the headings' icon line, and ends where the rows end (with the calendar's
+      // rows start, in the tray's rim, and ends where the rows end (with the calendar's
       // 24 px box, on its line, since alpha.28.1: the line's last part then).
       const pillLines = [...new Set(got.pills.map((p) => Math.round(p.middle ?? 0)))].map((middle) =>
         got.pills.filter((p) => Math.round(p.middle ?? 0) === middle),
@@ -259,15 +279,19 @@ test('the left column’s pills, headings, rows, tiles (Pro Mode: the Wallpaper 
           ...(today && Math.round(today.middle) === Math.round(line[0]?.middle ?? NaN) ? [today] : []),
         ];
         const last = ends.reduce((a, b) => ((a.right ?? 0) >= (b.right ?? 0) ? a : b));
-        if (!near(first.left, left))
+        if (!near(first.left, left + TRAY))
           faults.push(`a line of pills starts at ${String(first.left)}, the rows at ${String(left)}`);
         if (got.listNarrow) {
           for (const pill of line)
             if (pill.icon !== null)
               faults.push(`a pill's icon drawn at ${String(pill.icon)}, the column under 220 px`);
-        } else if (!near(first.icon, headingIcon))
-          faults.push(`a pill's icon at ${String(first.icon)}, the headings' at ${String(headingIcon)}`);
-        if (!near(last.right, right))
+        } else if (line.some((pill) => pill.icon === null)) faults.push('a pill has no icon');
+        for (const pill of line) {
+          const off = (pill.drawn.left + pill.drawn.right - (pill.left ?? NaN) - (pill.right ?? NaN)) / 2;
+          if (!(Math.abs(off) <= 0.5))
+            faults.push(`a pill's icon and words are ${off.toFixed(1)} px off its middle`);
+        }
+        if (!near(last.right, right - TRAY))
           faults.push(`a line of pills ends at ${String(last.right)}, the rows at ${String(right)}`);
       }
       for (const strip of got.strips) {

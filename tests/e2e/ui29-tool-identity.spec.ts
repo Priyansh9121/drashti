@@ -8,6 +8,7 @@ import { contrastRatio } from '../../src/shared/contrast';
 import type { CombinationToolId } from '../../src/shared/appearance/combination-contract';
 import { fixtureToolHue } from './ui29-tool-identity-fixture';
 import { expectNoSeriousA11yIssues } from './a11y';
+import { activePaint } from './approved-appearance-axis';
 import {
   importAndGetIds,
   RUN_APPEARANCE,
@@ -123,13 +124,17 @@ for (const size of [
           await more.click();
           await expect(moreMenu).toBeVisible();
         }
+        // alpha.31 (the owner's approved picture, 22 Dec 2026): in the rail every icon is drawn in the colour's own metal
+        // straight on its key, with no disc of its own. The top bar's and the More menu's take what is supplied.
+        const inRail = id !== 'picture-in-picture' && !folded;
         const chip = fixtureHue(id, await groundOf(button));
         const glyph =
           contrastRatio('#ffffff', chip) >= contrastRatio('#121316', chip) ? '#ffffff' : '#121316';
-        await fixtureVars(id === 'picture-in-picture' || folded ? button : rail, {
-          [`--tool-${id}-chrome`]: chip,
-          [`--tool-${id}-on-chrome`]: glyph,
-        });
+        if (!inRail)
+          await fixtureVars(button, {
+            [`--tool-${id}-chrome`]: chip,
+            [`--tool-${id}-on-chrome`]: glyph,
+          });
         await button.scrollIntoViewIfNeeded();
         await expect(button).toHaveAccessibleName(name);
         const icon = button.locator(
@@ -143,10 +148,19 @@ for (const size of [
           const s = getComputedStyle(node);
           return { fill: s.backgroundColor, glyph: s.color };
         });
-        expect(hex(drawn.fill), `${name} supplied chip`).toBe(chip);
-        expect(hex(drawn.glyph), `${name} supplied glyph`).toBe(glyph);
-        expect(contrastRatio(hex(drawn.glyph), hex(drawn.fill)), name).toBeGreaterThanOrEqual(4.5);
-        expect(contrastRatio(hex(drawn.fill), await groundOf(icon, true)), name).toBeGreaterThanOrEqual(3);
+        if (inRail) {
+          expect(drawn.fill, `${name}: no disc`).toBe('rgba(0, 0, 0, 0)');
+          const opened = await win.locator('html').getAttribute('data-appearance');
+          expect(hex(drawn.glyph), `${name} in the colour's metal`).toBe(activePaint(opened ?? '').ic);
+        } else {
+          expect(hex(drawn.fill), `${name} supplied chip`).toBe(chip);
+          expect(hex(drawn.glyph), `${name} supplied glyph`).toBe(glyph);
+          expect(contrastRatio(hex(drawn.fill), await groundOf(icon, true)), name).toBeGreaterThanOrEqual(3);
+        }
+        expect(
+          contrastRatio(hex(drawn.glyph), inRail ? await groundOf(icon) : hex(drawn.fill)),
+          name,
+        ).toBeGreaterThanOrEqual(4.5);
         expect((await cutOff(button)).width, name).toBe(0);
         if (folded) {
           await more.click();

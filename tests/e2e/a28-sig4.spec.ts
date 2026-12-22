@@ -1,4 +1,5 @@
 import { ACTIVE_APPEARANCES, DEFAULT_DARK, DEFAULT_LIGHT, activePaint } from './approved-appearance-axis';
+import { cssPaint30 } from './css-paint30';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { Appearance } from '../../src/shared/appearance/appearances';
@@ -44,8 +45,6 @@ const SIZES = [
 ] as const;
 
 const CLEAR = 'rgba(0, 0, 0, 0)';
-/** LIVE's red, the same in every colour. */
-const LIVE_RED = '#d91e2a';
 
 /** A colour as Chromium's computed style says it: rgb(), or rgba() with its alpha to the hundredth. */
 const said = (hex: string) => {
@@ -296,7 +295,7 @@ async function checkLook(app: ElectronApplication, win: Page, a: Appearance) {
       expect(line?.style, `${state}: the frame's line, solid`).toBe('solid');
       expect(line?.colours, `${state}: the frame's line, one colour all round`).toBe(1);
       expect(line?.colour, `${state}: red while something is up, else the quiet line`).toBe(
-        said(lit ? LIVE_RED : activePaint(a.id).ln),
+        lit ? said(activePaint(a.id).live) : cssPaint30(activePaint(a.id).ln),
       );
     }
     const marks = await nextMarks(win);
