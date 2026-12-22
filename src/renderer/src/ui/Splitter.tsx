@@ -45,6 +45,7 @@ export function splitterTakes(
 export function Splitter({
   value,
   onChange,
+  onDrag,
   onReset,
   min,
   max,
@@ -58,6 +59,8 @@ export function Splitter({
 }: {
   value: number;
   onChange: (value: number) => void;
+  /** Each size on the way while it is dragged, in place of onChange, which then has the last one, once, as it ends. */
+  onDrag?: (value: number) => void;
   /** Enter or a double-click: the default put back by its owner, in place of onChange(defaultValue). */
   onReset?: () => void;
   min: number;
@@ -77,7 +80,7 @@ export function Splitter({
   grow?: 1 | -1;
   className?: string;
 } & DataAttributes) {
-  const drag = useRef<{ from: number; start: number } | null>(null);
+  const drag = useRef<{ from: number; start: number; to?: number } | null>(null);
   // Focused by a drag, until the focus leaves it (splitterTakes).
   const dragged = useRef(false);
   const clamp = (n: number) => Math.round(Math.min(max, Math.max(min, n)));
@@ -95,10 +98,18 @@ export function Splitter({
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
     if (!d) return;
-    onChange(clamp(d.start + (at(e) - d.from) * grow));
+    const to = clamp(d.start + (at(e) - d.from) * grow);
+    if (!onDrag) onChange(to);
+    else if (to !== (d.to ?? d.start)) {
+      d.to = to;
+      onDrag(to);
+    }
   };
+  // Let go, cancelled, or its pointer taken away: the first of them ends the drag, and keeps its size.
   const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
+    const to = drag.current?.to;
     drag.current = null;
+    if (to !== undefined) onChange(to);
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
   };
   const reset = () => {
@@ -137,6 +148,7 @@ export function Splitter({
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
+      onLostPointerCapture={onPointerUp}
       onDoubleClick={reset}
       onKeyDown={onKeyDown}
       onBlur={() => {
