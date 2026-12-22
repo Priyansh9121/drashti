@@ -1,35 +1,18 @@
 import { z } from 'zod';
 import approved from './approved-arrangements-i-p.v1.json';
 import approvedThroughT from './approved-arrangements-i-t.v2.json';
-import { A_H_ARRANGEMENT_IDS } from './arrangement-reference-ids';
+import { ALL_EXPANSION_ARRANGEMENT_IDS, type ExpansionArrangementId } from './arrangement-ids';
 
-/** Exact reviewed I-P identities; colour seeds in the review are not catalogue data. */
-export const EXPANSION_ARRANGEMENT_IDS = [
-  'companion-desk',
-  'reading-desk',
-  'media-workbench',
-  'laptop-deck',
-  'lyrics-desk',
-  'video-watch',
-  'stage-cues',
-  'room-to-read',
-] as const;
-export const ADDITIONAL_ARRANGEMENT_IDS = [
-  'cross-desk',
-  'inner-spine',
-  'broadcast-bridge',
-  'paired-bays',
-] as const;
-export const ALL_EXPANSION_ARRANGEMENT_IDS = Object.freeze([
-  ...EXPANSION_ARRANGEMENT_IDS,
-  ...ADDITIONAL_ARRANGEMENT_IDS,
-] as const);
-export type ExpansionArrangementId = (typeof ALL_EXPANSION_ARRANGEMENT_IDS)[number];
-export const APPROVED_ARRANGEMENT_IDS = Object.freeze([
-  ...A_H_ARRANGEMENT_IDS,
-  ...ALL_EXPANSION_ARRANGEMENT_IDS,
-] as const);
-export type ApprovedArrangementId = (typeof APPROVED_ARRANGEMENT_IDS)[number];
+export {
+  ADDITIONAL_ARRANGEMENT_IDS,
+  ALL_EXPANSION_ARRANGEMENT_IDS,
+  APPROVED_ARRANGEMENT_IDS,
+  type ApprovedArrangementId,
+  EXPANSION_ARRANGEMENT_IDS,
+  type ExpansionArrangementId,
+  isApprovedArrangementId,
+} from './arrangement-ids';
+
 const CORE_GROUNDS: Readonly<Record<ExpansionArrangementId, 'A' | 'B' | 'C'>> = Object.freeze({
   'companion-desk': 'A',
   'reading-desk': 'C',
@@ -83,10 +66,6 @@ export type ExpansionRegistrationContract = z.infer<typeof contractSchema>;
 /** Shared build data only: no runtime setting, palette, renderer, IPC or numerical approval is installed here. */
 const APPROVED_I_P_CONTRACT = legacyContractSchema.parse(approved);
 export const APPROVED_EXPANSION_CONTRACT = currentContractSchema.parse(approvedThroughT);
-
-export function isApprovedArrangementId(value: unknown): value is ApprovedArrangementId {
-  return typeof value === 'string' && APPROVED_ARRANGEMENT_IDS.some((id) => id === value);
-}
 
 export function isExpansionArrangementId(value: unknown): value is ExpansionArrangementId {
   return typeof value === 'string' && ALL_EXPANSION_ARRANGEMENT_IDS.some((id) => id === value);

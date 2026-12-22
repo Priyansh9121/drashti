@@ -66,6 +66,18 @@ describe('fonts at a page’s start', () => {
     expect(new Set(asked.map(familyOf))).toEqual(new Set(BUNDLED_FAMILIES));
   });
 
+  it('the operator window’s first draw waits for fewer: Hindi only in the weight its small slides are drawn in', async () => {
+    const asked = page('file:');
+    const { preloadFirstFonts } = await import('../operator/first-fonts');
+    preloadFirstFonts();
+    expect(new Set(asked.map((font) => `${font.slice(0, 3)} ${familyOf(font)}`))).toEqual(
+      new Set([
+        ...['400', '500', '700'].flatMap((w) => [`${w} Noto Sans`, `${w} Noto Sans Gujarati`]),
+        '500 Noto Sans Devanagari',
+      ]),
+    );
+  });
+
   it('the studio’s fonts once the page asks (it has drawn): every face of every studio choice, once', async () => {
     const asked = page('file:');
     const { preloadStudioFonts } = await import('./studio-fonts');
