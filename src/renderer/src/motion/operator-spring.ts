@@ -1,4 +1,4 @@
-import { supportsFlags } from 'motion-dom';
+import { supportsFlags } from 'motion';
 
 /** Set the lead-authorised Electron capability before any operator Motion call. */
 export function prepareOperatorSpring(): void {

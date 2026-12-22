@@ -229,6 +229,10 @@ function logDisplayWork(): void {
 
 /** Attach at dom-ready, before the hall exists (the Windows capture lifecycle verified by L7). */
 async function recordDisplayCost(app: ElectronApplication): Promise<void> {
+  // The copies' own window opens once the main window has drawn: watched from its start, or its work is missed.
+  await expect
+    .poll(() => app.windows().some((w) => w.url().includes('display-copy.html')), { timeout: 20_000 })
+    .toBe(true);
   await app.context().addInitScript(logDisplayWork);
   await app.evaluate(({ app, BrowserWindow }) => {
     const cost: DisplayCostMain = { active: false, frames: [], jobs: [], hallPid: 0, mainPid: process.pid };

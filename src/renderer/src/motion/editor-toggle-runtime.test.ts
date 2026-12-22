@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ts from 'typescript';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mapEasingToNativeEasing, supportsFlags } from 'motion-dom';
+import { mapEasingToNativeEasing, supportsFlags } from 'motion';
 import { Toggle } from '../ui/Toggle';
 import { createEditorToggleRuntime } from './editor-toggle-runtime';
 import type { OperatorFacts } from './operator-runtime';

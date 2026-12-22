@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mapEasingToNativeEasing, supportsFlags } from 'motion-dom';
+import { mapEasingToNativeEasing, supportsFlags } from 'motion';
 import { operatorSpringProgress, prepareOperatorSpring } from './operator-spring';
 
 describe('the operator initialises Motion through its public Electron linear capability', () => {

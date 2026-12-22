@@ -2,7 +2,7 @@ import { CONSOLE_LINEAR30 } from './console-motion30';
 import { choicePlan30, toggleSquashFrames30 } from './console-choice-motion30';
 import './operator-motion.css';
 import { animate } from 'motion/mini';
-import type { AnimationPlaybackControlsWithThen } from 'motion-dom';
+import type { AnimationPlaybackControlsWithThen } from 'motion';
 import { sinceShowChanged, onShowChanged } from '../engine/show-changed';
 import { ownOperatorMotion } from './operator-owner';
 import { operatorChannels, type OperatorChannel } from './operator-items';
