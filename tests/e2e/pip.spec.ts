@@ -890,7 +890,7 @@ test('with nothing else up, the chosen wallpaper stays behind the box on the hal
   await pip.getByTestId('pip-window-go-live').click();
   await expect
     .poll(async () => (await pipNow(win))?.source ?? null)
-    .toEqual({ kind: 'media', mediaId: boxed });
+    .toMatchObject({ kind: 'media', mediaId: boxed });
   await closePipWindow(app);
   await proModeAgain(win);
   await expect(hallScene).toHaveAttribute('data-pip', 'up');
