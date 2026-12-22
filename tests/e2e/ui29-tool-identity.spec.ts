@@ -8,7 +8,14 @@ import { contrastRatio } from '../../src/shared/contrast';
 import type { CombinationToolId } from '../../src/shared/appearance/combination-contract';
 import { fixtureToolHue } from './ui29-tool-identity-fixture';
 import { expectNoSeriousA11yIssues } from './a11y';
-import { importAndGetIds, launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import {
+  importAndGetIds,
+  RUN_APPEARANCE,
+  launchApp,
+  operatorPage,
+  operatorReady,
+  type PageGlobals,
+} from './helpers';
 import { chooseView } from './playlist-view';
 import { expectTopBarFold } from './top-bar-fold';
 import { cutOff, sizeOperatorWindow } from './window-size';
@@ -77,8 +84,16 @@ for (const size of [
     try {
       const win = await operatorPage(app);
       await operatorReady(win);
-      const appearance = process.env['DRASHTI_TEST_APPEARANCE'];
-      if (appearance) await expect(win.locator('html')).toHaveAttribute('data-appearance', appearance);
+      const appearance = RUN_APPEARANCE;
+      if (appearance) {
+        await expect(win.locator('html')).toHaveAttribute('data-appearance', appearance);
+        expect(
+          await win.evaluate(
+            async () => (await (globalThis as PageGlobals).drashti.appearance.view()).choice,
+          ),
+          'CI fixture is an explicit choice, not an ignored retired name falling back to Follow',
+        ).toBe(appearance);
+      }
       await sizeOperatorWindow(app, win, size);
       // The tools the top bar folds into More here, as it measures the room its live status needs (./top-bar-fold.ts).
       const inMore = await expectTopBarFold(win, `${String(size.width)} × ${String(size.height)}`);

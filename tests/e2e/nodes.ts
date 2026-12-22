@@ -34,13 +34,13 @@ export interface MainRun {
 /** Drashti as Main, its node link on a free port (or the one given). */
 export async function launchMain(
   extra: Record<string, string> = {},
-  options: { port?: number; userData?: string } = {},
+  options: { port?: number; userData?: string; chromiumArgs?: string[] } = {},
 ): Promise<MainRun> {
   const port = options.port ?? (await freePort());
   const env = { ...COMMON, DRASHTI_NODE_PORT: String(port), ...extra };
   const { app, userData } = options.userData
-    ? await relaunchApp(options.userData, env)
-    : await launchApp(env);
+    ? await relaunchApp(options.userData, env, {}, options.chromiumArgs)
+    : await launchApp(env, undefined, {}, options.chromiumArgs);
   const win = await operatorPage(app);
   await operatorReady(win);
   return { app, win, userData, port };
@@ -61,9 +61,15 @@ export async function nodeWindow(app: ElectronApplication): Promise<Page> {
 }
 
 /** Drashti as a node (its own data folder, or the one given to start it again). */
-export async function launchNode(extra: Record<string, string> = {}, userData?: string): Promise<NodeRun> {
+export async function launchNode(
+  extra: Record<string, string> = {},
+  userData?: string,
+  chromiumArgs: string[] = [],
+): Promise<NodeRun> {
   const env = { ...COMMON, DRASHTI_ROLE: 'node', ...extra };
-  const run = userData ? await relaunchApp(userData, env) : await launchApp(env);
+  const run = userData
+    ? await relaunchApp(userData, env, {}, chromiumArgs)
+    : await launchApp(env, undefined, {}, chromiumArgs);
   return { app: run.app, page: await nodeWindow(run.app), userData: run.userData };
 }
 

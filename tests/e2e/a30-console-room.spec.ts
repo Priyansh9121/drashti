@@ -208,6 +208,33 @@ for (const id of ['15', '01', '36', '63'])
           const spacing = await nativeSpacingRoom30(win, size.width);
           for (const [what, faults] of Object.entries(spacing))
             expect.soft(faults, `${name}: unchanged alpha31 ${what}`).toEqual([]);
+          if (kind === 'pro-today') {
+            // Off-scroll tiles are clipped, not painted over the bottom bar. Prove every target can
+            // become wholly visible and receive a press, and retain the same room floors at each stop.
+            for (const button of await win
+              .getByRole('region', { name: 'Today', exact: true })
+              .locator('button')
+              .all()) {
+              await button.scrollIntoViewIfNeeded();
+              const target = await button.evaluate((el) => {
+                const r = el.getBoundingClientRect();
+                const scroller = el.closest('[data-today-place]');
+                if (!scroller) throw new Error('Today scroller missing');
+                const clip = scroller.getBoundingClientRect();
+                const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+                return {
+                  words: el.textContent,
+                  whollyVisible: r.top >= clip.top && r.bottom <= clip.bottom,
+                  hit: hit === el || (hit !== null && el.contains(hit)),
+                };
+              });
+              expect(target.whollyVisible, `${name}: ${target.words} wholly scrolls into view`).toBe(true);
+              expect(target.hit, `${name}: ${target.words} receives the native hit`).toBe(true);
+              const atTarget = await nativeSpacingRoom30(win, size.width);
+              for (const [what, faults] of Object.entries(atTarget))
+                expect.soft(faults, `${name}: room after scrolling ${target.words}: ${what}`).toEqual([]);
+            }
+          }
           const rail = kind === 'simple' ? null : await railRoom(win);
           expect(await pixelIdentity(hall), `${name}: native hall pixels unchanged`).toEqual(pixels.hall);
           expect(await pixelIdentity(stream), `${name}: native stream pixels unchanged`).toEqual(

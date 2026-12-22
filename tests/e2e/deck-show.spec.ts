@@ -228,11 +228,17 @@ async function heldAt(
 test('a deck’s clicks with the keys: Next and Back, two screens and LIVE drawing each step from the engine’s time, the stage’s current and next, a hold going round', async () => {
   test.skip(ffmpeg === null, 'needs the bundled FFmpeg (pnpm fetch-ffmpeg)');
   test.setTimeout(240_000);
-  const { app } = await launchApp({
-    DRASHTI_WINDOWED_OUTPUTS: '1',
-    DRASHTI_EXTRA_DISPLAYS: '2',
-    DRASHTI_TEST_CLOCK_HOLD: '1',
-  });
+  const { app } = await launchApp(
+    {
+      DRASHTI_WINDOWED_OUTPUTS: '1',
+      DRASHTI_EXTRA_DISPLAYS: '2',
+      DRASHTI_TEST_CLOCK_HOLD: '1',
+    },
+    undefined,
+    {},
+    ['--force-color-profile=srgb'],
+  );
+  expect(await app.evaluate(({ app }) => app.commandLine.getSwitchValue('force-color-profile'))).toBe('srgb');
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
@@ -862,8 +868,17 @@ test('a phone puts a deck up from its playlist row and steps through its clicks 
 test('a node and key and fill draw the same step as Main’s screen at held moments of the engine’s time', async () => {
   test.skip(ffmpeg === null, 'needs the bundled FFmpeg (pnpm fetch-ffmpeg)');
   test.setTimeout(300_000);
-  const main = await launchMain({ DRASHTI_TEST_CLOCK_HOLD: '1', DRASHTI_EXTRA_DISPLAYS: '2' });
-  const node = await launchNode({ DRASHTI_TEST_CLOCK_HOLD: '1' });
+  // Literal RGB probes must use the authored sRGB space on wide-gamut Macs too.
+  const chromiumArgs = ['--force-color-profile=srgb'];
+  const main = await launchMain(
+    { DRASHTI_TEST_CLOCK_HOLD: '1', DRASHTI_EXTRA_DISPLAYS: '2' },
+    { chromiumArgs },
+  );
+  const node = await launchNode({ DRASHTI_TEST_CLOCK_HOLD: '1' }, undefined, chromiumArgs);
+  for (const app of [main.app, node.app])
+    expect(await app.evaluate(({ app }) => app.commandLine.getSwitchValue('force-color-profile'))).toBe(
+      'srgb',
+    );
   try {
     const nodeId = await pairNode(main, node);
     // Strict, as everywhere; CI's virtual Mac alone waits longer for its five pages warming up at once (O41).
