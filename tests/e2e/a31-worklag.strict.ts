@@ -1,4 +1,11 @@
-import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
+import {
+  expect,
+  test,
+  type CDPSession,
+  type ElectronApplication,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -33,6 +40,7 @@ import { makeTestVideo } from './test-media';
  *   blank    the most a scrolled list left undrawn of what is in view (CSS px)
  *   fps      the pictures a second drawn in the second after the press: the window's / the hall's; hallTask, hallGap
  *            the hall page's longest task and wait between two of them
+ *   work     with hall: how often the window laid itself out meanwhile, and the ms its layouts and its thread took
  *   kept     how often the window's own storage was written, and the time it took (ms)
  * It judges only with A31_LAG_JUDGE=1. Opt-in, through the heavy lane, with tests/a31.playwright.config.ts:
  *   A31_LAG_BUILDS="base=/dir,mine=."  the builds, taking turns within each round, so other load falls on each alike
@@ -543,6 +551,33 @@ interface Stage {
   dir: string;
 }
 
+/** One session a window, held: Chromium counts for a session only while it is there. */
+const meters = new WeakMap<Page, CDPSession>();
+/** What the window's page has done since it was first asked, as Chromium counts it: its layouts, and the ms they and all took. */
+async function workOf({ app, win }: Stage): Promise<{ layouts: number; layoutMs: number; busyMs: number }> {
+  let cdp = meters.get(win);
+  if (!cdp) {
+    cdp = await app.context().newCDPSession(win);
+    await cdp.send('Performance.enable');
+    meters.set(win, cdp);
+  }
+  const { metrics } = await cdp.send('Performance.getMetrics');
+  const of = (name: string) => metrics.find((m) => m.name === name)?.value ?? 0;
+  return {
+    layouts: of('LayoutCount'),
+    layoutMs: Math.round(of('LayoutDuration') * 1000),
+    busyMs: Math.round(of('TaskDuration') * 1000),
+  };
+}
+type Work = Awaited<ReturnType<typeof workOf>>;
+const workBetween = (a: Work, b: Work): Work => ({
+  layouts: b.layouts - a.layouts,
+  layoutMs: b.layoutMs - a.layoutMs,
+  busyMs: b.busyMs - a.busyMs,
+});
+const workSaid = (w: Work) =>
+  `work ${String(w.layouts)} layouts ${String(w.layoutMs)} ms, busy ${String(w.busyMs)} ms`;
+
 const worst = (xs: readonly number[]) => {
   const real = xs.filter((x) => Number.isFinite(x));
   return real.length === 0 ? null : Math.round(Math.max(...real) * 10) / 10;
@@ -589,6 +624,7 @@ async function act(
     await profiler.send('Profiler.setSamplingInterval', { interval: 200 });
     await profiler.send('Profiler.start');
   }
+  const before = options.hall ? await workOf(s) : undefined;
   const drawn = await hall.evaluate(() => (globalThis as OutputGlobals).drashtiPaintLog?.length ?? 0);
   await win.evaluate(
     ({ until, list }) => {
@@ -630,6 +666,7 @@ async function act(
   const inHall = options.hall
     ? await hall.evaluate(() => (globalThis as LagGlobals).a31Lag?.end())
     : undefined;
+  const work = before && workBetween(before, await workOf(s));
   if (profiler && profiles !== undefined) {
     const { profile } = await profiler.send('Profiler.stop');
     await profiler.detach();
@@ -685,7 +722,7 @@ async function act(
   const long = [...seen.long].sort((a, b) => b.ms - a.ms).slice(0, 3);
   appendFileSync(
     out,
-    `${JSON.stringify({ build: s.build, round: s.round, action: name, ...figures, steps, long, kept: seen.kept, ...hallToo, at: new Date().toISOString() })}\n`,
+    `${JSON.stringify({ build: s.build, round: s.round, action: name, ...figures, steps, long, kept: seen.kept, ...hallToo, ...(work && { work }), at: new Date().toISOString() })}\n`,
   );
   console.log(
     `${s.build.padEnd(6)} ${name.padEnd(34)} ${Object.entries(figures)
@@ -693,7 +730,7 @@ async function act(
       .map(([k, v]) => `${k} ${String(v)}`)
       .join(
         '  ',
-      )}${hallToo ? `  fps ${hallToo.fps}  hallTask ${String(hallToo.hallTask)}  hallGap ${String(hallToo.hallGap)}` : ''}${seen.kept.times > 0 ? `  kept ${String(seen.kept.times)} in ${seen.kept.ms.toFixed(1)} ms` : ''}`,
+      )}${hallToo ? `  fps ${hallToo.fps}  hallTask ${String(hallToo.hallTask)}  hallGap ${String(hallToo.hallGap)}` : ''}${work ? `  ${workSaid(work)}` : ''}${seen.kept.times > 0 ? `  kept ${String(seen.kept.times)} in ${seen.kept.ms.toFixed(1)} ms` : ''}`,
   );
   if (judging) {
     expect.soft(figures.answer ?? 0, `${name}: the press answered`).toBeLessThanOrEqual(100);
@@ -1080,7 +1117,13 @@ async function livePart(s: Stage, first: 'picture' | 'slide'): Promise<void> {
   const { win, hall } = s;
   await watch(hall);
   await openLongPlaylist(s);
-  await letTimePass(win, 2500, 'the playlist is drawn');
+  // The moment LIVE's rehearsal is over, with what this window loads after it still to come (render/studio-fonts.ts).
+  await win.waitForFunction(
+    () => document.querySelector('[data-testid="live-preview"] [data-warm-up]') === null,
+    null,
+    { polling: 'raf', timeout: 90_000 },
+  );
+  const over = { at: performance.now(), work: await workOf(s) };
   const rows = {
     picture: win.locator('[data-item-kind="media"] [data-testid="playlist-item"]'),
     slide: win.getByTestId('slide-thumb'),
@@ -1092,8 +1135,9 @@ async function livePart(s: Stage, first: 'picture' | 'slide'): Promise<void> {
     [`live: another ${first}`, rows[first].nth(1)],
     [`live: another ${second}`, rows[second].nth(1)],
   ] as const) {
+    if (!only.test(name)) continue;
     await row.scrollIntoViewIfNeeded();
-    await letTimePass(win, 1200, 'the list stands still');
+    if (!name.includes('first of all')) await letTimePass(win, 1200, 'the list stands still');
     await act(s, name, () => press(win, row, 1), {
       show: true,
       hall: true,
@@ -1101,6 +1145,20 @@ async function livePart(s: Stage, first: 'picture' | 'slide'): Promise<void> {
       settle: 2500,
     });
   }
+  // From the rehearsal's end until every font it loads is in, with the presses above in between, the same in each build.
+  await win.waitForFunction(
+    () => Array.from(document.fonts).every((f) => !f.family.includes('Yatra One') || f.status === 'loaded'),
+    null,
+    { timeout: 90_000 },
+  );
+  const work = workBetween(over.work, await workOf(s));
+  const name = 'live: from the rehearsal to the last font';
+  const shown = Math.round(performance.now() - over.at);
+  appendFileSync(
+    out,
+    `${JSON.stringify({ build: s.build, round: s.round, action: name, shown, work, at: new Date().toISOString() })}\n`,
+  );
+  console.log(`${s.build.padEnd(6)} ${name} ${String(shown)} ms  ${workSaid(work)}`);
 }
 
 /** 30 photos brought in while the show runs. */
@@ -1174,7 +1232,9 @@ async function measured(build: { name: string; dir: string }, part: string, roun
         .find((b) => b.webContents.getURL().includes('index.html'))
         ?.setContentSize(1440, 860);
     });
-    await letTimePass(win, 6000, 'the opening’s own work is done');
+    // The first go-live of all is measured as the opening ends, when a hurried operator makes it (livePart).
+    if (part !== 'picture' && part !== 'slide')
+      await letTimePass(win, 6000, 'the opening’s own work is done');
     await watch(win);
     await watchMain(app);
     const s = { app, win, hall, build: build.name, round, dir: kept };
