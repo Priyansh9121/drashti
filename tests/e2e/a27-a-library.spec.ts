@@ -1,3 +1,4 @@
+import { DEFAULT_LIGHT, DEFAULT_DARK } from './approved-appearance-axis';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { mkdtempSync } from 'node:fs';
@@ -58,7 +59,7 @@ const upDown = (place: Locator, inner = false) =>
   }, inner);
 
 test('the Media tab’s “No media yet” is centred in the list’s room, as the Presentations tab’s “The library is empty” is', async () => {
-  const { app } = await launchApp({ ...NO_PLACEHOLDERS, DRASHTI_TEST_APPEARANCE: 'black' });
+  const { app } = await launchApp({ ...NO_PLACEHOLDERS, DRASHTI_TEST_APPEARANCE: DEFAULT_DARK.id });
   const win = await operatorPage(app);
   await operatorReady(win);
   await win.evaluate(() => document.fonts.ready.then(() => undefined));
@@ -93,7 +94,7 @@ test('the Media tab’s “No media yet” is centred in the list’s room, as t
 });
 
 test('the Books tab’s “No books loaded” is centred in the tab’s room, as the Presentations tab’s empty places are', async () => {
-  const { app } = await launchApp({ ...NO_PLACEHOLDERS, DRASHTI_TEST_APPEARANCE: 'white' });
+  const { app } = await launchApp({ ...NO_PLACEHOLDERS, DRASHTI_TEST_APPEARANCE: DEFAULT_LIGHT.id });
   const win = await operatorPage(app);
   await operatorReady(win);
   await win.evaluate(() => document.fonts.ready.then(() => undefined));

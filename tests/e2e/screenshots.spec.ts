@@ -119,7 +119,7 @@ const folder = join(__dirname, '..', '..', 'docs', 'screenshots');
 // at a placeholder address and name, http://192.168.1.20:<port> and http://placeholder-mac.local:<port>, never the
 // real ones of the computer taking them (DRASHTI_TEST_NETWORK_SHOWN).
 const PICTURES_ENV: Record<string, string> = {
-  DRASHTI_TEST_APPEARANCE: 'black',
+  DRASHTI_TEST_APPEARANCE: DEFAULT_DARK.id,
   DRASHTI_WINDOWED_OUTPUTS: '1',
   DRASHTI_TEST_NO_TEST_SLIDES: '1',
   DRASHTI_TEST_NETWORK_SHOWN: '192.168.1.20 placeholder-mac',

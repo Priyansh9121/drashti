@@ -1,3 +1,4 @@
+import { DEFAULT_DARK } from './approved-appearance-axis';
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { settled } from './a11y';
@@ -105,7 +106,7 @@ const stepsLaidOut = (win: Page) =>
   );
 
 test('Start here: what is drawn is centred in the middle where it fits, from its top where it does not; its steps’ titles on one line, their buttons beside or under their words', async () => {
-  const { app } = await launchApp({ ...NO_PLACEHOLDERS, DRASHTI_TEST_APPEARANCE: 'black' });
+  const { app } = await launchApp({ ...NO_PLACEHOLDERS, DRASHTI_TEST_APPEARANCE: DEFAULT_DARK.id });
   const win = await operatorPage(app);
   await operatorReady(win);
   await win.evaluate(() => document.fonts.ready.then(() => undefined));
@@ -203,7 +204,7 @@ const lampPlaces = (win: Page) =>
   );
 
 test('an empty place’s icon (its unlit lamp until 11 Dec 2026): what is drawn sits evenly in its box, and the Library’s “The library is empty” is centred in its sheet', async () => {
-  const { app } = await launchApp({ ...NO_PLACEHOLDERS, DRASHTI_TEST_APPEARANCE: 'black' });
+  const { app } = await launchApp({ ...NO_PLACEHOLDERS, DRASHTI_TEST_APPEARANCE: DEFAULT_DARK.id });
   const win = await operatorPage(app);
   await operatorReady(win);
   await win.evaluate(() => document.fonts.ready.then(() => undefined));
@@ -265,7 +266,7 @@ const slidesHeading = (win: Page) =>
     });
 
 test('a presentation’s slides’ heading with an Arrangement: its name whole where there is room, Edit slides and ⋯ never apart; the open playlist’s timing line under its name', async () => {
-  const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: 'black' });
+  const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: DEFAULT_DARK.id });
   const win = await operatorPage(app);
   await operatorReady(win);
   await setUpPlaceholderShow(win);
@@ -381,7 +382,7 @@ const firstRingCut = (win: Page, listId: string, atTop = true) =>
   );
 
 test('the Library’s first rows, presentations and media, show their whole focus ring at the list’s top', async () => {
-  const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: 'black' });
+  const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: DEFAULT_DARK.id });
   const win = await operatorPage(app);
   await operatorReady(win);
   await setUpPlaceholderShow(win);
@@ -415,7 +416,7 @@ test('the Library’s first rows, presentations and media, show their whole focu
 });
 
 test('the first presentation, chosen again with the list scrolled to its end, comes back with its whole focus ring', async () => {
-  const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: 'black' });
+  const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: DEFAULT_DARK.id });
   const win = await operatorPage(app);
   await operatorReady(win);
   await setUpPlaceholderShow(win);
@@ -461,7 +462,7 @@ test('the first presentation, chosen again with the list scrolled to its end, co
 });
 
 test('a slide’s name, cut with “…” where it is long, is whole on hover, as Truncate’s are', async () => {
-  const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: 'black' });
+  const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: DEFAULT_DARK.id });
   const win = await operatorPage(app);
   await operatorReady(win);
   await setUpPlaceholderShow(win);
@@ -477,7 +478,7 @@ test('a slide’s name, cut with “…” where it is long, is whole on hover, 
 });
 
 test('an open playlist’s Shuffled line starts under its name, as its timing line does, in Pro and Simple Mode', async () => {
-  const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: 'black' });
+  const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: DEFAULT_DARK.id });
   const win = await operatorPage(app);
   await operatorReady(win);
   await setUpPlaceholderShow(win);

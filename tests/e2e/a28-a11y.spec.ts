@@ -1,8 +1,6 @@
+import { ACTIVE_APPEARANCES, DEFAULT_LIGHT, DEFAULT_DARK } from './approved-appearance-axis';
 import { expect, test, type Page } from '@playwright/test';
 import { familyOf } from '../../src/shared/appearance/appearances';
-import consoleCatalogue from '../../src/shared/appearance/catalogues/console.json';
-import { combinationAppearance } from '../../src/shared/appearance/combination-appearance';
-import { parseDraftCatalogue } from '../../src/shared/appearance/draft-combination-schema';
 import { contrastRatio, over } from '../../src/shared/contrast';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { chooseMenuItem, launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
@@ -27,7 +25,7 @@ for (const size of [
   { width: 1024, height: 645 },
 ]) {
   const at = `${String(size.width)} × ${String(size.height)}`;
-  for (const appearance of ['black', 'white'] as const) {
+  for (const appearance of [DEFAULT_DARK.id, DEFAULT_LIGHT.id] as const) {
     test(`alpha.28 names, decoration and reduced motion (${appearance}, ${at})`, async () => {
       const { app } = await launchApp({
         DRASHTI_TEST_APPEARANCE: appearance,
@@ -213,7 +211,7 @@ for (const size of [
  * defaults under Default, then the catalogue's own families in its order). Each one's header ends are its catalogue's
  * top surface (combination-appearance.ts), the colour the arranged header paints (header-arrangement.css).
  */
-const CATALOGUE = parseDraftCatalogue(consoleCatalogue).combinations.map(combinationAppearance);
+const CATALOGUE = ACTIVE_APPEARANCES;
 const CATALOGUE_FAMILIES = [...new Set(CATALOGUE.map(familyOf))];
 
 // The lit PiP opener has its own translucent fill: check its actual hover surface as well as the token rules.

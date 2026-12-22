@@ -1,3 +1,4 @@
+import { DEFAULT_DARK, DEFAULT_LIGHT } from './approved-appearance-axis';
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
@@ -107,7 +108,7 @@ test('a saved alpha.28 live appearance (Diwali, Moving On) opens without error i
       [],
     );
     expect(logText(userData)).not.toContain('drashti-appearance.json could not be read');
-    await expect(html).toHaveAttribute('data-layout', 'ek');
+    await expect(html).toHaveAttribute('data-layout', 'saral');
     await expect(html).toHaveAttribute('data-interface-motion', 'calm');
     await expect(html).toHaveAttribute('data-moving', 'on');
     // Its still form: Follow the computer (59c653fd4), so Black on a dark computer and White on a light one
@@ -117,7 +118,7 @@ test('a saved alpha.28 live appearance (Diwali, Moving On) opens without error i
       dark: nativeTheme.shouldUseDarkColors,
     }));
     expect(computer.source).toBe('system');
-    const first = computer.dark ? 'black' : 'white';
+    const first = computer.dark ? DEFAULT_DARK.id : DEFAULT_LIGHT.id;
     await expect(html).toHaveAttribute('data-appearance', first);
     await expect(html).toHaveAttribute('data-look-motion', '');
     await holdStill(() => nothingMoves(win), 1500, `${first}: a still look never draws a touch`);
@@ -132,19 +133,19 @@ test('a saved alpha.28 live appearance (Diwali, Moving On) opens without error i
     await expect(sheet).toBeVisible();
     const follow = sheet.locator(`[data-testid="appearance-choice"][data-choice="${FOLLOW}"]`);
     await expect(follow).toHaveAttribute('aria-checked', 'true');
-    await expect(follow).toContainText(`(now ${computer.dark ? 'Black' : 'White'})`);
+    await expect(follow).toContainText(`(now ${computer.dark ? DEFAULT_DARK.name : DEFAULT_LIGHT.name})`);
     await expect(sheet.locator('[data-testid="appearance-choice"][aria-checked="true"]')).toHaveCount(1);
     await expect(sheet.getByRole('switch', { name: 'Moving' })).toHaveAttribute('aria-checked', 'true');
     await expect(sheet.getByTestId('appearance-moving-words')).toContainText(
-      `${computer.dark ? 'Black' : 'White'} is still.`,
+      `${computer.dark ? DEFAULT_DARK.name : DEFAULT_LIGHT.name} is still.`,
     );
     await expect(sheet.locator('[data-choice="diwali"]')).toHaveCount(0);
     await expect(sheet.getByTestId('appearance-problem')).toHaveCount(0);
     await expect(sheet.getByRole('alert')).toHaveCount(0);
     // The computer turning dark, then light (Electron's own setting stands in for it): each still form in turn.
     for (const [source, set, name] of [
-      ['dark', 'black', 'Black'],
-      ['light', 'white', 'White'],
+      ['dark', DEFAULT_DARK.id, DEFAULT_DARK.name],
+      ['light', DEFAULT_LIGHT.id, DEFAULT_LIGHT.name],
     ] as const) {
       await app.evaluate(({ nativeTheme }, s) => {
         nativeTheme.themeSource = s;

@@ -1,3 +1,4 @@
+// Owner18Dec removed AI. The retained local sound-recording input is this PCM capture's successor.
 import { _electron, expect, test } from '@playwright/test';
 import { createServer } from 'node:http';
 import { build } from 'esbuild';
@@ -15,10 +16,10 @@ for (const origin of ['http', 'file'] as const) {
       ? 'browser microphone PCM reaches Main intact through the preload port'
       : 'browser microphone PCM survives the production file origin and CSP';
   test(title, async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'drashti-speech-port-'));
-    const bundle = join(dir, 'speech-tap.js');
-    const worklet = join(dir, 'speech-worklet.js');
-    const workletSource = join(process.cwd(), 'src/renderer/src/program/speech-worklet.ts');
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-recording-port-'));
+    const bundle = join(dir, 'recording-input.js');
+    const worklet = join(dir, 'recording-worklet.js');
+    const workletSource = join(process.cwd(), 'src/renderer/src/program/recording-worklet.ts');
     await build({
       entryPoints: [workletSource],
       outfile: worklet,
@@ -32,22 +33,22 @@ for (const origin of ['http', 'file'] as const) {
         {
           name: 'native-worklet-url',
           setup(build) {
-            build.onResolve({ filter: /speech-worklet\.ts\?worker&url$/ }, () => ({
-              path: 'speech-worklet-url',
+            build.onResolve({ filter: /recording-worklet\.ts\?worker&url$/ }, () => ({
+              path: 'recording-worklet-url',
               namespace: 'fixture',
             }));
             build.onLoad({ filter: /.*/, namespace: 'fixture' }, () => ({
-              contents: "export default new URL('./speech-worklet.js', document.baseURI).href",
+              contents: "export default new URL('./recording-worklet.js', document.baseURI).href",
               loader: 'js',
             }));
           },
         },
       ],
-      entryPoints: [join(process.cwd(), 'src/renderer/src/program/speech-tap.ts')],
+      entryPoints: [join(process.cwd(), 'src/renderer/src/program/recording-input.ts')],
       outfile: bundle,
       bundle: true,
       format: 'iife',
-      globalName: 'DrashtiSpeechTap',
+      globalName: 'DrashtiRecordingInput',
       platform: 'browser',
       logLevel: 'silent',
     });
@@ -55,7 +56,7 @@ for (const origin of ['http', 'file'] as const) {
     writeFileSync(
       preload,
       `const {ipcRenderer}=require('electron');
-ipcRenderer.on('speech-port',event=>window.postMessage({speechPort:true},'*',event.ports));`,
+ipcRenderer.on('recording-port',event=>window.postMessage({recordingPort:true},'*',event.ports));`,
     );
     const bootstrap = join(dir, 'main.cjs');
     writeFileSync(
@@ -87,7 +88,7 @@ app.whenReady().then(()=>{
    }
   });
   port1.start();globalThis.pcmPort=port1;
-  w.webContents.postMessage('speech-port',{},[port2]);
+  w.webContents.postMessage('recording-port',{},[port2]);
  };
  w.loadURL(process.env.PCM_PROBE_URL);
 });`,
@@ -96,14 +97,14 @@ app.whenReady().then(()=>{
       readFileSync(join(process.cwd(), 'src/renderer/stream.html'), 'utf8'),
     )?.[1];
     if (!csp) throw new Error('The production stream policy is missing');
-    const html = `<!doctype html><meta http-equiv="Content-Security-Policy" content="${csp}"><title>Generated microphone fixture</title><script src="./speech-tap.js"></script>`;
+    const html = `<!doctype html><meta http-equiv="Content-Security-Policy" content="${csp}"><title>Generated microphone fixture</title><script src="./recording-input.js"></script>`;
     const htmlFile = join(dir, 'index.html');
     writeFileSync(htmlFile, html);
     const server = createServer((request, response) => {
-      if (request.url === '/speech-worklet.js') {
+      if (request.url === '/recording-worklet.js') {
         response.setHeader('Content-Type', 'text/javascript');
         response.end(readFileSync(worklet));
-      } else if (request.url === '/speech-tap.js') {
+      } else if (request.url === '/recording-input.js') {
         response.setHeader('Content-Type', 'text/javascript');
         response.end(readFileSync(bundle));
       } else {
@@ -127,19 +128,19 @@ app.whenReady().then(()=>{
       await expect
         .poll(() =>
           page.evaluate(
-            () => typeof (globalThis as unknown as { DrashtiSpeechTap?: unknown }).DrashtiSpeechTap,
+            () => typeof (globalThis as unknown as { DrashtiRecordingInput?: unknown }).DrashtiRecordingInput,
           ),
         )
         .toBe('object');
       await page.evaluate(async () => {
         interface Tap {
-          speechPort(
+          recordingPort(
             port: MessagePort | null,
             track: () => MediaStreamTrack | null,
             graph: () => { context: AudioContext; source: AudioNode; sink: AudioNode } | null,
           ): void;
         }
-        const tap = (globalThis as unknown as { DrashtiSpeechTap: Tap }).DrashtiSpeechTap;
+        const tap = (globalThis as unknown as { DrashtiRecordingInput: Tap }).DrashtiRecordingInput;
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
         const context = new AudioContext({ sampleRate: 48_000 });
         const source = context.createMediaStreamSource(stream);
@@ -170,9 +171,9 @@ app.whenReady().then(()=>{
           },
         });
         await context.resume();
-        window.addEventListener('message', (event: MessageEvent<{ speechPort?: boolean }>) => {
-          if (event.source === window && event.data.speechPort === true && event.ports[0])
-            tap.speechPort(
+        window.addEventListener('message', (event: MessageEvent<{ recordingPort?: boolean }>) => {
+          if (event.source === window && event.data.recordingPort === true && event.ports[0])
+            tap.recordingPort(
               event.ports[0],
               () => stream.getAudioTracks()[0] ?? null,
               () => ({ context, source, sink }),
@@ -225,7 +226,7 @@ app.whenReady().then(()=>{
       const page = app.windows()[0];
       if (page)
         console.log(
-          'Speech transport diagnostic:',
+          'Recording transport diagnostic:',
           await page.evaluate(() => {
             const state = globalThis as unknown as {
               moduleErrors?: string[];

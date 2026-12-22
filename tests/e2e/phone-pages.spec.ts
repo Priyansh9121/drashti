@@ -182,8 +182,8 @@ for (const engine of ['webkit', 'chromium'] as const satisfies readonly Engine[]
       const win = await operatorPage(app);
       await operatorReady(win);
       // Main in another appearance: the phones never follow it.
-      await chooseMenuItem(app, 'appearance-saffron');
-      await expect(win.locator('html')).toHaveAttribute('data-appearance', 'saffron');
+      await chooseMenuItem(app, 'appearance-63');
+      await expect(win.locator('html')).toHaveAttribute('data-appearance', '63');
       const show = await setUpPlaceholderShow(win);
       // A PDF up from the computer: Pro Mode's Next is on the phone while it is.
       const deck = await addPhoneDeck(win, show.playlistId);
