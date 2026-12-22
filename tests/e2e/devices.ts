@@ -129,6 +129,8 @@ export function apiCall(
         port,
         path,
         method: options.method ?? 'GET',
+        // A connection of its own: one kept from the last call can close (the server's 5 s) just as this one uses it.
+        agent: false,
         headers: {
           ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
           ...(body ? { 'Content-Type': 'application/json' } : {}),

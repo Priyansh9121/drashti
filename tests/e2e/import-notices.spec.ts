@@ -60,10 +60,18 @@ function presentationIn(dir: string, name: string, uuid: string, fonts: string[]
  * fixed at the LIVE column's foot, 116 px tall (alpha.29: ui29 BUILD-SPEC.md §1 `desk`, §5; arrangement-grid.css), the
  * notices' place just above it in the right column's tool slot (2d2aa5976, ArrangementNotices; eb8aa9072, the tool
  * slot's `{body}{notices}`), the LIVE column's foot where the notice cards stay (ui29 design-zones/PARITY-PHOTOS.md).
+ * alpha.31: with no tool open and no sound playing, the desk's empty first row (68 px) is lent to what stands over it
+ * (styles/look31.css, 251b68c47), so what they stand just above is the first thing it shows then, its sound levels.
  */
 const FOOT = {
-  'sound-desk': '[data-arrangement-slot="desk"]',
-  'simple-buttons': '[data-testid="simple-buttons"]',
+  'sound-desk': {
+    column: '[data-arrangement-slot="desk"]',
+    foot: '[data-arrangement-slot="desk"] [data-testid="sound-levels"]',
+  },
+  'simple-buttons': {
+    column: '[data-testid="simple-buttons"]',
+    foot: '[data-testid="simple-buttons"]',
+  },
 } as const;
 
 /**
@@ -77,17 +85,19 @@ async function expectInTheCorner(win: Page, under: keyof typeof FOOT, lines: num
   if (under === 'sound-desk') {
     const tool = win.locator('[data-arrangement-slot="tool"]');
     await expect(tool.getByTestId('import-notice-stack')).toHaveCount(1);
+    await expect(win.locator('.sound-desk__row'), 'no sound plays: the row is lent').toBeEmpty();
   }
   // The corner the notices stand in (the stack, and under it any other notice) and its foot, read together.
   await expect
     .poll(() =>
-      win.evaluate((selector) => {
+      win.evaluate((place) => {
         const corner = document
           .querySelector('[data-testid="import-notice-stack"]')
           ?.parentElement?.getBoundingClientRect();
-        const foot = document.querySelector(selector)?.getBoundingClientRect();
-        if (!corner || !foot) return 'not drawn';
-        const right = foot.right - corner.right; // The rail is outside the notice's own column.
+        const column = document.querySelector(place.column)?.getBoundingClientRect();
+        const foot = document.querySelector(place.foot)?.getBoundingClientRect();
+        if (!corner || !column || !foot) return 'not drawn';
+        const right = column.right - corner.right; // The rail is outside the notice's own column.
         const above = foot.top - corner.bottom;
         return right <= 24 && above >= 0 && above <= 16
           ? 'in the corner'

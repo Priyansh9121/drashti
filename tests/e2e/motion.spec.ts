@@ -414,10 +414,10 @@ test('dialogs, sheets, menus and notices: still where a key opens them, painted 
  * alpha.28 slid a moved row to its place over 180 ms (ui/motion.ts slideRows). Under alpha.29's operator motion layer
  * (847a5be00) slideRows yields (operatorMotionOwned), and the layer never moves a playlist row (operator-paint.ts
  * OPERATOR_PROTECTED): the row is at its place at once and still. The lead's C041 ruling, 16 Dec 2026: the same moment,
- * a stricter limit, each mode pinned. alpha.31: the layer's paint on the pressed Up is gone too (M1-01; Console's own
- * press never moves anything in a row that is a show control), so nothing moves at all, in any mode.
+ * a stricter limit, each mode pinned. alpha.31: the layer's paint on the pressed Up is gone too; Up's words and icon give
+ * as every button's do where Console's motion plays (M1-01, the lead's ruling of 23 Dec 2026), and nothing else moves.
  */
-test('a playlist row moved Up or Down is at its place at once and still, and so is everything else (847a5be00; alpha.28’s 180 ms slide retired)', async () => {
+test('a playlist row moved Up or Down is at its place at once and still, and so is everything else but the pressed button’s own give (847a5be00; alpha.28’s 180 ms slide retired)', async () => {
   test.setTimeout(240_000);
   await eachOperatorMode(async (_app, win, mode) => {
     if (mode.first) {
@@ -446,11 +446,15 @@ test('a playlist row moved Up or Down is at its place at once and still, and so 
     await win.locator('[data-move="up"]').hover();
     await letTimePass(win, 400, 'longer than the swell of an icon pointed at');
     const paints = await watchPaints(win);
-    /** For 700 ms: anything in the rows that moves, other than a paint or a colour (operator-motion.css:18-21). */
+    /**
+     * For 700 ms: anything in the rows that moves, other than a paint or a colour (operator-motion.css:18-21), and, where
+     * Console's motion plays, the words and icon of the pressed Up giving under the press, as every button's do (M1-01).
+     */
     const rowsMoving = win.evaluate(
-      () =>
+      (gives) =>
         new Promise<string[]>((resolve) => {
           const seen = new Set<string>();
+          const up = document.querySelector('[data-move="up"]');
           const from = performance.now();
           const look = () => {
             for (const a of document.getAnimations()) {
@@ -460,6 +464,13 @@ test('a playlist row moved Up or Down is at its place at once and still, and so 
               if (
                 a instanceof CSSTransition &&
                 ['color', 'background-color', 'border-color'].includes(a.transitionProperty)
+              )
+                continue;
+              if (
+                gives &&
+                a instanceof CSSTransition &&
+                a.transitionProperty === 'transform' &&
+                target.parentElement === up
               )
                 continue;
               const what =
@@ -477,18 +488,23 @@ test('a playlist row moved Up or Down is at its place at once and still, and so 
           };
           look();
         }),
+      mode.console,
     );
     const moves = await watchMoves(win);
-    await win.locator('[data-move="up"]').click();
+    // Held as a hand holds it, so its give is always read, on a fast computer too.
+    await win.locator('[data-move="up"]').click({ delay: 100 });
     await expect(rows.first()).toHaveAttribute('data-item-id', moved ?? '');
     expect(await rowsMoving, `${mode.name}: nothing in the rows moves, no slide`).toEqual([]);
     // The move's Undo (undo-removal) is a notice, its arrival M1-09's (operator-notice.ts), not this row's.
     const pressed = (await paints()).filter((line) => !line.includes(' on undo-removal:'));
     expect(pressed, `${mode.name}: the layer paints nothing`).toEqual([]);
-    // Up stands in the row, a show control: it answers by its colour alone, at once (app.css).
+    // Up gives where Console's motion plays, and nothing else does: that it is its words and icon alone is read above.
+    const started = (await moves()).filter((line) => !line.startsWith('undo-removal: '));
+    const gave = started.filter((line) => mode.console && /^up: transform \d+$/u.test(line));
+    expect(gave.length > 0, `${mode.name}: Up gives (${started.join('; ')})`).toBe(mode.console);
     expect(
-      (await moves()).filter((line) => !line.startsWith('undo-removal: ')),
-      `${mode.name}: nothing in the window moves with it, nor Up itself`,
+      started.filter((line) => !gave.includes(line)),
+      `${mode.name}: nothing else in the window moves with it`,
     ).toEqual([]);
   });
 });

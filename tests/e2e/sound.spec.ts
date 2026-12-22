@@ -272,7 +272,7 @@ test('outputs and the sound stay in step, a reloaded output rejoins, and only th
   for (const page of [win, a, b]) expect(await soundingIn(page)).toBe(0);
   const audible = await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows().map((w) => ({
-      page: new URL(w.webContents.getURL()).pathname.split('/').pop() ?? '',
+      page: new URL(w.webContents.getURL() || 'about:blank').pathname.split('/').pop() ?? '',
       audible: w.webContents.isCurrentlyAudible(),
     })),
   );

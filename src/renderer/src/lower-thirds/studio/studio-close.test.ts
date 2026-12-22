@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { NEW_LOWER_THIRD } from '../../../../shared/lower-thirds';
-import { askedToClose, askWords, keepEditing, saveThenGo, throwAway, useStudio } from './studio-store';
+import {
+  askedToClose,
+  askWords,
+  couldNotAsk,
+  keepEditing,
+  saveThenGo,
+  throwAway,
+  useStudio,
+} from './studio-store';
 
 /*
  * The studio's question as the operator window closes it (review 10, on 59501e227): for the practice show or Simple
@@ -96,6 +104,18 @@ describe('the studio asked to close by the operator window', () => {
     await settle();
     expect(calls).toEqual(['save', 'keepOpen']);
     expect(useStudio.getState().problem).toBe('Placeholder problem.');
+  });
+
+  it('the question could not be loaded: kept open, said, and the operator window hears so; nothing closes', () => {
+    const kept = useStudio.getState().draft;
+    askedToClose('practice');
+    couldNotAsk();
+    expect(calls).toEqual(['keepOpen']);
+    expect(useStudio.getState()).toMatchObject({
+      asking: null,
+      draft: kept,
+      problem: 'Your changes are not saved yet. Save them, then try again.',
+    });
   });
 
   it('its own close (no reason): Keep editing tells nobody, as before', () => {

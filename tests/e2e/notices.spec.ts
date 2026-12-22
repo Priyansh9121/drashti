@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import { settled } from './a11y';
 import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
 import { FIT_LAYOUTS } from './layouts';
 
@@ -19,6 +20,10 @@ import { FIT_LAYOUTS } from './layouts';
  * (StatusBar.tsx's NoticeArea: pb-2 under the last card in the place, which ends where the desk begins), inside the same
  * 16 px. It covers none of the desk's controls, and the desk does not move as it comes and goes. Simple Mode keeps
  * alpha.28's corner just above its bars.
+ *
+ * alpha.31: with no tool open and no sound playing, the desk's empty first row (68 px, the playing sound's) is lent to
+ * what stands over it (styles/look31.css, 251b68c47), so the notice's foot is just above the first thing the desk shows
+ * then, its sound levels.
  */
 
 /** Where something is, and how big, in the window. */
@@ -38,13 +43,15 @@ const alphaOf = (colour: string): number => {
 
 /**
  * `under` is what the notice's foot stands just above: the bars at the window's foot in Simple Mode (alpha.28), the
- * Sound desk at the LIVE column's foot in Pro Mode (alpha.29).
+ * Sound desk's levels at the LIVE column's foot in Pro Mode (alpha.31, above). `column` ends where the notice's column
+ * does.
  */
 async function expectSmallSeeThroughInTheCorner(
   win: Page,
   show: () => Promise<void>,
   above: Locator,
   under: Locator,
+  column: Locator = under,
 ): Promise<void> {
   const notice = win.getByTestId('operator-notice');
   await expect(notice).toHaveCount(0);
@@ -53,9 +60,11 @@ async function expectSmallSeeThroughInTheCorner(
   await expect(notice).toBeVisible();
   // Nothing above it moved: it takes no room in the window.
   expect(await boxOf(above)).toEqual(before);
+  await settled(win);
   const card = await boxOf(notice);
   const foot = await boxOf(under);
-  const width = foot.x + foot.width; // The approved rail is outside Pro's notice/desk column.
+  const ends = await boxOf(column);
+  const width = ends.x + ends.width; // The approved rail is outside Pro's notice/desk column.
   // In the bottom-right corner: its right edge near the window's, its foot just above the bars (Pro Mode: the desk).
   expect(width - (card.x + card.width)).toBeLessThanOrEqual(24);
   expect(card.y + card.height).toBeLessThanOrEqual(foot.y);
@@ -94,11 +103,14 @@ test('a notice is small and see-through, in the bottom-right corner, taking no r
   await operatorReady(win);
 
   // Pro Mode: one click on Simple Mode says to double-click it. The notice stands in the right column's tool slot, just
-  // above the Sound desk fixed at its foot (alpha.29), and the desk stays where it was.
+  // above the Sound desk fixed at its foot (alpha.29), and the desk stays where it was. With no tool open and no sound
+  // playing the desk's empty row is lent to the list over it (alpha.31, styles/look31.css), so what is seen of the desk
+  // starts at its levels: the notice stands above those, over the empty row, and its Dismiss takes the click there.
   const header = win.getByTestId('app-header');
   const desk = win.locator('[data-arrangement-slot="desk"]');
   const place = win.locator('[data-arrangement-slot="tool"] [data-testid="notice-place"]');
   const deskBefore = await boxOf(desk);
+  await expect(desk.locator('.sound-desk__row'), 'no sound plays: the row is lent').toBeEmpty();
   await expectSmallSeeThroughInTheCorner(
     win,
     async () => {
@@ -108,6 +120,7 @@ test('a notice is small and see-through, in the bottom-right corner, taking no r
       expect(await boxOf(desk)).toEqual(deskBefore);
     },
     win.locator('aside[aria-label="Live"]'),
+    desk.getByTestId('sound-levels'),
     desk,
   );
 
@@ -151,6 +164,8 @@ test('a long notice’s lines and its card are whole pixels tall in every Layout
       await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.setLayout(id), layout),
     ).toMatchObject({ ok: true });
     await expect(html).toHaveAttribute('data-layout', layout);
+    // At rest: while it rises into place its boxes are read through the move, a hair off whole (207.99997).
+    await settled(win);
     // The line, the words' block of whole lines and the card (a glyph's own box is the font's, not the line's).
     const measured = await notice.evaluate((card) => {
       const p = card.querySelector('p');
