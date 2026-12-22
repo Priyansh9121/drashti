@@ -46,7 +46,8 @@
     body:not(.output):not(.web)
     :where(button, input, select, textarea, [role='tab'], [role='option']) {
     transition-property: background-color, color, border-color, box-shadow;
-    transition-duration: 160ms;
+    /* As soon without a graphics chip, and before the window has opened, as after with one (ui/motion.css). */
+    transition-duration: var(--dur-hover-out);
     transition-timing-function: var(--ease-out);
   }
 }
