@@ -79,6 +79,7 @@ describe('the modules Playwright loads', () => {
       'playwright.config.ts',
       'playwright.intel.config.ts',
       'playwright.perf.config.ts',
+      'playwright.small.config.ts',
       'playwright.soak.config.ts',
     ]);
     expect(unresolved).toEqual([]);

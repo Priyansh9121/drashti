@@ -181,6 +181,11 @@ jobs:
           key: ffmpeg-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch-ffmpeg.mjs') }}
       - name: Fetch FFmpeg
         run: node scripts/fetch-ffmpeg.mjs
+      # Video out, built and proved on this runner before its tests: why, at the app job's steps (below).
+      - name: Build video out (Syphon or Spout) and the tests' receiver
+        run: node scripts/fetch-video-out.mjs
+      - name: Video out sends a picture that a receiver on this runner reads back
+        run: node scripts/check-video-out.mjs
       # Electron's binary fetched before anything starts Electron: why, at the checks job's step (above).
       - name: Fetch the Electron binary before the tests (a GitHub 504 retried here, never in a test)
         shell: bash
