@@ -62,7 +62,7 @@ import {
   promises as fsPromises,
 } from 'node:fs';
 import { release as osRelease, tmpdir } from 'node:os';
-import { monitorEventLoopDelay, PerformanceObserver } from 'node:perf_hooks';
+import { type ELDHistogram, monitorEventLoopDelay, PerformanceObserver } from 'node:perf_hooks';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import type { AppInfo } from '../shared/app-info';
 
@@ -1339,9 +1339,17 @@ const sleepGuard = new SleepGuard(powerSaveBlocker, (held) => {
     held ? 'Display sleep is blocked while outputs show or the stream is on' : 'Display sleep allowed again',
   );
 });
-// How long the main process's event loop stalls: everything the show does passes through it.
-const loopDelay = monitorEventLoopDelay({ resolution: 10 });
-loopDelay.enable();
+// How long the main process's event loop stalls: everything the show does passes through it. Measured from the first
+// time it is asked for (the performance check, the Soak, a test): its clock ticks every 10 ms, and from the start it woke
+// an idle computer about 80 times a second for a figure nobody read (alpha.31, for the owner's older Macs).
+let loopDelayFrom: ELDHistogram | null = null;
+const loopDelay = (): ELDHistogram => {
+  if (!loopDelayFrom) {
+    loopDelayFrom = monitorEventLoopDelay({ resolution: 10 });
+    loopDelayFrom.enable();
+  }
+  return loopDelayFrom;
+};
 // The longest garbage-collection pause in the main process.
 const gc = { max: 0 };
 new PerformanceObserver((list) => {
@@ -1375,7 +1383,9 @@ app.on('child-process-gone', (_event, details) => {
 (globalThis as { drashtiDiagnostics?: unknown }).drashtiDiagnostics = {
   watchdog,
   sleepGuard,
-  loopDelay,
+  get loopDelay() {
+    return loopDelay();
+  },
   handlerTimes,
   gc,
   processesGone,
@@ -2776,12 +2786,14 @@ function start(): void {
   const displayCopies = new DisplayCopies({
     mediaDir,
     targets: displayTargets,
-    canStart: () => !sharpened.working && noTransitionRunning(),
+    // Never as Drashti quits: a worker window opened then (its first sweep, or the next picture once the quit had closed
+    // it) stops the quit, and Drashti ran on (alpha.31).
+    canStart: () => !quitStarted && !sharpened.working && noTransitionRunning(),
     // Held while a transition runs: a new picture's import says it waits for the screens' transitions (QA22-L8-1).
     held: (waiting) => {
       importDisplayHeld?.(waiting && transitionsEndAt(engine.current, Date.now()) !== null);
     },
-    canWork: () => nothingUp(engine.current.layers) && !displayOnAir(),
+    canWork: () => !quitStarted && nothingUp(engine.current.layers) && !displayOnAir(),
     open: (gone) => {
       const win = createSharpenWindow(gone, true, displaySession);
       const id = win.webContents.id;
@@ -11717,7 +11729,7 @@ function start(): void {
         ensureOutput: () => ensureTestOutput('Performance test', perfScenario === 'three-outputs' ? 3 : 1),
         workerRunning: () =>
           app.getAppMetrics().some((m) => m.type === 'Utility' && m.name === 'Drashti import'),
-        diagnostics: { loopDelay, handlerTimes, gc },
+        diagnostics: { loopDelay: loopDelay(), handlerTimes, gc },
         stream: streaming,
         network: net,
         nodes,

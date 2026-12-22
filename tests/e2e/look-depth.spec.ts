@@ -1,6 +1,7 @@
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { Appearance } from '../../src/shared/appearance/appearances';
+import { DEFAULT_DARK, DEFAULT_LIGHT } from './approved-appearance-axis';
 import consoleCatalogue from '../../src/shared/appearance/catalogues/console.json';
 import { combinationAppearance } from '../../src/shared/appearance/combination-appearance';
 import { parseDraftCatalogue } from '../../src/shared/appearance/draft-combination-schema';
@@ -1031,9 +1032,10 @@ test('B · Depth: nothing draws over the columns’ corners with the Library ope
     .click();
   const items = win.getByTestId('playlist-item');
   await expect(items).toHaveCount(1);
+  // alpha.30: following the computer shows White and gold in light, Royal navy and gold in dark.
   for (const [source, a] of [
-    ['light', WHITE],
-    ['dark', BLACK],
+    ['light', DEFAULT_LIGHT],
+    ['dark', DEFAULT_DARK],
   ] as const) {
     await turnComputer(app, source);
     await expect(win.locator('html')).toHaveAttribute('data-appearance', a.id);

@@ -36,7 +36,9 @@ describe('a slide row in an open playlist (audit middle M3–M8)', () => {
   it('stands its number in the same column as a card’s, and nests its picture, not its number (M5)', () => {
     expect(row).toContain("'w-[33px] shrink-0 text-right text-xs tabular-nums'");
     expect(row).toContain('ml-(--slide-indent,0px)');
-    expect(read('playlists/OpenPlaylist.tsx')).toContain('[--slide-indent:15px]');
+    // 27 px since the owner had the green and blue lines by the slides taken away (22 Dec 2026): the nesting alone says
+    // whose slides they are.
+    expect(read('playlists/OpenPlaylist.tsx')).toContain('[--slide-indent:27px]');
   });
 
   it('gives a slide’s group chip an edge, so it is a chip in White too (M3)', () => {

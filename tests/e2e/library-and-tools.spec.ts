@@ -53,13 +53,11 @@ const menus = (app: ElectronApplication) =>
   });
 
 /*
- * alpha.29, Pro Mode (the Console arrangement it opens in, 68105b6ba): the tools are the top bar's chips, one toolbar,
- * in the same order as alpha.28's (the dock's own order; ToolRail.tsx PlacedToolRail, placement 'topbar'; 2d2aa5976,
- * eb8aa9072, 4dd45994e; ui29 CHANGES-29.md Layout §4), and each opens its section in the open tool's place under LIVE,
- * the grid's `tool` slot in its right column (ArrangementLive.tsx; design-zones/BUILD-SPEC.md §1, `right`), where alpha.28
- * held both in its complementary "Live". Where the top bar is narrow it folds QR code, MIDI and OSC into its More
- * (`tool-more`, its menu `tool-more-menu`; tool-rail-layout.ts); whether it should at a given size is the owner's open
- * question, so it is asserted neither way here: a folded trigger is reached as the operator reaches it, More first.
+ * alpha.29, Pro Mode (the Console it opens in): the tools are one toolbar, in the same order as alpha.28's (the dock's
+ * own order; ToolRail.tsx PlacedToolRail), down the rail at the window's far right (placement 'rail': the approved Console,
+ * DESIGN.md "tools down the far right"; the top bar and its More until alpha.30), all ten in sight at every width; and
+ * each opens its section in the open tool's place under LIVE, the grid's `tool` slot in its right column
+ * (ArrangementLive.tsx), where alpha.28 held both in its complementary "Live".
  */
 
 /** The whole right column (LIVE, the open tool's place, the Sound desk): what alpha.28's live column held. */
@@ -69,22 +67,15 @@ const rightColumn = (win: Page) => win.getByTestId('arrangement-grid').getByTest
 const toolPlace = (win: Page) =>
   win.getByTestId('arrangement-grid').locator('[data-arrangement-slot="tool"]');
 
-/** A tool's trigger in sight: its chip, or More's item with More's menu open where the top bar folds it. */
-async function reachTrigger(win: Page, section: LiveSection): Promise<void> {
-  const trigger = win.getByTestId(`tool-rail-${section}`);
-  if (!(await trigger.isVisible())) await win.getByTestId('tool-more').click();
-  await expect(trigger).toBeVisible();
-}
-
 /**
- * Axe over what alpha.28's live-rest held (the tools and the open section), now in two places: the top bar's tools and
+ * Axe over what alpha.28's live-rest held (the tools and the open section), now in two places: the rail's tools and
  * the open tool's place.
  */
 async function expectToolsA11y(win: Page, what: string): Promise<void> {
   await expectNoSeriousA11yIssues(
     win,
-    `${what}: the tools in the top bar`,
-    '[data-arrangement-slot="top"] .placed-tools',
+    `${what}: the tools in the rail`,
+    '[data-arrangement-slot="rail"] .placed-tools',
   );
   await expectNoSeriousA11yIssues(win, what, '[data-arrangement-slot="tool"]');
 }
@@ -151,9 +142,24 @@ test('the setup tools in their own sections under LIVE and a Tools menu: Add a V
   // The library's rows: Import… and New… in Presentations and in Media, nothing more.
   const sheet = await openLibrary(win);
   const rowOf = sheet.getByTestId('library-tools');
-  await expect(rowOf.getByRole('button')).toHaveText(['Import…', 'New…']);
+  // Read as they are shown and said: a button that shows its work holds its "Done" face too, unseen and unsaid.
+  const setUp = async () => {
+    const buttons = rowOf.getByRole('button');
+    await expect(buttons).toHaveCount(2);
+    for (const [i, name] of ['Import…', 'New…'].entries()) {
+      await expect(buttons.nth(i)).toHaveAccessibleName(name);
+      expect(
+        await buttons.nth(i).evaluate((b) => {
+          const shown = b.cloneNode(true) as HTMLElement;
+          for (const unsaid of shown.querySelectorAll('[aria-hidden="true"]')) unsaid.remove();
+          return shown.textContent.trim();
+        }),
+      ).toBe(name);
+    }
+  };
+  await setUp();
   await sheet.getByTestId('library-tab-media').click();
-  await expect(rowOf.getByRole('button')).toHaveText(['Import…', 'New…']);
+  await setUp();
   for (const tool of TOOLS) await expect(win.getByTestId(tool.testId)).toHaveCount(0);
   await expect(win.getByTestId('pip-open')).toHaveCount(0);
   await closeLibrary(win);
@@ -163,32 +169,18 @@ test('the setup tools in their own sections under LIVE and a Tools menu: Add a V
   // alpha.29: the whole right column, where alpha.28's live column was (above).
   const live = rightColumn(win);
   await expect(win.getByTestId('more-tools')).toHaveCount(0);
-  // In reading order (alpha.28's labelled tools are a grid: by row, then left to right in it; alpha.29's are the top
-  // bar's chips, left to right, then, where it folds some into More, its menu's items under it, top to bottom).
+  // In reading order, down the rail.
   const triggers = [
     'tool-rail-lower-thirds',
     ...TOOLS.map((t) => `tool-rail-${t.section}`),
     'tool-rail-midi',
   ];
-  const more = win.getByTestId('tool-more');
-  const folded = (await Promise.all(triggers.map((id) => win.getByTestId(id).isVisible()))).includes(false);
-  if (folded) {
-    await more.click();
-    await expect(win.getByTestId('tool-more-menu')).toBeVisible();
-  }
   for (const id of triggers) await expect(win.getByTestId(id), `${id} in sight`).toBeVisible();
   const order = await win.evaluate(
     (ids) =>
-      ids.map((id) => {
-        const box = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
-        return box ? Math.round(box.top) * 10_000 + Math.round(box.left) : null;
-      }),
+      ids.map((id) => document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect().top ?? null),
     triggers,
   );
-  if (folded) {
-    await more.click();
-    await expect(win.getByTestId('tool-more-menu')).toBeHidden();
-  }
   expect(order, 'every section there').not.toContain(null);
   for (let i = 1; i < order.length; i++)
     expect(
@@ -199,7 +191,6 @@ test('the setup tools in their own sections under LIVE and a Tools menu: Add a V
     const section = live.getByTestId(`section-${tool.section}`);
     await expect(win.getByTestId(`tool-rail-${tool.section}`)).toHaveAttribute('aria-expanded', 'false');
     await expect(section.getByTestId(tool.testId)).toHaveCount(0);
-    await reachTrigger(win, tool.section);
     await openSection(win, tool.section);
     // In the open tool's place under LIVE (alpha.29's arranged grid).
     await expect(toolPlace(win).getByTestId(`section-${tool.section}`)).toBeVisible();

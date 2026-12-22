@@ -1,4 +1,4 @@
-import { DEFAULT_DARK, DEFAULT_LIGHT, expectedRolePaint } from './approved-appearance-axis';
+import { activePaint, DEFAULT_DARK, DEFAULT_LIGHT } from './approved-appearance-axis';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { CHAT_API } from '../../src/shared/chat';
@@ -27,9 +27,10 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
  */
 const section = (win: Page) => chatSection(win);
 
-/** One of a Console catalogue colour set's own tokens, as supplied (console.json as promoted in 1d450e89c). */
-const catalogueToken = (id: string, name: string): string => {
-  return expectedRolePaint(id, name).toLowerCase();
+/** A colour's own quietest words in the LIVE side (its surface s1): its muted ink where that is 7:1 there, else its text. */
+const quietOnLiveSide = (id: string): string => {
+  const { mu, tx, s1 } = activePaint(id);
+  return (contrastRatio(mu, s1) >= 7 ? mu : tx).toLowerCase();
 };
 
 const hex = (rgb: string) => {
@@ -130,13 +131,11 @@ test('a chat message’s Delete is always there, faint, at 3:1 in Black, White a
     await win.mouse.move(1, 1);
     await chooseMenuItem(app, `appearance-${DEFAULT_LIGHT.id}`);
     await expect(win.locator('html')).toHaveAttribute('data-appearance', DEFAULT_LIGHT.id);
-    // alpha.29 (lead-approved, 16 Dec: stale after the colour sets' contrast fixes, fad93211e9): the Delete is in the
-    // tool slot, drawn in that slot's zone (the right one in the Console), and the Console catalogue's White draws that
-    // zone exactly as its Black does (console.json: both --zone-right-surface #000000 and --zone-right-muted #c8ccd3;
-    // 1d450e89c), so White's faint there is no colour of its own, Black's being the same. Faint again: exactly White's
-    // own faint for the zone it is drawn in (app.css: a zone's --color-faint is its --zone-<zone>-muted), the Delete in it.
+    // Faint again: exactly White's own quietest words for the zone the Delete is drawn in, the LIVE side's (alpha.31:
+    // the approved colours paint it, console-look30.css --console-quiet-s1; the old catalogue's White is gone).
     const zone = await remove.evaluate((b) => b.closest('[data-zone]')?.getAttribute('data-zone') ?? 'none');
-    const whiteFaint = catalogueToken(DEFAULT_LIGHT.id, `--zone-${zone}-muted`);
+    expect(zone).toBe('right');
+    const whiteFaint = quietOnLiveSide(DEFAULT_LIGHT.id);
     await expect
       .poll(async () => {
         const white = await drawn(remove);

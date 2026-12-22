@@ -24,7 +24,7 @@
   :root[data-opened] [data-bar-answer^='badge'] > span {
     transition-property: background-color, border-color, color, box-shadow;
     transition-duration: var(--dur-hover-out, var(--dur-hover));
-    transition-timing-function: var(--ease-in);
+    transition-timing-function: var(--ease-out);
   }
   @media (hover: hover) {
     :root[data-opened] [data-bar-answer]:not([data-bar-answer^='badge']):enabled:hover,

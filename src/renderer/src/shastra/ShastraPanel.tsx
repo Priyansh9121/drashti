@@ -6,10 +6,11 @@ import { AddToPlaylistButton, rowMenu } from '../playlists/AddToPlaylist';
 import { startDrag } from '../playlists/drag';
 import { Button } from '../ui/Button';
 import { TextInput } from '../ui/Field';
-import { ArrowLeft, BookOpen, ChevronDown, ChevronRight, Search } from '../ui/icons';
+import { ArrowLeft, BookOpen, Search } from '../ui/icons';
 import { rowClass } from '../ui/ListRow';
 import { EmptyState } from '../ui/States';
 import { nothingHas, plural } from '../ui/text';
+import { TurningChevron } from '../ui/TurningChevron';
 import { TextsDialog } from './TextsDialog';
 import {
   browse,
@@ -119,7 +120,7 @@ function SectionRows({
           setOpen((o) => !o);
         }}
       >
-        {open ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
+        <TurningChevron open={open} />
         <span className="min-w-0 flex-1 truncate text-sm font-medium">{node.label}</span>
         {node.abbreviation && <span className="text-xs text-muted">{node.abbreviation}</span>}
         <span className="text-2xs text-faint">{count}</span>

@@ -13,12 +13,10 @@ import { sizeOperatorWindow } from './window-size';
  * perimeter of the row. Read here side by side, stricter: each of the row's four sides gets a 2 px line of them (0.9 of
  * one or more, counting a pixel a line covers in part by how much), its start side among them.
  *
- * Read from the window's own pixels, focused by the keyboard and not, the pointer away: the four arrangements whose
- * lists the inset ring is for (the left column before a line, Mirror, Inner spine, Paired bays), in Follow, White and
- * Black, in each Layout.
+ * Read from the window's own pixels, focused by the keyboard and not, the pointer away: in the Console, the one
+ * arrangement left (the owner's approved look, 19 Dec 2026: Mirror, Inner spine and Paired bays went with the other
+ * arrangements), in Follow, the light and the dark colour it follows, in each Layout.
  */
-
-const ARRANGEMENTS = ['console', 'mirror', 'inner-spine', 'paired-bays'] as const;
 const COLOURS = ['follow', DEFAULT_LIGHT.id, DEFAULT_DARK.id] as const;
 const PLAYLIST = 'Placeholder 01';
 
@@ -254,60 +252,55 @@ test('a chosen row’s inset keyboard ring in the playlists’ column: a 2 px pe
     await placeholders(win);
     const failures: string[] = [];
     const seen: string[] = [];
-    for (const arrangement of ARRANGEMENTS) {
-      await choose(win, `arrangement:${arrangement}`);
-      await expect(win.getByTestId('arrangement-grid')).toHaveAttribute('data-arrangement', arrangement);
-      await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).first().click();
-      const queueRow = win.locator('.arrangement-playlist-queue li > button').nth(1);
-      await expect(queueRow).toBeVisible();
-      await queueRow.click();
-      for (const colour of COLOURS)
-        for (const layout of ACTIVE_LAYOUTS) {
-          await choose(win, colour);
-          expect(
-            await win.evaluate((l) => (globalThis as PageGlobals).drashti.appearance.setLayout(l), layout),
-          ).toMatchObject({ ok: true });
-          await expect(win.locator('html')).toHaveAttribute('data-layout', layout);
-          const shown = (await win.locator('html').getAttribute('data-appearance')) ?? '?';
-          const tree = win
-            .locator(
-              "[data-testid='playlist-tree'] :is([aria-current='true'], [aria-selected='true'], .list-row-selected, [data-chosen])",
-            )
-            .filter({ hasText: PLAYLIST })
-            .first();
-          const queue = win
-            .locator(
-              ".arrangement-playlist-queue li > button:is([aria-current='true'], [aria-pressed='true'])",
-            )
-            .first();
-          for (const [what, row] of [
-            ['the tree’s chosen row', tree],
-            ['the queue’s chosen row', queue],
-          ] as const) {
-            await expect(row, `${arrangement} ${colour} ${layout}: ${what}`).toBeVisible();
-            const shot = process.env['RING_SHOTS']
-              ? `${process.env['RING_SHOTS']}/${arrangement}-${colour}-${layout}-${what.includes('tree') ? 'tree' : 'queue'}`
-              : undefined;
-            const got = await ringChange(win, row, shot);
-            const where = `${arrangement}, ${colour} (${shown}), ${layout}: ${what} ${got.width.toFixed(0)}×${got.height.toFixed(0)}`;
-            seen.push(
-              `${where}: ${got.changed.toFixed(0)} of ${got.perimeter.toFixed(0)} px², sides start ${got.startShare.toFixed(2)} end ${got.endShare.toFixed(2)} top ${got.topShare.toFixed(2)} bottom ${got.bottomShare.toFixed(2)} (start ${got.startUnfocused} → ${got.startFocused})`,
+    await expect(win.getByTestId('arrangement-grid')).toHaveAttribute('data-arrangement', 'console');
+    await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).first().click();
+    const queueRow = win.locator('.arrangement-playlist-queue li > button').nth(1);
+    await expect(queueRow).toBeVisible();
+    await queueRow.click();
+    for (const colour of COLOURS)
+      for (const layout of ACTIVE_LAYOUTS) {
+        await choose(win, colour);
+        expect(
+          await win.evaluate((l) => (globalThis as PageGlobals).drashti.appearance.setLayout(l), layout),
+        ).toMatchObject({ ok: true });
+        await expect(win.locator('html')).toHaveAttribute('data-layout', layout);
+        const shown = (await win.locator('html').getAttribute('data-appearance')) ?? '?';
+        const tree = win
+          .locator(
+            "[data-testid='playlist-tree'] :is([aria-current='true'], [aria-selected='true'], .list-row-selected, [data-chosen])",
+          )
+          .filter({ hasText: PLAYLIST })
+          .first();
+        const queue = win
+          .locator(".arrangement-playlist-queue li > button:is([aria-current='true'], [aria-pressed='true'])")
+          .first();
+        for (const [what, row] of [
+          ['the tree’s chosen row', tree],
+          ['the queue’s chosen row', queue],
+        ] as const) {
+          await expect(row, `${colour} ${layout}: ${what}`).toBeVisible();
+          const shot = process.env['RING_SHOTS']
+            ? `${process.env['RING_SHOTS']}/${colour}-${layout}-${what.includes('tree') ? 'tree' : 'queue'}`
+            : undefined;
+          const got = await ringChange(win, row, shot);
+          const where = `${colour} (${shown}), ${layout}: ${what} ${got.width.toFixed(0)}×${got.height.toFixed(0)}`;
+          seen.push(
+            `${where}: ${got.changed.toFixed(0)} of ${got.perimeter.toFixed(0)} px², sides start ${got.startShare.toFixed(2)} end ${got.endShare.toFixed(2)} top ${got.topShare.toFixed(2)} bottom ${got.bottomShare.toFixed(2)} (start ${got.startUnfocused} → ${got.startFocused})`,
+          );
+          const short = (
+            [
+              ['start', got.startShare],
+              ['end', got.endShare],
+              ['top', got.topShare],
+              ['bottom', got.bottomShare],
+            ] as const
+          ).filter(([, share]) => share < 0.9);
+          if (short.length > 0)
+            failures.push(
+              `${where}: ${short.map(([side, share]) => `${side} ${share.toFixed(2)}`).join(', ')} of a 2 px line at 3:1 (start ${got.startUnfocused} unfocused, ${got.startFocused} focused)`,
             );
-            const short = (
-              [
-                ['start', got.startShare],
-                ['end', got.endShare],
-                ['top', got.topShare],
-                ['bottom', got.bottomShare],
-              ] as const
-            ).filter(([, share]) => share < 0.9);
-            if (short.length > 0)
-              failures.push(
-                `${where}: ${short.map(([side, share]) => `${side} ${share.toFixed(2)}`).join(', ')} of a 2 px line at 3:1 (start ${got.startUnfocused} unfocused, ${got.startFocused} focused)`,
-              );
-          }
         }
-    }
+      }
     console.log(seen.join('\n'));
     expect(failures, 'chosen rows whose ring falls short of focus appearance').toEqual([]);
   } finally {

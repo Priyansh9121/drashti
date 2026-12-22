@@ -7,12 +7,13 @@ import { cx } from './cx';
 import type { FoldMove } from './fold';
 import { pressFold, whenArrived } from './fold';
 import type { Icon } from './icons';
-import { ChevronRight } from './icons';
 import { openAsks } from './open-asks';
 import type { Keep } from './persist';
 import { usePersistentState } from './persist';
 import type { ToolBodyPermit, ToolDisclosure, ToolRootRegistration } from './tool-disclosure';
 import { useToolDisclosure, useToolFoldOwner } from './tool-disclosure';
+import { TurningChevron } from './TurningChevron';
+import { consolePointerMotion30 } from './use-console-motion30';
 
 /*
  * Headings are drawn in capitals (text-transform), and Chromium names a thing by the words as drawn: a screen reader
@@ -48,7 +49,7 @@ const STRIP_HEADING = 'mr-auto shrink-0';
 const STRIP_ACTIONS = 'flex min-w-0 flex-wrap items-center justify-end gap-1';
 /** The strip's fold button: the chevron, 24 px square at least (WCAG 2.5.8), answering the pointer as a ghost button. */
 const STRIP_TOGGLE =
-  'flex h-6 min-w-6 items-center justify-center gap-1 rounded-sm px-0.5 tracking-wider text-muted uppercase transition-colors hover:bg-(--d-hover) hover:text-fg';
+  'flex h-6 min-w-6 items-center justify-center gap-1 rounded-sm px-0.5 tracking-wider text-muted uppercase transition-colors hover:bg-(--d-hover) hover:text-fg active:bg-(--d-press)';
 
 // A small heading over a part of a panel, in a file of its own so that the slide editor's window draws it without
 // Panel's help (help/WhatIsThis reaches the bridge's manual, which the editor's page has no grant for: page-groups).
@@ -299,7 +300,7 @@ export function Panel({
                   ? pressFold(e.currentTarget, !expanded, `${id}-body`, owner)
                   : pressFold(e.currentTarget, !expanded, `${id}-body`);
                 setOpening(expanded ? null : move);
-                setTurnedTo(move === null ? null : !expanded);
+                setTurnedTo(move !== null || consolePointerMotion30() ? !expanded : null);
                 if (disclosure && registration) disclosure.requestOpen(!expanded, 'header', registration);
                 else setOpen(!expanded);
               }}
@@ -310,8 +311,8 @@ export function Panel({
                   : '-ml-1 flex min-h-6 max-w-full min-w-0 items-center gap-0.5 rounded-sm px-1 py-0.5 tracking-wider uppercase hover:text-fg'
               }
             >
-              {/* It turns as the section folds and unfolds (ui/motion.css). */}
-              <FoldChevron open={expanded} turning={turnedTo === expanded} />
+              {/* It turns as the section folds and unfolds (ui/smooth31.css). */}
+              <TurningChevron open={expanded} turning={turnedTo === expanded} />
               {heading}
             </button>
           ) : (
@@ -336,22 +337,6 @@ export function Panel({
         </div>
       )}
     </section>
-  );
-}
-
-/**
- * A fold's chevron: pointing right while folded, turned down while open; `turning` while it turns into the state its
- * button's press set moving (ui/motion.css), otherwise it turns at once.
- */
-function FoldChevron({ open, turning }: { open: boolean; turning: boolean }) {
-  return (
-    <ChevronRight
-      size={14}
-      aria-hidden="true"
-      data-fold-chevron=""
-      data-turning={turning ? '' : undefined}
-      className={open ? 'rotate-90' : undefined}
-    />
   );
 }
 
@@ -491,7 +476,7 @@ export function PanelGroup({
                 ? pressFold(e.currentTarget, !expanded, `${id}-body`, owner)
                 : pressFold(e.currentTarget, !expanded, `${id}-body`);
               setOpening(expanded ? null : move);
-              setTurnedTo(move === null ? null : !expanded);
+              setTurnedTo(move !== null || consolePointerMotion30() ? !expanded : null);
               if (disclosure && registration) disclosure.requestOpen(!expanded, 'header', registration);
               else setOpen(!expanded);
             }}
@@ -501,7 +486,7 @@ export function PanelGroup({
                 : '-ml-1 flex min-h-6 max-w-full min-w-0 items-center gap-0.5 rounded-sm px-1 py-0.5 tracking-wider uppercase hover:text-fg'
             }
           >
-            <FoldChevron open={expanded} turning={turnedTo === expanded} />
+            <TurningChevron open={expanded} turning={turnedTo === expanded} />
             {/* In the strip, its name is its aria-label alone (the open button above says it, TL1), never a hidden span's
                 words laid out across the ? and the actions beside it (Panel's strip above). */}
             {!strip && (

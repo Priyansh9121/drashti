@@ -28,7 +28,10 @@ export function approvedAppearance30(entry: ApprovedColour30): Appearance {
     live: t.live,
     'live-edge': t.live,
     next: t.nx,
-    'next-fg': [t.bg, t.s1, t.s2, t.s3].every((surface) => contrastRatio(t.nxt, surface) >= 7) ? t.nxt : t.tx,
+    // Also where the colour's own moving light is strongest (w1 and wbg: the panels and the ground as light as it makes them).
+    'next-fg': [t.bg, t.s1, t.s2, t.s3, t.w1, t.wbg].every((surface) => contrastRatio(t.nxt, surface) >= 7)
+      ? t.nxt
+      : t.tx,
     'next-wash': t.s1,
     warning: t.ac,
     'warning-bg': t.s1,

@@ -120,4 +120,12 @@ describe('what each window starts without (sc-pstart)', () => {
       expect(files.has('renderer/src/render/LowerThirdView.tsx'), 'the view').toBe(true);
       for (const file of without) expect(files.has(file), `${file} in the ${page}'s start`).toBe(false);
     });
+
+  // Its preload runs before each window's page, and only reads and draws: with zod, which checks files, it was twice
+  // its size (a31).
+  it('its preload, without zod', () => {
+    for (const entry of ['appearance/draw', 'ipc', 'library', 'capability-profile'])
+      for (const file of eagerFiles(`shared/${entry}.ts`))
+        expect(sources[file], `${file}, by ${entry}`).not.toMatch(/from 'zod'/u);
+  });
 });

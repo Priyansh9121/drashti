@@ -30,14 +30,19 @@ test('Simple Mode’s right column stands still at every height of the window', 
           const frame = () => new Promise((done) => requestAnimationFrame(done));
           // The answer to the new size may take a few frames; after that nothing has a reason to move.
           for (let i = 0; i < 12; i++) await frame();
-          const parts = [...root.querySelectorAll('[data-testid], button')];
-          const places = () => parts.map((el) => Math.round(el.getBoundingClientRect().top * 10) / 10);
-          const at = places();
+          // Not the warm-up drawn once behind LIVE, which nobody sees and which takes itself away.
+          const parts = [...root.querySelectorAll('[data-testid], button')].filter(
+            (el) => !el.closest('[data-chip-warm-up]'),
+          );
+          const place = (el: Element) => Math.round(el.getBoundingClientRect().top * 10) / 10;
+          const at = parts.map(place);
           const out = new Set<string>();
           for (let i = 0; i < 20; i++) {
             await frame();
-            places().forEach((top, n) => {
-              if (top !== at[n]) out.add(parts[n]?.getAttribute('data-testid') ?? parts[n]?.textContent ?? '');
+            parts.forEach((el, n) => {
+              // One taken away meanwhile (a finished fade's old picture) has not moved.
+              if (el.isConnected && place(el) !== at[n])
+                out.add(el.getAttribute('data-testid') ?? el.textContent);
             });
           }
           return [...out];
