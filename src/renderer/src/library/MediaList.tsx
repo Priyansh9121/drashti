@@ -475,7 +475,13 @@ function MediaFiles({ platform }: { platform: string }) {
             void requestMediaRemoval();
           }}
           onScroll={(e) => {
-            setView({ top: e.currentTarget.scrollTop, height: e.currentTarget.clientHeight });
+            const { scrollTop: top, clientHeight: height } = e.currentTarget;
+            const now = visibleRows(layout, top, height, MARGIN);
+            // Drawn within this very frame: a turn later, a fast scroll showed an empty list first (alpha.31).
+            if (now.start !== start || now.end !== end)
+              flushSync(() => {
+                setView({ top, height });
+              });
           }}
         >
           <BoxOverlay box={box.box} as="li" />
