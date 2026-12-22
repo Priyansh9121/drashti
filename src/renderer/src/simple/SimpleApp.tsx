@@ -39,7 +39,6 @@ import { SpaceButtons } from '../operator/LibrarySheet';
 import { LiveColumn } from '../operator/LiveColumn';
 import { ToolDock } from '../operator/ToolDock';
 import { LiveLines } from '../operator/LivePreview';
-import { LiveZoomControls } from '../operator/LiveZoom';
 import { leaveSimpleMode } from '../operator/mode-store';
 import { useDoubleClickSwitch } from '../operator/mode-switch';
 import { NextBack } from '../operator/NextBack';
@@ -444,13 +443,10 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
                   caption
                 />
                 {/* The time bar for what plays (Session 54), under Next and Back: Play while paused (question 14).
-                Under it (`under`) the live zoom's buttons while a picture is up (alpha.24, lead 2's cuestill): under
-                Next, Back and the time bars, as in Pro Mode until alpha.27, so they never move them as they come and
-                go. One wrapped bar's room is kept while bars or zoom controls are up (alpha.25, liverows2), so a first,
-                growing or extra bar never moves + and −. Simple Mode has no Oops line to hold them (Pro Mode's since
-                alpha.27, item 1): a line of their own above the bars moved a playing sound's Pause 30 px as each
-                picture came and went (rc1 review), so they stay here. No bars and no zoom leave no kept room. */}
-                <PlayingBars className="px-3 pt-2" under={<LiveZoomControls />} />
+                One wrapped bar's room is kept while bars are up (alpha.25, liverows2), so an extra bar moves nothing;
+                with none up, no room is. The live zoom's buttons were under it, and kept that room open with no bar in
+                it, until alpha.31 (operator/PersistentLive.tsx). */}
+                <PlayingBars className="px-3 pt-2" under={null} />
                 {/* LIVE's own rows and lines (alpha.24, liverows), as in Pro Mode: under Next, Back and the bars. */}
                 <LiveLines />
                 {/* Resume where it stopped (alpha.20; the owner's "Yes, all A" to Q60-39: Simple Mode has it too). */}

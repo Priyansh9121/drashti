@@ -95,7 +95,10 @@ export function LivePreview({
   oops = null,
 }: {
   bars?: boolean;
-  /** Oops, beside the LIVE word (alpha.28 UI P5, Direction A): Pro Mode's and the practice show's (operator/NextBack.tsx). */
+  /**
+   * At the end of the LIVE word's line: Oops in the practice show (alpha.28 UI P5, Direction A; operator/NextBack.tsx),
+   * the live zoom's buttons in the show (operator/PersistentLive.tsx).
+   */
   oops?: ReactNode;
 } = {}) {
   // The show, or the practice show while it is on (Session 26g: drawn here, never on a screen).
@@ -237,7 +240,7 @@ export function LivePreview({
       data-live-give="top"
     >
       <div
-        className="mb-[calc(0.5rem_-_var(--live-give-gap,0px))] flex h-6 items-center gap-2"
+        className="@container/live-line mb-[calc(0.5rem_-_var(--live-give-gap,0px))] flex h-6 items-center gap-2"
         data-live-give="gap"
       >
         {/* LIVE (Session 26a: it said "On the screens now", with a Next preview under it). */}

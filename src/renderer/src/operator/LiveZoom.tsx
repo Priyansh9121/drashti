@@ -213,17 +213,12 @@ export function ZoomablePreview({
 }
 
 /**
- * On Up next's line, after its words (Pro Mode since alpha.28, UI P5: Oops's line, after Oops, in alpha.27; the
- * level still leaves the line under 18.75rem, so Up next's words keep their room). Before (alpha.27, the owner's review
- * of 8 Dec, item 1; Simple Mode, with no Oops,
- * keeps them under the time bars, in their kept room, so no bar and no button moves: rc1 review), while a picture is
- * up: − / its level / + / Reset, and Keep this zoom once it is zoomed live (Pro Mode's: Simple Mode zooms the screens and never changes the
- * library, Session 55). Under Next, Back and the time bars until then (alpha.24, lead 2's cuestill: under the LIVE
- * preview before, so they moved Next and Back), they opened the bars' kept room (68 px) with no bar in it, the gap the
- * owner circled. Each is 24 px, as the ? on that line, under Oops's 28 px, so the line never grows and nothing moves as
- * they come and go; no bar ever moves them. The level shows where the line has room for it with Oops, the ? and Keep
- * this zoom (an 18.75rem line: 18rem until Oops took its key's room before its words too, 10 px, alpha.27); Keep this
- * zoom is its icon (its name its tooltip), as the whole fits a 300 px column.
+ * At the end of the LIVE word's line in both modes since alpha.31 (operator/PersistentLive.tsx), while a picture is up:
+ * − / its level / + / Reset, and Keep this zoom once it is zoomed live (Pro Mode's: Simple Mode zooms the screens and
+ * never changes the library, Session 55). Each is 24 px, the line's own height, so the line never grows and nothing
+ * moves as they come and go; no bar ever moves them (under Next, Back and the time bars until alpha.27, they opened the
+ * bars' kept room with no bar in it: the gap the owner circled). The level shows where the line has room for it beside
+ * Black-out, the ? and Keep this zoom (a 20rem line); Keep this zoom is its icon (its name its tooltip).
  */
 export function LiveZoomControls({ className }: { className?: string } = {}) {
   const state = useEngine((s) => s.state);
@@ -255,7 +250,7 @@ export function LiveZoomControls({ className }: { className?: string } = {}) {
         onClick={() => by(1 / 1.25)}
       />
       <span
-        className="min-w-9 text-center text-xs text-muted tabular-nums @max-[18.75rem]/upnext:hidden"
+        className="min-w-9 text-center text-xs text-muted tabular-nums @max-[20rem]/live-line:hidden"
         data-testid="live-zoom-level"
       >
         {Math.round(shown.zoom * 100)}%

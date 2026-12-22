@@ -33,8 +33,8 @@ import { NextPicture, useNextCaptionParts30 } from './NextPreview';
  *
  * alpha.28 UI P5 (Direction A, the owner's "Design A (Recommended)", 10 Dec, and "B, picture below", 11 Dec): Back and
  * Next alone, Next 1.8 times as wide (the next thing to do, with its Space key); under them the next picture and its
- * words ("Nothing next · Choose a row" when nothing follows): in Pro Mode the Up next line, with the live zoom's buttons
- * and the ? at its end, in the line Oops had; in Simple Mode its words line. Oops beside the LIVE word (Oops, given to
+ * words ("Nothing next · Choose a row" when nothing follows): in Pro Mode the Up next line, with the ? at its end, in the
+ * line Oops had; in Simple Mode its words line. Oops beside the LIVE word (Oops, given to
  * operator/LivePreview.tsx). Neither line is taller than before (nextback-centre.test.ts, a28-ui-live-nextback.spec.ts).
  */
 
@@ -126,7 +126,6 @@ export function NextBack({
   oops = true,
   canStart = false,
   caption: captionLine = false,
-  tools,
   arranged = false,
   warnings,
 }: {
@@ -136,8 +135,7 @@ export function NextBack({
   platform: string;
   run: (action: OperatorAction) => void;
   /**
-   * Pro Mode's and the practice show's line under Back and Next (alpha.28 UI P5): Up next, with the live zoom's buttons
-   * and the ?; Oops itself is beside the LIVE word (Oops, given to LivePreview). false: Simple Mode's (it has no Oops
+   * Pro Mode's and the practice show's line under Back and Next (alpha.28 UI P5): Up next, with the ?; Oops itself is beside the LIVE word (Oops, given to LivePreview). false: Simple Mode's (it has no Oops
    * since Session 55, Part 18; its key, F9, still acts), its words line with the next picture before the words.
    */
   oops?: boolean;
@@ -145,12 +143,6 @@ export function NextBack({
   canStart?: boolean;
   /** What Next puts up, in words, in a line under them (Simple Mode, as its Next said it since Session 54). */
   caption?: boolean;
-  /**
-   * At the end of the Up next line (alpha.27, item 1, on Oops's line until alpha.28): the live zoom's buttons, at most 24
-   * px high so the line never grows (operator/LiveZoom.tsx). The line is a width container (`upnext`) so they can leave
-   * out what has no room. Not drawn in Simple Mode: it keeps them under the time bars (simple/SimpleApp.tsx).
-   */
-  tools?: ReactNode;
 }) {
   const state = useShowState();
   const liveState = useShowState('live');
@@ -272,7 +264,7 @@ export function NextBack({
     </Button>
   );
   const upNextLine = (
-    <div className="@container/upnext flex h-8.5 items-center gap-2 px-3 pt-1.5" data-testid="up-next">
+    <div className="flex h-8.5 items-center gap-2 px-3 pt-1.5" data-testid="up-next">
       {picture}
       <p
         className="min-w-0 flex-1 truncate text-xs text-muted"
@@ -284,7 +276,6 @@ export function NextBack({
         <span className="font-semibold tracking-wide text-faint uppercase">Up next</span>{' '}
         <span className={next === null ? undefined : 'font-medium text-fg'}>{words}</span>
       </p>
-      {tools !== undefined && <div className="flex shrink-0 items-center empty:hidden">{tools}</div>}
       {help.button}
     </div>
   );
@@ -320,8 +311,8 @@ export function NextBack({
       </div>
       {oops ? (
         // Up next (P5): its picture from the picture's left edge, then its words, in the line Oops had, exactly its 34
-        // px (h-8.5 with its 6 px over), and the live zoom's buttons and the ? at its end (alpha.27, item 1). The seen
-        // words say what the picture's name says: hidden from screen readers, so they are not read twice.
+        // px (h-8.5 with its 6 px over), and the ? at its end. The seen words say what the picture's name says: hidden
+        // from screen readers, so they are not read twice.
         upNextLine
       ) : (
         // Simple Mode (P5, the same way): its words line, the next picture before the words. The words as they would lie

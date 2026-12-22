@@ -116,10 +116,17 @@
 }
 
 /* In Simple's short Audio room, its existing actions lead the scrollable empty panel.
-   DOM reading order, native targets and all of the explanatory content remain unchanged. */
-@media (height < 780px) {
+   DOM reading order, native targets and all of the explanatory content remain unchanged. Its picture waits for more
+   room, as Pro Mode's does (look31.css): at 1440 × 831 it left the actions cut at the column's foot (alpha.31). */
+@media (height < 900px) {
   :root[data-arrangement='console'] [data-testid='simple-mode'] [data-testid='music-empty'] {
     padding-block: 4px;
+  }
+  :root[data-arrangement='console']
+    [data-testid='simple-mode']
+    [data-testid='music-empty']
+    > [data-empty-tile] {
+    display: none;
   }
   :root[data-arrangement='console']
     [data-testid='simple-mode']
