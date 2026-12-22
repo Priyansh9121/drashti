@@ -31,6 +31,7 @@ import { makeTestVideo } from './test-media';
  *   main     how long Main's event loop was held at most
  *   sent     for a show action: the press to the change leaving Main for the hall; hall: to its painted frame
  *   blank    the most a scrolled list left undrawn of what is in view (CSS px)
+ *   kept     how often the window's own storage was written, and the time it took (ms)
  * It judges only with A31_LAG_JUDGE=1. Opt-in, through the heavy lane, with tests/a31.playwright.config.ts:
  *   A31_LAG_BUILDS="base=/dir,mine=."  the builds, taking turns within each round, so other load falls on each alike
  *   A31_LAG_ROUNDS=2                   the rounds
@@ -285,6 +286,7 @@ interface Seen {
   long: LongFrame[];
   shown: number[];
   blank: number;
+  kept: { times: number; ms: number };
   origin: number;
 }
 interface LagGlobals {
@@ -311,6 +313,7 @@ async function watch(win: Page): Promise<void> {
       long: [],
       shown: [],
       blank: 0,
+      kept: { times: 0, ms: 0 },
       origin: performance.timeOrigin,
     });
     seen = fresh();
@@ -332,11 +335,23 @@ async function watch(win: Page): Promise<void> {
         requestAnimationFrame(tell);
       });
     };
-    for (const type of ['pointerdown', 'click', 'keydown', 'input', 'dragstart', 'drop'])
+    // The window's own storage, written on its own thread.
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- called with its own storage below
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key: string, value: string) {
+      const from = performance.now();
+      write.call(this, key, value);
+      if (!on) return;
+      seen.kept.times += 1;
+      seen.kept.ms += performance.now() - from;
+    };
+    for (const type of ['pointerdown', 'pointermove', 'click', 'keydown', 'input', 'dragstart', 'drop'])
       window.addEventListener(
         type,
         (e) => {
           if (!on || !e.isTrusted) return;
+          // A move counts only with the button held: a drag's.
+          if (e.type === 'pointermove' && (e as PointerEvent).buttons === 0) return;
           const press: Press = { type, at: e.timeStamp, painted: NaN };
           seen.presses.push(press);
           if (wanted?.since === 0) wanted.since = e.timeStamp;
@@ -638,13 +653,15 @@ async function act(
   const long = [...seen.long].sort((a, b) => b.ms - a.ms).slice(0, 3);
   appendFileSync(
     out,
-    `${JSON.stringify({ build: s.build, round: s.round, action: name, ...figures, steps, long, at: new Date().toISOString() })}\n`,
+    `${JSON.stringify({ build: s.build, round: s.round, action: name, ...figures, steps, long, kept: seen.kept, at: new Date().toISOString() })}\n`,
   );
   console.log(
     `${s.build.padEnd(6)} ${name.padEnd(34)} ${Object.entries(figures)
       .filter(([, v]) => v !== null)
       .map(([k, v]) => `${k} ${String(v)}`)
-      .join('  ')}`,
+      .join(
+        '  ',
+      )}${seen.kept.times > 0 ? `  kept ${String(seen.kept.times)} in ${seen.kept.ms.toFixed(1)} ms` : ''}`,
   );
   if (judging) {
     expect.soft(figures.answer ?? 0, `${name}: the press answered`).toBeLessThanOrEqual(100);
@@ -983,6 +1000,36 @@ async function windowPart(s: Stage): Promise<void> {
   });
 }
 
+/** The columns' dividers dragged by hand, out and back. */
+async function columnsPart(s: Stage): Promise<void> {
+  const { win } = s;
+  await openLongPlaylist(s);
+  await win.getByTestId('slide-thumb').first().click();
+  await letTimePass(win, 2500, 'the playlist is drawn');
+  for (const [name, way] of [
+    ['Resize the playlists', 1],
+    ['Resize the live column', -1],
+  ] as const) {
+    const bar = await win.getByRole('separator', { name, exact: true }).boundingBox();
+    if (!bar) throw new Error(`no divider is called “${name}”`);
+    const [x, y] = [bar.x + bar.width / 2, bar.y + bar.height / 2];
+    await win.mouse.move(x, y);
+    await act(
+      s,
+      `divider: ${name}`,
+      async () => {
+        await win.mouse.down();
+        for (let i = 1; i <= 60; i++) {
+          await win.mouse.move(x + way * 4 * (i <= 30 ? i : 60 - i), y);
+          await letTimePass(win, 16, 'as a hand drags');
+        }
+        await win.mouse.up();
+      },
+      { presses: ['pointermove'] },
+    );
+  }
+}
+
 /** 30 photos brought in while the show runs. */
 async function importPart(s: Stage): Promise<void> {
   const { win } = s;
@@ -1025,6 +1072,7 @@ const PARTS: Record<string, (s: Stage) => Promise<void>> = {
   panels: panelsPart,
   editor: editorPart,
   window: windowPart,
+  columns: columnsPart,
   import: importPart,
 };
 
