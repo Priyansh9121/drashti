@@ -352,7 +352,7 @@ async function main() {
   const required = requiredJobsForVersion(version, REQUIRED_JOBS);
   if (required !== REQUIRED_JOBS)
     process.stdout.write(
-      `Owner-approved alpha.30 omissions (not passes): ${alpha30Deferrals.omittedDuplicateJobs.join('; ')}. Restore for alpha.31.\n`,
+      'Owner-approved alpha.30 push round: secret scan, types and lint; units are checked locally. End-to-end parts and CI installers are omitted, not passed. Both signed installers and start checks remain required by unchanged release.yml. Restore the full push round for alpha.31.\n',
     );
   results.push(ciCheck(runs, jobsOf, sha, annotationsOf, required, MAC_JOBS));
   results.push(...(await filesCheck(dir)));

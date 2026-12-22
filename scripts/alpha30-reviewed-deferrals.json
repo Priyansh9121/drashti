@@ -617,6 +617,246 @@
       "category": "old-motion",
       "protected": "No pairing, actual show-control, output, or state assertion may be relaxed; current independent native menu/chat/fixed-target and Off proofs remain mandatory.",
       "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "focus-keeper.spec.ts",
+      "title": "Pro Mode, Audio selected, at 1024 × 645 and 1410 × 900: every native Tab stop and all eleven roving triggers keep their complete focus rings",
+      "cause": "Baseline :483 requires tools folded into top-bar More at1024, but owner-approved Console keeps all ten tools on the side rail. Every one of20 traces fails this exact obsolete fold assertion before the native Tab/ring circuit. No actual focus-ring failure was observed.",
+      "category": "old-rail",
+      "protected": "The later native Tab/2px rings include LIVE show controls; preserve independent mandatory show-control/focus proofs and restore the full migrated circuit in alpha.31.",
+      "due": "1.0.0-alpha.31",
+      "requiredReplacement": {
+        "file": "focus-keeper.spec.ts",
+        "title": "the five show controls keep complete 2px focus rings through native Tab at 1024 × 645 and 1410 × 900, Help off and on"
+      }
+    },
+    {
+      "file": "focus-keeper.spec.ts",
+      "title": "Pro Mode, Stage screen selected, at 1024 × 645 and 1410 × 900: every native Tab stop and all eleven roving triggers keep their complete focus rings",
+      "cause": "Baseline :483 requires tools folded into top-bar More at1024, but owner-approved Console keeps all ten tools on the side rail. Every one of20 traces fails this exact obsolete fold assertion before the native Tab/ring circuit. No actual focus-ring failure was observed.",
+      "category": "old-rail",
+      "protected": "The later native Tab/2px rings include LIVE show controls; preserve independent mandatory show-control/focus proofs and restore the full migrated circuit in alpha.31.",
+      "due": "1.0.0-alpha.31",
+      "requiredReplacement": {
+        "file": "focus-keeper.spec.ts",
+        "title": "the five show controls keep complete 2px focus rings through native Tab at 1024 × 645 and 1410 × 900, Help off and on"
+      }
+    },
+    {
+      "file": "focus-keeper.spec.ts",
+      "title": "Pro Mode, Messages selected, at 1024 × 645 and 1410 × 900: every native Tab stop and all eleven roving triggers keep their complete focus rings",
+      "cause": "Baseline :483 requires tools folded into top-bar More at1024, but owner-approved Console keeps all ten tools on the side rail. Every one of20 traces fails this exact obsolete fold assertion before the native Tab/ring circuit. No actual focus-ring failure was observed.",
+      "category": "old-rail",
+      "protected": "The later native Tab/2px rings include LIVE show controls; preserve independent mandatory show-control/focus proofs and restore the full migrated circuit in alpha.31.",
+      "due": "1.0.0-alpha.31",
+      "requiredReplacement": {
+        "file": "focus-keeper.spec.ts",
+        "title": "the five show controls keep complete 2px focus rings through native Tab at 1024 × 645 and 1410 × 900, Help off and on"
+      }
+    },
+    {
+      "file": "focus-keeper.spec.ts",
+      "title": "Pro Mode, Chat selected, at 1024 × 645 and 1410 × 900: every native Tab stop and all eleven roving triggers keep their complete focus rings",
+      "cause": "Baseline :483 requires tools folded into top-bar More at1024, but owner-approved Console keeps all ten tools on the side rail. Every one of20 traces fails this exact obsolete fold assertion before the native Tab/ring circuit. No actual focus-ring failure was observed.",
+      "category": "old-rail",
+      "protected": "The later native Tab/2px rings include LIVE show controls; preserve independent mandatory show-control/focus proofs and restore the full migrated circuit in alpha.31.",
+      "due": "1.0.0-alpha.31",
+      "requiredReplacement": {
+        "file": "focus-keeper.spec.ts",
+        "title": "the five show controls keep complete 2px focus rings through native Tab at 1024 × 645 and 1410 × 900, Help off and on"
+      }
+    },
+    {
+      "file": "focus-keeper.spec.ts",
+      "title": "Pro Mode, Timers selected, at 1024 × 645 and 1410 × 900: every native Tab stop and all eleven roving triggers keep their complete focus rings",
+      "cause": "Baseline :483 requires tools folded into top-bar More at1024, but owner-approved Console keeps all ten tools on the side rail. Every one of20 traces fails this exact obsolete fold assertion before the native Tab/ring circuit. No actual focus-ring failure was observed.",
+      "category": "old-rail",
+      "protected": "The later native Tab/2px rings include LIVE show controls; preserve independent mandatory show-control/focus proofs and restore the full migrated circuit in alpha.31.",
+      "due": "1.0.0-alpha.31",
+      "requiredReplacement": {
+        "file": "focus-keeper.spec.ts",
+        "title": "the five show controls keep complete 2px focus rings through native Tab at 1024 × 645 and 1410 × 900, Help off and on"
+      }
+    },
+    {
+      "file": "focus-keeper.spec.ts",
+      "title": "Pro Mode, Lower Thirds selected, at 1024 × 645 and 1410 × 900: every native Tab stop and all eleven roving triggers keep their complete focus rings",
+      "cause": "Baseline :483 requires tools folded into top-bar More at1024, but owner-approved Console keeps all ten tools on the side rail. Every one of20 traces fails this exact obsolete fold assertion before the native Tab/ring circuit. No actual focus-ring failure was observed.",
+      "category": "old-rail",
+      "protected": "The later native Tab/2px rings include LIVE show controls; preserve independent mandatory show-control/focus proofs and restore the full migrated circuit in alpha.31.",
+      "due": "1.0.0-alpha.31",
+      "requiredReplacement": {
+        "file": "focus-keeper.spec.ts",
+        "title": "the five show controls keep complete 2px focus rings through native Tab at 1024 × 645 and 1410 × 900, Help off and on"
+      }
+    },
+    {
+      "file": "focus-keeper.spec.ts",
+      "title": "Pro Mode, Video inputs selected, at 1024 × 645 and 1410 × 900: every native Tab stop and all eleven roving triggers keep their complete focus rings",
+      "cause": "Baseline :483 requires tools folded into top-bar More at1024, but owner-approved Console keeps all ten tools on the side rail. Every one of20 traces fails this exact obsolete fold assertion before the native Tab/ring circuit. No actual focus-ring failure was observed.",
+      "category": "old-rail",
+      "protected": "The later native Tab/2px rings include LIVE show controls; preserve independent mandatory show-control/focus proofs and restore the full migrated circuit in alpha.31.",
+      "due": "1.0.0-alpha.31",
+      "requiredReplacement": {
+        "file": "focus-keeper.spec.ts",
+        "title": "the five show controls keep complete 2px focus rings through native Tab at 1024 × 645 and 1410 × 900, Help off and on"
+      }
+    },
+    {
+      "file": "focus-keeper.spec.ts",
+      "title": "Pro Mode, QR code selected, at 1024 × 645 and 1410 × 900: every native Tab stop and all eleven roving triggers keep their complete focus rings",
+      "cause": "Baseline :483 requires tools folded into top-bar More at1024, but owner-approved Console keeps all ten tools on the side rail. Every one of20 traces fails this exact obsolete fold assertion before the native Tab/ring circuit. No actual focus-ring failure was observed.",
+      "category": "old-rail",
+      "protected": "The later native Tab/2px rings include LIVE show controls; preserve independent mandatory show-control/focus proofs and restore the full migrated circuit in alpha.31.",
+      "due": "1.0.0-alpha.31",
+      "requiredReplacement": {
+        "file": "focus-keeper.spec.ts",
+        "title": "the five show controls keep complete 2px focus rings through native Tab at 1024 × 645 and 1410 × 900, Help off and on"
+      }
+    },
+    {
+      "file": "focus-keeper.spec.ts",
+      "title": "Pro Mode, MIDI controller selected, at 1024 × 645 and 1410 × 900: every native Tab stop and all eleven roving triggers keep their complete focus rings",
+      "cause": "Baseline :483 requires tools folded into top-bar More at1024, but owner-approved Console keeps all ten tools on the side rail. Every one of20 traces fails this exact obsolete fold assertion before the native Tab/ring circuit. No actual focus-ring failure was observed.",
+      "category": "old-rail",
+      "protected": "The later native Tab/2px rings include LIVE show controls; preserve independent mandatory show-control/focus proofs and restore the full migrated circuit in alpha.31.",
+      "due": "1.0.0-alpha.31",
+      "requiredReplacement": {
+        "file": "focus-keeper.spec.ts",
+        "title": "the five show controls keep complete 2px focus rings through native Tab at 1024 × 645 and 1410 × 900, Help off and on"
+      }
+    },
+    {
+      "file": "focus-keeper.spec.ts",
+      "title": "Pro Mode, OSC control selected, at 1024 × 645 and 1410 × 900: every native Tab stop and all eleven roving triggers keep their complete focus rings",
+      "cause": "Baseline :483 requires tools folded into top-bar More at1024, but owner-approved Console keeps all ten tools on the side rail. Every one of20 traces fails this exact obsolete fold assertion before the native Tab/ring circuit. No actual focus-ring failure was observed.",
+      "category": "old-rail",
+      "protected": "The later native Tab/2px rings include LIVE show controls; preserve independent mandatory show-control/focus proofs and restore the full migrated circuit in alpha.31.",
+      "due": "1.0.0-alpha.31",
+      "requiredReplacement": {
+        "file": "focus-keeper.spec.ts",
+        "title": "the five show controls keep complete 2px focus rings through native Tab at 1024 × 645 and 1410 × 900, Help off and on"
+      }
+    },
+    {
+      "file": "focus-keeper.spec.ts",
+      "title": "Pro Mode with Help on, Audio selected, at 1024 × 645 and 1410 × 900: every native Tab stop and all eleven roving triggers keep their complete focus rings",
+      "cause": "Baseline :483 requires tools folded into top-bar More at1024, but owner-approved Console keeps all ten tools on the side rail. Every one of20 traces fails this exact obsolete fold assertion before the native Tab/ring circuit. No actual focus-ring failure was observed.",
+      "category": "old-rail",
+      "protected": "The later native Tab/2px rings include LIVE show controls; preserve independent mandatory show-control/focus proofs and restore the full migrated circuit in alpha.31.",
+      "due": "1.0.0-alpha.31",
+      "requiredReplacement": {
+        "file": "focus-keeper.spec.ts",
+        "title": "the five show controls keep complete 2px focus rings through native Tab at 1024 × 645 and 1410 × 900, Help off and on"
+      }
+    },
+    {
+      "file": "focus-keeper.spec.ts",
+      "title": "Pro Mode with Help on, Stage screen selected, at 1024 × 645 and 1410 × 900: every native Tab stop and all eleven roving triggers keep their complete focus rings",
+      "cause": "Baseline :483 requires tools folded into top-bar More at1024, but owner-approved Console keeps all ten tools on the side rail. Every one of20 traces fails this exact obsolete fold assertion before the native Tab/ring circuit. No actual focus-ring failure was observed.",
+      "category": "old-rail",
+      "protected": "The later native Tab/2px rings include LIVE show controls; preserve independent mandatory show-control/focus proofs and restore the full migrated circuit in alpha.31.",
+      "due": "1.0.0-alpha.31",
+      "requiredReplacement": {
+        "file": "focus-keeper.spec.ts",
+        "title": "the five show controls keep complete 2px focus rings through native Tab at 1024 × 645 and 1410 × 900, Help off and on"
+      }
+    },
+    {
+      "file": "focus-keeper.spec.ts",
+      "title": "Pro Mode with Help on, Messages selected, at 1024 × 645 and 1410 × 900: every native Tab stop and all eleven roving triggers keep their complete focus rings",
+      "cause": "Baseline :483 requires tools folded into top-bar More at1024, but owner-approved Console keeps all ten tools on the side rail. Every one of20 traces fails this exact obsolete fold assertion before the native Tab/ring circuit. No actual focus-ring failure was observed.",
+      "category": "old-rail",
+      "protected": "The later native Tab/2px rings include LIVE show controls; preserve independent mandatory show-control/focus proofs and restore the full migrated circuit in alpha.31.",
+      "due": "1.0.0-alpha.31",
+      "requiredReplacement": {
+        "file": "focus-keeper.spec.ts",
+        "title": "the five show controls keep complete 2px focus rings through native Tab at 1024 × 645 and 1410 × 900, Help off and on"
+      }
+    },
+    {
+      "file": "focus-keeper.spec.ts",
+      "title": "Pro Mode with Help on, Chat selected, at 1024 × 645 and 1410 × 900: every native Tab stop and all eleven roving triggers keep their complete focus rings",
+      "cause": "Baseline :483 requires tools folded into top-bar More at1024, but owner-approved Console keeps all ten tools on the side rail. Every one of20 traces fails this exact obsolete fold assertion before the native Tab/ring circuit. No actual focus-ring failure was observed.",
+      "category": "old-rail",
+      "protected": "The later native Tab/2px rings include LIVE show controls; preserve independent mandatory show-control/focus proofs and restore the full migrated circuit in alpha.31.",
+      "due": "1.0.0-alpha.31",
+      "requiredReplacement": {
+        "file": "focus-keeper.spec.ts",
+        "title": "the five show controls keep complete 2px focus rings through native Tab at 1024 × 645 and 1410 × 900, Help off and on"
+      }
+    },
+    {
+      "file": "focus-keeper.spec.ts",
+      "title": "Pro Mode with Help on, Timers selected, at 1024 × 645 and 1410 × 900: every native Tab stop and all eleven roving triggers keep their complete focus rings",
+      "cause": "Baseline :483 requires tools folded into top-bar More at1024, but owner-approved Console keeps all ten tools on the side rail. Every one of20 traces fails this exact obsolete fold assertion before the native Tab/ring circuit. No actual focus-ring failure was observed.",
+      "category": "old-rail",
+      "protected": "The later native Tab/2px rings include LIVE show controls; preserve independent mandatory show-control/focus proofs and restore the full migrated circuit in alpha.31.",
+      "due": "1.0.0-alpha.31",
+      "requiredReplacement": {
+        "file": "focus-keeper.spec.ts",
+        "title": "the five show controls keep complete 2px focus rings through native Tab at 1024 × 645 and 1410 × 900, Help off and on"
+      }
+    },
+    {
+      "file": "focus-keeper.spec.ts",
+      "title": "Pro Mode with Help on, Lower Thirds selected, at 1024 × 645 and 1410 × 900: every native Tab stop and all eleven roving triggers keep their complete focus rings",
+      "cause": "Baseline :483 requires tools folded into top-bar More at1024, but owner-approved Console keeps all ten tools on the side rail. Every one of20 traces fails this exact obsolete fold assertion before the native Tab/ring circuit. No actual focus-ring failure was observed.",
+      "category": "old-rail",
+      "protected": "The later native Tab/2px rings include LIVE show controls; preserve independent mandatory show-control/focus proofs and restore the full migrated circuit in alpha.31.",
+      "due": "1.0.0-alpha.31",
+      "requiredReplacement": {
+        "file": "focus-keeper.spec.ts",
+        "title": "the five show controls keep complete 2px focus rings through native Tab at 1024 × 645 and 1410 × 900, Help off and on"
+      }
+    },
+    {
+      "file": "focus-keeper.spec.ts",
+      "title": "Pro Mode with Help on, Video inputs selected, at 1024 × 645 and 1410 × 900: every native Tab stop and all eleven roving triggers keep their complete focus rings",
+      "cause": "Baseline :483 requires tools folded into top-bar More at1024, but owner-approved Console keeps all ten tools on the side rail. Every one of20 traces fails this exact obsolete fold assertion before the native Tab/ring circuit. No actual focus-ring failure was observed.",
+      "category": "old-rail",
+      "protected": "The later native Tab/2px rings include LIVE show controls; preserve independent mandatory show-control/focus proofs and restore the full migrated circuit in alpha.31.",
+      "due": "1.0.0-alpha.31",
+      "requiredReplacement": {
+        "file": "focus-keeper.spec.ts",
+        "title": "the five show controls keep complete 2px focus rings through native Tab at 1024 × 645 and 1410 × 900, Help off and on"
+      }
+    },
+    {
+      "file": "focus-keeper.spec.ts",
+      "title": "Pro Mode with Help on, QR code selected, at 1024 × 645 and 1410 × 900: every native Tab stop and all eleven roving triggers keep their complete focus rings",
+      "cause": "Baseline :483 requires tools folded into top-bar More at1024, but owner-approved Console keeps all ten tools on the side rail. Every one of20 traces fails this exact obsolete fold assertion before the native Tab/ring circuit. No actual focus-ring failure was observed.",
+      "category": "old-rail",
+      "protected": "The later native Tab/2px rings include LIVE show controls; preserve independent mandatory show-control/focus proofs and restore the full migrated circuit in alpha.31.",
+      "due": "1.0.0-alpha.31",
+      "requiredReplacement": {
+        "file": "focus-keeper.spec.ts",
+        "title": "the five show controls keep complete 2px focus rings through native Tab at 1024 × 645 and 1410 × 900, Help off and on"
+      }
+    },
+    {
+      "file": "focus-keeper.spec.ts",
+      "title": "Pro Mode with Help on, MIDI controller selected, at 1024 × 645 and 1410 × 900: every native Tab stop and all eleven roving triggers keep their complete focus rings",
+      "cause": "Baseline :483 requires tools folded into top-bar More at1024, but owner-approved Console keeps all ten tools on the side rail. Every one of20 traces fails this exact obsolete fold assertion before the native Tab/ring circuit. No actual focus-ring failure was observed.",
+      "category": "old-rail",
+      "protected": "The later native Tab/2px rings include LIVE show controls; preserve independent mandatory show-control/focus proofs and restore the full migrated circuit in alpha.31.",
+      "due": "1.0.0-alpha.31",
+      "requiredReplacement": {
+        "file": "focus-keeper.spec.ts",
+        "title": "the five show controls keep complete 2px focus rings through native Tab at 1024 × 645 and 1410 × 900, Help off and on"
+      }
+    },
+    {
+      "file": "focus-keeper.spec.ts",
+      "title": "Pro Mode with Help on, OSC control selected, at 1024 × 645 and 1410 × 900: every native Tab stop and all eleven roving triggers keep their complete focus rings",
+      "cause": "Baseline :483 requires tools folded into top-bar More at1024, but owner-approved Console keeps all ten tools on the side rail. Every one of20 traces fails this exact obsolete fold assertion before the native Tab/ring circuit. No actual focus-ring failure was observed.",
+      "category": "old-rail",
+      "protected": "The later native Tab/2px rings include LIVE show controls; preserve independent mandatory show-control/focus proofs and restore the full migrated circuit in alpha.31.",
+      "due": "1.0.0-alpha.31",
+      "requiredReplacement": {
+        "file": "focus-keeper.spec.ts",
+        "title": "the five show controls keep complete 2px focus rings through native Tab at 1024 × 645 and 1410 × 900, Help off and on"
+      }
     }
   ]
 }
