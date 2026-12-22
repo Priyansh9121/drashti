@@ -580,6 +580,43 @@
       "category": "removed-look",
       "protected": "Operator-only row focus case. Console pixel results are accumulated until a final assertion that was not reached; do not claim those results passed from this trace. Restore current Console ring/perimeter coverage with unchanged2px/3:1 guards in alpha.31.",
       "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "ui29-opui-reach.spec.ts",
+      "title": "Pro Mode at 1280 x 720, text 200%: every menu opened by the keyboard is whole in the window, its choices reached, and Esc gives the keyboard back",
+      "cause": "The keyboard menu fixture selects removed appearance-black before its reach assertions; approved Console now exposes appearance01/36 etc. No menu reach, focus, or command failure is evidenced; native menu fixture alias is obsolete.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "ui29-opui-reach.spec.ts",
+      "title": "Pro Mode at 1008 x 601, text 100%: every menu opened by the keyboard is whole in the window, its choices reached, and Esc gives the keyboard back",
+      "cause": "The keyboard menu fixture selects removed appearance-black before its reach assertions; approved Console now exposes appearance01/36 etc. No menu reach, focus, or command failure is evidenced; native menu fixture alias is obsolete.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance.spec.ts",
+      "title": "Follow the computer follows it turning light or dark, at once, and is the default",
+      "cause": "Follow changes already land on approved light36/dark01, but the last display-label checks still hardcode (now White)/(now Black), replaced by the approved names White and gold/Royal navy and gold. Native system-follow/default/ticked assertions remain in the source; only this obsolete old-label expectation is evidenced failing.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "ui29-operator-motion-items.spec.ts",
+      "title": "M1-09: a phone’s chat leaves by the pointer as a wordless ghost at its card; Off and reduced motion keep chat and tooltips still (supersedes transient-motion :356)",
+      "cause": "Legacy closeRun native collector recognizes only data-operator-motion-paint; actual Console menu/chat paint uses the new owner. The first failure is paintKind=null at2064, not a native press or box/state fault. Existing generic/show-protection/Off/chat-menu proofs stay active; obsolete factory/ghost receipt oracle is due back inalpha31.",
+      "category": "old-motion",
+      "protected": "No pairing, actual show-control, output, or state assertion may be relaxed; current independent native menu/chat/fixed-target and Off proofs remain mandatory.",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "ui29-operator-motion-items.spec.ts",
+      "title": "M1-07: a close whose runner draws no frame through its ghost is played again, and the replay is judged",
+      "cause": "Legacy closeRun native collector recognizes only data-operator-motion-paint; actual Console menu/chat paint uses the new owner. The first failure is paintKind=null at2064, not a native press or box/state fault. Existing generic/show-protection/Off/chat-menu proofs stay active; obsolete factory/ghost receipt oracle is due back inalpha31.",
+      "category": "old-motion",
+      "protected": "No pairing, actual show-control, output, or state assertion may be relaxed; current independent native menu/chat/fixed-target and Off proofs remain mandatory.",
+      "due": "1.0.0-alpha.31"
     }
   ]
 }
