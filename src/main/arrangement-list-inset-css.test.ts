@@ -94,16 +94,24 @@ describe('the playlists’ column, even at both ends in Pro', () => {
       'padding-inline-end': `${String(reach)}px`,
     });
     // The head, the playlists, the empty list's note, the open playlist's rows, the folders and the library's rows:
-    // their own 8 px end is the body's now.
+    // their own end follows the approved Console room; the body's 8 px still clears the divider.
     expect(
       rule(
         left,
-        `${BODY} :is(.arrangement-list-head, [data-testid='playlist-tree'], .playlist-empty, [data-testid='playlist-folders'] > ul, [data-testid='library-drop'] > div), ${BODY} .arrangement-playlist-queue li > button`,
+        `${BODY} :is(.arrangement-list-head, [data-testid='playlist-tree'], .playlist-empty, [data-testid='playlist-folders'] > ul, [data-testid='library-drop'] > div)`,
       ),
-    ).toEqual({ 'padding-inline-end': '0' });
-    // The library's rows, placed by the list itself 8 px from its end (PresentationList.tsx).
+    ).toEqual({
+      'padding-inline-start': 'var(--room-panel, 8px)',
+      'padding-inline-end': 'calc(var(--room-panel, 8px) - 8px)',
+    });
+    expect(rule(left, `${BODY} .arrangement-playlist-queue li > button`)).toEqual({
+      'padding-inline-end': '0',
+    });
+    // Keep the actual 8 px drag-to-choose strip inside the list (owner D2 repair), with rows inset equally.
     expect(rule(left, `${BODY} [data-testid='presentation-list']`)).toEqual({
-      '--presentation-row-end': '0px',
+      'margin-inline': '-8px',
+      '--presentation-row-end': '8px',
+      '--presentation-row-start': '8px',
     });
   });
 
@@ -141,7 +149,7 @@ describe('the playlists’ column, even at both ends in Pro', () => {
     });
     // The Sabha flow's strip keeps 6 px of its own elsewhere; here 8, its Close button clear of the target.
     expect(rule(left, `${BODY} [data-testid='sabha-flow'] > header[data-strip]`)).toEqual({
-      'padding-inline': `${String(inset)}px`,
+      'padding-inline': 'var(--room-panel, 8px)',
     });
     // The folders' own line under their strip, edge to edge; its splitter's box stays in the body.
     expect(rule(left, `${BODY} [role='separator'][aria-orientation='horizontal'] > span`)).toEqual({

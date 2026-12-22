@@ -301,7 +301,8 @@ describe('O4 and TL5: rows in the tools answer the pointer', () => {
 
 describe('TL7 and O3: the launcher card answers as a secondary button', () => {
   it('carries data-variant="secondary" (P0’s Sutra hover and press)', () => {
-    expect(source('operator/SetupTools.tsx')).toContain('data-variant="secondary"');
+    expect(source('operator/SetupTools.tsx')).toContain("import { ToolLine } from '../ui/ToolLauncherLine';");
+    expect(source('ui/ToolLauncherLine.tsx')).toContain('data-variant="secondary"');
   });
 });
 
@@ -365,10 +366,12 @@ describe('TL6: the tools’ empty states are one pattern, with the way to fill t
 
 describe('TL7: a launcher-only tool is one card, the whole of it the button', () => {
   it('ToolLine draws one button holding its icon tile, its name and its line (the testid and description kept)', () => {
-    const setup = source('operator/SetupTools.tsx');
-    const line = setup.slice(setup.indexOf('function ToolLine'), setup.indexOf('function SetupToolLine'));
+    const line = source('ui/ToolLauncherLine.tsx');
+    expect(source('operator/SetupTools.tsx')).toContain("import { ToolLine } from '../ui/ToolLauncherLine';");
+    expect(line).toContain("const Host = warm ? 'span' : 'button'");
+    expect(line).toContain("type={warm ? undefined : 'button'}");
     expect(line).toContain('data-tool-launcher');
-    expect(line).toContain('data-testid={testId}');
+    expect(line).toContain('data-testid={warm ? undefined : testId}');
     expect(line).toContain('aria-describedby={lineId}');
     expect(line).toContain('aria-label={label}');
     expect(line).not.toContain('<Button');

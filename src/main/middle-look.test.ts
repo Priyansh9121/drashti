@@ -132,11 +132,17 @@ describe('a title that shows a typed name, in Rekha', () => {
   it.each([
     [
       'playlists/OpenPlaylist.tsx',
-      'min-w-24 flex-1 truncate font-display text-base font-bold rekha:font-sans',
+      "className={cx(\n              'flex-1 font-display text-base font-bold rekha:font-sans',\n              simple ? 'min-w-24 [overflow-wrap:anywhere]' : 'min-w-20 truncate',",
     ],
-    ['operator/Middle.tsx', 'min-w-24 flex-[1_1_6rem] font-display text-base font-bold rekha:font-sans'],
-    ['editor/SlideEditor.tsx', 'min-w-20 flex-[1_1_5rem] font-display text-sm font-bold rekha:font-sans'],
+    [
+      'operator/Middle.tsx',
+      'className="min-w-24 flex-[1_1_6rem] font-display text-base font-bold xl:flex-[1_1_auto] rekha:font-sans"',
+    ],
+    [
+      'editor/SlideEditor.tsx',
+      'className="min-w-20 flex-[1_1_5rem] font-display text-sm font-bold rekha:font-sans"',
+    ],
   ])('%s keeps the title face and its tracking, in Rekha the words’ face', (path, classes) => {
-    expect(read(path)).toContain(`className="${classes}"`);
+    expect(read(path)).toContain(classes);
   });
 });

@@ -306,8 +306,10 @@ describe('every zone’s words under every alpha.29 colour set', () => {
     expect(app).toContain(
       ':is(.bg-next-wash, .bg-warning-bg, .bg-danger-bg, .bg-success-bg, .bg-warning-bg\\!) { --color-fg: var(--window-words); --color-muted: var(--window-words-muted); --color-faint: var(--window-words-faint); --color-heading: var(--window-heading); --color-danger: var(--window-danger); --zone-words-now: var(--window-words); }',
     );
-    // Words on LIVE's fill are white on a fill deepened for them (batch 4: set-marks-contrast.test.ts), no rule over them.
-    expect(flat(source('styles/app.css'))).not.toContain('.bg-live.text-white');
+    // Approved Console state words meet 4.5:1; the exact white fallback remains for custom/legacy appearances.
+    expect(flat(source('styles/app.css'))).toContain(
+      '.bg-live.text-white { color: var(--console-live-words, #fff); }',
+    );
     // The NEXT row keeps its wash when pressed too, as when pointed at (playlists/layout-middle.css).
     expect(flat(source('playlists/layout-middle.css'))).toContain(
       "[data-testid='slide-thumb']:not([aria-current], [data-next]) ):active { background-color: var(--d-press, var(--state-press, var(--color-panel-3))); }",

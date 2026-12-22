@@ -36,7 +36,19 @@ describe('the approved Wallpaper consumes only published colour roles', () => {
     (file) => {
       const css = readFileSync(new URL(`../renderer/src/wallpapers/${file}`, import.meta.url), 'utf8');
       expect(css).not.toContain('var(--clear-background-edge)');
-      expect(css).not.toMatch(/--wallpaper-edge\s*:/u);
+      // The only local edge mapping is the approved Console palette, cleared for custom appearances.
+      const consoleEdge =
+        ":root[data-arrangement='console']:not([data-appearance^='own-']) .wallpaper-picker {";
+      const base = css.split(consoleEdge)[0] ?? '';
+      expect(base).not.toMatch(/--wallpaper-edge\s*:/u);
+      const declared = [...css.matchAll(/--wallpaper-edge\s*:\s*([^;]+);/gu)];
+      expect(declared.map((match) => match[1])).toEqual(
+        file === 'wallpaper-picker.css' ? ['var(--console-ln)'] : [],
+      );
+      if (file === 'wallpaper-picker.css') {
+        const block = css.split(consoleEdge)[1]?.split('}')[0] ?? '';
+        expect(block).toContain('--wallpaper-edge: var(--console-ln);');
+      }
       expect(css).toContain('var(--wallpaper-edge)');
     },
   );

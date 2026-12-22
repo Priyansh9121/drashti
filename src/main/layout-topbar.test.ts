@@ -178,7 +178,10 @@ describe('the rooms of what was the status bar’s (audit topbar S1; its homes s
   };
   it('S1: the screens’ count and Sound each a room of one size at every width (the bar’s compact rooms below 1344 px went with it); the calendar’s 24 px room as before', () => {
     const summary = between(source('operator/StatusLine.tsx'), 'export function ScreensSummary', '\n}\n');
-    expect(summary).toContain('"inline-flex h-8 min-w-6 shrink-0 items-center justify-center rounded-md"');
+    // Console reserves the plural count in Simple too, so 0/1/2 screens never move the button.
+    expect(summary).toContain("'inline-flex h-8'");
+    expect(summary).toContain("simple ? 'min-w-20' : 'min-w-6'");
+    expect(summary).toContain("'shrink-0 items-center justify-center rounded-md'");
     expect(summary).toContain('inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full');
     const sound = between(source('sound/SoundLevels.tsx'), 'export function SoundStatus', '\n}\n');
     expect(sound).toContain('inline-flex h-6 w-6 shrink-0');

@@ -161,14 +161,16 @@ describe('the rest of the contrast findings in every alpha.29 colour set', () =>
     expect(css).toContain(
       '@layer utilities { .text-accent { color: var(--set-accent-now, var(--color-accent)); } .text-warning { color: var(--set-warning-now, var(--color-warning)); } }',
     );
-    expect(css).toContain('.bg-onair.text-white { color: var(--set-onair-words, #fff); }');
+    expect(css).toContain(
+      '.bg-onair.text-white { color: var(--console-onair-words, var(--set-onair-words, #fff)); }',
+    );
     expect(css).toContain(
       ".arrangement-divider { --divider-own-field: var(--color-field); } [data-arrangement-divider='list'] > * { --color-field: var(--set-divider-list, var(--divider-own-field)); } [data-arrangement-divider='live'] > * { --color-field: var(--set-divider-live, var(--divider-own-field)); } :is([data-testid='column-left'], [data-testid='column-middle']) + [role='separator'] { --divider-own-field: var(--color-field); } [data-testid='column-left'] + [role='separator'] > * { --color-field: var(--set-layout-line-list, var(--divider-own-field)); } [data-testid='column-middle'] + [role='separator'] > * { --color-field: var(--set-layout-line-live, var(--divider-own-field)); }",
     );
-    // LIVE's fill carries white words again (Simple Mode's lit covers, appearance-professional.spec): no rule over them.
-    expect(css).not.toContain('.bg-live.text-white');
+    // Approved Console state words meet 4.5:1 on the unchanged fill; custom/legacy appearances keep white.
+    expect(css).toContain('.bg-live.text-white { color: var(--console-live-words, #fff); }');
     expect(flat(source('operator/arrangement-bottom.css'))).toContain(
-      "[data-arrangement-bottom='true'] [data-testid='blackout-button'][data-lit] { border-color: var(--set-live-edge-bar, var(--zone-right-live-edge));",
+      "[data-arrangement-bottom='true'] [data-testid='blackout-button'][data-lit] { border-color: var(--set-live-edge-bar, var(--color-live-edge));",
     );
   });
 

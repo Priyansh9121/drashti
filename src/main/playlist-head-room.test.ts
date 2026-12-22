@@ -21,11 +21,11 @@ describe('the open playlist’s header (playlist-head.spec.ts :117)', () => {
     );
   });
 
-  it('keeps its name’s 6rem floor and its buttons as they were', () => {
+  it('keeps Simple’s 6rem name floor with wrapping, Pro’s 5rem floor, and its buttons as approved', () => {
     const source = read('playlists/OpenPlaylist.tsx');
-    expect(source).toContain(
-      'className="min-w-24 flex-1 truncate font-display text-base font-bold rekha:font-sans"',
-    );
+    expect(source).toContain("'flex-1 font-display text-base font-bold rekha:font-sans'");
+    // A2: Simple's long title gets a second line instead of being cut beside the actions.
+    expect(source).toContain("simple ? 'min-w-24 [overflow-wrap:anywhere]' : 'min-w-20 truncate'");
     expect(source).toContain(
       'className="@container/playlist-head flex shrink-0 flex-wrap items-center gap-1.5 border-b border-line py-2 pl-3"',
     );
