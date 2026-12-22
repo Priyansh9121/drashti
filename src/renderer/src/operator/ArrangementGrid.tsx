@@ -8,7 +8,6 @@ import {
   type ArrangementResizableColumn,
 } from './arrangement-columns';
 import { arrangementGrid } from './arrangement-grid';
-import { columnDrag, dragColumn, hearColumnDrag } from './column-drag';
 import { popPlaceRef } from './pop-place';
 import { useLiveToolSplit } from './use-live-tool-split';
 import './arrangement-grid.css';
@@ -54,12 +53,7 @@ function hearWidth(changed: () => void): () => void {
 export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResize }: ArrangementGridProps) {
   const width = useSyncExternalStore(hearWidth, currentWidth, currentWidth);
   const grid = arrangementGrid(arrangement, width);
-  const drag = useSyncExternalStore(hearColumnDrag, columnDrag, columnDrag);
-  const columns = arrangementColumns(
-    grid,
-    width,
-    drag ? { ...columnSizes, [drag.column]: drag.width } : columnSizes,
-  );
+  const columns = arrangementColumns(grid, width, columnSizes);
   const hasAlerts = slots.alerts !== undefined && slots.alerts !== null;
   const hasQuickBar = slots.quickBar !== undefined && slots.quickBar !== null;
   const rowTracks = [...grid.rows];
@@ -328,20 +322,7 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
               variant="column"
               className="h-full"
               data-resize-column={divider.column}
-              onDrag={(width) => {
-                const { column } = divider;
-                dragColumn({
-                  column,
-                  width,
-                  keep: () => {
-                    onColumnResize(column, width);
-                  },
-                });
-              }}
-              onChange={(value) => {
-                dragColumn(null);
-                onColumnResize(divider.column, value);
-              }}
+              onChange={(value) => onColumnResize(divider.column, value)}
               onReset={() =>
                 onColumnResize(divider.column, divider.column === 'live' ? null : divider.defaultValue)
               }

@@ -90,6 +90,22 @@ export function preloadFonts(): Promise<void> {
 }
 
 /**
+ * Drashti's own fonts whole: the letters of theirs no word has asked for too (Greek, Cyrillic, Vietnamese). For a window
+ * full of words, before other faces come to it (alpha.31, the owner's older Intel Mac). While a font in an element's
+ * list has a file not loaded, Chromium lays that element out again at every face that comes, whichever it is: each of
+ * the studio's faces had the operator window lay out all it draws. Together, so they cost it that once.
+ */
+export async function preloadWholeFonts(): Promise<void> {
+  await preloadFonts();
+  const own = new Set(BUNDLED_FAMILIES.map(familyKey));
+  await Promise.all(
+    [...document.fonts]
+      .filter((face) => face.status === 'unloaded' && own.has(familyKey(face.family)))
+      .map((face) => face.load()),
+  );
+}
+
+/**
  * The families named in CSS font-family lists (fontFamilyFor's) and the Lower Thirds studio's own, each as familyKey
  * gives it: in shared/font-families.ts, with no DOM, so the Node side reads a list as this does (r03-refits N2).
  */

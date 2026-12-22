@@ -1,7 +1,7 @@
 import { PreparedTranslationStatus } from './PreparedTranslationStatus';
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { usePractice, useShowRev, useShowState } from '../practice/practice-store';
-import { preloadFonts } from '../render/fonts';
+import { preloadFonts, preloadWholeFonts } from '../render/fonts';
 import { onceDrawnAndIdle } from '../render/once-drawn-idle';
 import { preloadStudioFontsOnceDrawn } from '../render/studio-fonts';
 import { preloadTemplateDesignsOnceDrawn29 } from '../render/template-designs-29';
@@ -172,9 +172,10 @@ export function LivePreview({
   }, [warming, showReady]);
   const showing = !warming && showReady;
   // The Lower Thirds studio's fonts once the LIVE picture draws the show (Session 55): never with the window's start.
+  // This window's own whole before them, or each of theirs lays the whole window out again (render/fonts.ts).
   useEffect(() => {
     if (warming) return;
-    return preloadStudioFontsOnceDrawn();
+    return preloadStudioFontsOnceDrawn(preloadWholeFonts);
   }, [warming]);
   // The alpha.29 templates' designs too, at an idle moment then (template-designs-29.ts): never with the window's start.
   useEffect(() => {

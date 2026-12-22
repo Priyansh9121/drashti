@@ -31,6 +31,8 @@ import { makeTestVideo } from './test-media';
  *   main     how long Main's event loop was held at most
  *   sent     for a show action: the press to the change leaving Main for the hall; hall: to its painted frame
  *   blank    the most a scrolled list left undrawn of what is in view (CSS px)
+ *   fps      the pictures a second drawn in the second after the press: the window's / the hall's; hallTask, hallGap
+ *            the hall page's longest task and wait between two of them
  *   kept     how often the window's own storage was written, and the time it took (ms)
  * It judges only with A31_LAG_JUDGE=1. Opt-in, through the heavy lane, with tests/a31.playwright.config.ts:
  *   A31_LAG_BUILDS="base=/dir,mine=."  the builds, taking turns within each round, so other load falls on each alike
@@ -41,6 +43,7 @@ import { makeTestVideo } from './test-media';
  *   A31_LAG_OUT=/file.jsonl            a line for each action
  *   A31_LAG_PROFILE=/dir               CPU profiles of the window and of Main for each action, there
  *   A31_LAG_TRACE=/dir                 Chromium's own trace of each action (styles, layout, paint), there
+ *   A31_LAG_TRACE_CATS=cc,gpu          its categories (why styles were redone: costly, and slow)
  * The whole app held to the slow cores, the nearest here to an old Intel Mac: /usr/sbin/taskpolicy -b before the
  * playwright command. There timers wait for one another, so read `main` against the action called "nothing".
  */
@@ -55,6 +58,10 @@ const only = new RegExp(process.env['A31_LAG_ONLY'] ?? '.', 'u');
 const out = process.env['A31_LAG_OUT'] ?? join(process.cwd(), 'test-results', 'a31-worklag.jsonl');
 const profiles = process.env['A31_LAG_PROFILE'];
 const traces = process.env['A31_LAG_TRACE'];
+const categories = (
+  process.env['A31_LAG_TRACE_CATS'] ??
+  'devtools.timeline,disabled-by-default-devtools.timeline,disabled-by-default-devtools.timeline.invalidationTracking,disabled-by-default-blink.debug,blink.user_timing'
+).split(',');
 const judging = process.env['A31_LAG_JUDGE'] === '1';
 const kept = process.env['A31_LAG_DATA'] ?? join(tmpdir(), 'drashti-a31-worklag-library');
 
@@ -550,6 +557,8 @@ interface Options {
   show?: boolean;
   /** After the presses, for what they started to end. */
   settle?: number;
+  /** The hall's page watched too: how many pictures a second it draws after the press, and its longest task. */
+  hall?: boolean;
   /** The kinds of press that count as the answer's (a click's own three events by default). */
   presses?: readonly string[];
 }
@@ -568,6 +577,13 @@ async function act(
   }
   const { win, app, hall } = s;
   const profiler = profiles === undefined ? null : await app.context().newCDPSession(win);
+  const hallProfiler =
+    profiles === undefined || !options.hall ? null : await app.context().newCDPSession(hall);
+  if (hallProfiler) {
+    await hallProfiler.send('Profiler.enable');
+    await hallProfiler.send('Profiler.setSamplingInterval', { interval: 200 });
+    await hallProfiler.send('Profiler.start');
+  }
   if (profiler) {
     await profiler.send('Profiler.enable');
     await profiler.send('Profiler.setSamplingInterval', { interval: 200 });
@@ -585,17 +601,15 @@ async function act(
     { until: options.until ?? null, list: options.list ?? null },
   );
   if (traces !== undefined)
-    await app.evaluate(async ({ contentTracing }) => {
+    await app.evaluate(async ({ contentTracing }, categories) => {
       await contentTracing.startRecording({
-        included_categories: [
-          'devtools.timeline',
-          'disabled-by-default-devtools.timeline',
-          'disabled-by-default-devtools.timeline.invalidationTracking',
-          'disabled-by-default-blink.debug',
-          'blink.user_timing',
-        ],
+        included_categories: categories,
         excluded_categories: ['*'],
       });
+    }, categories);
+  if (options.hall)
+    await hall.evaluate(() => {
+      (globalThis as LagGlobals).a31Lag?.begin();
     });
   await mainBegin(app);
   await run();
@@ -613,6 +627,9 @@ async function act(
     if (!lag) throw new Error('the window is not watched');
     return lag.end();
   });
+  const inHall = options.hall
+    ? await hall.evaluate(() => (globalThis as LagGlobals).a31Lag?.end())
+    : undefined;
   if (profiler && profiles !== undefined) {
     const { profile } = await profiler.send('Profiler.stop');
     await profiler.detach();
@@ -620,6 +637,11 @@ async function act(
     const base = join(profiles, `${s.build}-${name.replace(/[^a-z0-9]+/giu, '-')}`);
     writeFileSync(`${base}.window.cpuprofile`, JSON.stringify(profile));
     if (main.profile !== null) writeFileSync(`${base}.main.cpuprofile`, main.profile);
+    if (hallProfiler) {
+      const { profile } = await hallProfiler.send('Profiler.stop');
+      await hallProfiler.detach();
+      writeFileSync(`${base}.hall.cpuprofile`, JSON.stringify(profile));
+    }
   }
   const kinds = options.presses ?? ['pointerdown', 'click', 'keydown', 'input', 'dragstart', 'drop'];
   const presses = seen.presses.filter((p) => kinds.includes(p.type));
@@ -650,10 +672,20 @@ async function act(
     hall: worst(steps.map((x) => x.hall)),
     blank: options.list === undefined ? null : Math.round(seen.blank),
   };
+  // The second after the first press, on each page's own clock.
+  const pressed = seen.origin + (presses[0]?.at ?? 0);
+  const drawnIn = (page: Seen) =>
+    page.frames.filter((at) => page.origin + at >= pressed && page.origin + at < pressed + 1000).length;
+  const hallToo = inHall && {
+    fps: `${String(drawnIn(seen))}/${String(drawnIn(inHall))}`,
+    hallTask: worst(inHall.tasks.map((t) => t.ms)) ?? 0,
+    hallGap: worst(inHall.frames.slice(1).map((at, i) => at - (inHall.frames[i] ?? at))) ?? 0,
+    hallLong: [...inHall.long].sort((a, b) => b.ms - a.ms).slice(0, 3),
+  };
   const long = [...seen.long].sort((a, b) => b.ms - a.ms).slice(0, 3);
   appendFileSync(
     out,
-    `${JSON.stringify({ build: s.build, round: s.round, action: name, ...figures, steps, long, kept: seen.kept, at: new Date().toISOString() })}\n`,
+    `${JSON.stringify({ build: s.build, round: s.round, action: name, ...figures, steps, long, kept: seen.kept, ...hallToo, at: new Date().toISOString() })}\n`,
   );
   console.log(
     `${s.build.padEnd(6)} ${name.padEnd(34)} ${Object.entries(figures)
@@ -661,7 +693,7 @@ async function act(
       .map(([k, v]) => `${k} ${String(v)}`)
       .join(
         '  ',
-      )}${seen.kept.times > 0 ? `  kept ${String(seen.kept.times)} in ${seen.kept.ms.toFixed(1)} ms` : ''}`,
+      )}${hallToo ? `  fps ${hallToo.fps}  hallTask ${String(hallToo.hallTask)}  hallGap ${String(hallToo.hallGap)}` : ''}${seen.kept.times > 0 ? `  kept ${String(seen.kept.times)} in ${seen.kept.ms.toFixed(1)} ms` : ''}`,
   );
   if (judging) {
     expect.soft(figures.answer ?? 0, `${name}: the press answered`).toBeLessThanOrEqual(100);
@@ -1043,6 +1075,34 @@ async function columnsPart(s: Stage): Promise<void> {
   }
 }
 
+/** The first picture and the first slide of a sabha put up, and the next of each: `first` goes up first. */
+async function livePart(s: Stage, first: 'picture' | 'slide'): Promise<void> {
+  const { win, hall } = s;
+  await watch(hall);
+  await openLongPlaylist(s);
+  await letTimePass(win, 2500, 'the playlist is drawn');
+  const rows = {
+    picture: win.locator('[data-item-kind="media"] [data-testid="playlist-item"]'),
+    slide: win.getByTestId('slide-thumb'),
+  };
+  const second = first === 'picture' ? 'slide' : 'picture';
+  for (const [name, row] of [
+    [`live: the first of all, a ${first}`, rows[first].nth(0)],
+    [`live: then the first ${second}`, rows[second].nth(0)],
+    [`live: another ${first}`, rows[first].nth(1)],
+    [`live: another ${second}`, rows[second].nth(1)],
+  ] as const) {
+    await row.scrollIntoViewIfNeeded();
+    await letTimePass(win, 1200, 'the list stands still');
+    await act(s, name, () => press(win, row, 1), {
+      show: true,
+      hall: true,
+      presses: ['click'],
+      settle: 2500,
+    });
+  }
+}
+
 /** 30 photos brought in while the show runs. */
 async function importPart(s: Stage): Promise<void> {
   const { win } = s;
@@ -1086,6 +1146,8 @@ const PARTS: Record<string, (s: Stage) => Promise<void>> = {
   editor: editorPart,
   window: windowPart,
   columns: columnsPart,
+  picture: (s) => livePart(s, 'picture'),
+  slide: (s) => livePart(s, 'slide'),
   import: importPart,
 };
 
