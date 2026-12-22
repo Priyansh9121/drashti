@@ -1,10 +1,7 @@
+import { ACTIVE_APPEARANCES, DEFAULT_LIGHT, DEFAULT_DARK } from './approved-appearance-axis';
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { familyOf, FOLLOW } from '../../src/shared/appearance/appearances';
-import consoleCatalogue from '../../src/shared/appearance/catalogues/console.json';
-import { combinationAppearance } from '../../src/shared/appearance/combination-appearance';
-import { CORE_DISPLAY_GROUP } from '../../src/shared/appearance/combination-manifest';
-import { parseDraftCatalogue } from '../../src/shared/appearance/draft-combination-schema';
 import { expectNoSeriousA11yIssues, settled } from './a11y';
 import {
   chooseMenuItem,
@@ -27,21 +24,9 @@ import {
  */
 
 /** What the window lists in Console, the first-run arrangement (68105b6ba): its catalogue, as the app presents it. */
-const CATALOGUE = parseDraftCatalogue(consoleCatalogue).combinations.map(combinationAppearance);
+const CATALOGUE = ACTIVE_APPEARANCES;
 /** The families in the window's order: the ten defaults, then the catalogue's own families as they come in it. */
-const FAMILIES = [
-  CORE_DISPLAY_GROUP,
-  'Mandir',
-  'Deep night',
-  'Daylight',
-  'Pastel',
-  'Jewel',
-  'Earth',
-  'Festival',
-  'Seasonal',
-  'High contrast',
-  'Monochrome accent',
-] as const;
+const FAMILIES = ['Navy', 'Black', 'Charcoal', 'Brown', 'White', 'Beige', 'Silver', 'Signature'];
 
 const sheet = (win: Page) => win.getByTestId('appearance-dialog');
 const choices = (win: Page) => sheet(win).locator('[data-testid="appearance-choice"]:visible');
@@ -81,12 +66,14 @@ test('every appearance in its family, in the window’s order; found by a word o
   expect(await win.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   // Found by a word of its name or of its family; nothing found says so in words.
   const search = sheet(win).getByRole('searchbox', { name: 'Find an appearance' });
-  await search.fill('jewel');
-  await expect(choices(win)).toHaveCount(CATALOGUE.filter((a) => familyOf(a) === 'Jewel').length);
-  await search.fill('rangoli');
-  await expect(choices(win)).toHaveCount(2);
-  await expect(sheet(win).locator('[data-choice="console-festival-rangoli-evening"]')).toBeVisible();
-  await expect(sheet(win).locator('[data-choice="console-festival-rangoli-window"]')).toBeVisible();
+  await search.fill('navy');
+  await expect(choices(win)).toHaveCount(
+    CATALOGUE.filter((a) => `${a.name} ${familyOf(a)}`.toLowerCase().includes('navy')).length,
+  );
+  await search.fill('Royal navy');
+  const named = CATALOGUE.filter((a) => a.name.includes('Royal navy'));
+  await expect(choices(win)).toHaveCount(named.length);
+  for (const a of named) await expect(sheet(win).locator(`[data-choice="${a.id}"]`)).toBeVisible();
   await search.fill('no such look');
   await expect(choices(win)).toHaveCount(0);
   await expect(sheet(win).getByText('No appearance is called that.')).toBeVisible();
@@ -98,7 +85,7 @@ test('every appearance in its family, in the window’s order; found by a word o
 test('favourites: the chosen one starred, shown first after the ten defaults, kept over a restart and unstarred', async () => {
   // A choice kept over a restart gives its own switch (ci.yml's job in Black starts every other test in Black).
   // One of the catalogue's own (not one of the ten defaults, which keep their place under Default when starred).
-  const STARRED = 'console-jewel-emerald-court';
+  const STARRED = '02';
   const first = await launchApp(OWN_APPEARANCE);
   let win = await operatorPage(first.app);
   await operatorReady(win);
@@ -107,15 +94,15 @@ test('favourites: the chosen one starred, shown first after the ten defaults, ke
   await expect(sheet(win).locator(`[data-choice="${STARRED}"]`)).toHaveAttribute('aria-checked', 'true');
   const star = sheet(win).getByTestId('appearance-favourite');
   await expect(star).toHaveAttribute('aria-pressed', 'false');
-  await expect(star).toHaveAccessibleName('Favourite: Emerald Court');
+  await expect(star).toHaveAccessibleName('Favourite: Royal navy and gold foil');
   await star.click();
   await expect(star).toHaveAttribute('aria-pressed', 'true');
   await expect(family(win, 'Favourites').locator(`[data-choice="${STARRED}"]`)).toBeVisible();
   const order = await sheet(win)
     .locator('[data-testid="appearance-family"]')
     .evaluateAll((els) => els.map((el) => el.getAttribute('data-family')));
-  expect(order[0]).toBe(CORE_DISPLAY_GROUP);
-  expect(order[1]).toBe('Favourites');
+  expect(order[0]).toBe('Favourites');
+  expect(order.slice(1)).toEqual(FAMILIES);
   await first.app.close();
   const again = await relaunchApp(first.userData, OWN_APPEARANCE);
   win = await operatorPage(again.app);
@@ -144,8 +131,8 @@ test('Moving: On / Off says the chosen one is still, and Off and On are said at 
   await operatorReady(win);
   // Follow the computer shows Black on a dark computer and White on a light one (CHANGES-29 Colour §3).
   const shown = (await app.evaluate(({ nativeTheme }) => nativeTheme.shouldUseDarkColors))
-    ? 'Black'
-    : 'White';
+    ? DEFAULT_DARK.name
+    : DEFAULT_LIGHT.name;
   await openWindow(win, app);
   const moving = sheet(win).getByRole('switch', { name: 'Moving' });
   await expect(moving).toHaveAttribute('aria-checked', 'true');
@@ -165,7 +152,7 @@ test('Moving: On / Off says the chosen one is still, and Off and On are said at 
   ).not.toHaveAttribute('data-choice', FOLLOW);
   await expect(sheet(win).locator('[data-testid="appearance-choice"][aria-checked="true"]')).toBeFocused();
   // axe in a dark appearance and in a light one ("both modes").
-  for (const id of ['black', 'white']) {
+  for (const id of [DEFAULT_DARK.id, DEFAULT_LIGHT.id]) {
     await sheet(win).locator(`[data-choice="${id}"]`).click();
     await expect(win.locator('html')).toHaveAttribute('data-appearance', id);
     await expectNoSeriousA11yIssues(win, `the Appearance window in ${id}`);

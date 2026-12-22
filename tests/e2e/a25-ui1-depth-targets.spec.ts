@@ -1,3 +1,5 @@
+import { consoleColumn, consoleRailWidth } from './console-columns';
+import { arrangementGrid } from '../../src/renderer/src/operator/arrangement-grid';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { settled } from './a11y';
@@ -89,7 +91,7 @@ async function look(app: ElectronApplication, win: Page, id: string, source: 'li
   if (source) await app.evaluate(({ nativeTheme }, value) => (nativeTheme.themeSource = value), source);
   await expect(win.locator('html')).toHaveAttribute(
     'data-appearance',
-    source === 'light' ? 'white' : source === 'dark' ? 'black' : id,
+    source === 'light' ? '36' : source === 'dark' ? '01' : id,
   );
 }
 
@@ -102,7 +104,7 @@ async function look(app: ElectronApplication, win: Page, id: string, source: 'li
  * (arrangement-grid.css `.arrangement-divider`; arrangement-columns.test.tsx "keeps every approved divider out of the
  * grid tracks").
  */
-const leastPlaylists = (simple: boolean) => (simple ? 242 : 224);
+const leastPlaylists = (simple: boolean) => (simple ? 242 : consoleColumn(1024, 'list').min);
 const dividerRoom = (simple: boolean) => (simple ? 2 : 0);
 
 async function sizeColumns(
@@ -117,7 +119,11 @@ async function sizeColumns(
   await win.evaluate(() => window.dispatchEvent(new Event('resize')));
   await expect(win.getByRole('separator', { name: LABELS[1], exact: true })).toHaveAttribute(
     'aria-valuemax',
-    String(Math.min(620, size.width - dividerRoom(simple) - 400 - leastPlaylists(simple))),
+    String(
+      simple
+        ? Math.min(620, size.width - dividerRoom(simple) - 400 - leastPlaylists(simple))
+        : consoleColumn(size.width, 'live').max,
+    ),
   );
   await laidOut(win);
 }
@@ -145,9 +151,9 @@ async function scrollEnds(win: Page, end: boolean) {
   await laidOut(win);
 }
 
-function geometry(win: Page, simple: boolean) {
+async function geometry(win: Page, simple: boolean) {
   return win.evaluate(
-    ({ controls, lists, simple, least, playlists }) => {
+    ({ controls, lists, simple, least, playlists, proMinima, railWidth }) => {
       interface Box {
         left: number;
         top: number;
@@ -197,7 +203,7 @@ function geometry(win: Page, simple: boolean) {
         document.querySelector<HTMLElement>(`[data-testid="${id}"]`),
       );
       const widths = columns.map((el) => el?.getBoundingClientRect().width ?? 0);
-      for (const [i, min] of [least, 400, 300].entries())
+      for (const [i, min] of (simple ? [least, 400, 300] : proMinima).entries())
         if ((widths[i] ?? 0) < min - 0.5)
           faults.add(`column ${String(i)} is below its ${String(min)} px minimum`);
       const separators = [
@@ -329,14 +335,26 @@ function geometry(win: Page, simple: boolean) {
       );
       // Simple Mode: the columns and the splitters' own room (their 1 px lines) fill the window. Pro Mode: the columns
       // alone do, the splitters lying over them in their own layer.
-      const room = simple ? netGaps : 0;
+      const room = simple ? netGaps : railWidth;
       if (Math.abs(widths.reduce((sum, width) => sum + width, 0) + room - innerWidth) > 1)
         faults.add('columns and splitter lines do not fill the window');
       for (const el of columns)
         if (el && el.scrollWidth > el.clientWidth + 1) faults.add(`${named(el)} scrolls sideways`);
       return { faults: [...faults], fixture, bars, measured: separators.length, widths, netGaps };
     },
-    { controls: CONTROLS, lists: LISTS, simple, least: leastPlaylists(simple), playlists: LABELS[0] },
+    {
+      controls: CONTROLS,
+      lists: LISTS,
+      simple,
+      least: leastPlaylists(simple),
+      playlists: LABELS[0],
+      proMinima: [
+        consoleColumn(1024, 'list').min,
+        arrangementGrid('console', 1024).flexMinimum,
+        consoleColumn(1024, 'live').min,
+      ],
+      railWidth: consoleRailWidth(await win.evaluate(() => innerWidth)),
+    },
   );
 }
 
@@ -556,10 +574,10 @@ for (const simple of [false, true]) {
         for (const [id, source] of [
           ['follow', 'light'],
           ['follow', 'dark'],
-          ['black', null],
-          ['white', null],
-          ['plum', null],
-          ['saffron', null],
+          ['01', null],
+          ['36', null],
+          ['15', null],
+          ['63', null],
         ] as const) {
           await look(app, win, id, source);
           if (simple) {
@@ -644,15 +662,18 @@ test('both column splitters retain edge drag, arrows, Shift, Home/End and Enter/
       // at 1024 and 258 from 1280 and at least 224 (the 1024 width), the live column's default 300 at 1024 and 340 from
       // 1280 (arrangement-columns.ts). alpha.28 (Direction A, P1, P3, P3b): 1 px lines between the columns, the
       // playlists 316 and at least 242, the live column 420 from 1400 px wide and 380 below (Layout.tsx).
-      const [defaultList, defaultLive] = size.width >= 1280 ? [258, 340] : [224, 300];
+      const [defaultList, defaultLive] = [
+        consoleColumn(size.width, 'list').defaultValue,
+        consoleColumn(size.width, 'live').defaultValue,
+      ];
       for (const [index, name] of LABELS.entries()) {
         const splitter = win.getByRole('separator', { name, exact: true });
         await least(win);
         const min = Number(await splitter.getAttribute('aria-valuemin'));
-        const max = Math.min(
-          index === 0 ? 520 : 620,
-          size.width - dividerRoom(false) - 400 - (index === 0 ? 300 : leastPlaylists(false)),
-        );
+        const max = consoleColumn(size.width, index === 0 ? 'list' : 'live', {
+          list: consoleColumn(1024, 'list').min,
+          live: consoleColumn(1024, 'live').min,
+        }).max;
         await expect(splitter).toHaveAttribute('aria-valuemax', String(max));
         const more = index === 0 ? 'ArrowRight' : 'ArrowLeft';
         await splitter.press(more);
@@ -689,7 +710,7 @@ test('both column splitters retain edge drag, arrows, Shift, Home/End and Enter/
       if (size.width >= 1280)
         await expect(win.getByRole('separator', { name: LABELS[1], exact: true })).toHaveAttribute(
           'aria-valuemax',
-          '620',
+          String(consoleColumn(size.width, 'live').max),
         );
     }
   } finally {

@@ -144,6 +144,7 @@ export function createLineDrawingBackend30(canvas: HTMLCanvasElement): OutputEff
         context.isContextLost()
       )
         return false;
+      if (frame.reuseSnapshot) return true;
       const { width, height } = frame.size;
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width;

@@ -40,6 +40,7 @@ function Seconds({
   value,
   disabled,
   label,
+  caption,
   testId,
   min,
   max,
@@ -48,6 +49,7 @@ function Seconds({
   value: number;
   disabled: boolean;
   label: string;
+  caption: string;
   testId: string;
   min: number;
   max: number;
@@ -55,25 +57,28 @@ function Seconds({
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   return (
-    // As wide as NumberInput makes it (w-20): the w-14 asked here never won, Tailwind writing w-20 after it.
-    <NumberInput
-      className="h-7"
-      unit="s"
-      aria-label={label}
-      data-testid={testId}
-      min={min / 1000}
-      max={max / 1000}
-      step={0.05}
-      disabled={disabled}
-      value={draft ?? String(value / 1000)}
-      onFocus={() => setDraft(String(value / 1000))}
-      onBlur={() => setDraft(null)}
-      onChange={(e) => {
-        setDraft(e.target.value);
-        const n = Number(e.target.value) * 1000;
-        if (e.target.value.trim() && Number.isFinite(n) && n >= min && n <= max) onChange(Math.round(n));
-      }}
-    />
+    // Caption and input share one shrinkable track; the unit has its own track beside them.
+    <span className="grid min-w-0 grid-cols-[minmax(0,5rem)_auto] items-center gap-1">
+      <NumberInput
+        className="h-7 min-w-0 w-full!"
+        aria-label={label}
+        data-testid={testId}
+        min={min / 1000}
+        max={max / 1000}
+        step={0.05}
+        disabled={disabled}
+        value={draft ?? String(value / 1000)}
+        onFocus={() => setDraft(String(value / 1000))}
+        onBlur={() => setDraft(null)}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          const n = Number(e.target.value) * 1000;
+          if (e.target.value.trim() && Number.isFinite(n) && n >= min && n <= max) onChange(Math.round(n));
+        }}
+      />
+      <span className="text-xs text-muted">s</span>
+      <span className="col-start-1 text-center text-2xs text-faint">{caption}</span>
+    </span>
   );
 }
 
@@ -254,12 +259,12 @@ export function MotionTools() {
                   </option>
                 ))}
               </Select>
-              {/* Each field's word under the middle of its box (alpha.27 A, ui-editor12: spread around under both,
-                  2-6 px off them): the box and its "s" in a column, the word as wide as the box (NumberInput's w-20). */}
+              {/* Each caption shares its input's track; the unit stays beside that field. */}
               <div className="flex items-start gap-1">
                 <div className="flex flex-col gap-1">
                   <Seconds
                     label={`${NAMES[phase]} starts after (seconds)`}
+                    caption="Starts at"
                     testId={`motion-${phase}-delay`}
                     value={step?.delayMs ?? DEFAULT_START[phase]}
                     min={0}
@@ -267,11 +272,11 @@ export function MotionTools() {
                     disabled={disabled || kind === 'none'}
                     onChange={(n) => update(phase, 'delayMs', n)}
                   />
-                  <span className="w-20 text-center text-2xs text-faint">Starts at</span>
                 </div>
                 <div className="flex flex-col gap-1">
                   <Seconds
                     label={`${NAMES[phase]} lasts (seconds)`}
+                    caption="Lasts"
                     testId={`motion-${phase}-duration`}
                     value={step?.durationMs ?? 600}
                     min={50}
@@ -279,7 +284,6 @@ export function MotionTools() {
                     disabled={disabled || kind === 'none'}
                     onChange={(n) => update(phase, 'durationMs', n)}
                   />
-                  <span className="w-20 text-center text-2xs text-faint">Lasts</span>
                 </div>
               </div>
             </div>

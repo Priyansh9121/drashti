@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { deepStrictEqual } from 'node:assert';
-import { LAYOUTS } from '../../src/shared/appearance/appearances';
+import { ACTIVE_LAYOUTS as LAYOUTS } from './approved-appearance-axis';
 import { inLayout, inLayoutTitle, layoutsAt, layoutSwitch, withEachLayout } from './layouts';
 import { CI_WINDOW } from './window-size';
 
@@ -14,12 +14,10 @@ test.afterEach(() => {
 
 test('without a forced Layout, every Layout runs at CI’s window and Saral at the other windows', () => {
   delete process.env['DRASHTI_E2E_LAYOUT'];
-  expect(layoutsAt(CI_WINDOW)).toEqual(['saral', 'ek', 'rekha']);
+  expect(layoutsAt(CI_WINDOW)).toEqual(['saral']);
   expect(layoutsAt(OTHER_WINDOW)).toEqual(['saral']);
   expect(withEachLayout([CI_WINDOW, OTHER_WINDOW], (size) => size)).toEqual([
     [CI_WINDOW, 'saral'],
-    [CI_WINDOW, 'ek'],
-    [CI_WINDOW, 'rekha'],
     [OTHER_WINDOW, 'saral'],
   ]);
 });
@@ -27,7 +25,7 @@ test('without a forced Layout, every Layout runs at CI’s window and Saral at t
 test('empty and unknown Layout switches are ignored, as in the app', () => {
   for (const layout of ['', 'unknown', 'Ek']) {
     process.env['DRASHTI_E2E_LAYOUT'] = layout;
-    expect(layoutsAt(CI_WINDOW)).toEqual(['saral', 'ek', 'rekha']);
+    expect(layoutsAt(CI_WINDOW)).toEqual(['saral']);
     expect(layoutsAt(OTHER_WINDOW)).toEqual(['saral']);
   }
 });

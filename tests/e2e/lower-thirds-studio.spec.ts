@@ -5,7 +5,10 @@ import { DESIGN_MOTIONS, isDesignMotion } from '../../src/shared/lower-third-des
 import { OFFERED_LIST } from '../../src/shared/lower-third-studio';
 import { MOTION_NAMES, STYLE_NAMES } from '../../src/shared/lower-third-styles';
 import type { LowerThirdTemplate } from '../../src/shared/lower-third-templates';
-import { BEST_LOWER_THIRD_TEMPLATES, LOWER_THIRD_TEMPLATES } from '../../src/shared/lower-third-templates';
+import {
+  RECOMMENDED_LOWER_THIRD_TEMPLATES,
+  LOWER_THIRD_TEMPLATES,
+} from '../../src/shared/lower-third-templates';
 import type { LowerThird, LowerThirdInput } from '../../src/shared/lower-thirds';
 import {
   DEFAULT_LOWER_THIRD_LOOK,
@@ -273,8 +276,8 @@ test('the template picker plays one preview, finds templates by their words and 
   const trigger = studio.getByTestId('studio-templates');
   const picker = studio.getByRole('dialog', { name: 'Lower third templates' });
   const search = picker.getByRole('searchbox', { name: 'Find a template' });
-  const tile = picker.getByRole('button', { name: 'News band', exact: true });
-  const favourite = picker.getByRole('button', { name: 'Favourite News band' });
+  const tile = picker.getByRole('button', { name: 'Black slab, red edge', exact: true });
+  const favourite = picker.getByRole('button', { name: 'Favourite Black slab, red edge' });
   const tiles = picker.getByTestId('studio-template');
 
   await trigger.click();
@@ -284,7 +287,7 @@ test('the template picker plays one preview, finds templates by their words and 
   await expect(bigPreview.getByTestId('lower-third-layer')).toHaveAttribute('data-lt-phase', 'still');
   await expect(tile).toHaveAccessibleDescription(/From the left/u);
   await expectInView(picker, 'the template picker at the CI window size');
-  await expect(picker.getByRole('button', { name: 'Best 20' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(picker.getByRole('button', { name: 'Recommended' })).toHaveAttribute('aria-pressed', 'true');
   expect(await tiles.count()).toBeGreaterThan(1);
   await expectNoSeriousA11yIssues(studio, 'the template picker');
 
@@ -340,7 +343,7 @@ test('the template picker plays one preview, finds templates by their words and 
   await expect(picker.locator('[data-preview-playing="true"]')).toHaveCount(0);
 
   await picker.getByRole('button', { name: 'All templates' }).click();
-  await search.fill('NEWS BAND');
+  await search.fill('BLACK SLAB, RED EDGE');
   await expect(tiles).toHaveCount(1);
   // No filter panel: the box understands its direction, kind, feel and speed as words.
   await expect(picker.getByRole('combobox')).toHaveCount(0);
@@ -352,11 +355,11 @@ test('the template picker plays one preview, finds templates by their words and 
     (d) => d !== tags.direction,
   );
   expect(wrongDirection).toBeDefined();
-  await search.fill(`news band ${wrongDirection ?? ''}`);
+  await search.fill(`black slab, red edge ${wrongDirection ?? ''}`);
   await expect(tiles).toHaveCount(0);
   for (const value of Object.values(tags)) expect(value).toBeTruthy();
   await search.fill(
-    `news band ${tags.direction ?? ''} ${tags.kind ?? ''} ${tags.feel ?? ''} ${tags.speed ?? ''}`.toUpperCase(),
+    `black slab, red edge ${tags.direction ?? ''} ${tags.kind ?? ''} ${tags.feel ?? ''} ${tags.speed ?? ''}`.toUpperCase(),
   );
   await expect(tiles).toHaveCount(1);
   await expect(tile).toBeVisible();
@@ -376,7 +379,7 @@ test('the template picker plays one preview, finds templates by their words and 
   await expect(tiles).toHaveCount(0);
   await expect(favouritesButton).toBeFocused();
   await picker.getByRole('button', { name: 'All templates' }).click();
-  await search.fill('News band');
+  await search.fill('Black slab, red edge');
 
   await watchEntrance();
   await tile.focus();
@@ -406,8 +409,8 @@ test('a template pressed and let go on is chosen, its picker closing, even when 
   const studio = await openStudio(app, win);
   await sizeStudio(app, studio, CI_WINDOW);
   const picker = studio.getByRole('dialog', { name: 'Lower third templates' });
-  const template = LOWER_THIRD_TEMPLATES.find((t) => t.id === 'news-band');
-  if (!template) throw new Error('No News band template');
+  const template = LOWER_THIRD_TEMPLATES.find((t) => t.id === 'lt30-ST-01');
+  if (!template) throw new Error('No Black slab, red edge template');
   await studio.getByTestId('studio-templates').click();
   const tile = picker.getByRole('button', { name: template.name, exact: true });
   const preview = tile.locator('[data-template-preview]');
@@ -446,7 +449,7 @@ test('under Reduce motion a hovered template stays on its settled frame, and its
   await studio.emulateMedia({ reducedMotion: 'reduce' });
   const picker = studio.getByRole('dialog', { name: 'Lower third templates' });
   await studio.getByTestId('studio-templates').click();
-  const tile = picker.getByRole('button', { name: 'News band', exact: true });
+  const tile = picker.getByRole('button', { name: 'Black slab, red edge', exact: true });
   const preview = tile.locator('[data-template-preview]');
   // Marked if it starts coming in before Play preview is pressed.
   await tile.evaluate((el) => {
@@ -464,7 +467,7 @@ test('under Reduce motion a hovered template stays on its settled frame, and its
   });
   await tile.hover();
   await expect(tile.getByTestId('lower-third-layer')).toHaveAttribute('data-lt-phase', 'still');
-  const play = picker.getByRole('button', { name: 'Play preview of News band' });
+  const play = picker.getByRole('button', { name: 'Play preview of Black slab, red edge' });
   await play.hover();
   await expect(preview).not.toHaveAttribute('data-preview-playing', 'true');
   await tile.evaluate((el) => {
@@ -542,7 +545,7 @@ test('the studio previews a Max template with its Blender light, from the app’
   });
   await studio.getByTestId('studio-templates').click();
   const picker = studio.getByRole('dialog', { name: 'Lower third templates' });
-  await picker.getByRole('button', { name: 'Max', exact: true }).click();
+  await picker.getByRole('button', { name: 'Older designs', exact: true }).click();
   const tile = picker.getByRole('button', { name: 'Golden streak', exact: true });
   await tile.hover();
   await expect(tile.locator('[data-template-preview]')).toHaveAttribute('data-preview-playing', 'true');
@@ -790,16 +793,16 @@ test('one search box where an animation is chosen: it finds the ways in and out 
   await expect(tiles.first()).toBeFocused();
   await expectNoSeriousA11yIssues(studio, `the templates’ one search ${at}`);
 
-  // Nothing found in Best 20 that All has (the first word of a template only All has, a word no template in Best 20
+  // Nothing found in Recommended that All has (the first word of a template only All has, a word no template in Recommended
   // has): a way to look there, and the way back.
-  const best = new Set(BEST_LOWER_THIRD_TEMPLATES.map((t) => t.id));
+  const best = new Set(RECOMMENDED_LOWER_THIRD_TEMPLATES.map((t) => t.id));
   const nameWords = (s: string) =>
     s
       .toLowerCase()
       .split(/[^a-z]+/u)
       .filter((w) => w !== '');
   const taken = [
-    ...BEST_LOWER_THIRD_TEMPLATES.flatMap((t) => [
+    ...RECOMMENDED_LOWER_THIRD_TEMPLATES.flatMap((t) => [
       ...nameWords(t.name),
       ...nameWords(animationById(t.input.animation).name),
     ]),
@@ -812,7 +815,7 @@ test('one search box where an animation is chosen: it finds the ways in and out 
   });
   expect(elsewhere, 'a template only All has').toBeDefined();
   const word = nameWords(elsewhere?.name ?? '')[0] ?? '';
-  await picker.getByRole('button', { name: 'Best 20' }).click();
+  await picker.getByRole('button', { name: 'Recommended' }).click();
   await find.fill(word);
   await expect(tiles).toHaveCount(0);
   await expect(picker.getByTestId('studio-template-status')).toContainText(`Nothing matches “${word}”`);

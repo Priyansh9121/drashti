@@ -23,8 +23,8 @@ import {
   slideEditorWindow,
 } from './helpers';
 
-async function start() {
-  const { app } = await launchApp();
+async function start(chromiumArgs: string[] = []) {
+  const { app } = await launchApp({}, undefined, {}, chromiumArgs);
   const win = await operatorPage(app);
   await operatorReady(win);
   const file = join(mkdtempSync(join(tmpdir(), 'drashti-design-motion-')), 'Placeholder editor design.txt');
@@ -343,7 +343,9 @@ test('notes still being typed from the Slides group survive native close and Sav
 });
 
 test('a picture background survives Undo, Redo and reopening, paints the audience canvas, and can return to a colour', async () => {
-  const { app, win, ed, editor, id } = await start();
+  const { app, win, ed, editor, id } = await start(['--force-color-profile=srgb']);
+  // Literal PNG channel assertions use the same sRGB space as their authored fixture.
+  expect(await app.evaluate(({ app }) => app.commandLine.getSwitchValue('force-color-profile'))).toBe('srgb');
   try {
     const dir = mkdtempSync(join(tmpdir(), 'drashti-design-picture-'));
     const file = await drawPicture(

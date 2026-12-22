@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest';
-import { photoTunnelPose30 } from './photo-tunnel30';
+import { expect, it, vi } from 'vitest';
+import { createPhotoTunnelBackend30, photoTunnelPose30 } from './photo-tunnel30';
 import { PHASE2_TRANSITIONS, phase2TransitionPace } from '../../../shared/phase2-transition-registry';
 import { resolveTransitionKind } from './catalogue-motion';
 import { transitionPhase2Frame } from './transitions-phase2';
@@ -55,4 +55,59 @@ it('uses existing Max/reduced/failure Fade and keeps real words readable by600ms
     clip: '',
   });
   expect(transitionPhase2Frame('photo-tunnel', 1, size, 1400)?.pictures).toEqual({ in: 1, out: 0 });
+});
+
+it('maps every incoming strip one-to-one at rest instead of widening glyphs across seams', () => {
+  const drawImage = vi.fn();
+  const context = {
+    isContextLost: vi.fn(() => false),
+    clearRect: vi.fn(),
+    drawImage,
+    beginPath: vi.fn(),
+    moveTo: vi.fn(),
+    lineTo: vi.fn(),
+    closePath: vi.fn(),
+    clip: vi.fn(),
+    save: vi.fn(),
+    restore: vi.fn(),
+    stroke: vi.fn(),
+  };
+  const canvas = { getContext: () => context, width: 1920, height: 1080 } as unknown as HTMLCanvasElement;
+  const incoming = {} as CanvasImageSource,
+    outgoing = {} as CanvasImageSource,
+    background = {} as CanvasImageSource;
+  const backend = createPhotoTunnelBackend30(canvas);
+  expect(
+    backend.draw('photo-tunnel', {
+      progress: 1,
+      size: { width: 1920, height: 1080 },
+      incoming,
+      outgoing,
+      incomingBackground: background,
+      outgoingBackground: background,
+    }),
+  ).toBe(true);
+  const strips = drawImage.mock.calls.filter((args) => args[0] === incoming && args.length === 9);
+  expect(strips).toHaveLength(128);
+  for (const args of strips) {
+    expect(args[1]).toBeCloseTo(args[5] as number, 10);
+    expect(args[2]).toBe(args[6]);
+    expect(args[3]).toBeCloseTo(args[7] as number, 10);
+    expect(args[4]).toBe(args[8]);
+  }
+  const retained = {
+    progress: 1,
+    size: { width: 1920, height: 1080 },
+    incoming,
+    outgoing,
+    incomingBackground: background,
+    outgoingBackground: background,
+    reuseSnapshot: true,
+  };
+  const calls = drawImage.mock.calls.length;
+  expect(backend.draw('photo-tunnel', retained)).toBe(true);
+  expect(drawImage).toHaveBeenCalledTimes(calls);
+  context.isContextLost.mockReturnValue(true);
+  expect(backend.draw('photo-tunnel', retained)).toBe(false);
+  backend.dispose();
 });

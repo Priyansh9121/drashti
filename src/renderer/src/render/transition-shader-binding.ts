@@ -1,3 +1,4 @@
+import { nativeTextureSize30 } from './native-texture-size30';
 import { isBigMoment30 } from '../../../shared/big-moments30';
 import { createLineDrawingBackend30 } from './line-drawing30';
 import { createLetterPortalBackend30 } from './letter-portal30';
@@ -15,7 +16,9 @@ import {
   type OutputEffectSession,
 } from './output-effect-session';
 import { loadThreeBackends, threeBackendsNow } from './three-effects';
-import { nativePartTexture } from './native-part-texture';
+import type { nativePartTexture as NativePartTextureCapture } from './native-part-texture';
+const nativePartTexture: typeof NativePartTextureCapture = async (...args) =>
+  (await import('./native-part-texture')).nativePartTexture(...args);
 
 export interface ShaderBindingOptions extends OutputEffectOptions {
   host: HTMLDivElement;
@@ -84,8 +87,13 @@ export function bindTransitionShader(
   let controller: AbortController | null = null;
   let generation = 0;
   let pending = false;
+  let nativePaintKey: readonly unknown[] | null = null;
   let pendingSize: Size | null = null;
+  let pendingPixels: Size | null = null;
+  let pendingLayoutDensity: number | null = null;
   let images: {
+    layoutDensity: number;
+    pixels: Size;
     incoming: HTMLCanvasElement;
     outgoing: HTMLCanvasElement;
     size: Size;
@@ -102,7 +110,8 @@ export function bindTransitionShader(
       nativeMoment &&
       options.shader !== 'gold-dust' &&
       options.shader !== 'letter-portal' &&
-      options.shader !== 'photo-tunnel'
+      options.shader !== 'photo-tunnel' &&
+      options.shader !== 'line-drawing'
     )
       return;
     const p = Math.min(1, Math.max(0, last?.progress ?? 0));
@@ -111,6 +120,7 @@ export function bindTransitionShader(
     for (const root of options.outgoing()) root.style.opacity = String(1 - alpha);
   };
   const release = () => {
+    nativePaintKey = null;
     const previous = session;
     session = null;
     if (previous) {
@@ -121,11 +131,13 @@ export function bindTransitionShader(
     restore();
   };
   const stopCapture = () => {
+    nativePaintKey = null;
     generation++;
     controller?.abort();
     controller = null;
     pending = false;
     pendingSize = null;
+    pendingLayoutDensity = null;
     images = null;
   };
   const failure = (reason: 'capture' | 'gpu' = 'gpu') => {
@@ -146,17 +158,21 @@ export function bindTransitionShader(
       dirty = true;
     }
   };
-  const request = (size: Size) => {
+  const pixelsFor = (size: Size) =>
+    nativeTextureSize30(size, options.host.getBoundingClientRect(), doc.defaultView?.devicePixelRatio ?? 1);
+  const request = (size: Size, pixels: Size, layoutDensity: number) => {
     stopCapture();
     pending = true;
     pendingSize = size;
+    pendingPixels = pixels;
+    pendingLayoutDensity = layoutDensity;
     dirty = false;
     controller = new AbortController();
     const signal = controller.signal,
       requested = generation;
     Promise.all([
-      capture(options.outgoing(), size, signal),
-      capture(options.incoming(), size, signal),
+      capture(options.outgoing(), size, signal, false, nativeMoment ? pixels : 1),
+      capture(options.incoming(), size, signal, false, nativeMoment ? pixels : 1),
       options.outgoingShape
         ? capture(
             options.outgoingShape(),
@@ -167,16 +183,25 @@ export function bindTransitionShader(
           )
         : Promise.resolve(undefined),
       options.incomingBackground
-        ? capture(options.incomingBackground(), size, signal, true)
+        ? capture(options.incomingBackground(), size, signal, true, nativeMoment ? pixels : 1)
         : Promise.resolve(undefined),
       options.outgoingBackground
-        ? capture(options.outgoingBackground(), size, signal, true)
+        ? capture(options.outgoingBackground(), size, signal, true, nativeMoment ? pixels : 1)
         : Promise.resolve(undefined),
     ]).then(
       ([outgoing, incoming, shape, incomingBackground, outgoingBackground]) => {
         if (disposed || signal.aborted || requested !== generation || failed || superseded) return;
         pending = false;
-        images = { outgoing, incoming, size, shape, incomingBackground, outgoingBackground };
+        images = {
+          outgoing,
+          incoming,
+          size,
+          pixels,
+          layoutDensity,
+          shape,
+          incomingBackground,
+          outgoingBackground,
+        };
         // Decode completion may draw the last supplied clock value; it never invents a time or schedules a loop.
         if (last) binding.paint(last.progress, last.wordProgress, last.size);
       },
@@ -241,13 +266,21 @@ export function bindTransitionShader(
         }
         return 'pending';
       }
+      const ratio = doc.defaultView?.devicePixelRatio ?? 1;
+      const layoutDensity = Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
+      const pixels = nativeMoment ? pixelsFor(size) : size;
       if (
         dirty ||
         (pending
           ? pendingSize?.width !== size.width || pendingSize.height !== size.height
-          : images?.size.width !== size.width || images.size.height !== size.height)
+          : images?.size.width !== size.width || images.size.height !== size.height) ||
+        (nativeMoment &&
+          (pending
+            ? pendingPixels?.width !== pixels.width || pendingPixels.height !== pixels.height
+            : images?.pixels.width !== pixels.width || images.pixels.height !== pixels.height)) ||
+        (pending ? pendingLayoutDensity !== layoutDensity : images?.layoutDensity !== layoutDensity)
       )
-        request(size);
+        request(size, pixels, layoutDensity);
       if (!images) return 'pending';
       const make =
         factory ??
@@ -281,10 +314,32 @@ export function bindTransitionShader(
         failure();
         return 'fallback';
       }
+      // Only native captures are immutable. Legacy sources may be live video even when their
+      // object identity is stable; they always draw. Keep session/backend lifecycle checks live.
+      const nativeKey = nativeMoment
+        ? [
+            generation,
+            progress,
+            images.pixels.width,
+            images.pixels.height,
+            session,
+            images.outgoing,
+            images.incoming,
+            images.shape,
+            images.incomingBackground,
+            images.outgoingBackground,
+          ]
+        : null;
+      const reuseSnapshot =
+        !!nativeKey &&
+        options.canvas.width === images.pixels.width &&
+        options.canvas.height === images.pixels.height &&
+        nativePaintKey?.every((value, index) => value === nativeKey[index]) === true;
       if (
         !session.draw(options.shader, {
           progress: nativeMoment ? progress : wordProgress,
-          size,
+          ...(nativeMoment ? { reuseSnapshot } : {}),
+          size: nativeMoment ? images.pixels : size,
           outgoing: images.outgoing,
           incoming: images.incoming,
           ...(images.shape ? { shape: images.shape } : {}),
@@ -295,12 +350,14 @@ export function bindTransitionShader(
         failure();
         return 'fallback';
       }
+      nativePaintKey = nativeKey;
       options.canvas.style.display = '';
       if (
         !nativeMoment ||
         options.shader === 'gold-dust' ||
         options.shader === 'letter-portal' ||
-        options.shader === 'photo-tunnel'
+        options.shader === 'photo-tunnel' ||
+        options.shader === 'line-drawing'
       )
         for (const root of roots()) root.style.opacity = '0';
       return 'painted';
@@ -315,9 +372,15 @@ export function bindTransitionShader(
       intersection?.disconnect();
       doc.removeEventListener('visibilitychange', visibility);
       doc.fonts.removeEventListener('loadingdone', invalidate);
+      options.canvas.removeEventListener('contextrestored', restored);
       if (bindings.get(options.host) === binding) bindings.delete(options.host);
     },
   };
+  const restored = () => {
+    nativePaintKey = null;
+    if (last) binding.paint(last.progress, last.wordProgress, last.size);
+  };
+  if (nativeMoment) options.canvas.addEventListener('contextrestored', restored);
   bindings.set(options.host, binding);
   // Its load ending may draw the last supplied clock value, as a capture's does; a failed load fails the effect.
   if (!factory && !nativeMoment && !threeBackendsNow())

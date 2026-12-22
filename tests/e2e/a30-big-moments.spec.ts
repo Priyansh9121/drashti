@@ -102,6 +102,12 @@ for (const moment of moments)
       const stage = await outputFor(app, stageId);
       await expect(stage.getByTestId('output-root')).toHaveAttribute('data-role', 'stage');
       const stream = await streamWatched(app, win);
+      // Each Electron page owns its media preference. Start the real-effect/stage-policy proof
+      // explicitly unreduced; the separate Reduced fallback below remains unchanged.
+      for (const page of [hall, stream, stage]) {
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(false);
+      }
       for (const page of [hall, stream])
         page.on('console', (message) => {
           if (message.type() === 'warning' || message.type() === 'error')
@@ -145,21 +151,17 @@ for (const moment of moments)
         .click();
       await expect(win.getByTestId('slide-thumb')).toHaveCount(4);
       await win.getByTestId('slide-thumb').first().click();
-      const start = async (index: number) => {
-        await holdClock(app, null);
+      const start = async (index: number, held = true) => {
+        // Freeze before Go: a slow test-driver RPC must not retire the real transition before setup seeks it.
+        await holdClock(app, held ? await app.evaluate(() => Date.now()) : null);
         expect(await goLive(win, id, index)).toMatchObject({ ok: true });
         const at = (await engineState(win)).layers.slide?.shownAt;
         if (!at) throw new Error('No real shownAt');
         return at;
       };
-      const occupancy = [];
-      for (const index of [1, 2, 3]) {
-        await holdClock(app, (await start(index)) + moment.durationMs + 80);
-        const endInk = (await momentOccupancy(app, hall, await hall.screenshot())).ink;
-        await holdClock(app, (await start(index - 1)) + moment.durationMs + 80);
-        const baseline = await momentOccupancy(app, hall, await hall.screenshot());
-        console.log('MOMENT_CASE', index);
-        const at = await start(index);
+      const revealStart = async (at: number) => {
+        // Keep the real clock from finishing a cold decode's transition before the held-clock proof starts.
+        await holdClock(app, at);
         // Photo decode can begin the real reveal after Main's request. Freeze the actual output clock,
         // rather than accidentally holding a just-decoded photo at its first (zero-ink) dust frame.
         await expect
@@ -179,6 +181,17 @@ for (const moment of moments)
             ),
           )),
         );
+        return revealAt;
+      };
+      const occupancy = [];
+      for (const index of [1, 2, 3]) {
+        await holdClock(app, (await start(index)) + moment.durationMs + 80);
+        const endInk = (await momentOccupancy(app, hall, await hall.screenshot())).ink;
+        await holdClock(app, (await start(index - 1)) + moment.durationMs + 80);
+        const baseline = await momentOccupancy(app, hall, await hall.screenshot());
+        console.log('MOMENT_CASE', index);
+        const at = await start(index);
+        const revealAt = await revealStart(at);
         await holdClock(app, revealAt + moment.durationMs * 0.3);
         for (const [label, page] of [
           ['hall', hall],
@@ -256,9 +269,26 @@ for (const moment of moments)
         await holdClock(app, (await start(0)) + 600);
         await holdClock(app, (await start(index)) + 600);
         for (const [i, page] of [hall, stream].entries()) {
+          await expect(page.locator('[data-layer="slide"]')).not.toHaveAttribute('data-fading', 'true');
           const actual = await page.screenshot(),
             expected = finals[i] ?? Buffer.alloc(0),
             exact = actual.equals(expected);
+          if (!exact) {
+            await test
+              .info()
+              .attach('native-settled-reference', { body: expected, contentType: 'image/png' });
+            await test.info().attach('canonical-fade-settled', { body: actual, contentType: 'image/png' });
+            console.log('MOMENT_END_CLOCK', {
+              kind: moment.kind,
+              index,
+              revealAt,
+              duration: moment.durationMs,
+              attributes: await page
+                .locator('[data-layer="slide"]')
+                .evaluate((node) => Object.fromEntries(Object.entries((node as HTMLElement).dataset))),
+              nativeCount: await page.locator('canvas[data-transition-shader]').count(),
+            });
+          }
           expect(
             exact,
             `exact incoming pixels as Fade: ${moment.kind}, slide ${index}, ${i === 0 ? 'hall' : 'stream'}${exact ? '' : `; ${JSON.stringify(frameDifference(actual, expected))}`}`,
@@ -288,8 +318,9 @@ for (const moment of moments)
       ]) {
         console.log('MOMENT_CONTROL', action.selector, action.to);
         await holdClock(app, (await start(0)) + moment.durationMs + 80);
-        const midpoint = await start(action.from);
-        await holdClock(app, midpoint + moment.durationMs / 2);
+        const shownAt = await start(action.from);
+        const revealAt = await revealStart(shownAt);
+        await holdClock(app, revealAt + moment.durationMs / 2);
         await expect(hall.locator(`[data-transition-shader="${moment.kind}"]`)).toBeVisible();
         controls.push(...(await pressDuringMoment(win, hall, action.selector, action.to)));
         if (action.to[0]?.blackout) await win.getByTestId('blackout-button').click();
@@ -310,7 +341,7 @@ for (const moment of moments)
       for (const page of [hall, stream]) await page.emulateMedia({ reducedMotion: 'no-preference' });
       await holdClock(app, null);
       const play = async (index: number) => {
-        const at = await start(index);
+        const at = await start(index, false);
         await hall.waitForFunction(({ at, ms }) => Date.now() > at + ms + 150, { at, ms: moment.durationMs });
         await expect(hall.locator('[data-layer="slide"]')).not.toHaveAttribute('data-fading', 'true');
       };

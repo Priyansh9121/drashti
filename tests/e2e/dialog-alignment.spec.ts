@@ -253,7 +253,7 @@ test('Phones: Use this port centred on its field; a tick box on its words’ fir
       const report = win.getByRole('dialog', { name: 'Report a Problem' });
       await expect(report).toBeVisible();
       await settle(win);
-      const diagnostics = report.locator('label').filter({ hasText: /^Diagnostics: / });
+      const diagnostics = report.locator('label').filter({ hasText: /^Diagnostics and show health: / });
       const picture = report.locator('label').filter({ hasText: /^A picture of this window/u });
       await picture.scrollIntoViewIfNeeded();
       const one = await tickLines(diagnostics);

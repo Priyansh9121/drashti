@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { chooseMenuItem, letTimePass, type PageGlobals } from './helpers';
+import { chooseMenuItem, letTimePass } from './helpers';
 import { applyRun, launchMotionApp, MOTION_RUNS } from './ui29-operator-motion-native';
 
 /*
@@ -17,8 +17,6 @@ import { applyRun, launchMotionApp, MOTION_RUNS } from './ui29-operator-motion-n
 
 const CHANGES_EACH_WAY = 3;
 const dialog = (win: Page) => win.getByTestId('appearance-dialog');
-const band = (win: Page) => win.locator('[data-band][data-testid="band"]').first();
-const bandHeight = (win: Page) => band(win).evaluate((el) => el.getBoundingClientRect().height);
 
 interface TraceEvent {
   name?: string;
@@ -34,7 +32,7 @@ interface PageRecord {
   writes: [number, string][];
   elements: number;
 }
-type Globals = PageGlobals & { layoutRestyle?: PageRecord };
+type Globals = typeof globalThis & { layoutRestyle?: PageRecord };
 
 async function startTrace(app: ElectronApplication) {
   await app.evaluate(async ({ contentTracing }) => {
@@ -52,7 +50,7 @@ async function stopTrace(app: ElectronApplication, file: string) {
   }, file);
 }
 
-test('a Bold change of Layout restyles the operator page once, not twice (D-02 Layout-write freeze)', async () => {
+test('an approved Console colour change restyles the operator page once, not twice (D-02 successor)', async () => {
   test.setTimeout(180_000);
   const bold = MOTION_RUNS.find((run) => run.label === 'Bold');
   if (!bold) throw new Error('no Bold run');
@@ -61,31 +59,12 @@ test('a Bold change of Layout restyles the operator page once, not twice (D-02 L
     await applyRun(win, bold);
     await chooseMenuItem(app, 'appearance-window');
     await expect(dialog(win)).toBeVisible();
-    const ids = await dialog(win)
-      .locator('[data-arrangement-choice]')
-      .evaluateAll((nodes) =>
-        nodes.map((n) => [
-          n.getAttribute('data-arrangement-choice') ?? '',
-          n.getAttribute('aria-checked') ?? '',
-        ]),
-      );
-    const first = ids.find(([, checked]) => checked === 'true')?.[0] ?? '';
-    const second = ids.find(([, checked]) => checked !== 'true')?.[0] ?? '';
-    expect(first).not.toBe('');
-    expect(second).not.toBe('');
-    // As D-02: the starting Layout gets an appearance with a band; the other keeps its colour set. So each change is
-    // another look, and in Bold its band sweeps.
-    if ((await bandHeight(win)) <= 0) {
-      const made = await win.evaluate(() =>
-        (globalThis as PageGlobals).drashti.appearance.make({
-          name: 'Placeholder restyle band',
-          base: 'dark',
-          accent: '#0b5c7a',
-        }),
-      );
-      expect(made).toMatchObject({ ok: true });
-      await expect.poll(() => bandHeight(win)).toBeGreaterThan(0);
-    }
+    // E9: the owner removed the alternative layout picker. The actual full-page
+    // appearance-write successor is an approved colour change; preserve the trace's one-restyle guard.
+    const first = '01';
+    const second = '36';
+    await dialog(win).locator(`[data-choice="${first}"]`).click();
+    await expect(win.locator('html')).toHaveAttribute('data-appearance', first);
     // The page's own frames and the moment each Layout lands, on its clock, with a mark in the trace for each.
     await win.evaluate(() => {
       const record: PageRecord = {
@@ -100,11 +79,11 @@ test('a Bold change of Layout restyles the operator page once, not twice (D-02 L
       };
       requestAnimationFrame(frame);
       new MutationObserver(() => {
-        const now = document.documentElement.dataset['arrangement'] ?? '';
+        const now = document.documentElement.dataset['appearance'] ?? '';
         if (now === record.writes.at(-1)?.[1]) return;
         record.writes.push([performance.now(), now]);
         performance.mark(`layout-restyle-write-${String(record.writes.length)}`);
-      }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-arrangement'] });
+      }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-appearance'] });
     });
     const file = test.info().outputPath('layout-restyle-trace.json');
     await startTrace(app);
@@ -113,8 +92,8 @@ test('a Bold change of Layout restyles the operator page once, not twice (D-02 L
     const sweeps: string[] = [];
     for (let i = 0; i < CHANGES_EACH_WAY; i++)
       for (const to of [second, first]) {
-        await dialog(win).locator(`[data-arrangement-choice="${to}"]`).click();
-        await expect(win.locator('html')).toHaveAttribute('data-arrangement', to);
+        await dialog(win).locator(`[data-choice="${to}"]`).click();
+        await expect(win.locator('html')).toHaveAttribute('data-appearance', to);
         sweeps.push((await win.locator('html').getAttribute('data-band-sweep')) ?? 'none');
         await letTimePass(win, 1200, 'the change, its band sweep and its frames are over before the next');
       }

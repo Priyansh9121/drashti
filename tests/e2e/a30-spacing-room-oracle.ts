@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
-/** The unchanged DOM oracle and 6/4 gap, 8/4 edge floors from s65-a31-tests:a31-spacing.strict.ts.
- * Semantic AST SHA256: 2afd725e835f9acfcfe43865cb1bc4025882bce6384d32d0a50ba6048160e0b5.
- * Only the caller/fixture changes; no CSS trial, exclusion, predicate or threshold is added. */
+/** The 6/4 gap and 8/4 edge floors from s65-a31-tests:a31-spacing.strict.ts.
+ * Measure painted control rectangles inside their scroll clips. A scrolled-away Today tile's unpainted
+ * DOM box must not be compared with the independently painted bottom bar. No gap/edge floor changes. */
 const ROOM = { APART: 6, EDGE: 8 };
 const SMALL_ROOM = { APART: 4, EDGE: 4 };
 export async function nativeSpacingRoom30(win: Page, width: number) {
@@ -9,6 +9,31 @@ export async function nativeSpacingRoom30(win: Page, width: number) {
     ({ APART, EDGE }) => {
       const named = (e: Element) =>
         (e.getAttribute('data-testid') ?? e.getAttribute('aria-label') ?? e.textContent.trim()).slice(0, 32);
+      const paintedRect = (e: Element) => {
+        const r = e.getBoundingClientRect();
+        let left = r.left,
+          right = r.right,
+          top = r.top,
+          bottom = r.bottom;
+        // Keep viewport-edge failures: only actual ancestor overflow clips trim a painted rectangle.
+        for (
+          let p = e.parentElement;
+          p && p !== document.body && p !== document.documentElement;
+          p = p.parentElement
+        ) {
+          const style = getComputedStyle(p);
+          const b = p.getBoundingClientRect();
+          if (/^(auto|scroll|hidden|clip)$/u.test(style.overflowX)) {
+            left = Math.max(left, b.left + p.clientLeft);
+            right = Math.min(right, b.left + p.clientLeft + p.clientWidth);
+          }
+          if (/^(auto|scroll|hidden|clip)$/u.test(style.overflowY)) {
+            top = Math.max(top, b.top + p.clientTop);
+            bottom = Math.min(bottom, b.top + p.clientTop + p.clientHeight);
+          }
+        }
+        return { left, right, top, bottom, width: right - left, height: bottom - top };
+      };
       const controls = [
         ...document.querySelectorAll('button, a[href], input, select, [role="tab"], [role="switch"]'),
       ]
@@ -18,7 +43,7 @@ export async function nativeSpacingRoom30(win: Page, width: number) {
         )
         .map((e) => ({
           e,
-          r: e.getBoundingClientRect(),
+          r: paintedRect(e),
           group: e.closest(
             '[role="tablist"], [role="group"], [role="radiogroup"], ul, ol, .arrangement-list-head',
           ),

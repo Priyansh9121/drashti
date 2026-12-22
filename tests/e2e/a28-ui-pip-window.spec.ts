@@ -320,6 +320,8 @@ test('the window’s bridge is its own: the box’s commands only, nothing of Me
     expect(bridge).toEqual({
       app: ['renderError'],
       engine: ['onMessage', 'snapshot', 'subscribe'],
+      // Owner-approved numeric health reporting adds no output-control authority.
+      health: ['report'],
       library: ['listMedia', 'onChanged'],
       pip: ['chooseLayout', 'layouts', 'onLayoutsChanged', 'openLayoutEditor', 'place'],
       tools: ['command'],

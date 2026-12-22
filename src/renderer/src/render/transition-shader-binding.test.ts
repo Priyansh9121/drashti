@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, type Mock } from 'vitest';
-import type { OutputEffectBackend } from './output-effect-session';
+import type { OutputEffectBackend, OutputEffectFrame } from './output-effect-session';
 import {
   bindTransitionShader,
   paintBoundTransitionShader,
@@ -28,6 +28,7 @@ function fixture(extra: Partial<ShaderBindingOptions> = {}) {
   const root = () => ({ style: { opacity: '1' }, querySelectorAll: () => [] }) as unknown as HTMLDivElement;
   const host = {
     ownerDocument: doc,
+    getBoundingClientRect: () => ({ ...size }) as DOMRect,
     querySelector: () => null,
     querySelectorAll: () => [],
   } as unknown as HTMLDivElement;
@@ -377,7 +378,7 @@ describe('production native-part shader binding', () => {
   });
 });
 
-it.each(['gold-dust', 'photo-tunnel'] as const)(
+it.each(['gold-dust', 'photo-tunnel', 'letter-portal', 'line-drawing'] as const)(
   'lets %s own captured content for its full clock, restoring DOM at settlement',
   async (shader) => {
     const x = fixture({ kind: shader, shader });
@@ -422,4 +423,125 @@ describe('decoded library image capture', () => {
     ])
       expect(nativeTextureImageAllowed(url)).toBe(false);
   });
+});
+
+it('captures and draws native effects on the actual displayed pixel grid, retaining logical layout', async () => {
+  const x = fixture({ kind: 'gold-dust', shader: 'gold-dust' });
+  Object.defineProperty(x.doc, 'defaultView', { value: { devicePixelRatio: 2 } });
+  x.options.host.getBoundingClientRect = () => ({ width: 451.5, height: 254 }) as DOMRect;
+  const binding = bindTransitionShader(x.options, x.capture, x.factory);
+  binding?.paint(0.5, 0.5, size);
+  await decoded();
+  expect(x.capture).toHaveBeenCalledWith(x.incoming, size, expect.any(AbortSignal), false, {
+    width: 903,
+    height: 508,
+  });
+  expect(x.backend.draw).toHaveBeenLastCalledWith(
+    'gold-dust',
+    expect.objectContaining({ size: { width: 903, height: 508 } }),
+  );
+  binding?.dispose();
+});
+
+it('retains only identical immutable native snapshots, with every backend lifecycle check still called', async () => {
+  const x = fixture({ kind: 'gold-dust', shader: 'gold-dust' });
+  let valid = true;
+  x.backend.draw = vi.fn((_kind: string, frame: OutputEffectFrame) => {
+    x.canvas.width = frame.size.width;
+    x.canvas.height = frame.size.height;
+    return valid;
+  });
+  const binding = bindTransitionShader(x.options, x.capture, x.factory);
+  binding?.paint(0.3, 0.3, { ...size });
+  await decoded();
+  expect(x.backend.draw).toHaveBeenLastCalledWith(
+    'gold-dust',
+    expect.objectContaining({ reuseSnapshot: false }),
+  );
+  binding?.paint(0.3, 0.3, { ...size });
+  expect(x.backend.draw).toHaveBeenLastCalledWith(
+    'gold-dust',
+    expect.objectContaining({ reuseSnapshot: true }),
+  );
+  binding?.paint(0.4, 0.4, { ...size });
+  expect(x.backend.draw).toHaveBeenLastCalledWith(
+    'gold-dust',
+    expect.objectContaining({ reuseSnapshot: false }),
+  );
+  x.canvas.width = 1;
+  binding?.paint(0.4, 0.4, { ...size });
+  expect(x.backend.draw).toHaveBeenLastCalledWith(
+    'gold-dust',
+    expect.objectContaining({ reuseSnapshot: false }),
+  );
+  binding?.paint(0.4, 0.4, { ...size });
+  x.events.get('contextrestored')?.(new Event('contextrestored'));
+  expect(x.backend.draw).toHaveBeenLastCalledWith(
+    'gold-dust',
+    expect.objectContaining({ reuseSnapshot: false }),
+  );
+  valid = false;
+  expect(binding?.paint(0.4, 0.4, { ...size })).toBe('fallback');
+  expect(x.backend.draw).toHaveBeenLastCalledWith(
+    'gold-dust',
+    expect.objectContaining({ reuseSnapshot: true }),
+  );
+  expect(x.options.onFailure).toHaveBeenCalledOnce();
+  binding?.dispose();
+});
+
+it('does not retain legacy sources, and a new native pixel capture invalidates retained paint', async () => {
+  const old = fixture();
+  const legacy = bindTransitionShader(old.options, old.capture, old.factory);
+  legacy?.paint(0.3, 0.3, size);
+  await decoded();
+  legacy?.paint(0.3, 0.3, size);
+  expect(vi.mocked(old.backend.draw).mock.calls.every(([, frame]) => frame.reuseSnapshot === undefined)).toBe(
+    true,
+  );
+  legacy?.dispose();
+  const x = fixture({ kind: 'photo-tunnel', shader: 'photo-tunnel' });
+  x.backend.draw = vi.fn((_kind: string, frame: OutputEffectFrame) => {
+    x.canvas.width = frame.size.width;
+    x.canvas.height = frame.size.height;
+    return true;
+  });
+  const binding = bindTransitionShader(x.options, x.capture, x.factory);
+  binding?.paint(0.3, 0.3, size);
+  await decoded();
+  binding?.paint(0.3, 0.3, size);
+  expect(x.backend.draw).toHaveBeenLastCalledWith(
+    'photo-tunnel',
+    expect.objectContaining({ reuseSnapshot: true }),
+  );
+  x.options.host.getBoundingClientRect = () => ({ width: 640, height: 360 }) as DOMRect;
+  binding?.paint(0.3, 0.3, size);
+  await decoded();
+  expect(x.backend.draw).toHaveBeenLastCalledWith(
+    'photo-tunnel',
+    expect.objectContaining({ reuseSnapshot: false, size: { width: 640, height: 360 } }),
+  );
+  binding?.dispose();
+});
+
+it('recaptures changed document font density even when a monitor change keeps the same physical buffer', async () => {
+  const x = fixture({ kind: 'gold-dust', shader: 'gold-dust' });
+  const view = { devicePixelRatio: 1 };
+  Object.defineProperty(x.doc, 'defaultView', { value: view });
+  let visible = size;
+  x.options.host.getBoundingClientRect = () => ({ ...visible }) as DOMRect;
+  const binding = bindTransitionShader(x.options, x.capture, x.factory);
+  binding?.paint(0.3, 0.3, size);
+  await decoded();
+  expect(x.capture).toHaveBeenCalledTimes(2);
+  view.devicePixelRatio = 2;
+  visible = { width: 640, height: 360 };
+  binding?.paint(0.3, 0.3, size);
+  await decoded();
+  expect(x.capture).toHaveBeenCalledTimes(4);
+  expect(x.backend.draw).toHaveBeenLastCalledWith(
+    'gold-dust',
+    expect.objectContaining({ size, reuseSnapshot: false }),
+  );
+  binding?.dispose();
 });

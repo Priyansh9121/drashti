@@ -69,8 +69,9 @@ export function leaveChoiceMenu30(node: HTMLElement, origin: string) {
   )
     return;
   exiting.get(doc)?.cancel();
+  const surface = node.querySelector<HTMLElement>('[data-console-choice-surface30]');
   const box = node.getBoundingClientRect(),
-    style = win.getComputedStyle(node),
+    style = win.getComputedStyle(surface && surface.style.display !== 'none' ? surface : node),
     paint = doc.createElement('span');
   paint.setAttribute('aria-hidden', 'true');
   paint.inert = true;

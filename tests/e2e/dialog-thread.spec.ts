@@ -1,5 +1,5 @@
 import { expect, type Locator, test } from '@playwright/test';
-import { chooseMenuItem, launchApp, operatorPage, operatorReady } from './helpers';
+import { chooseMenuItem, launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
 
 type ThreadWindow = typeof globalThis & { threads: string[] };
 
@@ -27,7 +27,7 @@ const place = (dialog: Locator) =>
  * the Layout's: Saral and Ek across the top edge (a dialog's clear of its corners, a sheet's whole), Rekha a hair
  * along the rule under the title, the dialog's whole width.
  */
-test('the thread is drawn once as the Appearance sheet arrives, never again as the Layout changes in it, and sits where the Layout says', async () => {
+test('the thread is drawn once as the Appearance sheet arrives, never again as approved colours change in it, and stays in the approved Saral position', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);
@@ -65,17 +65,21 @@ test('the thread is drawn once as the Appearance sheet arrives, never again as t
   await expect.poll(async () => (await threads()).length, 'one thread as the sheet arrives').toBe(1);
   await expect.poll(running).toBe(0);
 
-  for (const layout of ['rekha', 'ek', 'saral'] as const) {
-    await sheet.getByTestId(`layout-choice-${layout}`).click();
-    await expect(html).toHaveAttribute('data-layout', layout);
+  // Owner Console-only layout: Ek/Rekha have no runtime successor. Keep the no-replay proof across colour changes.
+  await expect(
+    sheet.locator('[data-testid="layout-choice-rekha"], [data-testid="layout-choice-ek"]'),
+  ).toHaveCount(0);
+  for (const colour of ['01', '36', '63']) {
+    expect(
+      await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.choose(id), colour),
+    ).toEqual({ ok: true });
+    await expect(html).toHaveAttribute('data-appearance', colour);
+    await expect(html).toHaveAttribute('data-layout', 'saral');
     await frames();
-    expect(await running(), `${layout}: no thread drawn again`).toBe(0);
-    expect(await threads(), `${layout}: no thread drawn again`).toHaveLength(1);
+    expect(await running(), `${colour}: no thread drawn again`).toBe(0);
+    expect(await threads(), `${colour}: no thread drawn again`).toHaveLength(1);
     const at = await place(sheet);
-    // A sheet's is its whole width; Rekha's a hair under the title's rule, the others 2 px across its top.
-    expect([at.left, at.right], layout).toEqual(['0px', '0px']);
-    if (layout === 'rekha') expect([at.height, at.bottom], layout).toEqual(['1px', '-1px']);
-    else expect([at.height, at.top], layout).toEqual(['2px', '0px']);
+    expect([at.left, at.right, at.height, at.top]).toEqual(['0px', '0px', '2px', '0px']);
   }
 
   // A dialog's, in Saral: clear of its corners.
@@ -95,16 +99,24 @@ test('the thread is drawn once as the Appearance sheet arrives, never again as t
   await win.keyboard.press('Escape');
   await expect(keys).toHaveCount(0);
 
-  // And in Rekha: the dialog's whole width, under the title.
+  // A reopened dialog still uses Saral after a further approved colour change, with one new arrival only.
   await chooseMenuItem(app, 'appearance-window');
   await expect(sheet).toBeVisible();
-  await sheet.getByTestId('layout-choice-rekha').click();
-  await expect(html).toHaveAttribute('data-layout', 'rekha');
+  expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.choose('01'))).toEqual({
+    ok: true,
+  });
+  await expect(html).toHaveAttribute('data-layout', 'saral');
   await win.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
   await chooseMenuItem(app, 'keyboard-shortcuts');
   await expect(keys).toBeVisible();
-  const rekha = await place(keys);
-  expect([rekha.left, rekha.right, rekha.height, rekha.bottom]).toEqual(['0px', '0px', '1px', '-1px']);
+  const reopened = await place(keys);
+  expect([reopened.left, reopened.right, reopened.height, reopened.top]).toEqual([
+    reopened.radius,
+    reopened.radius,
+    '2px',
+    '0px',
+  ]);
+  await expect.poll(async () => (await threads()).length).toBe(4);
   await app.close();
 });

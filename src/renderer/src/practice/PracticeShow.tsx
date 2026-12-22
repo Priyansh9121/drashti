@@ -86,8 +86,14 @@ function TryTheKeys({ platform }: { platform: string }) {
   ].filter((k) => k.key !== '');
   return (
     // It scrolls in a window too short for it (Session 51), as the slides and LIVE beside it do: the column clips.
-    <section aria-labelledby="practice-keys" className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-sm">
-      <h2 id="practice-keys" className="text-2xs font-bold tracking-wider text-heading uppercase">
+    <section
+      aria-labelledby="practice-keys"
+      className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 pb-4 pt-[var(--room-gap,12px)] text-sm"
+    >
+      <h2
+        id="practice-keys"
+        className="flex h-6 items-center text-2xs font-bold tracking-wider text-heading uppercase"
+      >
         Try the keys
       </h2>
       {/* No word alone on its last line (alpha.27, ui-flows12: "up." alone in the 1024 px window's column). */}
@@ -112,10 +118,12 @@ function PracticeSlides() {
   const live = usePractice((s) => s.practice.index);
   return (
     <section aria-labelledby="practice-slides" className="flex min-h-0 flex-1 flex-col">
-      {/* On the show's heading line (alpha.27, ui-flows12): the size of the middle's own heading in a show, its words'
-          middle 24 px down with Try the keys and LIVE beside it (it was 26, in text-lg), its line where the show's
-          middle has its own (49 px down). Its words start over the slides' (16 px in). */}
-      <h2 id="practice-slides" className="border-b border-line px-4 py-2 text-base leading-8 font-bold">
+      {/* Share LIVE's header centre at each room breakpoint, with the slides' existing type and horizontal inset. */}
+      <h2
+        id="practice-slides"
+        className="flex shrink-0 items-center border-b border-line px-4 text-base leading-8 font-bold"
+        style={{ height: 'calc(2 * var(--room-gap, 12px) + 6 * var(--spacing, 4px))' }}
+      >
         {playlist === null ? 'Practice slides' : `Practising “${playlist}”`}
       </h2>
       <ol

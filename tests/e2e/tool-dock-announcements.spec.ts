@@ -1,6 +1,6 @@
 import { editorClosed, openEditor } from './tool-window';
 import { expect, test } from '@playwright/test';
-import { chooseMenuItem, holdStill, launchApp, operatorPage, operatorReady } from './helpers';
+import { holdStill, launchApp, operatorPage, operatorReady } from './helpers';
 import { selectLiveTool } from './live-tools';
 
 /*
@@ -67,19 +67,9 @@ test('tool dock status announces changes and its tips survive pointer crossing',
     await expect(rail).toHaveAccessibleDescription('Timers: 1 running');
     await expect(status).toHaveAttribute('aria-hidden', 'true');
 
-    // The crossing on Night's rail (above), chosen in Appearance as chooseQaSample does (ui29-arrangement-helpers.ts).
-    // Timers stays open and running: the one tool dock store (tool-dock-store.ts) and the same dock
-    // (ArrangementLiveTools) serve every arrangement.
-    await chooseMenuItem(app, 'appearance-window');
-    const dialog = win.getByTestId('appearance-dialog');
-    await expect(dialog).toBeVisible();
-    const night = dialog.getByTestId('arrangement-choice-night');
-    await night.click();
-    await expect(night).toHaveAttribute('aria-checked', 'true');
-    await dialog.getByRole('button', { name: 'Close', exact: true }).click();
-    await expect(dialog).toHaveCount(0);
+    // E8: the approved Console itself has the rail; the removed Night choice has no successor.
     const grid = win.getByTestId('arrangement-grid');
-    await expect(grid).toHaveAttribute('data-arrangement', 'night');
+    await expect(grid).toHaveAttribute('data-arrangement', 'console');
     await expect(grid).toHaveAttribute('data-tool-placement', 'rail');
     const railSlot = grid.locator('[data-arrangement-slot="rail"]');
     await expect(railSlot).toBeVisible();

@@ -1,3 +1,4 @@
+import { consoleColumn } from './console-columns';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { PageGlobals } from './helpers';
@@ -28,7 +29,7 @@ import { cutOff, liveColumnToTop, sizeOperatorWindow } from './window-size';
  * the least picture is 300 − 24 − 4 = 272 px wide (alpha.28's 300 was the picture in a live column of 364–420 px), and
  * at every size the frame spans the slot less those 12 px each side: the picture at the column's width.
  */
-const LIVE_SLOT_LEAST = 300;
+const LIVE_SLOT_LEAST = consoleColumn(1024, 'live').min;
 const LIVE_SECTION_INSET = 12;
 const LIVE_PICTURE_LEAST = LIVE_SLOT_LEAST - 2 * LIVE_SECTION_INSET - 2 * 2;
 
@@ -56,13 +57,20 @@ for (const size of [
           if (!box || !room) return null;
           // The frame's 2 px border round a 16:9 picture.
           const inner = { width: box.width - 4, height: box.height - 4 };
-          return (
-            Math.abs(inner.height - (inner.width * 9) / 16) <= 1.5 &&
-            inner.width >= LIVE_PICTURE_LEAST &&
-            Math.abs(box.width - (room.width - 2 * LIVE_SECTION_INSET)) <= 0.5
-          );
+          // Owner's A0.3 fixed step: under700px the centred program is240px, its frame216px.
+          // The frame stays16:9 and does not depend on which tool/cue/sound is present.
+          const inset = size.width < 1200 || size.height < 780 ? 12 : 16;
+          const frame = size.height < 700 ? 216 : room.width - 2 * inset;
+          const minimum = size.height < 700 ? 212 : LIVE_PICTURE_LEAST;
+          return {
+            aspect: Math.abs(inner.height - (inner.width * 9) / 16) <= 1.5,
+            minimum: inner.width >= minimum,
+            widthCorrect: Math.abs(box.width - frame) <= 0.5,
+            centered: Math.abs(box.x + box.width / 2 - (room.x + room.width / 2)) <= 0.5,
+            measured: { frame: [box.x, box.width, box.height], slot: [room.x, room.width], expected: frame },
+          };
         })
-        .toBe(true);
+        .toMatchObject({ aspect: true, minimum: true, widthCorrect: true, centered: true });
     } finally {
       await app.close();
     }

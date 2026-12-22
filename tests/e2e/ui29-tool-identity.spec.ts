@@ -8,7 +8,14 @@ import { contrastRatio } from '../../src/shared/contrast';
 import type { CombinationToolId } from '../../src/shared/appearance/combination-contract';
 import { fixtureToolHue } from './ui29-tool-identity-fixture';
 import { expectNoSeriousA11yIssues } from './a11y';
-import { importAndGetIds, launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import {
+  importAndGetIds,
+  RUN_APPEARANCE,
+  launchApp,
+  operatorPage,
+  operatorReady,
+  type PageGlobals,
+} from './helpers';
 import { chooseView } from './playlist-view';
 import { expectTopBarFold } from './top-bar-fold';
 import { cutOff, sizeOperatorWindow } from './window-size';
@@ -77,8 +84,16 @@ for (const size of [
     try {
       const win = await operatorPage(app);
       await operatorReady(win);
-      const appearance = process.env['DRASHTI_TEST_APPEARANCE'];
-      if (appearance) await expect(win.locator('html')).toHaveAttribute('data-appearance', appearance);
+      const appearance = RUN_APPEARANCE;
+      if (appearance) {
+        await expect(win.locator('html')).toHaveAttribute('data-appearance', appearance);
+        expect(
+          await win.evaluate(
+            async () => (await (globalThis as PageGlobals).drashti.appearance.view()).choice,
+          ),
+          'CI fixture is an explicit choice, not an ignored retired name falling back to Follow',
+        ).toBe(appearance);
+      }
       await sizeOperatorWindow(app, win, size);
       // The tools the top bar folds into More here, as it measures the room its live status needs (./top-bar-fold.ts).
       const inMore = await expectTopBarFold(win, `${String(size.width)} × ${String(size.height)}`);
@@ -107,7 +122,9 @@ for (const size of [
         await button.scrollIntoViewIfNeeded();
         await expect(button).toHaveAccessibleName(name);
         const icon = button.locator(
-          id === 'picture-in-picture' ? ':scope > svg:first-child' : `[data-tool-icon="${id}"]`,
+          id === 'picture-in-picture'
+            ? ':scope > :is(svg, [data-console-icon30]):first-child'
+            : `[data-tool-icon="${id}"]`,
         );
         await expect(icon).toBeVisible();
         await expect(icon).toHaveAttribute('aria-hidden', 'true');
@@ -195,8 +212,17 @@ for (const size of [
       const clear = win.getByRole('button', { name: 'Clear slide (on screen)', exact: true });
       await expect(clear).toHaveAttribute('data-clear-identity', 'slide');
       await expect(clear).toBeEnabled();
+      // The owner replaced outlined bottom controls with solid buttons (third-look approval).
+      // The current layer identity is its visible dot, not the retired outside border.
+      const clearDot = clear.locator('[data-clear-identity-dot]');
+      await expect(clearDot).toBeVisible();
+      await expect(clearDot).toHaveAttribute('aria-hidden', 'true');
       expect(
-        contrastRatio(hex(await clear.evaluate((node) => getComputedStyle(node).borderColor)), barGround),
+        contrastRatio(
+          hex(await clearDot.evaluate((node) => getComputedStyle(node).backgroundColor)),
+          await groundOf(clear),
+        ),
+        'the active layer identity stays at least3:1 on its actual solid button',
       ).toBeGreaterThanOrEqual(3);
       await clear.click();
       await expect(slides.first()).not.toHaveAttribute('aria-current');

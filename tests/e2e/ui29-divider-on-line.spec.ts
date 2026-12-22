@@ -20,7 +20,8 @@ test('the LIVE column’s divider is on the LIVE column’s line when the grid i
   const { app } = await launchApp();
   try {
     const win = await operatorPage(app);
-    await win.setViewportSize({ width: 1280, height: 720 });
+    // Console's approved minimum is1008; keep the original300px shrink wholly above that floor.
+    await win.setViewportSize({ width: 1440, height: 720 });
     await operatorReady(win);
     const [before, narrowed] = await win.evaluate((): [Place | null, Place | null] => {
       const place = (): Place | null => {

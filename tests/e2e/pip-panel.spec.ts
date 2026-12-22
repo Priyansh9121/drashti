@@ -1,3 +1,4 @@
+import { DEFAULT_LIGHT, DEFAULT_DARK } from './approved-appearance-axis';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -69,7 +70,7 @@ const SIZES = [
   { width: 1280, height: 720 },
 ] as const;
 /** Both looks: CI's light runners and its Black job. */
-const LOOKS = ['white', 'black'] as const;
+const LOOKS = [DEFAULT_LIGHT.id, DEFAULT_DARK.id] as const;
 
 type Corner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 type Size = 'small' | 'medium' | 'large';

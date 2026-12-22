@@ -434,19 +434,27 @@ test('the practice show: its slides’ heading on one line with Try the keys and
     await expect(win.getByTestId('practice-banner')).toBeVisible();
     for (const s of SIZES) {
       await sizeTo(app, win, s);
-      const middle = async (id: string) => {
-        const b = await boxOf(win.locator(`#${id}`).first());
-        return b ? (b.top + b.bottom) / 2 : NaN;
-      };
-      const got = {
-        slides: await middle('practice-slides'),
-        keys: await middle('practice-keys'),
-        live: await middle('live-preview-title'),
-        size: await win
-          .locator('#practice-slides')
-          .first()
-          .evaluate((el) => getComputedStyle(el).fontSize),
-      };
+      await win.evaluate(() => document.fonts.ready);
+      const got = await win.evaluate(() => {
+        const heading = (id: string) => {
+          const el = document.getElementById(id);
+          if (!el) throw new Error(`Missing heading: ${id}`);
+          const r = el.getBoundingClientRect();
+          if (!el.isConnected || r.width <= 0 || r.height <= 0) throw new Error(`Undrawn heading: ${id}`);
+          const style = getComputedStyle(el);
+          return {
+            middle: (r.top + r.bottom) / 2,
+            size: style.fontSize,
+          };
+        };
+        const slides = heading('practice-slides');
+        return {
+          slides: slides.middle,
+          keys: heading('practice-keys').middle,
+          live: heading('live-preview-title').middle,
+          size: slides.size,
+        };
+      });
       expect(
         Math.abs(got.slides - got.keys),
         `Practice slides vs Try the keys at ${String(s.width)}`,
@@ -513,12 +521,10 @@ test('the Sabha flow: the read list’s rows, the PDF’s title, Add item and th
       const title = (await boxOf(panel.getByTestId('flow-read-list').locator('p').first()))?.left ?? NaN;
       const total = (await boxOf(panel.getByTestId('flow-total')))?.left ?? NaN;
       const at = `at ${String(s.width)}${most ? ', the playlists’ column at its most' : ''}`;
-      // The heading's icon, on the Sabha flow's strip: 8 px in where the list stands before the playlists' divider, the
-      // strip's own 8 (75cd460cf4, option 2; a29-left-even.spec.ts:161 pins the strip's first part there).
-      expect(Math.abs(got.line.heading - 8), `the heading's icon ${at}`).toBeLessThanOrEqual(0.5);
-      // The space's body on one line 6 px in, as since alpha.28 (12 before): the owner's A2 (12 Dec 2026: "Yes, A2"; the
-      // playlists keep their 32). Option 2 left the body's 6/14, so the strip's 8 and the body's 6 sit 2 px apart: on
-      // the owner's look list for alpha.30 (the lead's ruling of 16 Dec 2026).
+      // The owner's responsive room revision moves the strip to12/16px; A2's6px body stays unchanged.
+      // Keep the original exact alignment, row count, title, total and Remove-end checks.
+      const stripInset = s.width < 1200 || s.height < 780 ? 12 : 16;
+      expect(Math.abs(got.line.heading - stripInset), `the heading's icon ${at}`).toBeLessThanOrEqual(0.5);
       const line = got.line.file;
       expect(Math.abs(line - 6), `the space's body line (the file's icon) ${at}`).toBeLessThanOrEqual(0.5);
       for (const name of ['back', 'tab'] as const)

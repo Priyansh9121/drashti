@@ -61,6 +61,8 @@ function onIt(own: Box | null, words: Box | null, x: number, y: number): boolean
  * The tip the pointer opened, if one is open: another tooltip's element the pointer reaches takes over at once, or,
  * under its words or the gap to them, once the pointer is off them (lead ruling (b) on codex a11y27 MUST 2).
  */
+// Pending requests have an owner too: a removed header can miss pointerout before Simple Mode opens.
+let pendingOpening: { owner: object; cancel: () => void } | null = null;
 let lastPointerTip30: number | null = null;
 let pointed: { owner: object; release: () => void; covers: (x: number, y: number) => boolean } | null = null;
 
@@ -147,9 +149,13 @@ export function Tooltip({
   const clear = useCallback(() => {
     if (timer.current !== null) window.clearTimeout(timer.current);
     timer.current = null;
+    if (pendingOpening?.owner === anchor) pendingOpening = null;
     lingering.current = false;
   }, []);
   const show = (now: boolean, quiet = false) => {
+    // A late enter from a removed/moved anchor is not a new pointer owner.
+    if (!now && (!anchor.current?.isConnected || !anchor.current.matches(':hover'))) return;
+    pendingOpening?.cancel();
     clear();
     afterOpening.current = document.documentElement.hasAttribute('data-opened');
     if (onlyWhen && !onlyWhen(anchor.current)) return;
@@ -180,7 +186,18 @@ export function Tooltip({
         setOpen(true);
         return;
       }
+      const request = { owner: anchor, cancel: clear };
+      pendingOpening = request;
       timer.current = window.setTimeout(() => {
+        if (pendingOpening !== request) return;
+        pendingOpening = null;
+        timer.current = null;
+        const node = anchor.current;
+        if (!node?.isConnected || !node.matches(':hover')) {
+          inside.current = false;
+          held.current = false;
+          return;
+        }
         // The row can be resized in the moment before it shows.
         if (holds.current?.(anchor.current) !== false) {
           setOpenedBy('pointer');

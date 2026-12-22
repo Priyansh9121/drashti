@@ -100,6 +100,8 @@ export function Menu({
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const choiceSurface = useRef<HTMLSpanElement>(null);
+  const choiceContents = useRef<HTMLDivElement>(null);
   const arriving = useArrival('pop');
   const choiceMotion = useConsoleMotion30();
   const consoleMenu = document.documentElement.dataset['arrangement'] === 'console';
@@ -132,11 +134,13 @@ export function Menu({
       const lost = now === null || now === document.body || (ref.current?.contains(now) ?? false);
       if (lost && opener?.isConnected) opener.focus();
       // It leaves as it came (ui/motion.ts), in about 70% of the time.
-      choiceAnimations.current.forEach((a) => a.cancel());
       if (consoleMenu) {
+        // Sample the decorative face before cancellation restores the native background.
         if (ref.current && choiceAllowed.current) leaveChoiceMenu30(ref.current, choiceOrigin.current);
+        choiceAnimations.current.forEach((a) => a.cancel());
         return;
       }
+      choiceAnimations.current.forEach((a) => a.cancel());
       if (document.body.classList.contains('operator')) leaveTransient(ref.current, 'pop');
       else if (!document.body.matches('.output, .web')) leave(ref.current, 'pop');
     },
@@ -171,18 +175,55 @@ export function Menu({
     choiceSeen.current = true;
     const plan = choicePlan30('menu', choiceMotion && consolePointerMotion30());
     if (!plan) return;
-    node.style.transformOrigin = choiceOrigin.current;
+    const face = choiceSurface.current;
+    const contents = choiceContents.current;
+    if (!face || !contents) return;
+    const style = getComputedStyle(node);
+    Object.assign(face.style, {
+      display: 'block',
+      position: 'absolute',
+      inset: '-1px',
+      pointerEvents: 'none',
+      zIndex: '-1',
+      backgroundColor: style.backgroundColor,
+      border: style.border,
+      borderRadius: style.borderRadius,
+      boxShadow: style.boxShadow,
+      transformOrigin: choiceOrigin.current,
+    });
+    const original = {
+      backgroundColor: node.style.backgroundColor,
+      borderColor: node.style.borderColor,
+      boxShadow: node.style.boxShadow,
+      isolation: node.style.isolation,
+    };
+    Object.assign(node.style, {
+      backgroundColor: 'transparent',
+      borderColor: 'transparent',
+      boxShadow: 'none',
+      isolation: 'isolate',
+    });
+    // Grow only the background. Native menu items and their edge hit targets never scale or move.
     const frames = menuFrames30(true);
     choiceAnimations.current = [
-      node.animate(
+      face.animate(
         frames.map((f) => ({ transform: f['transform'] })),
         plan,
       ),
-      node.animate(
+      contents.animate(
         frames.map((f) => ({ opacity: f['opacity'] })),
-        { duration: CONSOLE_MOTION30.move / 2, easing: CONSOLE_OUT30 },
+        {
+          duration: CONSOLE_MOTION30.move / 2,
+          easing: CONSOLE_OUT30,
+        },
       ),
     ].map(trackConsoleAnimation30);
+    const restore = () => {
+      Object.assign(node.style, original);
+      face.style.display = 'none';
+    };
+    choiceAnimations.current[0]?.addEventListener('finish', restore, { once: true });
+    choiceAnimations.current[0]?.addEventListener('cancel', restore, { once: true });
   }, [placed, place.x, place.y, choiceMotion, opener, at.x, at.y]);
 
   useEffect(() => {
@@ -245,6 +286,54 @@ export function Menu({
     buttons[next]?.focus();
   };
 
+  const choices = entries.map((entry, index) => {
+    // A switch shows its tick where an icon goes.
+    const IconShape = entry.checked === undefined ? entry.icon : entry.checked ? Check : undefined;
+    const noteId = entry.note === undefined ? undefined : `${notesId}-${String(index)}`;
+    return (
+      <Fragment key={entry.label}>
+        {entry.separatorBefore && <div role="separator" className={MENU_SEPARATOR} />}
+        <button
+          type="button"
+          role={entry.checked === undefined ? 'menuitem' : entry.radio ? 'menuitemradio' : 'menuitemcheckbox'}
+          aria-checked={entry.checked}
+          aria-label={noteId === undefined ? undefined : entry.label}
+          aria-describedby={noteId}
+          disabled={entry.disabled}
+          // The pointer's fill on an entry that can be chosen only, and a danger entry's in the danger pair, as a
+          // danger button's is (alpha.28 UI pass, P1: audit topbar M2, M4); the keyboard's ring inside the entry's
+          // own edge, so it never spills over the next entry or the menu's (M3; menus.spec.ts reads it solid, 2 px).
+          // Its corners the Layout's small radius inside the menu's large one (the art direction, §4).
+          className={cx(
+            'flex w-full items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-sm focus-visible:outline-offset-[-2px] disabled:cursor-not-allowed disabled:opacity-40',
+            entry.danger ? MENU_DANGER : MENU_ENTRY,
+          )}
+          onClick={() => {
+            onClose();
+            entry.onSelect();
+          }}
+        >
+          <span className="motionui-visual pointer-events-none flex w-4 shrink-0 justify-center">
+            {entry.checked === undefined
+              ? IconShape && <IconShape size={15} aria-hidden="true" />
+              : entry.checked && <Check size={15} aria-hidden="true" />}
+          </span>
+          {noteId === undefined ? (
+            <span className="motionui-visual pointer-events-none flex-1">{entry.label}</span>
+          ) : (
+            <span className="motionui-visual pointer-events-none flex min-w-0 flex-1 flex-col">
+              <span>{entry.label}</span>
+              <span id={noteId} className="max-w-72 text-xs text-muted" data-testid="menu-note">
+                {entry.note}
+              </span>
+            </span>
+          )}
+          {entry.kbd && <Kbd className="motionui-visual pointer-events-none text-muted">{entry.kbd}</Kbd>}
+        </button>
+      </Fragment>
+    );
+  });
+
   return createPortal(
     <div
       ref={ref}
@@ -263,55 +352,21 @@ export function Menu({
         tall && 'max-h-[calc(100vh_-_8px)] overflow-y-auto',
       )}
     >
-      {entries.map((entry, index) => {
-        // A switch shows its tick where an icon goes.
-        const IconShape = entry.checked === undefined ? entry.icon : entry.checked ? Check : undefined;
-        const noteId = entry.note === undefined ? undefined : `${notesId}-${String(index)}`;
-        return (
-          <Fragment key={entry.label}>
-            {entry.separatorBefore && <div role="separator" className={MENU_SEPARATOR} />}
-            <button
-              type="button"
-              role={
-                entry.checked === undefined ? 'menuitem' : entry.radio ? 'menuitemradio' : 'menuitemcheckbox'
-              }
-              aria-checked={entry.checked}
-              aria-label={noteId === undefined ? undefined : entry.label}
-              aria-describedby={noteId}
-              disabled={entry.disabled}
-              // The pointer's fill on an entry that can be chosen only, and a danger entry's in the danger pair, as a
-              // danger button's is (alpha.28 UI pass, P1: audit topbar M2, M4); the keyboard's ring inside the entry's
-              // own edge, so it never spills over the next entry or the menu's (M3; menus.spec.ts reads it solid, 2 px).
-              // Its corners the Layout's small radius inside the menu's large one (the art direction, §4).
-              className={cx(
-                'flex w-full items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-sm focus-visible:outline-offset-[-2px] disabled:cursor-not-allowed disabled:opacity-40',
-                entry.danger ? MENU_DANGER : MENU_ENTRY,
-              )}
-              onClick={() => {
-                onClose();
-                entry.onSelect();
-              }}
-            >
-              <span className="motionui-visual pointer-events-none flex w-4 shrink-0 justify-center">
-                {entry.checked === undefined
-                  ? IconShape && <IconShape size={15} aria-hidden="true" />
-                  : entry.checked && <Check size={15} aria-hidden="true" />}
-              </span>
-              {noteId === undefined ? (
-                <span className="motionui-visual pointer-events-none flex-1">{entry.label}</span>
-              ) : (
-                <span className="motionui-visual pointer-events-none flex min-w-0 flex-1 flex-col">
-                  <span>{entry.label}</span>
-                  <span id={noteId} className="max-w-72 text-xs text-muted" data-testid="menu-note">
-                    {entry.note}
-                  </span>
-                </span>
-              )}
-              {entry.kbd && <Kbd className="motionui-visual pointer-events-none text-muted">{entry.kbd}</Kbd>}
-            </button>
-          </Fragment>
-        );
-      })}
+      {consoleMenu ? (
+        <>
+          <span
+            ref={choiceSurface}
+            data-console-choice-surface30=""
+            aria-hidden="true"
+            style={{ display: 'none' }}
+          />
+          <div ref={choiceContents} data-console-choice-contents30="">
+            {choices}
+          </div>
+        </>
+      ) : (
+        choices
+      )}
     </div>,
     document.body,
   );

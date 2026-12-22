@@ -1,3 +1,4 @@
+import { consoleColumn } from './console-columns';
 import { cpSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -630,8 +631,8 @@ test('with no answer: no line at the first missed checks; after 2 minutes (12 s 
     // 300 and the middle's least, 400 (arrangement-columns.ts listMax; arrangement-grid.ts console [[224, 258], '1fr',
     // [300, 340]] and its 400 px budget; 6883eeb92, 96a5ae10b). alpha.28: 242 at most, its least (column-budget.test.ts).
     const playlists = win.getByRole('separator', { name: 'Resize the playlists', exact: true });
-    await expect(playlists).toHaveAttribute('aria-valuemax', '324');
-    await expect(playlists).toHaveAttribute('aria-valuenow', '224');
+    await expect(playlists).toHaveAttribute('aria-valuemax', String(consoleColumn(1024, 'list').max));
+    await expect(playlists).toHaveAttribute('aria-valuenow', String(consoleColumn(1024, 'list').min));
     const before = await layout(win);
     expect(before.length).toBeGreaterThan(5);
     const bar = await settledTopBar(win);

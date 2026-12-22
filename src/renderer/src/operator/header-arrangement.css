@@ -87,10 +87,10 @@
  * sets data-header-words-fit). They are the first to give way as the bar narrows, before a long live line shortens and
  * before any tool folds into More (the lead's ruling of 16 Dec 2026, one measured rule in place of SC-RUN1 RC8's 2064
  * and 2256 px). Until then they keep the icons alone they have below 1440 px. દૃષ્ટિ keeps 1440 (the owner's 1512 px
- * window shows it: a28-owner-left.spec.ts); the rail and grid arrangements keep their 1440 px words.
+ * window shows it: a28-owner-left.spec.ts); rail and grid headers measure the same states with no header tools to fold.
  */
 @media (width >= 1440px) {
-  [data-header-arranged][data-header-tools='topbar']:not([data-header-words-fit]) [data-header-words] {
+  [data-header-arranged]:not([data-header-words-fit]) [data-header-words] {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -101,15 +101,12 @@
     white-space: nowrap;
     border-width: 0;
   }
-  [data-header-arranged][data-header-tools='topbar']:not([data-header-words-fit])
-    button:has(> [data-header-words]) {
+  [data-header-arranged]:not([data-header-words-fit]) button:has(> [data-header-words]) {
     width: 32px !important;
     min-width: 32px;
     padding-inline: 0 !important;
   }
-  [data-header-arranged][data-header-tools='topbar']:not([data-header-words-fit])
-    [data-top-pip]
-    [data-opens-window] {
+  [data-header-arranged]:not([data-header-words-fit]) [data-top-pip] [data-opens-window] {
     display: none;
   }
 }
@@ -120,7 +117,7 @@
  * chip at 1280 px). Its words stay its name for screen readers and its tooltip's, as below 1280 px (top-bar.ts
  * WORDS_IF_NARROWER).
  */
-[data-header-arranged][data-header-tools='topbar'][data-header-network-icon] [data-network-words] {
+[data-header-arranged][data-header-network-icon] [data-network-words] {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -137,7 +134,7 @@
  * data-header-sound-hidden; the lead's ruling of 16 Dec 2026, after top-bar-still:60 found the audio going live folding
  * two tools at 1024 px). Its name is then in the line's own tooltip, and still read with the line by screen readers.
  */
-[data-header-arranged][data-header-tools='topbar'][data-header-sound-hidden] [data-top-sound] {
+[data-header-arranged][data-header-sound-hidden] [data-top-sound] {
   position: absolute;
   width: 1px;
   height: 1px;

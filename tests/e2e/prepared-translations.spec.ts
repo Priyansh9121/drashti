@@ -116,8 +116,8 @@ test('prepared translations require named review, survive restart, and source ed
   const win = await operatorPage(first.app);
   const id = await fixture(win);
   const { ed, review } = await editor(first.app, win);
-  await expect(review).toContainText('No engine installed');
-  await expect(review.getByRole('button', { name: 'Prepare translations', exact: true })).toBeDisabled();
+  // Owner18Dec: AI removed; manual named review remains.
+  await expect(review.getByRole('button', { name: 'Prepare translations', exact: true })).toHaveCount(0);
   await check(review, 'Placeholder Q7');
   await review.getByLabel('Translation words', { exact: true }).first().fill('Placeholder R8');
   await expect(review.getByTestId('translation-review-state').first()).toHaveText('Unchecked');
@@ -164,38 +164,20 @@ test('prepared translations require named review, survive restart, and source ed
   await second.app.close();
 });
 
-test('Prepare translations drafts empty boxes only, unchecked, and waits while the stream is on air (stand-in engine)', async () => {
-  // DRASHTI_TEST_TRANSLATE stands in for the offline engine (a marked placeholder, never a translation): no model
-  // pack on CI. The engine itself is checked by the unit tests and, locally, against x74's Python on real models.
-  const { app } = await launchApp({ DRASHTI_TEST_TRANSLATE: '1', DRASHTI_TEST_ON_AIR_HOOK: '1' });
-  const win = await operatorPage(app);
-  await fixture(win);
-  const { review } = await editor(app, win);
-  await review.getByLabel('Source language', { exact: true }).selectOption('en');
-  await review.getByLabel('Target language', { exact: true }).selectOption('gu');
-  await expect(review).toContainText('A named reader checks every draft before it can show.');
-  const prepare = review.getByRole('button', { name: 'Prepare translations', exact: true });
-  const words = review.getByLabel('Translation words', { exact: true }).first();
-  const onAir = (on: boolean) =>
-    app.evaluate((_electron, air) => {
-      (globalThis as { drashtiTestOnAir?: (on: boolean) => void }).drashtiTestOnAir?.(air);
-    }, on);
-  // On air: nothing is drafted, and the dialog says why.
-  await onAir(true);
-  await prepare.click();
-  await expect(review).toContainText('Prepare translations waits while the stream is on air or recording.');
-  await expect(words).toHaveValue('');
-  // Off air: a draft, unchecked, in the empty box.
-  await onAir(false);
-  await prepare.click();
-  await expect(words).toHaveValue(`[Test placeholder en/gu: ${JSON.stringify(SOURCE)}]`);
-  await expect(review.getByTestId('translation-review-state').first()).toHaveText('Unchecked');
-  // No empty box is left, so there is nothing more to prepare; typed words are never replaced.
-  await expect(prepare).toBeDisabled();
-  await words.fill('Placeholder typed');
-  await expect(prepare).toBeDisabled();
-  await expect(words).toHaveValue('Placeholder typed');
-  await app.close();
+// Owner18Dec removed AI drafting from alpha.30 (D8); keep a positive manual-review successor.
+test('AI drafting is absent while manually checked translations remain available', async () => {
+  const { app } = await launchApp({ DRASHTI_TEST_TRANSLATE: '1' });
+  try {
+    const win = await operatorPage(app);
+    await fixture(win);
+    const { review } = await editor(app, win);
+    await expect(review.getByRole('button', { name: 'Prepare translations', exact: true })).toHaveCount(0);
+    await expect(review).not.toContainText('No engine installed');
+    await check(review, 'Placeholder Q9');
+    await expect(review.getByTestId('translation-review-state').first()).toHaveText('Checked by Reader Q');
+  } finally {
+    await app.close();
+  }
 });
 
 test('hall, explicit screen Off and stage use their own saved checked targets; Simple Mode cannot approve over raw IPC', async () => {
@@ -384,6 +366,8 @@ test('portable export/import carries checked and unchecked prepared words with t
   );
   await expect(review.review.getByTestId('translation-review-state').first()).toHaveText('Unchecked');
   await expect(review.review.getByTestId('translation-preview')).not.toContainText('Placeholder R8');
-  await expect(review.review).toContainText('No engine installed');
+  await expect(review.review.getByRole('button', { name: 'Prepare translations', exact: true })).toHaveCount(
+    0,
+  );
   await second.app.close();
 });

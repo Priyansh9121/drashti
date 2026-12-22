@@ -1,3 +1,4 @@
+import { consoleColumn } from './console-columns';
 import { type ElectronApplication, type Page, expect, test } from '@playwright/test';
 import { copyFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -136,7 +137,7 @@ test('a wallpaper whose picture is missing says so (its tile, the panel with Fin
   await splitter.press('Home');
   await expect
     .poll(() => win.getByTestId('column-left').evaluate((el) => el.getBoundingClientRect().width))
-    .toBe(224);
+    .toBe(consoleColumn(CI_WINDOW.width, 'list').min);
   await expect
     .poll(() =>
       tile.getByTestId('wallpaper-missing').evaluate((el) => {

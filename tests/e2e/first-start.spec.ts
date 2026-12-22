@@ -44,7 +44,12 @@ const primaries = (win: Page) =>
   win.evaluate(() =>
     [...document.querySelectorAll<HTMLButtonElement>('[data-variant="primary"]')]
       .filter((b) => !b.disabled && b.offsetParent !== null && !b.closest('[aria-modal="true"]'))
-      .map((b) => b.textContent.trim()),
+      .map((b) => {
+        // The progress button keeps its inactive Done face in aria-hidden paint.
+        const label = b.cloneNode(true) as HTMLElement;
+        label.querySelectorAll('[aria-hidden="true"]').forEach((paint) => paint.remove());
+        return label.textContent.trim();
+      }),
   );
 
 async function welcomeOf(
@@ -177,6 +182,7 @@ test('Skip for now: the empty places lead, step 1’s Import… the one primary;
   // Step 1's Import… the one primary, whatever displays this computer has (Session 55: no Show on); step 3 says
   // the screens set themselves.
   expect(await primaries(win)).toEqual(['Import…']);
+  await expect(start.getByRole('button', { name: 'Import…', exact: true })).toHaveAccessibleName('Import…');
   await expect(start.getByTestId('start-step').nth(2)).toContainText('The screens set themselves');
   await expect(start.getByTestId('show-on')).toHaveCount(0);
   await expectNoSeriousA11yIssues(win, 'the window after Skip for now');

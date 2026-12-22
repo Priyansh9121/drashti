@@ -12,6 +12,7 @@
 // It asks git (ls-remote, no credentials: the repository is public) and the GitHub CLI (the workflow's own
 // token, with actions: read and checks: read) and runs neither through a shell.
 import { spawnSync } from 'node:child_process';
+import { alpha30Deferrals, requiredJobsForVersion } from './alpha30-reviewed-deferrals.mjs';
 import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -348,7 +349,12 @@ async function main() {
           run('gh', ['api', `repos/${repo}/check-runs/${String(job.id)}/annotations?per_page=50`]),
         );
   }
-  results.push(ciCheck(runs, jobsOf, sha, annotationsOf));
+  const required = requiredJobsForVersion(version, REQUIRED_JOBS);
+  if (required !== REQUIRED_JOBS)
+    process.stdout.write(
+      `Owner-approved alpha.30 omissions (not passes): ${alpha30Deferrals.omittedDuplicateJobs.join('; ')}. Restore for alpha.31.\n`,
+    );
+  results.push(ciCheck(runs, jobsOf, sha, annotationsOf, required, MAC_JOBS));
   results.push(...(await filesCheck(dir)));
   results.push(accessCheck(readFileSync('src/shared/access-config.ts', 'utf8')));
   const failed = results.filter((r) => !r.ok);

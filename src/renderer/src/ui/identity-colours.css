@@ -33,13 +33,22 @@
     color: var(--identity-glyph);
   }
 
-  /* The existing top-bar PiP SVG keeps its 16 px room and its separate LIVE status. */
-  [data-tool-icon-owner]:not([data-live]) > svg:first-child {
+  /* The top-bar PiP keeps its 16 px room and separate LIVE status, with or without its paint wrapper. */
+  [data-tool-icon-owner]:not([data-live]) > :is(svg, [data-console-icon30]):first-child {
     box-sizing: border-box;
     padding: 2px;
     border-radius: 50%;
     background-color: var(--identity-chip);
     color: var(--identity-glyph);
+  }
+
+  [data-tool-icon-owner]:not([data-live]) > [data-console-icon30]:first-child > span {
+    width: 100% !important;
+    height: 100% !important;
+  }
+  [data-tool-icon-owner]:not([data-live]) > [data-console-icon30]:first-child > span > svg {
+    width: 100%;
+    height: 100%;
   }
 
   [data-playlist-identity] {

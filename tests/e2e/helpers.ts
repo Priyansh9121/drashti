@@ -1,3 +1,4 @@
+import { DEFAULT_DARK, DEFAULT_LIGHT } from './approved-appearance-axis';
 import type { ElectronApplication, Locator, Page, TestInfo } from '@playwright/test';
 import { _electron as electron, expect, test } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
@@ -57,12 +58,26 @@ export function needsRealScreen(): void {
  * some parents (for example VS Code's extension host) set it, and it would
  * start Electron as plain Node.
  */
+/** Preserve CI's dark/light fixture axis after the owner retired the old catalogue names. */
+export const RUN_APPEARANCE =
+  process.env['DRASHTI_TEST_APPEARANCE'] === 'black'
+    ? DEFAULT_DARK.id
+    : process.env['DRASHTI_TEST_APPEARANCE'] === 'white'
+      ? DEFAULT_LIGHT.id
+      : process.env['DRASHTI_TEST_APPEARANCE'];
+
 function appEnv(extra: Record<string, string>): Record<string, string> {
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) {
     if (v !== undefined && k !== 'ELECTRON_RUN_AS_NODE') env[k] = v;
   }
-  return { ...env, ...extra };
+  if (RUN_APPEARANCE !== undefined) env['DRASHTI_TEST_APPEARANCE'] = RUN_APPEARANCE;
+  // Explicit per-test choices, including OWN_APPEARANCE's empty override, still take precedence.
+  const combined = { ...env, ...extra };
+  const choice = combined['DRASHTI_TEST_APPEARANCE'];
+  if (choice === 'black' || choice === 'white')
+    combined['DRASHTI_TEST_APPEARANCE'] = choice === 'black' ? DEFAULT_DARK.id : DEFAULT_LIGHT.id;
+  return combined;
 }
 
 /**
@@ -640,10 +655,11 @@ export async function relaunchApp(
   userDataDir: string,
   extraEnv: Record<string, string> = {},
   access: AccessOptions = {},
+  chromiumArgs: string[] = [],
 ): ReturnType<typeof launchApp> {
   for (let attempt = 1; ; attempt++) {
     try {
-      return await launchApp(extraEnv, userDataDir, access);
+      return await launchApp(extraEnv, userDataDir, access, chromiumArgs);
     } catch (error) {
       if (attempt >= 5) throw error;
       await new Promise((resolve) => setTimeout(resolve, 1000));

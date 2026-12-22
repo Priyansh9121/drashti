@@ -1,6 +1,7 @@
 /** Native notice hosts share one definition for observer discovery and arrival/exit classification. */
 const HOSTS: readonly (readonly [attribute: string, value: string | null])[] = [
   ['data-notice', null],
+  ['data-testid', 'operator-notice'],
   ['data-testid', 'undo-removal'],
 ];
 

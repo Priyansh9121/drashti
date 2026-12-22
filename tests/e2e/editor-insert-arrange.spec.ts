@@ -50,8 +50,8 @@ async function releasePictureSize(ed: Page): Promise<void> {
   await ed.evaluate(() => (globalThis as unknown as { releasePictureSize: () => void }).releasePictureSize());
 }
 
-async function start() {
-  const { app } = await launchApp();
+async function start(chromiumArgs: string[] = []) {
+  const { app } = await launchApp({}, undefined, {}, chromiumArgs);
   const win = await operatorPage(app);
   await operatorReady(win);
   const file = join(mkdtempSync(join(tmpdir(), 'drashti-insert-arrange-')), 'Placeholder tools.txt');
@@ -101,7 +101,9 @@ test('Insert makes a table of editable cells, an arrow and an icon, each with on
 });
 
 test('Insert keeps a cropped picture, a video and a sound on this slide across saving and reopening', async () => {
-  const { app, win, ed, editor, presentationId } = await start();
+  const { app, win, ed, editor, presentationId } = await start(['--force-color-profile=srgb']);
+  // Literal PNG channel assertions use the same sRGB space as their authored fixture.
+  expect(await app.evaluate(({ app }) => app.commandLine.getSwitchValue('force-color-profile'))).toBe('srgb');
   try {
     await setUpScreen(win);
     const output = await outputPage(app);

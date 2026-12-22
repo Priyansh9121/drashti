@@ -38,8 +38,8 @@ const placeOf = (node: Locator) =>
 async function expectTopBarTools(win: Page, folded: readonly string[] | null): Promise<void> {
   const bar = win.getByRole('toolbar', { name: 'Tools', exact: true });
   await expect(bar).toBeVisible();
-  await expect(bar).toHaveAttribute('aria-orientation', 'horizontal');
-  expect(await placeOf(bar), 'the tools in the top bar').toBe('top');
+  await expect(bar).toHaveAttribute('aria-orientation', 'vertical');
+  expect(await placeOf(bar), 'E8 approved Console rail').toBe('rail');
   const ids = (scope: Locator) =>
     scope
       .locator('[data-testid^="tool-rail-"]')
@@ -84,7 +84,7 @@ test('Pro has ten real tools in the top bar with one dock body or a separate nat
     await sizeOperatorWindow(app, win, CI_WINDOW);
     // The top bar folds its last tools into More at CI's window, more than one, as many as it measures.
     const folded = await expectTopBarFold(win, 'CI’s window');
-    expect(folded.length, 'tools folded into More at CI’s window').toBeGreaterThan(1);
+    expect(folded, 'E8: no header tools fold out of the approved rail').toEqual([]);
     await expectTopBarTools(
       win,
       folded.map((id) => `tool-rail-${id}`),
@@ -429,12 +429,10 @@ test('rail keys keep Space as real Next and a running timer survives body switch
     await win.keyboard.press('ArrowDown');
     await expect(win.getByTestId('tool-rail-stage')).toBeFocused();
     await expect(win.locator('[data-tool-body]')).toHaveCount(0);
-    // The toolbar's last item at CI's window is More, which holds the top bar's last tools (top-bar-fold.ts; ToolRail.tsx
-    // walks the chips, then More); from it the walk goes round to Audio. Down on More opens its menu, as a menu button
-    // does (388b23aa8), so the walk goes on along the top bar with Right (tool-rail-layout.ts toolRailKey).
+    // E8: all ten tools live in the vertical rail; End reaches OSC and Down wraps to Audio.
     await win.keyboard.press('End');
-    await expect(win.getByTestId('tool-more')).toBeFocused();
-    await win.keyboard.press('ArrowRight');
+    await expect(win.getByTestId('tool-rail-osc')).toBeFocused();
+    await win.keyboard.press('ArrowDown');
     await expect(audio).toBeFocused();
     expect(await state()).toEqual(before);
     await win.keyboard.press('Enter');
@@ -529,7 +527,7 @@ test('a taller panel never moves the tools: with a scrollbar that takes room, th
     await sizeOperatorWindow(app, win, CI_WINDOW);
     await setUpPlaceholderShow(win);
     const tools = win.getByRole('toolbar', { name: 'Tools', exact: true });
-    expect(await placeOf(tools), 'the tools in the top bar').toBe('top');
+    expect(await placeOf(tools), 'E8: the approved Console rail').toBe('rail');
     const read = () =>
       tools.evaluate((bar) => {
         const scroll = document.querySelector<HTMLElement>('[data-testid="tool-drawer-scroll"]');

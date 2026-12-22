@@ -1,5 +1,6 @@
 import { ConsoleBrandTile, ConsoleModeGroup } from '../ui/ConsoleHeaderParts';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
+import { useTopBarFolds } from './top-bar-fold';
 import { HeaderCalendar } from './HeaderCalendar';
 import type { ToolRailPlacement } from './tool-dock-navigation';
 import './header-arrangement.css';
@@ -102,6 +103,9 @@ export function Header({
   // of a button in the group (50 and 37 px between what was drawn, 15 elsewhere).
   // Phones on (Session 51, S2-3): the network's badge too, so the others give up their words at wider windows than
   // with Phones off (top-bar.ts).
+  // A side rail has no header chips to fold, but its states still need the same measured give-way order.
+  const header = useRef<HTMLElement>(null);
+  useTopBarFolds(arranged && toolPlacement !== 'topbar', header, 0, 0);
   const crowded = useNetwork((s) => s.status?.on ?? false);
   // To Simple Mode: a double-click (or Enter twice), nothing else (the owner, 11 Nov 2026); one click says so.
   const toSimple = useDoubleClickSwitch('Simple Mode', () => void enterSimpleMode());
@@ -199,6 +203,7 @@ export function Header({
   return (
     <>
       <header
+        ref={header}
         className={cx(
           'flex h-12 shrink-0 items-center gap-4 border-b border-line bg-header px-4 text-on-header',
           crowded && COMPACT_HEADER_GAP,
