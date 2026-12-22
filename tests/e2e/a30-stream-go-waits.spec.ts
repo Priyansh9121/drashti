@@ -1,3 +1,5 @@
+import { writeFileSync } from 'node:fs';
+import type { BrowserWindow } from 'electron';
 import {
   captureU4Compositor,
   watchU4Media,
@@ -326,18 +328,58 @@ test('automatic private priming retains the outgoing hall and stream picture unt
     for (const page of [hall, stream])
       await page.evaluate(
         ({ outgoing, until }) => {
-          const frames: U4MediaFrame[] = [];
+          const frames: (U4MediaFrame & { retainedPresented: boolean; sourceStable: boolean })[] = [];
           (globalThis as { a30OutgoingFrames?: typeof frames }).a30OutgoingFrames = frames;
+          const presented = (globalThis as { a30U4LastPresented?: WeakMap<HTMLVideoElement, U4Presented> })
+            .a30U4LastPresented;
+          let held: { video: HTMLVideoElement; src: string; frame: U4Presented } | null = null;
+          const invalidated = new WeakMap<HTMLVideoElement, U4Presented | null>();
+          const reset = (event: Event) => {
+            const video = event.target;
+            if (!(video instanceof HTMLVideoElement) || video.dataset['mediaId'] !== outgoing) return;
+            invalidated.set(video, presented?.get(video) ?? null);
+            if (held?.video === video) held = null;
+          };
+          for (const event of ['loadstart', 'emptied']) document.addEventListener(event, reset, true);
           const tick = () => {
-            if (Date.now() >= until) return;
+            if (Date.now() >= until) {
+              for (const event of ['loadstart', 'emptied']) document.removeEventListener(event, reset, true);
+              return;
+            }
             const video = document.querySelector<HTMLVideoElement>(`video[data-media-id="${outgoing}"]`);
             const quality = video?.getVideoPlaybackQuality();
-            const presented = (globalThis as { a30U4LastPresented?: WeakMap<HTMLVideoElement, U4Presented> })
-              .a30U4LastPresented;
+            const receipt = video ? presented?.get(video) : undefined;
+            const opacity = video ? Number(getComputedStyle(video).opacity) : 0;
+            if (
+              video &&
+              video.readyState >= 2 &&
+              receipt &&
+              receipt !== invalidated.get(video) &&
+              video.currentSrc
+            )
+              held = { video, src: video.currentSrc, frame: receipt };
+            const sourceStable = !!video && held?.video === video && held.src === video.currentSrc;
+            // The focused native readback below proves that HAVE_METADATA during a genuine correction seek
+            // retains the already-presented texture. Never accept an unpresented/reset/replaced source,
+            // HAVE_NOTHING, a hidden element, or dimensions lost with its decoded picture.
+            const retainedPresented =
+              !!video &&
+              video.readyState === 1 &&
+              video.seeking &&
+              sourceStable &&
+              !!receipt &&
+              receipt !== invalidated.get(video) &&
+              receipt.wall >= (held?.frame.wall ?? Infinity) &&
+              video.isConnected &&
+              video.videoWidth > 0 &&
+              video.videoHeight > 0 &&
+              opacity > 0;
             frames.push({
               at: Date.now(),
-              ready: !!video && video.readyState >= 2,
-              opacity: video ? Number(getComputedStyle(video).opacity) : 0,
+              ready: !!video && (video.readyState >= 2 || retainedPresented),
+              retainedPresented,
+              sourceStable,
+              opacity,
               readyState: video?.readyState ?? null,
               seeking: video?.seeking ?? null,
               currentSrc: video?.currentSrc ?? null,
@@ -577,5 +619,217 @@ test('automatic private priming retains the outgoing hall and stream picture unt
     } finally {
       await app.close();
     }
+  }
+});
+
+// readyState describes the decoder's current seek target, not the already-presented
+// texture. Freeze a genuine post-presentation seek and read the native compositor
+// independently, outside the automatic-cut timing case above.
+test('a real correction seek retains the already-presented stream texture while its decoder has only metadata', async () => {
+  test.setTimeout(120_000);
+  const { app, win, stream, ids } = await setupVideoCue();
+  const native = await app.browserWindow(stream);
+  try {
+    const outgoing = ids[0] ?? '';
+    await watchU4Media(stream, outgoing);
+    const box = await stream.getByTestId('program-root').boundingBox();
+    if (!box) throw new Error('No stream surface');
+    await native.evaluate(async (window: BrowserWindow) => {
+      const owned = window as BrowserWindow & { a30SeekCapture?: unknown };
+      const debug = window.webContents.debugger;
+      if (debug.isAttached()) throw new Error('Correction proof debugger already attached');
+      debug.attach('1.3');
+      debug.on('message', (_event, method, params) => {
+        if (method !== 'Debugger.paused') return;
+        void (async () => {
+          try {
+            const callFrames = (params as { callFrames: { callFrameId: string }[] }).callFrames;
+            const state = (await debug.sendCommand('Debugger.evaluateOnCallFrame', {
+              callFrameId: callFrames[0]?.callFrameId,
+              expression: 'JSON.stringify(globalThis.a30SeekWitness)',
+              returnByValue: true,
+            })) as { result: { value: string } };
+            const before = Date.now();
+            const image = await window.webContents.capturePage();
+            const afterState = (await debug.sendCommand('Debugger.evaluateOnCallFrame', {
+              callFrameId: callFrames[0]?.callFrameId,
+              expression:
+                "JSON.stringify({readyState:globalThis.a30SeekIdentity.video.readyState,seeking:globalThis.a30SeekIdentity.video.seeking,sameNode:document.querySelector('video[data-media-id]') === globalThis.a30SeekIdentity.video,currentSrc:globalThis.a30SeekIdentity.video.currentSrc,resets:globalThis.a30SeekIdentity.resets})",
+              returnByValue: true,
+            })) as { result: { value: string } };
+            owned.a30SeekCapture = {
+              afterState: JSON.parse(afterState.result.value) as unknown,
+              state: JSON.parse(state.result.value) as unknown,
+              before,
+              after: Date.now(),
+              png: image.toPNG().toString('base64'),
+            };
+          } catch (error) {
+            owned.a30SeekCapture = { error: String(error) };
+          } finally {
+            await debug.sendCommand('Debugger.resume');
+          }
+        })();
+      });
+      await debug.sendCommand('Debugger.enable');
+    });
+    await stream.evaluate((outgoing) => {
+      let captured = false;
+      document.addEventListener(
+        'seeking',
+        (event) => {
+          const video = event.target;
+          if (captured || !(video instanceof HTMLVideoElement) || video.dataset['mediaId'] !== outgoing)
+            return;
+          const presented = (
+            globalThis as { a30U4LastPresented?: WeakMap<HTMLVideoElement, U4Presented> }
+          ).a30U4LastPresented?.get(video);
+          if (!presented || presented.mediaTime <= 0.3 || video.readyState !== 1 || !video.seeking) return;
+          const identity = (
+            globalThis as { a30SeekIdentity?: { video: HTMLVideoElement; src: string; resets: number } }
+          ).a30SeekIdentity;
+          if (!identity) return;
+          captured = true;
+          (globalThis as { a30SeekWitness?: unknown }).a30SeekWitness = {
+            at: Date.now(),
+            sameNode: identity.video === video,
+            sameSource: identity.src === video.currentSrc,
+            resets: identity.resets,
+            connected: video.isConnected,
+            readyState: video.readyState,
+            seeking: video.seeking,
+            currentTime: video.currentTime,
+            currentSrc: video.currentSrc,
+            width: video.videoWidth,
+            height: video.videoHeight,
+            opacity: Number(getComputedStyle(video).opacity),
+            presented,
+          };
+          // The native readback must occur while this genuine seek remains pending.
+          // eslint-disable-next-line no-debugger
+          debugger;
+        },
+        true,
+      );
+    }, outgoing);
+    expect((await dispatch(win, { type: 'cueVideo', mediaId: outgoing })).ok).toBe(true);
+    await cueReady(win);
+    const cue = (await snapshot(win)).videoCue;
+    if (!cue) throw new Error('No outgoing cue');
+    expect((await dispatch(win, { type: 'goVideoCue', cueId: cue.id })).ok).toBe(true);
+    const outgoingVideo = stream.locator(`video[data-media-id="${outgoing}"]`).first();
+    await expect
+      .poll(() => outgoingVideo.evaluate((video: HTMLVideoElement) => video.currentTime))
+      .toBeGreaterThan(0.4);
+    const current = await outgoingVideo.evaluate((video: HTMLVideoElement) => {
+      const identity = { video, src: video.currentSrc, resets: 0 };
+      (globalThis as { a30SeekIdentity?: typeof identity }).a30SeekIdentity = identity;
+      for (const event of ['loadstart', 'emptied']) video.addEventListener(event, () => identity.resets++);
+      return video.currentTime;
+    });
+    expect(
+      (
+        await dispatch(win, {
+          type: 'moveTo',
+          playing: { layer: 'background' },
+          toMs: Math.round((current + 0.2) * 1000),
+        })
+      ).ok,
+    ).toBe(true);
+    const capture = async () =>
+      native.evaluate(
+        (window: BrowserWindow) =>
+          (window as BrowserWindow & { a30SeekCapture?: unknown }).a30SeekCapture ?? null,
+      );
+    await expect
+      .poll(capture, {
+        timeout: 15_000,
+        message: 'native pixels captured during a genuine post-presentation correction seek',
+      })
+      .not.toBeNull();
+    const evidence = (await capture()) as {
+      error?: string;
+      state: {
+        sameNode: boolean;
+        sameSource: boolean;
+        resets: number;
+        connected: boolean;
+        readyState: number;
+        seeking: boolean;
+        currentTime: number;
+        currentSrc: string;
+        width: number;
+        height: number;
+        opacity: number;
+        presented: U4Presented;
+      };
+      afterState: {
+        readyState: number;
+        seeking: boolean;
+        sameNode: boolean;
+        currentSrc: string;
+        resets: number;
+      };
+      before: number;
+      after: number;
+      png: string;
+    };
+    expect(evidence.error).toBeUndefined();
+    expect(evidence.state.sameNode).toBe(true);
+    expect(evidence.state.sameSource).toBe(true);
+    expect(evidence.state.resets).toBe(0);
+    expect(evidence.state.connected).toBe(true);
+    expect(evidence.afterState.readyState).toBe(1);
+    expect(evidence.afterState.seeking).toBe(true);
+    expect(evidence.afterState.sameNode).toBe(true);
+    expect(evidence.afterState.currentSrc).toBe(evidence.state.currentSrc);
+    expect(evidence.afterState.resets).toBe(0);
+    expect(evidence.state.readyState).toBe(1);
+    expect(evidence.state.seeking).toBe(true);
+    expect(evidence.state.currentSrc).not.toBe('');
+    expect(evidence.state.width).toBeGreaterThan(0);
+    expect(evidence.state.height).toBeGreaterThan(0);
+    expect(evidence.state.opacity).toBeGreaterThan(0);
+    expect(evidence.state.presented.presentedFrames).toBeGreaterThan(0);
+    expect(evidence.state.currentTime - evidence.state.presented.mediaTime).toBeGreaterThan(2 / 30);
+    const png = Buffer.from(evidence.png, 'base64');
+    writeFileSync(test.info().outputPath('correction-seek-native.png'), png);
+    writeFileSync(
+      test.info().outputPath('correction-seek-native.json'),
+      JSON.stringify({ ...evidence, png: undefined }, null, 2),
+    );
+    await test.info().attach('correction-seek-native-pixels', { body: png, contentType: 'image/png' });
+    await test.info().attach('correction-seek-native-state', {
+      body: JSON.stringify({ ...evidence, png: undefined }),
+      contentType: 'application/json',
+    });
+    const image = decodePng(png);
+    const viewport = await stream.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+    let red = 0,
+      blue = 0;
+    for (const x of [0.25, 0.5, 0.75])
+      for (const y of [0.25, 0.5, 0.75]) {
+        const px = Math.floor(((box.x + box.width * x) / viewport.width) * image.width);
+        const py = Math.floor(((box.y + box.height * y) / viewport.height) * image.height);
+        const offset = (py * image.width + px) * 4;
+        red += image.rgba[offset] ?? 0;
+        blue += image.rgba[offset + 2] ?? 0;
+      }
+    expect(
+      (red + blue) / 9,
+      'native compositor has neither a black nor white missing-video frame',
+    ).toBeGreaterThan(140);
+    expect((red - blue) / 9, 'native compositor retains the actual outgoing red texture').toBeGreaterThan(40);
+  } finally {
+    await native
+      .evaluate(async (window: BrowserWindow) => {
+        const debug = window.webContents.debugger;
+        if (debug.isAttached()) {
+          await debug.sendCommand('Debugger.resume').catch(() => undefined);
+          debug.detach();
+        }
+      })
+      .catch(() => undefined);
+    await app.close();
   }
 });
