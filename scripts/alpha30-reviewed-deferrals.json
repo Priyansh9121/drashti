@@ -537,6 +537,49 @@
       "cause": "Console menu close is two120ms paint tracks in Calm and Bold, not old Bold-only opacity ghost.",
       "category": "old-motion",
       "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "motionpanels.spec.ts",
+      "title": "tab switches consume their arrival once, keep keyboard focus, and never replay after Off",
+      "cause": "Failure :507 expects alpha.29 data-operator-motion-paint=\"line\"; approved Console motion uses a different tab paint owner. Keyboard/focus assertions before that point pass; no show/output control involved.",
+      "category": "old-motion",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "motionpanels.spec.ts",
+      "title": "structural readiness restarts its quiet interval after a late engine update",
+      "cause": "Failure :564 expects alpha.29 data-operator-motion-paint=\"face\" on Library sheet. Approved Console has its own page arrival. The preceding full 800ms engine quiet-interval assertion passes.",
+      "category": "old-motion",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "motionpanels.spec.ts",
+      "title": "entering a list settles its tab pane and Library parent, without replay on leaving",
+      "cause": "Failure :777 expects zero animations directly on Library sheet at its React commit. Owner-approved Console now animates that private page arrival (one animation); the old paint-only ownership expectation is obsolete. No hall/output or live transport involved.",
+      "category": "old-motion",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "sabha-flow-space.spec.ts",
+      "title": "Sabha flow opens in a space of its own over the playlists, like Library: both buttons gone while it is open, Close and Esc shut it with the keyboard back on its button, Esc in the Zoom box puts the zoom back first, Cmd+F shuts it for the library, remembered over a restart",
+      "cause": "Approved motion brief #4: SabhaFlowPanel uses useConsolePage30(ref, library-flow, 1), an 18px directional page arrival. Old fixture asserts immediate zero position after heading visibility, during entry; width/height/inert remain exact. Root source-verified; not the already-green minimum-width case.",
+      "category": "old-motion",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "sabha-flow-space.spec.ts",
+      "title": "Simple Mode with Sabha flow chosen: its button alone at the top of the left column, its space over the playlists, Close and Esc shutting it with the keyboard back on its button, open or shut as Pro Mode left it",
+      "cause": "Approved motion brief #4: SabhaFlowPanel uses useConsolePage30(ref, library-flow, 1), an 18px directional page arrival. Old fixture asserts immediate zero position after heading visibility, during entry; width/height/inert remain exact. Root source-verified; not the already-green minimum-width case.",
+      "category": "old-motion",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "ui29-chosen-row-ring.spec.ts",
+      "title": "a chosen row’s inset keyboard ring in the playlists’ column: a 2 px perimeter at 3:1 against the row unfocused, its start side included, over the row’s own chosen edge",
+      "cause": "The first failure is choosing removed arrangement:mirror (:245); only Console remains approved. Old roster also contains inner-spine and paired-bays. No actual ring contrast failure is evidenced by this error.",
+      "category": "removed-look",
+      "protected": "Operator-only row focus case. Console pixel results are accumulated until a final assertion that was not reached; do not claim those results passed from this trace. Restore current Console ring/perimeter coverage with unchanged2px/3:1 guards in alpha.31.",
+      "due": "1.0.0-alpha.31"
     }
   ]
 }
