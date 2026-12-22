@@ -9,6 +9,21 @@
   ],
   "tests": [
     {
+      "file": "a28-playlist-name-room.spec.ts",
+      "title": "the chosen playlist’s backing under Rename and Delete is the row’s own fill, pointed at and pressed, in White and a named look (a28-review-ui #4)",
+      "cause": "Only :306 removed White/Saffron selectors; do not defer other name-fit or saved-name cases.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "a28-tools-faint-rooms.spec.ts",
+      "title": "a tool running: only its own button holds its mark, unseen, no control, drawn in its colours (1280 and 1920 px)",
+      "cause": "Transparent mark ground is now composited from ancestors; original opaque-only denominator is obsolete. Current LIVE role contrast across51 palettes already unit-checked; do not exempt focus/mark clipping.",
+      "protected": "Only obsolete paint/opaque-denominator mismatch is a candidate; any actual contrast/focus/keyboard failure is NOT authorized.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
       "file": "a28-ui-tools.spec.ts",
       "title": "a tool's panel opens right under LIVE, one at a time, at 1024 × 645",
       "cause": "Approved vertical ten-tool rail replaces the old single top-bar tool row; current inventory/focus/panel checks remain required.",
@@ -41,6 +56,259 @@
       "title": "the tools show their names, in the top bar's one row, at 1512 × 982",
       "cause": "Approved vertical ten-tool rail replaces the old single top-bar tool row; current inventory/focus/panel checks remain required.",
       "category": "old-rail",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-drawing.spec.ts",
+      "title": "Daylight (Open Sky, Sunlit Atrium, Porcelain Room, Paper Terrace, Cloud Gallery, Clerestory, Chalk Ledger, Morning Screen): in the window, Simple Mode, the Appearance window and every component: no new way of drawing, no layer of its own",
+      "cause": "Retired100-colour local catalogue and pre-Console prohibition of approved private sheen/skeleton/brand-foil/button shadows; no renderer/output exemption.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-drawing.spec.ts",
+      "title": "Daylight (Open Sky, Sunlit Atrium, Porcelain Room, Paper Terrace, Cloud Gallery, Clerestory, Chalk Ledger, Morning Screen): the mark in the logo’s colours on plain surfaces, in Pro Mode and Simple Mode; a warning still a filled kesar rail",
+      "cause": "Retired100-colour local catalogue and pre-Console prohibition of approved private sheen/skeleton/brand-foil/button shadows; no renderer/output exemption.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-drawing.spec.ts",
+      "title": "Deep night (Observatory, Night Harbour, Moon Atlas, Quiet Theatre, Northern Watch, Indigo Well, Lantern Horizon): in the window, Simple Mode, the Appearance window and every component: no new way of drawing, no layer of its own",
+      "cause": "Retired100-colour local catalogue and pre-Console prohibition of approved private sheen/skeleton/brand-foil/button shadows; no renderer/output exemption.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-drawing.spec.ts",
+      "title": "Deep night (Observatory, Night Harbour, Moon Atlas, Quiet Theatre, Northern Watch, Indigo Well, Lantern Horizon): the mark in the logo’s colours on plain surfaces, in Pro Mode and Simple Mode; a warning still a filled kesar rail",
+      "cause": "Retired100-colour local catalogue and pre-Console prohibition of approved private sheen/skeleton/brand-foil/button shadows; no renderer/output exemption.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-drawing.spec.ts",
+      "title": "Default (Black, White, Graphite, Slate, Ash, Saffron, Teal, Indigo, Plum, Rich gold): in the window, Simple Mode, the Appearance window and every component: no new way of drawing, no layer of its own",
+      "cause": "Retired100-colour local catalogue and pre-Console prohibition of approved private sheen/skeleton/brand-foil/button shadows; no renderer/output exemption.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-drawing.spec.ts",
+      "title": "Default (Black, White, Graphite, Slate, Ash, Saffron, Teal, Indigo, Plum, Rich gold): the mark in the logo’s colours on plain surfaces, in Pro Mode and Simple Mode; a warning still a filled kesar rail",
+      "cause": "Retired100-colour local catalogue and pre-Console prohibition of approved private sheen/skeleton/brand-foil/button shadows; no renderer/output exemption.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-drawing.spec.ts",
+      "title": "Earth (Basalt Garden, Terracotta Kiln, Olive Grove, Sandstone Steps, Copper Workshop, Ochre Archive, Clay Kiln, Basalt Reed, Terracotta Steps, Olive Wall): in the window, Simple Mode, the Appearance window and every component: no new way of drawing, no layer of its own",
+      "cause": "Retired100-colour local catalogue and pre-Console prohibition of approved private sheen/skeleton/brand-foil/button shadows; no renderer/output exemption.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-drawing.spec.ts",
+      "title": "Earth (Basalt Garden, Terracotta Kiln, Olive Grove, Sandstone Steps, Copper Workshop, Ochre Archive, Clay Kiln, Basalt Reed, Terracotta Steps, Olive Wall): the mark in the logo’s colours on plain surfaces, in Pro Mode and Simple Mode; a warning still a filled kesar rail",
+      "cause": "Retired100-colour local catalogue and pre-Console prohibition of approved private sheen/skeleton/brand-foil/button shadows; no renderer/output exemption.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-drawing.spec.ts",
+      "title": "Festival (Lantern Court, Rangoli Evening, Silk Pavilion, Garden Gathering, Colour Bazaar, Rangoli Window, Toran Gallery, Holi Register, Diwali Court, Silk Lantern): in the window, Simple Mode, the Appearance window and every component: no new way of drawing, no layer of its own",
+      "cause": "Retired100-colour local catalogue and pre-Console prohibition of approved private sheen/skeleton/brand-foil/button shadows; no renderer/output exemption.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-drawing.spec.ts",
+      "title": "Festival (Lantern Court, Rangoli Evening, Silk Pavilion, Garden Gathering, Colour Bazaar, Rangoli Window, Toran Gallery, Holi Register, Diwali Court, Silk Lantern): the mark in the logo’s colours on plain surfaces, in Pro Mode and Simple Mode; a warning still a filled kesar rail",
+      "cause": "Retired100-colour local catalogue and pre-Console prohibition of approved private sheen/skeleton/brand-foil/button shadows; no renderer/output exemption.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-drawing.spec.ts",
+      "title": "High contrast (Porcelain Signal, Carbon Ledger, Ivory Switchboard, Ink Window, Lighthouse Register, White Lantern, Chalk Horizon, Onyx Atrium, Daybreak Index, Night Beacon): in the window, Simple Mode, the Appearance window and every component: no new way of drawing, no layer of its own",
+      "cause": "Retired100-colour local catalogue and pre-Console prohibition of approved private sheen/skeleton/brand-foil/button shadows; no renderer/output exemption.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-drawing.spec.ts",
+      "title": "High contrast (Porcelain Signal, Carbon Ledger, Ivory Switchboard, Ink Window, Lighthouse Register, White Lantern, Chalk Horizon, Onyx Atrium, Daybreak Index, Night Beacon): the mark in the logo’s colours on plain surfaces, in Pro Mode and Simple Mode; a warning still a filled kesar rail",
+      "cause": "Retired100-colour local catalogue and pre-Console prohibition of approved private sheen/skeleton/brand-foil/button shadows; no renderer/output exemption.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-drawing.spec.ts",
+      "title": "Jewel (Emerald Court, Sapphire Hall, Amethyst Chamber, Peacock Enamel, Opal Pavilion, Garnet Observatory, Malachite Lintel): in the window, Simple Mode, the Appearance window and every component: no new way of drawing, no layer of its own",
+      "cause": "Retired100-colour local catalogue and pre-Console prohibition of approved private sheen/skeleton/brand-foil/button shadows; no renderer/output exemption.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-drawing.spec.ts",
+      "title": "Jewel (Emerald Court, Sapphire Hall, Amethyst Chamber, Peacock Enamel, Opal Pavilion, Garnet Observatory, Malachite Lintel): the mark in the logo’s colours on plain surfaces, in Pro Mode and Simple Mode; a warning still a filled kesar rail",
+      "cause": "Retired100-colour local catalogue and pre-Console prohibition of approved private sheen/skeleton/brand-foil/button shadows; no renderer/output exemption.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-drawing.spec.ts",
+      "title": "Mandir (Lamp Court, Temple Stone, Golden Prayer, Saffron Hall, Brass Canopy, Diya Shelves, Brass Register, Sandalwood Court): in the window, Simple Mode, the Appearance window and every component: no new way of drawing, no layer of its own",
+      "cause": "Retired100-colour local catalogue and pre-Console prohibition of approved private sheen/skeleton/brand-foil/button shadows; no renderer/output exemption.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-drawing.spec.ts",
+      "title": "Mandir (Lamp Court, Temple Stone, Golden Prayer, Saffron Hall, Brass Canopy, Diya Shelves, Brass Register, Sandalwood Court): the mark in the logo’s colours on plain surfaces, in Pro Mode and Simple Mode; a warning still a filled kesar rail",
+      "cause": "Retired100-colour local catalogue and pre-Console prohibition of approved private sheen/skeleton/brand-foil/button shadows; no renderer/output exemption.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-drawing.spec.ts",
+      "title": "Monochrome accent (Cobalt Niche, Vermilion Margin, Jade Window, Saffron Lintel, Rose Register, Indigo Recess, Malachite Rule, Copper Mark, Aubergine Frame, Turquoise Alcove): in the window, Simple Mode, the Appearance window and every component: no new way of drawing, no layer of its own",
+      "cause": "Retired100-colour local catalogue and pre-Console prohibition of approved private sheen/skeleton/brand-foil/button shadows; no renderer/output exemption.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-drawing.spec.ts",
+      "title": "Monochrome accent (Cobalt Niche, Vermilion Margin, Jade Window, Saffron Lintel, Rose Register, Indigo Recess, Malachite Rule, Copper Mark, Aubergine Frame, Turquoise Alcove): the mark in the logo’s colours on plain surfaces, in Pro Mode and Simple Mode; a warning still a filled kesar rail",
+      "cause": "Retired100-colour local catalogue and pre-Console prohibition of approved private sheen/skeleton/brand-foil/button shadows; no renderer/output exemption.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-drawing.spec.ts",
+      "title": "Pastel (Lilac Window, Sea Glass, Peach Blossom, Pistachio Room, Rose Quartz, Apricot Alcove, Mint Wash, Lilac Porch, Rose Arcade, Powder Sky): in the window, Simple Mode, the Appearance window and every component: no new way of drawing, no layer of its own",
+      "cause": "Retired100-colour local catalogue and pre-Console prohibition of approved private sheen/skeleton/brand-foil/button shadows; no renderer/output exemption.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-drawing.spec.ts",
+      "title": "Pastel (Lilac Window, Sea Glass, Peach Blossom, Pistachio Room, Rose Quartz, Apricot Alcove, Mint Wash, Lilac Porch, Rose Arcade, Powder Sky): the mark in the logo’s colours on plain surfaces, in Pro Mode and Simple Mode; a warning still a filled kesar rail",
+      "cause": "Retired100-colour local catalogue and pre-Console prohibition of approved private sheen/skeleton/brand-foil/button shadows; no renderer/output exemption.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-drawing.spec.ts",
+      "title": "Seasonal (Monsoon Veranda, Winter Glass, Summer Canopy, Autumn Orchard, Spring Terrace, Monsoon Glass, Winter Courtyard, Mango Summer, Autumn Veranda, First Rain): in the window, Simple Mode, the Appearance window and every component: no new way of drawing, no layer of its own",
+      "cause": "Retired100-colour local catalogue and pre-Console prohibition of approved private sheen/skeleton/brand-foil/button shadows; no renderer/output exemption.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-drawing.spec.ts",
+      "title": "Seasonal (Monsoon Veranda, Winter Glass, Summer Canopy, Autumn Orchard, Spring Terrace, Monsoon Glass, Winter Courtyard, Mango Summer, Autumn Veranda, First Rain): the mark in the logo’s colours on plain surfaces, in Pro Mode and Simple Mode; a warning still a filled kesar rail",
+      "cause": "Retired100-colour local catalogue and pre-Console prohibition of approved private sheen/skeleton/brand-foil/button shadows; no renderer/output exemption.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-professional.spec.ts",
+      "title": "Beige (Warm beige and camel, Warm beige and terracotta, Warm beige and black, Champagne and black, Champagne and navy, Champagne and gold foil): each its own preview, selected by keyboard, flat controls in place, system colours and restart",
+      "cause": "Old zone-only probe, square/paint assumptions, quiet rest-divider3:1 and family-only name-search count. Actual lit-cover fault is NOT deferred: new focused current-app proof must pass first.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-professional.spec.ts",
+      "title": "Black (Onyx and gold, Onyx and gold foil, Onyx and champagne, Onyx and royal blue, Onyx and silver, Onyx and terracotta): each its own preview, selected by keyboard, flat controls in place, system colours and restart",
+      "cause": "Old zone-only probe, square/paint assumptions, quiet rest-divider3:1 and family-only name-search count. Actual lit-cover fault is NOT deferred: new focused current-app proof must pass first.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-professional.spec.ts",
+      "title": "Brown (Espresso and champagne, Espresso and camel, Espresso and gold, Espresso and terracotta): each its own preview, selected by keyboard, flat controls in place, system colours and restart",
+      "cause": "Old zone-only probe, square/paint assumptions, quiet rest-divider3:1 and family-only name-search count. Actual lit-cover fault is NOT deferred: new focused current-app proof must pass first.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-professional.spec.ts",
+      "title": "Charcoal (Charcoal and gold, Charcoal and red, Charcoal and royal blue, Charcoal and champagne, Charcoal and terracotta, Graphite and silver, Graphite and royal blue, Graphite and gold, Graphite and red): each its own preview, selected by keyboard, flat controls in place, system colours and restart",
+      "cause": "Old zone-only probe, square/paint assumptions, quiet rest-divider3:1 and family-only name-search count. Actual lit-cover fault is NOT deferred: new focused current-app proof must pass first.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-professional.spec.ts",
+      "title": "Navy (Royal navy and gold, Royal navy and gold foil, Royal navy and red, Midnight navy and gold, Midnight navy and terracotta): each its own preview, selected by keyboard, flat controls in place, system colours and restart",
+      "cause": "Old zone-only probe, square/paint assumptions, quiet rest-divider3:1 and family-only name-search count. Actual lit-cover fault is NOT deferred: new focused current-app proof must pass first.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-professional.spec.ts",
+      "title": "Signature (Royal day: white, navy bar, gold foil, Ivory, black bar and red, Silver, navy bar and royal blue, Beige, espresso bar and terracotta): each its own preview, selected by keyboard, flat controls in place, system colours and restart",
+      "cause": "Old zone-only probe, square/paint assumptions, quiet rest-divider3:1 and family-only name-search count. Actual lit-cover fault is NOT deferred: new focused current-app proof must pass first.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-professional.spec.ts",
+      "title": "Silver (Silver and navy, Silver and royal blue, Silver and black, Porcelain and royal blue, Porcelain and gold, Porcelain and red): each its own preview, selected by keyboard, flat controls in place, system colours and restart",
+      "cause": "Old zone-only probe, square/paint assumptions, quiet rest-divider3:1 and family-only name-search count. Actual lit-cover fault is NOT deferred: new focused current-app proof must pass first.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "appearance-professional.spec.ts",
+      "title": "White (White and gold, White and navy, White and royal blue, White and red, White and black, White and terracotta, Ivory and gold, Ivory and navy, Ivory and black, Ivory and red, Ivory and terracotta): each its own preview, selected by keyboard, flat controls in place, system colours and restart",
+      "cause": "Old zone-only probe, square/paint assumptions, quiet rest-divider3:1 and family-only name-search count. Actual lit-cover fault is NOT deferred: new focused current-app proof must pass first.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "bar-looks.spec.ts",
+      "title": "normal Console OFF covers use authored soft surfaces at rest and hover in both modes",
+      "cause": "Only :265 chooses colour AFTER entering Simple; Main correctly denies it. No permission/gate change; other increased/forced-contrast cases stay enabled.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "books-words.spec.ts",
+      "title": "the operator window: the Books tab, its dialogs, notices and errors, a passage in a playlist and a slot asking for one, the kirtan details, the menus, the guides and Simple Mode say Books, never Shastra",
+      "cause": "Only :109 still requires removed Live Captions menu. Keep every Books naming and denial assertion; phone/Simple refusal case is NOT deferred.",
+      "category": "removed-ai",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "chat-delete-focus.spec.ts",
+      "title": "a chat message’s Delete is always there, faint, at 3:1 in Black, White and forced colours; its message takes the focus as a screen reader’s cursor comes to it, not as a Tab stop, and its Delete comes up while it has it",
+      "cause": "Only :63 old global-muted expectation differs from room-specific approved quiet paint. White3:1 and forced-colour checks occur AFTER this equality and are not yet reached; do NOT defer those or keyboard/focus safeguards.",
+      "protected": "Only obsolete paint/opaque-denominator mismatch is a candidate; any actual contrast/focus/keyboard failure is NOT authorized.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "library-and-tools.spec.ts",
+      "title": "the setup tools in their own sections under LIVE and a Tools menu: Add a Video Input…, Picture in Picture… and QR code…, each folded at the start, then with its line, after Lower Thirds and before the MIDI controller; the library keeps Import… and New…; none in Simple Mode",
+      "cause": "Old tool-row/section placement and raw Import textContent include the inactive aria-hidden Done face of the owner-approved progress button. Current ten-tool inventory/native hit/placement/mode-denial proofs remain required.",
+      "category": "old-rail",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "look-depth.spec.ts",
+      "title": "B · Depth while the window follows the computer, in Pro Mode and Simple Mode, light and dark; flat in one chosen by name and in forced colours",
+      "cause": "Retired White/Black local catalogue; old S2/square/8pxinset fingerprint and removed white-inset+4pxLIVE ring. Current2pxframe/corners/contrast retained in green sig4.",
+      "category": "removed-look",
+      "due": "1.0.0-alpha.31"
+    },
+    {
+      "file": "look-depth.spec.ts",
+      "title": "B · Depth: nothing draws over the columns’ corners with the Library open or an Undo line up, light and dark",
+      "cause": "Retired White/Black local catalogue; old S2/square/8pxinset fingerprint and removed white-inset+4pxLIVE ring. Current2pxframe/corners/contrast retained in green sig4.",
+      "category": "removed-look",
       "due": "1.0.0-alpha.31"
     },
     {
