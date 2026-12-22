@@ -130,7 +130,7 @@ function problemsIn(root: Element, sideways: readonly string[]): string[] {
    * whole words as shown, and what it hides lying below its second line only. Now, Next up, Back and Next are never
    * rows; any other clamp, a title short of the words, a third line kept, or a cut at the top stays a fault.
    */
-  const ruledRowClamp = (a: HTMLElement, box: Box, edge: Box) => {
+  const ruledRow = (a: HTMLElement) => {
     const row = a.parentElement;
     if (!row || a.tagName !== 'SPAN' || row.getAttribute('data-testid') !== 'flow-row') return false;
     if (row.closest('[data-testid="flow-now"], [data-testid="flow-next"]')) return false;
@@ -141,9 +141,28 @@ function problemsIn(root: Element, sideways: readonly string[]): string[] {
     const words = (text: string) => text.replace(/\s+/gu, ' ').trim();
     const copy = a.cloneNode(true) as HTMLElement;
     for (const unseen of copy.querySelectorAll('.sr-only')) unseen.remove();
-    if (words(copy.textContent) === '' || words(row.getAttribute('title') ?? '') !== words(copy.textContent))
-      return false;
-    return box.t >= edge.t - 0.5 && box.b > edge.b + 0.5;
+    return (
+      words(copy.textContent) !== '' && words(row.getAttribute('title') ?? '') === words(copy.textContent)
+    );
+  };
+  const ruledRowClamp = (a: HTMLElement, box: Box, edge: Box) =>
+    ruledRow(a) && box.t >= edge.t - 0.5 && box.b > edge.b + 0.5;
+  /**
+   * Where the "…" of such a row's second line stands, if it has one. Chromium gives it as a box of the word it cuts,
+   * right after what is left of that word on the same line, and still gives the boxes of the words it stands for
+   * ("5 mi…" and the dot after "min"), which are not drawn.
+   */
+  const ellipsisOf = (clamp: HTMLElement): Box | null => {
+    const foot = inside(clamp).b;
+    for (const part of clamp.querySelectorAll('span:not(:has(*), .sr-only)')) {
+      const boxes = [...part.getClientRects()].map(boxOf);
+      const dots = boxes.find((b, i) => {
+        const before = boxes[i - 1];
+        return before && Math.abs(b.t - before.t) < 0.5 && Math.abs(b.l - before.r) < 0.5 && b.b <= foot + 1;
+      });
+      if (dots) return dots;
+    }
+    return null;
   };
 
   const everything = [root, ...root.querySelectorAll('*')].filter(
@@ -259,8 +278,12 @@ function problemsIn(root: Element, sideways: readonly string[]): string[] {
   const shownParts = [...seen.entries()].map(([el, clip]) => {
     const lines =
       getComputedStyle(el).display === 'inline' ? [...el.getClientRects()] : [el.getBoundingClientRect()];
+    const clamp = el.closest<HTMLElement>('[data-testid="flow-row"] > span');
+    const dots = clamp && ruledRow(clamp) ? ellipsisOf(clamp) : null;
     const boxes = lines
       .map(boxOf)
+      // Words that begin after a ruled row's "…", on its line, are not drawn.
+      .filter((b) => !dots || Math.abs(b.t - dots.t) >= 0.5 || b.l <= dots.l + 0.5)
       .map((b) => ({
         l: Math.max(b.l, clip.l),
         t: Math.max(b.t, clip.t),
