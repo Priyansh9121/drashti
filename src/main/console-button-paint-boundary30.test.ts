@@ -69,3 +69,11 @@ it('the ring and shine are inert private transform/opacity paint, held with the 
   expect(css).toContain('pointer-events: none');
   expect(css).toContain('var(--a30-ring-x), var(--a30-ring-y)');
 });
+
+it('the band of light that crosses a key pointed at is moved by the graphics chip, never drawn again by the page', () => {
+  expect(/@keyframes b31-light \{[\s\S]*?\n\}/.exec(keys)?.[0]).toMatch(
+    /^@keyframes b31-light \{\s*to \{\s*transform: translateX\(18%\);\s*\}\s*\}$/u,
+  );
+  // As a transition of the key's own background it was one drawing of the key a frame, for 700 ms.
+  expect(keys).not.toMatch(/background-position\s+\d/u);
+});

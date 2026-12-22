@@ -309,7 +309,9 @@ function MediaFiles({ platform }: { platform: string }) {
   const marked = useMedia((s) => s.marked);
   const anchorId = useMedia((s) => s.anchorId);
   const listRef = useRef<HTMLUListElement>(null);
-  const [view, setView] = useState({ top: 0, height: 800 });
+  // Until its height is measured, a frame later: the rows a window this tall can show and none beyond them, as every row
+  // drawn at once holds the press that opened the list (alpha.31).
+  const [view, setView] = useState(() => ({ top: 0, height: window.innerHeight - MARGIN }));
   // "No media yet" scrolls in a short room: the keyboard can scroll it then (as ui/scrolls.ts's boxes). Decided as it
   // is laid out, before its first paint and in the same frame as any change of its size, never a task later as
   // useScrolls's is: a check of the page (axe) run in between finds a scrolling box with nothing to focus (alpha.27,
