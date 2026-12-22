@@ -9,9 +9,12 @@ Each version, newest first. A version's section is what Help › Check for Updat
 - Smoother at work: long playlists and decks draw a screenful at once, scrolling never shows an empty list, dragging a divider moves only the columns, and a first press while the window opens is no longer lost.
 - Lighter at rest: with nothing playing Drashti wakes the computer about 11 times a second, not 190, and the sound page rests.
 - A new look: 54 colours, all shiny but two. Five Ultra Pro Max (Crown Jewels, Black Sun, Phoenix Fire, Diamond Royale, Palace Sunrise) with five slowly moving lights, 13 Extreme with moving light, 17 Master, 17 Shiny, and plain Black and White. An older colour opens as the nearest new one. The light stops with Motion Off and reduced motion.
-- 3D buttons that go down when pressed, one answer everywhere for arrows, folders, switches and levels, and a Pro and Simple switch that slides.
+- 3D buttons that go down when pressed, even at a quick tap, one answer everywhere for arrows, folders, switches and levels, and a Pro and Simple switch that slides. Lower Thirds, Picture in Picture, the slide editor and the other windows wear the same look.
 - Simple Mode: the right column no longer shakes; Picture in Picture is in the top bar, on from the start.
 - Pro Mode: what is on the screens is listed under LIVE while no tool is open; what comes next is named in full.
+- With a projector connected the opening no longer stays up while the computer gets its pictures ready.
+- Two messages at once at the top of a small window no longer hide Next, Back and Oops.
+- Chat in a small window: the box to type in comes into sight as it opens.
 - Quitting no longer waits for a display copy.
 - Files from phones and Share with Phones and Tablets are gone from the window; phones already allowed to add files no longer can.
 
