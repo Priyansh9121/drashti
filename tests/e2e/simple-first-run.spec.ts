@@ -1,3 +1,4 @@
+import { expectLiveWords } from './live-words';
 import { expect, test } from '@playwright/test';
 import { expectNoSeriousA11yIssues } from './a11y';
 import { launchApp, operatorPage, operatorReady, type PageGlobals, relaunchApp } from './helpers';
@@ -80,7 +81,7 @@ test('never while a slide is live: not then, but the next time Simple Mode opens
   await toSimple(win);
   await expect(win.getByTestId('simple-mode')).toBeVisible();
   // The window has the show's state (it says what is live), so it has decided: no steps.
-  await expect(win.getByTestId('live-text')).toContainText('Live:');
+  await expectLiveWords(win, 'Language test slides · slide 1 of 3');
   await expect(win.getByTestId('simple-first-run')).toHaveCount(0);
   expect(await stillToCome(win)).toBe(true);
   // Cleared, and Simple Mode opens again: the steps come.

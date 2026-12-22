@@ -62,7 +62,97 @@ require(process.argv.at(-1));
             ? fork(path, [...(args ?? []), modulePath], options)
             : fork(modulePath, args, options);
       }, wrapper);
+      // The 22 Dec whole-pass sync-EIO miss occurred before any recording was started:
+      // its header press opened no stream window. Record the actual press, panel mount,
+      // and unchanged Main watch handler, so a subsequent check diagnoses that path.
+      if (fault === 'sync-EIO') {
+        await app.evaluate(({ ipcMain, app }) => {
+          const receipts: unknown[] = [];
+          (globalThis as { a30StreamStartup?: unknown[] }).a30StreamStartup = receipts;
+          const handlers = (
+            ipcMain as typeof ipcMain & {
+              _invokeHandlers: Map<
+                string,
+                (event: { sender: { id: number } }, ...args: unknown[]) => unknown
+              >;
+            }
+          )._invokeHandlers;
+          const handler = handlers.get('stream:watch-preview');
+          if (!handler) throw new Error('No real stream watch handler to observe');
+          handlers.set('stream:watch-preview', (event, ...args) => {
+            receipts.push({ at: Date.now(), kind: 'watch-preview', sender: event.sender.id, args });
+            return handler(event, ...args);
+          });
+          app.on('web-contents-created', (_event, contents) => {
+            receipts.push({ at: Date.now(), kind: 'web-contents-created', id: contents.id });
+            contents.on('did-finish-load', () =>
+              receipts.push({
+                at: Date.now(),
+                kind: 'did-finish-load',
+                id: contents.id,
+                url: contents.getURL(),
+              }),
+            );
+            contents.on('render-process-gone', (_event, details) =>
+              receipts.push({ at: Date.now(), kind: 'render-process-gone', id: contents.id, details }),
+            );
+          });
+        });
+        await win.evaluate(() => {
+          const events: unknown[] = [];
+          (globalThis as { a30StreamPress?: unknown[] }).a30StreamPress = events;
+          for (const kind of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click']) {
+            document.addEventListener(
+              kind,
+              (event) => {
+                if (events.length >= 100 || !(event instanceof MouseEvent)) return;
+                const button = document.querySelector('[data-testid="open-stream"]');
+                const target = event.target instanceof Element ? event.target : null;
+                const box = button?.getBoundingClientRect();
+                events.push({
+                  at: Date.now(),
+                  kind,
+                  onStream: !!button && event.target instanceof Node && button.contains(event.target),
+                  target: target?.closest('[data-testid]')?.getAttribute('data-testid') ?? target?.tagName,
+                  x: event.clientX,
+                  y: event.clientY,
+                  box: box ? { x: box.x, y: box.y, width: box.width, height: box.height } : null,
+                });
+              },
+              true,
+            );
+          }
+          let seen = false;
+          const observer = new MutationObserver(() => {
+            const panel = document.querySelector('[data-testid="open-stream-settings"]');
+            if (!seen && panel) {
+              seen = true;
+              events.push({ at: Date.now(), kind: 'stream-panel-mounted' });
+              observer.disconnect();
+            }
+          });
+          observer.observe(document, { subtree: true, childList: true });
+        });
+      }
       await setUpStream(app, win, await freePort(), dir, false);
+      if (fault === 'sync-EIO') {
+        const main = await app.evaluate(
+          () =>
+            (globalThis as { a30StreamStartup?: { kind: string; args?: unknown[] }[] }).a30StreamStartup ??
+            [],
+        );
+        const press = await win.evaluate(
+          () =>
+            (globalThis as { a30StreamPress?: { kind: string; onStream?: boolean }[] }).a30StreamPress ?? [],
+        );
+        for (const kind of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click'])
+          expect(
+            press.filter((event) => event.kind === kind && event.onStream),
+            `one actual ${kind} reaches Stream`,
+          ).toHaveLength(1);
+        expect(press.some((event) => event.kind === 'stream-panel-mounted')).toBe(true);
+        expect(main.some((event) => event.kind === 'watch-preview' && event.args?.[0] === true)).toBe(true);
+      }
       // The stream's page's warm-up over first, untimed (GA29f's Mac, 17 Dec; stream-live.spec.ts:639's O42): its page
       // gives the encoder no frame until its show is on screen (capture.ts), and on CI's virtual Mac its warm-up, begun
       // as setUpStream opened it, ran into the 20 s for the first bytes. What this test measures is the recording alone.
@@ -112,7 +202,25 @@ require(process.argv.at(-1));
       await expect.poll(async () => (await notices(win)).join(' ')).toContain(cause);
       if (earlier) expect(readFileSync(earlier.file)).toEqual(earlier.bytes);
     } finally {
-      await app.close();
+      try {
+        if (fault === 'sync-EIO') {
+          const main = await app
+            .evaluate(() => (globalThis as { a30StreamStartup?: unknown[] }).a30StreamStartup ?? [])
+            .catch((error: unknown) => ({ error: String(error) }));
+          const page = await operatorPage(app)
+            .then((win) =>
+              win.evaluate(() => (globalThis as { a30StreamPress?: unknown[] }).a30StreamPress ?? []),
+            )
+            .catch((error: unknown) => ({ error: String(error) }));
+          const evidence = JSON.stringify({ main, page }, null, 2);
+          writeFileSync(test.info().outputPath('stream-startup-receipts.json'), evidence);
+          await test
+            .info()
+            .attach('stream-startup-receipts', { body: evidence, contentType: 'application/json' });
+        }
+      } finally {
+        await app.close();
+      }
     }
   });
 }

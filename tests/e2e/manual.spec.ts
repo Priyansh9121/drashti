@@ -1,3 +1,4 @@
+import { expectLiveWords } from './live-words';
 import type { ElectronApplication } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
@@ -187,7 +188,7 @@ test('Print… and Save as PDF… wait while anything is up, saying so; with not
     if (!first) throw new Error('No presentation to put up');
     await d.engine.dispatch({ type: 'goLive', presentationId: first.id, slideIndex: 0 });
   });
-  await expect(win.getByTestId('live-text')).toContainText('Live:');
+  await expectLiveWords(win, 'Language test slides · slide 1 of 3');
   await chooseMenuItem(app, 'manual');
   const manual = win.getByTestId('manual');
   await expect(manual).toBeVisible();

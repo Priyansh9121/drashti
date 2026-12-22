@@ -585,3 +585,73 @@ for (const help of [false, true])
         await app.close();
       }
     });
+
+// Mandatory replacement for the protected show-control part of the old top-bar
+// circuit above. It makes no claim about retired More folding or tool placement.
+test('the five show controls keep complete 2px focus rings through native Tab at 1024 × 645 and 1410 × 900, Help off and on', async () => {
+  test.setTimeout(180_000);
+  const controls = [
+    { key: 'protected-back', selector: '[data-testid="show-back"]' },
+    { key: 'protected-next', selector: '[data-testid="show-next"]' },
+    { key: 'protected-oops', selector: '[data-testid="show-oops"]' },
+    { key: 'protected-clear-all', selector: '[data-bar-room="clear-all"] > button' },
+    { key: 'protected-blackout', selector: '[data-testid="blackout-button"]' },
+  ] as const;
+  for (const help of [false, true]) {
+    const { app } = await launchApp();
+    try {
+      const win = await operatorPage(app);
+      await operatorReady(win);
+      const show = await setUpPlaceholderShow(win, { video: false });
+      for (const [presentationId, slideIndex] of [
+        [show.welcomeId, 0],
+        [show.kirtanId, 1],
+      ] as const) {
+        const result = await win.evaluate(
+          ({ presentationId, slideIndex }) =>
+            (globalThis as PageGlobals).drashti.engine.dispatch({
+              type: 'goLive',
+              presentationId,
+              slideIndex,
+            }),
+          { presentationId, slideIndex },
+        );
+        expect(result.ok).toBe(true);
+      }
+      if (help) await helpOn(win);
+      else await expect(win.getByTestId('help-toggle')).toHaveAttribute('aria-pressed', 'false');
+      for (const size of [CI_WINDOW, { width: 1410, height: 900 }]) {
+        await sizeOperatorWindow(app, win, size);
+        const where = `${size.width} × ${size.height}, Help ${help ? 'on' : 'off'}`;
+        for (const control of controls) {
+          const target = win.locator(control.selector);
+          await expect(target, `${where}: exactly one ${control.key}`).toHaveCount(1);
+          await expect(target, `${where}: visible ${control.key}`).toBeVisible();
+          await expect(target, `${where}: enabled ${control.key}`).toBeEnabled();
+          expect(
+            await target.evaluate((node) => (node as HTMLElement).tabIndex),
+            `${where}: native stop ${control.key}`,
+          ).toBeGreaterThanOrEqual(0);
+          await target.evaluate((node, key) => node.setAttribute('data-focus-keeper-key', key), control.key);
+        }
+        // Start outside the protected buttons; only real Tab events may reach them.
+        await win.getByTestId('help-toggle').focus();
+        const reached: string[] = [];
+        for (let count = 0; count < 200 && new Set(reached).size < controls.length; count++) {
+          await win.keyboard.press('Tab');
+          const at = await ringCut(win, 'body');
+          if (!at || !controls.some((control) => control.key === at.identity)) continue;
+          expect(at.ring, `${where}: ${at.identity} has its at-least-2px native ring`).toBe(true);
+          expect(at.cuts, `${where}: ${at.identity} ring is not clipped by more than 0.5px`).toEqual([]);
+          reached.push(at.identity);
+        }
+        expect(
+          reached.slice().sort(),
+          `${where}: all five literal show controls reached once by native Tab`,
+        ).toEqual(controls.map((control) => control.key).sort());
+      }
+    } finally {
+      await app.close();
+    }
+  }
+});

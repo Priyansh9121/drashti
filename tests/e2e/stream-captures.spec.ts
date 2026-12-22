@@ -1,3 +1,5 @@
+import { writeFileSync } from 'node:fs';
+import type { BrowserWindow } from 'electron';
 import { expect, type Page, test } from '@playwright/test';
 import type { StreamProfileInput } from '../../src/shared/stream';
 import { allowTestTime, STRICT, vmCapTimed, type Waits, waitsFor } from './ci-virtual-mac';
@@ -262,11 +264,13 @@ const startBorrowedAsk = (page: Page, settleAfterMs: number) =>
           setTimeout(() => {
             kept.borrowedForTest = stream;
             kept.borrowedAnswerForTest = 'given';
+            console.info(`S28-B-ANSWER ${kept.borrowedAnswerForTest}`);
           }, settleAfterMs);
         },
         (error: unknown) => {
           const { name } = (error ?? {}) as { name?: unknown };
           kept.borrowedAnswerForTest = typeof name === 'string' ? name : 'refused';
+          console.info(`S28-B-ANSWER ${kept.borrowedAnswerForTest}`);
         },
       );
     return 'asked';
@@ -338,23 +342,64 @@ for (const [settleAfterMs, slow] of SETTLE)
       await program.evaluate(() => {
         (globalThis as { beforeForTest?: true }).beforeForTest = true;
       });
+      const native = await app.browserWindow(program);
+      await native.evaluate((window: BrowserWindow) => {
+        const receipt: {
+          navigations: { at: number; url: string }[];
+          answers: { at: number; name: string }[];
+          initialUrl: string;
+        } = {
+          navigations: [],
+          answers: [],
+          initialUrl: window.webContents.getURL(),
+        };
+        (window as BrowserWindow & { s28BorrowedReceipt?: typeof receipt }).s28BorrowedReceipt = receipt;
+        // did-navigate is a committed main-frame document navigation, not an in-page URL change.
+        window.webContents.on('did-navigate', (_event, url) =>
+          receipt.navigations.push({ at: Date.now(), url }),
+        );
+        window.webContents.on('console-message', (details) => {
+          if (details.message.startsWith('S28-B-ANSWER '))
+            receipt.answers.push({ at: Date.now(), name: details.message.slice('S28-B-ANSWER '.length) });
+        });
+      });
       const asked = Date.now();
       expect(await startBorrowedAsk(program, settleAfterMs), 'the ask is made').toBe('asked');
-      // The page as it is (its first page, or started again) and the ask's answer once it has one. A read B's restart
-      // cuts off is "not yet", and the page is read again.
-      let last: { before: boolean; answer: string | null } = { before: true, answer: null };
+      // Main observes the actual committed replacement document, or the named answer of the real borrowed ask.
+      // Neither observation waits for JavaScript in the page whose context is being replaced.
+      const last: { before: boolean; answer: string | null } = { before: true, answer: null };
       await expect
         .poll(
           async () => {
             if (crashes.length > 0)
               return `crashed: the picture page’s renderer ended (${String(crashes.length)})`;
-            const now = await program
-              .evaluate(() => {
-                const g = globalThis as { beforeForTest?: true; borrowedAnswerForTest?: string };
-                return { before: g.beforeForTest === true, answer: g.borrowedAnswerForTest ?? null };
-              })
-              .catch(() => null);
-            if (now) last = now;
+            // A renderer evaluate can wait across its real reload and exhaust the 10 s while Main has
+            // already restarted it. Observe the actual committed document/refusal from Main instead.
+            const receipt = await native.evaluate(
+              (window: BrowserWindow) =>
+                (
+                  window as BrowserWindow & {
+                    s28BorrowedReceipt?: {
+                      navigations: { at: number; url: string }[];
+                      answers: { at: number; name: string }[];
+                      initialUrl: string;
+                    };
+                  }
+                ).s28BorrowedReceipt,
+            );
+            if (!receipt) throw new Error('No native S28 receipt');
+            if (
+              receipt.navigations.some(
+                (navigation) =>
+                  navigation.at >= asked &&
+                  navigation.at - asked <= 10_000 &&
+                  navigation.url === receipt.initialUrl,
+              )
+            )
+              last.before = false;
+            last.answer =
+              receipt.answers.filter((answer) => answer.at >= asked && answer.at - asked <= 10_000).at(-1)
+                ?.name ?? null;
             if (!last.before) return 'started again';
             if (last.answer !== null && last.answer !== 'given') return `refused: ${last.answer}`;
             return `not yet: ${JSON.stringify(last)}`;
@@ -362,11 +407,25 @@ for (const [settleAfterMs, slow] of SETTLE)
           { message: 'refused, or the stream page starts again (S28 B)', timeout: 10_000 },
         )
         .toMatch(/^(started again|refused: )/u);
+      const receipt = await native.evaluate(
+        (window: BrowserWindow) =>
+          (window as BrowserWindow & { s28BorrowedReceipt?: unknown }).s28BorrowedReceipt,
+      );
+      const nativeEvidence = JSON.stringify({ asked, receipt, last }, null, 2);
+      writeFileSync(test.info().outputPath('s28-native-navigation.json'), nativeEvidence);
+      await test.info().attach('s28-native-navigation', {
+        body: nativeEvidence,
+        contentType: 'application/json',
+      });
       const lines = logLines(userData).filter((line) => line.includes(STARTED_AGAIN));
       if (!last.before) {
         // B: the grant no capture of the page's own picture used started the page again, ending what it held.
         process.stdout.write(`S28: the page started again after ${String(Date.now() - asked)} ms${slow}\n`);
         expect(lines, 'once, logged').toHaveLength(1);
+        expect(
+          await program.evaluate(() => (globalThis as { beforeForTest?: true }).beforeForTest === true),
+          'the committed new document did not retain the old context flag',
+        ).toBe(false);
         await expect(program.getByTestId('program-root')).toHaveAttribute('data-camera', 'on');
       } else {
         process.stdout.write(`S28: borrowed after its frame was taken away ${String(last.answer)}${slow}\n`);
