@@ -1,4 +1,5 @@
 import type { ElectronApplication, Page } from '@playwright/test';
+import { settled } from './a11y';
 import { expect, test } from '@playwright/test';
 import type { Appearance } from '../../src/shared/appearance/appearances';
 import { contrastRatio } from '../../src/shared/contrast';
@@ -834,6 +835,8 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
     true,
     '2px',
   ]);
+  // The mode's own arrival over (a chosen row's shadow grows into its place).
+  await settled(win);
   expect.soft(await newWaysToDraw(win), 'Simple Mode').toEqual([]);
   expect(await overCorners(win), "Simple Mode: the columns' corners").toEqual([]);
   // Simple Mode's Back and Next in line with its live picture, the next picture from its left edge (it has no Oops).
