@@ -1,4 +1,4 @@
-import { DEFAULT_DARK, DEFAULT_LIGHT } from './approved-appearance-axis';
+import { ACTIVE_APPEARANCES, DEFAULT_DARK, DEFAULT_LIGHT } from './approved-appearance-axis';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -250,7 +250,14 @@ test('show controls, thumbnails and the live picture never move, in Pro Mode and
 test('dialogs, sheets, menus and notices: still where a key opens them, painted by the operator layer where the pointer does, and they leave unseen by the show’s keys (847a5be00)', async () => {
   test.setTimeout(300_000);
   await eachOperatorMode(async (app, win, mode) => {
-    if (mode.first) await helpOn(win);
+    if (mode.first) {
+      await helpOn(win);
+      // In a colour whose light stands still: a shiny one's passes over its bars by itself, whatever is pressed.
+      const plain = ACTIVE_APPEARANCES.find((a) => a.base === 'dark' && !a.moving?.kinds.length)?.id ?? '';
+      await chooseMenuItem(app, `appearance-${plain}`);
+      await expect(win.locator('html')).toHaveAttribute('data-appearance', plain);
+      await expect(win.locator('html')).toHaveAttribute('data-look-motion', '');
+    }
     const animationOf = (sel: string) =>
       win
         .locator(sel)
