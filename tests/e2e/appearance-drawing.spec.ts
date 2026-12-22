@@ -2,9 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { Appearance } from '../../src/shared/appearance/appearances';
 import { familyOf } from '../../src/shared/appearance/appearances';
-import consoleCatalogue from '../../src/shared/appearance/catalogues/console.json';
-import { combinationAppearance } from '../../src/shared/appearance/combination-appearance';
-import { parseDraftCatalogue } from '../../src/shared/appearance/draft-combination-schema';
+import { ACTIVE_APPEARANCES } from './approved-appearance-axis';
 import type { PageGlobals } from './helpers';
 import { chooseMenuItem, launchApp, operatorPage, operatorReady } from './helpers';
 import { settled } from './a11y';
@@ -17,10 +15,7 @@ import { settled } from './a11y';
  * and the panels' title strips may be a static gradient (decoration only), never moving and never on a show
  * control, the live picture or words; Black and White draw none. Placeholder content only.
  *
- * alpha.29: the appearances are the Console arrangement's colour sets (FAMILY_IDS below). Each one's header is its
- * top zone's surface (combination-appearance.ts: header and its far end both --zone-top-surface, so no header
- * gradient; the arranged header paints that surface, header-arrangement.css), and its compatibility colours (the
- * warning's among them) are its catalogue tokens as combinationAppearance names them.
+ * The appearances are the owner's 51 colours (FAMILY_IDS below).
  */
 
 const style = (l: Locator, prop: string, pseudo: string | null = null) =>
@@ -87,14 +82,10 @@ async function plainHeader(header: Locator, name: string, a: Appearance) {
  * Every appearance (Session 60: 64, in families), one family to a launch: the same checks for every one, the suite's
  * time growing by the appearances and not by a start of Drashti for each.
  *
- * alpha.29 (CHANGES-29 Colour §1–2: the old appearances are gone; each layout has its own colour sets, the same ten
- * defaults among them): every colour set the menu lists in Console, the arrangement Pro opens in (68105b6ba), as the
- * app presents them (appearance-service.ts listFor: combinations.list(arrangement).map(combinationAppearance);
- * bc490edcf, 0a52754d5), so each one's expected colours are its catalogue tokens as the app maps them. 100 sets, in
- * their families as the menu heads them (familyOf: the ten defaults under Default, then Mandir, Deep night, Daylight,
- * Pastel, Jewel, Earth, Festival, Seasonal, High contrast and Monochrome accent, in the catalogue's order).
+ * alpha.31: the owner's 51 colours (alpha.30: ids 01 to 66, in the eight groups the menu heads them with), as the app
+ * itself lists them. alpha.29's 100 colour sets and their eleven families are gone from the app.
  */
-const CATALOGUE = parseDraftCatalogue(consoleCatalogue).combinations.map(combinationAppearance);
+const CATALOGUE = ACTIVE_APPEARANCES;
 const FAMILY_IDS = [...new Set(CATALOGUE.map(familyOf))].map((family) => ({
   family,
   list: CATALOGUE.filter((a) => familyOf(a) === family),

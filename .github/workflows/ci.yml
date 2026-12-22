@@ -1,10 +1,12 @@
 name: CI
 
-# The repository is public, so standard runners are free: the end-to-end and
-# packaging jobs run on macOS and Windows for every push to phase1 and main,
-# pull requests and manual runs (a manual run can target one OS), and the
-# end-to-end suite again in Black on Windows (Session 41). Pushes to other
-# branches get the Ubuntu checks and the secret scan only.
+# The owner's rule since alpha.31 (22 Dec 2026): heavy testing on the owner's Mac, and here a small set that passes,
+# made for the new look. So every push to phase1 and main, and every pull request, runs the secret scan, the Ubuntu
+# checks and the small set in the app on Windows, an Apple silicon Mac and an Intel Mac (small-set, below), and a
+# release needs all five green (scripts/release-gate.mjs). Pushes to other branches get the secret scan and the Ubuntu
+# checks only. The full round (every end-to-end test in parts on macOS and Windows, again in Black on Windows, and the
+# installers) runs when it is started by hand (a manual run can target one OS). The repository is public, so standard
+# runners are free.
 #
 # A manual run can also be a quick check: only the end-to-end specs it names
 # (repeated if asked), quietly, or the screenshots, with no packaging.
@@ -52,10 +54,6 @@ concurrency:
 permissions:
   contents: read
 
-# Owner decision, 22 Dec 14:42: named obsolete tests only, restored for alpha.31.
-env:
-  DRASHTI_ALPHA30_REVIEWED_DEFERRALS: '1'
-
 jobs:
   secrets:
     name: Secret scan (gitleaks, whole history)
@@ -81,18 +79,11 @@ jobs:
 
   checks:
     name: Typecheck, lint, unit tests (Ubuntu)
-    outputs:
-      alpha30: ${{ steps.release-policy.outputs.alpha30 }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Owner, 22 Dec 18:44: "PUSH CI ONLY secret scan+types+lint", alpha.30 only; restore for alpha.31.
-      - name: Read the alpha.30-only CI policy
-        id: release-policy
-        shell: bash
-        run: node -e "console.log('alpha30=' + (require('./package.json').version === '1.0.0-alpha.30'))" >> "$GITHUB_OUTPUT"
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -124,23 +115,19 @@ jobs:
       # times; if it still cannot be had, a warning says why and those tests are skipped, as before. A download that
       # does not match its SHA-256 fails the job.
       - name: CI's Linux FFmpeg, its pinned SHA-256
-        if: steps.release-policy.outputs.alpha30 != 'true'
         id: ci-ffmpeg-pin
         run: echo "sha256=$(node scripts/fetch-ci-ffmpeg.mjs --sha256)" >> "$GITHUB_OUTPUT"
       - name: Restore CI's Linux FFmpeg download
-        if: steps.release-policy.outputs.alpha30 != 'true'
         id: ci-ffmpeg-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/drashti/ffmpeg-ci
           key: ffmpeg-ci-linux-x64-${{ steps.ci-ffmpeg-pin.outputs.sha256 }}
       - name: Fetch CI's Linux FFmpeg (if it cannot be had, its tests skip, with a warning)
-        if: steps.release-policy.outputs.alpha30 != 'true'
         id: ci-ffmpeg
         run: node scripts/fetch-ci-ffmpeg.mjs
       - name: Save CI's Linux FFmpeg download (pushes to main and phase1)
         if: >-
-          steps.release-policy.outputs.alpha30 != 'true' &&
           steps.ci-ffmpeg.outputs.ready == 'true' && steps.ci-ffmpeg-cache.outputs.cache-hit != 'true' &&
           github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/phase1')
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -148,23 +135,84 @@ jobs:
           path: ~/.cache/drashti/ffmpeg-ci
           key: ffmpeg-ci-linux-x64-${{ steps.ci-ffmpeg-pin.outputs.sha256 }}
       - name: Fetch the Electron binary before the tests (a GitHub 504 retried here, never in a test)
-        if: steps.release-policy.outputs.alpha30 != 'true'
         shell: bash
         continue-on-error: true
         run: for i in 1 2 3 4; do node -e "require('electron')" && break; echo "Electron fetch try $i failed; retrying"; sleep 20; done
       - name: Unit tests (inside Electron's Node)
-        if: steps.release-policy.outputs.alpha30 != 'true'
         run: pnpm test
+
+  # The small set (alpha.31, why at the top): eight short shows in the built app (playwright.small.config.ts says which
+  # and what each guards) on each kind of computer Drashti is made for. The release gate needs every one of them green:
+  # one that failed, was skipped or cancelled, passed only on its retry or never started stops the release.
+  small-set:
+    name: Small set in the app (${{ matrix.os }})
+    needs: [secrets, checks]
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/phase1'))
+    strategy:
+      fail-fast: false
+      matrix:
+        # macos-latest is Apple silicon.
+        os: [windows-latest, macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    # About four times what it should take: a job that hangs fails, in time to be read the same evening.
+    timeout-minutes: 60
+    steps:
+      - name: Keep the Mac awake for the whole job (reports, never fails)
+        if: runner.os == 'macOS'
+        continue-on-error: true
+        run: nohup caffeinate -dimsu -t 3600 > /dev/null 2>&1 &
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Log the runner CPU (no identity)
+        run: node scripts/ci-hardware.mjs
+      - run: pnpm install --frozen-lockfile
+      - name: Cache FFmpeg downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/drashti
+          key: ffmpeg-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch-ffmpeg.mjs') }}
+      - name: Fetch FFmpeg
+        run: node scripts/fetch-ffmpeg.mjs
+      # Electron's binary fetched before anything starts Electron: why, at the checks job's step (above).
+      - name: Fetch the Electron binary before the tests (a GitHub 504 retried here, never in a test)
+        shell: bash
+        continue-on-error: true
+        run: for i in 1 2 3 4; do node -e "require('electron')" && break; echo "Electron fetch try $i failed; retrying"; sleep 20; done
+      - name: Build Drashti
+        run: pnpm build
+      # The tests' temporary folders on the runner's own temp folder: why, at the app job's end-to-end steps (below).
+      - name: The small set (Playwright + Electron)
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
+        run: pnpm exec playwright test -c playwright.small.config.ts
+      - name: Cap the crash files in the report
+        if: always()
+        run: node scripts/cap-crash-files.mjs test-results 200
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-small-${{ matrix.os }}
+          path: |
+            playwright-report
+            test-results
+          if-no-files-found: ignore
+          retention-days: 7
 
   app:
     name: End-to-end and installers (${{ matrix.os }})
     needs: [secrets, checks]
-    # Owner, 22 Dec 18:44: alpha.30 push CI has no installer/unit/E2E jobs; release.yml is unchanged.
-    if: >-
-      needs.checks.outputs.alpha30 != 'true' && (
-      github.event_name == 'pull_request' ||
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/phase1')))
+    # The full round and the quick checks, by hand (why, at the top).
+    if: github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
@@ -699,17 +747,13 @@ jobs:
   # Session 58: parts 2 and 3 of the end-to-end suite on macOS and Windows (and the Mac's parts 4 and 5, alpha.27 and
   # 28), beside part 1 in the job above (Session 55 split the Mac in two first: from about 1 h 50 min into a job CI's
   # Mac stalled on video). The same runs as the jobs above, but not a quick check; no unit tests and no packaging (the
-  # job above does both). The release gate counts every part (scripts/release-gate.mjs).
+  # job above does both).
   app-parts:
     name: End-to-end, part ${{ matrix.part }} of ${{ matrix.os == 'macos-latest' && '10' || '3' }} (${{ matrix.os }})
     needs: [secrets, checks]
-    # Owner, 22 Dec 18:44: alpha.30 push CI is secrets/types/lint only; alpha.31 restores this matrix.
     if: >-
-      needs.checks.outputs.alpha30 != 'true' && (
-      github.event_name == 'pull_request' ||
-      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/phase1')) ||
-      (github.event_name == 'workflow_dispatch' && inputs.specs == '' &&
-      !inputs.screenshots && inputs.unit == '' && inputs.pixels_base == ''))
+      github.event_name == 'workflow_dispatch' && inputs.specs == '' &&
+      !inputs.screenshots && inputs.unit == '' && inputs.pixels_base == ''
     strategy:
       fail-fast: false
       matrix:
@@ -878,17 +922,13 @@ jobs:
   # starts begins in Black (DRASHTI_TEST_APPEARANCE), except in the tests of Follow the computer, the default and
   # a choice kept over a restart, which give their own switch (tests/e2e/helpers.ts, OWN_APPEARANCE). The same
   # runs as the jobs above, but not a quick check or a Mac-only run; no unit tests (the Windows job above runs
-  # them) and no packaging. The release gate counts each part (scripts/release-gate.mjs).
+  # them) and no packaging.
   app-black:
     name: End-to-end in Black, part ${{ matrix.part }} of 3 (windows-latest)
     needs: [secrets, checks]
-    # Owner, 22 Dec 18:44: alpha.30 push CI is secrets/types/lint only; alpha.31 restores Black, never a test pass.
     if: >-
-      needs.checks.outputs.alpha30 != 'true' && (
-      github.event_name == 'pull_request' ||
-      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/phase1')) ||
-      (github.event_name == 'workflow_dispatch' && inputs.os != 'macos' && inputs.specs == '' &&
-      !inputs.screenshots && inputs.unit == '' && inputs.pixels_base == ''))
+      github.event_name == 'workflow_dispatch' && inputs.os != 'macos' && inputs.specs == '' &&
+      !inputs.screenshots && inputs.unit == '' && inputs.pixels_base == ''
     # Session 58: in three parts side by side, as Windows' jobs above (the Mac's are ten since alpha.29).
     strategy:
       fail-fast: false

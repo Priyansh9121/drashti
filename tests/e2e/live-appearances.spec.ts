@@ -47,7 +47,7 @@ function token(a: Appearance, name: string): string {
 const rgb = (hex: string) =>
   `rgb(${[1, 3, 5].map((at) => String(parseInt(hex.slice(at, at + 2), 16))).join(', ')})`;
 
-test('White has its exact ground, header and panels, each the Console catalogue White’s own (#f8fbf9 its ground; alpha.28’s one light cream #f3eee3 went with the old appearances: 1d450e89c, cf6f14bd1), with no live decoration', async () => {
+test('White has its exact ground, header and panels, each the Console catalogue White’s own (#f8fbf9 its ground; alpha.28’s one light cream #f3eee3 went with the old appearances: 1d450e89c, cf6f14bd1)', async () => {
   const white = DEFAULT_LIGHT;
   const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: DEFAULT_LIGHT.id });
   try {
@@ -72,6 +72,17 @@ test('White has its exact ground, header and panels, each the Console catalogue 
     // The ground exactly the catalogue White's own, #f8fbf9 (BUILD-SPEC §8.8), by its token, as appearance-professional
     // .spec.ts holds it (b98c81478).
     expect(white.colours.ink).toBe(DEFAULT_LIGHT.colours.ink);
+  } finally {
+    await app.close();
+  }
+});
+
+test('White has no live decoration', async () => {
+  const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: DEFAULT_LIGHT.id });
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await expect(win.locator('html')).toHaveAttribute('data-appearance', DEFAULT_LIGHT.id);
     expect(await state(win)).toBeNull();
     expect(await moving(win)).toEqual([]);
   } finally {

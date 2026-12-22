@@ -195,6 +195,33 @@ const clearMade = (win: Page) =>
     (globalThis as unknown as { motionpanelsMade: Made[] }).motionpanelsMade.length = 0;
   });
 
+/** Every element a script moves from now on (Console's own motion, alpha.31), and how many of them match each selector. */
+const watchConsoleMoves = (win: Page) =>
+  win.evaluate(() => {
+    const w = globalThis as unknown as { consoleMoved?: Element[] };
+    if (w.consoleMoved) {
+      w.consoleMoved.length = 0;
+      return;
+    }
+    const moved: Element[] = (w.consoleMoved = []);
+    const animate = Reflect.get(Element.prototype, 'animate');
+    Element.prototype.animate = function (keyframes, options) {
+      moved.push(this);
+      return animate.call(this, keyframes, options);
+    };
+  });
+const consoleMoves = (win: Page, selectors: string[]) =>
+  win.evaluate(
+    (all) =>
+      all.map(
+        (selector) =>
+          (globalThis as unknown as { consoleMoved: Element[] }).consoleMoved.filter((node) =>
+            node.matches(selector),
+          ).length,
+      ),
+    selectors,
+  );
+
 /**
  * Observe the engine in this renderer, then establish an applied-state barrier with two reversible placeholder
  * show changes. Their revisions supersede a late initial snapshot. The quiet interval restarts on every received
@@ -468,6 +495,9 @@ test('a library drag lifts its decoration, marks the drop and settles without mo
  * to the chosen tab (operator-bindings.ts, a pointer cause; operator-items.ts), and nothing plays for a keyboard cause
  * (operator-runtime.ts allowed()). So the keyboard switch keeps its focus and paints nothing; a pointer switch paints
  * the chosen tab's marker once; Off removes it at once, and back to Lively nothing replays, the chosen tab kept focused.
+ *
+ * alpha.31: the approved Console motion (DESIGN.md "Movement", the owner's start of 20 Dec 2026) took the marker's place:
+ * one pill glides to the chosen tab and the tab's page arrives, once each, for the pointer alone. The rest is as it was.
  */
 test('tab switches consume their arrival once, keep keyboard focus, and never replay after Off', async () => {
   const { app } = await launchApp({
@@ -488,6 +518,8 @@ test('tab switches consume their arrival once, keep keyboard focus, and never re
     expect(
       await win.locator('#library-panel-presentations').evaluate((el) => el.matches(':hover, :focus-within')),
     ).toBe(false);
+    const moves = () => consoleMoves(win, ['[role="tabpanel"]', '[data-console-choice-pill]']);
+    await watchConsoleMoves(win);
     await win.keyboard.press('ArrowRight');
     await expect(win.getByTestId('library-tab-media')).toBeFocused();
     await letTimePass(win, 600, 'a keyboard switch’s tab motion would have started and ended');
@@ -495,29 +527,39 @@ test('tab switches consume their arrival once, keep keyboard focus, and never re
       (await records(win)).filter((r) => r.target === 'tabpanel'),
       'the pane’s own animations',
     ).toEqual([]);
+    expect(await moves(), 'a keyboard switch moves nothing').toEqual([0, 0]);
     expect(await made(win), 'a keyboard switch paints nothing').toEqual([]);
     const presentations = win.getByTestId('library-tab-presentations');
     await presentations.click();
     await expect(presentations).toHaveAttribute('aria-selected', 'true');
     await expect
-      .poll(
-        async () => (await madeOn(win, 'library-tab-presentations')).filter((kind) => kind === 'line'),
-        'a pointer switch glides the marker once',
-      )
-      .toEqual(['line']);
+      .poll(moves, 'a pointer switch brings the page and glides the pill, once each')
+      .toEqual([1, 1]);
+    expect(
+      (await madeOn(win, 'library-tab-presentations')).filter((kind) => kind === 'line'),
+      'alpha.29’s marker does not play beside the pill',
+    ).toEqual([]);
     await win.evaluate(async () => {
       await (globalThis as PageGlobals).drashti.appearance.setMotion('off');
     });
     await expect(win.locator('html')).toHaveAttribute('data-interface-motion', 'off');
     await expect(win.locator('[data-operator-motion-paint]')).toHaveCount(0);
+    expect(
+      await win
+        .locator('#library-panel-presentations, [data-console-choice-pill]')
+        .evaluateAll((nodes) => nodes.flatMap((node) => node.getAnimations()).length),
+      'Off stops both at once',
+    ).toBe(0);
     await clear(win);
     await clearMade(win);
+    await watchConsoleMoves(win);
     await win.evaluate(async () => {
       await (globalThis as PageGlobals).drashti.appearance.setMotion('lively');
     });
     await expect(win.locator('html')).toHaveAttribute('data-interface-motion', 'lively');
     await letTimePass(win, 300, 'changing the preference must not replay the consumed tab motion');
     expect((await records(win)).filter((r) => r.target === 'tabpanel')).toEqual([]);
+    expect(await moves(), 'nothing moves again').toEqual([0, 0]);
     expect(await made(win), 'nothing replays').toEqual([]);
     await expect(presentations).toBeFocused();
     expect((await records(win)).filter((r) => r.unsafe)).toEqual([]);
@@ -559,9 +601,16 @@ test('structural readiness restarts its quiet interval after a late engine updat
     // alpha.29 (lead-approved, 16 Dec; 847a5be00): the sheet's arrival is the operator motion's M1-06, which plays only
     // after the same full quiet interval (operator-runtime.ts modeNow, sinceShow > 800) and only for a pointer cause
     // (allowed()), so the Library opens by pointer, not alpha.28's keyboard.
+    // alpha.31: the sheet's motion is Console's own page arrival now (the approved DESIGN.md "Movement"), for a pointer
+    // cause still, and M1-06's face no longer plays beside it.
     await watchMade(win);
+    await watchConsoleMoves(win);
     await win.getByTestId('library-button').click();
-    await expect.poll(() => madeOn(win, 'library-sheet'), 'the sheet’s surface motion').toEqual(['face']);
+    await expect
+      .poll(() => consoleMoves(win, ['[data-testid="library-sheet"]']), 'the sheet arrives once')
+      .toEqual([1]);
+    expect(await madeOn(win, 'library-sheet'), 'with no second motion on it').toEqual([]);
+    expect((await records(win)).filter((r) => r.unsafe)).toEqual([]);
   } finally {
     await app.close();
   }
@@ -759,6 +808,11 @@ test('the first structural transitions reuse the pipelines made at warm-up', asy
  * are inert paints that take no pointer (operator-paint.ts), so nothing is left to settle and the arrival at each
  * commit is retired: each commit below now holds none (0, was 1). Every other check is kept as it was: nothing moves
  * the sheet or pane under the pointer at each control, in the list, or on leaving, and nothing replays.
+ *
+ * alpha.31: the approved Console motion brings the sheet and the pane as one page again (DESIGN.md "Movement", the owner's
+ * start of 20 Dec 2026), so a commit the pointer caused holds exactly one arrival, and one the keyboard caused holds none.
+ * Console's page plays to its own end, 200 ms, and does not end early as the pointer enters it (alpha.28's did: that has
+ * no successor); it is played out here, and every check after it is as it was.
  */
 test('entering a list settles its tab pane and Library parent, without replay on leaving', async () => {
   const { app } = await launchApp({
@@ -774,7 +828,28 @@ test('entering a list settles its tab pane and Library parent, without replay on
     // Capture and pause at the commit, before a slow rendering frame can outlast the entire entrance.
     const pauseArrival = (click: string, arrival: string) =>
       win.evaluate(pauseStructuralArrival, { click, arrival });
-    expect(await pauseArrival('[data-testid="library-button"]', '[data-testid="library-sheet"]')).toBe(0);
+    // The one paused at its commit, played to its end: it is over then, and leaves nothing on the page it brought.
+    const playOut = async (arrival: string) => {
+      const left = await win.locator(arrival).evaluate(async (el) => {
+        for (const animation of el.getAnimations()) {
+          animation.play();
+          await animation.finished;
+        }
+        await new Promise((drawn) => requestAnimationFrame(drawn));
+        const { transform, opacity } = getComputedStyle(el);
+        return { transform, opacity, running: el.getAnimations().length };
+      });
+      expect(left, `${arrival} stands as it is drawn`).toEqual({
+        transform: 'none',
+        opacity: '1',
+        running: 0,
+      });
+    };
+    const sheet = '[data-testid="library-sheet"]';
+    expect(await pauseArrival('[data-testid="library-button"]', sheet), 'one arrival').toBe(1);
+    await playOut(sheet);
+    // Each later opening's own arrivals, judged at the end so that every other check is still made.
+    const reopened: number[] = [];
     // Every control outside the list must settle the same structural ancestor too.
     for (const selector of [
       '[data-testid="library-close"]',
@@ -790,13 +865,14 @@ test('entering a list settles its tab pane and Library parent, without replay on
       expect(await win.getByTestId('library-sheet').evaluate((el) => el.getAnimations().length)).toBe(0);
       // Reopen by keyboard/programmatic click without moving the pointer off this control's final box.
       await win.keyboard.press('Escape');
-      expect(await pauseArrival('[data-testid="library-button"]', '[data-testid="library-sheet"]')).toBe(0);
+      expect(await pauseArrival('[data-testid="library-button"]', sheet), 'none from the keyboard').toBe(0);
       await expect(win.getByTestId('library-sheet')).not.toHaveAttribute('data-structure');
       await win.mouse.move(0, 0);
       expect(await win.getByTestId('library-sheet').evaluate((el) => el.getAnimations().length)).toBe(0);
       await closeLibrary(win);
       await win.mouse.move(0, 0);
-      expect(await pauseArrival('[data-testid="library-button"]', '[data-testid="library-sheet"]')).toBe(0);
+      reopened.push(await pauseArrival('[data-testid="library-button"]', sheet));
+      await playOut(sheet);
     }
     const list = win.getByTestId('presentation-list');
     const box = await list.boundingBox();
@@ -807,13 +883,18 @@ test('entering a list settles its tab pane and Library parent, without replay on
     await win.mouse.move(0, 0);
     await letTimePass(win, 300, 'leaving the list must not replay its sheet arrival');
     expect(await win.getByTestId('library-sheet').evaluate((el) => el.getAnimations().length)).toBe(0);
-    expect(await pauseArrival('[data-testid="library-tab-media"]', '#library-panel-media')).toBe(0);
+    expect(
+      await pauseArrival('[data-testid="library-tab-media"]', '#library-panel-media'),
+      'one arrival',
+    ).toBe(1);
+    await playOut('#library-panel-media');
     await win.getByTestId('media-list').focus();
     await expect(win.locator('#library-panel-media')).not.toHaveAttribute('data-lively');
     expect(await win.locator('#library-panel-media').evaluate((el) => el.getAnimations().length)).toBe(0);
     await win.locator('#library-search').focus();
     await letTimePass(win, 300, 'leaving the tab pane must not replay its consumed arrival');
     expect(await win.locator('#library-panel-media').evaluate((el) => el.getAnimations().length)).toBe(0);
+    expect(reopened, 'one arrival each time the pointer opens the Library again').toEqual([1, 1, 1, 1]);
   } finally {
     await app.close();
   }

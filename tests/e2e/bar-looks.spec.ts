@@ -269,17 +269,19 @@ test('normal Console OFF covers use authored soft surfaces at rest and hover in 
     const win = await operatorPage(app);
     await operatorReady(win);
     await win.emulateMedia({ contrast: 'no-preference' });
-    for (const mode of ['pro', 'simple'] as const) {
-      expect(
-        await win.evaluate((value) => (globalThis as PageGlobals).drashti.app.setMode(value), mode),
-      ).toMatchObject({ ok: true });
-      await expect(win.getByTestId(mode === 'simple' ? 'simple-buttons' : 'layer-bar')).toBeVisible();
-      for (const a of SETS) {
+    // Each colour is chosen in Pro Mode, the only one that chooses (Simple refuses), then read in both.
+    for (const a of SETS) {
+      const paint = activePaint(a.id);
+      for (const mode of ['pro', 'simple'] as const) {
         expect(
-          await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.choose(id), a.id),
+          await win.evaluate((value) => (globalThis as PageGlobals).drashti.app.setMode(value), mode),
         ).toMatchObject({ ok: true });
+        await expect(win.getByTestId(mode === 'simple' ? 'simple-buttons' : 'layer-bar')).toBeVisible();
+        if (mode === 'pro')
+          expect(
+            await win.evaluate((id) => (globalThis as PageGlobals).drashti.appearance.choose(id), a.id),
+          ).toMatchObject({ ok: true });
         await expect(win.locator('html')).toHaveAttribute('data-appearance', a.id);
-        const paint = activePaint(a.id);
         const rgb = (hex: string) =>
           `rgb(${[1, 3, 5].map((offset) => parseInt(hex.slice(offset, offset + 2), 16)).join(', ')})`;
         for (const id of mode === 'simple' ? SIMPLE_COVERS : COVERS) {

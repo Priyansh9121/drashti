@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { reviewedTestPatterns } from './scripts/alpha30-reviewed-deferrals.mjs';
 import { defineConfig, type PlaywrightTestConfig } from '@playwright/test';
 
 /**
@@ -95,11 +92,6 @@ function firstOnMac(config: PlaywrightTestConfig): PlaywrightTestConfig {
 
 const suite = defineConfig({
   testDir: 'tests/e2e',
-  // Owner-approved named obsolete checks only; no safety/output/release checks are exempted.
-  grepInvert: reviewedTestPatterns(
-    (JSON.parse(readFileSync(join(__dirname, 'package.json'), 'utf8')) as { version: string }).version,
-    process.env['DRASHTI_ALPHA30_REVIEWED_DEFERRALS'] === '1',
-  ),
   // Route C in the app with no stand-in (alpha.23, cap-realc): alpha.22's real caption packs and the live captions
   // engine, which CI fetches in a step of its own in the "End-to-end and installers" job (ci.yml). The parts leave
   // both specs out; that step (DRASHTI_E2E_REAL_CAPTIONS=1) names them.
@@ -143,14 +135,12 @@ const suite = defineConfig({
   expect: { timeout: 20_000 },
   fullyParallel: false,
   workers: 1,
-  // On CI (Sessions 31–36, TST-3): a .only left in fails the run, and so did a test that passes only on its retry
-  // (the retry stays, so the first attempt's trace and screenshots are kept). For alpha.29 alone that one is off, the
-  // owner's decision of 18 Dec 2026 ("Loosen for 29", O108), after round on round whose reds were timing on CI's
-  // starved virtual Macs and its Windows without a graphics chip: such a test is reported as flaky, and listed for the
-  // owner before publishing, but does not fail the run; one that fails both tries still does. alpha.30 turns it back
-  // on (failOnFlakyTests: Boolean(process.env['CI'])).
+  // On CI (Sessions 31–36, TST-3): a .only left in fails the run, and so does a test that passes only on its retry
+  // (the retry stays, so the first attempt's trace and screenshots are kept). alpha.29 and alpha.30 let such a test
+  // pass (the owner's "Loosen for 29", 18 Dec 2026, for the full round on CI's slow machines); the small set needs no
+  // such room.
   forbidOnly: Boolean(process.env['CI']),
-  failOnFlakyTests: false,
+  failOnFlakyTests: Boolean(process.env['CI']),
   retries: process.env['CI'] ? 1 : 0,
   // On CI each failed attempt is also said as it ends (FAIL_TEXT, tests/e2e/fail-text-reporter.ts): a run cancelled
   // before the list reporter's end block (GA29i, 17 Dec) still says what failed and why.

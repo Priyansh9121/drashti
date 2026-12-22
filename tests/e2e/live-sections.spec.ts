@@ -4,8 +4,7 @@ import { expectNoSeriousA11yIssues } from './a11y';
 import type { PageGlobals } from './helpers';
 import { launchApp, operatorPage, operatorReady, relaunchApp } from './helpers';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
-import { type ExpectedLiveTool, selectLiveTool } from './live-tools';
-import { expectTopBarFold } from './top-bar-fold';
+import { expectProToolInventory, type ExpectedLiveTool, selectLiveTool } from './live-tools';
 
 /*
  * The sections under LIVE (alpha.22; the owner, 24 Nov 2026: "remove more tools, bring out all the features with
@@ -56,49 +55,31 @@ const togglesInOrder = (live: Locator) =>
     .evaluateAll((all) => all.map((el) => el.getAttribute('data-testid')));
 
 /*
- * alpha.29, Pro Mode: alpha.28's complementary "Live" held both the tools and their sections. The Console arrangement
- * Pro opens in (68105b6ba) keeps the tools in the top bar, one horizontal toolbar (ToolRail.tsx PlacedToolRail, placement
- * 'topbar'; 2d2aa5976, eb8aa9072, 4dd45994e; ui29 CHANGES-29.md Layout §4, "Top bar: A, D, E, G, H"), and the open
- * tool's section in its own place under LIVE, the grid's `tool` slot in its right column (ArrangementLive.tsx: "the grid
- * keeps the tool and fixed Sound desk in their own slots"; design-zones/BUILD-SPEC.md §1, `right`). So the helpers below
- * take where the toggles are (`live`) and, apart, where the sections are (`sections`): for Pro Mode the top bar and the
- * whole right column (LIVE, the open tool's place and the Sound desk, all alpha.28's live column held); for Simple Mode,
- * which keeps alpha.28's live column (SimpleApp.tsx; CHANGES-29 Layout §9), its complementary "Live" for both.
+ * alpha.29, Pro Mode: alpha.28's complementary "Live" held both the tools and their sections. The Console keeps the
+ * tools in one vertical toolbar in the rail at the window's far right (ToolRail.tsx PlacedToolRail, placement 'rail': the
+ * approved Console, DESIGN.md "tools down the far right"; the top bar and its More until alpha.30), and the open tool's
+ * section in its own place under LIVE, the grid's `tool` slot in its right column (ArrangementLive.tsx: "the grid keeps
+ * the tool and fixed Sound desk in their own slots"). So the helpers below take where the toggles are (`live`) and,
+ * apart, where the sections are (`sections`): for Pro Mode the rail and the whole right column (LIVE, the open tool's
+ * place and the Sound desk, all alpha.28's live column held); for Simple Mode, which keeps alpha.28's live column
+ * (SimpleApp.tsx; CHANGES-29 Layout §9), its complementary "Live" for both.
  */
 const proToolsOf = (win: Page) =>
-  win.getByTestId('arrangement-grid').locator('[data-arrangement-slot="top"]');
+  win.getByTestId('arrangement-grid').locator('[data-arrangement-slot="rail"]');
 const proSectionsOf = (win: Page) => win.getByTestId('arrangement-grid').getByTestId('column-right');
 
-/**
- * The operator window's own size as it opens (src/main/windows/operator-window.ts: 1440 × 900), held so the top bar
- * keeps all ten tools as chips whatever the display: it folds tools into More only where it measures no room for its
- * live status beside them, and has room at 1440 (top-bar-fold.ts; the lead's rulings of 16 Dec 2026).
- */
+/** The operator window's own size as it opens (src/main/windows/operator-window.ts: 1440 × 900). */
 const OPERATOR_OPENS = { width: 1440, height: 900 } as const;
 
-/** The top bar toolbar's own items, in order: its chips, then More where it folds some tools. */
-const toolbarItemsInOrder = (tools: Locator) =>
-  tools
-    .getByRole('toolbar', { name: 'Tools', exact: true })
-    .locator('button')
-    .evaluateAll((all) => all.map((el) => el.getAttribute('data-testid')));
-
-/** More's menu items, in order (the menu is in the page while shut, hidden; on the window's body while open). */
-const moreItemsInOrder = (win: Page) =>
-  win
-    .getByTestId('tool-more-menu')
-    .locator('[data-testid^="tool-rail-"]')
-    .evaluateAll((all) => all.map((el) => el.getAttribute('data-testid')));
-
 /**
- * Axe over what alpha.28's live-rest held (the tools and the open section), now in two places: the top bar's tools and
+ * Axe over what alpha.28's live-rest held (the tools and the open section), now in two places: the rail's tools and
  * the open tool's place (as library-and-tools.spec.ts, dfe840daa).
  */
 async function expectToolsA11y(win: Page, what: string): Promise<void> {
   await expectNoSeriousA11yIssues(
     win,
-    `${what}: the tools in the top bar`,
-    '[data-arrangement-slot="top"] .placed-tools',
+    `${what}: the tools in the rail`,
+    '[data-arrangement-slot="rail"] .placed-tools',
   );
   await expectNoSeriousA11yIssues(win, what, '[data-arrangement-slot="tool"]');
 }
@@ -137,58 +118,34 @@ async function setMode(win: Page, mode: 'pro' | 'simple'): Promise<void> {
   await win.evaluate((m) => (globalThis as PageGlobals).drashti.app.setMode(m), mode);
 }
 
-test('under LIVE: no More tools section, ten named tools in the top bar’s one toolbar (its last ones in its More, as it measures), Pro starts closed and each real body opens alone by pointer and Enter at 1024 × 645', async () => {
+test('under LIVE: no More tools section, ten named tools in the rail’s one toolbar, Pro starts closed and each real body opens alone by pointer and Enter at 1024 × 645', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
   await sizeOperatorWindow(app, win, CI_WINDOW);
-  // Pro Mode's tools in the top bar, their sections in the right column (above, as the test below).
+  // Pro Mode's tools in the rail, their sections in the right column (above, as the test below).
   const tools = proToolsOf(win);
   const sections = proSectionsOf(win);
   // alpha.22's More tools section stays gone (the owner, 24 Nov 2026): no such section, nor its words drawn where the
-  // tools and their sections are (the top bar's More, below, draws "More"; "More tools" is only its name).
+  // tools and their sections are, nor the top bar's More.
   await expect(win.getByTestId('more-tools')).toHaveCount(0);
   await expect(win.getByTestId('group-more-tools-toggle')).toHaveCount(0);
   await expect(sections.getByText(/more tools/iu)).toHaveCount(0);
   await expect(tools.getByText(/more tools/iu)).toHaveCount(0);
+  await expect(win.getByTestId('tool-more')).toHaveCount(0);
+  // One vertical toolbar in the rail, the ten in their order and nothing else in it, one Tab stop, each in its own words.
+  await expectProToolInventory(win);
   const toolbar = tools.getByRole('toolbar', { name: 'Tools', exact: true });
-  await expect(toolbar.locator('..')).toHaveAttribute('data-tool-placement', 'topbar');
-  // Laid along the top bar (ToolRail.tsx PlacedToolRail: vertical only in a rail; 2d2aa5976).
-  await expect(toolbar).toHaveAttribute('aria-orientation', 'horizontal');
-  // The ten in their order: the toolbar's chips, then More's menu items (the top bar folds its last tools into More
-  // as it measures the room its live status needs, more than one at CI's 1024 px; top-bar-fold.ts, the lead's rulings
-  // of 16 Dec 2026, in place of 0f80bde1a's QR code, MIDI and OSC below 1280 px); More is the toolbar's last item.
-  const measured = await expectTopBarFold(win, 'the top bar at 1024 × 645');
-  expect(measured.length, 'tools folded into More at 1024 × 645').toBeGreaterThan(1);
-  const chips = SECTIONS.filter((s) => !measured.includes(s.id));
-  const folded = SECTIONS.filter((s) => measured.includes(s.id));
-  const inToolbar = await togglesInOrder(tools);
-  const inMore = await moreItemsInOrder(win);
-  expect([...inToolbar, ...inMore]).toEqual(SECTIONS.map((s) => `tool-rail-${s.id}`));
-  expect(inMore).toEqual(folded.map((s) => `tool-rail-${s.id}`));
-  expect(await toolbarItemsInOrder(tools)).toEqual([...inToolbar, 'tool-more']);
-  await expect(toolbar.locator('button[tabindex="0"]')).toHaveCount(1);
-  for (const s of chips) await expect(toggleOf(tools, s.id)).toHaveAccessibleName(s.title);
-  // More is a menu button; its menu's items are named in their own words too (read open: a shut menu is hidden).
-  const more = toolbar.getByTestId('tool-more');
-  const menu = win.getByTestId('tool-more-menu');
-  await expect(more).toHaveAttribute('aria-haspopup', 'menu');
-  await expect(more).toHaveAccessibleName(/^More tools/u);
-  await more.click();
-  await expect(win.getByRole('menu', { name: 'More tools', exact: true })).toBeVisible();
-  for (const s of folded) {
-    const item = menu.getByTestId(`tool-rail-${s.id}`);
-    await expect(item).toHaveAttribute('role', 'menuitem');
-    await expect(item).toHaveAccessibleName(s.title);
-  }
-  await more.click();
-  await expect(menu).toBeHidden();
+  await expect(toolbar.locator('..')).toHaveAttribute('data-tool-placement', 'rail');
+  await expect(toolbar).toHaveAttribute('aria-orientation', 'vertical');
+  expect(await togglesInOrder(tools)).toEqual(SECTIONS.map((s) => `tool-rail-${s.id}`));
+  await expect(toolbar.getByRole('button')).toHaveCount(SECTIONS.length);
+  for (const s of SECTIONS) await expect(toggleOf(tools, s.id)).toHaveAccessibleName(s.title);
   await expectAllFolded(tools, sections);
   await expectToolsA11y(win, 'the tools under LIVE, closed');
 
   for (const s of SECTIONS) {
-    // A folded tool is reached through More, as the operator reaches it (selectLiveTool).
     await selectLiveTool(win, s.id);
     await expectSelected(tools, s.id, sections);
     await expectToolsA11y(win, `${s.title} selected under LIVE`);
@@ -198,12 +155,11 @@ test('under LIVE: no More tools section, ten named tools in the top bar’s one 
   }
 
   // One Tab stop, complete Arrow traversal, Enter on every real tool. Space keeps Next in the show keymap.
-  // Along the chips with Right, the toolbar laid along the top bar (tool-rail-layout.ts toolRailKey: Right goes on).
-  const [firstChip] = chips;
-  if (!firstChip) throw new Error('No tools in the top bar');
-  await toggleOf(tools, firstChip.id).focus();
+  // Down the rail with Down (tool-rail-layout.ts toolRailKey), from the last round to the first; Up from the first
+  // round to the last; Home and End its two ends.
+  await toggleOf(tools, 'audio').focus();
   const reached: string[] = [];
-  for (const s of chips) {
+  for (const s of SECTIONS) {
     const trigger = toggleOf(tools, s.id);
     await expect(trigger).toBeFocused();
     reached.push((await trigger.getAttribute('data-testid')) ?? '');
@@ -211,52 +167,16 @@ test('under LIVE: no More tools section, ten named tools in the top bar’s one 
     await expectSelected(tools, s.id, sections);
     await win.keyboard.press('Enter');
     await expectAllFolded(tools, sections);
-    await win.keyboard.press('ArrowRight');
-  }
-  // From the last chip to More. More is a menu button (388b23aa8; ui29-tool-more.spec.ts): Down opens its menu at the
-  // first folded tool, and Down goes on in it. A tool chosen there shuts the menu and the keyboard goes back to More
-  // (ToolRail.tsx, 2d2aa5976: a folded tool's press closes the menu onto More), so Enter on More opens the menu again
-  // at that tool, where Enter shuts it.
-  await expect(more).toBeFocused();
-  await win.keyboard.press('ArrowDown');
-  for (const [index, s] of folded.entries()) {
-    const trigger = menu.getByTestId(`tool-rail-${s.id}`);
-    await expect(menu).toBeVisible();
-    await expect(trigger).toBeFocused();
-    reached.push((await trigger.getAttribute('data-testid')) ?? '');
-    await win.keyboard.press('Enter');
-    await expect(menu).toBeHidden();
-    await expect(more).toBeFocused();
-    await expectSelected(tools, s.id, sections);
-    await win.keyboard.press('Enter');
-    await expect(trigger).toBeFocused();
-    await win.keyboard.press('Enter');
-    await expect(menu).toBeHidden();
-    await expect(more).toBeFocused();
-    await expectAllFolded(tools, sections);
-    if (index < folded.length - 1) {
-      await win.keyboard.press('Enter');
-      await expect(trigger).toBeFocused();
-      await win.keyboard.press('ArrowDown');
-    }
+    await win.keyboard.press('ArrowDown');
   }
   expect(reached).toEqual(SECTIONS.map((s) => `tool-rail-${s.id}`));
-  // Home and End: the toolbar's ends, its first tool and More, whose Up opens its menu at the last tool.
+  await expect(toggleOf(tools, 'audio')).toBeFocused();
+  await win.keyboard.press('ArrowUp');
+  await expect(toggleOf(tools, 'osc')).toBeFocused();
   await win.keyboard.press('Home');
   await expect(toggleOf(tools, 'audio')).toBeFocused();
   await win.keyboard.press('End');
-  await expect(more).toBeFocused();
-  await win.keyboard.press('ArrowUp');
-  await expect(menu.getByTestId('tool-rail-osc')).toBeFocused();
-  // And round: past the last tool Down comes round the menu to its first (the first the top bar folds, as measured);
-  // Escape back to More, and Right comes round the toolbar to the first tool.
-  await win.keyboard.press('ArrowDown');
-  await expect(menu.getByTestId(`tool-rail-${measured[0] ?? 'none'}`)).toBeFocused();
-  await win.keyboard.press('Escape');
-  await expect(menu).toBeHidden();
-  await expect(more).toBeFocused();
-  await win.keyboard.press('ArrowRight');
-  await expect(toggleOf(tools, 'audio')).toBeFocused();
+  await expect(toggleOf(tools, 'osc')).toBeFocused();
   await expect(toolbar.locator('button[tabindex="0"]')).toHaveCount(1);
   await app.close();
 });
@@ -267,7 +187,7 @@ test('the selected Pro tool is retained across Simple Mode and back, each mode k
   const win = await operatorPage(app);
   await operatorReady(win);
   await sizeOperatorWindow(app, win, OPERATOR_OPENS);
-  // Simple Mode's tools and sections: its live column. Pro Mode's: the top bar and the right column (above).
+  // Simple Mode's tools and sections: its live column. Pro Mode's: the rail and the right column (above).
   const live = win.getByRole('complementary', { name: 'Live', exact: true });
   const tools = proToolsOf(win);
   const sections = proSectionsOf(win);
@@ -283,7 +203,7 @@ test('the selected Pro tool is retained across Simple Mode and back, each mode k
   await toggleOf(live, 'audio').click();
   await expect(toggleOf(live, 'audio')).toHaveAttribute('aria-expanded', 'false');
   await setMode(win, 'pro');
-  // Read as Pro Mode's arranged top bar comes back (it mounts with the grid), the same exact ten in order.
+  // Read as Pro Mode's rail comes back (it mounts with the grid), the same exact ten in order.
   await expect.poll(() => togglesInOrder(tools)).toEqual(SECTIONS.map((s) => `tool-rail-${s.id}`));
   await expectSelected(tools, 'video-inputs', sections);
   await setMode(win, 'simple');
