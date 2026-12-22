@@ -15,6 +15,7 @@ import {
   operatorReady,
   type PageGlobals,
 } from './helpers';
+import { unmeasuredWays } from './measured-ways';
 import { saralSide } from './saral-sides';
 
 /*
@@ -355,10 +356,11 @@ const depthOf = (
 
 /**
  * What would cost a computer without a graphics chip a new way of drawing (appearance-drawing.spec's rules): a blur
- * round a rounded corner, a gradient but the primary's and the decoration's, a layer of its own.
+ * round a rounded corner, a gradient but the primary's and the decoration's, a layer of its own. The measured ways of the
+ * new look are allowed, each by its exact name (measured-ways.ts).
  */
-function newWaysToDraw(win: Page) {
-  return win.evaluate(() => {
+async function newWaysToDraw(win: Page) {
+  const ways = await win.evaluate(() => {
     const found: string[] = [];
     const parts = (list: string) => {
       const out: string[] = [];
@@ -396,20 +398,21 @@ function newWaysToDraw(win: Page) {
               ...shadow.replace(/rgba?\([^)]*\)|color\([^)]*\)/gu, '').matchAll(/(-?[\d.]+)px/gu),
             ].map((m) => Number(m[1]));
             if (blur > 0 && spread + corner > 0)
-              found.push(`${name}: a blur round a ${String(corner)} px corner`);
+              found.push(`${name}: a blur round a ${String(corner)} px corner (${shadow.trim()})`);
           }
         if (st.backgroundImage.includes('gradient(')) {
           const allowed =
             pseudo === null &&
             (el.getAttribute('data-variant') === 'primary' ||
               el.matches('[data-header], [data-strip], [data-decoration]'));
-          if (!allowed) found.push(`${name}: a gradient`);
+          if (!allowed) found.push(`${name}: ${st.backgroundImage}`);
         }
         if (st.willChange !== 'auto') found.push(`${name}: a layer of its own`);
       }
     }
     return [...new Set(found)];
   });
+  return unmeasuredWays(ways);
 }
 
 /**
