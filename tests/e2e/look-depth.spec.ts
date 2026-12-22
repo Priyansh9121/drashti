@@ -270,7 +270,12 @@ async function newWaysToDraw(win: Page) {
       for (const pseudo of [null, '::before', '::after']) {
         const st = getComputedStyle(el, pseudo);
         if (pseudo !== null && st.content === 'none') continue;
-        const name = `${el.getAttribute('data-testid') ?? el.tagName.toLowerCase()}${pseudo ?? ''}`;
+        // The moving light is named as such, and whether the page says a graphics chip is there (measured-ways.ts).
+        const light = el.closest('.light31') !== null;
+        const chip = document.documentElement.dataset['chip'] === 'yes';
+        const name = light
+          ? `the moving light${chip ? '' : ', without a chip'}: ${el.tagName.toLowerCase()}${pseudo ?? ''}`
+          : `${el.getAttribute('data-testid') ?? el.tagName.toLowerCase()}${pseudo ?? ''}`;
         const corner = Math.max(
           ...[
             st.borderTopLeftRadius,
@@ -295,7 +300,7 @@ async function newWaysToDraw(win: Page) {
               el.matches('[data-header], [data-strip], [data-decoration]'));
           if (!allowed) found.push(`${name}: ${st.backgroundImage}`);
         }
-        if (st.willChange !== 'auto') found.push(`${name}: a layer of its own`);
+        if (st.willChange !== 'auto') found.push(`${name}: a layer of its own (${st.willChange})`);
       }
     }
     return [...new Set(found)];
