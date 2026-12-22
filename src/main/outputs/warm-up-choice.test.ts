@@ -246,6 +246,15 @@ describe('how an output’s warm-up ended, as its page says it and the log says 
   const at = 1_794_600_000_000;
 
   it('takes a page’s word only as one of its ends, a length of time and a moment', () => {
+    // Every pass of it drawn (alpha.31): heard only as true, and only where it was drawn or at its cap.
+    expect(warmUpEndOf({ how: 'cap', ms: 8400, at, whole: true })).toEqual({
+      how: 'cap',
+      ms: 8400,
+      at,
+      whole: true,
+    });
+    expect(warmUpEndOf({ how: 'cap', ms: 8400, at, whole: 1 })).toEqual({ how: 'cap', ms: 8400, at });
+    expect(warmUpEndOf({ how: 'error', ms: 8400, at, whole: true })).toEqual({ how: 'error', ms: 8400, at });
     expect(warmUpEndOf({ how: 'drawn', ms: 2412.6, at })).toEqual({ how: 'drawn', ms: 2413, at });
     expect(warmUpEndOf({ how: 'cut', ms: 1180, at, why: 'no-gpu' })).toEqual({
       how: 'cut',

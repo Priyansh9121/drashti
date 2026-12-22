@@ -272,7 +272,7 @@ function Output() {
     setWarmed(true);
   }, []);
   // How it ended and how long it took, said once in Main's log (Session 58, WU-2): cut short, why, as the context says.
-  const warmUpEnded = useCallback((how: WarmUpEnd, ms: number, atOnce?: boolean) => {
+  const warmUpEnded = useCallback((how: WarmUpEnd, ms: number, atOnce?: boolean, whole?: boolean) => {
     const told = useOutput.getState().context;
     const why = told?.noGpu === true ? 'no-gpu' : told?.role === 'stage' ? 'stage' : 'other';
     warmUpNow = {
@@ -283,6 +283,8 @@ function Output() {
       ...(how === 'cut' ? { why } : {}),
       // At its cap, the rest of it drawn at once (render/WarmUp.tsx), for Main's log.
       ...(atOnce === true ? { atOnce: true as const } : {}),
+      // Every pass of it drawn, for the next start (Main's outputs/warmed-before.ts).
+      ...(whole === true ? { whole: true as const } : {}),
     };
     reportNow();
   }, []);

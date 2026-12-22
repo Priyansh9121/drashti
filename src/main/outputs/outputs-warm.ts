@@ -58,7 +58,9 @@ const afterTimeout: After = (ms, fn) => {
 };
 
 /** The log's line for an output page that draws the show with no warm-up of its own: its warm-up's end, once. */
-export function outputNoWarmUpLine(name: string, by: 'hall' | 'stream' = 'hall'): string {
+export function outputNoWarmUpLine(name: string, by: 'hall' | 'stream' | 'before' = 'hall'): string {
+  if (by === 'before')
+    return `Warm-up of ${name}: none of its own, an earlier start drew it whole with this Drashti and graphics chip`;
   return by === 'stream'
     ? `Warm-up of ${name}: none of its own, the stream’s page drew its warm-up whole at this start`
     : `Warm-up of ${name}: none of its own, a hall screen here drew its warm-up whole at this start`;
@@ -70,9 +72,11 @@ export const STREAM_WARM_UP_WHOLE = 'whole';
 export class OutputsWarmedHere {
   /**
    * What has drawn its warm-up whole here since the GPU process last started: a hall screen, else the stream's page
-   * (K15), else nothing.
+   * (K15), an earlier start of the same kind (warmed-before.ts), else nothing.
    */
-  private drew: 'hall' | 'stream' | null = null;
+  private drew: 'hall' | 'stream' | 'before' | null = null;
+  /** Whether an earlier start's warm-up still counts is being asked (warmed-before.ts): the pages wait for the answer. */
+  private asking = false;
   /** Each page's answer once decided, by its page's id: true, it draws the show with no warm-up of its own. */
   private readonly kept = new Map<number, boolean>();
   /** The GPU process's start, counted (O47): a warm-up counts only in the one it began in. */
@@ -90,6 +94,8 @@ export class OutputsWarmedHere {
   private readonly staged = new Set<number>();
   /** Pages whose next load is afresh, as a new page (load-failures.ts): they warm up, so never let go as loaded again. */
   private readonly fresh = new Set<number>();
+  /** Told once no page here warms up or waits to (settled). */
+  private readonly quiet: (() => void)[] = [];
   /** Told the pages let go (O47): Main sends each its context again, so it is decided. */
   private release: (pageIds: number[]) => void = () => undefined;
 
@@ -99,6 +105,35 @@ export class OutputsWarmedHere {
     /** Whether pages warm up at all here (O47): where they draw at once (translated), none takes a turn. */
     private readonly pagesWarmUp: () => boolean = () => true,
   ) {}
+
+  /** An earlier start drew its warm-up whole: whether that still counts is told by `before`, in a moment. */
+  asks(): void {
+    this.asking = true;
+  }
+
+  /** Whether an earlier start's warm-up counts at this one (warmed-before.ts): the pages waiting are let go. */
+  before(counts: boolean): void {
+    this.asking = false;
+    if (counts) this.drew ??= 'before';
+    this.letGo();
+  }
+
+  /**
+   * Resolves once no output page here warms up or waits to: the LIVE picture's warm-up begins then (alpha.31). Beside a
+   * hall screen's it filled the same GPU process, and its first read waited for all the hall had queued there: the
+   * operator window stood still for 3-6 s at a computer's first start.
+   */
+  settled(): Promise<void> {
+    return new Promise((resolve) => {
+      this.quiet.push(resolve);
+      this.tellQuiet();
+    });
+  }
+
+  private tellQuiet(): void {
+    if (this.warming || this.waiting.size > 0) return;
+    for (const tell of this.quiet.splice(0)) tell();
+  }
 
   /** Main's way to send the pages let go their context again (O47). */
   onRelease(release: (pageIds: number[]) => void): void {
@@ -173,6 +208,11 @@ export class OutputsWarmedHere {
       this.kept.set(pageId, true);
       this.log(outputNoWarmUpLine(name, by));
       return 'skips';
+    }
+    // The answer is a moment away: with no context the page begins no warm-up it may not need.
+    if (this.asking) {
+      this.waiting.set(pageId, name);
+      return 'waits';
     }
     // Key and fill (F3): one turn for the group's pages, so a key never draws while its fill is still black.
     if (role === 'keyfill' && group !== undefined && this.warming?.group === group) {
@@ -278,5 +318,6 @@ export class OutputsWarmedHere {
     const waiting = [...this.waiting.keys()];
     this.waiting.clear();
     if (waiting.length > 0) this.release(waiting);
+    this.tellQuiet();
   }
 }

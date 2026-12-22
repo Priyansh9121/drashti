@@ -164,3 +164,45 @@ describe('an output’s own warm-up once the stream’s page has drawn its warm-
     expect(lines).toEqual([BY_STREAM]);
   });
 });
+
+describe('the LIVE picture’s warm-up begins once no output page here warms up or waits to (alpha.31)', () => {
+  const asked = (warm: OutputsWarmedHere) => {
+    const seen = { quiet: false };
+    void warm.settled().then(() => (seen.quiet = true));
+    return seen;
+  };
+  const turn = () => new Promise((resolve) => setImmediate(resolve));
+
+  it('at once with none warming; else as the last one ends, however it ends', async () => {
+    const { warm } = made();
+    warm.onRelease((ids) => {
+      for (const id of ids) warm.decide(id, NAME, 'audience');
+    });
+    const before = asked(warm);
+    await turn();
+    expect(before.quiet).toBe(true);
+    warm.decide(1, NAME, 'audience');
+    warm.decide(2, NAME, 'audience');
+    const held = asked(warm);
+    // The first cut short: the second warms up next, and is waited for too.
+    warm.ended({ how: 'cut' }, 1);
+    await turn();
+    expect(held.quiet).toBe(false);
+    warm.forget(2);
+    await turn();
+    expect(held.quiet).toBe(true);
+  });
+
+  it('as the one warming draws whole, the ones waiting drawn at once', async () => {
+    const { warm } = made();
+    warm.onRelease((ids) => {
+      for (const id of ids) warm.decide(id, NAME, 'audience');
+    });
+    warm.decide(1, NAME, 'audience');
+    warm.decide(2, NAME, 'audience');
+    const held = asked(warm);
+    warm.ended({ how: 'drawn' }, 1);
+    await turn();
+    expect(held.quiet).toBe(true);
+  });
+});

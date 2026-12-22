@@ -79,6 +79,7 @@ const bridge: DrashtiBridge = {
         listener(shown);
       }),
     noGpu: () => invoke(IPC.app.noGpu),
+    liveWarmUp: (drew) => invoke(IPC.app.liveWarmUp, drew),
     onNoGpu: (listener) =>
       on(IPC.app.noGpuChanged, () => {
         listener();

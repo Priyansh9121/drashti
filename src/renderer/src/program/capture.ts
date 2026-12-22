@@ -68,7 +68,7 @@ let sending: Promise<void> = Promise.resolve();
  * it: the page as it was at 28.2 s, black, went to the encoder, and its show was on screen at 31.0 s). From the warm-up's
  * end the page still draws the show, its pictures (3 s at most) and its frames on time (2 s at most each time); the
  * longest any stream waits for its first frame is then the warm-up's own longest (render/WarmUp.tsx
- * WARM_UP_LONGEST_MS, 14 s) and SHOW_WAIT_MS.
+ * WARM_UP_LONGEST_MS, 14.9 s) and SHOW_WAIT_MS.
  *
  * Captured, not read, after it (alpha.22's third gate, stream-pictures.spec.ts:303 on CI's Mac): a capture can give its
  * frames well after it took them (its first ones ~0.2 s late there), so a frame read just after the show came on screen

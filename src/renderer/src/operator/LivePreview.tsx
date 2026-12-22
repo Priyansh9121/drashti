@@ -9,6 +9,8 @@ import { Scene } from '../render/Scene';
 import { type PipBand, PIP_NO_BAND } from '../render/pip';
 import { SceneBoundary } from '../render/SceneBoundary';
 import { WarmUp } from '../render/LazyWarmUp';
+import type { WarmUpEnd } from '../render/WarmUp';
+import { loadOnceDrawnAndIdle } from '../render/once-drawn-idle';
 import { pauseClock } from '../render/clock';
 import { useFirstGroupLook, useScreens } from '../screens/screens-store';
 import { LANG_NAMES } from '../../../shared/themes';
@@ -149,11 +151,34 @@ export function LivePreview({
   // its own layers in the LIVE box have the box's rounded clip drawn apart from the picture, as it never is on air, and
   // that step draws the first Cover's shade under that clip as the show will (render/WarmUp.tsx settleNativeCover).
   const [panelWarmUpOver, setPanelWarmUpOver] = useState(false);
-  const panelWarmUpEnded = useCallback(() => {
+  const panelWarmUpEnded = useCallback((_how: WarmUpEnd, _ms: number, _atOnce?: boolean, whole?: boolean) => {
     setPanelWarmUpOver(true);
+    // Drawn whole, it is kept for the next start (Main's outputs/warmed-before.ts).
+    if (whole === true) void window.drashti.app.liveWarmUp(true).catch(() => undefined);
+  }, []);
+  // None at a start whose drawing an earlier one already made (alpha.31): asked before it begins, and not begun until
+  // answered, once the hall's screens have warmed up. Asked once the window has drawn and is idle, as the warm-up itself
+  // comes (LazyWarmUp.tsx): the hall's have begun theirs by then. A test that keeps the warm-up drawn still sees it.
+  const [asked, setAsked] = useState(HOLD_WARM_UP);
+  useEffect(() => {
+    if (HOLD_WARM_UP) return;
+    let live = true;
+    const answered = (counts: boolean) => {
+      if (!live) return;
+      if (counts) setWarmed(true);
+      setAsked(true);
+    };
+    void loadOnceDrawnAndIdle(() => Promise.resolve())
+      .then(() => window.drashti.app.liveWarmUp(false))
+      .then(answered, () => {
+        answered(false);
+      });
+    return () => {
+      live = false;
+    };
   }, []);
   const warming = !warmed && !drawsSomething && !practising && !(noGpu && (!began || stopped));
-  if (warming && !began) setBegan(true);
+  if (warming && asked && !began) setBegan(true);
   // Release the warm-up's clock before rendering the show's children into the existing preview box.
   // On a cut the warm-up's passive cleanup can run after the show's first render (NG-1).
   const [showReady, setShowReady] = useState(!warming);
@@ -186,7 +211,9 @@ export function LivePreview({
             the window carries on) and tries again with the next change (Session 23). */}
       <SceneBoundary resetKey={rev} fallbackClassName={cx(pictureBox, 'bg-black')}>
         <PlacedInParent content={canvas} mode="fit" className={pictureBox}>
-          {warming && (
+          {/* Marked as warming meanwhile, as while its chunk comes (LazyWarmUp.tsx): the opening holds for it. */}
+          {warming && !asked && <div hidden data-warm-up="coming" />}
+          {warming && asked && (
             <WarmUp
               page="live"
               canvas={canvas}
@@ -281,7 +308,7 @@ export function LivePreview({
           {/* The Stream panel's own drawing, warmed with the picture's, unseen, at its own size on whole pixels (Session
             60, X21: operator/PanelWarmUp.tsx); gone at once where Chromium draws without a graphics chip (nothing to
             warm: the warm-up's last step there draws nothing but black), and before that last step (panelWarmUpOver). */}
-          {warming && !panelWarmUpOver && !chipless && <PanelWarmUp />}
+          {warming && asked && !panelWarmUpOver && !chipless && <PanelWarmUp />}
         </div>
         <span
           aria-hidden="true"
