@@ -14,6 +14,7 @@ import { Choices } from './Choices';
  * and chosen through the window's one seam to P10 (pip-layouts-seam.ts); then, for the classic box (Slides big,
  * speaker small), where it goes and how big, as the engine places it (a corner and Small, Medium or Large). Without
  * P10's layouts on the page (this branch alone) the classic box is the one layout and Edit layouts… cannot open.
+ * In Simple Mode a layout is only chosen: Edit layouts… is not there, as the editor is Pro Mode's.
  * Nothing else of the window depends on what is drawn here.
  */
 
@@ -40,6 +41,7 @@ export function PipLayoutSlot({
   disabled = false,
   onChange,
   layouts,
+  simple = false,
   onChooseLayout,
   onEditLayouts,
 }: {
@@ -51,6 +53,8 @@ export function PipLayoutSlot({
   onChange: (next: Partial<PipPlace>) => void;
   /** The layouts to choose from, the chosen one, and whether Edit layouts… can open (pip-layouts-seam.ts). */
   layouts: PipLayoutsView;
+  /** In Simple Mode: no Edit layouts…. */
+  simple?: boolean;
   onChooseLayout: (id: string) => void;
   onEditLayouts: () => void;
 }) {
@@ -72,18 +76,20 @@ export function PipLayoutSlot({
         onChoose={onChooseLayout}
         choices={layouts.options.map((o) => ({ id: o.id, label: o.name, picture: null }))}
       />
-      <Button
-        size="sm"
-        variant="ghost"
-        className="-ml-2 self-start"
-        data-testid="pip-window-edit-layouts"
-        disabled={disabled || !layouts.canEdit}
-        aria-describedby={layouts.canEdit ? undefined : noEditorId}
-        onClick={onEditLayouts}
-      >
-        {WINDOW_WORDS.editLayouts}
-      </Button>
-      {!layouts.canEdit && (
+      {!simple && (
+        <Button
+          size="sm"
+          variant="ghost"
+          className="-ml-2 self-start"
+          data-testid="pip-window-edit-layouts"
+          disabled={disabled || !layouts.canEdit}
+          aria-describedby={layouts.canEdit ? undefined : noEditorId}
+          onClick={onEditLayouts}
+        >
+          {WINDOW_WORDS.editLayouts}
+        </Button>
+      )}
+      {!simple && !layouts.canEdit && (
         <p id={noEditorId} className="text-xs text-muted">
           {WINDOW_WORDS.noEditor}
         </p>

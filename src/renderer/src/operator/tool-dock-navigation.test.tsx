@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { ToolDock } from './ToolDock';
 import { createToolDockStore } from './tool-dock-store';
 import type { ToolDockNavigationProps } from './tool-dock-navigation';
-import { PRO_TOOL_IDS, type ToolId } from './tool-dock-state';
+import { TOOL_IDS, type ToolId } from './tool-dock-state';
 
 function draw(selected: ToolId | null) {
   const controller = createToolDockStore();
@@ -44,14 +44,14 @@ describe('arranged ToolDock navigation', () => {
     const { html, navigation, detach } = draw('messages');
     try {
       expect(navigation, 'the arranged navigation renderer was called').toBeDefined();
-      expect(navigation?.eligible).toEqual(PRO_TOOL_IDS);
+      expect(navigation?.eligible).toEqual(TOOL_IDS);
       expect(navigation?.selected).toBe('messages');
       expect(html.match(/data-testid="external-navigation"/gu)).toHaveLength(1);
       expect(html).not.toContain('data-testid="tool-rail-audio"');
       expect(html.indexOf('data-testid="external-navigation"')).toBeLessThan(
         html.indexOf('data-testid="tool-drawer-scroll"'),
       );
-      for (const id of PRO_TOOL_IDS) {
+      for (const id of TOOL_IDS) {
         expect(html, `preserved ${id} disclosure root`).toContain(`data-tool-slot="${id}"`);
         expect(html.match(new RegExp(`data-body="${id}"`, 'gu')), id).toHaveLength(1);
       }

@@ -26,6 +26,7 @@ import {
   slideEditorWindow,
   windowShowing,
 } from './helpers';
+import { practiceDialog, proModeAgain, simpleModeWithPip, stopPractising } from './pip-window';
 import { releaseServer } from './release-server';
 import { testFfmpeg } from './stream-helpers';
 import { makeTestImage } from './test-media';
@@ -150,28 +151,19 @@ test('the operator window’s dialogs and sheets, each at the window’s least, 
     });
     // Picture in Picture's panel beside LIVE (alpha.27, pipux10) went with Pro Mode's tool at the owner's look of 11 Dec
     // 2026 ~18:27 ("remove picture in picture from right side. only keep on top."): its own window, which the top bar
-    // opens, does its jobs and is swept with the rarer windows below, nothing up and a box up. Its dialog (the panel's
-    // More choices… until then) is Simple Mode's chosen section's Picture in Picture… (and practice's): swept from there,
-    // then Pro Mode again.
+    // opens, does its jobs and is swept with the rarer windows below, nothing up and a box up, in both modes. Its dialog
+    // (the panel's More choices… until then, and Simple Mode's section's until alpha.31) is the practice show's alone:
+    // swept there, then the practice stopped.
     const pipDialog = win.getByTestId('pip-dialog');
     await dialog(
-      'Picture in Picture… (Simple Mode’s section)',
+      'Picture in Picture, while practising',
       pipDialog,
       async () => {
-        expect(
-          await win.evaluate(() =>
-            (globalThis as PageGlobals).drashti.app.setSimpleFeature('picture-in-picture', true),
-          ),
-        ).toMatchObject({ ok: true });
-        await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
-        await expect(win.getByTestId('simple-mode')).toBeVisible();
-        await win.getByTestId('tool-rail-picture-in-picture').click();
-        await win.getByTestId('section-picture-in-picture').getByTestId('pip-open').click();
+        await practiceDialog(win, LONG_PLAYLIST);
       },
       async () => {
         await byEscape(win, pipDialog);
-        await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('pro'));
-        await expect(win.getByTestId('simple-mode')).toHaveCount(0);
+        await stopPractising(win);
       },
     );
     await dialog(
@@ -819,6 +811,22 @@ test('the rarer windows and dialogs (Ready?, stage layouts and a template, Updat
       );
       await pip.getByTestId('pip-window-go-off').click();
       await expect(pip.getByTestId('pip-window-state')).not.toHaveAttribute('data-live', 'true');
+    });
+    // The same window in Simple Mode, where it takes the old section's and dialog's place (alpha.31): without Edit
+    // layouts… and its ?, and with a line of its own where there is no camera yet.
+    await each(pip, 'Picture in Picture’s window in Simple Mode', async () => {
+      await simpleModeWithPip(win);
+      await expect(pip.getByTestId('pip-window-edit-layouts')).toHaveCount(0);
+      await pip.getByTestId('pip-window-kind-input').click();
+      await sweep(
+        app,
+        pip,
+        'pip.html',
+        pip.locator('body'),
+        'Picture in Picture’s window in Simple Mode',
+        pipSizes,
+      );
+      await proModeAgain(win);
     });
   } finally {
     await app.close();

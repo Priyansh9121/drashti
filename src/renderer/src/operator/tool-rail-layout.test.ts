@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PRO_TOOL_IDS } from './tool-dock-state';
+import { TOOL_IDS } from './tool-dock-state';
 import {
   pointerMarkStays,
   toolbarTakes,
@@ -20,11 +20,11 @@ describe('canonical tool rail layout decisions', () => {
     expect(toolChipCaption(id)).toBe(caption);
   });
   it('folds only QR, MIDI and OSC in compact topbar, keeping exact eligible order and input unchanged', () => {
-    const eligible = Object.freeze([...PRO_TOOL_IDS]);
+    const eligible = Object.freeze([...TOOL_IDS]);
     const result = toolRailPartition(eligible, 'topbar', true);
     expect(result.overflow).toEqual(['qr-code', 'midi', 'osc']);
     expect(result.visible).toEqual(eligible.filter((id) => !result.overflow.includes(id)));
-    expect(eligible).toEqual(PRO_TOOL_IDS);
+    expect(eligible).toEqual(TOOL_IDS);
   });
   it('does not invent absent tools in the overflow', () => {
     expect(toolRailPartition(['audio', 'osc'], 'topbar', true)).toEqual({
@@ -35,14 +35,14 @@ describe('canonical tool rail layout decisions', () => {
   it.each(['rail', 'grid', 'topbar'] as const)(
     'keeps every tool in the expanded %s renderer',
     (placement) => {
-      expect(toolRailPartition(PRO_TOOL_IDS, placement, false)).toEqual({
-        visible: PRO_TOOL_IDS,
+      expect(toolRailPartition(TOOL_IDS, placement, false)).toEqual({
+        visible: TOOL_IDS,
         overflow: [],
       });
     },
   );
   it.each(['rail', 'grid'] as const)('never folds %s even when the window is compact', (placement) => {
-    expect(toolRailPartition(PRO_TOOL_IDS, placement, true)).toEqual({ visible: PRO_TOOL_IDS, overflow: [] });
+    expect(toolRailPartition(TOOL_IDS, placement, true)).toEqual({ visible: TOOL_IDS, overflow: [] });
   });
   it.each([
     ['ArrowLeft', 'ArrowUp'],

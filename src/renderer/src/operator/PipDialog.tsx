@@ -39,10 +39,12 @@ import { PipPreview } from './PipPreview';
  * video from Media, or the slides, made small while the main picture shows the background), and where it sits and how it looks: a corner (or dragged anywhere in LIVE), Small, Medium or
  * Large, a thin border and rounded corners, and how it comes on and goes off. Those are on the screens at once
  * while a box is up, and remembered in the library for the next. Swap and Take off are here and under LIVE.
- * Nothing goes up until Show in the box. Pro Mode only (its section under LIVE and the Tools menu). (Another app's
+ * Nothing goes up until Show in the box. (Another app's
  * window, from Show a Window…'s list, could go in it until alpha.25: both were removed, the owner's item 4.)
  * Beside the choices (QA24-PIPPREVIEW-1), a preview of the box as chosen over what the screens show now, following
  * each choice as it is made, sending nothing (operator/PipPreview.tsx); kept in view as the choices scroll.
+ * Only the practice show opens it (operator/pip-open.ts), so it is Pro Mode's alone: for the show, Picture in Picture's
+ * own window does this in both modes (Simple Mode's section opened the dialog until alpha.31).
  * In the practice show (rc4 review 9, finding 1) the bar and the header still open it, but all it sends works the
  * hall's real screens, so Show in the box, Take off, Swap and every placing choice are off there, one line saying
  * why; what goes in the box can still be chosen and previewed (that sends nothing).

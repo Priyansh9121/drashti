@@ -15,8 +15,9 @@ export async function messagesArrived(messages: Locator): Promise<void> {
 
 /**
  * Test-owned identities: never import the product registry to generate its expected result. Pro Mode's tools, in order:
- * ten. Picture in Picture is the top bar's alone in Pro Mode (the owner, 11 Dec 2026 ~18:27: "remove picture in picture
- * from right side. only keep on top."; it replaced his earlier "Keep both for 28"), so it is no Pro tool here.
+ * ten. Picture in Picture is the top bar's alone (the owner, 11 Dec 2026 ~18:27: "remove picture in picture from right
+ * side. only keep on top."; it replaced his earlier "Keep both for 28"), in Simple Mode too since alpha.31, so it is no
+ * tool here.
  */
 export const EXPECTED_LIVE_TOOLS = [
   { id: 'audio', name: 'Audio', help: 'audio', body: ['music-panel'] },
@@ -31,18 +32,7 @@ export const EXPECTED_LIVE_TOOLS = [
   { id: 'osc', name: 'OSC control', help: 'osc', body: ['open-osc'] },
 ] as const;
 
-/** Simple Mode's chosen Picture in Picture keeps its section among Simple's tools (Edit › Simple Mode Features…). */
-export const SIMPLE_ONLY_LIVE_TOOLS = [
-  {
-    id: 'picture-in-picture',
-    name: 'Picture in Picture',
-    help: 'pip',
-    body: ['pip-open', 'pip-section-preview'],
-  },
-] as const;
-
-export type ExpectedLiveTool =
-  (typeof EXPECTED_LIVE_TOOLS)[number]['id'] | (typeof SIMPLE_ONLY_LIVE_TOOLS)[number]['id'];
+export type ExpectedLiveTool = (typeof EXPECTED_LIVE_TOOLS)[number]['id'];
 
 /** Where each Pro arrangement puts its one Tools toolbar (ArrangementLiveTools.tsx: the Header's, LIVE's, the rail's). */
 const TOOLBAR_SLOT = { topbar: 'top', rail: 'rail', grid: 'live' } as const;
@@ -97,7 +87,7 @@ export async function expectProToolInventory(page: Page): Promise<void> {
 
 /** Select a real tool and require every original positive body, not just its rail button. */
 export async function selectLiveTool(page: Page, id: ExpectedLiveTool): Promise<Page> {
-  const tool = [...EXPECTED_LIVE_TOOLS, ...SIMPLE_ONLY_LIVE_TOOLS].find((item) => item.id === id);
+  const tool = EXPECTED_LIVE_TOOLS.find((item) => item.id === id);
   if (!tool) throw new Error(`Unknown tool: ${id}`);
   const trigger = page.getByTestId(`tool-rail-${id}`);
   // alpha.29: the top bar folds its last tools into its More menu where it measures no room for them, each its own

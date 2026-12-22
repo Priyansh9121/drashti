@@ -26,6 +26,7 @@ import { drawPicture, engineState, goLive, makeSlides, plain } from './placehold
 import { smallestContent, sizeWindow } from './fit-sweep';
 import { cutOff, sizeOperatorWindow } from './window-size';
 import { selectLiveTool } from './live-tools';
+import { practiceDialog, practicePlaylist, proModeAgain, simpleModeWithPip } from './pip-window';
 
 /*
  * Picture in Picture's panel beside LIVE (alpha.27, pipux10; the owner, 9 Dec 2026: "it was hard for users to figure
@@ -39,7 +40,7 @@ import { selectLiveTool } from './live-tools';
  * in Picture… and LIVE's Change… open Picture in Picture's own window instead (a28-ui-pip-window.spec.ts), and the
  * bottom strip has no Picture in Picture (alpha.27's answer 3 had them all open the panel); the practice show has no
  * panel and they open the dialog, where nothing that reaches the hall can be pressed (review9, rc4/rc5). Simple Mode
- * keeps its section and dialog.
+ * kept its section and dialog until alpha.31; it has the button at the top alone since, as Pro Mode.
  * Since the owner's look of 11 Dec 2026 ~18:27 ("remove picture in picture from right side. only keep on top."; it replaced
  * his "Keep both for 28") Pro Mode has no Picture in Picture tool, so no panel: each test that drove the panel drives
  * the window the top bar opens instead, with the same checks on the engine, the hall and the window's own controls
@@ -1189,23 +1190,29 @@ test('no camera: nothing chosen by itself in the window and its line says to cho
   await app.close();
 });
 
-test('the dialog with nothing to put in: Simple Mode’s Picture in Picture… chooses nothing by itself and says so, Show in the box not pressable (the panel’s More choices… until the owner’s “only keep on top”)', async () => {
+test('with nothing to put in, Simple Mode’s window chooses nothing by itself and says so in Simple Mode’s words, Go live not pressable; the dialog (while practising) the same, Show in the box not pressable', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp(CAMERA);
   const win = await operatorPage(app);
   await operatorReady(win);
   await wordsUp(win);
-  expect(
-    await win.evaluate(() =>
-      (globalThis as PageGlobals).drashti.app.setSimpleFeature('picture-in-picture', true),
-    ),
-  ).toMatchObject({ ok: true });
-  await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
-  await expect(win.getByTestId('simple-mode')).toBeVisible();
-  await win.getByTestId('tool-rail-picture-in-picture').click();
-  await win.getByTestId('section-picture-in-picture').getByTestId('pip-open').click();
-  const more = win.getByTestId('pip-dialog');
-  await expect(more).toBeVisible();
+  await simpleModeWithPip(win);
+  const pip = await openWindow(app, win);
+  const w = windowParts(pip);
+  for (const tile of TILES) await expect(w.kind(tile), tile).toHaveAttribute('aria-checked', 'false');
+  await expect(w.goLive).toBeDisabled();
+  await expect(w.line).toHaveText(WINDOW.chooseFirst);
+  // Simple Mode adds no camera and has no Library, so its lines name neither.
+  await w.kind('Camera').click();
+  await expect(w.goLive).toBeDisabled();
+  await expect(w.line).toHaveText('No camera yet: one is added in Pro Mode. Or choose a picture or video.');
+  await w.kind('Picture or video').click();
+  await expect(w.goLive).toBeDisabled();
+  await expect(w.line).toHaveText('No pictures or videos yet: add some to the playlist first.');
+  await closeWindow(app);
+  await proModeAgain(win);
+
+  const more = await practiceDialog(win, await practicePlaylist(win));
   for (const kind of ['input', 'media', 'slides'])
     await expect(more.getByTestId(`pip-kind-${kind}`), kind).toHaveAttribute('aria-checked', 'false');
   await expect(more.getByTestId('pip-choose-first')).toHaveText('Choose what goes in the box first.');
@@ -1217,8 +1224,8 @@ test('the dialog with nothing to put in: Simple Mode’s Picture in Picture… c
 
 // No Picture in Picture among Pro Mode's tools since the owner's look of 11 Dec 2026 ~18:27 ("remove picture in picture
 // from right side. only keep on top."; it replaced his "Keep both for 28"): the panel and its More choices… went with the
-// rail's tool, whose every job the window does (HANDOVER-owner-tools.md). The dialog still puts a box up from Simple Mode's
-// section (the Simple Mode test below) and only chooses and previews while practising.
+// rail's tool, whose every job the window does (HANDOVER-owner-tools.md). The dialog only chooses and previews, while
+// practising: Simple Mode's section, which put a box up from it, went in alpha.31 (the Simple Mode test below).
 test('the ways in (alpha.28 P8): the top bar, Tools › Picture in Picture… and LIVE’s Change… open Picture in Picture’s own window, never a panel or the dialog; none among the tools, only on top', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp(CAMERA);
@@ -1342,39 +1349,44 @@ test('in practice there is no panel and no window: the openers open the dialog, 
   await app.close();
 });
 
-test('Simple Mode is unchanged: its Picture in Picture section opens the dialog, and LIVE’s line swaps and takes it off; no panel', async () => {
+test('Simple Mode has it at the top alone, as Pro Mode (alpha.31): the button and LIVE’s Change… open the one window, LIVE’s line swaps and takes it off; no section, panel or dialog', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
   await wordsUp(win);
-  expect(
-    await win.evaluate(() =>
-      (globalThis as PageGlobals).drashti.app.setSimpleFeature('picture-in-picture', true),
-    ),
-  ).toMatchObject({ ok: true });
-  await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
-  await expect(win.getByTestId('simple-mode')).toBeVisible();
+  await simpleModeWithPip(win);
   const live = win.getByRole('complementary', { name: 'Live' });
-  await live.getByTestId('tool-rail-picture-in-picture').click();
-  await expect(live.getByTestId('pip-open')).toBeVisible();
-  await expect(win.getByTestId('pip-panel')).toHaveCount(0);
-  await live.getByTestId('pip-open').click();
-  const pip = win.getByTestId('pip-dialog');
-  await expect(pip).toBeVisible();
-  await pip.getByTestId('pip-kind-slides').click();
-  await pip.getByTestId('pip-show').click();
-  await expect(pip).toHaveCount(0);
+  const nowhereElse = async (when: string) => {
+    for (const id of ['tool-rail-picture-in-picture', 'section-picture-in-picture', 'pip-open'])
+      await expect(live.getByTestId(id), `${when}: no ${id}`).toHaveCount(0);
+    await expect(win.getByTestId('pip-panel'), when).toHaveCount(0);
+    await expect(win.getByTestId('pip-dialog'), when).toHaveCount(0);
+  };
+  await nowhereElse('nothing up');
+  const pip = await openWindow(app, win);
+  const w = windowParts(pip);
+  await w.kind('The slides').click();
+  await w.goLive.click();
   await expect.poll(async () => (await pipNow(win))?.source ?? null).toEqual({ kind: 'slides' });
-  await expect(win.getByTestId('pip-panel')).toHaveCount(0);
-  // LIVE's line keeps its gear here (Pro Mode's is Change…), and it opens the dialog.
-  await expect(win.getByTestId('live-pip-change')).toHaveCount(0);
-  await expect(win.getByTestId('live-pip-settings')).toHaveAccessibleName('Picture in Picture settings');
-  await win.getByTestId('live-pip-settings').click();
-  await expect(pip).toBeVisible();
-  await expect(win.getByTestId('pip-panel')).toHaveCount(0);
-  await pip.getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(pip).toHaveCount(0);
+  await expect(w.goLive).toHaveText(WINDOW.isLive);
+  await closeWindow(app);
+  await nowhereElse('a box up');
+  // LIVE's line has Change… here too (its gear, which opened the dialog, went with it), and it opens the window.
+  await expect(win.getByTestId('live-pip-settings')).toHaveCount(0);
+  const change = win.getByTestId('live-pip-change');
+  await expect(change).toHaveText('Change…');
+  // The line's three buttons whole at both sizes, the words (longer than the gear was) in reach.
+  for (const size of SIZES) {
+    await sizeOperatorWindow(app, win, size);
+    for (const id of ['live-pip-swap', 'live-pip-take-off', 'live-pip-change'])
+      await seenWhole(win.getByTestId(id), `${id} at ${String(size.width)} × ${String(size.height)}`);
+  }
+  await change.click();
+  await pipShowing(app);
+  await expect.poll(() => pipWindows(app).length).toBe(1);
+  await nowhereElse('Change…');
+  await closeWindow(app);
   await win.getByTestId('live-pip-swap').click();
   await expect.poll(async () => (await pipNow(win))?.swapped ?? null).toBe(true);
   await win.getByTestId('live-pip-take-off').click();

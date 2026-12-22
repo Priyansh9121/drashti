@@ -291,6 +291,25 @@ describe('the Picture in Picture window', () => {
   });
 });
 
+describe('closing them', () => {
+  it('one kind alone, as Simple Mode comes without Picture in Picture: the others stay; then every one', () => {
+    const tools = setup();
+    tools.open('messages');
+    tools.open('pip');
+    tools.close('pip');
+    expect(fakes.windows[1]?.isDestroyed()).toBe(true);
+    expect(tools.allows(sender(1), { type: 'showPip' })).toBe(false);
+    expect(fakes.windows[0]?.isDestroyed()).toBe(false);
+    expect(tools.isPage(sender(0), 'messages')).toBe(true);
+    // None of that kind open: nothing to do. Opened again after: a new window.
+    tools.close('pip');
+    tools.open('pip');
+    expect(fakes.windows).toHaveLength(3);
+    tools.close();
+    expect(fakes.windows.every((win) => win.isDestroyed())).toBe(true);
+  });
+});
+
 describe('message pin changes stay scoped to one saved message', () => {
   const media = {
     kind: 'media' as const,

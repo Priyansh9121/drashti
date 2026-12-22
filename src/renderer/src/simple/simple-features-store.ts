@@ -7,7 +7,8 @@ import { useMode } from '../operator/mode-store';
  * Simple Mode Features in the window (alpha.22, shared/simple-features.ts): which of Pro Mode's tools Simple Mode has,
  * as the main process says (read once, then told as it changes), and whether Edit › Simple Mode Features…'s window is
  * open. Simple Mode shows each chosen tool's section (simple/SimpleFeatureSections.tsx) inside OperateOnly, where each
- * section leaves out what sets it up: that stays Pro Mode's, as Simple Mode's lock in the main process keeps it.
+ * section leaves out what sets it up: that stays Pro Mode's, as Simple Mode's lock in the main process keeps it. Picture
+ * in Picture has no section: its own window leaves that out itself, by the mode (pip/pip-window-store.ts `simple`).
  */
 
 export const useSimpleFeatures = create<{ chosen: readonly SimpleFeature[]; open: boolean }>(() => ({

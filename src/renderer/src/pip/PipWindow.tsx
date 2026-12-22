@@ -43,6 +43,9 @@ import { chosenShape, showsPlace } from './pip-layouts-seam';
  *   pressing nothing, while what is chosen is up) and a clear Go off, with the line under them saying what they do or
  *   why they cannot be pressed;
  * - Swap big and small, and Border and motion… (a thin border, rounded corners, how it comes on and goes off).
+ * Simple Mode's too, while Picture in Picture is chosen for it (its section under LIVE did this until alpha.31): the
+ * same window without Edit layouts…, which is Pro Mode's. What a mode may do is the main process's to say
+ * (main/simple-mode.ts, the engine's refusal); without Picture in Picture in Simple Mode it closes this window.
  * What goes in the box waits for the big button; where, how big, the border and the motion move a box that is up at
  * once (placePip), and with none up are where the next one goes, sent with it.
  */
@@ -166,6 +169,7 @@ function Preview({
 export function PipWindow() {
   const box = useEngine((s) => s.state?.layers.pip ?? null);
   const ready = useEngine((s) => s.state !== null);
+  const simple = usePipWindow((s) => s.simple);
   const inputs = usePipWindow((s) => s.inputs);
   const chosenInput = usePipWindow((s) => s.chosenInput);
   const media = boxMedia(usePipWindow((s) => s.media));
@@ -187,7 +191,7 @@ export function PipWindow() {
   // The panel's first-time hint (alpha.27 A), the same remembered answer: gone after Got it or the first box from here.
   const [hintDone, setHintDone] = usePersistentState('pip.panelHint', false, isBoolean);
   const top = useRef<HTMLElement>(null);
-  const ask = usePipAsk(top);
+  const ask = usePipAsk(top, simple);
   const hintId = useId();
   const kindsId = useId();
   const lineId = useId();
@@ -205,7 +209,7 @@ export function PipWindow() {
     mediaId,
     box: box?.source ?? null,
   });
-  const action = goLive({ ready, box, kind, choice, ...counts });
+  const action = goLive({ ready, box, kind, choice, ...counts, simple });
   // Only while Go live can be pressed and nothing is up, so a line saying why it cannot is never left alone with it.
   const hinted = !hintDone && !up && action.enabled;
   const place: PipPlace = box?.place ?? { ...(remembered ?? DEFAULT_PIP_PLACE), ...draft };
@@ -386,6 +390,7 @@ export function PipWindow() {
             disabled={busy}
             onChange={change}
             layouts={layouts}
+            simple={simple}
             onChooseLayout={choosePipLayout}
             onEditLayouts={() => {
               editPipLayouts(layouts.chosenId);

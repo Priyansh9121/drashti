@@ -183,7 +183,9 @@ test('Simple Mode’s window has the Sabha flow only while it is chosen in Simpl
   };
 
   // A new library: Simple Mode Features… has the Sabha flow, off.
-  expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.app.simpleFeatures())).toEqual([]);
+  expect(await win.evaluate(() => (globalThis as PageGlobals).drashti.app.simpleFeatures())).toEqual([
+    'picture-in-picture',
+  ]);
   await chooseMenuItem(app, 'simple-features');
   const dialog = win.getByTestId('simple-features-dialog');
   await expect(dialog).toBeVisible();
@@ -231,7 +233,10 @@ test('Simple Mode’s window has the Sabha flow only while it is chosen in Simpl
 
     // Chosen in Simple Mode Features… (QA23-FLOWP-1 A, lead 2’s answer): Simple Mode's window has it at the
     // top of its left column, marking Now, and the paired phone shows it too, following a Now marked there.
-    expect(await chooseFeature('sabha-flow', true)).toEqual({ ok: true, chosen: ['sabha-flow'] });
+    expect(await chooseFeature('sabha-flow', true)).toEqual({
+      ok: true,
+      chosen: ['picture-in-picture', 'sabha-flow'],
+    });
     await setMode('simple');
     const simple = win.getByTestId('column-left').getByTestId('sabha-flow');
     await expect(simple.getByTestId('flow-row').nth(1)).toHaveAttribute('aria-current', 'step');
@@ -245,7 +250,7 @@ test('Simple Mode’s window has the Sabha flow only while it is chosen in Simpl
     // Taken out of Simple Mode Features… again: Simple Mode's window has none of it; the phone shows the flow all the
     // same, Now as marked in Simple Mode (the owner's Q3).
     await setMode('pro');
-    expect(await chooseFeature('sabha-flow', false)).toEqual({ ok: true, chosen: [] });
+    expect(await chooseFeature('sabha-flow', false)).toEqual({ ok: true, chosen: ['picture-in-picture'] });
     await setMode('simple');
     await expect(win.getByTestId('sabha-flow')).toHaveCount(0);
     await expect(p.getByTestId('remote-simple')).toBeVisible();

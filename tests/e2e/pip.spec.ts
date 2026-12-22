@@ -13,7 +13,6 @@ import { expectPhoneRefuses } from './phone-refuses';
 import {
   importAndGetIds,
   launchApp,
-  openSection,
   operatorPage,
   operatorReady,
   outputPage,
@@ -23,6 +22,16 @@ import {
   setUpScreen,
   windowShowing,
 } from './helpers';
+import {
+  closePipWindow,
+  expectWindowPreviewAt,
+  openPipWindow,
+  practiceDialog,
+  practicePlaylist,
+  proModeAgain,
+  simpleModeWithPip,
+  stopPractising,
+} from './pip-window';
 import { drawPicture, engineState, goLive, holdClock, makeSlides, plain } from './placeholder-slides';
 import { makeTestVideo } from './test-media';
 
@@ -215,29 +224,14 @@ async function heldChange(app: ElectronApplication, change: () => Promise<unknow
   await change();
 }
 
-/** A placeholder picture and words, the picture up as the background and the first slide up. */
-/**
- * Picture in Picture… (the dialog) is reached from Simple Mode's chosen Picture in Picture section: Pro Mode has no
- * Picture in Picture tool since the owner's look of 11 Dec 2026 ~18:27 ("remove picture in picture from right side. only
- * keep on top."), its top-bar window doing the panel's jobs (a28-ui-pip-window.spec.ts, pip-panel.spec.ts). The same
- * dialog, the same section preview; back to Pro Mode once it has closed.
+/*
+ * Where each job of Simple Mode's old section and dialog is checked now (alpha.31: Picture in Picture lives at the top
+ * alone, in both modes): choosing, placing and putting a box up in its own window, opened from the button at the top in
+ * Simple Mode; and the preview over the pictures the screens show now, in the dialog, which the practice show opens in
+ * Pro Mode, to choose and preview only (its own window's page may show no picture of the library's).
  */
-async function simpleModesPip(win: Page): Promise<void> {
-  expect(
-    await win.evaluate(() =>
-      (globalThis as PageGlobals).drashti.app.setSimpleFeature('picture-in-picture', true),
-    ),
-  ).toMatchObject({ ok: true });
-  await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
-  await expect(win.getByTestId('simple-mode')).toBeVisible();
-}
 
-/** Pro Mode again, after the dialog closed. */
-async function proModeAgain(win: Page): Promise<void> {
-  await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('pro'));
-  await expect(win.getByTestId('simple-mode')).toHaveCount(0);
-}
-
+/** A placeholder picture and words, the picture up as the background and the first slide up. */
 async function backdropAndWords(win: Page): Promise<{ backdrop: string; slides: string }> {
   const dir = mkdtempSync(join(tmpdir(), 'drashti-pip-'));
   const file = await drawPicture(win, join(dir, 'Placeholder backdrop.png'), plain('29,78,216'));
@@ -259,7 +253,7 @@ async function upWithBackdrop(win: Page, backdrop: string, slides: string): Prom
   await goLive(win, slides, 0);
 }
 
-test('the slides in the box from Picture in Picture…: the background alone on the main picture, the slide small in its corner; Swap, the main picture dissolving in the box’s time as the box scales; Take off, Clear all and Put it back', async () => {
+test('the slides in the box from Picture in Picture’s window in Simple Mode: the background alone on the main picture, the slide small in its corner; Swap, the main picture dissolving in the box’s time as the box scales; Take off, Clear all and Put it back', async () => {
   test.setTimeout(180_000);
   const { app } = await launchApp({ ...WINDOWED, DRASHTI_TEST_CLOCK_HOLD: '1' });
   const win = await operatorPage(app);
@@ -272,30 +266,18 @@ test('the slides in the box from Picture in Picture…: the background alone on 
   await expect.poll(async () => (await drawn(hall)).main).toEqual(['background', 'slide']);
   expect((await drawn(hall)).pip).toBe('none');
 
-  // Picture in Picture…, in its own section under LIVE (alpha.22; More tools' from Session 60, x36): nothing goes up
-  // until Show in the box. Simple Mode's section since the owner's "only keep on top" (simpleModesPip).
-  await simpleModesPip(win);
-  await openSection(win, 'picture-in-picture');
-  const section = win.getByTestId('section-picture-in-picture');
-  await expect(section.getByTestId('pip-open')).toBeVisible();
-  // The section's preview (QA24-PIPPREVIEW-1): where the next box goes and how it looks, over the picture now.
-  const canvas = (await drawn(hall)).canvas;
-  const sectionBox = section.getByTestId('pip-section-preview-box');
-  await expect(sectionBox).toHaveAttribute('data-pip-rect', rectOn(canvas, PLACE));
-  await expect(section.getByTestId('pip-section-preview-words')).toContainText(
-    'The next box: in the bottom right, Medium',
-  );
-  await win.getByTestId('pip-open').click();
-  const dialog = win.getByTestId('pip-dialog');
-  await expect(dialog).toBeVisible();
-  await settled(win);
-  await expectNoSeriousA11yIssues(win, 'Picture in Picture');
   // The dialog's preview (QA24-PIPPREVIEW-1, the owner: "in picture in picture, add a preview to see how it looks"):
   // the box over what the screens show now (the backdrop and the slide, as stills), before it goes up.
+  const canvas = (await drawn(hall)).canvas;
+  const dialog = await practiceDialog(win, await practicePlaylist(win));
+  await settled(win);
+  await expectNoSeriousA11yIssues(win, 'Picture in Picture');
   const preview = dialog.getByTestId('pip-preview');
   const previewBox = preview.getByTestId('pip-preview-box');
   await expect(preview).toBeVisible();
   await expect(previewBox).toHaveAttribute('data-pip-rect', rectOn(canvas, PLACE));
+  await expect(previewBox).toHaveAttribute('data-pip-corner', 'bottom-right');
+  await expect(previewBox.locator('[data-pip-border]')).toHaveCount(1);
   await expect(preview.locator('[data-preview-behind="media"]')).toHaveCount(1);
   await dialog.getByTestId('pip-kind-slides').click();
   await expect(dialog.getByTestId('pip-kind-slides')).toHaveAttribute('aria-checked', 'true');
@@ -303,34 +285,55 @@ test('the slides in the box from Picture in Picture…: the background alone on 
   await expect(previewBox).toHaveAttribute('data-pip-source', 'slides');
   await expect(previewBox).toContainText('Placeholder words one');
   await expect(preview.locator('[data-preview-behind="slide"]')).toHaveCount(0);
-  await dialog.getByTestId('pip-corner-top-left').click();
-  await dialog.getByTestId('pip-size-small').click();
-  await dialog.getByTestId('pip-motion-scale').click();
-  // It follows each choice at once: the corner, the size and the border.
-  const small = { ...PLACE, corner: 'top-left', size: 'small' } as const;
-  await expect(previewBox).toHaveAttribute('data-pip-rect', rectOn(canvas, small));
-  await expect(previewBox).toHaveAttribute('data-pip-corner', 'top-left');
-  await dialog.getByTestId('pip-border').click();
-  await expect(previewBox.locator('[data-pip-border]')).toHaveCount(0);
-  await dialog.getByTestId('pip-border').click();
-  await expect(previewBox.locator('[data-pip-border]')).toHaveCount(1);
   await expect(preview.getByTestId('pip-preview-words')).toContainText(
-    'Preview: in the top left, Small, with a thin border and rounded corners, holding the slides',
+    'Preview: in the bottom right, Medium, with a thin border and rounded corners, holding the slides',
   );
   // Session 55: Movement went with Looks, so the box swaps and moves alike on every screen, as the dialog says.
   await expect(dialog).toContainText('Swap and moving it move the same way on every screen.');
-  expect(await pipNow(win)).toBeNull();
-  // The library remembers where the box goes, for next time.
-  await expect
-    .poll(() => win.evaluate(() => (globalThis as PageGlobals).drashti.pip.place()))
-    .toMatchObject({ corner: 'top-left', size: 'small', motion: 'scale', border: true });
-  // The preview sent nothing to the screens: no box on them, the main picture as it was.
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await stopPractising(win);
+
+  // Picture in Picture's own window, from the button at the top, in Simple Mode (its section under LIVE until alpha.31,
+  // More tools' from Session 60, x36): nothing goes up until Go live. Its preview first shows where the next box goes.
+  await simpleModeWithPip(win);
+  const pip = await openPipWindow(app, win);
+  const look = pip.getByTestId('pip-window-look');
+  await expect(pip.getByTestId('pip-window-corner-bottom-right')).toHaveAttribute('aria-checked', 'true');
+  await expect(pip.getByTestId('pip-window-size-medium')).toHaveAttribute('aria-checked', 'true');
+  await expectWindowPreviewAt(pip, PLACE);
+  await settled(pip);
+  await expectNoSeriousA11yIssues(pip, 'Picture in Picture’s window in Simple Mode');
+  await pip.getByTestId('pip-window-kind-slides').click();
+  await expect(pip.getByTestId('pip-window-kind-slides')).toHaveAttribute('aria-checked', 'true');
+  await pip.getByTestId('pip-window-corner-top-left').click();
+  await pip.getByTestId('pip-window-size-small').click();
+  await pip.getByTestId('pip-window-more').click();
+  await pip.getByTestId('pip-window-motion-scale').click();
+  // It follows each choice at once: the corner, the size and the border.
+  const small = { ...PLACE, corner: 'top-left', size: 'small' } as const;
+  await expectWindowPreviewAt(pip, small);
+  const edge = () =>
+    pip.getByTestId('pip-window-preview-box').evaluate((el) => getComputedStyle(el).outlineStyle);
+  const border = look.getByRole('checkbox', { name: 'Border', exact: true });
+  await border.click();
+  await expect.poll(edge).toBe('none');
+  await border.click();
+  await expect.poll(edge).toBe('solid');
+  await expect(pip.getByTestId('pip-window-preview')).toContainText(
+    ': The slides small, over the background.',
+  );
+  // Choosing sent nothing to the screens: no box on them, the main picture as it was.
   expect(await pipNow(win)).toBeNull();
   expect(await drawn(hall)).toMatchObject({ pip: 'none', main: ['background', 'slide'], box: null });
 
   // In: from when it went up, growing as it fades in, the same on every screen (held at a moment part-way).
-  await heldChange(app, () => dialog.getByTestId('pip-show').click());
-  await expect(dialog).toHaveCount(0);
+  await heldChange(app, () => pip.getByTestId('pip-window-go-live').click());
+  await expect.poll(() => pipNow(win)).not.toBeNull();
+  // The library remembers where the box went, for next time.
+  await expect
+    .poll(() => win.evaluate(() => (globalThis as PageGlobals).drashti.pip.place()))
+    .toMatchObject({ corner: 'top-left', size: 'small', motion: 'scale', border: true });
   const box = await pipNow(win);
   expect(box).toMatchObject({
     source: { kind: 'slides' },
@@ -355,12 +358,11 @@ test('the slides in the box from Picture in Picture…: the background alone on 
     box: { source: 'slides', corner: 'top-left', size: 'small', opacity: '', border: true },
   });
   expect(up.box?.rect).toBe(rectOn(up.canvas, { ...PLACE, corner: 'top-left', size: 'small' }));
-  // The section's preview shows the box up now, where the screens have it.
-  await expect(sectionBox).toHaveAttribute('data-pip-rect', rectOn(canvas, small));
-  await expect(section.getByTestId('pip-section-preview-words')).toContainText(
-    'The box now: in the top left, Small',
-  );
-  // Pro Mode again, the section's preview read (simpleModesPip).
+  // The window says it is up and where, its preview where the screens have it.
+  await expect(pip.getByTestId('pip-window-state')).toHaveAttribute('data-live', 'true');
+  await expect(pip.getByTestId('pip-window-state')).toContainText('The slides · top left, Small');
+  await expectWindowPreviewAt(pip, small);
+  await closePipWindow(app);
   await proModeAgain(win);
   await expect(hall.locator('[data-testid="pip-box"] [data-layer="slide"]')).toContainText(
     'Placeholder words one',
@@ -570,11 +572,9 @@ test('a video from Media and a video input in the box, live and silent, full onc
     return made.view.inputs.find((i) => i.name === 'Placeholder input')?.id ?? '';
   }, camera);
   // Picture in Picture…'s preview of a video input (QA24-PIPPREVIEW-1): named in the box, never opened (no camera
-  // and no video in the preview); the screens keep the video in the box. Simple Mode's section (simpleModesPip).
-  await simpleModesPip(win);
-  await openSection(win, 'picture-in-picture');
-  await win.getByTestId('pip-open').click();
-  const dialog = win.getByTestId('pip-dialog');
+  // and no video in the preview); the screens keep the video in the box. The dialog's, while practising; then the
+  // window's, from the button at the top in Simple Mode.
+  const dialog = await practiceDialog(win, await practicePlaylist(win));
   await dialog.getByTestId('pip-kind-input').click();
   const preview = dialog.getByTestId('pip-preview');
   await expect(preview.getByTestId('pip-preview-box')).toHaveAttribute('data-pip-source', 'input');
@@ -585,6 +585,14 @@ test('a video from Media and a video input in the box, live and silent, full onc
   await expect(preview.locator('video')).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(dialog).toHaveCount(0);
+  await stopPractising(win);
+  await simpleModeWithPip(win);
+  const pip = await openPipWindow(app, win);
+  await pip.getByTestId('pip-window-kind-input').click();
+  await expect(pip.getByTestId('pip-window-preview-box')).toHaveText('Placeholder input');
+  await expect(pip.getByTestId('pip-window-go-live')).toHaveText('Put this in instead');
+  await expect(pip.locator('video')).toHaveCount(0);
+  await closePipWindow(app);
   await proModeAgain(win);
   expect((await drawn(hall)).box).toMatchObject({ source: 'media' });
   await dispatch(win, { type: 'showPip', source: { kind: 'input', inputId } });
@@ -862,21 +870,28 @@ test('with nothing else up, the chosen wallpaper stays behind the box on the hal
   await expect(hallScene).toHaveAttribute('data-nothing-up', 'wallpaper');
   await expect(hallPaper).toHaveAttribute('data-media-id', paper);
 
-  // The preview showed it so before the box went up: the wallpaper behind the box (Simple Mode's section,
-  // simpleModesPip).
-  await simpleModesPip(win);
-  await openSection(win, 'picture-in-picture');
-  await win.getByTestId('pip-open').click();
-  const dialog = win.getByTestId('pip-dialog');
+  // The preview showed it so before the box went up: the wallpaper behind the box (the dialog's, while practising).
+  const dialog = await practiceDialog(win, await practicePlaylist(win));
   await dialog.getByTestId('pip-kind-media').click();
   await dialog.getByTestId('pip-media').selectOption(boxed);
   await expect(dialog.getByTestId('pip-preview').locator('[data-preview-behind="wallpaper"]')).toHaveCount(1);
   await expect(dialog.getByTestId('pip-preview-words')).toContainText('(the wallpaper)');
-
-  // Up over nothing else: the wallpaper stays behind it, the same picture, on the hall and in LIVE; never black.
-  await markWallpaper(hall);
-  await dialog.getByTestId('pip-show').click();
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(dialog).toHaveCount(0);
+  await stopPractising(win);
+
+  // Up over nothing else, from Simple Mode's button at the top: the wallpaper stays behind it, the same picture, on the
+  // hall and in LIVE; never black.
+  await simpleModeWithPip(win);
+  const pip = await openPipWindow(app, win);
+  await pip.getByTestId('pip-window-kind-media').click();
+  await pip.getByTestId('pip-window-media').selectOption(boxed);
+  await markWallpaper(hall);
+  await pip.getByTestId('pip-window-go-live').click();
+  await expect
+    .poll(async () => (await pipNow(win))?.source ?? null)
+    .toEqual({ kind: 'media', mediaId: boxed });
+  await closePipWindow(app);
   await proModeAgain(win);
   await expect(hallScene).toHaveAttribute('data-pip', 'up');
   await expect(hallScene).toHaveAttribute('data-nothing-up', 'wallpaper');

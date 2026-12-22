@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { TOOL_BY_ID } from './live-tools';
 import { ToolDock } from './ToolDock';
-import { PRO_TOOL_IDS, type ToolId } from './tool-dock-state';
+import { TOOL_IDS, type ToolId } from './tool-dock-state';
 import { createToolDockStore } from './tool-dock-store';
 
 /*
@@ -82,7 +82,7 @@ describe('a tool opens right under its own button (the owner, 11 Dec 2026)', () 
     const buttons = [...bar.matchAll(/data-testid="tool-rail-([a-z-]+)"/gu)]
       .map((m) => m[1])
       .filter((id) => id !== 'scroll');
-    expect(buttons).toEqual([...PRO_TOOL_IDS]);
+    expect(buttons).toEqual([...TOOL_IDS]);
     expect(bar).not.toContain('data-tool-slot');
     expect(bar).not.toContain('data-testid="tool-drawer"');
     expect(grid.indexOf('data-testid="tool-drawer"')).toBeGreaterThan(grid.indexOf(bar) + bar.length - 1);

@@ -14,7 +14,7 @@ import { Tooltip } from '../ui/Tooltip';
  *
  * Drawn as every ? is, only while the operator's Help switch is on (help/help-store.ts): the switch is remembered in the
  * storage this window shares with the operator window (ui/persist.ts), read as the window opens and followed as it
- * changes there (the storage event) or the window comes forward. This window opens only from Pro Mode's top bar.
+ * changes there (the storage event) or the window comes forward. Never in Simple Mode, which has no ? of its own.
  */
 
 /** The Help switch's key in the shared storage (help/help-store.ts HELP_KEY). */
@@ -23,9 +23,13 @@ const HELP_KEY = 'help.on';
 const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean';
 const helpOn = (): boolean => readPersisted(HELP_KEY, false, isBoolean);
 
-/** The ? for the window's header, and its card for the window (both null with Help off). */
-export function usePipAsk(within: RefObject<HTMLElement | null>): { button: ReactNode; card: ReactNode } {
-  const [on, setOn] = useState(helpOn);
+/** The ? for the window's header, and its card for the window (both null with Help off, and in Simple Mode). */
+export function usePipAsk(
+  within: RefObject<HTMLElement | null>,
+  simple: boolean,
+): { button: ReactNode; card: ReactNode } {
+  const [helped, setOn] = useState(helpOn);
+  const on = helped && !simple;
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState<{ top: number; right: number } | null>(null);
   const id = useId();

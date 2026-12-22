@@ -134,7 +134,7 @@ test('pictures of the operator window for the look', async () => {
     if (process.env['A31_TOOLS']) {
       await choose(colours[0] ?? '15');
       await sizeOperatorWindow(app, win, sizes[0] ?? { width: 1440, height: 900 });
-      for (const tool of LIVE_SECTIONS.filter((t) => t !== 'picture-in-picture')) {
+      for (const tool of LIVE_SECTIONS) {
         await openSection(win, tool);
         await shot(`tool-${tool}`);
       }

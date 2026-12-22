@@ -3,13 +3,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { ArrangementTools } from './ArrangementTools';
 import type { ArrangementToolPlacement } from './arrangement-tools';
-import { PRO_TOOL_IDS } from './tool-dock-state';
+import { TOOL_IDS } from './tool-dock-state';
 import { ToolRail } from './ToolRail';
 
 // The real canonical renderer is supplied once. This wrapper owns none of its buttons or state.
 const canonicalNode = () =>
   createElement(ToolRail, {
-    eligible: PRO_TOOL_IDS,
+    eligible: TOOL_IDS,
     selected: 'messages',
     statuses: [],
     roving: 'audio',
@@ -39,11 +39,11 @@ describe('the arrangement tool placement wrapper', () => {
 
   it('preserves exactly the supplied canonical toolbar, focus stop and trigger inventory', () => {
     const html = render('rail');
-    expect(html.match(/<button/gu)).toHaveLength(PRO_TOOL_IDS.length);
+    expect(html.match(/<button/gu)).toHaveLength(TOOL_IDS.length);
     expect(html.match(/tabindex="0"/gu)).toHaveLength(1);
     expect(html.match(/role="toolbar"/gu)).toHaveLength(1);
     expect(html).not.toContain('data-tool-icon="picture-in-picture"');
-    for (const id of PRO_TOOL_IDS) expect(html).toContain(`data-testid="tool-rail-${id}"`);
+    for (const id of TOOL_IDS) expect(html).toContain(`data-testid="tool-rail-${id}"`);
   });
 
   it('places an empty canonical node without inventing any tools', () => {

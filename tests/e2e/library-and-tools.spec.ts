@@ -141,7 +141,7 @@ test('the Library button: there while the library is closed, gone while it is op
   await app.close();
 });
 
-test('the setup tools in their own sections under LIVE and a Tools menu: Add a Video Input…, Picture in Picture… and QR code…, each folded at the start, then with its line, after Lower Thirds and before the MIDI controller; the library keeps Import… and New…; none in Simple Mode', async () => {
+test('the setup tools in their own sections under LIVE and a Tools menu: Add a Video Input…, Picture in Picture… and QR code…, each folded at the start, then with its line, after Lower Thirds and before the MIDI controller; the library keeps Import… and New…; none in Simple Mode but Picture in Picture’s button at the top', async () => {
   test.setTimeout(180_000);
   const { app } = await launchApp({ DRASHTI_TEST_FAKE_DEVICES: '1' });
   const win = await operatorPage(app);
@@ -270,11 +270,14 @@ test('the setup tools in their own sections under LIVE and a Tools menu: Add a V
   });
   await expect.poll(() => app.windows().some(isStudio)).toBe(false);
 
-  // Simple Mode has none of them: no Tools menu, nothing in the window.
+  // Simple Mode has none of them: no Tools menu, none of their sections in the window.
   await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
   await expect(win.getByTestId('simple-mode')).toBeVisible();
   await expect.poll(async () => (await menus(app)).bar.includes('Tools')).toBe(false);
   for (const tool of TOOLS) await expect(win.getByTestId(tool.testId)).toHaveCount(0);
-  await expect(win.getByTestId('pip-open')).toHaveCount(0);
+  // Picture in Picture alone is there (alpha.31), as in Pro Mode: the button at the top, never a tool under LIVE.
+  await expect(win.getByTestId('open-pip')).toBeVisible();
+  for (const id of ['tool-rail-picture-in-picture', 'section-picture-in-picture', 'pip-open'])
+    await expect(win.getByTestId(id), id).toHaveCount(0);
   await app.close();
 });

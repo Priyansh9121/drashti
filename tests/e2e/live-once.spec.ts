@@ -143,8 +143,9 @@ test('with only a background or the picture-in-picture box up, the top bar still
     await expect(bar.badge, mode).toHaveText('Off');
     await expect(bar.text, mode).toHaveText('Nothing live');
 
-    // The picture-in-picture box alone (Session 50: something on the screens too). Simple Mode sets none up itself
-    // (shared/mode.ts, unless Picture in Picture is chosen for it): one put up in Pro Mode, below.
+    // The picture-in-picture box alone (Session 50: something on the screens too). Simple Mode sets one up
+    // in Picture in Picture's own window while that is chosen for it (simple-features.spec.ts): one put up in Pro Mode,
+    // below.
     if (mode === 'simple') continue;
     expect((await dispatch(win, box)).ok, mode).toBe(true);
     await expect(bar.badge, mode).toHaveText('Live');

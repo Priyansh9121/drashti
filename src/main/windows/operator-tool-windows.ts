@@ -127,8 +127,12 @@ export class OperatorToolWindows {
     sendToPage(this.windows.get(kind), channel, payload);
   }
 
-  close(): void {
-    for (const win of this.windows.values()) if (!win.isDestroyed()) win.destroy();
-    this.windows.clear();
+  /** Every tool window, or one kind's alone (Picture in Picture's, as Simple Mode comes without it). */
+  close(only?: ToolWindowKind): void {
+    for (const [kind, win] of this.windows) {
+      if (only !== undefined && only !== kind) continue;
+      if (!win.isDestroyed()) win.destroy();
+      this.windows.delete(kind);
+    }
   }
 }

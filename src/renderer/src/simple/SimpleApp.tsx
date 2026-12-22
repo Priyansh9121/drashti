@@ -83,7 +83,7 @@ import { wordmarkClass } from '../operator/top-bar';
 import { VideoInputNotice } from '../video-inputs/VideoInputNotice';
 import { WallpapersPanel } from '../wallpapers/WallpapersPanel';
 import { SimpleFirstRun } from './SimpleFirstRun';
-import { SimpleFeatureDialogs, SimpleFeatureSections } from './SimpleFeatureSections';
+import { SimpleFeatureSections } from './SimpleFeatureSections';
 import { OperateOnly, useSimpleFeatures } from './simple-features-store';
 import { SabhaFlowPanel } from '../sabha-flow/SabhaFlowPanel';
 import { useFlowPanel } from '../sabha-flow/flow-store';
@@ -112,8 +112,9 @@ import { useFlowPanel } from '../sabha-flow/flow-store';
  *   changes what Pro Mode's left column and a row's menu do, never a template, a slot or a share.
  * - Since alpha.22 (Pro Mode's Edit › Simple Mode Features…, the owner's "only 1-2 and max 3"): up to three of Pro
  *   Mode's tools under LIVE, each Pro Mode's own section under Audio, folded to begin with, with only what runs the
- *   show (simple/SimpleFeatureSections.tsx); none until an admin chooses. The Sabha flow (alpha.23), when chosen, is
- *   at the top of the left column, as in Pro Mode, without what sets it up.
+ *   show (simple/SimpleFeatureSections.tsx). The Sabha flow (alpha.23), when chosen, is at the top of the left column,
+ *   as in Pro Mode, without what sets it up. Picture in Picture, chosen until an admin changes it (alpha.31), is the
+ *   button at the top of the window alone, which opens its own window.
  * Back to Pro Mode: a double-click on Pro Mode at the top right, nothing typed (the owner's answer to question 12,
  * changed on 29 Oct 2026); from the keyboard, Enter twice. With Simple access (Part 19) there is no way to Pro Mode:
  * one line says so in its place, and the main process refuses it whatever asks.
@@ -518,8 +519,6 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
       <AboutDialog />
       {/* Jump by number (Session 55, Part 4): a row's number and Enter, as in Pro Mode. */}
       <JumpBox />
-      {/* What a chosen tool opens from its section (alpha.22): Picture in Picture…. */}
-      <SimpleFeatureDialogs />
       {dashboardOpen && <ScreensDashboard simple onSetUp={null} />}
     </div>
   );

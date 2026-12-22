@@ -153,7 +153,7 @@ for (const mode of ['pro', 'simple'] as const) {
             await win.evaluate(() =>
               (globalThis as PageGlobals).drashti.app.setSimpleFeature('sabha-flow', true),
             ),
-          ).toEqual({ ok: true, chosen: ['sabha-flow'] });
+          ).toEqual({ ok: true, chosen: ['picture-in-picture', 'sabha-flow'] });
           await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
           await expect(win.getByTestId('simple-mode')).toHaveCount(1);
           panel = await openPanel(win);
