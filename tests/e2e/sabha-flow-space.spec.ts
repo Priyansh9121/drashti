@@ -47,6 +47,19 @@ const overThePlaylists = (space: Locator) =>
   });
 
 /**
+ * The space over the playlists from the first look: what it covers shut off, its height and its two sizes already its
+ * own. It may come in from the side by the page's 18 px at most (use-console-page30.ts, the approved Movement of
+ * DESIGN.md), and rests exactly over them.
+ */
+async function comesOverThePlaylists(space: Locator): Promise<void> {
+  const first = await overThePlaylists(space);
+  expect(first.inert, 'the playlists shut off at once').toBe(true);
+  expect(first.off?.slice(1), 'its top and sizes its own at once').toEqual([0, 0, 0]);
+  expect(Math.abs(first.off?.[0] ?? Number.NaN), 'no further aside than the page').toBeLessThanOrEqual(18);
+  await expect.poll(() => overThePlaylists(space)).toEqual({ off: [0, 0, 0, 0], inert: true });
+}
+
+/**
  * The left column's head row in Pro Mode (alpha.29, BUILD-SPEC.md §1a: "Library takes its own width and Sabha flow
  * takes the rest"; 781956238, arrangement-left.css; alpha.28: equal halves), each in px: how far Library is from its own
  * width (its icon, words, padding and edges), how far Sabha flow starts from the row's gap after Library, and how far
@@ -121,7 +134,7 @@ test('Sabha flow opens in a space of its own over the playlists, like Library: b
   await expect(space.getByRole('heading', { name: 'Sabha flow', exact: true })).toBeVisible();
   await expect(button).toHaveCount(0);
   await expect(library).toHaveCount(0);
-  expect(await overThePlaylists(space)).toEqual({ off: [0, 0, 0, 0], inert: true });
+  await comesOverThePlaylists(space);
   expect(
     await space.evaluate((el) =>
       Math.round(
@@ -236,7 +249,7 @@ test('Simple Mode with Sabha flow chosen: its button alone at the top of the lef
   await button.click();
   await expect(space.getByRole('heading', { name: 'Sabha flow', exact: true })).toBeVisible();
   await expect(button).toHaveCount(0);
-  expect(await overThePlaylists(space)).toEqual({ off: [0, 0, 0, 0], inert: true });
+  await comesOverThePlaylists(space);
   await expect.poll(() => hasKeyboard(space)).toBe(true);
 
   // Close, then Esc: shut, the keyboard back on its button.
@@ -301,8 +314,8 @@ test('the Library and Sabha flow controls keep their complete names and targets 
       const splitter = win.getByRole('separator', { name: 'Resize the playlists', exact: true });
       await splitter.focus();
       await splitter.press('Home');
-      // The playlists' least in Pro Mode: 224 px at every width (alpha.29: the Console arrangement's 1024 width,
-      // arrangement-columns.ts; 6883eeb92, 96a5ae10b); 242 px in alpha.28 (UI P3, column-budget.test.ts), 220 before.
+      // The playlists' least in Pro Mode, at every width: 232 px since the approved Console's room (window-size.spec.ts),
+      // 224 in alpha.29 (arrangement-columns.ts; 6883eeb92, 96a5ae10b), 242 in alpha.28 (UI P3), 220 before.
       await expect(splitter).toHaveAttribute('aria-valuenow', String(consoleColumn(size.width, 'list').min));
       await win.evaluate(async () => {
         await document.fonts.ready;
@@ -337,7 +350,7 @@ test('the Library and Sabha flow controls keep their complete names and targets 
           out.push('the two controls overlap');
         return out;
       });
-      expect(faults, `${String(size.width)} × ${String(size.height)}, left column at 224 px`).toEqual([]);
+      expect(faults, `${String(size.width)} × ${String(size.height)}, left column at its least`).toEqual([]);
       const { button, library, space } = parts(win);
       const libraryBox = await library.boundingBox();
       const flowBox = await button.boundingBox();

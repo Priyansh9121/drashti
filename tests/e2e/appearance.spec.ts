@@ -172,9 +172,9 @@ test('Follow the computer follows it turning light or dark, at once, and is the 
   await chooseMenuItem(app, 'appearance-window');
   const follow = win.locator(`[data-testid="appearance-choice"][data-choice="${FOLLOW}"]`);
   await expect(follow).toHaveAttribute('aria-checked', 'true');
-  await expect(follow).toContainText('(now White)');
+  await expect(follow).toContainText(`(now ${WHITE.name})`);
   await computer('dark');
-  await expect(follow).toContainText('(now Black)');
+  await expect(follow).toContainText(`(now ${BLACK.name})`);
   await app.close();
 });
 

@@ -2,8 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { contrastRatio } from '../../src/shared/contrast';
 import { launchApp, operatorPage, operatorReady } from './helpers';
-import { selectLiveTool } from './live-tools';
-import { expectTopBarFold } from './top-bar-fold';
+import { EXPECTED_LIVE_TOOLS, selectLiveTool } from './live-tools';
 import { editorClosed, openEditor } from './tool-window';
 import { columnsLaidOutFor } from './window-size';
 
@@ -26,6 +25,9 @@ import { columnsLaidOutFor } from './window-size';
  * liveMarks), and in White (what a light computer follows) the top zone's is not the window's, which is the left zone's:
  * resolved in the page's body, it failed :98 on Windows, whose CI follows a light computer. So it cannot pass by being
  * no colour, that mark is held at set-words' 3:1 (MARK_CONTRAST_MIN) on the badge's own ground.
+ * alpha.31: the tools are the approved Console's rail (DESIGN.md, "tools down the far right"), all ten in it at every
+ * width, so the marks add none to ten buttons; and its badge has no fill of its own, so the ground is what is drawn
+ * under it: every background from the window's to the badge's, laid one on another.
  */
 
 const WIDTHS = [1280, 1920] as const;
@@ -41,6 +43,20 @@ const hex = (rgb: string | null | undefined): string => {
     .slice(1, 4)
     .map((c) => Number(c).toString(16).padStart(2, '0'))
     .join('')}`;
+};
+
+/** What is seen under the badge: the page's backgrounds down to its own, each laid over the last (outermost first). */
+const seenGround = (layers: readonly string[] | undefined): string => {
+  const over = (layers ?? []).reduce<number[] | null>((under, colour) => {
+    const [r = 0, g = 0, b = 0, alpha = 1] = (/^rgba?\(([^)]*)\)$/u.exec(colour)?.[1] ?? 'none')
+      .split(', ')
+      .map(Number);
+    if (Number.isNaN(r)) throw new Error(`Cannot read this background: ${colour}`);
+    if (alpha === 0) return under;
+    if (under === null && alpha < 1) throw new Error(`Nothing opaque under ${colour}`);
+    return [r, g, b].map((c, i) => Math.round(c * alpha + (under?.[i] ?? 0) * (1 - alpha)));
+  }, null);
+  return over ? `rgb(${over.join(', ')})` : 'nothing';
 };
 
 /** Each tool button: whether it holds a mark, and the mark's icon and words as drawn. */
@@ -75,6 +91,9 @@ const marks = (win: Page) =>
       // LIVE's mark where the badge is drawn: --color-live-edge resolved beside it, in its own chip (each zone of a colour
       // set has its own), and the badge's own ground.
       let live: string | null = null;
+      const grounds: string[] = [];
+      for (let el: Element | null = mark; el; el = el.parentElement)
+        grounds.unshift(getComputedStyle(el).backgroundColor);
       if (mark) {
         const probe = document.createElement('span');
         probe.style.position = 'absolute';
@@ -86,7 +105,7 @@ const marks = (win: Page) =>
       return {
         id: (button.dataset['testid'] ?? '').replace('tool-rail-', ''),
         live,
-        ground: mark ? getComputedStyle(mark).backgroundColor : null,
+        ground: grounds,
         mark: mark
           ? {
               hidden: mark.getAttribute('aria-hidden') === 'true',
@@ -125,8 +144,8 @@ test('a tool running: only its own button holds its mark, unseen, no control, dr
     await operatorReady(win);
     await win.evaluate(() => document.fonts.ready.then(() => undefined));
     const tools = win.getByRole('toolbar', { name: 'Tools' });
-    const count = await tools.getByRole('button').count();
-    expect(count).toBeGreaterThan(4);
+    const names = EXPECTED_LIVE_TOOLS.map((t) => t.name);
+    await expect(tools.getByRole('button')).toHaveCount(names.length);
 
     const toolPage = await selectLiveTool(win, 'timers');
     const timers = toolPage.getByTestId('timers');
@@ -162,9 +181,10 @@ test('a tool running: only its own button holds its mark, unseen, no control, dr
       const timer = now.find((b) => b.id === 'timers');
       // LIVE's mark of the zone the badge is drawn in, readable there, so the colour below is no vacuous match.
       const lit = timer?.live;
+      const ground = seenGround(timer?.ground);
       expect(
-        contrastRatio(hex(lit), hex(timer?.ground)),
-        `${at}: LIVE's mark where the badge is drawn (${String(lit)}) on the badge's ground (${String(timer?.ground)})`,
+        contrastRatio(hex(lit), hex(ground)),
+        `${at}: LIVE's mark where the badge is drawn (${String(lit)}) on the badge's ground (${ground})`,
       ).toBeGreaterThanOrEqual(MARK_CONTRAST_MIN);
       expect(timer?.mark, `${at}: the timer's mark`).toEqual({
         hidden: true,
@@ -177,18 +197,15 @@ test('a tool running: only its own button holds its mark, unseen, no control, dr
         number: null,
         words: null,
       });
-      // To a screen reader and the keyboard the grid is as before: its buttons, one Tab stop, nothing more. Its buttons
-      // are the chips the top bar holds at this width and More where it folds any (lead-approved, 16 Dec: the measured
-      // fold, ./top-bar-fold.ts, 9f117c0018, as a28-ui-tools.spec.ts counts its row), so the mark adds none: the ten
-      // tools less those folded, and More where any are, in place of the count at the window's first size.
-      const folded = await expectTopBarFold(win, `${at}, a timer running`);
-      await expect(tools.getByRole('button')).toHaveCount(10 - folded.length + (folded.length > 0 ? 1 : 0));
+      // To a screen reader and the keyboard the rail is as before: its ten named buttons, one Tab stop, nothing more.
+      await expect(tools.getByRole('button')).toHaveCount(names.length);
+      for (const name of names) await expect(tools.getByRole('button', { name, exact: true })).toHaveCount(1);
       await expect(tools.getByRole('img')).toHaveCount(0);
       expect(
         await tools.evaluate(
           (bar) => [...bar.querySelectorAll<HTMLElement>('*')].filter((n) => n.tabIndex >= 0).length,
         ),
-        `${at}: one Tab stop in the grid`,
+        `${at}: one Tab stop in the rail`,
       ).toBe(1);
     }
   } finally {

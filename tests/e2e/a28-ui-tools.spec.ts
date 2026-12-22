@@ -2,7 +2,6 @@ import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { launchApp, operatorPage, operatorReady } from './helpers';
 import { selectLiveTool } from './live-tools';
-import { expectTopBarFold } from './top-bar-fold';
 import { editorClosed, openEditor } from './tool-window';
 import { sizeOperatorWindow } from './window-size';
 
@@ -21,9 +20,14 @@ import { sizeOperatorWindow } from './window-size';
  * :163, "panel in arrangement TOOL space"). Below 1440 px the top bar folds QR code, MIDI and OSC into More
  * (ArrangementLiveTools.tsx useCompactTools; BUILD-SPEC.md §2 names 1024); whether it folds at 1280 is the owner's open
  * question, so nothing here depends on it there: the row's count is pinned only where the notes and the code agree.
+ *
+ * alpha.31: the approved Console keeps the ten tools in a rail down the window's far right, all of them at every width
+ * and none in More (DESIGN.md, "tools down the far right", "All ten tools are in view at 1024 × 700"; the owner chose it on
+ * 19 and 20 Dec 2026). So what was held of the top bar's row is held of the rail's column. The chips' own sizes and
+ * colours are not held here.
  */
 
-/** The short names the chips show (mock.src.html:242, tool-rail-layout.ts), More's included. */
+/** The short names the chips show (mock.src.html:242, tool-rail-layout.ts). */
 const CHIP_NAMES: Record<string, string> = {
   'tool-rail-audio': 'Audio',
   'tool-rail-stage': 'Stage',
@@ -35,20 +39,29 @@ const CHIP_NAMES: Record<string, string> = {
   'tool-rail-qr-code': 'QR',
   'tool-rail-midi': 'MIDI',
   'tool-rail-osc': 'OSC',
-  'tool-more': 'More',
 };
 
 /** LIVE's own place in the arranged grid, and the open tool's under it. */
 const LIVE_SLOT = '[data-arrangement-slot="live"]';
 const TOOL_SLOT = '[data-arrangement-slot="tool"]';
 
+/**
+ * The room Console gives the open tool's sides where the window has it (the owner, 20 Dec 2026, "a few spacing would be
+ * good"; console-look30.css --room-tool-body-pad: 0 px in a small window, 4 px in a large one), never more.
+ */
+const sidePad = async (win: Page) => {
+  const pad = await win
+    .getByTestId('tool-drawer-scroll')
+    .evaluate((box) => Number.parseFloat(getComputedStyle(box).paddingLeft));
+  expect([0, 4], 'the room at the open tool’s sides').toContain(pad);
+  return pad;
+};
+
 for (const size of [
-  // The fold at 1280 is the owner's open question: one row, its count read, not pinned.
-  { width: 1280, height: 720, chips: null },
-  // From 1440 nothing folds: the ten Pro tools in the row.
-  { width: 1512, height: 982, chips: 10 },
+  { width: 1280, height: 720 },
+  { width: 1512, height: 982 },
 ]) {
-  test(`the tools show their names, in the top bar's one row, at ${String(size.width)} × ${String(size.height)}`, async () => {
+  test(`the tools show their names, in the rail's one column at the window's far right, at ${String(size.width)} × ${String(size.height)}`, async () => {
     const { app } = await launchApp();
     try {
       const win = await operatorPage(app);
@@ -58,29 +71,47 @@ for (const size of [
       const audio = tools.getByRole('button', { name: 'Audio', exact: true });
       await expect(audio).toBeVisible();
       await expect(audio).toContainText('Audio');
-      // Each chip in its 60 px column with its name drawn under its icon (not an icon alone), all in one row.
-      const layout = async () => {
-        const got = await tools.evaluate((bar, names) => {
+      // Each of the ten with its name drawn whole under its icon (not an icon alone), in one column right of every other
+      // place, none over another, each at least 32 px (DESIGN.md: "Every target is at least 32 px"), all in the window.
+      const layout = () =>
+        tools.evaluate((bar, names) => {
           const buttons = [...bar.querySelectorAll<HTMLElement>('button')];
           const boxes = buttons.map((b) => b.getBoundingClientRect());
-          const firstRow = boxes.filter((b) => Math.abs(b.top - (boxes[0]?.top ?? 0)) < 1).length;
-          const labelled = buttons.every((b, i) => {
+          const labelled = buttons.every((b) => {
             const want = names[b.dataset['testid'] ?? ''];
             const name = [...b.querySelectorAll<HTMLElement>('span')].find((s) => s.textContent === want);
             const drawn = name?.getBoundingClientRect();
-            return (boxes[i]?.width ?? 0) >= 60 && drawn !== undefined && drawn.width > 1 && drawn.height > 1;
+            const icon = b.querySelector('[data-tool-icon]')?.getBoundingClientRect();
+            return (
+              name !== undefined &&
+              drawn !== undefined &&
+              icon !== undefined &&
+              drawn.width > 1 &&
+              drawn.height > 1 &&
+              name.scrollWidth <= name.clientWidth &&
+              drawn.top >= icon.bottom - 0.5
+            );
           });
-          return { oneRow: firstRow === buttons.length, count: buttons.length, labelled };
+          const live = document.querySelector('[data-testid="column-right"]')?.getBoundingClientRect();
+          return {
+            ids: buttons.map((b) => b.dataset['testid'] ?? ''),
+            labelled,
+            oneColumn: boxes.every((b) => Math.abs(b.left - (boxes[0]?.left ?? 0)) < 1),
+            inOrder: boxes.every((b, i) => i === 0 || b.top >= (boxes[i - 1]?.bottom ?? Infinity) - 0.5),
+            farRight: live !== undefined && boxes.every((b) => b.left >= live.right - 0.5),
+            targets: boxes.every((b) => b.width >= 32 && b.height >= 32),
+            whole: boxes.every((b) => b.top >= 0 && b.bottom <= innerHeight && b.right <= innerWidth),
+          };
         }, CHIP_NAMES);
-        return size.chips === null ? { oneRow: got.oneRow, labelled: got.labelled } : got;
-      };
-      await expect
-        .poll(layout)
-        .toEqual(
-          size.chips === null
-            ? { oneRow: true, labelled: true }
-            : { oneRow: true, count: size.chips, labelled: true },
-        );
+      await expect.poll(layout).toEqual({
+        ids: Object.keys(CHIP_NAMES),
+        labelled: true,
+        oneColumn: true,
+        inOrder: true,
+        farRight: true,
+        targets: true,
+        whole: true,
+      });
       await audio.click();
       // Right under LIVE, in the open tool's place (BUILD-SPEC.md §2 A), at that place's own left edge.
       const drawer = win.getByTestId('tool-drawer');
@@ -98,7 +129,8 @@ for (const size of [
       ).toBe('tool');
       expect(body.y, 'the open tool lies under LIVE').toBeGreaterThanOrEqual(live.y + live.height - 1);
       expect(body.y, 'right under it').toBeLessThanOrEqual(live.y + live.height + 5);
-      expect(Math.abs(body.x - slot.x), 'at the same left edge').toBeLessThanOrEqual(1);
+      const pad = await sidePad(win);
+      expect(Math.abs(body.x - slot.x - pad), 'at the same left edge').toBeLessThanOrEqual(1);
     } finally {
       await app.close();
     }
@@ -514,14 +546,10 @@ const opened = (win: Page) =>
   }, LIVE_SLOT);
 
 for (const size of [
-  // The fold at 1280 is the owner's open question: one row, its count read, not pinned.
-  { width: 1280, height: 720, chips: null },
-  // From 1440 nothing folds: the ten Pro tools in the row.
-  { width: 1512, height: 982, chips: 10 },
-  // CI's window: the chips the top bar measures room for, and More, which holds the rest (lead-approved, 16 Dec: the
-  // measured fold, ./top-bar-fold.ts, 9f117c0018, in place of BUILD-SPEC.md §2's "At 1024 px, QR, MIDI and OSC fold
-  // into More", seven chips and More): the ten less those folded, and More where any are.
-  { width: 1024, height: 645, chips: 'measured' as const },
+  { width: 1280, height: 720 },
+  { width: 1512, height: 982 },
+  // CI's window.
+  { width: 1024, height: 645 },
 ]) {
   test(`a tool's panel opens right under LIVE, one at a time, at ${String(size.width)} × ${String(size.height)}`, async () => {
     test.setTimeout(150_000);
@@ -531,6 +559,9 @@ for (const size of [
       await operatorReady(win);
       await sizeOperatorWindow(app, win, size);
       await win.evaluate(() => document.fonts.ready.then(() => undefined));
+      // The rail's ten, with no tool open: where every opening below must leave them.
+      const closed = (await placed(win)).row;
+      expect(closed.map((b) => b.id)).toEqual(Object.keys(CHIP_NAMES));
       for (const id of ['audio', 'timers', 'lower-thirds', 'osc']) {
         const trigger = win.getByTestId(`tool-rail-${id}`);
         const { own: ownTrigger, testid } = await pressTool(win, id);
@@ -558,29 +589,20 @@ for (const size of [
         // One open at a time: its trigger alone says so, and names this panel.
         expect(got.triggers.filter((b) => b.open).map((b) => b.id)).toEqual([id]);
         expect(got.triggers.find((b) => b.id === id)?.controls).toBe(panel.id);
-        // The top bar's one row.
-        const rowTops = [...new Set(got.row.map((b) => Math.round(b.top)))];
-        const firstTop = got.row[0]?.top ?? Number.NaN;
-        const perRow = got.row.filter((b) => Math.abs(b.top - firstTop) < 1).length;
-        if (size.chips === null) expect(perRow, 'every one in the row').toBe(got.row.length);
-        else if (size.chips === 'measured') {
-          const folded = await expectTopBarFold(win, `${id} open at ${String(size.width)}`);
-          const chips = 10 - folded.length + (folded.length > 0 ? 1 : 0);
-          expect(
-            perRow,
-            `${String(chips)} in the row: the measured fold's (${folded.join(', ')} in More)`,
-          ).toBe(chips);
-        } else expect(perRow, `${String(size.chips)} in the row`).toBe(size.chips);
-        expect(rowTops.length).toBe(1);
+        // The rail's ten stay exactly where they were with no tool open: none moves, folds or goes.
+        expect(got.row, `${id} open: no tool moved`).toEqual(closed);
         // In the open tool's place, right under LIVE (0 px: the place's top is LIVE's foot), across the place.
+        const pad = await sidePad(win);
         expect(panel.place, `${id}: in the open tool's place`).toBe('tool');
         expect(panel.top - got.live, `${id}: right under LIVE`).toBeGreaterThanOrEqual(-1);
         expect(panel.top - got.live, `${id}: right under LIVE`).toBeLessThanOrEqual(1);
-        expect(panel.left, `${id}: from the place's left`).toBeLessThanOrEqual(got.across.left + 0.5);
-        expect(panel.right, `${id}: to the place's right`).toBeGreaterThanOrEqual(got.across.right - 0.5);
-        // The top bar's row above it: no button moved down under it.
+        expect(panel.left, `${id}: from the place's left`).toBeLessThanOrEqual(got.across.left + pad + 0.5);
+        expect(panel.right, `${id}: to the place's right`).toBeGreaterThanOrEqual(
+          got.across.right - pad - 0.5,
+        );
+        // The rail beside it: no button over the panel, nor under it.
         for (const b of got.row)
-          expect(b.bottom, `${b.id} above ${id}'s panel`).toBeLessThanOrEqual(panel.top + 0.5);
+          expect(b.left, `${b.id} beside ${id}'s panel`).toBeGreaterThanOrEqual(panel.right - 0.5);
         // In view: its button whole in the window; the panel's top in the box it scrolls in, all of it where the room
         // allows.
         expect(own.top, `${id}: its button in view`).toBeGreaterThanOrEqual(-0.5);

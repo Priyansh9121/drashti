@@ -471,7 +471,6 @@ for (const { group, looks } of CONTRAST_GROUPS) {
             }, source);
           await expect(win.locator('html')).toHaveAttribute('data-appearance', a.id);
           await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
-          await depthPalette(win, a);
           await openLibrary(win);
           // As at a start: no search yet (the last set's is cleared), the unrelated presentation selected.
           await win.getByTestId('library-search').fill('');
@@ -559,7 +558,6 @@ for (const { family, sets } of FAMILIES) {
       await chooseMenuItem(app, `appearance-${DEFAULT_DARK.id}`);
       await expect(html).toHaveAttribute('data-appearance', DEFAULT_DARK.id);
       await expect(html).toHaveAttribute('data-window-look', 'depth');
-      await depthPalette(win, DEFAULT_DARK);
       const before = await controls(win);
       expect(before.length).toBeGreaterThan(0);
 
@@ -591,7 +589,6 @@ for (const { family, sets } of FAMILIES) {
           await expect(dialog.getByTestId('appearance-moving-words')).toContainText(`${a.name} is still.`);
           await win.keyboard.press('Escape');
           await expect(dialog).toHaveCount(0);
-          await depthPalette(win, a);
           expect(await controls(win)).toEqual(before);
           await expect(html).toHaveAttribute('data-window-look', 'depth');
           await expect(html).toHaveAttribute('data-look-motion', '');
@@ -620,9 +617,38 @@ for (const { family, sets } of FAMILIES) {
       await operatorReady(next);
       await expect(next.locator('html')).toHaveAttribute('data-appearance', last.id);
       await expect(next.locator('html')).toHaveAttribute('data-window-look', 'depth');
-      await depthPalette(next, last);
     } finally {
       await again.app.close();
     }
   });
 }
+
+/*
+ * What each colour paints on the window's own parts (depthPalette). It was the first step of every test above, where a
+ * changed paint hid their search, contrast, keyboard, forced colours and restart checks; since alpha.31 it stands alone,
+ * for every colour and both Follow bases as before. Its expected paints are still the last approved ones: they are
+ * brought up to date with the owner's yes to alpha.31's look.
+ */
+test('every colour, and both Follow bases: the ground, header, layer bar, columns, dividers and LIVE frame in its own paints', async () => {
+  test.setTimeout(20_000 * (CATALOGUE.length + 2));
+  const { app } = await launchApp(OWN_APPEARANCE);
+  try {
+    const win = await operatorPage(app);
+    await win.setViewportSize({ width: 1024, height: 645 });
+    await win.emulateMedia({ reducedMotion: 'reduce' });
+    await operatorReady(win);
+    for (const { looks } of CONTRAST_GROUPS)
+      for (const { a, source } of looks)
+        await test.step(source ? `Follow ${source}` : a.name, async () => {
+          await chooseMenuItem(app, `appearance-${source ? 'follow' : a.id}`);
+          if (source)
+            await app.evaluate(({ nativeTheme }, value) => {
+              nativeTheme.themeSource = value;
+            }, source);
+          await expect(win.locator('html')).toHaveAttribute('data-appearance', a.id);
+          await depthPalette(win, a);
+        });
+  } finally {
+    await app.close();
+  }
+});
