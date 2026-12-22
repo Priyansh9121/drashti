@@ -60,6 +60,19 @@ describe('the owner’s colours: 52 shiny ones and two simple (alpha.31)', () =>
       }
     });
   });
+  it('keeps quiet words quieter than the full ones where no ground is named, and readable on every one', () => {
+    APPROVED_APPEARANCES_30.forEach(({ id, colours }, index) => {
+      const t = APPROVED_COLOURS_30[index]?.t;
+      if (!t) throw new Error('Missing source palette.');
+      const chosen = approvedConsoleVars30(t)['--console-selected'] ?? '';
+      expect(colours.faint, id).toBe(colours.muted);
+      for (const ground of [t.bg, t.s1, t.s2, t.s3, chosen])
+        expect(contrastRatio(colours.muted, ground), `${id} on ${ground}`).toBeGreaterThanOrEqual(7);
+      for (const lit of [t.wbg, t.w1])
+        expect(contrastRatio(colours.muted, lit), `${id} over its light`).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(t.tx, colours.muted), `${id}: quieter`).toBeGreaterThanOrEqual(1.5);
+    });
+  });
   it('keeps every header ring at least 3:1 using only its own accent or words', () => {
     let fallbacks = 0;
     APPROVED_APPEARANCES_30.forEach((appearance, index) => {
