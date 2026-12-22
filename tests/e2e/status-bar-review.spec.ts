@@ -14,6 +14,7 @@ import {
   closeLibrary,
   dropFiles,
   launchApp,
+  letTimePass,
   openLibrary,
   operatorPage,
   operatorReady,
@@ -31,6 +32,14 @@ import { tooltipOf } from './window-tooltip';
  * and went (the switches' Turn on, the screens' line, what is muted, the warnings, the tasks) in the status cards
  * with the notices, at the LIVE column's foot.
  */
+// Owner's natural-date brief: independent Intl expectation, never read back from the app.
+const naturalCalendarDate = () =>
+  new Intl.DateTimeFormat('en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date());
 const WIDE = { width: 1410, height: 900 } as const;
 // 1344 (alpha.28 UI pass, P1: audit topbar S1): the least width with the screens' summary and Sound in their full rooms.
 const SIZES = [CI_WINDOW, { width: 1280, height: 720 }, { width: 1344, height: 720 }, WIDE];
@@ -260,7 +269,7 @@ test('a stale pointer request without pointerout cannot replace the current Soun
     await win.getByTestId('sound-status').hover();
     const tip = win.getByRole('tooltip', { includeHidden: true });
     await expect(tip).toHaveText(/Sound: System default/);
-    await win.waitForTimeout(500);
+    await letTimePass(win, 500, 'past both delayed opening requests: stale words must not replace Sound');
     await expect(tip).toHaveText(/Sound: System default/);
     await win.mouse.move(1, 1);
     await expect(tip).toHaveCount(0);
@@ -401,11 +410,7 @@ for (const mode of ['pro', 'simple'] as const)
       const calendarWords = 'Samvat 1001, Month Half Day';
       // alpha.29 (PARITY-PHOTOS item 5; header-calendar.test.tsx): Pro Mode's top bar date is the Calendar button, named
       // as the Calendar and the date it shows, then the day's own words. The date as the window formats it (HeaderCalendar).
-      const shown = await win.evaluate(() =>
-        new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(
-          new Date(),
-        ),
-      );
+      const shown = await win.evaluate(naturalCalendarDate);
       await expect.soft(calendar).toHaveAccessibleName(`Calendar. Sabha · ${shown} · ${calendarWords}`);
       expect.soft(await tooltipOf(win, calendar)).toContain(calendarWords);
       expect.soft(await calendar.evaluate((el) => el.getBoundingClientRect().width)).toBe(24);
@@ -637,11 +642,7 @@ for (const mode of ['pro', 'simple'] as const)
         // calendar, its icon and "Sabha · <date>" from 1100 px, named as the Calendar and that date, then the day's own
         // words (as MUST-2 reads it since 0b8f74760); Simple Mode keeps its 24 px icon, its words its name, as before.
         const pro = mode === 'pro';
-        const shown = await win.evaluate(() =>
-          new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(
-            new Date(),
-          ),
-        );
+        const shown = await win.evaluate(naturalCalendarDate);
         const box = (el: Element) => {
           const r = el.getBoundingClientRect();
           return [r.width, r.height];
