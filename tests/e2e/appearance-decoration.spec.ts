@@ -1,3 +1,4 @@
+import { filledAs, panelsDrawn, panelsOf } from './panel-paints';
 import { approvedConsoleVars30 } from '../../src/shared/appearance/approved-look30';
 import {
   ACTIVE_APPEARANCES,
@@ -324,17 +325,6 @@ async function fingerprint(win: Page) {
   }, panelHeading);
 }
 
-/** A fill as the page draws it, from an element filled with this CSS colour (the chosen row's fill's own formula). */
-const filledAs = (win: Page, fill: string) =>
-  win.evaluate((f) => {
-    const probe = document.createElement('div');
-    probe.style.backgroundColor = f;
-    document.body.append(probe);
-    const colour = getComputedStyle(probe).backgroundColor;
-    probe.remove();
-    return colour;
-  }, fill);
-
 /** The face of a key that is chosen, as the window's own light and colour draw it (buttons31.css). */
 const keyFace = (win: Page) =>
   win.evaluate(() => {
@@ -446,10 +436,6 @@ async function zonesDrawn(win: Page) {
     // 32 px frame round its icon alone from alpha.25's UI2 B).
     const unlit = '[data-testid="layer-bar"] [data-clear-room] [data-show-control]:disabled';
     return {
-      left: css('[data-testid="column-left"]', 'background-color'),
-      middle: css('[data-testid="column-middle"]', 'background-color'),
-      right: css('[data-testid="column-right"] > [data-arrangement-slot="live"]', 'background-color'),
-      bar: css('[data-testid="layer-bar"]', 'background-color'),
       header: css('[data-testid="app-header"]', 'background-image'),
       strip: css('[data-testid="open-playlist"] [data-strip]', 'background-image'),
       lit: [css(lit, 'background-color'), css(lit, 'border-top-color')],
@@ -480,22 +466,22 @@ for (const id of [DEFAULT_DARK.id, 's55', DEFAULT_LIGHT.id, 's37']) {
     const paint = activePaint(id);
     // In Depth (every appearance since alpha.25).
     await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
-    // alpha.31 (the owner's "rich movable colours", 23 Dec 2026): a colour with moving light has its panels in glass over
-    // it, as clear as its own list says, once and never one glass on another; what lies in a panel is clear. The middle
-    // is glass only over the five strong lights, else the ground itself. A colour with no light is solid.
-    const looks = (await win.locator('html').getAttribute('data-look-motion'))?.split(' ') ?? [];
-    const light = looks.includes('light');
-    expect(light, 'the light and the glass go together').toBe(paint.pa !== '100%');
-    const glass = await filledAs(win, `color-mix(in srgb, ${paint.s1} ${paint.pa}, transparent)`);
+    // Each panel one glass over the moving light, or solid in a colour with none (panel-paints.ts).
+    const { light, zones: panels } = await panelsOf(win, id);
+    expect(await panelsDrawn(win)).toEqual(panels);
     const metal = /--metal31-([a-z]+)/u.exec(paint.hdi)?.[1] ?? 'no metal';
     const { header, ...zones } = await zonesDrawn(win);
+    // On the light at its strongest the red is 2 to 1: LIVE's frame and its dot stand in a thin line of the ground there.
+    const edges = await win.evaluate(() => {
+      const frame = document.querySelector('[data-testid="live-corners"][data-lit="true"]');
+      const dot = document.querySelector('#live-preview-title[data-lit="true"] [data-testid="live-dot"]');
+      if (!frame || !dot) throw new Error('LIVE’s frame or dot is not lit');
+      return [getComputedStyle(frame, '::before').boxShadow, getComputedStyle(dot).boxShadow];
+    });
+    if (light) expect(edges).toEqual(Array(2).fill(`${rgb(paint.bg)} 0px 0px 0px 1px`));
     // The top bar in the colour's own metal, a picture of a brushed strip.
     expect(header).toContain(`/bar-${metal}-`);
     expect(zones).toEqual({
-      left: light ? glass : rgb(paint.s1),
-      middle: !light ? rgb(paint.bg) : looks.includes('blaze') ? glass : CLEAR,
-      right: light ? CLEAR : rgb(paint.s1),
-      bar: light ? CLEAR : rgb(paint.s1),
       // The open playlist's title has no band of its own: the picture's calm middle.
       strip: 'none',
       // A lit layer button: a key like the others, no edge, and LIVE's red on its dot.

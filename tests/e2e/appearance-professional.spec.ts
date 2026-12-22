@@ -2,6 +2,7 @@ import {
   ACTIVE_APPEARANCES,
   DEFAULT_DARK,
   DEFAULT_LIGHT,
+  activePaint,
   expectedRolePaint,
 } from './approved-appearance-axis';
 import type { Locator, Page } from '@playwright/test';
@@ -19,6 +20,7 @@ import {
   OWN_APPEARANCE,
   relaunchApp,
 } from './helpers';
+import { panelsDrawn, panelsOf } from './panel-paints';
 import type { PageGlobals } from './helpers';
 import { PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 
@@ -143,13 +145,12 @@ function computedRatio(a: readonly number[], b: readonly number[]): number {
 async function depthPalette(win: Page, appearance: Appearance): Promise<void> {
   const native = await win.evaluate(() => {
     const header = document.querySelector('[data-header]');
-    const bar = document.querySelector('[data-testid="layer-bar"]');
     const right = document.querySelector('[data-testid="column-right"]');
     const live = right?.querySelector(':scope > [data-arrangement-slot="live"]') ?? null;
     const lines = ['list', 'live'].map((column) =>
       document.querySelector(`[data-arrangement-divider="${column}"] > [role="separator"] > span`),
     );
-    if (!header || !bar || !right || !live || lines.some((line) => !line))
+    if (!header || !right || !live || lines.some((line) => !line))
       throw new Error('Missing real operator palette surfaces');
     const rootProbe = document.createElement('span');
     const ringProbe = document.createElement('span');
@@ -188,8 +189,6 @@ async function depthPalette(win: Page, appearance: Appearance): Promise<void> {
         const own = getComputedStyle(column);
         return {
           zone,
-          // The right column's paint is its LIVE slot's (above); the other two are their slots' own.
-          paint: getComputedStyle(zone === 'right' ? room : column).backgroundColor,
           edgeShadow: own.boxShadow,
           ring: {
             content: edge.content,
@@ -209,12 +208,10 @@ async function depthPalette(win: Page, appearance: Appearance): Promise<void> {
         look: document.documentElement.dataset['windowLook'],
         ground: getComputedStyle(rootProbe).backgroundColor,
         header: getComputedStyle(header).backgroundColor,
-        bar: getComputedStyle(bar).backgroundColor,
         columns,
         lines: lines.map((line) => (line ? getComputedStyle(line).backgroundColor : '')),
         ring: getComputedStyle(ringProbe).backgroundColor,
         frame: getComputedStyle(ringProbe).borderTopColor,
-        surface: getComputedStyle(live).backgroundColor,
       };
     } finally {
       ringProbe.remove();
@@ -235,25 +232,16 @@ async function depthPalette(win: Page, appearance: Appearance): Promise<void> {
       'White stays exactly the catalogue White’s own ground (its --zone-left-surface, console.json)',
     ).toBe(rgb(DEFAULT_LIGHT.colours.ink));
   expect(native.header, `${appearance.name}: native header`).toBe(rgb(appearance.decoration.header));
-  expect(native.bar, `${appearance.name}: native layer bar`).toBe(rgb(appearance.zones.bar.panel));
+  // The three columns and the show bar: solid, or since alpha.31 one glass over the moving light (panel-paints.ts).
+  const own = await panelsOf(win, appearance.id);
+  expect(await panelsDrawn(win), `${appearance.name}: its panels`).toEqual(own.zones);
   expect(native.columns).toHaveLength(3);
-  // The side columns as Saral, the default Layout, warms them: re-pinned 12 Dec 2026 (alpha.28 UI P2, with P0's
-  // Layouts; was each its zone's panel-2 as it is). White's stay its panel-2 exactly (13 Dec, GA28b).
-  // alpha.29: each its zone's catalogue surface as supplied, in every set (the arranged slots' own paint, above; a set's
-  // panel-2 is that surface, combination-appearance.ts), so no Saral warmth and no exception for White.
-  const sides = {
-    left: rgb(appearance.zones.left['panel-2']),
-    right: rgb(appearance.zones.right['panel-2']),
-  };
   // The square clip, the column's own (above): an arrangement slot's `hidden` for the left, Depth's `clip` for the middle
   // and the right column, as alpha.28 (the left column overflow-hidden, the middle and live column clip).
   const clips = { left: 'hidden', middle: 'clip', right: 'clip' } as const;
   for (const column of native.columns) {
     if (column.zone !== 'left' && column.zone !== 'middle' && column.zone !== 'right')
       throw new Error(`Unknown column ${column.zone}`);
-    expect(column.paint, `${appearance.name}: ${column.zone} native zone`).toBe(
-      column.zone === 'middle' ? rgb(appearance.zones.middle.panel) : sides[column.zone],
-    );
     expect(column.edgeShadow, `${appearance.name}: ${column.zone} has no edge of its own`).toBe('none');
     expect(column.ring.content, `${appearance.name}: ${column.zone} has no ground ring`).toBe('none');
     expect(column.room, `${appearance.name}: ${column.zone} full-bleed square inner room`).toEqual({
@@ -262,30 +250,23 @@ async function depthPalette(win: Page, appearance: Appearance): Promise<void> {
       y: clips[column.zone],
     });
   }
+  // The grounds the red and the lines stand on: the panel; and in a colour with moving light, where the red's frame has a
+  // thin line of the ground round it (light31.css; appearance-decoration.spec.ts), that ground too.
+  const paint = activePaint(appearance.id);
+  const grounds = (own.light ? [paint.bg, paint.s1] : [paint.s1]).map((g) => channels(rgb(g)).slice(0, 3));
+  const least = (colour: string) =>
+    Math.min(...grounds.map((ground) => computedRatio(composite(colour, ground), ground)));
   // Pure White stays crisp: the divider's line, the one line between two columns, stands 3:1 off each of them.
   if (appearance.id === DEFAULT_LIGHT.id)
-    for (const [i, line] of native.lines.entries())
-      for (const column of [native.columns[i], native.columns[i + 1]])
-        expect(
-          computedRatio(
-            composite(line, channels(column?.paint ?? '').slice(0, 3)),
-            channels(column?.paint ?? '').slice(0, 3),
-          ),
-          `White: the line between the ${native.columns[i]?.zone ?? ''} column and the next, on the ${column?.zone ?? ''}`,
-        ).toBeGreaterThanOrEqual(3);
-  expect(native.surface).toBe(sides.right);
-  const surface = channels(native.surface).slice(0, 3);
-  expect(
-    computedRatio(composite(native.ring, surface), surface),
-    `${appearance.name}: actual composited ring paint`,
-  ).toBeGreaterThanOrEqual(1.5);
+    for (const line of native.lines)
+      expect(least(line), 'White: the line between two columns').toBeGreaterThanOrEqual(3);
+  expect(least(native.ring), `${appearance.name}: actual composited ring paint`).toBeGreaterThanOrEqual(1.5);
   expect(native.frame, `${appearance.name}: native LIVE frame paint`).toBe(
     rgb(appearance.colours['live-edge']),
   );
-  expect(
-    computedRatio(composite(native.frame, surface), surface),
-    `${appearance.name}: native LIVE frame paint contrast`,
-  ).toBeGreaterThanOrEqual(3);
+  expect(least(native.frame), `${appearance.name}: native LIVE frame paint contrast`).toBeGreaterThanOrEqual(
+    3,
+  );
 }
 
 /** Include every ancestor background: idle rows are transparent; hovering and selection supply their own fill. */
@@ -626,8 +607,7 @@ for (const { family, sets } of FAMILIES) {
 /*
  * What each colour paints on the window's own parts (depthPalette). It was the first step of every test above, where a
  * changed paint hid their search, contrast, keyboard, forced colours and restart checks; since alpha.31 it stands alone,
- * for every colour and both Follow bases as before. Its expected paints are still the last approved ones: they are
- * brought up to date with the owner's yes to alpha.31's look.
+ * for every colour and both Follow bases as before, in the paints of the owner's 54 colours (23 Dec 2026).
  */
 test('every colour, and both Follow bases: the ground, header, layer bar, columns, dividers and LIVE frame in its own paints', async () => {
   test.setTimeout(20_000 * (CATALOGUE.length + 2));

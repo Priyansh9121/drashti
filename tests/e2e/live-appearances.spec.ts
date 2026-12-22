@@ -1,7 +1,7 @@
-import { DEFAULT_LIGHT, expectedRolePaint } from './approved-appearance-axis';
+import { activePaint, DEFAULT_LIGHT } from './approved-appearance-axis';
 import { expect, test, type Page } from '@playwright/test';
-import type { Appearance } from '../../src/shared/appearance/appearances';
 import { launchApp, operatorPage, operatorReady } from './helpers';
+import { panelsDrawn, panelsOf, paintsBehind } from './panel-paints';
 
 const state = (win: Page) => win.locator('html').getAttribute('data-live-surfaces');
 const moving = (win: Page) =>
@@ -13,65 +13,34 @@ const moving = (win: Page) =>
   );
 
 /*
- * alpha.29 (lead-approved, 16 Dec, under the owner's delegation: APPEARANCE-CATALOGUE and WHITE-GROUND): the White the
- * window shows is the Console catalogue's, no longer alpha.28's built-in light cream #f3eee3 (appearances.ts WHITE; the
- * owner on the warm white #fbf8f1: "this is tooo white"; #FFFFFF before). The old appearances are gone, White beige by
- * name (CHANGES-29 Colour §1; §4: the old White -> White); Main always mounts the bundled catalogues (cf6f14bd1 "Start
- * Main with the twenty bundled colour catalogues"), so the shown White is combinationAppearance of console.json's
- * "white" (appearance-service.ts shown()), as promoted in 1d450e89c "Promote fully validated Console and Daylight
- * catalogues" (BUILD-SPEC §8.8 "Core defaults"). A colour set paints each zone its own surface (CHANGES-29 Colour §2), so
- * "one exact colour for every part" is gone by design: each part is its own exact colour, read from the set's own
- * catalogue tokens as the app paints them, where Pro Mode's Console arrangement (68105b6ba) draws each part:
- * - the ground, `body`: `background: var(--color-ink)` (app.css), a set's ink its left zone's surface
- *   (combination-appearance.ts): --zone-left-surface;
- * - the header, `[data-header]` (the arranged header, Header.tsx), and its top slot: --zone-top-surface
- *   (header-arrangement.css `[data-header-arranged]`; arrangement-grid.css `.arrangement-slot[data-zone='top']`;
- *   badcdf7ba, 4dd45994e);
- * - the panels, each a slot of the grid painting its zone's surface (arrangement-grid.css
- *   `.arrangement-slot[data-zone=…] { background: var(--zone-…-surface) }`; 6883eeb92): the left column (`column-left`),
- *   the middle (`column-middle`), and the right column, which paints nothing of its own (`column-right`,
- *   `.arrangement-right`), so its slots: LIVE's and the open tool's on the right zone's surface, the Sound desk's on the
- *   desk's (as appearance-decoration.spec.ts reads the right column on its LIVE slot, 49fc0c89f);
- * - the bar: the grid's bar slot and the layer bar in it, --zone-bar-surface (arrangement-grid.css; arrangement-bottom.css
- *   `[data-testid='layer-bar'][data-arrangement-bottom='true']`; 6d21cc92d).
- * alpha.28's `[data-zone=…]` locators now match more than one element (the right column and its slots, the bar slot and
- * the layer bar), so each part is found by its own slot or test id. No live decoration, as before.
+ * The White the window shows is the owner's first light colour (approved-colours30.json, 22 to 23 Dec 2026), no longer
+ * alpha.29's catalogue White nor alpha.28's cream. Its ground is `body`'s, its top bar the header's; the left column, the
+ * middle, and each slot of the right column and the bar are its panel, one glass over the moving light (panel-paints.ts).
+ * Each part is found by its own slot or test id. The old live decoration (data-live-surfaces) is gone, as before.
  */
-
-/** One of the Console catalogue White's own tokens, as supplied (combination-appearance.ts keeps them on the set). */
-function token(a: Appearance, name: string): string {
-  return expectedRolePaint(a.id, name);
-}
 
 /** "#rrggbb" as getComputedStyle writes it. */
 const rgb = (hex: string) =>
   `rgb(${[1, 3, 5].map((at) => String(parseInt(hex.slice(at, at + 2), 16))).join(', ')})`;
 
-test('White has its exact ground, header and panels, each the Console catalogue White’s own (#f8fbf9 its ground; alpha.28’s one light cream #f3eee3 went with the old appearances: 1d450e89c, cf6f14bd1)', async () => {
+test('White has its exact ground, header and panels: every part of the window one glass of its own panel over its own ground (alpha.31; solid panels before)', async () => {
   const white = DEFAULT_LIGHT;
   const { app } = await launchApp({ DRASHTI_TEST_APPEARANCE: DEFAULT_LIGHT.id });
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
     await expect(win.locator('html')).toHaveAttribute('data-appearance', white.id);
-    for (const [part, surface] of [
-      ['body', '--body-ground'],
-      ['[data-header]', '--zone-top-surface'],
-      ['[data-testid="column-left"]', '--zone-left-surface'],
-      ['[data-testid="column-middle"]', '--zone-middle-surface'],
-      ['[data-testid="column-right"] > [data-arrangement-slot="live"]', '--zone-right-surface'],
-      ['[data-arrangement-slot="tool"]', '--zone-right-surface'],
-      ['[data-arrangement-slot="desk"]', '--zone-desk-surface'],
-      ['[data-arrangement-slot="bar"]', '--zone-bar-surface'],
-      ['[data-testid="layer-bar"]', '--zone-bar-surface'],
-    ] as const)
-      await expect(win.locator(part), `${part}: White's ${surface}`).toHaveCSS(
-        'background-color',
-        rgb(surface === '--body-ground' ? white.colours.ink : token(white, surface)),
-      );
-    // The ground exactly the catalogue White's own, #f8fbf9 (BUILD-SPEC §8.8), by its token, as appearance-professional
-    // .spec.ts holds it (b98c81478).
-    expect(white.colours.ink).toBe(DEFAULT_LIGHT.colours.ink);
+    const paint = activePaint(white.id);
+    await expect(win.locator('body')).toHaveCSS('background-color', rgb(paint.bg));
+    await expect(win.locator('[data-header]')).toHaveCSS('background-color', rgb(paint.hd));
+    const { panel, zones } = await panelsOf(win, white.id);
+    expect(await panelsDrawn(win)).toEqual(zones);
+    for (const part of [
+      '[data-arrangement-slot="tool"]',
+      '[data-arrangement-slot="desk"]',
+      '[data-arrangement-slot="bar"]',
+    ])
+      expect(await paintsBehind(win, part), `${part}: White's`).toEqual(panel);
   } finally {
     await app.close();
   }
