@@ -1630,15 +1630,15 @@ export function WarmUp({
   const drewPartWay = useRef(false);
   const lastPasses = useRef(false);
   const finish = useCallback(
-    (how: 'drawn' | 'cap' | 'unseen' | 'error' | 'cut', atLast = false) => {
+    (how: 'drawn' | 'cap' | 'unseen' | 'error' | 'cut', short = false) => {
       // A test's held warm-up ends only when stopped (DRASHTI_TEST_GPU_SAID=late: until told).
       if (finished.current || (hold && how !== 'cut')) return;
-      if (how === 'cap' && !atLast && !drewPartWay.current) {
+      if (how === 'cap' && !short && !drewPartWay.current) {
         hurried.current = true;
         setHurry(true);
         return;
       }
-      if (how === 'cap' && !atLast && !hurried.current && !lastPasses.current) {
+      if (how === 'cap' && !short && !hurried.current && !lastPasses.current) {
         lastPasses.current = true;
         return;
       }
@@ -1652,7 +1652,7 @@ export function WarmUp({
         how,
         lengthClock() - began.current,
         how === 'cap' && hurried.current && drewPartWay.current,
-        how === 'drawn' || (how === 'cap' && !atLast),
+        !short && (how === 'drawn' || how === 'cap'),
       );
       const then = how === 'cut' ? () => stopped.current?.() : () => done.current();
       // Retire a drawn scene before the parent needs its tiles: on-time frames do not release the old tree.
@@ -1982,9 +1982,13 @@ export function WarmUp({
         // A moment on: every change drawn again in part, as a show's next frame is.
         pauseClock(step.at + 50);
         await steadyFrames();
+        // At its cap those were two frames each: the native turns they lacked, within the last passes' time.
+        const native = page === 'live' && uiParent !== null;
+        if (native && atCap() && turns.left() > 0) await boundedFrames(turns.left());
         if (warming())
           finish(
-            page === 'live' && uiParent && !uiCopies.current ? 'error' : hurry || atCap() ? 'cap' : 'drawn',
+            native && !uiCopies.current ? 'error' : hurry || atCap() ? 'cap' : 'drawn',
+            native && turns.left() > 0,
           );
       })();
     }
