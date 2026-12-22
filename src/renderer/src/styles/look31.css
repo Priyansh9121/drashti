@@ -353,8 +353,9 @@
       display: none;
     }
     & [data-queue-item] {
-      width: calc(100% - var(--room-panel) + 8px);
-      margin-inline-start: calc(var(--room-panel) - 8px);
+      /* The list round it already gives the rest of the panel's room (operator/arrangement-left.css), in a small window too. */
+      width: calc(100% - 8px);
+      margin-inline-start: 8px;
       border-radius: 8px;
       &[aria-current='true'] {
         background-color: var(--console-s2);

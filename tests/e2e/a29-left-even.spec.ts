@@ -60,7 +60,14 @@ const PLAYLIST = 'Placeholder 01';
 
 interface Read {
   /** `track`: the room the scrollbars of the boxes it scrolls in take at its end (px), 0 where they overlay. */
-  parts: { what: string; start: number | null; end: number | null; track?: number }[];
+  /** `within`: how far a part stands inside a box that is itself at the inset, at its start and its end (px). */
+  parts: {
+    what: string;
+    start: number | null;
+    end: number | null;
+    track?: number;
+    within?: readonly [number, number];
+  }[];
   faults: string[];
 }
 
@@ -92,14 +99,21 @@ const read = (win: Page, railed: boolean, over: 'list' | 'library' | 'flow' = 'l
         what: string,
         first: Element | null | undefined,
         last: Element | null | undefined = first,
+        within?: readonly [number, number],
       ) => {
         const a = seen(first);
         const b = seen(last);
         if (!a || !b || !last) return;
-        parts.push({ what, start: a.left - c.left, end: c.right - b.right, track: track(last) });
+        parts.push({
+          what,
+          start: a.left - c.left,
+          end: c.right - b.right,
+          track: track(last),
+          ...(within ? { within } : {}),
+        });
       };
       /** What is in a box: inside its border and padding. */
-      const inner = (what: string, el: Element | null | undefined) => {
+      const inner = (what: string, el: Element | null | undefined, within: readonly [number, number]) => {
         const b = seen(el);
         if (!el || !b) return;
         const s = getComputedStyle(el);
@@ -108,6 +122,7 @@ const read = (win: Page, railed: boolean, over: 'list' | 'library' | 'flow' = 'l
           start: b.left + parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft) - c.left,
           end: c.right - (b.right - parseFloat(s.borderRightWidth) - parseFloat(s.paddingRight)),
           track: track(el),
+          within,
         });
       };
       const lastOn = (what: string, strip: Element | null | undefined) => {
@@ -115,17 +130,33 @@ const read = (win: Page, railed: boolean, over: 'list' | 'library' | 'flow' = 'l
         if (box) parts.push({ what, start: null, end: c.right - box.right });
       };
       if (over === 'list') {
+        // Alpha.31: the two are the halves of one switch, in a box their head draws (styles/look31.css). What is seen
+        // at the column's ends is that box; the halves stand 3 px inside it at both ends.
+        const head = column.querySelector('.arrangement-list-head[data-list-column-head]');
+        const h = seen(head);
+        const drawn = head ? getComputedStyle(head, '::before') : null;
+        if (h && drawn && drawn.content !== 'none')
+          parts.push({
+            what: 'the box of the Library and Sabha flow pills',
+            start: h.left + parseFloat(drawn.left) - c.left,
+            end: c.right - (h.right - parseFloat(drawn.right)),
+          });
         part(
           'the Library and Sabha flow pills',
           column.querySelector('[data-testid="library-button"]'),
           column.querySelector('[data-testid="sabha-flow-button"]'),
+          [3, 3],
         );
         part('the playlist row', column.querySelector('[data-testid="playlist-node"]'));
         lastOn(
           'Playlists and New: its last button',
           column.querySelector('[data-testid="playlists"] [data-strip]'),
         );
-        inner('a row of the open playlist', column.querySelector('.arrangement-playlist-queue li > button'));
+        // Its box, the chosen one's metal edge at its very start, and what is in it: 8 px on (the row's 3 px border and
+        // 5 px), and to the box's own end.
+        const row = column.querySelector('.arrangement-playlist-queue li > button');
+        part('a row of the open playlist', row);
+        inner('what is in a row of the open playlist', row, [8, 0]);
       } else if (over === 'library') {
         lastOn(
           'the Library sheet’s Close',
@@ -294,13 +325,17 @@ const choose = async (win: Page, id: string) => {
 
 /**
  * Each part at its approved inset from both ends, or the end beside the rail at inset + GUTTER (its Wallpaper row not), and a part
- * in a scroller that much from its scrollbar's track where the track takes room.
+ * in a scroller that much from its scrollbar's track where the track takes room. A part that stands inside a box at the
+ * inset is held to its own place in that box, by the same 1 px.
  */
 const uneven = (parts: Read['parts'], railed: boolean, inset: number) => {
+  const start = (p: Read['parts'][number]) => inset + (p.within?.[0] ?? 0);
   const end = (p: Read['parts'][number]) =>
-    (railed && p.what !== 'the Wallpaper row' ? inset + GUTTER : inset) + (p.track ?? 0);
+    (railed && p.what !== 'the Wallpaper row' ? inset + GUTTER : inset) +
+    (p.track ?? 0) +
+    (p.within?.[1] ?? 0);
   return parts.flatMap((p) =>
-    (p.start !== null && Math.abs(p.start - inset) > 1) || (p.end !== null && Math.abs(p.end - end(p)) > 1)
+    (p.start !== null && Math.abs(p.start - start(p)) > 1) || (p.end !== null && Math.abs(p.end - end(p)) > 1)
       ? [
           `${p.what}: ${p.start === null ? '' : `${p.start.toFixed(1)} px from the start, `}${p.end === null ? '?' : p.end.toFixed(1)} px from the end${p.track ? ` (its scrollbars ${p.track.toFixed(1)} px)` : ''}`,
         ]
@@ -323,10 +358,12 @@ test('alpha.30 Pro: the playlists’ column is even at the approved12/16px inset
         const railed = RAIL_AFTER_LIST.includes(id);
         const got = await read(win, railed);
         const whats = got.parts.map((p) => p.what);
+        expect(whats, at).toContain('the box of the Library and Sabha flow pills');
         expect(whats, at).toContain('the Library and Sabha flow pills');
         expect(whats, at).toContain('the playlist row');
         expect(whats, at).toContain('Playlists and New: its last button');
         expect(whats, at).toContain('a row of the open playlist');
+        expect(whats, at).toContain('what is in a row of the open playlist');
         // Soft, so one arrangement's faults do not hide the next's.
         expect
           .soft(
