@@ -104,6 +104,12 @@ export class DisplayCopies {
   } | null = null;
   private stopped = false;
   private sweeping: Promise<void> = Promise.resolve();
+  /**
+   * The screens' sizes, read once for the sweeps (alpha.31): asked again for each of 2,000 pictures, they took the main
+   * process 0.7 s on a fast Mac. Every change of a screen asks for a sweep, and that forgets them: the sweep under way
+   * goes on with the new ones.
+   */
+  private sweepTargets: readonly PixelSize[] | null = null;
   private wake: ReturnType<typeof setTimeout> | null = null;
   private idleWaiters: (() => void)[] = [];
   constructor(private readonly deps: DisplayDeps) {}
@@ -531,14 +537,12 @@ export class DisplayCopies {
   }
   refresh(candidates: readonly DisplayCandidate[]): Promise<void> {
     this.warm();
+    this.sweepTargets = null;
     this.sweeping = this.sweeping
       .then(async () => {
-        // Read once for the whole sweep (alpha.31): asked again for each of 2,000 pictures, the screens' sizes took the
-        // main process 0.7 s on a fast Mac. A screen that changes asks for a sweep of its own.
-        const targets = this.deps.targets();
         for (const candidate of candidates) {
           if (this.stopped || this.deps.canWork?.() === false) break;
-          await this.prepare(candidate, undefined, true, targets);
+          await this.prepare(candidate, undefined, true, (this.sweepTargets ??= this.deps.targets()));
         }
       })
       .catch(() => undefined);

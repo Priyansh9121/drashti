@@ -672,6 +672,17 @@ describe('OutputManager as Drashti quits (QA24-QUITRACE-1)', () => {
 });
 
 describe('OutputManager after a refused quit', () => {
+  it('says that the screens changed: the display copies’ sweep, stopped by the quit, is asked for again (alpha.31)', () => {
+    screens = [screen('audience', hall)];
+    manager.reconcile();
+    manager.quitting();
+    changes = 0;
+    manager.reconcile();
+    expect(changes).toBe(0);
+    manager.cancelQuitting();
+    expect(changes).toBe(1);
+  });
+
   it('retains a gap window that refuses closing instead of duplicating it on cancellation', () => {
     screens = [screen('audience', hall)];
     manager.reconcile();
