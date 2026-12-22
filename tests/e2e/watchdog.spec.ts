@@ -1,3 +1,4 @@
+import { expectLiveWords } from './live-words';
 import { expect, test } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync } from 'node:fs';
@@ -136,7 +137,7 @@ test('reloading the operator window (Cmd/Ctrl+R) leaves the output page untouche
   );
 
   await operator.reload();
-  await expect(operator.getByTestId('live-text')).toHaveText('Live: Language test slides · slide 1 of 3');
+  await expectLiveWords(operator, 'Language test slides · slide 1 of 3');
   await expect(output.locator('[data-lang="en"]')).toHaveText('Welcome to the test slide');
   expect(await output.evaluate(() => performance.timeOrigin)).toBe(loadedAt);
   const pidAfter = await app.evaluate(({ BrowserWindow }) =>

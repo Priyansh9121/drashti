@@ -1,3 +1,4 @@
+import { expectLiveWords } from './live-words';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -174,13 +175,16 @@ test('Save running order as PDF… writes the open playlist’s running order wh
     ];
 
     // Something up: refused in words, nothing asked and nothing printed.
-    await win.evaluate(async () => {
+    const expectedLiveWords = await win.evaluate(async () => {
       const d = (globalThis as PageGlobals).drashti;
       const first = (await d.library.listPresentations())[0];
       if (!first) throw new Error('No presentation to put up');
       await d.engine.dispatch({ type: 'goLive', presentationId: first.id, slideIndex: 0 });
+      const doc = await d.library.getPresentation(first.id);
+      if (!doc) throw new Error('Missing presentation');
+      return `${first.name} · slide 1 of ${doc.groups.reduce((count, group) => count + group.slides.length, 0)}`;
     });
-    await expect(win.getByTestId('live-text')).toContainText('Live:');
+    await expectLiveWords(win, expectedLiveWords);
     await playlistAction(win, 'Save running order as PDF…');
     await expect(notice).toHaveText(refused);
     await playlistAction(win, 'Print running order…');

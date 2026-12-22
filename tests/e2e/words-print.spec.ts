@@ -1,3 +1,4 @@
+import { expectLiveWords } from './live-words';
 import { expect, test } from '@playwright/test';
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -132,13 +133,16 @@ test('a library presentation’s right-click menu prints its words and saves the
   await expect(notice).toHaveText(`The words of “${KIRTAN}” went to the printer.`);
 
   // Something up: refused in words, nothing asked and nothing printed.
-  await win.evaluate(async () => {
+  const expectedLiveWords = await win.evaluate(async () => {
     const d = (globalThis as PageGlobals).drashti;
     const first = (await d.library.listPresentations())[0];
     if (!first) throw new Error('No presentation to put up');
     await d.engine.dispatch({ type: 'goLive', presentationId: first.id, slideIndex: 0 });
+    const doc = await d.library.getPresentation(first.id);
+    if (!doc) throw new Error('Missing presentation');
+    return `${first.name} · slide 1 of ${doc.groups.reduce((count, group) => count + group.slides.length, 0)}`;
   });
-  await expect(win.getByTestId('live-text')).toContainText('Live:');
+  await expectLiveWords(win, expectedLiveWords);
   await choose('Save words as PDF…');
   await expect(notice).toHaveText(WORDS_PRINT_REFUSED);
   expect(await askBoth()).toEqual(refusedBoth(WORDS_PRINT_REFUSED));

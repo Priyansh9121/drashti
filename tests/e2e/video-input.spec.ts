@@ -1,3 +1,4 @@
+import { expectLiveWords } from './live-words';
 import { type Locator, type Page, expect, test } from '@playwright/test';
 import { expectNoSeriousA11yIssues, settled } from './a11y';
 import { device, NETWORK_ENV, networkOn, pairByQr, pairingCode } from './devices';
@@ -229,7 +230,7 @@ test('Add a Video Input… names the fake camera; one click puts it on the hall�
   // the LIVE picture's red frame said it was up, colour alone).
   const status = win.getByTestId('header-states').getByTestId('live-status');
   await expect(status.locator('[data-badge]').first()).toHaveText('Live');
-  await expect(status.getByTestId('live-text')).toHaveText(`Live: Video input · ${INPUT}`);
+  await expectLiveWords(win, `Video input · ${INPUT}`);
 
   // On the hall's screen: the fake camera's moving pattern, fitted inside.
   await playsOn(hall, HALL);
