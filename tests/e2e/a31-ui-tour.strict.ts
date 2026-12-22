@@ -2,6 +2,7 @@ import { test } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  chooseMenuItem,
   launchApp,
   letTimePass,
   LIVE_SECTIONS,
@@ -52,7 +53,8 @@ test('pictures of the operator window for the look', async () => {
       await win.screenshot({ path: join(out, `${name}.png`), animations: 'disabled' });
     };
     const choose = async (id: string) => {
-      await win.evaluate((c) => (globalThis as PageGlobals).drashti.appearance.choose(c), id);
+      const chosen = await win.evaluate((c) => (globalThis as PageGlobals).drashti.appearance.choose(c), id);
+      if (!chosen.ok) throw new Error(`Colour ${id} was refused: ${chosen.message}`);
       await letTimePass(win, 700, 'the colours have glided to the new ones');
     };
     await setUpScreen(win, 'Main Hall', 0);
@@ -72,6 +74,30 @@ test('pictures of the operator window for the look', async () => {
       for (const size of sizes) {
         await sizeOperatorWindow(app, win, size);
         await shot(`${id}-${size.width}-live`);
+        // Flat boxes that would cut a hole in a moving light: painted as the ground or a panel, and no button.
+        if (process.env['A31_FLAT'])
+          console.log(
+            id,
+            await win.evaluate(() => {
+              const root = getComputedStyle(document.documentElement);
+              const probe = document.createElement('i');
+              document.body.append(probe);
+              const paints = ['--console-bg', '--console-s1'].map((v) => {
+                probe.style.color = root.getPropertyValue(v);
+                return getComputedStyle(probe).color;
+              });
+              probe.remove();
+              return [...document.querySelectorAll<HTMLElement>('body *')]
+                .filter((n) => paints.includes(getComputedStyle(n).backgroundColor) && n.checkVisibility())
+                .map((n) => ({ n, r: n.getBoundingClientRect() }))
+                .filter(({ r }) => r.width > 8 && r.height > 8)
+                .map(
+                  ({ n, r }) =>
+                    `${n.tagName} ${n.dataset['testid'] ?? ''} ${(n.getAttribute('class') ?? '').slice(0, 70)} ${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)}`,
+                )
+                .join('\n');
+            }),
+          );
       }
     }
     if (process.env['A31_DOM']) {
@@ -133,13 +159,17 @@ test('pictures of the operator window for the look', async () => {
         }
       }
     }
-    await win.getByRole('button', { name: 'Simple Mode', exact: true }).dblclick();
+    // Only Pro chooses a colour, so each one is chosen there first.
     for (const id of pages.includes('simple') ? colours : []) {
       await choose(id);
+      await win.getByRole('button', { name: 'Simple Mode', exact: true }).dblclick();
+      await win.getByTestId('simple-mode').waitFor();
       for (const size of sizes) {
         await sizeOperatorWindow(app, win, size);
         await shot(`${id}-${size.width}-simple`);
       }
+      await chooseMenuItem(app, 'switch-mode');
+      await win.getByTestId('simple-mode').waitFor({ state: 'detached' });
     }
   } finally {
     await app.close();

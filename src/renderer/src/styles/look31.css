@@ -2,9 +2,9 @@
  * alpha.31's look, on trial (not built until the owner says yes). The approved picture's calm: one clean red frame, few
  * outlines, one gold button in a place, room round what matters. Paint only, except Up next's own height.
  */
-@media (forced-colors: none) {
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-']) {
-    --l31-soft: inset 0 1px 0 oklch(from var(--console-tx) l c h / 0.05);
+    --l31-soft: inset 0 0 0 1px var(--console-ln);
 
     /* 1. LIVE: one red frame, no second corners over it, and no line under Next. */
     & [data-testid='live-corners'] [data-corner],
@@ -21,9 +21,18 @@
       border-color: var(--console-ln);
     }
 
+    & #live-preview-title[data-lit='false'] {
+      color: var(--console-quiet-s1);
+      & [data-testid='live-dot'] {
+        background: transparent;
+        box-shadow: inset 0 0 0 2px var(--console-quiet-s1);
+      }
+    }
+
     /* 2. The top bar: the tile and the name, what is live, the screens; no third mark and no fences. */
     & [data-header] {
       background-image: var(--console-hdi, none);
+      background-size: 100% 100%;
       border-bottom: 1px solid var(--console-ln);
     }
     & [data-header] [data-wordmark],
@@ -83,15 +92,18 @@
       color: var(--console-hdt);
     }
 
-    /* 3. The ten tools: quiet until pointed at; the open one in a gold ring, as the picture has it. */
+    /* 3. The ten tools: a quiet tile each, past one faint line; the open one in a gold ring, as the picture has it. */
+    & [data-arrangement-slot='rail'] {
+      box-shadow: inset 1px 0 0 var(--console-ln);
+    }
     &
       .placed-tools[data-tool-placement='rail']
       :is(.placed-tool-trigger, .placed-tool-more)[data-variant]:not(:disabled) {
-      background: transparent;
+      background: var(--console-s2);
       box-shadow: none;
-      color: var(--console-quiet-s1);
+      color: var(--console-quiet-s2);
       &:hover {
-        background: var(--console-s2);
+        background: var(--console-s3);
         color: var(--console-tx);
       }
       &[aria-expanded='true'],
@@ -113,7 +125,7 @@
       outline: none;
     }
 
-    /* 4. Buttons: filled and soft, told apart by their fill and never by an outline. */
+    /* 4. Buttons: filled and soft inside one faint line, as the picture. */
     & :is([data-variant='secondary'], [data-variant='strong']):not(:disabled):not([data-header] *) {
       background-color: var(--console-s2);
       box-shadow: var(--l31-soft);
@@ -140,6 +152,16 @@
       :is([data-clear-room] > button, [data-testid='bar-lower-thirds']) {
       box-shadow: var(--l31-soft);
     }
+    /* In an open tool, whose cards have the buttons' own fill, and for the two that cover or empty the screens: a step up. */
+    & .arrangement-tool-body :is([data-variant='secondary'], [data-variant='strong']):not(:disabled),
+    & [data-bar-room='clear-all'] button:not(:disabled):not([data-header] *),
+    & :is([data-testid='blackout-button'], [data-testid='simple-blackout'])[data-dimmed='true'] {
+      --console-work-face-ground30: var(--console-s3);
+      background-color: var(--console-s3);
+      &:hover {
+        background-color: color-mix(in oklab, var(--console-s3), var(--console-tx) 6%);
+      }
+    }
     /* A button that shows its work is painted by a face of its own: the same fill as the buttons beside it, and no gold
        while it cannot be pressed. */
     & :is([data-variant='secondary'], [data-variant='strong']) {
@@ -159,13 +181,16 @@
       background-image: none;
       border-color: transparent;
       color: var(--console-quiet-s3);
+      opacity: 0.6;
     }
     & [data-variant='primary']:not(:disabled) {
       box-shadow:
+        inset 0 0 0 1px var(--console-ned, transparent),
         inset 0 1px 0 rgb(255 255 255 / 35%),
         0 1px 2px rgb(0 0 0 / 30%);
       &:hover {
         box-shadow:
+          inset 0 0 0 1px var(--console-ned, transparent),
           inset 0 1px 0 rgb(255 255 255 / 45%),
           0 2px 6px rgb(0 0 0 / 28%);
       }
@@ -213,12 +238,44 @@
       }
     }
 
-    /* 6. The lists: what is live is tinted red with a bar at its start, what is next has a gold bar; no boxes. */
+    /* Simple Mode's next line, the same way: its name over its words, its picture large enough to read. */
+    @media (min-height: 820px) {
+      & [data-testid='next-line'] {
+        min-height: 48px;
+        & > div {
+          align-items: center;
+          padding-top: 6px;
+          gap: 12px;
+        }
+        & [data-testid='next-up'] {
+          width: 72px;
+          height: 40.5px;
+          border-radius: 7px;
+        }
+        & [data-testid='next-caption'] {
+          align-self: center;
+          padding-top: 0;
+          &::before {
+            content: 'Up next';
+            display: block;
+            font-size: 11px;
+            line-height: 15px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--console-nxt);
+          }
+        }
+      }
+    }
+
+    /* 6. The lists: what is live is lifted, with a red bar and its red dot; what is next has a gold bar and its word; the
+       row pointed at a plain step. No boxes, and never red over a whole row: it turns pink on white and maroon on black. */
     & [data-testid='slide-thumb'] {
       border-color: transparent;
       border-radius: 9px;
       &[aria-current='true'] {
-        background-color: var(--console-lvs);
+        background-color: color-mix(in oklab, var(--console-bg), var(--console-tx) 9%);
         background-image: linear-gradient(var(--console-live), var(--console-live));
         background-origin: border-box;
         background-repeat: no-repeat;
@@ -226,13 +283,18 @@
         box-shadow: none;
       }
       &[data-next='true'] {
-        background-color: var(--console-s1);
+        background-color: transparent;
         background-image: linear-gradient(var(--console-nx), var(--console-nx));
         background-origin: border-box;
         background-repeat: no-repeat;
         background-size: 4px 100%;
         box-shadow: none;
       }
+    }
+    & [data-zone='middle'] [data-testid='slide-thumb']:not([aria-current], [data-next]):hover,
+    & [data-zone='middle'] [data-testid='slide-thumb'][data-next='true']:hover {
+      background-color: color-mix(in oklab, var(--console-bg), var(--console-tx) 5%);
+      box-shadow: none;
     }
     & [data-zone='middle'] [data-testid='playlist-item'] {
       border-color: transparent;
@@ -248,10 +310,16 @@
       background-size: 3px 100%;
       box-shadow: none;
     }
+    /* A presentation's name starts where its slides' names do. */
+    & [data-zone='middle'] [data-playlist-layout='list'] [data-item-body] > span:has(> [data-label]) {
+      margin-inline-start: 7px;
+    }
     & [data-zone='middle'] [data-group-line] {
       display: none;
     }
     & [data-queue-item] {
+      width: calc(100% - var(--room-panel) + 8px);
+      margin-inline-start: calc(var(--room-panel) - 8px);
       border-radius: 8px;
       &[aria-current='true'] {
         background-color: var(--console-s2);
@@ -294,6 +362,24 @@
         [data-testid='simple-wallpaper']
       )[data-dimmed='true'] {
       box-shadow: var(--l31-soft);
+    }
+
+    /* The open tool's name beside its fold, as every small title. */
+    & .arrangement-tool-body [data-tool-strip] [data-panel-heading] > button[aria-label]::after {
+      content: attr(aria-label);
+      margin-inline-start: 2px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: var(--console-quiet-s1);
+    }
+
+    /* The show bar: a dot large enough to see on each small button with something up. */
+    & [data-clear-room] > button[data-lit] > span[aria-hidden='true']:last-child {
+      width: 6px;
+      height: 6px;
+      top: 4px;
+      right: 4px;
     }
 
     /* What is on the screens, where the open tool goes while none is open. */
@@ -356,6 +442,35 @@
       letter-spacing: 0.1em;
     }
 
+    /* The Library and Sabha flow switch: level with the rows under it, in two halves. */
+    & .arrangement-list-head[data-list-column-head] {
+      padding-inline: calc(var(--room-panel) + 3px) calc(var(--room-panel) - 5px);
+      &::before {
+        inset: calc(var(--room-gap) - 3px) calc(var(--room-panel) - 8px) 3px var(--room-panel);
+        box-shadow: var(--l31-soft);
+      }
+      & > button {
+        justify-content: center;
+        @media (min-width: 1200px) {
+          flex: 1 1 0;
+        }
+      }
+    }
+    /* The open playlist's name: whole on two lines where one is too short for it. */
+    @media (max-width: 1199px) {
+      & [data-strip]:has(> [data-testid='playlist-title']) > svg:first-child {
+        display: none;
+      }
+      & [data-strip] > [data-testid='playlist-title'] {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        white-space: normal;
+        font-size: 15px;
+        line-height: 18px;
+      }
+    }
+
     /* 8. The wallpaper: its picture, then its name, from the left. */
     & .arrangement-wallpaper-main {
       justify-content: flex-start;
@@ -375,9 +490,9 @@
       gap: clamp(14px, 3.2vh, 30px);
     }
     & :is(.today-card, .today-tile, .today-step, .today-chip, .today-quick-menu[data-variant]) {
-      border-color: transparent;
+      border-color: var(--console-ln);
       background-color: var(--console-s1);
-      box-shadow: var(--l31-soft);
+      box-shadow: none;
     }
     & :is(.today-tile, .today-quick-menu[data-variant]:not(:disabled)):hover {
       background-color: var(--console-s2);
@@ -385,6 +500,22 @@
     & .today-quick .today-icon {
       border-color: transparent;
       background-color: transparent;
+    }
+    @media (max-width: 1199px) {
+      & .today {
+        gap: 14px;
+      }
+      & .today-quick .today-icon {
+        width: 20px;
+      }
+      & .today-quick .today-tile-name {
+        white-space: normal;
+        text-wrap: balance;
+      }
+    }
+    /* A button with a painted face of its own hides an inner line: its line is its border. */
+    & [data-variant]:not([data-variant='primary']):has(> [data-console-work-face30]) {
+      border-color: var(--console-ln);
     }
     & .today-quick-menu[data-variant] {
       padding-inline: 12px;

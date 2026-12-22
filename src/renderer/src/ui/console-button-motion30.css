@@ -82,33 +82,6 @@ body:is(.operator, .editor, [data-console-private30])
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   html[data-console-motion30='on'][data-console-pointer30='yes']
     body:is(.operator, .editor, [data-console-private30])
-    [data-console-button30]:not(:disabled):not([aria-disabled='true']):not([role='switch']):not(
-      [role='tab']
-    ):not([role='radio']):not(.d-row):not([data-a11y-picture]):not([data-a11y-picture] *)
-    > :is(
-      [data-console-label30],
-      [data-console-icon30],
-      [data-console-motion-paint30],
-      [data-console-work-label30]
-    ):not([data-show-control] *) {
-    transition: transform var(--a30-move) var(--a30-out);
-  }
-  html[data-console-motion30='on'][data-console-pointer30='yes']
-    body:is(.operator, .editor, [data-console-private30])
-    [data-console-button30]:not(:disabled):not([aria-disabled='true']):not([role='switch']):not(
-      [role='tab']
-    ):not([role='radio']):not(.d-row):not([data-a11y-picture]):not([data-a11y-picture] *):active
-    > :is(
-      [data-console-label30],
-      [data-console-icon30],
-      [data-console-motion-paint30],
-      [data-console-work-label30]
-    ):not([data-show-control] *) {
-    transform: scale(var(--a30-press-scale));
-    transition: transform var(--a30-press) var(--a30-out);
-  }
-  html[data-console-motion30='on'][data-console-pointer30='yes']
-    body:is(.operator, .editor, [data-console-private30])
     [data-console-button30]:enabled:hover
     > [data-console-shine30]
     > span:not([data-show-control] *) {

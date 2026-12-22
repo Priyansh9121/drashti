@@ -673,7 +673,7 @@ function OrderPicker({
     <Field label="Order" layout="inline" className="min-w-0 flex-[1_1_8rem]">
       <Select
         data-testid="arrangement"
-        className="max-w-52"
+        className="max-w-52 min-[1280px]:max-w-72"
         value={orderValue(item.order)}
         onChange={(e) => {
           const v = e.target.value;

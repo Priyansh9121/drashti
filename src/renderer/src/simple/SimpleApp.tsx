@@ -72,6 +72,7 @@ import { StreamPageStopped } from '../stream/StreamPageStopped';
 import { SoundPlayerStopped } from '../operator/SoundPlayerStopped';
 import { Button } from '../ui/Button';
 import { LookMotion } from '../appearance/LookMotion';
+import { MovingLight31 } from '../appearance/MovingLight31';
 import { Band, HeaderStates } from '../ui/Decoration';
 import { ListMusic } from '../ui/icons';
 import { CentredPlace, EmptyState, Loading } from '../ui/States';
@@ -302,7 +303,12 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
   }, [run]);
   return (
     // As Pro Mode's (Session 15): never narrower or shorter than the columns need.
-    <div className="flex h-full min-h-[540px] min-w-[960px] flex-col bg-ink" data-testid="simple-mode">
+    <div
+      className="relative flex h-full min-h-[540px] min-w-[960px] flex-col bg-ink"
+      data-testid="simple-mode"
+      data-light-ground31=""
+    >
+      <MovingLight31 />
       <header
         className="flex h-12 shrink-0 items-center gap-4 border-b border-line bg-header px-4 text-on-header"
         data-header=""

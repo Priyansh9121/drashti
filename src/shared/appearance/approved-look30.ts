@@ -41,12 +41,25 @@ function stateWords(paints: ApprovedColour30['t'] | undefined, ground: 'live' | 
   );
 }
 
+/** The quiet words on a ground: the authored ones where they read (7 or more), else the quietest step towards the full
+    words that does. */
+function quietOn(paints: ApprovedColour30['t'], ground: string): string {
+  for (let step = 0; step < 1; step += 0.05) {
+    const ink = over(paints.tx, step, paints.mu);
+    if (contrastRatio(ink, ground) >= 7) return ink;
+  }
+  return paints.tx;
+}
+
 /** Every authored paint is available to the Console; custom palettes clear the previous namespace. */
 export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<Record<string, string>> {
+  // On the ground and the panels, as they are with the whole of the colour's own light behind them.
   const quiet = Object.fromEntries(
     (['bg', 's1', 's2', 's3'] as const).map((ground) => [
       `--console-quiet-${ground}`,
-      paints ? (contrastRatio(paints.mu, paints[ground]) >= 7 ? paints.mu : paints.tx) : 'initial',
+      paints
+        ? quietOn(paints, ground === 'bg' ? paints.wbg : ground === 's1' ? paints.w1 : paints[ground])
+        : 'initial',
     ]),
   );
   let selectedQuiet = paints?.tx ?? 'initial';
@@ -57,7 +70,7 @@ export function approvedConsoleVars30(paints?: ApprovedColour30['t']): Readonly<
       .map((channel) => channel.toString(16).padStart(2, '0'))
       .join('')}`;
     const ground = over(colour, tint[3] ?? 0, paints.s1);
-    if (contrastRatio(paints.mu, ground) >= 7) selectedQuiet = paints.mu;
+    selectedQuiet = quietOn(paints, ground);
   }
   return {
     ...quiet,

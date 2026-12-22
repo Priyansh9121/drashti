@@ -1,3 +1,4 @@
+import { MovingLight31 } from '../appearance/MovingLight31';
 import { CaptionCleanHost } from '../video-captions/CaptionCleanHost';
 import { PersistentLive } from './PersistentLive';
 import { closeToolWindowsAsPracticeBegins, connectToolWindowChanges } from './tool-windows';
@@ -415,7 +416,8 @@ function ProApp({ info }: { info: AppInfo | null }) {
   );
 
   return (
-    <div className="flex h-full bg-ink min-h-[540px] min-w-[960px] flex-col">
+    <div className="relative flex h-full bg-ink min-h-[540px] min-w-[960px] flex-col" data-light-ground31="">
+      <MovingLight31 />
       {practising ? <Header platform={platform} onOpenScreens={openScreens} /> : null}
       {practising ? alerts : null}
       {practising ? (

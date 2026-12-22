@@ -623,6 +623,13 @@ export function LayerBar({
           aria-label="Clear one layer"
           className="flex items-center gap-1 min-[1280px]:gap-1.5"
         >
+          {/* What these buttons do, said once in front of them: without it "Audio" read as a tool to open. */}
+          <span
+            aria-hidden="true"
+            className="mr-1 ml-2 text-2xs font-bold tracking-wider whitespace-nowrap text-muted uppercase"
+          >
+            Clear only
+          </span>
           {LAYER_CLEARS.filter((c) => !simple || SIMPLE_CLEARS.includes(c.layer)).map((c) => (
             <LayerClear
               key={c.layer}

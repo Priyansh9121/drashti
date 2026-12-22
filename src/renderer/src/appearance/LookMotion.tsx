@@ -33,6 +33,8 @@ const COUNTS: Readonly<Record<MotionKind, number>> = {
   rain: 12,
   kites: 3,
   clouds: 3,
+  light: 0,
+  sweep: 1,
 };
 
 /**
@@ -145,12 +147,16 @@ export function useLookMoving(): { now: MovingNow; look: readonly MotionKind[] }
   return { now, look: root.look };
 }
 
-type Running = Animation;
+/** The light over a shiny bar: how long it takes to cross, and from one crossing to the next. */
+const SWEEP_MS = 6500;
+const SWEEP_REST_MS = 26_000;
+
+type Running = Pick<Animation, 'cancel'>;
 
 type TouchAnimation = KeyframeAnimationOptions & { transform?: string[]; opacity?: number[] };
 
 /** Whole native properties, so every moving touch stays on the compositor. */
-export function animateTouch(el: HTMLElement, { transform, opacity, ...options }: TouchAnimation): Running {
+export function animateTouch(el: HTMLElement, { transform, opacity, ...options }: TouchAnimation): Animation {
   return el.animate(
     { ...(transform ? { transform } : {}), ...(opacity ? { opacity } : {}) },
     { fill: 'both', ...options },
@@ -171,6 +177,31 @@ function animateKind(kind: MotionKind, touches: HTMLElement[]): Running[] {
     touches.forEach((el, i) => all.push(f(el, i)));
   };
   switch (kind) {
+    case 'light': // drawn behind the whole window (MovingLight31.tsx)
+      break;
+    case 'sweep':
+      // Once over the shiny bar, then nothing runs at all until the next: a resting light costs no frame.
+      each((el) => {
+        let passing: Animation | undefined;
+        const pass = () => {
+          passing = animateTouch(el, {
+            transform: ['translateX(-100%)', 'translateX(300%)'],
+            opacity: [0, 1, 1, 0],
+            duration: SWEEP_MS,
+            easing: calm,
+          });
+        };
+        const first = window.setTimeout(pass, SWEEP_REST_MS / 10);
+        const again = window.setInterval(pass, SWEEP_REST_MS);
+        return {
+          cancel: () => {
+            window.clearTimeout(first);
+            window.clearInterval(again);
+            passing?.cancel();
+          },
+        };
+      });
+      break;
     case 'drift':
       // The header's colours drift by one period (the header's width), round and round, after fading in.
       each((el) => animateTouch(el, { opacity: [0, 1], duration: fade, easing: calm }));
@@ -340,7 +371,7 @@ function Layer({ where, kinds }: { where: 'header' | 'band'; kinds: readonly Mot
  */
 export function LookMotion({ where }: { where: 'header' | 'band' }) {
   const { now, look } = useLookMoving();
-  const kinds = look.filter((k) => HEADER_MOTIONS.includes(k) === (where === 'header'));
+  const kinds = look.filter((k) => k !== 'light' && HEADER_MOTIONS.includes(k) === (where === 'header'));
   if (now !== 'moving' || kinds.length === 0) return null;
   return <Layer where={where} kinds={kinds} />;
 }

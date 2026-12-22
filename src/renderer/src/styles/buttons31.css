@@ -1,0 +1,190 @@
+/*
+ * alpha.31's buttons, on trial (not built until the owner says yes): a heavy, polished key. From the owner's skills,
+ * pictures and notes: the whole button gives under the finger at once (0.97) and comes back slowly without a bounce; on
+ * hover light moves across it, never a jump of colour; the icon answers inside it; its shadow shrinks as it goes down.
+ * What changes the screens never moves: it is pressed in by light alone, in the same frame. Next only gives (DESIGN.md).
+ * Nothing here moves for the keyboard, with reduced motion, or in forced colours.
+ */
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    body:is(.operator, .editor) {
+    --b31-top: light-dark(rgb(255 255 255 / 90%), rgb(255 255 255 / 9%));
+    --b31-sweep: light-dark(rgb(255 255 255 / 85%), rgb(255 255 255 / 12%));
+    --b31-under: light-dark(rgb(24 24 32 / 14%), rgb(0 0 0 / 42%));
+    --b31-pressed: light-dark(rgb(24 24 32 / 18%), rgb(0 0 0 / 50%));
+    --b31-line: inset 0 0 0 1px var(--console-ln);
+
+    /* 1. At rest: light on the top edge, a thin shadow under it. */
+    &
+      :is([data-variant='secondary'], [data-variant='strong']):not(
+        :disabled,
+        [data-header] *,
+        .placed-tools *
+      ) {
+      box-shadow:
+        var(--b31-line),
+        inset 0 1px 0 var(--b31-top),
+        0 1px 2px var(--b31-under);
+    }
+
+    /* 2. Pointed at: it comes forward, and one soft band of light crosses it. */
+    & [data-variant]:not([data-variant='primary'], [data-show-control], [data-show-control] *, :disabled) {
+      background-image: linear-gradient(110deg, transparent 32%, var(--b31-sweep) 50%, transparent 68%);
+      background-position: 130% 0;
+      background-repeat: no-repeat;
+      background-size: 250% 100%;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      &
+        :is([data-variant='secondary'], [data-variant='strong']):not(
+          [data-show-control],
+          [data-show-control] *,
+          :disabled,
+          [data-header] *,
+          .placed-tools *
+        ):hover {
+        box-shadow:
+          var(--b31-line),
+          inset 0 1px 0 var(--b31-top),
+          0 5px 14px -5px var(--b31-under),
+          0 1px 2px var(--b31-under);
+      }
+    }
+
+    /* 3. Pressed: pushed in, at once: every button, and what changes the screens too (the show bar's have no variant). */
+    &
+      :is([data-variant], [data-testid='layer-bar'] button, [data-testid='simple-buttons'] button):not(
+        :disabled,
+        [aria-disabled='true']
+      ):active {
+      background-color: color-mix(in oklab, var(--console-s3), light-dark(#17171c, #000000) 16%);
+      box-shadow:
+        inset 0 2px 5px var(--b31-pressed),
+        inset 0 0 0 1px var(--console-ln);
+    }
+    /* One that leans to the pointer (motion/console-pointer-bindings30.ts) is painted by a face of its own. */
+    & [data-variant]:not(:disabled, [aria-disabled='true']):active > [data-console-magnetic-face30] {
+      background-color: color-mix(in oklab, var(--console-s3), light-dark(#17171c, #000000) 16%) !important;
+      box-shadow:
+        inset 0 2px 5px var(--b31-pressed),
+        inset 0 0 0 1px var(--console-ln) !important;
+    }
+    & [data-variant='primary']:not(:disabled, [aria-disabled='true']):active {
+      box-shadow:
+        inset 0 2px 6px rgb(0 0 0 / 38%),
+        inset 0 -1px 0 rgb(255 255 255 / 18%);
+      filter: brightness(0.94);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  html[data-arrangement='console'][data-console-motion30='on'][data-console-pointer30='yes']
+    body:is(.operator, .editor) {
+    --b31-heavy: var(--a30-out);
+
+    /* 4. The give: down in 90 ms, back in 280 ms on a heavy curve. The small controls whose reach is wider than their
+       face (ui/hit-areas30.css) answer with their icon, so their reach never moves. */
+    &
+      [data-variant]:not(
+        [data-show-control],
+        [data-show-control] *,
+        [role='switch'],
+        :disabled,
+        [aria-disabled='true']
+      ),
+    & [data-testid='show-next']:not(:disabled) {
+      transition:
+        scale 280ms var(--b31-heavy),
+        box-shadow 280ms var(--b31-heavy),
+        background-color 200ms var(--b31-heavy),
+        border-color 200ms var(--b31-heavy),
+        color 160ms var(--b31-heavy),
+        background-position 0s;
+      &:active {
+        scale: var(--b31-give, 0.97);
+        transition-duration: 90ms, 90ms, 90ms, 90ms, 90ms, 0s;
+        /* As it shrinks its edge still takes the click that was pressed on it. */
+        &::after {
+          content: '';
+          position: absolute;
+          inset: -2.5%;
+        }
+      }
+    }
+    & [data-testid='show-next']:not(:disabled) {
+      --b31-give: 0.985;
+    }
+    & :is(.placed-tool-trigger, .placed-tool-more) {
+      --b31-give: 0.955;
+    }
+    & :is(.today-tile, .today-quick-menu, [data-testid='wallpaper-button']) {
+      --b31-give: 0.985;
+    }
+    & :is(.today-tile):not(:disabled) {
+      transition:
+        scale 280ms var(--b31-heavy),
+        background-color 200ms var(--b31-heavy),
+        box-shadow 280ms var(--b31-heavy);
+      &:active {
+        scale: var(--b31-give);
+        transition-duration: 90ms;
+      }
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      /* The band of light: across once in 700 ms, gone at once when the pointer leaves. */
+      &
+        [data-variant]:not(
+          [data-variant='primary'],
+          [data-show-control],
+          [data-show-control] *,
+          :disabled
+        ):hover:not(:active) {
+        background-position: -30% 0;
+        transition:
+          scale 280ms var(--b31-heavy),
+          box-shadow 220ms var(--b31-heavy),
+          background-color 180ms var(--b31-heavy),
+          border-color 180ms var(--b31-heavy),
+          color 160ms var(--b31-heavy),
+          background-position 700ms var(--b31-heavy);
+      }
+
+      & [data-variant]:not([data-variant='primary']):hover:not(:active) > [data-console-magnetic-face30] {
+        animation: b31-light 700ms var(--b31-heavy) both;
+      }
+
+      /* 5. The icon answers inside: a small swell, a plus or a cross turns, a cog moves on by a tooth. */
+      & [data-variant]:not([data-show-control], [data-show-control] *, :disabled, [aria-disabled='true']) {
+        & > [data-console-icon30],
+        & svg:is(.lucide-plus, .lucide-x, .lucide-settings, .lucide-settings-2) {
+          transition:
+            scale 260ms var(--b31-heavy),
+            rotate 320ms var(--b31-heavy);
+        }
+        &:hover > [data-console-icon30] {
+          scale: 1.1;
+        }
+        &:hover svg:is(.lucide-plus, .lucide-x) {
+          rotate: 90deg;
+        }
+        &:hover svg:is(.lucide-settings, .lucide-settings-2) {
+          rotate: 45deg;
+        }
+        &:active > [data-console-icon30] {
+          scale: 0.94;
+          transition-duration: 90ms;
+        }
+      }
+    }
+  }
+}
+@keyframes b31-light {
+  from {
+    background-position: 130% 0;
+  }
+  to {
+    background-position: -30% 0;
+  }
+}
