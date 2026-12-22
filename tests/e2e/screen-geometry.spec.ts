@@ -165,9 +165,12 @@ const NEAR_CORNERS: Point[] = [
   { x: 70, y: 1010 },
 ];
 
+// Literal RGB fixtures need the same sRGB screenshot space on wide-gamut Macs and CI.
+// Only these colour-reading cases pin it; all geometry and pixel tolerances stay unchanged.
 test('a pinned picture: each corner where it was pinned, the quarters where the maths puts them, black outside; the stream never warped', async () => {
   test.setTimeout(150_000);
-  const { app } = await launchApp(ONE_OUTPUT);
+  const { app } = await launchApp(ONE_OUTPUT, undefined, {}, ['--force-color-profile=srgb']);
+  expect(await app.evaluate(({ app }) => app.commandLine.getSwitchValue('force-color-profile'))).toBe('srgb');
   const win = await operatorPage(app);
   await operatorReady(win);
   const screenId = await setUpScreen(win, 'Placeholder hall', 1);
@@ -303,7 +306,8 @@ const outputPids = (app: ElectronApplication) =>
 
 test('a pinned picture is drawn straight through its warp: no clip under it makes Chromium draw it again each frame, and black stays outside it where the show is larger than the screen', async () => {
   test.setTimeout(150_000);
-  const { app } = await launchApp(REAL_SCREEN);
+  const { app } = await launchApp(REAL_SCREEN, undefined, {}, ['--force-color-profile=srgb']);
+  expect(await app.evaluate(({ app }) => app.commandLine.getSwitchValue('force-color-profile'))).toBe('srgb');
   const win = await operatorPage(app);
   await operatorReady(win);
   const screenId = await setUpScreen(win, 'Placeholder hall', 0);
@@ -553,7 +557,8 @@ test('One wide picture: the two projectors’ ramps add their light up to the wh
 
 test('a key and fill pair: the key draws its fill’s geometry, the two halves pixel-aligned', async () => {
   test.setTimeout(150_000);
-  const { app } = await launchApp(ONE_OUTPUT);
+  const { app } = await launchApp(ONE_OUTPUT, undefined, {}, ['--force-color-profile=srgb']);
+  expect(await app.evaluate(({ app }) => app.commandLine.getSwitchValue('force-color-profile'))).toBe('srgb');
   const win = await operatorPage(app);
   await operatorReady(win);
   const on = (await testDisplays(win)).map((d) => d.id);
@@ -613,7 +618,8 @@ test('a key and fill pair: the key draws its fill’s geometry, the two halves p
 
 test('adjusting: the grid over the show, which goes on; never blank, never loaded again, and the grid gone after', async () => {
   test.setTimeout(150_000);
-  const { app } = await launchApp(ONE_OUTPUT);
+  const { app } = await launchApp(ONE_OUTPUT, undefined, {}, ['--force-color-profile=srgb']);
+  expect(await app.evaluate(({ app }) => app.commandLine.getSwitchValue('force-color-profile'))).toBe('srgb');
   const win = await operatorPage(app);
   await operatorReady(win);
   const screenId = await setUpScreen(win, 'Placeholder hall', 1);
