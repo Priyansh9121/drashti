@@ -8,6 +8,7 @@ import {
   parseEdid,
   parseMacDisplays,
   parseWindowsOutputs,
+  readAtOnce,
   readMac,
   readWindows,
   systemReader,
@@ -293,6 +294,35 @@ describe('Windows’ displays (the display configuration and the registry)', () 
     expect(await readWindows([], () => Promise.resolve('Add-Type: not allowed'))).toBeNull();
     const reading = await readWindows([shown(1, 'A', 0, 800, 600, true)], () => Promise.resolve(printed));
     expect(reading).toEqual({ ids: new Map(), mirroredOnto: [] });
+  });
+});
+
+describe('when a start reads them (alpha.31)', () => {
+  const projector = {
+    id: 2,
+    label: 'Placeholder projector',
+    pixelWidth: 1920,
+    pixelHeight: 1080,
+    x: 1920,
+    y: 0,
+    internal: false,
+  };
+  const screen = (enabled: boolean, onDisplay: boolean) => ({
+    enabled,
+    displayKey: onDisplay ? projector : null,
+  });
+
+  it('at once when a screen opens on a display, so that two of one model never hold each other’s for long', () => {
+    expect(readAtOnce(false, [screen(false, false), screen(true, true)])).toBe(true);
+  });
+
+  it('at once when a show is put back', () => {
+    expect(readAtOnce(true, [])).toBe(true);
+  });
+
+  it('once the operator window has drawn when no screen opens: none, off, or given no display', () => {
+    expect(readAtOnce(false, [])).toBe(false);
+    expect(readAtOnce(false, [screen(false, true), screen(true, false)])).toBe(false);
   });
 });
 

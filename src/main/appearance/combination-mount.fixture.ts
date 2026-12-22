@@ -14,6 +14,28 @@ import {
   DRAFT_ARRANGEMENTS,
   combinationManifest,
 } from '../../shared/appearance/combination-manifest';
+import { combinationAppearance } from '../../shared/appearance/combination-appearance.fixture';
+import {
+  createCombinationProvider,
+  type CombinationProvider,
+} from '../../shared/appearance/combination-provider.fixture';
+import { AppearanceService, type AppearanceDeps } from './appearance-service';
+import type { EarlierColours } from './earlier-colours';
+
+/** What earlier-colours.v1.json holds, from the catalogues themselves: what that file is held to. */
+export function earlierColoursOf(provider: CombinationProvider): EarlierColours {
+  return {
+    resetVars: provider.resetVars,
+    background: (arrangement, id) =>
+      combinationAppearance(provider.resolve(arrangement, { mode: 'chosen', id }, true).combination).colours
+        .ink,
+  };
+}
+
+/** The appearance service as Main made it before alpha.31, from the twenty catalogues; refused unless all are whole. */
+export function createMountedAppearanceService(deps: AppearanceDeps, catalogues: unknown): AppearanceService {
+  return new AppearanceService({ ...deps, earlier: earlierColoursOf(createCombinationProvider(catalogues)) });
+}
 
 export const REAL_MOUNT_CATALOGUES = {
   console: consoleData,

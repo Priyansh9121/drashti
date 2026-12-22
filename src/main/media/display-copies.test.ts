@@ -296,6 +296,40 @@ describe('original-preserving display copies', () => {
     await larger;
     expect(t.copies.ready(SHA)).toMatchObject(target);
   });
+  it('goes on with a new screen’s size in the middle of a sweep (alpha.31)', async () => {
+    let target = { width: 1920, height: 1080 };
+    const t = setup(png(6144, 3456), 10 * 1024 ** 3, undefined, { targets: () => [target] });
+    const other = { ...t.candidate, sha256: SHA.replace(/^./u, (c) => (c === 'b' ? 'c' : 'b')) };
+    const swept = t.copies.refresh([t.candidate, other]);
+    const first = await t.copies.next(1);
+    expect(first?.box).toEqual(target);
+    // A projector of another size is plugged in: its change asks for a sweep, as every change of a screen does.
+    target = { width: 3840, height: 2160 };
+    const again = t.copies.refresh([]);
+    if (!first) throw new Error('The first display copy job did not start.');
+    await t.made(1, first.key, new Uint8Array(png(1920, 1080)));
+    const second = await t.copies.next(1);
+    expect(second?.box).toEqual(target);
+    if (!second) throw new Error('The second display copy job did not start.');
+    await t.made(1, second.key, new Uint8Array(png(3840, 2160)));
+    await Promise.all([swept, again]);
+  });
+  it('a sweep that a quit stopped is done when the quit is refused: the screens, back, ask for it (alpha.31)', async () => {
+    let quitting = true;
+    const t = setup(png(6144, 3456), 10 * 1024 ** 3, undefined, {
+      canWork: () => !quitting,
+      canStart: () => !quitting,
+    });
+    await t.copies.refresh([t.candidate]);
+    expect(t.windows.opened).toBe(0);
+    quitting = false;
+    const swept = t.copies.refresh([t.candidate]);
+    const job = await t.copies.next(1);
+    if (!job) throw new Error('The display copy job did not start again.');
+    await t.made(1, job.key, new Uint8Array(png(1920, 1080)));
+    await swept;
+    expect(t.copies.ready(SHA)).toMatchObject({ width: 1920, height: 1080 });
+  });
   it('opens no worker again once Drashti quits, though the quit closes it in the middle of a sweep (alpha.31)', async () => {
     let quitting = false;
     const t = setup(png(6144, 3456), 10 * 1024 ** 3, undefined, {

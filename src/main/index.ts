@@ -380,7 +380,7 @@ import {
   showDisplayNumber,
   watchDisplays,
 } from './outputs/electron-outputs';
-import { DisplayIds, standInReader, systemReader } from './outputs/display-ids';
+import { DisplayIds, readAtOnce, standInReader, systemReader } from './outputs/display-ids';
 import { AutoScreens, NotUsedDisplays } from './outputs/auto-screens';
 import {
   type ControlsPlace,
@@ -618,7 +618,7 @@ import { hostname } from 'node:os';
 import { cutText } from '../shared/text';
 import { mainClockStyle } from './clock-style';
 import { STOPPED_REFUSAL } from '../shared/access';
-import { type BehindTheLock, prepareTheLock, thisComputer } from './access/behind-the-lock';
+import { askThisComputer, type BehindTheLock, prepareTheLock } from './access/behind-the-lock';
 import { followAccess, showCounter, streamCounter } from './access/effects';
 import { accessState, isLetIn, onAccessChange, simpleAccess } from './access/gate';
 
@@ -11955,11 +11955,10 @@ function start(): void {
 
   // Restore the saved screen assignments, and follow display changes: at once, then again once each display's own
   // identity has been read (Session 55), when a display plugged in is given its job.
-  // The reading starts a program of the system's own (on Windows, PowerShell compiling a script), so a start with
-  // nothing to put back on the screens reads once the operator window has drawn (alpha.31); one that put a show back
-  // reads at once.
+  // The reading starts a program of the system's own (on Windows, PowerShell compiling a script), so a start with no
+  // screen to open reads once the operator window has drawn (alpha.31).
   manager.reconcile();
-  displaysRead(saved ? undefined : afterFirstWindow.wait());
+  displaysRead(readAtOnce(saved !== null, screenRepo.screens()) ? undefined : afterFirstWindow.wait());
   watchDisplays(() => {
     // A display change noticed as Drashti quits (QA24-QUITRACE-1), or after the library has closed: nothing to do.
     if (db === null || quitStarted) return;
@@ -11987,7 +11986,7 @@ if (!app.requestSingleInstanceLock()) {
   app.setMaxListeners(50);
   // The lock's first question, asked while Chromium starts instead of after it (alpha.31). A node and a self-test have
   // no lock.
-  if (!selfTestRun && readRole(app.getPath('userData')) === 'main') void thisComputer();
+  if (!selfTestRun && readRole(app.getPath('userData')) === 'main') askThisComputer();
   void app.whenReady().then(boot);
 
   app.on('window-all-closed', () => {

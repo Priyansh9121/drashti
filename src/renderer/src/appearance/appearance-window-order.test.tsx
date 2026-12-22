@@ -11,7 +11,7 @@ import {
   type OwnAppearance,
 } from '../../../shared/appearance/appearances';
 import { ARRANGEMENT_IDS, type ArrangementId } from '../../../shared/appearance/arrangements';
-import { combinationAppearance } from '../../../shared/appearance/combination-appearance';
+import { combinationAppearance } from '../../../shared/appearance/combination-appearance.fixture';
 import { deriveAppearance } from '../../../shared/appearance/derive';
 import { parseDraftCatalogue } from '../../../shared/appearance/draft-combination-schema';
 import { inWindowOrder } from '../../../shared/appearance/window-order';

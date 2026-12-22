@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BLACK } from '../shared/appearance/appearances';
-import { combinationAppearance } from '../shared/appearance/combination-appearance';
+import { combinationAppearance } from '../shared/appearance/combination-appearance.fixture';
 import { parseDraftCatalogue, type DraftCombination } from '../shared/appearance/draft-combination-schema';
 import {
   DIVIDER_COLUMNS,

@@ -1,6 +1,4 @@
-import { combinationAppearance } from '../../shared/appearance/combination-appearance';
 import type { DraftArrangement } from '../../shared/appearance/combination-manifest';
-import type { CombinationProvider } from '../../shared/appearance/combination-provider';
 import kept from './earlier-colours.v1.json';
 
 /*
@@ -30,13 +28,3 @@ export const EARLIER_COLOURS: EarlierColours = Object.freeze({
     return colour;
   },
 });
-
-/** The same from the catalogues themselves: what the file above is held to, and a mount given them starts with. */
-export function earlierColoursOf(provider: CombinationProvider): EarlierColours {
-  return {
-    resetVars: provider.resetVars,
-    background: (arrangement, id) =>
-      combinationAppearance(provider.resolve(arrangement, { mode: 'chosen', id }, true).combination).colours
-        .ink,
-  };
-}

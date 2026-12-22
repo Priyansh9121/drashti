@@ -3,13 +3,6 @@ import { createCatalogueRegistry } from './catalogue-registry';
 import type { ColourChoice } from './combination-selection';
 import type { DraftCombination } from './draft-combination-schema';
 
-const preparedProviders = new WeakSet<object>();
-
-/** Main accepts only immutable providers created through the full all20/100 structural gate here. */
-export function isCombinationProvider(value: unknown): value is CombinationProvider {
-  return typeof value === 'object' && value !== null && preparedProviders.has(value);
-}
-
 export interface CombinationSnapshot {
   readonly arrangement: DraftArrangement;
   readonly combination: DraftCombination;
@@ -40,7 +33,7 @@ export function createCombinationProvider(input: unknown): CombinationProvider {
       combination,
       vars: Object.freeze({ ...resets, ...combination.tokens }),
     });
-  const provider = Object.freeze({
+  return Object.freeze({
     arrangements: registry.arrangements,
     resetVars: resets,
     list: (arrangement: DraftArrangement) => registry.catalogue(arrangement).combinations,
@@ -54,6 +47,4 @@ export function createCombinationProvider(input: unknown): CombinationProvider {
       return snapshot(registry.resolve(arrangement, choice, systemDark));
     },
   });
-  preparedProviders.add(provider);
-  return provider;
 }

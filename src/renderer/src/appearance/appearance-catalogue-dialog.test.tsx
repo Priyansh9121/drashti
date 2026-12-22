@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Appearance, AppearanceView } from '../../../shared/appearance/appearances';
 import { CORE_COMBINATIONS } from '../../../shared/appearance/combination-manifest';
-import { combinationAppearance } from '../../../shared/appearance/combination-appearance';
+import { combinationAppearance } from '../../../shared/appearance/combination-appearance.fixture';
 import { parseDraftCatalogue } from '../../../shared/appearance/draft-combination-schema';
 import mirror from '../../../shared/appearance/catalogues/mirror.json';
 import { AppearancePreview } from './AppearancePreview';
