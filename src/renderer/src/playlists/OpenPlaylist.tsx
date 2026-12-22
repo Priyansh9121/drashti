@@ -1580,7 +1580,10 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
       {!isTemplate && node?.playback && (node.playback.shuffle || node.playback.repeatAll) && (
         // Under the playlist's name, as its timing line is (alpha.27, ui-centre11 pass 2): it had begun under the
         // header's icon, 22 px to the left of both.
-        <p className="shrink-0 py-1 pr-3 pl-8.5 text-xs text-muted" data-testid="playlist-play-options">
+        <p
+          className="shrink-0 py-1 pr-3 pl-[var(--under-name,34px)] text-xs text-muted"
+          data-testid="playlist-play-options"
+        >
           {[node.playback.shuffle ? 'Shuffled' : '', node.playback.repeatAll ? 'Repeat all' : '']
             .filter(Boolean)
             .join(' · ')}
