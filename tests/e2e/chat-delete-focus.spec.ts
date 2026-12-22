@@ -1,6 +1,7 @@
 import { activePaint, DEFAULT_DARK, DEFAULT_LIGHT } from './approved-appearance-axis';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import { approvedConsoleVars30 } from '../../src/shared/appearance/approved-look30';
 import { CHAT_API } from '../../src/shared/chat';
 import { contrastRatio } from '../../src/shared/contrast';
 import { chatSection } from './chat-people';
@@ -27,10 +28,18 @@ import { CI_WINDOW, sizeOperatorWindow } from './window-size';
  */
 const section = (win: Page) => chatSection(win);
 
-/** A colour's own quietest words in the LIVE side (its surface s1): its muted ink where that is 7:1 there, else its text. */
+/**
+ * A colour's own quiet words in the LIVE side (its surface s1), held to alpha.31's numbers (23 Dec 2026): 7:1 there, 4.5:1
+ * with the colour's moving light at its strongest behind them (w1), and 1.5:1 at least from the full words, or a quiet
+ * word would not look quieter.
+ */
 const quietOnLiveSide = (id: string): string => {
-  const { mu, tx, s1 } = activePaint(id);
-  return (contrastRatio(mu, s1) >= 7 ? mu : tx).toLowerCase();
+  const paint = activePaint(id);
+  const quiet = (approvedConsoleVars30(paint)['--console-quiet-s1'] ?? '').toLowerCase();
+  expect(contrastRatio(quiet, paint.s1), `${id}: quiet words on the LIVE side`).toBeGreaterThanOrEqual(7);
+  expect(contrastRatio(quiet, paint.w1), `${id}: and over its light`).toBeGreaterThanOrEqual(4.5);
+  expect(contrastRatio(paint.tx, quiet), `${id}: quieter than the full words`).toBeGreaterThanOrEqual(1.5);
+  return quiet;
 };
 
 const hex = (rgb: string) => {
@@ -94,6 +103,7 @@ test('a chat message’s Delete is always there, faint, at 3:1 in Black, White a
     const rest = await drawn(remove);
     expect(rest.visibility, 'at rest').toBe('visible');
     expect(rest.color, 'at rest: the faint colour').toBe(rest.faint);
+    expect(rest.faint, "at rest: the LIVE side's own quiet words").toBe(quietOnLiveSide(DEFAULT_DARK.id));
     expect(rest.contrast, 'at rest, on its message').toBeGreaterThanOrEqual(3);
 
     // A screen reader's cursor on the message (it moves the focus there): the message has it, and its Delete shows.
