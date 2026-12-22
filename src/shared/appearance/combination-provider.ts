@@ -1,18 +1,11 @@
 import { combinationManifest, type DraftArrangement } from './combination-manifest';
-import {
-  createBuildCheckedCatalogueRegistry,
-  createCatalogueRegistry,
-  type CatalogueRegistry,
-} from './catalogue-registry';
+import { createCatalogueRegistry } from './catalogue-registry';
 import type { ColourChoice } from './combination-selection';
 import type { DraftCombination } from './draft-combination-schema';
 
 const preparedProviders = new WeakSet<object>();
 
-/**
- * Main accepts only immutable providers created through the full all20/100 structural gate: here, or from texts the
- * build put through that gate (createBuildCheckedCombinationProvider).
- */
+/** Main accepts only immutable providers created through the full all20/100 structural gate here. */
 export function isCombinationProvider(value: unknown): value is CombinationProvider {
   return typeof value === 'object' && value !== null && preparedProviders.has(value);
 }
@@ -34,20 +27,7 @@ export interface CombinationProvider {
 
 /** Structural presentation only; installation still requires sole-checker and live owner approval receipts. */
 export function createCombinationProvider(input: unknown): CombinationProvider {
-  return providerOf(createCatalogueRegistry(input));
-}
-
-/**
- * The same provider for the bundled catalogues the build already put through createCombinationProvider (sc-pstart,
- * alpha.29). Only main/appearance/catalogue-texts.ts calls this, and only on catalogues it has just parsed from texts
- * whose digest is the one the build recorded for those it checked; it hands anything else to createCombinationProvider.
- * Each catalogue is rebuilt in the strict parse's own shape, not parsed again; every other check here still runs.
- */
-export function createBuildCheckedCombinationProvider(input: unknown): CombinationProvider {
-  return providerOf(createBuildCheckedCatalogueRegistry(input));
-}
-
-function providerOf(registry: CatalogueRegistry): CombinationProvider {
+  const registry = createCatalogueRegistry(input);
   for (const id of registry.arrangements)
     if (registry.catalogue(id).combinations.length < 100)
       throw new Error(`The ${id} catalogue needs at least 100 combinations before presentation.`);

@@ -1,8 +1,8 @@
 /**
  * The twenty bundled colour catalogues, one per approved arrangement (alpha.29). These are app data shipped inside
  * Drashti, never read from the user's folders: createMountedAppearanceService's strict provider refuses to start
- * unless all twenty are present with at least 100 combinations each. Main itself starts from the same files' texts,
- * checked by the build (bundled-catalogue-texts.ts, sc-pstart); these are them as data.
+ * unless all twenty are present with at least 100 combinations each. Main no longer reads them (alpha.31): only the
+ * tests do, which hold what Main has instead (earlier-colours.ts) to them.
  */
 import consoleCatalogue from '../../shared/appearance/catalogues/console.json';
 import nightCatalogue from '../../shared/appearance/catalogues/night.json';

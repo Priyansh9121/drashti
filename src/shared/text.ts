@@ -2,9 +2,14 @@
 export const plural = (n: number, one: string, many = `${one}s`): string =>
   `${n.toLocaleString('en')} ${n === 1 ? one : many}`;
 
-/** Letters as people see them (a conjunct, a letter with its vowel sign or accent, an emoji): one each. */
-const LETTERS =
-  typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+let segmenter: Intl.Segmenter | null | undefined;
+/**
+ * Letters as people see them (a conjunct, a letter with its vowel sign or accent, an emoji): one each. Made when first
+ * asked for: making it reads Chromium's own letter tables, a wait every window and Main had at each start (alpha.31).
+ */
+export const letters = (): Intl.Segmenter | null =>
+  (segmenter ??=
+    typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null);
 
 /** A virama (Devanagari, Gujarati), with or without a ZWJ after it, at the end of a cluster... */
 const VIRAMA_END = /[\u094d\u0acd]\u200d?$/u;
@@ -41,9 +46,10 @@ export function joinConjuncts<S extends { readonly index: number; readonly segme
 export function cutText(text: string, max: number, ending = ''): string {
   if (text.length <= max) return text;
   const room = Math.max(0, max - ending.length);
-  if (!LETTERS) return `${cutByMarks(text, room)}${ending}`;
+  const cutter = letters();
+  if (!cutter) return `${cutByMarks(text, room)}${ending}`;
   let out = '';
-  for (const { segment } of joinConjuncts(LETTERS.segment(text))) {
+  for (const { segment } of joinConjuncts(cutter.segment(text))) {
     if (out.length + segment.length > room) break;
     out += segment;
   }

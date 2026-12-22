@@ -232,6 +232,7 @@ import { ChangedPresentations, wroteNames } from './library-changes';
 import { parsePlain } from '../shared/plain-parse';
 import { DEFAULT_LINK_MAX_HEIGHT, isLinkHeight } from '../shared/links';
 import { spawnDownloadWorker } from './links/spawn-worker';
+import { AfterFirstWindow } from './after-first-window';
 import { AudioOutput } from './audio/audio-output';
 import { CrashJournal, childGoneWords, JOURNAL_FILE, journalNotice, watchdogJournal } from './crash-journal';
 import { GPU_STOPPED_TWICE, GpuStops } from './gpu-stops';
@@ -422,8 +423,7 @@ import { capturedPixelOrder } from './library/pixel-order';
 import { PdfEditor } from './library/pdf-editor';
 import { createPdfCopyWindow } from './library/pdf-copy-window';
 import { openGalleryWindow } from './windows/gallery-window';
-import { createBundledAppearanceService } from './appearance/appearance-service';
-import { BUILD_CHECKED_CATALOGUES, BUNDLED_CATALOGUE_TEXTS } from './appearance/bundled-catalogue-texts';
+import { createConsoleAppearanceService } from './appearance/appearance-service';
 import { isNewInstall, ownSchema } from './appearance/appearance-file';
 import { createOperatorWindow } from './windows/operator-window';
 import { gpuInfoUpdated } from './windows/rendering-gpu';
@@ -593,7 +593,7 @@ import { ChatService } from './chat/chat-service';
 import { ChatStore } from './chat/chat-store';
 import { inProcessNetworkWorker, spawnNetworkWorker } from './network/network-worker';
 import { startPerfDevices } from './network/perf-devices';
-import { localName } from './network/local-name';
+import { askLocalName, localName } from './network/local-name';
 import { addressesFromFile, localInterfaceAddresses } from './network/addresses';
 import { phoneNames, PhoneTlsStore } from './network/phone-tls';
 import { previewSource } from './network/preview-source';
@@ -618,7 +618,7 @@ import { hostname } from 'node:os';
 import { cutText } from '../shared/text';
 import { mainClockStyle } from './clock-style';
 import { STOPPED_REFUSAL } from '../shared/access';
-import { type BehindTheLock, prepareTheLock } from './access/behind-the-lock';
+import { type BehindTheLock, prepareTheLock, thisComputer } from './access/behind-the-lock';
 import { followAccess, showCounter, streamCounter } from './access/effects';
 import { accessState, isLetIn, onAccessChange, simpleAccess } from './access/gate';
 
@@ -1071,35 +1071,30 @@ const ownFieldsSchema = ownSchema.omit({ id: true }).extend({
     .regex(/^#[0-9a-f]{6}$/u)
     .optional(),
 });
-// alpha.29: each arrangement's own colours come from its bundled catalogue (all twenty, at least 100 each, checked
-// strictly before any saved choice is read; bundled-catalogues.ts). sc-pstart: the build ran that check on these very
-// texts and gave their digest; texts with any other digest are checked in full here (appearance/catalogue-texts.ts).
-const appearance = createBundledAppearanceService(
-  {
-    userData: app.getPath('userData'),
-    // Whether Chromium draws with a graphics chip, once its GPU process has said (Session 60: a live look waits for it).
-    chip: () => (warmUps.hasSaid ? (warmUps.drawsWithoutChip() ? 'no' : 'yes') : 'unknown'),
-    startIn: sw('DRASHTI_TEST_APPEARANCE'),
-    // The fit specs once per Layout (alpha.28 UI pass, tests/e2e/layouts.ts): tests only, never packaged (switches.ts).
-    layoutIn: sw('DRASHTI_E2E_LAYOUT'),
-    // A new install starts in Lively and keeps it (alpha.24, appearance-file.ts); never a self-test (the Performance
-    // check measures what it always has), and the e2e tests start as every start did before unless a spec asks
-    // (DRASHTI_TEST_MOTION_AT_START=calm, tests/e2e/helpers.ts).
-    newInstall:
-      sw('DRASHTI_SELFTEST') === undefined &&
-      !(!packaged() && sw('DRASHTI_TEST_MOTION_AT_START') === 'calm') &&
-      isNewInstall(app.getPath('userData')),
-    // Tests only (never a packaged Drashti): how many logical cores this computer has, for the moving looks' pause.
-    ...(!packaged() && /^[0-9]{1,3}$/u.test(sw('DRASHTI_TEST_CORES') ?? '')
-      ? { cores: Number(sw('DRASHTI_TEST_CORES')) }
-      : {}),
-    say: (line) => {
-      log.info(line);
-    },
+// alpha.31: Console with its approved colours; one saved from alpha.29's twenty arrangements opens on the nearest of
+// them (appearance/earlier-colours.ts), and their catalogues are no longer read at any start.
+const appearance = createConsoleAppearanceService({
+  userData: app.getPath('userData'),
+  // Whether Chromium draws with a graphics chip, once its GPU process has said (Session 60: a live look waits for it).
+  chip: () => (warmUps.hasSaid ? (warmUps.drawsWithoutChip() ? 'no' : 'yes') : 'unknown'),
+  startIn: sw('DRASHTI_TEST_APPEARANCE'),
+  // The fit specs once per Layout (alpha.28 UI pass, tests/e2e/layouts.ts): tests only, never packaged (switches.ts).
+  layoutIn: sw('DRASHTI_E2E_LAYOUT'),
+  // A new install starts in Lively and keeps it (alpha.24, appearance-file.ts); never a self-test (the Performance
+  // check measures what it always has), and the e2e tests start as every start did before unless a spec asks
+  // (DRASHTI_TEST_MOTION_AT_START=calm, tests/e2e/helpers.ts).
+  newInstall:
+    sw('DRASHTI_SELFTEST') === undefined &&
+    !(!packaged() && sw('DRASHTI_TEST_MOTION_AT_START') === 'calm') &&
+    isNewInstall(app.getPath('userData')),
+  // Tests only (never a packaged Drashti): how many logical cores this computer has, for the moving looks' pause.
+  ...(!packaged() && /^[0-9]{1,3}$/u.test(sw('DRASHTI_TEST_CORES') ?? '')
+    ? { cores: Number(sw('DRASHTI_TEST_CORES')) }
+    : {}),
+  say: (line) => {
+    log.info(line);
   },
-  BUNDLED_CATALOGUE_TEXTS,
-  BUILD_CHECKED_CATALOGUES,
-);
+});
 handleSync(IPC.appearance.now, (event) => appearance.nowFor(BrowserWindow.fromWebContents(event.sender)));
 
 const health = new LiveHealth((line) => log.info(line));
@@ -1999,6 +1994,11 @@ function start(): void {
     }
     return;
   }
+  // What the operator window does not need waits until it has drawn (alpha.31), 10 s at most.
+  const afterFirstWindow = new AfterFirstWindow(10_000);
+  stops.add('work after the first window', () => {
+    afterFirstWindow.drop();
+  });
   // A restore asked for before a restart is done first, before the library opens.
   const restored = pendingRestore();
   /** The operator window has read the start notice: later news goes as an ordinary notice. */
@@ -2814,8 +2814,15 @@ function start(): void {
       fetchFile: (url, init) => displaySession.fetch(url, init),
     }),
   );
-  const refreshDisplayCopies = () =>
+  const sweepDisplayCopies = () =>
     db === null ? Promise.resolve() : displayCopies.refresh(media.displayCandidates());
+  // The start asks several times over: one sweep for them all, once the operator window has drawn (alpha.31): it loads
+  // the worker's hidden window and reads every display copy through. A new picture's import opens the worker by itself.
+  let firstDisplaySweep: Promise<void> | null = afterFirstWindow.wait().then(() => {
+    firstDisplaySweep = null;
+    return sweepDisplayCopies();
+  });
+  const refreshDisplayCopies = () => firstDisplaySweep ?? sweepDisplayCopies();
   displayWorkerBusy = () => displayCopies.working;
   stops.add('display copies', () => displayCopies.close());
   handle(IPC.displayCopies.next, (e) => displayCopies.next(e.sender.id));
@@ -4002,9 +4009,12 @@ function start(): void {
       log.info(message);
     },
   });
-  /** The displays read again (their own identities), the outputs following, then each one plugged in given its job. */
-  const displaysRead = () => {
-    const read = displayIds.refresh();
+  /**
+   * The displays read again (their own identities), the outputs following, then each one plugged in given its job.
+   * `after`: what the reading waits for first (the start's).
+   */
+  const displaysRead = (after?: Promise<void>) => {
+    const read = after ? after.then(() => displayIds.refresh()) : displayIds.refresh();
     // Windows (a-displayfast): those the reading cannot change given their jobs now, not after it (up to 30 s there).
     if (windowsReading && db !== null && !quitStarted)
       autoScreens.checkAtOnce(screenRepo.screens().flatMap((s) => (s.displayKey ? [s.displayKey] : [])));
@@ -6436,7 +6446,10 @@ function start(): void {
   // The operator window's own start in the log (question 36 of Session 54): where a slow start's time went.
   handle(IPC.app.windowStarted, (e, raw) => {
     const marks = fromOperator(e) ? parseStartMarks(raw) : null;
-    if (marks) log.info(windowStartLine(marks));
+    if (marks) {
+      log.info(windowStartLine(marks));
+      afterFirstWindow.begin();
+    }
     return null;
   });
   handle(IPC.app.recovery, async () => {
@@ -10187,7 +10200,12 @@ function start(): void {
     inputs.report(id, report);
     return null;
   });
-  handle(IPC.videoInputs.status, () => inputs.status());
+  // Asking macOS whether the cameras may be used holds the main process for a moment, the first time: never while the
+  // operator window is still drawing (alpha.31).
+  handle(IPC.videoInputs.status, async () => {
+    await afterFirstWindow.wait();
+    return inputs.status();
+  });
   // The cameras the operator window sees, by name (Session 54): a phone naming an input chooses among them.
   handle(IPC.videoInputs.cameras, (e, raw) => {
     const names = fromOperator(e) ? cameraNamesIn(raw) : null;
@@ -10667,6 +10685,8 @@ function start(): void {
     operatorOnField ? opening.comingPhoto() : null,
   );
   appearance.track(operatorWindow);
+  // Its page asks for the network's settings as it opens: this computer's name is asked for meanwhile.
+  askLocalName();
   // The appearance gives every window its own colour as it changes (the graphics chip said, at start): the field again.
   appearance.onChanged(() => {
     if (operatorOnField && operatorWindow && !operatorWindow.isDestroyed())
@@ -11920,8 +11940,11 @@ function start(): void {
 
   // Restore the saved screen assignments, and follow display changes: at once, then again once each display's own
   // identity has been read (Session 55), when a display plugged in is given its job.
+  // The reading starts a program of the system's own (on Windows, PowerShell compiling a script), so a start with
+  // nothing to put back on the screens reads once the operator window has drawn (alpha.31); one that put a show back
+  // reads at once.
   manager.reconcile();
-  displaysRead();
+  displaysRead(saved ? undefined : afterFirstWindow.wait());
   watchDisplays(() => {
     // A display change noticed as Drashti quits (QA24-QUITRACE-1), or after the library has closed: nothing to do.
     if (db === null || quitStarted) return;
@@ -11947,6 +11970,9 @@ if (!app.requestSingleInstanceLock()) {
 
   // Each service tidies up as Drashti quits (well over Node's default of 10 listeners).
   app.setMaxListeners(50);
+  // The lock's first question, asked while Chromium starts instead of after it (alpha.31). A node and a self-test have
+  // no lock.
+  if (!selfTestRun && readRole(app.getPath('userData')) === 'main') void thisComputer();
   void app.whenReady().then(boot);
 
   app.on('window-all-closed', () => {

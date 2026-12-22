@@ -176,8 +176,16 @@ export class DisplayCopies {
     }
   }
 
-  /** A new import is not ready until this resolves successfully. Idle sweeps use the same one-job queue. */
-  async prepare(candidate: DisplayCandidate, signal?: AbortSignal, idleOnly = false): Promise<DisplayResult> {
+  /**
+   * A new import is not ready until this resolves successfully. Idle sweeps use the same one-job queue, and give the
+   * screens' sizes they have read (`targets`).
+   */
+  async prepare(
+    candidate: DisplayCandidate,
+    signal?: AbortSignal,
+    idleOnly = false,
+    targets?: readonly PixelSize[],
+  ): Promise<DisplayResult> {
     if (this.cancelled(signal)) return failure('Picture preparation was cancelled.');
     if (!SHA.test(candidate.sha256) || !candidate.path || isAbsolute(candidate.path))
       return failure('The picture is outside the media folder.');
@@ -190,7 +198,7 @@ export class DisplayCopies {
       const header = await this.header(candidate);
       if (!header) return failure('The picture header could not be read.');
       if (header.animated) return { ok: true, copy: null };
-      const size = displayPictureSize(header.size, this.deps.targets(), candidate.look ?? null);
+      const size = displayPictureSize(header.size, targets ?? this.deps.targets(), candidate.look ?? null);
       if (!size) return { ok: true, copy: null };
       if (header.size.width * header.size.height > MAX_SOURCE_PIXELS)
         return failure('The picture has too many pixels to prepare safely.');
@@ -525,9 +533,12 @@ export class DisplayCopies {
     this.warm();
     this.sweeping = this.sweeping
       .then(async () => {
+        // Read once for the whole sweep (alpha.31): asked again for each of 2,000 pictures, the screens' sizes took the
+        // main process 0.7 s on a fast Mac. A screen that changes asks for a sweep of its own.
+        const targets = this.deps.targets();
         for (const candidate of candidates) {
           if (this.stopped || this.deps.canWork?.() === false) break;
-          await this.prepare(candidate, undefined, true);
+          await this.prepare(candidate, undefined, true, targets);
         }
       })
       .catch(() => undefined);
