@@ -132,8 +132,8 @@ describe('the owner’s colours: 52 shiny ones and two simple (alpha.31)', () =>
       if (!source) throw new Error('Missing source palette.');
       const { id, t } = source;
       const vars = approvedConsoleVars30(t);
-      const reads = (words: string | undefined, ground: string, what: string) =>
-        expect(contrastRatio(words ?? '', ground), `${id}: ${what}`).toBeGreaterThanOrEqual(7);
+      const reads = (words: string | undefined, ground: string, what: string, least = 7) =>
+        expect(contrastRatio(words ?? '', ground), `${id}: ${what}`).toBeGreaterThanOrEqual(least);
       for (const ground of [t.bg, t.s1, t.s2, t.s3, t.w1, t.wbg]) {
         reads(t.tx, ground, `words on ${ground}`);
         reads(appearance.colours['next-fg'], ground, `NEXT on ${ground}`);
@@ -146,7 +146,9 @@ describe('the owner’s colours: 52 shiny ones and two simple (alpha.31)', () =>
       expect(chosen, `${id}: the colour's own tint on its panel`).toBe(over(tint, strength, t.s1));
       for (const ground of source.dark ? [chosen, lit] : [chosen]) {
         reads(t.tx, ground, 'words of the chosen row');
-        reads(vars['--console-quiet-selected'], ground, 'quiet words of the chosen row');
+        // Quiet words: 4.5 at the lit edge, as over the moving light, or they would be the full words.
+        const least = ground === chosen ? 7 : 4.5;
+        reads(vars['--console-quiet-selected'], ground, 'quiet words of the chosen row', least);
       }
       reads(vars['--console-next-s2'], t.s2, '"Up next" on its plate');
       if (source.dark)

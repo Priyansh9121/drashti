@@ -8,9 +8,9 @@ import { BLAZE, MovingLight31, POOLS } from './MovingLight31';
 /*
  * The owner's "rich movable colours" (23 Dec 2026): pools of a colour's own light drift behind the panels. Here they are
  * followed for three hours in four sizes of window, with the window's own numbers, to where they meet: at the strongest
- * meeting of all, the words on the glass over them still read 7 to 1, and quiet ones too. The colours' generator does the
- * same sums; `w1` (a panel) and `wbg` (the bare ground) in approved-colours30.json are what it found, and the window
- * chooses its quiet words by them.
+ * meeting of all, the words on the glass over them still read 7 to 1, and quiet ones 4.5 (7 without the light), so that
+ * they stay the quieter. The colours' generator does the same sums; `w1` (a panel) and `wbg` (the bare ground) in
+ * approved-colours30.json are what it found, and the window chooses its quiet words by them.
  */
 
 const shown = vi.hoisted(() => ({ look: [] as string[], now: 'moving' }));
@@ -125,11 +125,11 @@ describe('the moving light at its strongest', () => {
     expect(least.ground, 'words over the light itself').toBeGreaterThanOrEqual(WORDS);
     expect(least.quietPanel, 'quiet words on the glass').toBeGreaterThanOrEqual(QUIET);
     expect(least.quietGround, 'quiet words over the light itself').toBeGreaterThanOrEqual(QUIET);
+    expect(contrast(quiet.panel, panel), 'quiet words without the light').toBeGreaterThanOrEqual(WORDS);
+    expect(contrast(quiet.ground, ground)).toBeGreaterThanOrEqual(WORDS);
     // The colour's own worst case is this one: never a kinder one, or the quiet words chosen by it would be too quiet.
     expect(contrast(words, channels(t.w1)), 'w1').toBeCloseTo(least.panel, 1);
     expect(contrast(words, channels(t.wbg)), 'wbg').toBeCloseTo(least.ground, 1);
-    expect(least.quietPanel, 'the quiet words are chosen to read as the others').toBeGreaterThan(WORDS - 0.1);
-    expect(least.quietGround).toBeGreaterThan(WORDS - 0.1);
   });
 });
 
