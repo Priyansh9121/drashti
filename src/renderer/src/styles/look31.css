@@ -283,7 +283,15 @@
       border-color: transparent;
       border-radius: 9px;
       &[aria-current='true'] {
-        background-color: color-mix(in oklab, var(--console-bg), var(--console-tx) 9%);
+        /* On a light ground a little of the bar's own colour, or it is plain grey. */
+        background-color: light-dark(
+          color-mix(
+            in oklab,
+            color-mix(in oklab, var(--console-bg), var(--console-tx) 5%),
+            var(--console-hd) 14%
+          ),
+          color-mix(in oklab, var(--console-bg), var(--console-tx) 9%)
+        );
         background-image: linear-gradient(var(--console-live), var(--console-live));
         background-origin: border-box;
         background-repeat: no-repeat;
@@ -439,6 +447,15 @@
     /* The 15 s keys in line with the picture over them, with room for the keys' own edge under them. */
     & [data-testid='marker-jumps'] {
       padding: 8px var(--room-panel, 12px) 6px;
+    }
+    /* An empty tool says its words and gives its keys whole in a short room; its picture waits for more. */
+    & .arrangement-tool-body [data-empty='compact'] {
+      @container (height < 230px) {
+        padding-block: 8px;
+        & > [data-empty-tile] {
+          display: none;
+        }
+      }
     }
     /* With no sound playing the strip's kept row is the list's: it only tells, so nothing anyone presses moves. */
     & .arrangement-side:has(.on-screen-list) {
