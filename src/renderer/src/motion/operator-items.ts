@@ -9,7 +9,9 @@ export interface OperatorChannel {
   easingToken: string;
   delayMs: number;
   transformOrigin: string;
-  repeat: number | 'while-active';
+  /** Times it plays again after the first: the LIVE dot breathes three times, then rests (alpha.31; the screen drew 60
+   *  frames a second for as long as anything was live). */
+  repeat: number;
   interrupt: string;
   finish: string;
   settleDeadlineToken: string | null;
@@ -1065,7 +1067,7 @@ export const APPROVED_OPERATOR_ITEMS = {
         easingToken: '--ease-in-out',
         delayMs: 0,
         transformOrigin: '50% 50%',
-        repeat: 'while-active',
+        repeat: 2,
         interrupt: 'retarget-current',
         finish: 'restore-static',
         settleDeadlineToken: null,
@@ -1093,7 +1095,7 @@ export const APPROVED_OPERATOR_ITEMS = {
         easingToken: '--ease-in-out',
         delayMs: 0,
         transformOrigin: '50% 50%',
-        repeat: 'while-active',
+        repeat: 2,
         interrupt: 'retarget-current',
         finish: 'restore-static',
         settleDeadlineToken: null,

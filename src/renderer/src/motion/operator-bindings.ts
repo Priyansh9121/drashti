@@ -265,7 +265,7 @@ export function installOperatorMotion(doc: Document): () => void {
               delay: (channel.delayMs || 0) / 1000,
               ease,
               times: channel.keyframes.map((key) => key.offset),
-              repeat: request.ambient ? Infinity : 0,
+              repeat: channel.repeat,
             },
           );
           animations.push(controls);
