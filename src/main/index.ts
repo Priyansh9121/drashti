@@ -848,10 +848,15 @@ const outputsWarmed = new OutputsWarmedHere(
 /**
  * No warm-up at a start whose drawing an earlier one already made (alpha.31, outputs/warmed-before.ts): the same Drashti,
  * Chromium, system, graphics chip and driver, drawn the same way on displays of the same colours.
+ * Off for now: every start warms up, but in its own test (warmed-before.spec.ts, DRASHTI_TEST_WARMED_BEFORE=1). The
+ * system's own store of what the chip made can be emptied with Chromium's kept (Windows disk clean-up), which only
+ * timing the chip shows: measured on an M5, 810 ms to make a few kinds of drawing again, 16 ms to read them back.
  */
+const skipsProven = !packaged() && sw('DRASHTI_TEST_WARMED_BEFORE') === '1';
 const warmedBefore = new WarmedBefore({
   folder: app.getPath('userData'),
   kind: async () => {
+    if (!skipsProven) return null;
     // On a Mac the complete details name the driver, and cost no more than the basic ones (windows/rendering-gpu.ts).
     const chip = chipOf(await app.getGPUInfo(process.platform === 'darwin' ? 'complete' : 'basic'));
     if (chip === null || !warmsUp(gpuStatus())) return null;
