@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { LAYOUTS } from '../../src/shared/appearance/appearances';
+import { ACTIVE_LAYOUTS as LAYOUTS } from './approved-appearance-axis';
 import { launchApp, operatorPage, operatorReady } from './helpers';
 import { inLayout, inLayoutTitle } from './layouts';
 import { sizeOperatorWindow } from './window-size';
@@ -30,7 +30,7 @@ const chipWords = (win: Page) =>
   win.evaluate(() =>
     [
       ...document.querySelectorAll<HTMLElement>(
-        ".placed-tools[data-tool-placement='topbar'] :is(.placed-tool-trigger, .placed-tool-more)",
+        ".placed-tools[data-tool-placement='rail'] :is(.placed-tool-trigger, .placed-tool-more)",
       ),
     ]
       .filter((chip) => chip.getClientRects().length > 0 && !chip.closest('[role="menu"]'))
@@ -74,7 +74,7 @@ const chipWords = (win: Page) =>
   );
 
 for (const layout of LAYOUTS)
-  test(`each top-bar chip’s words on one line inside it, or folded into More, from 1024 to 1680 px${inLayoutTitle(layout)}`, async () => {
+  test(`each approved rail tile’s words on one line inside it, from 1024 to 1680 px${inLayoutTitle(layout)}`, async () => {
     inLayout(layout);
     test.setTimeout(180_000);
     const { app } = await launchApp();

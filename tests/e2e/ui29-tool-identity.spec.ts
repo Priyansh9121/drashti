@@ -107,7 +107,9 @@ for (const size of [
         await button.scrollIntoViewIfNeeded();
         await expect(button).toHaveAccessibleName(name);
         const icon = button.locator(
-          id === 'picture-in-picture' ? ':scope > svg:first-child' : `[data-tool-icon="${id}"]`,
+          id === 'picture-in-picture'
+            ? ':scope > :is(svg, [data-console-icon30]):first-child'
+            : `[data-tool-icon="${id}"]`,
         );
         await expect(icon).toBeVisible();
         await expect(icon).toHaveAttribute('aria-hidden', 'true');
@@ -195,8 +197,17 @@ for (const size of [
       const clear = win.getByRole('button', { name: 'Clear slide (on screen)', exact: true });
       await expect(clear).toHaveAttribute('data-clear-identity', 'slide');
       await expect(clear).toBeEnabled();
+      // The owner replaced outlined bottom controls with solid buttons (third-look approval).
+      // The current layer identity is its visible dot, not the retired outside border.
+      const clearDot = clear.locator('[data-clear-identity-dot]');
+      await expect(clearDot).toBeVisible();
+      await expect(clearDot).toHaveAttribute('aria-hidden', 'true');
       expect(
-        contrastRatio(hex(await clear.evaluate((node) => getComputedStyle(node).borderColor)), barGround),
+        contrastRatio(
+          hex(await clearDot.evaluate((node) => getComputedStyle(node).backgroundColor)),
+          await groundOf(clear),
+        ),
+        'the active layer identity stays at least3:1 on its actual solid button',
       ).toBeGreaterThanOrEqual(3);
       await clear.click();
       await expect(slides.first()).not.toHaveAttribute('aria-current');
