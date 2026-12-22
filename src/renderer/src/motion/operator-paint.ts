@@ -203,6 +203,8 @@ export function createOperatorPaint(
 export function operatorShowPress(target: {
   closest(selector: string): unknown;
 }): 'show' | 'disabled' | null {
-  if (!target.closest('[data-show-control], [data-a11y-picture]')) return null;
+  // The picture on a card one chooses (a colour's, in Appearance) is not of the show.
+  const picture = target.closest('[role="radio"]') ? '' : ', [data-a11y-picture]';
+  if (!target.closest(`[data-show-control]${picture}`)) return null;
   return target.closest(':disabled') ? 'disabled' : 'show';
 }

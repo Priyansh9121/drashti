@@ -70,6 +70,22 @@ body.operator .motionui-tooltip[data-motion='pop'] {
   animation: surface-in var(--dur-surface-tooltip) var(--ease-out) both;
 }
 
+/* Nothing moves for a press made on the keyboard (DESIGN.md): what a key opens stands there at once. Its length alone
+   goes, never its name, or a mouse moved next would start the arrival anew. */
+body.operator[data-by-key]
+  :is(
+    [data-motion='scrim'],
+    [data-motion='dialog'],
+    [data-motion='sheet'],
+    [data-motion='pop'],
+    [data-motion='pop'] > *,
+    [data-motion='pop'] .motionui-visual
+  ),
+body.operator[data-by-key] :is([data-motion='dialog'], [data-motion='sheet']) > div > header::after {
+  animation-duration: 0s !important;
+  animation-delay: 0s !important;
+}
+
 /* The chat fades on its ten-second deadline without moving its live frame or buttons. */
 body.operator .motionui-chat-pop {
   transition-property: opacity;

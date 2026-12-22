@@ -262,5 +262,9 @@ describe('a press on a show control', () => {
     expect(operatorShowPress(off)).toBe('disabled');
     expect(operatorShowPress(element(['span'], off))).toBe('disabled');
     expect(operatorShowPress(element(['div']))).toBeNull();
+    // A colour's picture on its card in Appearance is not the show's: the band sweeps as it is chosen (alpha.31).
+    const card = element(['button', '[role="radio"]']);
+    expect(operatorShowPress(element(['[data-a11y-picture]'], card))).toBeNull();
+    expect(operatorShowPress(element(['[data-show-control]'], card))).toBe('show');
   });
 });

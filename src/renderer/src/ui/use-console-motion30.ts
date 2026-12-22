@@ -94,6 +94,8 @@ export function subscribe(listener: () => void): () => void {
     const input = (event: Event) => {
       if (event.type === 'keydown') keyboardEpoch++;
       const next = event.type !== 'keydown' && (event as PointerEvent).pointerType !== 'touch';
+      // What a key opens stands there at once (transient-motion.css).
+      document.body.toggleAttribute('data-by-key', event.type === 'keydown');
       if (pointer === next && root.dataset['consolePointer30'] !== undefined) return;
       pointer = next;
       root.dataset['consolePointer30'] = pointer ? 'yes' : 'no';
@@ -123,6 +125,7 @@ export function subscribe(listener: () => void): () => void {
       window.removeEventListener('keydown', input, true);
       pointer = false;
       delete root.dataset['consolePointer30'];
+      document.body.removeAttribute('data-by-key');
       observer.disconnect();
       reduced?.removeEventListener('change', changed);
       forced?.removeEventListener('change', changed);

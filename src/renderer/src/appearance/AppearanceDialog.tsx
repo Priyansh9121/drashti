@@ -340,11 +340,10 @@ export function AppearanceSheet({ view }: { view: AppearanceView | null }) {
       testId="appearance-dialog"
     >
       <div className="space-y-5" aria-busy={pending}>
-        {pending && (
-          <p role="status" className="text-sm text-muted">
-            Applying colours…
-          </p>
-        )}
+        {/* Said, and given no room: put in over the list, it moved every card 40 px down and back at each choice. */}
+        <p role="status" className="sr-only">
+          {pending && 'Applying colours…'}
+        </p>
         <ArrangementChoice arrangement={arrangement} onChoose={chooseArrangement} />
         {/* The short settings first (AP2): they sat under all 84 cards. */}
         <MotionChoice motion={view?.motion ?? 'calm'} />
