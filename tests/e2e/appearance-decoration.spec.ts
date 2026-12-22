@@ -356,7 +356,8 @@ async function drawnFor(win: Page, a: Appearance) {
     live: [words, PLACES.live, PLACES.liveEnd],
     tab: [true, await keyFace(win)],
     row: [CLEAR, rgb(approvedConsoleVars30(paint)['--console-selected'] ?? '')],
-    heading: [rgb(quietWords(a))],
+    // It folds its tool, so it is a key: the quiet word reckoned for a key's lightest ground.
+    heading: [rgb(approvedConsoleVars30(paint)['--console-quiet-s3'] ?? '')],
     under: PLACES.under,
     // The right column's first panel heading is Audio's since alpha.28, in the same colour (P5: FIRST_PANEL_HEADING).
     headingText: FIRST_PANEL_HEADING,
