@@ -44,6 +44,47 @@ export const paintsBehind = (win: Page, selector: string) =>
     return fills;
   }, selector);
 
+/** Several fills, each as "#rrggbb": outermost first, one painted over the last, as the page would show them. */
+export const seenOver = (win: Page, fills: readonly string[]) =>
+  win.evaluate(
+    (layers) => {
+      const pixel = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
+      if (!pixel) throw new Error('No canvas to paint on');
+      for (const layer of layers) {
+        pixel.fillStyle = layer;
+        pixel.fillRect(0, 0, 1, 1);
+      }
+      const seen = [...pixel.getImageData(0, 0, 1, 1).data];
+      if (seen[3] !== 255) throw new Error(`Nothing opaque under ${layers.join(' | ')}`);
+      return `#${seen
+        .slice(0, 3)
+        .map((c) => c.toString(16).padStart(2, '0'))
+        .join('')}`;
+    },
+    [...fills],
+  );
+
+/** A key's face, as the window's own light and colour draw it (buttons31.css). */
+export const keyFace = (win: Page) =>
+  win.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.style.backgroundImage =
+      'linear-gradient(180deg, var(--k3-face-a), var(--k3-face-b) 46%, var(--k3-foot))';
+    document.body.append(probe);
+    const face = getComputedStyle(probe).backgroundImage;
+    probe.remove();
+    return face;
+  });
+
+/** The picture of brushed metal a colour's top bar has (`bar-gold-….webp`), or null: the two simple ones are plain. */
+export function barMetal(id: string): string | null {
+  const { hdi } = activePaint(id);
+  if (hdi === 'none') return null;
+  const metal = /--metal31-([a-z]+)/u.exec(hdi)?.[1];
+  if (metal === undefined) throw new Error(`${id}: a top bar of no known metal: ${hdi}`);
+  return metal;
+}
+
 /** Every panel's paints, as paintsBehind reads them. */
 export async function panelsDrawn(win: Page): Promise<Record<keyof typeof PANELS, string[]>> {
   const [left, middle, right, bar] = await Promise.all(

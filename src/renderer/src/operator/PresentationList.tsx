@@ -257,7 +257,9 @@ export function PresentationList({ platform }: { platform: string }) {
   const liveId = useEngine((s) => s.state?.layers.slide?.presentationId ?? null);
   const markedSet = new Set(marked);
   const listRef = useRef<HTMLUListElement>(null);
-  const [view, setView] = useState({ top: 0, height: 800 });
+  // Until its height is measured, a frame later: the rows a window this tall can show and none beyond them, as every row
+  // drawn at once holds the press that opened the list (alpha.31).
+  const [view, setView] = useState(() => ({ top: 0, height: window.innerHeight - MARGIN }));
   const tab = useLibraryTab((s) => s.tab);
   const setTab = setLibraryTab;
   const searching = useSearch((s) => s.query.trim() !== '');

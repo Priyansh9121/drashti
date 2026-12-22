@@ -136,9 +136,12 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
     gridTemplateRows: rows,
     gridTemplateAreas: areaRows.map((row) => `"${row}"`).join(' '),
     minWidth: columns.minimumWidth,
-    '--arrangement-first-column': `${columns.firstColumn}px`,
-    '--arrangement-list-column': `${columns.listColumn}px`,
     '--arrangement-preview-max': grid.previewMax === null ? 'none' : `${grid.previewMax}px`,
+  };
+  // Here and not on the grid: every part of the window under the grid was styled again at each step of a divider's drag.
+  const barStyle: CSSProperties & Record<`--arrangement-${string}`, string> = {
+    gridArea: 'bar',
+    '--arrangement-first-column': `${columns.firstColumn}px`,
   };
   const toolZone = grid.side ? 'side' : 'right';
   const desk = (
@@ -265,12 +268,7 @@ export function ArrangementGrid({ arrangement, slots, columnSizes, onColumnResiz
       >
         {slots.rail}
       </div>
-      <div
-        className="arrangement-slot"
-        data-arrangement-slot="bar"
-        data-zone="bar"
-        style={{ gridArea: 'bar' }}
-      >
+      <div className="arrangement-slot" data-arrangement-slot="bar" data-zone="bar" style={barStyle}>
         {hasQuickBar && (
           <div className="arrangement-quick" data-arrangement-quick="">
             {slots.quickBar}

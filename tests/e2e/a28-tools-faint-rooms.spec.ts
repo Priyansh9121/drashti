@@ -1,7 +1,10 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { contrastRatio } from '../../src/shared/contrast';
-import { launchApp, operatorPage, operatorReady } from './helpers';
+import { ACTIVE_PAINTS } from './approved-appearance-axis';
+import { cssPaint30 } from './css-paint30';
+import { launchApp, operatorPage, operatorReady, type PageGlobals } from './helpers';
+import { seenOver } from './panel-paints';
 import { EXPECTED_LIVE_TOOLS, selectLiveTool } from './live-tools';
 import { editorClosed, openEditor } from './tool-window';
 import { columnsLaidOutFor } from './window-size';
@@ -43,22 +46,6 @@ const hex = (rgb: string | null | undefined): string => {
     .slice(1, 4)
     .map((c) => Number(c).toString(16).padStart(2, '0'))
     .join('')}`;
-};
-
-/** What is seen under the badge: the page's backgrounds down to its own, each laid over the last (outermost first). */
-const seenGround = (layers: readonly string[] | undefined): string => {
-  const over = (layers ?? []).reduce<number[] | null>((under, colour) => {
-    // A panel over the moving light (alpha.31) is glass, a mix the page writes as `color(srgb r g b / a)`, each 0 to 1.
-    const mix = /^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)(?: \/ ([\d.]+))?\)$/u.exec(colour);
-    const [r = 0, g = 0, b = 0, alpha = 1] = mix
-      ? [...mix.slice(1, 4).map((c) => Number(c) * 255), Number(mix[4] ?? 1)]
-      : (/^rgba?\(([^)]*)\)$/u.exec(colour)?.[1] ?? 'none').split(', ').map(Number);
-    if (Number.isNaN(r)) throw new Error(`Cannot read this background: ${colour}`);
-    if (alpha === 0) return under;
-    if (under === null && alpha < 1) throw new Error(`Nothing opaque under ${colour}`);
-    return [r, g, b].map((c, i) => Math.round(c * alpha + (under?.[i] ?? 0) * (1 - alpha)));
-  }, null);
-  return over ? `rgb(${over.join(', ')})` : 'nothing';
 };
 
 /** Each tool button: whether it holds a mark, and the mark's icon and words as drawn. */
@@ -107,7 +94,7 @@ const marks = (win: Page) =>
       return {
         id: (button.dataset['testid'] ?? '').replace('tool-rail-', ''),
         live,
-        ground: grounds,
+        grounds,
         mark: mark
           ? {
               hidden: mark.getAttribute('aria-hidden') === 'true',
@@ -183,9 +170,10 @@ test('a tool running: only its own button holds its mark, unseen, no control, dr
       const timer = now.find((b) => b.id === 'timers');
       // LIVE's mark of the zone the badge is drawn in, readable there, so the colour below is no vacuous match.
       const lit = timer?.live;
-      const ground = seenGround(timer?.ground);
+      // Glass over the moving light, and the key's own face: each painted over the last, as the page shows them.
+      const ground = await seenOver(win, timer?.grounds ?? []);
       expect(
-        contrastRatio(hex(lit), hex(ground)),
+        contrastRatio(hex(lit), ground),
         `${at}: LIVE's mark where the badge is drawn (${String(lit)}) on the badge's ground (${ground})`,
       ).toBeGreaterThanOrEqual(MARK_CONTRAST_MIN);
       expect(timer?.mark, `${at}: the timer's mark`).toEqual({
@@ -209,6 +197,23 @@ test('a tool running: only its own button holds its mark, unseen, no control, dr
         ),
         `${at}: one Tab stop in the rail`,
       ).toBe(1);
+    }
+    // And in every colour: LIVE's red, on the button's own face, whatever metal the tools' icons are in (alpha.31).
+    await win.emulateMedia({ reducedMotion: 'reduce' });
+    for (const { id, t } of ACTIVE_PAINTS) {
+      expect(await win.evaluate((c) => (globalThis as PageGlobals).drashti.appearance.choose(c), id)).toEqual(
+        {
+          ok: true,
+        },
+      );
+      await expect(win.locator('html')).toHaveAttribute('data-appearance', id);
+      const icon = win.getByTestId('tool-status-timers').locator('svg');
+      await expect(icon, `${id}: the running mark`).toHaveCSS('color', cssPaint30(t.live));
+      const timer = (await marks(win)).find((b) => b.id === 'timers');
+      expect(
+        contrastRatio(t.live, await seenOver(win, timer?.grounds ?? [])),
+        `${id}: the running mark on its button`,
+      ).toBeGreaterThanOrEqual(MARK_CONTRAST_MIN);
     }
   } finally {
     await app.close();

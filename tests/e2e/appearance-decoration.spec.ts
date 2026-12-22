@@ -1,4 +1,4 @@
-import { filledAs, panelsDrawn, panelsOf } from './panel-paints';
+import { barMetal, filledAs, keyFace, panelsDrawn, panelsOf } from './panel-paints';
 import { approvedConsoleVars30 } from '../../src/shared/appearance/approved-look30';
 import {
   ACTIVE_APPEARANCES,
@@ -238,8 +238,20 @@ const PLACES = {
 
 async function fingerprint(win: Page) {
   const panelHeading = PANEL_HEADING;
-  // Every colour change has finished (a chosen row's colours change over 120 ms).
-  await expect.poll(() => win.evaluate(() => document.getAnimations().length)).toBe(0);
+  // Every colour change has finished (a chosen row's colours change over 120 ms). The moving light never does: it is the
+  // colour's own, behind everything, and no control's (appearance-moving.spec.ts).
+  await expect
+    .poll(() =>
+      win.evaluate(
+        () =>
+          document
+            .getAnimations()
+            .filter(
+              (a) => !(a.effect as KeyframeEffect | null)?.target?.closest('.light31, [data-touch-layer]'),
+            ).length,
+      ),
+    )
+    .toBe(0);
   // HEADER_GAP_V1: on CI only, where the header's parts sit (passive, never a verdict: headerGapLines below).
   await headerGapLines(win);
   return win.evaluate((panelHeading) => {
@@ -324,18 +336,6 @@ async function fingerprint(win: Page) {
     };
   }, panelHeading);
 }
-
-/** The face of a key that is chosen, as the window's own light and colour draw it (buttons31.css). */
-const keyFace = (win: Page) =>
-  win.evaluate(() => {
-    const probe = document.createElement('div');
-    probe.style.backgroundImage =
-      'linear-gradient(180deg, var(--k3-face-a), var(--k3-face-b) 46%, var(--k3-foot))';
-    document.body.append(probe);
-    const face = getComputedStyle(probe).backgroundImage;
-    probe.remove();
-    return face;
-  });
 
 /**
  * What a colour draws where Black and White always drew everything, from the approved list's own paints (alpha.31): the
@@ -469,7 +469,6 @@ for (const id of [DEFAULT_DARK.id, 's55', DEFAULT_LIGHT.id, 's37']) {
     // Each panel one glass over the moving light, or solid in a colour with none (panel-paints.ts).
     const { light, zones: panels } = await panelsOf(win, id);
     expect(await panelsDrawn(win)).toEqual(panels);
-    const metal = /--metal31-([a-z]+)/u.exec(paint.hdi)?.[1] ?? 'no metal';
     const { header, ...zones } = await zonesDrawn(win);
     // On the light at its strongest the red is 2 to 1: LIVE's frame and its dot stand in a thin line of the ground there.
     const edges = await win.evaluate(() => {
@@ -480,7 +479,7 @@ for (const id of [DEFAULT_DARK.id, 's55', DEFAULT_LIGHT.id, 's37']) {
     });
     if (light) expect(edges).toEqual(Array(2).fill(`${rgb(paint.bg)} 0px 0px 0px 1px`));
     // The top bar in the colour's own metal, a picture of a brushed strip.
-    expect(header).toContain(`/bar-${metal}-`);
+    expect(header).toContain(`/bar-${String(barMetal(id))}-`);
     expect(zones).toEqual({
       // The open playlist's title has no band of its own: the picture's calm middle.
       strip: 'none',

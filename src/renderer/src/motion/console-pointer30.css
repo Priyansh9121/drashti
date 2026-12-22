@@ -42,3 +42,20 @@ html[data-console-motion30='on'][data-console-pointer30='yes']
 [data-console-magnetic-surface30] {
   z-index: 0;
 }
+/* The band of light that crosses a key pointed at (styles/buttons31.css, 12), waiting out of sight beside it: over the
+   key's own paint, its edge included, and under its words. */
+[data-console-band31] {
+  display: none;
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  & > i {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 250%;
+    transform: translateX(-78%);
+  }
+}

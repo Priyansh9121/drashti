@@ -334,7 +334,7 @@ test('the chosen playlist’s backing under Rename and Delete is the row’s own
         const b = document.querySelector('[data-row-backing]');
         await Promise.all([r, b].flatMap((el) => el?.getAnimations().map((a) => a.finished) ?? []));
         const pixel = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
-        if (!r || !b || !pixel) return { row: null, backing: null };
+        if (!r || !b || !pixel) return { row: null, backing: null, light: ['', ''] };
         const seen = (layers: string[]) => {
           for (const layer of layers) {
             pixel.fillStyle = layer;
@@ -348,6 +348,8 @@ test('the chosen playlist’s backing under Rename and Delete is the row’s own
         return {
           row: seen(under),
           backing: seen([getComputedStyle(r).color, getComputedStyle(b).backgroundColor]),
+          // The light on the chosen plate (shine31.css): the row's last picture, over its metal edge's, and the backing's.
+          light: [getComputedStyle(r).backgroundImage, getComputedStyle(b).backgroundImage],
         };
       }, id);
     for (const look of ['s75', 's71', 's58', 's47']) {
@@ -359,6 +361,8 @@ test('the chosen playlist’s backing under Rename and Delete is the row’s own
       const pointed = await fills();
       expect(pointed.row, `${look}: the chosen row has a fill`).not.toBeNull();
       expect(pointed.backing, `${look}: pointed at, the backing is the row’s own fill`).toBe(pointed.row);
+      const [plate = '', end = 'none'] = pointed.light;
+      expect(plate.endsWith(`, ${end}`), `${look}: the light on the row runs on over it: ${end}`).toBe(true);
       await win.mouse.down();
       try {
         const pressed = await fills();

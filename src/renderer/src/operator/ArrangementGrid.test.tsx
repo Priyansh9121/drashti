@@ -50,7 +50,6 @@ describe('the arrangement scaffold hosts existing region bodies', () => {
   it('publishes the physical first-column width separately from the mirrored list width', () => {
     const markup = render('mirror', 1280);
     expect(markup).toContain('--arrangement-first-column:340px');
-    expect(markup).toContain('--arrangement-list-column:258px');
     expect(markup).toMatch(/data-arrangement-slot="wallpaper"[^>]*data-zone="right"/u);
     expect(markup).toMatch(/data-arrangement-slot="left"[^>]*data-zone="left"/u);
   });
