@@ -44,7 +44,7 @@ describe('Depth’s sections under LIVE (look-depth.css)', () => {
     expect(own).toMatchObject({
       // At the LIVE picture's edges, as Back, Next and Oops: the block's px-3 less the inset (alpha.27, ui-live11's
       // audit: at the inset alone the Tools box stood 4 px outside the picture on each side).
-      'margin-inline': 'calc(var(--spacing) * 3 - var(--depth-gap))',
+      'margin-inline': 'var(--room-panel, calc(var(--spacing) * 3 - var(--depth-gap)))',
       'margin-bottom': '4px',
       'border-width': '0',
       'border-radius': 'var(--radius-row)',
