@@ -34,7 +34,10 @@ const ALPHA28_NAMES = [
   "'stage.colours'",
   "'youtube.privacy'",
 ];
-/** The panels that remember being folded (ui/Panel.tsx, remember="…"), as alpha.28 named them. */
+/**
+ * The panels that remember being folded (ui/Panel.tsx, remember="…"), as alpha.28 named them; not picture-in-picture,
+ * whose panel is gone (the owner, 11 Dec 2026: "only keep on top"; its code in alpha.31).
+ */
 const ALPHA28_PANELS = [
   'audio',
   'chat',
@@ -42,7 +45,6 @@ const ALPHA28_PANELS = [
   'messages',
   'midi',
   'osc',
-  'picture-in-picture',
   'qr-code',
   'stage',
   'timers',

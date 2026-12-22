@@ -241,7 +241,7 @@ export function LivePreview({
       data-live-give="top"
     >
       <div
-        className="group/live-line @container/live-line mb-[calc(0.5rem_-_var(--live-give-gap,0px))] flex h-6 items-center gap-2"
+        className="@container/live-line group/live-line mb-[calc(0.5rem_-_var(--live-give-gap,0px))] flex h-6 items-center gap-2"
         data-covered={blackout ? '' : undefined}
         data-live-give="gap"
       >

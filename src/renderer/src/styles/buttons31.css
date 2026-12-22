@@ -472,7 +472,7 @@
           [data-a11y-picture],
           [data-a11y-picture] *
         ) {
-        transition: transform 220ms var(--b31-heavy);
+        transition: transform 220ms var(--a30-out);
       }
       &
         :is([data-console-button30], .today-tile):not(
@@ -512,8 +512,6 @@
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   html[data-arrangement='console'][data-console-motion30='on'][data-console-pointer30='yes']
     body:is(.operator, .editor):not(#k3) {
-    --b31-heavy: var(--a30-out);
-
     /* The mode's knob leans to the side it would go to, and stretches that way under the finger; its words turn as it goes. */
     & .console-mode-group {
       --knob-way: 1;
@@ -522,8 +520,8 @@
       }
       & [data-console-choice-pill] {
         transition:
-          translate 160ms var(--b31-heavy),
-          scale 220ms var(--b31-heavy);
+          translate 160ms var(--a30-out),
+          scale 220ms var(--a30-out);
       }
       &:hover [data-console-choice-pill] {
         translate: calc(var(--knob-way) * 2px) 0;
@@ -551,9 +549,9 @@
     & .today-tile,
     & [data-console-magnetic-face30] {
       transition:
-        box-shadow 220ms var(--b31-heavy),
-        background-color 160ms var(--b31-heavy),
-        color 160ms var(--b31-heavy),
+        box-shadow 220ms var(--a30-out),
+        background-color 160ms var(--a30-out),
+        color 160ms var(--a30-out),
         background-position 0s;
       &:active {
         transition-duration: 80ms, 80ms, 80ms, 0s;
@@ -579,13 +577,13 @@
           -30% 0,
           0 0;
         transition:
-          box-shadow 220ms var(--b31-heavy),
-          background-color 160ms var(--b31-heavy),
-          color 160ms var(--b31-heavy),
-          background-position 700ms var(--b31-heavy);
+          box-shadow 220ms var(--a30-out),
+          background-color 160ms var(--a30-out),
+          color 160ms var(--a30-out),
+          background-position 700ms var(--a30-out);
       }
       & [data-variant]:hover:not(:active) > [data-console-magnetic-face30] {
-        animation: b31-light 700ms var(--b31-heavy) both;
+        animation: b31-light 700ms var(--a30-out) both;
       }
 
       /* 13. The icon answers: a small swell; a plus or a cross turns, a cog moves on by a tooth. */
@@ -593,9 +591,9 @@
         & > [data-console-icon30],
         & svg:is(.lucide-plus, .lucide-x, .lucide-settings, .lucide-settings-2) {
           transition:
-            scale 260ms var(--b31-heavy),
-            rotate 320ms var(--b31-heavy),
-            transform 220ms var(--b31-heavy);
+            scale 260ms var(--a30-out),
+            rotate 320ms var(--a30-out),
+            transform 220ms var(--a30-out);
         }
         &:hover > [data-console-icon30] {
           scale: 1.1;
