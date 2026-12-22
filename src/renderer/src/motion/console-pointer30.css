@@ -1,5 +1,5 @@
 /* The clipping belongs to inert light alone; text, focus rings and hit targets remain uncut. */
-html[data-arrangement='console'][data-console-motion30='on'][data-console-pointer30='yes']
+html[data-arrangement='console'][data-console-motion30='on']
   body:is(.operator, .editor, [data-console-private30]):not(.output, .web, .program) {
   :is([data-console-pointer-light30], [data-today-tile], [data-today-card]) {
     position: relative;
@@ -23,11 +23,11 @@ html[data-arrangement='console'][data-console-motion30='on'][data-console-pointe
   }
 }
 
-html[data-console-motion30='on'][data-console-pointer30='yes'] [data-console-magnetic-active30] {
+html[data-console-motion30='on'] [data-console-magnetic-active30] {
   position: relative;
   isolation: isolate;
 }
-html[data-console-motion30='on'][data-console-pointer30='yes']
+html[data-console-motion30='on']
   [data-console-magnetic-active30]
   > :is(
     [data-console-label30],
