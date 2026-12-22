@@ -1,4 +1,3 @@
-import { combinationAppearance } from '../../shared/appearance/combination-appearance';
 import { APPROVED_APPEARANCES_30 } from '../../shared/appearance/approved-appearance30';
 import {
   APPROVED_COLOURS_30,
@@ -44,6 +43,7 @@ import {
 } from '../../shared/appearance/combination-provider';
 import { ownCombinationVars } from '../../shared/appearance/own-combination-vars';
 import { combinationProviderFromTexts, type CatalogueTexts } from './catalogue-texts';
+import { EARLIER_COLOURS, earlierColoursOf, type EarlierColours } from './earlier-colours';
 import type { ArrangementId } from '../../shared/appearance/arrangements';
 import { sendToPage } from '../windows/send';
 import {
@@ -79,6 +79,8 @@ export type AppearanceWindow = Pick<
 
 export interface AppearanceDeps {
   userData: string;
+  /** The Console look, with what it needs of the arrangements before it (earlier-colours.ts); none, the old list. */
+  earlier?: EarlierColours;
   /** Prepared mount input; the all-twenty factory supplies a complete provider at the final join. */
   combinations?: CombinationProvider;
   say: (line: string) => void;
@@ -118,6 +120,11 @@ export function createBundledAppearanceService(
   checked: string | null,
 ): AppearanceService {
   return new AppearanceService({ ...deps, combinations: combinationProviderFromTexts(texts, checked) });
+}
+
+/** As Main starts (alpha.31, mainstart): the Console look, without the twenty catalogues (earlier-colours.ts). */
+export function createConsoleAppearanceService(deps: AppearanceDeps): AppearanceService {
+  return new AppearanceService({ ...deps, earlier: EARLIER_COLOURS });
 }
 
 const DEPTH_WORDS = [
@@ -363,7 +370,8 @@ export function depthFor(
 
 export class AppearanceService {
   private settings: AppearanceSettings;
-  private readonly combinations: CombinationProvider | undefined;
+  /** Set for the Console look, Drashti's one layout; unset, the lists from before it. */
+  private readonly earlier: EarlierColours | undefined;
   private computer: ComputerTheme | null = null;
   private readonly windows = new Set<AppearanceWindow>();
   private readonly listeners = new Set<(now: AppearanceNow) => void>();
@@ -373,21 +381,18 @@ export class AppearanceService {
   constructor(private readonly deps: AppearanceDeps) {
     if (deps.combinations !== undefined && !isCombinationProvider(deps.combinations))
       throw new Error('The appearance mount needs a complete twenty-catalogue provider.');
-    this.combinations = deps.combinations;
+    this.earlier = deps.earlier ?? (deps.combinations && earlierColoursOf(deps.combinations));
     this.settings = readAppearance(deps.userData, deps.say);
-    if (this.combinations) {
+    if (this.earlier) {
       const own = this.settings.own.find((entry) => entry.id === this.settings.choice);
-      const old = this.combinations.resolve(
-        this.settings.arrangement,
-        this.settings.choice === FOLLOW ? { mode: 'system' } : { mode: 'chosen', id: this.settings.choice },
-        true,
-      ).combination;
-      // Compare the old displayed appearance, keeping legacy role-to-paint conversion in one place.
-      const background = combinationAppearance(old).colours.ink;
+      // A colour from before the approved ones: the nearest to the window colour it was drawn on.
       const choice =
         this.settings.choice === FOLLOW || own
           ? this.settings.choice
-          : nearestApprovedColour30(this.settings.choice, background).id;
+          : nearestApprovedColour30(
+              this.settings.choice,
+              this.earlier.background(this.settings.arrangement, this.settings.choice),
+            ).id;
       this.settings = {
         ...this.settings,
         arrangement: 'console',
@@ -409,7 +414,7 @@ export class AppearanceService {
     if (deps.startIn && (deps.startIn === FOLLOW || this.list().some((a) => a.id === deps.startIn)))
       this.settings = { ...this.settings, choice: deps.startIn, colourState: this.withChoice(deps.startIn) };
     const layoutIn = LAYOUTS.find((layout) => layout === deps.layoutIn);
-    if (layoutIn && !this.combinations) this.settings = { ...this.settings, layout: layoutIn };
+    if (layoutIn && !this.earlier) this.settings = { ...this.settings, layout: layoutIn };
   }
 
   /** Once Electron is ready, before any window: the native parts follow, and so does Follow the computer. */
@@ -428,7 +433,7 @@ export class AppearanceService {
   }
 
   private listFor(_arrangement: ArrangementId): readonly Appearance[] {
-    const choices = this.combinations ? APPROVED_APPEARANCES_30 : BUILT_IN;
+    const choices = this.earlier ? APPROVED_APPEARANCES_30 : BUILT_IN;
     return [...choices, ...this.settings.own.map(deriveAppearance)];
   }
 
@@ -503,7 +508,7 @@ export class AppearanceService {
 
   /** The appearance shown now. */
   shown(): Appearance {
-    if (this.combinations) {
+    if (this.earlier) {
       const own = this.settings.own.find((entry) => entry.id === this.settings.choice);
       if (own) return deriveAppearance(own);
       const approved =
@@ -523,26 +528,20 @@ export class AppearanceService {
   now(): AppearanceNow {
     const shown = this.shown();
     const approvedPaints = APPROVED_COLOURS_30.find((entry) => entry.id === shown.id)?.t;
-    const catalogue =
-      this.combinations &&
-      !APPROVED_APPEARANCES_30.some((entry) => entry.id === shown.id) &&
-      !this.settings.own.some((entry) => entry.id === shown.id)
-        ? this.combinations.preview(this.settings.arrangement, shown.id)
-        : null;
+    const approved = APPROVED_APPEARANCES_30.some((entry) => entry.id === shown.id);
     // Curated paints are supplied verbatim. Existing custom/legacy Depth retains its measured derivation.
-    const depth =
-      catalogue || APPROVED_APPEARANCES_30.some((entry) => entry.id === shown.id)
-        ? { depth: true, vars: LEGACY_DEPTH_VARS }
-        : depthFor(shown, (message) => {
-            if (this.saidFlat.has(message)) return;
-            this.saidFlat.add(message);
-            this.deps.say(`Appearance: ${shown.name} draws without Depth; ${message}`);
-          });
+    const depth = approved
+      ? { depth: true, vars: LEGACY_DEPTH_VARS }
+      : depthFor(shown, (message) => {
+          if (this.saidFlat.has(message)) return;
+          this.saidFlat.add(message);
+          this.deps.say(`Appearance: ${shown.name} draws without Depth; ${message}`);
+        });
     return {
       id: shown.id,
       base: shown.base,
       vars: {
-        ...this.combinations?.resetVars,
+        ...this.earlier?.resetVars,
         ...appearanceVars(shown),
         ...depth.vars,
         ...approvedConsoleVars30(approvedPaints),
@@ -550,10 +549,7 @@ export class AppearanceService {
         ...(approvedPaints
           ? { '--wordmark': approvedPaints.hdt, '--wordmark-rule': approvedPaints.hdd }
           : {}),
-        ...catalogue?.vars,
-        ...(this.combinations && !catalogue && !APPROVED_APPEARANCES_30.some((entry) => entry.id === shown.id)
-          ? ownCombinationVars(shown, this.settings.arrangement)
-          : {}),
+        ...(this.earlier && !approved ? ownCombinationVars(shown, this.settings.arrangement) : {}),
       },
       motion: this.settings.motion,
       moving: this.settings.moving,
@@ -640,7 +636,7 @@ export class AppearanceService {
   /** Choose FOLLOW or an appearance by its id; false for one there is not. */
   choose(choice: string): boolean {
     const arrangement = parseArrangementChoiceCommand(choice);
-    if (arrangement !== null && this.combinations) return arrangement === 'console';
+    if (arrangement !== null && this.earlier) return arrangement === 'console';
     if (arrangement !== null) {
       const saved = this.settings.colourState.selections[arrangement] ?? { mode: 'system' as const };
       const valid =
@@ -695,7 +691,7 @@ export class AppearanceService {
    * with a change of appearance, so it is drawn at once, never moving (styles/layouts.css).
    */
   setLayout(layout: string): boolean {
-    if (this.combinations && layout !== 'saral') return false;
+    if (this.earlier && layout !== 'saral') return false;
     if (!(LAYOUTS as readonly string[]).includes(layout)) return false;
     this.settings = { ...this.settings, layout: layout as Layout };
     this.keep();

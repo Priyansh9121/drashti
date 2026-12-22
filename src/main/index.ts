@@ -422,8 +422,7 @@ import { capturedPixelOrder } from './library/pixel-order';
 import { PdfEditor } from './library/pdf-editor';
 import { createPdfCopyWindow } from './library/pdf-copy-window';
 import { openGalleryWindow } from './windows/gallery-window';
-import { createBundledAppearanceService } from './appearance/appearance-service';
-import { BUILD_CHECKED_CATALOGUES, BUNDLED_CATALOGUE_TEXTS } from './appearance/bundled-catalogue-texts';
+import { createConsoleAppearanceService } from './appearance/appearance-service';
 import { isNewInstall, ownSchema } from './appearance/appearance-file';
 import { createOperatorWindow } from './windows/operator-window';
 import { gpuInfoUpdated } from './windows/rendering-gpu';
@@ -1071,35 +1070,30 @@ const ownFieldsSchema = ownSchema.omit({ id: true }).extend({
     .regex(/^#[0-9a-f]{6}$/u)
     .optional(),
 });
-// alpha.29: each arrangement's own colours come from its bundled catalogue (all twenty, at least 100 each, checked
-// strictly before any saved choice is read; bundled-catalogues.ts). sc-pstart: the build ran that check on these very
-// texts and gave their digest; texts with any other digest are checked in full here (appearance/catalogue-texts.ts).
-const appearance = createBundledAppearanceService(
-  {
-    userData: app.getPath('userData'),
-    // Whether Chromium draws with a graphics chip, once its GPU process has said (Session 60: a live look waits for it).
-    chip: () => (warmUps.hasSaid ? (warmUps.drawsWithoutChip() ? 'no' : 'yes') : 'unknown'),
-    startIn: sw('DRASHTI_TEST_APPEARANCE'),
-    // The fit specs once per Layout (alpha.28 UI pass, tests/e2e/layouts.ts): tests only, never packaged (switches.ts).
-    layoutIn: sw('DRASHTI_E2E_LAYOUT'),
-    // A new install starts in Lively and keeps it (alpha.24, appearance-file.ts); never a self-test (the Performance
-    // check measures what it always has), and the e2e tests start as every start did before unless a spec asks
-    // (DRASHTI_TEST_MOTION_AT_START=calm, tests/e2e/helpers.ts).
-    newInstall:
-      sw('DRASHTI_SELFTEST') === undefined &&
-      !(!packaged() && sw('DRASHTI_TEST_MOTION_AT_START') === 'calm') &&
-      isNewInstall(app.getPath('userData')),
-    // Tests only (never a packaged Drashti): how many logical cores this computer has, for the moving looks' pause.
-    ...(!packaged() && /^[0-9]{1,3}$/u.test(sw('DRASHTI_TEST_CORES') ?? '')
-      ? { cores: Number(sw('DRASHTI_TEST_CORES')) }
-      : {}),
-    say: (line) => {
-      log.info(line);
-    },
+// alpha.31: Console with its approved colours; one saved from alpha.29's twenty arrangements opens on the nearest of
+// them (appearance/earlier-colours.ts), and their catalogues are no longer read at any start.
+const appearance = createConsoleAppearanceService({
+  userData: app.getPath('userData'),
+  // Whether Chromium draws with a graphics chip, once its GPU process has said (Session 60: a live look waits for it).
+  chip: () => (warmUps.hasSaid ? (warmUps.drawsWithoutChip() ? 'no' : 'yes') : 'unknown'),
+  startIn: sw('DRASHTI_TEST_APPEARANCE'),
+  // The fit specs once per Layout (alpha.28 UI pass, tests/e2e/layouts.ts): tests only, never packaged (switches.ts).
+  layoutIn: sw('DRASHTI_E2E_LAYOUT'),
+  // A new install starts in Lively and keeps it (alpha.24, appearance-file.ts); never a self-test (the Performance
+  // check measures what it always has), and the e2e tests start as every start did before unless a spec asks
+  // (DRASHTI_TEST_MOTION_AT_START=calm, tests/e2e/helpers.ts).
+  newInstall:
+    sw('DRASHTI_SELFTEST') === undefined &&
+    !(!packaged() && sw('DRASHTI_TEST_MOTION_AT_START') === 'calm') &&
+    isNewInstall(app.getPath('userData')),
+  // Tests only (never a packaged Drashti): how many logical cores this computer has, for the moving looks' pause.
+  ...(!packaged() && /^[0-9]{1,3}$/u.test(sw('DRASHTI_TEST_CORES') ?? '')
+    ? { cores: Number(sw('DRASHTI_TEST_CORES')) }
+    : {}),
+  say: (line) => {
+    log.info(line);
   },
-  BUNDLED_CATALOGUE_TEXTS,
-  BUILD_CHECKED_CATALOGUES,
-);
+});
 handleSync(IPC.appearance.now, (event) => appearance.nowFor(BrowserWindow.fromWebContents(event.sender)));
 
 const health = new LiveHealth((line) => log.info(line));

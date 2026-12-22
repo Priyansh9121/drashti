@@ -9,16 +9,15 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { APPEARANCE_FILE } from './appearance-file';
-import { createBundledAppearanceService, type ComputerTheme } from './appearance-service';
-import { BUILD_CHECKED_CATALOGUES, BUNDLED_CATALOGUE_TEXTS } from './bundled-catalogue-texts';
+import { createConsoleAppearanceService, type ComputerTheme } from './appearance-service';
 import legacy from './legacy-appearance-ids.v1.json';
 
 /*
  * bh-upgrade (alpha.29 bug hunt): an owner upgrading alpha.28 -> alpha.29 loses nothing of how this computer's
  * Drashti looks. The file is written here byte for byte as alpha.28 wrote it (writeAppearance at d516cc4d0a), and
- * alpha.29's appearance service is made as Main makes it (createBundledAppearanceService with the bundled
- * catalogues, src/main/index.ts). alpha.28's file schema is copied below as it was, so a step back to alpha.28 is
- * judged by what alpha.28 itself accepted, not by today's reader. Placeholder names only.
+ * the appearance service is made as Main makes it (createConsoleAppearanceService, src/main/index.ts). alpha.28's file
+ * schema is copied below as it was, so a step back to alpha.28 is judged by what alpha.28 itself accepted, not by
+ * today's reader. Placeholder names only.
  */
 
 class Computer extends EventEmitter implements ComputerTheme {
@@ -84,11 +83,7 @@ function upgraded(file: string, dark = false) {
   const dir = mkdtempSync(join(tmpdir(), 'bh-upgrade-'));
   writeFileSync(join(dir, APPEARANCE_FILE), file);
   const said: string[] = [];
-  const service = createBundledAppearanceService(
-    { userData: dir, say: (line) => said.push(line) },
-    BUNDLED_CATALOGUE_TEXTS,
-    BUILD_CHECKED_CATALOGUES,
-  );
+  const service = createConsoleAppearanceService({ userData: dir, say: (line) => said.push(line) });
   service.start(new Computer(dark));
   return { dir, service, said, onDisk: () => readFileSync(join(dir, APPEARANCE_FILE), 'utf8') };
 }
