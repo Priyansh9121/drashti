@@ -1,7 +1,11 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import type { PageGlobals } from './helpers';
-import { launchApp, operatorPage, operatorReady } from './helpers';
+import { importAndGetIds, launchApp, letTimePass, operatorPage, operatorReady } from './helpers';
 import { PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
+import { makeTestTone } from './test-media';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -48,6 +52,69 @@ test('Simple Mode’s right column stands still at every height of the window', 
           return [...out];
         });
         expect(moved, `moved by itself at ${String(width)} × ${String(height)}`).toEqual([]);
+      }
+  } finally {
+    await app.close();
+  }
+});
+
+/*
+ * What comes and goes in the column takes its room from the tools under LIVE, never from LIVE: until alpha.31 the bar of
+ * a sound starting made LIVE's block give its spacing in some windows, and LIVE's picture, Back and Next went up 8 to 11
+ * px (1180 × 765).
+ */
+test('Simple Mode: a sound starting and stopping never moves LIVE, Back or Next, at any height of the window', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await setUpPlaceholderShow(win);
+    await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
+    const tone = makeTestTone(join(mkdtempSync(join(tmpdir(), 'drashti-still-')), 'Placeholder tone.wav'), {
+      seconds: 60,
+    });
+    const [mediaId = ''] = await importAndGetIds(win, [tone]);
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
+    const column = win.getByTestId('column-right');
+    await expect(column).toBeVisible();
+    const places = () =>
+      column.evaluate((root) =>
+        ['live-preview', 'show-back', 'show-next', 'next-line'].map((id) => {
+          const box = root.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
+          return `${id} ${String(box?.top)} ${String(box?.bottom)}`;
+        }),
+      );
+    const bars = win.getByTestId('time-bar-row');
+    for (const width of [1180, 1440])
+      for (const height of [700, 715, 730, 745, 757, 765, 773, 781, 790, 805, 819, 820, 831, 850, 875, 900]) {
+        const at = `${String(width)} × ${String(height)}`;
+        await sizeOperatorWindow(app, win, { width, height });
+        await letTimePass(win, 150, 'the column at its new size');
+        const before = await places();
+        await win.evaluate(
+          (id) =>
+            (globalThis as PageGlobals).drashti.engine.dispatch({
+              type: 'playAudio',
+              audio: {
+                id: 'placeholder-tone',
+                title: 'Placeholder tone',
+                mediaId: id,
+                volume: 0,
+                loop: true,
+              },
+            }),
+          mediaId,
+        );
+        await expect(bars).toHaveCount(1);
+        await letTimePass(win, 100, 'its bar up');
+        expect(await places(), `a sound up at ${at}`).toEqual(before);
+        await win.evaluate(() =>
+          (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'clearLayer', layer: 'audio' }),
+        );
+        await expect(bars).toHaveCount(0);
+        await letTimePass(win, 100, 'its bar gone');
+        expect(await places(), `the sound gone at ${at}`).toEqual(before);
       }
   } finally {
     await app.close();
