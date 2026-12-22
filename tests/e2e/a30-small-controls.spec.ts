@@ -6,6 +6,8 @@ import { compactHit30 } from './compact-hit30';
 test('small controls:97% private press, invisible targets and warm tooltip without motion', async () => {
   const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
   try {
+    await win.emulateMedia({ reducedMotion: 'no-preference' });
+    expect(await win.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(false);
     await sizeOperatorWindow(app, win, { width: 1440, height: 860 });
     await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.choose('15'));
     const help = win.getByTestId('help-toggle');

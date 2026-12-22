@@ -8,6 +8,8 @@ test('private disclosures flow open200/close150; keyboard and Reduced stay still
     DRASHTI_TEST_SEED_PLACEHOLDERS: '',
   });
   try {
+    await win.emulateMedia({ reducedMotion: 'no-preference' });
+    expect(await win.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(false);
     await sizeOperatorWindow(app, win, { width: 1440, height: 810 });
     const details = win.getByTestId('what-each-is-more'),
       summary = details.locator('summary');
