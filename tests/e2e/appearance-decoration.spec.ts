@@ -1,5 +1,7 @@
+import { approvedConsoleVars30 } from '../../src/shared/appearance/approved-look30';
 import {
   ACTIVE_APPEARANCES,
+  activePaint,
   DEFAULT_DARK,
   DEFAULT_LIGHT,
   expectedRolePaint,
@@ -24,6 +26,10 @@ import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
  * alpha.29: Dhaja and Tiranga are gone with the old appearances and no colour set has a band (their tests retired
  * below, a lead-approved supersede, 16 Dec); every set draws none (noBand).
  */
+
+const CLEAR = 'rgba(0, 0, 0, 0)';
+/** The quiet words of a colour on its panels, 7:1 where its light is strongest: the small headings' (alpha.31). */
+const quietWords = (a: Appearance) => approvedConsoleVars30(activePaint(a.id))['--console-quiet-s1'] ?? '';
 
 /** "#rrggbb" as getComputedStyle writes it. */
 const rgb = (hex: string) =>
@@ -205,15 +211,21 @@ async function noBand(win: Page, a: Appearance) {
  *   inside its box: arrangement-left.css) stands under the target, so the section is the column's full width. 588
  *   tall, the window's 720 less the header's 54, the wall row's 36 and the bottom strip's 42 (arrangement-grid.ts rows
  *   54 · 1fr · 36 · 42).
+ *
+ * alpha.31 (the owner's approved Console and its colours, 19 to 23 Dec 2026) moved them on purpose, the numbers above
+ * being alpha.29's: a top bar of 56 px with the diya's tile before the name, its buttons keys of smoked glass, the word
+ * Screens again at 1280 (the ten tools are in the rail now, not in the bar), and the left column 280 px wide between the
+ * bar and the wallpaper's 48 px and the show bar's 54 px: 720 - 56 - 48 - 54 = 562 tall. Read on this Mac at 21b7dcfff,
+ * dark and light alike.
  */
 const PLACES = {
-  header: [0, 0, 1280, 54],
-  name: [12, 15, 63, 24],
-  stream: [1071, 11, 32, 32],
-  screens: [1171, 11, 60, 32],
-  live: [213, 16, 22],
+  header: [0, 0, 1280, 56],
+  name: [50, 14, 60, 26],
+  stream: [938, 11, 32, 32],
+  screens: [1082, 11, 68, 32],
+  live: [215, 16, 22],
   liveEnd: 8,
-  under: [0, 54, 258, 588],
+  under: [0, 56, 280, 562],
 } as const;
 
 /*
@@ -263,7 +275,10 @@ async function fingerprint(win: Page) {
     const liveRect = live?.getBoundingClientRect();
     // alpha.29: the arranged header's tools (Header.tsx), whose start LIVE's line runs up to (PLACES).
     const tools = header?.querySelector('.arrangement-header-tools') ?? null;
-    const underline = document.querySelector('[role="tab"][aria-selected="true"] [data-glide]');
+    // The chosen tab's key, under the tab itself (alpha.30's one sliding pill, a key since alpha.31).
+    const tab = document.querySelector('[role="tab"][aria-selected="true"]')?.getBoundingClientRect();
+    const pill = document.querySelector('[role="tablist"] [data-console-choice-pill]');
+    const at = pill?.getBoundingClientRect();
     // The chosen playlist's row: the element that draws its edge.
     let row: Element | null = document.querySelector('[data-testid="playlist-node"][aria-current="true"]');
     while (row && getComputedStyle(row).borderTopWidth === '0px') row = row.parentElement;
@@ -289,7 +304,13 @@ async function fingerprint(win: Page) {
         liveBox ? [liveBox[0], liveBox[1], liveBox[3]] : null,
         liveRect && tools ? Math.round(tools.getBoundingClientRect().x - liveRect.right) : null,
       ],
-      underline: [css(underline, 'background-color')],
+      tab: [
+        tab !== undefined &&
+          at !== undefined &&
+          Math.abs(tab.x - at.x) < 1 &&
+          Math.abs(tab.width - at.width) < 1,
+        css(pill, 'background-image'),
+      ],
       row: [css(row, 'border-top-color'), css(row, 'background-color')],
       heading: [css(heading, 'color')],
       // What comes under the header: where the first panel sits (a band of 0 px must move nothing).
@@ -303,17 +324,6 @@ async function fingerprint(win: Page) {
   }, panelHeading);
 }
 
-/** A token's colour as the page draws it, from an element with these classes (the chosen row's edge's own). */
-const drawnAs = (win: Page, className: string) =>
-  win.evaluate((c) => {
-    const probe = document.createElement('div');
-    probe.className = c;
-    document.body.append(probe);
-    const colour = getComputedStyle(probe).borderTopColor;
-    probe.remove();
-    return colour;
-  }, className);
-
 /** A fill as the page draws it, from an element filled with this CSS colour (the chosen row's fill's own formula). */
 const filledAs = (win: Page, fill: string) =>
   win.evaluate((f) => {
@@ -325,43 +335,38 @@ const filledAs = (win: Page, fill: string) =>
     return colour;
   }, fill);
 
+/** The face of a key that is chosen, as the window's own light and colour draw it (buttons31.css). */
+const keyFace = (win: Page) =>
+  win.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.style.backgroundImage =
+      'linear-gradient(180deg, var(--k3-face-a), var(--k3-face-b) 46%, var(--k3-foot))';
+    document.body.append(probe);
+    const face = getComputedStyle(probe).backgroundImage;
+    probe.remove();
+    return face;
+  });
+
 /**
- * What a Console colour set draws where Black and White always drew everything (alpha.29), from its own tokens: the
- * arranged header in its top zone's surface and words (header-arrangement.css: `background: var(--zone-top-surface)`,
- * `color: var(--zone-top-text)`), its controls' words in on-header-muted (app.css, the header's ghosts), its edge
- * Saral's warm lit line (layouts.css: --d-lit, the look's next colour at 60 %; layout-topbar.css), LIVE and its states
- * in the window's words (HeaderStates' text-fg), the chosen tab in the accent, the chosen row's edge in the second
- * colour at 70 % and its fill the depth look's chosen fill (look-depth.css: a dark base's panel-3, a light base's
- * panel-3 with 10 % of its words), and a panel's heading in the heading colour; each in its place (PLACES).
+ * What a colour draws where Black and White always drew everything, from the approved list's own paints (alpha.31): the
+ * top bar in its own paint and words, its edge the metal trim (an image, so the border's colour is clear), its buttons
+ * smoked glass so the metal shows through them; what is live said in the bar's words while nothing is; the chosen tab a
+ * key standing in its tray; the chosen row its own solid tint and no edge; a panel's heading in the words' colour; each in
+ * its place (PLACES).
  */
 async function drawnFor(win: Page, a: Appearance) {
-  const c = a.colours;
-  const d = a.decoration;
-  // The page's own second colour is the set's (its selected edge), so the chosen row's edge below is the set's.
-  expect(await drawnAs(win, 'border border-second')).toBe(rgb(d.second));
+  const paint = activePaint(a.id);
+  const words = rgb(paint.hdt);
+  const smoked = await filledAs(win, `oklch(from ${paint.hdt} calc(1 - l) 0 0 / 20%)`);
   return {
-    header: [
-      rgb(token(a, '--zone-top-surface')),
-      rgb(token(a, '--zone-top-text')),
-      await filledAs(win, `color-mix(in oklab, ${c.next} 60%, transparent)`),
-      PLACES.header,
-    ],
-    name: [rgb(token(a, '--zone-top-text')), PLACES.name],
-    stream: [rgb(d['on-header-muted']), 'rgba(0, 0, 0, 0)', PLACES.stream],
-    // A ghost in the top bar's group since alpha.24 (uitop): Stream's colours.
-    screens: [rgb(d['on-header-muted']), 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', PLACES.screens],
-    live: [rgb(c.fg), PLACES.live, PLACES.liveEnd],
-    underline: [rgb(c.accent)],
-    row: [
-      await drawnAs(win, 'border border-second/70'),
-      a.base === 'dark'
-        ? rgb(c['panel-3'])
-        : await filledAs(win, `color-mix(in srgb, ${c.fg} 10%, ${c['panel-3']})`),
-    ],
-    // alpha.29 (fc493e8b14, "Give every column its own words in a colour set"): Audio's heading is on its title strip
-    // in the right column, so it draws in that column's own words on its band, --zone-right-on-band (app.css: a
-    // strip's --color-heading is --zone-on-band-now); was the window's heading colour, d.heading (lead's stale rule).
-    heading: [rgb(token(a, '--zone-right-on-band'))],
+    header: [rgb(paint.hd), words, CLEAR, PLACES.header],
+    name: [words, PLACES.name],
+    stream: [words, smoked, PLACES.stream],
+    screens: [words, CLEAR, smoked, PLACES.screens],
+    live: [words, PLACES.live, PLACES.liveEnd],
+    tab: [true, await keyFace(win)],
+    row: [CLEAR, rgb(approvedConsoleVars30(paint)['--console-selected'] ?? '')],
+    heading: [rgb(paint.tx)],
     under: PLACES.under,
     // The right column's first panel heading is Audio's since alpha.28, in the same colour (P5: FIRST_PANEL_HEADING).
     headingText: FIRST_PANEL_HEADING,
@@ -387,7 +392,7 @@ test('Black, the Console catalogue’s since alpha.29, draws its own colours whe
   const spaces = await spaceHeadings(win);
   expect(spaces.library).not.toBeNull();
   expect(spaces.flow).toEqual(spaces.library);
-  expect(spaces.flow?.[0]).toBe(rgb(black.decoration.heading));
+  expect(spaces.flow?.[0]).toBe(rgb(quietWords(black)));
   await app.close();
 });
 
@@ -411,7 +416,7 @@ test('White, the Console catalogue’s since alpha.29 (the paper White gone with
   const spaces = await spaceHeadings(win);
   expect(spaces.library).not.toBeNull();
   expect(spaces.flow).toEqual(spaces.library);
-  expect(spaces.flow?.[0]).toBe(rgb(white.decoration.heading));
+  expect(spaces.flow?.[0]).toBe(rgb(quietWords(white)));
   // Not alpha.27's near-white #f8f8fa (Q60-30 (b)). The paper White itself went with the old appearances (CHANGES-29
   // Colour §1, "White beige"); its panel is now the catalogue's own.
   expect(c.panel).not.toBe('#f8f8fa');
@@ -472,28 +477,32 @@ for (const id of [DEFAULT_DARK.id, 's55', DEFAULT_LIGHT.id, 's37']) {
     // A slide live: the slide layer's button is lit.
     await slidesOf(win, KIRTAN).first().click();
     await expect(win.getByTestId('layer-bar').locator('[data-lit="true"]')).toHaveCount(1);
-    const d = a.decoration;
-    const gradient = (from: string, to: string) => `linear-gradient(90deg, ${rgb(from)}, ${rgb(to)})`;
+    const paint = activePaint(id);
     // In Depth (every appearance since alpha.25).
     await expect(win.locator('html')).toHaveAttribute('data-window-look', 'depth');
-    // Re-pinned for alpha.29: each zone its catalogue surface exactly (the arranged slots paint it; Saral's 5 % warmth of
-    // the side columns, alpha.28 UI P2, is not on them), the header flat (its two ends one colour: vars.ts headerImage),
-    // the title strips in the left zone's band (vars.ts stripImage: drawn where the band is not the panel).
-    expect(await zonesDrawn(win)).toEqual({
-      left: rgb(a.zones.left.panel),
-      middle: rgb(a.zones.middle.panel),
-      right: rgb(a.zones.right.panel),
-      bar: rgb(a.zones.bar.panel),
-      header: d.header === d['header-2'] ? 'none' : gradient(d.header, d['header-2']),
-      // The open playlist's title strip is in the middle column, which draws its own strips since fc493e8b14 ("Give
-      // every column its own words in a colour set": each column its own band, layout-middle.css): the middle
-      // zone's band, both ends; was the left zone's (vars.ts stripImage).
-      strip: gradient(token(a, '--zone-middle-band'), token(a, '--zone-middle-band')),
-      // A lit layer button: its own edge, no fill, and LIVE's frame colour on its dot.
-      lit: ['rgba(0, 0, 0, 0)', rgb(token(a, '--clear-slide-edge'))],
-      litMark: rgb(token(a, '--zone-right-live-edge')),
-      // The first dimmed clear is Background's (layer-clears.ts: Slide, Background, Audio, Messages), in its own edge.
-      unlit: rgb(token(a, '--clear-background-edge')),
+    // alpha.31 (the owner's "rich movable colours", 23 Dec 2026): a colour with moving light has its panels in glass over
+    // it, as clear as its own list says, once and never one glass on another; what lies in a panel is clear. The middle
+    // is glass only over the five strong lights, else the ground itself. A colour with no light is solid.
+    const looks = (await win.locator('html').getAttribute('data-look-motion'))?.split(' ') ?? [];
+    const light = looks.includes('light');
+    expect(light, 'the light and the glass go together').toBe(paint.pa !== '100%');
+    const glass = await filledAs(win, `color-mix(in srgb, ${paint.s1} ${paint.pa}, transparent)`);
+    const metal = /--metal31-([a-z]+)/u.exec(paint.hdi)?.[1] ?? 'no metal';
+    const { header, ...zones } = await zonesDrawn(win);
+    // The top bar in the colour's own metal, a picture of a brushed strip.
+    expect(header).toContain(`/bar-${metal}-`);
+    expect(zones).toEqual({
+      left: light ? glass : rgb(paint.s1),
+      middle: !light ? rgb(paint.bg) : looks.includes('blaze') ? glass : CLEAR,
+      right: light ? CLEAR : rgb(paint.s1),
+      bar: light ? CLEAR : rgb(paint.s1),
+      // The open playlist's title has no band of its own: the picture's calm middle.
+      strip: 'none',
+      // A lit layer button: a key like the others, no edge, and LIVE's red on its dot.
+      lit: [await filledAs(win, 'var(--k3-face-b)'), CLEAR],
+      litMark: rgb(paint.live),
+      // One that is off has no edge of its own either: it lies flat in the bar (a25-ui2-bar-spacing.spec.ts).
+      unlit: CLEAR,
     });
     // The zones are the catalogue's surfaces as supplied (combination-appearance.ts: "Compatibility names use only the
     // selected entry's supplied paints"), never worked out.
