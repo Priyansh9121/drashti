@@ -6,6 +6,7 @@ import { ACTIVE_APPEARANCES } from './approved-appearance-axis';
 import type { PageGlobals } from './helpers';
 import { chooseMenuItem, launchApp, operatorPage, operatorReady } from './helpers';
 import { settled } from './a11y';
+import { unmeasuredWays } from './measured-ways';
 
 /*
  * What Drashti's own windows draw, in every appearance (Sessions 39–40; Session 26g's checks): the mark beside the
@@ -15,7 +16,7 @@ import { settled } from './a11y';
  * and the panels' title strips may be a static gradient (decoration only), never moving and never on a show
  * control, the live picture or words; Black and White draw none. Placeholder content only.
  *
- * The appearances are the owner's 51 colours (FAMILY_IDS below).
+ * The appearances are the owner's 54 colours (FAMILY_IDS below).
  */
 
 const style = (l: Locator, prop: string, pseudo: string | null = null) =>
@@ -195,10 +196,11 @@ test('the live slide’s red underglow sits under the live thumbnail and moves w
  * decoration's gradient never moves and is never on a show control or the live picture, and no words are ever
  * filled with one. Slides themselves (inside a scene) are the audience's. So is the graphics chip's own warm-up
  * (Session 60, X21: operator/PanelWarmUp.tsx, marked data-chip-warm-up): it draws only where Chromium draws WITH a
- * chip, the chip's ways of drawing made ahead or kept, and chipWarmUps holds it to its own rules.
+ * chip, the chip's ways of drawing made ahead or kept, and chipWarmUps holds it to its own rules. Three ways of the
+ * new look were measured and are allowed, each by its exact name (measured-ways.ts).
  */
-function newWaysToDraw(page: Page) {
-  return page.evaluate(() => {
+async function newWaysToDraw(page: Page) {
+  const ways = await page.evaluate(() => {
     const found: string[] = [];
     const parts = (list: string) => {
       const out: string[] = [];
@@ -307,8 +309,7 @@ function newWaysToDraw(page: Page) {
                   found.push(`${name(el, pseudo)}: surface animation uses a non-compositor property`);
             }
           }
-          if (!primary && !decoration && !surface)
-            found.push(`${name(el, pseudo)}: ${st.backgroundImage.slice(0, 80)}`);
+          if (!primary && !decoration && !surface) found.push(`${name(el, pseudo)}: ${st.backgroundImage}`);
           if (decoration) {
             const seconds = (list: string) =>
               Math.max(...list.split(',').map((t) => Number.parseFloat(t) || 0));
@@ -358,6 +359,7 @@ function newWaysToDraw(page: Page) {
     }
     return [...new Set(found)];
   });
+  return unmeasuredWays(ways);
 }
 
 /**

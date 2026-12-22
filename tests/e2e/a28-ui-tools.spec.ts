@@ -1,5 +1,7 @@
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import { contrastRatio } from '../../src/shared/contrast';
+import { activePaint } from './approved-appearance-axis';
 import { launchApp, operatorPage, operatorReady } from './helpers';
 import { selectLiveTool } from './live-tools';
 import { editorClosed, openEditor } from './tool-window';
@@ -178,21 +180,21 @@ for (const size of [
   { width: 1280, height: 720 },
   { width: 1512, height: 982 },
 ]) {
-  test(`the open tool's button is tied to its panel by a bar at its bottom, at ${String(size.width)} × ${String(size.height)}`, async () => {
+  test(`the open tool's button stands in a ring of the colour's own (in forced colours a bar at its bottom) and names its panel, at ${String(size.width)} × ${String(size.height)}`, async () => {
     const { app } = await launchApp();
     try {
       const win = await operatorPage(app);
       await operatorReady(win);
       await sizeOperatorWindow(app, win, size);
       const tools = win.getByRole('toolbar', { name: 'Tools' });
-      const accent = await win.evaluate(() => {
-        const probe = document.createElement('span');
-        probe.style.backgroundColor = 'var(--brand-gold)';
-        document.body.append(probe);
-        const colour = getComputedStyle(probe).backgroundColor;
-        probe.remove();
-        return colour;
-      });
+      // alpha.31 (the owner's approved picture, 22 Dec 2026): the open one in a ring all round, in place of the bar.
+      const ring = (id: string) =>
+        win
+          .getByTestId(id)
+          .evaluate(
+            (el) =>
+              /^(rgb\([^)]*\)) 0px 0px 0px 2px inset/u.exec(getComputedStyle(el).boxShadow)?.[1] ?? null,
+          );
       const ids = await tools
         .getByRole('button')
         .evaluateAll((buttons) => buttons.map((b) => b.dataset['testid'] ?? ''));
@@ -202,11 +204,19 @@ for (const size of [
       const audio = win.getByTestId('tool-rail-audio');
       await audio.click();
       await expect(audio).toHaveAttribute('aria-expanded', 'true');
-      expect(await bars(win, 'tool-rail-audio')).toEqual([
-        { hidden: true, onEdge: true, tall: true, across: true, colour: accent, differs: true, seen: true },
-      ]);
-      for (const id of ids.filter((i) => i !== 'tool-rail-audio'))
+      const drawn = (await ring('tool-rail-audio')) ?? '';
+      const own = activePaint((await win.locator('html').getAttribute('data-appearance')) ?? '');
+      const hex = `#${(drawn.match(/\d+/gu) ?? []).map((c) => Number(c).toString(16).padStart(2, '0')).join('')}`;
+      for (const ground of [own.s1, own.s2, own.s3])
+        expect(contrastRatio(hex, ground), `the ring ${hex} on ${ground}`).toBeGreaterThanOrEqual(3);
+      expect(
+        (await bars(win, 'tool-rail-audio')).map((bar) => bar.seen),
+        'no bar beside it',
+      ).toEqual([false]);
+      for (const id of ids.filter((i) => i !== 'tool-rail-audio')) {
         expect(await bars(win, id), `${id}: closed, no bar`).toEqual([]);
+        expect(await ring(id), `${id}: closed, no ring`).toBeNull();
+      }
 
       // The panel its aria-controls names: there, shown, in the open tool's place right under LIVE and outside the
       // toolbar.
@@ -246,7 +256,10 @@ for (const size of [
       await audio.click();
       await expect(audio).toHaveAttribute('aria-expanded', 'false');
       expect(await audio.getAttribute('aria-controls')).toBeNull();
-      for (const id of ids) expect(await bars(win, id), `${id}: closed again, no bar`).toEqual([]);
+      for (const id of ids) {
+        expect(await bars(win, id), `${id}: closed again, no bar`).toEqual([]);
+        expect(await ring(id), `${id}: closed again, no ring`).toBeNull();
+      }
     } finally {
       await app.close();
     }
