@@ -17,7 +17,10 @@ import { consoleKeyboardEpoch30, consolePointerMotion30, useConsoleMotion30 } fr
 import './console-button-motion30.css';
 import { workPercent30 } from './work-morph30';
 
-/** A button's words. When they change under the pointer (Record, Stop) the new ones rise in, never on a show control. */
+/**
+ * A button's words. When they change under the pointer (Record, Stop) the new ones rise in, never on a show control, nor
+ * when it is another control's press that changed them (a toggle in the editor, and Save's words): that has its own answer.
+ */
 function ButtonWord30({ children }: { children: string | number }) {
   const host = useRef<HTMLSpanElement>(null);
   const said = useRef(children);
@@ -25,7 +28,9 @@ function ButtonWord30({ children }: { children: string | number }) {
     if (said.current === children) return;
     said.current = children;
     const node = host.current;
-    if (!node || !consolePointerMotion30() || node.closest('[data-show-control]') !== null) return;
+    if (!node?.closest('[data-console-button30]:hover:not([data-show-control], [data-show-control] *)'))
+      return;
+    if (!consolePointerMotion30()) return;
     node.animate(
       [
         { opacity: 0, translate: '0 5px' },
