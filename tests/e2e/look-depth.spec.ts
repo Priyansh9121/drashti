@@ -211,13 +211,16 @@ const depthOf = (
     look: 'depth',
     ground: rgb(paint.bg),
     header: [rgb(paint.hd), CLEAR],
-    bar: [glass, lit],
+    // Simple Mode's bar is itself the zone, so its top edge is the colour's own trim (barTrim below); Pro Mode's is its
+    // slot's.
+    bar: [glass, mode === 'pro' ? lit : CLEAR],
     // No status bar since alpha.28.1 (the owner: "also remove this line from bottom"); its gold top edge went with it.
     footer: null,
-    left: panel(glass, mode === 'pro' ? 'hidden hidden' : 'clip clip'),
-    // The room round the middle's own content, 8 px on every side (alpha.30's Console).
-    middle: panel(own.zones.middle[0] ?? '', 'clip clip', mode === 'pro' ? '8px' : '0px'),
-    right: panel(mode === 'pro' && own.light ? CLEAR : glass),
+    // The room round the middle's own content, 8 px on every side, and round all three columns' in Simple Mode (the
+    // owner's "more room" of 20 Dec 2026: --depth-gap, console-look30.css).
+    left: panel(glass, mode === 'pro' ? 'hidden hidden' : 'clip clip', mode === 'pro' ? '0px' : '8px'),
+    middle: panel(own.zones.middle[0] ?? '', 'clip clip', '8px'),
+    right: panel(mode === 'pro' && own.light ? CLEAR : glass, 'clip clip', mode === 'pro' ? '0px' : '8px'),
     // The divider at rest: "one faint line. Never a bright outline" (the owner's approved DESIGN.md, 19 Dec 2026), the
     // colour's own; pointed at or held it is 3:1 (approved-look30.test.ts).
     splitter: cssPaint30(paint.ln),
@@ -241,6 +244,18 @@ const depthOf = (
     popDirect: true,
   };
 };
+
+/** Whether Simple Mode's bar has the colour's own metal along its top (alpha.31, shine31.css), and how wide a line. */
+const barTrim = (win: Page, id: string) =>
+  win.getByTestId('simple-buttons').evaluate((bar, metal) => {
+    const probe = document.createElement('div');
+    probe.style.backgroundImage = `linear-gradient(90deg, ${metal})`;
+    document.body.append(probe);
+    const wanted = getComputedStyle(probe).backgroundImage;
+    probe.remove();
+    const drawn = getComputedStyle(bar);
+    return [wanted.includes('gradient(') && drawn.borderImageSource === wanted, drawn.borderTopWidth];
+  }, activePaint(id).ems);
 
 /**
  * What would cost a computer without a graphics chip a new way of drawing (appearance-drawing.spec's rules): a blur
@@ -270,7 +285,12 @@ async function newWaysToDraw(win: Page) {
       for (const pseudo of [null, '::before', '::after']) {
         const st = getComputedStyle(el, pseudo);
         if (pseudo !== null && st.content === 'none') continue;
-        const name = `${el.getAttribute('data-testid') ?? el.tagName.toLowerCase()}${pseudo ?? ''}`;
+        // The moving light is named as such, and whether the page says a graphics chip is there (measured-ways.ts).
+        const light = el.closest('.light31') !== null;
+        const chip = document.documentElement.dataset['chip'] === 'yes';
+        const name = light
+          ? `the moving light${chip ? '' : ', without a chip'}: ${el.tagName.toLowerCase()}${pseudo ?? ''}`
+          : `${el.getAttribute('data-testid') ?? el.tagName.toLowerCase()}${pseudo ?? ''}`;
         const corner = Math.max(
           ...[
             st.borderTopLeftRadius,
@@ -295,7 +315,7 @@ async function newWaysToDraw(win: Page) {
               el.matches('[data-header], [data-strip], [data-decoration]'));
           if (!allowed) found.push(`${name}: ${st.backgroundImage}`);
         }
-        if (st.willChange !== 'auto') found.push(`${name}: a layer of its own`);
+        if (st.willChange !== 'auto') found.push(`${name}: a layer of its own (${st.willChange})`);
       }
     }
     return [...new Set(found)];
@@ -305,27 +325,39 @@ async function newWaysToDraw(win: Page) {
 
 /**
  * Pro Mode's LIVE edges, the Console's (alpha.29, ARR-CONSOLE, lead-approved 16 Dec; liveEdges says where each comes
- * from), the same at 1280 × 720 and CI's 1024 × 645: Back at the picture's left edge, Oops last in the row at its right
- * and on Back's line, Next 6 px from each (the row's gap), the next picture and the LIVE word from the picture's left
- * edge, no levels under LIVE, the Sound desk's one row 8 px in from the desk's edges with 8 px between its two lines,
- * the top bar's chips edge to edge in their toolbar, and nothing reaching past the toolbar's room or LIVE's.
+ * from) at 1280 × 720: Back at the picture's left edge, Oops last in the row at its right and on Back's line, Next the
+ * row's gap from each, Up next's card and the LIVE word from the picture's left edge, the next picture inside its card,
+ * no levels under LIVE, the Sound desk's one row in from the desk's edges with 8 px between its two lines, the ten tools
+ * down the middle of their rail, and nothing reaching past the rail's room or LIVE's.
+ *
+ * alpha.31, the owner's approved look ("a few spacing would be good", 22 Dec 2026, and his "more room" of 20 Dec): 8 px
+ * between Back, Next and Oops (6 before), the levels 12 px in (8 before), Up next a card with 6 px round its picture (a
+ * plain line before), and the tools down the rail at the window's right (in the top bar before).
  */
 const CONSOLE_EDGES = {
   back: 0,
   oops: [0, 0],
   oopsWords: 0,
-  next: 6,
-  backToNext: 6,
-  nextUp: 0,
+  next: 8,
+  backToNext: 8,
+  upNextCard: 0,
+  nextUp: 6,
   liveWord: 0,
   levels: null,
-  levelsRow: [8, 8],
+  levelsRow: [12, 12],
   levelsApart: 8,
   levelsLine: 0,
-  tools: [0, 0],
+  tools: { count: 10, left: [4], right: [4] },
   sideways: 0,
   liveSideways: 0,
 };
+/**
+ * CI's 1024 × 645. Under 700 px tall LIVE's picture is held to 216 px in the middle of its room, so the open tool keeps
+ * its own (the approved step of 21 Dec, arrangement-live.css): the row under it and Up next's card keep the whole 280,
+ * so they reach 32 px past the picture on each side, evenly.
+ */
+const SHORT_EDGES = { ...CONSOLE_EDGES, back: -32, oops: [-32, 0], upNextCard: -32, nextUp: -26 };
+const SHORT_PICTURE = 216;
 
 /**
  * Back's left edge and Next's right edge, each against the live picture's own (0: in line with it), the next picture's
@@ -348,11 +380,10 @@ const CONSOLE_EDGES = {
  *   at every height (sound-desk.css `[data-testid='sound-levels']`: two equal columns, gap 8px, padding 4px 8px): the
  *   row from the desk's left edge (Audio's line) to its right (Video's switch), 8 px in at each (`levelsRow`), Audio's
  *   switch ending 8 px before Video's line (`levelsApart`), both on one line (`levelsLine`, 0).
- * - the tools are the top bar's chips (`tools`; a28-ui-tools.spec.ts, 13f6bd24a): its Tools toolbar's buttons, More's
- *   included where it folds, side by side with no gap and nothing round them (tool-rail-placement.css `.placed-tools
- *   [role='toolbar']`: flex, gap 0; each chip 60 px), so the first starts at the toolbar's left edge and the last ends at
- *   its right (0 and 0), and nothing reaches past the toolbar's room (`sideways`, 0). LIVE's own slot never reaches past
- *   its room either (`liveSideways`, 0: what alpha.28's live-scroll held for the live column).
+ * - the tools are down the rail at the window's right since alpha.30's approved Console (`tools`; the top bar's chips
+ *   before): every one of its toolbar's buttons in from the rail's edges by the same at both sides, which no button
+ *   leaves, and nothing reaches past the rail's room (`sideways`, 0). LIVE's own slot never reaches past its room either
+ *   (`liveSideways`, 0: what alpha.28's live-scroll held for the live column).
  * Simple Mode keeps alpha.28's live column, read as before.
  */
 function liveEdges(win: Page) {
@@ -372,11 +403,10 @@ function liveEdges(win: Page) {
       pro
         ? rect(`[data-testid="column-right"] [data-arrangement-slot="desk"] [data-testid="${id}"]`)
         : box(id);
-    // Pro Mode: the top bar's Tools toolbar (in the grid's top slot, ArrangementTools.tsx `topbar`) and its buttons
-    // (More's too where it folds; its menu is outside the toolbar, ToolRail.tsx).
+    // Pro Mode: the rail's Tools toolbar (in the grid's rail slot, ArrangementTools.tsx `rail`) and its buttons.
     const toolbar = pro
       ? document.querySelector(
-          '[data-arrangement-slot="top"] [data-arrangement-tools="topbar"] [role="toolbar"][aria-label="Tools"]',
+          '[data-arrangement-slot="rail"] [data-arrangement-tools="rail"] [role="toolbar"][aria-label="Tools"]',
         )
       : null;
     const chips = toolbar
@@ -417,6 +447,8 @@ function liveEdges(win: Page) {
         if (!picture || !up) return null;
         return Math.round((up.left - picture.left) * 10) / 10 || 0;
       })(),
+      // Up next's own card against the picture's left edge (Pro Mode).
+      upNextCard: pro ? step(box('up-next')?.left, picture?.left) : null,
       // Oops's icon and word in its middle, its see-through key's room given back before them (alpha.27, ui-live11:
       // 15 px left of its middle until then), to the whole pixel.
       oopsWords: (() => {
@@ -465,9 +497,16 @@ function liveEdges(win: Page) {
       levelsApart: step(level('sound-level-video')?.left, level('sound-mute-audio')?.right),
       // Pro Mode (alpha.29): Audio's and Video's lines on one line in the desk.
       levelsLine: pro ? step(level('sound-level-video')?.top, level('sound-level-audio')?.top) : null,
-      // Pro Mode (alpha.29): the top bar's chips, from the toolbar's left edge to its right.
+      // Pro Mode: the rail's buttons, the furthest in and out on each side against the rail's own edges: the same number
+      // twice on a side only where all ten stand in one line.
       tools: pro
-        ? [step(chips[0]?.left, bar?.left), step(bar?.right, chips[chips.length - 1]?.right)]
+        ? chips.length === 0
+          ? null
+          : {
+              count: chips.length,
+              left: [...new Set(chips.map((c) => step(c.left, bar?.left)))],
+              right: [...new Set(chips.map((c) => step(bar?.right, c.right)))],
+            }
         : (() => {
             const sections = document.querySelectorAll(
               '[data-testid="column-right"] [data-testid="live-rest"] > div > *',
@@ -476,7 +515,7 @@ function liveEdges(win: Page) {
             return [step(tools?.left, picture?.left), step(picture?.right, tools?.right)];
           })(),
       // Nothing reaches past the live column's room: it never scrolls sideways (a scrolling LIVE column would). Pro Mode
-      // (alpha.29): nothing reaches past the top bar's Tools toolbar's room.
+      // Mode: nothing reaches past the rail's.
       sideways: (() => {
         const scroller = pro ? toolbar : document.querySelector('[data-testid="live-scroll"]');
         return scroller ? scroller.scrollWidth - scroller.clientWidth : null;
@@ -755,11 +794,12 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
     pictures.push(edges.picture);
     // At CI's short size the LIVE block is compact and stands (alpha.28, ui29 P4e; until then the whole column scrolled
     // there): its rows at the picture's edges there too, the levels as one row across them, nothing scrolling sideways.
-    // alpha.29, Pro Mode: the Console's LIVE as at 1280 (CONSOLE_EDGES), the Sound desk's levels one row at every height.
+    // alpha.31, Pro Mode: SHORT_EDGES, the Sound desk's levels one row at every height.
     await win.setViewportSize({ width: 1024, height: 645 });
     await expect
       .poll(() => liveEdges(win), { message: `${a.name}: the standing Console LIVE at 1024 × 645` })
-      .toMatchObject(CONSOLE_EDGES);
+      .toMatchObject(SHORT_EDGES);
+    expect((await liveEdges(win)).picture?.[1], `${a.name}: its picture at 1024 × 645`).toBe(SHORT_PICTURE);
     expect((await liveEdges(win)).levelsApart, `${a.name}: Audio's line ends before Video's`).toBeGreaterThan(
       0,
     );
@@ -789,6 +829,10 @@ test('B · Depth while the window follows the computer, in Pro Mode and Simple M
     right: black.right,
     splitter: black.splitter,
   });
+  expect(await barTrim(win, BLACK.id), 'Simple Mode: its bar under a line of the colour’s metal').toEqual([
+    true,
+    '2px',
+  ]);
   expect(await newWaysToDraw(win), 'Simple Mode').toEqual([]);
   expect(await overCorners(win), "Simple Mode: the columns' corners").toEqual([]);
   // Simple Mode's Back and Next in line with its live picture, the next picture from its left edge (it has no Oops).

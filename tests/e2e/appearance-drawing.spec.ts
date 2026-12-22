@@ -220,8 +220,8 @@ test('the live slide’s red mark, a bar down its start (with more contrast a gl
  * decoration's gradient never moves and is never on a show control or the live picture, and no words are ever
  * filled with one. Slides themselves (inside a scene) are the audience's. So is the graphics chip's own warm-up
  * (Session 60, X21: operator/PanelWarmUp.tsx, marked data-chip-warm-up): it draws only where Chromium draws WITH a
- * chip, the chip's ways of drawing made ahead or kept, and chipWarmUps holds it to its own rules. Three ways of the
- * new look were measured and are allowed, each by its exact name (measured-ways.ts).
+ * chip, the chip's ways of drawing made ahead or kept, and chipWarmUps holds it to its own rules. The new look's
+ * measured ways are allowed, each by its exact name (measured-ways.ts).
  */
 async function newWaysToDraw(page: Page) {
   const ways = await page.evaluate(() => {
@@ -241,8 +241,11 @@ async function newWaysToDraw(page: Page) {
       if (part.trim() !== '') out.push(part);
       return out;
     };
+    // The moving light is named as such, and whether the page says a graphics chip is there (measured-ways.ts).
     const name = (el: Element, pseudo: string | null) =>
-      `${el.getAttribute('data-testid') ?? el.tagName.toLowerCase()}${pseudo ?? ''} ${(el.getAttribute('class') ?? '').slice(0, 60)}`;
+      el.closest('.light31')
+        ? `the moving light${document.documentElement.dataset['chip'] === 'yes' ? '' : ', without a chip'}: ${el.tagName.toLowerCase()}${pseudo ?? ''}`
+        : `${el.getAttribute('data-testid') ?? el.tagName.toLowerCase()}${pseudo ?? ''} ${(el.getAttribute('class') ?? '').slice(0, 60)}`;
     for (const el of document.querySelectorAll('body *')) {
       if (el.closest('[data-testid="scene"]')) continue;
       // The graphics chip's own warm-up (chipWarmUps below holds it to its own rules).

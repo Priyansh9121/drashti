@@ -63,7 +63,8 @@ function paint(el: HTMLCanvasElement): void {
 function place(el: HTMLElement, at: number, pool: Pool, n: number): void {
   const x = pool.x + pool.dx * Math.sin((at / pool.a) * 2 * Math.PI + n * 2);
   const y = pool.y + pool.dy * Math.cos((at / pool.b) * 2 * Math.PI + n);
-  el.style.transform = `translate3d(${x.toFixed(2)}vw, ${y.toFixed(2)}vh, 0)`;
+  // Flat, not translate3d, which would make it a layer without a graphics chip too (light31.css).
+  el.style.transform = `translate(${x.toFixed(2)}vw, ${y.toFixed(2)}vh)`;
 }
 
 export function MovingLight31() {
@@ -88,7 +89,7 @@ export function MovingLight31() {
         el.style.opacity = blaze ? (FAINTEST + (1 - FAINTEST) * (0.5 + swell / 2)).toFixed(3) : '';
       });
       if (run.current)
-        run.current.style.transform = `translate3d(${(((at / RUN_S) % 1) * 140 - 40).toFixed(2)}vw, 0, 0)`;
+        run.current.style.transform = `translate(${(((at / RUN_S) % 1) * 140 - 40).toFixed(2)}vw, 0)`;
     };
     paintAll();
     draw();
