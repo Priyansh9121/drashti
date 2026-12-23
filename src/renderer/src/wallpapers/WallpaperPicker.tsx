@@ -79,7 +79,8 @@ export function WallpaperPicker(props: WallpaperPickerProps) {
   useEffect(() => {
     const stopHearing = onPagePress((target) => {
       // The existing file menu, wallpaper editor/confirmation and its ?'s card are portals: usable over this picker.
-      if (!(target instanceof Element) || pickerKeeps(target, ref.current, opener?.() ?? null)) return;
+      const asked = document.querySelector('[aria-modal="true"]') !== null;
+      if (!(target instanceof Element) || pickerKeeps(target, ref.current, opener?.() ?? null, asked)) return;
       onClose();
     });
     const escape = (event: KeyboardEvent) => {
