@@ -1,11 +1,16 @@
 import { createHash } from 'node:crypto';
 import {
+  chmodSync,
   closeSync,
   createWriteStream,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   openSync,
+  readdirSync,
   readFileSync,
+  rmSync,
+  statSync,
   utimesSync,
   writeFileSync,
   writeSync,
@@ -25,10 +30,11 @@ import { UpdateService } from './update-service';
 
 /* Updates against a server on this computer (made-up files, never a real installer). */
 
-// The file a download writes, seen by the test (a disk that fills part way); otherwise as it is.
+// The file a download writes and what is removed, seen by the test (a disk that fills part way, a file held); otherwise
+// as they are.
 vi.mock('node:fs', async (original) => {
   const fs = await original<typeof NodeFs>();
-  return { ...fs, createWriteStream: vi.fn(fs.createWriteStream) };
+  return { ...fs, createWriteStream: vi.fn(fs.createWriteStream), rmSync: vi.fn(fs.rmSync) };
 });
 
 const servers: Server[] = [];
@@ -103,6 +109,8 @@ function service(
     node?: boolean;
     packaged?: boolean;
     fetch?: (url: string, init: { headers: Record<string, string> }) => Promise<Response>;
+    /** A Mac (signed: its installer takes an update at once). */
+    mac?: boolean;
     /** Another installer than the stand-in (D5: Windows' own, with a stand-in only for the run). */
     installer?: Installer;
   } = {},
@@ -125,7 +133,7 @@ function service(
   const make = () =>
     new UpdateService({
       current: extra.current ?? '1.0.0',
-      platform: 'win32',
+      platform: extra.mac ? 'darwin' : 'win32',
       arch: 'x64',
       base,
       dir,
@@ -182,6 +190,117 @@ describe('updates', () => {
     again.quit();
     expect(t.installed).toHaveLength(1);
     expect(readFileSync(t.installed[0] ?? '').equals(body)).toBe(true);
+  });
+
+  it('say when the say-so could not be saved (a full disk), and never install at quit while the switch is off', async () => {
+    const body = Buffer.alloc(300_000, 7);
+    const r = await releases({ 'Drashti-1.0.1-setup-x64.exe': body }, (base) =>
+      manifestFor(base, '1.0.1', 'Drashti-1.0.1-setup-x64.exe', body),
+    );
+    const t = service(r.base);
+    const u = t.make();
+    await u.check();
+    u.download();
+    await until(() => u.view().phase === 'ready');
+    // Nothing can be written there: a folder has its name.
+    mkdirSync(join(t.dir, 'pending.json'));
+    expect(await u.setInstallOnQuit(true)).toMatchObject({ ok: true, view: { installOnQuit: false } });
+    expect(u.view().message).toContain('could not be saved');
+    u.quit();
+    expect(t.installed, 'installed at quit, though it was never kept').toEqual([]);
+    // Room again: kept, and the words go.
+    rmSync(join(t.dir, 'pending.json'), { recursive: true });
+    expect(await u.setInstallOnQuit(true)).toMatchObject({
+      ok: true,
+      view: { installOnQuit: true, message: null },
+    });
+    u.quit();
+    expect(t.installed).toHaveLength(1);
+  });
+
+  it('keep the say-so before the installer has the update, and until it is done with it (alpha.31)', async () => {
+    const body = Buffer.alloc(300_000, 7);
+    const name = 'Drashti-1.0.1-setup-x64.exe';
+    const r = await releases({ [name]: body }, (base) => {
+      const m = manifestFor(base, '1.0.1', name, body);
+      const mac = m.files.map((file) => ({ ...file, platform: 'darwin' as const, kind: 'zip' as const }));
+      return { ...m, files: [...m.files, ...mac] };
+    });
+    for (const mac of [false, true]) {
+      const did: string[] = [];
+      let takes = true;
+      const t = service(r.base, {
+        mac,
+        installer: {
+          mode: 'at-quit',
+          prepare: () => {
+            did.push(`prepare, ${kept() ? 'kept' : 'not kept'}`);
+            return Promise.resolve(takes ? { ok: true } : { ok: false, message: 'Placeholder refusal' });
+          },
+          atQuit: () => {
+            did.push(`install, ${kept() ? 'kept' : 'not kept'}`);
+            return { ok: true };
+          },
+        },
+      });
+      const note = join(t.dir, 'pending.json');
+      const kept = () => existsSync(note) && statSync(note).isFile();
+      const u = t.make();
+      await u.check();
+      u.download();
+      await until(() => u.view().phase === 'ready');
+      // A full disk: the installer never sees it (a Mac would install it all the same).
+      mkdirSync(note);
+      await u.setInstallOnQuit(true);
+      expect(did, 'handed over, though it was never kept').toEqual([]);
+      rmSync(note, { recursive: true });
+      // Refused: nothing is left that would install it after a restart.
+      takes = false;
+      await u.setInstallOnQuit(true);
+      expect(u.view()).toMatchObject({ installOnQuit: false, message: 'Placeholder refusal' });
+      expect(kept()).toBe(false);
+      takes = true;
+      await u.setInstallOnQuit(true);
+      expect(u.view()).toMatchObject({ installOnQuit: true, message: null });
+      expect(did).toEqual(['prepare, kept', 'prepare, kept']);
+      if (!mac) {
+        // Said again, and refused this time (a certificate that ended meanwhile): the switch goes off with it.
+        takes = false;
+        await u.setInstallOnQuit(true);
+        expect(u.view()).toMatchObject({ installOnQuit: false, message: 'Placeholder refusal' });
+        expect(kept()).toBe(false);
+        takes = true;
+        await u.setInstallOnQuit(true);
+      }
+      // Not after all: Windows leaves it; a Mac that has it cannot, and says so.
+      await u.setInstallOnQuit(false);
+      expect(u.view().installOnQuit).toBe(mac);
+      expect(kept()).toBe(mac);
+      if (mac) expect(u.view().message).toContain('can no longer be stopped');
+      else await u.setInstallOnQuit(true);
+      u.quit();
+      expect(did.at(-1), 'a quit cut off in the middle would lose it').toBe('install, kept');
+      expect(kept()).toBe(false);
+    }
+  });
+
+  it('a second say-so that cannot be saved takes the first with it, as its switch shows (alpha.31)', async () => {
+    const body = Buffer.alloc(300_000, 7);
+    const r = await releases({ 'Drashti-1.0.1-setup-x64.exe': body }, (base) =>
+      manifestFor(base, '1.0.1', 'Drashti-1.0.1-setup-x64.exe', body),
+    );
+    const t = service(r.base);
+    const u = t.make();
+    await u.check();
+    u.download();
+    await until(() => u.view().phase === 'ready');
+    await u.setInstallOnQuit(true);
+    chmodSync(join(t.dir, 'pending.json'), 0o444);
+    await u.setInstallOnQuit(true);
+    expect(u.view()).toMatchObject({ installOnQuit: false });
+    expect(existsSync(join(t.dir, 'pending.json')), 'the note of before stays').toBe(false);
+    u.quit();
+    expect(t.installed).toEqual([]);
   });
 
   it('carry a stopped download on only into the same version, as the release names never change', async () => {
@@ -275,6 +394,37 @@ describe('a pending update, after a restart (Session 30)', () => {
     }
   });
 
+  it('a start clears the downloads of this version and older ones, never the one that waits or a file of another name (alpha.31)', async () => {
+    const t = service('http://127.0.0.1:9', { current: '1.0.0-alpha.31', node: true });
+    const put = (name: string) => {
+      writeFileSync(join(t.dir, name), body);
+    };
+    const go = [
+      '1.0.0-alpha.9-Drashti-windows-setup.exe',
+      '1.0.0-alpha.30-Drashti-windows-setup.exe.part',
+      '1.0.0-alpha.31-Drashti-windows-setup.exe',
+    ];
+    const stay = [
+      '1.0.0-alpha.32-Drashti-windows-setup.exe.part',
+      '1.0.0-Drashti-windows-setup.exe',
+      'Placeholder notes.txt',
+      'Drashti-windows-setup.exe',
+    ];
+    for (const name of [...go, ...stay]) put(name);
+    // A node that goes back to its Main's version.
+    const waits = '1.0.0-alpha.29-Drashti-windows-setup.exe';
+    pend(t.dir, '1.0.0-alpha.29', body, { file: join(t.dir, waits), matchMain: true });
+    const u = t.make();
+    expect(readdirSync(t.dir).sort()).toEqual([...stay, waits, 'pending.json'].sort());
+    await until(() => u.view().installOnQuit);
+    // Installed: gone at the next start, with its note.
+    const next = service('http://127.0.0.1:9', { current: '1.0.1' });
+    pend(next.dir, '1.0.1', body, { file: join(next.dir, '1.0.1-Drashti-windows-setup.exe') });
+    next.make();
+    next.make();
+    expect(readdirSync(next.dir)).toEqual([]);
+  });
+
   it('a newer one that is as it was installs at quit', async () => {
     const t = service('http://127.0.0.1:9', { current: '1.0.0' });
     const file = pend(t.dir, '1.0.1', body);
@@ -282,6 +432,134 @@ describe('a pending update, after a restart (Session 30)', () => {
     await until(() => u.view().installOnQuit);
     u.quit();
     expect(t.installed).toEqual([file]);
+  });
+
+  it('a signed Mac that stopped as it took the update is given it again, or the switch is off (alpha.31)', async () => {
+    for (const takes of [true, false]) {
+      const given: string[] = [];
+      const t = service('http://127.0.0.1:9', {
+        current: '1.0.0',
+        mac: true,
+        installer: {
+          mode: 'at-quit',
+          prepare: (file) => {
+            given.push(file);
+            return Promise.resolve(takes ? { ok: true } : { ok: false, message: 'Placeholder refusal' });
+          },
+          atQuit: () => ({ ok: true }),
+        },
+      });
+      const file = pend(t.dir, '1.0.1', body);
+      const u = t.make();
+      await until(() => u.view().phase === 'ready');
+      expect(given, 'the Mac has nothing to install at the quit').toEqual([file]);
+      expect(u.view()).toMatchObject({
+        installOnQuit: takes,
+        message: takes ? null : 'Placeholder refusal',
+      });
+      expect(existsSync(join(t.dir, 'pending.json'))).toBe(takes);
+      // Refused: a quit brings no say-so back.
+      u.quit();
+      expect(existsSync(join(t.dir, 'pending.json'))).toBe(false);
+    }
+  });
+
+  it('a Mac that stops each time it is given the update is given it once, not at every start (alpha.31)', async () => {
+    let given = 0;
+    let ready: Installer['prepare'] = () => Promise.resolve({ ok: true });
+    const t = service('http://127.0.0.1:9', {
+      current: '1.0.0',
+      mac: true,
+      installer: {
+        mode: 'at-quit',
+        prepare: (file, version) => {
+          given += 1;
+          return ready(file, version);
+        },
+        atQuit: () => ({ ok: true }),
+      },
+    });
+    pend(t.dir, '1.0.1', body);
+    // No stop: a quit while the Mac is still given it, or one that starts Drashti again at once.
+    ready = () => new Promise(() => undefined);
+    const quick = t.make();
+    await until(() => given === 1);
+    quick.quit();
+    ready = () => Promise.resolve({ ok: true });
+    const held = t.make();
+    await until(() => held.view().installOnQuit);
+    held.holdForNextQuit();
+    held.quit();
+    // It stops, with no quit.
+    const stopped = t.make();
+    await until(() => stopped.view().installOnQuit);
+    expect(given).toBe(3);
+    const next = t.make();
+    await until(() => next.view().phase === 'ready');
+    expect(given, 'it was given again after it had stopped').toBe(3);
+    expect(next.view().installOnQuit).toBe(false);
+    expect(next.view().message).toContain('not given again by itself');
+    expect(existsSync(join(t.dir, 'pending.json'))).toBe(false);
+    // And as it says: turned on again, it is given once more.
+    await next.setInstallOnQuit(true);
+    expect(next.view()).toMatchObject({ installOnQuit: true, message: null });
+    expect(given).toBe(4);
+  });
+
+  it('turned off after a restart and on again, it still installs, and its bytes are checked again (alpha.31)', async () => {
+    const t = service('http://127.0.0.1:9', { current: '1.0.0' });
+    const file = pend(t.dir, '1.0.1', body);
+    const u = t.make();
+    await until(() => u.view().installOnQuit);
+    await u.setInstallOnQuit(false);
+    await u.setInstallOnQuit(true);
+    expect(u.view()).toMatchObject({ installOnQuit: true, message: null });
+    await u.setInstallOnQuit(false);
+    writeFileSync(file, Buffer.alloc(body.length, 9));
+    await u.setInstallOnQuit(true);
+    expect(u.view().installOnQuit).toBe(false);
+  });
+
+  it('while the one kept is got ready, no other is looked for (alpha.31)', async () => {
+    let takeIt = () => undefined as void;
+    const t = service('http://127.0.0.1:9', {
+      current: '1.0.0',
+      mac: true,
+      installer: {
+        mode: 'at-quit',
+        prepare: () =>
+          new Promise((resolve) => {
+            takeIt = () => {
+              resolve({ ok: true });
+            };
+          }),
+        atQuit: () => ({ ok: true }),
+      },
+    });
+    pend(t.dir, '1.0.1', body);
+    const u = t.make();
+    expect(await u.check()).toMatchObject({ ok: false });
+    expect(u.view().phase).toBe('checking');
+    await until(() => {
+      takeIt();
+      return u.view().phase === 'ready';
+    });
+    expect(u.view().offer?.version).toBe('1.0.1');
+  });
+
+  it('one old download that will not go leaves none of the others behind (alpha.31)', () => {
+    const t = service('http://127.0.0.1:9', { current: '1.0.0-alpha.31' });
+    for (const n of ['28', '29', '30'])
+      writeFileSync(join(t.dir, `1.0.0-alpha.${n}-Drashti-setup.exe`), body);
+    // Windows holds a program that still runs.
+    vi.mocked(rmSync).mockImplementationOnce(() => {
+      throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' });
+    });
+    t.make();
+    expect(readdirSync(t.dir)).toHaveLength(1);
+    expect(t.logs.join('\n')).toContain('could not be removed');
+    t.make();
+    expect(readdirSync(t.dir)).toEqual([]);
   });
 
   it('a file changed after the say-so is refused: at a restart, and at quit', async () => {

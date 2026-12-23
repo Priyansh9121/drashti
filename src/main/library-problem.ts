@@ -1,3 +1,8 @@
+import { accessSync, chmodSync, constants, rmSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { diskFreeBytes } from './disk-free';
+import { errorCode } from './plain-errors';
+
 /*
  * Why Drashti could not open its library at start, and what to do, in words (Sessions 31–36, AI-3): never
  * SQLite's own text or code, which go to the log. The library is the file drashti.sqlite in the data folder;
@@ -5,14 +10,81 @@
  * the library.
  */
 
+/**
+ * Whether the library was emptied, by a power cut or a failing disk: no bytes, or gone with its journal left, in a data
+ * folder that a show has run from. SQLite would take it for a new one and open it with nothing in it, without a word
+ * (alpha.31). Never at a first start stopped as it made the library, nor after the guide's own steps, which move the
+ * library and its journal away.
+ */
+export function libraryEmptied(file: string): boolean {
+  const size = (path: string) => statSync(path, { throwIfNoEntry: false })?.size;
+  try {
+    const bytes = size(file);
+    if (bytes !== 0 && (bytes !== undefined || !size(`${file}-wal`))) return false;
+    return size(join(dirname(file), 'live-state.json')) !== undefined;
+  } catch {
+    // Not to be looked at: opening it says why.
+    return false;
+  }
+}
+
+/**
+ * A library that was read-only once leaves journals beside it that are read-only too, which SQLite never makes writable
+ * again: made writable itself (the admin's part), it still could not be opened (alpha.31).
+ */
+export function journalsWritable(file: string): void {
+  const may = (path: string) => {
+    try {
+      accessSync(path, constants.W_OK);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  for (const journal of [`${file}-wal`, `${file}-shm`]) {
+    const found = statSync(journal, { throwIfNoEntry: false });
+    if (!found || may(journal) || !may(file)) continue;
+    try {
+      chmodSync(journal, found.mode | 0o200);
+    } catch {
+      // Another user's: opening the library says so.
+    }
+  }
+}
+
 const GUIDE = 'the admin’s guide, section 5, “When the library cannot be opened”';
 
-/** What a library that will not open means, and what to do next. */
-export function libraryProblem(error: unknown): string {
+/** SQLite's own code without its longer end: SQLITE_CORRUPT_INDEX is SQLITE_CORRUPT. */
+const codeOf = (error: unknown): string | null => {
+  const code = errorCode(error);
+  return code === null ? null : (/^SQLITE_[A-Z]+/u.exec(code)?.[0] ?? code);
+};
+
+/** Whether the library file itself, or the drive it is on, is what went wrong: never a fault of Drashti's own. */
+export const isLibraryProblem = (error: unknown): boolean =>
+  /^SQLITE_(?:CORRUPT|NOTADB|FULL|BUSY|LOCKED|READONLY|PERM|CANTOPEN|AUTH|IOERR)$/u.test(codeOf(error) ?? '');
+
+/**
+ * As little room as this is a full drive (bytes). A Mac still says about 5 MB are free when it takes nothing more, and
+ * SQLite then says a read or a write went wrong (SQLITE_IOERR_SHMSIZE), or that it cannot open the file: never that the
+ * drive is full. Its words would have a backup put back over a library that is whole.
+ */
+const NO_ROOM = 50_000_000;
+function noRoom(file: string): boolean {
+  try {
+    return diskFreeBytes(dirname(file)) < NO_ROOM;
+  } catch {
+    return false;
+  }
+}
+
+/** What a library that will not open means, and what to do next. `file`: the library, for the room on its drive. */
+export function libraryProblem(error: unknown, file?: string): string {
+  const said = codeOf(error);
   const code =
-    typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
-      ? error.code
-      : null;
+    (said === 'SQLITE_IOERR' || said === 'SQLITE_CANTOPEN') && file !== undefined && noRoom(file)
+      ? 'SQLITE_FULL'
+      : said;
   const text = error instanceof Error ? error.message : '';
   if (text.includes('written by a newer Drashti'))
     return 'This library was saved by a newer version of Drashti, which this one cannot read: install the newer version again (the admin’s guide, section 2).';
@@ -38,4 +110,30 @@ export function libraryProblem(error: unknown): string {
     default:
       return `Start Drashti again. If this shows again, ask the admin to put back the last backup (${GUIDE}).`;
   }
+}
+
+/**
+ * The single-instance lock refused: why, when the data folder cannot be written (copied there by another user of the
+ * computer, say), as no other Drashti may run then and this one would go without a word (alpha.31). Null when the folder
+ * can be written, so another Drashti has the lock, or when nothing certain can be said.
+ */
+export function folderRefusal(dir: string): string | null {
+  // Its own name for each start: two at once never meet at one file.
+  const probe = join(dir, `drashti-may-write-${String(process.pid)}`);
+  try {
+    writeFileSync(probe, '');
+  } catch (error) {
+    const code = codeOf(error);
+    if (code === 'ENOSPC')
+      return 'This computer’s drive is full. If Drashti is already open, go on with that one.';
+    return code === 'EACCES' || code === 'EPERM' || code === 'EROFS'
+      ? 'This computer does not let Drashti write to its own folder: ask the admin.'
+      : null;
+  }
+  try {
+    rmSync(probe, { force: true });
+  } catch {
+    // Held for a moment (a virus scanner): an empty file stays.
+  }
+  return null;
 }

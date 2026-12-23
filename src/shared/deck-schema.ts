@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { DeckSlide } from './deck';
-import { deckNativeTransitionSchema } from './deck-transition';
+import { deckNativeTransitionSchema, isLaterDeckTransition } from './deck-transition';
+import { TRANSITION_KINDS } from './model';
 import { idSchema, transitionSchema } from './model-schema';
 import { FORMULA_LENGTH } from './pptx-formula';
 
@@ -159,12 +160,41 @@ export const deckSlideSchema = z.looseObject({
     .optional(),
 });
 
+const record = (value: unknown): Record<string, unknown> | null =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+
+/** A slide change of a kind only a later Drashti has (alpha.31). One it knows and cannot read is damaged, not later. */
+export function isLaterChange(change: unknown): boolean {
+  const kind = record(change)?.['kind'];
+  return typeof kind === 'string' && !(TRANSITION_KINDS as readonly string[]).includes(kind);
+}
+
+/** A deck without the slide changes only a later Drashti has: its builds and its other changes still play. */
+export function withoutLaterChanges(kept: unknown): unknown {
+  const deck = record(structuredClone(kept));
+  if (!deck) return kept;
+  const later = (own: unknown) => isLaterChange(record(own)?.['transition']);
+  if (later(deck['drashti'])) delete deck['drashti'];
+  const steps = Object.entries(record(deck['stepTransitions']) ?? {});
+  if (steps.some(([, step]) => later(step)))
+    deck['stepTransitions'] = Object.fromEntries(steps.filter(([, step]) => !later(step)));
+  const own = record(deck['transition']);
+  if (own && isLaterDeckTransition(record(own['nativeTransition']) ?? {})) delete own['nativeTransition'];
+  return deck;
+}
+
 /** A slide's deck as stored, or null for none (and for one that does not read). */
 export function deckFromJson(json: string | null | undefined): DeckSlide | null {
   if (!json) return null;
   try {
-    const parsed = deckSlideSchema.safeParse(JSON.parse(json));
-    return parsed.success ? parsed.data : null;
+    const kept: unknown = JSON.parse(json);
+    const parsed = deckSlideSchema.safeParse(kept);
+    if (parsed.success) return parsed.data;
+    // It stays in the library as it was.
+    const without = deckSlideSchema.safeParse(withoutLaterChanges(kept));
+    return without.success ? without.data : null;
   } catch {
     return null;
   }

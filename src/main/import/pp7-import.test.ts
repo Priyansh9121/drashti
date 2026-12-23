@@ -291,7 +291,7 @@ describe('importing ProPresenter 7 files', () => {
       ['Screens', 'unsupported'],
       ['LibraryData', 'unsupported'],
     ]);
-    expect(report?.items[0]?.message).toMatch(/^Not a readable \.pro file: /u);
+    expect(report?.items[0]?.message).toMatch(/^Not a \.pro file Drashti can read\. /u);
   });
 
   it('stores rotation, outlines, shadows, transitions, auto-advance and the loop it reads', async () => {

@@ -82,7 +82,7 @@ describe('restart recovery', () => {
       engineVersion: ENGINE_STATE_VERSION,
       savedAt: '1970-01-01T00:00:00.000Z',
       // With when it went up (Session 51), so its videos carry on.
-      slide: { presentationId: 'p1', slideIndex: 2, arrangementId: null, shownAt: 5 },
+      slide: { presentationId: 'p1', slideIndex: 2, slideId: 's', arrangementId: null, shownAt: 5 },
       playlist: null,
       background,
       blackout: true,
@@ -119,9 +119,14 @@ describe('restart recovery', () => {
     expect(toRestore(files)?.slide).toEqual({
       presentationId: 'p1',
       slideIndex: 2,
+      slideId: 's',
       arrangementId: null,
       shownAt: 5,
     });
+    // Deleted by another helper while it was up (alpha.31): the start is told, and never takes its number for it.
+    const gone = live();
+    await saved(writer, { ...gone, live: { ...gone.live, goneAt: 2 } });
+    expect(toRestore(files)?.slide).toMatchObject({ slideId: 's', gone: true });
     // A file saved before has none: the slide comes back from the restart, as it did.
     const was = savedFrom(live(), 'crashed-run', new Date('2026-10-23T10:00:00.000Z'));
     writeFileSync(
@@ -868,6 +873,7 @@ describe('restart recovery', () => {
     expect(toRestore(files)?.slide).toEqual({
       presentationId: 'p1',
       slideIndex: 4,
+      slideId: 's',
       arrangementId: null,
       shownAt: 5,
     });
@@ -911,6 +917,29 @@ describe('restart recovery', () => {
     await saved(writer, live({ withBackground: false }));
     expect(writer.savedState).toBe(second);
     writer.stop();
+  });
+
+  it('puts the show back when the power went as it was being saved, and the disk has only zeros or nothing of it (alpha.31)', async () => {
+    const kept = { ...files, kept: join(dir, 'live-state.kept.json') };
+    const writer = new LiveStateWriter(kept, { throttleMs: 1 });
+    writer.start(live({ slideIndex: 1 }));
+    await vi.waitFor(() => {
+      expect(existsSync(kept.kept)).toBe(true);
+    });
+    writer.stop();
+    for (const torn of [Buffer.alloc(700), Buffer.alloc(0)]) {
+      writeFileSync(kept.state, torn);
+      expect(startupRecovery(kept).putBack?.slide?.slideIndex).toBe(1);
+      expect(startupRecovery(kept).cleanQuit).toBe(false);
+    }
+    // A whole one is the newer: never the one kept.
+    await saved(new LiveStateWriter(kept, { throttleMs: 1 }), live({ slideIndex: 3 }));
+    expect(toRestore(kept)?.slide?.slideIndex).toBe(3);
+    // And after a clean quit nothing comes back, torn or not.
+    writer.start(live({ slideIndex: 1 }));
+    writer.markClean();
+    writeFileSync(kept.state, Buffer.alloc(700));
+    expect(startupRecovery(kept)).toMatchObject({ cleanQuit: true, putBack: null });
   });
 
   it('validates an optional background origin without a new engine version', async () => {
@@ -1037,6 +1066,36 @@ describe('how the last run ended', () => {
       savedAt: new Date(savedAt).toISOString(),
     });
     expect(RECOVERY_MAX_AGE_MS).toBe(3 * HOUR);
+  });
+
+  it('a start whose clock stands before the show was saved (a power cut, its battery flat) puts it back as it was then', async () => {
+    const up = Date.parse('2026-12-20T18:00:00.000Z');
+    clock = up + 2 * 60_000;
+    const first = await begin();
+    const state = live();
+    if (state.layers.slide) state.layers.slide.shownAt = up;
+    state.timers = [
+      {
+        id: 't1',
+        name: 'Placeholder timer',
+        kind: 'countdown',
+        durationMs: 300_000,
+        targetTime: null,
+        allowsOverrun: false,
+        startedAt: up,
+        elapsedMs: 0,
+      },
+    ];
+    await saved(first, state);
+    first.stop();
+    const flat = Date.parse('2001-01-01T00:00:30.000Z');
+    const back = startupRecovery(files, { now: new Date(flat) }).putBack;
+    expect(back?.timers[0]?.startedAt, 'two minutes into its five').toBe(flat - 2 * 60_000);
+    expect(back?.slide?.shownAt).toBe(flat - 2 * 60_000);
+    expect(back?.savedAt, 'when it stopped is said as it was').toBe('2026-12-20T18:02:00.000Z');
+    // The clock right, five minutes later: by its own time, as ever.
+    const later = startupRecovery(files, { now: new Date(clock + 5 * 60_000) }).putBack;
+    expect(later?.timers[0]?.startedAt).toBe(up);
   });
 
   it('saves the show again every minute while it runs, so a slide up for hours still comes back after a crash', async () => {

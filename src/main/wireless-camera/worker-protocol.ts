@@ -26,5 +26,7 @@ export type CameraWorkerAnswer =
 export type FromCameraWorker =
   | { type: 'reply'; requestId: string; answer: CameraWorkerAnswer }
   | { type: 'view'; view: WirelessCameraView[] }
+  /** An error nobody handled there (its kind only: never its words, which may hold what a phone sent). */
+  | { type: 'trouble'; error: string }
   | { type: 'signal'; owner: string; sessionId: string; signal: CameraSignal }
   | { type: 'closed'; owner: string; sessionId: string };

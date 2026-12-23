@@ -1,6 +1,8 @@
-import { statfsSync } from 'node:fs';
 import { constants, setPriority } from 'node:os';
 import { RateGate } from '../rate-gate';
+import { diskFreeBytes } from '../disk-free';
+import { readPages } from '../library/pages';
+import { errorCode } from '../plain-errors';
 import { BackupStopped, pooledBackup } from './pooled';
 import type { FromBackupWorker, ToBackupWorker } from './protocol';
 
@@ -47,10 +49,32 @@ port.on('message', (event: { data: ToBackupWorker }) => {
   } else if (message.type === 'cancel') {
     cancelled = true;
     resumeAll();
+  } else if (message.type === 'read') {
+    try {
+      post({ type: 'read', pages: readPages(message.file, { readonly: message.readonly }) });
+    } catch (error) {
+      failed(error);
+    }
   } else {
     void run(message);
   }
 });
+
+/** Said by its code and a plain message only: an error's own text can hold a path. */
+function failed(error: unknown): void {
+  const code = errorCode(error) ?? 'error';
+  const message =
+    error instanceof BackupStopped
+      ? error.message
+      : code === 'ENOSPC'
+        ? 'The backup drive is full: free some space on it, or choose another drive.'
+        : code === 'EACCES' || code === 'EPERM'
+          ? 'Drashti may not write to the backup folder: choose another folder, or ask the admin.'
+          : code === 'ENOENT'
+            ? 'The backup folder went away while it was being written (was the drive taken out?): connect it again, and back up again.'
+            : 'The backup stopped. Back up again; if it stops again, choose Help › Report a Problem… (or Save Diagnostics when it can’t be sent).';
+  post({ type: 'failed', code, message });
+}
 
 async function run(message: Extract<ToBackupWorker, { type: 'start' }>): Promise<void> {
   const rate = new RateGate(message.bytesPerSecond);
@@ -71,31 +95,11 @@ async function run(message: Extract<ToBackupWorker, { type: 'start' }>): Promise
           post({ type: 'progress', done, total });
         },
         cancelled: () => cancelled,
-        freeBytes: (dir) => {
-          const s = statfsSync(dir);
-          return s.bavail * s.bsize;
-        },
+        freeBytes: diskFreeBytes,
       },
     );
     post({ type: 'done', ...result });
   } catch (error) {
-    // The code and a plain message only: an error's own text can hold a path.
-    const code =
-      error instanceof BackupStopped
-        ? error.code
-        : error instanceof Error && 'code' in error && typeof error.code === 'string'
-          ? error.code
-          : 'error';
-    const message =
-      error instanceof BackupStopped
-        ? error.message
-        : code === 'ENOSPC'
-          ? 'The backup drive is full: free some space on it, or choose another drive.'
-          : code === 'EACCES' || code === 'EPERM'
-            ? 'Drashti may not write to the backup folder: choose another folder, or ask the admin.'
-            : code === 'ENOENT'
-              ? 'The backup folder went away while it was being written (was the drive taken out?): connect it again, and back up again.'
-              : 'The backup stopped. Back up again; if it stops again, choose Help › Report a Problem… (or Save Diagnostics when it can’t be sent).';
-    post({ type: 'failed', code, message });
+    failed(error);
   }
 }

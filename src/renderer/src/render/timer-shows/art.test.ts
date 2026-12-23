@@ -29,10 +29,11 @@ beforeEach(async () => {
   art = await import('./art');
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
-const [a, b, c, d, e] = TIMER_SHOWS;
+const [a, b, c, d, e, f] = TIMER_SHOWS;
 
 describe('the rendered pictures of an animated timer', () => {
   it('are here once all are decoded, asked for once however many wait', async () => {
@@ -50,14 +51,91 @@ describe('the rendered pictures of an animated timer', () => {
     expect(art.artHere(a)).toBe(true);
   });
 
-  it('one that does not come leaves the time alone, and is asked for again', async () => {
-    art.art(a, { body: 'body.webp' });
+  it('one that does not come leaves the time alone, and is asked for again, not in every frame', async () => {
+    vi.useFakeTimers();
+    art.art(a, { body: 'body.webp', eyes: 'eyes.webp' });
     missing.add('body.webp');
-    await art.loadArt(a);
-    expect(art.artHere(a)).toBe(false);
+    // Drawn sixty times a second, as it is while it is up (paint.ts).
+    for (let frame = 0; frame < 240; frame++) {
+      expect(art.artHere(a)).toBe(false);
+      await art.loadArt(a);
+      await vi.advanceTimersByTimeAsync(16);
+    }
+    expect(asked).toEqual(['body.webp', 'eyes.webp']);
+    // What did come is not kept for nothing.
+    expect(closed).toEqual(['eyes.webp']);
     missing.clear();
+    await vi.advanceTimersByTimeAsync(5000);
+    // Nobody shows it: it is asked for the next time somebody does.
+    expect(asked).toHaveLength(2);
     await art.loadArt(a);
     expect(art.artHere(a)).toBe(true);
+  });
+
+  it('comes later by itself to where it is up, standing still too, and tells it once', async () => {
+    vi.useFakeTimers();
+    art.art(a, { body: 'body.webp' });
+    missing.add('body.webp');
+    const come = vi.fn();
+    const down = art.holdArt(a, come);
+    await vi.advanceTimersByTimeAsync(12_000);
+    expect(asked).toHaveLength(3);
+    expect(come).not.toHaveBeenCalled();
+    missing.clear();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(art.artHere(a)).toBe(true);
+    expect(come).toHaveBeenCalledTimes(1);
+    down();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(asked).toHaveLength(4);
+  });
+
+  it('that never comes is asked for no more once it is down', async () => {
+    vi.useFakeTimers();
+    art.art(a, { body: 'body.webp' });
+    missing.add('body.webp');
+    art.holdArt(a, vi.fn())();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(asked).toHaveLength(1);
+  });
+
+  it('here already it is not told, and a show without any needs no holding', async () => {
+    art.art(a, { body: 'body.webp' });
+    await art.loadArt(a);
+    const come = vi.fn();
+    art.holdArt(a, come)();
+    art.holdArt(b, come)();
+    await Promise.resolve();
+    expect(come).not.toHaveBeenCalled();
+  });
+
+  it('all go that need not stay, but for one that is up', async () => {
+    for (const show of [a, b, c]) art.art(show, { body: `${show}.webp` });
+    const down = art.holdArt(b, vi.fn());
+    for (const show of [a, b, c]) await art.loadArt(show);
+    art.letGoArt(() => false);
+    expect(closed).toEqual([`${a}.webp`, `${c}.webp`]);
+    down();
+    art.letGoArt(() => false);
+    expect(closed).toHaveLength(3);
+    // And they come again when they are wanted.
+    await art.loadArt(a);
+    expect(art.artHere(a)).toBe(true);
+  });
+
+  it('one that is up keeps its own, though it is drawn no more: paused, under a Black-out, with less movement', async () => {
+    for (const show of [a, b, c, d, e, f]) art.art(show, { body: `${show}.webp` });
+    const down = art.holdArt(a, vi.fn());
+    // On a second screen of the same page as well.
+    const second = art.holdArt(a, vi.fn());
+    for (const show of [a, b, c, d, e, f]) await art.loadArt(show);
+    expect(closed).toEqual([`${b}.webp`, `${c}.webp`]);
+    down();
+    await art.loadArt(b);
+    expect(closed).toEqual([`${b}.webp`, `${c}.webp`, `${d}.webp`]);
+    second();
+    await art.loadArt(c);
+    expect(closed).toEqual([`${b}.webp`, `${c}.webp`, `${d}.webp`, `${a}.webp`]);
   });
 
   it('those of the four last used stay: the one that is up is never let go for the ones made ready', async () => {

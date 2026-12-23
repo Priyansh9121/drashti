@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import { placeBeside, placeNow, withGone } from './live-place';
+
+/** Each letter a slide; the live one's place in the list as it was. */
+const list = (letters: string) => letters.split('').map((id) => ({ id }));
+const now = (was: string, at: number, is: string, anew = false) =>
+  placeNow({ in: list(was), at }, list(is), anew);
+
+describe('where the show is once its list has changed', () => {
+  it('stays with its slide wherever that is now', () => {
+    expect(now('ABCDE', 2, 'ABCDE')).toEqual({ at: 2 });
+    expect(now('ABCDE', 2, 'NABCDE')).toEqual({ at: 3 });
+    expect(now('ABCDE', 2, 'ABDEC')).toEqual({ at: 4 });
+  });
+
+  it('stays at its own chorus, not the nearest by number (verses 1a 1b, chorus, 2a 2b, chorus, 3a 3b, chorus)', () => {
+    // The first verse taken out: the second chorus is now the fourth row, and the third one is nearer to the old number.
+    expect(now('abCdeCfgC', 5, 'CdeCfgC')).toEqual({ at: 3 });
+    expect(now('abCdeCfgC', 5, 'NNabCdeCfgC')).toEqual({ at: 7 });
+    // An arrangement chosen, and left again (Session 7's cases): the chorus where it was, or the nearest one.
+    expect(now('abCd', 2, 'abCdC', true)).toEqual({ at: 2 });
+    expect(now('abCdC', 4, 'abCd', true)).toEqual({ at: 2 });
+    expect(now('abCdC', 4, 'abCdC')).toEqual({ at: 4 });
+  });
+
+  it('is between the slides it was between once it is taken out', () => {
+    expect(now('ABCDE', 1, 'ACDE')).toEqual({ goneAt: 1 });
+    expect(now('ABCDE', 0, 'BCDE')).toEqual({ goneAt: 0 });
+    expect(now('ABCDE', 4, 'ABCD')).toEqual({ goneAt: 4 });
+    // Its neighbours taken out with it.
+    expect(now('ABCDE', 2, 'AE')).toEqual({ goneAt: 1 });
+    expect(now('ABCDE', 1, 'DE')).toEqual({ goneAt: 0 });
+    // Another put in its place comes next; its neighbour moved away takes nothing with it.
+    expect(now('ABCDE', 1, 'ANCDE')).toEqual({ goneAt: 1 });
+    expect(now('ABCDE', 2, 'ADEB')).toEqual({ goneAt: 1 });
+    // The second verse of verse, chorus, verse, chorus, verse, chorus.
+    expect(now('aCbCdC', 2, 'aCCdC')).toEqual({ goneAt: 2 });
+    // Its chorus taken out there, between two verses: that verse is next, not the one after the next chorus.
+    expect(now('aCbCdC', 3, 'aCbdC')).toEqual({ goneAt: 3 });
+    // The last one, in the same order still: nothing after it. A verse gone, and then a chorus before it.
+    expect(now('abCdC', 4, 'abCd')).toEqual({ goneAt: 4 });
+    expect(now('aCbdC', 3, 'abC')).toEqual({ goneAt: 2 });
+    // Left out of an arrangement chosen while it is up.
+    expect(now('abCd', 3, 'C')).toEqual({ goneAt: 1 });
+  });
+
+  it('says nothing of a list with nothing of what it had: another version of it', () => {
+    expect(now('ABC', 1, 'xyz')).toBeNull();
+  });
+
+  it('emptied, and its slides back again: with its slide, as before', () => {
+    expect(now('ABCDE', 2, '')).toEqual({ goneAt: 0 });
+    const emptied = withGone({ in: list('ABCDE'), at: 2 }, [], 0);
+    expect(placeNow(emptied, list('ABCDE'))).toEqual({ at: 2 });
+    expect(placeNow(emptied, list('ABDE'))).toEqual({ goneAt: 2 });
+    // A chorus gone, and then the verse after it: gone still, never taken for the next chorus.
+    const chorus = withGone({ in: list('aCbCd'), at: 1 }, list('abCd'), 1);
+    expect(placeNow(chorus, list('aCd'))).toEqual({ goneAt: 1 });
+    expect(placeNow(chorus, list('aCbCd'))).toEqual({ at: 1 });
+    // Two beside each other gone, and the other one back: before it, as it was; one new there comes after it.
+    const two = withGone({ in: list('ABCD'), at: 2 }, list('AD'), 1);
+    expect(placeNow(two, list('ABD'))).toEqual({ goneAt: 2 });
+    expect(placeNow(two, list('AND'))).toEqual({ goneAt: 1 });
+  });
+
+  it('is told from where it was, one change after another, and is back with its slide', () => {
+    const gone = withGone({ in: list('ABCDE'), at: 1 }, list('ACDE'), 1);
+    expect(gone.in.map((r) => r.id).join('')).toBe('ABCDE');
+    const moved = placeNow(gone, list('CDEA'));
+    expect(moved).toEqual({ goneAt: 0 });
+    expect(placeNow(withGone(gone, list('CDEA'), 0), list('BCDEA'))).toEqual({ at: 0 });
+  });
+
+  it('is told at once in the longest playlist or book, a row gone or put in', () => {
+    const long = Array.from({ length: 4000 }, (_, i) => ({ id: `row ${String(i)}` }));
+    const began = performance.now();
+    for (let i = 0; i < 20; i += 1)
+      expect(placeNow({ in: long, at: 2000 }, [...long.slice(0, 2000), ...long.slice(2001)])).toEqual({
+        goneAt: 2000,
+      });
+    expect(performance.now() - began, 'ms for 20 of them').toBeLessThan(500);
+  });
+
+  it('gives Next what came after it and Back what came before', () => {
+    expect([placeBeside(2, undefined, 1), placeBeside(2, undefined, -1)]).toEqual([3, 1]);
+    expect([placeBeside(1, 1, 1), placeBeside(1, 1, -1)]).toEqual([1, 0]);
+  });
+});

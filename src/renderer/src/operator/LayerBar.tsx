@@ -366,6 +366,9 @@ function CoverButton({
       <Unseen>
         <BarIcon shape={icon} />
         <WordsAndKey words={onWords} keyText={keyText} />
+        {/* With no key to show (the single-letter keys off) the room is still a key's: an empty one is as wide as a
+            letter's, by its least width. Black-out stays where it was, and no letter is left in the bar. */}
+        {keyText === '' && <Kbd>{''}</Kbd>}
       </Unseen>
       <button
         data-console-button30=""
@@ -570,7 +573,9 @@ export function LayerBar({
       data-variant="warning"
       // Simple Mode's Undo puts back what Clear all took down: its key, for a screen reader.
       aria-keyshortcuts={putBackKeys(simple, platform, keymap)}
-      onClick={() => {
+      onClick={(e) => {
+        // Clear all double-clicked: the second press lands here, and never brings back what the first took off.
+        if (e.detail > 1) return;
         if (!practiceKey('putBack')) void dispatch({ type: 'putBack' });
       }}
       // Its 10 s stand still while the pointer rests on it or the keyboard is on it (only the keyboard's ring: a click

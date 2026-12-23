@@ -10,6 +10,8 @@ import type { ContentRows } from '../db/content';
 import { MediaRepo } from '../db/media';
 import { PresentationRepo } from '../db/presentations';
 import { realPlaceAsync } from '../media/contained';
+import { SaidError } from '../plain-errors';
+import { makeWorkFolder } from './deck/leftovers';
 import {
   bundleIdentity,
   bundleState,
@@ -411,7 +413,7 @@ export async function withKirtanBundle<T>(
   use: (bundle: OpenKirtanBundle) => T | Promise<T>,
 ): Promise<T> {
   const parent = options.tempDir ?? tmpdir();
-  const work = await mkdtemp(join(parent, 'drashti-kirtan-import-'));
+  const work = await makeWorkFolder('kirtan-import', parent);
   try {
     return await withZip(
       file,
@@ -451,7 +453,7 @@ export async function withKirtanBundle<T>(
           total > BUNDLE_LIMITS.total ||
           (options.freeBytes ?? diskFreeBytes)(parent) - total < BUNDLE_LIMITS.reserve
         )
-          throw new Error(
+          throw new SaidError(
             'The bundle is too big or there is not enough free space; keep 2 GB free for the show.',
           );
         const manifestEntry = entries.find((e) => e.name === 'manifest.json');

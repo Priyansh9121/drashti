@@ -184,6 +184,33 @@ it('a tool opened scrolled over a notice stays as it goes, and as its opening br
   expect(it.drawn()).toBe(drawn);
 });
 
+it('a tool that only LIVE pushed since it was brought into view stands, until its box ends elsewhere or it holds more', () => {
+  const it = tool(412, 300);
+  twoFrames();
+  it.hold.toTop();
+  expect(it.hold.stands(), 'nothing pushed it: brought into view again, it is where it is').toBe(false);
+  it.live(52);
+  expect(it.hold.stands(), 'a sound starts').toBe(true);
+  it.live(-52);
+  expect(it.hold.stands(), 'and ends').toBe(true);
+  it.notice(56);
+  expect(it.hold.stands(), 'a notice came over its foot').toBe(false);
+  it.notice(-56);
+  expect(it.hold.stands()).toBe(true);
+  it.hold.toTop();
+  expect(it.hold.stands()).toBe(false);
+  it.live(52);
+  vi.stubGlobal('innerHeight', 760);
+  expect(it.hold.stands(), 'the window is sized by hand').toBe(false);
+  vi.stubGlobal('innerHeight', 720);
+  it.hold.stop();
+  const chat = tool(412, 0, true);
+  twoFrames();
+  chat.hold.toTop();
+  chat.live(52);
+  expect(chat.hold.stands(), 'what sizes itself by the box is measured again').toBe(false);
+});
+
 it('what sizes itself by the box keeps its foot, and its keys there with it', () => {
   const chat = tool(412, 0, true);
   twoFrames();

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { type ClockStyle, formatClock, formatDuration } from './format';
 import { type AudienceTimerLook, audienceTimerLookSchema } from './timer-look';
 import { cleanNameSchema } from './rename-name';
+import { wallAhead } from './wall-clock';
 
 /*
  * Timers and the clock (PLAN.md 4.3). The engine keeps only when a timer
@@ -31,7 +32,7 @@ export interface TimerDefinition {
   kind: TimerKind;
   /** Countdown: how long, in ms. */
   durationMs: number;
-  /** Countdown to a time: the time of day, "HH:MM" (24-hour, the computer's local time). */
+  /** Countdown to a time: the time of day, "HH:MM" (24-hour, the computer's local time; whose day: timeAt). */
   targetTime: string | null;
   /** Keeps counting past zero (shown as -0:12) instead of stopping at 0:00. */
   allowsOverrun: boolean;
@@ -59,13 +60,28 @@ export function elapsedAt(t: TimerRun, now: number): number {
   return t.elapsedMs + (t.startedAt === null ? 0 : Math.max(0, now - t.startedAt));
 }
 
-/** Today's `HH:MM` in the computer's local time, as ms since the epoch. */
-function todayAt(hhmm: string, now: number): number | null {
+/** How long a time gone by before midnight stays the one meant after it: the evening's countdown stands at zero. */
+const GONE_MS = 6 * 3600_000;
+
+/**
+ * The `HH:MM` counted to at `now` (the computer's local time), as ms since the epoch: today's, still to come or gone;
+ * tomorrow's once that is the nearer of the two (New Year's 00:00, all evening); yesterday's in the hours after midnight.
+ */
+export function timeAt(hhmm: string, now: number): number | null {
   const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm);
   if (!m) return null;
-  const d = new Date(now);
-  d.setHours(Number(m[1]), Number(m[2]), 0, 0);
-  return d.getTime();
+  const on = (days: number) => {
+    const d = new Date(now + wallAhead());
+    d.setDate(d.getDate() + days);
+    return d.setHours(Number(m[1]), Number(m[2]), 0, 0) - wallAhead();
+  };
+  const today = on(0);
+  if (today > now) {
+    const before = on(-1);
+    return now - before < GONE_MS ? before : today;
+  }
+  const next = on(1);
+  return next - now < now - today ? next : today;
 }
 
 /**
@@ -81,15 +97,18 @@ export function timerValue(t: TimerState, now: number): number {
     case 'countup':
       return elapsedAt(t, now);
     case 'countdown_to_time': {
-      const target = t.targetTime === null ? null : todayAt(t.targetTime, now);
+      const target = t.targetTime === null ? null : timeAt(t.targetTime, now);
       if (target === null) return 0;
       const left = target - now;
       return t.allowsOverrun ? left : Math.max(0, left);
     }
     case 'clock':
-      return now;
+      return now + wallAhead();
   }
 }
+
+/** Into the minute of the time of day (ms). */
+const intoMinute = (now: number): number => (now + wallAhead()) % 60_000;
 
 /** A timer's length: "4:05", "1:02:03" or "-0:12" (shared/format.ts). Countdowns round up, so 0:00 shows only at the end. */
 export const timerDuration = (ms: number, roundUp: boolean): string =>
@@ -115,7 +134,7 @@ export const countsDown = (t: Pick<TimerDefinition, 'kind'>): boolean =>
 function leftAt(t: TimerState, now: number): number | null {
   if (t.kind === 'countdown') return t.durationMs - elapsedAt(t, now);
   if (t.kind === 'countdown_to_time') {
-    const target = t.targetTime === null ? null : todayAt(t.targetTime, now);
+    const target = t.targetTime === null ? null : timeAt(t.targetTime, now);
     return target === null ? null : target - now;
   }
   return null;
@@ -127,7 +146,7 @@ function leftAt(t: TimerState, now: number): number | null {
  * to a time at each of their seconds. A slide's Timer draws again only then.
  */
 export function changesAt(t: TimerState, now: number): number | null {
-  if (t.kind === 'clock') return now + (60_000 - (now % 60_000));
+  if (t.kind === 'clock') return now + (60_000 - intoMinute(now));
   // A countdown to a time counts by the clock, started or not; the others only while they run.
   if (t.kind !== 'countdown_to_time' && t.startedAt === null) return null;
   if (t.kind === 'countup') return now + (1000 - (elapsedAt(t, now) % 1000));
@@ -146,7 +165,7 @@ export function changesAt(t: TimerState, now: number): number | null {
  * draws the same frame.
  */
 export function changedAt(t: TimerState, now: number): number | null {
-  if (t.kind === 'clock') return now - (now % 60_000);
+  if (t.kind === 'clock') return now - intoMinute(now);
   if (t.kind !== 'countdown_to_time' && t.startedAt === null) return null;
   let at: number;
   if (t.kind === 'countup') at = now - (elapsedAt(t, now) % 1000);
@@ -166,11 +185,11 @@ export const inLastMinute = (t: TimerState, now: number): boolean =>
 
 /**
  * When a countdown reaches zero (the engine's clock), or null: a countdown stopped or paused, or a timer of
- * another kind. A countdown to a time of day reaches it at that time today, started or not: it counts by the
+ * another kind. A countdown to a time of day reaches it at that time (timeAt), started or not: it counts by the
  * clock, as its digits do (Session 50, section 7's review).
  */
 export function zeroAt(t: TimerState, now: number): number | null {
-  if (t.kind === 'countdown_to_time') return t.targetTime === null ? null : todayAt(t.targetTime, now);
+  if (t.kind === 'countdown_to_time') return t.targetTime === null ? null : timeAt(t.targetTime, now);
   if (t.startedAt === null) return null;
   if (t.kind === 'countdown') return t.startedAt + t.durationMs - t.elapsedMs;
   return null;

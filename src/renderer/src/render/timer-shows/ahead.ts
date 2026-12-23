@@ -8,7 +8,7 @@ import { type Shown, showMoment } from './moment';
  */
 
 /** What has just gone up moves, loads or is about to play for this long at the most. */
-const QUIET_MS = 3000;
+export const QUIET_MS = 3000;
 /** What moves in the show or may at any moment, but for a video: one frame of these pictures would hold it. */
 const MOVING = [
   '[data-transition]',
@@ -17,6 +17,13 @@ const MOVING = [
   '[data-testid="lower-third-layer"]',
   '[data-layer="pip"]',
 ].join();
+
+/** When the show last changed on this page, by the engine's clock; and how long ago that is. */
+let changedAt = -Infinity;
+export const showChanged = (now: number): void => {
+  changedAt = now;
+};
+export const sinceChange = (now: number): number => now - changedAt;
 
 /** Whether the show on this page stands still, `since` its last change (ms). */
 export const showStands = (

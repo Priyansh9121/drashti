@@ -15,7 +15,7 @@ import { useScrolls } from '../ui/scrolls';
 import { TurningChevron } from '../ui/TurningChevron';
 import { EmptyState, Loading } from '../ui/States';
 import { useNetwork } from '../network/network-store';
-import { useNow } from '../render/useNow';
+import { useTimeOfDay } from '../render/useNow';
 import { useDrawerGutter } from '../operator/drawer-gutter';
 import { useOperateOnly } from '../simple/simple-features-store';
 import { ChatList } from './ChatList';
@@ -212,7 +212,7 @@ export function ChatEmpty({ operateOnly }: { operateOnly: boolean }) {
  * (core's S5: Simple Mode may stop it). A line that is always there, so nothing under it moves as the code ends.
  */
 function InviteLine({ invite }: { invite: ChatInvite | null }) {
-  const now = useNow(1000);
+  const now = useTimeOfDay(1000);
   const left = invite ? Math.max(0, Math.ceil((invite.expiresAt - now) / 1000)) : 0;
   const time = `${String(Math.floor(left / 60))}:${String(left % 60).padStart(2, '0')}`;
   return (

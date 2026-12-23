@@ -5,16 +5,19 @@ import { ENGINE_STATE_VERSION } from '../../../shared/engine/state';
 import {
   BYE_TEXT,
   type ByeReason,
+  CLOCK_DOUBT_MS,
+  CLOCK_EVERY_MS,
   clockOffset,
   type DeviceKind,
   FEED_PATH,
   type FromDevice,
   type NetworkChange,
   PHONE_LOWER_THIRD_MOTIONS,
+  SILENT_MS,
   type ToDevice,
 } from '../../../shared/network';
 import { connectEngineSource } from '../engine/engine-store';
-import { setClockOffset } from '../render/clock';
+import { engineNow, setClockOffset } from '../render/clock';
 import { current, forgetPairing, paired } from './device';
 import { shouldReload } from './new-version';
 import { heardLetIn, heardStopped } from './stopped-store';
@@ -48,7 +51,12 @@ export const useFeed = create<FeedView>(() => ({
 }));
 
 const WAITS_MS = [1000, 2000, 4000, 8000];
-const CLOCK_EVERY_MS = 30_000;
+/*
+ * A connection can die without a word (SILENT_MS), and the browser would call it open for minutes, the page "Connected"
+ * over an old slide. So Drashti is to be heard also within this of opening, and of the page being shown again.
+ */
+const WELCOME_WITHIN_MS = 15_000;
+const SHOWN_AGAIN_MS = 4000;
 
 const changeListeners = new Set<(what: NetworkChange, ids?: readonly string[]) => void>();
 
@@ -92,11 +100,31 @@ let engine: ((message: EngineMessage) => void) | null = null;
 let attempt = 0;
 let retry: ReturnType<typeof setTimeout> | null = null;
 let clock: ReturnType<typeof setInterval> | null = null;
+let silence: ReturnType<typeof setTimeout> | null = null;
 let bye: ByeReason | null = null;
 let samples: { t0: number; t1: number; server: number }[] = [];
+/** The clock asked again out of turn, not answered yet. */
+let asked = false;
 
 function send(message: FromDevice): void {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+}
+
+/** Drashti is to be heard within this, or the connection is dead: a new one. */
+function hearWithin(ms: number): void {
+  if (silence) clearTimeout(silence);
+  silence = setTimeout(() => {
+    silence = null;
+    const dead = socket;
+    // Put away, a page's timers run late: it asks as it is shown again.
+    if (!dead || document.visibilityState === 'hidden') return;
+    socket = null;
+    if (clock) clearInterval(clock);
+    clock = null;
+    // Its onclose may come only minutes later (it waits for an answer): not waited for.
+    dead.close();
+    scheduleReconnect('Not connected to Drashti.');
+  }, ms);
 }
 
 /** Pairing is gone (removed in Drashti, or never was): pair again. */
@@ -142,6 +170,7 @@ function reloadForNewVersion(version: unknown): void {
 
 function startClock(): void {
   samples = [];
+  asked = false;
   for (let i = 0; i < 5; i++) setTimeout(ping, i * 150);
   if (clock) clearInterval(clock);
   clock = setInterval(ping, CLOCK_EVERY_MS);
@@ -159,10 +188,20 @@ function receive(message: ToDevice): void {
     case 'engine':
       // One this page cannot read means Drashti was updated: its copy would stay the old picture for good.
       if (message.message.version !== ENGINE_STATE_VERSION) reloadForNewVersion(message.message.version);
+      // This device's clock was set to another time: asked now, not in half a minute (CLOCK_DOUBT_MS). Drashti's own
+      // moves nothing here: the show's time goes on (shared/engine/moments.ts, PageTime).
+      if (
+        !asked &&
+        Math.abs(message.message.sentAt - (message.message.clockSet ?? 0) - engineNow()) >= CLOCK_DOUBT_MS
+      ) {
+        asked = true;
+        ping();
+      }
       engine?.(message.message);
       return;
     case 'clock': {
-      samples.push({ t0: message.t0, t1: Date.now(), server: message.server });
+      asked = false;
+      samples.push({ t0: message.t0, t1: Date.now(), server: message.server - (message.clockSet ?? 0) });
       if (samples.length > 8) samples.shift();
       const offset = clockOffset(samples);
       if (offset !== null) setClockOffset(offset);
@@ -212,6 +251,7 @@ function open(): void {
   // wss:// at the secure address (alpha.28), ws:// at the plain one: the page's own scheme, never a step down.
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${FEED_PATH}`);
   socket = ws;
+  hearWithin(WELCOME_WITHIN_MS);
   ws.onopen = () => {
     const hello = {
       type: 'hello',
@@ -222,6 +262,8 @@ function open(): void {
     ws.send(JSON.stringify(hello));
   };
   ws.onmessage = (event) => {
+    if (socket !== ws) return;
+    if (clock) hearWithin(SILENT_MS);
     try {
       receive(JSON.parse(String(event.data)) as ToDevice);
     } catch {
@@ -231,6 +273,7 @@ function open(): void {
   ws.onclose = () => {
     if (socket !== ws) return;
     socket = null;
+    if (silence) clearTimeout(silence);
     if (clock) clearInterval(clock);
     clock = null;
     if (bye === 'revoked' || bye === 'unauthorized' || bye === 'not-allowed') {
@@ -262,9 +305,17 @@ function open(): void {
   };
 }
 
-/** Try now (the phone woke up, or its Wi-Fi came back); a page replaced by another only once it is shown again. */
+/**
+ * Try now (the phone woke up, or its Wi-Fi came back); a page replaced by another only once it is shown again. A
+ * connection it still has may have died meanwhile: Drashti is asked, and is to answer at once.
+ */
 function reconnectNow(shown: boolean): void {
-  if (socket || useFeed.getState().state === 'online') return;
+  if (socket) {
+    ping();
+    // One still being made (no clock yet) keeps the time a slow Wi-Fi takes.
+    hearWithin(clock ? SHOWN_AGAIN_MS : WELCOME_WITHIN_MS);
+    return;
+  }
   if (waitingToBeShown && !shown) return;
   waitingToBeShown = false;
   if (retry) clearTimeout(retry);

@@ -35,7 +35,7 @@ import { useNoticePlace } from './notice-place';
 import { SwitchedOffStatus } from './ScreenSwitches';
 import { connectNodes, openDashboard, useNodes } from '../nodes/nodes-store';
 import { nodeWarnings } from '../../../shared/nodes';
-import { useNow } from '../render/useNow';
+import { useTimeOfDay } from '../render/useNow';
 import { BackupWarning } from '../backups/BackupsDialog';
 import { UpdateStatus } from '../updates/UpdatesDialog';
 import { LinkStatus } from '../links/LinkDialog';
@@ -291,7 +291,7 @@ export function TodayCalendar({ label, fullLabel }: { label?: ReactNode; fullLab
 /** A node offline, behind on media or out of step (Session 13): the first, and how many more; opens the dashboard. */
 function NodeWarnings() {
   const status = useNodes((s) => s.status);
-  const now = useNow(2000);
+  const now = useTimeOfDay(2000);
   useEffect(() => {
     connectNodes();
   }, []);

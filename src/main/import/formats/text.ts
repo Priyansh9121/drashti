@@ -17,6 +17,8 @@ import type { ParsedArrangement, ParsedGroup, ParsedPresentation, ParsedSlide } 
 /** Longest slide text kept (the model's limit for one text element). */
 const MAX_SLIDE_CHARS = 20_000;
 const MAX_SLIDES = 2_000;
+/** Groups without text named one by one; a file of nothing but headings would fill the report. */
+const EMPTY_GROUPS_NAMED = 20;
 
 export const LYRICS_STYLE: TextStyle = {
   fontFamily: null,
@@ -113,11 +115,20 @@ export function lyricsPresentation(
       fix: null,
     });
   }
-  for (const name of parsed.emptyGroups) {
+  for (const name of parsed.emptyGroups.slice(0, EMPTY_GROUPS_NAMED)) {
     issues.push({
       severity: 'info',
       code: 'empty-group',
       message: `The group [${name}] has no text, so it was left out.`,
+      fix: null,
+    });
+  }
+  const unnamed = parsed.emptyGroups.length - EMPTY_GROUPS_NAMED;
+  if (unnamed > 0) {
+    issues.push({
+      severity: 'info',
+      code: 'empty-group',
+      message: `${unnamed.toLocaleString('en')} more ${unnamed === 1 ? 'group has no text, so it was' : 'groups have no text, so they were'} left out.`,
       fix: null,
     });
   }

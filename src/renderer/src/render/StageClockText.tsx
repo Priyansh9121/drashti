@@ -1,7 +1,7 @@
 import type { ClockStyle } from '../../../shared/format';
 import type { StageBox } from '../../../shared/stage-layouts';
 import { stageClockText } from '../../../shared/stage-timer';
-import { useNow } from './useNow';
+import { useTimeOfDay } from './useNow';
 
 /**
  * A stage layout's clock box's time (Part A's review): as the box writes it (12 or 24 hours, the seconds;
@@ -18,7 +18,7 @@ export function StageClockText({
   /** Main's way of writing the time (Sessions 31–36, I18N-8), as the layout is given it. */
   style: ClockStyle | null | undefined;
 }) {
-  const now = useNow(100, (at) => stageClockText(at, style, box));
+  const now = useTimeOfDay(100, (at) => stageClockText(at, style, box));
   return (
     <span style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
       {stageClockText(now, style, box)}

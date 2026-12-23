@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import {
   copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -429,9 +430,93 @@ describe('a restore stopped while putting the backup in place is finished at the
       stopped(2);
       expect(fail.hit).toBe(1);
       restart();
-      expect(start(3)).toMatchObject({ restored: false, code: null });
+      // Said since alpha.31: before, the start answered nothing and what had been copied stayed.
+      expect(start(3)).toMatchObject({
+        restored: false,
+        code: 'copy-failed',
+        message: expect.stringContaining('Drashti was stopped while it was copying the backup in') as string,
+      });
       expect(names(join(x.dir, LIBRARY_FILE))).toEqual([PREVIOUS]);
       expect(existsSync(join(x.dir, JOURNAL))).toBe(false);
+    } finally {
+      x.close();
+    }
+  });
+
+  it('stopped at any change of the disk at all: the next start has one whole library, says how it went, and leaves nothing half copied (alpha.31)', async () => {
+    const quiet: string[] = [];
+    const x = await asked();
+    let ended = false;
+    let stops = 0;
+    // Made once, and copied for each stop: a library made anew each time would take the test over its time.
+    for (let stop = 1; !ended; stop++) {
+      const d = mkdtempSync(join(tmpdir(), 'drashti-restore-journal-stop-'));
+      try {
+        cpSync(x.dir, d, { recursive: true });
+        dir.current = d;
+        let change = 0;
+        let at = '';
+        fail.at = (op, paths) => {
+          change++;
+          // The file only: the text of a write is one of its paths too.
+          at = `${op} ${basename(paths[0] ?? '')}`;
+          return change === stop;
+        };
+        try {
+          start(2);
+        } catch {
+          // Drashti stopped there.
+        }
+        ended = !fail.dead;
+        const stoppedAt = `change ${String(stop)} (${at})`;
+        restart();
+        const next = start(3);
+        const live = names(join(d, LIBRARY_FILE));
+        expect([[PREVIOUS], [INCOMING]], stoppedAt).toContainEqual(live);
+        if (next.restored) expect(live, stoppedAt).toEqual([INCOMING]);
+        if (!ended && !next.restored && next.message === null) quiet.push(at);
+        const left = readdirSync(d).filter((name) => /restor/u.test(name));
+        expect(left, stoppedAt).toEqual([]);
+        for (const folder of kept(d))
+          expect(checkBackup(folder, LATEST_VERSION), stoppedAt).toMatchObject({ ok: true });
+        if (!ended) stops = stop;
+      } finally {
+        restart();
+        rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+      }
+    }
+    x.close();
+    expect(stops, 'the places it was stopped at').toBeGreaterThan(20);
+    // Only the moment between the request read and the copying noted has nothing to tell of.
+    expect(quiet).toEqual(['write restore-copying.json']);
+  }, 90_000);
+
+  it('the note of the copying left behind (held on Windows) is never taken for a stop, nor holds up a new restore (alpha.31)', async () => {
+    const x = await asked();
+    try {
+      fail.mode = 'once';
+      fail.at = (op, [file]) => op === 'rm' && ends(file, '/restore-copying.json');
+      expect(start(2)).toMatchObject({ restored: true });
+      restart();
+      expect(existsSync(join(x.dir, 'restore-copying.json')), 'left behind').toBe(true);
+      requestRestore(x.dir, kept(x.dir)[0] ?? '');
+      expect(start(3), 'the next restore').toMatchObject({ restored: true });
+      expect(names(join(x.dir, LIBRARY_FILE))).toEqual([PREVIOUS]);
+      expect(existsSync(join(x.dir, 'restore-copying.json'))).toBe(false);
+    } finally {
+      x.close();
+    }
+  });
+
+  it('stopped as it copied, and the library then taken away: what was kept of it stays (alpha.31)', async () => {
+    const x = await asked();
+    try {
+      fail.at = (op, [, to]) => op === 'copy' && ends(to, `/${LIBRARY_FILE}.restoring`);
+      stopped(2);
+      restart();
+      rmSync(join(x.dir, LIBRARY_FILE));
+      expect(start(3)).toMatchObject({ restored: false, code: 'copy-failed' });
+      expect(names(join(kept(x.dir)[0] ?? '', LIBRARY_FILE))).toEqual([PREVIOUS]);
     } finally {
       x.close();
     }
