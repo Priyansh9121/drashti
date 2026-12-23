@@ -464,7 +464,7 @@ test('the owner’s walk', async () => {
       const box = (e: Element) => {
         const r = e.getBoundingClientRect();
         const style = getComputedStyle(e);
-        return `${e.getAttribute('data-testid') ?? (e.className.toString().slice(0, 40) || e.tagName)} ${String(Math.round(r.top))}-${String(Math.round(r.bottom))} pad ${style.paddingBottom} max ${style.maxHeight}`;
+        return `${e.getAttribute('data-testid') ?? ((e.getAttribute('class') ?? '').slice(0, 40) || e.tagName)} ${String(Math.round(r.top))}-${String(Math.round(r.bottom))} pad ${style.paddingBottom} max ${style.maxHeight}`;
       };
       if (!place || !slot) return ['no slot'];
       return [
