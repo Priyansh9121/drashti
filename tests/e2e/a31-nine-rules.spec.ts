@@ -281,15 +281,15 @@ test('a dialog grows out of its button and goes back into it, its dim comes once
     const back = (await moves(win)).find((m) => m.frames[1]?.['transform'] === first);
     if (!back) throw new Error('it does not go back to where it came from');
     expect(back.ms).toBeLessThan(grew.ms);
-    await closeLibrary(win);
 
     // Reveal with masks: the page of a tab is uncovered by an edge.
     await forget(win);
-    await win.getByRole('tab', { name: 'Templates' }).click();
+    await library.getByRole('tab', { name: 'Media' }).click();
     await expect
       .poll(async () => (await moves(win, 'pour')).some((m) => m.frames[1]?.['clipPath']?.includes('100%')))
       .toBe(true);
-    await win.getByRole('tab', { name: 'Playlists' }).click();
+    await library.getByRole('tab', { name: 'Presentations' }).click();
+    await closeLibrary(win);
 
     // Stage the focus: round a menu, and gone with it.
     const node = win.getByTestId('playlist-node').filter({ hasText: SABHA });
