@@ -121,6 +121,16 @@ test('the slide changes open as a gallery: Big moments first, and only the one p
         await letTimePass(ed, 420, 'the slide before stands a moment, then the change is on its way');
         expect(await moving(ed)).toEqual([kind]);
       }
+      // Curved reveal, one of the rest further down.
+      const curved = tile(ed, 'curved-reveal');
+      await curved.scrollIntoViewIfNeeded();
+      await drawn(ed);
+      await curved.screenshot({ path: test.info().outputPath('curved-still.png') });
+      await curved.hover();
+      await letTimePass(ed, 420, 'the change is on its way');
+      expect(await moving(ed)).toEqual(['curved-reveal']);
+      await expect(note).toContainText('from below behind a curve');
+      await curved.screenshot({ path: test.info().outputPath('curved-moving.png') });
       await tile(ed, 'whirlwind').hover();
       await expect(note).toContainText('Not for a slide with a murti or a saint’s photo.');
       await ed.mouse.move(5, 5);
