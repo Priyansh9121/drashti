@@ -252,7 +252,9 @@ async function placeOf(loc: Locator, at = { x: 0.5, y: 0.5 }) {
   await one.waitFor({ state: 'visible', timeout: 3500 });
   await one.evaluate((el) => {
     const r = el.getBoundingClientRect();
-    if (r.top < 0 || r.bottom > innerHeight) el.scrollIntoView({ block: 'nearest' });
+    // Under its list's foot or a bar over it: brought into sight first, as a hand does.
+    const over = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    if (!over || !(el.contains(over) || over.contains(el))) el.scrollIntoView({ block: 'center' });
   });
   const box = await one.boundingBox();
   if (!box) throw new Error('nothing there to press');
