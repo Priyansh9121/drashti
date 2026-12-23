@@ -179,8 +179,9 @@ export function climber(s: Scene): Actor | null {
       depth: 'time',
       bird: at(s, CLIMBER, p.tall ? 1700 : Math.min(1858, x), 768, {
         yaw: glance ? -45 : -22,
-        turn: -0.17 + 0.11 * hit,
-        wings: [1.35, 0.55],
+        // On a tall screen the time is out of its reach: it only stands there.
+        turn: p.tall ? 0 : -0.17 + 0.11 * hit,
+        wings: p.tall ? [0.2, 0.2] : [1.35, 0.55],
         look: glance ? [-0.8, 0.4] : [0, 0.02],
         lids: Math.max(shutFor(t, 3), 0.34),
         squash: breath(t, 0) + 0.05 * hit,

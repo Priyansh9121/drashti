@@ -195,7 +195,7 @@ const hill = (w: number, h: number): HTMLCanvasElement =>
     ctx.drawImage(ART.hill, 0, 0, w, h);
   });
 /** The hill's picture begins this far down (of 1080), and ends here. */
-export const HILL = { top: 400, foot: 1060 } as const;
+const HILL = { top: 400, foot: 1060 } as const;
 /** The near rim of the slide, from one place of its line to another: the upper run, the lower, the lower with its lip. */
 const RIMS = { upper: [16, 30], lower: [34, 52], lip: [34, 58] } as const;
 const brink = (w: number, h: number, run: keyof typeof RIMS): HTMLCanvasElement =>
@@ -499,7 +499,7 @@ export function splash(
   ctx.globalAlpha = 1;
 }
 /** How wide the crown is at a moment of its flight. */
-const spread = (q: number): number => 0.42 + 0.95 * q;
+const spread = (q: number): number => 0.45 + 1.25 * q;
 
 /** Loose snow thrown up `age` ms ago. */
 export function powder(

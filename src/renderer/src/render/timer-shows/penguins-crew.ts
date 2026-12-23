@@ -33,9 +33,9 @@ export const WEARS: readonly (readonly Wear[])[] = [
 ];
 /** How large each is, and how wide. */
 export const SIZE = [1, 1.08, 1, 1.03, 0.98, 0.96, 1.16, 0.94, 1, 0.72];
-export const WIDE = [1, 1, 1, 0.95, 1, 0.96, 1.22, 0.95, 1.02, 1];
+const WIDE = [1, 1, 1, 0.95, 1, 0.96, 1.22, 0.95, 1.02, 1];
 /** Pixels of a unit, in the queue. */
-export const TALL = 192;
+const TALL = 192;
 
 /** The seconds left as each goes in, and so as it sets out. */
 export const wetAt = (i: number): number => 9 - i;
