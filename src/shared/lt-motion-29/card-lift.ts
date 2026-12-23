@@ -40,11 +40,6 @@ const reviewed = reviewedLowerThird(ID);
 if (!reviewed) throw new Error(`card-lift: no reviewed entry`);
 
 export const CARD_LIFT_SHA256 = '1ecf51ebd21847f597458aad53f3c967b43a62fdb8a1e7a50a106d2c3c1fded6';
-export const CARD_LIFT_OPS = {
-  out: 'lowerEdgeFold',
-  takeover: 'elevationLineMorph',
-  loop: 'elevationEdgeHighlight',
-} as const;
 /** out.tracks[0] (accent+panel.lowerEdge, lowerEdgeFold), verbatim. */
 export const CARD_LIFT_OUT_KEYS: readonly LtKey29[] = [
   { atMs: 0, value: 0 },

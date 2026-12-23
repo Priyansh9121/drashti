@@ -78,6 +78,7 @@ import { useDocs, readDocAgain, useWantDocs } from './docs-store';
 import { unfold, useFolded } from './fold-store';
 import { fromNextKey, isNextRow } from './next-row';
 import { useNextRowKey31 } from '../operator/next-puts31';
+import { useRowTimes } from './row-keys';
 import { groupDocId, groupName, type MiddleRow, playlistRows, repeatRows } from './rows';
 import { SlideRow } from './SlideRow';
 import { PresentationPreparing, TrimPreparing } from './PreparingMark';
@@ -507,9 +508,9 @@ function CuesLine({ cues }: { cues: readonly TimerCue[] }) {
  * that is off). Only when it was lost (the row moved, or the button went off): never taken back from
  * where the operator has gone since, even beside it (Tab from the item to Down). Put back as the list
  * is drawn in its new order, and looked at again a frame later (Sessions 31–36: put back only then, a
- * key pressed in between went nowhere).
+ * key pressed in between went nowhere). `still`: the list is not scrolled to it.
  */
-function keepFocus(id: string, on: 'item' | 'up' | 'down'): void {
+function keepFocus(id: string, on: 'item' | 'up' | 'down', still = false): void {
   const row = document.querySelector(`[data-item-row="${CSS.escape(id)}"]`);
   const now = document.activeElement;
   const lost =
@@ -518,7 +519,9 @@ function keepFocus(id: string, on: 'item' | 'up' | 'down'): void {
     (now instanceof HTMLButtonElement && now.disabled && (row?.contains(now) ?? false));
   if (!row || !lost) return;
   const button = on === 'item' ? null : row.querySelector<HTMLElement>(`[data-move="${on}"]:not(:disabled)`);
-  (button ?? row.querySelector<HTMLElement>('[data-testid="playlist-item"]'))?.focus();
+  (button ?? row.querySelector<HTMLElement>('[data-testid="playlist-item"]'))?.focus({
+    preventScroll: still,
+  });
 }
 
 /** An item's slide rows, as the middle shows them. */
@@ -706,11 +709,12 @@ function OrderPicker({
 /** A click from the keyboard (a jump to a row's number, Session 55): as Enter on it. */
 const KEY_CLICK: CardClick = { metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, detail: 0 };
 
-/** Under a presentation's name: why its slides are not there (still being read, unread, gone). */
-function GroupNote({ row }: { row: Extract<MiddleRow, { kind: 'group' }> }) {
-  if (row.read === 'ready' || row.folded) return null;
+/** Under a presentation's name: why its slides are not there (still being read, or `waiting` to be drawn, unread, gone). */
+function GroupNote({ row, waiting }: { row: Extract<MiddleRow, { kind: 'group' }>; waiting: boolean }) {
+  if (row.folded) return null;
   // On the slide pictures' line, 70 px in (audit middle C4), as the slides it stands for will be.
-  if (row.read === 'loading') return <p className="py-1 pl-[70px] text-xs text-muted">Reading its slides…</p>;
+  if (row.read === 'loading' || waiting)
+    return <p className="py-1 pl-[70px] text-xs text-muted">Reading its slides…</p>;
   if (row.read === 'unread')
     return (
       <p
@@ -750,7 +754,7 @@ const NO_SLIDES: readonly SlideMiddleRow[] = [];
 interface PlaylistRowProps {
   listRef: RefObject<HTMLUListElement | null>;
   /** Where the keyboard was before a move, put back in the same commit as the list's new order. */
-  focusFromRef: RefObject<{ id: string; on: 'item' | 'up' | 'down' } | null>;
+  focusFromRef: RefObject<{ id: string; on: 'item' | 'up' | 'down'; still?: boolean } | null>;
   /**
    * A slide's row moved from the keyboard (Alt+↑ ↓, Part 4b), while its moves are under way: the keyboard goes with it
    * in the same commit as each new order, so a key pressed straight after lands on the row that moved.
@@ -765,6 +769,10 @@ interface PlaylistRowProps {
   own: Extract<MiddleRow, { kind: 'item' | 'group' }> | null;
   slides: readonly SlideMiddleRow[];
   doc: PresentationDoc | undefined;
+  /** Made anew in a new place (row-keys.ts): all its slides are drawn at once, as they were in the old one. */
+  whole: boolean;
+  /** Its slides are known, and their rows come in a turn of their own (docs-store.ts). */
+  waiting: boolean;
   platform: string;
   openId: string;
   simple: boolean;
@@ -825,6 +833,8 @@ const PlaylistRow = memo(function PlaylistRow({
   own,
   slides,
   doc,
+  whole,
+  waiting,
   platform,
   openId,
   simple,
@@ -858,8 +868,19 @@ const PlaylistRow = memo(function PlaylistRow({
   const drawn = useRowsDrawn(
     item.id,
     slides.length,
-    slides.findLastIndex((r) => r.key === foundKey || (isSlideLive?.(r) ?? false)),
+    whole
+      ? slides.length - 1
+      : slides.findLastIndex((r) => r.key === foundKey || (isSlideLive?.(r) ?? false)),
   );
+  // Made anew while it has the keyboard: the keyboard goes along to its new place, and the list is not scrolled.
+  const self = useRef<HTMLLIElement>(null);
+  useLayoutEffect(() => {
+    const li = self.current;
+    return () => {
+      if (li?.contains(document.activeElement))
+        focusFromRef.current = { id: item.id, on: 'item', still: true };
+    };
+  }, [focusFromRef, item.id]);
   // A presentation's slide rows move (Part 4b), by a drag or from the keyboard: not a passage's, nor a Repeat
   // Slides playlist's steps.
   const canMoveSlides =
@@ -936,6 +957,7 @@ const PlaylistRow = memo(function PlaylistRow({
   };
   return (
     <li
+      ref={self}
       data-item-index={index}
       data-item-row={item.id}
       data-item-kind={item.kind}
@@ -1070,7 +1092,7 @@ const PlaylistRow = memo(function PlaylistRow({
         />
       )}
       {/* Its slides, a row each, under its name (Session 55); folded, none shows (each keeps its number). */}
-      {group && <GroupNote row={group} />}
+      {group && <GroupNote row={group} waiting={waiting} />}
       {group && !group.folded && slides.length > 0 && (
         <ul
           // The slides' numbers in the cards' column, their pictures nested (audit middle M5): 35 px + 8 + 27,
@@ -1201,7 +1223,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
   useLayoutEffect(() => {
     const keep = focusFrom.current;
     focusFrom.current = null;
-    if (keep) keepFocus(keep.id, keep.on);
+    if (keep) keepFocus(keep.id, keep.on, keep.still);
     const slide = slideFocus.current;
     if (slide) slide.on = keepSlideFocus(slide.itemId, slide.row, (now) => now === slide.on) ?? slide.on;
     keepMadeFocus(items);
@@ -1223,12 +1245,8 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
       ),
     [items, byFolder, view, shownFolder],
   );
-  useListMotion(
-    listRef,
-    rows.map((r) => r.item.id),
-    `${openId}:${shownFolder}`,
-    'data-item-row',
-  );
+  const rowIds = useMemo(() => rows.map((r) => r.item.id), [rows]);
+  useListMotion(listRef, rowIds, `${openId}:${shownFolder}`, 'data-item-row');
   useCascade31(listRef, `${openId}:${shownFolder}`);
   const end: DropSpot = useMemo(() => {
     if (!byFolder) return { at: items.length };
@@ -1276,6 +1294,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
   const isRepeat = node?.kind === 'repeat';
   const repeatId = repeatPresentationId(openId);
   const docs = useDocs((s) => s.docs);
+  const coming = useDocs((s) => s.coming);
   useWantDocs(
     isRepeat
       ? [repeatId]
@@ -1361,6 +1380,11 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
     }
     return out;
   }, [middle]);
+  // A row brought far up is made anew there, and no other is taken out of the page and put in again.
+  const timesAnew = useRowTimes(rowIds, (id) => {
+    const own = byItem.get(id);
+    return own?.row?.kind === 'group' && !own.row.folded ? 1 + own.slides.length : 1;
+  });
   // Jump by number (Session 55): every numbered row puts itself up as a click on it does.
   useEffect(() => {
     setJumpRows(
@@ -1880,8 +1904,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
           // Cmd-A (Ctrl-A): every item shown; Delete on the list itself: the chosen ones (rows take their own).
           if (isSelectAll(e, platform)) {
             e.preventDefault();
-            const ids = rows.map((r) => r.item.id);
-            usePlaylists.setState({ marked: ids, anchorId: ids[0] ?? null });
+            usePlaylists.setState({ marked: rowIds, anchorId: rowIds[0] ?? null });
           } else if (e.target === e.currentTarget && isRemoveKey(e, platform) && marked.length > 0) {
             e.preventDefault();
             requestRemoveMarkedItems();
@@ -1929,11 +1952,19 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
             );
           // Its row in the middle's rows (Session 55): its number, or its name row and its slides.
           const own = byItem.get(item.id);
-          const slides = own?.slides ?? NO_SLIDES;
+          const group = own?.row?.kind === 'group' ? own.row.item : null;
+          // The one on the screens, the one shown and the one Find is at never wait for their turn.
+          const waiting =
+            group !== null &&
+            coming.has(groupDocId(group)) &&
+            ![liveItem, shownItem, found?.itemId].includes(item.id);
+          const slides = waiting ? NO_SLIDES : (own?.slides ?? NO_SLIDES);
           const chosen = isMarked && anchorId === item.id;
           return (
             <PlaylistRow
-              key={item.id}
+              key={`${item.id} ${String(timesAnew(item.id))}`}
+              whole={timesAnew(item.id) > 0}
+              waiting={waiting}
               listRef={listRef}
               focusFromRef={focusFrom}
               slideFocusRef={slideFocus}

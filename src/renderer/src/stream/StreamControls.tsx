@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Words31 } from '../ui/Answers31';
 import type { StreamStatus } from '../../../shared/stream';
 import { placeName, STREAM_PRESETS } from '../../../shared/stream';
 import { Button } from '../ui/Button';
 import { ConsoleIcon30 } from '../ui/ConsoleButtonPaint30';
 import { cx } from '../ui/cx';
+import { useDeviceNow } from '../ui/device-now';
 import { ConfirmDialog } from '../ui/Dialog';
 import { HardDrive, Radio, Square, Wifi, WifiOff } from '../ui/icons';
 import { Notice } from '../ui/Notice';
@@ -22,20 +23,6 @@ const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
  * public. No key starts or ends one. Recording can go with the stream or
  * without it, and a dropped connection never stops it.
  */
-
-/** Now, once a second (for the time on air). */
-function useNow(): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => {
-      setNow(Date.now());
-    }, 1000);
-    return () => {
-      clearInterval(t);
-    };
-  }, []);
-  return now;
-}
 
 /** 1:02:03, or 2:03 under an hour. */
 export function clock(ms: number): string {
@@ -127,7 +114,7 @@ export function OnAirControls({ status }: { status: StreamStatus }) {
   const [asking, setAsking] = useState<'live' | 'end' | null>(null);
   const work = useWorkProps30('stream-go-live');
   const holdOrigin = useWorkHold30('stream-go-live');
-  const now = useNow();
+  const now = useDeviceNow();
   const profile = useStream((s) => s.profiles?.profiles.find((p) => p.id === s.profiles?.activeId));
   const live = status.live;
   const on = live.state !== 'off';
@@ -294,7 +281,7 @@ export function OnAirControls({ status }: { status: StreamStatus }) {
 }
 
 export function RecordingControls({ status }: { status: StreamStatus }) {
-  const now = useNow();
+  const now = useDeviceNow();
   const rec = status.recording;
   const on = rec.state !== 'off';
   return (

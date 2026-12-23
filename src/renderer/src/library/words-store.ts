@@ -5,7 +5,6 @@ import type { ReadWordsProgress } from '../../../shared/read-words';
 import { pulsePressed31 } from '../motion/pulse31';
 import { clickPresentation, loadLibrary, selectPresentation, useLibrary } from './library-store';
 import { pushRemoval } from './undo';
-import { revisionBack } from './undo-revision';
 
 /*
  * The words editor: a presentation's words as plain text (the lyrics format),
@@ -196,9 +195,10 @@ async function afterSave(presentationId: string, name: string, revisionId: strin
       text: `Edited the words of “${name}”`,
       again: true,
       restore: async () => {
-        if (!revisionBack(await window.drashti.library.restoreRevision(revisionId))) return false;
-        if (useLibrary.getState().selectedId === presentationId) await selectPresentation(presentationId);
-        return true;
+        const back = await window.drashti.library.restoreRevision(revisionId);
+        if (back.ok && useLibrary.getState().selectedId === presentationId)
+          await selectPresentation(presentationId);
+        return back;
       },
     });
   closeWords();
