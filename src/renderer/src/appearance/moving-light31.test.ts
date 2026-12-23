@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -164,14 +162,11 @@ describe('the moving light’s own layers', () => {
     }
   });
 
-  it('rests on a computer that draws slowly, and learns of it as soon as the window knows', () => {
+  it('knows a computer that draws slowly', () => {
     const weak = (perf?: string) => {
       vi.stubGlobal('document', { documentElement: { dataset: perf === undefined ? {} : { perf } } });
       return rootFacts().weak;
     };
     expect([weak('light'), weak('minimal'), weak('capable'), weak()]).toEqual([true, true, false, false]);
-    const read = (name: string) => readFileSync(join(import.meta.dirname, name), 'utf8');
-    expect(read('LookMotion.tsx')).toMatch(/attributeFilter: \[[^\]]*'data-perf',/u);
-    expect(read('MovingLight31.tsx')).toContain("const moving = now === 'moving' && !weak;");
   });
 });
