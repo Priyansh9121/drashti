@@ -1,4 +1,4 @@
-import type { Box, ShowFrame } from './frame';
+import { type Box, END_MS, type ShowFrame } from './frame';
 
 /*
  * What the animated timers share (alpha.31): where each character stands, the metals, a soft light, chance that is the
@@ -340,9 +340,8 @@ export function digitWidth(ctx: CanvasRenderingContext2D, f: ShowFrame): number 
   return Math.round(ctx.measureText('0').width * 10);
 }
 
-/** Dark and soft round the middle, for a message to be read over an end that shines; as strong as `a`. */
-export function quiet(ctx: CanvasRenderingContext2D, f: ShowFrame, a: number): void {
-  const pic = picture('quiet', 128, 128, (c) => {
+const dusk = (): HTMLCanvasElement =>
+  picture('quiet', 128, 128, (c) => {
     const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
     g.addColorStop(0, 'rgba(3, 6, 18, 0.88)');
     g.addColorStop(0.6, 'rgba(3, 6, 18, 0.72)');
@@ -350,9 +349,11 @@ export function quiet(ctx: CanvasRenderingContext2D, f: ShowFrame, a: number): v
     c.fillStyle = g;
     c.fillRect(0, 0, 128, 128);
   });
+/** Dark and soft round the middle, for a message to be read over an end that shines; as strong as `a`. */
+export function quiet(ctx: CanvasRenderingContext2D, f: ShowFrame, a: number): void {
   const middle = f.numbers.y + f.numbers.h / 2;
   ctx.globalAlpha = unit(a);
-  ctx.drawImage(pic, f.w * 0.04, middle - f.h * 0.27, f.w * 0.92, f.h * 0.54);
+  ctx.drawImage(dusk(), f.w * 0.04, middle - f.h * 0.27, f.w * 0.92, f.h * 0.54);
   ctx.globalAlpha = 1;
 }
 
@@ -431,4 +432,19 @@ export function remembered<T>(most: number): (key: string, make: () => T) => T {
     }
     return made;
   };
+}
+
+/** Whether the timer's label stands at the top: the numbers then stand lower than the middle. */
+export const labelled = (f: ShowFrame): boolean => f.numbers.y + f.numbers.h / 2 > f.h * 0.525;
+/** As `quiet`, behind the label, where one stands. */
+export function quietLabel(ctx: CanvasRenderingContext2D, f: ShowFrame, a: number): void {
+  if (a <= 0 || !labelled(f)) return;
+  ctx.globalAlpha = unit(a);
+  ctx.drawImage(dusk(), f.w * 0.23, -f.h * 0.02, f.w * 0.54, f.h * 0.25);
+  ctx.globalAlpha = 1;
+}
+/** The time an end moves by (ms from zero): it slows in its last 1.4 s, so that nothing stops short at `END_MS`. */
+export function resting(past: number): number {
+  const late = Math.max(0, Math.min(past, END_MS) - (END_MS - 1400));
+  return Math.min(past, END_MS) - late ** 2 / 2800;
 }
