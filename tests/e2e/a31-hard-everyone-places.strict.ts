@@ -130,13 +130,16 @@ const zoomTo = (page: Page, factor: number) =>
   );
 
 /** The keyboard's ring on one of each kind of control in sight. */
+let ringsRead = 0;
 async function rings(page: Page, root: string, known?: Set<string>): Promise<string[]> {
   const out: string[] = [];
+  let [asked, read] = [0, 0];
   // The place was opened with the mouse: the ring is for the keyboard, and shows from its first key on.
   await page.keyboard.press((await page.locator('[role="menu"]').count()) > 0 ? 'ArrowDown' : 'Tab');
   for (const kind of await kindsOn(page, root)) {
     if (kind.off || known?.has(kind.kind)) continue;
     known?.add(kind.kind);
+    asked += 1;
     const thing = (await everyThing(page, root)).find(
       (t) =>
         kind.name.startsWith(`${t.testid} “`) ||
@@ -150,6 +153,7 @@ async function rings(page: Page, root: string, known?: Set<string>): Promise<str
       await letTimePass(page, 500, 'the ring is at rest');
       seen = await ringSeen(page, thing);
     }
+    if (seen) read += 1;
     if (seen && seen.share < enough) {
       const picture = `ring-${String(Math.floor(Date.now()))}.png`;
       writeFileSync(join(OUT, picture), seen.picture);
@@ -158,6 +162,9 @@ async function rings(page: Page, root: string, known?: Set<string>): Promise<str
       );
     }
   }
+  ringsRead += read;
+  if (asked > 0 && read === 0)
+    out.push(`the keyboard's ring could be read on none of ${String(asked)} controls`);
   return out;
 }
 
@@ -179,6 +186,20 @@ async function see(way: Way, page: Page, cdp: CDPSession, on: boolean): Promise<
       features: [{ name: 'prefers-reduced-motion', value: 'reduce' }, ...way.features],
     });
   if (way.eyes) await cdp.send('Emulation.setEmulatedVisionDeficiency', { type: on ? way.eyes : 'none' });
+  // The page itself must say that it is so: a way that never took would find no fault.
+  const asks = [
+    ...Object.entries(way.media ?? {}).map(([name, value]) => [
+      name
+        .replace(/[A-Z]/gu, (c) => `-${c.toLowerCase()}`)
+        .replace(/^(contrast|color-scheme)$/u, 'prefers-$1'),
+      String(value),
+    ]),
+    ...(way.features ?? []).map(({ name, value }) => [name, value]),
+  ].map(([name, value]) => `(${name}: ${value})`);
+  if (on)
+    for (const asked of asks)
+      if (!(await page.evaluate((asked) => matchMedia(asked).matches, asked)))
+        throw new Error(`The page does not know that it is ${asked}.`);
 }
 
 for (const way of ways)
@@ -187,6 +208,7 @@ for (const way of ways)
     const faults: string[] = [];
     let read = 0;
     let seen = 0;
+    ringsRead = 0;
     const main = await win.context().newCDPSession(win);
     for (const place of placesOf(app, win)) {
       if (only && !only.includes(place.name)) continue;
@@ -239,14 +261,14 @@ for (const way of ways)
     }
     writeFileSync(join(OUT, `${way.name}.txt`.replace(/ /gu, '-')), `${faults.join('\n')}\n`);
     console.log(
-      `${way.name}: ${String(seen)} places, ${String(read)} lines of words, ${String(faults.length)} faults`,
+      `${way.name}: ${String(seen)} places, ${String(read)} lines of words, ${String(ringsRead)} rings, ${String(faults.length)} faults`,
     );
     expect(faults).toEqual([]);
+    expect(seen, 'places looked at').toBeGreaterThan(0);
   });
 
 test('every place opened and left with reduced motion: nothing moves', async () => {
   test.setTimeout(600_000);
-  await win.emulateMedia({ reducedMotion: 'reduce' });
   await win.evaluate(() => {
     document.getElementById('a31-still')?.remove();
     delete (globalThis as { a31Still?: boolean }).a31Still;
@@ -281,14 +303,48 @@ test('every place opened and left with reduced motion: nothing moves', async () 
   const moved = (page: Page) =>
     page.evaluate(() => {
       const g = globalThis as { a31Moves?: Set<string> };
-      const all = [...(g.a31Moves ?? [])];
-      g.a31Moves?.clear();
+      if (!g.a31Moves) throw new Error('Nobody watched this page.');
+      const all = [...g.a31Moves];
+      g.a31Moves.clear();
       return all;
     });
   await watch(win);
+  /** A thing of the test's own that moves is seen by the watch: else its silence says nothing. */
+  const watched = async (page: Page) => {
+    expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
+    const all = await moved(page);
+    await page.evaluate(async () => {
+      const thing = document.body.appendChild(document.createElement('i'));
+      thing.dataset['testid'] = 'a31-moves';
+      await thing.animate([{ transform: 'none' }, { transform: 'translateX(9px)' }], 200).finished;
+      thing.remove();
+    });
+    expect(
+      (await moved(page)).filter((m) => m.startsWith('a31-moves')),
+      'the watch sees',
+    ).toHaveLength(1);
+    return all;
+  };
+  const places = placesOf(app, win).filter((place) => !only || only.includes(place.name));
+  // Without the person's wish the app does move: the same places, or the test would pass where nothing ever moves.
+  await win.emulateMedia({ reducedMotion: 'no-preference' });
+  let free = 0;
+  for (const place of places.slice(0, 4)) {
+    await place.go();
+    free += (await moved(win)).length;
+    await place.back();
+    free += (await moved(win)).length;
+  }
+  console.log(
+    `${String(free)} movements in ${String(Math.min(4, places.length))} places with movement allowed`,
+  );
+  expect(free, 'movements with movement allowed').toBeGreaterThan(0);
+  await win.emulateMedia({ reducedMotion: 'reduce' });
+  await letTimePass(win, 1000, 'what began before has ended');
+  await moved(win);
   const faults: string[] = [];
-  for (const place of placesOf(app, win)) {
-    if (only && !only.includes(place.name)) continue;
+  let pointed = 0;
+  for (const place of places) {
     const { page } = await place.go();
     if (page !== win) {
       await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -300,12 +356,17 @@ test('every place opened and left with reduced motion: nothing moves', async () 
         .locator(`[data-a31-kind="${kind.n}"]`)
         .first()
         .hover({ timeout: 1000 })
+        .then(() => (pointed += 1))
         .catch(() => undefined);
-    faults.push(...(await moved(page)).map((m) => `${place.name}: ${m}`));
+    faults.push(...(await watched(page)).map((m) => `${place.name}: ${m}`));
     await place.back();
     faults.push(...(await moved(win)).map((m) => `${place.name}, left: ${m}`));
   }
   writeFileSync(join(OUT, 'moves.txt'), `${faults.join('\n')}\n`);
+  console.log(
+    `${String(places.length)} places, ${String(pointed)} controls pointed at, ${String(faults.length)} movements`,
+  );
+  expect(pointed).toBeGreaterThan(places.length);
   expect(faults).toEqual([]);
 });
 
@@ -317,6 +378,8 @@ test('every place, what a screen reader is told of it', async () => {
     const { page } = await place.go();
     await still(page);
     const lines = await told(page);
+    if (lines.length < 5)
+      faults.push(`${place.name}: a screen reader is told of ${String(lines.length)} things only`);
     writeFileSync(
       join(OUT, `told-${place.name.replace(/[ ,]+/gu, '-')}.txt`),
       lines.map((t) => `${t.role} “${t.name}” ${t.states}`).join('\n'),
@@ -334,7 +397,8 @@ test('every place, in every colour', async () => {
   const faults: string[] = [];
   const known = new Map(ids.map((id) => [id, new Set<string>()]));
   const pressed = new Map(ids.map((id) => [id, new Set<string>()]));
-  let [read, looked] = [0, 0];
+  let [read, looked, small] = [0, 0, 0];
+  ringsRead = 0;
   for (const place of placesOf(app, win)) {
     if (only && !only.includes(place.name)) continue;
     try {
@@ -345,7 +409,8 @@ test('every place, in every colour', async () => {
       const simple = place.name.startsWith('Simple');
       for (const id of ids) {
         const say = (line: string) => faults.push(`${place.name}, ${id}: ${line}`);
-        const ground = APPROVED_COLOURS_30.find((c) => c.id === id)?.t.bg ?? '';
+        const ground = APPROVED_COLOURS_30.find((c) => c.id === id)?.t.bg;
+        if (!ground) throw new Error(`No colour ${id}.`);
         await win.evaluate(
           async ([id, simple]) => {
             const d = (globalThis as PageGlobals).drashti;
@@ -371,7 +436,10 @@ test('every place, in every colour', async () => {
           if (kind.off || !had || had.has(kind.kind)) continue;
           had.add(kind.kind);
           const s = await statesOf(page, cdp, kind);
-          if (!s) continue;
+          if (!s) {
+            small += 1;
+            continue;
+          }
           looked += 1;
           if (kind.button && s.press < 0.01)
             say(`a press on ${kind.name} is not seen (${(s.press * 100).toFixed(1)} % of it changes)`);
@@ -393,7 +461,8 @@ test('every place, in every colour', async () => {
   }
   writeFileSync(join(OUT, 'colours.txt'), `${faults.join('\n')}\n`);
   console.log(
-    `${String(ids.length)} colours, ${String(read)} lines of words, ${String(looked)} kinds of control, ${String(faults.length)} faults`,
+    `${String(ids.length)} colours, ${String(read)} lines of words, ${String(looked)} kinds of control (${String(small)} could not be read), ${String(ringsRead)} rings, ${String(faults.length)} faults`,
   );
   expect(faults).toEqual([]);
+  expect(looked, 'controls looked at').toBeGreaterThan(small);
 });

@@ -1,0 +1,40 @@
+import type { EngineState } from '../../../shared/engine/state';
+import { mediaInState } from '../../../shared/node-media';
+import type { PictureLook } from '../../../shared/picture-look';
+
+/** What a screen knows of its pictures: their looks, and which can draw no see-through pixel (slide-backing.ts). */
+export interface KnownPictures {
+  readonly pictures: Record<string, PictureLook>;
+  readonly opaque: readonly string[];
+}
+
+const NONE: readonly string[] = [];
+/** How many that have left are kept: more than can fade out at once, and an evening of a thousand photos adds none. */
+const LEFT = 12;
+const same = (a: Record<string, PictureLook>, b: Record<string, PictureLook>) =>
+  a === b ||
+  (Object.keys(a).length === Object.keys(b).length &&
+    Object.entries(a).every(([id, look]) => b[id] === look));
+
+/**
+ * As the state says of the pictures up and coming next; of one that has just left it, as it last was (`was`). The state
+ * names only what is up and next, while a slide or a background is still drawn as it fades out: a cropped or brightened
+ * photo went back to how it was taken at the first frame of the Fade that took it off, and without a graphics chip no
+ * Fade from one photo to another could be painted once (SlideLayerView.tsx, laidOver).
+ */
+export function knownPictures(was: KnownPictures | null, state: EngineState): KnownPictures {
+  const opaque = state.opaquePictures ?? NONE;
+  if (was === null) return { pictures: state.pictures, opaque };
+  const gone = Object.keys(was.pictures).filter((id) => !(id in state.pictures));
+  const unsaid = was.opaque.filter((id) => !opaque.includes(id));
+  const { now, next } = gone.length + unsaid.length > 0 ? mediaInState(state) : { now: [], next: [] };
+  const left = (id: string) => !now.includes(id) && !next.includes(id);
+  const looks = Object.entries(was.pictures)
+    .filter(([id]) => gone.includes(id) && left(id))
+    .slice(-LEFT);
+  const pictures = looks.length > 0 ? { ...Object.fromEntries(looks), ...state.pictures } : state.pictures;
+  const whole = [...unsaid.filter(left).slice(-LEFT), ...opaque];
+  const sameWhole = whole.length === was.opaque.length && whole.every((id) => was.opaque.includes(id));
+  if (sameWhole && same(pictures, was.pictures)) return was;
+  return { pictures, opaque: sameWhole ? was.opaque : whole };
+}

@@ -213,7 +213,7 @@ function drawCase(ctx: Ctx, b: Box, p: number, metal: Metal, turn: number, lit: 
   const o = grown(b, p);
   const r = p * 1.25;
   const polish = (from: number) => {
-    const g = ctx.createConicGradient(from, o.x + o.w / 2, o.y + o.h / 2);
+    const g = ctx.createConicGradient(from % (2 * Math.PI), o.x + o.w / 2, o.y + o.h / 2);
     const inks = [3, 1, 0, 2, 3, 4, 3, 1, 0, 1, 3, 4, 3];
     inks.forEach((m, i) => {
       g.addColorStop(i / 12, metal[m] ?? metal[1]);
@@ -467,7 +467,7 @@ function drawWall(ctx: Ctx, f: ShowFrame, metal: Metal, cx: number, cy: number):
   ctx.fillStyle = ramp(ctx, band, [0, warm(0)], [0.5, warm(0.12 * (1 - shown))], [1, warm(0)]);
   ctx.fillRect(0, 0, f.w, f.h);
   if (shown > 0) {
-    const beams = ctx.createConicGradient(time / 5200, cx, cy);
+    const beams = ctx.createConicGradient((time / 5200) % (2 * Math.PI), cx, cy);
     for (let i = 0; i <= 10; i++) beams.addColorStop(i / 10, warm(i % 2 === 0 ? 0 : 0.3 * shown));
     ctx.fillStyle = beams;
     ctx.fillRect(0, 0, f.w, f.h);

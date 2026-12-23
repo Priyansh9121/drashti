@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { ElectronApplication, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -35,9 +35,15 @@ interface Seen {
   /** Frames without the slide, or without any of the video's pictures (a seek keeps the last one up). */
   empty: number;
   why: string[];
-  /** Frames on which the video was looking for its place. */
-  seeking: number;
+  /** Each run of frames on which the video had no picture of its own time ready: when, and what the video said of itself. */
+  waits: { from: number; to: number; frames: number; notSeeking: number; at: number[] }[];
   frames: number;
+}
+/** One reading of the window's own pixels by its Main, and how much of it was black (0 to 1). */
+interface Read {
+  from: number;
+  to: number;
+  black: number;
 }
 
 const dispatch = (win: Page, command: unknown) =>
@@ -46,7 +52,8 @@ const dispatch = (win: Page, command: unknown) =>
 /** Each frame of the node's output from now on: which slide it shows or is changing to, and whether anything is gone. */
 const watch = (out: Page) =>
   out.evaluate(() => {
-    const kept: Seen = { seen: [], empty: 0, why: [], seeking: 0, frames: 0 };
+    const kept: Seen = { seen: [], empty: 0, why: [], waits: [], frames: 0 };
+    let waiting = false;
     const drawn = new WeakMap<HTMLVideoElement, string>();
     (globalThis as unknown as { x6: Seen }).x6 = kept;
     const look = () => {
@@ -57,7 +64,19 @@ const watch = (out: Page) =>
       const videos = [...document.querySelectorAll<HTMLVideoElement>('[data-layer="background"] video')];
       for (const v of videos) if (v.readyState >= 2) drawn.set(v, v.currentSrc);
       const up = videos.some((v) => drawn.get(v) === v.currentSrc && !v.error);
-      if (videos.every((v) => v.readyState < 2)) kept.seeking += 1;
+      const waits = videos.every((v) => v.readyState < 2);
+      if (waits) {
+        if (!waiting) kept.waits.push({ from: Date.now(), to: 0, frames: 0, notSeeking: 0, at: [] });
+        const wait = kept.waits.at(-1);
+        if (wait) {
+          wait.to = Date.now();
+          wait.frames += 1;
+          if (!videos.some((v) => v.seeking)) wait.notSeeking += 1;
+          const at = videos[0]?.currentTime ?? -1;
+          if (wait.at.at(-1) !== at) wait.at.push(at);
+        }
+      }
+      waiting = waits;
       if (slide < 0 || !up) {
         kept.empty += 1;
         const why = `slide ${slide}, videos ${videos.map((v) => `${v.readyState}${v.seeking ? ' seeking' : ''}`).join(' and ') || 'none'}`;
@@ -68,6 +87,29 @@ const watch = (out: Page) =>
     };
     requestAnimationFrame(look);
   });
+/** The node's Main reads its output window's pixels (capturePage) again and again, until it is asked for them. */
+const readPixels = (node: ElectronApplication, url: string) =>
+  node.evaluate(({ BrowserWindow }, url) => {
+    const reads: Read[] = [];
+    (globalThis as unknown as { x6Reads: Read[] }).x6Reads = reads;
+    const read = async (): Promise<void> => {
+      const w = BrowserWindow.getAllWindows().find((b) => !b.isDestroyed() && b.webContents.getURL() === url);
+      if (!w) return;
+      const from = Date.now();
+      const image = await w.webContents.capturePage().catch(() => null);
+      if (image && !image.isEmpty()) {
+        const bgra = image.resize({ width: 32, height: 18 }).toBitmap();
+        let black = 0;
+        for (let i = 0; i + 3 < bgra.length; i += 4)
+          if (Math.max(bgra[i] ?? 0, bgra[i + 1] ?? 0, bgra[i + 2] ?? 0) < 12) black += 1;
+        reads.push({ from, to: Date.now(), black: black / (bgra.length / 4) });
+      }
+      setTimeout(() => void read(), 15);
+    };
+    void read();
+  }, url);
+const pixelsOf = (node: ElectronApplication) =>
+  node.evaluate(() => (globalThis as unknown as { x6Reads: Read[] }).x6Reads);
 const seenBy = (out: Page) => out.evaluate(() => (globalThis as unknown as { x6: Seen }).x6);
 
 const shownOn = (out: Page) =>
@@ -193,6 +235,7 @@ test('a node on a bad Wi-Fi shows LIVE again after every break: the slide, the v
       expect.poll(unlike, { message: `${what}: the node shows LIVE`, timeout }).toBe('');
     await alike('before any break', 60_000);
     await watch(nodeOut);
+    await readPixels(node.app, nodeOut.url());
 
     let slide = 0;
     const shown = async (index: number) =>
@@ -213,16 +256,26 @@ test('a node on a bad Wi-Fi shows LIVE again after every break: the slide, the v
       const back = Date.now();
       await alike(`after a break of ${seconds} s`, 20_000);
       const caughtUp = Date.now() - back;
-      const { seen, empty, why, seeking, frames } = await seenBy(nodeOut);
+      const { seen, empty, why, waits, frames } = await seenBy(nodeOut);
+      const reads = await pixelsOf(node.app);
+      const blackest = Math.max(...reads.map((p) => p.black));
+      for (const w of waits.filter((one) => one.from >= wentAt)) {
+        const during = reads.filter((p) => p.from >= w.from && p.to <= w.to);
+        console.log(
+          `NODE VIDEO WAITED ${w.frames} frames, ${w.to - w.from} ms, ${w.from - back} ms after the Wi-Fi's return; frames on which it was not seeking: ${w.notSeeking}; its own time ${w.at.map((t) => t.toFixed(3)).join(' ')}; the window read ${during.length} times in it, black at most ${Math.round(100 * Math.max(0, ...during.map((p) => p.black)))} in 100`,
+        );
+      }
       console.log(
-        `NODE BREAK ${seconds} s (really ${back - wentAt} ms): the same as LIVE ${caughtUp} ms after; ${frames} frames, ${empty} without slide or video ${JSON.stringify(why)}, ${seeking} with the video looking for its place; slides ${seen.map((s) => s.slide).join(' ')}`,
+        `NODE BREAK ${seconds} s (really ${back - wentAt} ms): the same as LIVE ${caughtUp} ms after; ${frames} frames, ${empty} without slide or video ${JSON.stringify(why)}; its pixels read ${reads.length} times, black at most ${Math.round(100 * blackest)} in 100; slides ${seen.map((s) => s.slide).join(' ')}`,
       );
       expect(
         seen.map((s) => s.slide),
         'the node’s slides in the order it showed them: an old one never comes back',
       ).toEqual([...seen.map((s) => s.slide)].sort((a, b) => a - b));
-      if (seconds < MAY_GO_BLACK_AFTER_S)
+      if (seconds < MAY_GO_BLACK_AFTER_S) {
+        expect(blackest, 'the most of the node’s screen that was black at once').toBeLessThan(0.7);
         expect(empty, 'frames on which the node’s screen had lost its slide or its video').toBe(0);
+      }
     }
     // On a Wi-Fi that loses three packets in ten the show still follows.
     wifi.faults = { lossPct: 30, delayMs: 20 };

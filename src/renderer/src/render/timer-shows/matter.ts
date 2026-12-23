@@ -164,7 +164,10 @@ export function scratch(name: string, w: number, h: number): CanvasRenderingCont
 }
 
 let cloth: CanvasPattern | null = null;
-/** Ink of running lava: `size` its grain, moved by `x`, `y`. */
+/**
+ * Ink of running lava: `size` its grain, moved by `x`, `y`; within one grain, as it is the same again after it, and far
+ * out (a clock that has stood for days) a graphics card has no digits left for parts of a pixel, and tears it in stripes.
+ */
 export function molten(
   ctx: CanvasRenderingContext2D,
   size: number,
@@ -172,7 +175,7 @@ export function molten(
   y: number,
 ): CanvasPattern | string {
   cloth ??= ctx.createPattern(lava(), 'repeat');
-  cloth?.setTransform(new DOMMatrix([size / 256, 0, 0, size / 256, x, y]));
+  cloth?.setTransform(new DOMMatrix([size / 256, 0, 0, size / 256, x % size, y % size]));
   return cloth ?? '#ff8a2a';
 }
 

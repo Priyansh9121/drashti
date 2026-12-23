@@ -112,11 +112,11 @@ beforeAll(async () => {
 });
 
 /** A trial's own copy of that data folder. Removed at its end: only ever the folder made here. */
-function trial(run: (dir: string) => void): void {
+function trial<T>(run: (dir: string) => T): T {
   const own = mkdtempSync(join(tmpdir(), 'drashti-roll-back-trial-'));
   try {
     cpSync(made, own, { recursive: true });
-    run(own);
+    return run(own);
   } finally {
     disk.answer = null;
     rmSync(own, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
@@ -125,14 +125,8 @@ function trial(run: (dir: string) => void): void {
 
 /** A trial for the first change of the disk, the second, and so on; `run` gives false when none was left to stop at. */
 function eachChange(run: (dir: string, change: number) => boolean): number {
-  let more = true;
-  let change = 0;
-  while (more) {
-    change++;
-    trial((dir) => {
-      more = run(dir, change);
-    });
-  }
+  let change = 1;
+  while (trial((dir) => run(dir, change))) change++;
   return change - 1;
 }
 
@@ -271,7 +265,10 @@ describe('the way back from a restore (alpha.31)', () => {
       const wal = `${file}-wal`;
       let gone = false;
       // Killed at its first move: noted, and the copy whole beside.
-      disk.answer = (op, paths) => ((gone ||= op === 'rename' && paths[0] === wal) ? 'EIO' : null);
+      disk.answer = (op, paths) => {
+        gone ||= op === 'rename' && paths[0] === wal;
+        return gone ? 'EIO' : null;
+      };
       rollBackRestore(dir, keptIn, { now: at(2) });
       disk.answer = null;
       expect(existsSync(`${file}.from-before`)).toBe(true);
