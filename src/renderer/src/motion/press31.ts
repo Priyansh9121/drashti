@@ -1,0 +1,95 @@
+/*
+ * The control last pressed by the mouse, with its place and its look as it was pressed: what a dialog grows out of and
+ * folds back into (pour31.ts), and where the ring of work just done goes out from (pulse31.ts). Kept because by then the
+ * control may be gone: a menu's choice, the Undo line, a dialog's own Save.
+ */
+export interface Pressed31 {
+  readonly control: HTMLElement;
+  /** Where it stood as it was pressed. */
+  readonly box: DOMRect;
+  /** Its own colours and the turn of its corners, as they were: they can no longer be read once it is gone. */
+  readonly look: Look31;
+  readonly at: number;
+  /** The menu or dialog it was in, and the press outside it that opened that. */
+  readonly over: Element | null;
+  readonly home: Pressed31 | null;
+}
+
+export interface Look31 {
+  /** Its face from top to bottom where that is a gradient, and its one colour; its edge; its words. */
+  readonly face: string;
+  readonly ground: string;
+  readonly edge: string;
+  readonly words: string;
+  readonly round: number;
+}
+export function lookOf31(control: Element): Look31 {
+  const style = getComputedStyle(control);
+  return {
+    face: style.backgroundImage,
+    ground: style.backgroundColor,
+    edge: style.borderTopColor,
+    words: style.color,
+    round: parseFloat(style.borderTopLeftRadius) || 0,
+  };
+}
+
+const CONTROLS =
+  "button, a[href], summary, [role='button'], [role='menuitem'], [role='menuitemcheckbox'], [role='menuitemradio'], [role='option'], [role='tab'], .today-tile";
+const OVER = "[role='menu'], [role='dialog'], [role='alertdialog']";
+
+let last: Pressed31 | null = null;
+/** The last thing done in the window was that press, not a key and not a press on nothing. */
+let fresh = false;
+/** The press that opened a dialog, as the dialog knew it when it opened (pour31.ts); null where no press did. */
+const opened = new WeakMap<Element, Pressed31 | null>();
+
+/** Heard once a window (answers-bindings31.ts). `point`: a right-click, whose menu begins at the pointer. */
+export function rememberPress31(target: Element | null, at: number, point?: { x: number; y: number }): void {
+  const control = target?.closest<HTMLElement>(CONTROLS) ?? null;
+  const over = target?.closest(OVER) ?? null;
+  fresh = control !== null;
+  if (!control) {
+    // On a dialog's own ground, or in a field of it: the way back to what opened it is kept.
+    if (!over) last = null;
+    return;
+  }
+  const home = over && last?.over === over ? last.home : last;
+  last = {
+    control,
+    box: point ? new DOMRect(point.x - 8, point.y - 8, 16, 16) : control.getBoundingClientRect(),
+    look: lookOf31(control),
+    at,
+    over,
+    home: over ? (opened.has(over) ? (opened.get(over) ?? null) : home) : null,
+  };
+}
+/** A key was used: nothing comes out of a button for it. In a menu or a dialog, what opened that is still known. */
+export function keyed31(target: Element | null): void {
+  fresh = false;
+  if (!target?.closest(OVER)) last = null;
+}
+export const lastPress31 = (): Pressed31 | null => (fresh ? last : null);
+/** What this dialog came out of, for as long as it is open. */
+export function openedBy31(dialog: Element, press: Pressed31 | null): void {
+  opened.set(dialog, press);
+}
+
+const seen = (control: HTMLElement): boolean =>
+  control.isConnected && control.checkVisibility({ checkOpacity: true, visibilityProperty: true });
+
+/**
+ * Where what was pressed stands now: itself, or, once a menu or a dialog has closed over it, what opened that. Null where
+ * neither is in sight any more.
+ */
+export function pressStands31(press: Pressed31): { control: HTMLElement; box: DOMRect } | null {
+  for (let at: Pressed31 | null = press; at; at = at.home) {
+    if (seen(at.control)) {
+      const box = at.control.getBoundingClientRect();
+      if (box.width > 0 && box.height > 0) return { control: at.control, box };
+    }
+    // It went, and its dialog is still over what opened that.
+    if (at.over?.isConnected) return null;
+  }
+  return null;
+}

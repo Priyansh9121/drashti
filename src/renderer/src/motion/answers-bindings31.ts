@@ -1,4 +1,5 @@
 import { dissolveWords31, notePress31, shake31, stopAnswers31, tickBox31, ANSWERS31 } from './answers31';
+import { keyed31, rememberPress31 } from './press31';
 import { placesIn31, settlePlaces31 } from './notice31';
 
 /*
@@ -140,10 +141,12 @@ export function installAnswers31(doc: Document): () => void {
     win.requestAnimationFrame(look);
   };
 
-  const pointerDown = (event: Event) => {
+  const pointerDown = (event: PointerEvent) => {
     const target = event.target instanceof win.Element ? event.target : null;
     settlePlaces31(placesIn31(doc));
-    notePress31(target, win.performance.now());
+    const now = win.performance.now();
+    notePress31(target, now);
+    rememberPress31(target, now, event.button === 2 ? { x: event.clientX, y: event.clientY } : undefined);
     watching?.();
     holds(target);
   };
@@ -154,6 +157,8 @@ export function installAnswers31(doc: Document): () => void {
     // A shortcut is no control's press. Enter in a field is its form's.
     const enter = event.key === 'Enter' && field && !event.isComposing;
     const from = event.metaKey || event.ctrlKey ? null : enter && target ? refusingPlace31(target) : target;
+    // What a key opens stands there at once, and what it has done is said in words.
+    keyed31(target);
     notePress31(from, win.performance.now());
     if (enter && target && !target.matches('textarea')) {
       const place = refusingPlace31(target);

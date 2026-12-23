@@ -165,7 +165,7 @@ export function Button({
       aria-label={workState && typeof children === 'string' ? children : undefined}
       {...props}
       onClick={(event) => {
-        paint.capturePointer(event.detail > 0);
+        paint.capturePointer(event.detail > 0, event.currentTarget);
         onClick?.(event);
       }}
     >
@@ -300,7 +300,7 @@ export function IconButton({
         )}
         {...props}
         onClick={(event) => {
-          paint.capturePointer(event.detail > 0);
+          paint.capturePointer(event.detail > 0, event.currentTarget);
           onClick?.(event);
         }}
       >

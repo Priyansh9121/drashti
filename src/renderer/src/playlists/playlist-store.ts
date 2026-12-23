@@ -34,6 +34,7 @@ import { keepSame } from '../library/keep-same';
 import { loadMedia } from '../library/library-store';
 import { describeSome, pushRemoval } from '../library/undo';
 import { dustAway31, gatherBack31 } from '../motion/dust31';
+import { pulsePressed31 } from '../motion/pulse31';
 import { useMode } from '../operator/mode-store';
 import type { MediaUsage } from '../../../shared/media-removal';
 import { isVideoRow, type KeptVideo, planRowRemoval, type RowRemoval, rowRemovalText } from './row-removal';
@@ -571,6 +572,7 @@ export async function createNode(isFolder: boolean, parentId: string | null = ne
   const [id] = result.ids;
   await loadTree();
   if (!id) return;
+  pulsePressed31({ mine: true });
   // A newly made playlist is immediately the drop destination, while its name is being entered.
   if (!isFolder) await openPlaylist(id);
   usePlaylists.setState((s) => ({
