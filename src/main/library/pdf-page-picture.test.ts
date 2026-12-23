@@ -242,18 +242,25 @@ it('finds its words where they are seen on paper made larger round the page', as
   }
 });
 
-it('takes marks on a page of nearly as many objects as a slide can have', async () => {
+it('takes marks and a changed word on a page of as many objects as are read from a PDF', async () => {
   const { doc } = await open();
-  const own = page(doc).elements[0];
-  if (!own) throw new Error('no objects');
-  const many = Array.from({ length: 499 }, (_, n) => ({ ...own, id: `own-${String(n)}` }));
-  const marks = (count: number) =>
-    Array.from({ length: count }, (_, n) => ({ ...ring, id: `ring-${String(n)}` }));
-  const sent = (count: number) => {
-    const next = structuredClone(doc);
-    page(next).elements = [...many, ...marks(count)];
-    return editDocSchema.safeParse(next).success;
-  };
-  expect(sent(400)).toBe(true);
-  expect(sent(501)).toBe(false);
+  const words = page(doc).elements.find((element) => element.kind === 'text');
+  if (!words) throw new Error('no words');
+  const full = changed(doc, (slide) => ({
+    ...slide,
+    elements: Array.from({ length: 500 }, (_, n) => ({ ...words, id: `own-${String(n)}` })),
+  }));
+  const kept = (next: EditDoc) => editDocSchema.safeParse(next).success;
+  const both = changed(full, marked);
+  expect(kept(both)).toBe(true);
+  expect(
+    kept(
+      changed(both, (slide) => ({
+        ...slide,
+        elements: slide.elements.map((element, at) =>
+          at === 0 && element.kind === 'text' ? { ...element, text: 'Placeholder changed' } : element,
+        ),
+      })),
+    ),
+  ).toBe(true);
 });

@@ -262,11 +262,8 @@ const slideSchema: z.ZodType<EditSlide> = z.object({
   autoAdvanceMs: autoAdvanceSchema.nullable(),
   // Documents saved before macro cues have none.
   macroId: idSchema.nullable().default(null),
-  // A PDF page's own objects, there to be chosen, are not kept with it.
-  elements: z
-    .array(slideElementSchema)
-    .max(1000)
-    .refine((all) => all.filter((element) => element.ofPage !== 'object').length <= 500),
+  // Up to 500 read from a PDF's page, and what is put on it.
+  elements: z.array(slideElementSchema).max(1000),
   pagePicture: slideElementSchema
     .refine((element): element is MediaElement => element.kind === 'image' && element.ofPage === 'picture')
     .optional(),
