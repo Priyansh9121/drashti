@@ -146,8 +146,11 @@ test('each kind deleted by a double click comes back whole by a double click on 
   test.setTimeout(420_000);
   const child = await Child.start({ mode: 'pro', width: 1440, height: 900, colour: 's76' });
   const { win } = child;
-  const kept = async () =>
-    JSON.stringify([await child.lib(), (await child.engine()).chosenWallpaper ?? null], null, 1);
+  // The wallpaper chosen, whole but for when it was chosen: put back, it is chosen again.
+  const kept = async () => {
+    const { chosenWallpaper: wall } = await child.engine();
+    return JSON.stringify([await child.lib(), wall && { ...wall, since: 0 }], null, 1);
+  };
   const screens = async () => {
     const { live, layers, blackout } = await child.engine();
     return JSON.stringify([live, layers, blackout]);

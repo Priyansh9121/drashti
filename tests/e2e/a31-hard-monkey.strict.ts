@@ -524,6 +524,17 @@ test('the rules see a fault made on purpose', async () => {
       style('[data-testid="show-oops"] { display: none !important; }'),
       unstyle,
     );
+    // Oops puts a swapped box back, which is an answer; pressed and not heard, it is none.
+    await child.step({ do: 'put', what: 'box of slides', then: 900 });
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'swapPip' }));
+    await child.step({ ...wait, then: 900 });
+    expect(await child.step({ do: 'answers', which: 'oops' }), 'Oops answers a swap').toEqual([]);
+    expect((await child.engine()).layers.pip?.swapped, 'the box is as it was').toBe(false);
+    await seen(/does not answer: oops/u, { do: 'answers', which: 'oops' }, () =>
+      win.evaluate(() => {
+        addEventListener('click', (e) => e.stopImmediatePropagation(), { capture: true, once: true });
+      }),
+    );
     await seen(/scrolls sideways/u, wait, style('body { min-width: 1400px; }'), unstyle);
     await child.step(wait);
     await seen(/said an error|threw/u, { ...wait, then: 400 }, () =>

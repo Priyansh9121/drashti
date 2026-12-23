@@ -1384,29 +1384,19 @@ export class Child {
     if (!is || is.off || is.covered || is.scrolled) return 'missed';
     const read = async () => {
       const s = await this.engine();
-      const { slide, background } = s.layers;
       return {
         black: s.blackout,
         next: s.next !== null || s.cue !== null,
-        oops: s.canOops === true,
+        // All that Oops puts back, whole: a box swapped or moved is a change too.
         up: JSON.stringify([
-          slide?.presentationId,
-          slide?.slideIndex,
-          slide?.shownAt,
-          slide?.stepAt,
-          background && 'startedAt' in background ? [background.kind, background.startedAt] : background,
+          s.live,
+          s.layers,
           s.blackout,
           s.wallpaper,
-          s.layers.messages.length,
-          s.layers.pip !== null,
-          s.layers.lowerThird !== null,
-          s.layers.timer != null,
-          s.layers.audio?.startedAt,
           s.canPutBack,
           s.translationHidden,
           s.chosenWallpaper,
         ]),
-        any: slide !== null || background !== null,
       };
     };
     const was = await read();
