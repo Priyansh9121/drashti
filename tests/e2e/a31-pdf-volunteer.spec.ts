@@ -118,7 +118,7 @@ test('a volunteer finds, takes out, turns, cuts, marks and joins a PDF’s pages
     await shot('03-two-ticked');
     await press(button('Delete 2 pages'));
     await expect(thumbs).toHaveCount(10);
-    await expect(dialog('pdf-all').getByRole('status')).toContainText('2 slides deleted');
+    await expect(dialog('pdf-all').getByRole('status')).toContainText('2 pages deleted');
     await press(button('Done'));
     took['two pages out'] = counted();
     await button('Undo').first().click();

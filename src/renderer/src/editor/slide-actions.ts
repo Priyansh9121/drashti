@@ -33,13 +33,20 @@ export function actOnSlides(
   if (useEditor.getState().doc === doc) return;
   if (done.show) showSlide(done.show);
   if (done.chosen) setChosenSlides(done.chosen);
-  sayDone(done.said);
+  sayDone(done.said.charAt(0).toUpperCase() + done.said.slice(1));
 }
 
-/** A slide by its number, or how many: "Slide 4", "3 slides". */
+/** What people call what is in the list: the pages of a PDF, else slides (a page put among slides is one of them). */
+export function slideWord(doc: EditDoc | null): 'slide' | 'page' {
+  const all = doc ? slidesOf(doc) : [];
+  return all.filter((s) => s.documentPage?.ext === 'pdf').length * 2 > all.length ? 'page' : 'slide';
+}
+
+/** A slide by its number, or how many: "slide 4", "3 slides". */
 function named(doc: EditDoc, ids: readonly string[]): string {
+  const word = slideWord(doc);
   const at = slidesOf(doc).findIndex((s) => s.id === ids[0]);
-  return ids.length === 1 ? `Slide ${String(at + 1)}` : plural(ids.length, 'slide');
+  return ids.length === 1 ? `${word} ${String(at + 1)}` : plural(ids.length, word);
 }
 
 export function addNewSlide(): void {
@@ -56,7 +63,7 @@ export function copyChosenSlides(): void {
     const { doc: next, ids: made } = copySlides(doc, ids);
     const said =
       made.length === 1
-        ? `${named(doc, ids)} copied: the copy is ${named(next, made).toLowerCase()}.`
+        ? `${named(doc, ids)} copied: the copy is ${named(next, made)}.`
         : `${named(doc, ids)} copied, after the last of them.`;
     return { doc: next, show: made[0], chosen: made.length > 1 ? made : [], said };
   });
@@ -69,9 +76,7 @@ export function moveChosenSlides(step: -1 | 1): void {
 /** Slides moved, said by where the one now is. */
 export function movedSlides(before: EditDoc, after: EditDoc, ids: readonly string[]): Done {
   const said =
-    ids.length === 1
-      ? `${named(before, ids)} is now ${named(after, ids).toLowerCase()}.`
-      : `${named(before, ids)} moved.`;
+    ids.length === 1 ? `${named(before, ids)} is now ${named(after, ids)}.` : `${named(before, ids)} moved.`;
   return { doc: after, said };
 }
 
@@ -79,7 +84,7 @@ export function deleteChosenSlides(): void {
   actOnSlides((doc, ids) => {
     const left = takeOutSlides(doc, ids);
     if (!left) {
-      tell('A presentation keeps at least one slide. Add another before you delete these.');
+      tell(`A presentation keeps at least one ${slideWord(doc)}. Add another before you delete these.`);
       return null;
     }
     return { ...left, said: `${named(doc, ids)} deleted.` };

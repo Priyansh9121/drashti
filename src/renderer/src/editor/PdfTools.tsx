@@ -117,7 +117,7 @@ export interface PdfToolsProps {
 export function PdfTools(p: PdfToolsProps) {
   const { all = false, blocked, pages, pagesWait = false, tool } = p;
   const busy = blocked || p.saving;
-  // Alone in sight, each has its icon over its word; behind More tools the row is as the others there.
+  // Alone in sight, each has its icon over its word; behind All tools the row is as the others there.
   const big = !all;
   const Part = big ? Kind : Cluster;
   const pageTools = (names: readonly PdfCanvasTool[]) =>

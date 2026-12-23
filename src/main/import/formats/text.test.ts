@@ -95,7 +95,7 @@ describe('parseLyricsText', () => {
   it('colours the usual group names', () => {
     expect(groupColor('Verse 2')).toBe('#3e63dd');
     expect(groupColor('Pre-Chorus')).toBe('#f76b15');
-    // Chorus teal since Session 26g: no red among the defaults, too near LIVE.
+    // Chorus gold since alpha.31 (teal from Session 26g): no red among the defaults, too near LIVE.
     expect(groupColor('CHORUS')).toBe('#ffc53d');
     expect(groupColor('ટેક')).toBe('#ffc53d');
     expect(groupColor('Bridge')).toBe('#8ec5ff');

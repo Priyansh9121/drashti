@@ -26,7 +26,7 @@ export function SlideTransition({ className }: { className?: string }) {
       className={className}
       disabled={!slide || deck || master}
       title={
-        deck ? 'This slide keeps the PowerPoint’s own way of coming in. More tools can change it.' : undefined
+        deck ? 'This slide keeps the PowerPoint’s own way of coming in. All tools can change it.' : undefined
       }
       value={slide?.transition?.kind ?? 'none'}
       plain={[
