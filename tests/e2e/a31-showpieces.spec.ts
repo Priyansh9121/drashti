@@ -1,6 +1,14 @@
 import { expect, type Page, test } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
-import { chooseMenuItem, closeLibrary, letTimePass, openLibrary, type PageGlobals } from './helpers';
+import {
+  chooseMenuItem,
+  closeLibrary,
+  importAndGetIds,
+  letTimePass,
+  openLibrary,
+  type PageGlobals,
+} from './helpers';
+import { drawPicture, plain } from './placeholder-slides';
 import { launchMotionApp } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
 
@@ -153,6 +161,48 @@ test('none of it while anything is live, from the keyboard, or with movement off
     await quiet(win);
     await deleteRow(win, 'Placeholder three', 'mouse');
     expect(await played(win)).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('rows with a picture go as dust too, several together, and the rows left close up where they belong', async () => {
+  test.setTimeout(90_000);
+  const { app, win } = await launchMotionApp({ DRASHTI_TEST_MOTION_AT_START: 'lively' });
+  try {
+    await sizeOperatorWindow(app, win, { width: 1440, height: 860 });
+    const files = ['One', 'Two', 'Three', 'Four'].map((n) => test.info().outputPath(`Placeholder ${n}.png`));
+    for (const [n, file] of files.entries()) await drawPicture(win, file, plain(`${String(60 * n)},90,160`));
+    const ids = await importAndGetIds(win, files);
+    await win.evaluate(async (ids) => {
+      const d = (globalThis as PageGlobals).drashti;
+      const list = await d.playlists.create('Placeholder pictures', null, false);
+      if (!list.ok) throw new Error(list.message);
+      const added = await d.playlists.addItems(
+        list.ids[0] ?? '',
+        null,
+        ids.map((mediaId) => ({ kind: 'media' as const, mediaId })),
+      );
+      if (!added.ok) throw new Error(added.message);
+      await d.engine.dispatch({ type: 'clearAll' });
+    }, ids);
+    await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder pictures' }).click();
+    const items = win.getByTestId('open-playlist').getByTestId('playlist-item');
+    await expect(items).toHaveCount(4);
+    await expect(items.first().locator('img').first()).toBeVisible();
+    await watch(win);
+    await quiet(win);
+    const first = await items.first().boundingBox();
+
+    // The first and the last: one dust for both, in a picture that no large screen makes slow.
+    await items.first().click({ modifiers: ['ControlOrMeta'] });
+    await items.last().click({ modifiers: ['ControlOrMeta'] });
+    await items.last().click({ button: 'right' });
+    await win.getByRole('menuitem', { name: /^Remove from playlist/u }).click();
+    await expect(items).toHaveCount(2);
+    await expect.poll(() => played(win)).toEqual(['dust']);
+    await expect(win.locator('[data-showpiece31]')).toHaveCount(0);
+    await expect.poll(async () => (await items.first().boundingBox())?.y).toBe(first?.y);
   } finally {
     await app.close();
   }
