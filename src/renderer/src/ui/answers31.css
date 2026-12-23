@@ -18,6 +18,11 @@
   overflow: hidden;
   white-space: pre;
 }
+/* The ring of work just done (motion/pulse31.ts): its colour and its corners are the button's own. */
+[data-answer-layer31='ring'] {
+  box-sizing: border-box;
+  border-style: solid;
+}
 [data-dissolving31]::placeholder {
   color: transparent;
 }
@@ -115,28 +120,6 @@ html:not([data-console-motion30='on']) [data-work-light31] {
 @media (prefers-reduced-motion: reduce) {
   [data-work-light31] {
     display: none;
-  }
-}
-
-/* The ring of work just done goes out from the button's new edge, once its face has got there. */
-html[data-console-motion30='on']
-  body:is(.operator, .editor, [data-console-private30])
-  [data-console-ring30][data-answer-ring31] {
-  animation-name: answer-ring31;
-}
-@keyframes answer-ring31 {
-  from,
-  30% {
-    opacity: 0;
-    transform: scale(1);
-  }
-  40% {
-    opacity: 0.9;
-    transform: scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: scale(var(--a30-ring-x), var(--a30-ring-y));
   }
 }
 

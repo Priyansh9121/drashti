@@ -9,6 +9,7 @@ import type {
   WirelessCamerasResult,
   WirelessCamerasStatus,
 } from '../../../shared/wireless-camera-api';
+import { pulsePressed31 } from '../motion/pulse31';
 import { QrCode } from '../network/QrCode';
 import { insetCard } from '../ui/cards';
 import { Button } from '../ui/Button';
@@ -152,7 +153,10 @@ export function WirelessCameraDialog({ editing, back }: { editing: VideoInput | 
     if (!mounted.current) return;
     setBusy(false);
     if (message) setProblem(message);
-    else closeInputDialog();
+    else {
+      pulsePressed31({ mine: true });
+      closeInputDialog();
+    }
   };
   const cancelPairing = () => {
     if (pairing) void api.cancelPairing(pairing.inputId).catch(() => undefined);
