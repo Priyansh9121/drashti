@@ -902,9 +902,7 @@ export function TransitionGallery31({
   return (
     <Dialog
       title="Slide changes"
-      subtitle={
-        still ? 'Movement is off in Appearance, so these keep still.' : 'Point at one to see it move.'
-      }
+      subtitle={still ? 'Movement is off, so these keep still.' : 'Point at one to see it move.'}
       size="lg"
       className="h-[min(46rem,100%)]"
       bodyClassName="flex flex-col overflow-hidden! p-0!"
