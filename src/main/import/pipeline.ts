@@ -67,6 +67,7 @@ import { extOf, formatOf, type ScannedFile, scanPaths } from './scan';
 import { folderReadPath, OutsideImportFolder } from './folder-containment';
 import type { DrawPdf, PicturesResult } from '../../shared/pictures';
 import { pictureSourceOf } from '../../shared/pictures';
+import { unsavedWords } from '../library-problem';
 import { errorCode, fileProblem, SaidError } from '../plain-errors';
 import {
   checkDeck,
@@ -236,10 +237,17 @@ interface Told {
   shownMs?: number;
 }
 
+/** Where a deck's slides went, and the presentation's content revision just after. */
+interface EarlyShown {
+  id: string;
+  name: string;
+  rev: number | null;
+}
+
 /** A deck's slides written as their pictures while its animations are made (Session 56), and whether that is over. */
 interface EarlyDeck {
-  /** Where they went, and the presentation's content revision just after (null: none yet). */
-  shown: { id: string; name: string; rev: number | null } | null;
+  /** Null: none yet. */
+  shown: EarlyShown | null;
   /** The deck (or its pictures) took their place, or they were kept as changed: nothing left to clear. */
   done: boolean;
 }
@@ -319,13 +327,12 @@ function storedTranslitStyle(db: Db): TranslitStyle {
   const value = new SettingsRepo(db).get('translitStyle');
   return (TRANSLIT_STYLES as readonly unknown[]).includes(value) ? (value as TranslitStyle) : 'plain';
 }
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 /** What a file whose inside cannot be read is told as, whatever its reader made of it. */
 const NOT_READABLE =
   'It may be damaged, or its copy may have stopped part-way: copy it again, then import it again.';
 const FROM_NEWER = ' If it was made by a newer Drashti, update this one first.';
 /** An error for the log: its kind, code and place, never the system's paths or a file's own words. */
-const forLog = (error: unknown): string =>
+export const forLog = (error: unknown): string =>
   error instanceof Error
     ? [
         error.name,
@@ -596,6 +603,12 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     if (error instanceof SaidError || /^(?:E[A-Z]+|SQLITE_\w+)$/u.test(errorCode(error) ?? ''))
       return fileProblem(error, 'read');
     return file.format === 'kirtan-bundle' ? NOT_READABLE + FROM_NEWER : NOT_READABLE;
+  };
+
+  /** Why something read was not written in the library, with what to do; the error itself is for the log, as above. */
+  const unwritten = (error: unknown): string => {
+    ctx.log?.(`Import: not written: ${forLog(error)}`);
+    return unsavedWords(error, ctx.db.name) ?? fileProblem(error, 'own');
   };
 
   /** Presentations written in this run, to find the ones playlists name. */
@@ -917,8 +930,8 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     parsed: ParsedPresentation,
     decidedAlready?: Decided,
     retained: readonly OriginalDescriptor[] = [],
-    phase?: { early: true } | { after: { id: string; name: string } },
-  ): Promise<{ id: string; name: string; rev: number | null } | null> => {
+    phase?: { early: true } | { after: EarlyShown },
+  ): Promise<EarlyShown | null> => {
     const base = { sourcePath: where.sourcePath, format: reportFormat(kind), counts: NO_COUNTS };
     const decided = decidedAlready ?? decideEarlier(file, where, kind, parsed.ref, hash);
     if (!decided) return null;
@@ -934,6 +947,9 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
       });
       return null;
     }
+    const after = phase && 'after' in phase ? phase.after : null;
+    // Its pictures changed or deleted meanwhile: the operator's edit wins (Session 56).
+    if (after && keptAsChanged(file, where, after)) return null;
     const staged = await stageMedia(parsed.media, where);
     const source: ImportSource = {
       kind,
@@ -944,6 +960,8 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
     const at = position++;
     const result = batch.write(
       () => {
+        // Asked again under the library's lock (alpha.31): it may have been edited as the media was put away.
+        if (after && revisionOf(after.id) !== after.rev) return null;
         const started = performance.now();
         const media = storeMedia(staged, kind, where);
         for (const original of retained) originals.register(original);
@@ -973,7 +991,6 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
         const counts = { ...countsOf(parsed), media: media.count };
         let item: NewImportItem;
         let wrote: { presentationId: string; replaced: boolean };
-        const after = phase && 'after' in phase ? phase.after : null;
         if (after && presentations.replace(after.id, input)) {
           // In place of its pictures (Session 56), said as the import of it would have been.
           const replacing = choice === 'replace' && latest !== null;
@@ -1036,7 +1053,9 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
         };
       },
       {
-        committed: ({ item, wrote, marked, recovered }) => {
+        committed: (done) => {
+          if (!done) return;
+          const { item, wrote, marked, recovered } = done;
           if (recovered.length > 0) ctx.onRecovered?.(recovered);
           if (!phase || !('early' in phase)) addToTotals(totals, item);
           if (ctx.options.automatic) told(marked);
@@ -1048,13 +1067,14 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
             where,
             reportFormat(kind),
             parsed.name,
-            `Could not write this presentation: ${errorText(error)}`,
+            `Could not write this presentation. ${unwritten(error)}`,
             [],
             at,
           );
         },
       },
     );
+    if (result === null && after) keptAsChanged(file, where, after);
     if (!result) return null;
     remember(where, file, result.wrote.presentationId);
     // Shown at once (Session 56): its group committed now, not with the next file's.
@@ -1100,7 +1120,9 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
    * group it would be said nowhere.
    */
   const notCleared = (id: string) => (error: unknown) => {
-    ctx.log?.(`Import: the Preparing marks of presentation ${id} were not cleared: ${errorText(error)}`);
+    ctx.log?.(
+      `Import: the Preparing marks of presentation ${id} were not cleared: ${error instanceof Error ? error.message : String(error)}`,
+    );
   };
 
   const importPictures = async (file: ScannedFile, where: Where) => {
@@ -1146,10 +1168,8 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
    * by the operator: an edit wins, so they are kept as they are, their Preparing marks gone, and the report says so.
    * Whether it was so.
    */
-  const keptAsChanged = (file: ScannedFile, where: Where, early: EarlyDeck): boolean => {
-    const shown = early.shown;
-    if (!shown || revisionOf(shown.id) === shown.rev) return false;
-    early.done = true;
+  const keptAsChanged = (file: ScannedFile, where: Where, shown: EarlyShown): boolean => {
+    if (revisionOf(shown.id) === shown.rev) return false;
     const gone = revisionOf(shown.id) === null;
     // Its marks cleared in the file's group, the lock said held, and told once committed, as importPictures' finally
     // does (F6's S1; S31).
@@ -1444,8 +1464,6 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
           asShown(flow.parsed);
           told.how = 'baked';
           told.slides = slideCount(flow.parsed);
-          // Its pictures changed or deleted meanwhile: the operator's edit wins (Session 56).
-          if (keptAsChanged(file, where, early)) return;
           const earlyShown = early.shown;
           await steps.time('write', () =>
             importPresentation(
@@ -1718,8 +1736,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
       asShown(parsed);
       told.how = 'pictures';
       told.slides = slideCount(parsed);
-      // In place of its slides shown as these pictures while its animations were tried (Session 56), unless changed.
-      if (keptAsChanged(file, where, early)) return;
+      // In place of its slides shown as these pictures while its animations were tried (Session 56).
       const earlyShown = early.shown;
       await steps.time('write', () =>
         importPresentation(
@@ -1944,7 +1961,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
             where,
             reportFormat(kind),
             doc.name,
-            `Could not write this playlist: ${errorText(error)}`,
+            `Could not write this playlist. ${unwritten(error)}`,
             [],
             at,
           );
@@ -2113,7 +2130,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
           addToTotals(totals, item);
         },
         failed: (error) => {
-          failed(where, 'media', basename(file.path), `Could not add this file: ${errorText(error)}`, [], at);
+          failed(where, 'media', basename(file.path), `Could not add this file. ${unwritten(error)}`, [], at);
         },
       },
     );
@@ -2260,7 +2277,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
           addToTotals(totals, item);
         },
         failed: (error) => {
-          failed(where, 'shastra', fileName, `Could not load this book: ${errorText(error)}`, [], at);
+          failed(where, 'shastra', fileName, `Could not load this book. ${unwritten(error)}`, [], at);
         },
       },
     );
@@ -2317,7 +2334,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
           addToTotals(totals, item);
         },
         failed: (error) => {
-          failed(where, 'calendar', fileName, `Could not load this calendar: ${errorText(error)}`, [], at);
+          failed(where, 'calendar', fileName, `Could not load this calendar. ${unwritten(error)}`, [], at);
         },
       },
     );
@@ -2463,7 +2480,7 @@ export async function runImport(ctx: PipelineContext): Promise<ImportRunSummary>
                     { ...where, sourcePath },
                     'kirtan-bundle',
                     basename(file.path),
-                    `Could not import this kirtan: ${errorText(error)}`,
+                    `Could not import this kirtan. ${unwritten(error)}`,
                     [],
                     at,
                   ),

@@ -20,7 +20,6 @@ import {
   type LtRect29,
 } from './contract';
 
-export const LCA_SHA_29 = '4814054aa40c917c';
 /** Bold lengths (the JSON's out / takeover durations and loop period). */
 export const LCA_OUT_MS = 420;
 export const LCA_TAKEOVER_MS = 600;

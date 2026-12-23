@@ -43,6 +43,8 @@ let notices: string[] = [];
 let changed: string[][] = [];
 let onAir = false;
 let simple = false;
+/** What the whole import fails with, or null. */
+let failsWith: string | null;
 let letIn = true;
 /** The playlist open in Pro Mode's window (Session 55, Part 8: Add photos). */
 let open: { id: string; name: string } | null = null;
@@ -59,7 +61,10 @@ const DEVICES: Record<string, { name: string; kind: 'remote' | 'stage' }> = {
  * The import, as the real one leaves the library: a media item per picture, sound or video (the same bytes again: the
  * one already there, skipped) or a presentation per deck, named after the file, and its report.
  */
-function standInImport(paths: string[]): Promise<{ ok: true; runId: string }> {
+function standInImport(
+  paths: string[],
+): Promise<{ ok: true; runId: string } | { ok: false; message: string }> {
+  if (failsWith !== null) return Promise.resolve({ ok: false, message: failsWith });
   imported.push(...paths);
   const runId = randomUUID();
   const items: ImportItemReport[] = paths.map((path) => {
@@ -116,6 +121,7 @@ beforeEach(() => {
   onAir = false;
   simple = false;
   letIn = true;
+  failsWith = null;
   open = null;
   simpleOne = null;
   files = new PhoneFiles({
@@ -326,6 +332,14 @@ describe('a file a phone added', () => {
     expect(await files.arrived(file)).toEqual({ ok: false, message: ADD_FILES_WORDS.oldPowerPoint });
     expect(imported).toEqual([]);
     expect(existsSync(file.file)).toBe(false);
+  });
+
+  it('an import that failed says one plain sentence on the phone, never the system’s own words (alpha.31)', async () => {
+    failsWith = "ENOSPC: no space left on device, open '/Users/placeholder/Media/x.jpg'";
+    expect(await files.arrived(sent(JPEG, 'IMG_0001.jpg'))).toEqual({
+      ok: false,
+      message: ADD_FILES_WORDS.stopped,
+    });
   });
 
   it('never a file outside the uploads folder, or not named by Drashti: never imported, never removed', async () => {

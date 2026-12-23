@@ -1,7 +1,49 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { chooseMenuItem, closeLibrary, openLibrary, type PageGlobals } from './helpers';
 import { launchMotionApp } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
+
+/** Every lean the row in the hand is given from now on, in degrees: its end alone is upright again after 70 ms. */
+const watchLeans = (win: Page) =>
+  win.evaluate(() => {
+    const page = globalThis as { leans30?: number[] };
+    page.leans30 = [];
+    new MutationObserver((changes) => {
+      for (const { target } of changes)
+        if (target instanceof HTMLElement && target.matches('[data-console-drag-ghost30]'))
+          page.leans30?.push(Math.abs(Number.parseFloat(target.style.rotate) || 0));
+    }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['style'] });
+  });
+/** The deepest of them, and they begin anew. */
+const deepestLean = (win: Page) =>
+  win.evaluate(() => {
+    const page = globalThis as { leans30?: number[] };
+    const deepest = Math.max(0, ...(page.leans30 ?? []));
+    page.leans30 = [];
+    return deepest;
+  });
+/**
+ * The next row that flies back to its place, seen by the page itself as it sets off: its flight is over in 240 ms, and on
+ * a busy computer the mouse's own release took longer than that to come back to the test.
+ */
+const watchReturn = (win: Page) =>
+  win.evaluate(() => {
+    const page = globalThis as { return30?: { seen: boolean; durations: unknown[] } | null };
+    page.return30 = null;
+    const watch = new MutationObserver((changes) => {
+      for (const { target } of changes)
+        if (target instanceof HTMLElement && target.matches('[data-console-drag-return30]')) {
+          const { width, height } = target.getBoundingClientRect();
+          page.return30 = {
+            seen: width > 0 && height > 0 && getComputedStyle(target).visibility === 'visible',
+            durations: target.getAnimations().map((animation) => animation.effect?.getTiming().duration),
+          };
+          watch.disconnect();
+          return;
+        }
+    });
+    watch.observe(document.body, { subtree: true, attributeFilter: ['data-console-drag-return30'] });
+  });
 for (const id of ['s58', 's37'])
   test(`${id}: private faces, liquid heart and real native drag stay bounded and preserve Undo`, async () => {
     test.setTimeout(120_000);
@@ -99,6 +141,7 @@ for (const id of ['s58', 's37'])
         (list) => (globalThis as PageGlobals).drashti.playlists.items(list),
         list,
       );
+      await watchLeans(win);
       const from = await rows.last().boundingBox(),
         to = await rows.first().boundingBox();
       if (!from || !to) throw new Error('Missing actual native rows');
@@ -140,11 +183,12 @@ for (const id of ['s58', 's37'])
       await win.mouse.move(to.x + to.width / 2 + 15, to.y + 2, { steps: 4 });
       const rotation = await ghost.evaluate((node) => Number.parseFloat((node as HTMLElement).style.rotate));
       expect(Number.isFinite(rotation)).toBe(true);
-      // alpha.31 (8dcae11c2, the owner's lifted row): with nothing live a row leans up to 8 degrees in the hand, and a
-      // wide one less, so that neither end rises more than 30 px and its words can be read. It was 4 for every row.
-      const lean = Math.abs(rotation);
+      // alpha.31 (8dcae11c2, the lifted row): with nothing live a row leans up to 8 degrees in the hand, and a wide one
+      // less, so that neither end rises more than 30 px and its words can be read. While the show is on, 4 as ever (below).
+      const lean = await deepestLean(win);
+      expect(lean, 'it leans at all').toBeGreaterThan(0);
       expect(lean).toBeLessThanOrEqual(8);
-      expect((Math.sin((lean * Math.PI) / 180) * from.width) / 2).toBeLessThanOrEqual(30.1);
+      expect((Math.sin((lean * Math.PI) / 180) * from.width) / 2).toBeLessThanOrEqual(30.01);
       await win.screenshot({ path: test.info().outputPath(`${id}-native-drag.png`) });
       await win.mouse.up();
       await expect(win.locator('[data-console-drag-return30]')).toHaveCount(0);
@@ -177,14 +221,13 @@ for (const id of ['s58', 's37'])
       await expect(ghost).toBeVisible();
       // A native drop on the window's drag region is rejected, rather than invoking another list's drop.
       await win.mouse.move(cancelFrom.x + cancelFrom.width / 2, 8, { steps: 4 });
+      await watchReturn(win);
       await win.mouse.up();
       const returned = win.locator('[data-console-drag-return30]');
-      await expect(returned).toBeVisible();
-      expect(
-        await returned.evaluate((node) =>
-          node.getAnimations().map((animation) => animation.effect?.getTiming().duration),
-        ),
-      ).toContain(240);
+      const flight = () =>
+        win.evaluate(() => (globalThis as { return30?: { seen: boolean; durations: unknown[] } }).return30);
+      await expect.poll(flight).toMatchObject({ seen: true });
+      expect((await flight())?.durations).toContain(240);
       await win.screenshot({ path: test.info().outputPath(`${id}-native-cancel-return.png`) });
       await expect(returned).toHaveCount(0);
       expect(await rows.last().evaluate((node) => (node as HTMLElement).style.opacity)).toBe('');
@@ -196,6 +239,30 @@ for (const id of ['s58', 's37'])
       expect(
         (await win.evaluate(() => (globalThis as PageGlobals).drashti.engine.snapshot())).state.layers,
       ).toEqual(state.state.layers);
+
+      // While the show is on, no row in the hand leans more than 4 degrees, as before alpha.31.
+      await win.evaluate(() =>
+        (globalThis as PageGlobals).drashti.engine.dispatch({
+          type: 'showMessage',
+          message: { id: 'placeholder', text: 'Placeholder message' },
+        }),
+      );
+      await expect(win.getByTestId('live-text')).not.toContainText('Nothing live');
+      await deepestLean(win);
+      const live = await rows.last().boundingBox();
+      if (!live) throw new Error('Missing native source with the show on');
+      const middle = { x: live.x + live.width / 2, y: live.y + live.height / 2 };
+      await win.mouse.move(middle.x, middle.y);
+      await win.mouse.down();
+      await win.mouse.move(middle.x + 15, middle.y + 15, { steps: 4 });
+      await expect(ghost).toBeVisible();
+      await win.mouse.move(middle.x + 60, to.y + 2, { steps: 4 });
+      const quiet = await deepestLean(win);
+      expect(quiet, 'it leans at all').toBeGreaterThan(0);
+      expect(quiet).toBeLessThanOrEqual(4);
+      await win.mouse.move(middle.x, 8, { steps: 4 });
+      await win.mouse.up();
+      await expect(ghost).toHaveCount(0);
     } finally {
       await app.close();
     }

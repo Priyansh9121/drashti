@@ -716,6 +716,18 @@ test('the editor: New, Duplicate, Rename, Save, Delete and New from a Templateâ€
     await chooseMenuItem(app, 'undo');
     await expect(boxes.filter({ hasText: 'Notes' }), key).toHaveCount(1);
   }
+  // A double click on Undo takes back one change, not the one before it too (alpha.31).
+  for (const kind of ['Notes', 'Clock']) {
+    await boxes.filter({ hasText: kind }).click();
+    await editor.getByTestId('stage-box-delete').click();
+  }
+  await expect(boxes).toHaveCount(5);
+  await undo.dblclick();
+  await expect(boxes.filter({ hasText: 'Clock' })).toHaveCount(1);
+  await expect(boxes).toHaveCount(6);
+  await expect(said).toContainText('Deleted the box Notes');
+  await undo.click();
+  await expect(boxes).toHaveCount(7);
   // Every change taken back: the layout as it was saved, nothing to save.
   await expect(editor.getByTestId('stage-layout-save')).toBeDisabled();
   await expectFits(editor, 'the stage layout editor at 1024 Ã— 645');
@@ -747,9 +759,11 @@ test('the editor: New, Duplicate, Rename, Save, Delete and New from a Templateâ€
   await win.evaluate((id) => (globalThis as PageGlobals).drashti.stageLayouts.choose(id), band);
   await expect.poll(() => shows(stage)).toBe(`layout ${band}`);
   await expect(list.getByTestId('stage-layout-in-use')).toHaveCount(1);
-  await editor.getByTestId('stage-layout-delete').click();
+  // By a double click (alpha.31): deleted once, and nothing says it was not.
+  await editor.getByTestId('stage-layout-delete').dblclick();
   await expect.poll(listed).toEqual([]);
   await expect.poll(() => shows(stage)).toBe('standard');
+  await expect(editor.getByText('That stage layout no longer exists.')).toHaveCount(0);
   await expect(said).toContainText('Deleted â€œPlaceholder bandâ€');
   await undo.click();
   await expect.poll(listed).toEqual(['Placeholder band']);

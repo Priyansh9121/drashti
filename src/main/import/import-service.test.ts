@@ -482,7 +482,8 @@ describe('ImportService', () => {
   it('a cancelled run whose file never answers (a stick that hangs) is ended, and the next one starts (alpha.31)', async () => {
     vi.useFakeTimers();
     try {
-      const { service, mocks, workers } = setup();
+      const log = vi.fn<ImportServiceDeps['log']>();
+      const { service, mocks, workers } = setup({ log });
       const hung = service.start(['/stick']);
       void service.start(['/b']);
       const w = workers[0];
@@ -495,6 +496,10 @@ describe('ImportService', () => {
       await vi.advanceTimersByTimeAsync(2000);
       expect(w?.killed).toBe(true);
       w?.exit(15);
+      expect(log).toHaveBeenCalledExactlyOnceWith(
+        'warn',
+        'The import was stopped after Cancel (exit code 15)',
+      );
       const message =
         'The import was stopped: “Placeholder.txt” did not answer. Check the drive it is on, then import what is missing again.';
       await expect(hung).resolves.toEqual({ ok: false, message });
@@ -551,6 +556,36 @@ describe('ImportService', () => {
       vi.useRealTimers();
     }
   });
+
+  it.each([
+    [{ type: 'draw-pdf', requestId: 'r-1', pdf: '/x.pdf', outDir: '/out' }, 'drawPdf'],
+    [{ type: 'quicklook', requestId: 'r-1', file: '/x.key', outDir: '/out' }, 'quickLookPictures'],
+  ] as const)(
+    'pictures that fail to be made say so plainly, never in the system’s words: %o',
+    async (asked, way) => {
+      const log = vi.fn<ImportServiceDeps['log']>();
+      const full = Object.assign(
+        new Error("ENOSPC: no space left on device, mkdir '/Users/placeholder/T/x'"),
+        {
+          code: 'ENOSPC',
+        },
+      );
+      const { service, workers } = setup({ log, [way]: () => Promise.reject(full) });
+      void service.start(['/a']);
+      workers[0]?.emit(asked);
+      await vi.waitFor(() => {
+        expect(workers[0]?.sent.at(-1)).toEqual({
+          type: 'drawn',
+          requestId: 'r-1',
+          result: {
+            ok: false,
+            message: 'This computer’s drive is full: free some space on it, then try again.',
+          },
+        });
+      });
+      expect(log).toHaveBeenCalledExactlyOnceWith('warn', 'Import: pictures were not made (ENOSPC)');
+    },
+  );
 
   it('stops everything when the app quits', async () => {
     const { service, workers } = setup();

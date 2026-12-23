@@ -120,7 +120,7 @@ function Divider() {
 
 /**
  * Across the top: the name, what is on the screens, and the settings the operator opens; in the appearance's
- * header colour (Session 42), with its band under it. Since alpha.24 (uitop, the owner's "too congested") the
+ * header colour (Session 42). Since alpha.24 (uitop, the owner's "too congested") the
  * settings are one quiet group: a hairline round them and between their parts, every button without a box of its own
  * (Audience and Stage a dot and their word), each showing its icon alone only where the bar has no room for its words
  * (top-bar.ts). Same buttons, same order, same names.

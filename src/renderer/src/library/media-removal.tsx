@@ -65,8 +65,8 @@ async function confirm(pending: Pending): Promise<void> {
     restore: async () => {
       gatherBack31(ids);
       const back = await window.drashti.media.restore(ids);
-      if (!back.ok) useNotice.setState({ text: back.message });
       await reloadAll();
+      return back;
     },
   });
 }

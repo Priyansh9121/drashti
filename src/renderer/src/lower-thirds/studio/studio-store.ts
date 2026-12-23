@@ -116,9 +116,10 @@ export function askWords(why: StudioCloseReason | undefined): { keepLabel?: stri
   return {};
 }
 
-/** Kept open: the operator window hears of it when it asked (practice stops; Pro Mode stays). */
+/** Kept open: the operator window hears of it when it asked (practice stops; Pro Mode stays); a quit is over. */
 function keptOpen(asking: StudioState['asking']): void {
   if (asking?.why !== undefined) void window.drashti.lowerThirds.keepOpen();
+  else if (asking) void window.drashti.lowerThirds.dirty(true);
 }
 
 /** The question's Keep editing (or Stop practising, or Stay in Pro Mode). */

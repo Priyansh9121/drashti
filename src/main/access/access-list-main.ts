@@ -6,6 +6,7 @@ import { AccessList, ownerCalls } from './access-list';
 import { handleAccessList } from './access-list-ipc';
 import { AccessListWindow } from './access-list-window';
 import type { AccessClient } from './client';
+import type { RendererWatchdog } from '../watchdog';
 import { accessState, isLetIn, isOwner, onAccessChange } from './gate';
 
 /*
@@ -27,6 +28,8 @@ export interface AccessListStart {
    */
   ownerChanged: () => void;
   log: (line: string) => void;
+  /** Loads the window's page again when that went down. */
+  watchdog: Pick<RendererWatchdog, 'watch'>;
   /** The lock's client (behind-the-lock.ts), with which the owner's calls are made: one client for every call. */
   client: () => Promise<AccessClient | null>;
   /** This computer's way in as the lock keeps it, which signs them. */
@@ -54,6 +57,7 @@ export function startAccessList(o: AccessListStart): AccessListControl {
       list.stop();
     },
     log: o.log,
+    watchdog: o.watchdog,
   });
   const calls = ownerCalls(o.client, o.grant);
   const list = new AccessList({

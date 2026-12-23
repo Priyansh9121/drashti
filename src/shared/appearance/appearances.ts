@@ -148,9 +148,9 @@ export const COMBO_FAMILY: AppearanceFamily = 'Colour combos';
 
 /*
  * A live appearance's moving touch (Session 60, the owner's Q60-36 (3) and his motion safety rule): only in the
- * header and the band, never LIVE, the show's controls, rows or words, never the screens in the hall, the stream,
- * nodes or phones. The header's colours drift slowly between their ends; the band shimmers, sparkles or carries a
- * glint; or a gentle touch of the family's: a glow, petals, colour puffs, rain lines, kites, clouds.
+ * header, never LIVE, the show's controls, rows or words, never the screens in the hall, the stream, nodes or phones.
+ * The header's colours drift slowly between their ends, or a gentle touch of the family's: a glow, petals, colour
+ * puffs, rain lines, kites, clouds.
  */
 export const MOTION_KINDS = [
   'drift',

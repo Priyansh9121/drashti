@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Words31 } from '../ui/Answers31';
 import {
   EDIT_WORDS,
@@ -19,6 +19,7 @@ import { plural } from '../../../shared/text';
 import { shortcutKey } from '../operator/useKeymap';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
+import { useDeviceNow } from '../ui/device-now';
 import { TextInput } from '../ui/Field';
 import { Download, ListFilter, Search, UserPlus, Users } from '../ui/icons';
 import { Notice } from '../ui/Notice';
@@ -46,20 +47,6 @@ import {
  * asked again every few seconds while the window is open ("Updated just now"), so a request, an Approve link or a
  * status typed into the Sheet shows here within seconds.
  */
-
-/** This computer's clock, ticking: for "Updated just now" and "Last seen". */
-function useNow(everyMs: number): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => {
-      setNow(Date.now());
-    }, everyMs);
-    return () => {
-      clearInterval(t);
-    };
-  }, [everyMs]);
-  return now;
-}
 
 const FILTERS: readonly StatusFilter[] = ['all', ...STATUS_ORDER];
 const FILTER_WORDS: Record<StatusFilter, string> = { all: 'All', ...STATUS_WORDS };
@@ -200,7 +187,8 @@ export function AccessListApp() {
   const busy = useAccessList((s) => s.busy);
   const said = useAccessList((s) => s.said);
   const dialog = useAccessList((s) => s.dialog);
-  const now = useNow(5_000);
+  // For "Updated just now" and "Last seen".
+  const now = useDeviceNow(5_000);
   const searchBox = useRef<HTMLInputElement>(null);
 
   const people = view?.people ?? null;

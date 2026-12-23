@@ -11,7 +11,7 @@ import type { ConversionJob, ConvertResult } from '../../shared/convert';
 import { isHevc } from '../../shared/convert';
 import { formatBytes } from '../../shared/format';
 import type { ImportIssue } from '../../shared/import';
-import { type Db, LIBRARY_BUSY_TIMEOUT_MS } from '../db/database';
+import type { Db } from '../db/database';
 import { CONVERTING_DIR, MediaStore, sha256File } from '../import/media-store';
 import { libraryInput } from '../media/ffmpeg-input';
 import { ffmpegEnv } from '../stream/worker/ffmpeg-env';
@@ -416,7 +416,6 @@ export class ConvertService {
             log: (message) => {
               deps.log('info', message);
             },
-            busyTimeoutMs: LIBRARY_BUSY_TIMEOUT_MS,
           },
           typeof sweep === 'object' ? sweep.everyMs : undefined,
         )

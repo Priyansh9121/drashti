@@ -14,6 +14,7 @@ import {
   withBoxAdded,
 } from '../../../shared/stage-layouts';
 import { freshName } from '../../../shared/stage-templates';
+import { inParts, type UndoAnswer } from '../library/undo';
 
 /*
  * Stage layouts in the operator window: the list (kept current from the main
@@ -44,7 +45,7 @@ interface Editing {
  */
 export type StageStep =
   | { kind: 'draft'; text: string; before: Editing; key: string; at: number }
-  | { kind: 'saved'; text: string; undo: () => Promise<void> };
+  | { kind: 'saved'; text: string; undo: () => Promise<UndoAnswer> };
 
 interface StageLayoutsStore {
   layouts: StageLayout[] | null;
@@ -218,9 +219,10 @@ async function answer(run: () => Promise<StageLayoutResult>): Promise<StageLayou
 type ChosenNow = () => string | null;
 
 /** Remove a layout made by a step (Undo of New, Duplicate, New from a Template…); the editor shows Standard if it was shown. */
-async function unmake(id: string): Promise<void> {
+async function unmake(id: string): Promise<UndoAnswer> {
   const result = await answer(() => window.drashti.stageLayouts.remove(id));
   if (result.ok && useStageLayouts.getState().shownId === id) show(STANDARD);
+  return result;
 }
 
 /**
@@ -295,11 +297,11 @@ export function templateMade(
   pushStep({
     kind: 'saved',
     text: `Made “${layout.name}” from a template`,
-    undo: async () => {
-      await unmake(layout.id);
-      await window.drashti.stageLayouts.choose(before);
-      if (timerId !== null) await window.drashti.timers.remove(timerId);
-    },
+    undo: inParts([
+      () => unmake(layout.id),
+      () => window.drashti.stageLayouts.choose(before),
+      ...(timerId === null ? [] : [() => window.drashti.timers.remove(timerId)]),
+    ]),
   });
 }
 
@@ -334,6 +336,7 @@ export async function save(): Promise<boolean> {
           }),
         );
         if (back.ok && useStageLayouts.getState().shownId === id) show(id);
+        return back;
       },
     });
   return true;
@@ -353,6 +356,7 @@ export async function rename(id: string, name: string): Promise<boolean> {
     undo: async () => {
       const back = await answer(() => window.drashti.stageLayouts.rename(id, was.name));
       if (back.ok) renamedShown(id, was.name);
+      return back;
     },
   });
   return true;
@@ -386,6 +390,7 @@ export async function remove(chosenNow: ChosenNow): Promise<boolean> {
     undo: async () => {
       const back = await answer(() => window.drashti.stageLayouts.restore(kept, Math.max(0, at), chosen));
       if (back.ok) show(id);
+      return back;
     },
   });
   return true;
@@ -394,19 +399,25 @@ export async function remove(chosenNow: ChosenNow): Promise<boolean> {
 /** The step Undo would take back now, or null. */
 export const lastStep = (s: StageLayoutsStore): StageStep | null => s.steps.at(-1) ?? null;
 
-/** Undo (Session 55): the last step taken back, the layout shown or the list as it was. False with none. */
+/**
+ * Undo (Session 55): the last step taken back, the layout shown or the list as it was. False with none, and with one
+ * main refused; refused only for now (alpha.31, library/undo.ts), the step is back where it was, to be pressed again.
+ */
 export async function undoStage(): Promise<boolean> {
   const s = useStageLayouts.getState();
   const step = s.steps.at(-1);
   if (!step) return false;
-  useStageLayouts.setState({ steps: s.steps.slice(0, -1) });
+  const at = s.steps.length - 1;
+  useStageLayouts.setState({ steps: s.steps.slice(0, at) });
   if (step.kind === 'draft') {
     const boxId = s.boxId !== null && step.before.boxes.some((b) => b.id === s.boxId) ? s.boxId : null;
     useStageLayouts.setState({ editing: step.before, boxId });
     return true;
   }
-  await step.undo();
-  return true;
+  const back = await step.undo();
+  if (back.again === true && useStageLayouts.getState().open)
+    useStageLayouts.setState((x) => ({ steps: [...x.steps.slice(0, at), step, ...x.steps.slice(at)] }));
+  return back.ok;
 }
 
 /** The one layout every stage screen shows (Session 55): null for the Standard stage screen. */

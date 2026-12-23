@@ -94,7 +94,7 @@ export function parseFfmpegInfo(text: string): MediaInfo {
   let cover = false;
   for (const line of streamLines(text)) {
     // A HEIC's tiles come as a stream group: it is one picture, the size of the grid.
-    const group = /Stream group #\S+ Tile Grid: (\w+)[^,]*, (\w+)(?:\([^)]*\))?, (\d+)x(\d+)/u.exec(line);
+    const group = /Stream group #\S+ Tile Grid: (\w+)\b[^,]*, (\w+)\b(?:\([^)]*\))?, (\d+)x(\d+)/u.exec(line);
     if (group && !video) {
       video = {
         codec: group[1] ?? '',
@@ -105,8 +105,9 @@ export function parseFfmpegInfo(text: string): MediaInfo {
       };
       continue;
     }
+    // Whole words only (\b): a hostile file's long ones were tried cut in every place, for as long as it liked.
     // Its pixels' brackets may hold one more pair: "yuv420p(tv, top coded first (swapped))".
-    const v = /Stream #\S+: Video: (\w+)[^,]*, (\w+)(?:\(((?:[^()]|\([^()]*\))*)\))?, (\d+)x(\d+)/u.exec(
+    const v = /Stream #\S+: Video: (\w+)\b[^,]*, (\w+)\b(?:\(((?:[^()]|\([^()]*\))*)\))?, (\d+)x(\d+)/u.exec(
       line,
     );
     const attached = line.includes('attached pic');

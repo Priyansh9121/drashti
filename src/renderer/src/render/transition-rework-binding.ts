@@ -1,4 +1,5 @@
 import type { Size } from '../../../shared/scaling';
+import { inSight31 } from '../ui/in-sight31';
 import type { ReworkReadingRect, TransitionReworkPaint } from './transition-rework-types';
 import { invalidateReworkWordLayout } from './transition-rework-word-paint';
 import {
@@ -170,12 +171,9 @@ export function bindTransitionRework(
     });
   const intersection =
     options.scope === 'preview' && typeof IntersectionObserver !== 'undefined'
-      ? new IntersectionObserver((entries) => {
-          const entry = entries.find((row) => row.target === options.host);
-          if (entry) {
-            intersecting = entry.isIntersecting;
-            visibility();
-          }
+      ? new IntersectionObserver((said) => {
+          intersecting = inSight31(said);
+          visibility();
         })
       : null;
   intersection?.observe(options.host);

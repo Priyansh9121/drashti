@@ -126,7 +126,9 @@ export type SabhaFlowEdit =
   | { kind: 'add'; at: number; item: SabhaFlowItem; now?: true };
 
 /** A change to the list (flow:edit): the flow and Now as they now stand, or why not. */
-export type SabhaFlowEditResult = { ok: true; snapshot: SabhaFlowSnapshot } | { ok: false; message: string };
+/** `again`: refused only for now (the drive full), so its Undo stays. */
+export type SabhaFlowEditResult =
+  { ok: true; snapshot: SabhaFlowSnapshot } | { ok: false; message: string; again?: true };
 
 /** Limits on what a flow may hold (the reader keeps within them; the stored copy and the phone's data are checked). */
 export const SABHA_FLOW_LIMITS = {

@@ -7,6 +7,7 @@ import {
   launchApp,
   letTimePass,
   operatorPage,
+  operatorReady,
   outputPages,
   outputReady,
   setUpScreen,
@@ -89,5 +90,52 @@ test('a countdown on the audience screens stays in step on two windows, with no 
   await row.getByRole('button', { name: 'Hide' }).click();
   for (const p of [a, b]) await expect(timerOn(p)).toHaveCount(0);
 
+  await app.close();
+});
+
+test('a timer deleted in its small window comes back with Undo as itself: a playlist row that starts it starts it again', async () => {
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  const row = await win.evaluate(async () => {
+    const d = (globalThis as PageGlobals).drashti;
+    const timer = await d.timers.create({
+      name: 'Placeholder talk',
+      kind: 'countdown',
+      durationMs: 300_000,
+      targetTime: null,
+      allowsOverrun: true,
+    });
+    const deck = await d.library.newFromWords('Placeholder words', 'Placeholder slide');
+    const list = await d.playlists.create('Placeholder sabha', null, false);
+    if (!timer.ok || !deck.ok || !list.ok) throw new Error('The timer and its row were not made');
+    const playlistId = list.ids[0] ?? '';
+    await d.playlists.addItems(playlistId, null, [{ kind: 'presentation', presentationId: deck.id }]);
+    const itemId = (await d.playlists.items(playlistId))[0]?.id ?? '';
+    const cued = await d.playlists.setTimers(itemId, [{ timerId: timer.id, action: 'start' }]);
+    if (!cued.ok) throw new Error(cued.message);
+    return { timerId: timer.id, playlistId, itemId };
+  });
+  const before = (await snapshot(win)).state.timers;
+  expect(before.map((t) => t.id)).toEqual([row.timerId]);
+
+  const timers = await openToolPanel(win, 'timers');
+  const editor = await openEditor(app, timers.getByRole('button', { name: 'Edit' }), 'timers');
+  await editor.getByTestId('timer-form').getByRole('button', { name: 'Delete' }).click();
+  await editorClosed(app, 'timers');
+  await expect(timers.getByTestId('timer-row')).toHaveCount(0);
+
+  const line = win.getByTestId('undo-removal');
+  await expect(line).toContainText('Deleted the timer “Placeholder talk”');
+  await line.getByRole('button', { name: /Undo/u }).click();
+  await expect(timers.getByTestId('timer-row')).toHaveCount(1);
+  expect((await snapshot(win)).state.timers).toEqual(before);
+
+  await win.evaluate(
+    ({ playlistId, itemId }) =>
+      (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'playItem', playlistId, itemId }),
+    row,
+  );
+  await expect(timers.getByTestId('timer-row')).toHaveAttribute('data-running', 'true');
   await app.close();
 });
