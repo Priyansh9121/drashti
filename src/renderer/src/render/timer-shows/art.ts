@@ -58,9 +58,9 @@ async function decoded(file: string): Promise<ImageBitmap> {
 }
 
 /** Lets go of the pictures over the number kept, those not used for longest first; none of a show that is up. */
-function letGo(): void {
+export function letGo(kept = KEPT): void {
   const here = Array.from(arts.values()).filter((own) => own.made !== null);
-  let over = here.length - KEPT;
+  let over = here.length - kept;
   for (const own of here) {
     if (over <= 0) return;
     if (own.up.size > 0) continue;
