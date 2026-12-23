@@ -72,6 +72,10 @@ const body = new Part('BODY', doc);
 const button = new Part('BUTTON', doc);
 const other = new Part('BUTTON', doc);
 const field = new Part('SELECT', doc);
+const page = Object.values(
+  import.meta.glob<string>('../pip/main.tsx', { query: '?raw', import: 'default', eager: true }),
+)[0];
+let win: object;
 let hears: Record<string, (event: object) => void>;
 let up: boolean;
 let dialog: object | null;
@@ -103,7 +107,7 @@ beforeEach(() => {
   vi.stubGlobal('BroadcastChannel', Channel);
   vi.stubGlobal('HTMLElement', Part);
   vi.stubGlobal('document', { querySelector: () => dialog });
-  const win = {
+  win = {
     document: doc,
     addEventListener: (name: string, heard: (event: object) => void) => (hears[name] = heard),
     removeEventListener: () => undefined,
@@ -142,6 +146,30 @@ it('nothing has the keyboard there: the show has it. A choice or a button: the F
   expect(all()).toEqual(DOES);
   doc.activeElement = button;
   expect(all()).toEqual(['clearAll', 'oops']);
+});
+it('the keyboard opened it: no key is the show’s until something there has the keyboard, or a press of the mouse', () => {
+  const opened = () => {
+    for (const stop of stops.splice(0, 1)) stop();
+    doc.activeElement = body;
+    stops.unshift(handShowKeys31(win as unknown as Window, () => up, true));
+  };
+  const none = SHOW.map(() => ({ did: [], own: true }));
+  opened();
+  expect(SHOW.map((key) => press(key))).toEqual(none);
+  // Tab with nowhere to go gives it to nothing.
+  press('Tab');
+  expect(SHOW.map((key) => press(key))).toEqual(none);
+  // On the chosen kind, which keeps its arrows; left by it, as at any other time.
+  doc.activeElement = button;
+  hears['focusin']?.({});
+  expect(press('ArrowRight')).toEqual({ did: [], own: true });
+  doc.activeElement = body;
+  expect(all()).toEqual(DOES);
+  opened();
+  hears['click']?.({ detail: 1 });
+  expect(all()).toEqual(DOES);
+  // The page says which opened it, from its first line.
+  expect(page).toMatch(/handShowKeys31\([^;]*byKeyboardFrom\(window\.location\.search\),?\s*\);/u);
 });
 it('what the mouse pressed while a box is up keeps no key from the show: a corner, Swap', () => {
   const clicked = (detail: number) => {

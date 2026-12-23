@@ -159,3 +159,23 @@ it('draws a key from the light top its ring is measured on', () => {
     '--k3-face-a: light-dark( color-mix(in oklab, var(--console-s1), #ffffff 70%), color-mix(in oklab, var(--console-s3), #ffffff 15%) );',
   );
 });
+
+it('draws the words of an empty field quieter than the quiet ones, so they never look typed, and still to be read', () => {
+  for (const { id, t } of APPROVED_COLOURS_30) {
+    const vars = approvedConsoleVars30(t);
+    const ink = vars['--console-empty-field'] ?? '';
+    for (const ground of [t.bg, t.s1, t.s2, t.s3, t.wbg, t.w1])
+      expect(contrastRatio(ink, ground), `${id} on ${ground}`).toBeGreaterThanOrEqual(4.6);
+    // Further from typed words than the quiet ones have to be (1.5), and quieter than those in every colour.
+    expect(contrastRatio(t.tx, ink), `${id}: from typed words`).toBeGreaterThanOrEqual(1.8);
+    expect(contrastRatio(t.tx, ink), `${id}: quieter than the quiet words`).toBeGreaterThan(
+      contrastRatio(t.tx, vars['--console-quiet-s2'] ?? ''),
+    );
+  }
+  // One's own colours keep their own ink there.
+  expect(approvedConsoleVars30()['--console-empty-field']).toBe('initial');
+  const css = readFileSync(join(__dirname, '../renderer/src/styles/console-look30.css'), 'utf8');
+  expect(css).toMatch(
+    /:is\(input, textarea\):not\(\[data-dissolving31\], \[data-header\] \*\)::placeholder \{\s*color: var\(--console-empty-field, var\(--color-faint\)\);/u,
+  );
+});

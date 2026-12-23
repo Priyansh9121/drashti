@@ -1587,6 +1587,17 @@ body.output {
   overflow: hidden;
   cursor: none;
 }
+/*
+ * The same wherever a window draws a slide, or what the hall sees: the box marked as a picture (data-a11y-picture) with
+ * the hall's black under it. Its frame alone is the theme's.
+ */
+@media (forced-colors: active) {
+  [data-a11y-picture].bg-black {
+    border-color: CanvasText;
+    box-shadow: none;
+    forced-color-adjust: none;
+  }
+}
 
 /* Pages for phones and tablets on the network: they scroll as a page does, clear of notches. */
 body.web {

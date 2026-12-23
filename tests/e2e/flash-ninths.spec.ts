@@ -34,7 +34,7 @@ import { engineState, goLive, holdClock, makeSlides, setTransition } from './pla
  * go past as tall as the hall (3.5 flashes a second on a portrait screen). UI29_FLASH_IDS=<kinds> (as
  * flash-pixels) judges those kinds, on every pair, shape and length: 14 to 40 minutes a kind.
  * FLASH_NINTHS_ONLY='white to white, 16:9, 1200 ms;red to red, 16:9' judges those alone. FLASH_NINTHS_OUT=<folder>
- * keeps nine pictures of each 1200 ms change, and the table.
+ * keeps nine pictures of each 1200 ms change, how its worst ninth went, and the table.
  */
 
 const FULL = Boolean(process.env['UI29_FLASH_IDS'] ?? process.env['UI29_FLASH_SLICE']);
@@ -296,6 +296,12 @@ for (const kind of KINDS)
           const [whole = [], ...quarters] = quartersOf(frames);
           const count = (series: number[]) => swings(series, length.fps).worst;
           const most = { whole: count(whole), quarters: quarters.map(count), ...ninths(frames, length.fps) };
+          // How the worst ninth went, frame by frame: why a count is what it is can then be read afterwards.
+          if (OUT)
+            writeFileSync(
+              join(OUT, `${name.replace(/[^a-z0-9]+/giu, '-').toLowerCase()}.json`),
+              JSON.stringify({ light: most.light, red: most.red }),
+            );
           table.push(
             `${name} (drawn: ${drawn}, ${String(ms)} ms): swings a second: frame ${String(most.whole)}, quarters ${most.quarters.join(' ')}, worst ninth ${String(most.light.worst)} (at ${String(most.light.column)},${String(most.light.row)} of 48,36), red ${String(most.red.worst)}`,
           );

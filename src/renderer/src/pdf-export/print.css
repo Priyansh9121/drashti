@@ -1,6 +1,10 @@
 /* The private PDF-copy page prints all of its own content. (app.css once hid everything but the announcements
  * poster when printing; that rule went with announcements, and this stays so no shared print rule can hide it.)
  * This stylesheet is loaded only by the private PDF-copy page. */
+/* A copy, and a phone's picture of a slide, is the slide as it was made, whatever contrast theme this computer has. */
+:root {
+  forced-color-adjust: none;
+}
 @media print {
   #root,
   #root * {

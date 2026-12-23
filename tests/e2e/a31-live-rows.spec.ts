@@ -1,9 +1,9 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { openToday } from './a31-cards';
-import { neverMoves } from './every-frame';
+import { neverMoves, standsStill } from './every-frame';
 import type { PageGlobals } from './helpers';
 import { importAndGetIds, launchApp, operatorPage, operatorReady, slidesOf } from './helpers';
 import { KIRTAN, PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
@@ -97,7 +97,7 @@ test('Pause and Back 15 s are whole, with no fade over them, while a video and a
   }
 });
 
-test('Messages opens with its field and Show in sight and clear, and keeps them there as a sound starts', async () => {
+test('Messages opens with its field and Show in sight and clear, and nothing pressed moves as a sound starts', async () => {
   const { app } = await launchApp();
   try {
     const win = await operatorPage(app);
@@ -148,10 +148,14 @@ test('Messages opens with its field and Show in sight and clear, and keeps them 
       expect(opened.over, `${at}: so is its field`).toBeGreaterThanOrEqual(0);
       const name = `messages-${String(width)}x${String(height)}`;
       await win.screenshot({ path: test.info().outputPath(`${name}.png`) });
-      // The tool itself is not in this list: LIVE's row for the sound comes over it, and takes its room from its top.
       await neverMoves(
         win,
-        [...parts, '[data-testid="notice-place"]'],
+        [
+          ...parts,
+          '[data-testid="notice-place"]',
+          '[data-testid="message-row"] input',
+          '[data-testid="message-row"] [data-tool-use31] button',
+        ],
         `a sound started at ${at}`,
         async () => {
           await win.evaluate(
@@ -174,6 +178,153 @@ test('Messages opens with its field and Show in sight and clear, and keeps them 
       );
       await win.getByTestId('tool-rail-messages').click();
       await expect(win.getByTestId('on-screen-list')).toBeVisible();
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+/**
+ * Where the frames draw a message's field and its Show, from now until `act` is done and 20 frames after it: each place
+ * once. An intersection is worked out after a frame's size changes are heard, so it is what that frame draws; read in
+ * the frame's own callback, a box about to be put right is still where the change left it.
+ */
+async function drawnAt(win: Page, act: () => Promise<void>): Promise<string[]> {
+  await win.evaluate(() => {
+    const row = document.querySelector('[data-testid="message-row"]');
+    const parts = [row?.querySelector('input'), row?.querySelector('[data-tool-use31] button')];
+    const w = globalThis as { drawn31?: { places: string[]; frames: number; over: boolean } };
+    const watch = { places: [] as string[], frames: 0, over: false };
+    w.drawn31 = watch;
+    const look = () => {
+      if (watch.over) return;
+      const seen = new IntersectionObserver((all) => {
+        seen.disconnect();
+        const at = all.map((one) => Math.round(one.boundingClientRect.top)).join('/');
+        if (!watch.places.includes(at)) watch.places.push(at);
+        watch.frames++;
+      });
+      for (const part of parts) if (part) seen.observe(part);
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  const frames = () =>
+    win.evaluate(() => (globalThis as { drawn31?: { frames: number } }).drawn31?.frames ?? 0);
+  await expect.poll(frames).toBeGreaterThan(3);
+  await act();
+  const done = await frames();
+  await expect.poll(frames).toBeGreaterThan(done + 20);
+  return win.evaluate(() => {
+    const watch = (globalThis as { drawn31?: { places: string[]; over: boolean } }).drawn31;
+    if (!watch) throw new Error('nothing is watched');
+    watch.over = true;
+    return watch.places;
+  });
+}
+
+test('a message’s field and Show are drawn in one place as a sound starts and ends, typed in or not', async () => {
+  const { app } = await launchApp();
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await setUpPlaceholderShow(win);
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-tool-room-'));
+    const [soundId = ''] = await importAndGetIds(win, [
+      makeTestTone(join(dir, 'Placeholder tone.wav'), { seconds: 60 }),
+    ]);
+    await win.getByTestId('playlist-node').filter({ hasText: PLAYLIST }).click();
+    await slidesOf(win, KIRTAN).nth(1).click();
+    const bar = win.locator('.sound-desk [data-testid="time-bar-row"]');
+    const starts = async () => {
+      await win.evaluate(
+        (mediaId) =>
+          (globalThis as PageGlobals).drashti.engine.dispatch({
+            type: 'playAudio',
+            audio: { id: 'placeholder-tone', title: 'Placeholder tone', mediaId, volume: 0, loop: true },
+          }),
+        soundId,
+      );
+      await expect(bar).toHaveCount(1);
+      await expect(win.getByTestId('playing-sound')).toBeVisible();
+    };
+    const ends = async () => {
+      await win.evaluate(() =>
+        (globalThis as PageGlobals).drashti.engine.dispatch({ type: 'clearLayer', layer: 'audio' }),
+      );
+      await expect(bar).toHaveCount(0);
+      await expect(win.getByTestId('playing-sound')).toHaveCount(0);
+    };
+    const messages = win.getByTestId('tool-rail-messages');
+    const row = win.getByTestId('message-row').first();
+    const settled = () => standsStill(win, ['[data-testid="message-row"] input'], 'Messages is open');
+    for (const [width, height] of [
+      [1280, 720],
+      [1366, 768],
+      [1440, 831],
+      [1024, 645],
+    ] as const) {
+      const at = `${String(width)} × ${String(height)}`;
+      await sizeOperatorWindow(app, win, { width, height });
+      for (const typed of [false, true]) {
+        await messages.click();
+        await expect(row).toBeVisible();
+        if (typed) {
+          await row.locator('input').first().fill('AB 12');
+          // A key of theirs: from it the scroll is theirs too, and the tool's opening no longer brings it into view.
+          await win.keyboard.press('End');
+        }
+        await settled();
+        for (const [what, act] of [
+          ['starts', starts],
+          ['ends', ends],
+        ] as const) {
+          const places = await drawnAt(win, act);
+          console.log('DRAWN', at, typed ? 'typed in' : 'untouched', what, JSON.stringify(places));
+          expect.soft(places, `${at}, ${typed ? 'typed in' : 'untouched'}: a sound ${what}`).toHaveLength(1);
+        }
+        if (typed) await row.locator('input').first().fill('');
+        await messages.click();
+        await expect(win.getByTestId('on-screen-list')).toBeVisible();
+      }
+      // A notice stands under the tool as a sound starts, and goes by itself while it plays: here, and as it opened.
+      if (width === 1440 || width === 1280)
+        for (const typed of [false, true]) {
+          const notice = win.getByTestId('operator-notice');
+          await win
+            .getByTestId('app-header')
+            .getByRole('button', { name: 'Simple Mode', exact: true })
+            .click();
+          await expect(notice).toBeVisible();
+          await messages.click();
+          await expect(row).toBeVisible();
+          if (typed) await row.locator('input').first().press('End');
+          await settled();
+          await starts();
+          await settled();
+          const places = await drawnAt(win, () => expect(notice).toHaveCount(0, { timeout: 15_000 }));
+          console.log('DRAWN', at, typed ? 'typed in' : 'untouched', 'a notice goes', JSON.stringify(places));
+          expect
+            .soft(places, `${at}, ${typed ? 'typed in' : 'untouched'}: a notice goes as a sound plays`)
+            .toHaveLength(1);
+          await ends();
+          await messages.click();
+          await expect(win.getByTestId('on-screen-list')).toBeVisible();
+        }
+      // Opened while a sound plays: it stays as the sound ends, and the next opening is at its top again.
+      await starts();
+      await messages.click();
+      await expect(row).toBeVisible();
+      await settled();
+      const places = await drawnAt(win, ends);
+      console.log('DRAWN', at, 'opened over a sound', JSON.stringify(places));
+      expect.soft(places, `${at}, opened over a sound: it ends`).toHaveLength(1);
+      await messages.click();
+      await expect(win.getByTestId('on-screen-list')).toBeVisible();
+      expect(
+        await win.getByTestId('tool-drawer').evaluate((drawer) => drawer.style.paddingBlock),
+        'no room is left behind',
+      ).toBe('');
     }
   } finally {
     await app.close();
