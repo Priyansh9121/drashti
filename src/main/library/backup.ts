@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3';
+import { randomUUID } from 'node:crypto';
 import {
   chmodSync,
   closeSync,
@@ -75,6 +76,8 @@ export const LIBRARY_FILE = 'drashti.sqlite';
 const JOURNALS = ['-wal', '-shm', '-journal'];
 export const MEDIA = 'Media';
 const REQUEST = 'restore-request.json';
+/** The words of a request already done, while something holds it so that it cannot be taken away (alpha.31). */
+const REQUEST_DONE = 'restore-request-done.json';
 export const NOTE = 'backup.json';
 /** A scheduled backup's list of the media files it needs from the shared pool (Session 14). */
 export const MANIFEST = 'media.json';
@@ -541,9 +544,12 @@ export function checkBackup(folder: string, latestSchema: number): BackupCheck {
 }
 
 const requestSchema = z.object({ from: z.string().min(1), anyway: z.boolean().optional() });
-/** Ask for a restore from `from` at the next start. */
+/** Ask for a restore from `from` at the next start. Each request has words of its own: `id` tells it from one done. */
 export function requestRestore(userData: string, from: string, anyway = false): void {
-  writeFileSync(join(userData, REQUEST), JSON.stringify({ from, ...(anyway ? { anyway } : {}) }));
+  writeFileSync(
+    join(userData, REQUEST),
+    JSON.stringify({ from, ...(anyway ? { anyway } : {}), id: randomUUID() }),
+  );
 }
 
 type CheckFailure = Extract<BackupCheck, { ok: false }>['code'];
@@ -1057,10 +1063,10 @@ function stoppedRestore(userData: string): RestoreOutcome | null {
   return null;
 }
 
-/** One that cannot be removed (held on Windows) is taken up at the next start. */
-function removeCopying(userData: string): void {
+/** A note of the restore's, done with. One that cannot be removed (held on Windows) is taken up at the next start. */
+function removeNote(userData: string, name: string): void {
   try {
-    rmSync(join(userData, RESTORE_COPYING), { force: true });
+    rmSync(join(userData, name), { force: true });
   } catch {
     // As said.
   }
@@ -1083,7 +1089,7 @@ function stoppedCopying(userData: string): RestoreOutcome | null {
     const whole = existsSync(join(p.keptIn, NOTE));
     // The copying was over: only this file could not be removed then (held on Windows). Nothing to tell of.
     if (whole && !existsSync(p.incomingDb)) {
-      removeCopying(userData);
+      removeNote(userData, RESTORE_COPYING);
       return null;
     }
     cleanUp(p);
@@ -1094,7 +1100,7 @@ function stoppedCopying(userData: string): RestoreOutcome | null {
   } catch {
     // Held (Windows) or not readable: tidying only.
   }
-  removeCopying(userData);
+  removeNote(userData, RESTORE_COPYING);
   return {
     restored: false,
     code: 'copy-failed',
@@ -1103,6 +1109,14 @@ function stoppedCopying(userData: string): RestoreOutcome | null {
 }
 
 class BackupDamaged extends Error {}
+
+/** A copy comes as the stick has it: read-only from a disc, which Drashti could not open, or for all to read. */
+function copyOwn(from: string, to: string): void {
+  copyFileSync(from, to);
+  throughLock(() => {
+    chmodSync(to, 0o600);
+  });
+}
 
 /**
  * The backup's library copied in beside the one in use, and read whole as it stands here: what was read is what is put in
@@ -1115,9 +1129,7 @@ function copyLibraryIn(from: string, incoming: string, anyway: boolean): Pages {
     const file = join(from, `${LIBRARY_FILE}${journal}`);
     // A journal that is a plain file only, never a link's target.
     if (journal && !itself(file)?.isFile()) continue;
-    copyFileSync(file, `${incoming}${journal}`);
-    // A copy comes as the stick has it: read-only from a disc, which Drashti could not open, or for all to read.
-    chmodSync(`${incoming}${journal}`, 0o600);
+    copyOwn(file, `${incoming}${journal}`);
   }
   const db = new Database(incoming, { fileMustExist: true });
   try {
@@ -1166,10 +1178,15 @@ export function applyPendingRestore(
   const before = stopped ?? copying;
   if (before) return before;
   const requestFile = join(userData, REQUEST);
+  const doneFile = join(userData, REQUEST_DONE);
   if (!existsSync(requestFile)) return { restored: false, code: null, message: null };
+  let words = '';
   let request: unknown;
+  let done = false;
   try {
-    request = JSON.parse(readFileSync(requestFile, 'utf8'));
+    words = readFileSync(requestFile, 'utf8');
+    done = existsSync(doneFile) && readFileSync(doneFile, 'utf8') === words;
+    request = JSON.parse(words);
   } catch {
     // Handled below.
   }
@@ -1178,10 +1195,12 @@ export function applyPendingRestore(
     throughLock(() => {
       rmSync(requestFile, { force: true });
     });
+    if (existsSync(doneFile)) removeNote(userData, REQUEST_DONE);
   } catch {
-    writeFileSync(requestFile, 'null');
+    if (!done) writeFileSync(doneFile, words);
   }
-  if (request === null) return { restored: false, code: null, message: null };
+  // null: how a request that could not be taken away was marked before.
+  if (done || request === null) return { restored: false, code: null, message: null };
   const asked = requestSchema.safeParse(request);
   if (!asked.success)
     return {
@@ -1316,7 +1335,7 @@ export function applyPendingRestore(
       // Tidying too (reviewer27's SHOULD-1): left without its note, as a stop in step 1 leaves it, it is never
       // offered as a backup, and the answer keeps its own reason.
     }
-    removeCopying(userData);
+    removeNote(userData, RESTORE_COPYING);
     if (error instanceof BackupDamaged)
       return {
         restored: false,
@@ -1334,7 +1353,7 @@ export function applyPendingRestore(
     };
   }
 
-  removeCopying(userData);
+  removeNote(userData, RESTORE_COPYING);
   return putInPlace(p, journal, true);
 }
 
@@ -1495,8 +1514,7 @@ export function rollBackRestore(userData: string, keptIn: string, options: { now
     for (const suffix of [...JOURNALS, '']) {
       const file = join(kept, `${LIBRARY_FILE}${suffix}`);
       if (!existsSync(file)) continue;
-      copyFileSync(file, `${current}${BESIDE}${suffix}`);
-      chmodSync(`${current}${BESIDE}${suffix}`, 0o600);
+      copyOwn(file, `${current}${BESIDE}${suffix}`);
       flush(`${current}${BESIDE}${suffix}`);
     }
     writeJournal(join(userData, FROM_BEFORE), { ...before, keptIn, back });

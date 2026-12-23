@@ -595,6 +595,23 @@ describe('a restore stopped while putting the backup in place is finished at the
     }
   });
 
+  it('a request held so that it can be neither taken away nor written to: done once, and a new one is done (alpha.31)', async () => {
+    const x = await asked();
+    try {
+      fail.mode = 'once';
+      fail.at = (op, [file]) => ['rm', 'write'].includes(op) && ends(file, '/restore-request.json');
+      expect(start(2), 'asked for, so done').toMatchObject({ restored: true });
+      expect(start(3), 'still held, and done with').toMatchObject({ restored: false, code: null });
+      restart();
+      // The same backup asked for again, by a person this time.
+      requestRestore(x.dir, x.folder);
+      expect(start(4)).toMatchObject({ restored: true });
+      expect(readdirSync(x.dir).filter((n) => n.startsWith('restore-request'))).toEqual([]);
+    } finally {
+      x.close();
+    }
+  });
+
   it('the note of the copying left behind (held on Windows) is never taken for a stop, nor holds up a new restore (alpha.31)', async () => {
     const x = await asked();
     try {
