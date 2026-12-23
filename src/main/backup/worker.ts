@@ -1,7 +1,8 @@
 import { statfsSync } from 'node:fs';
 import { constants, setPriority } from 'node:os';
 import { RateGate } from '../rate-gate';
-import { BackupStopped, checkCopy, pooledBackup } from './pooled';
+import { readPages } from '../library/pages';
+import { BackupStopped, pooledBackup } from './pooled';
 import type { FromBackupWorker, ToBackupWorker } from './protocol';
 
 /*
@@ -47,9 +48,9 @@ port.on('message', (event: { data: ToBackupWorker }) => {
   } else if (message.type === 'cancel') {
     cancelled = true;
     resumeAll();
-  } else if (message.type === 'check') {
+  } else if (message.type === 'read') {
     try {
-      post({ type: 'checked', pages: checkCopy(message.copy, message.library) });
+      post({ type: 'read', pages: readPages(message.file, { readonly: message.readonly }) });
     } catch (error) {
       failed(error);
     }

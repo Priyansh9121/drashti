@@ -129,7 +129,7 @@ import { carryInputName } from './db/input-renames';
 import { whenInputRenamed } from './video-inputs/input-renamed';
 import { MediaRepo } from './db/media';
 import { PlaylistRepo } from './db/playlists';
-import { searchAnewAtStart } from './db/background-rebuild';
+import { indexesAnew, indexesAnewAtStart } from './db/background-rebuild';
 import { SearchIndex } from './db/search';
 import { TimerRepo } from './db/timers';
 import { ThemeRepo } from './db/themes';
@@ -353,7 +353,7 @@ import type { BackupUi } from './library/backup-ui';
 import { backUp, handBackupRunning, restore } from './library/backup-ui';
 import { ScheduledBackups } from './backup/scheduled-backups';
 import type { ScheduledBackupsView } from '../shared/backups';
-import { checkByHand } from './backup/check-by-hand';
+import { readInWorker } from './backup/read-in-worker';
 import { spawnBackupWorker } from './backup/spawn-backup-worker';
 import { Revisions } from './library/revisions';
 import { styleNewText, themeLook } from './library/themes';
@@ -1503,6 +1503,15 @@ function openLibrary(cleanRun: string | null): { db: Db } | { error: unknown } {
       cleanRun,
     });
     try {
+      try {
+        if (indexesAnew(opened))
+          log.info('The library’s indexes were built again, as the last backup or restore asked');
+      } catch (error) {
+        log.warn(
+          'The library’s indexes could not be built again; the next backup looks at them once more',
+          error,
+        );
+      }
       // The placeholder presentations an earlier Drashti put in every new library go at this Drashti's first start,
       // each only when unchanged and in no playlist (Session 50, library/placeholders.ts), before anything is
       // seeded. Never in the way of opening the library: if the look fails, they stay, and it is tried again
@@ -7250,9 +7259,9 @@ function start(): void {
       if (level === 'warn') log.warn(message);
       else log.info(message);
     },
-    searchDamaged: () => {
-      log.warn('A search index of the library is damaged: both are built again at the next start');
-      searchAnewAtStart(db);
+    indexesDamaged: () => {
+      log.warn('An index of the library is damaged: all are built again at the next start');
+      indexesAnewAtStart(db);
     },
     ...(testBackupRate ? { bytesPerSecond: testBackupRate } : {}),
   });
@@ -11134,7 +11143,7 @@ function start(): void {
       if (operatorWindow && !operatorWindow.isDestroyed())
         operatorWindow.setProgressBar(progress ? progress.fraction : -1);
     },
-    check: (copy, library) => checkByHand(spawnBackupWorker(), copy, library),
+    read: (file, readonly) => readInWorker(spawnBackupWorker(), file, readonly),
     restart: () => {
       // A clean quit, so the next start (with the restored library) puts nothing back on the
       // screens; and the operator has already agreed to the screens going black.

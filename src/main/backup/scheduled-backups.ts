@@ -50,7 +50,7 @@ export interface ScheduledBackupDeps {
   changed(view: ScheduledBackupsView): void;
   log(level: 'info' | 'warn', message: string): void;
   /** The backup found one of the library's search indexes damaged, and all the rest whole. */
-  searchDamaged?: () => void;
+  indexesDamaged?: () => void;
   /** The copy speed (16 MB/s unless a test says). */
   bytesPerSecond?: number;
   schedule?: (ms: number, run: () => void) => () => void;
@@ -268,7 +268,7 @@ export class ScheduledBackups {
           );
         end();
         // Last: it writes to the library, and one that is held for a moment must not keep the next backup away.
-        if (message.searchDamaged) this.deps.searchDamaged?.();
+        if (message.indexesDamaged) this.deps.indexesDamaged?.();
       } else if (message.type === 'failed') {
         this.finish(at, message.code === 'no-folder' ? 'skipped' : 'failed', message.message);
         end();
