@@ -10,6 +10,7 @@ import {
   type PageGlobals,
   windowShowing,
 } from './helpers';
+import { logText } from './log-lines';
 import { setUpPlaceholderShow } from './placeholder-show';
 
 /*
@@ -112,9 +113,14 @@ async function diesAndIsBack(app: ElectronApplication, kind: Kind, was: { pid: n
 }
 
 /** A show with a slide up, the operator window in front. */
-async function sabha(): Promise<{ app: ElectronApplication; win: Page; slideUp: () => Promise<number> }> {
+async function sabha(): Promise<{
+  app: ElectronApplication;
+  win: Page;
+  userData: string;
+  slideUp: () => Promise<number>;
+}> {
   // The stream's picture, which the window for Zoom shows, opens no real camera here (zoom-window.spec.ts).
-  const { app } = await launchApp({ DRASHTI_TEST_FAKE_DEVICES: '1' });
+  const { app, userData } = await launchApp({ DRASHTI_TEST_FAKE_DEVICES: '1' });
   const win = await operatorPage(app);
   await operatorReady(win);
   const { kirtanId } = await setUpPlaceholderShow(win);
@@ -129,7 +135,7 @@ async function sabha(): Promise<{ app: ElectronApplication; win: Page; slideUp: 
       async () =>
         (await (globalThis as PageGlobals).drashti.engine.snapshot()).state.layers.slide?.slideIndex ?? -1,
     );
-  return { app, win, slideUp };
+  return { app, win, userData, slideUp };
 }
 
 for (const kind of KINDS)
@@ -230,9 +236,9 @@ test('each comes back behind the operator window, which keeps the keyboard: Spac
   await app.close();
 });
 
-test('a Messages window that keeps dying: each time said, then given up on and said, and its button opens it at once', async () => {
+test('a Messages window that keeps dying: said once, given up on, and its button opens it at once', async () => {
   test.setTimeout(180_000);
-  const { app, win, slideUp } = await sabha();
+  const { app, win, userData, slideUp } = await sabha();
   const up = await slideUp();
   await open(app, win, 'messages');
   const messages = () => windowOf(app, 'messages');
@@ -245,7 +251,9 @@ test('a Messages window that keeps dying: each time said, then given up on and s
         'what was typed is said to be gone',
       ).toBeVisible();
   }
-  await expect(win.getByText('The Messages window keeps stopping by itself'), 'given up on').toBeVisible();
+  await expect
+    .poll(() => logText(userData), { message: 'given up on' })
+    .toMatch(/Watchdog: Messages window gave-up/u);
   expect(await messages(), 'empty, and one').toEqual({ windows: 1, pid: 0, shows: '' });
   await open(app, win, 'messages');
   expect(await slideUp(), 'the hall').toBe(up);
@@ -292,7 +300,9 @@ test('the owner’s Access List whose process dies is back by itself with its li
   await expect.poll(list, { message: 'its list is there', timeout: 30_000 }).toMatch(/Gmail/u);
   const { pid } = await windowOf(app, 'accessList');
   process.kill(pid, 'SIGKILL');
-  await expect(win.getByText('The Access List window stopped by itself and opens again.')).toBeVisible();
+  await expect(
+    win.getByText('The Access List window stopped by itself. Drashti opens it again;'),
+  ).toBeVisible();
   await expect.poll(list, { message: 'its list is back', timeout: 30_000 }).toMatch(/Gmail/u);
   expect((await windowOf(app, 'accessList')).pid).not.toBe(pid);
   await app.close();

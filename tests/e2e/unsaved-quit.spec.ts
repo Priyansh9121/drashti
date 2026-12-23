@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import Database from 'better-sqlite3';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -193,16 +193,41 @@ for (const [what, type] of [
   });
 }
 
-test('with a show on, Quit Drashti takes the slide editor with it, as before', async () => {
+test('with a show on, Quit Drashti takes the slide editor with it, unless its question’s Go to the slide editor is pressed', async () => {
   const d = await open();
   try {
     await setUpScreen(d.win);
     await outputReady(await outputPage(d.app));
-    await typed(d);
-    await d.app.evaluate(({ dialog }) => {
-      dialog.showMessageBoxSync = () => 1;
-    });
-    await quit(d.app);
+    const ed = await typed(d);
+    const said = join(mkdtempSync(join(tmpdir(), 'drashti-unsaved-')), 'said.txt');
+    /** "Quit Drashti?" writes down what it says and offers, and is answered with its button number `answer`. */
+    const quitAnswered = async (answer: number) => {
+      await d.app.evaluate(
+        ({ dialog }, { said, answer }) => {
+          dialog.showMessageBoxSync = (...args: unknown[]) => {
+            const { detail, buttons } = args.at(-1) as { detail?: string; buttons?: string[] };
+            process.getBuiltinModule('node:fs').writeFileSync(said, [detail, ...(buttons ?? [])].join('\n'));
+            return answer;
+          };
+        },
+        { said, answer },
+      );
+      await quit(d.app);
+    };
+    await quitAnswered(2);
+    await expect
+      .poll(() => (existsSync(said) ? readFileSync(said, 'utf8').split('\n') : []))
+      .toEqual([
+        expect.stringContaining(
+          'The slide editor has changes that are not saved: quitting throws them away.',
+        ),
+        'Keep showing',
+        'Quit Drashti',
+        'Go to the slide editor',
+      ]);
+    await expect(ed.getByTestId('slides-notes-text'), 'gone to, as it was').toHaveValue(NOTES);
+    expect(alive(d.pid), 'and Drashti stays').toBe(true);
+    await quitAnswered(1);
     await gone(d.pid);
     expect(notesSaved(d.library)).toBe(0);
   } finally {

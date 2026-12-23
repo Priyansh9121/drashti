@@ -1,6 +1,13 @@
 import type { BrowserWindow } from 'electron';
 import { pageAlive } from './send';
 
+/** Bring a window that has changes not saved to the front. */
+export function bringForward(win: BrowserWindow): void {
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
 /** A page that answers nothing for this long hangs. */
 const ANSWERS_WITHIN_MS = 5000;
 
@@ -34,9 +41,7 @@ export class QuitQuestion {
   /** Bring it forward and have its page ask. False: it can ask nothing, and the quit goes ahead. */
   asks(win: BrowserWindow | null, ask: () => void): boolean {
     if (this.hung || !pageAlive(win) || win.webContents.isCrashed()) return false;
-    if (win.isMinimized()) win.restore();
-    win.show();
-    win.focus();
+    bringForward(win);
     ask();
     this.waiting = true;
     // Chromium says that a page hangs only once a click or a key in it goes unanswered (Reading 29): asked here.

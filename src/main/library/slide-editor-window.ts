@@ -198,6 +198,11 @@ export class SlideEditorWindow {
     win.close();
   }
 
+  /** Its window, when it has changes not saved. */
+  unsaved(): BrowserWindow | null {
+    return this.dirty && pageAlive(this.win) ? this.win : null;
+  }
+
   /** Drashti is asked to quit: whether its page asks about changes not saved first (windows/quit-question.ts). */
   asksBeforeQuit(): boolean {
     const win = this.win;
