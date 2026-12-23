@@ -37,10 +37,10 @@ it('names the actions to choose, change and remove a slide’s background or sou
   expect(filled).toContain('>Remove sound</button>');
 });
 
-it('names a group colour in words and describes what picking it changes', () => {
+it('names a section’s colour in words and describes what picking it changes', () => {
   const html = settingsFor(newSlide(null));
   expect(html).toMatch(
-    /<button\b(?=[^>]*\baria-label="Purple")(?=[^>]*\btitle="Set the group colour to purple")[^>]*>/u,
+    /<button\b(?=[^>]*\baria-label="Orange")(?=[^>]*\btitle="Set the section’s colour to orange")[^>]*>/u,
   );
 });
 

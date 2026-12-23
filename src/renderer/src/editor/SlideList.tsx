@@ -28,6 +28,7 @@ import {
   hideChosenSlides,
   movedSlides,
   moveChosenSlides,
+  slideWord,
 } from './slide-actions';
 import { finishTextEditing } from './TextBoxEditor';
 
@@ -51,6 +52,7 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
   const chosen = useEditor((s) => s.chosenSlides);
   const choosing = useEditor((s) => s.choosingSlides);
   const preparing = useEditor((s) => s.preparingSource);
+  const word = slideWord(doc);
   // The slides being dragged: the ref for the drag itself, the state for how they look meanwhile.
   const carried = useRef<readonly string[]>([]);
   const [carrying, setCarrying] = useState<readonly string[]>([]);
@@ -127,9 +129,10 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
       e.stopPropagation();
     }
   };
+  const these = several ? `these ${word}s` : `this ${word}`;
   const actions: (MenuEntry & { short: string; testId: string })[] = [
     {
-      label: several ? 'Copy these slides' : 'Copy this slide',
+      label: `Copy ${these}`,
       short: 'Copy',
       testId: 'slide-duplicate',
       icon: CopyPlus,
@@ -137,7 +140,7 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
       onSelect: copyChosenSlides,
     },
     {
-      label: several ? 'Delete these slides' : 'Delete this slide',
+      label: `Delete ${these}`,
       short: 'Delete',
       testId: 'slide-delete',
       icon: Trash2,
@@ -146,7 +149,7 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
       onSelect: deleteChosenSlides,
     },
     {
-      label: several ? 'Move these slides up' : 'Move this slide up',
+      label: `Move ${these} up`,
       short: 'Move up',
       testId: 'slide-up',
       icon: ArrowUp,
@@ -154,7 +157,7 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
       onSelect: () => moveChosenSlides(-1),
     },
     {
-      label: several ? 'Move these slides down' : 'Move this slide down',
+      label: `Move ${these} down`,
       short: 'Move down',
       testId: 'slide-down',
       icon: ArrowDown,
@@ -164,7 +167,7 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
   ];
   return (
     <nav
-      aria-label="Slides"
+      aria-label={word === 'page' ? 'Pages' : 'Slides'}
       className={cx(
         'flex shrink-0 bg-panel',
         horizontal ? 'h-40 w-full border-t border-line' : 'w-54 flex-col border-r border-line',
@@ -188,7 +191,7 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
       >
         {choosing ? (
           <p className="flex h-8 min-w-0 flex-1 items-center text-sm font-bold">
-            {chosen.length === 0 ? 'Tick the slides' : plural(chosen.length, 'slide')}
+            {chosen.length === 0 ? `Tick the ${word}s` : plural(chosen.length, word)}
           </p>
         ) : (
           <Button
@@ -198,14 +201,14 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
             disabled={!acting}
             onClick={addNewSlide}
           >
-            New slide
+            New {word}
           </Button>
         )}
         <Button
           variant="ghost"
           icon={choosing ? undefined : SquareCheck}
           data-testid="slides-choose"
-          title={choosing ? undefined : 'Choose several slides, to copy, move or delete them together'}
+          title={choosing ? undefined : `Choose several ${word}s, to copy, move or delete them together`}
           disabled={all.length < 2}
           onClick={() => {
             finishTextEditing();
@@ -216,7 +219,7 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
         </Button>
       </div>
       <p role="status" className="sr-only" data-testid="slides-chosen">
-        {chosen.length > 0 ? `${plural(chosen.length, 'slide')} chosen` : ''}
+        {chosen.length > 0 ? `${plural(chosen.length, word)} chosen` : ''}
       </p>
       <div
         data-slides-in-view=""
@@ -228,7 +231,7 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
           <section
             key={g.id}
             className={horizontal ? 'shrink-0' : 'mb-3'}
-            aria-label={g.name || 'Slides without a section name'}
+            aria-label={g.name || `${word === 'page' ? 'Pages' : 'Slides'} without a section name`}
             data-testid="editor-group"
             data-group={g.name}
             {...dragsOver((e) => {
@@ -262,6 +265,7 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
                     slide={s}
                     picture={pictureOf(doc, s, at)}
                     at={at}
+                    word={word}
                     groupId={g.id}
                     index={index}
                     here={s.id === current}
@@ -294,7 +298,7 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
       </div>
       <div
         role="group"
-        aria-label={several ? 'What to do with these slides' : 'What to do with this slide'}
+        aria-label={`What to do with ${these}`}
         className={cx(
           'grid shrink-0 grid-cols-2 content-start gap-2 p-2',
           horizontal ? 'w-54 border-l border-line' : 'border-t border-line',
@@ -319,7 +323,7 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
       {menu && (
         <Menu
           at={menu}
-          label={several ? 'These slides' : 'This slide'}
+          label={several ? `These ${word}s` : `This ${word}`}
           entries={[
             ...actions.filter((a) => !a.danger),
             {
@@ -352,6 +356,7 @@ const SlideTile = memo(function SlideTile({
   slide,
   picture,
   at,
+  word,
   groupId,
   index,
   here,
@@ -367,6 +372,7 @@ const SlideTile = memo(function SlideTile({
   slide: EditSlide;
   picture: RenderSlide;
   at: number;
+  word: 'slide' | 'page';
   groupId: string;
   index: number;
   here: boolean;
@@ -387,7 +393,7 @@ const SlideTile = memo(function SlideTile({
     if (here) box.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [here, at]);
   const n = String(at + 1);
-  const label = `Slide ${n}${slide.label ? `: ${slide.label}` : ''}${slide.enabled ? '' : ' (hidden in the show)'}${over ? ', words run past a box' : ''}${preparing ? `, preparing when ${READ_WHEN}` : ''}`;
+  const label = `${word === 'page' ? 'Page' : 'Slide'} ${n}${slide.label ? `: ${slide.label}` : ''}${slide.enabled ? '' : ' (hidden in the show)'}${over ? ', words run past a box' : ''}${preparing ? `, preparing when ${READ_WHEN}` : ''}`;
   return (
     <li
       ref={box}

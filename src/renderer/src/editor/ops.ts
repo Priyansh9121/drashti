@@ -619,7 +619,6 @@ export function copySlides(doc: EditDoc, ids: readonly string[]): { doc: EditDoc
 }
 
 /** The colours offered for groups (shared/group-colors.ts): Chorus teal, Verse indigo, no red. */
-export { GROUP_COLORS } from '../../../shared/group-colors';
 
 /** A new group at the end, with one blank slide; returns the slide's id. */
 export function addGroup(
