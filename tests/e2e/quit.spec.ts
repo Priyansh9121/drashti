@@ -549,16 +549,22 @@ test('whoever started Drashti has gone (alpha.31): its log stays small, and it g
     before.split('Uncaught exception').length - 1,
     'the lines nobody read each failed in the main process',
   ).toBe(0);
-  // Quit as a person does, never through Playwright's close alone, which would wait as long as Drashti does.
-  await app.evaluate(({ app: drashti }) => {
+  // Quit as a person does, never through Playwright's close alone, which would wait as long as Drashti does. Its last
+  // moment is the process's own `exit`: after that, only under a test, Node waits for its debugger, and Playwright lets go
+  // when it reads so on the very pipe that is closed here.
+  const ended = join(userData, 'placeholder-exit');
+  await app.evaluate(({ app: drashti }, file) => {
+    process.on('exit', () => {
+      process.getBuiltinModule('node:fs').writeFileSync(file, '');
+    });
     setImmediate(() => {
       drashti.quit();
     });
-  });
+  }, ended);
   try {
     await expect
-      .poll(() => alive(mainPid), { timeout: 20_000, message: 'Drashti said Quitting and never quit' })
-      .toBe(false);
+      .poll(() => existsSync(ended), { timeout: 20_000, message: 'Drashti said Quitting and never quit' })
+      .toBe(true);
   } finally {
     if (alive(mainPid)) await killApp(app);
   }
