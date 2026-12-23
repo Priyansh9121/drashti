@@ -386,7 +386,7 @@ export type BackupCheck =
 
 export const BACKUP_UNREAD =
   'The library in that backup cannot be read. Is its drive still connected, and not locked?';
-export const BACKUP_DAMAGED =
+const BACKUP_DAMAGED =
   'The library in that backup is damaged, or its copy stopped part-way: copy the backup again, or choose another one.';
 
 /** Whether a folder holds a finished backup this Drashti can restore. Its library's pages are not read (pages.ts). */
@@ -643,7 +643,7 @@ const journalSchema = z.object({
 type Journal = z.infer<typeof journalSchema>;
 
 /** A restore still copying the backup in (alpha.31): written before the first copy, gone once its journal is there. */
-export const RESTORE_COPYING = 'restore-copying.json';
+const RESTORE_COPYING = 'restore-copying.json';
 const copyingSchema = z.object({ from: z.string().min(1).max(1024), keptIn: folderName });
 
 const readJournal = (file: string): Journal | null => {
