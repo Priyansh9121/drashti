@@ -144,13 +144,13 @@ async function rings(
 ): Promise<string[]> {
   const kinds = (await kindsOn(page, root)).filter((k) => !k.off && !met.has(k.kind));
   if (kinds.length === 0) return [];
-  // In a contrast theme most things have a line round them already, and the ring is partly on it.
+  // None was looked at in a contrast theme yet: there each has the whole measure.
   const contrast = await page.evaluate(() => matchMedia('(forced-colors: active)').matches);
   const read = await ringsAtOnce(page, cdp, kinds, rest);
   for (const k of kinds) met.add(k.kind);
   const out: string[] = [];
   for (let ring of read) {
-    const enough = contrast ? 0.6 : ringLeast(ring.name.split(' ')[0] ?? '');
+    const enough = contrast ? 0.9 : ringLeast(ring.name.split(' ')[0] ?? '');
     // It had the keyboard already, or stands half out of its list's sight: the keyboard itself is put on it, and shown.
     if (ring.share < enough) ring = { ...ring, ...(await ringSeen(page, await thingOf(page, ring.n))) };
     const line = `${ring.share.toFixed(2)} at ${ring.best.toFixed(1)}  ${ring.name}`;
