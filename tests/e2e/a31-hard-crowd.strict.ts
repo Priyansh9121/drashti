@@ -13,11 +13,13 @@ import {
   holdStill,
   letTimePass,
   importAndGetIds,
+  killApp,
   launchApp,
   operatorPage,
   operatorReady,
   outputPage,
   outputReady,
+  relaunchApp,
   setUpScreen,
 } from './helpers';
 import { generatedPdf } from './pdf-tools-fixtures';
@@ -1150,5 +1152,86 @@ test('Drashti hidden by the Mac (Hide Drashti, or Hide Others in another app): t
     await holdStill(async () => (await hallWindows(app))[0] !== true, 1000, 'no window for a display away');
   } finally {
     await app.close();
+  }
+});
+
+test('a verse shown in pieces, Drashti stopped dead: the same words are back in the hall at the next start', async () => {
+  test.setTimeout(240_000);
+  const file = join(mkdtempSync(join(tmpdir(), 'drashti-crowd-book-')), 'placeholder-book.json');
+  const lines = (what: string, many: number, by: string) =>
+    Array.from({ length: many }, (_, i) => `${what} ${String(i + 1)}.`).join(by);
+  writeFileSync(
+    file,
+    JSON.stringify({
+      format: 'drashti-shastra',
+      version: 1,
+      name: 'Placeholder Pieces',
+      abbreviation: 'PP',
+      items: [1, 2, 3].map((n) => ({
+        number: n,
+        text: {
+          sa: lines(`नमूना श्लोकः ${String(n)}`, 14, '\n'),
+          en: lines(`Placeholder sentence ${String(n)}`, 30, ' '),
+        },
+      })),
+    }),
+  );
+  let { app, userData } = await launchApp();
+  /** The words the hall shows, those of the slide that is up. */
+  const words = async () =>
+    (await outputPage(app)).evaluate(
+      () =>
+        document.querySelector('[data-layer="slide"]:not([data-fading="true"]) [data-slide]')?.textContent ??
+        document.querySelector('[data-testid="lower-third"]')?.textContent ??
+        '',
+    );
+  try {
+    let win = await operatorPage(app);
+    await operatorReady(win);
+    await importAndGetIds(win, [file]);
+    await setUpScreen(win);
+    for (const where of ['keyfill', 'audience'] as const) {
+      const id = await win.evaluate(async (where) => {
+        const d = (globalThis as PageGlobals).drashti;
+        const group = (await d.screens.get()).groups.find((g) => g.name === 'Main Hall')?.id ?? '';
+        for (const done of [
+          await d.screens.setGroupRole(group, where),
+          await d.screens.setGroupLanguages(group, where === 'audience' ? ['en'] : null),
+        ])
+          if (!done.ok) throw new Error(done.message);
+        // The second verse, from its first piece on to its third.
+        const presentationId = 'shastra:pp#1-3';
+        for (let slideIndex = 0; slideIndex < 60; slideIndex++) {
+          const went = await d.engine.dispatch({ type: 'goLive', presentationId, slideIndex });
+          if (!went.ok) throw new Error(`no third piece of the second verse: ${went.message}`);
+          const { state } = await d.engine.snapshot();
+          if (state.layers.slide?.slide.id.endsWith('#2.3')) return state.layers.slide.slide.id;
+        }
+        throw new Error('no third piece of the second verse');
+      }, where);
+      await outputReady(await outputPage(app));
+      await expect.poll(words).toMatch(/2 \d/u);
+      await holdStill(async () => (await words()) !== '', 1200, 'saved, and the change of slide over');
+      const before = await words();
+      await killApp(app);
+      ({ app, userData } = await relaunchApp(userData));
+      win = await operatorPage(app);
+      await operatorReady(win);
+      await outputReady(await outputPage(app));
+      await expect
+        .poll(
+          () =>
+            win.evaluate(
+              async () =>
+                (await (globalThis as PageGlobals).drashti.engine.snapshot()).state.layers.slide?.slide.id ??
+                'nothing up',
+            ),
+          { message: `${where}: the piece of the verse that was up` },
+        )
+        .toBe(id);
+      await expect.poll(words, { message: `${where}: the words the hall showed` }).toBe(before);
+    }
+  } finally {
+    await app.close().catch(() => undefined);
   }
 });
