@@ -296,7 +296,8 @@ export interface NodeView {
   media: NodeMediaStatus;
   clock: NodeClock | null;
   /** A shared show view, only when explicitly enabled on Main. A drop keeps the view, marked disconnected. */
-  controller?: (NodeControllerContext & { connected: boolean; clockOffsetMs: number }) | null;
+  controller?:
+    (NodeControllerContext & { connected: boolean; clockOffsetMs: number; clockAt: number }) | null;
   /** Showing the last picture kept from before: Main has not been reached since this node started. */
   fromSaved: boolean;
   /**
