@@ -20,7 +20,8 @@ import {
 /*
  * Rolling drums: the time on the barrels of an odometer, true cylinders of steel and black enamel between knurled gold
  * rims, before the slow wheels of its clockwork. The last ten seconds are one great barrel; at zero it parts into a row
- * of barrels that spin up, streaked with light, and stop one after another on gold lotuses and stars.
+ * of barrels that spin up, streaked with light, and stop one after another on gold lotuses and stars; then those in the
+ * middle roll on to the time, 0:00 or what it counts on to.
  */
 
 type Ctx = CanvasRenderingContext2D;
@@ -445,10 +446,9 @@ function rolled(ms: number, back: number, half: number): number {
   return 1 - (1 + back) * Math.exp(-a * ms) * (Math.cos(w * ms) + (a / w) * Math.sin(w * ms));
 }
 
-/** At zero: when barrel `i` stops (ms past zero), and where it is before and after, in faces from its last. */
-const stopOf = (i: number): number => 1150 + 320 * i;
-function spun(past: number, i: number): { away: number; speed: number } {
-  const s = (stopOf(i) - past) / 1000;
+/** At zero: where a barrel that stops at `stop` (ms past zero) is before and after, in faces from its last. */
+function spun(past: number, stop: number): { away: number; speed: number } {
+  const s = (stop - past) / 1000;
   if (s > 0) return { away: 5 * s + 8 * s * s, speed: 5 + 16 * s };
   return { away: 0.13 * Math.sin((Math.PI * s) / 0.17) * Math.exp(s / 0.1), speed: 0 };
 }
@@ -480,6 +480,9 @@ const blossomOf = (metal: Metal): Picture =>
 /** They rain at zero, turning as they fall: those behind the barrels, or those before them. */
 function rain(ctx: Ctx, f: ShowFrame, past: number, metal: Metal, before: boolean): void {
   const S = Math.min(f.w, f.h);
+  // Nothing falls before the time once it stands there.
+  const a = before ? 1 - between(past, 1650, 2000) : 1;
+  if (a <= 0) return;
   for (let i = 0; i < 96; i++) {
     const near = chance(i, 1);
     const s = (past - 600 - 1500 * chance(i, 2)) / 1000;
@@ -488,11 +491,12 @@ function rain(ctx: Ctx, f: ShowFrame, past: number, metal: Metal, before: boolea
     const y = -r + f.h * (0.35 * s + 0.75 * s * s) * mix(0.75, 1.1, near);
     if (y > f.h + r) continue;
     const x = f.w * chance(i, 3) + S * 0.05 * Math.sin(3 * s + i);
-    glow(ctx, metal[1], x, y, 1.7 * r, 0.3);
+    glow(ctx, metal[1], x, y, 1.7 * r, 0.3 * a);
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(TAU * chance(i, 4) + s * mix(-1, 1, chance(i, 5)));
     ctx.scale(Math.max(0.1, Math.abs(Math.cos(s * mix(5, 9, chance(i, 6)) + i))), 1);
+    ctx.globalAlpha = a;
     ctx.drawImage(blossomOf(metal), -r, -r, 2 * r, 2 * r);
     ctx.restore();
   }
@@ -504,6 +508,8 @@ function rain(ctx: Ctx, f: ShowFrame, past: number, metal: Metal, before: boolea
 const wideOf = (ch: string): number =>
   /\d/u.test(ch) ? 1.12 : ch === ':' ? 0.42 : ch.trim() === '' ? 0.3 : 0.7;
 const END = 0.24;
+/** The barrels at both ends of the row at zero, that keep their flowers. */
+const FLOWER = 0.96;
 /** The angle from numeral to numeral: about five of them round a barrel. */
 const STEP = 1.25;
 const GREAT_STEP = 1.36;
@@ -599,14 +605,46 @@ function hub(ctx: Ctx, s: Span, r: Row, metal: Metal): void {
   }
 }
 
+/** A barrel of the time's row: what it shows and showed, how many numerals go round it, and how many stand after it. */
+interface Barrel {
+  ch: string;
+  was: string;
+  changed: boolean;
+  wide: number;
+  base: number;
+  after: number;
+}
+function barrelsOf(f: ShowFrame): Barrel[] {
+  const all = cells(f);
+  return all.map(({ ch, was, changed }, i) => {
+    const after = all.length - 1 - i;
+    // The tens of minutes and seconds go to 5.
+    return { ch, was, changed, wide: wideOf(ch), base: all[i - 1]?.ch === ':' && after > 0 ? 6 : 10, after };
+  });
+}
+
+/** A barrel's turn, and its faces for barrels of `size`: all carry over together, with a little play between them. */
+function turning(
+  f: ShowFrame,
+  c: Barrel,
+  way: number,
+  size: Row,
+  back: number,
+): { turn: number; faceAt: FaceAt } {
+  const band = bandOf({ x: 0, w: c.wide * size.R }, size.R);
+  const from = c.changed ? c.was : beside(c.ch, -way, c.base);
+  return {
+    turn: c.changed ? rolled(Math.max(0, f.since - 14 * c.after), back, 190) : 1,
+    faceAt: (k) =>
+      numeral(f, k > 0 ? beside(c.ch, way * (k - 1), c.base) : beside(from, way * k, c.base), band, size),
+  };
+}
+
 export const drums: DrawShow = (ctx, f) => {
   const { left, past, t } = f;
   const metal = metalFor(f);
   const [cx, cy] = [f.w / 2, f.numbers.y + f.numbers.h / 2];
   const runs = Number.isFinite(f.since);
-  // A timer that counts on below zero shows its time again after the end has played.
-  const counts = past !== null && /[1-9]/u.test(f.text);
-  const again = counts ? between(past, 2800, 3200) : 1;
   const alone = past === null && left !== null && left > 0 && left <= 10_000 ? Math.ceil(left / 1000) : null;
   // The clockwork turns all the time: faster through the last minute, and fastest at zero.
   const late = left === null ? 0 : 60 - Math.min(60, Math.max(0, left) / 1000);
@@ -625,20 +663,20 @@ export const drums: DrawShow = (ctx, f) => {
     (first: number): FaceAt =>
     (k) =>
       first - k >= 0 ? numeral(f, String(first - k), bandOf(greatSpan, G), great) : null;
-  if (past !== null && (!counts || again < 1)) {
+  if (past !== null) {
     jackpot(ctx, f, past, metal, angle, great, greatSpan, greatAt(1));
     if (f.text !== '') rain(ctx, f, past, metal, true);
-    if (!counts) return;
+    return;
   }
 
   // The row of the time: as large as fits.
-  const chars = cells(f);
-  const across = chars.reduce((sum, c) => sum + wideOf(c.ch), 0);
+  const chars = barrelsOf(f);
+  const across = chars.reduce((sum, c) => sum + c.wide, 0);
   const R = Math.min(f.numbers.h * 0.72, (f.numbers.w * 1.07) / (across + 2 * END));
   const row: Row = { cy, R, step: STEP };
   let x = cx - (across * R) / 2;
   const places = chars.map((c) => {
-    const place = { ...c, x, w: wideOf(c.ch) * R };
+    const place = { ...c, x, w: c.wide * R };
     x += place.w;
     return place;
   });
@@ -650,30 +688,17 @@ export const drums: DrawShow = (ctx, f) => {
   const opened = alone === null || left === null ? 0 : runs ? settle((10_000 - left) / 460) : 1;
   if (opened < 1) {
     ctx.save();
-    ctx.globalAlpha = again;
     // It draws in behind the great barrel.
     ctx.translate(cx, 0);
     ctx.scale(1 - 0.35 * opened, 1);
     ctx.translate(-cx, 0);
     frameOf(ctx, row, first.x, last.x + last.w, angle, metal, t, () => {
-      places.forEach((c, i) => {
+      for (const c of places) {
         if (c.ch === ':') hub(ctx, c, row, metal);
-        if (c.ch === ':' || c.ch.trim() === '') return;
-        // The tens of minutes and seconds go to 5; all carry over together, with a little play between them.
-        const end = places.length - 1 - i;
-        const base = places[i - 1]?.ch === ':' && end > 0 ? 6 : 10;
-        const way = left === null || left < 0 ? 1 : -1;
-        const from = c.changed ? c.was : beside(c.ch, -way, base);
-        const faceAt = (k: number) =>
-          numeral(
-            f,
-            k > 0 ? beside(c.ch, way * (k - 1), base) : beside(from, way * k, base),
-            bandOf(c, R),
-            row,
-          );
-        const turn = c.changed ? rolled(Math.max(0, f.since - 14 * end), end === 0 ? back : 0, 190) : 1;
-        drawDrum(ctx, c, row, turn + (end === 0 ? gather : 0), metal, faceAt);
-      });
+        if (c.ch === ':' || c.ch.trim() === '') continue;
+        const { turn, faceAt } = turning(f, c, left === null ? 1 : -1, row, c.after === 0 ? back : 0);
+        drawDrum(ctx, c, row, turn + (c.after === 0 ? gather : 0), metal, faceAt);
+      }
     });
     ctx.restore();
   }
@@ -704,8 +729,9 @@ function sweep(ctx: Ctx, s: Span, r: Row, at: number): void {
 }
 
 /**
- * Zero: the great barrel parts into a row that spins up, runs with light, and stops on lotuses and stars; or, when a
- * message is to stand there, it draws out into one long barrel of plain enamel for it.
+ * Zero: the great barrel parts into a row that spins up, runs with light, and stops on lotuses and stars. They stand for
+ * a moment; then the time rolls on between the two at the ends, and its minus in place of the left one when it counts
+ * on. When a message is to stand there, it draws out into one long barrel of plain enamel for it.
  */
 function jackpot(
   ctx: Ctx,
@@ -718,36 +744,79 @@ function jackpot(
   greatAt: FaceAt,
 ): void {
   const message = f.text === '';
-  const n = message ? 1 : f.w > 1.5 * f.h ? 5 : 3;
-  const R = message
-    ? Math.min(0.3 * f.h, 0.5 * f.w)
-    : Math.min(0.31 * f.h, (0.93 * f.w) / (n * 1.14 + 2 * END));
+  const minus = f.text.startsWith('-');
+  const time = barrelsOf({ ...f, text: f.text.replace('-', ''), was: f.was.replace('-', '') });
+  const bare = (ch: string, wide: number): Barrel => ({
+    ch,
+    was: ch,
+    changed: false,
+    wide,
+    base: 10,
+    after: 0,
+  });
+  const ends = f.w > 1.5 * f.h && time.length < 6;
+  const long = Math.min(0.3 * f.h, 0.5 * f.w);
+  let row = time;
+  if (message) row = [bare('', (0.985 * f.w) / long - 2 * END)];
+  else if (ends) row = [bare(minus ? '-' : '', FLOWER), ...time, bare('', FLOWER)];
+  else if (minus) row = [bare('-', wideOf('-')), ...time];
+  // Where no flowers stand at the ends, the minus finds its room as the time goes below zero, a second on.
+  const grown = ends ? 1 : smooth(between(past, 1000, 1400));
+  const across = (part: number) => row.reduce((sum, c) => sum + c.wide * (c.ch === '-' ? part : 1), 0);
+  const fits = (wide: number) => (message ? long : Math.min(0.31 * f.h, (0.93 * f.w) / (wide + 2 * END)));
+  const [now, R] = [across(grown), fits(across(grown))];
   const p = smooth(between(past, 40, message ? 340 : 620));
   const r: Row = { cy: message ? mix(great.cy, f.h / 2, p) : great.cy, R: mix(great.R, R, p), step: STEP };
-  const w = mix(greatSpan.w / n, message ? 0.985 * f.w - 2 * END * R : 1.14 * R, p);
-  const x0 = f.w / 2 - (n * w) / 2;
-  const [band, goal] = [bandOf({ x: 0, w: 1.14 * R }, R), { ...r, R }];
+  // Its pictures are made once, for the size it comes to.
+  const size: Row = { ...r, R: fits(across(1)) };
+  const whole = mix(greatSpan.w, now * R, p);
+  const x0 = f.w / 2 - whole / 2;
   const streak = message ? plainOf(metal) : streaksOf(metal);
-  frameOf(ctx, r, x0, x0 + n * w, angle, metal, f.t, () => {
+  const lights: { x: number; stop: number }[] = [];
+  let x = x0;
+  let right = row.filter((c) => c.ch !== ':').length;
+  frameOf(ctx, r, x0, x0 + whole, angle, metal, f.t, () => {
     if (past < 200) drawDrum(ctx, greatSpan, great, 0.00002 * past ** 2, metal, greatAt);
     ctx.globalAlpha = smooth(between(past, 20, 200));
-    for (let i = 0; i < n; i++) {
-      const { away, speed } = spun(past, i);
-      const lotus = (k: number) => (Math.abs(i - (n - 1) / 2) + k) % 2 === 0;
-      const faceAt = (k: number) => (message ? streak : rosette(metal, lotus(k), band, goal));
-      const s = { x: x0 + i * w, w };
-      drawDrum(ctx, s, r, 60 - away, metal, faceAt, between(speed, 5.4, 9), streak);
-      const landed = past - stopOf(i);
-      const shine = 0.5 * Math.exp(-landed / 420) + 0.14 + 0.07 * Math.sin(f.t / 900 + i);
-      if (landed > 0 && !message) glow(ctx, metal[1], s.x + w / 2, r.cy, 0.75 * r.R, shine);
+    for (const c of row) {
+      const s = { x, w: (c.wide * (c.ch === '-' ? grown : 1) * whole) / now };
+      x += s.w;
+      if (c.ch === ':') {
+        hub(ctx, s, r, metal);
+        continue;
+      }
+      // Counted from the right, so all keep their beat when a minus comes. The seconds roll on last, at two seconds.
+      right--;
+      const stop = message ? 1150 : 1600 - 200 * right;
+      const on = c.ch === '' ? 0 : past - 2000 + 70 * (right - (ends ? 1 : 0));
+      lights.push({ x: s.x, stop });
+      if (s.w < 0.3 * r.R) continue;
+      const { away, speed } = spun(past, stop);
+      const band = bandOf({ x: 0, w: c.wide * size.R }, size.R);
+      const lotus = right % 2 === 0;
+      const flowerAt = (k: number) =>
+        message ? streak : rosette(metal, lotus === (k % 2 === 0), band, size);
+      const way = minus ? 1 : -1;
+      const set = turning(f, c, way, size, 0);
+      if (on < 460) {
+        // From its flower over one numeral to its own.
+        set.turn = 60 - away + (on > 0 ? 2 * rolled(on, 0, 190) : 0);
+        set.faceAt = (k) =>
+          k <= 60 || on <= 0 ? flowerAt(k) : numeral(f, beside(c.ch, way * (k - 62), c.base), band, size);
+      }
+      drawDrum(ctx, s, r, set.turn, metal, set.faceAt, between(speed, 5.4, 9), streak);
+      const landed = past - stop;
+      const shine = 0.5 * Math.exp(-landed / 420) + 0.14 + 0.07 * Math.sin(f.t / 900 + right);
+      if (landed > 0 && !message)
+        glow(ctx, metal[1], s.x + s.w / 2, r.cy, 0.75 * r.R, shine * (1 - between(on, 0, 200)));
     }
     ctx.globalAlpha = 1;
     // Once all stand, a light goes over the whole row.
-    if (!message) sweep(ctx, { x: x0, w: n * w }, r, Math.max(0, past - stopOf(n) + 150) / 560);
+    if (!message) sweep(ctx, { x: x0, w: whole }, r, Math.max(0, past - 2440) / 600);
   });
-  for (let i = 0; i <= n; i++) {
-    const stop = stopOf(Math.min(i, n - 1));
-    const a = between(past, 120, 420) * (1 - between(past, stop - 80, stop + 200));
-    if (a > 0) for (const turn of [0, Math.PI]) comet(ctx, x0 + i * w, r, past / 62 + 2.1 * i + turn, a);
-  }
+  lights.push({ x, stop: lights[lights.length - 1]?.stop ?? 0 });
+  lights.forEach((l, i) => {
+    const a = between(past, 120, 420) * (1 - between(past, l.stop - 80, l.stop + 200));
+    if (a > 0) for (const turn of [0, Math.PI]) comet(ctx, l.x, r, past / 62 + 2.1 * i + turn, a);
+  });
 }
