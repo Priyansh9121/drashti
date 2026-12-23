@@ -366,7 +366,8 @@ export function OpeningPlayer({
         const t = playing.fade.currentTime;
         const progress = typeof t === 'number' ? t : null;
         framed.current?.({ at, progress });
-        left -= 1;
+        // Counted from when nothing holds it: a long first start would else end them before it goes into the window.
+        if (!holding.current) left -= 1;
         if (left > 0 && (progress === null || progress < OPENING_TIMES.end))
           frame = requestAnimationFrame(tick);
       };

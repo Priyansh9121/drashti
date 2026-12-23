@@ -18,11 +18,13 @@ interface Played {
   gone: boolean;
 }
 let played: Played[] = [];
+let panel = { width: 281, height: 709 };
 let keys: (() => void)[] = [];
 
 /** As much of the page as it asks for: each part is told by the words that found it. */
 class Part {
-  offsetWidth = 280;
+  offsetWidth = panel.width;
+  offsetHeight = panel.height;
   dataset: Record<string, string> = {};
   style: Record<string, string> = {};
   parentElement: Part | null = null;
@@ -98,9 +100,53 @@ it('is one movement of 700 ms at most, begun by its first part at once', () => {
   expect(Math.max(...ends)).toBeGreaterThan(600);
 });
 
-it('moves nothing by more than 28 px, so a press lands where it is drawn', () => {
-  const { lists, middle, tools } = build.BUILD31;
-  for (const { from } of [lists, middle, tools]) expect(from).toBeLessThanOrEqual(28);
+/** How far the furthest corner of a part this large is drawn from its place, by its transform's own words. */
+function furthest(transform: string, { width, height }: typeof panel): number {
+  const steps = [...transform.matchAll(/(\w+)\((-?[\d.]+)(?:px|deg)?\)/gu)].reverse();
+  const corners = [-1, 1].flatMap((x) => [-1, 1].map((y) => ({ x: (x * width) / 2, y: (y * height) / 2 })));
+  return Math.max(
+    ...corners.map((home) => {
+      let { x, y } = home;
+      let z = 0;
+      for (const [, step, words] of steps) {
+        const by = Number(words);
+        const [sin, cos] = [Math.sin((by * Math.PI) / 180), Math.cos((by * Math.PI) / 180)];
+        if (step === 'translateX') x += by;
+        else if (step === 'translateY') y += by;
+        else if (step === 'scale') [x, y] = [x * by, y * by];
+        else if (step === 'rotate') [x, y] = [x * cos - y * sin, x * sin + y * cos];
+        else if (step === 'rotateX') [y, z] = [y * cos - z * sin, y * sin + z * cos];
+        else if (step === 'rotateY') [x, z] = [x * cos + z * sin, z * cos - x * sin];
+        else if (step === 'perspective') [x, y] = [(x * by) / (by - z), (y * by) / (by - z)];
+        else throw new Error(`not known here: ${step ?? ''}`);
+      }
+      return Math.hypot(x - home.x, y - home.y);
+    }),
+  );
+}
+it.each([
+  ['the lists', '"left"', 220, 500],
+  ['the lists', '"left"', 281, 709],
+  ['the lists', '"left"', 480, 1300],
+  ['the middle', 'main', 420, 540],
+  ['the middle', 'main', 703, 750],
+  ['the middle', 'main', 1800, 1300],
+  ['a tool', 'tool-rail', 64, 44],
+  ['a tool', 'tool-rail', 110, 64],
+  ['a card', 'data-today', 310, 56],
+  ['a card', 'data-today', 940, 143],
+])('no corner of %s (%s, %i × %i) is drawn further than 28 px from its place', (_, words, width, height) => {
+  panel = { width, height };
+  build.buildWindow31(0);
+  const starts = played.flatMap(({ part, from }) =>
+    part.includes(words) && typeof from['transform'] === 'string' ? [from['transform']] : [],
+  );
+  expect(starts.length).toBeGreaterThan(0);
+  for (const start of starts) {
+    expect(furthest(start, panel)).toBeLessThanOrEqual(28);
+    // And it is seen to move.
+    expect(furthest(start, panel)).toBeGreaterThan(15);
+  }
 });
 
 it('brings in the lists, the middle, Today’s cards and the tools one after another, and names nothing of the show', () => {

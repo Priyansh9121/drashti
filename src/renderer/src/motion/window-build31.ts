@@ -24,17 +24,24 @@ export const BUILD31 = {
   into: 210,
   /** Every part is in its place by here, counted from then. */
   all: 700,
-  lists: { at: 0, ms: 420, from: 28, turn: 16 },
-  middle: { at: 40, ms: 420, from: 18, turn: 5 },
+  // No corner of a part is drawn further than 28 px from its place, its lean counted in (window-build31.test.ts).
+  lists: { at: 0, ms: 460, from: 18, turn: 6 },
+  middle: { at: 40, ms: 460, from: 20, turn: 4 },
   words: 60,
-  cards: 170,
-  tools: { at: 90, step: 28, ms: 320, from: 24, turn: 38 },
+  cards: 200,
+  tools: { at: 110, step: 26, ms: 320, from: 18, turn: 36 },
   shine: 80,
 } as const;
 /** The tools after this one come with it, however many a window has. */
 const LAST_TOOL = 10;
-/** How near the eye is to a panel, and to a tool: nearer, a small thing turns as plainly as a large one. */
-const EYE = { panel: 1200, tool: 420 } as const;
+interface Size {
+  width: number;
+  height: number;
+}
+/** How near the eye is to a tool: nearer, a small thing turns as plainly as a large one. */
+const TOOL_EYE = 420;
+/** And to a panel: further from a large one, whose corners the same lean would take further than a small one's. */
+const eye = ({ width, height }: Size): number => Math.max(1200, (width * height) / 220);
 
 /** When a tool comes in, after the window's first part. */
 export const toolDelay31 = (tool: number): number =>
@@ -44,16 +51,17 @@ const px = (n: number) => `${String(n)}px`;
 const deg = (n: number) => `${String(n)}deg`;
 
 /** The lists, hung on the window's edge like a door: the far side comes forward as they slide in. */
-const listsFrom = (width: number) => {
+const listsFrom = (size: Size) => {
   const { from, turn } = BUILD31.lists;
-  return `perspective(${px(EYE.panel)}) translateX(${px(-from - width / 2)}) rotateY(${deg(turn)}) translateX(${px(width / 2)})`;
+  const half = size.width / 2;
+  return `perspective(${px(eye(size))}) translateX(${px(-from - half)}) rotateY(${deg(turn)}) translateX(${px(half)})`;
 };
 /** The middle, leaning back as it comes up. */
-const middleFrom = () =>
-  `perspective(${px(EYE.panel)}) translateY(${px(BUILD31.middle.from)}) rotateX(${deg(BUILD31.middle.turn)})`;
-/** A tool, turning to face the operator. */
+const middleFrom = (size: Size) =>
+  `perspective(${px(eye(size))}) translateY(${px(BUILD31.middle.from)}) rotateX(${deg(BUILD31.middle.turn)})`;
+/** A tool, its near side first, turning to face the operator. */
 const toolFrom = () =>
-  `perspective(${px(EYE.tool)}) translateX(${px(BUILD31.tools.from)}) rotateY(${deg(-BUILD31.tools.turn)})`;
+  `perspective(${px(TOOL_EYE)}) translateX(${px(BUILD31.tools.from)}) rotateY(${deg(BUILD31.tools.turn)})`;
 
 /** The light over the metal of the top bar, once from end to end. */
 function shine(after: number): void {
@@ -93,18 +101,15 @@ export function buildWindow31(after: number): boolean {
   const middle = document.querySelector<HTMLElement>('[data-testid="column-middle"] > main');
   const today = middle?.querySelector('[data-today]') ?? null;
   // Every place is read before the first part moves.
-  const width = lists?.offsetWidth ?? 0;
+  const size = (of: HTMLElement): Size => ({ width: of.offsetWidth, height: of.offsetHeight });
+  const listsStart = lists && { opacity: 0, transform: listsFrom(size(lists)) };
+  const middleStart = middle && { opacity: 0, ...(today && { transform: middleFrom(size(middle)) }) };
   const slides = middle && !today ? seenRows31(middle) : [];
   shine(after + BUILD31.shine);
-  if (lists)
-    comeIn31(lists, { opacity: 0, transform: listsFrom(width) }, after + BUILD31.lists.at, BUILD31.lists.ms);
-  if (middle)
-    comeIn31(
-      middle,
-      { opacity: 0, ...(today && { transform: middleFrom() }) },
-      after + BUILD31.middle.at,
-      BUILD31.middle.ms,
-    );
+  // The two panels gather way as the photo thins, and are at their quickest once it has all but gone.
+  if (listsStart) comeIn31(lists, listsStart, after + BUILD31.lists.at, BUILD31.lists.ms, CONSOLE_GLIDE30);
+  if (middleStart)
+    comeIn31(middle, middleStart, after + BUILD31.middle.at, BUILD31.middle.ms, CONSOLE_GLIDE30);
   if (today) layToday31(after + BUILD31.cards);
   else cascadeRows31(slides, undefined, after + BUILD31.cards);
   document.querySelectorAll('[data-testid="tool-rail-scroll"] > *').forEach((tool, i) => {
@@ -117,7 +122,7 @@ export function buildWindow31(after: number): boolean {
     window.removeEventListener('keydown', endBuild31, true);
     useBuilding31.setState({ words: null });
   };
-  const timer = setTimeout(over, after + BUILD31.all + CONSOLE_MOTION30.page);
+  const timer = setTimeout(over, after + BUILD31.all + CONSOLE_MOTION30.move);
   const leave = followShow31(() => {
     if (showAsked31()) endBuild31();
   });
