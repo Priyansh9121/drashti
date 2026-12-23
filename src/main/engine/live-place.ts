@@ -32,7 +32,10 @@ export function placeNow(
   const id = was.in[was.at]?.id;
   if (id === undefined) return null;
   const places = (rows: readonly Row[]) => rows.flatMap((r, i) => (r.id === id ? [i] : []));
-  const fewer = places(list).length < places(was.in).length;
+  const [only, ...more] = places(list);
+  const fewer = (only === undefined ? 0 : 1 + more.length) < places(was.in).length;
+  // The one of its id, before and now: there, whatever else moved. Only a chorus, or one gone, is looked for further.
+  if (only !== undefined && more.length === 0 && !fewer) return { at: only };
   // One gone before is gone still while the list has no more of it: never the chorus after it.
   const old = was.in.map((r, i) => (was.gone && fewer && i === was.at ? undefined : r.id));
   // The same from the start on, and from the end back: most changes leave only a row or two between.
@@ -54,9 +57,9 @@ export function placeNow(
       .sort((x, y) => Math.abs(x - was.at) - Math.abs(y - was.at))[0];
   const at = near(id);
   const its = at !== undefined && (anew || !fewer) ? { at } : null;
-  // Two long lists much unlike (thousands of pictures shuffled) would hold the show up: the nearest of its places, or
+  // Two long lists much unlike (hundreds of pictures shuffled) would hold the show up: the nearest of its places, or
   // after the last one before it that is there still.
-  if (a.length * b.length > 250_000) {
+  if (a.length * b.length > 40_000) {
     const still = new Set<string | undefined>(b);
     const before = near(old.slice(head, was.at).findLast((r) => still.has(r)));
     return its ?? { goneAt: before === undefined ? head : before + 1 };
