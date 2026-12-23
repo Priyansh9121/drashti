@@ -61,15 +61,17 @@ import {
   withShapes,
   withSplits,
 } from './warm-up-deck';
-import { handsOff, handsOn } from './hands-off';
+import { handsOff } from './hands-off';
 import { WarmDrawing } from './warm-drawing';
 import {
   drawWarmGroups,
+  drawWarmLots,
   inWarmGroup,
   WARM_GIVES_SCENES,
   warmGroups,
   warmGroupSize,
   type WarmGroup,
+  type WarmLot,
 } from './warm-groups';
 import { WARM_UP_FAILS } from './warm-up-mode';
 import { WarmUpBoundary } from './WarmUpBoundary';
@@ -1722,7 +1724,12 @@ export function WarmUp({
     () => (groupSize === null ? null : warmGroups(scenes, groupSize)),
     [scenes, groupSize],
   );
-  const grouped = groups && inWarmGroup(groups, group);
+  // Where it gives way: which lot is in, if any.
+  const [lot, setLot] = useState<WarmLot | null>(null);
+  const lotIn = (lot && groups?.[lot.n]) ?? [];
+  const grouped = gives
+    ? { list: lotIn, turned: lot?.turned ? lotIn.length : 0 }
+    : groups && inWarmGroup(groups, group);
   const uiDrawing = useRef<HTMLDivElement | null>(null);
   const uiPainted = useRef<HTMLDivElement | null>(null);
   const uiStructure = useRef<HTMLDivElement | null>(null);
@@ -1771,7 +1778,8 @@ export function WarmUp({
       ...images.map((img) => img.decode().catch(() => undefined)),
       page === 'live' ? warmTemplateDesignsOnceDrawn29() : warmTemplateDesigns29(),
       warmLowerThirdDrawing(page),
-    ]).then(() => {
+    ]).then(async () => {
+      if (gives) await handsOff();
       if (!live || finished.current) return;
       // For a trace (the Performance check's): what the GPU made while it warmed up.
       performance.mark(mark);
@@ -1918,6 +1926,8 @@ export function WarmUp({
     const keep = (request: number) => {
       frame = request;
     };
+    // The window's own parts wait for the lots to be over, where it gives way.
+    let lotsLeft = gives;
     /** Each frame a new one for the GPU (a speck moves), which waits for the one before it to be drawn. */
     const each = (n: number) => {
       drewFrame.current = true;
@@ -1927,7 +1937,7 @@ export function WarmUp({
       const drawing = uiDrawing.current;
       const painted = uiPainted.current;
       const host = canvasHost.current;
-      if (page === 'live' && step.phase === 'during' && tree && drawing && painted && host) {
+      if (page === 'live' && step.phase === 'during' && !lotsLeft && tree && drawing && painted && host) {
         try {
           const turn = turns.next();
           uiCopies.current = primeNativeCovers(tree, host, drawing, painted, uiCopies.current, turn);
@@ -1982,11 +1992,20 @@ export function WarmUp({
           : {}),
       });
     } else {
-      const boundedFrames = (count: number) =>
+      const framesFrom = (first: number, count: number) =>
         new Promise<void>((ready) => {
-          let n = 0;
+          let n = first;
           drawBeforeFrames({ count, each: () => each(n++), live: warming, keep, ready });
         });
+      let given = 0;
+      /** One by one where it gives way, each at its turn: frames that come late there are a person's, and say nothing. */
+      const boundedFrames = async (count: number) => {
+        if (!gives) return framesFrom(0, count);
+        for (let n = 0; n < count && warming(); n += 1) {
+          await handsOff();
+          if (warming()) await framesFrom(given++, 1);
+        }
+      };
       /**
        * Frames until they come on time (or MAX_MS): on time, all of it has been drawn (frames-on-time.ts). Hurried at its
        * cap, drawn once: two frames, the second once the first has been drawn; its cap come as they are drawn, the same.
@@ -1999,34 +2018,10 @@ export function WarmUp({
           if (atCap()) finish('cap', true);
         }, left);
       }
-      /** Its turn, where a person may be at work: the page's clock is its own again meanwhile. */
-      const itsTurn = async () => {
-        if (!gives || !handsOn()) return;
-        pauseClock(null);
-        await handsOff();
-        if (warming()) pauseClock(step.at);
-      };
-      /** As many frames as those in a row on time, each at its turn: frames kept waiting by a person say nothing. */
-      const givingFrames = async () => {
-        for (let n = 0; n <= STEADY_FRAMES && warming(); n += 1) {
-          await itsTurn();
-          await boundedFrames(1);
-        }
-      };
       const steadyFrames = () =>
-        gives
-          ? givingFrames()
-          : hurry
-            ? boundedFrames(2)
-            : framesOnTime({ maxMs: MAX_MS, each, live: warming, keep, enough: atCap });
-      /** None of its scenes in, and the page's clock its own, until its turn comes. */
-      const outForNow = async () => {
-        flushSync(() => {
-          setGroup({ n: -1, turned: true });
-        });
-        pauseClock(null);
-        await handsOff();
-      };
+        gives || hurry
+          ? boundedFrames(gives ? STEADY_FRAMES + 1 : 2)
+          : framesOnTime({ maxMs: MAX_MS, each, live: warming, keep, enough: atCap });
       const inGroups = async (count: number) => {
         groupsLeft.current = true;
         // Its pictures decoded first: the compositor draws none before. Hurried, none is waited for: they may be what is
@@ -2046,8 +2041,6 @@ export function WarmUp({
             flushSync(() => {
               setGroup(now);
             });
-            // For a trace: each lot of the LIVE picture's.
-            if (gives && now.turned) performance.mark(`${mark}-lot`);
           },
           moment: (moment) => {
             pauseClock(step.at + { 'part-way': 0, on: 50, rest: AT_REST_MS }[moment]);
@@ -2058,25 +2051,51 @@ export function WarmUp({
             drewPartWay.current = true;
           },
           warming,
-          hasty: (n) => !gives && (hurry || atCap() || late(n)),
-          ...(gives ? { between: outForNow } : {}),
+          hasty: (n) => hurry || atCap() || late(n),
         });
         if (drawn === 'ended') return;
         groupsLeft.current = false;
-        // The LIVE picture's own parts come next, no scene beside them.
-        if (gives) {
-          await outForNow();
-          if (warming()) pauseClock(step.at);
-          return;
-        }
         await steadyFrames();
         if (warming()) finish(hurry || atCap() ? 'cap' : 'drawn', drawn === 'once');
       };
+      /** A lot just put in: its pictures are decoded first, for the compositor draws none before. */
+      let fresh = false;
+      const inLots = (count: number) =>
+        drawWarmLots({
+          groups: count,
+          turn: handsOff,
+          now: engineNow,
+          pause: pauseClock,
+          put: (next) => {
+            flushSync(() => {
+              setLot(next);
+            });
+            fresh = next?.turned === false;
+            // Drawn, for a trace.
+            if (!next) performance.mark(`${mark}-lot`);
+          },
+          frame: async () => {
+            if (fresh) {
+              const images = [...(tree?.querySelectorAll('img') ?? [])];
+              await Promise.all(images.map((img) => img.decode().catch(() => undefined)));
+              if (!warming()) return;
+            }
+            await framesFrom(given++, 1);
+          },
+          warming,
+          rest: AT_REST_MS,
+        });
       void (async () => {
-        pauseClock(step.at);
-        if (groups) {
-          await inGroups(groups.length);
-          if (!gives || !warming()) return;
+        if (gives) {
+          pauseClock(null);
+          if (!(await inLots(groups?.length ?? 0))) return;
+          lotsLeft = false;
+        } else {
+          pauseClock(step.at);
+          if (groups) {
+            await inGroups(groups.length);
+            return;
+          }
         }
         // The native image needs its upload and a resumed draw, not two compositor cache hits.
         // Two bounded frames in the existing source complete its four-frame turn; caps stay the same.
@@ -2107,7 +2126,7 @@ export function WarmUp({
         await steadyFrames();
         if (!warming()) return;
         // A moment on: every change drawn again in part, as a show's next frame is.
-        pauseClock(step.at + 50);
+        if (!gives) pauseClock(step.at + 50);
         await steadyFrames();
         // At its cap those were two frames each: the native turns they lacked, within the last passes' time.
         const native = page === 'live' && uiParent !== null;
@@ -2211,7 +2230,7 @@ export function WarmUp({
                         turned={
                           turning ? turned : step.phase === 'during' ? (grouped?.turned ?? scenes.length) : 0
                         }
-                        at={step.at}
+                        at={lot?.at ?? step.at}
                         before={before}
                         canvas={canvas}
                         scaling={scaling}

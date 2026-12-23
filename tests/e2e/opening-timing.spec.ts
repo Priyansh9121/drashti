@@ -10,7 +10,16 @@ import {
   OPENING_TIMES,
 } from '../../src/shared/opening';
 import type { ProbeRead } from '../../src/renderer/src/render/motion-probe';
-import { chooseMenuItem, launchApp, operatorPage, operatorReady, relaunchApp, setUpScreen } from './helpers';
+import {
+  chooseMenuItem,
+  launchApp,
+  operatorPage,
+  operatorReady,
+  type PageGlobals,
+  relaunchApp,
+  setUpScreen,
+} from './helpers';
+import { selectLiveTool } from './live-tools';
 import { logLines } from './log-lines';
 import { PLACEHOLDER_OPENING_PHOTO, writePlaceholderOpeningPhoto } from './opening-photo';
 import { testFfmpeg } from './stream-helpers';
@@ -59,6 +68,8 @@ type TimingGlobals = typeof globalThis & {
   openingChanged?: string[];
   /** Whether its push-in clip played at any frame then. */
   openingClipPlayed?: boolean;
+  /** The seconds left on a running countdown, at each frame. */
+  openingCountdown?: number[];
 };
 
 /**
@@ -570,6 +581,62 @@ test('the window’s own GPU warm-up gives way: nothing of it is drawn while som
     expect(await lots(), 'drawn while somebody typed').toBe(before);
     await expect(win.locator(LIVE_WARM_UP)).toHaveCount(0, { timeout: 60_000 });
     expect(await lots(), 'drawn once nobody did').toBeGreaterThan(before);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a countdown running in the operator window never shows another time while the window’s own GPU warm-up draws', async () => {
+  // That warm-up stops the page's clock for its frames. It was under the opening's photo until alpha.31.
+  test.skip(process.platform !== 'darwin', 'CI’s Windows draws without a graphics chip: nothing to warm');
+  test.setTimeout(150_000);
+  const first = await launchApp();
+  const setUp = await operatorPage(first.app);
+  await operatorReady(setUp);
+  await setUp.evaluate(async () => {
+    const made = await (globalThis as PageGlobals).drashti.timers.create({
+      name: 'Placeholder countdown',
+      kind: 'countdown',
+      durationMs: 600_000,
+      targetTime: null,
+      allowsOverrun: false,
+    });
+    if (!made.ok) throw new Error('The placeholder timer was not created.');
+  });
+  await first.app.close();
+  const { app } = await relaunchApp(first.userData, { DRASHTI_TEST_OPENING: '1' });
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await expect(win.getByTestId('opening-start')).toHaveCount(0, {
+      timeout: OPENING_START_HOLD_MS + 15_000,
+    });
+    const timers = await selectLiveTool(win, 'timers');
+    await timers.getByTestId('timer-row').getByRole('button', { name: 'Start', exact: true }).click();
+    await win.evaluate(() => {
+      const seen: number[] = [];
+      (globalThis as TimingGlobals).openingCountdown = seen;
+      const look = () => {
+        const [minutes, seconds] = (document.querySelector('[data-testid="timer-value"]')?.textContent ?? '')
+          .split(':')
+          .map(Number);
+        if (minutes !== undefined && seconds !== undefined) seen.push(minutes * 60 + seconds);
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    // Nothing asked of the window meanwhile.
+    await win.waitForTimeout(12_000);
+    const { seen, lots } = await win.evaluate(() => ({
+      seen: (globalThis as TimingGlobals).openingCountdown ?? [],
+      lots: performance.getEntriesByName('drashti-warm-up:live-lot', 'mark').length,
+    }));
+    expect(lots, 'lots drawn meanwhile').toBeGreaterThan(5);
+    expect(new Set(seen).size, 'it counted').toBeGreaterThan(8);
+    expect(
+      seen.filter((left, n) => left > (seen[n - 1] ?? left) || left < (seen[n - 1] ?? left) - 2),
+      'seconds left that did not come next',
+    ).toEqual([]);
   } finally {
     await app.close();
   }

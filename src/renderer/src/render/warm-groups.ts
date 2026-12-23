@@ -52,9 +52,6 @@ export function inWarmGroup<Of>(
   return { list: [...last, ...group], turned: last.length };
 }
 
-/** How many of LIVE's are in at once where a person may be at work in the window meanwhile. */
-export const WARM_GIVES_SCENES = 3;
-
 /** The moments each group is drawn at: part-way, a moment on (drawn again in part), and at rest, its changes over. */
 export type WarmMoment = 'part-way' | 'on' | 'rest';
 
@@ -72,7 +69,6 @@ export async function drawWarmGroups({
   frame,
   warming,
   hasty,
-  between,
 }: {
   /** How many there are. */
   groups: number;
@@ -83,14 +79,10 @@ export async function drawWarmGroups({
   warming: () => boolean;
   /** Told how many of them have been drawn. */
   hasty: (drawn: number) => boolean;
-  /** Before each group but the first: takes the last one out and waits for its turn (LIVE's, under a person's hands). */
-  between?: () => Promise<void>;
 }): Promise<'all' | 'once' | 'ended'> {
   let drew: 'all' | 'once' = 'all';
   for (let n = 0; n < groups; n += 1) {
     if (n > 0) {
-      await between?.();
-      if (!warming()) return 'ended';
       moment('part-way');
       put({ n, turned: true });
     }
@@ -113,4 +105,73 @@ export async function drawWarmGroups({
     }
   }
   return drew;
+}
+
+/** How many of LIVE's are in at once where a person may be at work in the window meanwhile. */
+export const WARM_GIVES_SCENES = 3;
+
+/** Which lot of LIVE's is in: its changes begun or not yet, and the moment it is made at. */
+export interface WarmLot {
+  n: number;
+  turned: boolean;
+  at: number;
+}
+
+/**
+ * LIVE's groups where a person may be at work in the window (alpha.31): each in a turn of its own, drawn as before,
+ * part-way, a moment on and at rest, then out again. Made at the clock's present moment, not the warm-up's: a timer in
+ * sight stands still for those frames, and never shows another time. Says whether all were drawn.
+ */
+export async function drawWarmLots({
+  groups,
+  turn,
+  now,
+  pause,
+  put,
+  frame,
+  warming,
+  rest,
+}: {
+  groups: number;
+  /** Resolves once nobody is at work in the window. */
+  turn: () => Promise<void>;
+  now: () => number;
+  pause: (at: number | null) => void;
+  put: (lot: WarmLot | null) => void;
+  /** The next frame, what was changed before it painted. */
+  frame: () => Promise<void>;
+  warming: () => boolean;
+  /** How long after its moment every change is over. */
+  rest: number;
+}): Promise<boolean> {
+  for (let n = 0; n < groups; n += 1) {
+    await turn();
+    if (!warming()) return false;
+    const at = now();
+    pause(at);
+    const moments = [
+      () => {
+        put({ n, turned: false, at });
+      },
+      () => {
+        put({ n, turned: true, at });
+      },
+      () => {
+        pause(at + 50);
+      },
+      () => {
+        put({ n, turned: true, at: at - rest });
+      },
+    ];
+    for (const moment of moments) {
+      moment();
+      // A scene that failed as it came in has ended it and let go of the clock, the show's from then: it is not touched.
+      if (!warming()) return false;
+      await frame();
+      if (!warming()) return false;
+    }
+    put(null);
+    pause(null);
+  }
+  return true;
 }
