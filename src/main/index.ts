@@ -3,7 +3,6 @@ import './launch-guard';
 import { LiveHealth } from './system/live-health';
 import { parseLiveHealthReport } from '../shared/live-health-report';
 import { pageOf } from '../shared/bridge-page';
-import { stoppedWords } from './windows/loads-again';
 import { OperatorToolWindows } from './windows/operator-tool-windows';
 import { handleToolWindowsClose } from './windows/tool-windows-close';
 import { isToolWindowKind } from '../shared/tool-windows';
@@ -4744,11 +4743,11 @@ function start(): void {
     )
       automaticErrorRuntime?.operatorNotice(payload.text);
   };
-  /** One of the operator's own windows went down (loads-again.ts). */
-  const windowStopped = (name: string, lost: boolean, closes: boolean) => {
-    const text = stoppedWords(name, lost, closes);
-    log.warn(text);
-    sendToOperator(IPC.app.notice, { text });
+  /** A window went down with changes not saved, and the watchdog loads it again. */
+  const lostIn = (name: string) => {
+    sendToOperator(IPC.app.notice, {
+      text: `${name} stopped by itself and opens again. What was not saved in it is gone.`,
+    });
   };
   // A change the library file or its drive refused: said once, not for every step of a slider.
   let unsavedSaid = { words: '', at: -Infinity };
@@ -5045,6 +5044,7 @@ function start(): void {
 
   // ---- the window for Zoom (Session 48) -------------------------------------------
   const zoom = new ZoomWindow({
+    watchdog,
     program: () => streaming.programFrame(),
     holdProgram: (on) => {
       streaming.hold('window for Zoom', on);
@@ -6765,9 +6765,7 @@ function start(): void {
       ).workArea,
     background: () => appearance.background(),
     track: (win) => appearance.track(win),
-    stopped: (title, closes) => {
-      windowStopped(`The window “${title}”`, false, closes);
-    },
+    watchdog,
     // Picture in Picture's window opens on the kind last put in the box (pip/pip-places.ts), as its panel did.
     pipLast: () => pipPlaces.lastKind(),
   });
@@ -6856,8 +6854,9 @@ function start(): void {
       ).workArea,
     background: () => appearance.background(),
     closed: () => cancelSourceEdits(),
-    stopped: (lost, closes) => {
-      windowStopped('The slide editor', lost, closes);
+    watchdog,
+    lost: () => {
+      lostIn('The slide editor');
     },
     track: (win) => {
       appearance.track(win);
@@ -7856,8 +7855,9 @@ function start(): void {
     minimized: (on) => {
       studioLive.pause(on);
     },
-    stopped: (lost, closes) => {
-      windowStopped('The Lower Thirds studio', lost, closes);
+    watchdog,
+    lost: () => {
+      lostIn('The Lower Thirds studio');
     },
     log: (line) => {
       log.info(line);
@@ -8132,6 +8132,7 @@ function start(): void {
     chatViewWaiting = true;
     setTimeout(() => {
       chatViewWaiting = false;
+      if (stops.done) return;
       sendToOperator(IPC.chat.changed, net.chatView());
     }, 500);
   };

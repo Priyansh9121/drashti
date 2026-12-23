@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { apart, Child, say, type Step } from './a31-hard-monkey';
 import { letTimePass, type PageGlobals } from './helpers';
-import { VIDEO } from './placeholder-show';
 
 /*
  * What a31-hard-monkey.strict.ts came upon, looked into and kept as tests of its own. Placeholder words only.
@@ -81,8 +80,8 @@ test('Select All with no field focused leaves LIVE’s picture as the hall shows
   }
 });
 
-/** A two-second video cleared by mistake: Oops, four seconds later, found it over and it went again in the same moment. */
-test('Oops brings back a short video taken off by mistake, though it would be over by now, and it plays on in the hall', async () => {
+/** A twelve-second video cleared by mistake: Oops, once it would be over, had it go again in the same moment. */
+test('Oops brings back a video taken off by mistake, though it would be over by now, and it plays on in the hall', async () => {
   test.setTimeout(180_000);
   const child = await Child.start({ mode: 'pro', width: 1280, height: 720, colour: 's76' });
   const { win } = child;
@@ -93,13 +92,7 @@ test('Oops brings back a short video taken off by mistake, though it would be ov
     return bg?.kind === 'media' ? bg.mediaId : null;
   };
   try {
-    const clip = await win.evaluate(
-      async (name) =>
-        (await (globalThis as PageGlobals).drashti.library.listMedia()).find((m) => m.name.startsWith(name))
-          ?.id ?? '',
-      VIDEO,
-    );
-    expect(clip, 'the short video is in the library').not.toBe('');
+    const clip = child.ids.video;
     expect((await child.engine()).chosenWallpaper ?? null, 'a wallpaper is chosen').not.toBeNull();
     const hall = child.hall();
     if (!hall) throw new Error('no audience window');
@@ -111,7 +104,7 @@ test('Oops brings back a short video taken off by mistake, though it would be ov
         const at = document.querySelector<HTMLVideoElement>(
           `[data-layer="background"] video[data-media-id="${id}"]`,
         )?.currentTime;
-        if (at !== undefined && at > 0 && at < 1.9 && at !== drawn.at(-1)) drawn.push(at);
+        if (at !== undefined && at > 0 && at < 11.5 && at !== drawn.at(-1)) drawn.push(at);
         requestAnimationFrame(look);
       };
       look();
@@ -126,11 +119,40 @@ test('Oops brings back a short video taken off by mistake, though it would be ov
     await expect.poll(drawn, { message: 'it plays in the hall', intervals: [50] }).toBeGreaterThan(3);
     await send({ type: 'clearLayer', layer: 'background' });
     await expect.poll(up).toBeNull();
-    await letTimePass(win, 4_000, 'the hand goes to Oops: the two-second video would be over');
+    await letTimePass(win, 12_500, 'the hand goes to Oops late: the video would be over');
     const before = await drawn();
     await win.keyboard.press('F9');
     await expect.poll(drawn, { message: 'it plays on in the hall' }).toBeGreaterThan(before + 3);
-    await expect.poll(up, { message: 'and goes at its end', timeout: 15_000 }).toBeNull();
+    await expect.poll(up, { message: 'and goes at its end', timeout: 30_000 }).toBeNull();
+  } finally {
+    await child.close();
+  }
+});
+
+/** The Lower Thirds window has an Undo of its own, beside its Delete; a hurried double click there takes one, not two. */
+test('a lower third deleted in the Lower Thirds window comes back whole, in its place, by the Undo there', async () => {
+  test.setTimeout(180_000);
+  const child = await Child.start({ mode: 'pro', width: 1280, height: 720, colour: 's76' });
+  const { win } = child;
+  const list = () => win.evaluate(() => (globalThis as PageGlobals).drashti.lowerThirds.list());
+  try {
+    const before = await list();
+    const id = child.ids.lowerThird;
+    expect(before.length, 'more than one, so that a second could go').toBeGreaterThan(1);
+    expect(before.map((l) => l.id)).toContain(id);
+    await win.evaluate((id) => (globalThis as PageGlobals).drashti.lowerThirds.studio({ id }), id);
+    await expect.poll(() => child.page('lower-thirds.html') !== null).toBe(true);
+    const studio = child.page('lower-thirds.html');
+    if (!studio) throw new Error('the Lower Thirds window did not open');
+    await expect(studio.getByTestId('studio-delete')).toBeEnabled();
+    await studio.getByTestId('studio-delete').dblclick();
+    await expect(studio.getByTestId('studio-deleted')).toBeVisible();
+    await expect
+      .poll(async () => (await list()).map((l) => l.id))
+      .toEqual(before.map((l) => l.id).filter((l) => l !== id));
+    await studio.getByTestId('studio-undo').click();
+    await expect.poll(list).toEqual(before);
+    await expect(studio.getByTestId('studio-deleted')).toHaveCount(0);
   } finally {
     await child.close();
   }

@@ -6,6 +6,12 @@ import { createConsoleAppearanceService } from './appearance-service';
 import { createMountedAppearanceService } from './combination-mount.fixture';
 import { APPEARANCE_FILE } from './appearance-file';
 import { contrastRatio } from '../../shared/contrast';
+import {
+  CLEAR_COLOUR_IDS,
+  clearTokenName,
+  COMBINATION_TOOL_IDS,
+  toolTokenName,
+} from '../../shared/appearance/combination-contract';
 import { APPROVED_COLOURS_30 } from '../../shared/appearance/approved-look30';
 import approved from '../../shared/appearance/approved-colours30.json';
 import { BUNDLED_CATALOGUES } from './bundled-catalogues';
@@ -78,6 +84,25 @@ it('keeps a saved custom appearance chosen through the Console upgrade', () => {
   expect(service.now().arrangement).toBe('console');
   expect(service.own()).toMatchObject([own]);
   expect(service.list().filter((entry) => entry.id === own.id)).toHaveLength(1);
+});
+
+it('gives no colour a disc behind a tool’s picture or a dot on a clear: one’s own stands on its key as the 55 do', () => {
+  const service = createConsoleAppearanceService({
+    userData: mkdtempSync(join(tmpdir(), 'look30-disc-')),
+    say: () => undefined,
+  });
+  const roles = [
+    ...COMBINATION_TOOL_IDS.flatMap((id) => [toolTokenName(id, 'chrome'), toolTokenName(id, 'on-chrome')]),
+    ...CLEAR_COLOUR_IDS.map(clearTokenName),
+  ];
+  const none = Object.fromEntries(roles.map((role) => [role, 'initial']));
+  for (const base of ['dark', 'light'] as const)
+    expect(service.make({ name: `Placeholder ${base}`, base, accent: '#5aa2ff' }).ok, base).toBe(true);
+  for (const { id, name } of service.list()) {
+    expect(service.choose(id), name).toBe(true);
+    const { vars } = service.now();
+    expect(Object.fromEntries(roles.map((role) => [role, vars[role]])), name).toEqual(none);
+  }
 });
 
 it('resolves the public Next and LIVE indicator roles in every approved palette', () => {

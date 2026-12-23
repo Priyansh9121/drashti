@@ -54,7 +54,8 @@ function lineLook(
 export function layoutDensity(): number {
   const page = globalThis as { navigator?: { userAgent?: string }; devicePixelRatio?: number };
   const chromium = /\bChrom(?:e|ium)\//u.test(page.navigator?.userAgent ?? '');
-  return (chromium ? page.devicePixelRatio : undefined) ?? 1;
+  const density = (chromium ? page.devicePixelRatio : undefined) ?? 0;
+  return density > 0 ? density : 1;
 }
 
 /**

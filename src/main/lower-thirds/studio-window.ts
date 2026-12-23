@@ -16,9 +16,9 @@ import { idSchema } from '../../shared/model-schema';
 import type { StudioLiveMessage } from '../../shared/studio-live';
 import { ownWindowKey } from '../access/access-list-window';
 import { handle } from '../ipc/handle';
+import type { RendererWatchdog } from '../watchdog';
 import { windowIcon } from '../windows/app-icon';
 import { loadPage } from '../windows/renderer';
-import { loadsAgain } from '../windows/loads-again';
 import { pageAlive, sendToPage } from '../windows/send';
 import { secureWebPreferences } from '../windows/web-preferences';
 
@@ -61,8 +61,10 @@ export interface StudioDeps {
   closed?(): void;
   /** Its window minimized (true) or back (false): Live's stills pause meanwhile (alpha.22). */
   minimized?(on: boolean): void;
-  /** Its page went down and is loaded again, or the window closes: whether changes not saved went with it. */
-  stopped?(lost: boolean, closes: boolean): void;
+  /** Loads its page again when that went down, as every window of Drashti's. */
+  watchdog?: Pick<RendererWatchdog, 'watch'>;
+  /** Its page went down with changes not saved. */
+  lost?(): void;
   log(line: string): void;
 }
 
@@ -131,12 +133,14 @@ export class LowerThirdsStudio {
     });
     // Its page gone (a crash): Live's stills stop until a new page asks again. Gone while it asked for the practice
     // show or Simple Mode, nothing is left to save: it closes.
-    loadsAgain(win, (closes) => {
-      const lost = this.dirty;
+    // Loaded again by the watchdog (alpha.31), else: it stood there blank, and with changes not saved not even its X
+    // closed it, as that waits for the page's answer. One that only hangs is left (operator-tool-windows.ts).
+    this.deps.watchdog?.watch(win.webContents, 'Lower Thirds studio', { hangMs: null });
+    win.webContents.on('render-process-gone', (_event, { reason }) => {
+      if (this.win !== win || win.isDestroyed() || reason === 'clean-exit') return;
+      if (this.dirty) this.deps.lost?.();
       this.dirty = false;
-      this.mayClose = false;
       this.deps.closed?.();
-      this.deps.stopped?.(lost, closes || this.asked !== null);
       if (this.asked) win.destroy();
     });
     // Out of sight in the Dock or the taskbar: Live's stills pause until it is back.

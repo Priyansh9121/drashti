@@ -10,6 +10,7 @@ import {
   operatorPage,
   operatorReady,
   type PageGlobals,
+  windowShowing,
 } from './helpers';
 
 /*
@@ -81,9 +82,7 @@ test('the slide editor’s process gone, with a change not saved: it opens again
     })
     .toEqual({ windows: 1, said: '1' });
   await expect(
-    win.getByText(
-      'The slide editor stopped by itself and was started again. What was not saved in it is gone.',
-    ),
+    win.getByText('The slide editor stopped by itself and opens again. What was not saved in it is gone.'),
   ).toBeVisible();
   await pressX(app, 'slide-editor.html');
   await expect
@@ -92,28 +91,33 @@ test('the slide editor’s process gone, with a change not saved: it opens again
   await app.close();
 });
 
-test('the process of the Messages window gone: it opens again; gone again at once, it closes, and can be opened', async () => {
+test('the Lower Thirds studio’s process gone, with a change not saved: it opens again, says so, and its X closes it', async () => {
   test.setTimeout(120_000);
   const { app } = await launchApp();
   const win = await operatorPage(app);
   await operatorReady(win);
-  const open = () => win.evaluate(() => (globalThis as PageGlobals).drashti.tools.open('messages', null));
-  const there = () => look(app, 'tools.html', 'button');
-  const ready = async (message: string) => {
-    await expect.poll(async () => Number((await there()).said) > 0, { message, timeout: 20_000 }).toBe(true);
-  };
-  await open();
-  await ready('the Messages window opens');
-  const loaded = await goes(app, 'tools.html');
-  await expect.poll(loaded, { message: 'it opens again by itself', timeout: 20_000 }).toBe(true);
-  await ready('it can be used again');
+  await win.evaluate(() => (globalThis as PageGlobals).drashti.lowerThirds.studio(null));
+  const studio = await windowShowing(app, (p) => p.url().includes('lower-thirds.html'), 'the studio');
+  const line = studio.getByTestId('lower-third-line').first();
+  await line.fill('Placeholder words not saved');
+  await expect(line).toHaveValue('Placeholder words not saved');
+
+  const loaded = await goes(app, 'lower-thirds.html');
+  await expect.poll(loaded, { message: 'the studio opens again by itself', timeout: 20_000 }).toBe(true);
+  await expect
+    .poll(() => look(app, 'lower-thirds.html', '[data-testid="lt-studio"]'), {
+      message: 'the studio can be used again',
+      timeout: 20_000,
+    })
+    .toEqual({ windows: 1, said: '1' });
   await expect(
-    win.getByText('The window “New message” stopped by itself and was started again.'),
+    win.getByText(
+      'The Lower Thirds studio stopped by itself and opens again. What was not saved in it is gone.',
+    ),
   ).toBeVisible();
-  await goes(app, 'tools.html');
-  await expect.poll(async () => (await there()).windows, { message: 'it closes' }).toBe(0);
-  await expect(win.getByText('so it was closed: open it again to go on.')).toBeVisible();
-  await open();
-  await ready('it can be opened again');
+  await pressX(app, 'lower-thirds.html');
+  await expect
+    .poll(async () => (await look(app, 'lower-thirds.html', 'body')).windows, { message: 'its X closes it' })
+    .toBe(0);
   await app.close();
 });

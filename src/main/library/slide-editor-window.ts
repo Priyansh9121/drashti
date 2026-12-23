@@ -13,11 +13,11 @@ import {
 } from '../../shared/slide-edit';
 import { SHOW_F_KEYS } from '../../shared/keymap';
 import { isShownMenuKey } from '../shown-keys';
+import type { RendererWatchdog } from '../watchdog';
 import { handle } from '../ipc/handle';
 import { extOf, mediaKindOf } from '../import/scan';
 import { windowIcon } from '../windows/app-icon';
 import { loadPage } from '../windows/renderer';
-import { loadsAgain } from '../windows/loads-again';
 import { pageAlive, sendToPage } from '../windows/send';
 import { secureWebPreferences } from '../windows/web-preferences';
 
@@ -63,8 +63,10 @@ export interface SlideEditorDeps {
   log(line: string): void;
   /** The actual editor closed, or its page went; a cancelled dirty-close question does not call this. */
   closed?(): void;
-  /** Its page went down and is loaded again, or the window closes: whether changes not saved went with it. */
-  stopped?(lost: boolean, closes: boolean): void;
+  /** Loads its page again when that went down, as every window of Drashti's. */
+  watchdog?: Pick<RendererWatchdog, 'watch'>;
+  /** Its page went down with changes not saved. */
+  lost?(): void;
 }
 
 export class SlideEditorWindow {
@@ -139,12 +141,14 @@ export class SlideEditorWindow {
       this.deps.log('The slide editor closed');
       this.deps.closed?.();
     });
-    loadsAgain(win, (closes) => {
-      const lost = this.dirty;
+    // Its page gone (alpha.31): the window stood there blank, and with changes not saved not even its X closed it, as that
+    // waits for the page's answer. One that only hangs is left, as a tool window is (operator-tool-windows.ts).
+    this.deps.watchdog?.watch(win.webContents, 'slide editor', { hangMs: null });
+    win.webContents.on('render-process-gone', (_event, { reason }) => {
+      if (this.win !== win || win.isDestroyed() || reason === 'clean-exit') return;
+      if (this.dirty) this.deps.lost?.();
       this.dirty = false;
-      this.mayClose = false;
       this.deps.closed?.();
-      this.deps.stopped?.(lost, closes);
     });
     void loadPage(win, 'slide-editor', {
       presentation: what.presentationId,
