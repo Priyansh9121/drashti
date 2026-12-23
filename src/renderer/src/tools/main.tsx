@@ -12,6 +12,7 @@ import { connectMode, useMode } from '../operator/mode-store';
 import { MessageForm } from '../operator/MessageForm';
 import { TimerForm } from '../operator/TimerForm';
 import { setToolCommandSender, useNotice } from '../operator/actions';
+import { followCapability } from '../render/capability';
 import { Button } from '../ui/Button';
 import { Loading } from '../ui/States';
 import { WindowBoundary } from '../ui/WindowBoundary';
@@ -28,6 +29,8 @@ import { isToolWindowKind } from '../../../shared/tool-windows';
 setToolCommandSender((command) => window.drashti.tools.command(command));
 installWindowEscape(window);
 tellShowUp31();
+// How much this computer can draw, read once it is idle: a slow one leaves this window's big movements out too.
+followCapability();
 
 const query = new URLSearchParams(window.location.search);
 const kind = query.get('tool');
