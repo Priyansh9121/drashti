@@ -612,7 +612,11 @@ test('the light over “Loading the messages…” never makes the narrowest too
       .toBe(await splitter.getAttribute('aria-valuemin'));
     // By its own button: the helper that opens a tool waits until the messages have come.
     await win.getByTestId('tool-rail-messages').click();
-    await expect(win.getByTestId('tool-slot-messages')).toBeVisible();
+    // The tool itself, whose list comes with it: until its code is there, a stand-in says the same words. And open: on its
+    // way out of its button (motion/pour31.ts) it stands past the column itself.
+    const tool = win.getByTestId('tool-slot-messages');
+    await expect(tool.getByRole('list')).toHaveCount(1);
+    await expect(tool.locator('[data-answer-layer31="pour"]')).toHaveCount(0);
     const words = win.getByTestId('tool-drawer-scroll').locator('[data-working31]');
     await expect(words).toHaveText('Loading the messages…');
     await expect(words).toBeVisible();
