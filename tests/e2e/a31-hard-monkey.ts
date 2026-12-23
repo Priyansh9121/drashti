@@ -815,7 +815,7 @@ export class Child {
   private dispatch(command: Record<string, unknown>) {
     return this.win.evaluate((c) => (globalThis as PageGlobals).drashti.engine.dispatch(c as never), command);
   }
-  /** Saved timers are left out: their Delete has no Undo. */
+  /** Everything a volunteer has saved, by its kind: what an Undo has to bring back as it was. */
   lib(): Promise<Library> {
     return this.win.evaluate(async () => {
       const d = (globalThis as PageGlobals).drashti;

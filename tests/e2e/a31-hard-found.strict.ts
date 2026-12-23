@@ -157,3 +157,64 @@ test('a lower third deleted in the Lower Thirds window comes back whole, in its 
     await child.close();
   }
 });
+
+/** Oops passed over what plays: with music started by mistake it took the slide out of the hall, and the music went on. */
+test('Oops takes back the music started by mistake, or the Pause, and never the slide in the hall instead', async () => {
+  test.setTimeout(240_000);
+  const child = await Child.start({ mode: 'pro', width: 1280, height: 720, colour: 's76' });
+  const { win } = child;
+  const step = async (s: Step) => {
+    expect(await child.step(s), say(s)).toEqual([]);
+  };
+  const oops = win.getByTestId('show-oops');
+  /** What is up, as the engine has it: the slide, the sound's file, and whether the video waits. */
+  const up = async () => {
+    const { layers } = await child.engine();
+    const bg = layers.background;
+    return {
+      slide: layers.slide?.slide.id ?? null,
+      music: layers.audio?.music?.playlistId ?? null,
+      video: bg?.kind === 'media' ? (bg.seek?.paused ? 'waits' : 'plays') : null,
+    };
+  };
+  const hallVideo = (what: 'paused' | 'at') =>
+    child.hall()?.evaluate((what) => {
+      const v = document.querySelector<HTMLVideoElement>('[data-layer="background"] video');
+      return v && (what === 'paused' ? v.paused : v.currentTime);
+    }, what);
+  try {
+    // Only music plays: Oops is lit, and takes it off.
+    await step({ do: 'put', what: 'music' });
+    await expect.poll(up).toEqual({ slide: null, music: child.ids.music, video: null });
+    await expect(oops, 'lit when only music plays').toBeEnabled();
+    await step({ do: 'press', on: { id: 'show-oops', name: 'Oops', nth: 0 }, how: 'click' });
+    await expect.poll(up).toEqual({ slide: null, music: null, video: null });
+
+    // Music started over a slide: the slide stays in the hall and in LIVE (each step compares them).
+    await step({ do: 'put', what: 'slide' });
+    const { slide } = await up();
+    expect(slide).not.toBeNull();
+    await step({ do: 'put', what: 'music' });
+    await expect.poll(up).toEqual({ slide, music: child.ids.music, video: null });
+    await step({ do: 'key', key: 'F9' });
+    await expect.poll(up).toEqual({ slide, music: null, video: null });
+
+    // A video paused by mistake: it plays on in the hall from where it waits.
+    await win.keyboard.press('F1');
+    await step({ do: 'put', what: 'video' });
+    await expect.poll(() => hallVideo('at'), { message: 'it plays in the hall' }).toBeGreaterThan(0.3);
+    await win.getByTestId('time-bar-row').getByTestId('time-bar-pause').click();
+    await expect.poll(async () => (await up()).video).toBe('waits');
+    await expect.poll(() => hallVideo('paused')).toBe(true);
+    const at = Number(await hallVideo('at'));
+    await letTimePass(win, 1_500, 'the volunteer sees it stands still');
+    await win.keyboard.press('F9');
+    await expect.poll(async () => (await up()).video, { message: 'Oops of the Pause' }).toBe('plays');
+    await expect.poll(() => hallVideo('paused')).toBe(false);
+    const on = Number(await hallVideo('at'));
+    expect(on, 'from where it waited, not where it would be by now').toBeLessThan(at + 1.2);
+    await expect.poll(() => hallVideo('at'), { message: 'and it plays on' }).toBeGreaterThan(on);
+  } finally {
+    await child.close();
+  }
+});
