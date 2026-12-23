@@ -9,7 +9,20 @@ import {
   useRef,
   useState,
 } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
+import {
+  answering31,
+  drawTick31,
+  isTick31,
+  ownAnswer31,
+  play31,
+  sameButForNumbers31,
+  swapWords31,
+  WORDS31,
+  wordsIn31,
+  wordsOut31,
+} from '../motion/answers31';
+import { useWorkLight31, WorkLight31 } from './Answers31';
 import { acceptSuccess30, CONSOLE_MOTION30, CONSOLE_OUT30, workProgress30 } from '../motion/console-motion30';
 import type { SuccessKey30 } from '../motion/console-motion30';
 import type { Icon } from './icons';
@@ -18,32 +31,59 @@ import './console-button-motion30.css';
 import { workPercent30 } from './work-morph30';
 
 /**
- * A button's words. When they change under the pointer (Record, Stop) the new ones rise in, never on a show control, nor
- * when it is another control's press that changed them (a toggle in the editor, and Save's words): that has its own answer.
+ * A button's words. When they change (Save, Saving…, Saved) the old ones lift out and the new rise in, and a light
+ * crosses them while they say that work is running (motion/answers31.ts); never on a show control, nor when it is another
+ * control's press that changed them (a toggle in the editor, and Save's words): that has its own answer.
  */
 function ButtonWord30({ children }: { children: string | number }) {
   const host = useRef<HTMLSpanElement>(null);
-  const said = useRef(children);
+  const words = String(children);
+  const said = useRef(words);
+  const working = useWorkLight31(host, words);
   useLayoutEffect(() => {
-    if (said.current === children) return;
-    said.current = children;
+    const was = said.current;
+    said.current = words;
     const node = host.current;
-    if (!node?.closest('[data-console-button30]:hover:not([data-show-control], [data-show-control] *)'))
-      return;
-    if (!consolePointerMotion30()) return;
-    node.animate(
-      [
-        { opacity: 0, translate: '0 5px' },
-        { opacity: 1, translate: '0 0' },
-      ],
-      { duration: CONSOLE_MOTION30.swap, easing: CONSOLE_OUT30 },
-    );
-  }, [children]);
+    const control = node?.closest('[data-console-button30]');
+    if (!node || !control || was === words || sameButForNumbers31(was, words)) return;
+    if (ownAnswer31(control)) swapWords31(node, was);
+  }, [words]);
   return (
-    <span ref={host} data-console-label30="" data-console-motion-paint30="">
-      {children}
+    <span
+      ref={host}
+      data-console-label30=""
+      data-console-motion-paint30=""
+      data-working31={working ? '' : undefined}
+    >
+      {working ? (
+        <>
+          <span>{children}</span>
+          <WorkLight31 words={words} />
+        </>
+      ) : (
+        children
+      )}
     </span>
   );
+}
+
+/** Work's own words give way to Done, and Done to them again, as any button's words do. */
+export function useWorkWords31(label: RefObject<HTMLSpanElement | null>, done: boolean): void {
+  const was = useRef(done);
+  useLayoutEffect(() => {
+    if (was.current === done) return;
+    was.current = done;
+    const [first, last] = label.current?.children ?? [];
+    if (!first || !last || !answering31() || label.current?.closest('[data-show-control]')) return;
+    const [comes, goes] = done ? [last, first] : [first, last];
+    play31(comes, wordsIn31(), WORDS31);
+    // It is hidden at rest: seen only while it lifts out.
+    play31(
+      goes,
+      wordsOut31().map((frame) => ({ ...frame, visibility: 'visible' })),
+      WORDS31,
+    );
+  }, [label, done]);
 }
 
 /** Only text nodes gain paint wrappers: a public button and its layout never move. */
@@ -84,10 +124,12 @@ export function ConsoleIcon30({
   icon: Shape,
   size,
   className,
+  strokeWidth,
 }: {
   icon: Icon;
   size: number;
   className?: string;
+  strokeWidth?: number;
 }) {
   const enabled = useConsoleMotion30();
   const [glyph, setGlyph] = useState<{ now: Icon; old: Icon | null; enabled: boolean }>({
@@ -136,6 +178,15 @@ export function ConsoleIcon30({
       incoming.oncancel = clear;
     } else clear();
   }, [old, Shape, enabled]);
+  // A tick that takes the icon's place (Copy, then Copied) draws itself, for the keyboard too.
+  const shown = useRef(Shape);
+  useLayoutEffect(() => {
+    if (shown.current === Shape) return;
+    shown.current = Shape;
+    const svg = host.current?.querySelector(':scope > span:last-child > svg');
+    if (isTick31(svg) && !svg?.closest('[data-show-control]')) drawTick31(svg);
+  }, [Shape]);
+  const stroke = strokeWidth === undefined ? {} : { strokeWidth };
   const Old = old;
   return (
     <span
@@ -150,13 +201,13 @@ export function ConsoleIcon30({
         key={Old ? iconKey30(Old) : 'empty'}
         style={{ gridArea: '1 / 1', display: 'grid', placeItems: 'center', width: size, height: size }}
       >
-        {Old && enabled && <Old size={size} />}
+        {Old && enabled && <Old size={size} {...stroke} />}
       </span>
       <span
         key={iconKey30(Shape)}
         style={{ gridArea: '1 / 1', display: 'grid', placeItems: 'center', width: size, height: size }}
       >
-        <Shape size={size} />
+        <Shape size={size} {...stroke} />
       </span>
     </span>
   );

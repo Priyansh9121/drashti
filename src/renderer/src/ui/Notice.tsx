@@ -1,8 +1,11 @@
 import { useRef, type ReactNode } from 'react';
+import { workingWords31 } from '../motion/work-light31';
+import { Words31 } from './Answers31';
 import type { DataAttributes } from './cx';
 import { cx } from './cx';
 import type { Icon } from './icons';
 import { useArrival } from './motion';
+import { useNoticeArrival31 } from './notice-arrival31';
 import { interfaceBody, leaveTransient } from './transient-motion';
 import { AlertTriangle, CircleAlert, CircleCheck, Info, X } from './icons';
 
@@ -64,6 +67,7 @@ export function Notice({
   const ref = useRef<HTMLDivElement>(null);
   const body = interfaceBody();
   const arriving = useArrival(body && !body.matches('.output, .web') ? 'notice' : null);
+  useNoticeArrival31(ref);
   const look = tones[tone];
   const IconShape = look.icon;
   const announce = role ?? (tone === 'warning' || tone === 'danger' ? 'alert' : 'status');
@@ -74,6 +78,7 @@ export function Notice({
       data-motion={arriving}
       // On the phones' pages its words are 16 px, as every word there (app.css, body.web [data-notice]).
       data-notice
+      data-tone={tone}
       className={cx(
         'flex items-start gap-2 rounded-md border border-l-4',
         compact ? 'px-2 py-1.5 text-xs' : 'px-3 py-2 text-sm',
@@ -89,7 +94,15 @@ export function Notice({
       />
       <div className="min-w-0 flex-1 space-y-1">
         {title && <p className="motionui-visual pointer-events-none font-bold">{title}</p>}
-        {children && <div className="break-words">{children}</div>}
+        {children && (
+          <div className="break-words">
+            {typeof children === 'string' && workingWords31(children) ? (
+              <Words31>{children}</Words31>
+            ) : (
+              children
+            )}
+          </div>
+        )}
         {actions && <div className="flex flex-wrap items-center gap-1.5 pt-0.5">{actions}</div>}
       </div>
       {onDismiss && (

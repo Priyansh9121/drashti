@@ -1,11 +1,5 @@
 import { trackConsoleAnimation30 } from '../motion/console-transition30';
-import {
-  choicePlan30,
-  leaveChoiceMenu30,
-  menuFrames30,
-  menuOrigin30,
-} from '../motion/console-choice-motion30';
-import { CONSOLE_MOTION30, CONSOLE_OUT30 } from '../motion/console-motion30';
+import { choicePlan30, growMenu31, leaveChoiceMenu30, menuSource31 } from '../motion/console-choice-motion30';
 import { consolePointerMotion30, useConsoleMotion30 } from './use-console-motion30';
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode } from 'react';
@@ -110,7 +104,8 @@ export function Menu({
     choiceAllowed.current = choiceMotion;
   }, [choiceMotion]);
   const choiceAnimations = useRef<Animation[]>([]),
-    choiceOrigin = useRef('50% 50%'),
+    choiceRestore = useRef<() => void>(() => undefined),
+    choiceFrom = useRef<DOMRect | null>(null),
     choiceSeen = useRef(false);
   const [placed, setPlaced] = useState(false);
   // The entries' notes, for a screen reader (Session 56).
@@ -135,9 +130,13 @@ export function Menu({
       if (lost && opener?.isConnected) opener.focus();
       // It leaves as it came (ui/motion.ts), in about 70% of the time.
       if (consoleMenu) {
-        // Sample the decorative face before cancellation restores the native background.
-        if (ref.current && choiceAllowed.current) leaveChoiceMenu30(ref.current, choiceOrigin.current);
+        // Closed as it opens, it folds back from as far as it had grown; its own ground is back first.
+        const grown = choiceAnimations.current[0]?.effect?.getComputedTiming().progress ?? 1;
         choiceAnimations.current.forEach((a) => a.cancel());
+        choiceRestore.current();
+        const node = ref.current;
+        if (node && choiceAllowed.current)
+          leaveChoiceMenu30(node, choiceFrom.current ?? node.getBoundingClientRect(), grown);
         return;
       }
       choiceAnimations.current.forEach((a) => a.cancel());
@@ -168,63 +167,22 @@ export function Menu({
   useLayoutEffect(() => {
     const node = ref.current;
     if (!node || !placed) return;
-    const target = opener?.getBoundingClientRect() ?? { left: at.x, top: at.y, width: 0, height: 0 };
-    choiceOrigin.current = menuOrigin30(target, node.getBoundingClientRect());
+    const from = menuSource31(node.getBoundingClientRect(), at, opener?.getBoundingClientRect() ?? null);
+    choiceFrom.current = new DOMRect(from.left, from.top, from.width, from.height);
     if (!choiceMotion) choiceAnimations.current.forEach((a) => a.cancel());
     if (choiceSeen.current) return;
     choiceSeen.current = true;
-    const plan = choicePlan30('menu', choiceMotion && consolePointerMotion30());
-    if (!plan) return;
     const face = choiceSurface.current;
     const contents = choiceContents.current;
-    if (!face || !contents) return;
-    const style = getComputedStyle(node);
-    Object.assign(face.style, {
-      display: 'block',
-      position: 'absolute',
-      inset: '-1px',
-      pointerEvents: 'none',
-      zIndex: '-1',
-      backgroundColor: style.backgroundColor,
-      border: style.border,
-      borderRadius: style.borderRadius,
-      boxShadow: style.boxShadow,
-      transformOrigin: choiceOrigin.current,
-    });
-    const original = {
-      backgroundColor: node.style.backgroundColor,
-      borderColor: node.style.borderColor,
-      boxShadow: node.style.boxShadow,
-      isolation: node.style.isolation,
-    };
-    Object.assign(node.style, {
-      backgroundColor: 'transparent',
-      borderColor: 'transparent',
-      boxShadow: 'none',
-      isolation: 'isolate',
-    });
-    // Grow only the background. Native menu items and their edge hit targets never scale or move.
-    const frames = menuFrames30(true);
-    choiceAnimations.current = [
-      face.animate(
-        frames.map((f) => ({ transform: f['transform'] })),
-        plan,
-      ),
-      contents.animate(
-        frames.map((f) => ({ opacity: f['opacity'] })),
-        {
-          duration: CONSOLE_MOTION30.move / 2,
-          easing: CONSOLE_OUT30,
-        },
-      ),
-    ].map(trackConsoleAnimation30);
-    const restore = () => {
-      Object.assign(node.style, original);
-      face.style.display = 'none';
-    };
-    choiceAnimations.current[0]?.addEventListener('finish', restore, { once: true });
-    choiceAnimations.current[0]?.addEventListener('cancel', restore, { once: true });
-  }, [placed, place.x, place.y, choiceMotion, opener, at.x, at.y]);
+    if (!choicePlan30('menu', choiceMotion && consolePointerMotion30()) || !face || !contents) return;
+    // Its face alone grows, out of the button it was opened from. The menu's rows, and where they are pressed, are in
+    // their final place from the first frame.
+    const { animations, restore } = growMenu31(node, face, contents, from);
+    choiceAnimations.current = animations.map(trackConsoleAnimation30);
+    choiceRestore.current = restore;
+    animations[0]?.addEventListener('finish', restore, { once: true });
+    animations[0]?.addEventListener('cancel', restore, { once: true });
+  }, [placed, place.x, place.y, choiceMotion, opener, at]);
 
   useEffect(() => {
     const outside = (e: MouseEvent) => {

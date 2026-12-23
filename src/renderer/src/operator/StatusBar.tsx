@@ -17,14 +17,17 @@ import { convertingWords, jobBusy } from '../library/converting';
 import { useMode } from './mode-store';
 import { ImportNoticeLine } from './ImportNoticeLine';
 import { importProgressText } from './import-status-text';
+import { Words31 } from '../ui/Answers31';
 import { Button } from '../ui/Button';
-import { AlertTriangle, CalendarDays, Info, X } from '../ui/icons';
+import { AlertTriangle, CalendarDays, CircleCheck, Info, X } from '../ui/icons';
 import { Progress } from '../ui/Progress';
 import { plural } from '../ui/text';
 import { Tooltip } from '../ui/Tooltip';
 import { Truncate } from '../ui/Truncate';
 import { cx } from '../ui/cx';
 import { useArrival, useLeaving } from '../ui/motion';
+import { useNoticeArrival31 } from '../ui/notice-arrival31';
+import { endedWell31 } from '../motion/work-light31';
 import { useNotice, useTaskProgress } from './actions';
 import { useNoticePlace } from './notice-place';
 import { SwitchedOffStatus } from './ScreenSwitches';
@@ -114,7 +117,8 @@ function ImportStatus() {
             className="min-w-0"
           >
             <span className="block min-w-0 truncate leading-normal">
-              Importing <RollNumber30 value={active.done} /> of <RollNumber30 value={active.total} />
+              <Words31 working>Importing</Words31> <RollNumber30 value={active.done} /> of{' '}
+              <RollNumber30 value={active.total} />
               {active.current ? ` · ${active.current}` : ''}
               {waiting > 0 ? ` · ${plural(waiting, 'more import')} waiting` : ''}
             </span>
@@ -503,6 +507,9 @@ function NoticeCard({ notice, canShowMedia }: { notice: string; canShowMedia: bo
   const work = useWorkProps30('notice-export');
   const ref = useLeaving<HTMLDivElement>('notice');
   const arriving = useArrival('notice');
+  useNoticeArrival31(ref);
+  // Work that ended well has its tick (motion/answers31.ts), in the notice's own mark.
+  const Mark = endedWell31(notice) ? CircleCheck : Info;
   // A new video in Media (alpha.22: a row's trimmed video): Show in Media, in Pro Mode, whose library has Media.
   const media = useNotice((s) => (s.media?.text === notice ? s.media.mediaId : null));
   // Its words on the Layout's own whole text-xs line (Saral's 16 px, Ek's 18, Rekha's 17), never leading-snug: 1.375
@@ -519,7 +526,7 @@ function NoticeCard({ notice, canShowMedia }: { notice: string; canShowMedia: bo
       data-notice-card=""
       className="pointer-events-none mt-1 flex max-w-[min(22rem,100%)] items-start gap-1.5 rounded-md border border-line/60 border-l-2 border-l-accent bg-panel-3/75 px-2 py-1.5 text-xs leading-(--text-xs--line-height) text-fg"
     >
-      <Info size={13} aria-hidden="true" className="mt-px shrink-0 text-accent" />
+      <Mark size={13} aria-hidden="true" className="mt-px shrink-0 text-accent" />
       <p className="min-w-0 flex-1 break-words">{notice}</p>
       {media !== null && canShowMedia && (
         <button

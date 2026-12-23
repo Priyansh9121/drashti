@@ -1,3 +1,4 @@
+import { Words31 } from '../ui/Answers31';
 import { slideCanvas } from '../../../shared/document-page';
 import { DECK_MOTION_APPROXIMATION } from '../../../shared/deck-edit-motion';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
@@ -842,12 +843,12 @@ function Editor({ platform, name }: { platform: string; name: string }) {
           role="status"
           data-testid="pdf-pages-pending"
         >
-          Writing the PDF copy…
+          <Words31>Writing the PDF copy…</Words31>
         </p>
       )}
       {pickingBusy && picking === null && (
         <p className="border-b border-line px-3 py-1 text-xs text-muted" role="status">
-          Adding the picture…
+          <Words31>Adding the picture…</Words31>
         </p>
       )}
       {/* Folded (a short window), the ribbon is dropped over the slide by its tab, under the top; else in its place,
@@ -1085,7 +1086,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
                   // slide's top.
                   className="pointer-events-none absolute left-3 top-3 z-10 max-w-sm rounded-sm bg-panel px-2 py-1 text-sm text-muted shadow-overlay"
                 >
-                  <span>Preparing…</span> <span>Reading continues when {READ_WHEN}.</span>
+                  <Words31>Preparing…</Words31> <span>Reading continues when {READ_WHEN}.</span>
                 </div>
               )}
               {finding && (

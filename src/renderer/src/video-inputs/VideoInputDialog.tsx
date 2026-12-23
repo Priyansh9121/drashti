@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react';
+import { Words31 } from '../ui/Answers31';
 import type { LiveFit } from '../../../shared/engine/state';
 import type { VideoInput } from '../../../shared/video-inputs';
 import { wirelessCameraId } from '../../../shared/wireless-camera';
@@ -215,7 +216,9 @@ function InputDialog({
           </Notice>
         )}
         {view === 'checking' ? (
-          <p className="text-sm text-muted">Asking whether Drashti may use the camera…</p>
+          <p className="text-sm text-muted">
+            <Words31>Asking whether Drashti may use the camera…</Words31>
+          </p>
         ) : view === 'ask' ? (
           <Notice
             tone="info"
@@ -260,7 +263,9 @@ function InputDialog({
             {refused.text}
           </Notice>
         ) : found === null ? (
-          <p className="text-sm text-muted">Looking for this computer’s cameras and capture inputs…</p>
+          <p className="text-sm text-muted">
+            <Words31>Looking for this computer’s cameras and capture inputs…</Words31>
+          </p>
         ) : found.unnamed && names.length === 0 ? (
           <Notice
             tone="warning"

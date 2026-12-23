@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Ref } from 'react';
+import { Words31 } from '../ui/Answers31';
 import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
 import {
   encodeWifiQr,
@@ -219,7 +220,9 @@ function WifiJoinState({ editable }: { editable: boolean }) {
       <SectionTitle>1. Join the Wi-Fi</SectionTitle>
       {error && <Notice tone="warning">{error}</Notice>}
       {!loaded ? (
-        <p className="text-sm text-muted">Reading Wi-Fi details…</p>
+        <p className="text-sm text-muted">
+          <Words31>Reading Wi-Fi details…</Words31>
+        </p>
       ) : editable && editing ? (
         <WifiJoinForm
           details={details ?? EMPTY}

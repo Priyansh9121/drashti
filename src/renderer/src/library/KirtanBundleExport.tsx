@@ -1,3 +1,4 @@
+import { Words31 } from '../ui/Answers31';
 import { runWork30, useWorkProps30 } from '../operator/operator-work30';
 import { useMemo, useState } from 'react';
 import { create } from 'zustand';
@@ -97,7 +98,7 @@ export function KirtanBundleStatus() {
           </Button>
         }
       >
-        Saving kirtan bundle… Copies wait while on air or recording.
+        <Words31>Saving kirtan bundle…</Words31> Copies wait while on air or recording.
       </Notice>
     );
   return notice ? (
@@ -221,8 +222,8 @@ function KirtanBundleForm() {
         </p>
         {busy && (
           <Notice compact role="status">
-            Saving bundle… Copies wait while the stream is on air or recording. You can close this box and
-            keep running the show.
+            <Words31>Saving bundle…</Words31> Copies wait while the stream is on air or recording. You can
+            close this box and keep running the show.
           </Notice>
         )}
         {problem && (

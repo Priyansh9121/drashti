@@ -1,7 +1,10 @@
 import { expect, it } from 'vitest';
 import {
   choicePlan30,
-  menuOrigin30,
+  cutTo31,
+  foldFrames31,
+  menuSource31,
+  rowDelay31,
   knobFrames31,
   pillFrames30,
   searchFrames30,
@@ -51,10 +54,48 @@ it('the mode’s knob goes the same way as a pill, longer in the middle and past
   expect(to.left + x).toBeGreaterThanOrEqual(from.left);
   expect(to.left + x + wide * to.width).toBeLessThanOrEqual(to.left + to.width);
 });
+// alpha.31: a menu grew by scale from .94 at its opener's middle, a movement nobody saw. It grows out of the opener's
+// own rectangle now (the owner's twenty small movements), so that rectangle is what is held here.
 it('menu grows from the real opener even when final placement is clamped above or beside it', () => {
-  expect(menuOrigin30({ left: 200, top: 300, width: 40, height: 30 }, { left: 180, top: 100 })).toBe(
-    '40px 215px',
+  const opener = { left: 200, top: 300, width: 40, height: 30 };
+  const above = { left: 180, top: 100, width: 192, height: 196 };
+  expect(menuSource31(above, { x: 180, y: 334 }, opener)).toEqual(opener);
+  const beside = { left: 244, top: 200, width: 192, height: 196 };
+  expect(menuSource31(beside, { x: 244, y: 334 }, opener)).toEqual(opener);
+});
+it('a menu asked for with the right button grows from the pointer, not from the row under it', () => {
+  const row = { left: 0, top: 80, width: 300, height: 40 };
+  const menu = { left: 120, top: 100, width: 192, height: 196 };
+  const pointed = { left: 112, top: 92, width: 16, height: 16 };
+  expect(menuSource31(menu, { x: 120, y: 100 }, row)).toEqual(pointed);
+  // Nor from what has the keyboard somewhere else in the window.
+  expect(menuSource31(menu, { x: 120, y: 100 }, { left: 900, top: 600, width: 80, height: 30 })).toEqual(
+    pointed,
   );
+  expect(menuSource31(menu, { x: 120, y: 100 }, null)).toEqual(pointed);
+});
+it('a menu’s face starts as the button’s own rectangle and ends as the menu’s', () => {
+  const whole = { left: 100, top: 50, width: 200, height: 250 };
+  expect(cutTo31(whole, { left: 220, top: 50, width: 80, height: 30 }, 10)).toBe(
+    'inset(0px 0px 220px 120px round 10px)',
+  );
+  expect(cutTo31(whole, { left: 100, top: 84, width: 200, height: 216 }, 10, 1)).toBe(
+    'inset(35px 1px 1px 1px round 9px)',
+  );
+});
+it('its first eight rows follow one after another, and no row waits longer', () => {
+  expect([0, 1, 7, 8, 30].map(rowDelay31)).toEqual([36, 54, 162, 162, 162]);
+});
+it('a menu folds back towards what it came out of, inside its own box, and from as far as it had grown', () => {
+  const menu = { left: 100, top: 84, width: 200, height: 216 };
+  const button = { left: 220, top: 50, width: 80, height: 30 };
+  expect(foldFrames31(menu, button, 10)).toEqual([
+    { clipPath: 'inset(0px 0px 0px 0px round 10px)' },
+    { clipPath: 'inset(0px 0px 188px 120px round 10px)' },
+  ]);
+  expect(foldFrames31(menu, button, 10, 0)[0]).toEqual({
+    clipPath: 'inset(-34px 0px 220px 120px round 10px)',
+  });
 });
 it('search animates only paint transform and opacity, leaving input focus immediately usable', () => {
   expect(

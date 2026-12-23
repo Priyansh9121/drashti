@@ -1,3 +1,4 @@
+import { Words31 } from '../ui/Answers31';
 import { ClipExportPanel } from '../video-analysis/ClipExportPanel';
 import { ProxyInfo } from '../video-analysis/ProxyInfo';
 import type { MediaMarkers } from '../../../shared/markers';
@@ -76,7 +77,9 @@ export function LoadEditor({ mediaId, name }: { mediaId: string; name: string })
         </>
       }
     >
-      <p role={problem ? 'alert' : 'status'}>{problem ?? 'Opening the video…'}</p>
+      <p role={problem ? 'alert' : 'status'}>
+        <Words31>{problem ?? 'Opening the video…'}</Words31>
+      </p>
     </Dialog>
   );
 }

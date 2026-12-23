@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Words31 } from '../ui/Answers31';
 import {
   indexChapter,
   type IndexedChapter,
@@ -155,7 +156,7 @@ function ManualWindow({ allowExport }: { allowExport: boolean }) {
           className={cx('min-w-0 flex-1 truncate text-sm', said?.problem ? 'text-warning-fg' : 'text-muted')}
           title={said?.text}
         >
-          {said?.text ?? ''}
+          {said && <Words31>{said.text}</Words31>}
         </p>
         {allowExport && (
           <div className="flex shrink-0 items-center gap-2">

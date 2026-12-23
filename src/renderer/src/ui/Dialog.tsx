@@ -8,7 +8,9 @@ import type { Stacked } from './dialog-stack';
 import { DialogStack } from './dialog-stack';
 import { focusOrigin, giveFocusBack, rememberPlace } from './focus-keeper';
 import { X } from './icons';
+import { Words31 } from './Answers31';
 import { useArrival, useLeaving } from './motion';
+import { usePlace31 } from './notice-arrival31';
 import { focusQuietly } from './quiet-focus';
 import './layout-dialogs.css';
 
@@ -294,6 +296,7 @@ export function Dialog({
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
   useFocusTrap(panel, onClose, onTop);
+  usePlace31(panel);
   const right = placement === 'right';
   // It arrives (the dim fades, the dialog rises 4 px, 6 in Lively, or a sheet slides 8 px, 12 in Lively:
   // ui/transient-motion.css) and leaves more quickly.
@@ -341,7 +344,11 @@ export function Dialog({
               >
                 {title}
               </h2>
-              {subtitle && <div className="mt-0.5 text-xs text-muted">{subtitle}</div>}
+              {subtitle && (
+                <div className="mt-0.5 text-xs text-muted">
+                  {typeof subtitle === 'string' ? <Words31>{subtitle}</Words31> : subtitle}
+                </div>
+              )}
             </div>
             {/* The header's buttons centred on the title's first line (alpha.27, the owner's "a lot of UI mis-center":
                 at the top of a 32 px button they sat 3.75 px below the title's middle): each box is one title line

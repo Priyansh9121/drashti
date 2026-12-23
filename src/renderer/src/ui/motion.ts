@@ -4,6 +4,7 @@ import type { RefObject } from 'react';
 import { REPORT_PRIVATE_ATTR } from '../../../shared/report-private';
 import { sinceShowChanged } from '../engine/show-changed';
 import type { FoldMotionLease } from './fold-motion-owner';
+import { leaveNotice31 } from '../motion/notice31';
 import { leaveOperatorPaint, operatorMotionOwned } from '../motion/operator-owner';
 
 /*
@@ -772,6 +773,7 @@ export function leave(
   lease?: FoldMotionLease,
 ): void {
   if (lease && !lease.current()) return;
+  if (kind === 'notice' && node instanceof HTMLElement && leaveNotice31(node)) return;
   if (leaveOperatorPaint(node, kind)) return;
   if (!(node instanceof HTMLElement) || !node.isConnected || motionOff()) return;
   if (lease && !lease.current()) return;

@@ -1,6 +1,8 @@
+import { useRef } from 'react';
 import type { ButtonHTMLAttributes, CSSProperties, ReactNode, Ref } from 'react';
 // A button that is not a show control answers the pointer and the keyboard (alpha.24, ui/motion.css).
 import './motion.css';
+import { SuccessTick31 } from './Answers31';
 import { cx } from './cx';
 import {
   ButtonPaint30,
@@ -8,8 +10,10 @@ import {
   buttonWords30,
   buttonPlainWords30,
   useButtonPaint30,
+  useWorkWords31,
 } from './ConsoleButtonPaint30';
 import type { ButtonWork30 } from './ConsoleButtonPaint30';
+import { CircleCheck } from './icons';
 import type { Icon } from './icons';
 import { Kbd } from './Kbd';
 import { Tooltip } from './Tooltip';
@@ -136,6 +140,8 @@ export function Button({
 }: ButtonProps) {
   const iconPx = iconSizes[size];
   const paint = useButtonPaint30({ workState, workProgress, workId, successKey });
+  const workLabel = useRef<HTMLSpanElement>(null);
+  useWorkWords31(workLabel, paint.done);
   return (
     <button
       type={type}
@@ -171,12 +177,13 @@ export function Button({
       />
       {IconBefore &&
         (paint.enabled ? (
-          <ConsoleIcon30 icon={IconBefore} size={iconPx} className="shrink-0" />
+          <ConsoleIcon30 icon={paint.done ? CircleCheck : IconBefore} size={iconPx} className="shrink-0" />
         ) : (
           <IconBefore size={iconPx} aria-hidden="true" className="shrink-0" />
         ))}
       {workState ? (
         <span
+          ref={workLabel}
           data-console-work-label30=""
           data-console-work-measure30={buttonPlainWords30(children)}
           style={
@@ -201,7 +208,16 @@ export function Button({
               {paint.percent ?? ''}
             </span>
           </span>
-          <span aria-hidden={!paint.done}>Done</span>
+          <span aria-hidden={!paint.done}>
+            {paint.done && !IconBefore ? (
+              <span data-answer-done31="">
+                <SuccessTick31 size={iconPx} />
+                Done
+              </span>
+            ) : (
+              'Done'
+            )}
+          </span>
         </span>
       ) : paint.enabled ? (
         buttonWords30(children)
@@ -295,7 +311,10 @@ export function IconButton({
           workProgress={workProgress}
         />
         {paint.done ? (
-          <span data-console-icon-done30="">Done</span>
+          // Its name says Done (aria-label); the tick is drawn in the icon's own place.
+          <span data-console-icon-done30="">
+            <SuccessTick31 size={iconSizes[size]} />
+          </span>
         ) : (
           (iconContent ??
           (paint.enabled ? (

@@ -1,3 +1,4 @@
+import { Words31 } from '../ui/Answers31';
 import { useWorkProps30 } from '../operator/operator-work30';
 import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
@@ -542,13 +543,15 @@ function MarkersForm({
             )}
             {isVideo && (
               <p className="text-sm" data-testid="markers-keyframe">
-                {partStart <= 0
-                  ? 'Saved from the beginning.'
-                  : keyframeMs === null
-                    ? 'Finding the nearest clean frame…'
-                    : keyframeMs >= partStart
-                      ? `Saved from ${markerTime(keyframeMs)}, a clean frame.`
-                      : `Saved from ${markerTime(keyframeMs)}, the nearest clean frame.`}{' '}
+                {partStart <= 0 ? (
+                  'Saved from the beginning.'
+                ) : keyframeMs === null ? (
+                  <Words31>Finding the nearest clean frame…</Words31>
+                ) : keyframeMs >= partStart ? (
+                  `Saved from ${markerTime(keyframeMs)}, a clean frame.`
+                ) : (
+                  `Saved from ${markerTime(keyframeMs)}, the nearest clean frame.`
+                )}{' '}
                 <span className="text-muted">
                   The part is copied as it is (the picture and the sound unchanged), so it begins at a clean
                   frame, at or just before the start.

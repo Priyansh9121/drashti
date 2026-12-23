@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { Words31 } from '../ui/Answers31';
 import { videoCueReady } from '../../../shared/video-cue';
 import { shortcutText } from '../../../shared/keymap';
 import { addFileMenuItems, type FileTarget } from '../files/file-menu';
@@ -118,7 +119,7 @@ export function VideoCueStrip() {
           role="status"
         >
           <div className={cue.error ? 'text-warning-fg' : 'text-muted'}>
-            {cue.error ?? (ready ? 'Cue ready' : 'Preparing first frame…')}
+            <Words31>{cue.error ?? (ready ? 'Cue ready' : 'Preparing first frame…')}</Words31>
           </div>
         </div>
         <Button

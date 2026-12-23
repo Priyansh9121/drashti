@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Words31 } from '../ui/Answers31';
 import { mediaUrl } from '../../../shared/media';
 import { type OpeningPlan, openingPhotoUrl, openingPlanOf, type OpeningView } from '../../../shared/opening';
 import { MediaPicker } from '../editor/MediaPicker';
@@ -122,11 +123,13 @@ export function OpeningForm({ view }: { view: OpeningView }) {
                   {!chosen.gone && <MediaStill mediaId={chosen.mediaId} media="image" fit="fit" />}
                 </div>
                 <p className="min-w-0 truncate text-sm" title={chosen.name}>
-                  {chosen.gone
-                    ? 'No longer in Media: Drashti’s default photo plays instead'
-                    : chosen.ready || copyFailed(chosen.mediaId)
-                      ? chosen.name
-                      : 'Getting it ready…'}
+                  <Words31>
+                    {chosen.gone
+                      ? 'No longer in Media: Drashti’s default photo plays instead'
+                      : chosen.ready || copyFailed(chosen.mediaId)
+                        ? chosen.name
+                        : 'Getting it ready…'}
+                  </Words31>
                 </p>
               </>
             ) : (

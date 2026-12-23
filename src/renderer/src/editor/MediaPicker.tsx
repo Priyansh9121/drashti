@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Words31 } from '../ui/Answers31';
 import { mediaUrl } from '../../../shared/media';
 import type { MediaSummary } from '../../../shared/playlists';
 import type { VideoInput } from '../../../shared/video-inputs';
@@ -137,7 +138,7 @@ export function MediaPicker({
       />
       {busy && (
         <p role="status" data-testid="media-picker-busy" className="text-sm text-muted">
-          Putting it on the slide…
+          <Words31>Putting it on the slide…</Words31>
         </p>
       )}
       {onChooseInput && !sounds && inputs.length > 0 && (

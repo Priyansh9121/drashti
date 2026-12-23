@@ -1,3 +1,4 @@
+import { Words31 } from '../ui/Answers31';
 import { OperatorSkeleton30 } from '../operator/OperatorSkeleton30';
 import { useWorkProps30 } from '../operator/operator-work30';
 import { VideoHover } from '../video-analysis/VideoHover';
@@ -138,14 +139,16 @@ function MediaNote({ m, job }: { m: MediaSummary; job: ConversionJob | undefined
           className="w-12 shrink-0"
           data-testid="convert-progress"
         />
-        <span className="truncate tabular-nums">{convertingWords(job)}</span>
+        <span className="truncate tabular-nums">
+          <Words31>{convertingWords(job)}</Words31>
+        </span>
       </span>
     );
   // Waiting its turn, or for the stream to go off air: converting all the same, until it is done (Session 50).
   if (jobBusy(job))
     return (
       <span className={`${line} text-muted`} title={job.note ?? undefined} data-testid="media-note">
-        {convertingWords(job)}
+        <Words31>{convertingWords(job)}</Words31>
       </span>
     );
   if (job?.state === 'failed')
