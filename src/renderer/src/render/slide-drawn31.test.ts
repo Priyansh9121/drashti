@@ -511,9 +511,35 @@ for (const strict of [false, true])
       await pass(3100);
       expect(nothingUp()).toBeNull();
     });
-    it('a box put up while it waits and taken off again: no cover comes back', async () => {
+    it('a picture in the box over the wallpaper: it stays behind the box until the slide is drawn, never black', async () => {
       const pip = {
         source: { kind: 'media', mediaId: 'boxed', media: 'image' },
+        place: DEFAULT_PIP_PLACE,
+        swapped: false,
+        shownAt: T,
+      } as unknown as PipLayer;
+      await draw(state({}, { pip }), {}, strict);
+      expect(nothingUp()).toBe('wallpaper');
+      await draw(withSlide('a', T, 'a', {}, { pip }), {}, strict);
+      expect(nothingUp()).toBe('wallpaper');
+      await comes('a');
+      await pass(20);
+      expect(nothingUp()).toBeNull();
+      // Black-out over it, taken off by another slide: what it hid never shows, the box up or not.
+      await draw(withSlide('a', T, 'a', { blackout: true }, { pip }), {}, strict);
+      await draw(withSlide('b', T + 9, 'b', {}, { pip }), {}, strict);
+      expect(cover()).toBe('blackout');
+      await draw(withSlide('b', T + 9, 'b'), {}, strict);
+      expect(cover()).toBe('blackout');
+      await comes('b');
+      await pass(20);
+      expect(cover()).toBeNull();
+      await draw(withSlide('b', T + 9, 'b', {}, { pip }), {}, strict);
+      expect(cover()).toBeNull();
+    });
+    it('a box of the slides put up while it waits and taken off again: no cover comes back', async () => {
+      const pip = {
+        source: { kind: 'slides' },
         place: DEFAULT_PIP_PLACE,
         swapped: false,
         shownAt: T,
