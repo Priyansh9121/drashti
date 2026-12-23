@@ -1,3 +1,4 @@
+import { readFileSync, rmSync } from 'node:fs';
 import { Worker } from 'node:worker_threads';
 
 /*
@@ -73,12 +74,17 @@ const WATCH = `
   const { writeFile } = require('node:fs');
   const { mark, step, beats } = workerData;
   let missed = 0;
-  parentPort.on('message', () => { missed = 0; });
+  let end;
+  parentPort.on('message', () => {
+    missed = 0;
+    clearTimeout(end);
+  });
   setInterval(() => {
     missed++;
-    if (missed === beats && mark) writeFile(mark.file, mark.text, () => undefined);
-    // One beat more, for the mark: as above, it may never be written.
-    if (missed > beats) process.kill(process.pid, 'SIGKILL');
+    if (missed !== beats) return;
+    // One second more, for the mark: as above, it may never be written.
+    end = setTimeout(() => process.kill(process.pid, 'SIGKILL'), 1000);
+    if (mark) writeFile(mark.file, mark.text, () => undefined);
   }, step);
 `;
 const BEATS = 30;
@@ -90,7 +96,8 @@ const LIVING = 10;
  * one never came back. But until then a quit can still be refused, and Drashti goes on with its show. So this ends only a
  * process whose main thread says nothing at all for `ms`, never one that answers, whether it was told of the refusal or
  * not; and once the main thread has answered for a while, it is over by itself. It counts beats, as above. Gives back what
- * ends the watch at once. Never throws.
+ * ends the watch at once, and takes its mark away: one written as the main thread came back in the very last second would
+ * have the next start take a later crash for a quit on purpose. Never throws.
  */
 export function watchQuit(mark: { file: string; text: string } | null, ms = QUIT_DEADLINE_MS): () => void {
   const step = ms / BEATS;
@@ -109,9 +116,19 @@ export function watchQuit(mark: { file: string; text: string } | null, ms = QUIT
     else worker.postMessage(null);
   }, step);
   beat.unref();
+  let over = false;
   const stop = () => {
+    if (over) return;
+    over = true;
     clearInterval(beat);
     void worker.terminate();
+    try {
+      // The run before this one's own stays.
+      if (!mark) return;
+      if (readFileSync(mark.file, 'utf8') === mark.text) rmSync(mark.file, { force: true });
+    } catch {
+      // None was written.
+    }
   };
   return stop;
 }

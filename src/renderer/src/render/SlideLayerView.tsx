@@ -65,6 +65,7 @@ import {
   type WordsMove,
   zoomSpan,
 } from './transition-frame';
+import { useWasCovered } from './was-covered';
 
 /*
  * The slide layer on a screen, with its transition (PLAN.md 5.2, Session
@@ -103,6 +104,8 @@ interface Showing {
     picturesBy?: number;
     /** A new scene prepares its own DOM images, even when the initial preloader decoded their addresses. */
     initial?: true;
+    /** The new slide's own picture never came (damaged, or later than MEDIA_WAIT_MS): not laid over (laidOver). */
+    undrawn?: true;
   } | null;
 }
 
@@ -111,7 +114,8 @@ type Leaving = EngineState['slideOff'];
 
 /**
  * What to show for a new state of the layer (`leaving`: the slide just taken off on its own, if any; `picturesFirst`:
- * a slide cut in waits for its pictures: the stream's page, and the hall's screens since Session 59, X19).
+ * a slide cut in waits for its pictures: the stream's page, and the hall's screens since Session 59, X19; `hidden`: a
+ * cover was over what is up until this change, or still is, was-covered.ts: the new one comes in from nothing).
  */
 export function nextShowing(
   prev: Showing,
@@ -119,6 +123,7 @@ export function nextShowing(
   now: number,
   leaving: Leaving = null,
   picturesFirst = false,
+  hidden = false,
 ): Showing {
   if (!layer) {
     // A timer shown alone goes off as it came on, fading over its transition's length from when it was taken
@@ -145,7 +150,7 @@ export function nextShowing(
       if (native && takesTime(t) && now < native.shownAt + t.durationMs)
         return {
           on: layer,
-          off: prev.on,
+          off: hidden ? null : prev.on,
           fade: { kind: t.kind, ms: t.durationMs, start: native.shownAt },
         };
       if (native && prev.off && keyOf(prev.off) === keyOf(layer)) return { on: layer, off: null, fade: null };
@@ -155,13 +160,14 @@ export function nextShowing(
     // plays itself, C3's review LOW).
     return { on: layer, off: prev.off, fade: prev.fade };
   }
+  // What goes away is what is on screen: a slide still waiting for its pictures had not begun to
+  // show, and the one before it was still up, whole (Session 23).
+  const off = hidden ? null : prev.fade?.start === null ? prev.off : prev.on;
   const t = layer.transition;
   if (takesTime(t) && now < layer.shownAt + t.durationMs)
     return {
       on: layer,
-      // What goes away is what is on screen: a slide still waiting for its pictures had not begun to
-      // show, and the one before it was still up, whole (Session 23).
-      off: prev.fade?.start === null ? prev.off : prev.on,
+      off,
       fade: {
         kind: t.kind,
         ms: t.durationMs,
@@ -175,7 +181,7 @@ export function nextShowing(
   if (layer.slide.deck && prev.on && now < layer.shownAt + MEDIA_WAIT_MS)
     return {
       on: layer,
-      off: prev.fade?.start === null ? prev.off : prev.on,
+      off,
       fade: { kind: 'cut', ms: 1, start: null },
     };
   // The stream's page (Session 58, Q57-35) draws a slide cut in only once its pictures can be drawn, keeping what is
@@ -185,7 +191,7 @@ export function nextShowing(
   if (picturesFirst)
     return {
       on: layer,
-      off: prev.fade?.start === null ? prev.off : prev.on,
+      off,
       fade: { kind: 'cut', ms: 1, start: null, picturesBy: now + MEDIA_WAIT_MS },
     };
   return { on: layer, off: null, fade: null };
@@ -837,6 +843,7 @@ export function SlideLayerView({
   leaving = null,
   timers,
   picturesFirst = false,
+  covered = false,
   onDrawn,
   effectScope,
 }: {
@@ -858,6 +865,8 @@ export function SlideLayerView({
    * draws too; a slide cut in waits for them, keeping what is on screen.
    */
   picturesFirst?: boolean;
+  /** Under Black-out's or the Wallpaper's cover: a slide it hid never goes out in the change that takes the cover off. */
+  covered?: boolean;
   /** Told before each painting which slide is drawn (keyOf): one coming in counts once its pictures can be drawn. */
   onDrawn?: (key: string | null) => void;
   /** Explicit active preview opt-in. Ordinary operator scenes never construct an effect surface or GPU context. */
@@ -896,9 +905,10 @@ export function SlideLayerView({
   // once, its transitions' GPU effects and its moves without a chip (X11) following, not only at its next render.
   const chipless = useDrawsWithoutChip();
   const chip = useEffectsChip();
+  const hidden = useWasCovered(covered);
   if (seen !== layer) {
     setSeen(layer);
-    setShowing((prev) => nextShowing(prev, layer, engineNow(), leaving, picturesFirst));
+    setShowing((prev) => nextShowing(prev, layer, engineNow(), leaving, picturesFirst, hidden));
   }
   const { on, off, fade } = showing;
   const inRef = useRef<HTMLDivElement>(null);
@@ -921,6 +931,9 @@ export function SlideLayerView({
       out: off && backed ? slideBacking(off.slide, screen) : null,
     };
   }, [on, off, slides, screen, chipless]);
+
+  // The photo that alone makes the new slide opaque, if one does.
+  const ownPhoto = backings.in?.picture;
 
   // Start the fade once the new slide's pictures and videos can be drawn: at shownAt if they
   // already could (every screen at the same point), else when they can.
@@ -952,8 +965,11 @@ export function SlideLayerView({
       initialPictures,
     );
     const begin = (start: number) => {
+      const undrawn = drawnBacking({ colour: '', picture: ownPhoto }, inRef.current) === undefined;
       setShowing((s) =>
-        s.on && keyOf(s.on) === onKey && s.fade?.start === null ? { ...s, fade: { ...s.fade, start } } : s,
+        s.on && keyOf(s.on) === onKey && s.fade?.start === null
+          ? { ...s, fade: { ...s.fade, start, ...(undrawn ? { undrawn } : {}) } }
+          : s,
       );
     };
     const whole = () => (picturesBy === undefined ? null : engineNow() - 1);
@@ -975,7 +991,7 @@ export function SlideLayerView({
     return () => {
       live = false;
     };
-  }, [waiting, on, onKey, native, picturesBy, picturesFirst, initialPictures]);
+  }, [waiting, on, onKey, native, picturesBy, picturesFirst, initialPictures, ownPhoto]);
 
   // Run the transition, frame by frame, from the clock every screen shares.
   const start = fade?.start ?? null;
@@ -1042,6 +1058,8 @@ export function SlideLayerView({
     x <= 0 && y <= 0 && x + w >= width && y + h >= height;
   const laidOver =
     fade !== null &&
+    // With nothing to lay over it, the going one stayed whole to the end and then went to black in one frame.
+    !fade.undrawn &&
     surfaceScope === 'output' &&
     canvasClip &&
     !native &&
@@ -1369,8 +1387,7 @@ export function SlideLayerView({
             }}
           >
             {/* Its two boxes, as they have been since Session 58 (its Wipe's band boxes then; named for the Wipe alone
-                since Q60-2, as the operator window's header band is data-band, whose rule in app.css would make them
-                0 px tall): with a graphics chip they only fill its box, as ever, so the page draws exactly as before.
+                since Q60-2): with a graphics chip they only fill its box, as ever, so the page draws exactly as before.
                 Without one (X11) no band is drawn on them: the outer is the slide's shade box, where a deck's own
                 Cover or Uncover shades the slide it moves, inside its layer, and which a 4:3 slide's drawing is moved
                 back on when its box is made its own place (Q60-6). Always there, so a move starting or ending never

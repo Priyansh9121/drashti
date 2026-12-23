@@ -30,6 +30,36 @@ export const filledAs = (win: Page, fill: string) =>
     return colour;
   }, fill);
 
+/**
+ * Colours as the page draws them: each one's red, green, blue and alpha as sRGB bytes, whatever way of writing the page
+ * answers in (`oklch(0.816913 0 0 / 0.2)` and `color(srgb 0.764255 0.764396 0.76441 / 0.2)` are one grey). Painted solid
+ * for its colour, and as it is for its alpha: a canvas keeps a colour of 20 % only to the nearest 5 of 255.
+ */
+export const drawnBytes = (win: Page, colours: readonly (string | null)[]) =>
+  win.evaluate(
+    (all) => {
+      const pixel = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
+      if (!pixel) throw new Error('No canvas to paint on');
+      const paint = (colour: string) => {
+        // A canvas keeps its last colour when it is given what is none.
+        if (!CSS.supports('color', colour)) throw new Error(`Not a colour: ${colour}`);
+        pixel.clearRect(0, 0, 1, 1);
+        pixel.fillStyle = colour;
+        pixel.fillRect(0, 0, 1, 1);
+        return [...pixel.getImageData(0, 0, 1, 1).data];
+      };
+      return all.map((colour) => [
+        ...paint(`rgb(from ${String(colour)} r g b / 1)`).slice(0, 3),
+        ...paint(String(colour)).slice(3),
+      ]);
+    },
+    [...colours],
+  );
+
+/** Whether two colours, as drawnBytes gives them, are one: no byte more than 1 of 255 apart, which is rounding's. */
+export const sameDrawn = (one: readonly number[], other: readonly number[]) =>
+  one.length === 4 && other.length === 4 && one.every((byte, i) => Math.abs(byte - (other[i] ?? NaN)) <= 1);
+
 /** What is painted behind a part, from it outwards: every fill that is not clear, up to the first solid one. */
 export const paintsBehind = (win: Page, selector: string) =>
   win.evaluate((sel) => {

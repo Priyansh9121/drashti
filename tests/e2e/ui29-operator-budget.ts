@@ -64,8 +64,7 @@ export function operatorBudgetFaults(sample: QaOperatorBudget): string[] {
     else if (sample[key] > 0) faults.push(`forbidden: ${key}`);
   }
   for (const effect of sample.transients) {
-    const maximum =
-      effect.durationToken === '--dur-step' || effect.durationToken === '--dur-sweep' ? 320 : 240;
+    const maximum = effect.durationToken === '--dur-step' ? 320 : 240;
     if (!Number.isFinite(effect.durationMs) || effect.durationMs < 0)
       faults.push('invalid transient duration');
     else if (effect.durationMs > maximum) faults.push('transient duration exceeds its token allowance');

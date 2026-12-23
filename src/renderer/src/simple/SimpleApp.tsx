@@ -73,7 +73,7 @@ import { SoundPlayerStopped } from '../operator/SoundPlayerStopped';
 import { Button } from '../ui/Button';
 import { LookMotion } from '../appearance/LookMotion';
 import { MovingLight31 } from '../appearance/MovingLight31';
-import { Band, HeaderStates } from '../ui/Decoration';
+import { HeaderStates } from '../ui/Decoration';
 import { ListMusic } from '../ui/icons';
 import { CentredPlace, EmptyState, Loading } from '../ui/States';
 import { Tooltip } from '../ui/Tooltip';
@@ -317,7 +317,7 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
         className="flex h-12 shrink-0 items-center gap-4 border-b border-line bg-header px-4 text-on-header"
         data-header=""
       >
-        <LookMotion where="header" />
+        <LookMotion />
         {/* As Pro Mode's top bar: the name, no diya before it (the owner, 11 Dec 2026: "Both of those"), and its Gujarati
             name after it as there, where the bar has room (alpha.28 UI pass, P1: audit topbar T8; "Drashti" alone until
             then, in a bar with far more room than Pro Mode's). */}
@@ -358,8 +358,6 @@ export function SimpleApp({ info }: { info: AppInfo | null }) {
           <ProModeButton />
         )}
       </header>
-      <Band />
-      <LookMotion where="band" />
       <KeysSheet platform={platform} simple />
       <Columns
         left={

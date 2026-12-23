@@ -21,6 +21,7 @@ import {
 } from './helpers';
 import { helpOn } from './help';
 import { type ExpectedLiveTool, selectLiveTool } from './live-tools';
+import { livelyOnAChip, watchMovement } from './watch-movement';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -122,8 +123,8 @@ test('the window opens settled with what its first data shows; what comes later 
   // nothing. alpha.29's operator motion layer (847a5be00) holds a button's translate at none and lets only its colours
   // change, over at most --dur-hover (operator-motion.css:18-21), from the window's first frame; alpha.28 gave its
   // buttons no transition until the window had opened (ui/motion.css). The lead's C041 ruling, 16 Dec 2026.
-  expect(
-    await win.evaluate(() => {
+  const readyToMove = () =>
+    win.evaluate(() => {
       const found: string[] = [];
       for (const root of document.querySelectorAll('.lamp-empty'))
         for (const el of [root, ...root.querySelectorAll('*')])
@@ -155,12 +156,14 @@ test('the window opens settled with what its first data shows; what comes later 
         if (target?.closest('.lamp-empty')) found.push(`${target.tagName}: running`);
       }
       return found;
-    }),
-  ).toEqual([]);
+    });
+  expect(await readyToMove()).toEqual([]);
   // Settled without a key or a click (the page says so once it has), the keys sheet, opened from the
   // menu, is marked as arriving (alpha.28 rose it; under the operator layer its own frame is still,
   // operator-motion.css:2-17, and what arrives is the layer's: motion :183).
   await expect(win.locator('html')).toHaveAttribute('data-opened', '');
+  // Nor once it is open, when the window's own motion comes on (ui/use-console-motion30.ts): the mouse is on none of it.
+  expect(await readyToMove()).toEqual([]);
   await chooseMenuItem(app, 'keyboard-shortcuts');
   await expect(win.locator('[role="dialog"][data-motion="dialog"]')).toBeVisible();
   await app.close();
@@ -528,8 +531,8 @@ test('a playlist row moved Up or Down is at its place at once and still, and so 
 });
 
 /** Anything in the window that moves, except the pictures of the screens (what the hall sees). */
-async function still(win: Page, what: string): Promise<void> {
-  const found = await win.evaluate(() => {
+const movingNow = (win: Page): Promise<string[]> =>
+  win.evaluate(() => {
     const out: string[] = [];
     const picture = (el: Element) => el.closest('[data-a11y-picture]') !== null;
     for (const el of document.querySelectorAll('body *')) {
@@ -548,8 +551,6 @@ async function still(win: Page, what: string): Promise<void> {
     if (document.querySelector('[data-leaving-host]')) out.push('a leaving copy');
     return [...new Set(out)];
   });
-  expect(found, what).toEqual([]);
-}
 
 /** Interface motion, as the Appearance window sets it (Session 40), and the window drawn with it. */
 async function interfaceMotion(win: Page, motion: 'calm' | 'lively' | 'off'): Promise<void> {
@@ -579,8 +580,29 @@ const LIVE_SLOT = '[data-arrangement-slot="live"]';
 const TOOL_SLOT = '[data-arrangement-slot="tool"]';
 const DESK_SLOT = '[data-arrangement-slot="desk"]';
 
+/** What nothingMoves watches with, movement allowed: it sees the window move, or its silence there would say nothing. */
+async function seenToMove(win: Page): Promise<void> {
+  await livelyOnAChip(win);
+  await expect(win.locator('html')).toHaveAttribute('data-opened', '');
+  await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
+  const ran = await watchMovement(win, { but: ['[data-a11y-picture]'] });
+  await win.getByRole('button', { name: 'Screens', exact: true }).click();
+  await expect(win.getByRole('dialog')).toBeVisible();
+  expect(await movingNow(win), 'the window as it stands, movement allowed').not.toEqual([]);
+  await letTimePass(win, 400, 'what the press and the sheet start has begun');
+  expect(await ran(), 'what ran, movement allowed').not.toEqual([]);
+  await win.keyboard.press('Escape');
+  await expect(win.getByRole('dialog')).toHaveCount(0);
+}
+
 /** Every kind of thing that would arrive or leave, each checked to move not at all. */
 async function nothingMoves(app: ElectronApplication, win: Page): Promise<void> {
+  const ran = await watchMovement(win, { but: ['[data-a11y-picture]'] });
+  const still = async (page: Page, what: string) => {
+    expect(await movingNow(page), what).toEqual([]);
+    // And whatever began a little later, or was over already: all that ran since the last look.
+    expect(await ran(), `${what}: what ran`).toEqual([]);
+  };
   await helpOn(win);
   await still(win, 'the window');
   await win.keyboard.press('Shift+Slash');
@@ -638,26 +660,45 @@ async function nothingMoves(app: ElectronApplication, win: Page): Promise<void> 
   await still(win, 'a panel opening');
   await win.getByTestId('group-audio-toggle').click();
   await still(win, 'a panel folding');
+  await letTimePass(win, 400, 'the last of it would have begun');
+  await still(win, 'at the end');
+}
+
+/** The page anew, the computer set to reduce motion from its first moment. */
+async function reducedFromTheStart(win: Page): Promise<void> {
+  await win.emulateMedia({ reducedMotion: 'reduce' });
+  await win.reload();
+  await operatorReady(win);
+  await livelyOnAChip(win);
+  await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'off');
 }
 
 test('with the computer set to reduce motion, nothing in the window moves at all', async () => {
-  const { app } = await launchApp(WITH_CHIP);
+  // As a new install starts: the tests' own start is calm, where most of it would not move anyway.
+  const { app } = await launchApp({ ...WITH_CHIP, DRASHTI_TEST_MOTION_AT_START: 'lively' });
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
-  await win.emulateMedia({ reducedMotion: 'reduce' });
+  await win.emulateMedia({ reducedMotion: 'no-preference' });
   await operatorReady(win);
   await expect(win.locator('html')).toHaveAttribute('data-chip', 'yes');
+  await seenToMove(win);
+  await reducedFromTheStart(win);
   await nothingMoves(app, win);
   await app.close();
 });
 
 test('with interface motion Off, nothing in the window moves at all (Session 40)', async () => {
-  const { app } = await launchApp(WITH_CHIP);
+  const { app } = await launchApp({ ...WITH_CHIP, DRASHTI_TEST_MOTION_AT_START: 'lively' });
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
+  await win.emulateMedia({ reducedMotion: 'no-preference' });
   await operatorReady(win);
   await expect(win.locator('html')).toHaveAttribute('data-chip', 'yes');
+  await seenToMove(win);
   await interfaceMotion(win, 'off');
+  await win.reload();
+  await operatorReady(win);
+  await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'off');
   await nothingMoves(app, win);
   await app.close();
 });
@@ -666,10 +707,13 @@ test('with the computer set to reduce motion, Lively moves nothing either (Sessi
   const { app } = await launchApp(WITH_CHIP);
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
-  await win.emulateMedia({ reducedMotion: 'reduce' });
+  await win.emulateMedia({ reducedMotion: 'no-preference' });
   await operatorReady(win);
   await expect(win.locator('html')).toHaveAttribute('data-chip', 'yes');
+  // Chosen by the operator here, where the first of these starts with it.
   await interfaceMotion(win, 'lively');
+  await seenToMove(win);
+  await reducedFromTheStart(win);
   await nothingMoves(app, win);
   await app.close();
 });
@@ -1022,215 +1066,6 @@ test('Lively: a show control never answers a press, and appearance changes draw 
   await chooseMenuItem(app, `appearance-${DEFAULT_LIGHT.id}`);
   await chooseMenuItem(app, `appearance-${DEFAULT_DARK.id}`);
   expect((await started).filter((a) => a.what.includes('::view-transition'))).toEqual([]);
-  await app.close();
-});
-
-/*
- * alpha.29 (lead-approved, 16 Dec): the band's sweep is the operator motion's D-02 (847a5be00; operator-bindings.ts
- * sweep), started by the pointer as the look changes: here, as a colour is chosen in the Appearance window (the other
- * Layouts, whose choice started it here too, left with alpha.30: Console is the one there is).
- * alpha.28's band-sweep-a/-b, the CSS sweep as the appearance changed, is retired by 847a5be00 (operator-motion.css
- * stops `[data-band] > *`'s animations): that an appearance change runs neither is pinned here, not just untested.
- * - Lively with a graphics chip: each band block's face is painted in turn, its opacity and its slide, each block's
- *   start after the one before (--stagger-sweep), within the layer's three-at-a-time budget (operator-runtime.ts); once,
- *   then nothing stays; the next change plays it again.
- * - Calm, and Lively without a graphics chip (Calm's channel, operator-bindings.ts mode()): no sweep, no slide.
- * - Reduced motion: nothing at all (the layer is off).
- * - From the menu, in every mode: no sweep (alpha.29's menu ids; a menu choice is no pointer gesture).
- * The approved colours have no band, so the band is an appearance of one's own (Make your own…, as
- * ui29-operator-motion-items.spec's D-02), chosen away from and back to; the other is Drashti's own dark, with none.
- */
-test('Lively: the band sweeps in once as its colour is chosen, a block at a time; an appearance change runs no band-sweep-a/-b (847a5be00); never in Calm, nor with reduced motion (Session 42), nor without a graphics chip (alpha.24)', async () => {
-  test.setTimeout(120_000);
-  const { app } = await launchApp();
-  const win = await operatorPage(app);
-  await win.setViewportSize({ width: 1280, height: 720 });
-  await operatorReady(win);
-  await interfaceMotion(win, 'lively');
-  // Without a graphics chip (CI's Windows), Lively is held whole (alpha.24's review of uimotion, MUST-1): no sweep.
-  const noChip = await chipless(win);
-  // Not as the window opened: nothing has asked the band to sweep.
-  expect(await win.evaluate(() => document.documentElement.dataset['bandSweep'] ?? null)).toBeNull();
-  const band = win.locator('[data-band][data-testid="band"]').first();
-  const made = await win.evaluate(() =>
-    (globalThis as PageGlobals).drashti.appearance.make({
-      name: 'Placeholder band sweep',
-      base: 'dark',
-      accent: '#0b5c7a',
-    }),
-  );
-  if (!made.ok) throw new Error(made.message);
-  const own = made.id;
-  await expect(win.locator('html')).toHaveAttribute('data-appearance', own);
-  await expect.poll(() => band.evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThan(0);
-  await letTimePass(win, 900, 'the show has not changed for a moment, as Lively waits for');
-  /** From now: each alpha.28 sweep of a band block (its animation and delay), and each D-02 paint on a block. */
-  const listen = () =>
-    win.evaluate(() => {
-      const w = globalThis as unknown as {
-        sweeps?: string[];
-        bandPaints?: { block: number; props: string[]; start: number }[];
-      };
-      if (!w.sweeps) {
-        document.addEventListener('animationstart', (e) => {
-          const block = e.target as Element;
-          if (block.parentElement?.hasAttribute('data-band'))
-            w.sweeps?.push(`${e.animationName} ${getComputedStyle(block).animationDelay}`);
-        });
-        new MutationObserver((changes) => {
-          for (const change of changes)
-            for (const node of change.addedNodes) {
-              const host = change.target;
-              if (
-                !(node instanceof HTMLElement) ||
-                node.dataset['operatorMotionPaint'] === undefined ||
-                !(host instanceof HTMLElement) ||
-                !host.parentElement?.hasAttribute('data-band')
-              )
-                continue;
-              // Its animations as they start (Motion's animate starts them on a later frame, or after a delay of
-              // its own): read on each frame until they are there, for up to half a second.
-              const entry = {
-                block: [...host.parentElement.children].indexOf(host),
-                props: [] as string[],
-                start: Number.NaN,
-              };
-              w.bandPaints?.push(entry);
-              const made = performance.now();
-              const look = () => {
-                const timings = node.getAnimations().map((a) => {
-                  const effect = a.effect as KeyframeEffect;
-                  return {
-                    props: effect
-                      .getKeyframes()
-                      .flatMap((k) => Object.keys(k))
-                      .filter((key) => !['offset', 'computedOffset', 'easing', 'composite'].includes(key)),
-                    delay: effect.getTiming().delay ?? 0,
-                  };
-                });
-                if (timings.length === 0) {
-                  if (performance.now() - made < 500) requestAnimationFrame(look);
-                  return;
-                }
-                entry.props = [...new Set(timings.flatMap((t) => t.props))].sort();
-                // When its face starts to move: when its animations are there, and their own delay (the stagger).
-                entry.start = performance.now() + Math.min(...timings.map((t) => t.delay));
-              };
-              look();
-            }
-        }).observe(document.documentElement, { childList: true, subtree: true });
-      }
-      w.sweeps = [];
-      w.bandPaints = [];
-    });
-  const sweeps = () => win.evaluate(() => (globalThis as unknown as { sweeps?: string[] }).sweeps ?? []);
-  const bandPaints = () =>
-    win.evaluate(
-      () =>
-        (globalThis as unknown as { bandPaints?: { block: number; props: string[]; start: number }[] })
-          .bandPaints ?? [],
-    );
-  const bandMoving = () =>
-    win.evaluate(
-      () =>
-        document.querySelectorAll('[data-band] > * > [data-operator-motion-paint]').length +
-        document
-          .getAnimations()
-          .filter((a) =>
-            ((a.effect as KeyframeEffect | null)?.target?.parentElement ?? null)?.hasAttribute('data-band'),
-          ).length,
-    );
-  /** An appearance change, by its menu id, that brings the band back: alpha.28 swept it here. */
-  const appearanceChange = async () => {
-    await chooseMenuItem(app, `appearance-${DEFAULT_DARK.id}`);
-    await expect(win.locator('html')).toHaveAttribute('data-appearance', DEFAULT_DARK.id);
-    await listen();
-    await chooseMenuItem(app, `appearance-${own}`);
-    await expect(win.locator('html')).toHaveAttribute('data-appearance', own);
-    await expect.poll(() => band.evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThan(0);
-    await letTimePass(win, 600, 'long enough for a sweep to have started');
-  };
-
-  // An appearance change runs no band-sweep-a/-b: alpha.28's CSS sweep is retired (847a5be00, operator-motion.css),
-  // pinned here. A menu choice is no pointer gesture, so D-02 starts nothing for it either (operator-bindings.ts
-  // cause; operator-band-sweep.ts: a change the keyboard made is passed).
-  await appearanceChange();
-  expect(await sweeps(), 'no band-sweep-a/-b as the appearance changes (847a5be00)').toEqual([]);
-  expect(await bandPaints(), 'no band sweep for a menu choice').toEqual([]);
-
-  // The colour's choice, in the Appearance window, by the pointer: away from the band's own and back to it.
-  // In front and shown: by design the owner starts nothing in a hidden window (ui29-operator-motion-items).
-  await win.bringToFront();
-  const dialog = win.getByTestId('appearance-dialog');
-  const openDialog = async () => {
-    await chooseMenuItem(app, 'appearance-window');
-    await expect(dialog).toBeVisible();
-  };
-  const closeDialog = async () => {
-    await win.keyboard.press('Escape');
-    await expect(dialog).toHaveCount(0);
-  };
-  await openDialog();
-  const toColour = async (id: string) => {
-    const choice = dialog.locator(`[data-testid="appearance-choice"][data-choice="${id}"]`);
-    await choice.scrollIntoViewIfNeeded();
-    await choice.click();
-    await expect(win.locator('html')).toHaveAttribute('data-appearance', id);
-  };
-  /** Away from the band's colour and back to it, by the pointer: what is painted on the band from then. */
-  const colourSweep = async () => {
-    await toColour(DEFAULT_DARK.id);
-    await letTimePass(win, 900, 'the show has not changed for a moment, as Lively waits for');
-    await listen();
-    await toColour(own);
-    await expect.poll(() => band.evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThan(0);
-    await letTimePass(win, 600, 'long enough for a sweep to have started');
-    expect(await sweeps(), 'no band-sweep-a/-b (847a5be00)').toEqual([]);
-    return bandPaints();
-  };
-  const slides = (painted: { props: string[] }[]) => painted.filter((p) => p.props.includes('transform'));
-  if (noChip) {
-    // Calm's channel without a chip (operator-bindings.ts mode()): no slide, no sweep.
-    expect(slides(await colourSweep()), 'no sweep without a graphics chip').toEqual([]);
-  } else {
-    // A block at a time: each block's face, its opacity and its slide, after the block before and starting later.
-    const painted = await colourSweep();
-    expect(painted.length, 'the band swept as its colour was chosen').toBeGreaterThan(0);
-    expect(painted.length, 'within the layer’s three-at-a-time budget').toBeLessThanOrEqual(3);
-    for (const p of painted)
-      expect(p.props, `block ${String(p.block)}’s face`).toEqual(['opacity', 'transform']);
-    for (const [i, p] of painted.entries())
-      if (i > 0) {
-        expect(p.block, 'the next block along').toBeGreaterThan(painted[i - 1]?.block ?? -1);
-        expect(p.start, `block ${String(p.block)} starts after the one before`).toBeGreaterThan(
-          painted[i - 1]?.start ?? 0,
-        );
-      }
-    // Once: then it is still, and nothing keeps moving.
-    await expect.poll(bandMoving).toBe(0);
-    // The next change plays it again.
-    expect((await colourSweep()).length, 'again on the next choice').toBeGreaterThan(0);
-    await expect.poll(bandMoving).toBe(0);
-  }
-  await closeDialog();
-
-  // Calm: no sweep, from the menu or by the pointer's choice (a crossfade at most: no slide, no block after block).
-  await interfaceMotion(win, 'calm');
-  await appearanceChange();
-  expect(await sweeps()).toEqual([]);
-  expect(await bandPaints()).toEqual([]);
-  await openDialog();
-  expect(slides(await colourSweep()), 'no sweep in Calm').toEqual([]);
-  await closeDialog();
-  // Lively, with the computer set to reduce motion: none either, nothing painted at all.
-  await win.emulateMedia({ reducedMotion: 'reduce' });
-  await interfaceMotion(win, 'lively');
-  await appearanceChange();
-  expect(await sweeps()).toEqual([]);
-  expect(await bandPaints()).toEqual([]);
-  await openDialog();
-  expect(await colourSweep(), 'no sweep with reduced motion').toEqual([]);
-  await closeDialog();
   await app.close();
 });
 

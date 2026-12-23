@@ -68,8 +68,11 @@ export type SlotEvent =
   | { type: 'activate'; key: string; at: number; fade?: VideoCrossfade | null }
   | { type: 'pairDone' }
   | { type: 'joinPair'; layer: MediaLayer; fade: VideoCrossfade }
-  /** `joined`: the first the window hears of the layer (it has just opened or reloaded). */
-  | { type: 'layer'; layer: BackgroundLayer | null; joined?: boolean }
+  /**
+   * `joined`: the first the window hears of the layer (it has just opened or reloaded). `hidden`: a cover was over what
+   * is up until this change, or still is (was-covered.ts): it is never seen again, going out or while the new one loads.
+   */
+  | { type: 'layer'; layer: BackgroundLayer | null; joined?: boolean; hidden?: boolean }
   /** A video's data is in (alpha.20): drawn over what is there, which stays until it is presented ('ready'). */
   | { type: 'loaded'; key: string }
   /** `at`: when it became ready, to time its dissolve. */
@@ -222,7 +225,10 @@ export function slotsReducer(slots: Slots, event: SlotEvent): Slots {
         };
       if (slots.incoming?.key === key) {
         const { cued: _cued, ...incoming } = slots.incoming;
-        return { ...slots, incoming: { ...incoming, layer: keepingGo(incoming.layer, layer) } };
+        return {
+          ...(event.hidden ? NO_SLOTS : slots),
+          incoming: { ...incoming, layer: keepingGo(incoming.layer, layer) },
+        };
       }
       // The picture going away is wanted again (Back during a dissolve): it comes back whole, at once.
       if (slots.leaving?.key === key)
@@ -230,7 +236,7 @@ export function slotsReducer(slots: Slots, event: SlotEvent): Slots {
       // Something new, loading out of sight. A dissolve still running carries on to its end, and the new
       // one follows it (Session 23): ended where it was, the picture stayed part-way through, dim. One that failed
       // while it played stays drawn as it was until the new one is ready (Q60-31).
-      const shown = slots.shown && isDrawn(slots.shown) ? slots.shown : null;
+      const shown = slots.shown && isDrawn(slots.shown) && !event.hidden ? slots.shown : null;
       return {
         shown,
         incoming: { key, layer, state: 'loading', ...(event.joined ? { joined: true as const } : {}) },

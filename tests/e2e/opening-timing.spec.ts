@@ -375,12 +375,10 @@ for (const withClip of [false, true])
           { message: 'it waits at its hand-off', timeout: 15_000 },
         )
         .toBe(true);
-      await win.emulateMedia({ reducedMotion: 'reduce' });
-      await expect(player).toHaveAttribute('data-opening-motion', 'still');
-      // From here until it has gone, at every frame: what any of its animations change.
+      // At every frame until it has gone: what any of its animations change.
       await win.evaluate(() => {
-        const changed = new Set<string>();
         const look = () => {
+          const changed = new Set((globalThis as TimingGlobals).openingChanged);
           const opening = document.querySelector('[data-testid="opening"]');
           if (!opening) return;
           const clip = opening.querySelector<HTMLVideoElement>('video[data-opening-clip]');
@@ -393,6 +391,15 @@ for (const withClip of [false, true])
           requestAnimationFrame(look);
         };
         look();
+      });
+      // With movement allowed the same look sees more than its fade; from the moment it stands still, a list anew.
+      const whole = await win.evaluate(() => (globalThis as TimingGlobals).openingChanged ?? []);
+      expect(whole, 'what changes in it, movement allowed').toContain('transform');
+      await win.emulateMedia({ reducedMotion: 'reduce' });
+      await expect(player).toHaveAttribute('data-opening-motion', 'still');
+      await win.evaluate(() => {
+        (globalThis as TimingGlobals).openingChanged = [];
+        (globalThis as TimingGlobals).openingClipPlayed = false;
       });
       // It ends by itself, at its limit.
       await expect(win.getByTestId('opening-start')).toHaveCount(0, {

@@ -47,13 +47,15 @@ async function live(): Promise<Live> {
   return { app, win, userData, pid: await app.evaluate(() => process.pid) };
 }
 
-/** Ask Drashti to quit, and how long until its main process has gone (null: not within the promise). */
-async function quitTime({ app, pid }: Live, within = QUIT_MS): Promise<number | null> {
-  await app.evaluate(({ app: drashti }) => {
+/** Ask Drashti to quit, or press its window's own X; and how long until its main process has gone (null: not within it). */
+async function quitTime({ app, pid }: Live, within = QUIT_MS, x = false): Promise<number | null> {
+  await app.evaluate(({ app: drashti, BrowserWindow }, x) => {
+    const operator = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('index.html'));
     setImmediate(() => {
-      drashti.quit();
+      if (x) operator?.close();
+      else drashti.quit();
     });
-  });
+  }, x);
   const asked = Date.now();
   await expect
     .poll(() => alive(pid), { timeout: within, intervals: [100] })
@@ -76,6 +78,32 @@ const named = (app: ElectronApplication) =>
       .filter((m) => m.type !== 'Browser')
       .map((m) => ({ pid: m.pid, name: pages.get(m.pid) ?? m.name ?? m.serviceName ?? m.type }));
   });
+
+test('its graphics process standing still, and its window closed by its own X: Drashti still quits', async () => {
+  test.skip(process.platform === 'win32', 'Windows cannot stop a process from outside this way');
+  test.setTimeout(180_000);
+  const l = await live();
+  let helpers: Proc[] = [];
+  try {
+    helpers = under(l.pid);
+    const held = (await named(l.app)).filter((p) => p.name === 'GPU').map((p) => p.pid);
+    expect(held, 'the graphics process').toHaveLength(1);
+    for (const pid of held) process.kill(pid, 'SIGSTOP');
+    const ms = await quitTime(l, DEADLINE_MS, true);
+    console.log(
+      `GPU standing still, by the X: ${ms === null ? 'NEVER QUIT' : `gone after ${String(ms)} ms`}`,
+    );
+    expect(ms, `Drashti had not gone ${String(DEADLINE_MS)} ms after its window was closed`).not.toBeNull();
+  } finally {
+    if (alive(l.pid)) await killApp(l.app);
+    for (const p of stillRunning(helpers))
+      try {
+        process.kill(p.pid, 'SIGKILL');
+      } catch {
+        // Gone since.
+      }
+  }
+});
 
 test('with any one of its processes standing still, Drashti still quits', async () => {
   test.skip(process.platform === 'win32', 'Windows cannot stop a process from outside this way');
@@ -221,7 +249,7 @@ test('started by a program that goes away at once, and asked to go by the system
   const program = await first.app.evaluate(() => process.execPath);
   await first.app.close();
   const child = spawn(program, [process.env['DRASHTI_E2E_APP_DIR'] ?? '.'], {
-    env: env as NodeJS.ProcessEnv,
+    env,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   const pid = child.pid ?? 0;

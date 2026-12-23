@@ -45,7 +45,9 @@ body:is(.operator, .editor) [data-help-link-words30]::after {
         animation: arrow-leads-on31 340ms;
       }
     }
-    [data-help-link-words30]::after {
+    /* Only of the link the mouse is on, or has just left (use-console-motion30.ts): the others are never asked, and the
+       window opens with none of them ready to move. */
+    :is(button, a[href], summary)[data-help-text-link30][data-hand31] [data-help-link-words30]::after {
       transition: transform 200ms var(--a30-out);
     }
     :is(button, a, summary)[data-help-text-link30]:not([data-show-control]):hover

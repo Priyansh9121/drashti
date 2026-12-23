@@ -220,6 +220,7 @@ import {
   lockChannels,
   refusalFor,
   refusedLater,
+  sayUnsaved,
   setGiveWay,
   tellRequests,
 } from './ipc/handle';
@@ -244,6 +245,7 @@ import {
   journalsWritable,
   libraryEmptied,
   libraryProblem,
+  unsavedWords,
 } from './library-problem';
 import { ChangedPresentations, wroteNames } from './library-changes';
 import { parsePlain } from '../shared/plain-parse';
@@ -4337,8 +4339,10 @@ function start(): void {
     eventsOut.close();
   });
   // Engine listeners get the state after a change only: the one before is kept here.
-  let eventsEngineWas: EngineState | null = engine.current;
-  engine.onChange((state) => {
+  // As drawn: the computer's clock set moves when a slide went up, and is no slide going up (alpha.31).
+  let eventsEngineWas: EngineState | null = engine.drawn;
+  engine.onChange(() => {
+    const state = engine.drawn;
     eventsOut.emit(engineEvents(eventsEngineWas, state));
     eventsEngineWas = state;
   });
@@ -4640,8 +4644,9 @@ function start(): void {
   // Before every other step of will-quit: no question can refuse the quit any more, and none of them may hold it for ever.
   // It comes twice when the first waits for the stream (quit-hold.ts): one deadline for both.
   app.prependListener('will-quit', () => {
-    unwatchQuit();
+    // First, as the watch's end looks at the disk.
     lastDeadline ??= quitDeadline(quitMark(), testQuitDeadline ?? QUIT_DEADLINE_MS);
+    unwatchQuit();
   });
   // Only a quit on purpose is clean (not a crash): the very last step, after the library has closed.
   stops.addLast('clean-quit mark', () => {
@@ -4738,6 +4743,17 @@ function start(): void {
     )
       automaticErrorRuntime?.operatorNotice(payload.text);
   };
+  // A change the library file or its drive refused: said once, not for every step of a slider.
+  let unsavedSaid = { words: '', at: -Infinity };
+  sayUnsaved({
+    words: (error) => unsavedWords(error, libraryFile()),
+    tell: (words) => {
+      const at = performance.now();
+      if (words === unsavedSaid.words && at - unsavedSaid.at < 10_000) return;
+      unsavedSaid = { words, at };
+      sendToOperator(IPC.app.notice, { text: words });
+    },
+  });
   // A watched folder can finish its first look before the operator window subscribes.
   const importNotices = automaticImportNotices((notice) =>
     sendToPage(operatorWindow, IPC.library.automaticImportNotice, notice),
@@ -5022,6 +5038,7 @@ function start(): void {
 
   // ---- the window for Zoom (Session 48) -------------------------------------------
   const zoom = new ZoomWindow({
+    watchdog,
     program: () => streaming.programFrame(),
     holdProgram: (on) => {
       streaming.hold('window for Zoom', on);
@@ -6742,6 +6759,7 @@ function start(): void {
       ).workArea,
     background: () => appearance.background(),
     track: (win) => appearance.track(win),
+    watchdog,
     // Picture in Picture's window opens on the kind last put in the box (pip/pip-places.ts), as its panel did.
     pipLast: () => pipPlaces.lastKind(),
   });
@@ -8100,6 +8118,7 @@ function start(): void {
     chatViewWaiting = true;
     setTimeout(() => {
       chatViewWaiting = false;
+      if (stops.done) return;
       sendToOperator(IPC.chat.changed, net.chatView());
     }, 500);
   };
@@ -9700,11 +9719,16 @@ function start(): void {
     renditionOf: (id) => editedPlaying.renditionOf(id),
   });
   const history = new PlayHistory(
-    { later: (key, run) => later.write(key, run), media: historyMedia, now: () => Date.now() },
-    engine.current,
+    {
+      later: (key, run) => later.write(key, run),
+      media: historyMedia,
+      now: () => engine.drawnNow(),
+      date: () => Date.now(),
+    },
+    engine.drawn,
   );
   engine.onChange((state) => {
-    history.changed(state);
+    history.changed(engine.drawn);
     music.follow(state);
   });
   stops.add('play history', () => {
@@ -10912,6 +10936,13 @@ function start(): void {
   const resumeAfterQuitRefused = () => {
     resumeAfterRefusal(quitResume, false);
   };
+  /** Windows close from here, and closing one can stand still for ever (a hung graphics process), before will-quit. */
+  const watchClosing = () => {
+    const before = unwatchQuit;
+    // First, as a watch's end looks at the disk.
+    unwatchQuit = watchQuit(quitMark(), testQuitDeadline ?? QUIT_DEADLINE_MS);
+    before();
+  };
   const watchQuitRefusal = (window: BrowserWindow) => {
     window.on('close', (event) => onQuitRefused(event, resumeAfterQuitRefused));
     window.webContents.on('will-prevent-unload', (event) =>
@@ -11017,7 +11048,9 @@ function start(): void {
       moveTimer = setTimeout(guardOperator, 250);
     });
     win.on('close', (event) => {
-      if (!confirmQuit()) event.preventDefault();
+      // Its own X is a quit too, on Windows the usual one, and before-quit comes only once it has closed.
+      if (confirmQuit()) watchClosing();
+      else event.preventDefault();
     });
     win.on('closed', () => {
       if (operatorWindow === win) operatorWindow = null;
@@ -11123,9 +11156,7 @@ function start(): void {
     // quit says whether Drashti or what came after was slow.
     if (!quitStarted) log.info('Quitting');
     quitStarted = true;
-    // The windows close now, and closing one can stand still for ever (a hung graphics process), before will-quit.
-    unwatchQuit();
-    unwatchQuit = watchQuit(quitMark(), testQuitDeadline ?? QUIT_DEADLINE_MS);
+    watchClosing();
     // No output opens or is put back now (QA24-QUITRACE-1: the start's display reading, ending 16 ms after Quitting,
     // opened again the output the quit had just closed, and Drashti ran on).
     manager.quitting();

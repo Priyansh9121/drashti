@@ -61,7 +61,8 @@ const runsOn = (page: Page, root: string): Promise<{ runs: Run[]; width: number 
         const s = getComputedStyle(a);
         const b = a.getBoundingClientRect();
         if (s.overflowY !== 'visible' && (r.top < b.top - 1 || r.bottom > b.bottom + 1)) cut = true;
-        if (s.maskImage.includes('gradient')) cut = true;
+        // Its words fade at such a scroller's ends alone.
+        if (s.maskImage.includes('gradient') && (r.top < b.top + 40 || r.bottom > b.bottom - 40)) cut = true;
       }
       if (cut) continue;
       const s = getComputedStyle(el);
@@ -140,6 +141,25 @@ export async function faintWords(page: Page, root: string): Promise<{ faint: str
   if (words === 0) faint.push('no words could be read there at all');
   return { faint: [...new Set(faint)], words };
 }
+
+/** Names cut short with "…" that have room for five letters or fewer: nobody tells one from another by them. */
+export const hardlyNamed = (page: Page, root: string): Promise<string[]> =>
+  page.evaluate((root) => {
+    const top = [...document.querySelectorAll(root)].filter((el) => !el.closest('[inert]')).pop();
+    if (!top) return [`nothing: ${root} is not there`];
+    const out = new Set<string>();
+    for (const el of top.querySelectorAll('*')) {
+      const s = getComputedStyle(el);
+      if (s.textOverflow !== 'ellipsis' || el.scrollWidth <= el.clientWidth + 1) continue;
+      if (el.closest('[data-a11y-picture], [aria-hidden="true"], .sr-only') || el.clientWidth < 2) continue;
+      if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      if (el.clientWidth < 3.5 * parseFloat(s.fontSize))
+        out.add(
+          `“${el.textContent.trim().slice(0, 32)}” has ${String(el.clientWidth)} px of ${String(el.scrollWidth)} (${el.closest('[data-testid]')?.getAttribute('data-testid') ?? el.tagName.toLowerCase()})`,
+        );
+    }
+    return [...out];
+  }, root);
 
 /** Words drawn upon other words, with nothing solid between them: a panel whose ground has gone. */
 export const wordsOnWords = (page: Page): Promise<string[]> =>

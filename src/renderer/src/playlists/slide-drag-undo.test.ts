@@ -12,6 +12,7 @@ import {
   usePlaylists,
 } from './playlist-store';
 import { playlistRows } from './rows';
+import { slideRowAt } from './slide-order';
 
 /*
  * Session 55, Part 4b: a slide's row dragged in the playlist, each drag one Undo step. Within its deck: the item's own
@@ -117,9 +118,37 @@ beforeEach(async () => {
   usePlaylists.setState({ openId: 'P', items: await fake.items(), marked: [], anchorId: null });
 });
 
+/** A slide's row as it was picked up, or its menu opened: by its slide, the first time it comes. */
+const row = (slideId: string) => ({ slideId, time: 0 });
+
+// Its number then is another slide's since (alpha.31): the neighbour was moved, or taken out, in its place.
+describe('a slide above it deleted by another helper, its row in the air or its menu open', () => {
+  it('is the one moved, taken out where it is dropped, and made an item of its own', async () => {
+    // Its third row, of four, as it was picked up; the first is gone since.
+    const four = DOC.groups.map((g) => ({ ...g, slides: ['s0', ...ALL].map(info) }));
+    const picked = slideRowAt(item('i1', { mode: 'presentation' }), { ...DOC, groups: four }, 2);
+    if (!picked) throw new Error('no such row');
+    await moveSlide('i1', picked, 0);
+    expect(orders()).toEqual(['i1:s2,s1,s3', 'i2:all']);
+    await undoRemoval();
+    await slideOut('i1', picked, 2);
+    expect(orders()).toEqual(['i1:s1,s3', 'i2:all', 'made:s2']);
+    await undoRemoval();
+    await slideOutBelow('i1', picked);
+    expect(orders()).toEqual(['i1:s1,s3', 'made:s2', 'i2:all']);
+  });
+
+  it('itself deleted since: nothing moves, and never the whole item', async () => {
+    await moveSlide('i1', row('s0'), 2);
+    await slideOut('i1', row('s0'), 2);
+    expect(await slideOutBelow('i1', row('s0'))).toBeNull();
+    expect(calls).toEqual([]);
+  });
+});
+
 describe('a slide’s row dragged within its deck', () => {
   it('gives the item its own order of slides, and one Undo puts back the order it played before', async () => {
-    await moveSlide('i1', 2, 0);
+    await moveSlide('i1', row('s3'), 0);
     expect(orders()).toEqual(['i1:s3,s1,s2', 'i2:all']);
     expect(useUndo.getState().stack.at(-1)?.text).toBe('Moved “Placeholder deck_3” in this playlist');
     await undoRemoval();
@@ -127,7 +156,7 @@ describe('a slide’s row dragged within its deck', () => {
   });
 
   it('writes nothing when dropped where it was', async () => {
-    await moveSlide('i1', 1, 2);
+    await moveSlide('i1', row('s2'), 2);
     expect(calls).toEqual([]);
     expect(useUndo.getState().stack).toEqual([]);
   });
@@ -135,7 +164,7 @@ describe('a slide’s row dragged within its deck', () => {
 
 describe('a slide’s row dragged out of its deck', () => {
   it('makes an item of it where it was dropped, the deck keeping the rest; one Undo takes it back', async () => {
-    await slideOut('i1', 1, 2);
+    await slideOut('i1', row('s2'), 2);
     expect(calls).toEqual(['split i1 at 2']);
     expect(orders()).toEqual(['i1:s1,s3', 'i2:all', 'made:s2']);
     expect(useUndo.getState().stack.at(-1)?.text).toBe('Took “Placeholder deck_2” out of “Placeholder deck”');
@@ -147,7 +176,7 @@ describe('a slide’s row dragged out of its deck', () => {
   it('moves the item itself when the slide is its only one', async () => {
     items = [item('i1', { mode: 'presentation' }), item('i2', { mode: 'slides', slideIds: ['s2'] })];
     usePlaylists.setState({ items: await fake.items() });
-    await slideOut('i2', 0, 0);
+    await slideOut('i2', row('s2'), 0);
     expect(calls).toEqual(['move i2 to 0']);
     expect(orders()).toEqual(['i2:s2', 'i1:presentation']);
   });
@@ -228,7 +257,7 @@ describe('a slide’s row moved a place from the keyboard (Alt+↑ ↓)', () => 
 
 describe('“Make it an item of its own” on a slide’s row', () => {
   it('does what its drag out of the deck does, the new item straight after the deck’s; one Undo takes it back', async () => {
-    expect(await slideOutBelow('i1', 1)).toBe('made');
+    expect(await slideOutBelow('i1', row('s2'))).toBe('made');
     expect(calls).toEqual(['split i1 at 1']);
     expect(orders()).toEqual(['i1:s1,s3', 'made:s2', 'i2:all']);
     expect(rowNames()).toContain('made:Placeholder deck_2');
@@ -241,7 +270,7 @@ describe('“Make it an item of its own” on a slide’s row', () => {
   it('does nothing on an item’s only slide (it is an item of its own already)', async () => {
     items = [item('i1', { mode: 'presentation' }), item('i2', { mode: 'slides', slideIds: ['s2'] })];
     usePlaylists.setState({ items: await fake.items() });
-    expect(await slideOutBelow('i2', 0)).toBeNull();
+    expect(await slideOutBelow('i2', row('s2'))).toBeNull();
     expect(calls).toEqual([]);
     expect(useUndo.getState().stack).toEqual([]);
   });

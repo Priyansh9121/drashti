@@ -12,6 +12,7 @@ import {
   type PageGlobals,
   setUpScreen,
 } from './helpers';
+import { livelyOnAChip } from './watch-movement';
 
 /*
  * The first start (Session 26g): once per library, the lamp lights, then a welcome with three
@@ -124,9 +125,14 @@ test('the lamp lights once, then Set Up Screens… opens the wizard at its Scree
 });
 
 test('with reduced motion the lamp is simply lit', async () => {
-  const { app } = await launchApp(FIRST);
+  // As a new install starts: the tests' own start is calm.
+  const { app } = await launchApp({
+    ...FIRST,
+    DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
+    DRASHTI_TEST_MOTION_AT_START: 'lively',
+  });
   const { win, welcome } = await welcomeOf(app);
-  await win.emulateMedia({ reducedMotion: 'reduce' });
+  await win.emulateMedia({ reducedMotion: 'no-preference' });
   // Keep only the welcome picture's decode pending across reload. The actual first drawing then stays mounted while
   // Reduce motion is already on; no test-built drawing or guessed classes can stand in for its rendered parts.
   await win.addInitScript(() => {
@@ -141,18 +147,26 @@ test('with reduced motion the lamp is simply lit', async () => {
       if (this.srcset.includes('emblem-welcome')) await held;
     };
   });
-  await win.reload();
-  await expect(welcome).toBeVisible();
   const lamp = welcome.getByTestId('lit-lamp');
-  await expect(lamp).toBeVisible();
-  const parts = await lamp.evaluate((drawing) =>
-    ['.lamp-flame', '.lamp-core', '.lamp-halo', '.lamp-bowl'].map((sel) => {
-      const el = drawing.querySelector(sel);
-      const st = el ? getComputedStyle(el) : null;
-      return { sel, animation: st?.animationName, opacity: st?.opacity };
-    }),
-  );
-  for (const p of parts) expect(p, p.sel).toEqual({ sel: p.sel, animation: 'none', opacity: '1' });
+  const drawnAgain = async () => {
+    await win.reload();
+    await expect(welcome).toBeVisible();
+    await expect(lamp).toBeVisible();
+    return lamp.evaluate((drawing) =>
+      ['.lamp-flame', '.lamp-core', '.lamp-halo', '.lamp-bowl'].map((sel) => {
+        const el = drawing.querySelector(sel);
+        const st = el ? getComputedStyle(el) : null;
+        return { sel, animation: st?.animationName, opacity: st?.opacity };
+      }),
+    );
+  };
+  // With movement allowed the same look sees each part light.
+  await livelyOnAChip(win);
+  for (const p of await drawnAgain()) expect(p.animation, `${p.sel}, movement allowed`).toMatch(/^lamp-/u);
+  expect(await win.evaluate(() => document.getAnimations().length)).toBeGreaterThan(0);
+  await win.emulateMedia({ reducedMotion: 'reduce' });
+  for (const p of await drawnAgain())
+    expect(p, p.sel).toEqual({ sel: p.sel, animation: 'none', opacity: '1' });
   await win.evaluate(() => {
     const release = Reflect.get(window, '__releaseWelcomeArt') as () => void;
     release();

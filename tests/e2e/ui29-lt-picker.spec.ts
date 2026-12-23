@@ -111,8 +111,21 @@ test('the 48 reviewed lower thirds: each chosen in the Studio by its name, its t
   await box.fill('');
 
   // Held still (the computer set to reduce motion): it says so, and the preview draws it where it lands.
+  // First with movement allowed, and lively, as a new install is: the same words and mark say that it plays.
+  expect(
+    await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.setMotion('lively')),
+  ).toEqual({
+    ok: true,
+  });
+  await studio.emulateMedia({ reducedMotion: 'no-preference' });
+  const three = ['letter-drop', 'name-first', 'gold-thread'];
+  for (const id of three) {
+    await designs.and(studio.locator(`[data-id="${id}"]`)).click();
+    await expect(preview, `${id}, movement allowed`).toHaveAttribute('data-playing', 'true');
+    await expect(note, `${id}, movement allowed`).not.toContainText('holds it still');
+  }
   await studio.emulateMedia({ reducedMotion: 'reduce' });
-  for (const id of ['letter-drop', 'name-first', 'gold-thread']) {
+  for (const id of three) {
     await designs.and(studio.locator(`[data-id="${id}"]`)).click();
     await expect(note, id).toContainText(
       'This preview holds it still: this computer is set to reduce motion.',

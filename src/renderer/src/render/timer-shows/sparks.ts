@@ -8,6 +8,7 @@ import {
   clear,
   digitWidth,
   fontOf,
+  fromUnderLabel,
   kept,
   lamp,
   type Metal,
@@ -24,6 +25,7 @@ import {
   sheet,
   smooth,
   tone,
+  underLabel,
   unit,
 } from './kit';
 
@@ -299,7 +301,7 @@ export const sparks: DrawShow = (ctx, f) => {
       turned.setTransform(0.5, 0, 0, 0.5, cx / 2, cy / 2);
       turned.rotate(-0.2);
       turned.scale(1, lens);
-      turned.rotate(spin * (i === 0 ? 1 : 1.35));
+      turned.rotate((spin * (i === 0 ? 1 : 1.35)) % (2 * Math.PI));
       turned.globalCompositeOperation = 'lighter';
       turned.globalAlpha = Math.min(1, (i === 0 ? 0.72 : 0.9) * mix(1, 1.25, near) + 0.25 * beat) * dimmed;
       turned.drawImage(pic, -wide, -wide, 2 * wide, 2 * wide);
@@ -366,7 +368,13 @@ function warmth(ctx: CanvasRenderingContext2D, pic: HTMLCanvasElement, a: number
 
 /** One number alone, as large as the picture bears. */
 const bigOf = (f: ShowFrame): number => Math.min(f.numbers.h * 1.42, f.h * 0.88, f.numbers.w * 0.72);
-const large = (f: ShowFrame, n: number): Cell[] => numberAlone(f, n, bigOf(f));
+/** How much one breathes out in its second, and how much larger it is as it comes. */
+const [BREATH, COMES] = [0.03, 0.16];
+function large(ctx: CanvasRenderingContext2D, f: ShowFrame, n: number): Cell[] {
+  const middle = f.numbers.y + f.numbers.h / 2;
+  const { y, h } = underLabel(ctx, f, { y: middle, h: bigOf(f) }, 0, 1 + BREATH);
+  return numberAlone(f, n, h, middle - y);
+}
 
 /** The numbers, each lying still and shimmering, or on its way from one to the next. */
 function numbers(ctx: CanvasRenderingContext2D, f: ShowFrame, u: number, alone: boolean, beat: number): void {
@@ -380,10 +388,11 @@ function numbers(ctx: CanvasRenderingContext2D, f: ShowFrame, u: number, alone: 
   const said = Math.ceil((f.left ?? 0) / 1000);
   // From the time to one large number, from second to second, and at zero back: the whole number changes.
   const all = alone || (f.past !== null && f.past < 1000 && since < 1000);
-  const shown = alone ? large(f, said) : cells(f);
+  const shown = alone ? large(ctx, f, said) : cells(f);
   if (moving && since > 500 && f.left !== null && f.left > 0 && f.left <= LAST_MS + 1000) {
     // The next number, and the flower a ring at a time, are made in the quiet half of a second: no beat waits for them.
-    for (const cell of said > 1 ? large(f, said - 1) : cells(f)) glyphOf(f, cell.ch, cell.h, metal, width);
+    for (const cell of said > 1 ? large(ctx, f, said - 1) : cells(f))
+      glyphOf(f, cell.ch, cell.h, metal, width);
     const ring = RINGS[said % RINGS.length];
     if (ring) ringOf(metalFor({ ...f, warn: null }), flowerSize(f), ring, said % RINGS.length);
     flowerWarmth(f);
@@ -448,9 +457,9 @@ function numbers(ctx: CanvasRenderingContext2D, f: ShowFrame, u: number, alone: 
     return;
   }
   // Blown apart and gathered again. Every number stands solid within 150 ms; its grains are still coming home.
-  const before = alone && said === LAST_MS / 1000 ? cells({ ...f, text: f.was }) : large(f, said + 1);
+  const before = alone && said === LAST_MS / 1000 ? cells({ ...f, text: f.was }) : large(ctx, f, said + 1);
   const p = moving ? since : 1e9;
-  const breath = alone ? 1 + 0.03 * unit(p / 1000) - 0.03 * smooth(between(p, 860, 1000)) : 1;
+  const breath = alone ? 1 + BREATH * unit(p / 1000) - BREATH * smooth(between(p, 860, 1000)) : 1;
   ctx.globalCompositeOperation = 'lighter';
   if (beat > 0) {
     warmth(ctx, warmthOf(f, cx, cy, big * 1.2), 0.4 * beat);
@@ -466,8 +475,12 @@ function numbers(ctx: CanvasRenderingContext2D, f: ShowFrame, u: number, alone: 
     ctx.globalAlpha = 1;
   }
   ctx.globalCompositeOperation = 'source-over';
-  for (const cell of shown) still(cell, comes(p), mix(1.16, breath, settle(p / 240)));
-  for (const cell of before) still(cell, goes(p), 1 + 0.12 * settle(p / 200));
+  const laid = () => {
+    for (const cell of shown) still(cell, comes(p), mix(1 + COMES, breath, settle(p / 240)));
+    for (const cell of before) still(cell, goes(p), 1 + 0.12 * settle(p / 200));
+  };
+  if (p < 240) fromUnderLabel(ctx, f, laid);
+  else laid();
   ctx.globalCompositeOperation = 'lighter';
   for (const cell of shown) {
     const g = glyphOf(f, cell.ch, cell.h, metal, width);
@@ -572,7 +585,7 @@ function flower(
     ctx.restore();
   });
   // The grains of the last number, on their way into the petals.
-  const one = past < 1100 ? large(f, 1)[0] : undefined;
+  const one = past < 1100 ? large(ctx, f, 1)[0] : undefined;
   const last = one && glyphOf(f, '1', one.h, metal, digitWidth(ctx, f));
   for (let i = 0; i < 1700 && one && last; i++) {
     const j = i % RINGS.length;

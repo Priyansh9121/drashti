@@ -4,7 +4,15 @@ import { join } from 'node:path';
 import { APPROVED_COLOURS_30 } from '../../src/shared/appearance/approved-look30';
 import { everyThing, kitIn, ringSeen, told, wrongNames } from './a31-everyone';
 import { placesOf } from './a31-places';
-import { faintWords, kindsOn, outOfReach, statesOf, windowPicture, wordsOnWords } from './a31-seen';
+import {
+  faintWords,
+  hardlyNamed,
+  kindsOn,
+  outOfReach,
+  statesOf,
+  windowPicture,
+  wordsOnWords,
+} from './a31-seen';
 import { problemsNow } from './fit-sweep';
 import {
   letTimePass,
@@ -21,13 +29,13 @@ import { sizeOperatorWindow } from './window-size';
 /*
  * Every place of Drashti (a31-places.ts) as every person sees it (alpha.31, the hard tests of 23 Dec 2026).
  *
- * "Every way of seeing": the text at 200 % and 400 %, a contrast theme, more contrast, less transparency, and as a
+ * "Every way of seeing": as it is, in the least window, the text at 200 % and 400 %, a contrast theme, more contrast, less transparency, and as a
  * person who does not tell red, green or blue apart, or tells no colour at all, sees it. Every word is read from the
  * picture, every control must be come to, nothing may be cut, the keyboard's place must show.
  *
  * "Every colour": all 55 colours, in every place: words, the keyboard's ring, a press seen, and a button that cannot be
  * pressed told apart.
- *   A31_WAYS=zoom2,zoom4,...   A31_COLOURS=all | s76,s79   A31_PLACES=Pro,library   A31_SEED=7 (which colours, not all)
+ *   A31_WAYS=small,zoom2,...   A31_COLOURS=all | s76,s79   A31_PLACES=Pro,library   A31_SEED=7 (which colours, not all)
  */
 const OUT = process.env['A31_OUT'] ?? join('test-results', 'a31-places');
 const only = process.env['A31_PLACES']?.split(',');
@@ -36,11 +44,15 @@ const SEED = Number(process.env['A31_SEED'] ?? '7');
 interface Way {
   name: string;
   zoom?: number;
+  /** Each window as small as it goes, the operator's 1024 × 640. */
+  small?: true;
   media?: Parameters<Page['emulateMedia']>[0];
   features?: { name: string; value: string }[];
   eyes?: 'protanopia' | 'deuteranopia' | 'tritanopia' | 'achromatopsia';
 }
 const WAYS: Way[] = [
+  { name: 'plain' },
+  { name: 'small', small: true },
   { name: 'zoom2', zoom: 2 },
   { name: 'zoom4', zoom: 4 },
   { name: 'forced', media: { forcedColors: 'active' } },
@@ -131,6 +143,8 @@ const zoomTo = (page: Page, factor: number) =>
 
 /** The keyboard's ring on one of each kind of control in sight. */
 let ringsRead = 0;
+/** Which controls were asked for their ring, and which of them it could not be read on: no fault says neither. */
+let ringsTold: string[] = [];
 async function rings(page: Page, root: string, known?: Set<string>): Promise<string[]> {
   const out: string[] = [];
   let [asked, read] = [0, 0];
@@ -145,7 +159,10 @@ async function rings(page: Page, root: string, known?: Set<string>): Promise<str
         kind.name.startsWith(`${t.testid} “`) ||
         (t.testid === '' && kind.name.includes(`“${t.name.slice(0, 24)}”`)),
     );
-    if (!thing) continue;
+    if (!thing) {
+      ringsTold.push(`not found  ${root}  ${kind.name}`);
+      continue;
+    }
     let seen = await ringSeen(page, thing);
     // In a contrast theme most things have a line round them already, and the ring is partly on it.
     const enough = (await page.evaluate(() => matchMedia('(forced-colors: active)').matches)) ? 0.6 : 0.9;
@@ -153,6 +170,9 @@ async function rings(page: Page, root: string, known?: Set<string>): Promise<str
       await letTimePass(page, 500, 'the ring is at rest');
       seen = await ringSeen(page, thing);
     }
+    ringsTold.push(
+      `${seen ? `${seen.share.toFixed(2)} at ${seen.best.toFixed(1)}` : 'NOT READ  '}  ${root}  ${kind.name}`,
+    );
     if (seen) read += 1;
     if (seen && seen.share < enough) {
       const picture = `ring-${String(Math.floor(Date.now()))}.png`;
@@ -168,7 +188,23 @@ async function rings(page: Page, root: string, known?: Set<string>): Promise<str
   return out;
 }
 
+const leastSize = (page: Page) =>
+  app.evaluate(({ BrowserWindow }, url) => {
+    const w = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL() === url);
+    if (!w) throw new Error(`No window shows ${url}`);
+    const [width = 0, height = 0] = w.getMinimumSize();
+    // The list of the interface's parts, which no volunteer opens, has none.
+    if (width > 0 && height > 0) w.setSize(width, height);
+    return w.getSize();
+  }, page.url());
+
 async function see(way: Way, page: Page, cdp: CDPSession, on: boolean): Promise<void> {
+  if (way.small && page === win)
+    await sizeOperatorWindow(app, win, on ? { width: 1024, height: 640 } : { width: 1280, height: 800 });
+  else if (way.small && on) {
+    const [width = 0] = await leastSize(page);
+    await expect.poll(() => page.evaluate(() => innerWidth)).toBeLessThanOrEqual(width);
+  }
   if (way.zoom) {
     await zoomTo(page, on ? way.zoom : 1);
     const full = await page.evaluate(() => outerWidth);
@@ -209,6 +245,7 @@ for (const way of ways)
     let read = 0;
     let seen = 0;
     ringsRead = 0;
+    ringsTold = [];
     const main = await win.context().newCDPSession(win);
     for (const place of placesOf(app, win)) {
       if (only && !only.includes(place.name)) continue;
@@ -221,26 +258,33 @@ for (const way of ways)
         const cdp = page === win ? main : await page.context().newCDPSession(page);
         if (page !== win) await see(way, page, cdp, true);
         await still(page);
-        const { faint, words } = await faintWords(page, root);
-        read += words;
         seen += 1;
-        say(faint.map((f) => `too faint: ${f}`));
+        // Another size changes no colour, and as the window finds its new place the words are not where they were read.
+        const sized = way.zoom !== undefined || way.small === true;
+        if (!sized) {
+          const { faint, words } = await faintWords(page, root);
+          read += words;
+          say(faint.map((f) => `too faint: ${f}`));
+        }
         say(await wordsOnWords(page));
+        say((await hardlyNamed(page, root)).map((n) => `hardly any of its name: ${n}`));
         writeFileSync(
           join(OUT, `${way.name}-${place.name}.png`.replace(/[ ,]+/gu, '-')),
           await windowPicture(page),
         );
-        if (way.zoom) {
+        if (sized) {
           say((await outOfReach(page, root)).map((o) => `cannot be come to: ${o}`));
-          if (root !== '#root')
+          // A window of its own has a least size, and at 200 % this one would be half of it: "small" looks at those.
+          if (root !== '#root' && (way.small || page === win))
             say(
               (await problemsNow(page.locator(root).last(), ['access-table']))
-                // The window's three columns keep their least width, and the window scrolls (a11y-display.spec.ts).
                 .filter(
                   (p) =>
                     page !== win ||
-                    // The Library's drawer is as tall as the window's page, and a row lies under its own keys.
-                    !/^the window scrolls sideways|library-sheet is not whole|presentation-row and button row-delete/u.test(
+                    // The window's three columns keep their least width and scroll, each its own way, and what they
+                    // hold may be taller than they are (a11y-display.spec.ts). A row lies under its own keys. Today's greeting
+                    // has tall letters in a box as high as they, not as its line: the pictures were looked at.
+                    !/^the window scrolls sideways|(tool-slot-[\w-]+|today|sabha-flow|library-sheet) is not whole|presentation-row and button row-delete|h2 “જય સ્વામિનારાયણ”.* lie over each other/u.test(
                       p,
                     ),
                 )
@@ -260,115 +304,13 @@ for (const way of ways)
       await see(way, win, main, false);
     }
     writeFileSync(join(OUT, `${way.name}.txt`.replace(/ /gu, '-')), `${faults.join('\n')}\n`);
+    writeFileSync(join(OUT, `${way.name}-rings.txt`.replace(/ /gu, '-')), `${ringsTold.join('\n')}\n`);
     console.log(
       `${way.name}: ${String(seen)} places, ${String(read)} lines of words, ${String(ringsRead)} rings, ${String(faults.length)} faults`,
     );
     expect(faults).toEqual([]);
     expect(seen, 'places looked at').toBeGreaterThan(0);
   });
-
-test('every place opened and left with reduced motion: nothing moves', async () => {
-  test.setTimeout(600_000);
-  await win.evaluate(() => {
-    document.getElementById('a31-still')?.remove();
-    delete (globalThis as { a31Still?: boolean }).a31Still;
-  });
-  /** Every frame, what is on its way there: a fade is not a movement, anything that changes where or how large is. */
-  const watch = (page: Page) =>
-    page.evaluate(() => {
-      const g = globalThis as { a31Moves?: Set<string> };
-      if (g.a31Moves) return;
-      const moves = (g.a31Moves = new Set<string>());
-      const MOVES =
-        /^(transform|translate|scale|rotate|left|top|right|bottom|inset.*|width|height|margin.*|clipPath|filter|backdropFilter|offset.*|backgroundPosition.*|strokeDash.*|gridTemplate.*|flex.*)$/u;
-      const look = () => {
-        for (const a of document.getAnimations()) {
-          if (a.playState !== 'running' || !(a.effect instanceof KeyframeEffect)) continue;
-          const { duration, iterations } = a.effect.getComputedTiming();
-          if (typeof duration === 'number' && duration <= 1 && iterations !== Infinity) continue;
-          const at = a.effect.target;
-          if (at?.closest('[data-a11y-picture], [data-testid="scene"]')) continue;
-          const what = [
-            ...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k).filter((n) => MOVES.test(n)))),
-          ];
-          if (what.length > 0)
-            moves.add(
-              `${at?.closest('[data-testid]')?.getAttribute('data-testid') ?? at?.tagName ?? '?'} ${(at?.getAttribute('class') ?? '').slice(0, 40)} ${what.join(' ')} ${String(duration)} ms ${a instanceof CSSAnimation ? a.animationName : a.constructor.name}`,
-            );
-        }
-        requestAnimationFrame(look);
-      };
-      requestAnimationFrame(look);
-    });
-  const moved = (page: Page) =>
-    page.evaluate(() => {
-      const g = globalThis as { a31Moves?: Set<string> };
-      if (!g.a31Moves) throw new Error('Nobody watched this page.');
-      const all = [...g.a31Moves];
-      g.a31Moves.clear();
-      return all;
-    });
-  await watch(win);
-  /** A thing of the test's own that moves is seen by the watch: else its silence says nothing. */
-  const watched = async (page: Page) => {
-    expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
-    const all = await moved(page);
-    await page.evaluate(async () => {
-      const thing = document.body.appendChild(document.createElement('i'));
-      thing.dataset['testid'] = 'a31-moves';
-      await thing.animate([{ transform: 'none' }, { transform: 'translateX(9px)' }], 200).finished;
-      thing.remove();
-    });
-    expect(
-      (await moved(page)).filter((m) => m.startsWith('a31-moves')),
-      'the watch sees',
-    ).toHaveLength(1);
-    return all;
-  };
-  const places = placesOf(app, win).filter((place) => !only || only.includes(place.name));
-  // Without the person's wish the app does move: the same places, or the test would pass where nothing ever moves.
-  await win.emulateMedia({ reducedMotion: 'no-preference' });
-  let free = 0;
-  for (const place of places.slice(0, 4)) {
-    await place.go();
-    free += (await moved(win)).length;
-    await place.back();
-    free += (await moved(win)).length;
-  }
-  console.log(
-    `${String(free)} movements in ${String(Math.min(4, places.length))} places with movement allowed`,
-  );
-  expect(free, 'movements with movement allowed').toBeGreaterThan(0);
-  await win.emulateMedia({ reducedMotion: 'reduce' });
-  await letTimePass(win, 1000, 'what began before has ended');
-  await moved(win);
-  const faults: string[] = [];
-  let pointed = 0;
-  for (const place of places) {
-    const { page } = await place.go();
-    if (page !== win) {
-      await page.emulateMedia({ reducedMotion: 'reduce' });
-      await watch(page);
-    }
-    // Something in it is pointed at, each kind once: an answer to the pointer is a movement too.
-    for (const kind of (await kindsOn(page, 'body')).slice(0, 12))
-      await page
-        .locator(`[data-a31-kind="${kind.n}"]`)
-        .first()
-        .hover({ timeout: 1000 })
-        .then(() => (pointed += 1))
-        .catch(() => undefined);
-    faults.push(...(await watched(page)).map((m) => `${place.name}: ${m}`));
-    await place.back();
-    faults.push(...(await moved(win)).map((m) => `${place.name}, left: ${m}`));
-  }
-  writeFileSync(join(OUT, 'moves.txt'), `${faults.join('\n')}\n`);
-  console.log(
-    `${String(places.length)} places, ${String(pointed)} controls pointed at, ${String(faults.length)} movements`,
-  );
-  expect(pointed).toBeGreaterThan(places.length);
-  expect(faults).toEqual([]);
-});
 
 test('every place, what a screen reader is told of it', async () => {
   test.setTimeout(600_000);

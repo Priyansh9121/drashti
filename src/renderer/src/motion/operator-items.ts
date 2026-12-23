@@ -1184,10 +1184,10 @@ export const APPROVED_OPERATOR_ITEMS = {
       },
     ],
   },
-} satisfies Readonly<Record<Exclude<OperatorItem, 'D-01' | 'D-02'>, ApprovedOperatorItem>>;
+} satisfies Readonly<Record<Exclude<OperatorItem, 'D-01'>, ApprovedOperatorItem>>;
 
 export function operatorChannels(
-  item: Exclude<OperatorItem, 'D-01' | 'D-02'>,
+  item: Exclude<OperatorItem, 'D-01'>,
   mode: 'lively' | 'calm' | 'off',
   trigger: string,
 ): readonly OperatorChannel[] {

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { markerTime } from '../../../shared/markers';
 import { STORY_FRAMES, storyFrame } from '../../../shared/video-analysis';
+import { Film } from '../ui/icons';
 import { useAnalysis } from './use-analysis';
 
 /** One JPEG strip, never a hidden video or a seek into a live player. */
@@ -28,7 +29,7 @@ export function VideoHover({ mediaId, name, active }: { mediaId: string; name: s
         aria-valuenow={time / 1000}
         aria-valuetext={words}
         title={words}
-        className="h-9 w-16 rounded border border-line bg-panel-3 outline-offset-2"
+        className="grid h-9 w-16 place-items-center rounded border border-line bg-panel-3 outline-offset-2 @max-[17rem]/arrangement-list:h-6 @max-[17rem]/arrangement-list:w-10"
         style={
           analysis?.storyboard
             ? {
@@ -63,15 +64,18 @@ export function VideoHover({ mediaId, name, active }: { mediaId: string; name: s
             );
           }
         }}
-      />
+      >
+        {!analysis?.storyboard && <Film size={14} aria-hidden="true" className="text-muted" />}
+      </div>
       {(active || focused) && (analysis?.state === 'failed' || (result && !result.ok)) && (
         <button
           type="button"
           className="absolute inset-0 rounded bg-panel-2 text-xs text-danger-fg"
           onClick={retry}
           title={words}
+          aria-label="Retry preview"
         >
-          Retry preview
+          Retry<span className="@max-[17rem]/arrangement-list:hidden"> preview</span>
         </button>
       )}
       <span className="sr-only" role="status">

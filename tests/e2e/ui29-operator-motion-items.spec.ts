@@ -6,10 +6,8 @@ import { join } from 'node:path';
 import { ANSWERS31 } from '../../src/renderer/src/motion/answers31';
 import type { OperatorItem } from '../../src/renderer/src/motion/operator-runtime';
 import { CHAT_API } from '../../src/shared/chat';
-import { IPC } from '../../src/shared/ipc';
 import { apiCall, NETWORK_ENV, networkOn, pairToken } from './devices';
 import {
-  chooseMenuItem,
   dropFiles,
   importAndGetIds,
   letTimePass,
@@ -50,7 +48,7 @@ import {
 
 /*
  * sc-opmo (alpha.29 scope rows 9 and 10): every operator motion, M1-01…M1-12 with D-01 (the operator's settings knob
- * and the slide editor's Inspector) and D-02, on its own native route in the built app, in Bold, Calm, the saved
+ * and the slide editor's Inspector), on its own native route in the built app, in Bold, Calm, the saved
  * Reduced and the computer's reduce-motion. Each run checks that the motion starts on its real trigger, plays only the
  * approved channels of its mode on paint (never a native word, hit box or show control), ends (every animation
  * finished, every paint node, timer and frame loop released, the host's own style as it was) and that Reduced starts
@@ -68,7 +66,7 @@ import {
  * below, with the same route, modes and strictness.
  */
 
-type M1Item = Exclude<OperatorItem, 'D-01' | 'D-02'>;
+type M1Item = Exclude<OperatorItem, 'D-01'>;
 interface Declared {
   property: string;
   durationMs: number;
@@ -107,7 +105,6 @@ interface ItemCase {
   match?: 'exact' | 'subset';
   /** The approved set length for the frame verdict. */
   setMs: (declared: Declared[]) => number;
-  stagger?: boolean;
   /** An ambient loop, ended by the operator's next key. */
   ambient?: boolean;
   /** Modes in which the approved item has no channel at all (M1-11 in Calm). */
@@ -169,12 +166,6 @@ const table =
   (item: M1Item, triggers: readonly string[]) =>
   async (ctx: Ctx, mode: 'lively' | 'calm'): Promise<Declared[]> =>
     approvedChannels(ctx.page, item, mode, triggers);
-const tokenMs = (page: Page, token: string) =>
-  page.evaluate((name) => {
-    const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-    const value = Number.parseFloat(raw);
-    return Number.isFinite(value) ? value * (raw.endsWith('ms') ? 1 : 1000) : NaN;
-  }, token);
 const neutral = async (win: Page) => {
   const title = win.locator('#live-preview-title');
   const box = await title.boundingBox();
@@ -183,25 +174,6 @@ const neutral = async (win: Page) => {
 };
 const dropNode = (win: Page) =>
   win.getByTestId('playlists').getByTestId('playlist-node').filter({ hasText: 'Placeholder opmo drop' });
-const band = (win: Page) => win.locator('[data-band][data-testid="band"]').first();
-const bandHeight = (win: Page) => band(win).evaluate((el) => el.getBoundingClientRect().height);
-const appearanceDialog = (win: Page) => win.getByTestId('appearance-dialog');
-/**
- * Gives the current Layout an appearance with a band. alpha.29's colour sets (every Layout's own catalogue) have
- * none; an appearance of one's own (Make your own…) does, and it is listed in every Layout.
- */
-async function bandAppearance(win: Page) {
-  if ((await bandHeight(win)) > 0) return;
-  const made = await win.evaluate(() =>
-    (globalThis as PageGlobals).drashti.appearance.make({
-      name: 'Placeholder opmo band',
-      base: 'dark',
-      accent: '#0b5c7a',
-    }),
-  );
-  expect(made).toMatchObject({ ok: true });
-  await expect.poll(() => bandHeight(win)).toBeGreaterThan(0);
-}
 /** The button's own words, including Console's paint wrapper; the hit must belong to this exact button. */
 const onItsWords = (button: Locator) =>
   button.evaluate((node) => {
@@ -237,12 +209,7 @@ const atItsIcon = (button: Locator) =>
  * each where it plays, and how: its length, its easing and where it ends. A case names those its press starts; another call,
  * or one of these with other figures, fails it. `once`: no part of it plays twice in a run.
  */
-type Beside31 =
-  | 'the unread mark'
-  | 'a count’s figure'
-  | 'the light on a card’s edge'
-  | 'the poured colour'
-  | 'the Undo line';
+type Beside31 = 'the unread mark' | 'a count’s figure' | 'the Undo line';
 const BESIDE31: Readonly<Record<Beside31, { at: string; plays: readonly RegExp[]; once?: true }>> = {
   // The message counts as unread as it comes, on the rail's Chat button (ui/UnreadBadge30.tsx).
   'the unread mark': {
@@ -259,20 +226,6 @@ const BESIDE31: Readonly<Record<Beside31, { at: string; plays: readonly RegExp[]
       /^300 ms [^:]+: filter blur\(0px\), opacity 1, transform .+$/u,
       /^130 ms [^:]+: filter blur\(2px\), opacity 0, transform .+$/u,
     ],
-  },
-  // The card the hand comes onto has a light on its edge, and the one it leaves lets it go (console-pointer-bindings30.ts).
-  'the light on a card’s edge': {
-    at: 'span[data-card-edge31]',
-    plays: [/^160 ms as it is: opacity 1$/u, /^160 ms as it is: opacity 0$/u],
-    once: true,
-  },
-  // A colour chosen by the mouse is poured over the window from its card, and takes no press (motion/window-change31.ts).
-  'the poured colour': {
-    at: "[data-showpiece31='colour'] > [data-part='pour']",
-    plays: [
-      /^620 ms cubic-bezier\(0\.36, 0\.14, 0\.6, 0\.86\): opacity 0, transform scale\([\d.]+\) rotate\(38deg\)$/u,
-    ],
-    once: true,
   },
   // The Undo line opens out of its own Undo: its face, the ground inside the face's line, and its words, which take no
   // pointer (motion/notice31.ts).
@@ -553,73 +506,11 @@ const CASES: ItemCase[] = [
     // The playlist has one item more, and what was done can be undone.
     beside: ['a count’s figure', 'the Undo line'],
   },
-  {
-    item: 'D-02',
-    title: 'Band sweep as the Layout changes from the Appearance window',
-    own: '[data-band] > *',
-    pressType: 'state',
-    setup: async ({ app, win, state }) => {
-      await chooseMenuItem(app, 'appearance-window');
-      await expect(appearanceDialog(win)).toBeVisible();
-      await bandAppearance(win);
-      const first = await win.locator('html').getAttribute('data-appearance');
-      if (!first) throw new Error('No chosen band appearance');
-      // One whose light stands still: a shiny one's passes over its bars by itself, in the sweep's window too.
-      const second = ACTIVE_APPEARANCES.find((a) => a.base === 'dark' && !a.moving?.kinds.length)?.id ?? '';
-      state['pair'] = `${first} ${second}`;
-      await appearanceDialog(win)
-        .locator(`[data-testid="appearance-choice"][data-choice="${second}"]`)
-        .click();
-      await expect(win.locator('html')).toHaveAttribute('data-appearance', second);
-    },
-    arm: async ({ win, state }) => {
-      const [first = '', second = ''] = (state['pair'] ?? '').split(' ');
-      if ((await win.locator('html').getAttribute('data-appearance')) !== second) {
-        await appearanceDialog(win).locator(`[data-choice="${second}"]`).click();
-        await expect(win.locator('html')).toHaveAttribute('data-appearance', second);
-      }
-      state['next'] = first;
-      const choice = appearanceDialog(win).locator(`[data-choice="${first}"]`);
-      await choice.scrollIntoViewIfNeeded();
-      return [choice];
-    },
-    trigger: async ({ win, state }) => {
-      await appearanceDialog(win)
-        .locator(`[data-choice="${state['next'] ?? ''}"]`)
-        .click();
-    },
-    settled: async ({ win, state }) => {
-      await expect(win.locator('html')).toHaveAttribute('data-appearance', state['next'] ?? '');
-      await expect.poll(() => bandHeight(win)).toBeGreaterThan(0);
-    },
-    // The Layout's card takes its own chosen mark.
-    nativeWords: true,
-    beside: ['the light on a card’s edge', 'the poured colour'],
-    declared: async ({ page }, mode) =>
-      mode === 'lively'
-        ? ['opacity', 'transform'].map((property) => ({
-            property,
-            durationMs: 320,
-            token: '--dur-sweep',
-            spring: false,
-          }))
-        : [
-            {
-              property: 'opacity',
-              durationMs: await tokenMs(page, '--dur-crossfade'),
-              token: '--dur-crossfade',
-              spring: false,
-            },
-          ],
-    match: 'subset',
-    stagger: true,
-    setMs: (declared) => longest(declared) + 4 * 40,
-  },
 ];
 
 /**
  * Where the record has no frame for 400 ms, a note of the page's own frames and visibility in that stretch (the lead,
- * 16 Dec; GitHub's Mac runner drew none of D-02's held sweeps; 750 ms until j9w's M1-10 played into gaps of 734 and
+ * 16 Dec; GitHub's Mac runner drew none of some; 750 ms until j9w's M1-10 played into gaps of 734 and
  * 594 ms that went unnoted): none, the page drew nothing; some, the record missed them. Times are from the record's
  * first frame. Print-only.
  */
@@ -709,12 +600,11 @@ async function playOnce(c: ItemCase, ctx: Ctx, run: MotionRun) {
 }
 
 /*
- * The page a run had, where a runner's own speed can decide the verdict (D-02's band sweep, M1-10's roll; the lead, 16
- * Dec): annotated on each run, so a CI result shows the page it was measured on. Only noted, never judged here.
+ * The page a run had, where a runner's own speed can decide the verdict (M1-10's roll; the lead, 16 Dec): annotated on each run, so a CI result shows the page it was measured on. Only noted, never judged here.
  * Chromium's own gpu_compositing beside the app's chip word, which launchMotionApp pins (DRASHTI_TEST_GPU_COMPOSITING),
  * and the frames the frame guard counts in the run's window (operatorFrameFaults: pressAt <= at < until).
  */
-const NOTED_PAGES: readonly OperatorItem[] = ['D-02', 'M1-10'];
+const NOTED_PAGES: readonly OperatorItem[] = ['M1-10'];
 async function runPageNote(
   app: ElectronApplication,
   win: Page,
@@ -763,60 +653,22 @@ async function rendererNote(app: ElectronApplication): Promise<string> {
   }
 }
 /**
- * Main holds the operator window's appearance:changed for the time holdFor last set (0: sent at once), as an older
- * computer's write lands late: Main keeps the choice and tells every window before <html> is drawn. sc-opmo's probe (16
- * Dec) held it 600 and 900 ms on a Mac, and D-02's sweep, its cause read from a gesture 500 ms old at most, was skipped.
+ * A cut's shares of its box (motion/cut31.ts) as the px they are, to a hundredth: its sides, and its corners across and
+ * down. A cut written in px is a fault: on a 2x screen it is painted at half.
  */
-async function holdAppearanceWrites(app: ElectronApplication, win: Page): Promise<void> {
-  await app.evaluate(
-    ({ BrowserWindow }, [url, changed]) => {
-      const own = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL() === url);
-      if (!own) throw new Error('no operator window');
-      const contents = own.webContents;
-      const send = contents.send.bind(contents);
-      Reflect.set(globalThis, '__opmoAppearanceHold', 0);
-      contents.send = (channel: string, ...args: unknown[]) => {
-        const ms = Number(Reflect.get(globalThis, '__opmoAppearanceHold') ?? 0);
-        if (channel === changed && ms > 0) setTimeout(() => send(channel, ...args), ms);
-        else send(channel, ...args);
-      };
-    },
-    [win.url(), IPC.appearance.changed] as const,
-  );
+function cutInPx(cut: string, box: NativeCall['box']): string {
+  const shares = /^inset\(((?:-?[\d.]+% ?){4}) ?round ((?:[\d.]+% ?)+)\/ ((?:[\d.]+% ?)+)\)$/u.exec(cut);
+  if (!shares || !box) return `${cut} (not in shares of its box)`;
+  const [width, height] = box;
+  const px = (list = '', whole: (i: number) => number) =>
+    list
+      .trim()
+      .split(' ')
+      .map((share, i) => `${String(Math.round(whole(i) * Number.parseFloat(share)) / 100)}px`)
+      .join(' ');
+  const sides = px(shares[1], (i) => (i % 2 === 0 ? height : width));
+  return `inset(${sides} round ${px(shares[2], () => width)} / ${px(shares[3], () => height)})`;
 }
-const holdFor = (app: ElectronApplication, ms: number) =>
-  app.evaluate((_electron, hold) => {
-    Reflect.set(globalThis, '__opmoAppearanceHold', hold);
-  }, ms);
-
-/*
- * D-02 with its write landing late (the lead's design B, 16 Dec): Main holds the Layout's write 600 and 900 ms after the
- * press, and the sweep plays exactly as the D-02 case approves it (Bold's slide and fade, staggered; Calm's crossfade;
- * nothing in Reduced). Its cause is the press itself, matched to the write it started, never a clock.
- */
-const D02 = CASES.find((c) => c.item === 'D-02');
-if (!D02) throw new Error('no D-02 case');
-const HELD_D02: ItemCase[] = [600, 900].map((ms) => ({
-  ...D02,
-  title: `${D02.title}, its write landing ${String(ms)} ms after the press`,
-  setup: async (ctx) => {
-    await D02.setup?.(ctx);
-    await holdAppearanceWrites(ctx.app, ctx.win);
-  },
-  trigger: async (ctx, run) => {
-    await holdFor(ctx.app, ms);
-    try {
-      const pressed = Date.now();
-      await D02.trigger(ctx, run);
-      // The evidence holds the late write: the sweep starts as <html> lands.
-      await expect(ctx.win.locator('html')).toHaveAttribute('data-appearance', ctx.state['next'] ?? '');
-      expect(Date.now() - pressed, 'the Layout’s write landed late').toBeGreaterThanOrEqual(ms);
-    } finally {
-      await holdFor(ctx.app, 0);
-    }
-  },
-}));
-
 /**
  * Every call a run made, of any item, is paint alone, on transform or opacity, never a show control. A call of Console's
  * own is allowed only where the case names it (BESIDE31): with its own exact figures, and played out.
@@ -832,7 +684,9 @@ function paintAlone(evidence: NativeEvidence): void {
     }
     expect(call.status, `${call.beside} reaches its end`).toBe('finished');
     const { plays, once = false } = BESIDE31[call.beside as Beside31];
-    const ends = Object.entries(call.finals).sort(([a], [b]) => a.localeCompare(b));
+    const ends = Object.entries(call.finals)
+      .map(([name, end]) => [name, name === 'clipPath' ? cutInPx(end, call.box) : end] as const)
+      .sort(([a], [b]) => a.localeCompare(b));
     const made = `${String(call.durationMs)} ms ${call.easing ?? 'as it is'}: ${ends.map((end) => end.join(' ')).join(', ')}`;
     const known = plays.findIndex((figures) => figures.test(made));
     expect(known, `${call.beside} plays with its own figures: ${made}`).toBeGreaterThan(-1);
@@ -845,7 +699,7 @@ function paintAlone(evidence: NativeEvidence): void {
   }
 }
 
-for (const c of [...CASES, ...HELD_D02])
+for (const c of CASES)
   test(`${c.item}: ${c.title} (Bold, Calm, saved Reduced, system Reduced)`, async () => {
     test.setTimeout(c.timeout ?? 150_000);
     const { app, win } = await launchMotionApp(c.env);
@@ -883,12 +737,6 @@ for (const c of [...CASES, ...HELD_D02])
           declared: silent ? [] : declared,
           pressType: c.pressType,
           setMs: c.setMs(declared),
-          stagger: c.stagger
-            ? {
-                members: new Set(own.map((call) => call.hostKey)).size,
-                groupMs: Math.max(0, ...own.map((call) => call.delayMs + (call.durationMs ?? 0))),
-              }
-            : undefined,
         };
         // A state-started motion is pressed by its state change: its first factory, else the first frame watched.
         if (c.pressType === 'state')
@@ -1059,12 +907,16 @@ const watchPill = (editor: Locator) =>
           .filter((key) => !['offset', 'computedOffset', 'easing', 'composite'].includes(key))
           .sort(),
         ms: Math.round(Number(delay) + Number(duration)),
-        cuts: [frames[0], frames.at(-1)].map((frame) => {
-          const [sides = ''] = String(frame?.['clipPath'] ?? '').split('round');
-          const [top = 0, right = top, bottom = top, left = right] = [
-            ...sides.matchAll(/-?[\d.]+(?=px)/gu),
-          ].map(Number);
-          return [top, right, bottom, left];
+        cuts: [frames[0], frames.at(-1)].flatMap((frame) => {
+          const clipPath = frame?.['clipPath'];
+          if (clipPath === undefined) return [];
+          // In shares of what is cut (motion/cut31.ts); the browser may leave out a side that is as another.
+          const [sides = ''] = String(clipPath).split('round');
+          const shares = [...sides.matchAll(/(-?[\d.]+)%/gu)].map(([, share]) => Number(share) / 100);
+          if (shares.length === 0) throw new Error(`no shares in ${String(clipPath)}`);
+          const [top = 0, right = top, bottom = top, left = right] = shares;
+          const { width, height } = this.getBoundingClientRect();
+          return [[top * height, right * width, bottom * height, left * width]];
         }),
         end: 'running',
       };
@@ -2095,72 +1947,14 @@ for (const mode of ['pro', 'simple'] as const)
     }
   });
 
-/*
- * The other half of D-02's cause (the lead's design B, 16 Dec): a write no press on a card started never sweeps, even
- * just after a pointer gesture, as a Layout drawn late, or one told by Main for its own reasons, must not be mistaken for
- * the operator's. The pointer moves over the Appearance window, pressing nothing, and the page then writes the Layout
- * with the band itself (as Main's own write would land), at once and held 900 ms.
- */
-test('D-02: a Layout written with no press on its card never sweeps, even just after a pointer gesture, held or not', async () => {
-  test.setTimeout(150_000);
-  const { app, win } = await launchMotionApp();
-  try {
-    const ctx: Ctx = { app, win, page: win, key: OPERATOR_OWNER, state: {} };
-    await D02.setup?.(ctx);
-    await holdAppearanceWrites(app, win);
-    const [first = '', second = ''] = (ctx.state['pair'] ?? '').split(' ');
-    const write = async (id: string, ms: number) => {
-      await holdFor(app, ms);
-      try {
-        const said = await win.evaluate(
-          (command) => (globalThis as PageGlobals).drashti.appearance.choose(command),
-          id,
-        );
-        expect(said).toMatchObject({ ok: true });
-        await expect(win.locator('html')).toHaveAttribute('data-appearance', id);
-      } finally {
-        await holdFor(app, 0);
-      }
-    };
-    const box = await appearanceDialog(win).boundingBox();
-    if (!box) throw new Error('the Appearance window has no box');
-    for (const run of MOTION_RUNS.filter((r) => !isReduced(r)))
-      for (const ms of [0, 900]) {
-        await applyRun(win, run);
-        await write(second, 0);
-        await expect.poll(async () => (await owner(win)).sinceShow ?? 0).toBeGreaterThan(800);
-        await ownerIdle(win);
-        await beginEvidence(win, [], [], D02.own);
-        // A pointer gesture: the pointer moves within the window's own edge, over no card.
-        await win.mouse.move(box.x + 6, box.y + 6);
-        await win.mouse.move(box.x + 8, box.y + 8);
-        await write(first, ms);
-        await letTimePass(win, 600, 'a sweep would start as <html> lands');
-        await ownerIdle(win);
-        const evidence = await endEvidence(win);
-        expect(await bandHeight(win), 'the band is shown').toBeGreaterThan(0);
-        expect(
-          evidence.calls.filter((call) => call.own),
-          `${run.label}, the write held ${String(ms)} ms: no press on a card started it, so no sweep`,
-        ).toEqual([]);
-      }
-  } finally {
-    await app.close();
-  }
-});
-
-/** Where stallFrames' hold began: its press, on the record's clock (performance.timeOrigin + now, as a frame's). */
-const STALL_FROM = 'drashti.opmo.stall-from';
-
 /**
  * From its next press the page draws no frame for `first` ms, then one frame, then none for `rest` ms more, while its
  * timers run on: each requestAnimationFrame callback is held (its id kept, so a cancel still cancels), and every
  * callback due in that one frame runs in it. GitHub's Mac runner drew M1-07's record so: none for 234 ms, one, the end.
- * The press it began at is kept (STALL_FROM), as a state-started case's record keeps no press of its own.
  */
 const stallFrames = (page: Page, first: number, rest: number) =>
   page.evaluate(
-    ({ firstMs, restMs, from }) => {
+    ({ firstMs, restMs }) => {
       const nativeFrame = window.requestAnimationFrame.bind(window);
       const nativeCancel = window.cancelAnimationFrame.bind(window);
       const inner = new Map<number, number>();
@@ -2172,7 +1966,6 @@ const stallFrames = (page: Page, first: number, rest: number) =>
         'pointerdown',
         () => {
           until = performance.now() + firstMs;
-          Reflect.set(window, Symbol.for(from), performance.timeOrigin + performance.now());
         },
         { capture: true, once: true },
       );
@@ -2200,15 +1993,8 @@ const stallFrames = (page: Page, first: number, rest: number) =>
         inner.delete(id);
       };
     },
-    { firstMs: first, restMs: rest, from: STALL_FROM },
+    { firstMs: first, restMs: rest },
   );
-
-/** Where stallFrames' hold began, or NaN before its press. */
-const stallFrom = (page: Page) =>
-  page.evaluate((from) => {
-    const at: unknown = Reflect.get(window, Symbol.for(from));
-    return typeof at === 'number' ? at : Number.NaN;
-  }, STALL_FROM);
 
 /*
  * A runner that draws no frame for a while is waited for (the lead, 16 Dec). GitHub's Mac runner (round A3) drew none
@@ -2312,86 +2098,6 @@ test('M1-08: a close whose runner draws no frame through its ghost is played aga
     wordlessGhostAtItsSurface(r.ghosts[0]);
     runsItsWholeClose(r.ghosts[0], r.own, r.evidence.frames);
     expect(frameVerdict(r.faults), 'operatorFrameFaults').toEqual([]);
-  } finally {
-    await app.close();
-  }
-});
-
-/*
- * A state-started motion is waited for from its own start (sc-maxgpu-2, 16 Dec). GitHub's Mac runner (reh1 mac-R12) drew
- * D-02's held cases so: its frames stopped 221 to 666 ms into the evidence, and the sweep began as the late write
- * landed, 975 to 1150 ms in, so no frame of the evidence lay past the sweep's start. The wait for frames took the first
- * frame for the press (the 'state' press is added only once the evidence ends) and was content at once. Here the page
- * draws no frame from the press until past the sweep, then one, then none for 1.2 s, while its timers run: the owner is
- * idle before that one frame, as there. The evidence holds on for frames from the sweep's own start; the bar is
- * unchanged, and what no frame showed is judged as not seen.
- */
-test('D-02: a late write’s sweep drawn in no frame is waited for from its own start, so its case window is never empty', async () => {
-  test.setTimeout(120_000);
-  const held = HELD_D02[0];
-  const bold = MOTION_RUNS[0];
-  if (!held || !bold) throw new Error('no held D-02 case or Bold run');
-  const { app, win } = await launchMotionApp(held.env);
-  try {
-    const ctx: Ctx = { app, win, page: win, key: OPERATOR_OWNER, state: {} };
-    await held.setup?.(ctx);
-    await applyRun(win, bold);
-    const stalled: ItemCase = {
-      ...held,
-      trigger: async (c, run) => {
-        await stallFrames(win, 1500, 1200);
-        await held.trigger(c, run);
-      },
-    };
-    const { before, after, evidence } = await playOnce(stalled, ctx, bold);
-    const declared = await held.declared(ctx, 'lively');
-    // As the case loop presses a state-started motion: by its first own factory, the sweep's start.
-    const startAt = ownCalls(held, evidence.calls)[0]?.startedAt ?? Number.NaN;
-    evidence.presses.unshift({ type: 'state', at: startAt });
-    const faults = guardFaults({
-      name: 'D-02 Bold, its write held 600 ms, no frame drawn from the press until past the sweep',
-      run: bold,
-      before,
-      after,
-      evidence,
-      declared,
-      pressType: held.pressType,
-      setMs: held.setMs(declared),
-    });
-    console.log(
-      'MAXGPU_STALL',
-      JSON.stringify({
-        frames: faults.sample.record.frames.map((f) => Math.round(f - startAt)),
-        faults: faults.frames,
-      }),
-    );
-    expect(Number.isFinite(startAt), 'the sweep started as its late write landed').toBe(true);
-    expect(
-      evidence.frames.filter((at) => at >= startAt).length,
-      'frames from the sweep’s start, once the page draws again',
-    ).toBeGreaterThanOrEqual(2);
-    expect(faults.frames, 'the case window is judged on its frames, never missing').not.toContain(
-      'missing or invalid case window',
-    );
-    // The stretches with no recorded frame are noted with the page's own frames: here the page drew on, visible, and
-    // only the record's frames were held, so each note says the record missed them.
-    // Only the hold's own stretches are judged (the lead's ruling (a), 16 Dec 21:13): those reaching past its press, as
-    // long as they always were (750 ms). One before the press is noted and not judged: GitHub's Mac runner drew no page
-    // frame for 1.0 to 1.5 s before it (j9m, the page's own stall, not the hold's). One that runs on into the hold is the
-    // hold's: the page drew in the held part. A shorter one, now noted from 400 ms, is never judged here.
-    const heldFrom = await stallFrom(win);
-    expect(Number.isFinite(heldFrom), 'the hold began at the press').toBe(true);
-    const gaps = noteGaps('D-02 Bold, its write held 600 ms, frames held from the press', evidence).filter(
-      (gap) => gap.ms >= 750 && gap.to > heldFrom,
-    );
-    expect(gaps.length, 'the stall is noted').toBeGreaterThan(0);
-    for (const gap of gaps) {
-      expect(
-        gap.pageFrames,
-        `the page's own frames in ${String(gap.ms)} ms the record missed`,
-      ).toBeGreaterThan(0);
-      expect(gap.hidden, 'the page was visible through it').toBe(0);
-    }
   } finally {
     await app.close();
   }

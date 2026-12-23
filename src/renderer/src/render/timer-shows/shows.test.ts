@@ -93,8 +93,11 @@ function markOf(value: unknown, tell: Tell): number {
  * What repeats is moved or turned within one round. A graphics card counts with 24 bits: far out, nothing is left of them
  * for a part of a pixel, and a clock that has stood for days is torn in stripes, or its light hops.
  */
-const REPEATS = /^(?:matrix|createConicGradient|lineDashOffset)$/u;
-const FAR = 16_384;
+/** In pixels; an angle, which a canvas keeps in degrees, in turns' own measure. */
+const FAR = { matrix: 16_384, lineDashOffset: 16_384, createConicGradient: 1000, rotate: 1000 } as Record<
+  string,
+  number
+>;
 
 /** The arguments a browser throws at. */
 function refused(call: string, args: readonly unknown[]): boolean {
@@ -117,6 +120,10 @@ function refused(call: string, args: readonly unknown[]): boolean {
   }
 }
 
+/** A picture taken from or laid on a size below nothing: a canvas does not turn it over for that, it is laid as ever. */
+const overturned = (args: readonly unknown[]): boolean =>
+  (args.length === 9 ? [3, 4, 7, 8] : args.length === 5 ? [3, 4] : []).some((i) => Number(args[i]) < 0);
+
 function write(on: Noted, name: string, args: readonly unknown[], tell: Tell): void {
   const told: Tell = (what) => {
     tell(`${what} in ${name}`);
@@ -125,10 +132,11 @@ function write(on: Noted, name: string, args: readonly unknown[], tell: Tell): v
   for (const arg of args) {
     mark = more(mark, markOf(arg, told));
     for (const n of [arg].flat())
-      if (typeof n === 'number' && Math.abs(n) > FAR && REPEATS.test(name))
+      if (typeof n === 'number' && Math.abs(n) > (FAR[name] ?? Infinity))
         tell(`${name} as far out as ${String(n)}`);
   }
   if (refused(name, args)) tell(`${name}(${args.join(', ')})`);
+  if (name === 'drawImage' && overturned(args)) tell('a picture turned over by a size below nothing');
   on.names.push(name);
   on.marks.push(mark);
   on.whole = more(on.whole, mark);
@@ -190,7 +198,7 @@ function fakeCanvas(width = 300, height = 150): FakeCanvas {
         const across = text.length * em * 0.58;
         return {
           width: across,
-          actualBoundingBoxAscent: em * 0.72,
+          actualBoundingBoxAscent: em * digitsTall,
           actualBoundingBoxDescent: 0,
           actualBoundingBoxLeft: 0,
           actualBoundingBoxRight: across,
@@ -424,17 +432,15 @@ describe.each(TIMER_SHOWS)('%s', { timeout: 90_000 }, (name) => {
   it('is right at every size, with every time and in every state, and leaves nothing behind it', async () => {
     const show = (await justOpened())[name];
     const faults: string[] = [];
-    let looked = 0;
     const look = (moment: Moment, w: number, h: number, stands: boolean) => {
       const own = frameOf(moment, w, h);
       const f = stands ? standing(own) : own;
       const where = `${moment.name}, ${String(w)} x ${String(h)}${stands ? ', standing' : ''}`;
       try {
         const { names, wrong, dear } = draw(show, f);
-        const made = page.made.slice(looked);
-        looked = page.made.length;
-        const all = new Set([...wrong, ...page.wrong, ...made.flatMap((c) => [...c.wrong])]);
-        page.wrong.clear();
+        // On every sheet, those made for an earlier moment and drawn on again too.
+        const all = new Set([...wrong, ...page.wrong, ...page.made.flatMap((c) => [...c.wrong])]);
+        for (const { wrong: told } of [page, ...page.made]) told.clear();
         faults.push(...[...all].slice(0, 2).map((what) => `${where}: ${what}`));
         if (dear > 0) faults.push(`${where}: a filter, a shadow or pixels read in a frame`);
         if (names.length === 0 && !f.message) faults.push(`${where}: nothing drawn`);
@@ -483,6 +489,23 @@ describe.each(TIMER_SHOWS)('%s', { timeout: 90_000 }, (name) => {
           `${where}, on a page just opened`,
         ).toBeNull();
     }
+  });
+
+  // As the number of each of the last ten seconds comes, all look: what is made anew in each frame of that is a jerk.
+  it('makes its pictures once for each of its last ten seconds, not in every frame as the number comes', async () => {
+    const show = (await justOpened())[name];
+    const at = (left: number) => draw(show, frameOf({ name: '', left }, 1920, 1080));
+    for (const left of [11_990, 11_500, 10_990, 10_500]) at(left);
+    const dear: string[] = [];
+    for (let second = 10; second > 0; second--) {
+      const before = page.made.length;
+      for (const since of [0, 17, 50, 83, 117, 150, 200, 250, 400, 800]) at(second * 1000 - since);
+      const made = page.made.slice(before);
+      const pixels = made.reduce((sum, c) => sum + c.width * c.height, 0);
+      if (made.length > 20 || pixels > 6 * 1920 * 1080)
+        dear.push(`at ${String(second)}: ${String(made.length)} canvases, ${String(pixels)} pixels`);
+    }
+    expect(dear).toEqual([]);
   });
 
   // Three are not read here: two draw their numbers in lines, and a barrel shows the numbers beside its own.
@@ -572,6 +595,240 @@ describe.each(TIMER_SHOWS)('%s', { timeout: 90_000 }, (name) => {
     expect(wrong).toEqual([]);
   });
 });
+
+it(
+  'the film’s hand goes round with the seconds of a count up, and stands while it is paused',
+  { timeout: 90_000 },
+  async () => {
+    const { film } = await justOpened();
+    /** How far round its hand is, 0 to 1. */
+    const hand = (moment: Omit<Moment, 'name'>): number => {
+      const turns: number[] = [];
+      const own = fakeCanvas(1920, 1080).context;
+      const context = new Proxy(own, {
+        get: (_, key) =>
+          key === 'createConicGradient'
+            ? (...[from, x, y]: [number, number, number]) => {
+                turns.push(from / (2 * Math.PI) + 0.25);
+                return own.createConicGradient(from, x, y);
+              }
+            : (Reflect.get(own, key) as unknown),
+      });
+      film(context, frameOf({ name: '', ...moment }, 1920, 1080));
+      return turns[0] ?? NaN;
+    };
+    // Put up at any moment of a second: the hand is at the top as the number changes, never as the timer went up.
+    const up = { kind: 'countup' } as const;
+    for (const [at, round] of [
+      [250, 0.25],
+      [5000, 0],
+      [65_500, 0.5],
+    ] as const)
+      expect(hand({ at, timer: up }), `${String(at)} ms counted`).toBeCloseTo(round);
+    for (const at of [0, 400, 5900])
+      expect(hand({ at, timer: { ...up, startedAt: null, elapsedMs: 5300 } }), 'paused').toBeCloseTo(0.3);
+    expect(hand({ at: 60_250, timer: { kind: 'clock' } }), 'a clock').toBeCloseTo(0.25);
+  },
+);
+
+it(
+  'none of the film’s last ten numbers stands or comes in over a label, and without one they are as tall as its circle',
+  { timeout: 90_000 },
+  async () => {
+    const { film } = await justOpened();
+    /** The highest edge and the height of the digits drawn in a frame, in shares of its height. */
+    const digits = (w: number, h: number, left: number, label: string) => {
+      const own = fakeCanvas(w, h).context;
+      const found = { top: 1, tall: 0 };
+      const cuts: number[] = [];
+      let [cut, box] = [0, 0];
+      const ways: Record<string, (...args: never[]) => void> = {
+        save: () => cuts.push(cut),
+        restore: () => {
+          cut = cuts.pop() ?? 0;
+        },
+        rect: (_x: number, y: number) => {
+          box = y;
+        },
+        clip: () => {
+          cut = Math.max(cut, box);
+        },
+        drawImage: (made: FakeCanvas, _x: number, y: number, _w?: number, high = made.height) => {
+          if (!/^\d$/u.test([...made.says].join(''))) return;
+          // A digit has 0.12 of its height about it, and its rim begins 0.075 down: 0.195 of 1.24.
+          found.top = Math.min(found.top, Math.max(cut, y + (0.195 / 1.24) * high) / h);
+          found.tall = Math.max(found.tall, high / 1.24 / h);
+        },
+      };
+      const context = new Proxy(own, {
+        get: (_, key) => ways[String(key)] ?? (Reflect.get(own, key) as unknown),
+      });
+      film(context, frameOf({ name: '', left, look: { label } }, w, h));
+      return found;
+    };
+    for (const [w, h] of [
+      [1920, 1080],
+      [1440, 1080],
+      [1080, 1920],
+      [499, 281],
+    ] as const)
+      for (const n of [10, 9, 4, 1])
+        for (const since of [0, 17, 33, 50, 67, 83, 100, 150, 250, 299, 300, 500, 999]) {
+          const { top, tall } = digits(w, h, n * 1000 - since, 'Placeholder');
+          expect(top, `${String(w)} x ${String(h)}, ${String(since)} ms after ${String(n)}`).toBeGreaterThan(
+            0.259,
+          );
+          // Still far larger than the time before them.
+          if (w > h && since >= 100) expect(tall).toBeGreaterThan(0.55);
+        }
+    expect(digits(1920, 1080, 8500, '').tall).toBeGreaterThan(0.8);
+  },
+);
+
+/** How tall the digits of the timer's font are, as a share of its size. */
+let digitsTall = 0.72;
+/** How much taller than its digit's place each of these shows makes the digit's picture. */
+const PICTURES = { sand: 1.24, ring: 1.3, sparks: 1.16, cubes: 1.12 / 1.17, lion: 1.24 } as const;
+
+/** The highest a digit's upper edge has come in the frame being drawn (px). */
+let top = Infinity;
+/** How high the digits of a frame come, as a share of its height: of all that is drawn whole on a canvas its size. */
+function highest(show: DrawShow, f: ShowFrame, picture: number): number {
+  top = Infinity;
+  // Where a digit's upper edge is in its picture (kit.ts, put).
+  const edge = 0.5 - (1.12 * (digitsTall - 0.357)) / picture;
+  const watched = (canvas: FakeCanvas): FakeCanvas => {
+    const own = canvas.context;
+    let [a, b, c, d, e, y] = [1, 0, 0, 1, 0, 0];
+    let [cut, box] = [-Infinity, 0];
+    const kept: number[][] = [];
+    const turn = (m: readonly number[]) => {
+      const [k = 1, l = 0, n = 0, o = 1, q = 0, r = 0] = m;
+      [a, b, c, d, e, y] = [
+        a * k + c * l,
+        b * k + d * l,
+        a * n + c * o,
+        b * n + d * o,
+        a * q + c * r + e,
+        b * q + d * r + y,
+      ];
+    };
+    const ways: Record<string, (...args: never[]) => void> = {
+      save: () => kept.push([a, b, c, d, e, y, cut]),
+      restore: () => {
+        [a = 1, b = 0, c = 0, d = 1, e = 0, y = 0, cut = -Infinity] = kept.pop() ?? [];
+      },
+      translate: (by: number, down: number) => {
+        turn([1, 0, 0, 1, by, down]);
+      },
+      scale: (across: number, down: number) => {
+        turn([across, 0, 0, down, 0, 0]);
+      },
+      rotate: (by: number) => {
+        turn([Math.cos(by), Math.sin(by), -Math.sin(by), Math.cos(by), 0, 0]);
+      },
+      transform: (...m: number[]) => {
+        turn(m);
+      },
+      setTransform: (...m: number[]) => {
+        [a, b, c, d, e, y] = [1, 0, 0, 1, 0, 0];
+        turn(m);
+      },
+      rect: (_x: number, from: number) => {
+        box = b === 0 && d > 0 ? d * from + y : -Infinity;
+      },
+      clip: () => {
+        cut = Math.max(cut, box);
+      },
+      drawImage: (made: FakeCanvas, ...at: number[]) => {
+        if (canvas.width !== f.w || canvas.height !== f.h || own.globalAlpha < 0.02) return;
+        if (
+          made.width === f.w ||
+          !/^(?:\d|10)$/u.test([...((made.says as Set<string> | undefined) ?? [])].join(''))
+        )
+          return;
+        const whole = [0, 0, made.width, made.height];
+        const [sx = 0, sy = 0, sw = 1, sh = 1, dx = 0, dy = 0, dw = sw, dh = sh] =
+          at.length === 8 ? at : [...whole, ...at];
+        // A part of it, or a strip: as much of the digit's middle as is on it.
+        const down = Math.max(0, (edge * made.height - sy) / sh);
+        const from = Math.max(0, (0.25 * made.width - sx) / sw);
+        const to = Math.min(1, (0.75 * made.width - sx) / sw);
+        if (down > 1 || from > to) return;
+        for (const over of [from, to])
+          top = Math.min(top, Math.max(cut, b * (dx + over * dw) + d * (dy + down * dh) + y));
+      },
+    };
+    canvas.context = new Proxy(own, {
+      get: (_, key) =>
+        ways[String(key)]
+          ? (...args: unknown[]) => {
+              (ways[String(key)] as (...given: unknown[]) => void)(...args);
+              (Reflect.get(own, key) as (...given: unknown[]) => void)(...args);
+            }
+          : (Reflect.get(own, key) as unknown),
+      set: (_, key, value) => Reflect.set(own, key, value),
+    });
+    canvas.getContext = () => canvas.context;
+    return canvas;
+  };
+  const fonts = { check: () => true };
+  vi.stubGlobal('document', { createElement: () => watched(fakeCanvas()), fonts });
+  show(watched(fakeCanvas(f.w, f.h)).context, f);
+  return top / f.h;
+}
+
+it.each(Object.entries(PICTURES))(
+  'none of the last ten numbers of “%s” stands or comes in over a label, whatever its font, size and shape',
+  { timeout: 90_000 },
+  async (name, picture) => {
+    const over: string[] = [];
+    for (digitsTall of [0.72, 0.8, 0.86]) {
+      const show = (await justOpened())[name as keyof typeof PICTURES];
+      for (const size of [0, -3, 4])
+        for (const [w, h] of [
+          [1920, 1080],
+          [1440, 1080],
+          [1080, 1920],
+        ] as const)
+          for (const n of [10, 9, 5, 4, 1])
+            for (const since of [17, 33, 50, 67, 83, 100, 150, 200, 250, 300, 350, 500, 700, 999]) {
+              const frame = frameOf(
+                { name: '', left: n * 1000 - since, look: { label: 'Placeholder', size } },
+                w,
+                h,
+              );
+              const seen = [frame, ...(since === 500 ? [standing(frame)] : [])];
+              for (const f of seen) {
+                const high = highest(show, f, picture);
+                // A label of two lines ends at 0.24, and its shade, soft, at 0.26.
+                if (!(high > 0.25 && high < 0.85))
+                  over.push(
+                    `${String(w)} x ${String(h)}, size ${String(size)}, digits ${String(digitsTall)}, ${String(since)} ms after ${String(n)}: ${high.toFixed(3)}`,
+                  );
+              }
+            }
+    }
+    digitsTall = 0.72;
+    expect(over).toEqual([]);
+  },
+);
+
+it(
+  'the cubes’ time that counts on below zero is back in its row once the end is over',
+  { timeout: 90_000 },
+  async () => {
+    const { cubes } = await justOpened();
+    /** The height of the last digit on a block of its own, if it stands on one. */
+    const tall = (left: number, digit: string): number => {
+      draw(cubes, frameOf({ name: '', left, timer: { allowsOverrun: true } }, 1920, 1080));
+      return Math.max(0, ...page.made.filter((c) => [...c.says].join('') === digit).map((c) => c.height));
+    };
+    expect(tall(-2900, '2')).toBe(0);
+    expect(tall(-6300, '6')).toBeGreaterThan(0.2 * 1080);
+    expect(tall(-72_300, '2')).toBeGreaterThan(0.2 * 1080);
+  },
+);
 
 it('the volcano’s sky goes down to the picture’s foot, however high its crater stands: no black strip over the far ridges', async () => {
   await justOpened();

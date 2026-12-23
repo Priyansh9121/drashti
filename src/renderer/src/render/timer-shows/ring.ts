@@ -1,10 +1,12 @@
 import type { Box, DrawShow, ShowFrame } from './frame';
 import {
+  type Alone,
   between,
   cells,
   chance,
   clear,
   fontOf,
+  fromUnderLabel,
   glow,
   light,
   type Metal,
@@ -17,6 +19,7 @@ import {
   settle,
   smooth,
   tone,
+  underLabel,
   unit,
 } from './kit';
 
@@ -461,7 +464,7 @@ function travellers(ctx: CanvasRenderingContext2D, s: Scene, rings: readonly Pla
         const angle = s.run * 0.07 + (i / 4) * TURN + 0.4;
         const at = onRing(s, p, angle, out);
         if (at.near !== near) continue;
-        const spin = angle * 9;
+        const spin = (angle * 9) % TURN;
         const metal = near ? s.metal : s.dim;
         for (const d of [8 * s.u, 0]) {
           ctx.setTransform(p.ax, p.ay, p.bx, p.by, at.x + p.dx * d, at.y + p.dy * d);
@@ -570,16 +573,16 @@ const numeral = (f: ShowFrame, metal: Metal, ch: string, h: number): HTMLCanvasE
   );
 };
 
-/** One time (or one number alone) in the middle of the rings, `scale` of its size. */
+/** One time (or one number alone) where it stands in the rings, `scale` of its size. */
 function numerals(
   ctx: CanvasRenderingContext2D,
   s: Scene,
   text: string,
-  h: number,
+  { y: middle, h }: Alone,
   look: { alpha: number; scale: number; only?: (i: number) => boolean },
 ): void {
   const { f, metal } = s;
-  const box = { x: s.x - 5 * h, y: s.y - h / 2, w: 10 * h, h };
+  const box = { x: s.x - 5 * h, y: middle - h / 2, w: 10 * h, h };
   ctx.globalAlpha = look.alpha;
   cells({ ...f, text }, box).forEach((cell, i) => {
     if (look.only && !look.only(i)) return;
@@ -603,56 +606,70 @@ function tall(s: Scene, text: string, alone: boolean): number {
   return Math.min((0.97 * s.free) / Math.max(reach, wide), s.f.numbers.h);
 }
 
+/** Where a text stands: in the middle of the rings, and one of the last ten no higher than a label's foot. */
+function standOf(ctx: CanvasRenderingContext2D, s: Scene, text: string, alone: boolean): Alone {
+  const own = { y: s.y, h: tall(s, text, alone) };
+  return alone ? underLabel(ctx, s.f, own) : own;
+}
+
 function numbers(ctx: CanvasRenderingContext2D, s: Scene): void {
   const { f } = s;
-  if (f.past !== null) {
+  const { past } = f;
+  if (past !== null) {
     // The last second goes first, under a message too, and only then does the time stand there again.
     const goes = f.message ? 150 : 280;
-    if (f.past < goes)
-      numerals(ctx, s, '1', tall(s, '1', true), {
-        alpha: 1 - smooth(f.past / goes),
-        scale: 1 + f.past / 1400,
+    if (past < goes)
+      fromUnderLabel(ctx, f, () => {
+        numerals(ctx, s, '1', standOf(ctx, s, '1', true), {
+          alpha: 1 - smooth(past / goes),
+          scale: 1 + past / 1400,
+        });
       });
     if (f.text === '') return;
     const h = Math.min(tall(s, f.text, true) * 0.8, f.numbers.h);
-    const p = between(f.past, 260, 700);
-    numerals(ctx, s, f.text, h, { alpha: smooth(p), scale: mix(0.86, 1, settle(p)) });
+    const p = between(past, 260, 700);
+    numerals(ctx, s, f.text, { y: s.y, h }, { alpha: smooth(p), scale: mix(0.86, 1, settle(p)) });
     return;
   }
   const second = f.left !== null && f.left <= 10_000 ? Math.ceil(f.left / 1000) : null;
   const text = second === null ? f.text : String(second);
   const was = second === null ? f.was : second === 10 ? f.was : String(second + 1);
-  const h = tall(s, text, second !== null);
+  const stand = standOf(ctx, s, text, second !== null);
   const p = f.since / (second === null ? 300 : 380);
   const [now, then] = [Array.from(text), Array.from(was)];
   const whole = second !== null || now.length !== then.length;
   const same = (i: number) => !whole && now[i] === then[i];
   // Hand over hand: the two lie over each other for two frames, never longer.
   if (f.since < 90)
-    numerals(ctx, s, was, tall(s, was, second !== null && second < 10), {
+    numerals(ctx, s, was, standOf(ctx, s, was, second !== null && second < 10), {
       alpha: 1 - smooth(between(f.since, 12, 90)),
       scale: 1 - p * 0.6,
       only: (i) => !same(i),
     });
   const come = smooth(between(f.since, 5, 80));
-  if (!whole) numerals(ctx, s, text, h, { alpha: 1, scale: 1, only: same });
-  numerals(ctx, s, text, h, {
-    alpha: come,
-    scale: 1 + (second === null ? 0.14 : 0.32) * (1 - settle(p)),
-    only: (i) => !same(i),
-  });
+  if (!whole) numerals(ctx, s, text, stand, { alpha: 1, scale: 1, only: same });
+  const comes = () => {
+    numerals(ctx, s, text, stand, {
+      alpha: come,
+      scale: 1 + (second === null ? 0.14 : 0.32) * (1 - settle(p)),
+      only: (i) => !same(i),
+    });
+  };
+  if (second !== null && p < 1) fromUnderLabel(ctx, f, comes);
+  else comes();
   // A light passes over the metal every few seconds.
   const pass = ((f.t + 2600) % 5200) / 1500;
   if (pass < 1) {
+    const { y, h } = stand;
     const w = h * 2.6;
     const x = s.x - w + pass * 2 * w;
-    const g = ctx.createLinearGradient(x - h * 0.3, s.y - h * 0.1, x + h * 0.3, s.y + h * 0.1);
+    const g = ctx.createLinearGradient(x - h * 0.3, y - h * 0.1, x + h * 0.3, y + h * 0.1);
     g.addColorStop(0, 'rgba(255, 255, 255, 0)');
     g.addColorStop(0.5, 'rgba(255, 255, 255, 0.7)');
     g.addColorStop(1, 'rgba(255, 255, 255, 0)');
     ctx.fillStyle = g;
     ctx.font = fontOf(f, h);
-    cells({ ...f, text }, { x: s.x - 5 * h, y: s.y - h / 2, w: 10 * h, h }).forEach((cell, i) => {
+    cells({ ...f, text }, { x: s.x - 5 * h, y: y - h / 2, w: 10 * h, h }).forEach((cell, i) => {
       ctx.globalAlpha = same(i) ? 1 : come;
       put(ctx, cell.ch, cell);
     });
@@ -821,7 +838,7 @@ function works(ctx: CanvasRenderingContext2D, s: Scene): void {
     const [x, y] = s.f.h > s.f.w ? [b, a] : [a, b];
     const r = size * s.u;
     ctx.setTransform(1, 0, 0, 1, s.x + x * s.u, s.y + y * s.u);
-    ctx.rotate(((i % 3 === 0 ? 1 : -1) * s.run * 9) / size);
+    ctx.rotate((((i % 3 === 0 ? 1 : -1) * s.run * 9) / size) % TURN);
     ctx.drawImage(pic, -r, -r, 2 * r, 2 * r);
   });
   ctx.globalAlpha = 1;

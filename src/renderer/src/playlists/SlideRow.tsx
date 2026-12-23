@@ -16,6 +16,7 @@ import { PlacedInParent } from '../render/Placed';
 import { SlideView } from '../render/SlideView';
 import { OversetMark, OversetWatch } from '../render/measure';
 import { Badge, LiveDot, MissingBadge } from '../ui/Badge';
+import { liveInView, watchHand } from './live-in-view31';
 import { rowPointer } from './point-ahead';
 import { PreparingMark, preparingWords } from './PreparingMark';
 import { givenHandlers, rowBodyProps, type RowHandlers, type SlideRowBodyProps } from './slide-row-body';
@@ -289,9 +290,11 @@ function useRowBody({
   const ref = useRef<HTMLButtonElement>(null);
   const info = at.slide;
   const { group } = at;
-  // The live slide comes into view in the same frame it turns live: never a smooth scroll (Session 25).
+  // The live slide comes into view in the same frame it turns live, never a smooth scroll (Session 25); a hand on the
+  // list just then, once it rests (live-in-view31.ts).
   useLayoutEffect(() => {
-    if (live) ref.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    watchHand();
+    return live && ref.current ? liveInView(ref.current) : undefined;
   }, [live]);
   useEffect(() => {
     if (found) ref.current?.scrollIntoView({ block: 'center' });

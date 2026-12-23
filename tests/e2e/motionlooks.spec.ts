@@ -330,12 +330,36 @@ for (const hold of ['off', 'reduced', 'forced', 'chipless'] as const) {
     const { app } = await launchApp(hold === 'chipless' ? WITHOUT_CHIP : WITH_CHIP);
     try {
       const win = await ready(app, hold === 'chipless' ? 'no' : 'yes');
-      await motion(win, hold === 'off' ? 'off' : 'calm');
+      // Reduced over Lively, as a new install is: Calm would have less to hold.
+      await motion(win, hold === 'off' ? 'off' : hold === 'reduced' ? 'lively' : 'calm');
+      await observe(win);
+      if (hold === 'reduced') {
+        // With movement allowed the same watch sees both fade.
+        const seen = () =>
+          win.evaluate(() => {
+            const { questions, previews } = (globalThis as Observed).motionlooks;
+            return { questions: questions.length > 0, previews: previews.length > 0 };
+          });
+        await win.getByTestId('help-toggle').click();
+        await expect.poll(seen).toEqual({ questions: true, previews: false });
+        await win.getByTestId('help-toggle').click();
+        await expect(win.locator('[data-what-is-this]')).toHaveCount(0);
+        await chooseMenuItem(app, 'appearance-window');
+        await win.locator('[data-motion-choice="calm"]').hover();
+        await expect.poll(seen).toEqual({ questions: true, previews: true });
+        await win.mouse.move(1, 1);
+        await win.keyboard.press('Escape');
+        await expect(win.getByTestId('appearance-dialog')).toHaveCount(0);
+      }
       await win.emulateMedia({
         reducedMotion: hold === 'reduced' ? 'reduce' : 'no-preference',
         forcedColors: hold === 'forced' ? 'active' : 'none',
       });
-      await observe(win);
+      if (hold === 'reduced')
+        await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'off');
+      await win.evaluate(() => {
+        Object.assign((globalThis as Observed).motionlooks, { questions: [], previews: [], running: [] });
+      });
       for (const size of SIZES) {
         await sizeOperatorWindow(app, win, size);
         for (const mode of ['pro', 'simple'] as const) {
