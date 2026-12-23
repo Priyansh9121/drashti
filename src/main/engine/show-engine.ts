@@ -1651,7 +1651,9 @@ export class ShowEngine {
   /** The live place in its order as it is now: its slide's, or, that taken out, where Next goes on from (goneAt). */
   private placeIn(live: LiveCursor, order: PlayOrder) {
     const was = this.seen.get(live)?.slide;
-    const now = was ? placeNow(was, order.slides) : null;
+    // All of it new (imported again in its place): the slide at its number, or one gone before that gone still.
+    const gone = live.goneAt === undefined ? null : { goneAt: Math.min(live.goneAt, order.slides.length) };
+    const now = (was && placeNow(was, order.slides)) ?? gone;
     const place = now ? ('at' in now ? now.at : now.goneAt) : (live.slideIndex ?? 0);
     return {
       slideIndex: Math.max(0, Math.min(place, order.slides.length - 1)),
@@ -1698,10 +1700,9 @@ export class ShowEngine {
         playlist: live.playlist,
         ...this.placeIn(live, order),
       };
-      if (!sameData(now, live)) {
-        this.seen.set(now, this.seeing(now, this.seen.get(live)));
-        live = now;
-      }
+      const seen = this.seeing(now, this.seen.get(live));
+      if (!sameData(now, live)) live = now;
+      this.seen.set(live, seen);
     }
     const slide = layers.slide && this.slideNow(layers.slide, live);
     return { live, layers: slide === layers.slide ? layers : { ...layers, slide } };

@@ -363,11 +363,39 @@ function night(seed: number, count: number): void {
       (e) => e.gone && (e === from || model.oops.some((o) => o.at.slide === e || o.at.row === e)),
     );
 
+  /**
+   * What Oops or Back may bring back while others were moved about it (a row, or one put in beside it): deleted after
+   * that, where it stood among them is told by the order it was in or by the new one, and either is right. Not deleted.
+   */
+  const stirred = new Set<Entry | null>();
+  const stir = (which: 'slide' | 'row') => {
+    for (const { at } of [...model.oops, ...model.nexts]) stirred.add(at[which]);
+  };
+
   /** Oops, or Back, to a slide whose presentation was replaced since: no place in the new version is its own. */
   const cameBack = () => {
     const { live } = engine.current;
-    if (model.at.slide?.now && live.presentationId !== null)
-      model.at = { ...model.at, slide: model.living(live.presentationId)[live.slideIndex ?? 0] ?? null };
+    // Deleted from the new version too: gone from the place it had there, as any slide deleted.
+    if (live.presentationId !== null && live.goneAt === undefined) {
+      const slides = model.living(live.presentationId);
+      if (model.at.slide?.gone && !slides.some((s) => model.at.among?.includes(s)))
+        model.at = { ...model.at, slide: slides[live.slideIndex ?? 0] ?? null };
+    }
+    // Deleted since, and others put in just beside it meanwhile: whether before or after it nobody can say who was not
+    // there. Next brings the new ones or not, but never passes one that was there.
+    const { slide, pres, among } = model.at;
+    if (!slide?.gone || slide.now || pres === null || live.goneAt === undefined) return;
+    const all = model.pres.get(pres) ?? [];
+    const living = model.living(pres);
+    const mine = all.slice(0, all.indexOf(slide)).filter((s) => !s.gone).length;
+    if (mine === live.goneAt) return;
+    const between = living.slice(Math.min(mine, live.goneAt), Math.max(mine, live.goneAt));
+    expect(
+      between.filter((s) => among?.includes(s)).map((s) => s.id),
+      'only slides put in since lie between',
+    ).toEqual([]);
+    all.splice(all.indexOf(slide), 1);
+    put(all, slide, live.goneAt);
   };
 
   const turns: [number, string, () => void][] = [
@@ -393,7 +421,11 @@ function night(seed: number, count: number): void {
       'Back',
       () => {
         press('back');
-        model.back(named());
+        const { slide, background } = engine.current.layers;
+        model.back({
+          slide: slide?.slide.id ?? null,
+          picture: background?.kind === 'media' ? background.mediaId : null,
+        });
         cameBack();
       },
     ],
@@ -575,7 +607,7 @@ function night(seed: number, count: number): void {
         const live = slides.indexOf(model.at.slide as Slide);
         const slide =
           slides[kind < 0.4 && live >= 0 ? live : kind < 0.7 && live >= 0 ? live + 1 : upTo(slides.length)];
-        if (!slide || slides.length < 2) return;
+        if (!slide || slides.length < 2 || stirred.has(slide)) return;
         slide.gone = true;
         changedSlides(pres);
         undo.push(() => {
@@ -608,6 +640,7 @@ function night(seed: number, count: number): void {
         if (!movable(all, model.at.slide)) return;
         const slide = model.living(pres)[upTo(model.living(pres).length)];
         if (!slide) return;
+        stir('slide');
         all.splice(all.indexOf(slide), 1);
         put(all, slide, upTo(model.living(pres).length + 1));
         changedSlides(pres);
@@ -621,13 +654,18 @@ function night(seed: number, count: number): void {
         const pres = ['p', 'q', 'r'][upTo(3)] ?? 'p';
         const old = model.pres.get(pres) ?? [];
         const now = Array.from({ length: 1 + upTo(6) }, newSlide);
+        // Each is the one at its number now; one gone before that is gone still, from the same place.
+        const all: Slide[] = [];
         let i = 0;
-        for (const slide of old) {
-          slide.now = now[Math.min(i, now.length - 1)] as Slide;
-          if (!slide.gone) i += 1;
-          slide.gone = true;
-        }
-        model.pres.set(pres, now);
+        for (const slide of old)
+          if (slide.gone) all.push(slide);
+          else {
+            slide.now = now[Math.min(i, now.length - 1)] as Slide;
+            slide.gone = true;
+            all.push(...now.slice(i, i + 1));
+            i += 1;
+          }
+        model.pres.set(pres, [...all, ...now.slice(i)]);
         changedSlides(pres);
         undo.length = 0;
       },
@@ -638,7 +676,7 @@ function night(seed: number, count: number): void {
       () => {
         const rows = model.rows.filter((r) => !r.gone);
         const row = random() < 0.5 && model.at.row?.gone === false ? model.at.row : rows[upTo(rows.length)];
-        if (!row || rows.length < 3) return;
+        if (!row || rows.length < 3 || stirred.has(row)) return;
         row.gone = true;
         changedRows();
         undo.push(() => {
@@ -653,6 +691,7 @@ function night(seed: number, count: number): void {
       () => {
         const item =
           random() < 0.5 ? picture(`i-n${String((made += 1))}`) : deck(`i-n${String((made += 1))}`, 'r');
+        stir('row');
         put(model.rows, newRow(item), upTo(model.rows.filter((r) => !r.gone).length + 1));
         changedRows();
       },
@@ -664,6 +703,7 @@ function night(seed: number, count: number): void {
         const rows = model.rows.filter((r) => !r.gone);
         const row = rows[upTo(rows.length)];
         if (!row || !movable(model.rows, model.at.row)) return;
+        stir('row');
         model.rows.splice(model.rows.indexOf(row), 1);
         put(model.rows, row, upTo(rows.length));
         changedRows();
