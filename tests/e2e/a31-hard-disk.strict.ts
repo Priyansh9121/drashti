@@ -45,6 +45,8 @@ const QUIT_MS = 20_000;
 /** How long the next slide may take to go up: a hand on the key feels a tenth of a second. */
 const SLIDE_MS = 250;
 
+const ANOTHER_DRIVE = 'Drashti’s library is on another drive (“Placeholder';
+
 const run = (command: string, args: string[]) => {
   const done = spawnSync(command, args, { encoding: 'utf8' });
   if (done.status !== 0) throw new Error(`${command} ${args.join(' ')}: ${done.stderr}`);
@@ -341,6 +343,7 @@ for (const [trouble, make] of Object.entries(TROUBLES))
       ({ app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' }, d.dir));
       let win = await operatorPage(app);
       await operatorReady(win);
+      if (trouble === 'pulled out') await expect(win.getByText(ANOTHER_DRIVE)).toBeVisible();
       await setUpScreen(win);
       const hall = await outputPage(app);
       await outputReady(hall);
@@ -414,7 +417,7 @@ for (const [trouble, make] of Object.entries(TROUBLES))
       win = await operatorPage(app);
       await operatorReady(win);
       if (trouble === 'pulled out') {
-        await expect(win.getByText('Drashti’s library is on another drive (“Placeholder')).toBeVisible();
+        await expect(win.getByText(ANOTHER_DRIVE), 'said once for one place').toHaveCount(0);
         // As after any stop by itself: the show is on the hall's screen again, with no hand on anything.
         await expect((await outputPage(app)).locator('[data-layer="slide"]').last()).toContainText(
           'Placeholder',

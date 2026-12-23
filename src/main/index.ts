@@ -1795,10 +1795,6 @@ function boot(): void {
   // What went wrong while Drashti last ran, said once (Sessions 31–36, ROB-6).
   const journalNote = journalNotice(crashJournal.takeUnshown(), (at) => formatClock(Date.parse(at), null));
   if (journalNote) startNotes.push(journalNote);
-  if (libraryDrive)
-    startNotes.push(
-      `Drashti’s library is on another drive (“${libraryDrive.name}”). Keep that drive connected: without it Drashti closes, and the screens with it.`,
-    );
   const userData = app.getPath('userData');
   // Roles and PINs are gone (Session 54, E5): an older Drashti's roles.json and what went with it are removed
   // before anything else, never read.
@@ -2377,6 +2373,12 @@ function start(): void {
       settings.set(key, value);
     });
   };
+  // Once for each place: on Windows a second drive inside the computer is ordinary.
+  if (libraryDrive && settings.get('libraryDriveSaid') !== app.getPath('userData')) {
+    const text = `Drashti’s library is on another drive (“${libraryDrive.name}”). Keep that drive connected: without it Drashti closes, and the screens with it.`;
+    startNotice = startNotice ? `${startNotice}\n\n${text}` : text;
+    laterSetting('libraryDriveSaid', app.getPath('userData'));
+  }
   // The local network gets every engine message too (once it is on); it is made further down.
   let network: NetworkService | null = null;
   /** The cameras the operator window last saw, by name (Session 54: a phone naming a video input); null until said. */
