@@ -6,10 +6,13 @@ import { captionFileInfo } from '../../shared/video-captions';
 import type { ImportFormat } from '../../shared/import';
 import { IMAGE_EXTENSIONS, SOUND_EXTENSIONS, VIDEO_EXTENSIONS } from '../../shared/media';
 import { PICTURE_EXTENSIONS, pictureSourceOf } from '../../shared/pictures';
-
+import { fileProblem } from '../plain-errors';
 import { folderReadPath, OutsideImportFolder } from './folder-containment';
 
 export type MediaKind = 'image' | 'video' | 'audio';
+
+/** A link in the folder whose file is gone, or a link to itself. */
+const LEADS_NOWHERE = 'This is a link to a file that is not there, so it was skipped. Copy the file itself.';
 
 const MEDIA: Record<string, MediaKind> = {};
 // Every picture Drashti takes (Session 55, Part 5: one list, in shared/media.ts).
@@ -148,7 +151,12 @@ export async function scanPaths(paths: readonly string[], options: ScanOptions =
     let entries: Dirent[];
     try {
       entries = await readdir(dir, { withFileTypes: true });
-    } catch {
+    } catch (error) {
+      // Never passed over in silence: a stick pulled out here, or a folder macOS keeps Drashti out of, said nothing.
+      result.missing.push({
+        path: dir,
+        message: `This folder could not be opened. ${fileProblem(error, 'read')}`,
+      });
       return;
     }
     for (const entry of entries) {
@@ -169,7 +177,8 @@ export async function scanPaths(paths: readonly string[], options: ScanOptions =
         } catch (error) {
           if (error instanceof OutsideImportFolder)
             result.skipped.push({ path: full, message: error.message });
-          // A broken link still has nothing to import.
+          else if (entry.isSymbolicLink()) result.skipped.push({ path: full, message: LEADS_NOWHERE });
+          else result.missing.push({ path: full, message: fileProblem(error, 'read') });
         }
       }
     }
@@ -177,13 +186,16 @@ export async function scanPaths(paths: readonly string[], options: ScanOptions =
 
   for (const root of paths) {
     let info;
+    let real: string;
     try {
       info = await lstat(root);
       if (info.isSymbolicLink()) info = await stat(root);
+      real = info.isDirectory() ? await realpath(root) : root;
     } catch (error) {
       result.missing.push({
         path: root,
-        message: (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'Not found.' : String(error),
+        message:
+          (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'Not found.' : fileProblem(error, 'read'),
       });
       continue;
     }
@@ -194,11 +206,10 @@ export async function scanPaths(paths: readonly string[], options: ScanOptions =
       addFile(root, 0);
     } else if (info.isDirectory()) {
       const found: { path: string; size: number }[] = [];
-      const folderRoot = await realpath(root);
-      result.folderRoots.set(resolve(root), folderRoot);
-      await walk(root, 0, found, folderRoot);
+      result.folderRoots.set(resolve(root), real);
+      await walk(root, 0, found, real);
       found.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
-      for (const f of found) addFile(f.path, f.size, folderRoot);
+      for (const f of found) addFile(f.path, f.size, real);
     }
   }
   // A video imports its own caption files in MediaStore. A folder/drop must not report them as unsupported items.

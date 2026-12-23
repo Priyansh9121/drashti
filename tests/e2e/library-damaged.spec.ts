@@ -1,0 +1,183 @@
+import { expect, test } from '@playwright/test';
+import Database from 'better-sqlite3';
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { cocoaRtf, pp6Presentation } from '../../src/main/import/testing/pp6-fixtures';
+import {
+  importAndGetIds,
+  killApp,
+  launchApp,
+  operatorPage,
+  operatorReady,
+  outputPage,
+  type PageGlobals,
+  relaunchApp,
+  setUpScreen,
+} from './helpers';
+
+/*
+ * A library a failing disk has damaged (alpha.31, sudden death): Drashti says so in plain words and goes. Never a
+ * Drashti that runs with no window and no word, which nobody can see and which holds the place of the next start; so
+ * with the library put back, the next start opens. Placeholder words only.
+ */
+/** An error box is no window a test can find: what it says goes into a file instead. */
+function boxesInto(file: string): string[] {
+  const hook = join(mkdtempSync(join(tmpdir(), 'drashti-boxes-')), 'boxes.cjs');
+  writeFileSync(
+    hook,
+    `const { dialog } = require('electron');
+     const said = (title, text) => require('node:fs').appendFileSync(${JSON.stringify(file)}, title + '\\n' + text + '\\n');
+     Object.defineProperty(dialog, 'showErrorBox', { get: () => said, set: () => undefined });`,
+  );
+  return ['-r', hook];
+}
+
+/** The first page of `table` full of zeros: SQLite opens the library, and fails at that table's first read. */
+function zeroTable(library: string, table: string): void {
+  const db = new Database(library, { readonly: true });
+  const page = db.prepare('SELECT rootpage FROM sqlite_master WHERE name = ?').pluck().get(table) as number;
+  const size = db.pragma('page_size', { simple: true }) as number;
+  db.close();
+  const bytes = readFileSync(library);
+  bytes.fill(0, (page - 1) * size, page * size);
+  writeFileSync(library, bytes);
+}
+
+/** Starts Drashti with that library: it says what is wrong, in plain words, and goes. */
+async function saysAndGoes(userData: string, why = 'The library file is damaged'): Promise<void> {
+  const said = join(mkdtempSync(join(tmpdir(), 'drashti-said-')), 'said.txt');
+  // One that goes at once may be gone before Playwright has it.
+  const child = await relaunchApp(userData, {}, {}, boxesInto(said)).then(
+    ({ app }) => app.process(),
+    (error: unknown) => {
+      if (!/has been closed/u.test(String(error))) throw error;
+      return null;
+    },
+  );
+  if (child)
+    await expect
+      .poll(() => child.exitCode !== null || child.signalCode !== null, {
+        timeout: 30_000,
+        message: 'Drashti runs on with a library it cannot read',
+      })
+      .toBe(true);
+  const words = existsSync(said) ? readFileSync(said, 'utf8') : '';
+  expect(words, 'what it said before it went').toContain('Drashti cannot open its library');
+  expect(words).toContain(why);
+  expect(words).not.toMatch(/SQLITE|EACCES|malformed/u);
+}
+
+/** The good library put back in the damaged one's place, as an admin would. */
+function putBack(good: string, library: string): void {
+  for (const journal of ['-wal', '-shm']) rmSync(`${library}${journal}`, { force: true });
+  copyFileSync(good, library);
+}
+
+const SPOILED: [string, (library: string) => void][] = [
+  ['no library at all any more', (library) => writeFileSync(library, 'Placeholder rubbish '.repeat(500))],
+  ['nothing in it any more', (library) => writeFileSync(library, '')],
+  ['one page of it, which opens and fails at a later read', (library) => zeroTable(library, 'timers')],
+];
+
+for (const [what, spoil] of SPOILED)
+  test(`a damaged library (${what}): Drashti says so and goes, and opens again once it is put back`, async () => {
+    test.setTimeout(180_000);
+    const first = await launchApp();
+    await operatorReady(await operatorPage(first.app));
+    await first.app.close();
+    const library = join(first.userData, 'drashti.sqlite');
+    const good = join(mkdtempSync(join(tmpdir(), 'drashti-good-library-')), 'drashti.sqlite');
+    copyFileSync(library, good);
+    spoil(library);
+
+    await saysAndGoes(first.userData);
+    putBack(good, library);
+    const again = await relaunchApp(first.userData);
+    await operatorReady(await operatorPage(again.app));
+    await again.app.close();
+  });
+
+const LOCKED: [string, (dir: string, to: 'locked' | 'open') => void][] = [
+  ['library', (dir, to) => chmodSync(join(dir, 'drashti.sqlite'), to === 'locked' ? 0o444 : 0o644)],
+  ['data folder', (dir, to) => chmodSync(dir, to === 'locked' ? 0o555 : 0o755)],
+];
+
+for (const [what, set] of LOCKED)
+  test(`a ${what} that Drashti may not write to: it says so and goes, and opens once it may`, async () => {
+    test.skip(process.platform === 'win32', 'Windows keeps no such modes');
+    test.setTimeout(180_000);
+    const first = await launchApp();
+    await operatorReady(await operatorPage(first.app));
+    await first.app.close();
+    set(first.userData, 'locked');
+    try {
+      await saysAndGoes(first.userData, 'does not let Drashti open its own library file');
+    } finally {
+      set(first.userData, 'open');
+    }
+    const again = await relaunchApp(first.userData);
+    await operatorReady(await operatorPage(again.app));
+    await again.app.close();
+  });
+
+test('a crash, then a start that stops in the middle: once the library is back, so is the show', async () => {
+  test.setTimeout(180_000);
+  const first = await launchApp();
+  const win = await operatorPage(first.app);
+  const show = join(mkdtempSync(join(tmpdir(), 'drashti-damaged-show-')), 'Placeholder Damaged.pro6');
+  const words = { rtf: cocoaRtf([['Placeholder slide of before', 80, [255, 255, 255]]]) };
+  writeFileSync(
+    show,
+    pp6Presentation({
+      uuid: 'E2E-DAMAGED',
+      groups: [{ name: 'Verse', slides: [{ text: [words] }] }],
+    }),
+  );
+  const [presentationId = ''] = await importAndGetIds(win, [show]);
+  await setUpScreen(win);
+  await outputPage(first.app);
+  await win.evaluate(
+    (id) =>
+      (globalThis as PageGlobals).drashti.engine.dispatch({
+        type: 'goLive',
+        presentationId: id,
+        slideIndex: 0,
+      }),
+    presentationId,
+  );
+  await expect
+    .poll(() => {
+      const file = join(first.userData, 'live-state.json');
+      return existsSync(file) && readFileSync(file, 'utf8').includes(presentationId);
+    })
+    .toBe(true);
+  await killApp(first.app);
+
+  const library = join(first.userData, 'drashti.sqlite');
+  const db = new Database(library);
+  db.pragma('wal_checkpoint(TRUNCATE)');
+  db.close();
+  const good = join(mkdtempSync(join(tmpdir(), 'drashti-good-library-')), 'drashti.sqlite');
+  copyFileSync(library, good);
+  // Read late in the start, when all that a quit does is already set up: the start that fails is no quit on purpose.
+  zeroTable(library, 'lower_thirds');
+  await saysAndGoes(first.userData);
+
+  putBack(good, library);
+  const again = await relaunchApp(first.userData);
+  const output = await outputPage(again.app);
+  await expect(
+    output.locator('[data-layer="slide"]'),
+    'the start that failed was taken for a quit on purpose: the show did not come back',
+  ).toContainText('Placeholder slide of before');
+  await again.app.close();
+});

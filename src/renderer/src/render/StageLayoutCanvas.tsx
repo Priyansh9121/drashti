@@ -13,7 +13,7 @@ import { timerDuration } from '../../../shared/timers';
 import { type ArrivalFilter, exceptStudioFaces, useFontArrivals, withTextBoxes } from './font-arrivals';
 import { fontFamilyFor, LANG_FONT_STACK } from './fonts';
 import { backgroundWords, kindName, screensStateWords, StageText } from './StageView';
-import { textLang } from './lang';
+import { OWN_DIRECTION, textLang } from './lang';
 import { boxFillStyle, boxWordsStyle, fitAgain, fitLargest } from './stage-box-look';
 import { StageClockText } from './StageClockText';
 import { StageTimerText } from './StageTimerText';
@@ -231,7 +231,7 @@ function BoxContents({
       return slide && slide.notes.trim() !== '' ? (
         <p
           lang={textLang(slide.notes)}
-          style={{ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
+          style={{ ...OWN_DIRECTION, margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
         >
           {slide.notes}
         </p>
@@ -317,6 +317,7 @@ function BoxContents({
           // Its flash and its own size against the box's (Session 55, Part 15; a box that fits its words fills it).
           {...stageMessageData(state.stageCall)}
           style={{
+            ...OWN_DIRECTION,
             fontSize: `${String(STAGE_SIZE_FACTOR[state.stageCall?.size ?? 'standard'])}em`,
             // Its colours, or amber with the box's own words' colour (24 Nov 2026).
             ...stageMessageColors(state.stageCall, now, box.color),
@@ -385,7 +386,7 @@ function BoxContents({
       return (
         <p
           lang={textLang(box.text ?? '')}
-          style={{ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
+          style={{ ...OWN_DIRECTION, margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
         >
           {box.text ?? ''}
         </p>

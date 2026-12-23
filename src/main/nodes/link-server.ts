@@ -147,7 +147,8 @@ const MAX_HELLO_MESSAGE = 4 * 1024;
 const MAX_CLIENTS = 120;
 const MAX_CLIENTS_PER_ADDRESS = 4;
 const MAX_BUFFERED = 8 * 1024 * 1024;
-const HELLO_WITHIN_MS = 5000;
+/** A hello over a slow or broken network takes seconds; until it comes, a feed holds only a waiting place (PairedSeats). */
+const HELLO_WITHIN_MS = 15_000;
 /** A node that answers no ping for two beats is gone: the dashboard says so within about 10 s. */
 const HEARTBEAT_MS = 5000;
 /** A pairing's two steps must follow within this. */
@@ -729,8 +730,9 @@ export class LinkServer {
   private onConnection(ws: WebSocket, address: string, socket: Duplex, seat: string): void {
     const client: Client = { ws, address, socket, seat, node: null, alive: true };
     this.clients.add(client);
+    // Closed without a word: "unauthorized" is what makes a node forget its pairing, and this one may only be slow.
     const hello = setTimeout(() => {
-      if (!client.node) this.bye(client, 'unauthorized');
+      if (!client.node) ws.terminate();
     }, HELLO_WITHIN_MS);
     const key = randomUUID();
     ws.on('message', (data, isBinary) => {
@@ -760,8 +762,13 @@ export class LinkServer {
       }
       this.onFeedMessage(client, message, hello);
     });
+    // As the phones' server (server.ts): a run of pings, each answered, would fill this process's memory.
+    ws.on('ping', () => {
+      if (!this.feedMessages.take(key)) ws.terminate();
+    });
     ws.on('pong', () => {
       client.alive = true;
+      if (!this.feedMessages.take(key)) ws.terminate();
     });
     ws.on('close', () => {
       clearTimeout(hello);

@@ -3,18 +3,23 @@ import type { TimerShow } from '../../../../shared/timer-look';
 /*
  * The pictures some animated timers are drawn from (alpha.31): our own, rendered in Blender, as WebP files beside the
  * shows. A show is drawn once all of its own are decoded (paint.ts writes the time alone until then), so in a frame they
- * are always there; and those of the shows not drawn for longest are let go, for each is as large as a screen or two.
+ * are always there; and those of the shows not drawn for longest are let go, for each is as large as a screen or two:
+ * never those of one that is up, though it may stand still for an hour (holdArt).
  */
 
 interface Art {
   files: readonly string[];
   made: readonly ImageBitmap[] | null;
   coming: Promise<void> | null;
+  /** Told as the pictures come: every place where the show is up. */
+  readonly up: Set<() => void>;
 }
 /** Every show that has pictures, the last one used last. */
 const arts = new Map<TimerShow, Art>();
 /** As many shows keep theirs: the one that is up, and those made ready for the next (ShowsAhead.tsx). */
 const KEPT = 4;
+/** How long after files that did not come (a phone out of reach, a broken file) they are asked for again. */
+const AGAIN_MS = 5000;
 /** What stands for a picture that is not there: nobody ever sees it. */
 const NOTHING = { width: 1, height: 1 } as ImageBitmap;
 
@@ -24,7 +29,7 @@ export function art<K extends string>(
   files: Readonly<Record<K, string>>,
 ): Readonly<Record<K, ImageBitmap>> {
   const names = Object.keys(files) as K[];
-  const own: Art = { files: names.map((name) => files[name]), made: null, coming: null };
+  const own: Art = { files: names.map((name) => files[name]), made: null, coming: null, up: new Set() };
   arts.set(show, own);
   const pictures = {} as Record<K, ImageBitmap>;
   names.forEach((name, i) =>
@@ -52,27 +57,60 @@ async function decoded(file: string): Promise<ImageBitmap> {
   return createImageBitmap(image);
 }
 
-/** Lets go of the pictures over the number kept, those not used for longest first. */
-function letGo(): void {
+function close(own: Art): void {
+  for (const picture of own.made ?? []) picture.close();
+  own.made = own.coming = null;
+}
+/** Lets go of the pictures over the number kept, those not used for longest first; none of a show that is up. */
+function letGoOldest(): void {
   const here = Array.from(arts.values()).filter((own) => own.made !== null);
-  for (const own of here.slice(0, -KEPT)) {
-    for (const picture of own.made ?? []) picture.close();
-    own.made = own.coming = null;
+  let over = here.length - KEPT;
+  for (const own of here) {
+    if (over <= 0) return;
+    if (own.up.size > 0) continue;
+    close(own);
+    over--;
   }
 }
+/** Lets go of the pictures of every show but those that stay (let-go.ts). */
+export function letGoArt(stays: (show: TimerShow) => boolean): void {
+  for (const [show, own] of arts) if (own.made !== null && own.up.size === 0 && !stays(show)) close(own);
+}
 
-/** A show's pictures, here to be drawn with; or known not to come, and asked for again the next time. */
+async function load(own: Art): Promise<void> {
+  const files = await Promise.allSettled(own.files.map(decoded));
+  const made = files.flatMap((file) => (file.status === 'fulfilled' ? [file.value] : []));
+  if (made.length === files.length) {
+    own.made = made;
+    letGoOldest();
+    for (const tell of own.up) tell();
+    return;
+  }
+  for (const picture of made) picture.close();
+  // eslint-disable-next-line no-restricted-syntax -- when files are asked for again: it decides no frame
+  setTimeout(() => {
+    own.coming = null;
+    if (own.up.size > 0) own.coming = load(own);
+  }, AGAIN_MS);
+}
+
+/** A show's pictures, here to be drawn with; or known not to come, and asked for again no sooner than AGAIN_MS later. */
 export function loadArt(show: TimerShow): Promise<void> {
   const own = used(show);
   if (!own) return Promise.resolve();
-  own.coming ??= Promise.all(own.files.map(decoded)).then(
-    (made) => {
-      own.made = made;
-      letGo();
-    },
-    () => {
-      own.coming = null;
-    },
-  );
-  return own.coming;
+  return (own.coming ??= load(own));
+}
+
+/**
+ * A show goes up: its pictures are asked for, until they come, and are not let go before what comes back is called.
+ * `come`: they are here only now, and what was drawn had none.
+ */
+export function holdArt(show: TimerShow, come: () => void): () => void {
+  const own = arts.get(show);
+  if (!own) return () => undefined;
+  own.up.add(come);
+  void loadArt(show);
+  return () => {
+    own.up.delete(come);
+  };
 }

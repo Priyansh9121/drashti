@@ -204,7 +204,9 @@ function fakeCanvas(width = 300, height = 150): FakeCanvas {
       if (name === 'clearRect' && args[0] === 0 && args[1] === 0)
         if (Number(args[2]) >= size.width && Number(args[3]) >= size.height) emptied();
       if (name === 'fillText' || name === 'strokeText') for (const ch of String(args[0])) canvas.says.add(ch);
-      if (name === 'drawImage') for (const ch of (args[0] as FakeCanvas).says) canvas.says.add(ch);
+      // A rendered picture (art.ts) says nothing.
+      if (name === 'drawImage')
+        for (const ch of (args[0] as Partial<FakeCanvas>).says ?? []) canvas.says.add(ch);
       write(canvas, name, args, tell);
     };
   };

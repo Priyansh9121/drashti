@@ -12,7 +12,7 @@ import {
   type ReviewedDrawing,
   type ReviewedUnitContext,
 } from './lower-third-29-frame';
-import { joinConjuncts } from './text';
+import { joinConjuncts, readsRightToLeft } from './text';
 
 /*
  * The lower thirds' animations (Session 44): a library made from a few moves (fade, slide, wipe, reveal,
@@ -764,6 +764,33 @@ export interface LinePiece {
 }
 
 /**
+ * A line with Hebrew or Arabic in it, by word at the least: their letters join, and a page stands units one after
+ * another in the line's own direction, so words running against it (a name in Latin letters, say) move as one.
+ */
+function cutBothWays(line: string): { text: string; moves: boolean }[] {
+  const base = readsRightToLeft(/\p{L}/u.exec(line)?.[0] ?? '');
+  const out: { text: string; moves: boolean }[] = [];
+  let against = -1;
+  for (const { segment, isWordLike } of segmenter('word').segment(line)) {
+    const letters = /\p{L}/u.test(segment);
+    if (isWordLike && against >= 0 && (!letters || readsRightToLeft(segment) !== base))
+      out.push({
+        text:
+          out
+            .splice(against)
+            .map((p) => p.text)
+            .join('') + segment,
+        moves: true,
+      });
+    else {
+      out.push({ text: segment, moves: isWordLike === true });
+      if (isWordLike) against = letters && readsRightToLeft(segment) !== base ? out.length - 1 : -1;
+    }
+  }
+  return out;
+}
+
+/**
  * Lines cut into what an animation moves: each whole line, each word (the language's own words, so a Gujarati
  * or Devanagari letter cluster is never split), or each letter (a cluster as one); a box move moves none.
  */
@@ -775,6 +802,8 @@ export function cutIntoUnits(
   const pieces = lines.map((line): LinePiece[] => {
     if (a.unit === 'line') return [{ text: line, unit: units++ }];
     if (a.unit === 'box') return [{ text: line, unit: null }];
+    if (readsRightToLeft(line))
+      return cutBothWays(line).map((p) => ({ text: p.text, unit: p.moves ? units++ : null }));
     if (a.unit === 'word')
       return [...segmenter('word').segment(line)].map((s) => ({
         text: s.segment,
