@@ -10,7 +10,7 @@ import type { ContentRows } from '../db/content';
 import { MediaRepo } from '../db/media';
 import { PresentationRepo } from '../db/presentations';
 import { realPlaceAsync } from '../media/contained';
-import { SaidError } from '../plain-errors';
+import { noRoomTo, SaidError } from '../plain-errors';
 import { makeWorkFolder } from './deck/leftovers';
 import {
   bundleIdentity,
@@ -314,7 +314,7 @@ export async function exportKirtanBundle(o: ExportKirtanBundle): Promise<BundleM
     (o.freeBytes ?? diskFreeBytes)(dirname(o.output)) - total - manifestBytes.length - 1024 ** 2 <
     BUNDLE_LIMITS.reserve
   )
-    throw new Error('There is not enough free space to export and keep 2 GB free for the show.');
+    throw new Error(noRoomTo('export this', BUNDLE_LIMITS.reserve));
   files.push({ name: 'manifest.json', bytes: manifestBytes });
   const work = await mkdtemp(join(dirname(o.output), '.drashti-kirtan-export-'));
   try {
@@ -449,13 +449,9 @@ export async function withKirtanBundle<T>(
             throw new Error('The bundle has an oversized entry or unsafe compression.');
           total += e.size;
         }
-        if (
-          total > BUNDLE_LIMITS.total ||
-          (options.freeBytes ?? diskFreeBytes)(parent) - total < BUNDLE_LIMITS.reserve
-        )
-          throw new SaidError(
-            'The bundle is too big or there is not enough free space; keep 2 GB free for the show.',
-          );
+        if (total > BUNDLE_LIMITS.total) throw new SaidError('The bundle is too big.');
+        if ((options.freeBytes ?? diskFreeBytes)(parent) - total < BUNDLE_LIMITS.reserve)
+          throw new SaidError(noRoomTo('open this bundle', BUNDLE_LIMITS.reserve));
         const manifestEntry = entries.find((e) => e.name === 'manifest.json');
         if (!manifestEntry) throw new Error('The bundle has no manifest.');
         const manifestPath = join(work, 'manifest.json');

@@ -6,6 +6,7 @@ import { cx } from '../ui/cx';
 import { controlClass } from '../ui/Field';
 import { Minimize2, ZoomIn, ZoomOut } from '../ui/icons';
 import { Loading } from '../ui/States';
+import { stillHeld } from '../ui/still-held';
 
 /*
  * The Sabha flow's PDF page view (alpha.23, QA23-FLOW-1): its pages as Main drew them when the PDF was chosen (the
@@ -318,10 +319,12 @@ export function FlowPage({ flow }: { flow: SabhaFlow }) {
           const start = drag.current;
           if (start?.id !== e.pointerId) return;
           // Its button let go where this never heard it (a system box took the mouse): the drag is over.
-          if ((e.buttons & 1) === 0) {
-            endDrag(e.currentTarget, e.pointerId);
+          if (
+            !stillHeld(e, () => {
+              endDrag(e.currentTarget, e.pointerId);
+            })
+          )
             return;
-          }
           e.currentTarget.scrollLeft = start.left + start.x - e.clientX;
           e.currentTarget.scrollTop = start.top + start.y - e.clientY;
         }}

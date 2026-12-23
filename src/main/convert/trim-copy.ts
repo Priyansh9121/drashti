@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { trimmedTitle, type TrimMediaKind } from '../../shared/trim';
 import { safeName } from '../links/names';
+import { alphaTold } from '../media/ffmpeg-words';
 import type { ConvertService, CopyOptions } from './convert-service';
 import { keptParts, worthKeeping } from './pieced-video';
 import { convertArgs, hasAlpha, TARGET_EXT } from './plan';
@@ -156,7 +157,7 @@ export async function readTrimInfo(ffmpeg: string, file: string): Promise<MediaI
       child.stderr?.on('data', (chunk: Buffer) => {
         if (alpha.detected) return;
         const text = tail + chunk.toString();
-        alpha.detected = /^\s*alpha_mode[ \t]*:[ \t]*1\s*$/imu.test(text);
+        alpha.detected = alphaTold(text);
         tail = text.slice(-100);
       });
     },

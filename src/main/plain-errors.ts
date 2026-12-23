@@ -3,6 +3,8 @@
  * its code or the system's own text, which go to the log only.
  */
 
+import { formatBytes } from '../shared/format';
+
 /**
  * What Drashti was doing with the file: reading one it was given (an import, a backup to restore),
  * writing to a place the person chose (a backup), or writing in its own folder (media, still frames).
@@ -21,15 +23,26 @@ export const errorCode = (error: unknown): string | null =>
     ? error.code
     : null;
 
+/** The drive is full: the system says so, or a quota, or the library. */
+export const isFull = (error: unknown): boolean =>
+  ['ENOSPC', 'EDQUOT', 'SQLITE_FULL'].includes(errorCode(error) ?? '');
+
+/** The one sentence for a full drive: `whose` it is, with what it stopped, and `then`, what to do once there is room. */
+export const driveFull = (then = 'then try again', whose = 'This computer’s drive'): string =>
+  `${whose} is full. Free some space on it, ${then}.`;
+
+/** The one sentence for what is not begun, as it would leave less than the space Drashti keeps free. */
+export const noRoomTo = (what: string, keptFree: number): string =>
+  `Not enough free disk space to ${what}. Drashti keeps ${formatBytes(keptFree)} free for the show.`;
+
 /** A file or folder problem, said plainly with what to do, from its Node error code. */
 export function fileProblem(error: unknown, use: FileUse = 'write'): string {
   if (error instanceof SaidError) return error.message;
+  if (isFull(error)) {
+    if (use === 'read') return TRY_AGAIN;
+    return use === 'own' ? driveFull() : driveFull('or choose another drive', 'The drive');
+  }
   switch (errorCode(error)) {
-    case 'ENOSPC':
-      if (use === 'read') return TRY_AGAIN;
-      return use === 'own'
-        ? 'This computer’s drive is full: free some space on it, then try again.'
-        : 'The drive is full: free some space, or choose another drive.';
     case 'EACCES':
     case 'EPERM':
       if (use === 'read')

@@ -36,6 +36,28 @@ describe('a controller asks Main to act', () => {
     }
   });
 
+  it('hears the engine’s word of the time while it is linked, and is not late by it (alpha.31)', async () => {
+    const h = controllerTest();
+    try {
+      expect(h.service.linked).toBe(false);
+      h.online();
+      expect(h.service.linked).toBe(true);
+      h.service.setController(h.node.id, true);
+      h.service.setControllerAreas(h.node.id, ['show']);
+      const press = request(h);
+      const told = h.messages.length;
+      h.engine.sayClock();
+      expect(h.messages.slice(told)).toMatchObject([
+        { type: 'engine', message: { kind: 'patch', rev: press.rev, ops: [] } },
+      ]);
+      expect(h.service.controllerAction(h.node.id, press)).toMatchObject({ status: 'accepted' });
+      h.emit({ type: 'offline', nodeId: h.node.id });
+      expect(h.service.linked).toBe(false);
+    } finally {
+      await h.close();
+    }
+  });
+
   it('refuses a stale revision or another run; the first valid press wins', async () => {
     const h = controllerTest();
     try {

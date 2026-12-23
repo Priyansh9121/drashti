@@ -71,7 +71,7 @@ describe('a timer shown alone, after an unexpected stop', () => {
     expect(toRestore(files, STARTED)).toBeNull();
   });
 
-  it('comes back over that slide, still, and Next goes on from there; its timer gone, only the slide', () => {
+  it('comes back over that slide, still, and Next goes on from there; its timer gone, nothing goes up, and Next goes on all the same', () => {
     let clock = 50_000;
     const engine = new ShowEngine(makeSource(), new RecordingTransport(), () => clock);
     engine.setTimers([
@@ -109,8 +109,11 @@ describe('a timer shown alone, after an unexpected stop', () => {
       blackout: false,
       timer: { timerId: 'gone' },
     });
-    expect(back.slide).toBe(true);
+    // That slide was under the timer, not on the screens: it never goes up by itself (alpha.31).
+    expect(back.slide).toBe(false);
     expect(back.timer).toBeUndefined();
-    expect(again.current.layers.slide?.slide.id).toBe('p1s2');
+    expect(again.current.layers.slide).toBeNull();
+    again.dispatch({ type: 'next' });
+    expect(again.current.layers.slide?.slide.id).toBe('p1s3');
   });
 });

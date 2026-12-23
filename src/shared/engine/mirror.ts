@@ -1,10 +1,12 @@
 import { applyPatch } from './patch';
-import type { EngineMessage } from './protocol';
+import { type EngineMessage, isClockWord } from './protocol';
 import { ENGINE_STATE_VERSION, type EngineState } from './state';
 
 export type MirrorResult =
   /** The message was applied. */
   | 'applied'
+  /** The engine's word of the time alone, and this copy is up to date: nothing changed. */
+  | 'word'
   /** Old news (an earlier revision); nothing changed. */
   | 'stale'
   /** A revision is missing; ask for a fresh snapshot. */
@@ -54,6 +56,7 @@ export class EngineMirror {
       return 'applied';
     }
     if (!this.current) return 'resync';
+    if (isClockWord(message) && message.rev === this.revision) return 'word';
     if (message.rev <= this.revision) return 'stale';
     if (message.baseRev !== this.revision) return 'resync';
     this.current = applyPatch(this.current, message.ops);
