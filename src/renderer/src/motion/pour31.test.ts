@@ -473,8 +473,11 @@ describe('a press while a dialog opens', () => {
     vi.stubGlobal('HTMLInputElement', Level);
     stands = new Level();
     heard.get('pointerdown')?.({ button: 0, pointerId: 1, clientX: 550 });
-    heard.get('pointermove')?.({ clientX: 650 });
-    heard.get('pointermove')?.({ clientX: 990 });
+    heard.get('pointermove')?.({ buttons: 1, clientX: 650 });
+    heard.get('pointermove')?.({ buttons: 1, clientX: 990 });
+    // The button let go where nothing heard it: the level does not go on with the hand.
+    heard.get('pointermove')?.({ buttons: 0, clientX: 520 });
+    expect(over).toEqual([]);
     heard.get('lostpointercapture')?.({});
     expect(said).toEqual(['input 25', 'input 75', 'input 100', 'focus', 'change 100']);
   });
