@@ -985,6 +985,11 @@
   inset: 0;
   container-type: inline-size;
   pointer-events: none;
+  text-align: left;
+}
+/* Each line in its own direction: Hebrew and Arabic from the right, where the design puts the line. */
+.lt30-scene .fc :is(div, span) {
+  unicode-bidi: plaintext;
 }
 .lt30-scene .g,
 .lt30-scene .o {

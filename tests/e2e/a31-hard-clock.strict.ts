@@ -1,0 +1,459 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { type ElectronApplication, expect, type Page, test } from '@playwright/test';
+import { NEW_LOWER_THIRD } from '../../src/shared/lower-thirds';
+import { type AudienceTimerLook, DEFAULT_TIMER_LOOK, TIMER_SHOWS } from '../../src/shared/timer-look';
+import { movedClockArgs, setClockBy } from './hard-clock';
+import {
+  importAndGetIds,
+  launchApp,
+  operatorPage,
+  operatorReady,
+  outputPage,
+  outputReady,
+  type PageGlobals,
+  setUpScreen,
+} from './helpers';
+import { PLAIN_COLOURS } from './pixels';
+import { engineState, goLive, holdClock, makeSlides } from './placeholder-slides';
+import { makeTestVideo } from './test-media';
+
+/*
+ * What stands on the wall, against sums made outside Drashti (alpha.31, the hard clock tests): the time of day and the
+ * countdowns to one over New Year, 29 February and the days the clocks change, in four zones; every count's first and
+ * last seconds, in letters, in dots and in each animated timer; a computer that writes other digits; and the clock of a
+ * computer set back and on in the middle of a show. Time is held or moved inside Drashti only. Run by hand:
+ *   node_modules/.bin/playwright test -c tests/a31.playwright.config.ts a31-hard-clock
+ * A31_OUT=<folder> keeps pictures. Placeholder words and made pictures only.
+ */
+
+const OUT = process.env['A31_OUT'] ?? mkdtempSync(join(tmpdir(), 'a31-hard-clock-'));
+mkdirSync(OUT, { recursive: true });
+
+/**
+ * Per zone: a moment, the time of day there, a time counted to, and what is left of it. Reckoned by Python's zoneinfo
+ * from the zones' own tables, not by Drashti or this computer.
+ */
+const DAYS: Record<string, readonly (readonly [string, string, string, string])[]> = {
+  'Australia/Sydney': [
+    ['2026-12-31T12:59:30Z', '23:59', '00:00', '0:30'], // 2026-12-31 23:59:30
+    ['2026-12-31T12:00:00Z', '23:00', '00:00', '1:00:00'], // 2026-12-31 23:00:00
+    ['2026-12-31T13:00:01Z', '00:00', '00:00', '0:00'], // 2027-01-01 00:00:01
+    ['2026-12-31T13:00:30Z', '00:00', '00:05', '4:30'], // 2027-01-01 00:00:30
+    ['2026-12-31T08:29:01Z', '19:29', '19:30', '0:59'], // 2026-12-31 19:29:01
+    ['2028-02-28T12:59:00Z', '23:59', '00:01', '2:00'], // 2028-02-28 23:59:00
+    ['2028-02-29T01:00:00Z', '12:00', '19:30', '7:30:00'], // 2028-02-29 12:00:00
+    ['2028-02-29T12:59:59Z', '23:59', '00:00', '0:01'], // 2028-02-29 23:59:59
+    ['2028-02-29T13:00:00Z', '00:00', '00:00', '0:00'], // 2028-03-01 00:00:00
+    ['2027-10-02T15:30:00Z', '01:30', '03:30', '1:00:00'], // 2027-10-03 01:30:00
+    ['2027-10-02T15:59:59Z', '01:59', '03:00', '0:01'], // 2027-10-03 01:59:59
+    ['2027-10-02T16:00:00Z', '03:00', '04:15', '1:15:00'], // 2027-10-03 03:00:00
+    ['2027-04-03T14:30:00Z', '01:30', '04:00', '3:30:00'], // 2027-04-04 01:30:00
+    ['2027-04-03T15:30:00Z', '02:30', '04:00', '2:30:00'], // 2027-04-04 02:30:00
+    ['2027-04-03T16:30:00Z', '02:30', '04:00', '1:30:00'], // 2027-04-04 02:30:00 the second time
+  ],
+  'Europe/London': [
+    ['2026-12-31T23:59:30Z', '23:59', '00:00', '0:30'], // 2026-12-31 23:59:30
+    ['2026-12-31T23:00:00Z', '23:00', '00:00', '1:00:00'], // 2026-12-31 23:00:00
+    ['2027-01-01T00:00:01Z', '00:00', '00:00', '0:00'], // 2027-01-01 00:00:01
+    ['2027-01-01T00:00:30Z', '00:00', '00:05', '4:30'], // 2027-01-01 00:00:30
+    ['2026-12-31T19:29:01Z', '19:29', '19:30', '0:59'], // 2026-12-31 19:29:01
+    ['2028-02-28T23:59:00Z', '23:59', '00:01', '2:00'], // 2028-02-28 23:59:00
+    ['2028-02-29T12:00:00Z', '12:00', '19:30', '7:30:00'], // 2028-02-29 12:00:00
+    ['2028-02-29T23:59:59Z', '23:59', '00:00', '0:01'], // 2028-02-29 23:59:59
+    ['2028-03-01T00:00:00Z', '00:00', '00:00', '0:00'], // 2028-03-01 00:00:00
+    ['2027-03-28T00:30:00Z', '00:30', '03:00', '1:30:00'], // 2027-03-28 00:30:00
+    ['2027-03-28T01:00:00Z', '02:00', '03:00', '1:00:00'], // 2027-03-28 02:00:00
+    ['2027-10-30T23:30:00Z', '00:30', '03:00', '3:30:00'], // 2027-10-31 00:30:00
+    ['2027-10-31T00:30:00Z', '01:30', '03:00', '2:30:00'], // 2027-10-31 01:30:00
+    ['2027-10-31T01:30:00Z', '01:30', '03:00', '1:30:00'], // 2027-10-31 01:30:00 the second time
+  ],
+  'America/New_York': [
+    ['2027-01-01T04:59:30Z', '23:59', '00:00', '0:30'], // 2026-12-31 23:59:30
+    ['2027-01-01T04:00:00Z', '23:00', '00:00', '1:00:00'], // 2026-12-31 23:00:00
+    ['2027-01-01T05:00:01Z', '00:00', '00:00', '0:00'], // 2027-01-01 00:00:01
+    ['2027-01-01T05:00:30Z', '00:00', '00:05', '4:30'], // 2027-01-01 00:00:30
+    ['2027-01-01T00:29:01Z', '19:29', '19:30', '0:59'], // 2026-12-31 19:29:01
+    ['2028-02-29T04:59:00Z', '23:59', '00:01', '2:00'], // 2028-02-28 23:59:00
+    ['2028-02-29T17:00:00Z', '12:00', '19:30', '7:30:00'], // 2028-02-29 12:00:00
+    ['2028-03-01T04:59:59Z', '23:59', '00:00', '0:01'], // 2028-02-29 23:59:59
+    ['2028-03-01T05:00:00Z', '00:00', '00:00', '0:00'], // 2028-03-01 00:00:00
+    ['2027-03-14T06:30:00Z', '01:30', '04:00', '1:30:00'], // 2027-03-14 01:30:00
+    ['2027-03-14T06:59:59Z', '01:59', '03:00', '0:01'], // 2027-03-14 01:59:59
+    ['2027-11-07T05:30:00Z', '01:30', '03:00', '2:30:00'], // 2027-11-07 01:30:00
+    ['2027-11-07T06:30:00Z', '01:30', '03:00', '1:30:00'], // 2027-11-07 01:30:00 the second time
+  ],
+  'Asia/Kolkata': [
+    ['2026-12-31T18:29:30Z', '23:59', '00:00', '0:30'], // 2026-12-31 23:59:30
+    ['2026-12-31T17:30:00Z', '23:00', '00:00', '1:00:00'], // 2026-12-31 23:00:00
+    ['2026-12-31T18:30:01Z', '00:00', '00:00', '0:00'], // 2027-01-01 00:00:01
+    ['2026-12-31T18:30:30Z', '00:00', '00:05', '4:30'], // 2027-01-01 00:00:30
+    ['2026-12-31T13:59:01Z', '19:29', '19:30', '0:59'], // 2026-12-31 19:29:01
+    ['2028-02-28T18:29:00Z', '23:59', '00:01', '2:00'], // 2028-02-28 23:59:00
+    ['2028-02-29T06:30:00Z', '12:00', '19:30', '7:30:00'], // 2028-02-29 12:00:00
+    ['2028-02-29T18:29:59Z', '23:59', '00:00', '0:01'], // 2028-02-29 23:59:59
+    ['2028-02-29T18:30:00Z', '00:00', '00:00', '0:00'], // 2028-03-01 00:00:00
+    ['2026-12-31T12:45:15Z', '18:15', '19:45', '1:29:45'], // 2026-12-31 18:15:15
+    ['2027-03-27T20:00:00Z', '01:30', '03:00', '1:30:00'], // 2027-03-28 01:30:00
+  ],
+};
+
+let app: ElectronApplication;
+let win: Page;
+let hall: Page;
+
+async function start(env: Record<string, string>, args: string[] = []): Promise<void> {
+  ({ app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', ...env }, undefined, {}, [
+    ...args,
+    ...PLAIN_COLOURS,
+  ]));
+  win = await operatorPage(app);
+  await operatorReady(win);
+  await setUpScreen(win, 'Main Hall', 0);
+  hall = await outputPage(app);
+  await outputReady(hall);
+}
+test.afterEach(async () => {
+  await app.close();
+});
+
+const run = (command: Parameters<PageGlobals['drashti']['engine']['dispatch']>[0]) =>
+  win.evaluate(async (command) => {
+    const done = await (globalThis as PageGlobals).drashti.engine.dispatch(command);
+    if (!done.ok) throw new Error(`${command.type}: ${done.message}`);
+  }, command);
+
+type Made = Parameters<PageGlobals['drashti']['timers']['create']>[0];
+const LOOK: AudienceTimerLook = { ...DEFAULT_TIMER_LOOK, atZero: 'stay' };
+const makeTimer = (more: Partial<Made> & { look?: AudienceTimerLook }) =>
+  win.evaluate(
+    async (timer) => {
+      const made = await (globalThis as PageGlobals).drashti.timers.create(timer);
+      if (!made.ok) throw new Error(made.message);
+      return made.id;
+    },
+    {
+      name: 'Placeholder timer',
+      kind: 'countdown',
+      durationMs: 60_000,
+      targetTime: null,
+      allowsOverrun: false,
+      look: LOOK,
+      ...more,
+    } as Made,
+  );
+const startedAt = async (timerId: string) => {
+  const at = (await engineState(win)).timers.find((t) => t.id === timerId)?.startedAt;
+  if (at == null) throw new Error('the timer did not start');
+  return at;
+};
+
+/** What the hall says the timer up shows: read as text, and whether it can be seen. */
+const onTheWall = () =>
+  hall.evaluate(() => {
+    const layer = document.querySelector('[data-layer="timer"]');
+    const e = layer?.querySelector<HTMLElement>('[data-testid="audience-timer-time"]');
+    return layer && e ? (e.dataset['time'] ?? e.textContent) : 'nothing';
+  });
+
+/**
+ * Each moment held in turn, and what the wall must say then. Two that must look the same never follow each other, so
+ * what is read is always what the wall changed to, never what stood there before.
+ */
+async function readAt(
+  what: string,
+  wanted: readonly { at: number; says: string; when: string }[],
+  read: () => Promise<string | null> = onTheWall,
+): Promise<number> {
+  const left = [...wanted];
+  let last = '';
+  let looked = 0;
+  while (left.length > 0) {
+    const i = left.findIndex((w) => w.says !== last);
+    const next = i >= 0 ? left.splice(i, 1)[0] : wanted.find((w) => w.says !== last);
+    if (!next) throw new Error(`${what}: every moment says the same`);
+    await holdClock(app, next.at);
+    await expect
+      .poll(read, { message: `${what}, ${next.when}: the wall must say ${next.says}`, timeout: 15_000 })
+      .toBe(next.says);
+    last = next.says;
+    looked++;
+  }
+  return looked;
+}
+
+/** "1:02:03", "4:05": a length in whole seconds. */
+function clockwise(seconds: number): string {
+  const s = Math.abs(seconds);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const [h, m] = [Math.floor(s / 3600), Math.floor((s % 3600) / 60)];
+  return `${seconds < 0 ? '-' : ''}${h > 0 ? `${String(h)}:${pad(m)}` : String(m)}:${pad(s % 60)}`;
+}
+
+for (const [zone, days] of Object.entries(DAYS))
+  test(`in ${zone}: the time of day, and what is left until one, over New Year, 29 February and the clocks' changes`, async () => {
+    test.setTimeout(420_000);
+    await start({
+      DRASHTI_TEST_CLOCK_HOLD: '1',
+      TZ: zone,
+      DRASHTI_TEST_CLOCK_STYLE: `en-GB ${zone}`,
+    });
+    const clock = await makeTimer({ kind: 'clock' });
+    await run({ type: 'showAudienceTimer', timerId: clock });
+    await readAt(
+      `${zone}, the clock`,
+      days.map(([at, says]) => ({ at: Date.parse(at), says, when: at })),
+    );
+    for (const until of new Set(days.map((d) => d[2]))) {
+      const timerId = await makeTimer({ kind: 'countdown_to_time', targetTime: until });
+      await run({ type: 'showAudienceTimer', timerId });
+      const rows = days.filter((d) => d[2] === until);
+      // A minute earlier of each too, so that one row alone is still a change.
+      await readAt(
+        `${zone}, until ${until}`,
+        rows.flatMap(([at, , , says]) => {
+          const [s = 0, m = 0, h = 0] = says.split(':').reverse().map(Number);
+          const ms = Date.parse(at);
+          const wanted = { at: ms, says, when: at };
+          return says === '0:00'
+            ? [wanted]
+            : [
+                wanted,
+                { at: ms - 30_000, says: clockwise(h * 3600 + m * 60 + s + 30), when: `30 s before ${at}` },
+              ];
+        }),
+      );
+    }
+    writeFileSync(join(OUT, `${zone.replace('/', '-')}.png`), await hall.screenshot());
+  });
+
+test('every count’s first and last seconds, in letters, in dots and in each animated timer', async () => {
+  test.setTimeout(1_200_000);
+  await start({ DRASHTI_TEST_CLOCK_HOLD: '1', TZ: 'Asia/Kolkata' });
+  let looked = 0;
+  const count = async (seconds: number, look: AudienceTimerLook, name: string, more: Partial<Made> = {}) => {
+    const D = seconds * 1000;
+    const timerId = await makeTimer({ durationMs: D, look, ...more });
+    await run({ type: 'startTimer', timerId });
+    await run({ type: 'showAudienceTimer', timerId });
+    const from = await startedAt(timerId);
+    const up = more.kind === 'countup';
+    const over = more.allowsOverrun === true;
+    // What is left rounds up, what has gone rounds down, and past zero as what has gone.
+    const says = (ms: number) =>
+      up
+        ? clockwise(Math.floor(ms / 1000))
+        : ms <= D
+          ? clockwise(Math.ceil((D - ms) / 1000))
+          : over && ms - D >= 1000
+            ? clockwise(-Math.floor((ms - D) / 1000))
+            : '0:00';
+    const edges = [0, 1, 999, 1000, 1001, 1999, 2000, D / 2];
+    for (let s = 12; s >= 0; s--) edges.push(D - s * 1000 - 1, D - s * 1000, D - s * 1000 + 1);
+    for (const at of [60, 3600, 36_000]) edges.push(D - at * 1000 - 1, D - at * 1000, D - at * 1000 + 1);
+    edges.push(D + 1, D + 999, D + 1000, D + 61_000, D + 3_601_000);
+    const moments = [...new Set(edges.map(Math.round))].filter((ms) => ms >= 0).sort((a, b) => a - b);
+    looked += await readAt(
+      `${name} of ${String(seconds)} s`,
+      moments.map((ms) => ({ at: from + ms, says: says(ms), when: `${String(ms)} ms in` })),
+    );
+    await run({ type: 'hideAudienceTimer' });
+  };
+  for (const seconds of [1, 59, 60, 3599, 3600, 86_400]) {
+    await count(seconds, LOOK, 'letters: a countdown');
+    await count(seconds, { ...LOOK, digits: 'dots' }, 'dots: a countdown');
+  }
+  await count(60, LOOK, 'letters: a countdown going on past zero', { allowsOverrun: true });
+  await count(3600, LOOK, 'letters: a count-up', { kind: 'countup' });
+  for (const show of TIMER_SHOWS) await count(3605, { ...LOOK, digits: show }, `${show}: a countdown`);
+  // The numbers looked at, for the report: never fewer than were asked for.
+  expect(looked).toBeGreaterThan(1200);
+  writeFileSync(join(OUT, 'counts.txt'), `${String(looked)} moments read\n`);
+});
+
+for (const [locale, zone] of [
+  ['mr-IN', 'Asia/Kolkata'],
+  ['ar-EG', 'Africa/Cairo'],
+  ['fa-IR', 'Asia/Tehran'],
+] as const)
+  test(`on a computer in ${locale}: the time of day is the right one, in letters, dots and an animated clock`, async () => {
+    test.setTimeout(420_000);
+    await start({ DRASHTI_TEST_CLOCK_HOLD: '1', TZ: zone, DRASHTI_TEST_CLOCK_STYLE: `${locale} ${zone}` });
+    /** Its digits in ours: every one of these scripts has its ten in a row. */
+    const plain = (text: string | null) =>
+      (text ?? '').replace(/\p{Nd}/gu, (d) => {
+        let zero = d.codePointAt(0) ?? 0;
+        while (/\p{Nd}/u.test(String.fromCodePoint(zero - 1)) && (d.codePointAt(0) ?? 0) - zero < 9) zero--;
+        return String((d.codePointAt(0) ?? 0) - zero);
+      });
+    const offset = { 'Asia/Kolkata': 330, 'Africa/Cairo': 120, 'Asia/Tehran': 210 }[zone];
+    for (const digits of ['letters', 'dots', TIMER_SHOWS[0]] as const) {
+      const timerId = await makeTimer({ kind: 'clock', look: { ...LOOK, digits, place: 'full' } });
+      await run({ type: 'showAudienceTimer', timerId });
+      for (const [h, m] of [
+        [23, 59],
+        [0, 0],
+        [9, 5],
+        [16, 38],
+      ] as const) {
+        await holdClock(app, Date.UTC(2027, 0, 20, h, m, 30) - offset * 60_000);
+        const minutes = String(m).padStart(2, '0');
+        const right = new RegExp(`(^|\\D)(0?${String(h)}|0?${String(h % 12 || 12)}):${minutes}($|\\D)`, 'u');
+        await expect
+          .poll(async () => plain(await onTheWall()), {
+            message: `${locale}, ${digits}: at ${String(h)}:${minutes} the wall says another time`,
+            timeout: 15_000,
+          })
+          .toMatch(right);
+      }
+      writeFileSync(join(OUT, `${locale}-${digits}.png`), await hall.screenshot());
+      await run({ type: 'hideAudienceTimer' });
+    }
+  });
+
+const HOUR = 3_600_000;
+interface Seen {
+  at: number;
+  time: string;
+  timer: number;
+  video: number;
+  playing: boolean;
+  slide: string;
+  message: string;
+  third: string;
+}
+
+test('the computer’s clock set back and on in the middle of a show: nothing on the wall minds', async () => {
+  test.setTimeout(900_000);
+  await start({}, movedClockArgs());
+  const dir = mkdtempSync(join(tmpdir(), 'a31-hard-clock-media-'));
+  const video = await makeTestVideo(hall, join(dir, 'Placeholder background.mp4'), {
+    seconds: 120,
+    width: 640,
+    height: 360,
+    fps: 30,
+    h264: true,
+  });
+  const [mediaId = ''] = await importAndGetIds(win, [video]);
+  const deck = await makeSlides(win, 'Placeholder deck', [{ words: 'Placeholder one' }], {
+    kind: 'dissolve',
+    durationMs: 700,
+  });
+  const timerId = await makeTimer({ durationMs: 1_200_000, look: { ...LOOK, place: 'top-right' } });
+  /** Every frame of the wall for `ms`: what it shows, by the page's own clock, which nobody can set. */
+  const watch = (ms: number) =>
+    hall.evaluate(
+      (ms) =>
+        new Promise<Seen[]>((done) => {
+          const seen: Seen[] = [];
+          const until = performance.now() + ms;
+          const shown = (e: Element | null) => {
+            let o = e ? 1 : 0;
+            for (let x = e; x; x = x.parentElement) o *= Number(getComputedStyle(x).opacity);
+            return o;
+          };
+          const look = () => {
+            const time = document.querySelector<HTMLElement>('[data-testid="audience-timer-time"]');
+            const v = document.querySelector('video');
+            const words = (where: string) => {
+              const e = document.querySelector<HTMLElement>(where);
+              return e && shown(e) > 0.9 ? e.innerText.replace(/\s+/gu, ' ').trim() : '';
+            };
+            seen.push({
+              at: performance.now(),
+              time: time?.textContent ?? '',
+              timer: shown(time),
+              video: v?.currentTime ?? -1,
+              playing: v !== null && !v.paused && !v.ended,
+              slide: words('[data-layer="slide"]'),
+              message: words('[data-layer="messages"]'),
+              third: words('[data-testid="lower-third-layer"]'),
+            });
+            if (performance.now() < until) requestAnimationFrame(look);
+            else done(seen);
+          };
+          look();
+        }),
+      ms,
+    );
+  const seconds = (text: string) => text.split(':').reduce((s, n) => s * 60 + Number(n), 0);
+  const wrong: string[] = [];
+  let by = 0;
+  for (const [name, step] of [
+    ['an hour back', -HOUR],
+    ['an hour on', HOUR],
+    ['a day on', 24 * HOUR],
+    ['a day back', -24 * HOUR],
+    ['ten years back', -3653 * 24 * HOUR],
+    ['ten years on', 3653 * 24 * HOUR],
+  ] as const) {
+    await run({ type: 'clearAll' });
+    await run({ type: 'resetTimer', timerId });
+    await run({
+      type: 'setBackground',
+      background: { kind: 'media', mediaId, media: 'video', fit: 'fill', loop: false },
+    });
+    await goLive(win, deck, 0);
+    await run({
+      type: 'showLowerThird',
+      lowerThird: { ...NEW_LOWER_THIRD, id: `third ${name}`, lines: ['Placeholder name', '', ''] },
+    });
+    await run({ type: 'startTimer', timerId });
+    await run({ type: 'showAudienceTimer', timerId });
+    await run({ type: 'showMessage', message: { id: 'm', text: 'Placeholder message', seconds: 600 } });
+    await expect
+      .poll(async () => (await watch(0))[0], { timeout: 30_000 })
+      .toMatchObject({ timer: 1, playing: true, slide: 'Placeholder one', message: 'Placeholder message' });
+    await expect
+      .poll(async () => (await watch(0))[0]?.third, { timeout: 30_000 })
+      .toContain('Placeholder name');
+    const [was] = (await watch(1000)).slice(-1);
+    if (!was) throw new Error('nothing seen');
+    const after = watch(9000);
+    by += step;
+    await setClockBy(app, by);
+    const set = await hall.evaluate(() => performance.now());
+    const seen = await after;
+    writeFileSync(join(OUT, `step ${name}.png`), await hall.screenshot());
+    writeFileSync(join(OUT, `step ${name}.json`), JSON.stringify({ was, set, seen }, null, 1));
+    // Main looks at its clock five times a second: a page that slow for a second has a page's trouble, not a clock's.
+    const later = seen.filter((s) => s.at > set + 1000);
+    const say = (what: string, bad: Seen[]) => {
+      if (bad.length > 0)
+        wrong.push(
+          `${name}: ${what} in ${String(bad.length)} of ${String(later.length)} frames, as at ${String(Math.round((bad[0]?.at ?? 0) - set))} ms: ${JSON.stringify(bad[0])}`,
+        );
+    };
+    expect(later.length, `${name}: too few frames to judge by`).toBeGreaterThan(20);
+    say(
+      'the countdown cannot be seen',
+      later.filter((s) => s.timer < 0.99),
+    );
+    say(
+      'the countdown says another time',
+      later.filter((s) => Math.abs(seconds(was.time) - (s.at - was.at) / 1000 - seconds(s.time)) > 1.5),
+    );
+    say(
+      'the video stands',
+      later.filter((s) => !s.playing),
+    );
+    say(
+      'the video is at another place',
+      later.filter((s) => Math.abs(was.video + (s.at - was.at) / 1000 - s.video) > 1),
+    );
+    say(
+      'the slide is gone',
+      seen.filter((s) => s.slide !== was.slide),
+    );
+    say(
+      'the message is gone',
+      seen.filter((s) => s.message !== was.message),
+    );
+    say(
+      'the lower third is gone',
+      seen.filter((s) => s.third !== was.third),
+    );
+  }
+  expect(wrong).toEqual([]);
+});

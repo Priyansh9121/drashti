@@ -31,7 +31,7 @@ The buttons are three-dimensional in all 55, and in your own colours. In all but
 
 **Follow the computer**, the first choice, is **Black Royale** when the computer is set to dark and **White Royale** when it is set to light. It changes when the computer does. Your **Favourites** stand above the families, and **Your own** below them. Words stay easy to read in every colour. The hall's screens, the stream and the phones never change with it.
 
-The colours of alpha.30 and before are gone. A computer that had one of them opens in the new colour nearest to it, dark if it was dark and light if it was light. Colours of your own are kept.
+The colours of alpha.30 and before are gone. A computer that had one of alpha.29 or alpha.30 opens in the new colour nearest to it, dark if it was dark and light if it was light. One that had a colour from alpha.28 or before, other than Black or White, opens on **Follow the computer**. Colours of your own are kept.
 
 The buttons are three-dimensional in every colour. One goes down when it is pressed, and comes back up when you let go. **Next**, **Back**, **Oops**, **Black-out** and **Clear all** stay in their place.
 
@@ -140,6 +140,8 @@ A new install starts in **Bold**. A computer that had Drashti before keeps what 
 4. **File › Restore Library…** puts a backup back.
 
 ![Scheduled backups: the folder, the day and the time](../screenshots/scheduled-backups.png)
+
+When the library file is damaged, no backup is made, and the older ones are kept (since alpha.31). Drashti says so: ask the admin to put back the last one. If Drashti was stopped while it was copying a backup in, the library is as it was, and the next start says so: choose **File › Restore Library…** again.
 
 ## The drop folder
 

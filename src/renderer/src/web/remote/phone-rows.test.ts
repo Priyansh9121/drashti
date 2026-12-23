@@ -192,6 +192,8 @@ describe('the playlist’s rows on a phone (Session 55, Part 9)', () => {
       body: {
         presentationId: 'talk',
         slideIndex: 1,
+        // Its own slide, wherever another helper's change has moved it since the phone read the list (alpha.31).
+        slideId: 't2',
         arrangementId: null,
         playlist: { playlistId: 'pl', itemId: 'i-talk' },
       },

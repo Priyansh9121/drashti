@@ -288,6 +288,16 @@ describe('a place not on air 30 s after its try started (S02)', () => {
       expect(run.logs.join('\n')).not.toContain(KEY);
     });
 
+  it('connects again too when the computer’s clock is set back an hour meanwhile (alpha.31)', async () => {
+    const run = await goLive();
+    await noPicture(run.encoders()[0]);
+    await run.wait(5000);
+    vi.setSystemTime(Date.now() - 3_600_000);
+    await run.wait(BOUND);
+    expect(run.live().message, 'on air again, not an hour later').not.toBe('Connecting to YouTube…');
+    expect(run.retries().length).toBeGreaterThan(0);
+  });
+
   it('an encoder that keeps stopping keeps the place’s clock: each new try it brings does not start it again (T2, P8)', async () => {
     const run = await goLive();
     // Every 2 s the encoder stops; a new one starts 1 s later, and each time the place's try starts again with it.

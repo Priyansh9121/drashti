@@ -174,6 +174,33 @@ describe('the lower thirds’ animations', () => {
     expect(cutIntoUnits(['Placeholder'], animationById('fade-steady')).units).toBe(0);
   });
 
+  it('keeps the conjuncts of Tamil, Punjabi and Kannada whole, letter by letter', () => {
+    const cut = (line: string) =>
+      (cutIntoUnits([line], animationById('letter-fade-band-fade-steady')).pieces[0] ?? []).map(
+        (p) => p.text,
+      );
+    expect(cut('ஸ்ரீ பக்ஷி மட்டும்')).toEqual(['ஸ்ரீ', ' ', 'ப', 'க்ஷி', ' ', 'ம', 'ட்', 'டு', 'ம்']);
+    expect(cut('ਸ੍ਰੀ')).toEqual(['ਸ੍ਰੀ']);
+    expect(cut('ಕ್ಷಮೆ')).toEqual(['ಕ್ಷ', 'ಮೆ']);
+  });
+
+  it('keeps Hebrew and Arabic words whole, and words running against their line together', () => {
+    const cut = (line: string, id: string) =>
+      (cutIntoUnits([line], animationById(id)).pieces[0] ?? []).map((p) =>
+        p.unit === null ? p.text : `[${p.text}]`,
+      );
+    for (const id of ['letter-fade-band-fade-steady', 'word-fade-band-fade-steady']) {
+      // One after another from the right (the page's own direction does that), the letters of each joined.
+      expect(cut('كلمات تجريبية!', id)).toEqual(['[كلمات]', ' ', '[تجريبية]', '!']);
+      // A name in Latin letters is read from the left, so it is one; a number after it is its own.
+      expect(cut('מילים Placeholder name, 10 30', id)).toEqual(['[מילים]', ' ', '[Placeholder name, 10 30]']);
+      expect(cut('מילים 10 30', id)).toEqual(['[מילים]', ' ', '[10]', ' ', '[30]']);
+      // Arabic in a line from the left: one.
+      expect(cut('Name كلمات تجريبية here', id)).toEqual(['[Name]', ' ', '[كلمات تجريبية]', ' ', '[here]']);
+    }
+    expect(cut('كلمات تجريبية', 'line-rise-band-fade-steady')).toEqual(['[كلمات تجريبية]']);
+  });
+
   it('a new lower third is kept only with words, a look and an animation from the library', () => {
     expect(
       lowerThirdInputSchema.safeParse({ ...NEW_LOWER_THIRD, lines: ['Placeholder name', '', ''] }).success,

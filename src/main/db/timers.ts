@@ -59,12 +59,16 @@ export class TimerRepo {
     this.settings = new SettingsRepo(db);
   }
 
+  /** One of the two settings as it stands, by timer: what only a later Drashti can read too, so a save loses none. */
+  private stored(key: string): Record<string, unknown> {
+    const kept = this.settings.get(key);
+    return typeof kept === 'object' && kept !== null && !Array.isArray(kept) ? { ...kept } : {};
+  }
+
   /** The looks as they are kept, each read whole or left out (the default): letters, whatever they are drawn in. */
   private kept(): Record<string, AudienceTimerLook> {
-    const kept = this.settings.get(LOOKS);
-    if (typeof kept !== 'object' || kept === null || Array.isArray(kept)) return {};
     const out: Record<string, AudienceTimerLook> = {};
-    for (const [id, value] of Object.entries(kept)) {
+    for (const [id, value] of Object.entries(this.stored(LOOKS))) {
       const look = readTimerLook(value);
       if (look) out[id] = withDigits(look, 'letters');
     }
@@ -73,10 +77,8 @@ export class TimerRepo {
 
   /** How each timer that is not in letters is drawn, by id. */
   private digits(): Map<string, TimerDigits> {
-    const kept = this.settings.get(DIGITS);
-    if (typeof kept !== 'object' || kept === null || Array.isArray(kept)) return new Map();
     return new Map(
-      Object.entries(kept).flatMap(([id, value]) => {
+      Object.entries(this.stored(DIGITS)).flatMap(([id, value]) => {
         const digits = TIMER_DIGITS.find((d) => d === value);
         return digits && digits !== 'letters' ? [[id, digits] as const] : [];
       }),
@@ -85,17 +87,12 @@ export class TimerRepo {
 
   /** One timer's look kept (or let go, with null). */
   private keepLook(id: string, look: AudienceTimerLook | null): void {
-    const looks = Object.entries(this.kept()).filter(([kept]) => kept !== id);
-    this.settings.set(
-      LOOKS,
-      Object.fromEntries(look ? [...looks, [id, withDigits(look, 'letters')]] : looks),
-    );
-    const drawn = this.digits();
+    const { [id]: _look, ...looks } = this.stored(LOOKS);
+    this.settings.set(LOOKS, look ? { ...looks, [id]: withDigits(look, 'letters') } : looks);
+    const { [id]: was, ...drawn } = this.stored(DIGITS);
     const digits = look ? digitsOf(look) : 'letters';
-    if (digits === (drawn.get(id) ?? 'letters')) return;
-    if (digits === 'letters') drawn.delete(id);
-    else drawn.set(id, digits);
-    this.settings.set(DIGITS, Object.fromEntries(drawn));
+    if (digits === (was ?? 'letters')) return;
+    this.settings.set(DIGITS, digits === 'letters' ? drawn : { ...drawn, [id]: digits });
   }
 
   list(): TimerDefinition[] {
@@ -165,7 +162,8 @@ export class TimerRepo {
   remove(id: string): boolean {
     return this.db.transaction(() => {
       const removed = this.db.prepare('DELETE FROM timers WHERE id = ?').run(id).changes === 1;
-      if (removed && (Object.hasOwn(this.kept(), id) || this.digits().has(id))) this.keepLook(id, null);
+      if (removed && [LOOKS, DIGITS].some((key) => Object.hasOwn(this.stored(key), id)))
+        this.keepLook(id, null);
       return removed;
     })();
   }

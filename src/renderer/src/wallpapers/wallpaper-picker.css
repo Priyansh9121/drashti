@@ -273,6 +273,8 @@
 
   .wallpaper-picker [data-wallpaper-choice][aria-pressed='true'] [data-wallpaper-picture],
   .wallpaper-picker-badge {
+    /* Out of the system's colouring, which lays the theme's ground behind the badge's own words. */
+    forced-color-adjust: none;
     border-color: Highlight;
     background: Highlight;
     color: HighlightText;

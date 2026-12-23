@@ -1,4 +1,5 @@
 import { chance, light, mix, picture, smooth, tone, unit } from './kit';
+import { ours } from './store';
 
 /*
  * What the volcano and the rocket are made of (alpha.31): rock, smoke and lava worked out pixel by pixel, once, and kept
@@ -155,6 +156,7 @@ export function scratch(name: string, w: number, h: number): CanvasRenderingCont
     c = document.createElement('canvas');
     drawnOn.set(name, c);
   }
+  ours(drawnOn, c);
   // Given its size again, a canvas is as new.
   c.width = Math.max(1, Math.ceil(w));
   c.height = Math.max(1, Math.ceil(h));

@@ -30,7 +30,8 @@ export const GUIDE_ANSWERS: readonly GuideAnswer[] = [
     words: '**A countdown for the start**',
   },
   {
-    question: 'When a countdown should be one of the animations, a rocket or fireworks, what do I do?',
+    question:
+      'When a countdown should be one of the animations, a rocket, fireworks or one for children, what do I do?',
     doc: 'operator',
     words: '**Animated timers**',
   },

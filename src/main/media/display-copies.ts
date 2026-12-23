@@ -19,7 +19,8 @@ import { hashDisplayFile } from './display-file-hash';
 export const DISPLAY_DIR = 'display';
 const MAX_SOURCE_BYTES = MAX_DISPLAY_SOURCE_BYTES;
 const MAX_COPY_BYTES = MAX_DISPLAY_COPY_BYTES;
-const MAX_SOURCE_PIXELS = 50_000_000;
+/** A “50 megapixel” phone saves 8,192 × 6,144, a little over 50 million. */
+const MAX_SOURCE_PIXELS = 51_000_000;
 const RESERVE_BYTES = 2 * 1024 ** 3;
 const JOB_MS = 120_000;
 const SHA = /^[a-f0-9]{64}$/u;
@@ -202,12 +203,15 @@ export class DisplayCopies {
       if (!source.isFile() || source.size > MAX_SOURCE_BYTES)
         return failure('The picture is too large to prepare safely.');
       const header = await this.header(candidate);
-      if (!header) return failure('The picture header could not be read.');
+      if (!header)
+        return failure('Its size could not be read: save it again as a JPEG or PNG, then import that.');
       if (header.animated) return { ok: true, copy: null };
       const size = displayPictureSize(header.size, targets ?? this.deps.targets(), candidate.look ?? null);
       if (!size) return { ok: true, copy: null };
       if (header.size.width * header.size.height > MAX_SOURCE_PIXELS)
-        return failure('The picture has too many pixels to prepare safely.');
+        return failure(
+          `At ${header.size.width.toLocaleString('en')} × ${header.size.height.toLocaleString('en')} it is too large to show safely: save a smaller copy, up to 8,000 × 6,000, then import that.`,
+        );
       const key = keyOf(candidate.sha256, size);
       const cached = await this.cached(candidate, size, header);
       if (cached) return { ok: true, copy: cached };

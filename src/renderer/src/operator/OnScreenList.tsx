@@ -3,6 +3,7 @@ import type { LayerName } from '../../../shared/engine/state';
 import { useShowState } from '../practice/practice-store';
 import { SectionTitle } from '../ui/SectionTitle';
 import { cx } from '../ui/cx';
+import './on-screen-list.css';
 
 /*
  * What is on the screens now, layer by layer, where the open tool goes while none is open (alpha.31, the approved

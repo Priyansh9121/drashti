@@ -4,6 +4,9 @@
  * or address, and few wrong pairing codes.
  */
 
+/** The time by a clock nobody can set: the computer's as this process began, and what has gone by since. */
+export const steadyNow = (): number => Math.round(performance.timeOrigin + performance.now());
+
 /** A token bucket per key: `rate` a second on average, up to `burst` at once. */
 export class RateLimiter {
   private readonly buckets = new Map<string, { tokens: number; at: number }>();
@@ -11,7 +14,7 @@ export class RateLimiter {
   constructor(
     private readonly rate: number,
     private readonly burst: number,
-    private readonly now: () => number = () => Date.now(),
+    private readonly now: () => number = steadyNow,
   ) {}
 
   /** Reserve a whole count or none; existing callers count one request. */
@@ -52,7 +55,7 @@ export class WrongCodeLimiter {
     private readonly perAddress = 5,
     private readonly overall = 30,
     private readonly windowMs = 60_000,
-    private readonly now: () => number = () => Date.now(),
+    private readonly now: () => number = steadyNow,
   ) {}
 
   private recent(list: number[]): number[] {

@@ -65,9 +65,9 @@ With **Dots**, a full-screen countdown's last 10 seconds stand alone and large. 
 
 ## An animated timer
 
-**What it is.** Since alpha.31, fourteen moving pictures for a timer on the hall's screens, with the time as part of the picture. Each plays full screen or in a corner.
+**What it is.** Since alpha.31, twenty moving pictures for a timer on the hall's screens, six of them for children, with the time as part of the picture. Each plays full screen or in a corner.
 
-**When you would use it.** For a countdown the whole hall watches, such as the end of a break.
+**When you would use it.** For a countdown the whole hall watches, such as the end of a break. The children's ones are for a children's sabha.
 
 **How:**
 
@@ -76,7 +76,7 @@ With **Dots**, a full-screen countdown's last 10 seconds stand alone and large. 
 3. For a countdown, **See how it ends** plays your own timer's last ten seconds, larger. Then press **Save**.
 4. Press **Start**, then **Show for the audience**. **Hide** takes it off.
 
-The fourteen:
+For everyone:
 
 - **Volcano**: lava rises inside a mountain. At zero it erupts.
 - **Rocket launch**: a rocket stands on its pad while its fuel rises. At zero it flies away.
@@ -91,7 +91,16 @@ The fourteen:
 - **Sand glass**: sand runs down as the time goes. At zero the glass turns over.
 - **Old film**: the countdown of an old cinema film. At zero the film runs out and a gold star shines.
 - **Lotus**: a lotus opens on dark water. At zero it glows and lamps light round it.
-- **Mandir rises**: a mandir is built stone by stone before dawn. At zero the sun shines behind its top and its flag flies.
+- **Mandir rises**: Swaminarayan Akshardham in Robbinsville, New Jersey, is built stone by stone before dawn. In the last ten seconds its kalashes turn to gold and its flags go up. At zero all ten flags fly, petals fall and the sun shines on the stone.
+
+**For children**, under a heading of their own:
+
+- **Ten little chicks**: ten eggs lie in a nest beside a sleepy hen. In the last ten seconds a chick hatches each second. At zero the biggest egg opens, and out comes the smallest chick of all. They all lean on the hen, and the smallest falls asleep on her head.
+- **Sleepy lion**: a lion cub sleeps with the time lying on him, and a butterfly teases him. At zero he roars out leaves and confetti, and then comes a tiny hiccup. He hides behind a paw, then waves, the butterfly on his head.
+- **Popcorn**: corn kernels take a bath in a hot pot. In the last ten seconds one pops and flies out each second. At zero the lid goes and the rest pop. One sleeps through it all, and pops last.
+- **Elephant’s bath**: a little elephant sits in a tub that fills as the time goes, a duck on his head. In the last ten seconds he drinks it all. At zero he blows it out again, over everything.
+- **Tortoise and hare**: the tortoise walks on and never stops. The hare plays about, then falls asleep. At zero the tortoise stretches his neck and wins by a nose. The cup is far too large for him, and the hare lifts him onto his head.
+- **Penguin slide**: ten penguins wait at the top of an ice slide, and nobody dares. In the last ten seconds they go, one by one. At zero the smallest hops in with the greatest splash, and all ten wear golden sunglasses.
 
 Good to know:
 

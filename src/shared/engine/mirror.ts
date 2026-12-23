@@ -20,6 +20,7 @@ export class EngineMirror {
   private current: EngineState | null = null;
   private revision = -1;
   private run: string | undefined = undefined;
+  private set = 0;
 
   get state(): EngineState | null {
     return this.current;
@@ -34,6 +35,11 @@ export class EngineMirror {
     return this.run;
   }
 
+  /** How far Main's clock has been set in all when this copy's moments were written (EnginePatchMessage.clockSet). */
+  get clockSet(): number {
+    return this.set;
+  }
+
   apply(message: EngineMessage): MirrorResult {
     if (message.version !== ENGINE_STATE_VERSION) return 'incompatible';
     if (message.kind === 'snapshot') {
@@ -44,6 +50,7 @@ export class EngineMirror {
       this.current = message.state;
       this.revision = message.rev;
       if (message.session !== undefined) this.run = message.session;
+      this.set = message.clockSet ?? 0;
       return 'applied';
     }
     if (!this.current) return 'resync';
@@ -51,6 +58,7 @@ export class EngineMirror {
     if (message.baseRev !== this.revision) return 'resync';
     this.current = applyPatch(this.current, message.ops);
     this.revision = message.rev;
+    this.set = message.clockSet ?? 0;
     return 'applied';
   }
 }

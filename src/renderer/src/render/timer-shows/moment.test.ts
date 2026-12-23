@@ -107,6 +107,27 @@ describe('the moment an animated timer draws', () => {
     expect(at(T0, { kind: 'clock' }).text).toMatch(/^\d{1,2}:\d{2}$/u);
   });
 
+  it('has a clock in plain digits on a computer that writes its own', () => {
+    for (const locale of ['mr', 'bn', 'fa', 'ar-EG', 'ar-SA', 'en-AU', 'gu', 'hi', 'fi', 'ko'])
+      for (let minute = 0; minute < 24 * 60; minute += 7) {
+        const now = Date.UTC(2026, 11, 31, 0, minute);
+        const said = (language: string) =>
+          showMoment(
+            {
+              look: DEFAULT_TIMER_LOOK,
+              timer: timer({ kind: 'clock' }),
+              shownAt: now,
+              style: { locale: language, timeZone: 'Asia/Kolkata' },
+            },
+            now,
+            1920,
+            1080,
+          ).text;
+        // Of 24 hours or of 12, as the language has it.
+        expect([said('en-GB'), said('en-IN')], locale).toContain(said(locale).replace(/^0(\d)/u, '$1'));
+      }
+  });
+
   it('keeps its own colours until the operator chooses others', () => {
     expect(at(ZERO - 5000)).toMatchObject({ color: null, warn: null });
     const look = { color: '#7fa6ff', warn: { fromMs: 30_000, color: '#ff5a3c' } };

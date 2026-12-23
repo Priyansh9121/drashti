@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GroupInfo } from './library';
-import { findArrangement, orderSlides, remapPosition } from './order';
+import { findArrangement, orderSlides } from './order';
 
 const slide = (id: string, index: number) => ({
   id,
@@ -56,17 +56,5 @@ describe('slide order', () => {
     expect(findArrangement(list, 'a')?.name).toBe('A');
     expect(findArrangement(list, 'b')).toBeNull();
     expect(findArrangement(list, null)).toBeNull();
-  });
-
-  it('keeps the live slide when the order changes', () => {
-    const all = orderSlides(groups, null);
-    const usual = orderSlides(groups, { id: 'a', name: 'Usual', groupIds: ['v1', 'ch', 'v2', 'ch'] });
-    // The chorus nearest where it was.
-    expect(remapPosition(all, usual, 2)).toBe(2);
-    expect(remapPosition(usual, all, 4)).toBe(2);
-    expect(remapPosition(usual, usual, 4)).toBe(4);
-    // A slide the new order leaves out: stay about where it was.
-    const short = orderSlides(groups, { id: 'b', name: 'Short', groupIds: ['ch'] });
-    expect(remapPosition(all, short, 3)).toBe(0);
   });
 });

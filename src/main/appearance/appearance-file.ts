@@ -76,20 +76,34 @@ export const ownSchema = z
   })
   .strict();
 
+/** The things of a list that read, up to `max`: one this Drashti cannot read never takes the others with it. */
+const each = <T>(one: z.ZodType<T>, max: number) =>
+  z
+    .array(z.unknown())
+    .default([])
+    .catch([])
+    .transform((all) =>
+      all
+        .flatMap((value) => {
+          const read = one.safeParse(value);
+          return read.success ? [read.data] : [];
+        })
+        .slice(0, max),
+    );
+
+// Each thing in it is read by itself (alpha.31): a value only a later Drashti knows is this one's default, and the rest
+// of the file is kept, one's own colours and stars above all. Only a file that is no such file at all is set aside.
 const fileSchema = z.object({
   version: z.literal(1),
   choice: z.string().min(1).max(80),
-  motion: z.enum(INTERFACE_MOTIONS as [InterfaceMotion, ...InterfaceMotion[]]),
+  motion: z.enum(INTERFACE_MOTIONS as [InterfaceMotion, ...InterfaceMotion[]]).catch('calm'),
   // Session 40: absent in a file written before it.
-  own: z.array(ownSchema).max(OWN_MAX).default([]),
+  own: each(ownSchema, OWN_MAX),
   // Session 42: one's own second colours, by id; absent in a file written before it.
-  seconds: z.record(z.string(), z.string().regex(/^#[0-9a-f]{6}$/u)).default({}),
+  seconds: z.record(z.string(), z.unknown()).default({}).catch({}),
   // Session 60: Moving: On or Off, and the appearances starred; absent in a file written before it (Moving On).
-  moving: z.boolean().default(true),
-  favourites: z
-    .array(z.string().regex(/^[a-z0-9-]{1,80}$/u))
-    .max(FAVOURITES_MAX)
-    .default([]),
+  moving: z.boolean().default(true).catch(true),
+  favourites: each(z.string().regex(/^[a-z0-9-]{1,80}$/u), FAVOURITES_MAX),
   // alpha.28 UI pass: the Layout; absent in a file written before it (Saral). One this Drashti does not know (a later
   // Drashti's) reads as Saral, and the rest of the file is kept: never set aside for it.
   layout: z
@@ -130,7 +144,7 @@ export function readAppearance(userData: string, say: (line: string) => void): A
       favourites: [...new Set(favourites)],
       own: own.map((o) => {
         const second = seconds[o.id];
-        return second === undefined ? o : { ...o, second };
+        return typeof second === 'string' && /^#[0-9a-f]{6}$/u.test(second) ? { ...o, second } : o;
       }),
     };
   });

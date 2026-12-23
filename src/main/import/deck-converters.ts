@@ -5,10 +5,12 @@ import { join, win32 } from 'node:path';
 import type { PictureSource } from '../../shared/pictures';
 import { tidyNotes } from '../../shared/pictures';
 import { type PptxDeck, type PptxSlide, readPptxDeck } from './pictures';
-import { readZipEntries } from './zip';
+import { readZipEntries, ZipError } from './zip';
+import { fileProblem } from '../plain-errors';
 import { cutText } from '../../shared/text';
 import { letGo } from '../system/let-go';
 import { readKeyDeck } from './deck/key-deck';
+import { compoundKind } from './formats/docx';
 import type { OfficeCopies } from './deck/leftovers';
 import type { DeckShow } from './deck/show-setup';
 import type { StepTimes } from './step-times';
@@ -116,6 +118,14 @@ export async function findConverters(platform: NodeJS.Platform = process.platfor
 
 // ---- checking the file first -------------------------------------------------------------------
 
+const PROTECTED =
+  'This PowerPoint file is protected with a password. Open it in PowerPoint, take the password off (File › Info › Protect Presentation), save it, and import it again.';
+/** Beside a Keynote deck's scrambled parts when it has a password: what checks it, and its hint. */
+const KEY_LOCKS = ['.iwpv2', '.iwph'];
+const KEY_PROTECTED =
+  'This Keynote file is protected with a password. Open it in Keynote, take the password off (File › Change Password), save it, and import it again.';
+const OLD_KIND =
+  'This is an old PowerPoint file with a .pptx name. Open it in PowerPoint and save it as a PowerPoint Presentation (.pptx), then import that.';
 const OLE_SIGNATURE = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
 
 /**
@@ -135,13 +145,23 @@ export async function checkDeck(
     ok: false as const,
     message: `This file looks damaged (${detail}). If it opens in ${source === 'key' ? 'Keynote' : 'PowerPoint'}, save it again there (or save it as PDF) and import that.`,
   });
+  /** What its reader said; a file that went away, or may not be opened, is not a damaged one (alpha.31). */
+  const unread = (error: unknown) => {
+    if (error instanceof Error && 'code' in error && /^E[A-Z]+$/u.test(String(error.code)))
+      return { ok: false as const, message: fileProblem(error, 'read') };
+    // Only words written for this are quoted: never the engine's own (a part nested too deep, a number out of range).
+    const ours = error instanceof ZipError || (error instanceof Error && error.constructor === Error);
+    return damaged(ours ? error.message.replace(/\.$/u, '') : 'a part of it is not whole');
+  };
   if (source === 'pptx') {
     try {
       // What each slide does is read too (Session 54, C2), for the deck shown as it was.
       const deck = await readPptxDeck(path);
       return { ok: true, slides: deck.slides, deck };
     } catch (error) {
-      return damaged(error instanceof Error ? error.message.replace(/\.$/u, '') : String(error));
+      const kind = error instanceof ZipError ? await compoundKind(path).catch(() => null) : null;
+      if (kind) return { ok: false, message: kind === 'protected' ? PROTECTED : OLD_KIND };
+      return unread(error);
     }
   }
   if (source === 'ppt') {
@@ -154,7 +174,7 @@ export async function checkDeck(
         await handle.close();
       }
     } catch (error) {
-      return damaged(error instanceof Error ? error.message : String(error));
+      return unread(error);
     }
     return head.equals(OLE_SIGNATURE)
       ? { ok: true, slides: null, deck: null }
@@ -164,11 +184,16 @@ export async function checkDeck(
     try {
       const parts = await readZipEntries(
         path,
-        (name) => name === 'Index/Document.iwa' || name === 'index.apxl' || name === 'index.apxl.gz',
+        (name) =>
+          name === 'Index/Document.iwa' ||
+          name === 'index.apxl' ||
+          name === 'index.apxl.gz' ||
+          KEY_LOCKS.includes(name),
       );
+      if (KEY_LOCKS.some((name) => parts.has(name))) return { ok: false, message: KEY_PROTECTED };
       if (parts.size === 0) return damaged('it has no Keynote document inside');
     } catch (error) {
-      return damaged(error instanceof Error ? error.message.replace(/\.$/u, '') : String(error));
+      return unread(error);
     }
     // alpha.28 (#8): its slides, notes, videos, sounds and soundtrack as Drashti reads them itself. A document it cannot
     // read (Keynote '09's, or a newer Keynote's change) still comes in as its pictures.

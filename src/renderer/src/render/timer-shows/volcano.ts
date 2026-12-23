@@ -3,6 +3,7 @@ import { type DrawShow, END_MS } from './frame';
 import {
   between,
   chance,
+  labelled,
   lastSecond,
   light,
   type Metal,
@@ -195,8 +196,8 @@ export const volcano: DrawShow = (ctx, f) => {
   };
   castTime(ctx, f, cast, 0.2 + 0.62 * heat, {
     usual: [n, n.y, n.y + n.h * 0.72],
-    // Clear of a label, in a corner too, where the numbers stand close under it.
-    large: [n, Math.max(n.y - n.h * 0.22, h * 0.185), n.y + n.h * 0.73],
+    // Never up into a label: it may have two lines.
+    large: [n, labelled(f) ? n.y : Math.max(n.y - n.h * 0.22, h * 0.185), n.y + n.h * 0.73],
     back: 1000,
   });
 };

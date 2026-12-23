@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { statfsSync } from 'node:fs';
 import { lstat, mkdir, open, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Readable } from 'node:stream';
@@ -20,9 +19,11 @@ import {
   type UploadState,
   type UploadStatus,
 } from '../../shared/phone-files';
+import { diskFreeBytes } from '../disk-free';
 import { whatFileIs } from '../import/file-kind';
 import { realPlaceAsync } from '../media/contained';
 import { RateGate } from '../rate-gate';
+import { steadyNow } from './limits';
 
 /*
  * Files a phone adds (Session 54, D4), as the network worker takes them, so the main process, which carries the
@@ -104,11 +105,6 @@ const answer = (status: number, body: Record<string, unknown>): UploadAnswer => 
 const refuse = (status: number, message: string, extra: Record<string, unknown> = {}): UploadAnswer =>
   answer(status, { ok: false, message, ...extra });
 
-const freeOnDisk = (dir: string): number => {
-  const s = statfsSync(dir);
-  return s.bavail * s.bsize;
-};
-
 /** A piece's bytes, all of them, or null when it was cut short, let go, or is longer than it said. */
 function readPiece(body: PieceBody, piece: NonNullable<Upload['piece']>): Promise<Buffer | null> {
   return new Promise((resolve) => {
@@ -166,8 +162,8 @@ export class Uploads {
   private readonly wait: (ms: number) => Promise<void>;
 
   constructor(private readonly deps: UploadsDeps) {
-    this.now = deps.now ?? (() => Date.now());
-    this.free = deps.freeBytes ?? freeOnDisk;
+    this.now = deps.now ?? steadyNow;
+    this.free = deps.freeBytes ?? diskFreeBytes;
     this.wait =
       deps.wait ??
       ((ms) =>

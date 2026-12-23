@@ -30,6 +30,29 @@ const STILL_MS = 7600;
 const LAST_MS = 10_000;
 const AFTER_MS = 700;
 
+/**
+ * The gallery's pictures rest one after another: one's files are loaded, and it is drawn before the next one's are asked
+ * for, as only a few shows keep theirs (render/timer-shows/art.ts).
+ */
+let before = Promise.resolve();
+/** `wanted`: not when it is gone, or drawn otherwise, by the time it is its turn. */
+function inTurn(wanted: () => boolean, ready: () => Promise<void>, draw: () => void): void {
+  before = before.then(async () => {
+    if (!wanted()) return;
+    await ready();
+    if (!wanted()) return;
+    await new Promise<void>((done) => {
+      whenFree(() => {
+        try {
+          if (wanted()) draw();
+        } finally {
+          done();
+        }
+      });
+    });
+  });
+}
+
 export function TimerShowPicture({
   show,
   color,
@@ -64,14 +87,11 @@ export function TimerShowPicture({
       drawShow(ctx, show, showMoment(shown, WHOLE_MS - left, w, h));
       onDrawn();
     };
-    let here = true;
-    let cancel: () => void = () => undefined;
+    let wanted = true;
     let frame = 0;
-    const rest = () => {
-      if (here) cancel = whenFree(() => draw(STILL_MS));
-    };
+    const ready = () => showReady(show, showMoment(shown, 0, 2, 2).font);
     const play = () => {
-      if (!here) return;
+      if (!wanted) return;
       // On from the picture it is, then all ten seconds each time.
       let from = STILL_MS;
       let start: number | null = null;
@@ -92,10 +112,17 @@ export function TimerShowPicture({
         frame = requestAnimationFrame(step);
       });
     };
-    void showReady(show, showMoment(shown, 0, 2, 2).font).then(playing ? play : rest);
+    if (playing) void ready().then(play);
+    else
+      inTurn(
+        () => wanted,
+        ready,
+        () => {
+          draw(STILL_MS);
+        },
+      );
     return () => {
-      here = false;
-      cancel();
+      wanted = false;
       cancelAnimationFrame(frame);
     };
   }, [show, color, font, playing, onDrawn]);

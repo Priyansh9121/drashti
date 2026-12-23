@@ -4,6 +4,7 @@ import type { ClockStyle } from '../../../shared/format';
 import type { StageBox } from '../../../shared/stage-layouts';
 import { STAGE_HEIGHT } from '../../../shared/stage-layouts';
 import { stageClockText, stageTimerText } from '../../../shared/stage-timer';
+import { wallAhead } from '../../../shared/wall-clock';
 
 /*
  * A stage layout box's own look as it draws (Session 54, render/StageLayoutView.tsx): a fill behind the whole
@@ -77,7 +78,7 @@ export function fitAgain(
       ? state.timers.filter((t) => t.id === box.timerId)
       : state.timers.filter((t) => t.kind !== 'clock' && (t.startedAt !== null || t.elapsedMs > 0));
     time = shown.map((t) => shape(stageTimerText(t, now, style, box.format))).join(' ');
-  } else if (box.kind === 'clock') time = shape(stageClockText(now, style, box));
+  } else if (box.kind === 'clock') time = shape(stageClockText(now + wallAhead(), style, box));
   return JSON.stringify([
     box.bold === true,
     box.fill !== undefined,

@@ -174,3 +174,5 @@ Two screens with one name (two TVs of one model take their display's name) are t
 4. After the sabha, **Help › Report a Problem…** to tell whoever looks after Drashti (or **Save Diagnostics** when it can't be sent).
 
 ![The operator window with a placeholder sabha running](../screenshots/operator-1920x1080.png)
+
+If it says **Drashti could not start**, start it again. If that shows again, restart the computer, then ask the admin. If it says **Drashti cannot open its library**, do what the message says, or ask the admin (the admin's guide, section 5).

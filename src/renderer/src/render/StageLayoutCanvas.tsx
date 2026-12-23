@@ -13,7 +13,7 @@ import { timerDuration } from '../../../shared/timers';
 import { type ArrivalFilter, exceptStudioFaces, useFontArrivals, withTextBoxes } from './font-arrivals';
 import { fontFamilyFor, LANG_FONT_STACK } from './fonts';
 import { backgroundWords, kindName, screensStateWords, StageText } from './StageView';
-import { textLang } from './lang';
+import { OWN_DIRECTION, textLang } from './lang';
 import { boxFillStyle, boxWordsStyle, fitAgain, fitLargest } from './stage-box-look';
 import { StageClockText } from './StageClockText';
 import { StageTimerText } from './StageTimerText';
@@ -23,6 +23,7 @@ import { ClockStyleContext } from './clock-style';
 import { type ClockStyle, formatClock } from '../../../shared/format';
 import { stageMessageColors, stageMessageData } from './StageMessageBanner';
 import { STAGE_SIZE_FACTOR } from '../../../shared/stage-message';
+import { wallAhead } from '../../../shared/wall-clock';
 import {
   atMessageFit,
   messageAlign,
@@ -231,7 +232,7 @@ function BoxContents({
       return slide && slide.notes.trim() !== '' ? (
         <p
           lang={textLang(slide.notes)}
-          style={{ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
+          style={{ ...OWN_DIRECTION, margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
         >
           {slide.notes}
         </p>
@@ -317,6 +318,7 @@ function BoxContents({
           // Its flash and its own size against the box's (Session 55, Part 15; a box that fits its words fills it).
           {...stageMessageData(state.stageCall)}
           style={{
+            ...OWN_DIRECTION,
             fontSize: `${String(STAGE_SIZE_FACTOR[state.stageCall?.size ?? 'standard'])}em`,
             // Its colours, or amber with the box's own words' colour (24 Nov 2026).
             ...stageMessageColors(state.stageCall, now, box.color),
@@ -385,7 +387,7 @@ function BoxContents({
       return (
         <p
           lang={textLang(box.text ?? '')}
-          style={{ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
+          style={{ ...OWN_DIRECTION, margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
         >
           {box.text ?? ''}
         </p>
@@ -423,7 +425,7 @@ export function StageLayoutCanvas({
   // Main's way of writing the time (Sessions 31–36, I18N-8): given, or the page's.
   const pageStyle = useContext(ClockStyleContext);
   const style = clockStyle ?? pageStyle;
-  const clock = formatClock(now, style);
+  const clock = formatClock(now + wallAhead(), style);
   // A box showing a slide's words draws them in their own fonts (StageText), which may be one of the Lower Thirds
   // studio's: fitted again at those faces too. Every other box's words are in the bundled fonts (R03).
   const current = state.layers.slide?.slide;

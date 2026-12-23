@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -113,6 +113,29 @@ function sheetChecks(component: string, sheet: string, rules: Rules): void {
  * screen reader alone). In forced colours the track has an edge in the theme's text colour and the fill is the
  * theme's highlight, kept out of the Canvas.
  */
+/*
+ * Words on the theme's highlight (alpha.31): the system lays the theme's ground (a "backplate") behind words it colours
+ * itself, so HighlightText on a highlight left to it was white on white: the playlist's row on the screens and the lit
+ * Wallpaper had no words at all. Whatever says HighlightText leaves the system's colouring.
+ */
+describe('words on the highlight in forced colours', () => {
+  const said = /(?<![-\w])color:\s*HighlightText/u;
+  const sheets = readdirSync(RENDERER, { recursive: true, encoding: 'utf8' }).filter(
+    (path) => path.endsWith('.css') && said.test(read(path)),
+  );
+  it('leave the system’s colouring, wherever they are', () => {
+    expect(sheets.length).toBeGreaterThan(2);
+    for (const path of sheets) {
+      const sheet = read(path).replace(/\/\*[\s\S]*?\*\//gu, '');
+      for (const found of sheet.matchAll(new RegExp(said, 'gu'))) {
+        // Its rule, or the rule that rule stands in: back to where the nearest one inside the @media starts.
+        const before = sheet.slice(Math.max(0, sheet.lastIndexOf('\n  }', found.index)), found.index + 200);
+        expect(before, `${path}: ${found[0]}`).toContain('forced-color-adjust: none');
+      }
+    }
+  });
+});
+
 describe('a progress bar in forced colours (F5)', () => {
   const rules = forcedRules('ui/progress-forced-colors.css');
   sheetChecks('ui/Progress.tsx', 'ui/progress-forced-colors.css', rules);

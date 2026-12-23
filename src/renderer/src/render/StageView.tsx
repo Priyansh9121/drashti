@@ -9,12 +9,13 @@ import type { HallPicture } from '../../../shared/stage-layouts';
 import type { TimerState } from '../../../shared/timers';
 import { NO_AUDIENCE } from './audience-picture';
 import { fontFamilyFor } from './fonts';
-import { htmlLang, textLang } from './lang';
+import { htmlLang, OWN_DIRECTION, textLang } from './lang';
 import { translitSource } from '../../../shared/tracks';
 import { TimerText } from './TimerText';
 import { useNow } from './useNow';
 import { ClockStyleContext } from './clock-style';
 import { type ClockStyle, formatClock } from '../../../shared/format';
+import { wallAhead } from '../../../shared/wall-clock';
 import { StageMessageOnStage } from './StageMessageBanner';
 import { createTextSizeObserver, type TextSizes } from './observe-text-sizes';
 
@@ -124,6 +125,7 @@ export function StageText({
           data-prepared-translation={el.preparedTranslation ? 'true' : undefined}
           lang={el.lang ? htmlLang(el.lang, source) : undefined}
           style={{
+            ...OWN_DIRECTION,
             margin: '0 0 0.35em',
             whiteSpace: 'pre-wrap',
             overflowWrap: 'anywhere',
@@ -290,7 +292,7 @@ export function StageView({
   const next = state.next;
   // Main's way of writing the time (Sessions 31–36, I18N-8): given, or the page's.
   const pageStyle = useContext(ClockStyleContext);
-  const clock = formatClock(now, clockStyle ?? pageStyle);
+  const clock = formatClock(now + wallAhead(), clockStyle ?? pageStyle);
   const background = state.layers.background;
   const currentSlide = slide && !slide.slide.deck ? languageView(slide.slide, languages) : null;
   const nextSlide = next?.kind === 'slide' && !next.slide.deck ? languageView(next.slide, languages) : null;
@@ -348,6 +350,7 @@ export function StageView({
               data-testid="stage-notes"
               lang={textLang(slide.notes)}
               style={{
+                ...OWN_DIRECTION,
                 fontSize: 40,
                 lineHeight: 1.3,
                 color: '#fde68a',

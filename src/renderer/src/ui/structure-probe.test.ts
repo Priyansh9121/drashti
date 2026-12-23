@@ -221,6 +221,23 @@ describe('GPU probes wait for structural completion and a completed compositor d
     expect(page.screenshot).toHaveBeenCalledOnce();
   });
 
+  it('does not wait for the light over the bar once it is held while it passes, and does while it passes', async () => {
+    const light = {
+      ...animation(new Promise<void>(() => undefined)),
+      effect: { getComputedTiming: () => ({ endTime: 6500 }), target: { closest: () => ({}) } },
+    };
+    animations = [light];
+    const ready = waitForStructuralPaint(page);
+    await frame();
+    await Promise.resolve();
+    expect(page.screenshot).not.toHaveBeenCalled();
+    light.playState = 'paused';
+    await frame();
+    draw.resolve();
+    await ready;
+    expect(page.screenshot).toHaveBeenCalledOnce();
+  });
+
   it('still requires a rendered draw when Off starts no animations', async () => {
     const completed = vi.fn();
     const ready = waitForStructuralPaint(page).then(completed);

@@ -1,8 +1,9 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RateLimiter, WrongCodeLimiter } from './limits';
+import { MediaLinks } from './media-serving';
 import { apiQuery, listWebFiles, safeRequestPath } from './web-files';
 
 describe('limits on the network', () => {
@@ -42,6 +43,35 @@ describe('limits on the network', () => {
     expect(limit.allowed('192.168.1.50')).toBe(true);
     for (let i = 0; i < 30; i++) limit.failed(`10.0.0.${i}`);
     expect(limit.allowed('192.168.1.99')).toBe(false);
+  });
+});
+
+describe('the computer’s clock set to another time meanwhile (alpha.31)', () => {
+  const HOUR = 3_600_000;
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('set back, a phone that once typed five wrong codes is not kept out for as long again; set on, guessing is no freer', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'performance'] });
+    const limit = new WrongCodeLimiter();
+    for (let i = 0; i < 5; i++) limit.failed('192.168.1.50');
+    vi.setSystemTime(Date.now() + HOUR);
+    expect(limit.allowed('192.168.1.50'), 'the clock set on: still the same minute').toBe(false);
+    vi.advanceTimersByTime(60_001);
+    expect(limit.allowed('192.168.1.50')).toBe(true);
+    vi.setSystemTime(Date.now() - 2 * HOUR);
+    expect(limit.allowed('192.168.1.50'), 'the clock set back: that minute is long over').toBe(true);
+  });
+
+  it('set on by a day, a phone’s link to the video it is playing still opens it', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'performance'] });
+    const links = new MediaLinks();
+    const { ticket, until } = links.make('device-1', 'media-1');
+    vi.setSystemTime(Date.now() + 24 * HOUR);
+    expect(links.check(ticket, 'media-1')).toBe('device-1');
+    vi.advanceTimersByTime(until);
+    expect(links.check(ticket, 'media-1')).toBeNull();
   });
 });
 

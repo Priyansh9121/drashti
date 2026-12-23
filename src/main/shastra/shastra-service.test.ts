@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readShastraFile } from '../../shared/shastra';
 import type { FitTargets } from '../../shared/shastra-slides';
@@ -5,6 +7,9 @@ import { FIT_EVERYWHERE } from '../../shared/shastra-slides';
 import { DEFAULT_THEME } from '../../shared/themes';
 import { openDatabase } from '../db/database';
 import { ShastraRepo } from '../db/shastra';
+import { ShowEngine } from '../engine/show-engine';
+import { RecordingTransport } from '../engine/testing';
+import { savedFrom } from '../recovery/live-state';
 import { ShastraService, type ShastraServiceDeps } from './shastra-service';
 
 /* Passages as the engine and the slide grid see them (placeholder texts only). */
@@ -47,6 +52,42 @@ function setup(media?: ShastraServiceDeps['media']) {
     },
   };
 }
+
+describe('a start after a crash', () => {
+  const lowerThird: FitTargets = { designed: 'none', lowerThirds: [null] };
+  const english: FitTargets = { designed: ['en'], lowerThirds: [] };
+  /** The third verse's second (or last, -1) piece up, and the show put back by a new run where the screens in use need `then`. */
+  const again = (piece: number, then: FitTargets) => {
+    const { service, setTargets } = setup();
+    setTargets(lowerThird);
+    const run = () => new ShowEngine(service, new RecordingTransport(), () => 1000);
+    const engine = run();
+    const slides = service.order('shastra:pg#1-3')?.slides ?? [];
+    const pieces = slides.filter((s) => s.id.startsWith('shastra:pg#1-3#3.'));
+    const slideIndex = slides.findIndex((s) => s === pieces.at(piece));
+    expect(pieces.length, 'the pieces of the third verse on a lower third').toBeGreaterThan(5);
+    engine.dispatch({ type: 'goLive', presentationId: 'shastra:pg#1-3', slideIndex });
+    setTargets(then);
+    const next = run();
+    next.restore(savedFrom(engine.current, 'run'));
+    return next.current.layers.slide?.slide.id;
+  };
+
+  it('with a verse’s second piece up: the same piece, where the screens need the same', () => {
+    expect(again(1, lowerThird)).toBe('shastra:pg#1-3#3.2');
+  });
+
+  it('with a piece up that the screens in use no longer need: the same verse, from its first', () => {
+    expect(again(-1, english)).toBe('shastra:pg#1-3#3.1');
+  });
+
+  it('knows what the screens in use need before it puts the show back', () => {
+    const index = readFileSync(join(__dirname, '..', 'index.ts'), 'utf8');
+    const set = index.indexOf('passageTargets = () => fitTargets(');
+    expect(set).toBeGreaterThan(0);
+    expect(set).toBeLessThan(index.indexOf('engine.restore(saved)'));
+  });
+});
 
 describe('ShastraService', () => {
   it('gives the engine a passage’s slides, a long item over several', () => {

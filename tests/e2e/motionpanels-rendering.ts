@@ -1,5 +1,7 @@
 /** Wait for actual animation completion, including exit copies in their own shadow roots. */
 export async function structuralAnimationsFinished(): Promise<void> {
+  const light = (animation: Animation) =>
+    Boolean((animation.effect as KeyframeEffect | null)?.target?.closest('[data-touch-layer]'));
   const pending = () => {
     const animations = document.getAnimations();
     for (const host of document.querySelectorAll('[data-leaving-host]'))
@@ -9,16 +11,19 @@ export async function structuralAnimationsFinished(): Promise<void> {
         animation.playState !== 'finished' &&
         animation.playState !== 'idle' &&
         // The light over the bar, held where it is while something is live (light-pace31.ts): as `settled` in a11y.ts.
-        !(
-          animation.playState === 'paused' &&
-          (animation.effect as KeyframeEffect | null)?.target?.closest('[data-touch-layer]')
-        ) &&
+        !(animation.playState === 'paused' && light(animation)) &&
         animation.effect?.getComputedTiming().endTime !== Infinity,
     );
   };
   for (;;) {
     // Cancellation is also completion (hover, Off, reduced motion). Never finish or fast-forward an animation.
-    await Promise.allSettled(pending().map((animation) => animation.finished));
+    // That light may still pass as this begins and be held while it is waited for (Black-out is the show too): its
+    // `finished` would then not settle for five minutes, so it alone is looked at again each frame.
+    await Promise.allSettled(
+      pending()
+        .filter((animation) => !light(animation))
+        .map((animation) => animation.finished),
+    );
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     // Completion callbacks may commit another animation or remove an inert exit/drag decoration this frame.
     if (

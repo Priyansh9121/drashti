@@ -178,6 +178,43 @@ describe('the phone camera connection and permission boundary', () => {
     expect(f.request).toHaveBeenCalledOnce();
   });
 
+  it('a Wi-Fi gone without a word is noticed, and the camera comes back by itself (alpha.31)', async () => {
+    vi.useFakeTimers();
+    const f = fixture();
+    f.client.connect(INVITATION);
+    const old = f.paired();
+    await f.client.startCamera();
+    // Ten quiet minutes with Drashti there: the one connection stays.
+    for (let i = 0; i < 30; i++) {
+      await vi.advanceTimersByTimeAsync(20_000);
+      old.message({ type: 'here' });
+    }
+    expect(f.client.snapshot.connection).toBe('connected');
+    expect(f.sockets).toHaveLength(1);
+    // Then not a word more, not even that it closed.
+    await vi.advanceTimersByTimeAsync(50_000);
+    expect(f.client.snapshot.connection, 'said over a connection long gone').not.toBe('connected');
+    expect(f.sockets, 'tried again').toHaveLength(2);
+    // A try that hangs is given up for the next one too, for as long as it takes.
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(f.sockets.length).toBeGreaterThan(8);
+    const current = f.sockets.at(-1);
+    if (current?.readyState === 3) await vi.advanceTimersByTimeAsync(15_000);
+    const back = f.sockets.at(-1);
+    if (!back) throw new Error('Expected a replacement socket');
+    back.open();
+    expect(JSON.parse(back.send.mock.calls[0]?.[0] ?? 'null') as unknown).toMatchObject({ type: 'resume' });
+    back.message({ type: 'paired', cameraId: CAMERA });
+    old.message({ type: 'here' });
+    expect(f.client.snapshot.connection).toBe('connected');
+    expect(JSON.parse(back.send.mock.calls[1]?.[0] ?? 'null') as unknown).toEqual({
+      type: 'ready',
+      ready: true,
+    });
+    expect(f.track.stop).not.toHaveBeenCalled();
+    expect(f.request).toHaveBeenCalledOnce();
+  });
+
   it('a policy revoke or hidden page stops capture, and returning to the tab never recaptures automatically', async () => {
     const f = fixture();
     f.client.connect(INVITATION);

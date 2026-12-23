@@ -573,7 +573,9 @@ export function LayerBar({
       data-variant="warning"
       // Simple Mode's Undo puts back what Clear all took down: its key, for a screen reader.
       aria-keyshortcuts={putBackKeys(simple, platform, keymap)}
-      onClick={() => {
+      onClick={(e) => {
+        // Clear all double-clicked: the second press lands here, and never brings back what the first took off.
+        if (e.detail > 1) return;
         if (!practiceKey('putBack')) void dispatch({ type: 'putBack' });
       }}
       // Its 10 s stand still while the pointer rests on it or the keyboard is on it (only the keyboard's ring: a click

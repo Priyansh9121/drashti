@@ -260,7 +260,7 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
     fromSaved = true;
     log.info('Node: showing the last picture kept, until Main answers');
   }
-  /** What to add to this computer's own clock (as the windows read it) to get Main's engine clock. */
+  /** What to add to this computer's own clock (as the windows read it) to get the show's time (PageTime). */
   const outputOffset = () => deps.clockSkewMs + offsetMs;
   const engineNow = () => Date.now() + outputOffset();
   // A node shows only while it hears a Main let in (Session 54, access by Gmail: main-access.ts): until then, when
@@ -291,7 +291,8 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
       : state.pictures;
     let drawing = pictures === state.pictures ? state : { ...state, pictures };
     const stop = mainAccess.stop;
-    if (stop && !drawing.stopped) drawing = { ...drawing, stopped: stop };
+    // Its moment as Main's moments are: moved with Main's clock, which the pages take off again.
+    if (stop && !drawing.stopped) drawing = { ...drawing, stopped: { at: stop.at + mirror.clockSet } };
     return drawing;
   };
   const snapshot = (outputs = true, localCopies = true): EngineSnapshotMessage => ({
@@ -301,8 +302,9 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
     state: outputs
       ? shown(mirror.state ?? initialEngineState(), localCopies)
       : (mirror.state ?? initialEngineState()),
-    sentAt: engineNow(),
+    sentAt: engineNow() + mirror.clockSet,
     ...(mirror.session !== undefined ? { session: mirror.session } : {}),
+    ...(mirror.clockSet && { clockSet: mirror.clockSet }),
   });
   const transport = new IpcTransport((error, target) => {
     log.warn(`Node: could not send the show to window ${target.id}`, error);
@@ -756,6 +758,7 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
   const fromMain = (message: ToNode) => {
     switch (message.type) {
       case 'engine': {
+        const clockWas = mirror.clockSet;
         const result = mirror.apply(message.message);
         if (result === 'applied') {
           if (message.message.kind === 'snapshot') {
@@ -770,20 +773,23 @@ export function startNode(deps: NodeAppDeps): NodeAppHandle {
           transport.broadcast(
             m.kind === 'snapshot'
               ? { ...m, state: shown(m.state) }
-              : {
-                  ...m,
-                  ops: m.ops.map((op) =>
-                    op.path.length === 1 && op.path[0] === 'pictures'
-                      ? {
-                          ...op,
-                          value: picturesWithLocalDisplayCopies(
-                            mirror.state?.pictures ?? {},
-                            displayFilePresent,
-                          ),
-                        }
-                      : op,
-                  ),
-                },
+              : mainAccess.stop && mirror.clockSet !== clockWas
+                ? // The black's own moment moves with Main's clock too, and no patch of Main's holds it.
+                  snapshot()
+                : {
+                    ...m,
+                    ops: m.ops.map((op) =>
+                      op.path.length === 1 && op.path[0] === 'pictures'
+                        ? {
+                            ...op,
+                            value: picturesWithLocalDisplayCopies(
+                              mirror.state?.pictures ?? {},
+                              displayFilePresent,
+                            ),
+                          }
+                        : op,
+                    ),
+                  },
           );
           // Keep Main's full copy metadata for restart and download priority, including this node's access stop.
           saver.update(snapshot(true, false), offsetMs);

@@ -11,10 +11,9 @@ import { LiveBadge } from '../../ui/Badge';
 import { cx } from '../../ui/cx';
 import { ChevronDown, ChevronRight, FileText, ListMusic } from '../../ui/icons';
 import { Loading } from '../../ui/States';
-import { api } from '../device';
 import { PhoneEmpty } from '../PhoneStates';
 import { PRESS_EDGE, PRESS_SHOW } from '../press';
-import { tap } from '../taps';
+import { press, tap } from '../taps';
 import { TIMER_ALONE_WORDS } from './phone-mode';
 import { phoneRows, rowTap } from './phone-rows';
 import { readDocsFor, toggleFolded, usePhoneTools } from './phone-tools-store';
@@ -30,9 +29,6 @@ import { showPlaylist, useRemote } from './remote-store';
  * sounds, video inputs, kirtans, words), a long press for its menu, Manage playlists…, a folder's own
  * rows, Repeat Slides and the wallpapers under the rows: none of them now (the network refuses them from a phone).
  */
-
-const post = (path: string, body: Record<string, unknown>) => () =>
-  api<{ rev?: number }>(path, { method: 'POST', body });
 
 /** A slide's small picture: its background cue's picture behind it, as the remote's thumbnails draw slides. */
 function SlidePicture({ row }: { row: Extract<MiddleRow, { kind: 'slide' }> }) {
@@ -74,7 +70,7 @@ function useLive(playlistId: string | null) {
   // The slide up from that row (a timer up alone is no slide of it).
   const slide = useEngine((s) => {
     const shown = s.state?.layers.slide;
-    return shown && !shown.timer ? shown.slideIndex : null;
+    return shown && !shown.timer && s.state?.live.goneAt === undefined ? shown.slideIndex : null;
   });
   return { item, slide };
 }
@@ -106,7 +102,7 @@ function Rows({
   const go = (row: MiddleRow) => {
     const does = rowTap(row, playlistId, false);
     if (does.kind === 'fold') toggleFolded(does.itemId);
-    else if (does.kind === 'post') void tap(post(does.path, does.body));
+    else if (does.kind === 'post') void tap(press(does.path, does.body));
   };
   return (
     <ul className="space-y-1.5" data-testid="remote-items">

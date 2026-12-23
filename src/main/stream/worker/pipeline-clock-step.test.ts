@@ -1,0 +1,81 @@
+import type * as ChildProcesses from 'node:child_process';
+import { Writable } from 'node:stream';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { STREAM_PRESETS } from '../../../shared/stream';
+import { exitFirstChild } from '../../testing/exit-first-child';
+import { StreamPipeline } from './pipeline';
+
+/*
+ * The computer's clock set to another time, or the computer asleep, while Drashti streams with no sound from the page
+ * for a moment (alpha.31): silence keeps the stream's time then. FFmpeg is a stand-in that counts what it is given;
+ * nothing is started and nothing goes anywhere.
+ */
+
+const spawn = vi.hoisted(() => vi.fn());
+vi.mock('node:child_process', async (importOriginal) => {
+  const actual = await importOriginal<typeof ChildProcesses>();
+  return { ...actual, spawn, default: { ...actual, spawn } };
+});
+
+const HOUR = 3_600_000;
+/** One second of the stream's sound (48,000 frames of two 4-byte samples), and a picture's few bytes on top. */
+const SECOND = 48_000 * 2 * 4;
+
+let pipeline: StreamPipeline | null = null;
+afterEach(() => {
+  pipeline?.stop();
+  pipeline = null;
+  spawn.mockReset();
+  vi.useRealTimers();
+});
+
+describe('the clock set to another time while the stream has no sound from its page', () => {
+  it.each([1500, 5000, 9000, -9000, HOUR, -HOUR, 24 * HOUR, -24 * HOUR, 3653 * 24 * HOUR, -3653 * 24 * HOUR])(
+    'by %d ms: silence goes on at the pace of the sound, neither all of that time at once nor none',
+    async (by) => {
+      vi.useFakeTimers({
+        toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+      });
+      vi.setSystemTime(new Date(2026, 11, 23, 6, 0, 0));
+      let given = 0;
+      spawn.mockImplementation(() => {
+        const child = exitFirstChild();
+        child.stdin.destroy();
+        const stdin = new Writable({
+          write(chunk: Buffer, _encoding, done) {
+            given += chunk.length;
+            done();
+          },
+        });
+        Object.assign(child, { stdin });
+        process.nextTick(() => {
+          child.emit('spawn');
+        });
+        return child;
+      });
+      const p = new StreamPipeline({ status: () => undefined, log: () => undefined });
+      pipeline = p;
+      await p.start({
+        ffmpeg: 'placeholder-ffmpeg',
+        platform: process.platform,
+        preset: { ...STREAM_PRESETS.weak, width: 320, height: 180, videoKbps: 800 },
+        encoder: 'libx264',
+        caFile: null,
+      });
+      p.fromProgram({ kind: 'format', width: 16, height: 16, format: 'I420' });
+      p.goLive(['rtmp:', '', '127.0.0.1:1935', 'live2'].join('/'), 'made-up-placeholder');
+      p.fromProgram({ kind: 'video', data: new Uint8Array(16 * 16 * 1.5).fill(90).buffer });
+      const secondsIn = async (seconds: number) => {
+        const before = given;
+        await vi.advanceTimersByTimeAsync(seconds * 1000);
+        return (given - before) / SECOND;
+      };
+      const usual = await secondsIn(10);
+      expect(usual).toBeGreaterThan(9);
+      vi.setSystemTime(Date.now() + by);
+      const after = await secondsIn(10);
+      expect(after, 'the encoder is given this many seconds in the 10 s after').toBeLessThan(usual + 1);
+      expect(after, 'the stream stands still').toBeGreaterThan(usual - 1.5);
+    },
+  );
+});

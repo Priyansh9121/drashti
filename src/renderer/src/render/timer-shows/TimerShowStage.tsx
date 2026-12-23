@@ -3,8 +3,8 @@ import { drawsWithoutChip } from '../chipless';
 import { clockHeld, engineNow, onClockJump } from '../clock';
 import { usePageReducedMotion } from '../page-reduced-motion';
 import type { TimerShow } from '../../../../shared/timer-look';
-import { artHere, loadArt } from './art';
 import type { ShowFrame } from './frame';
+import { holdShow } from './let-go';
 import { drawnFor, standing } from './moment';
 import { FULL_PACE, paceAfter } from './pace';
 import { canvasSize, drawShow, hidden, showFont } from './paint';
@@ -114,24 +114,20 @@ export function TimerShowStage({
     whole();
     let here = true;
     const { font } = frameAt(engineNow(), 2, 2);
-    const come = async () => {
-      if (drawn.current.font !== font) {
-        await showFont(font);
+    if (drawn.current.font !== font)
+      void showFont(font).then(() => {
         if (!here) return;
         drawn.current.font = font;
         whole();
-      }
-      // The time alone until its rendered pictures are here, if it has any.
-      if (artHere(show)) return;
-      await loadArt(show);
-      if (here) whole();
-    };
-    void come();
+      });
+    // The time alone until its rendered pictures are here, if it has any; and all of its own stays while it is up.
+    const down = holdShow(show, whole);
     const off = onClockJump(whole);
     const sized = new ResizeObserver(whole);
     if (ref.current) sized.observe(ref.current);
     return () => {
       here = false;
+      down();
       off();
       sized.disconnect();
       cancelAnimationFrame(frame);

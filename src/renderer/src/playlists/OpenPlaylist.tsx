@@ -1392,7 +1392,7 @@ function PlaylistItems({ platform, openId, simple }: { platform: string; openId:
     const st = s.state;
     const shown = st?.layers.slide;
     if (!st || !shown || shown.timer) return null;
-    return `${shown.presentationId}|${shown.slide.id}|${st.live.playlist?.itemId ?? ''}|${String(st.live.arrangementId)}|${String(st.live.slideIndex)}`;
+    return `${shown.presentationId}|${shown.slide.id}|${st.live.playlist?.itemId ?? ''}|${String(st.live.arrangementId)}|${st.live.goneAt === undefined ? String(st.live.slideIndex) : 'gone'}`;
   });
   const isSlideLive = useCallback(
     (r: Extract<MiddleRow, { kind: 'slide' }>): boolean => {

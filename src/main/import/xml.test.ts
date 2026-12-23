@@ -40,6 +40,14 @@ describe('parseXml', () => {
     }
   });
 
+  it('refuses more elements and attributes than a presentation holds, which would end the import (alpha.31)', () => {
+    // Each takes about 160 bytes to hold: 200 MB of empty ones, a 200 KB file on the stick, asked for 8 GB.
+    expect(() => parseXml('<r><a/><a/><a/></r>', 4)).not.toThrow();
+    expect(() => parseXml('<r><a/><a/><a/><a/></r>', 4)).toThrow(XmlError);
+    expect(() => parseXml('<r a="" b="" c=""/>', 4)).not.toThrow();
+    expect(() => parseXml('<r a="" b="" c="" d=""/>', 4)).toThrow(XmlError);
+  });
+
   it('leaves unknown entities as they are', () => {
     expect(decodeEntities('&unknown; &#xZZ; &#1114112; &amp;')).toBe('&unknown; &#xZZ; &#1114112; &');
   });

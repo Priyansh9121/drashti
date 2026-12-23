@@ -25,6 +25,7 @@ import { ClockStyleContext } from './clock-style';
 import { DotTime, Settling } from './DotTime';
 import { EASE, seg } from './easing';
 import { fontFamilyFor } from './fonts';
+import { OWN_DIRECTION } from './lang';
 import { NothingUp, nothingUpShows } from './NothingUp';
 import { usePageReducedMotion } from './page-reduced-motion';
 import { type Board, boardOf, type Came, LAMP_FADE_MS, LAMPS_DOWN, launchCame } from './timer-dots';
@@ -79,6 +80,7 @@ const TimerShowStage = lazy(() =>
 );
 
 interface AheadProps {
+  show: EngineState;
   timers: readonly TimerState[];
   canvas: Size;
   up: boolean;
@@ -256,6 +258,9 @@ function TimeBlock({
       <div
         data-testid={leaving ? undefined : 'audience-timer-label'}
         style={{
+          ...OWN_DIRECTION,
+          // One long word (a web address) ran off the screen, and pushed the time out of the middle.
+          overflowWrap: 'anywhere',
           color: look.labelColor,
           fontSize: size * 0.3,
           fontWeight: 500,
@@ -513,7 +518,7 @@ const fadingOut = (way: string, over: string): string => {
 const CALM_MASK = `${fadingOut('90deg', SIDE)}, ${fadingOut('180deg', EDGE)}`;
 function Calm({ color, children }: { color: string; children: string }) {
   return (
-    <span style={{ position: 'relative', display: 'inline-block', maxWidth: '100%' }}>
+    <span style={{ ...OWN_DIRECTION, position: 'relative', display: 'inline-block', maxWidth: '100%' }}>
       <span
         data-calm=""
         style={{
@@ -526,10 +531,22 @@ function Calm({ color, children }: { color: string; children: string }) {
           maskComposite: 'intersect',
         }}
       />
-      <span style={{ position: 'relative' }}>{children}</span>
+      {/* Over every such calm of its timer: a long message's reaches up to the label. */}
+      <span style={{ position: 'relative', zIndex: 1 }}>{children}</span>
     </span>
   );
 }
+
+/** 1, and less for more words than stand on six lines: a message of 120 letters ran over the picture's top and bottom. */
+const messageScale = (words: string, aspect: number): number =>
+  Math.min(1, Math.sqrt((52 * aspect) / words.length));
+
+/**
+ * Where a message over an animation stands, in shares of its height: in the middle, and one of more lines grows up from
+ * there, for what a show has to show at zero stands below it (the mandir's shikhars: mandir.ts). Only one that would
+ * reach the label, or the picture's top, goes further down.
+ */
+const [MESSAGE_HIGH, MESSAGE_FOOT] = [0.24, 0.62];
 
 /** One of the animations in the time's place: the whole picture full screen, or a panel in its corner. */
 function ShowBlock({
@@ -562,6 +579,9 @@ function ShowBlock({
   const size = timeSize(look, canvas.height);
   const { width, height } = showSize(look, canvas);
   const label = look.label.trim();
+  const labelSize = Math.round(height * 0.075);
+  // About as many lines as it has: a letter is some 0.6 of its size wide.
+  const labelLines = Math.ceil((label.length * 0.6 * labelSize) / (width * 0.92));
   const frameAt = useCallback(
     (now: number, w: number, h: number): ShowFrame => showMoment({ look, timer, shownAt, style }, now, w, h),
     [timer, look, shownAt, style],
@@ -571,6 +591,8 @@ function ShowBlock({
       ref={ref}
       style={{
         position: 'relative',
+        // Its words are over its own calms alone, never over what covers the timer.
+        isolation: 'isolate',
         width,
         height,
         overflow: 'hidden',
@@ -590,7 +612,8 @@ function ShowBlock({
             insetInline: '4%',
             top: '6%',
             color: look.labelColor,
-            fontSize: Math.round(height * 0.075),
+            overflowWrap: 'anywhere',
+            fontSize: labelSize,
             fontWeight: 600,
             lineHeight: 1.2,
             textAlign: 'center',
@@ -603,14 +626,27 @@ function ShowBlock({
       {message !== null && (
         <div
           ref={messageRef}
-          style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            boxSizing: 'border-box',
+            paddingTop: height * (label === '' ? 0.045 : 0.07) + labelLines * labelSize * 1.2,
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'flex-end',
+            alignItems: 'center',
+          }}
         >
           <div
             data-testid="audience-timer-message"
             style={{
+              flex: 'none',
+              display: 'grid',
+              placeContent: 'center',
+              minHeight: height * MESSAGE_HIGH,
               maxWidth: '84%',
               color: look.color,
-              fontSize: Math.round(height * 0.13),
+              fontSize: Math.round(height * 0.13 * messageScale(message.text, width / height)),
               fontWeight: 800,
               lineHeight: 1.15,
               textAlign: 'center',
@@ -622,6 +658,7 @@ function ShowBlock({
           >
             <Calm color={look.color}>{message.text}</Calm>
           </div>
+          <div style={{ flex: `0 1 ${String(height * (1 - MESSAGE_FOOT))}px` }} />
         </div>
       )}
     </div>
@@ -860,6 +897,7 @@ function TimerUp({
       <div
         data-testid="audience-timer-message"
         style={{
+          ...OWN_DIRECTION,
           color: look.color,
           fontFamily: fontFamilyFor(look.font, null),
           fontSize: Math.round(size * (full ? 0.45 : 0.5)),
@@ -972,7 +1010,7 @@ export function AudienceTimerView({
   return (
     <>
       {/* A small picture of one look (no show behind it) has none to wait for. */}
-      {state && <ShowsAhead timers={timers} canvas={canvas} up={up} />}
+      {state && <ShowsAhead show={state} timers={timers} canvas={canvas} up={up} />}
       {shown && timer && (
         <TimerUp
           key={`${shown.timerId}@${String(shown.shownAt)}`}

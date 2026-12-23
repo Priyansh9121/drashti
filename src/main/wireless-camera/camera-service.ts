@@ -35,6 +35,7 @@ export interface CameraServiceDeps {
   /** Native Pro-only certificate/key selection; permission must be rechecked after each await and before reading. */
   pick(origin: string, allowed: () => boolean): Promise<CameraTlsResult | null>;
   spawn?: () => CameraWorkerProcess;
+  log?(line: string): void;
 }
 const NO = 'Only the operator in Pro Mode can change camera connections.';
 const FAILED = 'The camera connection could not be completed. Check the secure camera setup and try again.';
@@ -84,6 +85,7 @@ export class WirelessCamerasService {
         closed: (owner, sessionId) => {
           for (const listener of this.receiverListeners) listener(owner, { type: 'closed', sessionId });
         },
+        trouble: (error) => deps.log?.(`Wireless cameras: an error nobody handled (${error}); they go on`),
         failed: () => {
           this.generation++;
           this.state = 'failed';
