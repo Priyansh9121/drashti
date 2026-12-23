@@ -6,7 +6,12 @@ import type { Duplex } from 'node:stream';
 import { TLSSocket } from 'node:tls';
 import type { Socket } from 'node:net';
 import { WebSocket, WebSocketServer } from 'ws';
-import { CAMERA_SESSION_PROTOCOL, CAMERA_SIGNAL_MAX_BYTES } from '../../shared/wireless-camera';
+import {
+  CAMERA_HERE_MS,
+  CAMERA_SESSION_PROTOCOL,
+  CAMERA_SIGNAL_MAX_BYTES,
+  type CameraServerMessage,
+} from '../../shared/wireless-camera';
 import { isLocalAddress, isLoopback, plainAddress } from '../network/addresses';
 import { RateLimiter } from '../network/limits';
 import { connectionSeats, PairedSeats, socketSeat } from '../network/paired-seats';
@@ -34,7 +39,6 @@ interface Client {
 }
 /** A hello over a slow or broken Wi-Fi takes seconds; until it comes, a phone holds only a waiting place. */
 const HELLO_MS = 15_000;
-const HEARTBEAT_MS = 20_000;
 const MAX_BUFFERED = 256 * 1024;
 /** Phones let in (CAMERA_INPUTS_MAX of them) keep their places; the oldest of those still waiting makes way. */
 const CLIENTS = {
@@ -151,7 +155,7 @@ export class CameraSecureServer {
         const address = server.address();
         if (this.options.port === 0 && address && typeof address === 'object')
           this.origin.port = String(address.port);
-        this.heartbeat = setInterval(() => this.beat(), HEARTBEAT_MS);
+        this.heartbeat = setInterval(() => this.beat(), CAMERA_HERE_MS);
         this.heartbeat.unref();
         resolve();
       });
@@ -369,6 +373,8 @@ export class CameraSecureServer {
       else {
         client.alive = false;
         client.socket.ping();
+        // A page never sees a ping: this is how it knows that the Wi-Fi still brings it Drashti's words.
+        if (client.lease) client.socket.send(JSON.stringify({ type: 'here' } satisfies CameraServerMessage));
       }
     }
   }
