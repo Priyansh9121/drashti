@@ -101,22 +101,33 @@ it('what lights a button’s edge or wears its face keeps to the button’s own 
 
 it('the keys of LIVE’s own rows stand inside their row, and the last row stands off the open tool', () => {
   const rows = ['live-repeating', 'live-timer', 'live-audience-timer', 'live-pip'];
-  const [row] = saying(
+  const both = saying(
     'styles/buttons31.css',
     /\[data-testid='live-audience-timer'\][^)]*\)$/u,
     /^padding-block: /u,
   );
+  const inShort = (rule: (typeof RULES)[number]) => rule.media.some((m) => m.includes('height'));
+  const row = both.find((rule) => !inShort(rule));
+  const short = both.find(inShort);
+  const room = (rule: (typeof RULES)[number] | undefined) =>
+    (/^padding-block: (\d+)px (\d+)px;/u.exec(rule?.body ?? '') ?? []).slice(1).map(Number);
   const [key] = saying(
     'styles/buttons31.css',
     /\[data-testid='live-audience-timer'\][^)]*\) \[data-variant\]$/u,
     /--k3-down: /u,
   );
-  for (const rule of [row, key])
+  for (const rule of [row, short, key])
     for (const name of rows) expect(rule?.selectors.join(', '), name).toContain(`[data-testid='${name}']`);
-  const under = Number(/^padding-block: \d+px (\d+)px;/u.exec(row?.body ?? '')?.[1]);
+  const [over = NaN, under = NaN] = room(row);
+  const [shortOver = NaN, shortUnder = NaN] = room(short);
   const down = Number(/--k3-down: (\d+)px;/u.exec(key?.body ?? '')?.[1]);
   // The side it stands on is drawn that far under its box, and three pixels more: the tray, its line and what it touches.
   expect(under).toBeGreaterThan(down + 3);
+  expect(shortUnder).toBeGreaterThan(down + 3);
+  // At 1280 × 740 LIVE with a video input's row has 46 px for this one, all told, over the open tool's least (76 px, the
+  // Sound desk under it): the 8 px over it, its 28 px keys, its two lines, and nothing under it (tests/e2e/pip-panel.spec.ts).
+  expect(8 + 1 + shortOver + 28 + shortUnder + 1).toBeLessThanOrEqual(46);
+  expect(over + under).toBeGreaterThan(shortOver + shortUnder);
   // What it stands off: the same room as from the picture's own words to Back and Next, only while there is a row.
   const [last] = saying(
     'operator/arrangement-live.css',

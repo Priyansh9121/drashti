@@ -824,6 +824,49 @@ test('Its pictures are made before it goes up, never while a video plays, and no
   );
 });
 
+test('A page opened on slow Wi-Fi with an animated timer up has the time in plain letters until its code comes', async () => {
+  await dress({ digits: 'lotus', over: 'wallpaper', label: 'Placeholder begins in' });
+  await startAndShow();
+  await expect(stage()).toHaveCount(1);
+  await hall.addInitScript(() => {
+    const page = globalThis as { plainAfter?: number };
+    let up: number | null = null;
+    new MutationObserver(() => {
+      const plain = document.querySelector('[data-layer="timer"] div[data-timer-show]');
+      if (up === null && document.querySelector('[data-testid="audience-timer-label"]'))
+        up = performance.now();
+      if (plain && up !== null) page.plainAfter ??= performance.now() - up;
+    }).observe(document, { childList: true, subtree: true });
+  });
+  let come: () => void = () => undefined;
+  const coming = new Promise<void>((done) => (come = done));
+  let held = 0;
+  await hall.route(/TimerShowStage/u, async (route) => {
+    held++;
+    await coming;
+    await route.continue();
+  });
+  await hall.reload();
+  await outputReady(hall);
+  const plain = hall.locator('[data-layer="timer"] div[data-timer-show]');
+  try {
+    await expect(hall.getByTestId('audience-timer-label')).toBeVisible();
+    expect(held).toBeGreaterThan(0);
+    await expect(plain).toHaveText(/^1:\d\d$/u);
+    await still('plain-meanwhile');
+    // It goes on, and only one that is late has it: it never shows for a moment in the hall's own windows.
+    const first = await plain.textContent();
+    await expect(plain).not.toHaveText(first ?? '');
+    expect(await hall.evaluate(() => (globalThis as { plainAfter?: number }).plainAfter)).toBeGreaterThan(
+      280,
+    );
+  } finally {
+    come();
+  }
+  await expect(stage()).toHaveCount(1);
+  await expect(plain).toHaveCount(0);
+});
+
 test('On a slow page a show is drawn smaller, over the very same place, and never grows again', async () => {
   await dress({ digits: 'sand', label: 'Placeholder begins in' });
   await startAndShow();

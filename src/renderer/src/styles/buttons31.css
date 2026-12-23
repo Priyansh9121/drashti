@@ -171,6 +171,12 @@
         [data-testid='live-pip']
       ) {
       padding-block: 5px 9px;
+      /* In a window too short for LIVE with a video input's row over this one (operator/arrangement-live.css). */
+      @media (width >= 1200px) and (700px <= height < 756px) {
+        [data-live-give='row'] ~ [data-testid='live-lower-rows'] & {
+          padding-block: 2px 6px;
+        }
+      }
       & [data-variant] {
         --k3-down: 2px;
         --k3-cast: transparent;

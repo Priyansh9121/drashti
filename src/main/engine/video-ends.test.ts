@@ -329,7 +329,7 @@ describe('a video brought back after it would have ended', () => {
       engine.dispatch({
         type: 'showMessage',
         message: { id: 'm', text: 'Placeholder words' },
-      } as EngineCommand),
+      }),
     ).toMatchObject({ ok: true, changed: true });
     elapse(20_000);
     expect(engine.current.layers.messages).toHaveLength(1);
