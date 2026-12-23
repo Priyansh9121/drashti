@@ -482,7 +482,8 @@ describe('ImportService', () => {
   it('a cancelled run whose file never answers (a stick that hangs) is ended, and the next one starts (alpha.31)', async () => {
     vi.useFakeTimers();
     try {
-      const { service, mocks, workers } = setup();
+      const log = vi.fn<ImportServiceDeps['log']>();
+      const { service, mocks, workers } = setup({ log });
       const hung = service.start(['/stick']);
       void service.start(['/b']);
       const w = workers[0];
@@ -495,6 +496,10 @@ describe('ImportService', () => {
       await vi.advanceTimersByTimeAsync(2000);
       expect(w?.killed).toBe(true);
       w?.exit(15);
+      expect(log).toHaveBeenCalledExactlyOnceWith(
+        'warn',
+        'The import was stopped after Cancel (exit code 15)',
+      );
       const message =
         'The import was stopped: “Placeholder.txt” did not answer. Check the drive it is on, then import what is missing again.';
       await expect(hung).resolves.toEqual({ ok: false, message });

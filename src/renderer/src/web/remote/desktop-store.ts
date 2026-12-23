@@ -1,15 +1,11 @@
 import { create } from 'zustand';
-import type { RemoteInputs, RemoteMidi, RemoteScreens } from '../../../../shared/network-desktop';
+import type { RemoteScreens } from '../../../../shared/network-desktop';
 import type { ScreenSwitch } from '../../../../shared/screen-switches';
 import { api } from '../device';
-import { onListsChanged, onOnline } from '../feed';
-import { loadMedia } from './mirror-store';
 
 /*
- * The phone as a full Drashti (Session 54, the owner's item 3): the Drashti computer's own things a phone sets up,
- * starting with its screens and Audience and Stage. Read over the network as the window reads them, while their
- * sheet is open (or a change of this phone's waits for Keep these screens?), and again when Drashti says they
- * changed. Each change goes to the main process, which makes it as the window's own request does and answers with
+ * The phone as a full Drashti (Session 54, the owner's item 3): the Drashti computer's screens, and Audience and Stage,
+ * as a phone set them up. No page loads this any more: only its test does. Each change goes to the main process, which makes it as the window's own request does and answers with
  * the screens as they are after it; the window's questions (Keep these screens?, Turn Audience off?) are answered
  * here, and covering the controls is asked of the computer itself, never said yes to here.
  */
@@ -30,10 +26,6 @@ interface DesktopView {
   mine: boolean;
   /** The window's question before a switch goes off, asked here now (null: none). */
   askingOff: ScreenSwitch | null;
-  /** Media's video inputs and the computer's cameras (null until read). */
-  inputs: RemoteInputs | null;
-  /** MIDI as the computer has it (Session 54; null until read). */
-  midi: RemoteMidi | null;
 }
 
 export const useDesktop = create<DesktopView>(() => ({
@@ -43,8 +35,6 @@ export const useDesktop = create<DesktopView>(() => ({
   problem: null,
   mine: false,
   askingOff: null,
-  inputs: null,
-  midi: null,
 }));
 
 /**
@@ -61,60 +51,6 @@ function take(screens: RemoteScreens): void {
 export async function loadScreens(): Promise<void> {
   const r = await api<{ screens: RemoteScreens }>('/api/v1/screens');
   if (r.ok) take(r.screens);
-}
-
-export async function loadInputs(): Promise<void> {
-  const r = await api<RemoteInputs>('/api/v1/video-inputs');
-  if (r.ok) useDesktop.setState({ inputs: { inputs: r.inputs, access: r.access, cameras: r.cameras } });
-}
-
-export async function loadMidi(): Promise<void> {
-  const r = await api<{ midi: RemoteMidi }>('/api/v1/midi');
-  if (r.ok) useDesktop.setState({ midi: r.midi });
-}
-
-/** A change to MIDI, sent and answered with MIDI as it is after it; false with the problem said. */
-export async function changeMidi(path: string, body: unknown): Promise<boolean> {
-  if (useDesktop.getState().busy) return false;
-  useDesktop.setState({ busy: true, problem: null });
-  const r = await api<{ midi: RemoteMidi }>(path, { method: 'POST', body });
-  useDesktop.setState({ busy: false });
-  if (!r.ok) {
-    useDesktop.setState({ problem: r.message });
-    return false;
-  }
-  useDesktop.setState({ midi: r.midi });
-  return true;
-}
-
-export function openSheet(sheet: DesktopSheet): void {
-  useDesktop.setState({ sheet, problem: null });
-  if (sheet === 'screens') void loadScreens();
-  else if (sheet === 'inputs' || sheet === 'pip') void loadInputs();
-  else if (sheet === 'midi') void loadMidi();
-  // The box takes a picture or video from Media too (Session 54); the library's sheet reads its own lists.
-  if (sheet === 'pip') void loadMedia();
-}
-
-/**
- * A change to Media's video inputs, sent and answered with them as they are after it; false with the problem said,
- * when nothing changed.
- */
-export async function changeInputs(path: string, body?: unknown): Promise<boolean> {
-  if (useDesktop.getState().busy) return false;
-  useDesktop.setState({ busy: true, problem: null });
-  const r = await api<RemoteInputs>(path, { method: 'POST', body });
-  useDesktop.setState({ busy: false });
-  if (!r.ok) {
-    useDesktop.setState({ problem: r.message });
-    return false;
-  }
-  useDesktop.setState({ inputs: { inputs: r.inputs, access: r.access, cameras: r.cameras } });
-  return true;
-}
-
-export function closeSheet(): void {
-  useDesktop.setState({ sheet: null, problem: null });
 }
 
 /**
@@ -168,26 +104,4 @@ export async function answerOff(yes: boolean): Promise<void> {
   const which = useDesktop.getState().askingOff;
   useDesktop.setState({ askingOff: null });
   if (yes && which) await turnSwitch(which, false, true);
-}
-
-let started = false;
-
-/** Read them again when the feed is back, and when Drashti says they changed, while this phone needs them. */
-export function startDesktop(): void {
-  if (started) return;
-  started = true;
-  const needed = () => {
-    const s = useDesktop.getState();
-    return s.sheet === 'screens' || s.mine || s.screens?.asked?.state === 'waiting';
-  };
-  onOnline(() => {
-    if (needed()) void loadScreens();
-    if (useDesktop.getState().sheet === 'inputs' || useDesktop.getState().sheet === 'pip') void loadInputs();
-  });
-  onListsChanged((what) => {
-    if ((what === 'setup' || what === 'screens') && needed()) void loadScreens();
-    const sheet = useDesktop.getState().sheet;
-    if (what === 'setup' && (sheet === 'inputs' || sheet === 'pip')) void loadInputs();
-    if (what === 'setup' && sheet === 'midi') void loadMidi();
-  });
 }

@@ -125,6 +125,7 @@ export const SIMPLE_MODE_LOCKED: readonly InvokeChannel[] = [
   IPC.timers.create,
   IPC.timers.update,
   IPC.timers.remove,
+  IPC.timers.restore,
   IPC.timers.startCountdown,
   IPC.stageLayouts.save,
   IPC.playlists.editSlot,

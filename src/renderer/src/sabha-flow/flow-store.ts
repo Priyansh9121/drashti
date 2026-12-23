@@ -242,21 +242,13 @@ export function flowBack(): void {
 export const EDIT_NOT_MADE = 'Drashti couldn’t change the Sabha flow’s list. Try again.';
 
 /** A change asked of Main: the flow as it now stands, or why not (said in the panel too). */
-async function askEdit(flowId: string, edit: SabhaFlowEdit): Promise<string | null> {
-  let message: string;
-  try {
-    const result = await window.drashti.flow.edit(flowId, edit);
-    if (result.ok) {
-      apply(result.snapshot);
-      useFlow.setState({ problem: null });
-      return null;
-    }
-    message = result.message;
-  } catch {
-    message = EDIT_NOT_MADE;
-  }
-  useFlow.setState({ problem: message });
-  return message;
+async function askEdit(flowId: string, edit: SabhaFlowEdit) {
+  const result = await window.drashti.flow
+    .edit(flowId, edit)
+    .catch(() => ({ ok: false as const, message: EDIT_NOT_MADE }));
+  if (result.ok) apply(result.snapshot);
+  useFlow.setState({ problem: result.ok ? null : result.message });
+  return result;
 }
 
 /** The change that takes `edit` back (its Undo). `wasNow`: the item removed was Now, so Now goes back to it too. */
@@ -303,12 +295,12 @@ export async function editFlow(edit: SabhaFlowEdit): Promise<string | null> {
   if (flow === null) return EDIT_NOT_MADE;
   const wasNow = edit.kind === 'remove' && now === edit.at;
   const flowId = flow.id;
-  const problem = await askEdit(flowId, edit);
-  if (problem !== null) return problem;
+  const made = await askEdit(flowId, edit);
+  if (!made.ok) return made.message;
   const back = undoOf(edit, wasNow);
   pushRemoval({
     text: editWords(edit),
-    restore: async () => (await askEdit(flowId, back)) === null,
+    restore: () => askEdit(flowId, back),
   });
   return null;
 }

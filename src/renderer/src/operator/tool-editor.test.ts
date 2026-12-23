@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { MessageTemplate } from '../../../shared/messages';
+import type { TimerDefinition } from '../../../shared/timers';
 import { undoRemoval, useUndo } from '../library/undo';
 import { startPractice, stopPractice } from '../practice/practice-store';
 import { useNotice } from './actions';
@@ -8,8 +9,8 @@ import { connectToolWindowChanges, openToolEditor } from './tool-windows';
 /*
  * alpha.28 (P11): Messages and Timers are on the side, as Lower Thirds is. Only New message and Edit (New timer and
  * Edit) open a small window, on that one; while the practice show runs it stays closed, as the studio does (its Save
- * and show works the hall). A message changed there is undone here, in the operator window: the small window closes
- * as it saves.
+ * and show works the hall). A message changed there, or a timer deleted there, is undone here, in the operator window:
+ * the small window closes as it is done.
  */
 
 const g = globalThis as { window?: unknown };
@@ -17,7 +18,8 @@ let before: unknown;
 let opened: [string, string | null][] = [];
 let answer: { ok: true } | { ok: false; message: string } = { ok: true };
 let changed: ((before: MessageTemplate) => void) | null = null;
-let restored: MessageTemplate[] = [];
+let restored: (MessageTemplate | TimerDefinition)[] = [];
+let removed: ((before: TimerDefinition) => void) | null = null;
 
 beforeEach(() => {
   before = g.window;
@@ -37,6 +39,18 @@ beforeEach(() => {
           return () => {
             changed = null;
           };
+        },
+        onTimerRemoved: (listener: (before: TimerDefinition) => void) => {
+          removed = listener;
+          return () => {
+            removed = null;
+          };
+        },
+      },
+      timers: {
+        restore: (timer: TimerDefinition) => {
+          restored.push(timer);
+          return Promise.resolve({ ok: true, id: timer.id });
         },
       },
       messages: {
@@ -101,5 +115,27 @@ describe('a message changed in its window', () => {
     expect(restored).toEqual([was]);
     stop();
     expect(changed).toBeNull();
+  });
+});
+
+describe('a timer deleted in its window', () => {
+  it('is one change for Undo in the operator window, which puts it back under its own id', async () => {
+    const stop = connectToolWindowChanges();
+    const was: TimerDefinition = {
+      id: 'ends',
+      name: 'Placeholder ends',
+      kind: 'countdown',
+      durationMs: 300_000,
+      targetTime: null,
+      allowsOverrun: false,
+    };
+    removed?.(was);
+    expect(useUndo.getState().stack.map((step) => step.text)).toEqual([
+      'Deleted the timer “Placeholder ends”',
+    ]);
+    expect(await undoRemoval('pro')).toBe(true);
+    expect(restored).toEqual([was]);
+    stop();
+    expect(removed).toBeNull();
   });
 });

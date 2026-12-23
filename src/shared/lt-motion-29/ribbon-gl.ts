@@ -187,18 +187,12 @@ export const RIBBON_GL_LOOP_PULSE = 0.25;
 export const RIBBON_GL_CENTRELINE_OPACITY = 0.6;
 /** Not in the JSON (owner look): the reading ground (the reviewed panel) when landed, the reviewed item's own 0.85. */
 export const RIBBON_GL_PANEL_OPACITY = 0.85;
-/**
+/*
  * Rules the JSON does not state (owner look): the panel rises with the name's track and leaves with the role's (so
  * the ground is never thinner than the words on it); the light holds the loop's first value through in/out/takeover
  * (so landing is exactly the first loop frame); p2, the strip's depth shadow, spans the strip's current extent; the
  * strip contracts toward its near (anchored) end.
  */
-export const RIBBON_GL_RULES = {
-  ground: 'in: name track; out: role track; takeover: landed',
-  light: 'loop first value outside the loop',
-  depth: 'p2 spans the strip extent',
-  contractToward: 'near-end',
-} as const;
 /** Not in the JSON (owner look): the inks. Strip and depth shadow are the accent, the light is the text colour. */
 export const RIBBON_GL_INKS = { face: 'accent', light: 'text', p1: 'ground', p2: 'accent' } as const;
 
@@ -303,7 +297,7 @@ export function ribbonGlStrip29(g: RibbonGlGeometry29, pose: StripPose, paint: S
   }
   const nodes: LtNodeFrame29[] = [];
   const light = rad29(RIBBON_GL_LIGHT_DEG);
-  // Each edge point written once (points29's text, exactly): a segment shares its ends with its neighbours. An out
+  // Each edge point written once, as an SVG's points: a segment shares its ends with its neighbours. An out
   // taken mid-loop asks for 33 frames at once (out-from-loop.ts), so this is most of its first frame's cost (A059).
   const written = (list: readonly (readonly [number, number])[]) =>
     list.map(([x, y]) => `${num29(x)},${num29(y)}`);

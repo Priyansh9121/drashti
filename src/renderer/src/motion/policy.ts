@@ -19,6 +19,16 @@ export function systemPrefersReducedMotion(): boolean {
   );
 }
 
+/** Observe the computer preference without changing the operator's saved Motion choice. */
+export function subscribeReducedMotion(changed: () => void): () => void {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return () => undefined;
+  const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+  query.addEventListener('change', changed);
+  return () => {
+    query.removeEventListener('change', changed);
+  };
+}
+
 /** Read at the point of use; a computer preference never overwrites the saved choice. */
 export function readMotionMode(
   root?: { dataset: Record<string, string | undefined> },

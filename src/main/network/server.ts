@@ -181,6 +181,8 @@ const NAMES_AGAIN_MS = 100;
 const askedHost = (header: string | undefined): string | undefined =>
   header === undefined ? undefined : parseAuthority(header)?.host;
 const MAX_BUFFERED = 1024 * 1024;
+/** Files open at once to be sent. Ten tablets with a browser's six connections each need 60. */
+const MAX_OPEN_FILES = 256;
 const HEARTBEAT_MS = 20_000;
 const ID = /^[A-Za-z0-9_-]{1,128}$/u;
 
@@ -489,6 +491,11 @@ export class NetworkServer {
   private allowed: { names: Set<string>; at: number } | null = null;
   private readonly perDevice = new RateLimiter(20, 40);
   private readonly perAddress = new RateLimiter(50, 200);
+  /**
+   * The pages' own files, apart (alpha.31): a page asks for over a hundred as it opens, and one refused leaves it blank.
+   * Room for as many tablets at once as one address may have feeds; what is not there counts above.
+   */
+  private readonly pageFiles = new RateLimiter(50, MAX_CLIENTS_PER_ADDRESS * 150);
   private readonly feedMessages = new RateLimiter(10, 30);
   private readonly wrongCodes = new WrongCodeLimiter();
   private previews: PreviewMaker | null = null;
@@ -847,7 +854,7 @@ export class NetworkServer {
       }
       this.sendText(client, projected);
     }
-    this.clockAnswers.engineSaid();
+    this.clockAnswers.engineSaid(message);
   }
 
   /**
@@ -968,7 +975,7 @@ export class NetworkServer {
       this.json(res, 400, { ok: false, message: 'Drashti does not serve that path.' });
       return;
     }
-    if (!this.perAddress.take(address)) {
+    if (!(this.files.has(path) ? this.pageFiles : this.perAddress).take(address)) {
       this.json(res, 429, { ok: false, message: 'Too many requests: wait a moment.' });
       return;
     }
@@ -1124,6 +1131,11 @@ export class NetworkServer {
     file: WebFile,
     headers: Record<string, string | number>,
   ): void {
+    // Somebody asking for hundreds and reading none could else have the process hold as many files open (alpha.31).
+    if (this.sentFiles.size >= MAX_OPEN_FILES) {
+      this.json(res, 503, { ok: false, message: 'Too many files at once: try again in a moment.' });
+      return;
+    }
     res.writeHead(200, headers);
     if (req.method === 'HEAD') {
       res.end();
@@ -1644,7 +1656,12 @@ export class NetworkServer {
       const { t0 } = message;
       this.clockAnswers.ask(() => {
         const { clockSet } = this.mirror;
-        this.send(client, { type: 'clock', t0, server: Date.now(), ...(clockSet && { clockSet }) });
+        this.send(client, {
+          type: 'clock',
+          t0,
+          server: this.clockAnswers.now(),
+          ...(clockSet && { clockSet }),
+        });
       });
       return;
     }
@@ -1659,7 +1676,7 @@ export class NetworkServer {
       version: ENGINE_STATE_VERSION,
       rev: this.mirror.rev,
       state,
-      sentAt: Date.now(),
+      sentAt: this.clockAnswers.now(),
       // The run it is from (Session 53), as the engine's own pages and a node's link have it: a page left open
       // while Drashti restarted takes the new run's state at once, though its revisions started again from 0.
       session: this.mirror.session,

@@ -29,7 +29,7 @@ export function connectOutput(): void {
   started = true;
   const take = (context: OutputContext) => {
     // On a node, the engine's clock is Main's: this window draws by it (Session 13).
-    if (context.clockOffsetMs !== undefined) setClockOffset(context.clockOffsetMs);
+    if (context.clockOffsetMs !== undefined) setClockOffset(context.clockOffsetMs, context.clockAt);
     useOutput.setState({ context });
   };
   window.drashti.output.onContext(take);

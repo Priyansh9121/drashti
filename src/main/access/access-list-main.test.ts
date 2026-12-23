@@ -57,6 +57,7 @@ async function start() {
   const { startAccessList } = await import('./access-list-main');
   const menu = { built: 0 };
   const control = startAccessList({
+    watchdog: { watch: () => undefined },
     workArea: () => ({ x: 0, y: 0, width: 1024, height: 645 }),
     background: () => '#000000',
     track: () => undefined,

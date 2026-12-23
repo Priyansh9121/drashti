@@ -21,7 +21,7 @@ import { ZONE_NAMES, ZONE_TOKENS, ZONES } from './zones';
  * edge and a warning button (by its edge or its fill) at 3:1 there; section headings' words at 4.5:1 on every surface; the second
  * colour at 3:1 wherever it marks something, as it is drawn (the chosen row's edge is drawn at 70%); and the second
  * colour and the headings kept apart from the states as the primary is (the second colour from all but ON AIR,
- * below), so nothing that only marks or decorates can be taken for a state. The band carries no words, so no ratio is asked of it; and
+ * below), so nothing that only marks or decorates can be taken for a state; and
  * LIVE, ON AIR and the network sit in the header on a panel of their own (operator/Header.tsx), never on the
  * header's colour, so the states are always read on the surfaces measured above.
  *

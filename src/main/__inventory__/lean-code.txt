@@ -1,49 +1,10 @@
 copied 091801cde7f0 x2 src/shared/lower-third-animations.ts:pose | src/shared/lower-third-choreographies.ts:pose
 copied 0b3fa4a6793a x2 src/main/access/electron-transport.ts:(anonymous) | src/main/youtube/electron-google-transport.ts:(anonymous)
 copied 2de877fa723a x2 src/main/import/codec-config.ts:boxesIn | src/main/import/probe.ts:boxesIn
-copied 35ee7d3fe642 x2 src/renderer/src/operator/LiveZoom.tsx:zoomTarget | src/renderer/src/web/viewer/live-zoom.ts:zoomTargetOf
 copied 94138ad8932d x2 src/main/lower-thirds/perf-lower-thirds.ts:screens | src/main/perf-animations.ts:screens
 copied fe3bad736c5d x2 src/renderer/src/ui/Panel.tsx:(anonymous) | src/renderer/src/ui/Panel.tsx:(anonymous)
 dead src/main/network/relay/operator-ipc.ts unavailablePhoneRelayOperations (const)
-dead src/renderer/src/editor/Inspector.tsx AddButton (function)
 dead src/renderer/src/operator/status-priority.ts useStatusPriority (function)
-dead src/renderer/src/playlists/add-made.tsx AddTargetSelect (function)
-dead src/renderer/src/playlists/add-made.tsx addMadeTo (function)
-dead src/renderer/src/playlists/add-made.tsx defaultTarget (function)
-dead src/renderer/src/web/remote/PhoneFiles.tsx AddToDrashti (function)
-dead src/renderer/src/web/remote/PhoneFiles.tsx SharedFromDrashti (function)
-dead src/renderer/src/web/remote/PhoneSheet.tsx PhoneQuestion (function)
-dead src/renderer/src/web/remote/RemotePlaying.tsx RemotePlaying (function)
-dead src/renderer/src/web/remote/StageTimers.tsx StageTimerList (function)
-dead src/renderer/src/web/remote/desktop-store.ts changeInputs (function)
-dead src/renderer/src/web/remote/desktop-store.ts changeMidi (function)
-dead src/renderer/src/web/remote/desktop-store.ts closeSheet (function)
-dead src/renderer/src/web/remote/desktop-store.ts openSheet (function)
-dead src/renderer/src/web/remote/desktop-store.ts startDesktop (function)
-dead src/renderer/src/web/remote/mirror-store.ts startMirror (function)
-dead src/renderer/src/web/remote/phone-files-store.ts startPhoneFiles (function)
-dead src/renderer/src/web/remote/repeat.ts startGoingRound (const)
-dead src/renderer/src/web/remote/simple.ts simpleNow (function)
-dead src/renderer/src/web/viewer/LookCloser.tsx LookAtMedia (function)
-dead src/shared/appearance/core-surface-basis.ts CORE_DERIVED_ROLE_FIXES_SOURCE (const)
-dead src/shared/appearance/core-surface-basis.ts CORE_DERIVED_ROLE_FIXES_VERSION (const)
-dead src/shared/lt-motion-29/card-lift.ts CARD_LIFT_OPS (const)
-dead src/shared/lt-motion-29/lca-common.ts LCA_SHA_29 (const)
-dead src/shared/lt-motion-29/lcb-kit.ts LCB_JSON_SHA256 (const)
-dead src/shared/lt-motion-29/maxb-ribbon-kit.ts MaxbInks29 (type)
-dead src/shared/lt-motion-29/maxb-ribbon-kit.ts pathOf29 (const)
-dead src/shared/lt-motion-29/maxb-ribbon-kit.ts points29 (const)
-dead src/shared/lt-motion-29/name-first.ts NAME_FIRST_OPS (const)
-dead src/shared/lt-motion-29/plate-drop.ts PLATE_DROP_ANCHOR_AT_TOP_RIGHT (const)
-dead src/shared/lt-motion-29/plate-drop.ts PLATE_DROP_HINGE (const)
-dead src/shared/lt-motion-29/plate-shutter.ts PLATE_SHUTTER_LOOP_LIGHT_ONLY (const)
-dead src/shared/lt-motion-29/ribbon-gl.ts RIBBON_GL_RULES (const)
-dead src/shared/lt-motion-29/ribbon-wave.ts RIBBON_WAVE_RULES (const)
-dead src/shared/lt-motion-29/rw1a-shared.ts RW1A_SHA256 (const)
-dead src/shared/lt-motion-29/rw1a-shared.ts Rw1aNodeScene (type)
-dead src/shared/lt-motion-29/rw2b-common.ts rw2bMoved (function)
-dead src/shared/lt-motion-29/rw3a-kit.ts lineCount (const)
-dead src/shared/lt-motion-29/swap-cross.ts SWAP_CROSS_FLATTEN_EDGE (const)
 test-only src/main/appearance/bundled-catalogues.ts
 test-only src/main/convert/video-copy-fixtures.ts
 test-only src/main/css-group-has.ts
@@ -83,7 +44,6 @@ test-only src/renderer/src/web/remote/phone-files-store.ts
 test-only src/renderer/src/web/remote/repeat.ts
 test-only src/renderer/src/web/remote/shared-files.ts
 test-only src/renderer/src/web/remote/upload-client.ts
-test-only src/renderer/src/web/remote/upload-transport.ts
 test-only src/shared/appearance/core-consumer-bindings.ts
 test-only src/shared/appearance/core-surface-basis.ts
 test-only src/shared/appearance/mop-core-consumer-bindings.ts
@@ -106,11 +66,6 @@ test-only src/shared/relay/publisher-config.ts
 test-only src/shared/relay/publisher-policy.ts
 test-only src/shared/relay/session.ts
 unreachable src/renderer/src/operator/status-priority.ts
-unreachable src/renderer/src/web/remote/PhoneFiles.tsx
-unreachable src/renderer/src/web/remote/Playing.tsx
-unreachable src/renderer/src/web/remote/RemotePlaying.tsx
-unreachable src/renderer/src/web/remote/StageTimers.tsx
-unreachable src/renderer/src/web/remote/shared-pages.ts
 unreachable src/shared/lt-motion-29/frame-cost.run.ts
 unresolved scripts/check-invariants.mjs -> .
 unresolved scripts/ui29/colour-validator/source-candidates/jkl/core-surface-basis.ts -> ./arrangement-registration
