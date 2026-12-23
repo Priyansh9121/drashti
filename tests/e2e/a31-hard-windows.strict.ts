@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AGAIN_MS } from '../../src/main/keeps-failing';
 import { NEW_LOWER_THIRD } from '../../src/shared/lower-thirds';
+import { DEFAULT_TIMER_LOOK } from '../../src/shared/timer-look';
 import { networkOn } from './devices';
 import { makeClip } from './hall-looks';
 import {
@@ -61,7 +62,10 @@ const LOOK = `(() => {
   g.a31Since = moves ? Date.now() : (g.a31Since ?? 0);
   const video = !v ? 'no video' : v.videoWidth === 0 ? 'video without a picture' : Date.now() - g.a31Since < 700 ? 'video plays' : 'video stands';
   return JSON.stringify({
-    slide: text('[data-layer="slide"] [data-lang]') || text('[data-layer="slide"]'),
+    slide:
+      text('[data-testid="stage-current"]') ||
+      text('[data-layer="slide"] [data-lang]') ||
+      text('[data-layer="slide"]'),
     third: text('[data-testid="lower-third-layer"]'),
     timer: text('[data-testid="audience-timer-time"]') !== '',
     video,
@@ -176,9 +180,17 @@ test('each of its processes killed in the middle of a sabha: the hall has its pi
   );
   const [mediaId = ''] = await importAndGetIds(win, [clip]);
   await win.evaluate(
-    async ({ kirtanId, mediaId, third }) => {
+    async ({ kirtanId, mediaId, third, look }) => {
       const d = (globalThis as PageGlobals).drashti;
-      const timer = (await d.engine.snapshot()).state.timers[0]?.id ?? '';
+      const made = await d.timers.create({
+        name: 'Placeholder in a corner',
+        kind: 'countdown',
+        durationMs: 3_600_000,
+        targetTime: null,
+        allowsOverrun: false,
+        look,
+      });
+      if (!made.ok) throw new Error(made.message);
       const music = await d.music.create('Placeholder music');
       if (!music.ok) throw new Error(music.message);
       const list = (await d.music.view()).playlists[0]?.id ?? '';
@@ -194,14 +206,20 @@ test('each of its processes killed in the middle of a sabha: the hall has its pi
           type: 'showLowerThird',
           lowerThird: { ...third, id: 'deaths-third', lines: ['Placeholder name', 'Placeholder title', ''] },
         },
-        { type: 'startTimer', timerId: timer },
-        { type: 'showAudienceTimer', timerId: timer },
+        { type: 'startTimer', timerId: made.id },
+        { type: 'showAudienceTimer', timerId: made.id },
       ]) {
         const done = await d.engine.dispatch(command as never);
         if (!done.ok) throw new Error(`${command.type}: ${JSON.stringify(done)}`);
       }
     },
-    { kirtanId: show.kirtanId, mediaId, third: NEW_LOWER_THIRD },
+    {
+      kirtanId: show.kirtanId,
+      mediaId,
+      third: NEW_LOWER_THIRD,
+      // In a corner, over the slide: the hall has all of them at once.
+      look: { ...DEFAULT_TIMER_LOOK, place: 'top-right' as const, over: 'content' as const },
+    },
   );
   const ids = await app.evaluate(async ({ BrowserWindow }) => {
     const found = { hall: 0, stage: 0 };
@@ -239,7 +257,9 @@ test('each of its processes killed in the middle of a sabha: the hall has its pi
           const last = all.at(-1);
           now = { hall: last?.hall ?? '', stage: last?.stage ?? '' };
           const steadily = all.every((s) => s.hall === now.hall && s.stage === now.stage);
-          const whole = /"third":"[^"]+".*"timer":true.*video plays/u.test(now.hall);
+          const whole =
+            /"slide":"Placeholder.*"third":"[^"]+".*"timer":true.*video plays/u.test(now.hall) &&
+            /"slide":"Placeholder/u.test(now.stage);
           if (all.length > 10 && steadily && whole) return 'as it should be';
           // Else what it was, for whoever reads why this failed.
           const [halls, stages] = [all.map((s) => s.hall), all.map((s) => s.stage)].map((l) => [

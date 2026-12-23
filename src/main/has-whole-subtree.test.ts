@@ -92,6 +92,11 @@ describe('no :has() turns every change under it into a restyle of the whole subt
  * or null where that names a class, an id or an attribute, or is the :has() element itself.
  */
 function bareAfterHas(selector: string): string | null {
+  const last = afterHas(selector);
+  return last === null ? null : bare(last);
+}
+/** The last part of a selector where a :has() stands before it on another element, or null. */
+function afterHas(selector: string): string | null {
   const own: string[] = [];
   let depth = 0;
   let part = '';
@@ -105,7 +110,7 @@ function bareAfterHas(selector: string): string | null {
     }
   }
   const last = own.pop() ?? '';
-  return own.some((one) => one.includes(':has(')) ? bare(last) : null;
+  return own.some((one) => one.includes(':has(')) ? last : null;
 }
 function bare(part: string): string | null {
   // Any one of an :is() list is enough: Chromium keeps each of them.
@@ -192,6 +197,34 @@ describe('a surface holding a show control still keeps all of its children still
     expect(flat).toContain(
       '@container style(--show-control-leaving: held) { [data-leaving][data-leaving] * { animation: none !important; transition: none !important; } }',
     );
+  });
+});
+
+/** Whether what a selector styles under a :has() is found by its test's name alone. */
+function testNameAfterHas(selector: string): boolean {
+  const last = afterHas(selector)?.replace(/:(?:not|has)\([^)]*\)/gu, '') ?? '';
+  return last.includes('[data-testid') && !/[.#]/u.test(last.replace(/\[[^\]]*\]/gu, ''));
+}
+
+/*
+ * The same fault by a test's name (alpha.31): of `[data-testid='presentation-row']` Chromium keeps for its :has() list
+ * that the element has a data-testid, not which, and nearly every part of the window has one. As a tool opened, all of
+ * them round it were restyled at each thing put in it.
+ */
+describe('no :has() turns everything with a test’s name into a restyle', () => {
+  it('reads the selectors this guard is about', () => {
+    expect(testNameAfterHas(".row:has(> [data-testid='a']) > [data-testid='a']:not(:active)")).toBe(true);
+    expect(testNameAfterHas(".row:has(.b) [data-testid^='a']")).toBe(true);
+    expect(testNameAfterHas(".row > [data-testid='a']:not(:active)")).toBe(false);
+    expect(testNameAfterHas(".row:has(.b) .c[data-testid='a']")).toBe(false);
+    expect(testNameAfterHas(".row:has(> [data-testid='a'])::before")).toBe(false);
+  });
+
+  it('in every stylesheet of the window', () => {
+    const found = windowStyleRules().flatMap(({ file, selectors }) =>
+      selectors.filter(testNameAfterHas).map((selector) => `${file}: ${selector}`),
+    );
+    expect(found).toEqual([]);
   });
 });
 

@@ -8,6 +8,7 @@ import {
   cells,
   chance,
   clear,
+  LABEL_FOOT,
   labelled,
   land,
   lastSecond,
@@ -20,6 +21,7 @@ import {
   quietLabel,
   rays,
   resting,
+  rises,
   settle,
   smooth,
   struck,
@@ -119,6 +121,8 @@ interface Stage {
   floor: number;
   foot: number;
   tall: number;
+  /** How much of a character's place its digit fills, up from there. */
+  fills: number;
   free: number;
   /** What the time leaves at each side in the minutes. */
   side: number;
@@ -131,7 +135,7 @@ const NEAR_BACK = 2.46;
 const CUSHION = 0.44;
 /** No number stands above this: a label may be two lines, and with their shade those end at 0.26 (a number's rim stands out a little). */
 const highest = (f: ShowFrame, bare: number): number => f.h * (labelled(f) ? 0.268 : bare);
-function stageOf(f: ShowFrame): Stage {
+function stageOf(ctx: CanvasRenderingContext2D, f: ShowFrame): Stage {
   const { w, h, numbers: n } = f;
   const label = labelled(f);
   // Under a label there is less room: less of his cushion shows.
@@ -139,6 +143,8 @@ function stageOf(f: ShowFrame): Stage {
   const top = highest(f, 0.06);
   // What his breath lifts the time by.
   const up = label ? 0.018 * h : 0;
+  // A font's own digits may be taller than most: under a label they are as tall as there is room.
+  const own = label ? rises(ctx, f) + 1.12 * 0.357 : DIGIT;
   // The larger the operator wants the time, the smaller the lion.
   const room = h * mix(label ? 0.37 : 0.43, 0.32, between(n.h / h, 0.46, 0.66));
   const high = Math.min(n.h * DIGIT * 1.06, h - top - up - room);
@@ -149,13 +155,17 @@ function stageOf(f: ShowFrame): Stage {
   const placed = (above: number, tall: number, back: number, cushion: number, most: number): Stage => {
     const u = Math.min((h - above - tall) / (back + cushion), most);
     const foot = above + tall + Math.max(0, h - above - tall - (back + CUSHION) * u) * 0.45;
+    const cell = label ? Math.min(tall / DIGIT, (foot - up - h * LABEL_FOOT) / own) : tall / DIGIT;
+    // Its top may come as much nearer to the label as a rim takes.
+    const fills = label ? Math.max(DIGIT, own - (top - h * LABEL_FOOT) / cell) : DIGIT;
     return {
       u,
       x: w / 2,
       floor: foot + back * u,
       foot,
-      tall: tall / DIGIT,
-      free: foot - tall - (label ? top : above - 0.012 * h),
+      tall: cell,
+      fills,
+      free: foot - (label ? cell * fills + top : tall + above - 0.012 * h),
       side,
     };
   };
@@ -490,7 +500,7 @@ function time(ctx: CanvasRenderingContext2D, f: ShowFrame, s: Stage, p: LionPose
     for (const cell of before) strike(cell, 0, -lift, 0, 1, 1 - smooth(between(f.since, 12, 90)));
     const fall = unit(f.since / 150);
     // From no higher than the foot of the label, or the screen's upper edge: where that is near, it springs up instead.
-    const above = Math.max(0, s.foot - s.tall * DIGIT - lift - highest(f, 0.015));
+    const above = Math.max(0, s.foot - s.tall * s.fills - lift - highest(f, 0.015));
     const drop = Math.min(s.tall * 0.2, above);
     const y = -(1 - fall ** 2) * drop - lift;
     const spring = 1 - 0.3 * (1 - drop / (s.tall * 0.2)) * (1 - fall) ** 2;
@@ -598,7 +608,7 @@ function glory(ctx: CanvasRenderingContext2D, f: ShowFrame, s: Stage, past: numb
 }
 
 export const lion: DrawShow = (ctx, f) => {
-  const at = stageOf(f);
+  const at = stageOf(ctx, f);
   const p = lionPose(f);
   // Where the time can go no higher, for the label above it, the picture goes up with him: his cushion sinks.
   const sinks = p.follow * Math.max(0, p.lift * at.u - at.free);

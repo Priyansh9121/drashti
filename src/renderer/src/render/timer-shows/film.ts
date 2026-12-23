@@ -4,8 +4,8 @@ import {
   cells,
   chance,
   clear,
-  fontOf,
   glow,
+  LABEL_FOOT,
   labelled,
   land,
   lay,
@@ -14,6 +14,7 @@ import {
   metalFor,
   mix,
   picture,
+  rises,
   settle,
   smooth,
   type Strike,
@@ -483,19 +484,10 @@ function time(
   }
 }
 
-/** Where a label of two lines and its shade end, and how high a number stands under one, in shares of the height. */
-const [LABEL_FOOT, UNDER_LABEL] = [0.26, 0.268];
+/** How high a number stands under a label, as a share of the height. */
+const UNDER_LABEL = 0.268;
 /** How long one of the last ten is pulled, and how much it grows in its second. */
 const [PULL_MS, GROWS] = [300, 0.03];
-/**
- * How far the rim of one of the last ten stands above the middle of its place, at its largest, in shares of its height: a
- * font's digits may be a good deal taller than most (Libre Baskerville, Oswald).
- */
-function rises(ctx: CanvasRenderingContext2D, f: ShowFrame): number {
-  ctx.font = fontOf(f, 100);
-  const over = ctx.measureText('0123456789').actualBoundingBoxAscent / 100 - 1.12 * 0.357;
-  return (over + LACQUER.rim / 2) * (1 + GROWS);
-}
 
 /**
  * One of the last ten, as tall as the circle, or as there is room under a label: pulled into the gate, a little askew, and
@@ -504,7 +496,9 @@ function rises(ctx: CanvasRenderingContext2D, f: ShowFrame): number {
 function single(ctx: CanvasRenderingContext2D, f: ShowFrame, gate: Gate, n: number, since: number): void {
   const [face, rim] = [inkFor(f), metalFor(f)];
   const under = labelled(f);
-  const room = under ? (gate.y - f.h * UNDER_LABEL) / rises(ctx, f) : Infinity;
+  const room = under
+    ? (gate.y - f.h * UNDER_LABEL) / ((rises(ctx, f) + LACQUER.rim / 2) * (1 + GROWS))
+    : Infinity;
   const tall = Math.min(gate.r * 1.86, f.h * 0.88, room);
   const box = { x: gate.x - gate.paper.w * 0.46, y: gate.y - tall / 2, w: gate.paper.w * 0.92, h: tall };
   const show = (value: number, by: number, size: number, a: number) => {

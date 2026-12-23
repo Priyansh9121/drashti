@@ -122,6 +122,22 @@ export function libraryProblem(error: unknown, file?: string): string {
 }
 
 /**
+ * A change that the library file, or the drive it is on, refused while Drashti runs: what it means and what to do next.
+ * Null for a fault of Drashti's own. `file`: as above.
+ */
+export function unsavedWords(error: unknown, file: string): string | null {
+  if (!isLibraryProblem(error)) return null;
+  const code = codeOf(error);
+  if (code === 'SQLITE_FULL' || ((code === 'SQLITE_IOERR' || code === 'SQLITE_CANTOPEN') && noRoom(file)))
+    return 'Not saved: this computer’s drive is full. Free some space on it, then try again.';
+  if (code === 'SQLITE_BUSY' || code === 'SQLITE_LOCKED')
+    return 'Not saved: another program is using the library file. Close that program, then try again.';
+  if (isComputersProblem(error, file))
+    return 'Not saved: this computer does not let Drashti write to its own library file. Ask the admin.';
+  return `Not saved: the library file could not be written. After the sabha, start Drashti again. If this shows again, ask the admin to put back the last backup (${GUIDE}).`;
+}
+
+/**
  * The single-instance lock refused: why, when the data folder cannot be written (copied there by another user of the
  * computer, say), as no other Drashti may run then and this one would go without a word (alpha.31). Null when the folder
  * can be written, so another Drashti has the lock, or when nothing certain can be said.

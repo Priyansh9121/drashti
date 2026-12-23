@@ -60,13 +60,16 @@ interface Disk {
 }
 function disk(): Disk {
   const at = mkdtempSync(join(tmpdir(), 'drashti-disk-'));
-  const image = join(at, 'small.dmg');
+  const image = join(at, 'small.sparseimage');
   const mount = join(at, 'mount');
   mkdirSync(mount);
+  // Drashti imports only with 2 GB left beside the show: 3 GB to those who ask, some 15 MB of this Mac's own.
   run('/usr/bin/hdiutil', [
     'create',
+    '-type',
+    'SPARSE',
     '-size',
-    '200m',
+    '3g',
     '-fs',
     'APFS',
     '-volname',
@@ -93,9 +96,21 @@ function disk(): Disk {
   };
 }
 
+/** Keeps room for a file without writing it (F_PREALLOCATE), so this Mac's own disk is not filled with it. */
+const KEEP_ROOM = `import fcntl, os, struct, sys
+fd = os.open(sys.argv[1], os.O_CREAT | os.O_WRONLY, 0o600)
+size = 2 << 30
+while size >= 4096:
+    try:
+        fcntl.fcntl(fd, 42, struct.pack('Iiqqq', 4, 3, 0, size, 0))
+    except OSError:
+        size //= 2
+`;
 /** Fill the disk to its last byte; what gives the room back. */
 function fill(dir: string): () => void {
   const file = join(dir, '..', 'filler');
+  const kept = `${file}-kept`;
+  run('/usr/bin/python3', ['-I', '-c', KEEP_ROOM, kept]);
   const fd = openSync(file, 'w');
   for (const size of [8 << 20, 1 << 20, 64 << 10, 4096, 512, 1])
     for (;;)
@@ -105,7 +120,12 @@ function fill(dir: string): () => void {
         break;
       }
   closeSync(fd);
-  return () => rmSync(file, { force: true });
+  expect(() => {
+    writeFileSync(join(dir, '..', 'probe'), Buffer.alloc(65_536, 1));
+  }, 'the disk is full').toThrow('ENOSPC');
+  return () => {
+    for (const one of [file, kept]) rmSync(one, { force: true });
+  };
 }
 
 /** Each way the disk goes wrong: done, and put right again. */
@@ -143,7 +163,8 @@ const TROUBLES: Record<string, (d: Disk) => Promise<() => void>> = {
 
 interface Did {
   what: string;
-  how: 'done' | 'refused' | 'threw';
+  /** told: the request had no place for words, and a notice says them in the operator window. */
+  how: 'done' | 'refused' | 'told' | 'threw';
   words: string;
   ms: number;
   /** What the library must have after the next start, when it was done. */
@@ -155,15 +176,20 @@ const saveEverything = (win: Page, tag: string, files: string[], third: unknown)
     async ({ tag, files, third }) => {
       const d = (globalThis as PageGlobals).drashti;
       const did: Did[] = [];
+      const notices: string[] = [];
+      const stop = d.app.onNotice((text) => {
+        notices.push(text);
+      });
       const go = async (what: string, act: () => Promise<unknown>, has?: string) => {
         const from = performance.now();
         const ms = () => Math.round(performance.now() - from);
         try {
           const got = (await act()) as { ok?: boolean; message?: string } | null;
           if (got?.ok === false) did.push({ what, how: 'refused', words: got.message ?? '', ms: ms() });
-          else did.push({ what, how: 'done', words: '', ms: ms(), ...(has ? { has } : {}) });
+          else did.push({ what, how: 'done', words: got?.message ?? '', ms: ms(), ...(has ? { has } : {}) });
         } catch (error) {
-          did.push({ what, how: 'threw', words: String(error), ms: ms() });
+          const told = notices.findLast((text) => text.startsWith('Not saved: '));
+          did.push({ what, how: told ? 'told' : 'threw', words: told ?? String(error), ms: ms() });
         }
       };
       const song = (await d.library.listPresentations())[0]?.id ?? '';
@@ -204,12 +230,40 @@ const saveEverything = (win: Page, tag: string, files: string[], third: unknown)
           const got = await d.library.importPaths([file]);
           if (!got.ok) return got;
           const report = JSON.stringify(got);
-          return report.includes('"outcome":"failed"') ? { ok: false, message: report } : got;
+          const outcomes = [...report.matchAll(/"outcome":"[^"]*"|"(?:reason|message|text)":"[^"]*"/gu)].join(
+            ' ',
+          );
+          return { ok: !report.includes('"outcome":"failed"'), message: outcomes };
         });
+      stop();
       return did;
     },
     { tag, files, third },
   );
+
+/** Long songs saved one after another until the library takes no more: each one, and the last as it was refused. */
+const fillLibrary = (win: Page): Promise<Did[]> =>
+  win.evaluate(async () => {
+    const d = (globalThis as PageGlobals).drashti;
+    const did: Did[] = [];
+    const slide = Array.from({ length: 10 }, () => 'Placeholder long line '.repeat(20)).join('\n');
+    const words = Array.from({ length: 40 }, () => slide).join('\n\n');
+    for (let n = 1; n <= 200; n++) {
+      const has = `Long song ${String(n)}`;
+      const from = performance.now();
+      const got = await d.library
+        .newFromWords(has, words)
+        .catch((error: unknown) => ({ ok: false, message: `threw: ${String(error)}` }));
+      const ms = Math.round(performance.now() - from);
+      if (got.ok) did.push({ what: has, how: 'done', words: '', ms, has });
+      else {
+        const said = 'message' in got ? got.message : '';
+        did.push({ what: has, how: said.startsWith('threw') ? 'threw' : 'refused', words: said, ms });
+        break;
+      }
+    }
+    return did;
+  });
 
 /** Every name in the library, for what must be there. */
 const names = (win: Page) =>
@@ -277,10 +331,33 @@ for (const [trouble, make] of Object.entries(TROUBLES))
       copyFileSync('resources/opening/default.jpg', picture);
       console.log(`${trouble}: slowest slide before ${String(await slowestSlide(win, show.kirtanId))} ms`);
 
+      const pid = await app.evaluate(() => process.pid);
+      const before = await names(win);
       mend = await make(d);
-      const slides = await slowestSlide(win, show.kirtanId);
-      const did = await saveEverything(win, trouble, [text, picture], NEW_LOWER_THIRD);
-      const after = await slowestSlide(win, show.kirtanId);
+      const did: Did[] = [];
+      let slides = 0;
+      let after = 0;
+      try {
+        slides = await slowestSlide(win, show.kirtanId);
+        did.push(...(await saveEverything(win, trouble, [text, picture], NEW_LOWER_THIRD)));
+        if (trouble === 'full') {
+          // The library's journal has room of its own from before: small saves go into it for a while. Until it is full too.
+          const long = await fillLibrary(win);
+          expect(long.at(-1)?.how, 'a full disk takes no more songs').not.toBe('done');
+          did.push(...long);
+          did.push(...(await saveEverything(win, 'full to the last byte', [text, picture], NEW_LOWER_THIRD)));
+          expect(() => {
+            writeFileSync(join(d.dir, '..', 'probe'), Buffer.alloc(65_536, 1));
+          }, 'the disk was full all the time').toThrow('ENOSPC');
+        }
+        after = await slowestSlide(win, show.kirtanId);
+      } catch (error) {
+        // SQLite reads its journal's index straight from the drive: the system ends (SIGBUS) whoever reads it there when
+        // the drive is gone, and no program can refuse that. The library is on the computer's own drive, always.
+        if (trouble !== 'pulled out' || alive(pid)) throw error;
+        console.log(`${trouble}: the system ended Drashti; what it had must be there with the drive`);
+        app = null;
+      }
       console.log(`${trouble}: slowest slide ${String(slides)} ms, after the saves ${String(after)} ms`);
       for (const one of did) {
         console.log(`  ${one.what}: ${one.how} in ${String(one.ms)} ms ${one.words.slice(0, 260)}`);
@@ -292,22 +369,23 @@ for (const [trouble, make] of Object.entries(TROUBLES))
       }
       if (Math.max(slides, after) > SLIDE_MS)
         wrong.push(`a slide took ${String(Math.max(slides, after))} ms to go up`);
-      await expect(hall.locator('[data-layer="slide"]').last()).toContainText('Placeholder');
-      const seen = await win.evaluate(() =>
-        [...document.querySelectorAll('[role="alert"],[role="status"],[role="alertdialog"]')]
-          .map((e) => e.textContent.trim().slice(0, 300))
-          .filter(Boolean),
-      );
-      console.log(`  the window says: ${JSON.stringify(seen)}`);
+      if (app) {
+        await expect(hall.locator('[data-layer="slide"]').last()).toContainText('Placeholder');
+        const seen = await win.evaluate(() =>
+          [...document.querySelectorAll('[role="alert"],[role="status"],[role="alertdialog"]')]
+            .map((e) => e.textContent.trim().slice(0, 300))
+            .filter(Boolean),
+        );
+        console.log(`  the window says: ${JSON.stringify(seen)}`);
 
-      const pid = await app.evaluate(() => process.pid);
-      const quit = await gone(app, pid);
-      console.log(`  quit: ${quit === null ? 'NEVER' : `${String(quit)} ms`}`);
-      if (quit === null) {
-        wrong.push(`Drashti had not quit ${String(QUIT_MS)} ms after it was asked`);
-        await killApp(app);
+        const quit = await gone(app, pid);
+        console.log(`  quit: ${quit === null ? 'NEVER' : `${String(quit)} ms`}`);
+        if (quit === null) {
+          wrong.push(`Drashti had not quit ${String(QUIT_MS)} ms after it was asked`);
+          await killApp(app);
+        }
+        app = null;
       }
-      app = null;
 
       mend();
       mend = () => undefined;
@@ -315,8 +393,20 @@ for (const [trouble, make] of Object.entries(TROUBLES))
       win = await operatorPage(app);
       await operatorReady(win);
       const now = await names(win);
+      // The first song has its new name, when that was saved.
+      for (const name of did.some((one) => one.has?.startsWith('Renamed') && one.how === 'done')
+        ? before.slice(1)
+        : before)
+        if (!now.includes(name)) wrong.push(`${name}: in the library before, and gone after the next start`);
+      // A song given two new names has the second.
+      const renamed = did.findLast((one) => one.has?.startsWith('Renamed') && one.how === 'done');
       for (const one of did)
-        if (one.how === 'done' && one.has && !now.includes(one.has))
+        if (
+          one.how === 'done' &&
+          one.has &&
+          !now.includes(one.has) &&
+          (one === renamed || !one.has.startsWith('Renamed'))
+        )
           wrong.push(`${one.what}: said to be saved, and gone after the next start`);
       const errors = instanceLines(d.dir).filter((l) => l.includes('[error]'));
       if (errors.length > 0) wrong.push(`the next start: ${errors.map((l) => l.slice(0, 200)).join(' | ')}`);
