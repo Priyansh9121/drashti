@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tellShow31 } from '../motion/show-asked31';
+import { LIT31 } from '../motion/stage31';
 import { BESIDE_GAP31, besideShow31, type Edges31, keepBeside31, standBeside31 } from './beside-show31';
 import dialog from './Dialog.tsx?raw';
 import dim from './Dim31.tsx?raw';
@@ -77,7 +78,6 @@ describe('a long read beside the show', () => {
     };
     const node = {
       style: { padding: '' },
-      toggleAttribute: vi.fn(),
       ownerDocument: {
         defaultView: win,
         querySelector: (what: string) => (what.includes('live-column') ? live : null),
@@ -101,31 +101,20 @@ describe('a long read beside the show', () => {
     expect(node.style.padding).toBe('16px 416px 16px 16px');
   });
 
-  it('is every dialog’s in the middle: one with room stands beside LIVE at its own width, one without stays as it was', () => {
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        observe = () => undefined;
-        disconnect = () => undefined;
-      },
-    );
+  describe('every dialog while the show is on', () => {
     let on = false;
     let changed: () => void = () => undefined;
-    tellShow31(
-      () => on,
-      (told) => {
-        changed = told;
-      },
-    );
-    const stand = (width: number, wide: number, always = false) => {
+    /** A dialog `wide` px wide opened in a window of 1440 × 900 with LIVE's column at its right. */
+    const open = (wide: number, place: 'fits' | 'always' | null) => {
       const live = { getBoundingClientRect: () => box(984, 48, 1440, 848) };
       const bar = { getBoundingClientRect: () => box(0, 848, 1440, 900) };
+      const heard = new Map<string, (event: unknown) => void>();
       const room = {
         style: { padding: '' },
         toggleAttribute: vi.fn(),
         ownerDocument: {
           defaultView: {
-            innerWidth: width,
+            innerWidth: 1440,
             innerHeight: 900,
             addEventListener: vi.fn(),
             removeEventListener: vi.fn(),
@@ -133,28 +122,72 @@ describe('a long read beside the show', () => {
           querySelector: (what: string) =>
             what.includes('live-column') ? live : what.includes('layer-bar') ? bar : null,
           querySelectorAll: () => [],
+          addEventListener: (type: string, hear: (event: unknown) => void) => heard.set(type, hear),
+          removeEventListener: (type: string) => heard.delete(type),
         },
       };
-      const end = standBeside31(room as never, { offsetWidth: wide } as never, always);
-      return { room, end };
+      const close = standBeside31(room as never, { offsetWidth: wide } as never, place);
+      return { room, heard, close, answers: () => room.toggleAttribute.mock.lastCall };
     };
-    // Nothing on the screens: every dialog in the middle, also when the show starts under its reader's hand; the Manual
-    // goes beside the show then.
-    const early = stand(1440, 896);
-    const read = stand(1440, 1024, true);
-    expect(early.room.style.padding).toBe('');
-    expect(read.room.style.padding).toBe('');
-    on = true;
-    changed();
-    expect(early.room.style.padding).toBe('');
-    expect(read.room.style.padding).toBe('16px 472px 68px 16px');
-    // Report a Problem (896 px) fits left of LIVE, as high as ever; Set Up Screens (1024 px) does not, and is no narrower.
-    const [report, wizard] = [stand(1440, 896), stand(1440, 1024)];
-    expect(report.room.style.padding).toBe('16px 472px 16px 16px');
-    expect(report.room.toggleAttribute).toHaveBeenLastCalledWith('data-beside-show31', true);
-    expect(wizard.room.style.padding).toBe('');
-    expect(wizard.room.toggleAttribute).toHaveBeenLastCalledWith('data-beside-show31', false);
-    for (const one of [early, read, report, wizard]) one.end();
+    beforeEach(() => {
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          observe = () => undefined;
+          disconnect = () => undefined;
+        },
+      );
+      on = false;
+      tellShow31(
+        () => on,
+        (told) => {
+          changed = told;
+        },
+      );
+    });
+
+    it('stands beside LIVE at its own width where there is room as it opens, else where it always does', () => {
+      const early = open(896, 'fits');
+      const read = open(1024, 'always');
+      expect([early.room.style.padding, read.room.style.padding]).toEqual(['', '']);
+      on = true;
+      changed();
+      // Under its reader's hand: it does not move. The Manual does.
+      expect(early.room.style.padding).toBe('');
+      expect(read.room.style.padding).toBe('16px 472px 68px 16px');
+      // Report a Problem (896 px) has room, as high as ever; Set Up Screens (1024 px) has not; a sheet has its own edge.
+      expect(open(896, 'fits').room.style.padding).toBe('16px 472px 16px 16px');
+      expect(open(1024, 'fits').room.style.padding).toBe('');
+      expect(open(896, null).room.style.padding).toBe('');
+    });
+
+    it('leaves what is lit to be pressed, whatever stands open and wherever, for as long as the show is on', () => {
+      const all = [open(448, 'fits'), open(1024, 'fits'), open(1024, 'always'), open(896, null)];
+      for (const one of all) expect(one.answers()).toEqual(['data-beside-show31', false]);
+      on = true;
+      changed();
+      for (const one of all) expect(one.answers()).toEqual(['data-beside-show31', true]);
+      on = false;
+      changed();
+      for (const one of all) expect(one.answers()).toEqual(['data-beside-show31', false]);
+    });
+
+    it('keeps the keyboard at such a press: Enter and Space are the dialog’s', () => {
+      class Part {
+        constructor(readonly lit: boolean) {}
+        closest = (what: string) => (this.lit && what === LIT31 ? this : null);
+      }
+      vi.stubGlobal('Element', Part);
+      const { heard, close } = open(448, 'fits');
+      const press = (target: unknown) => {
+        const event = { target, preventDefault: vi.fn() };
+        heard.get('mousedown')?.(event);
+        return event.preventDefault.mock.calls.length;
+      };
+      expect([press(new Part(true)), press(new Part(false)), press(null)]).toEqual([1, 0, 0]);
+      close();
+      expect(heard.size).toBe(0);
+    });
   });
 
   it('is the Manual’s whatever its width, and the hall’s controls can be pressed through what the dim leaves lit', () => {
@@ -163,7 +196,7 @@ describe('a long read beside the show', () => {
     expect(dialog).toContain(
       'data-[beside-show31]:pointer-events-none data-[beside-show31]:*:pointer-events-auto',
     );
-    expect(dialog).toContain('standBeside31(backdrop.current, panel.current, besideShow)');
+    expect(dialog).toContain("right ? null : besideShow ? 'always' : 'fits'");
     expect(dim).toContain('keepClear31(ref.current, [], opened(ref.current))');
   });
 });

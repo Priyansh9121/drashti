@@ -7,10 +7,10 @@ import { seenOf } from '../ui/fold';
 /*
  * Stage the focus (alpha.31, the sixth of the owner's nine rules, 23 Dec): while a dialog, a menu or a dragged card has
  * the hand, what is round it steps back. LIVE, Next, Back, Oops, Black-out, Clear all and what warns the operator never
- * do: the dim has a hole there. It is paint alone: a dialog still takes every press outside it (but for one that
- * stands beside the show, which leaves these to be pressed: ui/beside-show31.ts), and a menu's or a drag's dim takes none.
+ * do: the dim has a hole there. It is paint alone: with nothing on the screens a dialog still takes every press
+ * outside it; while the show is on, these answer (ui/beside-show31.ts), and a menu's or a drag's dim takes none.
  */
-const CLEAR = [
+export const LIT31 = [
   "[data-arrangement-slot='live']",
   "[data-testid='live-still']",
   "[data-testid='layer-bar']",
@@ -107,7 +107,7 @@ export function keepClear31(
   const doc = dim.ownerDocument;
   const win = doc.defaultView ?? window;
   const cut = () => {
-    const holes = [...doc.querySelectorAll(CLEAR), ...also]
+    const holes = [...doc.querySelectorAll(LIT31), ...also]
       .filter((node) => !node.closest("[aria-modal='true']"))
       // As far as each is in sight: notices that scroll in a low place are taller than it, and what of them lies past it
       // would cross LIVE's hole and lose their own.
@@ -119,7 +119,7 @@ export function keepClear31(
   // LIVE's column dragged wider, a notice come or gone.
   const sizes = new ResizeObserver(cut);
   for (const node of doc.querySelectorAll(
-    `${CLEAR}, [data-testid='notice-area'], [data-testid='notice-place']`,
+    `${LIT31}, [data-testid='notice-area'], [data-testid='notice-place']`,
   ))
     sizes.observe(node);
   win.addEventListener('resize', cut);

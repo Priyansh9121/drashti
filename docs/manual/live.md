@@ -35,6 +35,8 @@ Since alpha.31, with no tool open, **On screen** under the buttons lists **Slide
 3. **Shift+→** jumps to the start of the next item; **Shift+←** to the item before.
 4. A presentation's name clicked with nothing up: **Next** starts it from its first slide.
 
+Since alpha.31 the show goes on while a window such as **Report a Problem** is open over it: press **Next**, **Back**, **Black-out** and the clears with the mouse, wherever they stay bright. The keys wait until you close that window.
+
 Since alpha.31, when the slide or row that is live is taken out, by you or by another helper, it stays on the screens. **Next** and **Back** go on from where it was. For a slide, the line above **LIVE** says **a slide taken out since**. If the whole playlist has gone, **Next** says so: click what goes up next. A click on a slide that has just been taken out puts nothing up, and Drashti says so.
 
 ![A deck's slide up at its first click, with its slides as rows in the middle](../screenshots/deck-live-click.png)

@@ -167,10 +167,11 @@ test('a screen, and a group with one, ask before the hall goes dark; an empty gr
       .click();
     const gone = win.getByTestId('screen-remove-confirm');
     await expect(gone).toContainText(/“[^”]+” goes dark at once\./u);
-    // The show is on (Black-out): it stands beside LIVE's column, never over it.
+    // The show is on (Black-out): it stands beside LIVE, never over it.
+    const liveSlot = win.locator('[data-arrangement-slot="live"]');
     await expect
       .poll(async () => {
-        const [ask, live] = [await gone.boundingBox(), await win.getByTestId('live-column').boundingBox()];
+        const [ask, live] = [await gone.boundingBox(), await liveSlot.boundingBox()];
         return ask && live ? live.x - (ask.x + ask.width) : null;
       })
       .toBeGreaterThanOrEqual(0);

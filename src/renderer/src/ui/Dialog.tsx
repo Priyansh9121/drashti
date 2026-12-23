@@ -302,9 +302,8 @@ export function Dialog({
   onTop?: boolean;
   /**
    * A long read (the Manual): while the show is on it stays under the top bar, over the show controls and beside LIVE's
-   * column, narrower where it must be. Every other dialog in the middle stands beside LIVE's column where it fits
-   * (ui/beside-show31.ts). Beside it, what the dim leaves lit can be pressed: Next, Back, Black-out, the clears. The
-   * keyboard is the dialog's as ever.
+   * column, narrower where it must be. Every other dialog in the middle opens beside LIVE's column where it fits
+   * (ui/beside-show31.ts).
    */
   besideShow?: boolean;
 }) {
@@ -323,8 +322,8 @@ export function Dialog({
   });
   useLayoutEffect(
     () =>
-      !right && backdrop.current && panel.current
-        ? standBeside31(backdrop.current, panel.current, besideShow)
+      backdrop.current && panel.current
+        ? standBeside31(backdrop.current, panel.current, right ? null : besideShow ? 'always' : 'fits')
         : undefined,
     [backdrop, besideShow, right],
   );
