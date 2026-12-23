@@ -339,8 +339,13 @@ for (const { perf, leaves } of COMPUTERS)
       for (const reduced of [false, true]) {
         await win.evaluate(
           (reduceMotion: boolean) =>
-            (globalThis as PageGlobals).drashti.appearance.setMotion(reduceMotion ? 'calm' : 'off'),
+            // Reduced over Lively, whose close leaves something (above): Calm would have less to hold.
+            (globalThis as PageGlobals).drashti.appearance.setMotion(reduceMotion ? 'lively' : 'off'),
           reduced,
+        );
+        await expect(win.locator('html')).toHaveAttribute(
+          'data-interface-motion',
+          reduced ? 'lively' : 'off',
         );
         await win.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
         const panel = await openPhones(win);

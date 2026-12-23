@@ -221,14 +221,52 @@ test('twenty running timers and their gallery with reduced motion: nothing moves
   await openSection(win, 'timers');
   await win.mouse.move(1, 1);
   const faults: string[] = [];
-  /** The pictures of a page over two seconds with its clock held: they must all be one. */
-  const oneBy = async (page: Page, where: string) => {
-    const first = decodePng(await page.screenshot({ caret: 'hide' }));
+  /**
+   * The pictures of a page over two seconds: they must all be one. The outputs' clock is held; the operator window's runs
+   * on, so there the figures themselves and the show's own pictures are left out (and there must be some).
+   */
+  const oneBy = async (page: Page, where: string, counts = false) => {
+    const out = counts
+      ? await page.evaluate(() => {
+          const boxes = [...document.querySelectorAll('[data-a11y-picture], [data-testid="scene"]')];
+          const words = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+          let figures = 0;
+          for (let n = words.nextNode(); n; n = words.nextNode())
+            if (/^\s*-?\d+(:\d+)*\s*$/u.test(n.textContent ?? '') && n.parentElement) {
+              boxes.push(n.parentElement);
+              figures += 1;
+            }
+          const all = boxes.map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0);
+          return { figures, width: innerWidth, boxes: all.map((r) => [r.left, r.top, r.right, r.bottom]) };
+        })
+      : { figures: 0, width: 1, boxes: [] };
+    if (counts) expect(out.figures, `${where}: figures that count`).toBeGreaterThan(5);
+    const without = (png: Decoded) => {
+      const scale = png.width / out.width;
+      for (const [x0 = 0, y0 = 0, x1 = 0, y1 = 0] of out.boxes)
+        for (
+          let y = Math.max(0, Math.floor((y0 - 2) * scale));
+          y < Math.min(png.height, (y1 + 2) * scale);
+          y++
+        )
+          png.rgba.fill(
+            0,
+            (y * png.width + Math.max(0, Math.floor((x0 - 2) * scale))) * 4,
+            (y * png.width + Math.min(png.width, Math.ceil((x1 + 2) * scale))) * 4,
+          );
+      return png;
+    };
+    const one = await page.screenshot({ caret: 'hide' });
+    const first = without(decodePng(one));
     for (let i = 0; i < 6; i++) {
       await letTimePass(page, 330, 'time for something to move');
-      const seen = apart(first, decodePng(await page.screenshot({ caret: 'hide' })));
+      const other = await page.screenshot({ caret: 'hide' });
+      const seen = apart(first, without(decodePng(other)));
       if (seen.n > 0) {
-        faults.push(`${where}: ${String(seen.n)} pixels changed with the time held`);
+        const name = where.replace(/[ ,]+/gu, '-');
+        writeFileSync(join(OUT, `${name}-1.png`), one);
+        writeFileSync(join(OUT, `${name}-2.png`), other);
+        faults.push(`${where}: ${String(seen.n)} pixels changed (${name}-1.png, -2.png)`);
         return;
       }
     }
@@ -247,18 +285,25 @@ test('twenty running timers and their gallery with reduced motion: nothing moves
     await dispatch(win, { type: 'showAudienceTimer', timerId: id });
     await expect(hall.locator('[data-layer="timer"]')).toHaveCount(1);
     await holdClock(app, (await startedAt(id)) + 30_500);
-    await letTimePass(hall, 600, 'it has come on');
+    // Figures are drawn as their next second comes, so they may be a second late for the clock that is held.
+    await letTimePass(hall, 1500, 'it has come on, for the moment that is held');
     await oneBy(hall, `the hall, ${TIMER_DIGITS[i + 2] ?? ''}`);
     // It stands still because it is held, not because nothing is there: a later moment is another picture.
     const now = decodePng(await hall.screenshot({ caret: 'hide' }));
     await holdClock(app, (await startedAt(id)) + 41_500);
-    await letTimePass(hall, 600, 'it is drawn for the later moment');
-    if (apart(now, decodePng(await hall.screenshot({ caret: 'hide' }))).n < 150)
+    const later = await expect
+      .poll(async () => apart(now, decodePng(await hall.screenshot({ caret: 'hide' }))).n, { timeout: 4000 })
+      .toBeGreaterThan(150)
+      .then(
+        () => true,
+        () => false,
+      );
+    if (!later)
       faults.push(
         `the hall, ${TIMER_DIGITS[i + 2] ?? ''}: eleven seconds later it is the same picture: nothing was seen`,
       );
     await holdClock(app, (await startedAt(id)) + 30_500);
-    if (i === 0) await oneBy(win, 'the window with twenty timers');
+    if (i === 0) await oneBy(win, 'the window with twenty timers', true);
     for (const [page, name] of [
       [win, 'the window'],
       [hall, 'the hall'],

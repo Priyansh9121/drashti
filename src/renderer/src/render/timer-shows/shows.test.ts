@@ -198,7 +198,7 @@ function fakeCanvas(width = 300, height = 150): FakeCanvas {
         const across = text.length * em * 0.58;
         return {
           width: across,
-          actualBoundingBoxAscent: em * 0.72,
+          actualBoundingBoxAscent: em * digitsTall,
           actualBoundingBoxDescent: 0,
           actualBoundingBoxLeft: 0,
           actualBoundingBoxRight: across,
@@ -628,6 +628,189 @@ it(
     for (const at of [0, 400, 5900])
       expect(hand({ at, timer: { ...up, startedAt: null, elapsedMs: 5300 } }), 'paused').toBeCloseTo(0.3);
     expect(hand({ at: 60_250, timer: { kind: 'clock' } }), 'a clock').toBeCloseTo(0.25);
+  },
+);
+
+it(
+  'none of the film’s last ten numbers stands or comes in over a label, and without one they are as tall as its circle',
+  { timeout: 90_000 },
+  async () => {
+    const { film } = await justOpened();
+    /** The highest edge and the height of the digits drawn in a frame, in shares of its height. */
+    const digits = (w: number, h: number, left: number, label: string) => {
+      const own = fakeCanvas(w, h).context;
+      const found = { top: 1, tall: 0 };
+      const cuts: number[] = [];
+      let [cut, box] = [0, 0];
+      const ways: Record<string, (...args: never[]) => void> = {
+        save: () => cuts.push(cut),
+        restore: () => {
+          cut = cuts.pop() ?? 0;
+        },
+        rect: (_x: number, y: number) => {
+          box = y;
+        },
+        clip: () => {
+          cut = Math.max(cut, box);
+        },
+        drawImage: (made: FakeCanvas, _x: number, y: number, _w?: number, high = made.height) => {
+          if (!/^\d$/u.test([...made.says].join(''))) return;
+          // A digit has 0.12 of its height about it, and its rim begins 0.075 down: 0.195 of 1.24.
+          found.top = Math.min(found.top, Math.max(cut, y + (0.195 / 1.24) * high) / h);
+          found.tall = Math.max(found.tall, high / 1.24 / h);
+        },
+      };
+      const context = new Proxy(own, {
+        get: (_, key) => ways[String(key)] ?? (Reflect.get(own, key) as unknown),
+      });
+      film(context, frameOf({ name: '', left, look: { label } }, w, h));
+      return found;
+    };
+    for (const [w, h] of [
+      [1920, 1080],
+      [1440, 1080],
+      [1080, 1920],
+      [499, 281],
+    ] as const)
+      for (const n of [10, 9, 4, 1])
+        for (const since of [0, 17, 33, 50, 67, 83, 100, 150, 250, 299, 300, 500, 999]) {
+          const { top, tall } = digits(w, h, n * 1000 - since, 'Placeholder');
+          expect(top, `${String(w)} x ${String(h)}, ${String(since)} ms after ${String(n)}`).toBeGreaterThan(
+            0.259,
+          );
+          // Still far larger than the time before them.
+          if (w > h && since >= 100) expect(tall).toBeGreaterThan(0.55);
+        }
+    expect(digits(1920, 1080, 8500, '').tall).toBeGreaterThan(0.8);
+  },
+);
+
+/** How tall the digits of the timer's font are, as a share of its size. */
+let digitsTall = 0.72;
+/** How much taller than its digit's place each of these shows makes the digit's picture. */
+const PICTURES = { sand: 1.24, ring: 1.3, sparks: 1.16, cubes: 1.12 / 1.17, lion: 1.24 } as const;
+
+/** The highest a digit's upper edge has come in the frame being drawn (px). */
+let top = Infinity;
+/** How high the digits of a frame come, as a share of its height: of all that is drawn whole on a canvas its size. */
+function highest(show: DrawShow, f: ShowFrame, picture: number): number {
+  top = Infinity;
+  // Where a digit's upper edge is in its picture (kit.ts, put).
+  const edge = 0.5 - (1.12 * (digitsTall - 0.357)) / picture;
+  const watched = (canvas: FakeCanvas): FakeCanvas => {
+    const own = canvas.context;
+    let [a, b, c, d, e, y] = [1, 0, 0, 1, 0, 0];
+    let [cut, box] = [-Infinity, 0];
+    const kept: number[][] = [];
+    const turn = (m: readonly number[]) => {
+      const [k = 1, l = 0, n = 0, o = 1, q = 0, r = 0] = m;
+      [a, b, c, d, e, y] = [
+        a * k + c * l,
+        b * k + d * l,
+        a * n + c * o,
+        b * n + d * o,
+        a * q + c * r + e,
+        b * q + d * r + y,
+      ];
+    };
+    const ways: Record<string, (...args: never[]) => void> = {
+      save: () => kept.push([a, b, c, d, e, y, cut]),
+      restore: () => {
+        [a = 1, b = 0, c = 0, d = 1, e = 0, y = 0, cut = -Infinity] = kept.pop() ?? [];
+      },
+      translate: (by: number, down: number) => {
+        turn([1, 0, 0, 1, by, down]);
+      },
+      scale: (across: number, down: number) => {
+        turn([across, 0, 0, down, 0, 0]);
+      },
+      rotate: (by: number) => {
+        turn([Math.cos(by), Math.sin(by), -Math.sin(by), Math.cos(by), 0, 0]);
+      },
+      transform: (...m: number[]) => {
+        turn(m);
+      },
+      setTransform: (...m: number[]) => {
+        [a, b, c, d, e, y] = [1, 0, 0, 1, 0, 0];
+        turn(m);
+      },
+      rect: (_x: number, from: number) => {
+        box = b === 0 && d > 0 ? d * from + y : -Infinity;
+      },
+      clip: () => {
+        cut = Math.max(cut, box);
+      },
+      drawImage: (made: FakeCanvas, ...at: number[]) => {
+        if (canvas.width !== f.w || canvas.height !== f.h || own.globalAlpha < 0.02) return;
+        if (
+          made.width === f.w ||
+          !/^(?:\d|10)$/u.test([...((made.says as Set<string> | undefined) ?? [])].join(''))
+        )
+          return;
+        const whole = [0, 0, made.width, made.height];
+        const [sx = 0, sy = 0, sw = 1, sh = 1, dx = 0, dy = 0, dw = sw, dh = sh] =
+          at.length === 8 ? at : [...whole, ...at];
+        // A part of it, or a strip: as much of the digit's middle as is on it.
+        const down = Math.max(0, (edge * made.height - sy) / sh);
+        const from = Math.max(0, (0.25 * made.width - sx) / sw);
+        const to = Math.min(1, (0.75 * made.width - sx) / sw);
+        if (down > 1 || from > to) return;
+        for (const over of [from, to])
+          top = Math.min(top, Math.max(cut, b * (dx + over * dw) + d * (dy + down * dh) + y));
+      },
+    };
+    canvas.context = new Proxy(own, {
+      get: (_, key) =>
+        ways[String(key)]
+          ? (...args: unknown[]) => {
+              (ways[String(key)] as (...given: unknown[]) => void)(...args);
+              (Reflect.get(own, key) as (...given: unknown[]) => void)(...args);
+            }
+          : (Reflect.get(own, key) as unknown),
+      set: (_, key, value) => Reflect.set(own, key, value),
+    });
+    canvas.getContext = () => canvas.context;
+    return canvas;
+  };
+  const fonts = { check: () => true };
+  vi.stubGlobal('document', { createElement: () => watched(fakeCanvas()), fonts });
+  show(watched(fakeCanvas(f.w, f.h)).context, f);
+  return top / f.h;
+}
+
+it.each(Object.entries(PICTURES))(
+  'none of the last ten numbers of “%s” stands or comes in over a label, whatever its font, size and shape',
+  { timeout: 90_000 },
+  async (name, picture) => {
+    const over: string[] = [];
+    for (digitsTall of [0.72, 0.8, 0.86]) {
+      const show = (await justOpened())[name as keyof typeof PICTURES];
+      for (const size of [0, -3, 4])
+        for (const [w, h] of [
+          [1920, 1080],
+          [1440, 1080],
+          [1080, 1920],
+        ] as const)
+          for (const n of [10, 9, 5, 4, 1])
+            for (const since of [17, 33, 50, 67, 83, 100, 150, 200, 250, 300, 350, 500, 700, 999]) {
+              const frame = frameOf(
+                { name: '', left: n * 1000 - since, look: { label: 'Placeholder', size } },
+                w,
+                h,
+              );
+              const seen = [frame, ...(since === 500 ? [standing(frame)] : [])];
+              for (const f of seen) {
+                const high = highest(show, f, picture);
+                // A label of two lines ends at 0.24, and its shade, soft, at 0.26.
+                if (!(high > 0.25 && high < 0.85))
+                  over.push(
+                    `${String(w)} x ${String(h)}, size ${String(size)}, digits ${String(digitsTall)}, ${String(since)} ms after ${String(n)}: ${high.toFixed(3)}`,
+                  );
+              }
+            }
+    }
+    digitsTall = 0.72;
+    expect(over).toEqual([]);
   },
 );
 

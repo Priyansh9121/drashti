@@ -1396,6 +1396,122 @@ test('careless hands: a list that moves under the mouse, the wrong mouse button,
       wrong.push('a hand resting on the list: LIVE never came into view');
     }
 
+    // The mouse rests on the list, far from LIVE, and Next is pressed on the keyboard, four times quickly: LIVE is in view
+    // in the first frame that marks it, each time.
+    const far = await aim(9);
+    await letTimePass(win, 1000, 'the mouse rests on the list');
+    for (const index of [1, 2, 3, 4]) {
+      await thumb(last.id, 9).evaluate((el) => {
+        el.scrollIntoView({ block: 'center' });
+      });
+      await win.evaluate(
+        ([item, index]) => {
+          const page = globalThis as typeof globalThis & { firstLive?: Promise<boolean> };
+          page.firstLive = new Promise((seen) => {
+            const look = () => {
+              const row = document.querySelector(
+                `[data-item-row="${item ?? ''}"] [data-testid="slide-thumb"][data-index="${index ?? ''}"]`,
+              );
+              if (row?.getAttribute('aria-current') !== 'true') return void requestAnimationFrame(look);
+              const { x, y, width, height } = row.getBoundingClientRect();
+              seen(row.contains(document.elementFromPoint(x + width / 2, y + height / 2)));
+            };
+            look();
+          });
+        },
+        [words.item, String(index)],
+      );
+      await win.keyboard.press('Space');
+      const inView = await win.evaluate(
+        () => (globalThis as typeof globalThis & { firstLive?: Promise<boolean> }).firstLive,
+      );
+      if (!inView)
+        wrong.push(
+          `Next by the keyboard, the mouse at rest: words ${String(index + 1)} not in view as it turned live`,
+        );
+      await comes(words.ids[index], 'Next by the keyboard, the mouse at rest on the list');
+    }
+
+    // A finger on a page: another's Next comes before it lifts, the page goes up; or it winds the list, which stays its own.
+    const topOf = (one: ReturnType<typeof thumb>) => one.evaluate((el) => el.getBoundingClientRect().top);
+    const inViewSoon = async (what: string) => {
+      try {
+        await expect(thumb(words.item, 1)).toBeInViewport({ timeout: 2500 });
+      } catch {
+        wrong.push(`${what}: LIVE never came into view`);
+      }
+    };
+    const cdp = await win.context().newCDPSession(win);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: y === undefined ? [] : [{ x: Math.round(far.x), y: Math.round(y) }],
+      });
+    let tapped = Infinity;
+    for (let go = 0; go < 6 && tapped > 400; go += 1) {
+      const { y } = await aim(6);
+      const from = performance.now();
+      await touch('touchStart', y);
+      await theirNext();
+      await touch('touchEnd');
+      tapped = performance.now() - from;
+      // Longer than a tap, it is a press held, which opens the slide's menu.
+      if (tapped <= 400)
+        await comes(lastIds[6], 'a slide tapped as another’s Next came before the finger lifted');
+      else await win.keyboard.press('Escape');
+    }
+    if (tapped > 400) wrong.push('the finger: never quick enough to be a tap here');
+    const { y } = await aim(6);
+    await touch('touchStart', y);
+    for (const by of [10, 25, 45, 70]) await touch('touchMove', y - by);
+    await letTimePass(win, 1000, 'the finger, down still, rests');
+    const wound = await topOf(thumb(last.id, 6));
+    await theirNext();
+    await letTimePass(win, 1000, 'LIVE would be in view by now');
+    if (Math.abs((await topOf(thumb(last.id, 6))) - wound) > 1)
+      wrong.push('a finger holding the list: the list wound itself');
+    await touch('touchEnd');
+    await inViewSoon('a finger lifted from the list');
+
+    // A slide picked up, another's Next meanwhile: the list stays, and the slide lands where it was let go.
+    await words1(0);
+    await comes(words.ids[0], 'the first words again');
+    const [taken, target] = [thumb(words.item, 10), thumb(words.item, 8)];
+    await taken.evaluate((el) => {
+      el.scrollIntoView({ block: 'center' });
+    });
+    const [picked, place] = [await taken.boundingBox(), await target.boundingBox()];
+    if (!picked || !place) throw new Error('no slide to drag');
+    await win.mouse.move(picked.x + picked.width / 2, picked.y + picked.height / 2);
+    await win.mouse.down();
+    await win.mouse.move(picked.x + picked.width / 2 + 8, picked.y + picked.height / 2 - 8);
+    await win.mouse.move(picked.x + picked.width / 2 + 12, picked.y + picked.height / 2 - 12);
+    const lay = await topOf(target);
+    await theirNext();
+    await letTimePass(win, 1000, 'LIVE would be in view by now');
+    if (Math.abs((await topOf(target)) - lay) > 1) wrong.push('a slide being dragged: the list wound itself');
+    await win.mouse.move(place.x + place.width / 2, place.y + 3, { steps: 5 });
+    await win.mouse.up();
+    const landed = () =>
+      win
+        .locator(`[data-item-row="${words.item}"] [data-testid="slide-thumb"]`)
+        .evaluateAll((all) => all.map((r) => r.getAttribute('data-slide-id')));
+    try {
+      await expect
+        .poll(landed, { timeout: 5000 })
+        .toEqual([
+          ...words.ids.slice(0, 8),
+          words.ids[10],
+          words.ids[8],
+          words.ids[9],
+          ...words.ids.slice(11),
+        ]);
+    } catch {
+      const order = (await landed()).map((s) => String(words.ids.indexOf(s ?? '') + 1)).join(' ');
+      wrong.push(`words 11 dragged above words 9 as another’s Next came: ${order}`);
+    }
+    await inViewSoon('a slide dropped');
+
     const next = await win.getByTestId('show-next').boundingBox();
     if (!next) throw new Error('no Next');
     const on = { x: next.x + next.width / 2, y: next.y + next.height / 2 };
@@ -1495,6 +1611,96 @@ test('careless hands: a list that moves under the mouse, the wrong mouse button,
     if ((await look(win)).cover !== null)
       wrong.push('Space held after Black-out was clicked: the hall is black');
     expect(wrong, wrong.join('\n')).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+/*
+ * One helper has a slide's menu open, or a slide in the air under the mouse, as another deletes a slide above it: the
+ * slide meant is the one taken out of its deck, or moved, never the one that has its number now.
+ */
+test('a slide’s menu open, or a slide being dragged, as another helper deletes one above it: the slide meant is the one that moves', async () => {
+  test.setTimeout(3 * 60_000);
+  const show = await sabha();
+  const { app, win } = show;
+  const wrong: string[] = [];
+  try {
+    await begin(show);
+    const { id, ids, item } = await wordsUp(show, 0);
+    const word = (one: string | undefined) => `words ${String(ids.indexOf(one ?? '') + 1)}`;
+    const rowsOf = (itemId: string) => win.locator(`[data-item-row="${itemId}"] [data-testid="slide-thumb"]`);
+    const drawn = async (itemId: string) =>
+      (await rowsOf(itemId).evaluateAll((all) => all.map((r) => r.getAttribute('data-slide-id') ?? ''))).map(
+        word,
+      );
+    const rowOf = (one: string | undefined) =>
+      win.locator(`[data-item-row="${item}"] [data-slide-id="${one ?? ''}"]`);
+    const items = () =>
+      win
+        .getByTestId('open-playlist')
+        .getByTestId('playlist-item')
+        .evaluateAll((all) => all.map((i) => i.getAttribute('data-item-id') ?? ''));
+    const deletedAbove = async (one: string | undefined) => {
+      await edit(win, id, { out: one ?? '' });
+      await expect(rowOf(one), 'the slide another helper deleted is gone from the list').toHaveCount(0);
+    };
+
+    // The menu of the fifth, the third deleted by another helper meanwhile.
+    const before = await items();
+    await rowOf(ids[4]).click({ button: 'right' });
+    const own = win.getByRole('menu').getByRole('menuitem', { name: 'Make it an item of its own' });
+    await expect(own).toBeVisible();
+    await deletedAbove(ids[2]);
+    if ((await own.count()) === 0) wrong.push('the menu: closed by the other helper’s change');
+    else {
+      await own.click();
+      await expect.poll(async () => (await items()).length).toBe(before.length + 1);
+      const made = (await items()).find((i) => !before.includes(i)) ?? '';
+      await expect(rowsOf(made)).toHaveCount(1);
+      const [alone] = await drawn(made);
+      if (alone !== word(ids[4]))
+        wrong.push(`the menu of ${word(ids[4])}: ${String(alone)} became an item of its own`);
+    }
+
+    // The ninth picked up, to be the second; the fourth deleted by another helper while it is in the air.
+    await rowOf(ids[8]).evaluate((el) => {
+      el.scrollIntoView({ block: 'center' });
+    });
+    await win.evaluate(() => {
+      const note = (e: Event) => {
+        const row = (e.target as Element | null)?.closest('[data-slide-id]');
+        (globalThis as typeof globalThis & { inAir?: string }).inAir =
+          row?.getAttribute('data-slide-id') ?? 'something else';
+      };
+      window.addEventListener('dragstart', note, { capture: true, once: true });
+    });
+    const from = await rowOf(ids[8]).boundingBox();
+    if (!from) throw new Error('no row to drag');
+    await win.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await win.mouse.down();
+    await win.mouse.move(from.x + from.width / 2 + 8, from.y + from.height / 2 - 8);
+    await win.mouse.move(from.x + from.width / 2 + 12, from.y + from.height / 2 - 12);
+    expect(
+      await win.evaluate(() => (globalThis as typeof globalThis & { inAir?: string }).inAir),
+      'the slide in the air is the one picked up',
+    ).toBe(ids[8]);
+    await deletedAbove(ids[3]);
+    const left = (await drawn(item)).filter((w) => w !== word(ids[8]));
+    await rowOf(ids[1]).evaluate((el) => {
+      el.scrollIntoView({ block: 'nearest' });
+    });
+    const to = await rowOf(ids[1]).boundingBox();
+    if (!to) throw new Error('no row to drop on');
+    await win.mouse.move(to.x + to.width / 2, to.y + 3, { steps: 5 });
+    await win.mouse.up();
+    const want = left.toSpliced(1, 0, word(ids[8]));
+    try {
+      await expect.poll(() => drawn(item), { timeout: 5000 }).toEqual(want);
+    } catch {
+      wrong.push(`dragged ${word(ids[8])} to the second place: ${(await drawn(item)).join(', ')}`);
+    }
+    expect(wrong, 'the slide meant is the one that moves').toEqual([]);
   } finally {
     await app.close();
   }

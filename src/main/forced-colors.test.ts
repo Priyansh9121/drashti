@@ -134,6 +134,14 @@ describe('words on the highlight in forced colours', () => {
       }
     }
   });
+
+  it('keep the keyboard’s ring seen: the lit Wallpaper’s lies outside it, on the window’s ground, so in its words’ colour', () => {
+    const sheet = read('wallpapers/wallpaper-row.css').replace(/\/\*[\s\S]*?\*\//gu, '');
+    const lit = /\.arrangement-wallpaper-main\[data-lit='true'\] \{\s*forced-color-adjust: none;[^}&]*/u.exec(
+      sheet,
+    )?.[0];
+    expect(lit).toContain('outline-color: ButtonText;');
+  });
 });
 
 describe('a progress bar in forced colours (F5)', () => {

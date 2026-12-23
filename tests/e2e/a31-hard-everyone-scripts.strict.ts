@@ -21,6 +21,7 @@ import { engineState, goLive, holdClock, makeSlides, setMovement } from './place
  * the hall, the stage, the stream page, messages, the stage message, lower thirds and moving words. Each must be there
  * whole, in its own reading order, its letters joined as they are written, with a font that has them.
  *   A31_EVERY=1   every design and every animation, not one of each kind (long: crew/HARDRUNS.md)
+ *   A31_PART=2/8  with it, the second eighth of the designs, for a run of ten minutes
  */
 
 /** The slide changes that move words or letters one by one. */
@@ -35,6 +36,7 @@ const MOVING: readonly string[] = [
 ];
 
 const EVERY = process.env['A31_EVERY'] === '1';
+const [PART = 1, PARTS = 1] = (process.env['A31_PART'] ?? '1/1').split('/').map(Number);
 const scripts = Object.entries(SCRIPTS);
 /** One of each kind of writing, where every one would take an hour. */
 const some = scripts.filter(
@@ -268,11 +270,12 @@ test('lower thirds: the designs, and the older ones by line, word and letter', a
     'word-fade-band-fade-quick',
     'letter-type-band-fade-quick',
   ];
-  const drawn = designs.filter((_, i) => EVERY || i % 20 === 0);
+  const drawn = designs.filter((_, i) => (EVERY ? i % PARTS === PART - 1 : i % 20 === 0));
+  expect(drawn.length, 'designs in this part').toBeGreaterThan(0);
   const faults: string[] = [];
   let n = 0;
   for (const [style, animation] of [
-    ...older.map((a) => ['band', a] as const),
+    ...(PART === 1 ? older : []).map((a) => ['band', a] as const),
     ...drawn.map((d) => [`lt30-${d.id}`, 'slide-left-steady'] as const),
   ])
     for (const [script, { words }] of some.filter(

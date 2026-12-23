@@ -513,7 +513,7 @@ export function hostless(selector: string): string {
  * and the buttons' keys hidden while Help is off (help/help.css: opacity alone; the release lead's review of copylook
  * ee108ee50, SHOULD-1: a leaving dialog showed its Save key), and the appearance itself, which the colour combos'
  * details key on (alpha.28, styles/looks-combos.css: their corners, chosen marks and icons). Never the interface
- * motion's (data-interface-motion, data-chip, data-opened, data-band-sweep), so no rule that moves anything comes
+ * motion's (data-interface-motion, data-chip, data-opened), so no rule that moves anything comes
  * alive in a copy.
  */
 export const LOOK_KEYS: readonly string[] = [

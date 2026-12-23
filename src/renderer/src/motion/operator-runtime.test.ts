@@ -330,14 +330,13 @@ describe('the approved operator layer owns paint without delaying existing state
     const h = harness();
     for (const request of [
       h.request({ durationMs: 241 }),
-      h.request({ item: 'D-02', durationMs: 320, delayMs: 40 }),
       h.request({ durationMs: Number.NaN }),
       h.request({ item: 'M1-03', durationMs: 220, delayMs: 126 }),
       h.request({ ambient: true, durationMs: 2600 }),
     ])
       expect(h.runtime.play(request)).toBe(false);
     expect(h.effects).toEqual([]);
-    expect(h.runtime.play(h.request({ item: 'D-02', durationMs: 320 }))).toBe(true);
+    expect(h.runtime.play(h.request({ durationMs: 240 }))).toBe(true);
   });
 
   it('cancels its current work on keyboard/focus/scroll input without disposing the shared owner', () => {

@@ -15,7 +15,7 @@ export const ownCalls = (c: CasePress, calls: readonly NativeCall[]): NativeCall
 /**
  * A case's press as guardFaults takes it: its press event's, or a state-started motion's first own factory (the 'state'
  * press the case loop adds once the evidence ends); else, as there, the first frame (a roll refused, Reduced). The items
- * spec's frame wait (framesToJudge) waits from this press, so a state-started motion (D-02's band sweep, M1-10's roll) is
+ * spec's frame wait (framesToJudge) waits from this press, so a state-started motion (M1-10's roll) is
  * waited for from its own start, not from the first frame recorded.
  */
 export const casePressAt = (c: CasePress, e: Pick<NativeEvidence, 'frames' | 'presses' | 'calls'>): number =>
