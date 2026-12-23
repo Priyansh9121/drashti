@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { installAnswers31 } from './answers-bindings31';
 import { lastPress31, openedBy31 } from './press31';
 
-let stop = () => undefined as void;
+let stop: () => void = () => undefined;
 afterEach(() => {
   stop();
   vi.unstubAllGlobals();
@@ -19,6 +19,7 @@ class Part {
   querySelector = () => null;
   getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 40 });
 }
+class Field extends Part {}
 
 /** The window as it listens, and what the mouse does in it. */
 function mouse() {
@@ -28,8 +29,7 @@ function mouse() {
     removeEventListener: (name: string) => void heard.delete(name),
   };
   vi.stubGlobal('getComputedStyle', () => ({ borderTopLeftRadius: '8px' }));
-  const nothing = class {};
-  const win = { ...listens, Element: Part, HTMLInputElement: nothing, HTMLElement: nothing, performance };
+  const win = { ...listens, Element: Part, HTMLInputElement: Field, HTMLElement: Part, performance };
   stop = installAnswers31({ ...listens, defaultView: win, documentElement: { dataset: {} } } as never);
   const on = (name: string) => (target: Part) => heard.get(name)?.({ target, button: 0 });
   return { down: on('pointerdown'), drag: on('dragstart') };
