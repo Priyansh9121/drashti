@@ -87,7 +87,7 @@
   --color-onair: #7c3aed;
   --color-rec: #ff5a5a;
   /* The slide editor: lines things snap to, and what is chosen (seen against any slide). */
-  --color-guide: #ff4fd8;
+  --color-guide: #17409f;
   --color-selection: #2563eb;
 
   /*
@@ -396,7 +396,7 @@ body.output {
   --color-danger-fg: #ffb4b4;
   --color-onair: #7c3aed;
   --color-rec: #ff5a5a;
-  --color-guide: #ff4fd8;
+  --color-guide: #17409f;
   --color-selection: #2563eb;
   --depth-light: #ffffff08;
   --depth-light-thumb: #ffffff0a;
@@ -459,7 +459,7 @@ body.web {
   --color-danger-fg: #ffb4b4;
   --color-onair: #7c3aed;
   --color-rec: #ff5a5a;
-  --color-guide: #ff4fd8;
+  --color-guide: #17409f;
   --color-selection: #2563eb;
   --depth-light: #ffffff08;
   --depth-light-thumb: #ffffff0a;
@@ -476,6 +476,12 @@ body.web {
   --depth-primary-ring-hover: #ffffff2e;
   --depth-primary-hover: #ededf0cc;
   color-scheme: dark;
+}
+/* What worked is said in the page's own blue, as the approved colours say it in theirs: never in Black's green. */
+body.web {
+  --color-success: var(--color-accent);
+  --color-success-bg: var(--color-panel);
+  --color-success-fg: var(--color-fg);
 }
 
 @layer base {

@@ -1,7 +1,15 @@
 import { slideCanvas } from '../../../shared/document-page';
-import type { SlideLayout, TextElement } from '../../../shared/model';
+import type { SlideBackdrop, SlideLayout, TextElement } from '../../../shared/model';
 import type { EditDoc, SlideLook } from '../../../shared/slide-edit';
 import { findSlide, mapSlide, newSlide, newTextBox } from './ops';
+
+/** What Gradient gives a slide first: from a deep blue to one of the approved ones. */
+export const FIRST_GRADIENT: Extract<SlideBackdrop, { kind: 'gradient' }> = {
+  kind: 'gradient',
+  from: '#172554',
+  to: '#1f50bd',
+  angle: 90,
+};
 
 export function ensureMaster(doc: EditDoc): EditDoc {
   return doc.master ? doc : { ...doc, master: { ...newSlide(null), label: 'Master' } };

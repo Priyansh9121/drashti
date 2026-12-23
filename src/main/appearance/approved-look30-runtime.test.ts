@@ -6,6 +6,7 @@ import { createConsoleAppearanceService } from './appearance-service';
 import { createMountedAppearanceService } from './combination-mount.fixture';
 import { APPEARANCE_FILE } from './appearance-file';
 import { contrastRatio } from '../../shared/contrast';
+import { neverWanted31 } from '../../shared/appearance/derive';
 import {
   CLEAR_COLOUR_IDS,
   clearTokenName,
@@ -129,5 +130,36 @@ it('resolves the public Next and LIVE indicator roles in every approved palette'
     // Over the colour's own moving light at its strongest: Next's bar, and its word.
     expect(contrastRatio(vars['--color-next'] ?? '', palette.t.w1), palette.id).toBeGreaterThanOrEqual(3);
     expect(contrastRatio(words ?? '', palette.t.wbg), palette.id).toBeGreaterThanOrEqual(7);
+  }
+});
+
+it('says ON AIR and what worked in one’s own colour’s main paint, as the 55 do: never in violet or green', () => {
+  const service = createConsoleAppearanceService({
+    userData: mkdtempSync(join(tmpdir(), 'look31-signs-')),
+    say: () => undefined,
+  });
+  for (const [base, accent] of [
+    ['dark', '#5aa2ff'],
+    ['dark', '#888888'],
+    ['light', '#39688e'],
+    ['light', '#fff196'],
+  ] as const) {
+    expect(service.make({ name: `Placeholder ${base} ${accent}`, base, accent }).ok, accent).toBe(true);
+    const { vars } = service.now();
+    const of = (name: string) => vars[name] ?? '';
+    expect(of('--color-onair'), accent).toBe(of('--console-ac'));
+    expect(of('--color-success'), accent).toBe(of('--console-ac'));
+    expect(of('--color-success-bg'), accent).toBe(of('--console-s1'));
+    expect(of('--color-success-fg'), accent).toBe(of('--console-tx'));
+    for (const name of ['onair', 'success', 'success-bg', 'success-fg'])
+      expect(neverWanted31(of(`--color-${name}`)), `${accent}: ${name}`).toBe(false);
+    // Its words were worked out for the main paint already: on the violet they were 3.4:1 in a dark colour.
+    expect(contrastRatio(of('--console-onair-words'), of('--color-onair')), accent).toBeGreaterThanOrEqual(
+      4.5,
+    );
+    expect(contrastRatio(of('--color-success-fg'), of('--color-success-bg')), accent).toBeGreaterThanOrEqual(
+      7,
+    );
+    expect(contrastRatio(of('--color-success'), of('--color-success-bg')), accent).toBeGreaterThanOrEqual(3);
   }
 });

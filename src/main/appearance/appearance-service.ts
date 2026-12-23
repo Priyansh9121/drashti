@@ -37,7 +37,7 @@ import { IPC } from '../../shared/ipc';
 import { cleanRenameName } from '../../shared/rename-name';
 import { parseArrangementChoiceCommand } from '../../shared/appearance/combination-selection';
 import { ownCombinationVars } from '../../shared/appearance/own-combination-vars';
-import { ownPaints31 } from '../../shared/appearance/own-paints31';
+import { ownPaints31, ownSigns31 } from '../../shared/appearance/own-paints31';
 import { EARLIER_COLOURS, type EarlierColours } from './earlier-colours';
 import type { ArrangementId } from '../../shared/appearance/arrangements';
 import { sendToPage } from '../windows/send';
@@ -523,6 +523,7 @@ export class AppearanceService {
         '--console-primary-image': paints?.acbi ?? 'none',
         ...(paints ? { '--wordmark': paints.hdt, '--wordmark-rule': paints.hdd } : {}),
         ...(this.earlier && !approved ? ownCombinationVars(shown, this.settings.arrangement) : {}),
+        ...(paints && !approved ? ownSigns31(paints) : {}),
       },
       motion: this.settings.motion,
       moving: this.settings.moving,

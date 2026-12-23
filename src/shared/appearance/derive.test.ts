@@ -155,6 +155,20 @@ describe('working out an appearance from a base and an accent', () => {
     }
   });
 
+  it('grounds a yellow in cream, never with a tinge of green', () => {
+    for (const base of ['dark', 'light'] as const)
+      for (const accent of ['#fff196', '#ffe45c', '#ffd60a', '#d8c23a']) {
+        const c = deriveColours(base, accent);
+        for (const ground of ['ink', 'panel', 'panel-2', 'panel-3'] as const) {
+          const { c: chroma, h } = hexToOklch(c[ground]);
+          // So near white that a hue is only its rounding: nothing to see.
+          if (chroma < 0.004) continue;
+          expect(h, `${base} ${accent}: ${ground} ${c[ground]}`).toBeLessThan(90);
+          expect(h, `${base} ${accent}: ${ground} ${c[ground]}`).toBeGreaterThan(60);
+        }
+      }
+  });
+
   it('takes a second colour of one’s own (Session 42): kept in its hue, or refused in words with the nearest that works', () => {
     for (const base of ['dark', 'light'] as const) {
       const own = madeAppearance('own-c', 'Placeholder own', base, '#16a3a0', '#3aa0d8');

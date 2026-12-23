@@ -38,6 +38,7 @@ import {
   WORDS_AIM,
   type Measured,
 } from '../shared/appearance/rules';
+import { neverWanted31 } from '../shared/appearance/derive';
 import { hexToOklch } from '../shared/appearance/oklch';
 import {
   AMBER_FALLBACK,
@@ -531,6 +532,27 @@ describe('the tokens in app.css and the buttons in ui/Button.tsx', () => {
       ),
     );
     expect(web).not.toMatch(/--lamp-/u);
+  });
+
+  it('a phone page says what worked in its own blue, never in green', () => {
+    const page = Object.fromEntries(
+      [...css.matchAll(/^body\.web\s*\{([^}]*)\}/gmu)].flatMap((block) =>
+        [...(block[1] ?? '').matchAll(/(--color-[a-z0-9-]+):\s*([^;]+);/gu)].map((m) => [
+          m[1] ?? '',
+          m[2] ?? '',
+        ]),
+      ),
+    ) as Record<string, string>;
+    const drawn = (name: string): string => {
+      const value = page[name] ?? '';
+      const role = /^var\((--[a-z0-9-]+)\)$/u.exec(value)?.[1];
+      return role === undefined ? value : drawn(role);
+    };
+    expect(drawn('--color-success')).toBe(drawn('--color-accent'));
+    for (const name of ['success', 'success-bg', 'success-fg'])
+      expect(neverWanted31(drawn(`--color-${name}`)), name).toBe(false);
+    expect(contrastRatio(drawn('--color-success-fg'), drawn('--color-success-bg'))).toBeGreaterThanOrEqual(7);
+    expect(contrastRatio(drawn('--color-success'), drawn('--color-success-bg'))).toBeGreaterThanOrEqual(3);
   });
 
   it('the phone pages’ theme-color is Black’s ink, so the phone’s own bar matches the page (alpha.28: Signature 3 moved the ink)', () => {

@@ -9,18 +9,11 @@ import { Field, NumberInput, Select } from '../ui/Field';
 import { Checkbox } from '../ui/Toggle';
 import { ImagePlus, Layers, LayoutTemplate, Trash2 } from '../ui/icons';
 import { commit, currentLook, noteMade, showSlide, useEditor } from './editor-store';
-import { applyLayout, ensureMaster } from './design-ops';
+import { applyLayout, ensureMaster, FIRST_GRADIENT } from './design-ops';
 import { changeSlide, findSlide } from './ops';
 import { finishTextEditing } from './TextBoxEditor';
 import { MediaPicker } from './MediaPicker';
 import { Cluster, Divider } from './RibbonParts';
-
-const GRADIENT: Extract<SlideBackdrop, { kind: 'gradient' }> = {
-  kind: 'gradient',
-  from: '#172554',
-  to: '#4c1d95',
-  angle: 90,
-};
 
 export function DesignTools() {
   const doc = useEditor((s) => s.doc);
@@ -48,10 +41,10 @@ export function DesignTools() {
       }),
     );
   };
-  const gradient = (patch: Partial<typeof GRADIENT>) => {
+  const gradient = (patch: Partial<typeof FIRST_GRADIENT>) => {
     const s = useEditor.getState();
     const old = s.doc ? findSlide(s.doc, s.slideId)?.design?.backdrop : undefined;
-    background({ ...(old?.kind === 'gradient' ? old : GRADIENT), ...patch });
+    background({ ...(old?.kind === 'gradient' ? old : FIRST_GRADIENT), ...patch });
   };
   return (
     <>
@@ -73,7 +66,7 @@ export function DesignTools() {
                 const s = useEditor.getState();
                 if (s.doc && s.slideId)
                   setPicking({ presentationId: s.doc.presentationId, slideId: s.slideId });
-              } else if (choice === 'gradient') background(GRADIENT);
+              } else if (choice === 'gradient') background(FIRST_GRADIENT);
               else if (choice === 'solid') background(null, slide?.background ?? '#000000');
               else if (choice === 'none') background(null);
             }}
