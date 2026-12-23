@@ -397,6 +397,8 @@ describe('Make a slide… (alpha.21): a PDF page, or a part of it, as a Drashti 
         fill: '#f4c542',
         cornerRadius: 0,
         opacity: 0.32,
+        // It comes by a click in the hall; in a PDF it is there.
+        pdfMark: { tool: 'highlight', clickOrder: 1 },
       };
       first.elements.push(mark);
       const turned = turnPdfPageRight(turnPdfPageRight(t.doc, second.id), second.id);
@@ -412,6 +414,7 @@ describe('Make a slide… (alpha.21): a PDF page, or a part of it, as a Drashti 
         },
         { kind: 'original', sourceId: t.hash, page: 1, turns: 2 },
       ]);
+      expect(pages[0]).not.toHaveProperty('over.deck');
 
       const anew = writeChangedPages(t.doc, {
         ...t.doc,

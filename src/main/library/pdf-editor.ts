@@ -229,8 +229,10 @@ export class PdfEditor {
       const untouched = !ref?.edited && (!doc.master || slide.design?.skipMaster);
       // Marks, a hand-out's words and turns leave the page itself as it is: the original's page, with them over it.
       const turns = rendered.darken || rendered.backdrop ? null : turnsOfPage(slide, slideCanvas(slide, doc));
+      // Printed at rest: what comes by a click is there.
+      const { deck: _deck, ...still } = rendered;
       const over = {
-        ...rendered,
+        ...still,
         background: null,
         elements: rendered.elements.filter((each) => !each.ofPage),
       };
@@ -267,7 +269,6 @@ export class PdfEditor {
           ...(ref.crop ? { crop: ref.crop } : {}),
         });
       } else {
-        const { deck: _deck, ...still } = rendered;
         pages.push({ kind: 'native', slide: still, ...(ref?.crop ? { crop: ref.crop } : {}) });
       }
     }
