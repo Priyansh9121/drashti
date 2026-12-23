@@ -144,8 +144,8 @@ async function ring(ed: Page, from: [number, number], to: [number, number]) {
   await ed.mouse.down();
   await ed.mouse.move(page.x + page.width * to[0], page.y + page.height * to[1], { steps: 8 });
   await ed.mouse.up();
+  // Nothing is chosen after it: Escape would be the way out of the editor here.
   await ed.getByTestId('pdf-tool-stop').click();
-  await ed.keyboard.press('Escape');
 }
 /** The editor's page alone, with nothing chosen on it. */
 async function editorPage(ed: Page) {
@@ -275,6 +275,7 @@ test('a page whose own words are changed says that its letters are Drashti’s n
   const { app, edit } = await open();
   const { ed, editor } = await edit();
   const page = editor.getByTestId('editor-slide');
+  await expect(page.locator('[data-page-words]')).toContainText('hand');
   const line = page.locator('[data-page-words] [data-element]').filter({ hasText: 'hand' }).first();
   const box = await line.boundingBox();
   if (!box) throw new Error('no line');
