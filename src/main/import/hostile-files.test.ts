@@ -412,6 +412,24 @@ describe('a file under another kind’s name', () => {
     ]);
   });
 
+  it('a Keynote deck locked with a password says so', async () => {
+    const w = world();
+    // Keynote keeps the zip and scrambles what is in it, with these two beside: a check of the password, and its hint.
+    const { items } = await w.bring([
+      w.put(
+        'locked.key',
+        makeZip([
+          { name: '.iwpv2', data: Buffer.alloc(100, 7) },
+          { name: '.iwph', data: 'Placeholder hint' },
+          { name: 'Index/Document.iwa', data: Buffer.alloc(400, 9) },
+        ]),
+      ),
+    ]);
+    expect(said(items)).toEqual([
+      'failed: This Keynote file is protected with a password. Open it in Keynote, take the password off (File › Change Password), save it, and import it again.',
+    ]);
+  });
+
   it('a list of sounds, and captions alone, say how they come in', async () => {
     const w = world();
     const { items } = await w.bring(
