@@ -147,7 +147,7 @@ function Greeting({ now }: { now: Date }) {
   const known = useScreenSwitches((s) => s.known);
   const phones = useNetwork((s) => s.status?.connected ?? null);
   return (
-    <header className="today-head">
+    <header data-headline-light31="" className="today-head">
       <p data-today-date="" className="today-date" title={dateLine(now)}>
         <HumanDate30 value={now} now={now} />
         {calendar && <span className="today-samvat">{samvatLine(calendar, 'en')}</span>}

@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import type { PageGlobals } from './helpers';
 import { launchApp, operatorPage, operatorReady, relaunchApp } from './helpers';
+import { applyRun, launchMotionApp } from './ui29-operator-motion-native';
 import { CI_WINDOW, sizeOperatorWindow } from './window-size';
 import { DEFAULT_DARK, DEFAULT_LIGHT } from './approved-appearance-axis';
 
@@ -347,5 +348,53 @@ test('Continue’s picture fills its card to the edges, its words and buttons st
   await expect
     .poll(() => win.getByTestId('today').evaluate((place) => place.scrollHeight - place.clientHeight))
     .toBeLessThanOrEqual(0);
+  await app.close();
+});
+
+test('a light in the greeting’s metal lies under the mouse, goes back as it leaves, and is still while something is live', async () => {
+  test.setTimeout(120_000);
+  const { app, win } = await launchMotionApp();
+  await applyRun(win, { label: 'Bold', saved: 'lively', systemReduced: false });
+  await todayToContinue31(win, 'રવિવારની સભા');
+  const greeting = win.locator('[data-today-greeting]');
+  // Its words have unfolded: the plain line is back.
+  await expect(greeting.locator('.word31')).toHaveCount(0);
+  const seen = () =>
+    greeting.evaluate((words) => {
+      const box = words.getBoundingClientRect();
+      const style = getComputedStyle(words);
+      return {
+        lit: words.hasAttribute('data-lit31'),
+        moved: Number.parseFloat(style.backgroundPositionX) / Number.parseFloat(style.fontSize),
+        letters: [words.innerHTML, box.left, box.top, box.width, box.height],
+      };
+    });
+  const still = await seen();
+  expect(still).toMatchObject({ lit: false, moved: 0 });
+  const box = await greeting.boundingBox();
+  if (!box) throw new Error('no greeting');
+  /** The mouse a third of the way along the words, a pixel to and fro: a flourish waits until the show has been quiet. */
+  let step = 0;
+  const point = () => win.mouse.move(box.x + box.width / 3 + (step++ % 2), box.y + box.height / 2);
+  const away = () => win.mouse.move(box.x + box.width / 2, box.y + box.height + 260);
+  const lit = async () => {
+    await point();
+    return (await seen()).lit;
+  };
+  await expect.poll(lit, { timeout: 20_000 }).toBe(true);
+  await expect.poll(async () => Math.abs((await seen()).moved)).toBeGreaterThan(0.5);
+  expect((await seen()).letters).toEqual(still.letters);
+  await away();
+  await expect.poll(seen).toEqual(still);
+
+  await expect.poll(lit, { timeout: 20_000 }).toBe(true);
+  await win.evaluate(async () => {
+    const d = (globalThis as PageGlobals).drashti;
+    const deck = (await d.library.listPresentations())[0];
+    await d.engine.dispatch({ type: 'goLive', presentationId: deck?.id ?? '', slideIndex: 0 });
+  });
+  await expect.poll(async () => (await seen()).lit).toBe(false);
+  for (let i = 0; i < 6; i++) expect(await lit()).toBe(false);
+  await expect.poll(async () => (await seen()).moved).toBe(0);
   await app.close();
 });
