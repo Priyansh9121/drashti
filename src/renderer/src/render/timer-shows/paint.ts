@@ -5,6 +5,7 @@ import type { ShowFrame } from './frame';
 import { cells, fontOf, metalFill, metalFor, put } from './kit';
 import { drawnNow } from './let-go';
 import { SHOWS } from './shows';
+import { fontHere, showFont } from './show-font';
 import { drawnBy } from './store';
 
 /** The canvas as new: cleared, and nothing left set by what drew on it before. */
@@ -18,7 +19,7 @@ function wipe(ctx: CanvasRenderingContext2D): void {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
 }
 
-/** The time alone, in plain metal. */
+/** The time alone, in plain metal: the digits of the first font of its list that is here. */
 function plain(ctx: CanvasRenderingContext2D, f: ShowFrame): void {
   for (const cell of cells(f)) {
     ctx.font = fontOf(f, cell.h);
@@ -27,12 +28,29 @@ function plain(ctx: CanvasRenderingContext2D, f: ShowFrame): void {
   }
 }
 
+/** The time alone on a canvas, whatever was on it before: while its font is not here. */
+export function drawTime(ctx: CanvasRenderingContext2D, frame: ShowFrame): void {
+  wipe(ctx);
+  plain(ctx, frame);
+}
+
+/** A canvas with a side under this (a panel that opens) has no room for a show: parts of its pictures would have none. */
+const LEAST = 16;
+/** How many saves deep a drawing that failed can have been, at the most: more than any show goes. */
+const DEEPEST = 32;
+
 /** The shows that failed on this page. */
 const failed = new Set<TimerShow>();
 
 /** One moment of an animated timer on a canvas, whatever was on it before (alpha.31): a screen's, or a small picture. */
-export function drawShow(ctx: CanvasRenderingContext2D, show: TimerShow, frame: ShowFrame): void {
+export function drawShow(ctx: CanvasRenderingContext2D, show: TimerShow, wanted: ShowFrame): void {
+  // Only ever in a font that is here: it keeps pictures of its digits (show-font.ts).
+  const frame = { ...wanted, font: fontHere(wanted.font) ?? wanted.font };
   wipe(ctx);
+  if (Math.min(frame.w, frame.h) < LEAST) {
+    plain(ctx, frame);
+    return;
+  }
   if (!artHere(show)) {
     // The time is there at once; the show with its pictures.
     void loadArt(show);
@@ -53,8 +71,11 @@ export function drawShow(ctx: CanvasRenderingContext2D, show: TimerShow, frame: 
       failed.add(show);
       reportAnimation(show, error);
     }
-    ctx.reset();
+    // One too many does nothing. Not CanvasRenderingContext2D.reset, which Safari has only since 17.
+    for (let i = 0; i < DEEPEST; i++) ctx.restore();
+    wipe(ctx);
     plain(ctx, frame);
+    return;
   }
   ctx.restore();
 }
@@ -64,16 +85,6 @@ export const showReady = async (show: TimerShow, font: string): Promise<void> =>
   await showFont(font);
   await loadArt(show);
 };
-
-/**
- * The digits of a look's font, here to be drawn with (or known not to come). A show keeps pictures of its digits, so it is
- * never drawn before: it would keep them in another font.
- */
-export async function showFont(font: string): Promise<void> {
-  await Promise.allSettled(
-    ['500', '800'].map((weight) => document.fonts.load(`${weight} 40px ${font}`, '0123456789:-')),
-  );
-}
 
 /** Canvas pixels at the most: a 4K screen gets a full HD picture, which nobody tells from 4K across a hall. */
 const MOST = 1920 * 1080;

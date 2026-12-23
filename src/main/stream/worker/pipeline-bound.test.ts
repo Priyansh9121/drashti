@@ -151,7 +151,9 @@ interface Run {
 async function goLive(
   o: { places?: number; picture?: boolean; record?: boolean; partBytes?: number } = {},
 ): Promise<Run> {
-  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+  vi.useFakeTimers({
+    toFake: ['Date', 'hrtime', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+  });
   vi.setSystemTime(new Date(2026, 11, 3, 2, 0, 0));
   const started: { child: ExitFirstChild; args: readonly string[] }[] = [];
   const bytes = new Map<ExitFirstChild, number>();

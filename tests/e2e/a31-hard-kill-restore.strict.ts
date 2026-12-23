@@ -180,7 +180,7 @@ test(`${String(ROUNDS)} kills in restores and their ways back (seed ${String(SEE
       for (const file of mediaIn(folder)) there.add(file);
       // One stopped half way has no note, nor has a restored library given up: Drashti offers neither.
       if (folder !== dir && !existsSync(note)) continue;
-      const seen = look(folder, folder === dir || /"media": true/u.test(readFileSync(note, 'utf8')));
+      const seen = look(folder, folder === dir || readFileSync(note, 'utf8').includes('"media": true'));
       for (const song of seen.songs) all.add(song);
       for (const file of seen.files) listed.add(file);
       for (const what of seen.wrong) say(`${name}: ${what}`);

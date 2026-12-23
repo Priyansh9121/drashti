@@ -4337,8 +4337,10 @@ function start(): void {
     eventsOut.close();
   });
   // Engine listeners get the state after a change only: the one before is kept here.
-  let eventsEngineWas: EngineState | null = engine.current;
-  engine.onChange((state) => {
+  // As drawn: the computer's clock set moves when a slide went up, and is no slide going up (alpha.31).
+  let eventsEngineWas: EngineState | null = engine.drawn;
+  engine.onChange(() => {
+    const state = engine.drawn;
     eventsOut.emit(engineEvents(eventsEngineWas, state));
     eventsEngineWas = state;
   });
@@ -9700,11 +9702,16 @@ function start(): void {
     renditionOf: (id) => editedPlaying.renditionOf(id),
   });
   const history = new PlayHistory(
-    { later: (key, run) => later.write(key, run), media: historyMedia, now: () => Date.now() },
-    engine.current,
+    {
+      later: (key, run) => later.write(key, run),
+      media: historyMedia,
+      now: () => engine.drawnNow(),
+      date: () => Date.now(),
+    },
+    engine.drawn,
   );
   engine.onChange((state) => {
-    history.changed(state);
+    history.changed(engine.drawn);
     music.follow(state);
   });
   stops.add('play history', () => {

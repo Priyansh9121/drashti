@@ -6,7 +6,7 @@ import type { DeckMedia, DeckSlide } from '../../shared/deck';
 import type { AudioCue, SlideCue } from '../../shared/library';
 import type { MediaMarkers } from '../../shared/markers';
 import type { RenderSlide, Transition } from '../../shared/model';
-import { LiveStateWriter, toRestore } from '../recovery/live-state';
+import { LiveStateWriter, savedFrom, toRestore } from '../recovery/live-state';
 import { ShowEngine } from './show-engine';
 import { MemorySlideSource } from './slide-source';
 import { RecordingTransport, textSlide } from './testing';
@@ -374,5 +374,21 @@ describe('a sound set to play across slides after an unexpected restart (Session
     // Its slides still count: the next slide is past its last.
     second.engine.dispatch({ type: 'next' });
     expect(sound(second.engine)).toBeNull();
+  });
+
+  // Since alpha.31 the show is still at the deck's place then; before, the music stopped at the start.
+  it('comes back though the slide up was deleted, while its deck is there', () => {
+    const slides = fourSlides(2);
+    const first = setup(slides);
+    first.engine.dispatch({ type: 'goLive', presentationId: 'deck', slideIndex: 0 });
+    first.engine.dispatch({ type: 'next' });
+    first.engine.dispatch({ type: 'next' });
+    const was = sound(first.engine);
+    expect(was).toMatchObject({ mediaId: 'music' });
+    const second = setup(slides.filter((s) => s.id !== 'b'));
+    const put = second.engine.restore(savedFrom(first.engine.current, 'run'));
+    expect(put.slide).toBe(false);
+    expect(second.engine.current.layers.slide).toBeNull();
+    expect(sound(second.engine)).toEqual(was);
   });
 });

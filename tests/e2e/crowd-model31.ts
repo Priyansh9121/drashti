@@ -31,6 +31,8 @@ export interface Row extends Entry {
 export interface Up {
   slide: { pres: string; id: string; words: string; clicks?: number | undefined } | null;
   picture: string | null;
+  /** A sound's row played: it plays with what is up, and the picture stays. */
+  sound?: string;
 }
 export interface At {
   row: Row | null;
@@ -42,6 +44,13 @@ export interface At {
   among?: readonly Slide[];
 }
 type Cover = 'blackout' | 'wallpaper' | null;
+
+/** What a press puts up, and where the show is then; `heard`: a sound alone, which no cover hides. */
+interface To {
+  up: Up;
+  at: At;
+  heard?: boolean;
+}
 
 /** A small show of the manual's words. A change of the library never moves the hall but for the words of what is up. */
 export class Model {
@@ -79,17 +88,26 @@ export class Model {
   private to(row: Row | null, pres: string, slide: Slide, step = 0): { up: Up; at: At } {
     return {
       up: {
+        ...this.up,
         slide: { pres: presOf(pres), id: slide.id, words: (slide.of ?? slide).words, clicks: slide.clicks },
-        picture: this.up.picture,
       },
       at: { row, pres, slide, step, among: this.living(pres) },
     };
   }
 
-  private start(row: Row, last: boolean): { up: Up; at: At } | null {
+  private start(row: Row, last: boolean): To | null {
     if (!row.item) return null;
-    if (row.item.kind === 'media')
-      return { up: { slide: null, picture: row.item.mediaId }, at: { row, pres: null, slide: null } };
+    if (row.item.kind === 'media') {
+      const { media, mediaId } = row.item;
+      const up =
+        media === 'audio' ? { ...this.up, sound: mediaId } : { ...this.up, slide: null, picture: mediaId };
+      const step = up.slide ? this.at.step : undefined;
+      return {
+        up,
+        at: { row, pres: null, slide: null, step },
+        heard: media === 'audio',
+      };
+    }
     const order = this.orderOf(row);
     const slide = order === null ? undefined : this.living(order).at(last ? -1 : 0);
     return order !== null && slide ? this.to(row, order, slide, last ? (slide.clicks ?? 0) : 0) : null;
@@ -102,7 +120,7 @@ export class Model {
   }
 
   /** What the next row that can play (or the one before) puts up. */
-  row(delta: 1 | -1, last: boolean): { up: Up; at: At } | null {
+  row(delta: 1 | -1, last: boolean): To | null {
     for (let row = this.at.row; row;) {
       row = this.beside(this.rows, row, delta);
       const started = row && this.start(row, last);
@@ -112,10 +130,10 @@ export class Model {
   }
 
   /** What Next (1) puts up, or the slide before (-1): along the presentation, then on into the playlist's rows. */
-  step(delta: 1 | -1, within = false): { up: Up; at: At } | null {
+  step(delta: 1 | -1, within = false): To | null {
     // A deck's slide up: through its clicks first, or back through them.
     const step = (this.at.step ?? 0) + delta;
-    if (this.up.slide && step >= 0 && step <= (this.up.slide.clicks ?? 0))
+    if (this.up.slide && this.at.pres !== null && step >= 0 && step <= (this.up.slide.clicks ?? 0))
       return { up: this.up, at: { ...this.at, step } };
     const slide = this.slideNow(this.at);
     if (slide && this.at.pres !== null) {
@@ -128,14 +146,25 @@ export class Model {
   /** What Next will show, named as Up next names it: a deck's slide with the click it will be at. */
   promised(): string | null {
     const next = this.step(1);
+    // A sound's row, by the sound.
+    if (next?.at.pres === null && next.up.sound !== undefined && next.at.row?.item?.kind === 'media')
+      return next.at.row.item.mediaId;
     const click = next?.up.slide?.clicks === undefined ? '' : ` click ${String(next.at.step)}`;
     return next ? (next.up.slide ? `${next.up.slide.id}${click}` : next.up.picture) : null;
   }
 
-  change(to: { up: Up; at: At }, how: 'next' | 'back' | 'put' | 'pressed' | 'clear'): void {
+  change(to: To, how: 'next' | 'back' | 'put' | 'pressed' | 'clear'): void {
     const was = { up: this.up, at: this.at, cover: this.cover };
     // A press on the deck's slide up, or on its new version, never starts it again.
-    if (how === 'pressed' && was.up.slide && to.at.slide === this.slideNow(was.at))
+    // Nor does coming back to it from a sound's row, by any press: it is up still.
+    const same =
+      was.at.pres === null ? to.at.slide?.id === was.up.slide?.id : to.at.slide === this.slideNow(was.at);
+    if (
+      (how === 'pressed' || (was.at.pres === null && how !== 'back')) &&
+      was.up.slide &&
+      to.at.slide &&
+      same
+    )
       to.at.step = Math.min(was.at.step ?? 0, to.up.slide?.clicks ?? 0);
     // What is up already, put up again: only seen again.
     if (
@@ -143,13 +172,13 @@ export class Model {
       to.at.slide === was.at.slide &&
       to.at.step === was.at.step
     ) {
-      if (how !== 'clear') this.cover = null;
+      if (how !== 'clear' && !to.heard) this.cover = null;
       return;
     }
     this.up = to.up;
     this.at = to.at;
     // Putting anything up takes either cover off, so it is seen.
-    if (how !== 'clear' && (to.up.slide || to.up.picture)) this.cover = null;
+    if (how !== 'clear' && !to.heard && (to.up.slide || to.up.picture)) this.cover = null;
     this.oops = [...this.oops, { ...was, left: this.cover }].slice(-20);
     this.nexts = how === 'next' ? [...this.nexts, was] : how === 'back' ? this.nexts.slice(0, -1) : [];
     if (how !== 'clear') this.cleared = null;
@@ -171,26 +200,31 @@ export class Model {
       click: number;
       place: number | null;
       row: string | null;
+      sound?: string | null;
+      covered?: boolean;
     } | null,
     within = false,
   ): void {
     const was = within ? undefined : this.nexts.at(-1);
     const before = this.step(-1, within);
     // A click of the slide up is undone first, whatever Next did before.
-    const clicked = this.up.slide !== null && (this.at.step ?? 0) > 0;
+    const clicked = this.up.slide !== null && this.at.pres !== null && (this.at.step ?? 0) > 0;
     const undone = was && !clicked ? { at: was.at, up: this.fresh(was.up) } : null;
-    const came = (to: { up: Up; at: At }) => {
+    const came = (to: To) => {
       // Of a chorus's places, which one.
       const place = to.at.pres === null ? -1 : this.living(to.at.pres).findIndex((s) => s === to.at.slide);
       return (
         (to.up.slide?.id ?? null) === hall?.slide &&
         to.up.picture === hall.picture &&
+        (hall.sound === undefined || (to.up.sound ?? null) === hall.sound) &&
         (to.up.slide ? (to.at.step ?? 0) : 0) === hall.click &&
         (place < 0 || place === hall.place) &&
         (!to.at.row || to.at.row.id === hall.row)
       );
     };
-    if (undone && (!was?.changed || came(undone))) this.change(undone, 'back');
+    // The row before is a sound's, and is where that Next came from: undone, a cover comes off; gone to, it is heard alone.
+    const gone = was?.changed && before?.heard && came(before) && hall?.covered;
+    if (undone && !gone && (!was?.changed || came(undone))) this.change(undone, 'back');
     else if (before) this.change(before, clicked && was?.at.slide === this.at.slide ? 'back' : 'put');
   }
 
@@ -214,7 +248,9 @@ export class Model {
 
   pressRow(row: Row): void {
     const to = row.gone ? null : this.start(row, false);
-    if (to) this.change(to, 'pressed');
+    // A sound pressed while slides are up plays with them, and Next goes on with them.
+    const stays = to?.at.pres === null && to.up.slide !== null && this.at.pres !== null;
+    if (to) this.change(stays ? { ...to, at: { ...this.at } } : to, 'pressed');
   }
 
   /** What was up, with the words its slide has now. */
@@ -238,7 +274,7 @@ export class Model {
   }
 
   clearAll(): void {
-    if (!this.up.slide && !this.up.picture) return;
+    if (!this.up.slide && !this.up.picture && !this.up.sound) return;
     const cleared = { up: this.up, cover: this.cover };
     this.change({ up: { slide: null, picture: null }, at: this.at }, 'clear');
     this.cleared = cleared;
@@ -249,8 +285,8 @@ export class Model {
     const { up, cover } = this.cleared;
     const now = this.cover;
     this.change({ up: this.fresh(up), at: this.at }, 'put');
-    // Under Black-out or the Wallpaper if that one is still on.
-    this.cover = cover !== null && now === cover ? cover : null;
+    // Under Black-out or the Wallpaper if that one is still on; a sound alone is under neither.
+    this.cover = !up.slide && !up.picture ? now : cover !== null && now === cover ? cover : null;
     const last = this.oops.at(-1);
     if (last) last.left = this.cover;
   }
@@ -278,35 +314,56 @@ export class Model {
 
   /**
    * Stopped unexpectedly and started again: what was on the screens is back as it is now, and Next goes on from it; a
-   * slide deleted or replaced since is not. A chorus whose own place was taken out is, at the nearest of its places.
+   * slide deleted or replaced since is not. A chorus whose own place was taken out is, and Next goes on from there still.
    * Nothing before the stop can be taken back.
    */
   restart(): void {
     // Imported again while it was up, the one at its place now is another.
     let slide = this.up.slide?.id === this.at.slide?.id ? this.at.slide : null;
     const { pres } = this.at;
+    const was = this.slideNow(this.at);
     if (slide?.of && slide.gone && pres !== null) {
-      const all = this.pres.get(pres) ?? [];
-      const at = Math.min(
-        all.slice(0, all.indexOf(slide)).filter((s) => !isGone(s)).length,
-        this.living(pres).length - 1,
-      );
       const { of } = slide;
-      const off = (s: Slide) => Math.abs(this.living(pres).indexOf(s) - at);
-      slide =
-        this.living(pres)
-          .filter((s) => s.of === of)
-          .sort((a, b) => off(a) - off(b))[0] ?? slide;
+      const all = this.pres.get(pres) ?? [];
+      const living = this.living(pres);
+      const there = living[all.slice(0, all.indexOf(slide)).filter((s) => !isGone(s)).length];
+      if (there?.of === of) slide = there;
+      else if (living.some((s) => s.of === of)) {
+        this.up = this.fresh(this.up);
+        this.at = { ...this.at, among: living };
+        this.forget();
+        return;
+      }
     }
     const row = this.at.row && !this.at.row.gone ? this.at.row : null;
     const { step } = this.at;
+    // A sound's row live over a slide: both are back, and the show is at the sound still.
+    if (pres === null && this.up.slide) {
+      const there = this.living(this.up.slide.pres).some((s) => s.id === this.up.slide?.id);
+      this.up = there ? this.fresh(this.up) : { ...this.up, slide: null };
+      this.at = { row, pres, slide: null, step: there ? step : undefined };
+      this.forget();
+      return;
+    }
     this.at = { row: null, pres: null, slide: null };
     if (slide && !isGone(slide) && pres !== null)
       ({ up: this.up, at: this.at } = this.to(row, pres, slide, Math.min(step ?? 0, slide.clicks ?? 0)));
     else {
       if (this.up.slide === null && row?.item?.kind === 'media') this.at = { row, pres: null, slide: null };
+      // Not there any more: nothing goes up by itself, and Next goes on from the place it left, with the slide of a new
+      // version that has its number now, which nobody has seen.
+      const left = was && this.up.slide ? this.pres.get(pres ?? '') : undefined;
+      if (left && was && pres !== null) {
+        let place = was;
+        if (!isGone(was)) left.splice(left.indexOf(was), 0, (place = { id: 'left', words: '', gone: true }));
+        this.at = { row, pres, slide: place, among: this.living(pres) };
+      }
       this.up = { ...this.up, slide: null };
     }
+    this.forget();
+  }
+
+  private forget(): void {
     this.oops = [];
     this.nexts = [];
     this.cleared = null;

@@ -288,17 +288,24 @@ describe('an automatic crossfade whose cue a page never readies holds the hall a
     expect(x.cuts).toEqual([]);
   });
 
-  it('Cancel on the crossfade’s cue: the end does nothing by itself, as before (the operator’s own choice)', () => {
-    const x = setup();
-    x.say('audio', true);
-    x.advance(END - 3000);
-    expect(x.engine.dispatch({ type: 'cancelVideoCue' }).ok).toBe(true);
-    x.advance(60_000);
-    expect(x.live()).toBe('a');
-    expect(x.cuts).toEqual([]);
-    expect(x.engine.dispatch({ type: 'next' }).ok, 'Next goes on').toBe(true);
-    expect(x.live()).toBe('b');
-  });
+  // Pressed again by another helper, or twice by one (alpha.31), it is cancelled still.
+  it.each([1, 2])(
+    'Cancel on the crossfade’s cue, %i time(s): the end does nothing by itself, as before (the operator’s own choice)',
+    (times) => {
+      const x = setup();
+      x.say('audio', true);
+      x.advance(END - 3000);
+      for (let i = 0; i < times; i++) expect(x.engine.dispatch({ type: 'cancelVideoCue' }).ok).toBe(true);
+      // Another change in the show looks for the next video's cue again.
+      x.engine.dispatch({ type: 'showMessage', message: { id: 'm', text: 'Placeholder message' } });
+      expect(x.engine.current.videoCue).toBeNull();
+      x.advance(60_000);
+      expect(x.live()).toBe('a');
+      expect(x.cuts).toEqual([]);
+      expect(x.engine.dispatch({ type: 'next' }).ok, 'Next goes on').toBe(true);
+      expect(x.live()).toBe('b');
+    },
+  );
 
   it('a ready at 1,999 ms past the end still crossfades, at once, and nothing is told', () => {
     const x = setup();

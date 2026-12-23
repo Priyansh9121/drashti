@@ -122,8 +122,8 @@ test('the window opens settled with what its first data shows; what comes later 
   // nothing. alpha.29's operator motion layer (847a5be00) holds a button's translate at none and lets only its colours
   // change, over at most --dur-hover (operator-motion.css:18-21), from the window's first frame; alpha.28 gave its
   // buttons no transition until the window had opened (ui/motion.css). The lead's C041 ruling, 16 Dec 2026.
-  expect(
-    await win.evaluate(() => {
+  const readyToMove = () =>
+    win.evaluate(() => {
       const found: string[] = [];
       for (const root of document.querySelectorAll('.lamp-empty'))
         for (const el of [root, ...root.querySelectorAll('*')])
@@ -155,12 +155,14 @@ test('the window opens settled with what its first data shows; what comes later 
         if (target?.closest('.lamp-empty')) found.push(`${target.tagName}: running`);
       }
       return found;
-    }),
-  ).toEqual([]);
+    });
+  expect(await readyToMove()).toEqual([]);
   // Settled without a key or a click (the page says so once it has), the keys sheet, opened from the
   // menu, is marked as arriving (alpha.28 rose it; under the operator layer its own frame is still,
   // operator-motion.css:2-17, and what arrives is the layer's: motion :183).
   await expect(win.locator('html')).toHaveAttribute('data-opened', '');
+  // Nor once it is open, when the window's own motion comes on (ui/use-console-motion30.ts): the mouse is on none of it.
+  expect(await readyToMove()).toEqual([]);
   await chooseMenuItem(app, 'keyboard-shortcuts');
   await expect(win.locator('[role="dialog"][data-motion="dialog"]')).toBeVisible();
   await app.close();

@@ -89,8 +89,8 @@ It works in both modes and on a node. A node hands its report to the Main it is 
 
 1. Choose **Help**, then **Check for Updates…**
 2. Read what changed, then press **Download**.
-3. Turn on **Install it when Drashti quits**.
-4. On a Mac, press **Show the file**, quit Drashti, and drag the new Drashti into **Applications**.
+3. On Windows, turn on **Install it when Drashti quits**, then quit Drashti after the sabha. It does not start again by itself.
+4. On a Mac there is no such switch: press **Show the file**, quit Drashti, open the file, and drag the new Drashti into **Applications**.
 5. Phones and tablets with Drashti's page left open load it again by themselves. A page in a private window cannot: open it again, and pair it again if it asks.
 
 ![An update offered](../screenshots/updates-offer.png)
@@ -175,4 +175,4 @@ Two screens with one name (two TVs of one model take their display's name) are t
 
 ![The operator window with a placeholder sabha running](../screenshots/operator-1920x1080.png)
 
-If it says **Drashti could not start**, start it again. If that shows again, restart the computer, then ask the admin. If it says **Drashti cannot open its library**, do what the message says, or ask the admin (the admin's guide, section 5).
+If it says **Drashti could not start**, start it again. If that shows again, restart the computer, then ask the admin. If it says **Drashti cannot open its library**, do what the message says, or ask the admin (the admin's guide, section 5). If it says this computer's drive is full, free some space on the drive, then start Drashti again.

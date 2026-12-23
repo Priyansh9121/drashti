@@ -194,3 +194,50 @@ describe('a surface holding a show control still keeps all of its children still
     );
   });
 });
+
+/** Whether a selector styles any element at all that comes after another (`.a > * + *`, `.a ~ *`). */
+function anyoneAfter(selector: string): boolean {
+  let depth = 0;
+  let part = '';
+  let sibling = false;
+  let found = false;
+  for (const ch of `${selector.trim()} `) {
+    if (ch === '(' || ch === '[') depth += 1;
+    else if (ch === ')' || ch === ']') depth -= 1;
+    if (depth > 0 || !/[\s>+~]/u.test(ch)) part += ch;
+    else {
+      if (part !== '') {
+        found = sibling && bare(part) === '*';
+        sibling = false;
+        part = '';
+      }
+      if (ch === '+' || ch === '~') sibling = true;
+    }
+  }
+  return found;
+}
+
+/*
+ * alpha.31's `[data-testid='sound-levels'] > * + *`, for 4 px between two rows: an element put in anywhere in the window
+ * may then be the second of two, whatever they are, so Chromium restyled all of what it was put into. A long playlist
+ * draws its rows a few at a time (ui/rows-drawn.ts): each few restyled every row there was, 440 to 880 ms eleven times
+ * over on an old computer, Next waiting behind them.
+ */
+describe('no rule is for any element at all that follows another', () => {
+  it('reads the selectors this guard is about', () => {
+    expect(anyoneAfter(".a [data-testid='sound-levels'] > * + *")).toBe(true);
+    expect(anyoneAfter('.a ~ *')).toBe(true);
+    expect(anyoneAfter('.a + :not(.b)')).toBe(true);
+    expect(anyoneAfter('.a > * + .b')).toBe(false);
+    expect(anyoneAfter('.a + .b *')).toBe(false);
+    expect(anyoneAfter('.a > p + p')).toBe(false);
+    expect(anyoneAfter('.a:not(* + .b) > *')).toBe(false);
+  });
+
+  it('in every stylesheet of the window', () => {
+    const found = windowStyleRules().flatMap(({ file, selectors }) =>
+      selectors.filter(anyoneAfter).map((selector) => `${file}: ${selector}`),
+    );
+    expect(found).toEqual([]);
+  });
+});
