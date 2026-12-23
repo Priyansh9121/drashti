@@ -556,10 +556,9 @@ test('Its words are read at 7 to 1 over every show, at its brightest moments', a
   expect(poor).toEqual([]);
 });
 
-test('A message of any length stands between the label and what is seen at zero, whatever the hall’s shape', async () => {
-  test.setTimeout(600_000);
-  const wrong: string[] = [];
-  for (const [width, height] of SHAPES) {
+for (const [width, height] of SHAPES)
+  test(`A message of any length stands between the label and what is seen at zero, on a hall of ${String(width)} x ${String(height)}`, async () => {
+    const wrong: string[] = [];
     await hallShape(width, height);
     for (const [name, zeroText] of Object.entries({
       short: 'Placeholder message',
@@ -592,9 +591,8 @@ test('A message of any length stands between the label and what is seen at zero,
           );
         await still(`room-${String(width)}-${name}-${String(label.length)}`);
       }
-  }
-  expect(wrong).toEqual([]);
-});
+    expect(wrong).toEqual([]);
+  });
 
 test('A label of any length ends above the digits of every show, whatever the hall’s shape', async () => {
   test.setTimeout(1_800_000);

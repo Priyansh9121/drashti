@@ -16,11 +16,12 @@ vi.mock('electron', async () => {
     static all: Window[] = [];
     destroyed = false;
     hangs = false;
+    crashed = false;
     asked: string[] = [];
     webContents = Object.assign(new EventEmitter(), {
       id: 200 + Window.all.length,
       isDestroyed: () => this.destroyed,
-      isCrashed: () => false,
+      isCrashed: () => this.crashed,
       executeJavaScript: () => (this.hangs ? new Promise(() => undefined) : Promise.resolve(0)),
       send: (channel: string) => {
         this.asked.push(channel);
@@ -77,8 +78,10 @@ afterEach(() => {
 });
 
 const quits = vi.fn();
+const lost = vi.fn();
 const deps = () => ({
   quitAgain: quits,
+  lost,
   workArea: () => ({ x: 0, y: 0, width: 1280, height: 720 }),
   background: () => '#202020',
   track: () => undefined,
@@ -216,6 +219,19 @@ describe('after a refused quit, an editor with changes not saved asks again befo
   }
 });
 
+describe('an editor whose page went and is not back yet (alpha.31)', () => {
+  for (const { name, make } of editors) {
+    it(`${name}: its button opens it anew at once, instead of the empty window`, () => {
+      const editor = make();
+      const empty = newest();
+      Object.assign(empty, { crashed: true });
+      editor.open({ id: 'Placeholder', presentationId: 'Placeholder', slideId: null });
+      expect(empty.isDestroyed()).toBe(true);
+      expect(newest().isDestroyed()).toBe(false);
+    });
+  }
+});
+
 describe('an editor whose page went as it closed, its window still there (alpha.31)', () => {
   for (const { name, make } of editors) {
     it(`${name}: its next changes not saved are asked about before it closes`, () => {
@@ -227,6 +243,7 @@ describe('an editor whose page went as it closed, its window still there (alpha.
       editor.setDirty(true);
       editor.closeAsked();
       win.webContents.emit('render-process-gone', {}, { reason: 'crashed' });
+      expect(lost, 'thrown away on purpose: nothing to say').not.toHaveBeenCalled();
       editor.setDirty(true);
       win.close();
       expect(win.isDestroyed()).toBe(false);
