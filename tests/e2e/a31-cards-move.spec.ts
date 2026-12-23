@@ -19,6 +19,7 @@ const TRACES = [
   '[data-rolling31]',
   'span[data-goo31]',
   '[data-stepped31]',
+  '[data-lifted31]',
   '.card-fan31 > *',
   '[data-word-reveal31]',
   '[data-skeleton-wipe31]',
