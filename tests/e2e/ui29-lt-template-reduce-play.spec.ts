@@ -1,4 +1,4 @@
-import type { ElectronApplication, Page } from '@playwright/test';
+import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { NEW_LOWER_THIRD_TEMPLATES_29 } from '../../src/shared/lower-third-designs-29';
 import { launchApp, openSection, operatorPage, operatorReady, setUpScreen, windowShowing } from './helpers';
@@ -31,26 +31,24 @@ const TEMPLATES = (['standard', 'pro', 'max'] as const).map((tier) => {
 
 test('under Reduce motion an alpha.29 template of each tier stays held on hover, and its Play preview plays it', async () => {
   test.setTimeout(180_000);
-  const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' });
+  // As a new install starts: the tests' own start is calm.
+  const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_MOTION_AT_START: 'lively' });
   try {
     const win = await operatorPage(app);
     await operatorReady(win);
     await win.setViewportSize({ width: 1440, height: 900 });
     await setUpScreen(win, 'Main Hall', 0);
     const studio = await openStudio(app, win);
-    await studio.emulateMedia({ reducedMotion: 'reduce' });
+    await studio.emulateMedia({ reducedMotion: 'no-preference' });
     const picker = studio.getByRole('dialog', { name: 'Lower third templates' });
     await studio.getByTestId('studio-templates').click();
     await picker
       .getByRole('group', { name: 'Template collections' })
       .getByRole('button', { name: 'All templates' })
       .click();
-    for (const template of TEMPLATES) {
-      await picker.getByTestId('studio-template-search').fill(template.name);
-      const tile = picker.getByRole('button', { name: template.name, exact: true });
-      await expect(tile, template.name).toHaveCount(1);
-      // Marked if it starts coming in before Play preview is pressed.
-      await tile.evaluate((el) => {
+    // Marked if it starts coming in before Play preview is pressed.
+    const watchTile = (tile: Locator) =>
+      tile.evaluate((el) => {
         const button = el as HTMLElement;
         delete button.dataset['played'];
         delete button.dataset['playedOnHover'];
@@ -73,6 +71,24 @@ test('under Reduce motion an alpha.29 template of each tier stays held on hover,
           attributeFilter: ['data-lt-phase'],
         });
       });
+    for (const template of TEMPLATES) {
+      await picker.getByTestId('studio-template-search').fill(template.name);
+      const tile = picker.getByRole('button', { name: template.name, exact: true });
+      await expect(tile, template.name).toHaveCount(1);
+      // With movement allowed it does come in as it is pointed at, and the mark says so.
+      await studio.emulateMedia({ reducedMotion: 'no-preference' });
+      await watchTile(tile);
+      await tile.hover();
+      await expect(tile, `${template.name}: movement allowed`).toHaveAttribute('data-played-on-hover', '');
+      await studio.mouse.move(0, 0);
+      await studio.emulateMedia({ reducedMotion: 'reduce' });
+      await expect(tile.locator('[data-lt-phase="in"]')).toHaveCount(0);
+      // The tile anew, as it is found: the first watch goes with the one before.
+      await picker.getByTestId('studio-template-search').fill('no template has this name');
+      await expect(tile).toHaveCount(0);
+      await picker.getByTestId('studio-template-search').fill(template.name);
+      await expect(tile, template.name).toHaveCount(1);
+      await watchTile(tile);
       await tile.hover();
       const layer = tile.locator('[data-lt-template]');
       await expect(layer, `${template.name}: drawn by its own scene`).toHaveCount(1);

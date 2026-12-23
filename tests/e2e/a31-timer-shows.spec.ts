@@ -712,6 +712,11 @@ test('Its pictures are made before it goes up, never while a video plays, and no
     else root.dataset['windowVisible'] = was;
   }, wasVisible);
   await expect.poll(shown).not.toBe(hiddenWord);
+  // Movement allowed, it is drawn anew far more often than its time changes.
+  const free = new Set<string>();
+  await expect
+    .poll(async () => free.add(await shown()).size, { intervals: [50], timeout: 2000 })
+    .toBeGreaterThan(4);
   // Reduced motion: each time once, standing.
   await hall.emulateMedia({ reducedMotion: 'reduce' });
   const words = new Set<string>();

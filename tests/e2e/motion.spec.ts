@@ -21,6 +21,7 @@ import {
 } from './helpers';
 import { helpOn } from './help';
 import { type ExpectedLiveTool, selectLiveTool } from './live-tools';
+import { watchMovement } from './watch-movement';
 import { sizeOperatorWindow } from './window-size';
 
 /*
@@ -528,8 +529,8 @@ test('a playlist row moved Up or Down is at its place at once and still, and so 
 });
 
 /** Anything in the window that moves, except the pictures of the screens (what the hall sees). */
-async function still(win: Page, what: string): Promise<void> {
-  const found = await win.evaluate(() => {
+const movingNow = (win: Page): Promise<string[]> =>
+  win.evaluate(() => {
     const out: string[] = [];
     const picture = (el: Element) => el.closest('[data-a11y-picture]') !== null;
     for (const el of document.querySelectorAll('body *')) {
@@ -548,8 +549,6 @@ async function still(win: Page, what: string): Promise<void> {
     if (document.querySelector('[data-leaving-host]')) out.push('a leaving copy');
     return [...new Set(out)];
   });
-  expect(found, what).toEqual([]);
-}
 
 /** Interface motion, as the Appearance window sets it (Session 40), and the window drawn with it. */
 async function interfaceMotion(win: Page, motion: 'calm' | 'lively' | 'off'): Promise<void> {
@@ -579,8 +578,28 @@ const LIVE_SLOT = '[data-arrangement-slot="live"]';
 const TOOL_SLOT = '[data-arrangement-slot="tool"]';
 const DESK_SLOT = '[data-arrangement-slot="desk"]';
 
+/** What nothingMoves watches with, movement allowed: it sees the window move, or its silence there would say nothing. */
+async function seenToMove(win: Page): Promise<void> {
+  await expect(win.locator('html')).toHaveAttribute('data-opened', '');
+  await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
+  const ran = await watchMovement(win, { but: ['[data-a11y-picture]'] });
+  await win.getByRole('button', { name: 'Screens', exact: true }).click();
+  await expect(win.getByRole('dialog')).toBeVisible();
+  expect(await movingNow(win), 'the window as it stands, movement allowed').not.toEqual([]);
+  await letTimePass(win, 400, 'what the press and the sheet start has begun');
+  expect(await ran(), 'what ran, movement allowed').not.toEqual([]);
+  await win.keyboard.press('Escape');
+  await expect(win.getByRole('dialog')).toHaveCount(0);
+}
+
 /** Every kind of thing that would arrive or leave, each checked to move not at all. */
 async function nothingMoves(app: ElectronApplication, win: Page): Promise<void> {
+  const ran = await watchMovement(win, { but: ['[data-a11y-picture]'] });
+  const still = async (page: Page, what: string) => {
+    expect(await movingNow(page), what).toEqual([]);
+    // And whatever began a little later, or was over already: all that ran since the last look.
+    expect(await ran(), `${what}: what ran`).toEqual([]);
+  };
   await helpOn(win);
   await still(win, 'the window');
   await win.keyboard.press('Shift+Slash');
@@ -638,26 +657,46 @@ async function nothingMoves(app: ElectronApplication, win: Page): Promise<void> 
   await still(win, 'a panel opening');
   await win.getByTestId('group-audio-toggle').click();
   await still(win, 'a panel folding');
+  await letTimePass(win, 400, 'the last of it would have begun');
+  await still(win, 'at the end');
+}
+
+/** The page anew, the computer set to reduce motion from its first moment. */
+async function reducedFromTheStart(win: Page): Promise<void> {
+  await win.emulateMedia({ reducedMotion: 'reduce' });
+  await win.reload();
+  await operatorReady(win);
+  await expect(win.locator('html')).toHaveAttribute('data-chip', 'yes');
+  await expect(win.locator('html')).toHaveAttribute('data-interface-motion', 'lively');
+  await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'off');
 }
 
 test('with the computer set to reduce motion, nothing in the window moves at all', async () => {
-  const { app } = await launchApp(WITH_CHIP);
+  // As a new install starts: the tests' own start is calm, where most of it would not move anyway.
+  const { app } = await launchApp({ ...WITH_CHIP, DRASHTI_TEST_MOTION_AT_START: 'lively' });
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
-  await win.emulateMedia({ reducedMotion: 'reduce' });
+  await win.emulateMedia({ reducedMotion: 'no-preference' });
   await operatorReady(win);
   await expect(win.locator('html')).toHaveAttribute('data-chip', 'yes');
+  await seenToMove(win);
+  await reducedFromTheStart(win);
   await nothingMoves(app, win);
   await app.close();
 });
 
 test('with interface motion Off, nothing in the window moves at all (Session 40)', async () => {
-  const { app } = await launchApp(WITH_CHIP);
+  const { app } = await launchApp({ ...WITH_CHIP, DRASHTI_TEST_MOTION_AT_START: 'lively' });
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
+  await win.emulateMedia({ reducedMotion: 'no-preference' });
   await operatorReady(win);
   await expect(win.locator('html')).toHaveAttribute('data-chip', 'yes');
+  await seenToMove(win);
   await interfaceMotion(win, 'off');
+  await win.reload();
+  await operatorReady(win);
+  await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'off');
   await nothingMoves(app, win);
   await app.close();
 });
@@ -666,10 +705,13 @@ test('with the computer set to reduce motion, Lively moves nothing either (Sessi
   const { app } = await launchApp(WITH_CHIP);
   const win = await operatorPage(app);
   await win.setViewportSize({ width: 1280, height: 720 });
-  await win.emulateMedia({ reducedMotion: 'reduce' });
+  await win.emulateMedia({ reducedMotion: 'no-preference' });
   await operatorReady(win);
   await expect(win.locator('html')).toHaveAttribute('data-chip', 'yes');
+  // Chosen by the operator here, where the first of these starts with it.
   await interfaceMotion(win, 'lively');
+  await seenToMove(win);
+  await reducedFromTheStart(win);
   await nothingMoves(app, win);
   await app.close();
 });
