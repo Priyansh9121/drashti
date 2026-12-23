@@ -105,7 +105,10 @@ export function TransitionSelect31({
           label={open}
           value={props.value}
           plain={repeat ? [['cut', TRANSITION_NAMES.cut]] : plain}
-          onChoose={onChoose}
+          onChoose={(value) => {
+            // The one it has already is no change to save or undo, as in the list.
+            if (value !== props.value) onChoose(value);
+          }}
           onClose={() => {
             setOpen(null);
           }}
