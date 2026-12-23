@@ -139,8 +139,9 @@ test('the top bar opens Picture in Picture’s own window; Go live in Picture in
     await expect(p.swap).toBeDisabled();
     // The camera chosen by itself (the first thing a volunteer wants small), by its name.
     await expect(p.kind('Camera')).toHaveAttribute('aria-checked', 'true');
-    // The focus on that first choice as it opens (as alpha.27's panel had it when the top bar opened it).
-    await expect(p.kind('Camera'), 'the focus on the first choice').toBeFocused();
+    // Opened by the mouse, nothing there has the keyboard (alpha.31): one kind alone looks chosen, and the show's keys are
+    // the show's (pip-panel.spec). By the keyboard, the chosen kind has it (there too).
+    await expect(pip.locator(':focus'), 'nothing has the keyboard').toHaveCount(0);
     await expect(p.camera).toHaveValue(cameraId);
     await expect(p.camera.locator('option:checked')).toHaveText('Placeholder camera');
     // The layout slot (P10's layouts through the window's one seam, pip-layouts-seam.ts; the pip/pipl join): the three
