@@ -14,14 +14,20 @@ import { type CDPSession, type ElectronApplication, expect, type Page, test } fr
 import { openDatabase } from '../../src/main/db/database';
 import { fillHardLibrary, hardSizes, ROWS_EACH } from '../../src/main/db/testing/hard-library';
 import {
+  importAndGetIds,
   launchApp,
   openLibrary,
   openSection,
   operatorPage,
   operatorReady,
+  type OutputGlobals,
+  outputPage,
+  outputReady,
   type PageGlobals,
+  setUpScreen,
 } from './helpers';
 import { chooseView } from './playlist-view';
+import { makeTestVideo } from './test-media';
 
 /*
  * The operator window with a library larger than any mandir's (alpha.31, the hard size tests): 3,000 presentations of
@@ -140,7 +146,7 @@ look();`,
   await win.evaluate(js);
 }
 /** Drashti with a library of that size: how long until its playlists are there (ms). */
-async function start(share: number): Promise<number> {
+async function start(share: number, env: Record<string, string> = {}): Promise<number> {
   const file = join(DATA, `lib-${String(share)}.sqlite`);
   if (!existsSync(file)) {
     const db = openDatabase(file);
@@ -151,7 +157,7 @@ async function start(share: number): Promise<number> {
   const userData = mkdtempSync(join(tmpdir(), 'drashti-e2e-size-'));
   copyFileSync(file, join(userData, 'drashti.sqlite'));
   const from = performance.now();
-  ({ app } = await launchApp({}, userData));
+  ({ app } = await launchApp(env, userData));
   win = await operatorPage(app);
   await operatorReady(win);
   await expect(win.getByTestId('playlist-tree').getByTestId('playlist-node').first()).toBeVisible({
@@ -592,6 +598,34 @@ async function drawnAgain(action: () => Promise<void>): Promise<string> {
   );
 }
 
+/** The first playlists cut to these lengths: what each is, and its rows. */
+const cutTo = (lengths: number[]) =>
+  win.evaluate(async (lengths) => {
+    const { playlists } = (globalThis as PageGlobals).drashti;
+    const tree = (await playlists.tree()) as unknown as { id: string; name: string }[];
+    const made: { id: string; name: string; rows: string[] }[] = [];
+    for (const [i, length] of lengths.entries()) {
+      const { id, name } = tree[i] ?? { id: '', name: '' };
+      const all = (await playlists.items(id)).map((item) => item.id);
+      if (all.length > length) {
+        const done = await playlists.removeItems(all.slice(length));
+        if (!done.ok) throw new Error(done.message);
+      }
+      made.push({ id, name, rows: all.slice(0, length) });
+    }
+    return made;
+  }, lengths);
+/** Rows of a playlist brought to its start, taken out or put back, as the window asks Main for it. */
+const ask = (what: 'moveItems' | 'removeItems' | 'restoreItems', id: string, rows: string[]) =>
+  win.evaluate(
+    async ({ what, id, rows }) => {
+      const { playlists } = (globalThis as PageGlobals).drashti;
+      const done = await (what === 'moveItems' ? playlists.moveItems(id, rows, 0) : playlists[what](rows));
+      if (!done.ok) throw new Error(done.message);
+    },
+    { what, id, rows },
+  );
+
 /*
  * What a playlist costs by its own length: 30, 100 and 300 rows, most of them presentations of 20 slides, all shown.
  * A31_PROFILE=1 also writes what the page's time went into.
@@ -604,36 +638,11 @@ test('a playlist of 30, 100 and 300 rows: opened, a row moved, a third taken out
     const items = win.getByTestId('playlist-items');
     const told: string[] = [`yardstick ${(await yardstick()).toFixed(0)} ms`];
     const LENGTHS = [3, ...(process.env['A31_LENGTHS'] ?? '30,100,300').split(',').map(Number)];
-    const lists = await win.evaluate(async (lengths) => {
-      const { playlists } = (globalThis as PageGlobals).drashti;
-      const tree = (await playlists.tree()) as unknown as { id: string; name: string }[];
-      const made: { id: string; name: string; rows: string[] }[] = [];
-      for (const [i, length] of lengths.entries()) {
-        const { id, name } = tree[i] ?? { id: '', name: '' };
-        const all = (await playlists.items(id)).map((item) => item.id);
-        if (all.length > length) {
-          const done = await playlists.removeItems(all.slice(length));
-          if (!done.ok) throw new Error(done.message);
-        }
-        made.push({ id, name, rows: all.slice(0, length) });
-      }
-      return made;
-    }, LENGTHS);
+    const lists = await cutTo(LENGTHS);
     const open = async (i: number) => {
       await nodes.filter({ hasText: lists[i]?.name ?? '' }).click();
       await shows(LENGTHS[i] ?? 0, true, lists[i]?.name ?? '');
     };
-    const ask = (what: 'moveItems' | 'removeItems' | 'restoreItems', id: string, rows: string[]) =>
-      win.evaluate(
-        async ({ what, id, rows }) => {
-          const { playlists } = (globalThis as PageGlobals).drashti;
-          const done = await (what === 'moveItems'
-            ? playlists.moveItems(id, rows, 0)
-            : playlists[what](rows));
-          if (!done.ok) throw new Error(done.message);
-        },
-        { what, id, rows },
-      );
     const costs: Record<string, number[]> = {};
     for (const i of LENGTHS.keys()) {
       if (i === 0) continue;
@@ -1234,6 +1243,225 @@ test('rows out of sight keep their place in every view, and Find, the keyboard a
       await win.screenshot({ path: join(OUT, `found, ${view}.png`) });
       await find.press('Escape');
     }
+  } finally {
+    await app.close();
+  }
+});
+
+/** What an operator may press at any moment, in an order in which each changes the hall. */
+const PRESSES = [
+  ['Next', 'ArrowRight'],
+  ['Back', 'ArrowLeft'],
+  ['Black-out', 'b'],
+  ['Black-out off', 'b'],
+  ['Clear all', 'F1'],
+  ['Next after Clear all', 'ArrowRight'],
+] as const;
+/** From a press to the hall's frame with it, and the longest the window may stand still (ms). */
+const ANSWERED = 200;
+/** One hold as 100 of 300 rows go or one is dropped at the start of 300: longer than any sabha's playlist. */
+const ONE_HOLD = 700;
+/** The hall's film, of 30 frames a second: no two of them further apart (ms), whatever the operator's window does. */
+const FILM_GAP = 120;
+
+test('60, 100 and 300 rows: a press reaches the hall and the film there goes on while rows come and go', async () => {
+  test.setTimeout(1_800_000);
+  try {
+    await start(Math.min(...SHARES), { DRASHTI_WINDOWED_OUTPUTS: '1' });
+    await setUpScreen(win, 'Main Hall', 0);
+    const hall = await outputPage(app);
+    await outputReady(hall);
+    const file = join(mkdtempSync(join(tmpdir(), 'a31-hard-size-film-')), 'Placeholder film.mp4');
+    const film = { seconds: 60, width: 640, height: 360, fps: 30, h264: true };
+    const [mediaId = ''] = await importAndGetIds(win, [await makeTestVideo(hall, file, film)]);
+    const LENGTHS = (process.env['A31_LENGTHS'] ?? '60,100,300').split(',').map(Number);
+    const lists = await cutTo(LENGTHS);
+    const told: string[] = [];
+    const over: string[] = [];
+    const tell = (line: string) => {
+      told.push(line);
+      writeFileSync(join(OUT, 'at-any-moment.txt'), `${told.join('\n')}\n`);
+    };
+    const top = (all: number[]) =>
+      [...all]
+        .sort((a, b) => b - a)
+        .slice(0, 5)
+        .map((ms) => ms.toFixed(0))
+        .join(', ');
+
+    /** The longest between two of the film's frames in the hall while `action` runs, and how often the show changed. */
+    const filmed = async (action: () => Promise<unknown>) => {
+      await hall.evaluate(() => {
+        const kept = globalThis as unknown as { film31?: { gaps: number[]; stop: boolean; rev: number } };
+        const seen = { gaps: [] as number[], stop: false, rev: 0 };
+        seen.rev = (globalThis as OutputGlobals).drashtiPaintLog?.at(-1)?.rev ?? 0;
+        kept.film31 = seen;
+        const video = document.querySelector('video');
+        if (!video) throw new Error('no film in the hall');
+        let last = 0;
+        const look = (now: number) => {
+          if (last > 0) seen.gaps.push(now - last);
+          last = now;
+          if (!seen.stop) video.requestVideoFrameCallback(look);
+        };
+        video.requestVideoFrameCallback(look);
+      });
+      await action();
+      return hall.evaluate(() => {
+        const seen = (globalThis as unknown as { film31: { gaps: number[]; stop: boolean; rev: number } })
+          .film31;
+        seen.stop = true;
+        const now = (globalThis as OutputGlobals).drashtiPaintLog?.at(-1)?.rev ?? 0;
+        return { gaps: seen.gaps, revs: now - seen.rev };
+      });
+    };
+    /** From a key's press to the hall's first frame of a later state of the show (ms). */
+    const pressed = async (key: string): Promise<number> => {
+      const was = await hall.evaluate(() => (globalThis as OutputGlobals).drashtiPaintLog?.at(-1)?.rev ?? 0);
+      const from = Date.now();
+      await win.keyboard.press(key);
+      const seen = await hall.waitForFunction(
+        (was) => (globalThis as OutputGlobals).drashtiPaintLog?.find((p) => p.rev > was)?.wallAt,
+        was,
+        { timeout: 20_000 },
+      );
+      return Number(await seen.jsonValue()) - from;
+    };
+    const filmOn = async () => {
+      await win.evaluate(async (mediaId) => {
+        await (globalThis as PageGlobals).drashti.engine.dispatch({
+          type: 'setBackground',
+          background: { kind: 'media', mediaId, media: 'video', fit: 'fill', loop: true },
+        });
+      }, mediaId);
+      await hall.waitForFunction(() => {
+        const video = document.querySelector('video');
+        return video !== null && !video.paused && video.currentTime > 0.5;
+      });
+    };
+
+    for (const { id, name, rows } of lists) {
+      const count = rows.length;
+      const third = rows.slice(5, 5 + Math.round(count / 3));
+      await win.getByTestId('playlist-tree').getByTestId('playlist-node').filter({ hasText: name }).click();
+      await shows(count, true, name);
+      const slide = win
+        .locator(`[data-item-row="${rows[Math.floor(count / 2) + 2] ?? ''}"] [data-testid="slide-thumb"]`)
+        .nth(3);
+      await slide.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await slide.click();
+      await expect(slide).toHaveAttribute('aria-current', 'true');
+      // A deck stands first from now on, for the next to be dropped before.
+      let end = count - 1;
+      await ask('moveItems', id, [rows[end] ?? '']);
+      const names = (row: string) => win.locator(`[data-item-row="${row}"] [data-testid="playlist-item"]`);
+      const isFirst = (row: string) =>
+        win.waitForFunction(
+          (row) => document.querySelector('[data-item-row]')?.getAttribute('data-item-row') === row,
+          row,
+        );
+      await isFirst(rows[end] ?? '');
+      const ACTIONS: [name: string, hold: number, go: () => Promise<void>][] = [
+        [
+          `${String(third.length)} rows taken out`,
+          count > 100 ? ONE_HOLD : ANSWERED,
+          async () => {
+            await ask('removeItems', id, third);
+            await shows(count - third.length, true, name);
+          },
+        ],
+        [
+          'they come back',
+          ANSWERED,
+          async () => {
+            await ask('restoreItems', id, third);
+            await shows(count, true, name);
+          },
+        ],
+        [
+          'a row dropped at the start',
+          count > 100 ? ONE_HOLD : ANSWERED,
+          async () => {
+            await win.mouse.up();
+            await isFirst(rows[end] ?? '');
+            await painted();
+          },
+        ],
+      ];
+      /** The row that `end` counts down to, taken from the end of the list to its start by the mouse, and held there. */
+      const lift = async () => {
+        end -= 1;
+        const row = names(rows[end] ?? '');
+        await row.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+        const from = await row.boundingBox();
+        if (!from) throw new Error('the row to drag is not in sight');
+        const [x, y] = [from.x + from.width / 2, from.y + from.height / 2];
+        await win.mouse.move(x, y);
+        await win.mouse.down();
+        await win.mouse.move(x + 6, y + 6, { steps: 3 });
+        await win.mouse.move(x + 14, y + 14, { steps: 3 });
+        await win
+          .getByTestId('playlist-items')
+          .evaluate((el) => el.scrollTo({ top: 0, behavior: 'instant' }));
+        const first = await win
+          .locator('[data-item-row] [data-testid="playlist-item"]')
+          .first()
+          .boundingBox();
+        if (!first) throw new Error('the first row is not in sight');
+        await win.mouse.move(first.x + first.width / 2, first.y + 4, { steps: 8 });
+      };
+      const said = (what: string, ms: number, most: number) => {
+        if (ms > most) over.push(`${String(count)} rows, ${what}: ${ms.toFixed(0)} ms, not ${String(most)}`);
+      };
+      for (let round = 1; round <= 3; round++) {
+        // Left alone: how long the window stands still, and whether the hall's film goes on.
+        await filmOn();
+        const from = await hall.evaluate(() => performance.now());
+        const rest = await filmed(() =>
+          hall.waitForFunction((from) => performance.now() - from > 2000, from),
+        );
+        if (round === 1)
+          tell(
+            `${String(count)} rows, at rest: between two of the film's frames ${top(rest.gaps)} ms; the show changed ${String(rest.revs)} times`,
+          );
+        for (const [what, hold, go] of ACTIONS) {
+          if (what.includes('dropped')) await lift();
+          let long: number[] = [];
+          const { gaps, revs } = await filmed(async () => {
+            long = await standstills(go);
+          });
+          tell(
+            `${String(count)} rows, ${what}: the window stood ${top(long)} ms; between two of the film's frames ${top(gaps)} ms (${String(gaps.length)} of them); the show changed ${String(revs)} times`,
+          );
+          said(`${what}: the window stood still`, long[0] ?? 0, hold);
+          said(`${what}: the hall's film stood`, Math.max(0, ...gaps), FILM_GAP);
+          expect(gaps.length, 'frames of the film').toBeGreaterThan(3);
+        }
+        // The same with an operator who presses all the time, one press after the other's answer.
+        for (const [what, hold, go] of ACTIONS) {
+          if (what.includes('dropped')) await lift();
+          let going = true;
+          const done = go().finally(() => {
+            going = false;
+          });
+          const isGoing = () => going;
+          const waits: [name: string, ms: number][] = [];
+          for (let n = 0; isGoing() || n % PRESSES.length !== 0; n++) {
+            const [name, key] = PRESSES[n % PRESSES.length] ?? PRESSES[0];
+            waits.push([name, await pressed(key)]);
+          }
+          await done;
+          const slow = waits.filter(([, ms]) => ms > ANSWERED).sort(([, a], [, b]) => b - a);
+          tell(
+            `${String(count)} rows, ${what}, ${String(waits.length)} presses: to the hall ${top(waits.map(([, ms]) => ms))} ms${slow.map(([name, ms]) => `; ${name} ${ms.toFixed(0)}`).join('')}`,
+          );
+          // Of a hold that is allowed one press may wait for its end, no other.
+          for (const [n, [name, ms]] of slow.entries())
+            said(`${what}: ${name} pressed`, ms, n === 0 ? hold : ANSWERED);
+        }
+      }
+    }
+    expect(over, 'over the limits').toEqual([]);
   } finally {
     await app.close();
   }
