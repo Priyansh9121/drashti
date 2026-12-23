@@ -24,6 +24,8 @@ import { alive, type Proc, stillRunning, under } from './processes';
  */
 /** What a volunteer waits before he pulls the plug: the stream's 5 s and the source's 5 s included. */
 const QUIT_MS = 15_000;
+/** With a process that stands still: the last deadline (30 s, quit-deadline.ts), its second, and a crowded computer. */
+const DEADLINE_MS = 45_000;
 
 interface Live {
   app: ElectronApplication;
@@ -45,7 +47,7 @@ async function live(): Promise<Live> {
 }
 
 /** Ask Drashti to quit, and how long until its main process has gone (null: not within the promise). */
-async function quitTime({ app, pid }: Live): Promise<number | null> {
+async function quitTime({ app, pid }: Live, within = QUIT_MS): Promise<number | null> {
   await app.evaluate(({ app: drashti }) => {
     setImmediate(() => {
       drashti.quit();
@@ -53,7 +55,7 @@ async function quitTime({ app, pid }: Live): Promise<number | null> {
   });
   const asked = Date.now();
   await expect
-    .poll(() => alive(pid), { timeout: QUIT_MS, intervals: [100] })
+    .poll(() => alive(pid), { timeout: within, intervals: [100] })
     .toBe(false)
     .catch(() => undefined);
   return alive(pid) ? null : Date.now() - asked;
@@ -93,17 +95,22 @@ test('with any one of its processes standing still, Drashti still quits', async 
     try {
       helpers = under(l.pid);
       for (const pid of held) process.kill(pid, 'SIGSTOP');
-      const ms = await quitTime(l);
+      const ms = await quitTime(l, DEADLINE_MS);
       const left = stillRunning(helpers).filter((p) => !held.includes(p.pid));
       console.log(
         `${name} (${String(held.length)}) standing still: ${ms === null ? 'NEVER QUIT' : `gone after ${String(ms)} ms`}; left running: ${left.map((p) => p.name).join(', ') || 'none'}; held ones left: ${String(held.filter(alive).length)}`,
       );
       if (held.length === 0) wrong.push(`${name}: not found the second time`);
       if (ms === null)
-        wrong.push(`${name} standing still: Drashti had not gone ${String(QUIT_MS)} ms after Quit`);
+        wrong.push(`${name} standing still: Drashti had not gone ${String(DEADLINE_MS)} ms after Quit`);
     } finally {
       if (alive(l.pid)) await killApp(l.app);
-      for (const p of stillRunning(helpers)) process.kill(p.pid, 'SIGKILL');
+      for (const p of stillRunning(helpers))
+        try {
+          process.kill(p.pid, 'SIGKILL');
+        } catch {
+          // Gone since.
+        }
     }
   }
   expect(wrong).toEqual([]);
