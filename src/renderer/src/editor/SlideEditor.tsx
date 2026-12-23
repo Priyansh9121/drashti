@@ -3,8 +3,7 @@ import { slideCanvas } from '../../../shared/document-page';
 import { DECK_MOTION_APPROXIMATION } from '../../../shared/deck-edit-motion';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { EditDoc } from '../../../shared/slide-edit';
-import type { TextElement } from '../../../shared/model';
-import { legacyFontOf, slidesOf } from '../../../shared/slide-edit';
+import { slidesOf } from '../../../shared/slide-edit';
 import { renderEditedSlide } from '../../../shared/slide-design';
 import { keyText, SHOW_F_KEYS } from '../../../shared/keymap';
 import { editorKeys } from '../../../shared/window-keys';
@@ -52,11 +51,9 @@ import { foldNow, HIDE_WHEN_NARROW, HIDE_WHEN_SHORT, tabDropsRibbon, useEditorFo
 import type { EditorGroup } from './editor-store';
 import {
   acceptSourceConversion,
-  allowSourceContent,
   cancelSourceConversion,
   closeSlideEditor,
   commit,
-  noteOutside,
   isDirty,
   keepEditing,
   requestClose,
@@ -71,40 +68,18 @@ import { FindPanel } from './FindPanel';
 import { Inspector } from './Inspector';
 import { MediaPicker, naturalSize } from './MediaPicker';
 import type { Point } from './geometry';
-import {
-  addElement,
-  addSlideAfter,
-  changeSlide,
-  findSlide,
-  mapElements,
-  newMedia,
-  placeOf,
-  placeSlide,
-  setSoundCue,
-  styleBox,
-} from './ops';
+import { addElement, changeSlide, findSlide, newMedia, placeOf, placeSlide, setSoundCue } from './ops';
 import { ArrangeGroup, DesignGroup, InsertGroup, MotionGroup, SlidesGroup } from './Ribbon';
-import { activeText, finishTextEditing, redoAny, undoAny } from './TextBoxEditor';
+import { finishTextEditing, redoAny, undoAny } from './TextBoxEditor';
 import { WordsGroup } from './WordsGroup';
 import { TranslationDialog } from './TranslationDialog';
 import { useMode } from '../operator/mode-store';
 import { zoomIn, zoomOut } from './zoom';
 import { SOURCE_CONVERSION_WARNING } from './source-conversion';
-import { PdfTools } from './PdfTools';
-import { PdfInsertDialog } from './PdfInsertDialog';
-import { MakeSlideDialog, type MakeSlideBase } from './MakeSlideDialog';
-import { PDF_CROP_WAIT, PDF_PAGES_WAIT, pdfAcknowledged, pdfOffAir } from '../../../shared/pdf-work';
-import { PdfPagesDialog } from './PdfPagesDialog';
-import { PdfCropDialog } from './PdfCropDialog';
-import { PdfHandoutDialog } from './PdfHandoutDialog';
-import { replacePdfPage, splitPdfPages } from './pdf-pages';
-import type { PdfPendingAction } from './PdfTools';
-import { SourceLinkDialog } from './SourceLinkDialog';
+import { PdfDialogs, PdfRow } from './PdfWork';
+import { usePdfWork } from './use-pdf-work';
 import { SourceIssues, sourceNotes } from './SourceIssues';
-import { isPdfPage, pdfEditorTabs, visibleEditorGroup } from './pdf-context';
-import { deletePdfPage, turnPdfPageRight } from './pdf-page-ops';
-import { restyle, selectedLook } from './runs-doc';
-import type { PdfCanvasTool } from './pdf-marks';
+import { pdfEditorTabs } from './pdf-context';
 
 /*
  * The slide editor (PLAN.md 5.2, Session 7), since Session 55 (Part 17a) in a window of its own, as a presentation
@@ -159,10 +134,8 @@ function Editor({ platform, name }: { platform: string; name: string }) {
   const sourceConversion = useEditor((s) => s.sourceConversion);
   const warningDecks =
     doc && sourceConversion ? sourceConversion.slideIds.map((id) => findSlide(doc, id)?.deck) : [];
-  const pdfTool = useEditor((s) => s.pdfTool);
   const pdfDrawing = useEditor((s) => s.pdfDrawing);
   const steps = useEditor((s) => s.past.length);
-  const group = useEditor((s) => s.group);
   const strip = useEditor((s) => s.strip);
   const finding = useEditor((s) => s.finding);
   // A small window (a22-ribbonfold): the ribbon folds when it is short, a group's tab dropping it over the slide; the
@@ -308,48 +281,19 @@ function Editor({ platform, name }: { platform: string; name: string }) {
   const unreadable = useEditor((s) => s.unreadable);
   const sourceIssues = useEditor((s) => s.sourceIssues);
   const preparingSource = useEditor((s) => s.slideId !== null && s.preparingSource.has(s.slideId));
-  const selection = useEditor((s) => s.selection);
-  const editing = useEditor((s) => s.editing);
-  useEditor((s) => s.textTick);
   const note = useEditor((s) => s.note);
   const [picking, setPicking] = useState<'picture' | 'sound' | null>(null);
   const [pickingBusy, setPickingBusy] = useState(false);
-  const [pdfStreamOffAir, setPdfStreamOffAir] = useState(false);
-  useEffect(() => {
-    let mounted = true;
-    let changed = false;
-    const off = window.drashti.slideEditor.onStreamChanged((status) => {
-      changed = true;
-      if (mounted) setPdfStreamOffAir(pdfOffAir(status));
-    });
-    void window.drashti.slideEditor
-      .streamStatus()
-      .then((status) => {
-        if (mounted && !changed) setPdfStreamOffAir(pdfOffAir(status));
-      })
-      .catch(() => {
-        if (mounted) setPdfStreamOffAir(false);
-      });
-    return () => {
-      mounted = false;
-      off();
-    };
-  }, []);
-  const [pageAction, setPageAction] = useState<'extract' | 'split' | 'handout' | 'crop' | null>(null);
-  const [replacing, setReplacing] = useState(false);
-  const [pdfPending, setPdfPending] = useState<PdfPendingAction>(null);
-  const [pdfCopySuccess, setPdfCopySuccess] = useState(0);
-  const [inserting, setInserting] = useState<{ doc: EditDoc; slideId: string; stamp: string } | null>(null);
-  // Make a slide… (alpha.21): the page as the editor had it when the dialog opened.
-  const [makingSlide, setMakingSlide] = useState<MakeSlideBase | null>(null);
-  const [linking, setLinking] = useState<{ doc: EditDoc; slideId: string; stamp: string } | null>(null);
-  const insertBase = useRef<{ doc: EditDoc; slideId: string; stamp: string } | null>(null);
-  const pdfJob = useRef(false);
   const pendingPick = useRef<{ id: number; busy: boolean; save: boolean | null }>({
     id: 0,
     busy: false,
     save: null,
   });
+  const pdf = usePdfWork({
+    open: picking !== null || pickingBusy,
+    waiting: () => pendingPick.current.busy,
+  });
+  const { atWork, insertingPages } = pdf;
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -362,12 +306,15 @@ function Editor({ platform, name }: { platform: string; name: string }) {
     setPickingBusy(false);
     setPicking(null);
   }, []);
-  const saveWhenReady = useCallback((force = false) => {
-    if (pdfJob.current || useEditor.getState().sourceConversion || useEditor.getState().pdfDrawing) return;
-    finishTextEditing();
-    if (pendingPick.current.busy) pendingPick.current.save = force;
-    else void saveSlides(force);
-  }, []);
+  const saveWhenReady = useCallback(
+    (force = false) => {
+      if (atWork() || useEditor.getState().sourceConversion || useEditor.getState().pdfDrawing) return;
+      finishTextEditing();
+      if (pendingPick.current.busy) pendingPick.current.save = force;
+      else void saveSlides(force);
+    },
+    [atWork],
+  );
   const placeMedia = (
     load: (
       presentationId: string,
@@ -420,7 +367,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
     })();
   };
   const pictureFromComputer = (path: string | null, at?: Point) => {
-    if (pdfJob.current || picking !== null) return;
+    if (atWork() || picking !== null) return;
     placeMedia(async (presentationId) => {
       const result = await window.drashti.slideEditor.addPicture(presentationId, path);
       if (!result.ok) return { message: result.message };
@@ -431,190 +378,13 @@ function Editor({ platform, name }: { platform: string; name: string }) {
   // Its buttons' keys, as this computer writes them, from the keys the window acts on (alpha.24, keyplat R5).
   const shown = (name: Parameters<typeof editorKeys>[0]) =>
     keyText(editorKeys(name, platform)[0] ?? '', platform);
-  const pdfPage = isPdfPage(doc, slideId);
-  const shownGroup = visibleEditorGroup(group, pdfPage);
-  const pdfRowVisible = pdfPage && shownGroup === 'pdf';
-  const exportBusy =
-    loading ||
-    saving ||
-    outsideBusy ||
-    picking !== null ||
-    pickingBusy ||
-    pdfDrawing ||
-    sourceConversion !== null ||
-    pdfPending !== null;
   const shownPage = doc ? findSlide(doc, slideId) : undefined;
-  const pdfBoxes =
-    shownPage?.elements.filter(
-      (element): element is TextElement =>
-        element.kind === 'text' && selection.includes(element.id) && legacyFontOf(element) === null,
-    ) ?? [];
-  const pdfActive = editing && pdfBoxes.some((box) => box.id === editing) ? activeText() : null;
-  const wordLook = pdfActive ? selectedLook(pdfActive.view.state) : {};
-  const allMarked = (which: 'underline' | 'strike') =>
-    pdfBoxes.length > 0 &&
-    pdfBoxes.every((box) => (box.runs?.length ?? 0) > 0 && box.runs?.every((run) => run[which] === true));
-  const underlined = wordLook.underline ?? allMarked('underline');
-  const struckThrough = wordLook.strike ?? allMarked('strike');
-  const choosePdfTool = (tool: PdfCanvasTool) => {
-    const now = useEditor.getState();
-    if (now.sourceConversion || now.pdfDrawing) return;
-    if (now.editing) finishTextEditing();
-    select([]);
-    useEditor.setState({ pdfTool: now.pdfTool === tool ? null : tool, previewAt: null });
-  };
-  const applyPdfMark = (which: 'underline' | 'strike') => {
-    if (pdfBoxes.length === 0) {
-      choosePdfTool(which);
-      return;
-    }
-    const state = useEditor.getState();
-    const active = activeText();
-    const value = which === 'underline' ? !underlined : !struckThrough;
-    if (state.editing === active?.elementId && !active.view.state.selection.empty) {
-      active.view.dispatch(restyle(active.view.state, { [which]: value }));
-      return;
-    }
-    finishTextEditing();
-    const now = useEditor.getState();
-    if (!now.doc || !now.slideId) return;
-    commit(
-      mapElements(now.doc, now.slideId, now.selection, (element) =>
-        element.kind === 'text' && legacyFontOf(element) === null
-          ? styleBox(element, { [which]: value })
-          : element,
-      ),
-    );
-  };
-  const rotatePdfPage = () => {
-    finishTextEditing();
-    const now = useEditor.getState();
-    if (now.doc && now.slideId) commit(turnPdfPageRight(now.doc, now.slideId));
-  };
-  const deleteCurrentPdfPage = () => {
-    finishTextEditing();
-    const now = useEditor.getState();
-    if (!now.doc || !now.slideId) return;
-    const removed = deletePdfPage(now.doc, now.slideId);
-    if (!removed) return;
-    commit(removed.doc, { select: [] });
-    showSlide(removed.show);
-  };
-  const mayWorkOnPdf = async (message = PDF_PAGES_WAIT) => {
-    try {
-      if (pdfAcknowledged(await window.drashti.library.pdfWorkAllowed())) return true;
-    } catch {
-      /* Refuse when Main cannot confirm the stream is off air. */
-    }
-    tell(message);
-    return false;
-  };
-  const beginPageAction = async (action: 'extract' | 'split' | 'handout' | 'crop') => {
-    if (pdfJob.current || !(await mayWorkOnPdf(action === 'crop' ? PDF_CROP_WAIT : PDF_PAGES_WAIT))) return;
-    if (useEditor.getState().preparingSource.size) {
-      tell('Wait for the PDF pages to finish preparing.');
-      return;
-    }
-    finishTextEditing();
-    setPageAction(action);
-  };
-  const closeInsertion = () => {
-    setReplacing(false);
-    if (insertBase.current) revokeSourceContent(insertBase.current.slideId);
-    insertBase.current = null;
-    setLinking(null);
-    pdfJob.current = false;
-    setInserting(null);
-    setPdfPending(null);
-  };
-  const openInsertion = () => {
-    if (pdfJob.current || exportBusy) return;
-    finishTextEditing();
-    const now = useEditor.getState();
-    if (!now.doc || !now.slideId || now.sourceConversion) return;
-    insertBase.current = { doc: now.doc, slideId: now.slideId, stamp: now.stamp };
-    pdfJob.current = true;
-    useEditor.setState({ pdfTool: null });
-    setPdfPending('insert-pages');
-    setInserting(insertBase.current);
-  };
-  const openMakeSlide = () => {
-    if (pdfJob.current || exportBusy) return;
-    finishTextEditing();
-    const now = useEditor.getState();
-    if (!now.doc || !now.slideId || now.sourceConversion || !isPdfPage(now.doc, now.slideId)) return;
-    pdfJob.current = true;
-    useEditor.setState({ pdfTool: null });
-    tell(null);
-    setMakingSlide({ doc: now.doc, slideId: now.slideId, stamp: now.stamp });
-  };
-  const closeMakeSlide = () => {
-    pdfJob.current = false;
-    setMakingSlide(null);
-  };
-  const openSourceLink = () => {
-    if (pdfJob.current || exportBusy) return;
-    finishTextEditing();
-    const now = useEditor.getState();
-    if (!now.doc || !now.slideId || now.sourceConversion) return;
-    const begin = () => {
-      const current = useEditor.getState();
-      if (!current.doc || !current.slideId || current.doc !== now.doc) return;
-      insertBase.current = { doc: current.doc, slideId: current.slideId, stamp: current.stamp };
-      pdfJob.current = true;
-      useEditor.setState({ pdfTool: null });
-      setPdfPending('insert-pages');
-      setLinking(insertBase.current);
-    };
-    if (allowSourceContent(now.slideId, begin)) begin();
-  };
-  const savePdfCopy = async () => {
-    const before = useEditor.getState();
-    if (
-      pdfJob.current ||
-      pendingPick.current.busy ||
-      picking !== null ||
-      pickingBusy ||
-      before.loading ||
-      before.saving ||
-      before.outsideBusy ||
-      before.pdfDrawing ||
-      before.sourceConversion ||
-      before.askDiscard ||
-      before.conflict ||
-      !before.doc ||
-      !before.open
-    )
-      return;
-    finishTextEditing();
-    const current = useEditor.getState();
-    if (!current.doc || !current.open || current.sourceConversion || current.pdfDrawing) return;
-    const snapshot = { id: current.open.presentationId, doc: current.doc, stamp: current.stamp };
-    pdfJob.current = true;
-    setPdfPending('save-copy');
-    useEditor.setState({ pdfTool: null });
-    tell(null);
-    try {
-      const result = await window.drashti.library.exportPdf(snapshot.id, snapshot.doc, snapshot.stamp);
-      if (!alive.current || useEditor.getState().open?.presentationId !== snapshot.id) return;
-      if (result.ok) {
-        setPdfCopySuccess((n) => n + 1);
-        tell(`Saved PDF copy “${result.name}”.`);
-      } else if (!result.cancelled) tell(result.message);
-    } catch {
-      if (alive.current && useEditor.getState().open?.presentationId === snapshot.id)
-        tell('The PDF copy could not be written.');
-    } finally {
-      pdfJob.current = false;
-      if (alive.current) setPdfPending(null);
-    }
-  };
 
   // Esc steps back: fold what is open over the slide (a small window), close find, stop typing, then let go of the
   // selection, then close (asking first).
   useFocusTrap(root, () => {
     const s = useEditor.getState();
-    if (pdfJob.current || s.askDiscard || s.conflict || s.sourceConversion) return;
+    if (atWork() || s.askDiscard || s.conflict || s.sourceConversion) return;
     if (foldOver()) return;
     if (s.finding) useEditor.setState({ finding: false });
     else if (s.pdfTool) {
@@ -645,7 +415,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
       if (!m || e.altKey) return;
       // With a Gujarati or Hindi layout, the Latin letter in the key's place (hunt S3-3), while typing too.
       const key = shortcutKey(e).toLowerCase();
-      if (insertBase.current) {
+      if (insertingPages()) {
         e.preventDefault();
         return;
       }
@@ -690,7 +460,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
     return () => {
       window.removeEventListener('keydown', onKey);
     };
-  }, [mac, saveWhenReady, outsideBusy, translating]);
+  }, [mac, saveWhenReady, insertingPages, outsideBusy, translating]);
 
   // A source page can be linked where it is a picture of a deck's or an old file's page (Link source page…).
   const sourceLink =
@@ -699,7 +469,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
       shownPage.documentPage.ext === 'ppt' ||
       shownPage.documentPage.ext === 'key') &&
     shownPage.elements.some((element) => element.kind === 'image')
-      ? openSourceLink
+      ? pdf.openSourceLink
       : undefined;
   const notes = sourceNotes(sourceIssues);
   return (
@@ -730,8 +500,8 @@ function Editor({ platform, name }: { platform: string; name: string }) {
         <Tabs
           group="editor"
           label="The editor’s groups"
-          items={pdfEditorTabs(GROUPS, pdfPage)}
-          value={shownGroup}
+          items={pdfEditorTabs(GROUPS, pdf.page)}
+          value={pdf.shownGroup}
           size="sm"
           className="max-xl:[&_svg]:hidden xl:gap-1"
           {...(ribbonFolded ? { expanded: dropped } : {})}
@@ -785,19 +555,19 @@ function Editor({ platform, name }: { platform: string; name: string }) {
             {translationReadOnly ? 'Translation status…' : 'Translate…'}
           </span>
         </Button>
-        {!pdfRowVisible && (
+        {!pdf.rowShown && (
           <Button
             size="sm"
             variant="ghost"
             icon={Download}
             data-testid="pdf-save-copy"
             // Its words only where the top has room, as Undo's, Redo's and Translate's (audit middle E9).
-            successKey={pdfCopySuccess}
+            successKey={pdf.copied}
             aria-label="Save a PDF copy…"
             title="Save a PDF copy…"
-            disabled={!doc || exportBusy}
+            disabled={!doc || pdf.busy}
             onClick={() => {
-              void savePdfCopy();
+              void pdf.saveCopy();
             }}
           >
             <span className={WORDS_WHEN_ROOM}>Save a PDF copy…</span>
@@ -805,7 +575,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
         )}
         <Button
           size="sm"
-          disabled={pdfPending !== null}
+          disabled={pdf.pending !== null}
           onClick={() => {
             // Words still being typed count as a change: keep them first, so closing asks.
             finishTextEditing();
@@ -825,7 +595,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
             !doc ||
             pickingBusy ||
             pdfDrawing ||
-            pdfPending !== null ||
+            pdf.pending !== null ||
             sourceConversion !== null
           }
           data-testid="save-slides"
@@ -839,7 +609,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
       {translating && (
         <TranslationDialog readOnly={translationReadOnly} onClose={() => setTranslating(false)} />
       )}
-      {pdfPending === 'save-copy' && !pdfRowVisible && (
+      {pdf.pending === 'save-copy' && !pdf.rowShown && (
         <p
           className="border-b border-line px-3 py-1 text-xs text-muted"
           role="status"
@@ -876,7 +646,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
         >
           <TabPanel
             group="editor"
-            id={shownGroup}
+            id={pdf.shownGroup}
             className={
               ribbonFolded
                 ? 'flex shrink-0 items-center overflow-x-auto px-3 py-1'
@@ -914,8 +684,8 @@ function Editor({ platform, name }: { platform: string; name: string }) {
                 </Button>
               )
             )}
-            <div data-testid="editor-ribbon" data-group={shownGroup} className="flex min-w-0 items-start">
-              {shownGroup === 'words' && (
+            <div data-testid="editor-ribbon" data-group={pdf.shownGroup} className="flex min-w-0 items-start">
+              {pdf.shownGroup === 'words' && (
                 <WordsGroup
                   findKbd={shown('find')}
                   outdentKbd={shown('outdent')}
@@ -925,7 +695,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
                   }}
                 />
               )}
-              {shownGroup === 'insert' && (
+              {pdf.shownGroup === 'insert' && (
                 <InsertGroup
                   onPicture={() => {
                     setPicking('picture');
@@ -935,74 +705,16 @@ function Editor({ platform, name }: { platform: string; name: string }) {
                   onSound={() => setPicking('sound')}
                 />
               )}
-              {shownGroup === 'arrange' && <ArrangeGroup />}
-              {shownGroup === 'design' && <DesignGroup key={slideId} />}
-              {shownGroup === 'motion' && <MotionGroup key={slideId} />}
-              {shownGroup === 'slides' && <SlidesGroup />}
-              {pdfRowVisible && (
-                <PdfTools
-                  available={{
-                    highlight: true,
-                    underline: true,
-                    strike: true,
-                    draw: true,
-                    cover: true,
-                    rotateRight:
-                      !!shownPage?.pageSize ||
-                      (shownPage?.documentPage?.width !== undefined &&
-                        shownPage.documentPage.height !== undefined &&
-                        !shownPage.documentPage.rotation),
-                    deletePage: !!doc && slidesOf(doc).length > 1,
-                    insertPages: !!doc,
-                    saveCopy: !!doc,
-                    makeSlide: !!doc,
-                  }}
-                  activeTool={pdfTool}
-                  underlined={underlined}
-                  struckThrough={struckThrough}
-                  pending={pdfPending}
+              {pdf.shownGroup === 'arrange' && <ArrangeGroup />}
+              {pdf.shownGroup === 'design' && <DesignGroup key={slideId} />}
+              {pdf.shownGroup === 'motion' && <MotionGroup key={slideId} />}
+              {pdf.shownGroup === 'slides' && <SlidesGroup />}
+              {pdf.rowShown && (
+                <PdfRow
+                  work={pdf}
                   blocked={
                     loading || saving || outsideBusy || pickingBusy || pdfDrawing || sourceConversion !== null
                   }
-                  // Crop and x85's page actions wait while the stream is on air or recording; marks, Save,
-                  // a single Make a slide… and Save a PDF copy… go on during a show.
-                  pagesWait={!pdfStreamOffAir}
-                  onHighlight={() => choosePdfTool('highlight')}
-                  onUnderline={() => applyPdfMark('underline')}
-                  onStrikeThrough={() => applyPdfMark('strike')}
-                  onDraw={() => choosePdfTool('draw')}
-                  onCover={() => choosePdfTool('cover')}
-                  onCropPage={() => {
-                    void beginPageAction('crop');
-                  }}
-                  onRotateRight={rotatePdfPage}
-                  onDeletePage={deleteCurrentPdfPage}
-                  onInsertPages={openInsertion}
-                  onReplacePage={() => {
-                    void mayWorkOnPdf().then((ok) => {
-                      if (ok) {
-                        setReplacing(true);
-                        openInsertion();
-                      }
-                    });
-                  }}
-                  onExtractPages={() => {
-                    void beginPageAction('extract');
-                  }}
-                  onSplit={
-                    doc && slidesOf(doc).findIndex((page) => page.id === slideId) > 0
-                      ? () => {
-                          void beginPageAction('split');
-                        }
-                      : undefined
-                  }
-                  onHandout={() => {
-                    void beginPageAction('handout');
-                  }}
-                  onSaveCopy={() => {
-                    void savePdfCopy();
-                  }}
-                  onMakeSlide={openMakeSlide}
                 />
               )}
             </div>
@@ -1061,7 +773,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
       {!notesFolded && (
         <SourceIssues
           issues={sourceIssues}
-          blocked={exportBusy}
+          blocked={pdf.busy}
           onLink={sourceLink}
           className={cx('m-2', HIDE_WHEN_SHORT)}
         />
@@ -1126,7 +838,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
                 >
                   <SourceIssues
                     issues={sourceIssues}
-                    blocked={exportBusy}
+                    blocked={pdf.busy}
                     onLink={sourceLink}
                     className="m-0 pr-10"
                     over
@@ -1240,179 +952,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
           }}
         />
       )}
-      {linking && (
-        <SourceLinkDialog
-          doc={linking.doc}
-          slideId={linking.slideId}
-          stamp={linking.stamp}
-          onClose={closeInsertion}
-          onLinked={(page, issues) => {
-            const base = insertBase.current;
-            const now = useEditor.getState();
-            if (base?.doc !== now.doc || now.stamp !== base.stamp) {
-              tell('The slides changed while the reading copy was prepared. Choose Link source page again.');
-              return;
-            }
-            commit(changeSlide(base.doc, page.id, page), { select: [] });
-            useEditor.setState({ sourceIssues: [...new Set([...now.sourceIssues, ...issues])] });
-          }}
-        />
-      )}
-      {makingSlide && <MakeSlideDialog base={makingSlide} onClose={closeMakeSlide} onMade={tell} />}
-      {pageAction === 'crop' && doc && slideId && (
-        <PdfCropDialog
-          doc={doc}
-          slideId={slideId}
-          offAir={pdfStreamOffAir}
-          onClose={() => setPageAction(null)}
-          onKeep={async (next) => {
-            if (!(await mayWorkOnPdf(PDF_CROP_WAIT)) || useEditor.getState().doc !== doc) return false;
-            commit(next, { select: [] });
-            return true;
-          }}
-        />
-      )}
-      {pageAction === 'handout' && doc && (
-        <PdfHandoutDialog
-          doc={doc}
-          onKeep={async (next) => {
-            if (!(await mayWorkOnPdf()) || useEditor.getState().doc !== doc) return false;
-            commit(next, { select: [] });
-            return true;
-          }}
-          onClose={() => setPageAction(null)}
-        />
-      )}
-      {(pageAction === 'extract' || pageAction === 'split') && doc && slideId && (
-        <PdfPagesDialog
-          count={slidesOf(doc).length}
-          page={slidesOf(doc).findIndex((page) => page.id === slideId)}
-          split={pageAction === 'split'}
-          onClose={() => setPageAction(null)}
-          onConfirm={async (pages, file) => {
-            const before = useEditor.getState();
-            if (!before.doc || !before.open || pdfJob.current || before.sourceConversion || before.pdfDrawing)
-              return 'Finish the current page edit first.';
-            const original = before.doc;
-            pdfJob.current = true;
-            try {
-              if (file) {
-                const result = await window.drashti.library.exportPdf(
-                  original.presentationId,
-                  original,
-                  before.stamp,
-                  pages,
-                );
-                if (!result.ok) return result.message;
-                const undoId = result.undoId;
-                if (undoId) {
-                  const show = (visible: boolean) => {
-                    return window.drashti.library
-                      .showExtractedPdfCopy(undoId, visible)
-                      .then((ok) => {
-                        if (!pdfAcknowledged(ok))
-                          tell(
-                            'The extracted PDF changed or the stream is on air. Undo and Redo cannot replace another file.',
-                          );
-                        return pdfAcknowledged(ok);
-                      })
-                      .catch(() => {
-                        tell('The extracted PDF could not be changed.');
-                        return false;
-                      });
-                  };
-                  noteOutside({ undo: () => show(false), redo: () => show(true) });
-                }
-                tell(result.undoMessage ?? `Saved PDF copy “${result.name}”.`);
-                return null;
-              }
-              const result = await window.drashti.library.extractPdfPages(
-                original.presentationId,
-                original,
-                before.stamp,
-                pages,
-              );
-              if (!result.ok) return result.message;
-              const parts =
-                pageAction === 'split' && before.slideId ? splitPdfPages(original, before.slideId) : null;
-              const head = parts ? parts[0] : original;
-              const show = (visible: boolean) => {
-                return window.drashti.library
-                  .showExtractedPdf(result.id, visible)
-                  .then((ok) => {
-                    if (!pdfAcknowledged(ok))
-                      tell(
-                        'The extracted presentation could not be changed. Try again while the stream is off air.',
-                      );
-                    return pdfAcknowledged(ok);
-                  })
-                  .catch(() => {
-                    tell('The extracted presentation could not be changed.');
-                    return false;
-                  });
-              };
-              noteOutside({
-                undo: async () => {
-                  const ok = await show(false);
-                  if (ok && parts)
-                    useEditor.setState({ doc: original, slideId: before.slideId, selection: [] });
-                  return ok;
-                },
-                redo: async () => {
-                  const ok = await show(true);
-                  if (ok && parts)
-                    useEditor.setState({ doc: head, slideId: slidesOf(head)[0]?.id ?? null, selection: [] });
-                  return ok;
-                },
-              });
-              if (parts)
-                useEditor.setState({ doc: head, slideId: slidesOf(head)[0]?.id ?? null, selection: [] });
-              tell(`Made presentation “${result.name}”. Undo removes it.`);
-              return null;
-            } finally {
-              pdfJob.current = false;
-            }
-          }}
-        />
-      )}
-      {inserting && (
-        <PdfInsertDialog
-          replace={replacing}
-          presentationId={inserting.doc.presentationId}
-          stamp={inserting.stamp}
-          onClose={closeInsertion}
-          onInserted={(pages, issues) => {
-            const base = insertBase.current;
-            const now = useEditor.getState();
-            if (base?.doc !== now.doc || now.stamp !== base.stamp) {
-              tell('The slides changed while the pages were prepared. Choose Insert pages again.');
-              return;
-            }
-            if (replacing) {
-              const replacement = pages[0];
-              const next = replacement && replacePdfPage(base.doc, base.slideId, replacement);
-              if (!next) {
-                tell('That page could not replace this page.');
-                return;
-              }
-              commit(next, { select: [] });
-              showSlide(replacement.id);
-              useEditor.setState({ sourceIssues: [...new Set([...now.sourceIssues, ...issues])] });
-              return;
-            }
-            let next = base.doc,
-              after = base.slideId;
-            for (const page of pages) {
-              next = addSlideAfter(next, after, page);
-              after = page.id;
-            }
-            commit(next, { select: [] });
-            const first = pages[0];
-            if (first) showSlide(first.id);
-            useEditor.setState({ sourceIssues: [...new Set([...now.sourceIssues, ...issues])] });
-          }}
-        />
-      )}
+      <PdfDialogs work={pdf} />
       {outsideBusy && (
         <Dialog
           title="Finishing Undo or Redo"
