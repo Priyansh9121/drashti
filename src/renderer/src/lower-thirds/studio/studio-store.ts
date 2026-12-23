@@ -8,6 +8,7 @@ import type {
 } from '../../../../shared/lower-thirds';
 import { lowerThirdName, NEW_LOWER_THIRD } from '../../../../shared/lower-thirds';
 import type { StudioLiveMessage } from '../../../../shared/studio-live';
+import { nowOpen } from '../../ui/now-open';
 
 /*
  * The Lower Thirds studio's state (Session 55, Part 16): the library's lower thirds, the one open (its id, as it is
@@ -292,5 +293,8 @@ export function connectStudio(): void {
     const asked = new URLSearchParams(location.search).get('open');
     if (asked === 'new') makeNew();
     else if (asked) load(list.find((l) => l.id === asked) ?? null);
+    useStudio.subscribe((now, before) => {
+      if (now.id !== before.id) nowOpen({ open: now.id ?? 'new' });
+    });
   });
 }

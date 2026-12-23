@@ -4743,10 +4743,10 @@ function start(): void {
     )
       automaticErrorRuntime?.operatorNotice(payload.text);
   };
-  /** A window went down with changes not saved, and the watchdog loads it again. */
-  const lostIn = (name: string) => {
+  /** A window went down with changes not saved: the watchdog loads it again, or it closes. */
+  const lostIn = (name: string, closes = false) => {
     sendToOperator(IPC.app.notice, {
-      text: `${name} stopped by itself and opens again. What was not saved in it is gone.`,
+      text: `${name} stopped by itself and ${closes ? 'closed' : 'opens again'}. What was not saved in it is gone.`,
     });
   };
   // A change the library file or its drive refused: said once, not for every step of a slider.
@@ -7856,8 +7856,8 @@ function start(): void {
       studioLive.pause(on);
     },
     watchdog,
-    lost: () => {
-      lostIn('The Lower Thirds studio');
+    lost: (closes) => {
+      lostIn('The Lower Thirds studio', closes);
     },
     log: (line) => {
       log.info(line);

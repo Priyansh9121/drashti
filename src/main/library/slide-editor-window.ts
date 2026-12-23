@@ -148,6 +148,7 @@ export class SlideEditorWindow {
       if (this.win !== win || win.isDestroyed() || reason === 'clean-exit') return;
       if (this.dirty) this.deps.lost?.();
       this.dirty = false;
+      this.mayClose = false;
       this.deps.closed?.();
     });
     void loadPage(win, 'slide-editor', {

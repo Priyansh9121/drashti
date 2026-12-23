@@ -2,6 +2,7 @@ import { expect, test, type ElectronApplication } from '@playwright/test';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { NEW_LOWER_THIRD } from '../../src/shared/lower-thirds';
 import { openEditor } from './deck-edit-fixtures';
 import {
   importAndGetIds,
@@ -119,5 +120,68 @@ test('the Lower Thirds studio’s process gone, with a change not saved: it open
   await expect
     .poll(async () => (await look(app, 'lower-thirds.html', 'body')).windows, { message: 'its X closes it' })
     .toBe(0);
+  await app.close();
+});
+
+test('told to open another since, each comes back with that one, never with what it was first opened on', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp();
+  const win = await operatorPage(app);
+  await operatorReady(win);
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-gone-'));
+  const files = ['first', 'second'].map((name) => {
+    writeFileSync(join(dir, `${name}.txt`), `Placeholder ${name} words\n\nPlaceholder ${name} end\n`);
+    return join(dir, `${name}.txt`);
+  });
+  const presentations = await importAndGetIds(win, files);
+  const lowerThirds = await win.evaluate(
+    async (inputs) => {
+      const ids: string[] = [];
+      for (const input of inputs) {
+        const made = await (globalThis as PageGlobals).drashti.lowerThirds.save(null, input);
+        if (!made.ok) throw new Error(made.message);
+        ids.push(made.id);
+      }
+      return ids;
+    },
+    ['first', 'second'].map((name) => ({ ...NEW_LOWER_THIRD, lines: [`Placeholder ${name} name`] })),
+  );
+  /** The words on the slide shown, and in the lower third's first field. */
+  const says = (page: string) =>
+    app.evaluate(async ({ BrowserWindow }, page) => {
+      const contents = BrowserWindow.getAllWindows().find((w) =>
+        w.webContents.getURL().includes(page),
+      )?.webContents;
+      if (!contents || contents.isCrashed() || contents.isLoading()) return '';
+      return (await contents
+        .executeJavaScript(
+          `document.querySelector('[data-testid="lower-third-line"]')?.value ??
+           document.querySelector('[data-testid="editor-slide"]')?.innerText ?? ''`,
+        )
+        .catch(() => '')) as string;
+    }, page);
+
+  for (const [what, page, ids] of [
+    ['the slide editor', 'slide-editor.html', presentations],
+    ['the studio', 'lower-thirds.html', lowerThirds],
+  ] as const) {
+    for (const [at, words] of [/Placeholder first/u, /Placeholder second/u].entries()) {
+      await win.evaluate(
+        async ({ id, page }) => {
+          const { slideEditor, lowerThirds } = (globalThis as PageGlobals).drashti;
+          if (page === 'slide-editor.html') await slideEditor.open(id, null);
+          else await lowerThirds.studio({ id });
+        },
+        { id: ids[at] ?? '', page },
+      );
+      await expect.poll(() => says(page), { message: `${what} opens`, timeout: 30_000 }).toMatch(words);
+    }
+    const loaded = await goes(app, page);
+    await expect.poll(loaded, { message: `${what} opens again by itself`, timeout: 20_000 }).toBe(true);
+    await expect
+      .poll(() => says(page), { message: `${what} opens again on something`, timeout: 20_000 })
+      .toMatch(/Placeholder/u);
+    expect(await says(page), `${what}: the one open when its process went`).toMatch(/Placeholder second/u);
+  }
   await app.close();
 });

@@ -63,8 +63,8 @@ export interface StudioDeps {
   minimized?(on: boolean): void;
   /** Loads its page again when that went down, as every window of Drashti's. */
   watchdog?: Pick<RendererWatchdog, 'watch'>;
-  /** Its page went down with changes not saved. */
-  lost?(): void;
+  /** Its page went down with changes not saved; `closes`: as it asked about them, so its window closes. */
+  lost?(closes: boolean): void;
   log(line: string): void;
 }
 
@@ -137,9 +137,10 @@ export class LowerThirdsStudio {
     // closed it, as that waits for the page's answer. One that only hangs is left (operator-tool-windows.ts).
     this.deps.watchdog?.watch(win.webContents, 'Lower Thirds studio', { hangMs: null });
     win.webContents.on('render-process-gone', (_event, { reason }) => {
-      if (this.win !== win || win.isDestroyed() || reason === 'clean-exit') return;
-      if (this.dirty) this.deps.lost?.();
+      if (this.win !== win || win.isDestroyed() || (reason === 'clean-exit' && !this.asked)) return;
+      if (this.dirty) this.deps.lost?.(this.asked !== null);
       this.dirty = false;
+      this.mayClose = false;
       this.deps.closed?.();
       if (this.asked) win.destroy();
     });
