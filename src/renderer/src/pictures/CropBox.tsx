@@ -71,6 +71,9 @@ export function CropBox({
     width: crop.w * picture.width,
     height: crop.h * picture.height,
   };
+  const end = () => {
+    drag.current = null;
+  };
   // A side, a corner or the whole of it dragged: by fractions of the picture as it is drawn.
   const start = (e: PointerEvent<HTMLElement>) => {
     e.stopPropagation();
@@ -80,15 +83,14 @@ export function CropBox({
     drag.current = { x: e.clientX, y: e.clientY, edge, from: crop };
   };
   const move = (e: PointerEvent<HTMLElement>) => {
+    // Let go where this never heard it (a system box took the mouse): the crop stays as it was left.
+    if ((e.buttons & 1) === 0) end();
     const d = drag.current;
     const b = frame.current?.getBoundingClientRect();
     if (!d || !b || b.width === 0 || picture.width <= 0 || picture.height <= 0) return;
     const dx = (e.clientX - d.x) / ((b.width * picture.width) / 100);
     const dy = (e.clientY - d.y) / ((b.height * picture.height) / 100);
     change(() => dragCrop(d.from, d.edge, dx, dy, shape, turned));
-  };
-  const end = () => {
-    drag.current = null;
   };
   /** The arrows move the crop by a hundredth; with Shift they change its size (its right side, or its bottom). */
   const keys = (e: KeyboardEvent<HTMLElement>) => {
@@ -136,6 +138,8 @@ export function CropBox({
         onPointerDown={start}
         onPointerMove={move}
         onPointerUp={end}
+        onPointerCancel={end}
+        onLostPointerCapture={end}
         onKeyDown={keys}
       >
         {HANDLES.map((h) => (
@@ -148,6 +152,8 @@ export function CropBox({
             onPointerDown={start}
             onPointerMove={move}
             onPointerUp={end}
+            onPointerCancel={end}
+            onLostPointerCapture={end}
           />
         ))}
       </div>
