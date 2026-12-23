@@ -810,18 +810,28 @@ test('where Chromium draws with a graphics chip the LIVE picture’s warm-up is 
     const box = document.querySelector<HTMLElement>('[data-testid="live-preview"]');
     if (!box) throw new Error('no LIVE picture');
     box.style.borderColor = '#000';
-    // The frame's line, drawn above the picture since GA28b (operator/live-corners.css): from these colours, the last
-    // two alpha.31's look (styles/look31.css, console-look30.css).
+    // The frame's line, drawn above the picture since GA28b (operator/live-corners.css), and alpha.31's tray round it:
+    // from these colours (styles/look31.css, console-look30.css, calm31.css).
     const line = document.querySelector<HTMLElement>('[data-testid="live-corners"]');
     if (!line) throw new Error('no LIVE frame line');
-    for (const colour of ['--color-line-strong', '--color-live-edge', '--console-ln', '--console-live'])
+    for (const colour of [
+      '--color-line-strong',
+      '--color-live-edge',
+      '--console-ln',
+      '--console-live',
+      '--console-s2',
+      '--calm-line',
+      '--calm-lit',
+      '--calm-cast',
+    ])
       line.style.setProperty(colour, '#000');
     // The card's inset highlight keeps its geometry and alpha; its white is neutralised too.
     box.style.boxShadow = getComputedStyle(box).boxShadow.replace(
       /rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+(?:\s*,\s*([\d.]+))?\s*\)/gu,
       (_colour, alpha: string | undefined) => `rgba(0, 0, 0, ${alpha ?? '1'})`,
     );
-    for (let at: HTMLElement | null = box; at; at = at.parentElement) at.style.backgroundColor = '#000';
+    // The grounds behind it, and the metal alpha.31 paints on them as a picture.
+    for (let at: HTMLElement | null = box; at; at = at.parentElement) at.style.background = '#000';
   });
   await expectWarmUp(win, '[data-testid="live-preview"]', 'the LIVE picture with a chip', true);
   await app.close();
