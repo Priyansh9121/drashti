@@ -44,6 +44,8 @@
        is drawn once, in 1. Up, it has a light along its top edge, shade at its foot and a long shadow. */
     & :where([data-variant], [data-console-button30], .today-tile, [data-key31], [data-console-choice-pill]) {
       --k3-words: var(--console-tx);
+      /* A second line on it is small, not paler: a paler one fell to 3:1 on the key's own light. */
+      --color-muted: var(--k3-words);
       --k3-down: 4px;
       --k3-face:
         radial-gradient(90% 116% at 50% -72%, var(--k3-gloss) 0 97%, transparent 100%),
@@ -68,11 +70,11 @@
       --k3-fall-on: 9px 10px -6px;
     }
     /* The quiet ones: low keys of the panel's own stuff, without metal until they are pointed at or chosen. */
-    & :where([data-variant='ghost']:not(.placed-tool-trigger, .placed-tool-more)) {
+    & :where([data-variant='ghost']:not(.placed-tool-trigger, .placed-tool-more), [data-key31='quiet']) {
       --k3-down: 2px;
       --k3-fall: 7px 9px -5px;
       --k3-fall-on: 7px 9px -5px;
-      &:where(:not(:hover, [aria-pressed='true'])) {
+      &:where(:not(:hover, [aria-pressed='true'], [aria-checked='true'])) {
         --k3-words: var(--console-quiet-s2);
         --k3-gloss: transparent;
         --k3-glow: transparent;
@@ -92,16 +94,25 @@
       }
     }
 
-    /* A choice's key stands close to the next, as Help and the two sounds do to what is beside them: a lower foot. Its
-       second line is small, not paler: a paler one fell to 3:1 on the key's own light. */
+    /* A choice's key stands close to the next, as Help and the two sounds do to what is beside them: a lower foot. */
     & :where([data-key31]) {
       --k3-down: 2px;
       --k3-cast: transparent;
-      --color-muted: var(--k3-words);
       translate: none;
       & [data-chosen-mark] {
         color: inherit;
       }
+    }
+    /* In an open tool's heading they lie just over what comes next: on a lower foot, and a pixel up, to be seen whole. */
+    & .arrangement-tool-body [data-tool-strip] [data-variant='ghost'] {
+      --k3-down: 1px;
+      margin-block: -1px 1px;
+    }
+    /* Keys that lay joined in a tray stand on their own, a foot apart. */
+    & [data-keys31] {
+      gap: 6px;
+      border-color: transparent;
+      background-color: transparent;
     }
 
     /* 1. The key. A button that shows its work, and one that leans to the pointer, wear it on a face of their own
@@ -298,7 +309,7 @@
         [aria-pressed='true'],
         [aria-selected='true']
       ),
-    & [data-key31='']:is([aria-checked='true'], [aria-pressed='true']),
+    & [data-key31]:not([data-muted]):is([aria-checked='true'], [aria-pressed='true']),
     &
       [data-variant]:not(
         [data-variant='primary'],

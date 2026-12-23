@@ -107,6 +107,7 @@ export function usePipAsk(
         aria-controls={shown ? id : undefined}
         data-testid="what-is-this-pip"
         data-what-is-this=""
+        data-key31="quiet"
         onClick={() => {
           setOpen((o) => !o);
         }}
