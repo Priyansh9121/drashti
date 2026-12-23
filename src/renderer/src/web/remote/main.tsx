@@ -5,8 +5,10 @@ import '../../render/fonts.css';
 import '../../styles/app.css';
 import '../layout-phone.css';
 import { RemoteApp } from './RemoteApp';
+import { installHeldPress } from '../../ui/held-press';
 import { reportRenderError } from '../../ui/render-errors';
 
+installHeldPress(window);
 const stopPhoneViewport30 = installPhoneViewport30(document);
 window.addEventListener('pagehide', (event) => {
   if (!event.persisted) stopPhoneViewport30();

@@ -4,6 +4,7 @@ import '../ui/collapse-glide30.css';
 import '../ui/hit-areas30';
 import { installFocus31 } from '../motion/focus31';
 import { installRubber31 } from '../motion/rubber31';
+import { installHeldPress } from '../ui/held-press';
 import { installScrollEdges30 } from '../ui/scroll-edges30';
 import '../ui/scroll-edges30.css';
 import { tellShowOn31 } from '../engine/show-on31';
@@ -77,6 +78,7 @@ const stopScrollEdges30 = installScrollEdges30(document);
 window.addEventListener('pagehide', stopScrollEdges30, { once: true });
 if (import.meta.hot) import.meta.hot.dispose(stopScrollEdges30);
 
+installHeldPress(window);
 const stopRubber31 = installRubber31(document);
 const stopFocus31 = installFocus31(document);
 for (const stop of [stopRubber31, stopFocus31]) {
