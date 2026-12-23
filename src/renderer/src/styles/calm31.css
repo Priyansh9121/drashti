@@ -74,6 +74,7 @@
           [data-variant='live'],
           [data-variant='warning'],
           [data-lit='true'],
+          [data-muted='true'],
           [data-console-choice-group] *
         ):hover {
         --k3-face-a: var(--console-h1);

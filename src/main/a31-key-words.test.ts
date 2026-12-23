@@ -326,4 +326,8 @@ describe('the words on every key', () => {
     );
     expect(short).toEqual([]);
   });
+
+  it('are one colour on a choice card: its second line takes the first one’s, worked out above', () => {
+    expect(said(KEYS, '--color-muted:')['--color-muted']).toBe('var(--k3-words)');
+  });
 });

@@ -96,6 +96,18 @@
       }
     }
 
+    /* A choice's key stands close to the next, as Help and the two sounds do to what is beside them: a lower foot. Its
+       second line is small, not paler: a paler one fell to 3:1 on the key's own light. */
+    & :where([data-key31]) {
+      --k3-down: 2px;
+      --k3-cast: transparent;
+      --color-muted: var(--k3-words);
+      translate: none;
+      & [data-chosen-mark] {
+        color: inherit;
+      }
+    }
+
     /* 1. The key. A button that shows its work, and one that leans to the pointer, wear it on a face of their own
        (ui/console-button-motion30.css, until it becomes the bar of its progress; motion/console-pointer-bindings30.ts). */
     &
@@ -290,7 +302,7 @@
         [aria-pressed='true'],
         [aria-selected='true']
       ),
-    & [data-key31]:is([aria-checked='true'], [aria-pressed='true']),
+    & [data-key31='']:is([aria-checked='true'], [aria-pressed='true']),
     &
       [data-variant]:not(
         [data-variant='primary'],
@@ -307,6 +319,16 @@
         inset 0 0 0 99px var(--k3-wash),
         var(--k3-stand),
         0 8px 6px -5px var(--k3-cast);
+    }
+
+    /* A sound that is off: its key stays down, the other way round, in the words' colour. */
+    & [data-key31='switch'][data-muted='true'] {
+      --k3-words: var(--console-s1);
+      --k3-face-b: var(--console-tx);
+      --k3-face: none;
+      --k3-in: 3px;
+      --k3-edge: rgb(128 128 128 / 60%);
+      --k3-wash: transparent;
     }
 
     /* A setup card's icon lies in a well sunk in its key. */
@@ -360,6 +382,7 @@
           [data-variant='warning']
         ),
         [data-header] [data-variant],
+        [data-key31],
         :is([data-testid='layer-bar'], [data-testid='simple-buttons']) [data-console-button30]
       ):not(.arrangement-wallpaper-row > *, [data-console-choice-group] *) {
       border-radius: 11px;
@@ -614,7 +637,7 @@
         transition-duration: 80ms;
       }
     }
-    & :is([data-show-control], [data-show-control] *)[data-console-button30]:active {
+    & :is([data-show-control], [data-show-control] *):is([data-console-button30], [data-key31]):active {
       transition-duration: 0s;
     }
     & [data-console-button30]:is([data-variant='ghost'], [data-header] *):not(.placed-tools *) {
