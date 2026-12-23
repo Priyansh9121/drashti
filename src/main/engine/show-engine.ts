@@ -73,7 +73,7 @@ import {
   type PictureLook,
   slideShowing,
 } from '../../shared/picture-look';
-import { elapsedAt, type TimerDefinition, type TimerRun, zeroAt } from '../../shared/timers';
+import { elapsedAt, type TimerDefinition, type TimerRun, type TimerState, zeroAt } from '../../shared/timers';
 import { BUILT_IN_TIMER_LOOK, timerAloneSlide, type TimerLook, timerShowId } from '../../shared/timer-slides';
 import { INPUT_FADE_MS, type VideoInput } from '../../shared/video-inputs';
 import { ownOrderItem } from '../../shared/order';
@@ -528,6 +528,14 @@ function nearestSlide(slides: readonly PlayedSlide[], slideId: string, near: num
   return best;
 }
 
+/** The zero the slide up goes on at (Session 50): that showing of it, when, and whether it is a time of day. */
+interface SlideZero {
+  slideId: string;
+  shownAt: number;
+  at: number;
+  ofDay: boolean;
+}
+
 interface PlaybackPoints {
   clip?: PlaybackClip;
   marks?: PlaybackMarker[];
@@ -583,8 +591,8 @@ export class ShowEngine {
   private cancelScheduled: (() => void) | null = null;
   /** An audio playlist's track waiting to end (its key), and how to cancel the wait. */
   private musicWait: { key: string; cancel: () => void } | null = null;
-  /** The slide up going on when a countdown on it reaches zero (Session 50): when, its key, and how to cancel the wait. */
-  private zeroWait: { at: number; key: string; cancel: () => void } | null = null;
+  /** The slide up going on when a countdown on it reaches zero (Session 50), and how to cancel the wait. */
+  private zeroWait: (SlideZero & { cancel: () => void }) | null = null;
   /** Waiting for something up to go by itself (Session 55: a message's time up, a timer for the audience at zero). */
   private timedWait: { key: string; cancel: () => void } | null = null;
   /** Waiting for a lower third that hides itself to go (Session 55, Part 16, R): its key, and how to cancel. */
@@ -664,6 +672,15 @@ export class ShowEngine {
     const by = this.options.clockStep?.() ?? 0;
     if (by === 0) return;
     const moved = momentsMovedBy(by);
+    const reached = by > 0 && this.timeOfDayPassed(this.clock() - by, this.clock());
+    // The zero waited for is as far off as it was; one at a time of day is not, and is looked for afresh.
+    if (this.zeroWait?.ofDay) {
+      this.zeroWait.cancel();
+      this.zeroWait = null;
+    } else if (this.zeroWait) {
+      this.zeroWait.at += by;
+      this.zeroWait.shownAt += by;
+    }
     this.cleared = moved(this.cleared);
     this.steps = moved(this.steps);
     this.oopsSteps = moved(this.oopsSteps);
@@ -678,7 +695,9 @@ export class ShowEngine {
     this.state = next;
     // Sent with nothing moved too: a page draws its clocks again then (render/clock.ts, noteClockSet).
     this.send(diffState(prev, next));
-    if (!this.disposed) this.settled(next);
+    if (this.disposed) return;
+    this.settled(next);
+    if (reached) this.atOnce(() => this.onAtZero());
   }
 
   get current(): EngineState {
@@ -4425,54 +4444,90 @@ export class ShowEngine {
     };
   }
 
+  /** The zeros, by the clock at `now`, of the slide up's countdowns that bring the next one on (Session 50). */
+  private zerosAt(now: number): { at: number; timer: TimerState }[] {
+    const { live, timers, layers } = this.state;
+    const { slide } = layers;
+    if (!slide || slide.timer || live.presentationId !== slide.presentationId) return [];
+    return slide.slide.elements.flatMap((el) => {
+      const timer =
+        el.kind === 'timer' && el.atZero === 'next' ? timers.find((x) => x.id === el.timerId) : undefined;
+      const at = timer ? zeroAt(timer, now) : null;
+      return timer && at !== null ? [{ at, timer }] : [];
+    });
+  }
+
   /**
    * When the slide up goes on at zero (Session 50): the soonest after `after` of its countdowns that say so and are
    * running, that had not reached zero when it went up, while it is the live presentation's slide. Null when none.
    */
-  private zeroFor(state: EngineState, after: number): { at: number; key: string } | null {
-    const slide = state.layers.slide;
-    if (!slide || slide.timer || state.live.presentationId !== slide.presentationId) return null;
-    let at: number | null = null;
-    for (const el of slide.slide.elements) {
-      if (el.kind !== 'timer' || el.atZero !== 'next') continue;
-      const t = state.timers.find((x) => x.id === el.timerId);
-      const zero = t ? zeroAt(t, this.now()) : null;
-      if (zero !== null && zero > Math.max(slide.shownAt, after) && (at === null || zero < at)) at = zero;
-    }
-    return at === null ? null : { at, key: `${slide.slide.id}@${String(slide.shownAt)}>${String(at)}` };
+  private zeroFor(after: number): SlideZero | null {
+    const { slide } = this.state.layers;
+    if (!slide) return null;
+    const { shownAt } = slide;
+    const first = this.zerosAt(this.now())
+      .filter((z) => z.at > Math.max(shownAt, after))
+      .sort((a, b) => a.at - b.at)[0];
+    if (!first) return null;
+    return {
+      slideId: slide.slide.id,
+      shownAt,
+      at: first.at,
+      ofDay: first.timer.kind === 'countdown_to_time',
+    };
   }
 
   /** Wait for the slide up to reach zero (again when that changed), when it goes on then. */
   private scheduleZero(): void {
     // A zero already gone by unwaited for (the slide edited to go on at zero after it came) holds, and is never in the
     // way of the slide's other countdown (alpha.31); the one waited for may be a moment late.
-    const want = this.zeroFor(this.state, Math.min(this.now(), (this.zeroWait?.at ?? Infinity) - 1));
-    if ((want?.key ?? null) === (this.zeroWait?.key ?? null)) return;
-    this.zeroWait?.cancel();
+    const was = this.zeroWait;
+    const want = this.zeroFor(Math.min(this.now(), (was?.at ?? Infinity) - 1));
+    if (want?.at === was?.at && want?.shownAt === was?.shownAt && want?.slideId === was?.slideId) return;
+    was?.cancel();
     this.zeroWait = null;
     if (!want) return;
-    const cancel = this.wait(Math.max(0, want.at - this.now()), () => {
-      if (this.zeroWait?.key === want.key) this.zeroWait = null;
-      this.atZero(want);
+    const wait: SlideZero & { cancel: () => void } = { ...want, cancel: () => undefined };
+    this.zeroWait = wait;
+    wait.cancel = this.wait(Math.max(0, want.at - this.now()), () => {
+      this.atZero(wait);
     });
-    this.zeroWait = { ...want, cancel };
+  }
+
+  /** The zero waited for has come (the clock looked at first: set meanwhile, it moved that zero, or took it away). */
+  private atZero(wait: SlideZero): void {
+    this.atOnce(() => {
+      if (this.zeroWait !== wait) return;
+      this.zeroWait = null;
+      // A timer can come a moment early (its clock and this one differ by a millisecond or so): wait again.
+      if (this.now() < wait.at) this.scheduleZero();
+      else this.onAtZero();
+    });
   }
 
   /**
    * A countdown on the slide up reached zero: the next slide comes on with its transition, as Next would bring
    * it (on into the next playlist item at the end of a presentation). Nowhere to go: it holds at 0:00.
    */
-  private atZero({ at, key }: { at: number; key: string }): void {
-    this.atOnce(() => {
-      if (this.zeroFor(this.state, at - 1)?.key !== key) return;
-      // A timer can come a moment early (its clock and this one differ by a millisecond or so): wait again.
-      if (this.now() < at) {
-        this.scheduleZero();
-        return;
-      }
-      const moved = this.step(1);
-      if (moved.ok) this.apply(moved.actions);
-    });
+  private onAtZero(): void {
+    const moved = this.step(1);
+    if (moved.ok) this.apply(moved.actions);
+  }
+
+  /**
+   * The clock was set on from `was` to `now`, past a time of day the slide up was still to go on at (alpha.31, the
+   * lead's decision): that time is reached, its countdown stands at 0:00, and the slide goes on at once, and once. A
+   * slide that came up only after that time holds, as it does anyway.
+   */
+  private timeOfDayPassed(was: number, now: number): boolean {
+    const after = Math.max(
+      this.state.layers.slide?.shownAt ?? 0,
+      Math.min(was, (this.zeroWait?.at ?? Infinity) - 1),
+    );
+    return this.zerosAt(was).some(
+      ({ at, timer }) =>
+        timer.kind === 'countdown_to_time' && at > after && (zeroAt(timer, now) ?? Infinity) <= now,
+    );
   }
 
   /**
