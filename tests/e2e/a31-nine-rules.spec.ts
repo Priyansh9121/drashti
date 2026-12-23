@@ -36,7 +36,7 @@ async function watch(win: Page): Promise<void> {
   await win.evaluate(() => {
     const page = globalThis as Seen;
     Object.assign(page, { moves31: [], presses31: [], dims31: [] });
-    const real = Reflect.get(Element.prototype, 'animate') as Element['animate'];
+    const real = Reflect.get(Element.prototype, 'animate');
     Element.prototype.animate = function (this: HTMLElement, frames, options) {
       const { left, top, width, height } = this.getBoundingClientRect();
       const { answerLayer31, leaving, testid, copyTestid } = this.dataset;

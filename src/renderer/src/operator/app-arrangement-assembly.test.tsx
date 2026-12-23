@@ -74,16 +74,14 @@ describe('the native conditional Quick bar shares the bottom host without a dupl
       [
         ...renderToStaticMarkup(createElement(ArrangementGrid, { arrangement, slots: { ...slots, alerts } }))
           .replaceAll('&quot;', "'")
-          .split('grid-template-areas:')[1]!
-          .split(';')[0]!
-          .matchAll(/'([^']*)'/gu),
-      ].map((row) => row[1]!);
+          .matchAll(/(?<=grid-template-areas:[^;]*)'([^']*)'/gu),
+      ].map((row) => row[1] ?? '');
     for (const arrangement of ARRANGEMENT_IDS) {
       const own = areas(arrangement);
       const first = own.findIndex((row) => row.split(' ').includes('middle'));
       expect(areas(arrangement, 'Original global notices'), arrangement).toEqual([
         ...own.slice(0, first),
-        own[first]!.replaceAll('middle', 'alerts'),
+        ...own.slice(first, first + 1).map((row) => row.replaceAll('middle', 'alerts')),
         ...own.slice(first),
       ]);
     }

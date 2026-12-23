@@ -52,7 +52,7 @@ export function effectFailed(
 export const failedKindsAt = (
   { kinds, slide }: EffectFailures,
   key: string | null,
-): readonly Phase2TransitionKind[] => (slide && slide.key === key ? [...kinds, slide.kind] : kinds);
+): readonly Phase2TransitionKind[] => (slide?.key === key ? [...kinds, slide.kind] : kinds);
 
 /** Adapt the shared pure policy to the additive catalogue, keeping legacy frame functions unchanged. */
 export function resolveTransitionKind(

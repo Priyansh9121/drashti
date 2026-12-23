@@ -1,12 +1,13 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import { Button, IconButton } from './Button';
+import type * as ButtonPaint from './ConsoleButtonPaint30';
 import { X } from './icons';
 import { Loading } from './States';
 
 const work = vi.hoisted(() => ({ done: false }));
 vi.mock('./ConsoleButtonPaint30', async (original) => {
-  const actual = await original<typeof import('./ConsoleButtonPaint30')>();
+  const actual = await original<typeof ButtonPaint>();
   return {
     ...actual,
     useButtonPaint30: (...work30: Parameters<typeof actual.useButtonPaint30>) => ({

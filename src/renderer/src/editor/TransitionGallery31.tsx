@@ -595,7 +595,7 @@ function Words({ lines }: { lines: readonly string[] }) {
     <p key={line} data-reveal-line="">
       {line.split(' ').map((word) => (
         <span key={word} data-reveal-word="" data-rework-word="">
-          {[...word].map((letter, i) => (
+          {Array.from(word).map((letter, i) => (
             <span key={i} data-reveal-grapheme="">
               {letter}
             </span>
