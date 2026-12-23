@@ -1,5 +1,5 @@
 import type { LiveHealthReport } from './live-health-report';
-import type { CaptionCleanCount, CaptionCleanResult, CaptionCleanView } from './caption-clean/words';
+import type { CaptionCleanResult, CaptionCleanView } from './caption-clean/words';
 import type { CaptionWord } from './caption-words';
 import type { SaveVideoEdit, VideoEditResult, VideoEditSnapshot } from './video-edit';
 import type { WirelessCamerasApi } from './wireless-camera-api';
@@ -454,7 +454,6 @@ export interface DrashtiBridge {
     set(words: CaptionWord[]): Promise<CaptionCleanResult>;
     importFile(): Promise<CaptionCleanResult>;
     exportFile(): Promise<CaptionCleanResult>;
-    onChanged(listener: (count: CaptionCleanCount) => void): () => void;
   };
   videoCaptions: {
     view(mediaId: string): Promise<VideoCaptionChoice>;

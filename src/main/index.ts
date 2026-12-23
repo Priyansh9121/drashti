@@ -5050,7 +5050,6 @@ function start(): void {
       });
       return picked.canceled || !picked.filePath ? null : picked.filePath;
     },
-    changed: (count) => sendToOperator(IPC.captionClean.changed, count),
     // The admin's list changed: a video's captions on the screens are drawn again with it.
     listChanged: () => engine.refreshVideoCaptions(),
     log,

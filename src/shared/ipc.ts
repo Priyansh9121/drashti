@@ -82,7 +82,7 @@ import type {
   OpeningView,
 } from './opening';
 import type { CaptionWord } from './caption-words';
-import type { CaptionCleanCount, CaptionCleanResult, CaptionCleanView } from './caption-clean/words';
+import type { CaptionCleanResult, CaptionCleanView } from './caption-clean/words';
 import type { LinkDownloadOptions, LinkKind, LinkResult, LinkView, YouTubeChoice } from './links';
 import type { UpdateResult, UpdateView } from './updates';
 import type { MusicResult, MusicView } from './music';
@@ -472,16 +472,13 @@ export const IPC = {
   },
   /**
    * Words left out of captions (alpha.24, QA24-CAPCLEAN-1, shared/caption-clean/words.ts): the admin's own words per
-   * language, in Pro Mode only, as Caption Words; and how many words captions left out since they were turned on.
-   * Drashti's own list never leaves the main process (it is hashes only).
+   * language, in Pro Mode only, as Caption Words. Drashti's own list never leaves the main process (it is hashes only).
    */
   captionClean: {
     view: 'captionclean:view',
     set: 'captionclean:set',
     import: 'captionclean:import',
     export: 'captionclean:export',
-    /** main -> operator: how many words captions left out since they were turned on (a number, never a word). */
-    changed: 'captionclean:changed',
   },
   /** A video's own caption files (operator window only): which one shows, and adding one. */
   videoCaptions: {
@@ -2344,7 +2341,6 @@ export interface EventContract {
   [IPC.opening.shown]: { at: number };
   [IPC.opening.open]: { at: number };
   [IPC.videoCaptions.changed]: { mediaId: string; view: VideoCaptionChoice };
-  [IPC.captionClean.changed]: CaptionCleanCount;
   [IPC.updates.changed]: UpdateView;
   [IPC.music.changed]: MusicView;
   [IPC.updates.open]: { at: number };

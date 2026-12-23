@@ -37,10 +37,7 @@ export function CleanWordRemove({ shown, onRemove }: { shown: string; onRemove: 
 const LANG_TAG: Record<SpeechLanguage, string> = { gu: 'gu', hi: 'hi', sa: 'sa-Gujr', en: 'en' };
 
 const isView = (v: unknown): v is CaptionCleanView =>
-  typeof v === 'object' &&
-  v !== null &&
-  Array.isArray((v as { words?: unknown }).words) &&
-  typeof (v as { leftOut?: unknown }).leftOut === 'number';
+  typeof v === 'object' && v !== null && Array.isArray((v as { words?: unknown }).words);
 const isResult = (v: unknown): v is CaptionCleanResult =>
   typeof v === 'object' && v !== null && isView((v as { view?: unknown }).view);
 

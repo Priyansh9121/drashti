@@ -243,7 +243,6 @@ const bridge: DrashtiBridge = {
     set: (words) => invoke(IPC.captionClean.set, words),
     importFile: () => invoke(IPC.captionClean.import),
     exportFile: () => invoke(IPC.captionClean.export),
-    onChanged: (listener) => on(IPC.captionClean.changed, listener),
   },
   videoCaptions: {
     view: (mediaId) => invoke(IPC.videoCaptions.view, mediaId),
