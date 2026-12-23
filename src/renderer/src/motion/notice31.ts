@@ -55,17 +55,34 @@ export function pillAt31(
     round,
   };
 }
+/** The same about a button it opens out of: the button, with a little room round it. */
+export function pillRound31(
+  box: { width: number; height: number },
+  key: { left: number; top: number; width: number; height: number },
+): { top: number; right: number; bottom: number; left: number; round: number } {
+  const room = 4;
+  const top = Math.max(0, key.top - room);
+  const bottom = Math.max(0, box.height - key.top - key.height - room);
+  return {
+    top,
+    right: Math.max(0, box.width - key.left - key.width - room),
+    bottom,
+    left: Math.max(0, key.left - room),
+    round: Math.min(12, (box.height - top - bottom) / 2),
+  };
+}
 const LINES = ['Top', 'Right', 'Bottom', 'Left'] as const;
 /** The pill, and the whole notice, as cuts of its face; and as cuts of its ground, inside its line. */
 function cuts(
   node: HTMLElement,
   box: DOMRect,
   seen: CSSStyleDeclaration,
+  key: Element | null = null,
 ): Record<'face' | 'ground', [pill: string, whole: string]> {
   // One without an icon of its own opens from its beginning, never from the ✕ at its end.
-  const icon = node.querySelector(':scope > svg');
+  const icon = key ?? node.querySelector(':scope > svg');
   const at = icon?.getBoundingClientRect() ?? new DOMRect(box.left + 8, box.top + box.height / 2 - 8, 16, 16);
-  const pill = pillAt31(box, {
+  const pill = (key ? pillRound31 : pillAt31)(box, {
     left: at.left - box.left,
     top: at.top - box.top,
     width: at.width,
@@ -132,15 +149,18 @@ const inTheBack31 = (node: HTMLElement): boolean =>
 /** Into sight, to however solid it is: what cannot be pressed now is dim. */
 const COMES: Keyframe[] = [{ opacity: 0, offset: 0 }];
 
-/** Called as a notice comes, before it is drawn. False where it does not play, and what was there before does. */
-export function arriveNotice31(node: HTMLElement | null): boolean {
+/**
+ * Called as a notice comes, before it is drawn. False where it does not play, and what was there before does. `key`: the
+ * button in it that it is there for (the Undo line's Undo): it opens out of that, which stands there from the first frame.
+ */
+export function arriveNotice31(node: HTMLElement | null, key: Element | null = null): boolean {
   if (!node || still(node) || byKey31(node.ownerDocument) || cameWithItsPlace31(node)) return false;
   if (inTheBack31(node)) return false;
   const box = node.getBoundingClientRect();
   if (box.width === 0 || box.height === 0) return false;
   mine.add(node);
   const seen = getComputedStyle(node);
-  const cut = cuts(node, box, seen);
+  const cut = cuts(node, box, seen, key);
   const { face, ground } = faceOf(node.ownerDocument, seen);
   const shade = shadeOf(node.ownerDocument, seen);
   for (const part of [face, shade])
@@ -192,6 +212,7 @@ export function arriveNotice31(node: HTMLElement | null): boolean {
       easing: CONSOLE_LINEAR30,
     });
   parts.forEach((part) => {
+    if (key && part.contains(key)) return;
     if (part instanceof SVGElement) {
       if (isTick31(part)) drawTick31(part);
       else
@@ -210,10 +231,19 @@ export function arriveNotice31(node: HTMLElement | null): boolean {
       easing: CONSOLE_OUT30,
       fill: 'backwards' as const,
     };
-    play31(part, COMES, follow);
     const words = [part, ...part.querySelectorAll('*')].filter(
       (one) => one instanceof HTMLElement && getComputedStyle(one).pointerEvents === 'none',
     );
+    // Out of its button: read from the first frame, they come only from the gap between them, never from under it.
+    if (key) {
+      if (words.includes(part))
+        play31(part, [{ translate: '8px 0' }, { translate: '0 0' }], {
+          duration: ANSWERS31.pill,
+          easing: MORPH31,
+        });
+      return;
+    }
+    play31(part, COMES, follow);
     if (words.includes(part)) play31(part, [{ translate: '-12px 0' }, { translate: '0 0' }], follow);
   });
   return true;
