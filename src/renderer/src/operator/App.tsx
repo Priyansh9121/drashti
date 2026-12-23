@@ -47,6 +47,7 @@ import { ArrangementLiveTools } from './ArrangementLiveTools';
 import { useArrangementColumnState } from './arrangement-column-state';
 import { JumpBox } from './JumpBox';
 import { FileMenu } from '../files/FileMenu';
+import { answerUndo } from '../ui/edit-undo';
 import { holdOpening } from '../ui/motion';
 import { StoppedScreens } from '../screens/StoppedScreens';
 import { EngineUnread } from './EngineUnread';
@@ -107,7 +108,7 @@ import { runBack } from './actions';
 import { confirmWork31 } from './confirm-work31';
 import { CalendarDialog } from '../calendar/CalendarDialog';
 import { openCalendar } from '../calendar/calendar-store';
-import { isTyping, useKeymap } from './useKeymap';
+import { useKeymap } from './useKeymap';
 import { KeepScreensQuestion } from './KeepScreens';
 import { connectKeepScreens } from './keep-screens-store';
 import { connectMode, useMode } from './mode-store';
@@ -167,16 +168,17 @@ function useConnections(setInfo: (info: AppInfo) => void): void {
     void startMidi();
     // The window opens settled with what its first data shows (ui/motion.ts).
     void Promise.allSettled([loadLibrary(), loadTree()]).then(firstData);
-    // Edit > Undo: in a text field the window undoes the typing itself; elsewhere it brings back
+    // Edit > Undo: in a field with something typed, the typing (ui/edit-undo.ts); elsewhere it brings back
     // the last removal, or in Simple Mode puts back what Clear all took down while Put it back is offered, else (Session
     // 55, Part 18: Simple Mode deletes, renames and drags its playlist's rows too) brings back the last of those.
-    const offUndo = window.drashti.app.onUndo(() => {
-      if (isTyping(document.activeElement)) return;
-      // The stage layout editor's own steps (Session 55). (The slide editor has a window of its own since Session 55,
-      // Part 17a, its Undo its own.)
-      if (useStageLayouts.getState().open) void undoStage();
-      else if (useMode.getState().mode === 'simple') void undoSimple();
-      else void undoRemoval();
+    const offUndo = answerUndo({
+      undo: () => {
+        // The stage layout editor's own steps (Session 55). (The slide editor has a window of its own since Session 55,
+        // Part 17a, its Undo its own.)
+        if (useStageLayouts.getState().open) void undoStage();
+        else if (useMode.getState().mode === 'simple') void undoSimple();
+        else void undoRemoval();
+      },
     });
     // Slides saved in the slide editor's window (Session 55, Part 17a): one change for Undo here.
     const offEditorSaves = connectSlideEditorSaves();
