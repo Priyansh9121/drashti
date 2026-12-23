@@ -347,6 +347,7 @@ import type { BackupUi } from './library/backup-ui';
 import { backUp, handBackupRunning, restore } from './library/backup-ui';
 import { ScheduledBackups } from './backup/scheduled-backups';
 import type { ScheduledBackupsView } from '../shared/backups';
+import { checkByHand } from './backup/check-by-hand';
 import { spawnBackupWorker } from './backup/spawn-backup-worker';
 import { Revisions } from './library/revisions';
 import { styleNewText, themeLook } from './library/themes';
@@ -11126,6 +11127,7 @@ function start(): void {
       if (operatorWindow && !operatorWindow.isDestroyed())
         operatorWindow.setProgressBar(progress ? progress.fraction : -1);
     },
+    check: (copy, library) => checkByHand(spawnBackupWorker(), copy, library),
     restart: () => {
       // A clean quit, so the next start (with the restored library) puts nothing back on the
       // screens; and the operator has already agreed to the screens going black.
