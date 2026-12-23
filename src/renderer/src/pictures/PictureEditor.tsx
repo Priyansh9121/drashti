@@ -41,6 +41,7 @@ import {
 import { Toggle } from '../ui/Toggle';
 import { CropBox, cropForShape, CropShapes } from './CropBox';
 import { savePictureItems } from './save-picture';
+import { stillHeld } from '../ui/still-held';
 
 /*
  * The Picture editor (Session 26e, shared/picture-look.ts): a picture
@@ -181,8 +182,8 @@ export function EditorForm({
     drag.current = null;
   };
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    // Let go where this never heard it (a system box took the mouse): the picture stays as it was left.
-    if ((e.buttons & 1) === 0) letGo();
+    // Let go where this never heard it: the picture stays as it was left.
+    if (!stillHeld(e, letGo)) return;
     const d = drag.current;
     const b = frame.current?.getBoundingClientRect();
     if (!d || !b || b.width === 0) return;

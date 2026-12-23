@@ -3,6 +3,7 @@ import type { CSSProperties, KeyboardEvent, PointerEvent, RefObject } from 'reac
 import type { CropRect, CropShape, PercentBox, PixelSize } from '../../../shared/picture-look';
 import { CROP_SHAPES, dragCrop, FULL_CROP, shapedCrop } from '../../../shared/picture-look';
 import { radioKeys, radioTabIndex } from '../ui/radio';
+import { stillHeld } from '../ui/still-held';
 
 /*
  * The crop's box (the Picture editor's, Session 55, Part 5): a frame dragged over the whole picture, its sides and
@@ -83,8 +84,8 @@ export function CropBox({
     drag.current = { x: e.clientX, y: e.clientY, edge, from: crop };
   };
   const move = (e: PointerEvent<HTMLElement>) => {
-    // Let go where this never heard it (a system box took the mouse): the crop stays as it was left.
-    if ((e.buttons & 1) === 0) end();
+    // Let go where this never heard it: the crop stays as it was left.
+    if (!stillHeld(e, end)) return;
     const d = drag.current;
     const b = frame.current?.getBoundingClientRect();
     if (!d || !b || b.width === 0 || picture.width <= 0 || picture.height <= 0) return;
