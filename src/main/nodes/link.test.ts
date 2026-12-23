@@ -238,6 +238,60 @@ describe('the node link', () => {
     again.stop();
   });
 
+  it('follows a clock set to another time on either computer with the next change of the show (alpha.31)', async () => {
+    const { port, host, server: s } = await start();
+    s.setOffer({ code: '482913', expiresAt: Date.now() + 60_000 });
+    const paired = await pair(port, '482913');
+    if (!paired.ok) throw new Error(paired.message);
+    s.setNodes([{ id: paired.node.id, name: paired.node.name, tokenHash: host.kept[0]?.tokenHash ?? '' }]);
+    const HOUR = 3_600_000;
+    let set = 0;
+    let offset: number | null = null;
+    let answers = 0;
+    const states: string[] = [];
+    const client = new LinkClient(
+      paired.main,
+      paired.token,
+      VERSION,
+      {
+        state: (state) => states.push(state),
+        welcome: () => undefined,
+        message: () => undefined,
+        clock: (c) => {
+          offset = c.offsetMs;
+          answers++;
+        },
+        removed: () => undefined,
+      },
+      () => Date.now() + set,
+    );
+    client.start();
+    // The six questions of its start: every one of them says the two clocks agree.
+    await expect.poll(() => answers, { timeout: 5000 }).toBeGreaterThanOrEqual(6);
+    expect(Math.abs(offset ?? NaN)).toBeLessThan(500);
+    let rev = 5;
+    for (const by of [-HOUR, HOUR, 24 * HOUR]) {
+      set += by;
+      // Main's next change of the show: its time is not what this computer makes of it.
+      s.engine({
+        kind: 'patch',
+        version: ENGINE_STATE_VERSION,
+        baseRev: rev,
+        rev: ++rev,
+        ops: [{ path: ['blackout'], value: rev % 2 === 0 }],
+        sentAt: Date.now(),
+      });
+      await expect
+        .poll(() => Math.abs((offset ?? NaN) + set) < 500, {
+          timeout: 2000,
+          message: `the node still takes Main's clock as it was before a step of ${String(by)} ms`,
+        })
+        .toBe(true);
+    }
+    expect(states.at(-1), 'a clock set is no dead link').toBe('online');
+    client.stop();
+  });
+
   it('says plainly when the two computers disagree about the date, and keeps trying', async () => {
     // Main made its certificate on a day still to come by this computer's clock (its clock was
     // wrong, or this one is): not valid yet here. And one made so long ago that it has run out.

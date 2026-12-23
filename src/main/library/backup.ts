@@ -290,8 +290,26 @@ export interface BackupOptions {
   app: string;
   schema: number;
   now: Date;
+  /** Reads the copy of the library back before anything else is copied: it throws where the copy is not whole. */
+  check?: (copy: string) => Promise<unknown>;
   /** Media bytes copied so far, of the total. */
   onProgress?: (done: number, total: number) => void;
+}
+
+/**
+ * A damaged library as it is, for whoever repairs it (alpha.31): with no note beside it and no backup's name, so nobody
+ * takes it for a backup and it is never restored. Always a new folder.
+ */
+export async function copyDamagedLibrary(db: Db, into: string, now: Date): Promise<string> {
+  const folder = freshFolder(into, `Drashti damaged library ${fileStamp(now)}`);
+  await mkdir(folder, { recursive: true });
+  try {
+    await db.backup(join(folder, LIBRARY_FILE));
+    return folder;
+  } catch (error) {
+    await rm(folder, { recursive: true, force: true });
+    throw error;
+  }
 }
 
 /**
@@ -307,6 +325,7 @@ export async function backupLibrary(
   await mkdir(folder, { recursive: true });
   try {
     await db.backup(join(folder, LIBRARY_FILE));
+    await options.check?.(join(folder, LIBRARY_FILE));
     const originals = freshOriginalSet(join(folder, LIBRARY_FILE));
     const originalMedia = originalRoot(db.name, options.mediaDir);
     const mediaDir = options.mediaDir !== null && existsSync(options.mediaDir) ? options.mediaDir : null;
@@ -364,8 +383,23 @@ export type BackupCheck =
     }
   | { ok: false; code: 'no-library' | 'unfinished' | 'unreadable' | 'newer'; message: string };
 
-/** Whether a folder holds a finished backup this Drashti can restore. */
-export function checkBackup(folder: string, latestSchema: number): BackupCheck {
+const LIBRARY_DAMAGED =
+  'The library in that backup is damaged, or its copy stopped part-way: copy the backup again, or choose another one.';
+
+/**
+ * Whether every page of a library reads as it should. What else SQLite has to say (a search index out of step, an old
+ * row against a newer rule) is mended as the library opens, or harmless: never a reason to refuse somebody's backup.
+ */
+const pagesWhole = (db: Database.Database): boolean =>
+  !(db.pragma('quick_check(20)') as { quick_check: string }[]).some((row) =>
+    /^\*\*\* in database|^database disk image is malformed/u.test(row.quick_check),
+  );
+
+/**
+ * Whether a folder holds a finished backup this Drashti can restore. `whole` reads all of its library too, for one
+ * damaged on a failing stick: that takes a while, so never while the operator may still say no.
+ */
+export function checkBackup(folder: string, latestSchema: number, whole = false): BackupCheck {
   const file = join(folder, LIBRARY_FILE);
   if (!existsSync(file))
     return {
@@ -391,11 +425,12 @@ export function checkBackup(folder: string, latestSchema: number): BackupCheck {
       schema = db.pragma('user_version', { simple: true }) as number;
       const files = schema <= latestSchema ? retainedOriginals(db) : [];
       if (files.length) required = { version: 1, files };
+      if (whole && schema <= latestSchema && !pagesWhole(db)) throw new Error('Damaged pages');
     } finally {
       db.close();
     }
   } catch {
-    return { ok: false, code: 'unreadable', message: 'The library in that backup cannot be read.' };
+    return { ok: false, code: 'unreadable', message: LIBRARY_DAMAGED };
   }
   if (schema > latestSchema)
     return {
@@ -615,6 +650,10 @@ const journalSchema = z.object({
   attempts: z.number().int().nonnegative(),
 });
 type Journal = z.infer<typeof journalSchema>;
+
+/** A restore still copying the backup in (alpha.31): written before the first copy, gone once its journal is there. */
+export const RESTORE_COPYING = 'restore-copying.json';
+const copyingSchema = z.object({ from: z.string().min(1).max(1024), keptIn: folderName });
 
 const readJournal = (file: string): Journal | null => {
   try {
@@ -906,6 +945,48 @@ function stoppedRestore(userData: string): RestoreOutcome | null {
   return null;
 }
 
+/** One that cannot be removed (held on Windows) is taken up at the next start. */
+function removeCopying(userData: string): void {
+  try {
+    rmSync(join(userData, RESTORE_COPYING), { force: true });
+  } catch {
+    // As said.
+  }
+}
+
+/**
+ * At start: a restore stopped while it was still copying the backup in (alpha.31). The library is as it was, but nobody
+ * was told, and what had been copied, gigabytes of media at times, stayed in the data folder for good. It goes now, and
+ * the start says so. A kept copy with its note is a finished backup, which a restore that went on needs: it stays.
+ */
+function stoppedCopying(userData: string): RestoreOutcome | null {
+  const file = join(userData, RESTORE_COPYING);
+  if (!existsSync(file)) return null;
+  let from: string | null = null;
+  try {
+    const copying = copyingSchema.parse(JSON.parse(readFileSync(file, 'utf8')));
+    from = copying.from;
+    const p = placement(userData, copying.keptIn);
+    const whole = existsSync(join(p.keptIn, NOTE));
+    // The copying was over: only this file could not be removed then (held on Windows). Nothing to tell of.
+    if (whole && !existsSync(p.incomingDb)) {
+      removeCopying(userData);
+      return null;
+    }
+    cleanUp(p);
+    // With the library taken away since, what was kept of it may be the last of it: it stays.
+    if (!whole && existsSync(p.current)) rmSync(p.keptIn, { recursive: true, force: true });
+  } catch {
+    // Held (Windows) or not readable: tidying only.
+  }
+  removeCopying(userData);
+  return {
+    restored: false,
+    code: 'copy-failed',
+    message: `The library was not restored: Drashti was stopped while it was copying the backup in${from === null ? '' : ` (“${from}”)`}. The library is as it was. To restore the backup, choose File › Restore Library… again.`,
+  };
+}
+
 /**
  * At start, before the library opens: carry out a restore that was asked
  * for. The current library (and its media, when the backup brings its own)
@@ -919,7 +1000,9 @@ export function applyPendingRestore(
   // A restore stopped while it put the backup in place goes first (gatekeeper27 L7). A request cannot be there with it
   // (it is removed before anything is copied); if one ever is, it waits for the start after.
   const stopped = stoppedRestore(userData);
-  if (stopped) return stopped;
+  const copying = stoppedCopying(userData);
+  const before = stopped ?? copying;
+  if (before) return before;
   const requestFile = join(userData, REQUEST);
   if (!existsSync(requestFile)) return { restored: false, code: null, message: null };
   let from = '';
@@ -937,7 +1020,7 @@ export function applyPendingRestore(
       code: 'bad-request',
       message: 'The library was not restored: the request to restore could not be read.',
     };
-  const check = checkBackup(from, options.schema);
+  const check = checkBackup(from, options.schema, true);
   if (!check.ok)
     return { restored: false, code: check.code, message: `The library was not restored. ${check.message}` };
 
@@ -952,6 +1035,10 @@ export function applyPendingRestore(
 
   // 1. Everything copied in beside the library first: if that fails, the library is as it was.
   try {
+    writeFileSync(
+      join(userData, RESTORE_COPYING),
+      JSON.stringify({ from: basename(from), keptIn: basename(keptIn) }),
+    );
     mkdirSync(keptIn, { recursive: true });
     for (const suffix of ['', '-wal', '-shm'])
       if (existsSync(`${current}${suffix}`))
@@ -1058,6 +1145,7 @@ export function applyPendingRestore(
       // Tidying too (reviewer27's SHOULD-1): left without its note, as a stop in step 1 leaves it, it is never
       // offered as a backup, and the answer keeps its own reason.
     }
+    removeCopying(userData);
     return {
       restored: false,
       code: 'copy-failed',
@@ -1069,6 +1157,7 @@ export function applyPendingRestore(
     };
   }
 
+  removeCopying(userData);
   return putInPlace(p, journal, true);
 }
 

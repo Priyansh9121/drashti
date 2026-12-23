@@ -4,7 +4,7 @@ import { request } from 'node:https';
 import { connect, type PeerCertificate } from 'node:tls';
 import WebSocket from 'ws';
 import { ENGINE_STATE_VERSION } from '../../shared/engine/state';
-import { clockOffset } from '../../shared/network';
+import { CLOCK_DOUBT_MS, clockOffset } from '../../shared/network';
 import {
   DEFAULT_NODE_PORT,
   type FromNode,
@@ -429,13 +429,24 @@ const WAITS_MS = [500, 1000, 2000, 2000, 3000];
 /** Once refused for its version, try now and then (Main may have been updated). */
 const REFUSED_WAIT_MS = 30_000;
 const CLOCK_EVERY_MS = 5000;
+/**
+ * Main is heard every few seconds, however quiet the show (its beats, the clock's answers). Silent this long, the link is
+ * dead though nobody said so (alpha.31: a Wi-Fi that broke): Main has let it go by now, and this node would otherwise
+ * show the old slide until its computer gave up, as long again as the break or a minute more.
+ */
+const SILENT_MS = 12_000;
+const LISTEN_EVERY_MS = 2000;
 
 export class LinkClient {
   private ws: WebSocket | null = null;
   private attempt = 0;
   private retry: NodeJS.Timeout | null = null;
   private clockTimer: NodeJS.Timeout | null = null;
+  private listening: NodeJS.Timeout | null = null;
   private samples: { t0: number; t1: number; server: number }[] = [];
+  /** Main's clock less this one's, as last learned; and whether it was asked again out of turn, not answered yet. */
+  private offset = 0;
+  private asked = false;
   private stopped = false;
   private lastBye: { reason: NodeByeReason; mainVersion?: string } | null = null;
   private addressIndex = 0;
@@ -460,8 +471,10 @@ export class LinkClient {
     this.stopped = true;
     if (this.retry) clearTimeout(this.retry);
     if (this.clockTimer) clearInterval(this.clockTimer);
+    if (this.listening) clearInterval(this.listening);
     this.retry = null;
     this.clockTimer = null;
+    this.listening = null;
     const ws = this.ws;
     this.ws = null;
     ws?.terminate();
@@ -521,6 +534,9 @@ export class LinkClient {
       perMessageDeflate: false,
     });
     this.ws = ws;
+    ws.on('upgrade', ({ socket }) => {
+      this.listen(ws, socket);
+    });
     ws.on('open', () => {
       this.reachedAt = reached;
       ws.send(
@@ -554,7 +570,9 @@ export class LinkClient {
       if (this.ws !== ws) return;
       this.ws = null;
       if (this.clockTimer) clearInterval(this.clockTimer);
+      if (this.listening) clearInterval(this.listening);
       this.clockTimer = null;
+      this.listening = null;
       if (this.stopped) return;
       const bye = this.lastBye;
       if (bye?.reason === 'revoked' || bye?.reason === 'unauthorized') {
@@ -610,6 +628,8 @@ export class LinkClient {
           return rtt >= 0 && (!b || rtt < b.rtt) ? { rtt } : b;
         }, null);
         const offset = clockOffset(this.samples);
+        this.asked = false;
+        this.offset = offset ?? this.offset;
         if (offset !== null && best)
           this.events.clock({ offsetMs: offset, rttMs: best.rtt, at: message.server });
         return;
@@ -617,9 +637,32 @@ export class LinkClient {
       case 'bye':
         this.lastBye = { reason: message.reason, mainVersion: message.mainVersion };
         return;
+      case 'engine':
+        this.doubt(message.message.sentAt);
+        this.events.message(message);
+        return;
       default:
         this.events.message(message);
     }
+  }
+
+  /** Main's clock or this one was set to another time (CLOCK_DOUBT_MS): asked now, not in 5 s. */
+  private doubt(sentAt: number): void {
+    if (this.asked || Math.abs(sentAt - this.localNow() - this.offset) < CLOCK_DOUBT_MS) return;
+    this.asked = true;
+    this.ping();
+  }
+
+  /** Bytes, not whole messages, are what is heard: a long one over a slow Wi-Fi is no silence. */
+  private listen(ws: WebSocket, socket: { readonly bytesRead: number }): void {
+    let heard = socket.bytesRead;
+    let silent = 0;
+    if (this.listening) clearInterval(this.listening);
+    this.listening = setInterval(() => {
+      silent = socket.bytesRead === heard ? silent + LISTEN_EVERY_MS : 0;
+      heard = socket.bytesRead;
+      if (silent >= SILENT_MS) ws.terminate();
+    }, LISTEN_EVERY_MS);
   }
 
   private ping = (): void => {
@@ -628,6 +671,7 @@ export class LinkClient {
 
   private startClock(): void {
     this.samples = [];
+    this.asked = false;
     for (let i = 0; i < 6; i++) setTimeout(this.ping, i * 120);
     if (this.clockTimer) clearInterval(this.clockTimer);
     this.clockTimer = setInterval(this.ping, CLOCK_EVERY_MS);

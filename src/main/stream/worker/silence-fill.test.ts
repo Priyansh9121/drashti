@@ -19,10 +19,8 @@ function silenceWritten(steps: Step[]): number[] {
       continue;
     }
     const ms = fill.due(step.tick, lastAudioAt);
-    if (ms > 0) {
-      written.push(ms);
-      lastAudioAt = step.tick;
-    }
+    if (ms !== 0) lastAudioAt = step.tick;
+    if (ms !== null && ms > 0) written.push(ms);
   }
   return written;
 }

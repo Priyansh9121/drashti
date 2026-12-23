@@ -7,14 +7,19 @@ import {
   openSync,
   readdirSync,
   readFileSync,
+  rmSync,
   statSync,
   writeFileSync,
   writeSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SCHEDULED_FOLDER } from '../../shared/backups';
+import { searchAnewAtStart } from '../db/background-rebuild';
+import { openDatabase } from '../db/database';
+import { PresentationRepo } from '../db/presentations';
+import { SearchIndex } from '../db/search';
 import { applyPendingRestore, checkBackup, requestRestore } from '../library/backup';
 import type { PooledHooks } from './pooled';
 import { MARKER, pooledBackup } from './pooled';
@@ -104,6 +109,41 @@ describe('scheduled backups into a shared media folder', () => {
     expect(JSON.parse(readFileSync(join(newest, 'media.json'), 'utf8'))).toEqual({
       files: ['b2.mp4', 'c3.jpg'],
     });
+  });
+
+  it('backups made while the clock stood years ahead never push out the good ones made since (alpha.31)', async () => {
+    const w = world();
+    w.add('first');
+    const run = async (now: Date) =>
+      (
+        await pooledBackup(
+          {
+            dbFile: w.dbFile,
+            mediaDir: w.mediaDir,
+            root: w.drive,
+            keep: 3,
+            app: '1.0',
+            schema: 5,
+            now,
+            reserveBytes: 0,
+          },
+          hooks(),
+        )
+      ).folder;
+    const there = () =>
+      readdirSync(join(w.drive, SCHEDULED_FOLDER))
+        .filter((f) => f.startsWith('Drashti backup'))
+        .sort();
+    const before = [await run(at(1)), await run(at(2))];
+    const wrong = await run(new Date(Date.UTC(2036, 9, 3, 21, 0)));
+    expect(there()).toEqual([...before, wrong].sort());
+    const since = [await run(at(4)), await run(at(5)), await run(at(6))];
+    expect(there(), 'the last three, by the right clock').toEqual(since.sort());
+    // The clock years behind: the one just made, and the newest of the others.
+    const behind = await run(new Date(Date.UTC(2001, 0, 1, 21, 0)));
+    expect(there()).toEqual([behind, ...since.slice(1)].sort());
+    w.db.close();
+    rmSync(w.base, { recursive: true, force: true });
   });
 
   it('restore like a backup made by hand, the media from the shared folder', async () => {
@@ -252,5 +292,92 @@ describe('scheduled backups into a shared media folder', () => {
       expect(kept.prepare('SELECT count(*) AS n FROM things').get()).toEqual({ n: 3000 });
       kept.close();
     }
+  });
+
+  /** One backup of that library, on day `day`. */
+  const backUp = (w: ReturnType<typeof world>, day: number) =>
+    pooledBackup(
+      {
+        dbFile: w.dbFile,
+        mediaDir: w.mediaDir,
+        root: w.drive,
+        keep: 2,
+        app: '1.0',
+        schema: 5,
+        now: at(day),
+        reserveBytes: 0,
+      },
+      hooks(),
+    );
+
+  it('a backup drive that spoils the copy of a whole library is blamed itself, never the library (alpha.31)', async () => {
+    const w = world();
+    for (let n = 0; n < 3000; n++) w.add(`placeholder presentation ${String(n)}`);
+    const copied = vi.spyOn(Database.prototype, 'backup');
+    copied.mockImplementationOnce((to: string) => {
+      w.db.pragma('wal_checkpoint(TRUNCATE)');
+      const bytes = readFileSync(w.dbFile);
+      bytes.fill(7, 5 * 4096, 6 * 4096);
+      writeFileSync(to, bytes);
+      return Promise.resolve({ totalPages: 1, remainingPages: 0 });
+    });
+    try {
+      await expect(backUp(w, 1)).rejects.toMatchObject({
+        code: 'bad-copy',
+        message: expect.stringContaining('The library itself is whole') as string,
+      });
+    } finally {
+      copied.mockRestore();
+    }
+    await expect(backUp(w, 2), 'and the next one is made').resolves.toMatchObject({ removed: 0 });
+  });
+
+  it('a copy that cannot be read at all is no damage: its own error is told (alpha.31)', async () => {
+    const w = world();
+    w.add('placeholder');
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- called on its own connection below
+    const real = Database.prototype.pragma;
+    const pragma = vi.spyOn(Database.prototype, 'pragma').mockImplementation(function (
+      this: Database.Database,
+      ...asked: Parameters<typeof real>
+    ) {
+      if (asked[0].startsWith('quick_check'))
+        throw Object.assign(new Error('disk I/O error'), { code: 'SQLITE_IOERR_READ' });
+      return real.apply(this, asked);
+    });
+    try {
+      await expect(backUp(w, 1)).rejects.toMatchObject({ code: 'SQLITE_IOERR_READ' });
+    } finally {
+      pragma.mockRestore();
+    }
+  });
+
+  it('a search index alone damaged: the backup is made, says so, and the next start’s index is whole again (alpha.31)', async () => {
+    const w = world();
+    w.db.close();
+    rmSync(w.dbFile);
+    const db = openDatabase(w.dbFile);
+    const presentations = new PresentationRepo(db);
+    const libraryId = presentations.ensureLibrary('Default');
+    for (let n = 0; n < 50; n++)
+      presentations.insert({ libraryId, name: `Placeholder song ${String(n)}`, groups: [] });
+    expect(await backUp(w, 1)).not.toHaveProperty('searchDamaged');
+    db.unsafeMode(true);
+    db.prepare('UPDATE search_fts_data SET block = zeroblob(length(block)) WHERE id > 10').run();
+    db.unsafeMode(false);
+    expect(await backUp(w, 2)).toMatchObject({ searchDamaged: true });
+
+    searchAnewAtStart(db);
+    const index = new SearchIndex(db);
+    const turns: (() => void)[] = [];
+    expect(
+      index.rebuildSoonIfStale({ soon: (run) => turns.push(run) }),
+      'built again at the next start',
+    ).not.toBeNull();
+    for (let turn = turns.shift(); turn; turn = turns.shift()) turn();
+    expect(index.search('song 7').hits.map((hit) => hit.name)).toContain('Placeholder song 7');
+    expect(db.pragma('quick_check(1)', { simple: true })).toBe('ok');
+    db.close();
+    expect(await backUp(w, 3)).not.toHaveProperty('searchDamaged');
   });
 });

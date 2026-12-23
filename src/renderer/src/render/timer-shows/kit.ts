@@ -1,4 +1,5 @@
 import { type Box, END_MS, type ShowFrame } from './frame';
+import { ours, pixelsIn } from './store';
 
 /*
  * What the animated timers share (alpha.31): where each character stands, the metals, a soft light, chance that is the
@@ -115,7 +116,7 @@ const lights = new Map<string, HTMLCanvasElement>();
 /** A soft round light in a colour, 128 px across, made once: drawn with `drawImage`, never a blur in a frame. */
 export function light(hex: string): HTMLCanvasElement {
   const made = lights.get(hex);
-  if (made) return made;
+  if (made) return ours(lights, made);
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const ctx = c.getContext('2d');
@@ -130,7 +131,7 @@ export function light(hex: string): HTMLCanvasElement {
   }
   if (lights.size > 24) lights.clear();
   lights.set(hex, c);
-  return c;
+  return ours(lights, c);
 }
 /** A soft light, `r` from its middle to its edge, as strong as `a`. */
 export function glow(
@@ -181,6 +182,9 @@ export function sheen(metal: Metal, v: number): string {
 const KEPT = 40e6;
 const pictures = new Map<string, HTMLCanvasElement>();
 let pixels = 0;
+const fewer = (made: unknown): void => {
+  pixels -= pixelsIn(made);
+};
 /**
  * A picture made once and kept by its name (what it was made from, its size too); the ones used last stay. One page draws
  * a timer at several sizes at once (LIVE, the small screens), so they are counted by their pixels, never by their number.
@@ -195,7 +199,7 @@ export function picture(
   if (known) {
     pictures.delete(name);
     pictures.set(name, known);
-    return known;
+    return ours(pictures, known, fewer);
   }
   const made = document.createElement('canvas');
   made.width = Math.max(1, Math.round(w));
@@ -209,7 +213,7 @@ export function picture(
     pictures.delete(old);
   }
   pictures.set(name, made);
-  return made;
+  return ours(pictures, made, fewer);
 }
 
 /** The room round a struck character, as a share of its height. */
@@ -313,13 +317,6 @@ export function sheet(w: number, h: number): [HTMLCanvasElement, CanvasRendering
   c.height = Math.max(2, Math.ceil(h));
   return [c, c.getContext('2d')];
 }
-/** The canvas pixels in what a store keeps: one picture, or several in lists and parts. */
-const pixelsIn = (made: unknown, deep = 3): number => {
-  if (typeof made !== 'object' || made === null || ArrayBuffer.isView(made)) return 0;
-  if ('getContext' in made) return Number(Reflect.get(made, 'width')) * Number(Reflect.get(made, 'height'));
-  if (deep === 0) return 0;
-  return Object.values(made).reduce<number>((sum, one) => sum + pixelsIn(one, deep - 1), 0);
-};
 /** Up to this many canvas pixels a store keeps more than `most`: six full HD screens, or one timer at many small sizes. */
 const SMALL_ONES = 12e6;
 /**
@@ -332,7 +329,7 @@ export function kept<T>(all: Map<string, T>, key: string, most: number, make: ()
   const made = have ?? make();
   // Newest last.
   all.delete(key);
-  all.set(key, made);
+  all.set(key, ours(all, made));
   if (have !== undefined || all.size <= most) return made;
   let pixels = pixelsIn([...all.values()], 4);
   for (const [old, one] of all) {
@@ -394,6 +391,7 @@ export function bench(name: string, w: number, h: number): CanvasRenderingContex
     if (sheets.size > 12) sheets.clear();
     sheets.set(key, ctx);
   }
+  ours(sheets, ctx);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';

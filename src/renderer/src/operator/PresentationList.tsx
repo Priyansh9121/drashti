@@ -470,6 +470,7 @@ export function PresentationList({ platform }: { platform: string }) {
           <ul
             ref={listRef}
             tabIndex={-1}
+            aria-label="Presentations"
             className="relative min-h-0 flex-1 overflow-y-auto focus:outline-none"
             data-testid="presentation-list"
             data-count={presentations.length}

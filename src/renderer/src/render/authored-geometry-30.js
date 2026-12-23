@@ -1,5 +1,14 @@
 // Authored approved geometry, generated from the owner's local design source.
 // User strings are escaped before entering these trusted markup builders.
+import { joinConjuncts, readsRightToLeft } from '../../../shared/text';
+
+/** A name's letters, each moving by itself; a name in Hebrew or Arabic is one: its letters join, from the right. */
+export const nameUnits30 = (name) =>
+  readsRightToLeft(name)
+    ? [name]
+    : joinConjuncts(new Intl.Segmenter('gu', { granularity: 'grapheme' }).segment(name)).map(
+        ({ segment }) => segment,
+      );
 const textUnits30 = (value) => {
   const raw = value
     .replace(/&lt;/g, '<')
@@ -7,8 +16,8 @@ const textUnits30 = (value) => {
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
     .replace(/&amp;/g, '&');
-  return [...new Intl.Segmenter('gu', { granularity: 'grapheme' }).segment(raw)].map(({ segment }) =>
-    segment.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
+  return nameUnits30(raw).map((unit) =>
+    unit.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
   );
 };
 const ACC = {
@@ -343,7 +352,7 @@ export const buildAuthored30 = (s, names) => {
         ],
       });
     const words = (k, t0, step, d, x) =>
-      names[0].n.split(/(?<=\s)/u).map((w, i) => ({
+      (readsRightToLeft(names[0].n) ? [names[0].n] : names[0].n.split(/(?<=\s)/u)).map((w, i) => ({
         t: w,
         s: (x || '') + a(k, d || 0.55, t0 + i * step),
       }));

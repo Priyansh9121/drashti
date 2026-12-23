@@ -44,7 +44,7 @@ import {
   originAllowed,
   parseAuthority,
 } from './addresses';
-import { RateLimiter, WrongCodeLimiter } from './limits';
+import { RateLimiter, steadyNow, WrongCodeLimiter } from './limits';
 import { MediaServing, sendFile } from './media-serving';
 import { acceptsGzip, compressible, GzipPages } from './page-gzip';
 import { PreviewMaker, type PreviewSource } from './previews';
@@ -179,7 +179,8 @@ const NAMES_AGAIN_MS = 100;
 const askedHost = (header: string | undefined): string | undefined =>
   header === undefined ? undefined : parseAuthority(header)?.host;
 const MAX_BUFFERED = 1024 * 1024;
-const HELLO_WITHIN_MS = 5000;
+/** A hello over a slow or broken Wi-Fi takes seconds; until it comes, a feed holds only a waiting place (PairedSeats). */
+const HELLO_WITHIN_MS = 15_000;
 const HEARTBEAT_MS = 20_000;
 const ID = /^[A-Za-z0-9_-]{1,128}$/u;
 
@@ -228,6 +229,12 @@ const PRESENTATION_ID =
   /^(?:[A-Za-z0-9_-]{1,128}|shastra:[^/#\s\\]{1,64}(?:\/[^/#\s\\]{1,160}){0,8}#\d{1,6}(?:-\d{1,6})?)$/u;
 
 const command = (type: string) => () => ({ type });
+
+/** The revision a press's phone saw, and its run, when it says (Sessions 31–36, TST-11; Session 53; every press's, alpha.31). */
+const seen = (b: Record<string, unknown>) => ({
+  ...(b['rev'] !== undefined ? { rev: b['rev'] } : {}),
+  ...(b['session'] !== undefined ? { session: b['session'] } : {}),
+});
 
 /** The API (docs/api.md). Order matters where a fixed segment and a parameter could both match. */
 const ROUTES: Route[] = [
@@ -290,19 +297,19 @@ const ROUTES: Route[] = [
   route('POST', '/api/v1/shastra', 'shastra', (b) => ({ reference: b['reference'] })),
   // Next with the revision it saw, when it says (Sessions 31–36, TST-11): nothing when the show has moved since;
   // with the run that revision is from, nothing in another run either (Session 53: Drashti restarted since).
-  route('POST', '/api/v1/trigger/next', 'command', (b) => ({
-    type: 'next',
-    ...(b['rev'] !== undefined ? { rev: b['rev'] } : {}),
-    ...(b['session'] !== undefined ? { session: b['session'] } : {}),
-  })),
-  route('POST', '/api/v1/trigger/back', 'command', command('back')),
-  route('POST', '/api/v1/trigger/previous', 'command', command('previous')),
+  route('POST', '/api/v1/trigger/next', 'command', (b) => ({ type: 'next', ...seen(b) })),
+  route('POST', '/api/v1/trigger/back', 'command', (b) => ({ type: 'back', ...seen(b) })),
+  route('POST', '/api/v1/trigger/previous', 'command', (b) => ({ type: 'previous', ...seen(b) })),
   route('POST', '/api/v1/trigger/next-item', 'command', command('nextItem')),
   route('POST', '/api/v1/trigger/previous-item', 'command', command('previousItem')),
   route('POST', '/api/v1/trigger/slide', 'command', (b) => ({ ...b, type: 'goLive' })),
   route('POST', '/api/v1/trigger/item', 'command', (b) => ({ ...b, type: 'playItem' })),
   route('POST', '/api/v1/clear/all', 'command', command('clearAll')),
-  route('POST', '/api/v1/clear/:id', 'command', (_b, p) => ({ type: 'clearLayer', layer: p['id'] })),
+  route('POST', '/api/v1/clear/:id', 'command', (b, p) => ({
+    type: 'clearLayer',
+    layer: p['id'],
+    ...seen(b),
+  })),
   route('POST', '/api/v1/put-back', 'command', command('putBack')),
   // The live zoom from a phone (Session 54, D2): the zoom of the picture it looks at, and Back to Whole.
   route('POST', '/api/v1/zoom', 'command', (b) => ({
@@ -877,7 +884,8 @@ export class NetworkServer {
    * A name (DNS rebinding) or a public address never reads them again early; the set is this computer's own either way.
    */
   private allowedNames(asked?: string): Set<string> {
-    const now = Date.now();
+    // Never the computer's own clock: put right as it joins that network, it went back, and the old set stood on.
+    const now = steadyNow();
     const age = this.allowed ? now - this.allowed.at : Infinity;
     const again = asked !== undefined && isIP(asked) !== 0 && isLocalAddress(asked) && age > NAMES_AGAIN_MS;
     if (!this.allowed || age > 5000 || again)
@@ -1522,8 +1530,9 @@ export class NetworkServer {
       alive: true,
     };
     this.clients.add(client);
+    // Closed without a word: "unauthorized" is what makes a phone forget its pairing, and this one may only be slow.
     const hello = setTimeout(() => {
-      if (!client.device) this.bye(client, 'unauthorized');
+      if (!client.device) ws.terminate();
     }, HELLO_WITHIN_MS);
     ws.on('message', (data, isBinary) => {
       if (isBinary || !this.feedMessages.take(client.id)) {
@@ -1548,8 +1557,14 @@ export class NetworkServer {
       }
       this.onFeedMessage(client, message, hello);
     });
+    // Each ping is answered, and an answer never read waits in this process's memory: no page sends any, so a run of
+    // them (or of pongs nobody asked for) ends the feed, as too many messages do.
+    ws.on('ping', () => {
+      if (!this.feedMessages.take(client.id)) ws.terminate();
+    });
     ws.on('pong', () => {
       client.alive = true;
+      if (!this.feedMessages.take(client.id)) ws.terminate();
     });
     ws.on('close', () => {
       clearTimeout(hello);

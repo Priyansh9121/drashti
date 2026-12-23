@@ -548,6 +548,23 @@ describe('the network server', () => {
     expect((await call(port, '/remote', { headers: { Host: `attacker.example:${port}` } })).status).toBe(421);
   });
 
+  it('answers at the new address too when the clock is put right, an hour back, as it joins that network (alpha.31)', async () => {
+    const { port, host } = await start();
+    let addresses = ['192.168.77.20'];
+    host.interfaces = () => addresses;
+    expect((await call(port, '/remote', { headers: { Host: `192.168.77.20:${port}` } })).status).toBe(200);
+    addresses = ['172.20.10.9'];
+    const clock = vi.spyOn(Date, 'now');
+    try {
+      const right = Date.now() - 3_600_000;
+      clock.mockImplementation(() => right);
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      expect((await call(port, '/remote', { headers: { Host: `172.20.10.9:${port}` } })).status).toBe(200);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it('needs a token for anything with data, and lets each kind of device do only its own things; never a phone the library’s pages or its search (QA23-PHONE-1)', async () => {
     const { port, host } = await start();
     const none = await call(port, '/api/v1/me');
@@ -943,6 +960,20 @@ describe('the network server', () => {
       body: JSON.stringify({ rev: 3, session: 'run-2' }),
     });
     expect(host.requests.at(-1)?.args).toEqual({ type: 'next', rev: 3, session: 'run-2' });
+    // So do its other presses (alpha.31): one that comes late over a broken Wi-Fi is told from one made now.
+    for (const [path, args] of [
+      ['trigger/back', { type: 'back' }],
+      ['trigger/previous', { type: 'previous' }],
+      ['clear/slide', { type: 'clearLayer', layer: 'slide' }],
+      ['trigger/item', { type: 'playItem', playlistId: 'l1', itemId: 'i1' }],
+    ] as const) {
+      await call(port, `/api/v1/${path}`, {
+        method: 'POST',
+        headers: { ...bearer(REMOTE_TOKEN), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rev: 3, session: 'run-2', ...('itemId' in args ? args : {}) }),
+      });
+      expect(host.requests.at(-1)?.args, path).toEqual({ ...args, rev: 3, session: 'run-2' });
+    }
     after.ws.close();
   });
 

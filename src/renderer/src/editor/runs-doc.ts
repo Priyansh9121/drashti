@@ -48,7 +48,9 @@ export function textSchema(style: LookStyle): Schema {
         },
         toDOM: (node) => {
           const attrs = node.attrs as LineAttrs;
-          return ['div', { 'data-words': '', ...(attrs.list ? { 'data-list': attrs.list } : {}) }, 0];
+          // Each line in its own direction, as the screens draw it (render/lang.ts OWN_DIRECTION).
+          const own = { 'data-words': '', style: 'unicode-bidi: plaintext' };
+          return ['div', { ...own, ...(attrs.list ? { 'data-list': attrs.list } : {}) }, 0];
         },
         parseDOM: [{ tag: 'div' }],
       },

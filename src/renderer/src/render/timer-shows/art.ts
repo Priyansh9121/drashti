@@ -57,17 +57,24 @@ async function decoded(file: string): Promise<ImageBitmap> {
   return createImageBitmap(image);
 }
 
+function close(own: Art): void {
+  for (const picture of own.made ?? []) picture.close();
+  own.made = own.coming = null;
+}
 /** Lets go of the pictures over the number kept, those not used for longest first; none of a show that is up. */
-function letGo(): void {
+function letGoOldest(): void {
   const here = Array.from(arts.values()).filter((own) => own.made !== null);
   let over = here.length - KEPT;
   for (const own of here) {
     if (over <= 0) return;
     if (own.up.size > 0) continue;
-    for (const picture of own.made ?? []) picture.close();
-    own.made = own.coming = null;
+    close(own);
     over--;
   }
+}
+/** Lets go of the pictures of every show but those that stay (let-go.ts). */
+export function letGoArt(stays: (show: TimerShow) => boolean): void {
+  for (const [show, own] of arts) if (own.made !== null && own.up.size === 0 && !stays(show)) close(own);
 }
 
 async function load(own: Art): Promise<void> {
@@ -75,7 +82,7 @@ async function load(own: Art): Promise<void> {
   const made = files.flatMap((file) => (file.status === 'fulfilled' ? [file.value] : []));
   if (made.length === files.length) {
     own.made = made;
-    letGo();
+    letGoOldest();
     for (const tell of own.up) tell();
     return;
   }

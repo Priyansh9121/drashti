@@ -22,7 +22,7 @@ import { CanvasClip } from './canvas-clip';
 import { useEntrance } from './entrance';
 import { NothingUp, nothingUpShows, WallpaperCover } from './NothingUp';
 import { LANG_FONT_STACK } from './fonts';
-import { textLang } from './lang';
+import { OWN_DIRECTION, textLang } from './lang';
 import { SlideLayerView } from './SlideLayerView';
 import { SlideLowerThird } from './LowerThird';
 import { LowerThirdView } from './LowerThirdView';
@@ -135,13 +135,15 @@ export function MessageBanner({
         fontSize: size,
         fontWeight: 500,
         textAlign: 'center',
+        // A long web address has no space to break at: it ran out of the picture (alpha.31).
+        overflowWrap: 'anywhere',
       }}
     >
       {messages.map((m, i) => (
         <span key={m.id} data-message={m.id}>
           {i > 0 && '   ·   '}
           {/* Its words' language (Sessions 31–36, I18N-4), by their letters. */}
-          <span lang={textLang(m.text)}>
+          <span lang={textLang(m.text)} style={OWN_DIRECTION}>
             <MessageText message={m} timers={timers} calendar={calendar} />
           </span>
         </span>

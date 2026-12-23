@@ -7,11 +7,11 @@ import {
   AUDIENCE_TIMER_OVER,
   AUDIENCE_TIMER_PLACES,
   AUDIENCE_TIMER_SIZE,
-  CHILDREN_SHOWS,
   type AudienceTimerAtZero,
   type AudienceTimerLook,
   type AudienceTimerOver,
   type AudienceTimerPlace,
+  CHILDREN_SHOWS,
   DEFAULT_TIMER_LOOK,
   DIGITS_NAMES,
   digitsOf,
@@ -173,7 +173,7 @@ function ShowPicture({
   const onDrawn = useCallback(() => {
     setDrawn(true);
   }, []);
-  const fades = 'absolute inset-0 transition-opacity duration-200 motion-reduce:transition-none';
+  const fades = 'absolute inset-0 transition-opacity motion-reduce:transition-none';
   return (
     <>
       <svg

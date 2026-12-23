@@ -44,7 +44,7 @@ const PART = '.part';
 
 export class BackupStopped extends Error {
   constructor(
-    readonly code: 'no-room' | 'cancelled' | 'no-folder' | 'damaged',
+    readonly code: 'no-room' | 'cancelled' | 'no-folder' | 'damaged' | 'bad-copy',
     message: string,
   ) {
     super(message);
@@ -91,6 +91,8 @@ export interface PooledResult {
    * is done; the next backup's prune removes the rest (gatekeeper27 L10).
    */
   pruneError?: string;
+  /** Only a search index of the library is damaged: all that matters is in the backup, and Drashti builds it again. */
+  searchDamaged?: boolean;
   /** Required originals missing or damaged in the library, so left out of this backup (alpha.15). */
   originalsLeftOut?: LeftOutOriginal[];
 }
@@ -116,16 +118,38 @@ async function sizeOf(file: string): Promise<number | null> {
   }
 }
 
-/** Whether every page of a library's copy can be read (SQLite's quick check: 60 ms for 56 MB, in the worker). */
-function isWhole(file: string): boolean {
+/**
+ * SQLite's quick check of every page of a library file (60 ms for 56 MB, in the worker). It looks at the search indexes
+ * (FTS5) last, so a word against one of them means that all the rest is whole. A file that cannot be read at all (a
+ * drive that fails, a file held) is thrown on: that is no damage of the library.
+ */
+function checkPages(file: string): 'whole' | 'search' | 'damaged' {
   const db = new Database(file, { fileMustExist: true });
   try {
-    return db.pragma('quick_check(1)', { simple: true }) === 'ok';
-  } catch {
-    return false;
+    const said = String(db.pragma('quick_check(1)', { simple: true }));
+    return said === 'ok' ? 'whole' : /fts5/iu.test(said) ? 'search' : 'damaged';
+  } catch (error) {
+    if (/^SQLITE_(?:CORRUPT|NOTADB)/u.test(errorCode(error) ?? '')) return 'damaged';
+    throw error;
   } finally {
     db.close();
   }
+}
+
+/** A backup's words for a library that is itself damaged. */
+export const LIBRARY_DAMAGED =
+  'The library file is damaged, so nothing was backed up and the older backups were kept: ask the admin to put back the last one (the admin’s guide, section 5, “When the library cannot be opened”).';
+
+/** A backup's copy of the library read back: whole (or all but a search index), else stopped with the words for it. */
+export function checkCopy(copy: string, library: string): 'whole' | 'search' {
+  const pages = checkPages(copy);
+  if (pages !== 'damaged') return pages;
+  if (checkPages(library) === 'damaged') throw new BackupStopped('damaged', LIBRARY_DAMAGED);
+  // The backup drive's fault, not the library's: never words that send anybody back to an older library.
+  throw new BackupStopped(
+    'bad-copy',
+    'The copy on the backup drive could not be read back, so it was not kept. The library itself is whole. Back up again; if it happens again, choose another drive.',
+  );
 }
 
 /** Back up into the scheduled folder, then keep only the newest `keep`. */
@@ -168,11 +192,7 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
 
     // Page for page, the copy holds whatever harm a failing disk did to the library: made and pruned as ever, such copies
     // pushed out every good one before anybody saw a word (alpha.31).
-    if (!isWhole(join(folder, LIBRARY_FILE)))
-      throw new BackupStopped(
-        'damaged',
-        'The library file is damaged, so nothing was backed up and the older backups were kept: ask the admin to put back the last one (the admin’s guide, section 5, “When the library cannot be opened”).',
-      );
+    const pages = checkCopy(join(folder, LIBRARY_FILE), options.dbFile);
 
     // Enumerate after the snapshot: the gate may have let a complete import commit before it.
     const originals = freshOriginalSet(join(folder, LIBRARY_FILE));
@@ -304,6 +324,7 @@ export async function pooledBackup(options: PooledOptions, hooks: PooledHooks): 
       files: files.length,
       bytesCopied: done,
       ...pruned,
+      ...(pages === 'search' ? { searchDamaged: true } : {}),
       ...(leftOut.length ? { originalsLeftOut: leftOut } : {}),
     };
   } catch (error) {
@@ -340,7 +361,11 @@ export async function prune(
       removed++;
     }
   }
-  finished.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+  // One dated after the backup just made was made while the clock stood wrong (alpha.31): it goes before all the others,
+  // or the next years' backups would each be thrown away for it.
+  const made = finished.find((b) => b.dir === current)?.at ?? '';
+  const age = (at: string) => (made !== '' && at > made ? 1 : 0);
+  finished.sort((a, b) => age(a.at) - age(b.at) || (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
   const kept = finished.filter((b, i) => i < keep || b.dir === current);
   for (const b of finished)
     if (!kept.includes(b)) {

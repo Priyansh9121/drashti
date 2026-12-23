@@ -11,7 +11,13 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { clearDeckLeftovers, dropOfficeCopy, OfficeCopies, officeCopiesFile } from './leftovers';
+import {
+  clearDeckLeftovers,
+  dropOfficeCopy,
+  makeWorkFolder,
+  OfficeCopies,
+  officeCopiesFile,
+} from './leftovers';
 
 /*
  * What a deck's import left behind when Drashti stopped in the middle (Session 54, C review): the copies in
@@ -38,6 +44,10 @@ function lastReadLongAgo(folder: string): number {
 }
 const lastRead = (folder: string) => statSync(folder).atimeMs;
 
+/** The number of a process that no longer runs: an import cut short made these folders. */
+const ENDED = 999_999_999;
+const DECK = `drashti-pictures-${String(ENDED)}-XyZ789`;
+
 let made = 0;
 /**
  * A data folder; PowerPoint's folder, with a copy not in Drashti's record and a folder of someone else's; and a
@@ -52,11 +62,11 @@ function places() {
     userData,
     join(office, 'convert-NotOurs'),
     join(office, 'Placeholder kept'),
-    join(temp, 'drashti-pictures-XyZ789', 'bake-1'),
+    join(temp, DECK, 'bake-1'),
     join(temp, 'drashti-snapshot-Kept'),
   ])
     mkdirSync(d, { recursive: true });
-  writeFileSync(join(temp, 'drashti-pictures-XyZ789', 'bake-1', 'movie.mov'), 'placeholder');
+  writeFileSync(join(temp, DECK, 'bake-1', 'movie.mov'), 'placeholder');
   const touched: string[] = [];
   return {
     userData,
@@ -83,7 +93,7 @@ describe('a deck’s leftovers at the start', () => {
     expect(p.touched).toEqual([]);
     if (process.platform === 'darwin') expect(lastRead(p.office)).toBe(before);
     expect(existsSync(join(p.office, 'convert-NotOurs'))).toBe(true);
-    expect(existsSync(join(p.temp, 'drashti-pictures-XyZ789'))).toBe(false);
+    expect(existsSync(join(p.temp, DECK))).toBe(false);
     expect(existsSync(join(p.temp, 'drashti-snapshot-Kept'))).toBe(true);
     expect(cleared).toBe(1);
   });
@@ -181,10 +191,31 @@ describe('an earlier version’s copies in PowerPoint’s folder', () => {
 
   it('clears a bundle left unpacked and a PDF page’s part too: gigabytes nobody else would clear (alpha.31)', async () => {
     const p = places();
-    const left = ['drashti-bundle-AbC123', 'drashti-kirtan-import-AbC123', 'drashti-page-part-AbC123'];
+    const left = ['bundle', 'kirtan-import', 'page-part'].map(
+      (kind) => `drashti-${kind}-${String(ENDED)}-AbC123`,
+    );
     for (const name of left) mkdirSync(join(p.temp, name));
     expect(await clearDeckLeftovers({ office: p.office, temp: p.temp })).toBe(4);
     for (const name of left) expect(existsSync(join(p.temp, name)), `${name} was left behind`).toBe(false);
     expect(existsSync(join(p.temp, 'drashti-snapshot-Kept'))).toBe(true);
+  });
+
+  it('never clears what another Drashti is working in (a trial copy beside the installed one)', async () => {
+    const p = places();
+    // This test's process stands for the other Drashti; an earlier version's folder names nobody.
+    const working = await makeWorkFolder('bundle', p.temp);
+    const earlier = join(p.temp, 'drashti-bundle-AbC123');
+    // A name nearly like Drashti's own (the unit tests' fixtures have such folders) is never its to clear.
+    const other = join(p.temp, 'drashti-bundle-test-AbC123');
+    for (const folder of [earlier, other]) mkdirSync(folder);
+    expect(await clearDeckLeftovers({ office: p.office, temp: p.temp })).toBe(1);
+    expect(existsSync(working)).toBe(true);
+    expect(existsSync(earlier)).toBe(true);
+    // Two days on, no import is still in them, whoever has the number now.
+    const then = new Date(Date.now() - 2 * 86_400_000);
+    for (const folder of [working, earlier, other]) utimesSync(folder, then, then);
+    expect(await clearDeckLeftovers({ office: p.office, temp: p.temp })).toBe(2);
+    expect(existsSync(working) || existsSync(earlier)).toBe(false);
+    expect(existsSync(other)).toBe(true);
   });
 });

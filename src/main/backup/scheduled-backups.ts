@@ -49,6 +49,8 @@ export interface ScheduledBackupDeps {
   sameDisk(a: string, b: string): boolean;
   changed(view: ScheduledBackupsView): void;
   log(level: 'info' | 'warn', message: string): void;
+  /** The backup found one of the library's search indexes damaged, and all the rest whole. */
+  searchDamaged?: () => void;
   /** The copy speed (16 MB/s unless a test says). */
   bytesPerSecond?: number;
   schedule?: (ms: number, run: () => void) => () => void;
@@ -62,8 +64,7 @@ const inside = (child: string, parent: string) => {
 const hhmm = (ms: number) => new Date(ms).toTimeString().slice(0, 5);
 
 export class ScheduledBackups {
-  private readonly startedAt: number;
-  /** Times up to here have been looked at. */
+  /** Times up to here have been looked at: from Drashti's start, and from now again once the clock is set back. */
   private checkedUpTo: number;
   /** A time that came and has not run yet (waiting for the stream, or a hand backup). */
   private pending: number | null = null;
@@ -75,8 +76,7 @@ export class ScheduledBackups {
   private lastSent = '';
 
   constructor(private readonly deps: ScheduledBackupDeps) {
-    this.startedAt = deps.now();
-    this.checkedUpTo = this.startedAt;
+    this.checkedUpTo = deps.now();
     this.check();
   }
 
@@ -193,7 +193,7 @@ export class ScheduledBackups {
     const s = this.schedule();
     if (s.enabled && s.folder) {
       // Times since the last look (never one from before Drashti started): the latest counts.
-      const due = scheduleTimes({ ...s, date: null }, Math.max(this.checkedUpTo, this.startedAt), now + 1);
+      const due = scheduleTimes({ ...s, date: null }, this.checkedUpTo, now + 1);
       const latest = due.at(-1);
       if (latest !== undefined && !this.running) this.pending = latest;
     }
@@ -265,7 +265,9 @@ export class ScheduledBackups {
             `Scheduled backup for ${hhmm(at)}: removing older backups stopped (${message.pruneError}); the next backup removes them`,
           );
         end();
-      } else {
+        // Last: it writes to the library, and one that is held for a moment must not keep the next backup away.
+        if (message.searchDamaged) this.deps.searchDamaged?.();
+      } else if (message.type === 'failed') {
         this.finish(at, message.code === 'no-folder' ? 'skipped' : 'failed', message.message);
         end();
       }

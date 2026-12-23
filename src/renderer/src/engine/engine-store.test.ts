@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EngineMessage, EngineSnapshotMessage } from '../../../shared/engine/protocol';
 import { ENGINE_STATE_VERSION, initialEngineState } from '../../../shared/engine/state';
 import { connectEngineSource, useEngine } from './engine-store';
@@ -16,6 +16,10 @@ const run = (rev: number, session: string, blackout: boolean): EngineSnapshotMes
   state: { ...initialEngineState(), blackout },
   sentAt: 0,
   session,
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('a page’s copy of the show', () => {
@@ -48,5 +52,44 @@ describe('a page’s copy of the show', () => {
     expect(useEngine.getState()).toMatchObject({ rev: 4, session: 'placeholder-run-2' });
     expect(useEngine.getState().state?.blackout).toBe(false);
     expect(resyncs).toBe(0);
+  });
+
+  it('has what goes by the time drawn again at once when the computer’s clock was set, by the show’s new moments (alpha.31)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.resetModules();
+    const { connectEngineSource, useEngine } = await import('./engine-store');
+    const { engineNow, onClockJump } = await import('../render/clock');
+    let send: (message: EngineMessage) => void = () => undefined;
+    connectEngineSource({
+      onMessage: (listener) => {
+        send = listener;
+      },
+      resync: () => undefined,
+    });
+    send(run(1, 'placeholder-run-3', false));
+    const drawn: { at: number; blackout: boolean | undefined }[] = [];
+    const off = onClockJump(() =>
+      drawn.push({ at: engineNow(), blackout: useEngine.getState().state?.blackout }),
+    );
+    let rev = 1;
+    const change = (blackout: boolean) =>
+      send({
+        kind: 'patch',
+        version: ENGINE_STATE_VERSION,
+        baseRev: rev,
+        rev: ++rev,
+        ops: [{ path: ['blackout'], value: blackout }],
+        sentAt: Date.now(),
+      });
+    change(true);
+    expect(drawn).toEqual([]);
+    for (const by of [-3_600_000, 86_400_000]) {
+      const at = Date.now() + by;
+      vi.setSystemTime(at);
+      change(by < 0);
+      change(by < 0);
+      expect(drawn.splice(0), 'once, with the show as it is then').toEqual([{ at, blackout: by < 0 }]);
+    }
+    off();
   });
 });
