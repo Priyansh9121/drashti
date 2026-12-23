@@ -1420,6 +1420,43 @@ test('careless hands: a list that moves under the mouse, the wrong mouse button,
     // Three quick clicks are three presses.
     await win.mouse.click(on.x, on.y, { clickCount: 3 });
     await comes(words.ids[7], 'Next clicked three times');
+    // Black-out or Oops held by the mouse as Space comes: Next, then that button once.
+    const centre = async (id: string) => {
+      const box = await win.getByTestId(id).boundingBox();
+      if (!box) throw new Error(`no ${id}`);
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    for (const [id, up, cover] of [
+      ['blackout-button', 3, 'blackout'],
+      ['show-oops', 2, null],
+    ] as const) {
+      await words1(2);
+      await comes(words.ids[2], 'the third words');
+      const at = await centre(id);
+      await win.mouse.move(at.x, at.y);
+      await win.mouse.down();
+      await win.keyboard.press('Space');
+      await comes(words.ids[3], `Space as the mouse held ${id}`);
+      await win.mouse.up();
+      await comes(words.ids[up], `${id} let go after Space`);
+      await stays(words.ids[up], `${id} let go after Space`);
+      const now = (await look(win)).cover;
+      if (now !== cover) wrong.push(`${id} let go after Space: the cover is ${String(now)}`);
+    }
+    // The other way about: Space held as the mouse presses Next, let go before the mouse or after it: two steps.
+    for (const spaceFirst of [true, false]) {
+      await words1(2);
+      await comes(words.ids[2], 'the third words');
+      await win.mouse.move(on.x, on.y);
+      await win.keyboard.down('Space');
+      await win.mouse.down();
+      if (spaceFirst) await win.keyboard.up('Space');
+      await win.mouse.up();
+      if (!spaceFirst) await win.keyboard.up('Space');
+      const said = `Space held as the mouse pressed Next, ${spaceFirst ? 'Space' : 'the mouse'} let go first`;
+      await comes(words.ids[4], said);
+      await stays(words.ids[4], said);
+    }
     // A slide's menu left open keeps the clicker's key to itself (docs/design.md, Menus); closed, it is Next's again.
     await words1(2);
     await comes(words.ids[2], 'the third words');
