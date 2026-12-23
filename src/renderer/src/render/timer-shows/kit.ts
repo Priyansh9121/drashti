@@ -144,3 +144,53 @@ export function glow(
   ctx.drawImage(light(hex), x - r, y - r, 2 * r, 2 * r);
   ctx.globalAlpha = was;
 }
+
+/** The second that stands alone, 10 to 1, in a countdown's last ten; else null. */
+export const lastSecond = (f: ShowFrame): number | null =>
+  f.left !== null && f.left > 0 && f.left <= 10_000 && f.text !== '' ? Math.ceil(f.left / 1000) : null;
+
+/** The box a second standing alone fills: the numbers' and more, clear of a label above. */
+export function greatBox(f: ShowFrame): Box {
+  const n = f.numbers;
+  const h = Math.max(n.h, Math.min(n.h * 1.42, f.h * 0.68));
+  return { x: n.x, y: Math.min(n.y + n.h / 2 - h / 2, f.h * 0.88 - h), w: n.w, h };
+}
+
+const ramps = new Map<string, string[]>();
+/** A metal by how much light it throws back, 0 (its shadow) to 1 (white hot): for what is lit by its own turning. */
+export function sheen(metal: Metal, v: number): string {
+  const key = metal.join();
+  let ramp = ramps.get(key);
+  if (!ramp) {
+    const [bright, body, , low, foot] = metal;
+    const stops = [tone(foot, -0.6), foot, low, body, bright, tone(bright, 0.7)];
+    ramp = Array.from({ length: 41 }, (_, i) => {
+      const at = Math.min(i / 8, stops.length - 1.001);
+      const [a, b] = [parts(stops[Math.floor(at)] ?? body), parts(stops[Math.floor(at) + 1] ?? body)];
+      return `rgb(${a.map((c, k) => Math.round(mix(c, b[k] ?? c, at % 1))).join(', ')})`;
+    });
+    if (ramps.size > 24) ramps.clear();
+    ramps.set(key, ramp);
+  }
+  return ramp[Math.round(unit(v) * 40)] ?? metal[1];
+}
+
+const pictures = new Map<string, HTMLCanvasElement>();
+/** A picture made once and kept by its name (say in it what it was made from), `w` by `h` pixels. */
+export function madeOnce(
+  name: string,
+  w: number,
+  h: number,
+  paint: (ctx: CanvasRenderingContext2D) => void,
+): HTMLCanvasElement {
+  const made = pictures.get(name);
+  if (made) return made;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d');
+  if (ctx) paint(ctx);
+  if (pictures.size > 24) pictures.clear();
+  pictures.set(name, c);
+  return c;
+}
