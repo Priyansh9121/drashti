@@ -1,4 +1,3 @@
-import { RollNumber30 } from '../../ui/RollNumber30';
 import { designForStyle30 } from '../../../../shared/lower-third-clock-30';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { RefObject } from 'react';
@@ -529,7 +528,7 @@ export function AnimationTab() {
         <p className="text-xs font-medium text-muted">
           Designs with their own way in, while up and out (Pro and Max):{' '}
           <span data-testid="lower-third-designs-count" className="text-fg">
-            <RollNumber30 value={own.length} />
+            {String(own.length)}
           </span>
         </p>
         <AnimationList

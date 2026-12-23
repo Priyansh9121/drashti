@@ -139,7 +139,11 @@ describe('the arranged Header', () => {
       const html = await header(true, { phones: true, connected: 0, networkFailed });
       expect(html).toContain('data-testid="network-badge"');
       expect(html).toContain(networkFailed ? 'Network: not listening' : 'Network on · ');
-      if (!networkFailed) expect(html).toContain('0<span');
+      // The count pops in as it changes (alpha.31, the owner's twenty, 2), so it stands in an element of its own where it
+      // stood bare before its word. What the badge says is held whole instead: each word and the 0, once.
+      const badge = html.slice(html.indexOf('data-testid="network-badge"'));
+      const said = badge.slice(badge.indexOf('>') + 1).replace(/<[^>]*>/gu, '');
+      if (!networkFailed) expect(said).toMatch(/^Network on · 0 devices/u);
       expect(html.indexOf('data-testid="network-badge"')).toBeLessThan(html.indexOf('data-top-group=""'));
     },
   );

@@ -332,7 +332,8 @@ function DeviceRow({ device, now }: { device: DeviceInfo; now: number }) {
       data-testid="device-row"
     >
       <KindIcon data-lift-face31="" size={16} aria-hidden="true" className="shrink-0 text-muted" />
-      <div className="min-w-0 flex-1">
+      {/* Its words, not the form that renames it: what is typed in and pressed keeps its place. */}
+      <div data-lift-face31={renaming ? undefined : ''} className="min-w-0 flex-1">
         {renaming ? (
           <form
             className="flex items-center gap-1"
@@ -359,11 +360,11 @@ function DeviceRow({ device, now }: { device: DeviceInfo; now: number }) {
             </Button>
           </form>
         ) : (
-          <span data-lift-face31="" className="block truncate text-sm text-fg" title={device.name}>
+          <span className="block truncate text-sm text-fg" title={device.name}>
             {device.name}
           </span>
         )}
-        <span data-lift-face31="" className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
+        <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
           <Badge tone="neutral">{DEVICE_KIND_LABEL[device.kind]}</Badge>
           <span className={cx(device.connected ? 'text-success-fg' : 'text-muted')} data-testid="device-seen">
             <span
