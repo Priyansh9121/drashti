@@ -203,6 +203,61 @@ test('Today greets an operator with somewhere to continue, simply there; it puts
   await app.close();
 });
 
+/*
+ * alpha.31: a long deck is read, then drawn thirty slides at once and the rest a few a turn, all of them after its row.
+ * "Open at slide 50" stopped at the row, so the deck's first slides stood there and slide 50 far under them.
+ */
+test('Today’s “Open at slide 50” brings slide 50 of a 60-slide deck into sight in a window just opened, and puts nothing up', async () => {
+  test.setTimeout(120_000);
+  const first = await launchApp();
+  const win = await operatorPage(first.app);
+  await operatorReady(win);
+  await win.evaluate(async (sabha) => {
+    const d = (globalThis as PageGlobals).drashti;
+    const words = Array.from({ length: 60 }, (_, i) => `Placeholder line ${String(i + 1)}`);
+    const deck = await d.library.newFromWords('Placeholder long deck', words.join('\n\n'));
+    if (!deck.ok) throw new Error(deck.message);
+    const long = (await d.library.listPresentations()).find((p) => p.name === 'Placeholder long deck');
+    if (!long) throw new Error('no long deck');
+    const made = await d.playlists.create(sabha, null, false);
+    if (!made.ok) throw new Error(made.message);
+    const playlistId = made.ids[0] ?? '';
+    const added = await d.playlists.addItems(playlistId, null, [
+      { kind: 'presentation', presentationId: long.id },
+    ]);
+    if (!added.ok) throw new Error(added.message);
+    const row = (await d.playlists.items(playlistId))[0];
+    if (!row) throw new Error('no row');
+    await d.engine.dispatch({
+      type: 'goLive',
+      presentationId: long.id,
+      slideIndex: 49,
+      playlist: { playlistId, itemId: row.id },
+    });
+  }, SABHA);
+  await expect
+    .poll(() =>
+      win.evaluate(
+        async () => (await (globalThis as PageGlobals).drashti.playlists.today()).continueAt?.slideIndex,
+      ),
+    )
+    .toBe(49);
+  await first.app.close();
+
+  const { app } = await relaunchApp(first.userData);
+  const again = await operatorPage(app);
+  await operatorReady(again);
+  const open = again.getByTestId('today-continue').getByTestId('today-open-at');
+  await expect(open).toHaveText('Open at slide 50');
+  await open.click();
+  await expect(again.getByTestId('open-playlist')).toContainText(SABHA);
+  // All of the deck is drawn, and slide 50 stays whole in sight.
+  await expect(again.getByTestId('open-playlist').getByTestId('slide-thumb')).toHaveCount(60);
+  await expect(again.locator('[data-testid="slide-thumb"][data-index="49"]')).toBeInViewport({ ratio: 1 });
+  expect((await live(again)).presentationId).toBeNull();
+  await app.close();
+});
+
 /** The four widths an operator's window is judged at (alpha.31), the first two with a small laptop's height. */
 const WIDTHS31 = [
   { width: 1024, height: 700 },
