@@ -20,12 +20,12 @@ const COLOURS = [
   ['Black', '#000000'],
 ] as const;
 
-/** A dot of a colour, where a menu or a tool has its icon. */
+/** A dot of a colour, where a menu or a tool has its icon; its ring in the words' colour, so a dark one is seen on dark. */
 const dotOf = (colour: string): Icon =>
   function Dot({ size = 16 }) {
     return (
       <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" className="shrink-0">
-        <circle cx="8" cy="8" r="7" fill={colour} stroke="var(--color-field)" />
+        <circle cx="8" cy="8" r="7" fill={colour} stroke="currentColor" strokeWidth="1.2" />
       </svg>
     );
   } as Icon;

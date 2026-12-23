@@ -92,7 +92,7 @@ export interface EditorView {
   made: string[];
   /** Goes up as words are typed or the caret moves (the inspector shows the look at the caret). */
   textTick: number;
-  /** What was just done, said in a line with its Undo for as long as the slides are as it left them (sayDone). */
+  /** What was just done, said in a line for as long as the slides are as it left them (sayDone). */
   said: { words: string; doc: EditDoc } | null;
   /** Something to tell the operator in the editor (the operator window's notices are underneath it). */
   note: string | null;

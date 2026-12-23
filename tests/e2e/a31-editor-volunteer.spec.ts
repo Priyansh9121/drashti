@@ -177,8 +177,8 @@ test('a volunteer mends, colours, fills, orders and saves a PowerPoint’s slide
     await press(editor.getByTestId('slide-duplicate'));
     await expect(thumbs(editor)).toHaveCount(10);
     took['copy'] = counted();
-    // Undo stands beside what was said, and takes back just that.
-    await editor.getByTestId('editor-said-undo').click();
+    // The one Undo, at the top, takes back just that.
+    await editor.getByRole('button', { name: 'Undo', exact: true }).click();
     await expect(thumbs(editor)).toHaveCount(9);
     await editor.getByRole('button', { name: 'Redo', exact: true }).click();
     await expect(thumbs(editor)).toHaveCount(10);
