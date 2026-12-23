@@ -18,6 +18,12 @@
   initial-value: 1;
 }
 
+/* The place they scroll in keeps the room of a scroll bar that takes room (Windows'), as LIVE and the tool beside it: it
+   came as the stack opened under the pointer, and took Dismiss 11px from under it. None where bars float (a Mac's). */
+[data-testid='notice-place'] {
+  scrollbar-gutter: stable;
+}
+
 [data-stack31] {
   --wide31: min(24rem, 100%);
   display: grid;
