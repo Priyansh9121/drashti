@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -79,6 +79,65 @@ describe.skipIf(!ffmpegHere(ffmpeg))('a file’s own words are never taken for F
     expect(expected).not.toBeNull();
     expect(await read(described)).toEqual(expected);
   });
+
+  // A tag's name with a line break in it still poses as FFmpeg's own line. Each of these took 5 ms to be told apart, and
+  // a file has room for as many as it likes: Main, which reads one for a conversion and a trim, heard no Next meanwhile.
+  it.each([
+    ['Video: ', 3000],
+    ['Video: h264, ', 3000],
+    ['Tile Grid: ', 3000],
+    // More than is kept of what FFmpeg says: refused as no video, and as soon.
+    ['Video: ', 12_000],
+  ])(
+    'thousands of tags whose names say “%s…” (%i) do not stop Drashti while it reads them',
+    async (says, many) => {
+      const tags = join(dir, 'tags.txt');
+      const file = join(dir, 'tags.mp4');
+      const line = says.startsWith('Tile') ? '  Stream group #0:0 ' : '  Stream #0:0: ';
+      const long = `${'a'.repeat(450)}, ${'b'.repeat(450)}`;
+      writeFileSync(
+        tags,
+        [
+          ';FFMETADATA1',
+          ...Array.from(
+            { length: many },
+            (_, i) => `${String(i)}\\\n${line.replaceAll('#', '\\#')}${says}${long}=x`,
+          ),
+          '',
+        ].join('\n'),
+      );
+      const made = run(
+        ...[
+          '-loglevel',
+          'error',
+          '-i',
+          plain,
+          '-f',
+          'ffmetadata',
+          '-i',
+          tags,
+          '-map_metadata',
+          '1',
+          '-c',
+          'copy',
+        ],
+        ...['-movflags', 'use_metadata_tags', file],
+      );
+      expect(made.ok, made.words.slice(-600)).toBe(true);
+      let longest = 0;
+      let last = performance.now();
+      const looks = setInterval(() => {
+        longest = Math.max(longest, performance.now() - last);
+        last = performance.now();
+      }, 5);
+      const said = await readInfo(ffmpeg, file);
+      longest = Math.max(longest, performance.now() - last);
+      clearInterval(looks);
+      expect(longest, 'the longest Drashti stood still (ms)').toBeLessThan(2000);
+      expect(said.video).toEqual(many < 5000 ? expect.objectContaining({ codec: 'h264', width: 320 }) : null);
+    },
+    120_000,
+  );
 });
 
 describe('FFmpeg’s own lines about a file', () => {
