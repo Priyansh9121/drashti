@@ -17,7 +17,7 @@ import {
   type PageGlobals,
   setUpScreen,
 } from './helpers';
-import { gridOf } from './pixels';
+import { gridOf, PLAIN_COLOURS } from './pixels';
 import { engineState, goLive, holdClock, makeSlides, setTransition } from './placeholder-slides';
 
 /*
@@ -33,7 +33,7 @@ import { engineState, goLive, holdClock, makeSlides, setTransition } from './pla
  * The suite runs Whirlwind, the boldest, on the pairs and lengths that failed, and Through a letter, whose black letters
  * go past as tall as the hall (3.5 flashes a second on a portrait screen). UI29_FLASH_IDS=<kinds> (as
  * flash-pixels) judges those kinds, on every pair, shape and length: about 6 minutes a kind. FLASH_NINTHS_OUT=<folder>
- * keeps nine pictures of each, and the table.
+ * keeps nine pictures of each, and the table; FLASH_NINTHS_PAIRS=<pairs, by name> judges those alone.
  */
 
 const FULL = Boolean(process.env['UI29_FLASH_IDS'] ?? process.env['UI29_FLASH_SLICE']);
@@ -44,6 +44,7 @@ const KINDS: readonly TransitionKind[] = FULL
     )
   : ['whirlwind', 'letter-portal'];
 const OUT = process.env['FLASH_NINTHS_OUT'];
+const ONLY = process.env['FLASH_NINTHS_PAIRS']?.split(',');
 
 const SHAPES = [
   { name: '16:9', width: 1920, height: 1080 },
@@ -224,11 +225,16 @@ function quartersOf(frames: readonly LightGrid[]): number[][] {
 for (const kind of KINDS)
   test(`${kind}: any ninth of the hall's screen flashes at most 3 times a second, on white, dark, photo and red slides`, async () => {
     test.setTimeout(FULL ? 1_800_000 : 420_000);
-    const { app } = await launchApp({
-      DRASHTI_WINDOWED_OUTPUTS: '1',
-      DRASHTI_TEST_CLOCK_HOLD: '1',
-      DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
-    });
+    const { app } = await launchApp(
+      {
+        DRASHTI_WINDOWED_OUTPUTS: '1',
+        DRASHTI_TEST_CLOCK_HOLD: '1',
+        DRASHTI_TEST_GPU_COMPOSITING: 'enabled',
+      },
+      undefined,
+      {},
+      PLAIN_COLOURS,
+    );
     const win = await operatorPage(app);
     await operatorReady(win);
     const dir = mkdtempSync(join(tmpdir(), 'drashti-ninths-'));
@@ -264,7 +270,10 @@ for (const kind of KINDS)
         `${String(shape.width)}x${String(shape.height)}`,
       );
       for (const length of LENGTHS) {
-        const pairs = PAIRS.filter((pair) => FULL || inSuite(kind, shape.name, pair.name, length.ms));
+        const pairs = PAIRS.filter(
+          (pair) =>
+            (FULL || inSuite(kind, shape.name, pair.name, length.ms)) && (ONLY?.includes(pair.name) ?? true),
+        );
         if (pairs.length === 0) continue;
         await setTransition(win, id, { kind, durationMs: length.ms });
         for (const pair of pairs) {
