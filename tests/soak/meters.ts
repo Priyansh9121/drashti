@@ -1,0 +1,421 @@
+import { execFile } from 'node:child_process';
+import { readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import type { CDPSession, ElectronApplication, Page } from '@playwright/test';
+import type { OutputGlobals } from '../e2e/helpers';
+import { type AllocatorSummary, summarizeTrace } from './heap';
+
+/*
+ * What the longest sabha measures every half minute (alpha.31, hard testing): of each process its memory as macOS counts
+ * it (the footprint: what is pressed together or swapped out too, and what it holds on the graphics chip), its open
+ * files; of each page its heap, nodes, listeners, audio nodes, canvases and picture bitmaps, its longest frame, and
+ * where its videos and sounds are.
+ */
+
+const run = promisify(execFile);
+const MB = 1024 ** 2;
+
+// ---- in a page ---------------------------------------------------------------------------------------
+
+interface LongFrame {
+  ms: number;
+  /** When it began (the computer's clock), and which script took longest in it. */
+  at: number;
+  who: string;
+}
+interface Meter {
+  canvases: Set<WeakRef<HTMLCanvasElement | OffscreenCanvas>>;
+  bitmaps: Set<WeakRef<ImageBitmap>>;
+  made: { canvases: number; bitmaps: number };
+  long: LongFrame[];
+}
+type Metered = typeof globalThis & { a31Meter?: Meter };
+
+/** What is counted in a page from now on. It draws nothing and asks for no frame: it must not be what it measures. */
+export function installMeter(): void {
+  const g = globalThis as Metered;
+  if (g.a31Meter) return;
+  const meter: Meter = {
+    canvases: new Set(),
+    bitmaps: new Set(),
+    made: { canvases: 0, bitmaps: 0 },
+    long: [],
+  };
+  g.a31Meter = meter;
+  const goneCanvas = new FinalizationRegistry<WeakRef<HTMLCanvasElement | OffscreenCanvas>>((ref) => {
+    meter.canvases.delete(ref);
+  });
+  const goneBitmap = new FinalizationRegistry<WeakRef<ImageBitmap>>((ref) => {
+    meter.bitmaps.delete(ref);
+  });
+  const canvas = (c: HTMLCanvasElement | OffscreenCanvas) => {
+    const ref = new WeakRef(c);
+    meter.canvases.add(ref);
+    meter.made.canvases++;
+    goneCanvas.register(c, ref);
+  };
+  const bitmap = (b: ImageBitmap) => {
+    const ref = new WeakRef(b);
+    meter.bitmaps.add(ref);
+    meter.made.bitmaps++;
+    goneBitmap.register(b, ref);
+    return b;
+  };
+  for (const c of document.querySelectorAll('canvas')) canvas(c);
+  const proto = Document.prototype as unknown as Record<string, (...a: unknown[]) => Element>;
+  for (const name of ['createElement', 'createElementNS']) {
+    const make = proto[name];
+    if (!make) continue;
+    proto[name] = function (this: Document, ...a: unknown[]) {
+      const el = make.apply(this, a);
+      if (el instanceof HTMLCanvasElement) canvas(el);
+      return el;
+    };
+  }
+  if (typeof OffscreenCanvas === 'function')
+    g.OffscreenCanvas = new Proxy(OffscreenCanvas, {
+      construct: (own, a: [number, number]) => {
+        const c = new own(...a);
+        canvas(c);
+        return c;
+      },
+    });
+  const draw = g.createImageBitmap.bind(g) as (...a: unknown[]) => Promise<ImageBitmap>;
+  g.createImageBitmap = ((...a: unknown[]) => draw(...a).then(bitmap)) as typeof createImageBitmap;
+  if (typeof OffscreenCanvas === 'function') {
+    const own = OffscreenCanvas.prototype;
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- called on its canvas below
+    const take = own.transferToImageBitmap;
+    own.transferToImageBitmap = function (this: OffscreenCanvas) {
+      return bitmap(take.call(this));
+    };
+  }
+  interface Frame extends PerformanceEntry {
+    scripts?: { duration: number; sourceURL: string; sourceFunctionName: string; invoker: string }[];
+  }
+  try {
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries() as Frame[]) {
+        const s = [...(e.scripts ?? [])].sort((a, b) => b.duration - a.duration)[0];
+        meter.long.push({
+          ms: Math.round(e.duration),
+          at: performance.timeOrigin + e.startTime,
+          who: s
+            ? `${s.sourceFunctionName || s.invoker} ${s.sourceURL.split('/').at(-1) ?? ''} ${String(Math.round(s.duration))} ms`
+            : 'no script',
+        });
+        if (meter.long.length > 400) {
+          meter.long.sort((a, b) => b.ms - a.ms);
+          meter.long.length = 200;
+        }
+      }
+    }).observe({ type: 'long-animation-frame', buffered: false });
+  } catch {
+    // Safari's has none.
+  }
+}
+
+export interface PageReading {
+  heapMb: number;
+  nodes: number;
+  listeners: number;
+  documents: number;
+  audioNodes: number;
+  canvases: number;
+  canvasMp: number;
+  bitmaps: number;
+  bitmapMp: number;
+  /** Canvases and bitmaps made since the page was first counted. */
+  made: { canvases: number; bitmaps: number };
+  /** Main-thread seconds in all, for what the page works. */
+  taskS: number;
+  /** Its longest frames since the last reading, the longest first, and how many took over 100 ms. */
+  long: LongFrame[];
+  over100: number;
+  late: number | null;
+}
+
+export async function readPage(page: Page, cdp: CDPSession): Promise<PageReading> {
+  const { metrics } = await cdp.send('Performance.getMetrics');
+  const m = (name: string) => metrics.find((x) => x.name === name)?.value ?? 0;
+  const own = await page.evaluate(() => {
+    const g = globalThis as Metered & OutputGlobals;
+    const meter = g.a31Meter;
+    const late = g.drashtiLateFrames ?? null;
+    if (!meter) return null;
+    let canvases = 0;
+    let canvasPx = 0;
+    for (const ref of meter.canvases) {
+      const c = ref.deref();
+      if (!c || c.width * c.height === 0) continue;
+      canvases++;
+      canvasPx += c.width * c.height;
+    }
+    let bitmaps = 0;
+    let bitmapPx = 0;
+    for (const ref of meter.bitmaps) {
+      const b = ref.deref();
+      // A closed one has no size left.
+      if (!b || b.width * b.height === 0) continue;
+      bitmaps++;
+      bitmapPx += b.width * b.height;
+    }
+    const long = meter.long.sort((a, b) => b.ms - a.ms);
+    meter.long = [];
+    return {
+      canvases,
+      canvasMp: canvasPx / 1e6,
+      bitmaps,
+      bitmapMp: bitmapPx / 1e6,
+      made: { ...meter.made },
+      over100: long.filter((l) => l.ms > 100).length,
+      long: long.slice(0, 3),
+      late,
+    };
+  });
+  return {
+    heapMb: m('JSHeapUsedSize') / MB,
+    nodes: m('Nodes'),
+    listeners: m('JSEventListeners'),
+    documents: m('Documents'),
+    audioNodes: m('AudioHandlers'),
+    taskS: m('TaskDuration'),
+    canvases: own?.canvases ?? 0,
+    canvasMp: own?.canvasMp ?? 0,
+    bitmaps: own?.bitmaps ?? 0,
+    bitmapMp: own?.bitmapMp ?? 0,
+    made: own?.made ?? { canvases: 0, bitmaps: 0 },
+    long: own?.long ?? [],
+    over100: own?.over100 ?? 0,
+    late: own?.late ?? null,
+  };
+}
+
+/** A second and a half of a page's frames: how many, the longest wait between two (ms), and of 100 the 95th. */
+export const frames = (page: Page): Promise<{ count: number; longest: number; p95: number }> =>
+  page.evaluate(
+    () =>
+      new Promise<{ count: number; longest: number; p95: number }>((done) => {
+        const gaps: number[] = [];
+        let was = 0;
+        let from = 0;
+        const tick = (t: number) => {
+          if (from === 0) from = t;
+          else gaps.push(t - was);
+          was = t;
+          if (t - from < 1500) requestAnimationFrame(tick);
+          else {
+            gaps.sort((a, b) => a - b);
+            done({
+              count: gaps.length,
+              longest: Math.round(gaps.at(-1) ?? 0),
+              p95: Math.round(gaps[Math.floor(gaps.length * 0.95)] ?? 0),
+            });
+          }
+        };
+        requestAnimationFrame(tick);
+        // A page that draws no frame at all says so.
+        setTimeout(() => {
+          done({
+            count: gaps.length,
+            longest: Math.round(performance.now() - (was || performance.now())),
+            p95: 0,
+          });
+        }, 4000);
+      }),
+  );
+
+/** Where a file plays in a page: its place less the computer's clock (s), so two pages can be laid side by side. */
+interface Place {
+  id: string;
+  off: number;
+}
+const places = (page: Page, kind: 'video' | 'audio'): Promise<Place[]> =>
+  page.evaluate(async (kind) => {
+    const seen = new Map<string, number[]>();
+    for (let i = 0; i < 7; i++) {
+      for (const el of document.querySelectorAll<HTMLMediaElement>(kind)) {
+        const id = el.dataset['mediaId'] ?? /:([^@]+)@/u.exec(el.dataset['key'] ?? '')?.[1];
+        if (!id || el.paused || el.ended || el.readyState < 3 || el.currentTime < 3) continue;
+        const list = seen.get(id) ?? [];
+        list.push(el.currentTime - Date.now() / 1000);
+        seen.set(id, list);
+      }
+      await new Promise((r) => setTimeout(r, 60));
+    }
+    return [...seen].map(([id, off]) => {
+      off.sort((a, b) => a - b);
+      return { id, off: off[Math.floor(off.length / 2)] ?? 0 };
+    });
+  }, kind);
+
+/** How far a video's sound is behind its picture (ms; below zero, before it), or null where the two do not both play. */
+export async function soundBehind(picture: Page, sound: Page): Promise<number | null> {
+  const [seen, heard] = await Promise.all([places(picture, 'video'), places(sound, 'audio')]);
+  for (const v of seen) {
+    const a = heard.find((x) => x.id === v.id);
+    if (a) return Math.round((v.off - a.off) * 1000);
+  }
+  return null;
+}
+
+// ---- of the processes --------------------------------------------------------------------------------
+
+export interface ProcessReading {
+  name: string;
+  pid: number;
+  /** What macOS holds against the process (its footprint, MB); elsewhere what Electron says is its own. */
+  mb: number;
+  /** What of it is in the computer's memory now. */
+  residentMb: number;
+  files: number;
+  /** Of one core, since it was last asked (%). */
+  cpu: number;
+}
+
+const PAGES = [
+  'index',
+  'output',
+  'audio',
+  'stream-sound',
+  'stream',
+  'pip',
+  'tools',
+  'slide-editor',
+  'lower-thirds',
+] as const;
+
+/** "1234M", "980K", "1.2G" as `top` writes them, in MB. */
+export function topMb(word: string): number {
+  const [, n = '0', unit = 'B'] = /^([\d.]+)([BKMG]?)/u.exec(word) ?? [];
+  return Number(n) * ({ B: 1 / MB, K: 1 / 1024, M: 1, G: 1024 }[unit] ?? 1);
+}
+
+/** Every process of the app by what it is: the window's page, its number where there are several. */
+export async function readProcesses(app: ElectronApplication): Promise<ProcessReading[]> {
+  const own = await app.evaluate(({ app: a, webContents }, pages) => {
+    const names = new Map<number, string>();
+    const count = new Map<string, number>();
+    const all = webContents.getAllWebContents().sort((x, y) => x.id - y.id);
+    for (const wc of all) {
+      const url = wc.getURL();
+      const page = pages.find((p) => url.includes(`${p}.html`)) ?? 'other';
+      const n = (count.get(page) ?? 0) + 1;
+      count.set(page, n);
+      const pid = wc.getOSProcessId();
+      const name = n > 1 || page === 'output' ? `${page} ${String(n)}` : page;
+      names.set(pid, names.has(pid) ? `${names.get(pid) ?? ''}+${name}` : name);
+    }
+    return a.getAppMetrics().map((m) => ({
+      pid: m.pid,
+      name:
+        m.type === 'Browser'
+          ? 'main'
+          : m.type === 'GPU'
+            ? 'gpu'
+            : m.type === 'Utility'
+              ? `utility ${m.name ?? m.serviceName ?? ''}`
+              : (names.get(m.pid) ?? 'spare window'),
+      residentMb: m.memory.workingSetSize / 1024,
+      privateMb: (m.memory.privateBytes ?? 0) / 1024,
+      cpu: m.cpu.percentCPUUsage,
+    }));
+  }, PAGES);
+  const [mem, files] = await Promise.all([
+    footprints(own.map((p) => p.pid)),
+    openFiles(own.map((p) => p.pid)),
+  ]);
+  return own.map((p) => ({
+    name: p.name,
+    pid: p.pid,
+    mb: mem.get(p.pid) ?? (p.privateMb || p.residentMb),
+    residentMb: p.residentMb,
+    files: files.get(p.pid) ?? 0,
+    cpu: p.cpu,
+  }));
+}
+
+async function footprints(pids: number[]): Promise<Map<number, number>> {
+  const out = new Map<number, number>();
+  if (process.platform !== 'darwin') return out;
+  const { stdout } = await run('top', [
+    '-l',
+    '1',
+    '-stats',
+    'pid,mem',
+    ...pids.flatMap((p) => ['-pid', String(p)]),
+  ]);
+  for (const line of stdout.split('\n')) {
+    const [, pid, mem] = /^(\d+)\s+([\d.]+[BKMG])/u.exec(line.trim()) ?? [];
+    if (pid && mem) out.set(Number(pid), topMb(mem));
+  }
+  return out;
+}
+
+async function openFiles(pids: number[]): Promise<Map<number, number>> {
+  const out = new Map<number, number>();
+  if (process.platform === 'win32') return out;
+  // It ends with 1 when one of them has just gone: what it said of the others stands.
+  const stdout = await run('lsof', ['-n', '-P', '-b', '-w', '-F', 'pf', '-p', pids.join()], {
+    maxBuffer: 32 * MB,
+  }).then(
+    (r) => r.stdout,
+    (e: unknown) => String((e as { stdout?: string }).stdout ?? ''),
+  );
+  let pid = 0;
+  for (const line of stdout.split('\n')) {
+    if (line.startsWith('p')) pid = Number(line.slice(1));
+    // A number is an open file; "txt", "cwd" and the like are not.
+    else if (/^f\d/u.test(line)) out.set(pid, (out.get(pid) ?? 0) + 1);
+  }
+  return out;
+}
+
+/** Of one process, what its memory is for, the largest first (macOS `footprint`), MB. */
+export async function madeOf(pid: number): Promise<Record<string, number>> {
+  if (process.platform !== 'darwin') return {};
+  const { stdout } = await run('footprint', ['-p', String(pid)], { maxBuffer: 32 * MB }).catch(() => ({
+    stdout: '',
+  }));
+  const out: Record<string, number> = {};
+  for (const line of stdout.split('\n')) {
+    // "  123 MB      0 B     0 B    45    IOSurface"
+    const [, n, unit, name] =
+      /^\s*([\d.]+)\s+(B|KB|MB|GB)\s+[\d.]+\s+(?:B|KB|MB|GB)\s+[\d.]+\s+(?:B|KB|MB|GB)\s+\d+\s+(.+)$/u.exec(
+        line,
+      ) ?? [];
+    if (!n || !unit || !name) continue;
+    const mb = Number(n) * ({ B: 1 / MB, KB: 1 / 1024, MB: 1, GB: 1024 }[unit] ?? 1);
+    if (mb >= 1) out[name.trim()] = Math.round(mb * 10) / 10;
+  }
+  return out;
+}
+
+/** Chromium's own account of each process's memory, by its allocators, the graphics chip's textures too. */
+export async function allocators(
+  app: ElectronApplication,
+  dir: string,
+  label: string,
+  hour: number,
+  pids: Record<string, number>,
+): Promise<Record<string, AllocatorSummary>> {
+  const file = join(dir, `memory-${label}.trace.json`);
+  try {
+    await app.evaluate(async ({ contentTracing }, path) => {
+      await contentTracing.startRecording({
+        included_categories: ['disabled-by-default-memory-infra'],
+        excluded_categories: ['*'],
+        memory_dump_config: { triggers: [{ mode: 'detailed', periodic_interval_ms: 1500 }] },
+      });
+      await new Promise((resolve) => setTimeout(resolve, 4000));
+      await contentTracing.stopRecording(path);
+    }, file);
+    const json = readFileSync(file, 'utf8');
+    return Object.fromEntries(
+      Object.entries(pids).map(([name, pid]) => [name, summarizeTrace(json, pid, label, hour * 60)]),
+    );
+  } finally {
+    rmSync(file, { force: true });
+  }
+}
