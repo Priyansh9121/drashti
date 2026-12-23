@@ -232,20 +232,29 @@ function roomRound(boxes: readonly DOMRect[]): { left: number; top: number; righ
 export const dustScale31 = (rows: number, width: number, height: number, screen: number): number =>
   Math.min(rows > 1 ? 1 : 2, screen, Math.sqrt(MOST_POINTS / Math.max(1, width * height)));
 
+/** The whole pixel of the screen at or before this place (at 125, 150 or 175 % the window's own are fractions of one). */
+export const onPixel31 = (at: number, screen: number): number => Math.floor(at * screen + 1e-4) / screen;
+
+interface Drawn {
+  picture: ImageData;
+  box: DOMRect;
+  /** How finely it is drawn (dustScale31): the picture's own width is rounded, so it cannot say. */
+  scale: number;
+}
+
 /** The rows' pictures over the window, played from whole to gone, or from gone to whole. Gives how to end it at once. */
-function play(
-  rows: readonly { picture: ImageData; box: DOMRect }[],
-  back: boolean,
-  done?: () => void,
-): (() => void) | null {
+function play(rows: readonly Drawn[], back: boolean, done?: () => void): (() => void) | null {
   const [first] = rows;
   const pen = document.createElement('canvas').getContext('2d');
   if (!first || !pen) {
     done?.();
     return null;
   }
-  const scale = first.picture.width / first.box.width;
-  const { left, top, right, bottom } = roomRound(rows.map((r) => r.box));
+  const { scale } = first;
+  const { right, bottom, ...from } = roomRound(rows.map((r) => r.box));
+  // On the screen's own pixels, or the whole row looks soft until it is gone.
+  const left = onPixel31(from.left, devicePixelRatio || 1);
+  const top = onPixel31(from.top, devicePixelRatio || 1);
   const { canvas } = pen;
   canvas.width = Math.ceil((right - left) * scale);
   canvas.height = Math.ceil((bottom - top) * scale);
@@ -319,7 +328,7 @@ function seen(ids: readonly string[]): { id: string; row: HTMLElement; line: HTM
   }
   return found;
 }
-function picturesOf(rows: ReturnType<typeof seen>): { picture: ImageData; box: DOMRect }[] {
+function picturesOf(rows: ReturnType<typeof seen>): Drawn[] {
   if (rows.length === 0) return [];
   const room = roomRound(rows.map(({ box }) => box));
   const scale = dustScale31(
@@ -332,7 +341,7 @@ function picturesOf(rows: ReturnType<typeof seen>): { picture: ImageData; box: D
   const pictures = [];
   for (const { line, box } of rows) {
     const picture = pictureOf(line, box, scale);
-    if (picture) pictures.push({ picture, box });
+    if (picture) pictures.push({ picture, box, scale });
     if (performance.now() - began > MOST_MS) break;
   }
   return pictures;
