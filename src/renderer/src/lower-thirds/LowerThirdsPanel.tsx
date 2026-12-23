@@ -1,3 +1,4 @@
+import '../ui/hit-areas30';
 import { useEffect, useRef } from 'react';
 import { lowerThirdName, shownLines, WHERE_NAMES } from '../../../shared/lower-thirds';
 import { useEngine } from '../engine/engine-store';
@@ -159,6 +160,7 @@ export function LowerThirdsPanel({ platform }: { platform: string }) {
                   className="flex items-center gap-1.5"
                   data-select-id={lt.id}
                   data-testid="lower-third-row"
+                  data-targets31=""
                   data-id={lt.id}
                   data-up={up ? 'true' : undefined}
                   data-marked={chosen ? 'true' : undefined}

@@ -59,7 +59,7 @@ function TemplateRow({
       data-tool-row=""
       className={cx(TOOL_ROW, 'space-y-1.5 px-2.5 py-2')}
     >
-      <div className="flex items-center gap-2">
+      <div data-targets31="" className="flex items-center gap-2">
         <Truncate text={t.name} className="flex-1 text-sm font-medium" />
         {shown && <Badge tone="live">On the screens</Badge>}
         {!operateOnly && (
@@ -116,7 +116,7 @@ function TemplateRow({
         </p>
       )}
       {/* Take off goes as it is pressed: a double click's second lands on the line itself, and marks no words from there. */}
-      <div data-tool-use31="" className="flex flex-wrap gap-1 select-none">
+      <div data-tool-use31="" data-targets31="" className="flex flex-wrap gap-1 select-none">
         {/* Show controls (alpha.24): what the hall sees changes at once, and they never move. */}
         <Button variant="secondary" size="sm" instant onClick={show}>
           {shown ? 'Update' : 'Show'}
@@ -136,7 +136,7 @@ function TemplateRow({
             <Button variant="ghost" size="sm" onClick={() => void openToolEditor('messages', t.id)}>
               Edit
             </Button>
-            <span className="ml-auto">
+            <span data-targets31="" className="ml-auto">
               <TrashButton
                 label={`Delete “${t.name}”`}
                 testId="message-delete"

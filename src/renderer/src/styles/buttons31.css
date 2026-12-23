@@ -138,6 +138,8 @@
     & .arrangement-tool-body [data-tool-strip] [data-variant='ghost'] {
       --k3-down: 1px;
       margin-block: -1px 1px;
+      /* The area it is pressed on stays in the heading, whose upper edge cuts it (ui/hit-areas30.css). */
+      --compact-down30: 1px;
     }
     & [data-testid='tool-grid'] [data-tool-strip] [data-variant='ghost'] {
       --k3-down: 1px;
