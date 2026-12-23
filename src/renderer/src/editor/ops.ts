@@ -80,14 +80,6 @@ export function moveElements(doc: EditDoc, slideId: string, ids: readonly string
   }));
 }
 
-/** Move each element by its own amount (lining up and spacing out). */
-export function moveEach(doc: EditDoc, slideId: string, moves: ReadonlyMap<string, Point>): EditDoc {
-  return mapElements(doc, slideId, [...moves.keys()], (el) => {
-    const d = moves.get(el.id) ?? { x: 0, y: 0 };
-    return { ...el, frame: { ...el.frame, x: round(el.frame.x + d.x), y: round(el.frame.y + d.y) } };
-  });
-}
-
 /**
  * Several elements resized together: the box round them (`from`) becomes
  * `to`, and each keeps its place in it, its middle moving and its size
@@ -453,12 +445,6 @@ export function styleBox(el: TextElement, patch: TextPatch, box: BoxPatch = {}):
   if (!('lang' in patch) && next.lang === null && runs) next.lang = mainLang(runs);
   return next;
 }
-
-/** Whether an element can be seen with its frame here: its upright bounds meet the slide. */
-export const onSlide = (el: SlideElement, size: { width: number; height: number }): boolean => {
-  const b = boundsOf(el);
-  return b.x < size.width && b.y < size.height && b.x + b.width > 0 && b.y + b.height > 0;
-};
 
 // ---- slides and groups -----------------------------------------------------------------
 

@@ -36,10 +36,6 @@ export const daysSchema = z
   .array(z.number().int().min(0).max(6))
   .max(7)
   .transform((days) => [...new Set(days)].sort((a, b) => a - b));
-export const dateSchema = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Write the date as YYYY-MM-DD.')
-  .refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00`)), 'That date does not exist.');
 
 const pad = (n: number) => String(n).padStart(2, '0');
 

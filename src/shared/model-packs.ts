@@ -14,7 +14,6 @@ export type TranslationPurpose = `translation-${PackLanguage}-${PackLanguage}`;
 export type ModelPurpose = CaptionPurpose | TranslationPurpose;
 /** A file that is a licence's own text (kept, and shown in the dialog). */
 export const LICENCE_PURPOSE = 'licence';
-export type FilePurpose = ModelPurpose | typeof LICENCE_PURPOSE;
 
 export const MODEL_PURPOSES: readonly ModelPurpose[] = [
   ...PACK_LANGUAGES.map((l): ModelPurpose => `captions-${l}`),
@@ -47,7 +46,6 @@ export const OPEN_LICENCES = [
   'CC0-1.0',
   'CC-BY-4.0',
 ] as const;
-export type OpenLicence = (typeof OPEN_LICENCES)[number];
 
 /**
  * A file's name in the pack: folders by "/", each part letters, digits, ".", "_" or "-" and starting with a letter, a

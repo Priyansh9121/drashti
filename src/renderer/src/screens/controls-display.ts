@@ -22,6 +22,3 @@ export function useControlsDisplay(): number | null {
   }, [displays]);
   return controls;
 }
-
-/** A display's name, as the window says it: its own name, or its description when it has none. */
-export const displayName = (d: DisplayInfo): string => d.label.trim() || describeDisplay(d);
