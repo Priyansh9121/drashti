@@ -20,7 +20,7 @@ import { followPace31 } from './light-pace31';
  * computer not set to reduce motion, a graphics chip known to be there, not streaming or recording on a slow
  * computer, the window opened settled and not hidden. Anything that holds it takes the layer away at once and the
  * header and band are as they always were; it comes back by itself, fading in. While anything is live, on air or
- * recorded, the light over a shiny bar rests where it is, its layer with it (light-pace31.ts).
+ * recorded, and for five minutes after, the light over a shiny bar rests where it is, its layer with it (light-pace31.ts).
  */
 
 /** The touches each kind draws: how many, and where. */
@@ -171,8 +171,8 @@ export function animateTouch(el: HTMLElement, { transform, opacity, ...options }
 }
 
 /**
- * The light over a shiny bar, once and again. While the show is on it stands where it is, and so does the wait for the
- * next: both go on from there.
+ * The light over a shiny bar, once and again. While the show is on, and five minutes more, it stands where it is, and so
+ * does the wait for the next: both go on from there.
  */
 export function passOver(el: HTMLElement, ease: string): Running {
   let passing: Animation | undefined;
