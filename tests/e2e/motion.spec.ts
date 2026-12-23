@@ -1280,11 +1280,9 @@ test('in a colour with moving light, Next, Back, Oops, Black-out and Clear all s
   await interfaceMotion(win, 'lively');
   await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.choose('s75'));
   await expect(win.locator('html')).toHaveAttribute('data-look-motion', /light/u);
-  const presentation = await win.evaluate(
-    async () =>
-      (await (globalThis as PageGlobals).drashti.library.listPresentations()).find((p) => p.slideCount > 3)
-        ?.id ?? '',
-  );
+  const file = join(mkdtempSync(join(tmpdir(), 'drashti-show-keys-')), 'Placeholder Show Keys.txt');
+  writeFileSync(file, ['One', 'Two', 'Three', 'Four'].map((n) => `[Verse]\nPlaceholder ${n}\n`).join('\n'));
+  const [presentation = ''] = await importAndGetIds(win, [file]);
   await dispatch(win, { type: 'goLive', presentationId: presentation, slideIndex: 0 });
   await expect(win.locator('#live-preview-title')).toHaveAttribute('data-lit', 'true');
   const KEYS = {

@@ -1,7 +1,6 @@
 import { useCallback } from 'react';
 import { CONSOLE_MOTION30, CONSOLE_OUT30 } from '../../motion/console-motion30';
 import { showpiece31 } from '../../motion/showpiece31';
-import { grownFrom31 } from '../../motion/window-change31';
 import { Button } from '../../ui/Button';
 import { LayoutTemplate } from '../../ui/icons';
 import { usePersistentState } from '../../ui/persist';
@@ -14,6 +13,10 @@ import { makeNew, useStudio } from './studio-store';
  * shows that it is working until the gallery opens.
  */
 const loadGallery = () => import('./TemplatePicker');
+
+/** The card's place as a movement of the preview, which stands in its own. */
+const grownFrom31 = (from: DOMRect, to: DOMRect): string =>
+  `translate(${String(from.left - to.left)}px, ${String(from.top - to.top)}px) scale(${String(from.width / to.width)}, ${String(from.height / to.height)})`;
 
 /**
  * The template chosen grows from its card into the big preview (alpha.31): the preview itself, already drawing it, so it

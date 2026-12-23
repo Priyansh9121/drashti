@@ -4,7 +4,6 @@ import { flushSync } from 'react-dom';
 import { BIG_MOMENTS_30 } from '../../../shared/big-moments30';
 import { PHASE2_TRANSITIONS } from '../../../shared/phase2-transition-registry';
 import {
-  CATALOGUE_TRANSITIONS,
   isAddedTransition,
   TRANSITION_NAMES,
   type TransitionKind,
@@ -82,9 +81,11 @@ export const TRANSITION_GROUPS31: readonly { name: string; kinds: readonly Trans
   })),
 ];
 
-/** How long a change takes at its own pace: a slow zoom is still going long after. */
-const lengthOf = (kind: TransitionKind): number =>
-  kind === 'zoom' ? 2600 : (CATALOGUE_TRANSITIONS.find((item) => item.kind === kind)?.durationMs ?? 800);
+/** How long a newer change takes as it is chosen; an earlier one takes the seconds set for the slide. */
+const ownLength = (kind: string): number | undefined =>
+  PHASE2_TRANSITIONS.find((item) => item.kind === kind)?.durationMs;
+/** How long its sample takes: a slow zoom is still going long after. */
+const lengthOf = (kind: TransitionKind): number => ownLength(kind) ?? (kind === 'zoom' ? 2600 : 800);
 
 /* ---- The two slides of a sample ---- */
 
@@ -594,7 +595,7 @@ function Words({ lines }: { lines: readonly string[] }) {
     <p key={line} data-reveal-line="">
       {line.split(' ').map((word) => (
         <span key={word} data-reveal-word="" data-rework-word="">
-          {[...word].map((letter, i) => (
+          {Array.from(word).map((letter, i) => (
             <span key={i} data-reveal-grapheme="">
               {letter}
             </span>
@@ -694,7 +695,8 @@ const Sample = memo(function Sample({ kind, playing }: { kind: TransitionKind; p
         cancel?.();
         cancel = entry?.isIntersecting ? whenFree(() => flushSync(() => setSeen(true))) : undefined;
       },
-      { rootMargin: '120px' },
+      // A row ahead of the scrolling, so it comes into sight drawn.
+      { root: node.closest('.tg31-scroll'), rootMargin: '160px' },
     );
     watching.observe(node);
     return () => {
@@ -836,7 +838,7 @@ export function TransitionGallery31({
   const still = motionOff();
   const names = new Map<string, string>([...Object.entries(TRANSITION_NAMES), ...plain]);
   const note = transitionNote31(told);
-  const seconds = isKind(told) ? `${String(lengthOf(told) / 1000)} s` : null;
+  const length = ownLength(told);
 
   const point = (kind: string) => {
     setPointed(kind);
@@ -929,7 +931,7 @@ export function TransitionGallery31({
             </button>
           ))}
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+        <div className="tg31-scroll min-h-0 flex-1 overflow-y-auto px-5 py-4">
           {TRANSITION_GROUPS31.map((group, i) => (
             <div
               key={group.name}
@@ -958,11 +960,9 @@ export function TransitionGallery31({
       </div>
       <p className="tg31-note" data-testid="transition-gallery-note">
         <b>{names.get(told)}</b>
-        {seconds && <span className="tabular-nums">{seconds}</span>}
+        {length && <span className="tabular-nums">{length / 1000} s</span>}
         <span>{note}</span>
       </p>
     </Dialog>
   );
 }
-
-const isKind = (value: string): value is TransitionKind => value !== 'cut' && value in TRANSITION_NAMES;

@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import approved from '../shared/appearance/approved-colours30.json';
+import { windowStyleRules } from './testing/window-style-rules';
 it('keeps the loader private to operator callers and moves sheen only by transform', () => {
   const root = join(__dirname, '../renderer/src');
   for (const file of ['render/MediaStill.tsx', 'render/SlideView.tsx', 'output/main.tsx', 'program/main.tsx'])
@@ -40,4 +41,21 @@ it('draws the shapes to be seen on the ground they lie on, in every approved col
       const [low = 0, high = 0] = [light(bone), light(under)].sort((a, b) => a - b);
       expect((high + 0.05) / (low + 0.05), `${id} on ${ground}`).toBeGreaterThan(1.25);
     }
+});
+
+/*
+ * alpha.31: sixty choices of a picture, each with three clouds adrift while it was waited for, were 183 movements on 286
+ * layers. One picture's place is a single still part, which only fades; the wiping and the clouds belong to the lists'.
+ */
+it('keeps one picture’s place still: nothing in it moves, waiting or leaving', () => {
+  const view = readFileSync(join(__dirname, '../renderer/src/operator/OperatorSkeleton30.tsx'), 'utf8');
+  expect(view).toContain(`{phase !== 'hidden' && shape === 'picture' && <span data-skeleton-face31="" />}`);
+  expect(view).toContain(`{phase !== 'hidden' && shape !== 'picture' && (`);
+  const moving = windowStyleRules()
+    .filter(
+      ({ file, body }) => file === 'operator/operator-skeleton30.css' && /animation: skeleton/u.test(body),
+    )
+    .flatMap(({ selectors }) => selectors);
+  expect(moving.length).toBeGreaterThan(3);
+  for (const selector of moving) expect(selector).toMatch(/\[data-skeleton-(?:cloud31|wipe31)\]/u);
 });

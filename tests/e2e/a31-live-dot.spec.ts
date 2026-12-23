@@ -35,7 +35,7 @@ test('LIVE’s dot breathes three times as something goes live and then rests, w
         seen.now = performance.now();
         const last = seen.runs.at(-1);
         const breathes = read().activeAmbient > 0;
-        if (breathes && (!last || last.to !== null)) seen.runs.push({ from: seen.now, to: null });
+        if (breathes && last?.to !== null) seen.runs.push({ from: seen.now, to: null });
         else if (!breathes && last?.to === null) last.to = seen.now;
         requestAnimationFrame(look);
       };

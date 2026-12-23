@@ -8,6 +8,7 @@ import {
 } from './letter-portal30';
 import { PHASE2_TRANSITIONS } from '../../../shared/phase2-transition-registry';
 import { resolveTransitionKind } from './catalogue-motion';
+import effects from './TransitionShaderEffects.tsx?raw';
 const image = (solid: (x: number, y: number) => boolean) => {
   const data = new Uint8ClampedArray(12 * 12 * 4);
   for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) if (solid(x, y)) data[(y * 12 + x) * 4 + 3] = 255;
@@ -129,4 +130,8 @@ it('starts from the slide exactly as it was, its words pale before they are big 
     before = portalMelt30(scale);
   }
   for (const scale of [4, 20, 1e6]) expect(portalMelt30(scale)).toBeCloseTo(0.88, 12);
+  // They pale into their slide's own ground, so it is taken too.
+  expect(effects).toMatch(
+    /shader === 'letter-portal'\s*\? \{[^}]*outgoingBackground: \(\) => roots\(\[outgoingPictures\]\)/u,
+  );
 });

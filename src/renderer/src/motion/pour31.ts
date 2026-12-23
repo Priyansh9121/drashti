@@ -215,6 +215,8 @@ export interface PourOptions31 {
   /** With no button to come out of, it is still. */
   only?: boolean;
 }
+/** It is coming out of what was pressed just now, or being uncovered: it needs no other movement. */
+export const pours31 = (node: HTMLElement): boolean => pouring.has(node);
 /** What the last press opened grows out of it. False: it is not to move now, and stands there. */
 export function pourIn31(node: HTMLElement, options: PourOptions31 = {}): boolean {
   if (pouring.has(node)) return true;
@@ -327,6 +329,7 @@ export function foldsBack31(
 
 /** A tool's panel goes back into the tool's own button. Called as the button is pressed, before the panel is taken away. */
 export function foldTool31(): void {
+  if (!showpiece31()) return;
   const body = document.querySelector<HTMLElement>("[data-testid='tool-drawer'] [data-tool-body]");
   const folds = body && foldsBack31(body, body, 'its own button');
   if (body && folds) leave(body, 'sheet', { clip: 'none', background: backgroundOf(body) }, undefined, folds);

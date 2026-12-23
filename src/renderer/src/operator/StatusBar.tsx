@@ -2,7 +2,7 @@ import { RollNumber30 } from '../ui/RollNumber30';
 import { StreamCompletionNotice30 } from '../stream/StreamCompletionNotice30';
 import { useWorkProps30 } from './operator-work30';
 import { showReport } from '../help/report-store';
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { festivalsLine, samvatLine } from '../../../shared/calendar';
 import { useEngine } from '../engine/engine-store';
@@ -16,6 +16,7 @@ import { cancelLinkConversion, connectConversions, useConvert } from '../library
 import { convertingWords, jobBusy } from '../library/converting';
 import { useMode } from './mode-store';
 import { ImportNoticeLine } from './ImportNoticeLine';
+import { NoticeMore31 } from './NoticeMore31';
 import { importProgressText } from './import-status-text';
 import { Words31 } from '../ui/Answers31';
 import { Button } from '../ui/Button';
@@ -27,6 +28,7 @@ import { Truncate } from '../ui/Truncate';
 import { cx } from '../ui/cx';
 import { useArrival, useLeaving } from '../ui/motion';
 import { useNoticeArrival31 } from '../ui/notice-arrival31';
+import { noticeStack31 } from '../motion/notice-stack31';
 import { endedWell31 } from '../motion/work-light31';
 import { useNotice, useTaskProgress } from './actions';
 import { useNoticePlace } from './notice-place';
@@ -451,6 +453,7 @@ export function NoticeArea({
   const place = useNoticePlace((s) => s.place);
   const shown = imports.slice(0, 4);
   const more = imports.length - shown.length;
+  const [stack] = useState(noticeStack31);
   // The status cards last, at the place's end, which it keeps in sight as it scrolls (LiveColumn.tsx, and
   // ArrangementNotices.tsx's reversed column): what they say was always in sight in the status bar, and a long notice
   // over them (a backup's folder) never hides a warning's OK (scheduled-backups :210); as a notice comes and goes over
@@ -458,13 +461,14 @@ export function NoticeArea({
   const cards = (
     <>
       {shown.length > 0 && (
-        <div
-          data-testid="import-notice-stack"
-          data-notice-card=""
-          className="mt-1 flex w-full flex-col items-end gap-1"
-        >
+        // No box of its own: each line is a card of the notices' one stack (motion/notice-stack31.ts).
+        <div data-testid="import-notice-stack" className="contents">
           {more > 0 && (
-            <div className="flex items-center gap-2 rounded-md bg-panel-3/75 px-2 py-1 text-xs text-fg">
+            <div
+              data-notice-card=""
+              data-more31={more}
+              className="mt-1 flex items-center gap-2 rounded-md bg-panel-3/75 px-2 py-1 text-xs text-fg"
+            >
               <span>{plural(more, 'more import notice')}</span>
               <Button size="sm" className="pointer-events-auto h-6!" onClick={dismissAllImportNotices}>
                 Dismiss all
@@ -478,12 +482,14 @@ export function NoticeArea({
       )}
       {notice && <NoticeCard key={notice} notice={notice} canShowMedia={canFindMissing} />}
       <StreamCompletionNotice30 />
+      <NoticeMore31 stack={stack} />
       <StatusCards platform={platform} onOpenScreens={onOpenScreens} pro={canFindMissing} />
     </>
   );
   if (place)
     return createPortal(
       <div
+        ref={stack.install}
         className={cx('pointer-events-none flex flex-col items-end px-3', SPACED)}
         data-testid="notice-area"
       >
@@ -495,6 +501,7 @@ export function NoticeArea({
     // An anchor with no height on the bars' top edge: the notices stand over the bottom of the window.
     <div className="relative z-30 h-0 shrink-0">
       <div
+        ref={stack.install}
         className="pointer-events-none absolute right-3 bottom-2 flex w-[min(38rem,calc(100vw-1.5rem))] flex-col items-end"
         data-testid="notice-area"
       >

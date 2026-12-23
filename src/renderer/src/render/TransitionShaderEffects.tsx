@@ -85,7 +85,9 @@ export function TransitionShaderEffects({
                 outgoingOrnaments,
                 outgoing,
               ]),
-      ...(shader === 'letter-portal' ? { outgoingShape: () => roots([outgoing]) } : {}),
+      ...(shader === 'letter-portal'
+        ? { outgoingShape: () => roots([outgoing]), outgoingBackground: () => roots([outgoingPictures]) }
+        : {}),
       ...(shader === 'gold-dust' ||
       shader === 'line-drawing' ||
       shader === 'photo-tunnel' ||

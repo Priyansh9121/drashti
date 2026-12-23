@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { expectNoSeriousA11yIssues } from './a11y';
 import { closeLibrary, letTimePass, openLibrary, type PageGlobals } from './helpers';
 import { launchMotionApp } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
@@ -35,7 +36,7 @@ async function watch(win: Page): Promise<void> {
   await win.evaluate(() => {
     const page = globalThis as Seen;
     Object.assign(page, { moves31: [], presses31: [], dims31: [] });
-    const real = Reflect.get(Element.prototype, 'animate') as Element['animate'];
+    const real = Reflect.get(Element.prototype, 'animate');
     Element.prototype.animate = function (this: HTMLElement, frames, options) {
       const { left, top, width, height } = this.getBoundingClientRect();
       const { answerLayer31, leaving, testid, copyTestid } = this.dataset;
@@ -315,6 +316,9 @@ test('a dialog grows out of its button and goes back into it, its dim comes once
     await expect(editor).toBeVisible();
     expect((await moves(win, 'words-editor')).filter((m) => m.frames[0]?.['clipPath'])).toEqual([]);
     expect(await moves(win, 'pour')).toEqual([]);
+    // The dim lies under the dialog, for who reads it by its colours too.
+    await expect.poll(() => editor.evaluate((node) => node.getAnimations().length)).toBe(0);
+    await expectNoSeriousA11yIssues(win, 'a dialog over its dim');
   } finally {
     await app.close();
   }

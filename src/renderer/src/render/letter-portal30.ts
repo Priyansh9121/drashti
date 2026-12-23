@@ -346,6 +346,7 @@ export function createLetterPortalBackend30(canvas: HTMLCanvasElement): OutputEf
         kind !== 'letter-portal' ||
         !frame.incoming ||
         !frame.outgoing ||
+        !frame.outgoingBackground ||
         context.isContextLost()
       )
         return false;
@@ -426,7 +427,7 @@ export function createLetterPortalBackend30(canvas: HTMLCanvasElement): OutputEf
       oldPen.drawImage(frame.outgoing, 0, 0, width, height);
       // Black on white as tall as the hall, each letter going past was a flash of its own.
       const melt = portalMelt30(scale);
-      if (melt > 0 && frame.outgoingBackground) {
+      if (melt > 0) {
         oldPen.globalAlpha = melt;
         oldPen.drawImage(frame.outgoingBackground, 0, 0, width, height);
         oldPen.globalAlpha = 1;

@@ -2,6 +2,7 @@ import { showQuiet } from '../engine/show-quiet';
 import { installAnswers31 } from '../motion/answers-bindings31';
 import { installConsolePointer30 } from '../motion/console-pointer-bindings30';
 import { stopConsoleAnimations30 } from '../motion/console-transition30';
+import { installSearchLight31 } from '../motion/search-light31';
 import { useSyncExternalStore } from 'react';
 import './smooth31.css';
 import {
@@ -18,6 +19,12 @@ let forced: MediaQueryList | undefined;
 let stop: (() => void) | undefined;
 /** The small answers of the window's fields, tick boxes and search boxes (alpha.31), while its motion is on. */
 let stopAnswers: (() => void) | undefined;
+function answersOf31(doc: Document): () => void {
+  const ends = [installAnswers31(doc), installSearchLight31(doc)];
+  return () => {
+    for (const end of ends) end();
+  };
+}
 let active = false;
 let pointer = false;
 let hand: Element | null = null;
@@ -163,7 +170,7 @@ export function subscribe(listener: () => void): () => void {
     const changed = () => {
       active = compute();
       root.dataset['consoleMotion30'] = active ? 'on' : 'off';
-      if (active) stopAnswers ??= installAnswers31(document);
+      if (active) stopAnswers ??= answersOf31(document);
       else {
         stopConsoleAnimations30();
         stopAnswers?.();

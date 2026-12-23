@@ -10,6 +10,7 @@ import {
   WHIRLWIND_POSE31,
   WHIRLWIND_SPARK31,
   WHIRLWIND_SPARKS31,
+  WHIRLWIND_WAITS31,
   whirlwindLight31,
   whirlwindPieces31,
   whirlwindPose31,
@@ -292,6 +293,19 @@ describe('the drawing', () => {
     expect(x.calls['drawArrays']).toBeUndefined();
     for (let p = 0; p <= 1; p += 0.01) expect(whirlwindSharp31(p)).toBeGreaterThanOrEqual(0);
     expect(whirlwindSharp31(0.5)).toBe(0);
+  });
+
+  it('holds the old slide whole a moment, by the clock on every page alike, its pictures sent meanwhile', () => {
+    const x = surfaces(),
+      images = slides();
+    const backend = createWhirlwindBackend31(x.canvas);
+    for (const progress of [0, 0.05, WHIRLWIND_WAITS31])
+      backend.draw('whirlwind', { progress, size: { width: 1920, height: 1080 }, ...images });
+    expect(x.drawn.map(([image, alpha]) => [image, alpha])).toEqual(
+      [0, 1, 2].map(() => [images.outgoing, 1]),
+    );
+    expect(x.calls['texImage2D']).toBe(4);
+    expect(x.calls['drawArrays']).toBeUndefined();
   });
 
   it('keeps one budget on any screen: three draws a frame, pictures sent once, 1080p at most', () => {

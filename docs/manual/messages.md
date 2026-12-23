@@ -55,7 +55,7 @@
 
 **How:**
 
-1. Press **How it looks for the audience…** to set its look.
+1. Press **How it looks for the audience…** to set its look. **Digits** draws the time in **Letters** or in **Dots**.
 2. Press **Start**, then **Show for the audience**.
 3. Press **Hide** to take it off. **Clear all** takes it off too.
 

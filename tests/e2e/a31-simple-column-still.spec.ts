@@ -30,32 +30,38 @@ test('Simple Mode’s right column stands still at every height of the window', 
     await win.evaluate(() => (globalThis as PageGlobals).drashti.app.setMode('simple'));
     const column = win.getByTestId('column-right');
     await expect(column).toBeVisible();
-    for (const width of [1180, 1440])
-      for (const height of HEIGHTS) {
-        await sizeOperatorWindow(app, win, { width, height });
-        const moved = await column.evaluate(async (root) => {
-          const frame = () => new Promise((done) => requestAnimationFrame(done));
-          // The answer to the new size may take a few frames; after that nothing has a reason to move.
-          for (let i = 0; i < 12; i++) await frame();
-          // Not the warm-up drawn once behind LIVE, which nobody sees and which takes itself away.
-          const parts = [...root.querySelectorAll('[data-testid], button')].filter(
-            (el) => !el.closest('[data-chip-warm-up]'),
-          );
-          const place = (el: Element) => Math.round(el.getBoundingClientRect().top * 10) / 10;
-          const at = parts.map(place);
-          const out = new Set<string>();
-          for (let i = 0; i < 20; i++) {
-            await frame();
-            parts.forEach((el, n) => {
-              // One taken away meanwhile (a finished fade's old picture) has not moved.
-              if (el.isConnected && place(el) !== at[n])
-                out.add(el.getAttribute('data-testid') ?? el.textContent);
-            });
-          }
-          return [...out];
-        });
-        expect(moved, `moved by itself at ${String(width)} × ${String(height)}`).toEqual([]);
-      }
+    const sizes: (readonly [number, number])[] = [
+      ...[1180, 1440].flatMap((width) => HEIGHTS.map((height) => [width, height] as const)),
+      // Windows: a 1920 × 1080 laptop at 125 %, the commonest one, and at 150 %, and a 1366 × 768 one at 125 %.
+      [1520, 777],
+      [1264, 633],
+      [1077, 527],
+    ];
+    for (const [width, height] of sizes) {
+      await sizeOperatorWindow(app, win, { width, height });
+      const moved = await column.evaluate(async (root) => {
+        const frame = () => new Promise((done) => requestAnimationFrame(done));
+        // The answer to the new size may take a few frames; after that nothing has a reason to move.
+        for (let i = 0; i < 12; i++) await frame();
+        // Not the warm-up drawn once behind LIVE, which nobody sees and which takes itself away.
+        const parts = [...root.querySelectorAll('[data-testid], button')].filter(
+          (el) => !el.closest('[data-chip-warm-up]'),
+        );
+        const place = (el: Element) => Math.round(el.getBoundingClientRect().top * 10) / 10;
+        const at = parts.map(place);
+        const out = new Set<string>();
+        for (let i = 0; i < 20; i++) {
+          await frame();
+          parts.forEach((el, n) => {
+            // One taken away meanwhile (a finished fade's old picture) has not moved.
+            if (el.isConnected && place(el) !== at[n])
+              out.add(el.getAttribute('data-testid') ?? el.textContent);
+          });
+        }
+        return [...out];
+      });
+      expect(moved, `moved by itself at ${String(width)} × ${String(height)}`).toEqual([]);
+    }
   } finally {
     await app.close();
   }

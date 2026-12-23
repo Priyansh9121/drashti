@@ -338,7 +338,7 @@ export function Dialog({
         tabIndex={-1}
         data-testid={testId}
         className={cx(
-          'flex flex-col border-line-strong bg-panel text-fg focus:outline-none',
+          'relative flex flex-col border-line-strong bg-panel text-fg focus:outline-none',
           // The thread it arrives with (layout-dialogs.css) keeps clear of its corners; Rekha's, a hair, runs along
           // the rule under the title.
           right

@@ -100,7 +100,8 @@
   gap: var(--room-tool, 0px);
   padding: var(--room-rail-padding, 0px);
   box-sizing: border-box;
-  overflow-y: auto;
+  /* Up and down alone: a tool on its way in from the right (motion/window-build31.ts) must not bring a bar to its foot. */
+  overflow: hidden auto;
 }
 .placed-tools[data-tool-placement='rail'] .placed-tool-trigger {
   width: var(--room-rail-width, 58px);
@@ -184,6 +185,12 @@
 @media (width >= 1200px) and (height >= 820px) {
   :root[data-arrangement='console'] .placed-tools[data-tool-placement='rail'] {
     --room-tool: 12px;
+  }
+}
+/* All ten tools in sight at Drashti's least on Windows too, 601 px inside: 2 px between them, not 4. */
+@media (height < 614px) {
+  :root[data-arrangement='console'] .placed-tools[data-tool-placement='rail'] {
+    --room-tool: 2px;
   }
 }
 :root[data-arrangement='console'] .placed-tools[data-tool-placement='rail'] {

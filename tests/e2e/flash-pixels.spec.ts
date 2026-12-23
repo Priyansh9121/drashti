@@ -21,7 +21,7 @@ import {
   windowShowing,
 } from './helpers';
 import { chosen } from './flash-29';
-import { canvasPixels, lightOf } from './pixels';
+import { canvasPixels, lightOf, PLAIN_COLOURS } from './pixels';
 import {
   drawPicture,
   engineState,
@@ -194,7 +194,12 @@ test('every transition at its shortest, Calm and Bold: at most 3 swings a second
   // Each kind six times (two movements, three pairs), held for its length as drawn (up to 1.5 s) and 300 ms more:
   // about 40 s a kind on a Mac.
   test.setTimeout(120_000 + KINDS.length * 60_000);
-  const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_CLOCK_HOLD: '1' });
+  const { app } = await launchApp(
+    { DRASHTI_WINDOWED_OUTPUTS: '1', DRASHTI_TEST_CLOCK_HOLD: '1' },
+    undefined,
+    {},
+    PLAIN_COLOURS,
+  );
   const win = await operatorPage(app);
   await operatorReady(win);
   const waits = await waitsFor(win);
