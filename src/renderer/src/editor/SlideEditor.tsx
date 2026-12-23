@@ -21,6 +21,7 @@ import { ConfirmDialog, Dialog, useFocusTrap } from '../ui/Dialog';
 import { KeepChangesDialog, SAVES_LIBRARY, savesLive } from '../ui/KeepChanges';
 import { plural } from '../ui/text';
 import { useEngine } from '../engine/engine-store';
+import { showQuiet } from '../engine/show-quiet';
 import type { TabItem } from '../ui/Tabs';
 import { TabPanel, Tabs } from '../ui/Tabs';
 import {
@@ -1119,7 +1120,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
                 <div
                   ref={notesBox}
                   id={notesId}
-                  data-reveal31=""
+                  data-reveal31={showQuiet() ? '' : undefined}
                   className="absolute inset-x-2 top-11 z-20 max-h-[calc(100%-3.25rem)] overflow-y-auto rounded-md shadow-overlay"
                 >
                   <SourceIssues
@@ -1183,7 +1184,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
               <div
                 ref={overBox}
                 id={overId}
-                data-reveal31=""
+                data-reveal31={showQuiet() ? '' : undefined}
                 // Clear of the slide's bottom row of buttons, its own among them (M1): never over its button.
                 className="absolute top-0 right-0 bottom-11 z-20 grid grid-rows-[auto_minmax(0,1fr)] shadow-overlay"
               >

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import '../../render/fonts.css';
 import '../../styles/app.css';
 import '../../styles/windows31.css';
+import { tellShowUp31 } from '../../engine/show-up31';
 import { preloadFonts } from '../../render/fonts';
 import { preloadStudioFonts } from '../../render/studio-fonts';
 import { reportRenderError } from '../../ui/render-errors';
@@ -23,6 +24,7 @@ void preloadFonts();
 preloadStudioFonts();
 // How much this computer can draw, read once it is idle: its previews' Max effects follow it (render/capability.ts).
 followCapability();
+tellShowUp31();
 installCardTilt31(document);
 const sendError = (report: Parameters<typeof window.drashti.app.renderError>[0]) =>
   window.drashti.app.renderError(report);

@@ -1,4 +1,4 @@
-import { BrowserWindow } from 'electron';
+import { BrowserWindow, screen } from 'electron';
 import { windowIcon } from './app-icon';
 import { diagnosticsMarked, keepTitleMarked } from './diagnostics-mark';
 import { loadPage } from './renderer';
@@ -7,6 +7,9 @@ import { quietTests } from './quiet';
 import { sw } from '../switches';
 import { operatorShownByTest } from '../opening/opening-start';
 import { openingPhotoArg, openingStartArg } from '../../shared/opening-light';
+
+/** What is wanted, or all the room there is; never under 400, whatever a remote session with no screen says it has. */
+const within = (wanted: number, room: number): number => Math.max(400, Math.min(wanted, room));
 
 /**
  * The operator window, opening on its appearance's window colour (Sessions 39–40), so it never flashes another; or,
@@ -19,11 +22,14 @@ export function createOperatorWindow(
   openingField?: string,
   openingPhoto?: string | null,
 ): BrowserWindow {
+  // Never larger than the desktop, nor its least size (alpha.31): a 1366 × 768 laptop at 125 % has about 1093 × 570 of
+  // it, and the covers and clears at the window's foot lay under Windows' taskbar, with no way to make it shorter.
+  const area = screen.getPrimaryDisplay().workArea;
   const win = new BrowserWindow({
-    width: 1440,
-    height: 900,
-    minWidth: 1024,
-    minHeight: 640,
+    width: within(1440, area.width),
+    height: within(900, area.height),
+    minWidth: within(1024, area.width),
+    minHeight: within(640, area.height),
     show: false,
     title: 'Drashti',
     backgroundColor: openingField ?? background,

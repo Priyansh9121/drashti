@@ -54,7 +54,7 @@ export function SoundOutput() {
         </Select>
       </label>
       {!checked && (
-        <p className="text-xs text-muted">
+        <p role="status" className="text-xs text-muted">
           <Words31>Looking for sound outputs…</Words31>
         </p>
       )}

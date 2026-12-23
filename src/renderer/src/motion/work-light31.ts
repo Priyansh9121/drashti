@@ -22,7 +22,8 @@ export const endedWell31 = (words: string): boolean =>
   );
 
 type Colour = readonly [number, number, number];
-const hex = (c: Colour) => `#${c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+export const hex31 = (c: Colour): string =>
+  `#${c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
 const mixed = (top: Colour, share: number, under: Colour): Colour => [
   top[0] * share + under[0] * (1 - share),
   top[1] * share + under[1] * (1 - share),
@@ -44,6 +45,12 @@ export function groundsUnder31(node: Element): Colour[] {
     if (flat[3] > 0) over.push([flat]);
     if (flat[3] < 0.99) continue;
     let grounds: Colour[] = [[flat[0], flat[1], flat[2]]];
+    // Pools of light drift over the window's own ground (styles/light31.css): it is that at their strongest too.
+    const lit31 = getComputedStyle(doc.documentElement).getPropertyValue('--console-wbg').trim();
+    if (lit31 !== '' && at.matches('[data-light-ground31]')) {
+      const [r, g, b] = channels31(lit31, doc);
+      grounds.push([r, g, b]);
+    }
     for (const layer of over.reverse().slice(1))
       grounds = grounds
         .flatMap((under) => layer.map(([r, g, b, a]) => mixed([r, g, b], a, under)))
@@ -65,10 +72,10 @@ export function workColours31(
   const first = grounds[0];
   if (!first) return null;
   const worst = (colour: Colour) =>
-    Math.min(...grounds.map((ground) => contrastRatio(hex(colour), hex(ground))));
+    Math.min(...grounds.map((ground) => contrastRatio(hex31(colour), hex31(ground))));
   const least = Math.min(worst(words), WORDS_CONTRAST_AIM + 0.2);
   // The light is on the words' own side of the ground, or a moment between the two would be the ground's own colour.
-  const far: Colour = luminance(hex(words)) > luminance(hex(first)) ? [255, 255, 255] : [0, 0, 0];
+  const far: Colour = luminance(hex31(words)) > luminance(hex31(first)) ? [255, 255, 255] : [0, 0, 0];
   const band = worst(far) > worst(words) ? far : words;
   let base = words;
   for (let share = 0.98; share >= 0.5; share -= 0.02) {
@@ -76,5 +83,21 @@ export function workColours31(
     if (worst(quieter) < least) break;
     base = quieter;
   }
-  return { base: hex(base), band: hex(band) };
+  return { base: hex31(base), band: hex31(band) };
+}
+
+/** Sets the light's two colours on words, for what they and the ground under them are now (ui/answers31.css). */
+export function lightWords31(node: HTMLElement): void {
+  node.style.removeProperty('--work-base31');
+  node.style.removeProperty('--work-band31');
+  // A button that turns itself off for its work eases to its new colours: read where they go, not where they were.
+  const control = node.closest<HTMLElement>('button');
+  const eases = control?.style.transition ?? '';
+  if (control) control.style.transition = 'none';
+  const [r, g, b] = channels31(getComputedStyle(node).color, node.ownerDocument);
+  const colours = workColours31([r, g, b], groundsUnder31(node));
+  if (control) control.style.transition = eases;
+  if (!colours) return;
+  node.style.setProperty('--work-base31', colours.base);
+  node.style.setProperty('--work-band31', colours.band);
 }

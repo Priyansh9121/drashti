@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { groupPlaces31 } from './group-lift31';
+import { groupPlaces31, keptInRow31 } from './group-lift31';
 
 const row = (n: number) =>
   Array.from({ length: n }, (_, i) => ({ left: i * 40, top: 0, width: 32, height: 32 }));
@@ -27,4 +27,14 @@ it('leaves all in their places with none pointed at', () => {
     { x: 0, y: 0 },
     { x: 0, y: 0 },
   ]);
+});
+it('keeps words that move in a row inside its edge, however little room it has', () => {
+  // The chat's rows: 4 px of room over and under two lines, in a 1 px edge.
+  const row = { left: 0, top: 100, width: 200, height: 46 };
+  const words = { left: 9, top: 105, width: 120, height: 36 };
+  expect(keptInRow31({ x: 0, y: -6 }, words, row)).toEqual({ x: 0, y: -4 });
+  expect(keptInRow31({ x: 0, y: 7 }, words, row)).toEqual({ x: 0, y: 4 });
+  expect(keptInRow31({ x: -20, y: 3 }, words, row)).toEqual({ x: -8, y: 3 });
+  // Words as tall as their row have nowhere to go.
+  expect(keptInRow31({ x: 0, y: -6 }, { ...words, top: 100, height: 46 }, row)).toEqual({ x: 0, y: 0 });
 });

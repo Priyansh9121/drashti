@@ -49,6 +49,9 @@ export function ConsoleChoicePill({
       if (!node || !host || !on) return;
       const rect = on.getBoundingClientRect(),
         box = host.getBoundingClientRect();
+      // Its dialog may be opening from its button just now, all of it drawn smaller (motion/pour31.ts).
+      const drawn = host.offsetWidth > 0 ? box.width / host.offsetWidth : 1;
+      const size = Math.abs(drawn - 1) > 0.02 ? drawn : 1;
       const target = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
       if (
         last.current &&
@@ -59,10 +62,10 @@ export function ConsoleChoicePill({
         return;
       const from = last.current ? node.getBoundingClientRect() : leaving.get(group);
       animation.current?.cancel();
-      node.style.left = `${rect.left - box.left - host.clientLeft}px`;
-      node.style.top = `${rect.top - box.top - host.clientTop}px`;
-      node.style.width = `${rect.width}px`;
-      node.style.height = `${rect.height}px`;
+      node.style.left = `${(rect.left - box.left) / size - host.clientLeft}px`;
+      node.style.top = `${(rect.top - box.top) / size - host.clientTop}px`;
+      node.style.width = `${rect.width / size}px`;
+      node.style.height = `${rect.height / size}px`;
       last.current = target;
       const plan = choicePlan30('pill', enabled && consolePointerMotion30());
       if (move && from && plan && from.width > 0 && target.width > 0)

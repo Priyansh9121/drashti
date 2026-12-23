@@ -198,15 +198,6 @@ export const copiedElementsSchema: z.ZodType<CopiedElements> = z.object({
   height: z.number().int().min(16).max(16384),
 });
 
-/** A slide as the editor has it, for "Make a theme from this slide". */
-export interface ThemeSlide {
-  width: number;
-  height: number;
-  background: string | null;
-  elements: SlideElement[];
-  cues: EditCue[];
-}
-
 // ---- checks for a save arriving over IPC ----------------------------------------------
 
 const MAX_SLIDES = 2_000;
@@ -275,14 +266,6 @@ export function masterFromJson(text: string | null | undefined): EditSlide | und
   }
 }
 
-export const themeSlideSchema: z.ZodType<ThemeSlide> = z.object({
-  width: z.number().int().min(16).max(16384),
-  height: z.number().int().min(16).max(16384),
-  background: hexColorSchema.nullable(),
-  elements: z.array(slideElementSchema).max(500),
-  cues: z.array(cueSchema).max(100),
-});
-
 export const editDocSchema: z.ZodType<EditDoc> = z
   .object({
     presentationId: idSchema,
@@ -323,11 +306,6 @@ export function slidesOf(doc: EditDoc): EditSlide[] {
 /** Every editable canvas, with the master once, before the playable slides. */
 export function editableSlidesOf(doc: EditDoc): EditSlide[] {
   return [...(doc.master ? [doc.master] : []), ...slidesOf(doc)];
-}
-
-/** The group a slide is in. */
-export function groupOf(doc: EditDoc, slideId: string): EditGroup | undefined {
-  return doc.groups.find((g) => g.slides.some((s) => s.id === slideId));
 }
 
 /** Text that only reads right in a legacy font: its box can be moved and resized, not edited. */

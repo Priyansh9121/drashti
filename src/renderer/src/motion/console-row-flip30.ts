@@ -1,5 +1,5 @@
 import { CONSOLE_MOTION30 } from './console-motion30';
-import { consolePointerEnabled30 } from './console-pointer-bindings30';
+import { consolePointerEnabled30, consolePointerStarts30 } from './console-pointer-bindings30';
 import { flipOffset30 } from './console-pointer-drag30';
 const moves = new WeakMap<HTMLElement, Animation>();
 const currentY = (row: HTMLElement): number => {
@@ -24,7 +24,7 @@ export function consoleFlipRows30(
   attribute: string,
   before: Map<string, number>,
 ): boolean {
-  if (!consolePointerEnabled30(list.ownerDocument)) return false;
+  if (!consolePointerStarts30(list.ownerDocument)) return false;
   const win = list.ownerDocument.defaultView;
   if (!win) return false;
   for (const row of list.querySelectorAll<HTMLElement>(`[${attribute}]`)) {

@@ -14,6 +14,8 @@ import { watchGpuRestarts } from '../render/media-attempts';
 import { preloadFonts } from '../render/fonts';
 import { preloadStudioFontsOnceDrawn } from '../render/studio-fonts';
 import { preloadTemplateDesignsOnceDrawn29 } from '../render/template-designs-29';
+import { onceDrawnAndIdle } from '../render/once-drawn-idle';
+import { loadThreeBackends } from '../render/three-effects';
 import { PlacedInParent } from '../render/Placed';
 import { SceneBoundary } from '../render/SceneBoundary';
 import { WarmUp } from '../render/LazyWarmUp';
@@ -173,6 +175,13 @@ function Program() {
     if (!ready) return;
     return preloadTemplateDesignsOnceDrawn29();
   }, [ready]);
+  // And what draws an effect on the graphics chip, as a hall screen's page does (output/main.tsx): with no warm-up of
+  // its own (alpha.31), the first Max lower third or transition on the stream never waits for it. Never for sound alone.
+  const drawsPicture = context?.picture === true;
+  useEffect(() => {
+    if (!ready || !drawsPicture || chipless) return;
+    return onceDrawnAndIdle(() => void loadThreeBackends().catch(() => undefined));
+  }, [ready, drawsPicture, chipless]);
   // Tests only: the clock held at one moment, as the outputs' are, so the stream's picture can be compared
   // with the hall's part-way through a transition (Session 27).
   useEffect(() => window.drashti.output.onTestClock(holdClock), []);

@@ -18,6 +18,7 @@ import {
 } from '../../../shared/access-list';
 import { gmailKey, type AccessPerson } from '../../../shared/access-protocol';
 import { Badge } from '../ui/Badge';
+import { ConsoleIcon30 } from '../ui/ConsoleButtonPaint30';
 import { cx } from '../ui/cx';
 import { ArrowDown, ArrowUp, ArrowUpDown } from '../ui/icons';
 import { layoutRows, scrollToShow, visibleRows } from '../ui/virtual';
@@ -401,7 +402,11 @@ export function AccessTable({
                     }}
                   >
                     <span className="truncate">{c.label}</span>
-                    <Arrow size={12} aria-hidden="true" className={cx('shrink-0', !sorted && 'text-faint')} />
+                    <ConsoleIcon30
+                      icon={Arrow}
+                      size={12}
+                      className={cx('shrink-0', !sorted && 'text-faint')}
+                    />
                   </button>
                 </th>
               );

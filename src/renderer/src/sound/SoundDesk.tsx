@@ -3,7 +3,7 @@ import type { SoundDeskProps } from './sound-desk-contract';
 import { SOUND_DESK_HEIGHT_PX, SOUND_DESK_MIN_WIDTH_PX } from './sound-desk-contract';
 import './sound-desk.css';
 
-export type { SoundDeskProps, SoundDeskTrack } from './sound-desk-contract';
+export type { SoundDeskProps } from './sound-desk-contract';
 export { SOUND_DESK_HEIGHT_PX, SOUND_DESK_MIN_WIDTH_PX } from './sound-desk-contract';
 
 /** Layout only: the original audio row and complete SoundLevels retain their own controls and commands. */

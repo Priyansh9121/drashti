@@ -1,17 +1,10 @@
-import { isBigMoment30 } from '../../../shared/big-moments30';
-import { TransitionOptions30 } from '../ui/TransitionOptions30';
+import { transitionNote31, TransitionSelect31 } from '../ui/TransitionOptions30';
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import type { ReactNode } from 'react';
 import { phase2DurationOnSelection } from '../../../shared/phase2-transition-registry';
 import { PaceField } from './TransitionPace';
-import {
-  BOLD_ONLY_KINDS,
-  CUT,
-  TRANSITION_NAMES,
-  type Transition,
-  type TransitionKind,
-} from '../../../shared/model';
+import { CUT, TRANSITION_NAMES, type Transition, type TransitionKind } from '../../../shared/model';
 import type { EditDoc, EditSlide } from '../../../shared/slide-edit';
 import { DARKEN_STRENGTHS } from '../../../shared/model';
 import { cueInputName, slidesOf } from '../../../shared/slide-edit';
@@ -135,15 +128,16 @@ function TransitionField({
   testId: string;
 }) {
   const choice = value === null ? 'none' : value.kind;
+  const note = transitionNote31(choice);
   return (
     <div className="space-y-2">
       <Field label={label}>
-        <Select
+        <TransitionSelect31
           className="w-full"
           data-testid={testId}
           value={choice}
-          onChange={(e) => {
-            const v = e.target.value;
+          plain={[...(noneLabel === null ? [] : [['none', noneLabel] as const]), ['cut', 'Cut (at once)']]}
+          onChoose={(v) => {
             if (v === 'none') onChange(null);
             else if (v === 'cut') onChange(CUT);
             else
@@ -156,23 +150,14 @@ function TransitionField({
                 ),
               });
           }}
-        >
-          {noneLabel !== null && <option value="none">{noneLabel}</option>}
-          <option value="cut">Cut (at once)</option>
-          <TransitionOptions30 />
-        </Select>
+        />
       </Field>
-      {value && (BOLD_ONLY_KINDS.includes(value.kind) || isBigMoment30(value.kind)) && (
-        <p className="pl-2 text-xs text-muted" data-testid={`${testId}-bold-note`}>
-          {isBigMoment30(value.kind)
-            ? `${value.kind === 'whirlwind' ? 'The boldest change: the slide breaks into pieces. Not for a slide with a murti or a saint’s photo.' : 'Big moments are calm changes.'} Reduced motion and screens that cannot draw them smoothly use Fade.`
-            : 'It moves the words only on screens whose Look is Bold; other screens fade. Pictures always fade.'}
-        </p>
-      )}
-      {value?.kind === 'words' && (
-        <p className="pl-2 text-xs text-muted" data-testid={`${testId}-words-note`}>
-          For titles and announcements: a kirtan's slides play it as Line cascade on Bold screens; other
-          screens fade.
+      {note && (
+        <p
+          className="pl-2 text-xs text-muted"
+          data-testid={`${testId}-${choice === 'words' ? 'words' : 'bold'}-note`}
+        >
+          {note}
         </p>
       )}
       {value && value.kind !== 'cut' && (

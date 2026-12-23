@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DEFAULT_LOWER_THIRD_LOOK } from '../../src/shared/lower-thirds';
 import { settled } from './a11y';
+import { neverMoves } from './every-frame';
 import {
   chooseMenuItem,
   closeLibrary,
@@ -20,6 +21,7 @@ import {
 } from './helpers';
 import { helpOn } from './help';
 import { type ExpectedLiveTool, selectLiveTool } from './live-tools';
+import { sizeOperatorWindow } from './window-size';
 
 /*
  * Motion in the interface (Session 26g, "Rising"): show controls, thumbnails and the live picture
@@ -1260,6 +1262,87 @@ test('Lively never moves a show control or the live picture, starts nothing as t
   await expect(next.locator('html')).toHaveAttribute('data-opened', '');
   expect(await running(next)).toEqual([]);
   await again.app.close();
+});
+
+/*
+ * alpha.31: the tests above choose a colour whose light stands still, as a passing light is movement too. So here, in the
+ * colour with the most of it (Palace Sunrise, five pools of light and a glint along its metal, which slow to rest as
+ * something goes live and go on after Clear all), only the boxes of the keys that change the show are read, in every
+ * frame, as each is pressed by the pointer and by its key.
+ */
+test('in a colour with moving light, Next, Back, Oops, Black-out and Clear all stay where they are as each is pressed', async () => {
+  test.setTimeout(120_000);
+  const { app } = await launchApp(WITH_CHIP);
+  const win = await operatorPage(app);
+  await sizeOperatorWindow(app, win, { width: 1280, height: 720 });
+  await operatorReady(win);
+  await expect(win.locator('html')).toHaveAttribute('data-chip', 'yes');
+  await interfaceMotion(win, 'lively');
+  await win.evaluate(() => (globalThis as PageGlobals).drashti.appearance.choose('s75'));
+  await expect(win.locator('html')).toHaveAttribute('data-look-motion', /light/u);
+  const presentation = await win.evaluate(
+    async () =>
+      (await (globalThis as PageGlobals).drashti.library.listPresentations()).find((p) => p.slideCount > 3)
+        ?.id ?? '',
+  );
+  await dispatch(win, { type: 'goLive', presentationId: presentation, slideIndex: 0 });
+  await expect(win.locator('#live-preview-title')).toHaveAttribute('data-lit', 'true');
+  const KEYS = {
+    Next: '[data-testid="show-next"]',
+    Back: '[data-testid="show-back"]',
+    Oops: '[data-testid="show-oops"]',
+    'Black-out': '[data-testid="blackout-button"]',
+    'Clear all': '[data-bar-room="clear-all"] button',
+  };
+  const changed = async (act: () => Promise<void>) => {
+    const revision = () =>
+      win.evaluate(async () => (await (globalThis as PageGlobals).drashti.engine.snapshot()).rev);
+    const before = await revision();
+    await act();
+    await expect.poll(revision, 'the show changed').toBeGreaterThan(before);
+  };
+  const press = (name: keyof typeof KEYS) =>
+    neverMoves(win, Object.values(KEYS), `${name} pressed`, () =>
+      changed(() => win.locator(KEYS[name]).click()),
+    );
+  // Nor does a script play anything on them (motion/answers-bindings31.ts hears every press in the window).
+  await win.evaluate(() => {
+    const w = globalThis as typeof globalThis & { playedOnShow31?: string[] };
+    const played: string[] = (w.playedOnShow31 = []);
+    const own = Object.getOwnPropertyDescriptor(Element.prototype, 'animate')?.value as Element['animate'];
+    Element.prototype.animate = function (this: Element, ...how) {
+      if (this.closest('[data-show-control]')) played.push(this.outerHTML.slice(0, 160));
+      return own.apply(this, how);
+    };
+  });
+  await press('Next');
+  await press('Next');
+  await press('Back');
+  await press('Oops');
+  await press('Black-out');
+  await press('Black-out');
+  await neverMoves(win, Object.values(KEYS), 'Next and Back by their keys', async () => {
+    await changed(() => win.keyboard.press('ArrowRight'));
+    await changed(() => win.keyboard.press('ArrowLeft'));
+  });
+  await press('Clear all');
+  expect(
+    await win.evaluate(
+      () => (globalThis as typeof globalThis & { playedOnShow31?: string[] }).playedOnShow31,
+    ),
+    'nothing is played on a show control',
+  ).toEqual([]);
+  // And a key is Next's at once: all that hears it in the window is done in under 2 ms, 50 times over.
+  const heldMs = await win.getByTestId('show-next').evaluate((next) => {
+    const took = Array.from({ length: 50 }, () => {
+      const from = performance.now();
+      next.dispatchEvent(new KeyboardEvent('keydown', { key: 'F13', bubbles: true, cancelable: true }));
+      return performance.now() - from;
+    });
+    return took.sort((a, b) => a - b)[25] ?? Infinity;
+  });
+  expect(heldMs, 'how long the window’s listeners hold a key').toBeLessThan(2);
+  await app.close();
 });
 
 /*

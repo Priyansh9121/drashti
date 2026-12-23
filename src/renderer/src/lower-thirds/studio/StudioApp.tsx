@@ -269,7 +269,6 @@ export function StudioApp() {
                         key={b}
                         type="button"
                         role="radio"
-                        data-key31=""
                         aria-checked={b === backdrop}
                         tabIndex={radioTabIndex(b === backdrop, i, true)}
                         // One choice card (X4): its fill and edge answer the pointer, not only its words.

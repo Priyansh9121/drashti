@@ -117,7 +117,8 @@
 .arrangement-transport [data-testid='up-next-words'] > span:last-child {
   color: var(--color-fg);
 }
-.arrangement-transport [data-testid='next-up'] {
+/* Its frame once something is next; an empty one keeps its own quiet dashes (alpha.31: they were as black as words). */
+.arrangement-transport [data-testid='next-up']:not([data-kind='none']) {
   border-color: var(--color-next-fg);
 }
 .arrangement-transport [data-testid='up-next-dot'] {
@@ -298,6 +299,21 @@
     100% 5px;
   background-repeat: no-repeat;
   background-attachment: local, local, scroll, scroll;
+}
+/* The approved colours name neither role, and the whole cue was void: no shadow said there was more (alpha.31). LIVE lies
+   clear on its panel, which may be glass; only the covers at the two ends of a list that scrolls are solid. */
+@media not (forced-colors: active) {
+  :root[data-arrangement='console']:not([data-appearance^='own-']) .arrangement-live {
+    --zone-right-surface: transparent;
+    --zone-right-edge: var(--color-field);
+  }
+  :root[data-arrangement='console']:not([data-appearance^='own-'])
+    [data-live-lower-scrolls='true']
+    .arrangement-live
+    [data-live-lower] {
+    --zone-right-surface: var(--console-s1);
+    background-color: transparent;
+  }
 }
 
 /* Shared native LIVE and Simple transport retain their old values outside Console. */

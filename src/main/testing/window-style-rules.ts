@@ -28,7 +28,7 @@ export const windowStyleSheets = (): { file: string; css: string }[] =>
     .map((path) => ({ file: path, css: readFileSync(new URL(path, ROOT), 'utf8') }));
 
 /** A selector list split at its own commas (not those inside :is(), :has(), :not() or an attribute). */
-function selectorsOf(list: string): string[] {
+export function selectorsOf(list: string): string[] {
   const out: string[] = [];
   let depth = 0;
   let from = 0;

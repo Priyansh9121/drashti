@@ -345,7 +345,7 @@
         background-size: 3px 100%;
         box-shadow: var(--row-key-line, none);
         border-inline-start-color: transparent;
-        font-weight: 600;
+        font-weight: 700;
       }
       &[data-item-kind='header'] {
         color: var(--console-quiet-s1);
@@ -414,7 +414,7 @@
         color: var(--console-quiet-s1);
         &[data-up] {
           color: var(--console-tx);
-          font-weight: 600;
+          font-weight: 700;
         }
       }
       @container (height < 180px) {
@@ -525,7 +525,7 @@
       & [data-zone='middle'] {
         --under-name: 12px;
       }
-      & [data-strip]:has(> [data-testid='playlist-title']) > svg:first-child {
+      & [data-strip] > svg:first-child:has(~ [data-testid='playlist-title']) {
         display: none;
       }
       & [data-strip] > [data-testid='playlist-title'] {

@@ -10,6 +10,9 @@ import type { MotionKind } from './appearances';
  *  - streaming or recording on a slow computer (four logical cores or fewer): the stream's encoder comes first;
  *  - the window still opening (Session 26g: it opens settled) or hidden.
  * Anything that holds it stops it at once; it starts again by itself when nothing does.
+ *
+ * Moving, it still rests for as long as anything is live, on air or recorded (the owner, 23 Dec 2026: "such design can
+ * cause issues while live sabha, distraction"), slowed down to rest and into motion again: appearance/light-pace31.ts.
  */
 
 /** A slow computer has this many logical cores or fewer (Q60-45). */

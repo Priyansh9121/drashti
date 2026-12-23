@@ -26,7 +26,7 @@ export function PdfMarkMotion() {
         <label className="flex items-center gap-2 text-xs">
           <input
             type="checkbox"
-            className="h-4 w-4 accent-primary"
+            className="h-4 w-4 accent-accent"
             aria-label="Comes in on click"
             disabled={busy || selected.length === 0}
             checked={selected.length > 0 && selected.every((mark) => mark.pdfMark?.clickOrder !== undefined)}

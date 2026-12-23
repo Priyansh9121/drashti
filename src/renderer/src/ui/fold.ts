@@ -236,7 +236,7 @@ function alphaOf(colour: string): number {
 }
 
 /** What is drawn behind `el`: the first background on it or around it that hides what is under it. */
-function backgroundOf(el: Element): string {
+export function backgroundOf(el: Element): string {
   for (let at: Element | null = el; at; at = at.parentElement) {
     const colour = getComputedStyle(at).backgroundColor;
     if (alphaOf(colour) >= 0.99) return colour;

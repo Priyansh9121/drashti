@@ -7,7 +7,7 @@ import { WallpapersPanel, WallpaperTile, WallpaperTileView, wallpaperTarget } fr
 import { WallpaperPickerView } from './WallpaperPicker';
 
 const data = vi.hoisted(() => {
-  const state: { view: WallpapersView; editing: null; asking: null } = {
+  const state: { view: WallpapersView | null; initialReadSettled?: boolean; editing: null; asking: null } = {
     view: { wallpapers: [], chosenId: null, quotesToDraw: null },
     editing: null,
     asking: null,
@@ -48,6 +48,16 @@ describe('the approved wallpaper picker retains the real panel', () => {
     expect(html).not.toContain('data-testid="wallpaper-none"');
     expect(html).toContain('No wallpapers yet');
     expect(html).toContain('Drag pictures here to add them');
+  });
+  it('says there are none only once they were read, or could not be', () => {
+    vi.stubGlobal('document', { readyState: 'loading' });
+    const drawn = () => renderToStaticMarkup(<WallpapersPanel fill picker onClose={() => undefined} />);
+    data.state.view = null;
+    data.state.initialReadSettled = false;
+    expect(drawn()).not.toContain('No wallpapers yet');
+    data.state.initialReadSettled = true;
+    expect(drawn()).toContain('No wallpapers yet');
+    delete data.state.initialReadSettled;
   });
   it('has only real wallpapers, the count and original missing-file Find access', () => {
     vi.stubGlobal('document', { readyState: 'loading' });

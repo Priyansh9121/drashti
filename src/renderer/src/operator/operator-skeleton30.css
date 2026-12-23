@@ -30,7 +30,8 @@
 
 /* ---------- its shapes ---------- */
 [data-skeleton-shape30] {
-  --bone31: color-mix(in srgb, var(--color-fg) 7%, var(--color-panel));
+  /* On the ground it lies on: 7 % of the panel's own white was not seen on a light colour's grey ground (1.00 to 1.06). */
+  --bone31: color-mix(in srgb, var(--color-fg) 12%, var(--skeleton-ground31, var(--color-panel)));
   position: relative;
   display: block;
   min-width: 0;
@@ -197,6 +198,12 @@
   }
   &[data-phase='leaving'] [data-skeleton-face31] {
     animation: skeleton-stays31 280ms cubic-bezier(0.45, 0, 0.35, 1) forwards;
+  }
+}
+/* A contrast theme paints every ground in the window's own colour: there the shapes are their edges. */
+@media (forced-colors: active) {
+  [data-skeleton-shape30] > i {
+    border: 1px solid GrayText;
   }
 }
 /* By a key, or with the mouse not in use, the real thing is simply there. */

@@ -220,7 +220,7 @@ function WifiJoinState({ editable }: { editable: boolean }) {
       <SectionTitle>1. Join the Wi-Fi</SectionTitle>
       {error && <Notice tone="warning">{error}</Notice>}
       {!loaded ? (
-        <p className="text-sm text-muted">
+        <p role="status" className="text-sm text-muted">
           <Words31>Reading Wi-Fi details…</Words31>
         </p>
       ) : editable && editing ? (

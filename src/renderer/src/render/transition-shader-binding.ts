@@ -4,7 +4,7 @@ import { createLineDrawingBackend30 } from './line-drawing30';
 import { createLetterPortalBackend30 } from './letter-portal30';
 import { createPhotoTunnelBackend30 } from './photo-tunnel30';
 import { createGoldDustBackend30 } from './gold-dust30';
-import { createWhirlwindBackend31 } from './whirlwind31';
+import { createWhirlwindBackend31, WHIRLWIND_WAITS31 } from './whirlwind31';
 import type { Size } from '../../../shared/scaling';
 import type {
   Phase2TransitionKind,
@@ -104,6 +104,9 @@ export function bindTransitionShader(
   } | null = null;
   let session: OutputEffectSession | null = null;
   let last: { progress: number; wordProgress: number; size: Size } | null = null;
+  /** Where it was first asked to draw, and where Whirlwind began, if it had to wait for its pictures. */
+  let first: number | null = null,
+    from = 0;
   const roots = () => [...options.incoming(), ...options.outgoing()];
   const restore = () => {
     options.canvas.style.display = 'none';
@@ -218,6 +221,9 @@ export function bindTransitionShader(
     typeof MutationObserver === 'undefined'
       ? null
       : new MutationObserver((records) => {
+          // A Big moment flies the two pictures it took: a Timer's next second is not a reason to take them again,
+          // which held every piece still until they came. Its digits are right again as the slide lands.
+          if (nativeMoment && images) return;
           if (
             records.some(
               (record) =>
@@ -254,6 +260,7 @@ export function bindTransitionShader(
   const binding: TransitionShaderBinding = {
     paint(progress, wordProgress, size) {
       last = { progress, wordProgress, size };
+      first ??= progress;
       if (disposed || superseded || !visible()) return 'inactive';
       if (failed) return 'fallback';
       if ((nativeMoment ? progress : wordProgress) >= 1) {
@@ -298,6 +305,12 @@ export function bindTransitionShader(
                   : createGoldDustBackend30
           : threeBackendsNow()?.createOutputEffectBackend);
       if (!make) return 'pending';
+      // Ready a little late, Whirlwind still begins at its beginning (the slide whole, then the crack), and ends when it
+      // should. Sought back before that, it is on the clock's own time again.
+      if (!session)
+        from =
+          options.shader === 'whirlwind' && progress > first && progress <= WHIRLWIND_WAITS31 ? progress : 0;
+      else if (progress < from) from = 0;
       session ??= createOutputEffectSession(
         {
           ...options,
@@ -341,7 +354,7 @@ export function bindTransitionShader(
         nativePaintKey?.every((value, index) => value === nativeKey[index]) === true;
       if (
         !session.draw(options.shader, {
-          progress: nativeMoment ? progress : wordProgress,
+          progress: nativeMoment ? (progress - from) / (1 - from) : wordProgress,
           ...(nativeMoment ? { reuseSnapshot } : {}),
           size: nativeMoment ? images.pixels : size,
           outgoing: images.outgoing,

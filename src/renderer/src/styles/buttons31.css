@@ -38,10 +38,6 @@
     --k3-band: light-dark(rgb(255 255 255 / 85%), rgb(255 255 255 / 9%));
     --k3-tint: light-dark(rgb(255 255 255 / 45%), rgb(255 255 255 / 5%));
     --k3-shade: light-dark(rgb(30 30 40 / 9%), rgb(0 0 0 / 22%));
-    --k3-well: light-dark(
-      color-mix(in oklab, var(--console-s3), #000000 3%),
-      color-mix(in oklab, var(--console-bg), #000000 45%)
-    );
     --k3-ball: radial-gradient(62% 62% at 38% 26%, #ffffff, #ececef 45%, #a4a6ad 100%);
 
     /* What a key is made of, worked out on the key so that each takes its own colours. A state changes these alone: the key
@@ -317,7 +313,7 @@
         [aria-pressed='true'],
         [aria-selected='true']
       ),
-    & [data-key31]:not([data-muted]):is([aria-checked='true'], [aria-pressed='true']),
+    & [data-key31]:not([data-muted]):is([aria-checked='true'], [aria-pressed='true'], [aria-selected='true']),
     &
       [data-variant]:not(
         [data-variant='primary'],

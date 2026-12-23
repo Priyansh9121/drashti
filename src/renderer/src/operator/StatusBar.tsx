@@ -116,7 +116,8 @@ function ImportStatus() {
             describes={false}
             className="min-w-0"
           >
-            <span className="block min-w-0 truncate leading-normal">
+            {/* Read out as one line, never its changed figures alone (the cards' place is a live region). */}
+            <span aria-atomic="true" className="block min-w-0 truncate leading-normal">
               <Words31 working>Importing</Words31> <RollNumber30 value={active.done} /> of{' '}
               <RollNumber30 value={active.total} />
               {active.current ? ` · ${active.current}` : ''}

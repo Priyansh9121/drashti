@@ -1,0 +1,49 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { showUpNow31 } from '../engine/show-up31';
+import { tellShow31 } from './show-asked31';
+import { flourish31, showpiece31 } from './showpiece31';
+
+const page = vi.hoisted(() => ({ live: false, mouse: true, lively: true }));
+vi.mock('../engine/engine-store', () => ({ getCurrentEngineState: () => ({ layers: {} }) }));
+vi.mock('../engine/something-live', () => ({ somethingLive: () => page.live }));
+vi.mock('../ui/motion', () => ({ livelyNow: () => page.lively }));
+vi.mock('../ui/use-console-motion30', () => ({ consolePointerMotion30: () => page.mouse }));
+
+const computer = (perf?: string) => {
+  vi.stubGlobal('document', { documentElement: { dataset: perf === undefined ? {} : { perf } } });
+};
+afterEach(() => {
+  Object.assign(page, { live: false, mouse: true, lively: true });
+  vi.unstubAllGlobals();
+});
+
+it('plays neither in a window that never said how to ask for the show (the lock screen, the access list)', () => {
+  computer('capable');
+  expect([showpiece31(), flourish31()]).toEqual([false, false]);
+  // As every window with the engine does as it starts, and for all the tests below.
+  tellShow31(showUpNow31, () => undefined);
+  expect([showpiece31(), flourish31()]).toEqual([true, true]);
+});
+
+it('plays the big ones on a capable computer, and on one Main has said nothing of', () => {
+  for (const perf of ['capable', undefined]) {
+    computer(perf);
+    expect(showpiece31(), String(perf)).toBe(true);
+  }
+});
+
+it('keeps the big ones off a computer that draws slowly (the owner: “older PCs can’t handle it”), and the small ones on', () => {
+  for (const perf of ['light', 'minimal']) {
+    computer(perf);
+    expect(showpiece31(), perf).toBe(false);
+    expect(flourish31(), perf).toBe(true);
+  }
+});
+
+it('plays neither while anything is live, for the keyboard, or with movement off', () => {
+  computer('capable');
+  for (const off of [{ live: true }, { mouse: false }, { lively: false }]) {
+    Object.assign(page, { live: false, mouse: true, lively: true }, off);
+    expect([showpiece31(), flourish31()], JSON.stringify(off)).toEqual([false, false]);
+  }
+});

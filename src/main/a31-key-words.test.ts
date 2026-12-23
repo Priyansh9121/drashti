@@ -38,7 +38,7 @@ function parts(list: string, at = ','): string[] {
     if (ch === '(') depth += 1;
     if (ch === ')') depth -= 1;
     if (ch === at && depth === 0) out.push('');
-    else out[out.length - 1] += ch;
+    else out.push((out.pop() ?? '') + ch);
   }
   return out.map((p) => p.trim()).filter((p) => p !== '');
 }
@@ -108,8 +108,8 @@ function paint(value: string): Paint {
   const { args } = inside(value, 0);
   if (value.startsWith('color-mix(in oklab')) {
     const [, one = '', two = ''] = parts(args);
-    const [[a = '', sa], [b = '', sb]] = [one, two].map(
-      (p) => /^(.*?)(?:\s+([\d.]+)%)?$/u.exec(p)?.slice(1) ?? [],
+    const [[a, sa], [b, sb]] = [one, two].map(
+      (p) => /^(.*?)(?:\s+([\d.]+)%)?$/u.exec(p)?.slice(1) ?? ['', undefined],
     ) as [[string, string?], [string, string?]];
     const share = sa !== undefined ? Number(sa) / 100 : sb !== undefined ? 1 - Number(sb) / 100 : 0.5;
     const [x, y] = [paint(a), paint(b)];
