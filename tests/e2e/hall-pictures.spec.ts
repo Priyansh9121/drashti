@@ -523,9 +523,14 @@ test('the hall and the stream never show black, nor what a cover hid, while a sl
     await send({ type: 'clearAll' });
     await both({ seen: 'wallpaper' });
   };
-  /** Each page opened again onto the video: nothing it drew before is at hand, so the slide's picture comes late again. */
+  /** Each page opened again onto the video, nothing it drew before kept: the slide's picture comes late again. */
   const openedAgain = async () => {
-    for (const page of Object.values(pages)) await page.reload();
+    for (const page of Object.values(pages)) {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Network.enable');
+      await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
+      await page.reload();
+    }
     await outputReady(hall);
     await streamReady();
     await both({ seen: 'background' });
