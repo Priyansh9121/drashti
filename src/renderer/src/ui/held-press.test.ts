@@ -28,10 +28,16 @@ it('leaves the press itself, other keys, and what is no button', () => {
 });
 it('is there in every window with a button that changes the screens', () => {
   const pages = import.meta.glob<string>(
-    ['../operator/main.tsx', '../pip/main.tsx', '../tools/main.tsx', '../web/remote/main.tsx'],
+    [
+      '../operator/main.tsx',
+      '../pip/main.tsx',
+      '../tools/main.tsx',
+      '../lower-thirds/studio/main.tsx',
+      '../web/remote/main.tsx',
+    ],
     { query: '?raw', import: 'default', eager: true },
   );
-  expect(Object.keys(pages)).toHaveLength(4);
+  expect(Object.keys(pages)).toHaveLength(5);
   for (const [page, source] of Object.entries(pages))
     expect(source, page).toContain('\ninstallHeldPress(window);');
 });

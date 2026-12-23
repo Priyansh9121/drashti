@@ -107,6 +107,8 @@ function MessagePreview({
           e.currentTarget.setPointerCapture(e.pointerId);
         }}
         onPointerMove={(e) => {
+          // Let go where this never heard it: the message stays where it is.
+          if (e.buttons === 0) drag.current = null;
           const place = placeFor(e);
           if (place) onDrag(place);
         }}
@@ -116,6 +118,9 @@ function MessagePreview({
           if (place) onDrag(place);
         }}
         onPointerCancel={() => {
+          drag.current = null;
+        }}
+        onLostPointerCapture={() => {
           drag.current = null;
         }}
       >
