@@ -36,7 +36,12 @@ describe('a font that did not come', () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: 0 });
     [asked, comesAt, changing, added, heard] = [[], 0, false, [], 0];
-    vi.stubGlobal('CSSFontFaceRule', class {});
+    vi.stubGlobal(
+      'CSSFontFaceRule',
+      class {
+        readonly type = 5;
+      },
+    );
     vi.stubGlobal(
       'FontFace',
       class {

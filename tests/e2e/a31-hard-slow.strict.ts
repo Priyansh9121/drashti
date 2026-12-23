@@ -945,7 +945,7 @@ test('film: every frame of a running Fade lies between its two slides', async ()
       const film = g.a31Film ?? [];
       delete g.a31Film;
       const [a, b] = [film[0], film.at(-1)];
-      if (!a || !b || a.length !== b.length) throw new Error(`${String(film.length)} frames, not one size`);
+      if (!a || a.length !== b?.length) throw new Error(`${String(film.length)} frames, not one size`);
       let [darker, brighter, back, far, changed, outside] = [0, 0, 0, 0, 0, 0];
       let where = '';
       const wide = Math.round(Math.sqrt((a.length / 4) * (16 / 9)));

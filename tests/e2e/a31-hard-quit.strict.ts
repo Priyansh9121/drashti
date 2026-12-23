@@ -221,7 +221,7 @@ test('started by a program that goes away at once, and asked to go by the system
   const program = await first.app.evaluate(() => process.execPath);
   await first.app.close();
   const child = spawn(program, [process.env['DRASHTI_E2E_APP_DIR'] ?? '.'], {
-    env: env as NodeJS.ProcessEnv,
+    env,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   const pid = child.pid ?? 0;
