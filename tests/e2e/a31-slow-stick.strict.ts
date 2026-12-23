@@ -29,8 +29,9 @@ import { PLAYLIST, setUpPlaceholderShow } from './placeholder-show';
 /*
  * alpha.31: Next in a live sabha while big recordings come in from a slow stick and the operator tidies the playlist.
  * The import held the library's lock while it read the next file, so an edit stopped Main, and Next with it, for up to
- * 5 seconds. Here Next is pressed every second, and every press is timed from the click to the hall's first frame with
- * its slide. By hand:
+ * 5 seconds. Here Next is pressed every second, and every press is timed from the second it was due to the hall's first
+ * frame with its slide. Not from the click as the window hears it: a click goes through Main as well, so while Main
+ * stands still the window hears nothing, and a press that waited 5 seconds looked like one of 16 ms. By hand:
  *   DRASHTI_E2E_APP_DIR=<a build> ... playwright test -c tests/a31.playwright.config.ts e2e/a31-slow-stick
  *   A31_STICK_MBPS=15   how fast the stick is read
  */
@@ -102,7 +103,6 @@ function recording(n: number): Buffer {
 
 type Told = typeof globalThis & {
   a31Report?: ImportReport | { failed: string } | null;
-  a31Presses?: number[];
   a31Shown?: { slide: number; at: number }[];
   a31Edits?: { asked: number; failed: string[]; done: number; longest: number };
 };
@@ -153,7 +153,7 @@ test('Next, pressed every second while a slow stick is brought in and the playli
       'Next goes along the long kirtan before anything is measured',
     ).toBeVisible();
 
-    // The hall says when each slide is first in one of its frames; the window, when Next was pressed.
+    // The hall says when each slide is first in one of its frames.
     await hall.evaluate(() => {
       const shown: { slide: number; at: number }[] = [];
       (globalThis as Told).a31Shown = shown;
@@ -166,16 +166,7 @@ test('Next, pressed every second while a slow stick is brought in and the playli
       look();
     });
     await win.evaluate(() => {
-      const told = globalThis as Told;
-      told.a31Presses = [];
-      told.a31Edits = { asked: 0, failed: [], done: 0, longest: 0 };
-      document.addEventListener(
-        'click',
-        (e) => {
-          if ((e.target as Element).closest('[data-testid="show-next"]')) told.a31Presses?.push(Date.now());
-        },
-        { capture: true },
-      );
+      (globalThis as Told).a31Edits = { asked: 0, failed: [], done: 0, longest: 0 };
     });
 
     await win.evaluate((path) => {
@@ -191,6 +182,8 @@ test('Next, pressed every second while a slow stick is brought in and the playli
     }, stick);
     let presses = 0;
     const began = Date.now();
+    /** When the n-th press (from 0) was due: whatever holds the test up holds a volunteer's finger up as well. */
+    const due = (n: number) => began + n * 1000;
     while (presses < SLIDES - 3 && (await win.evaluate(() => (globalThis as Told).a31Report === null))) {
       // An edit of the operator's own, as a header is renamed; not waited for, as nobody waits before Next.
       await win.evaluate((id) => {
@@ -210,7 +203,7 @@ test('Next, pressed every second while a slow stick is brought in and the playli
       presses++;
       await expect
         .poll(() => Date.now(), { intervals: [20], timeout: 30_000 })
-        .toBeGreaterThanOrEqual(began + presses * 1000);
+        .toBeGreaterThanOrEqual(due(presses));
     }
     // The times are said whatever else went wrong.
     const softly = expect.configure({ soft: true });
@@ -225,14 +218,16 @@ test('Next, pressed every second while a slow stick is brought in and the playli
       .poll(() => win.evaluate(() => (globalThis as Told).a31Edits?.done), { timeout: 30_000 })
       .toBe(presses);
 
-    const pressed = await win.evaluate(() => (globalThis as Told).a31Presses ?? []);
     const shown = await hall.evaluate(() => (globalThis as Told).a31Shown ?? []);
     const edits = await win.evaluate(() => (globalThis as Told).a31Edits);
     // The n-th press (from 0) brings line n + 3; one the hall never drew, held up behind others, came with the next.
-    const took = pressed.map((at, n) => (shown.find((s) => s.slide >= n + 3)?.at ?? Infinity) - at);
+    const took = Array.from(
+      { length: presses },
+      (_, n) => (shown.find((s) => s.slide >= n + 3)?.at ?? Infinity) - due(n),
+    );
     const sorted = [...took].sort((a, b) => a - b);
     console.log(
-      `press to hall, ms, ${String(took.length)} presses, one a second: ${took.join(' ')}\n` +
+      `press due to hall, ms, ${String(took.length)} presses, one a second: ${took.join(' ')}\n` +
         `the middle one ${String(sorted[Math.floor(sorted.length / 2)])}, the longest ${String(sorted.at(-1))}; the longest edit ${String(Math.round(edits?.longest ?? 0))}`,
     );
     expect(took.length, 'the import was over before Next could be tried').toBeGreaterThan(15);
