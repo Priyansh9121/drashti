@@ -2,7 +2,7 @@ import { contrastRatio, deltaE00, over, VISIONS } from '../contrast';
 import type { Appearance, AppearanceBase, Colours, Decoration, OwnAppearance } from './appearances';
 import { DARK_STATES, LIGHT_FAMILY_SIGNALS, LIGHT_STATES } from './appearances';
 import { hexToOklch, oklchToHex, type Oklch } from './oklch';
-import { appearanceProblems, measureDistances } from './rules';
+import { appearanceProblems, mainStandsApart, measureDistances } from './rules';
 import { plainZones } from './zones';
 
 /*
@@ -64,7 +64,7 @@ export function deriveColours(base: AppearanceBase, accentHex: string): Colours 
   const muted = reach(tone(dark ? 0.86 : 0.37, 0.02), [panel, panel2], 7.05, away);
   const faint = reach(tone(dark ? 0.75 : 0.47, 0.02), surfaces, 4.55, away);
   const ring = reach(
-    { l: dark ? 0.82 : 0.46, c: Math.min(a.c, dark ? 0.12 : 0.16), h: a.h },
+    { l: dark ? 0.82 : 0.46, c: Math.min(a.c, dark ? 0.12 : 0.16), h: dark ? a.h : deepHue31(a.h) },
     surfaces,
     4.55,
     away,
@@ -175,6 +175,9 @@ export function neverWanted31(hex: string, near = 0): boolean {
 /** Whether the person's main colour is well inside such a range, so that its family may stay. Yellow (110) is not green. */
 export const ownFamily31 = (hex: string): boolean => neverWanted31(hex, -15);
 
+/** A gold or a yellow as deep as a bar or a line is a mustard or an olive: there it has the approved golds' brown. */
+export const deepHue31 = (hue: number): number => (hue > 75 && hue < 115 ? 70 : hue);
+
 /**
  * The decoration of an appearance made from a base and an accent (Session 42), with a second colour of one's own
  * if one was chosen: kept in its hue, moved in lightness only as far as its rules need (checkAccent says if it is
@@ -194,7 +197,7 @@ export function deriveDecoration(
   let words = '';
   let buttons = '';
   for (let l = dark ? 0.36 : 0.34; l >= 0.12; l -= 0.01) {
-    header = oklchToHex({ l, c: chroma, h: a.h });
+    header = oklchToHex({ l, c: chroma, h: deepHue31(a.h) });
     words = reach({ l: 0.97, c: Math.min(chroma, 0.015), h: a.h }, [header], 4.6, 1, 0.005);
     buttons = reach({ l: 0.87, c: Math.min(chroma, 0.04), h: a.h }, [header], 4.6, 1, 0.005);
     const seen = (x: string, y: string) =>
@@ -347,7 +350,11 @@ function around(colour: string): string[] {
 /** The accent nearest this one (CIEDE2000) that meets every rule on this base, or null. */
 export function nearestAccent(base: AppearanceBase, accent: string, second?: string): string | null {
   for (const hex of around(accent))
-    if (appearanceProblems(madeAppearance('own-check', 'Check', base, hex, second)).length === 0) return hex;
+    if (
+      mainStandsApart(deriveColours(base, hex)) &&
+      appearanceProblems(madeAppearance('own-check', 'Check', base, hex, second)).length === 0
+    )
+      return hex;
   return null;
 }
 
