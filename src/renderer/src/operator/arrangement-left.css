@@ -332,9 +332,16 @@
     color: ButtonText;
   }
 
+  /* Out of the system's colouring: it lays the theme's ground behind words, and HighlightText on that was not there. */
   .arrangement-playlist-queue li > button:is([aria-current='true'], [aria-pressed='true']) {
+    forced-color-adjust: none;
     background: Highlight;
-    color: HighlightText;
+    outline-color: HighlightText;
+
+    &,
+    & * {
+      color: HighlightText;
+    }
   }
 }
 

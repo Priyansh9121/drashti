@@ -7,8 +7,9 @@ import { TLSSocket } from 'node:tls';
 import type { Socket } from 'node:net';
 import { WebSocket, WebSocketServer } from 'ws';
 import { CAMERA_SESSION_PROTOCOL, CAMERA_SIGNAL_MAX_BYTES } from '../../shared/wireless-camera';
-import { isLocalAddress, plainAddress } from '../network/addresses';
+import { isLocalAddress, isLoopback, plainAddress } from '../network/addresses';
 import { RateLimiter } from '../network/limits';
+import { connectionSeats, PairedSeats, socketSeat } from '../network/paired-seats';
 import { listWebFiles, type WebFile } from '../network/web-files';
 import type { CameraSignalingHub, CameraInvitation, CameraPhoneLease } from './signaling-hub';
 
@@ -24,16 +25,19 @@ export interface CameraSecureServerOptions {
 }
 interface Client {
   socket: WebSocket;
-  address: string;
+  /** Its connection's place (PairedSeats), and what gives it up. */
+  seat: string;
+  lose: () => void;
   lease: CameraPhoneLease | null;
   alive: boolean;
   hello: ReturnType<typeof setTimeout> | null;
 }
-const HELLO_MS = 5000;
+/** A hello over a slow or broken Wi-Fi takes seconds; until it comes, a phone holds only a waiting place. */
+const HELLO_MS = 15_000;
 const HEARTBEAT_MS = 20_000;
 const MAX_BUFFERED = 256 * 1024;
-const MAX_CLIENTS = 16;
-const MAX_PER_ADDRESS = 4;
+/** Phones let in (CAMERA_INPUTS_MAX of them) keep their places; the oldest of those still waiting makes way. */
+const CLIENTS = { total: 24, perAddress: 4, open: 12, openPerAddress: 4 };
 
 /**
  * A dedicated trusted-HTTPS camera page and camera-only WebSocket route. It intentionally exposes none of the
@@ -46,9 +50,11 @@ export class CameraSecureServer {
   private wss: WebSocketServer | null = null;
   private heartbeat: ReturnType<typeof setInterval> | null = null;
   private readonly clients = new Set<Client>();
-  private readonly sockets = new Set<Socket>();
-  private readonly perAddress = new Map<string, number>();
+  private readonly sockets = new PairedSeats<string>(connectionSeats(256, 32), () => undefined);
+  private readonly feeds = new PairedSeats<Client>(CLIENTS, () => undefined);
   private readonly requests = new RateLimiter(20, 60);
+  /** Each ping is answered: without end, the answers would fill the memory of a computer that is running a show. */
+  private readonly pings = new RateLimiter(2, 20);
   private files = new Map<string, WebFile>();
 
   constructor(
@@ -103,12 +109,16 @@ export class CameraSecureServer {
     server.headersTimeout = 10_000;
     server.requestTimeout = 15_000;
     server.keepAliveTimeout = 5000;
-    server.maxConnections = 64;
     server.on('tlsClientError', () => undefined);
     server.on('connection', (socket: Socket) => {
-      this.sockets.add(socket);
-      socket.once('close', () => this.sockets.delete(socket));
-      if (!isLocalAddress(socket.remoteAddress ?? '')) socket.destroy();
+      const seat = socketSeat(socket);
+      const address = plainAddress(socket.remoteAddress ?? '');
+      const close = () => socket.destroy();
+      if (!isLocalAddress(address) || !this.sockets.add(seat, isLoopback(address) ? seat : address, close)) {
+        socket.destroy();
+        return;
+      }
+      socket.once('close', () => this.sockets.remove(seat, close));
     });
     const wss = new WebSocketServer({
       noServer: true,
@@ -153,9 +163,7 @@ export class CameraSecureServer {
     this.server = null;
     if (!server) return;
     const stopped = new Promise<void>((resolve) => server.close(() => resolve()));
-    for (const socket of this.sockets) socket.destroy();
     this.sockets.clear();
-    this.perAddress.clear();
     await stopped;
   }
 
@@ -253,21 +261,29 @@ export class CameraSecureServer {
       request.url !== '/camera-signal' ||
       request.method !== 'GET' ||
       request.headers['sec-websocket-protocol'] !== CAMERA_SESSION_PROTOCOL ||
-      this.clients.size >= MAX_CLIENTS ||
-      (this.perAddress.get(address) ?? 0) >= MAX_PER_ADDRESS ||
       !this.requests.take(address)
     ) {
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
       return;
     }
     wss.handleUpgrade(request, socket, head, (ws) => {
-      const client: Client = { socket: ws, address, lease: null, alive: true, hello: null };
+      const seat = socketSeat(request.socket);
+      const lose = () => this.lose(client);
+      const client: Client = { socket: ws, seat, lose, lease: null, alive: true, hello: null };
+      if (!this.feeds.add(client, isLoopback(address) ? seat : address, lose)) {
+        ws.terminate();
+        return;
+      }
       this.clients.add(client);
-      this.perAddress.set(address, (this.perAddress.get(address) ?? 0) + 1);
-      client.hello = setTimeout(() => this.close(client), HELLO_MS);
+      client.hello = setTimeout(lose, HELLO_MS);
       client.hello.unref();
+      const counted = () => {
+        if (!this.pings.take(seat)) lose();
+      };
+      ws.on('ping', counted);
       ws.on('pong', () => {
         client.alive = true;
+        counted();
       });
       ws.on('error', () => this.close(client));
       ws.on('close', () => this.release(client));
@@ -301,6 +317,8 @@ export class CameraSecureServer {
           return;
         }
         client.lease = lease;
+        this.sockets.protect(seat);
+        this.feeds.protect(client);
         if (client.hello) clearTimeout(client.hello);
         client.hello = null;
       });
@@ -311,26 +329,30 @@ export class CameraSecureServer {
     if (!this.clients.delete(client)) return;
     if (client.hello) clearTimeout(client.hello);
     client.hello = null;
-    const remaining = (this.perAddress.get(client.address) ?? 1) - 1;
-    if (remaining > 0) this.perAddress.set(client.address, remaining);
-    else this.perAddress.delete(client.address);
+    this.pings.forget(client.seat);
+    this.feeds.remove(client, client.lose);
     const lease = client.lease;
     client.lease = null;
     lease?.closed();
   }
 
+  /** A policy close: the phone's page stops its camera and forgets its pairing. */
   private close(client: Client): void {
     this.release(client);
-    // A policy close stops the phone's camera; an unexpected network loss may reconnect with its existing lease.
     client.socket.close(1008);
+  }
+
+  /** The Wi-Fi's fault, not the phone's: nothing is said, so its page comes back by itself with its pairing. */
+  private lose(client: Client): void {
+    // Ended first: what letting it go says to the phone (a policy close, once it was let in) no longer reaches it.
+    client.socket.terminate();
+    this.release(client);
   }
 
   private beat(): void {
     for (const client of this.clients) {
-      if (!client.alive || client.socket.bufferedAmount > MAX_BUFFERED) {
-        this.close(client);
-        client.socket.terminate();
-      } else {
+      if (!client.alive || client.socket.bufferedAmount > MAX_BUFFERED) this.lose(client);
+      else {
         client.alive = false;
         client.socket.ping();
       }

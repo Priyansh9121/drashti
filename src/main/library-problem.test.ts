@@ -1,10 +1,39 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import type fs from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { isLibraryProblem, libraryEmptied, libraryProblem } from './library-problem';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { folderRefusal, isLibraryProblem, libraryEmptied, libraryProblem } from './library-problem';
 
 /* The words for a library that will not open (Sessions 31–36, AI-3): what it means and what to do, never its code. */
+
+// What the drive refuses, and the room on it, as a test says it is.
+const disk = vi.hoisted((): { refuses: { write?: string; remove?: string }; room: number | null } => ({
+  refuses: {},
+  room: null,
+}));
+vi.mock('node:fs', async (real) => {
+  const own = await real<typeof fs>();
+  const may = (code: string | undefined) => {
+    if (code) throw Object.assign(new Error(`${code}: placeholder`), { code });
+  };
+  return {
+    ...own,
+    writeFileSync: (...args: Parameters<typeof own.writeFileSync>) => {
+      may(disk.refuses.write);
+      own.writeFileSync(...args);
+    },
+    rmSync: (...args: Parameters<typeof own.rmSync>) => {
+      may(disk.refuses.remove);
+      own.rmSync(...args);
+    },
+    statfsSync: (path: string) =>
+      disk.room === null ? own.statfsSync(path) : { bavail: disk.room / 4096, bsize: 4096 },
+  };
+});
+afterEach(() => {
+  disk.room = null;
+});
 
 const coded = (code: string) => Object.assign(new Error(`${code}: placeholder system text`), { code });
 
@@ -39,6 +68,23 @@ describe('a library that will not open', () => {
       expect(isLibraryProblem(coded(code)), code).toBe(false);
   });
 
+  it('a full drive is said to be full, though SQLite says a read or a write went wrong (alpha.31)', () => {
+    const file = join(tmpdir(), 'drashti.sqlite');
+    // What a Mac's full disk gives as the library opens, with its last 5 MB kept back.
+    disk.room = 5_160_960;
+    for (const code of ['SQLITE_IOERR_SHMSIZE', 'SQLITE_IOERR_WRITE', 'SQLITE_CANTOPEN'])
+      expect(libraryProblem(coded(code), file), code).toContain('drive is full: free some space');
+    expect(libraryProblem(coded('SQLITE_CORRUPT'), file)).toContain('damaged');
+    disk.room = 60_000_000_000;
+    expect(libraryProblem(coded('SQLITE_IOERR_SHMSIZE'), file)).toContain('Start Drashti again');
+    expect(libraryProblem(coded('SQLITE_CANTOPEN'), file)).toContain('does not let Drashti open');
+    // No folder to ask: as before.
+    disk.room = null;
+    expect(libraryProblem(coded('SQLITE_IOERR_READ'), join(tmpdir(), 'none', 'x.sqlite'))).toContain(
+      'Start Drashti again',
+    );
+  });
+
   it('a library emptied where a show has run is no new one; a first start’s, or one an admin moved away, is (alpha.31)', () => {
     const dir = mkdtempSync(join(tmpdir(), 'drashti-emptied-'));
     const library = join(dir, 'drashti.sqlite');
@@ -53,6 +99,45 @@ describe('a library that will not open', () => {
     expect(libraryEmptied(library), 'moved away, as the guide says').toBe(false);
     writeFileSync(`${library}-wal`, 'placeholder');
     expect(libraryEmptied(library), 'gone, its journal left').toBe(true);
+  });
+
+  it.skipIf(process.platform === 'win32')(
+    'a good library is never refused for a show’s file that cannot be looked at (alpha.31)',
+    () => {
+      const dir = mkdtempSync(join(tmpdir(), 'drashti-emptied-'));
+      const data = join(dir, 'data');
+      mkdirSync(data);
+      writeFileSync(join(data, 'drashti.sqlite'), 'placeholder');
+      chmodSync(data, 0o000);
+      try {
+        expect(libraryEmptied(join(data, 'drashti.sqlite'))).toBe(false);
+      } finally {
+        chmodSync(data, 0o700);
+      }
+    },
+  );
+
+  it('a second start speaks only where the data folder is certain to be the reason (alpha.31)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'drashti-folder-'));
+    const refused = (refuses: typeof disk.refuses) => {
+      disk.refuses = refuses;
+      try {
+        return folderRefusal(dir);
+      } finally {
+        disk.refuses = {};
+      }
+    };
+    expect(refused({}), 'another Drashti has it').toBeNull();
+    expect(readdirSync(dir), 'nothing left behind').toEqual([]);
+    for (const code of ['EACCES', 'EPERM', 'EROFS'])
+      expect(refused({ write: code }), code).toContain('ask the admin');
+    // Over a show that runs well: never that its library cannot be opened.
+    expect(refused({ write: 'ENOSPC' })).toBe(
+      'This computer’s drive is full. If Drashti is already open, go on with that one.',
+    );
+    // A virus scanner has the file for a moment, or the system is short of something.
+    for (const code of ['EBUSY', 'EMFILE', 'EIO']) expect(refused({ write: code }), code).toBeNull();
+    expect(refused({ remove: 'EPERM' })).toBeNull();
   });
 
   it('a library from a newer Drashti says to install that version again, without its schema numbers', () => {

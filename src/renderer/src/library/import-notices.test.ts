@@ -13,6 +13,18 @@ beforeEach(() => {
   useImportNotices.setState({ notices: [] });
 });
 
+it('puts a file that failed before the clutter beside it, so it is among the four lines shown (alpha.31)', () => {
+  const clutter = ['a.lnk', 'b.url', 'c.exe', 'd.db'].map((name): ImportItemReport => ({
+    ...deckOf(name, [], 'failed'),
+    outcome: 'unsupported',
+    message: 'Placeholder: not read.',
+  }));
+  showImportFailures(reportOf([...clutter, deckOf('Placeholder Song', [], 'failed')]));
+  const shown = useImportNotices.getState().notices.slice(0, 4);
+  expect(shown[0]?.text).toMatch(/^“Placeholder Song” · /u);
+  expect(shown.slice(1).map((notice) => notice.text.slice(0, 7))).toEqual(['“a.lnk”', '“b.url”', '“c.exe”']);
+});
+
 it('dismisses the whole import notice stack without retrying any file', () => {
   const retry = vi.fn(() => Promise.resolve());
   showImportNotice('Placeholder import one failed.', retry);

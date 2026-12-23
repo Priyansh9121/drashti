@@ -121,7 +121,7 @@ const BODY = 0;
 const UNDER = 1;
 const HOT = 2;
 /** A character cast in metal, its three pictures side by side, made once for its size. */
-function castOf(f: ShowFrame, ch: string, cell: Cell, c: Casting): HTMLCanvasElement {
+export function castOf(f: ShowFrame, ch: string, cell: Cell, c: Casting): HTMLCanvasElement {
   const size = Math.round(cell.h);
   const room = Math.round(ROOM * size);
   const [w, h] = [Math.round(cell.w) + 2 * room, size + 2 * room];

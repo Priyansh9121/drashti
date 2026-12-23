@@ -5,7 +5,8 @@ import { join, win32 } from 'node:path';
 import type { PictureSource } from '../../shared/pictures';
 import { tidyNotes } from '../../shared/pictures';
 import { type PptxDeck, type PptxSlide, readPptxDeck } from './pictures';
-import { readZipEntries } from './zip';
+import { readZipEntries, ZipError } from './zip';
+import { fileProblem } from '../plain-errors';
 import { cutText } from '../../shared/text';
 import { letGo } from '../system/let-go';
 import { readKeyDeck } from './deck/key-deck';
@@ -135,13 +136,21 @@ export async function checkDeck(
     ok: false as const,
     message: `This file looks damaged (${detail}). If it opens in ${source === 'key' ? 'Keynote' : 'PowerPoint'}, save it again there (or save it as PDF) and import that.`,
   });
+  /** What its reader said; a file that went away, or may not be opened, is not a damaged one (alpha.31). */
+  const unread = (error: unknown) => {
+    if (error instanceof Error && 'code' in error && /^E[A-Z]+$/u.test(String(error.code)))
+      return { ok: false as const, message: fileProblem(error, 'read') };
+    // Only words written for this are quoted: never the engine's own (a part nested too deep, a number out of range).
+    const ours = error instanceof ZipError || (error instanceof Error && error.constructor === Error);
+    return damaged(ours ? error.message.replace(/\.$/u, '') : 'a part of it is not whole');
+  };
   if (source === 'pptx') {
     try {
       // What each slide does is read too (Session 54, C2), for the deck shown as it was.
       const deck = await readPptxDeck(path);
       return { ok: true, slides: deck.slides, deck };
     } catch (error) {
-      return damaged(error instanceof Error ? error.message.replace(/\.$/u, '') : String(error));
+      return unread(error);
     }
   }
   if (source === 'ppt') {
@@ -154,7 +163,7 @@ export async function checkDeck(
         await handle.close();
       }
     } catch (error) {
-      return damaged(error instanceof Error ? error.message : String(error));
+      return unread(error);
     }
     return head.equals(OLE_SIGNATURE)
       ? { ok: true, slides: null, deck: null }
@@ -168,7 +177,7 @@ export async function checkDeck(
       );
       if (parts.size === 0) return damaged('it has no Keynote document inside');
     } catch (error) {
-      return damaged(error instanceof Error ? error.message.replace(/\.$/u, '') : String(error));
+      return unread(error);
     }
     // alpha.28 (#8): its slides, notes, videos, sounds and soundtrack as Drashti reads them itself. A document it cannot
     // read (Keynote '09's, or a newer Keynote's change) still comes in as its pictures.

@@ -1,5 +1,5 @@
 import { checkedUpdateFetch, type UpdateFetch } from './checked-fetch';
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { z } from 'zod';
 import type { UpdateFile, UpdateManifest, UpdateResult, UpdateView } from '../../shared/updates';
@@ -115,6 +115,8 @@ export class UpdateService {
   private message: string | null = null;
   private checkedAt: number | null = null;
   private installOnQuit = false;
+  /** A signed Mac has taken the update: it installs when Drashti quits, whatever is said after. */
+  private taken = false;
   private downloaded: string | null = null;
   private cancelled = false;
   private networkAbort = new AbortController();
@@ -132,6 +134,7 @@ export class UpdateService {
     mkdirSync(deps.dir, { recursive: true });
     const pending = this.readPending();
     if (pending) this.takePending(pending);
+    this.clearInstalled(pending?.file ?? null);
     this.scheduleDaily();
   }
 
@@ -171,33 +174,61 @@ export class UpdateService {
       drop('no checksum');
       return;
     }
-    void sha512Of(file).then(
-      (got) => {
-        if (got !== p.sha512) {
-          drop('its file changed after it was checked');
-          rmSync(file, { force: true });
-          return;
-        }
-        this.checked = checkedNow(file);
-        this.checkedSha512 = p.sha512;
-        this.installOnQuit = true;
-        this.downloaded = file;
-        this.askedFor = p.matchMain ? p.version : null;
-        this.phase = 'ready';
-        this.manifest = {
-          app: 'drashti',
-          version: p.version,
-          releasedAt: '',
-          notes: '',
-          source: '',
-          files: [],
-        };
-        this.changed();
-      },
-      () => {
-        drop('its file cannot be read');
-      },
-    );
+    const read = async () => {
+      if ((await sha512Of(file)) !== p.sha512) {
+        drop('its file changed after it was checked');
+        rmSync(file, { force: true });
+        return;
+      }
+      // A signed Mac is given it again: one that crashed as it took it has nothing to install at the quit (alpha.31).
+      const mac = this.deps.platform === 'darwin';
+      const ready = mac ? await this.deps.installer.prepare(file, p.version) : { ok: true as const };
+      if (!ready.ok) {
+        drop(ready.cause ?? 'this Mac would not take it');
+        this.message = ready.message;
+      }
+      this.taken = mac && ready.ok;
+      this.checked = checkedNow(file);
+      this.checkedSha512 = p.sha512;
+      this.installOnQuit = ready.ok;
+      this.downloaded = file;
+      this.askedFor = p.matchMain ? p.version : null;
+      this.phase = 'ready';
+      this.manifest = {
+        app: 'drashti',
+        version: p.version,
+        releasedAt: '',
+        notes: '',
+        source: '',
+        files: [],
+      };
+      this.changed();
+    };
+    void read().catch(() => {
+      drop('its file cannot be read');
+    });
+  }
+
+  /**
+   * The downloads of this version and of older ones go, whole or part way (alpha.31): each update left its own in the
+   * data folder for good, some hundred MB at a time. Never the one that waits to install, nor a file named otherwise.
+   */
+  private clearInstalled(waiting: string | null): void {
+    try {
+      for (const entry of readdirSync(this.deps.dir, { withFileTypes: true })) {
+        const version = /^(\d+\.\d+\.\d+(?:-[\da-z.]+)?)-Drashti-/iu.exec(entry.name)?.[1];
+        const file = join(this.deps.dir, entry.name);
+        if (
+          !entry.isFile() ||
+          version === undefined ||
+          (waiting !== null && resolve(waiting) === resolve(file))
+        )
+          continue;
+        if (compareVersions(version, this.deps.current) <= 0) rmSync(file, { force: true });
+      }
+    } catch {
+      this.deps.log('warn', 'Updates: the download of an installed update could not be removed');
+    }
   }
 
   private readPending(): z.infer<typeof pendingSchema> | null {
@@ -417,6 +448,12 @@ export class UpdateService {
     const file = this.downloaded;
     if (on && (!m || !file || this.phase !== 'ready'))
       return { ok: false, message: 'Download the update first.' };
+    if (this.taken) {
+      this.message = on
+        ? null
+        : 'This Mac has taken the update already: it installs when Drashti quits, and can no longer be stopped.';
+      return this.answer();
+    }
     if (!on) {
       this.installOnQuit = false;
       rmSync(join(this.deps.dir, PENDING), { force: true });
@@ -431,15 +468,11 @@ export class UpdateService {
       this.deps.log('warn', 'Updates: the update was not taken (its file changed after it was checked)');
       return this.answer();
     }
-    const ready = await this.deps.installer.prepare(file, m.version);
-    if (!ready.ok) {
-      this.message = ready.message;
-      if (ready.cause) this.deps.log('warn', `Updates: the update was not taken (${ready.cause})`);
-      return this.answer();
-    }
+    // Kept before the update is handed over: a signed Mac installs what it was given, kept or not.
+    const note = join(this.deps.dir, PENDING);
     try {
       writeFileSync(
-        join(this.deps.dir, PENDING),
+        note,
         `${JSON.stringify({
           version: m.version,
           file,
@@ -448,18 +481,40 @@ export class UpdateService {
         })}\n`,
       );
     } catch {
-      // A full disk: said, and nothing installs at quit while the switch shows it off (alpha.31).
+      // A full disk: said, and nothing installs at quit while the switch shows it off, nor what was kept before.
+      this.installOnQuit = false;
+      this.forget();
       this.message =
         'This could not be saved on this computer’s disk. Free up some space, then choose it again.';
       this.deps.log('warn', 'Updates: the update was not taken (its say-so could not be saved)');
       return this.answer();
     }
+    const ready = await this.deps.installer.prepare(file, m.version);
+    if (!ready.ok) {
+      this.installOnQuit = false;
+      this.forget();
+      this.message = ready.message;
+      if (ready.cause) this.deps.log('warn', `Updates: the update was not taken (${ready.cause})`);
+      return this.answer();
+    }
+    this.taken = this.deps.platform === 'darwin';
+    // Switched off again while it was got ready (Windows reads a signature for some seconds).
+    if (!this.taken && !existsSync(note)) return this.answer();
     this.message = null;
     this.checked = checkedNow(file);
     this.checkedSha512 = want;
     this.installOnQuit = true;
     this.deps.log('info', `Updates: ${m.version} installs when Drashti quits`);
     return this.answer();
+  }
+
+  /** The say-so goes, if it can be taken away (a disk that fails may refuse that too). */
+  private forget(): void {
+    try {
+      rmSync(join(this.deps.dir, PENDING), { force: true });
+    } catch {
+      this.deps.log('warn', 'Updates: the note of an update to install could not be removed');
+    }
   }
 
   /** The downloaded file, once it is checked (to show it, to install by hand). */
@@ -486,9 +541,10 @@ export class UpdateService {
       return;
     }
     this.deps.log('info', 'Updates: installing as Drashti quits');
-    rmSync(join(this.deps.dir, PENDING), { force: true });
-    // The installer checks the bytes once more, last, against the release's SHA-512 (D5).
+    // The installer checks the bytes once more, last, against the release's SHA-512 (D5). On a slow computer the quit's
+    // deadline can end Drashti meanwhile (quit-deadline.ts): the say-so goes only afterwards, so the next quit does it.
     const ran = this.deps.installer.atQuit(this.downloaded, this.checkedSha512);
+    this.forget();
     if (!ran.ok) this.deps.log('warn', `Updates: not installed: ${ran.message}`);
   }
 
