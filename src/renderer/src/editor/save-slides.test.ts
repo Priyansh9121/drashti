@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EditDoc, EditSlide, EditSlidesResult } from '../../../shared/slide-edit';
-import { slidesOf } from '../../../shared/slide-edit';
+import { canBeSaved, slidesOf } from '../../../shared/slide-edit';
 import { commit, isDirty, undo, useEditor } from './editor-store';
 import { changeSlide, newShape, newSlide } from './ops';
 import { saveSlides } from './save-slides';
@@ -136,6 +136,50 @@ describe('Save, and go on', () => {
     await saveSlides({ stay: true });
     expect(saves).toHaveLength(2);
     expect(slidesOf(saves[1] ?? first).map((x) => x.id)).toEqual(['one', 'two', 'lib-slide']);
+  });
+
+  /** What the library does with a slide it does not take: it refuses the whole save. */
+  const refusing = () => {
+    const { library: real } = window.drashti as unknown as {
+      library: { saveSlides: (id: string, doc: EditDoc, stamp: string) => Promise<unknown> };
+    };
+    const save = real.saveSlides;
+    real.saveSlides = (id, doc, stamp) =>
+      slidesOf(doc).every(canBeSaved)
+        ? save(id, doc, stamp)
+        : Promise.resolve({ ok: false, message: 'Those slides cannot be saved.' });
+  };
+  const broken = {
+    elements: Array.from({ length: 1001 }, (_, n) => ({ ...made.elements[0], id: `e${String(n)}` })),
+  };
+
+  it('saves all others when one slide is refused, which goes back to what was saved, and says which', async () => {
+    refusing();
+    commit(labelled(first, 'one', 'Kept'), {});
+    commit(changeSlide(useEditor.getState().doc ?? first, 'two', broken as Partial<EditSlide>), {});
+    await saveSlides();
+    expect(saves).toHaveLength(1);
+    expect(slidesOf(saves[0] ?? first).map((x) => [x.label, x.elements.length])).toEqual([
+      ['Kept', 0],
+      ['', 0],
+    ]);
+    const s = useEditor.getState();
+    expect(s.problem).toBe('Saved, but not the last changes of slide 2: that is as it was before.');
+    expect([s.saving, isDirty(s)]).toEqual([false, false]);
+  });
+
+  it('says which new slide to delete when that one is refused, and saves once it is gone', async () => {
+    refusing();
+    commit(changeSlide(withMade(first), 'made-here', broken as Partial<EditSlide>), {});
+    await saveSlides({ stay: true });
+    expect(useEditor.getState().problem).toBe(
+      'Nothing is saved yet: slide 3 cannot be saved. Delete it, then save again.',
+    );
+    undo();
+    commit(labelled(useEditor.getState().doc ?? first, 'one', 'Kept'), {});
+    await saveSlides({ stay: true });
+    expect(saves).toHaveLength(1);
+    expect(useEditor.getState().problem).toBeNull();
   });
 
   it('keeps what is changed while it saves, as a change to save', async () => {

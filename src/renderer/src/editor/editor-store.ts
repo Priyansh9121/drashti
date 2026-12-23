@@ -95,7 +95,7 @@ export interface EditorView {
   made: string[];
   /** Goes up as words are typed or the caret moves (the inspector shows the look at the caret). */
   textTick: number;
-  /** What was just done, said in a line with its Undo for as long as the slides are as it left them (sayDone). */
+  /** What was just done, said in a line for as long as the slides are as it left them (sayDone). */
   said: { words: string; doc: EditDoc } | null;
   /** Something to tell the operator in the editor (the operator window's notices are underneath it). */
   note: string | null;
@@ -495,8 +495,14 @@ const sayWrittenAnew = (s: EditorView, doc: EditDoc, anew: boolean): Partial<Edi
     ? { said: { words: PAGE_WRITTEN_ANEW, doc } }
     : {};
 
-/** A step for Undo: the new document, the old one remembered. `coalesce` joins steps with the same key. */
-export function commit(next: EditDoc, options: { coalesce?: string; select?: string[] } = {}): void {
+/**
+ * A step for Undo: the new document, the old one remembered. `coalesce` joins steps with the same key, `withLast` this
+ * one with the step before it.
+ */
+export function commit(
+  next: EditDoc,
+  options: { coalesce?: string; withLast?: boolean; select?: string[] } = {},
+): void {
   const s = useEditor.getState();
   if (!s.doc || s.outsideBusy || next === s.doc) return;
   const changedSources = sourceContentChanges(s.doc, next);
@@ -510,10 +516,11 @@ export function commit(next: EditDoc, options: { coalesce?: string; select?: str
   sourceGate.consume(changedSources);
   const now = Date.now();
   const joins =
-    options.coalesce !== undefined &&
-    s.coalesce?.key === options.coalesce &&
-    now - s.coalesce.at < COALESCE_MS &&
-    s.past.length > 0;
+    s.past.length > 0 &&
+    (options.withLast === true ||
+      (options.coalesce !== undefined &&
+        s.coalesce?.key === options.coalesce &&
+        now - s.coalesce.at < COALESCE_MS));
   useEditor.setState({
     doc: next,
     previewAt: null,
@@ -523,6 +530,15 @@ export function commit(next: EditDoc, options: { coalesce?: string; select?: str
     selection: validSelection(next, s.slideId, options.select ?? s.selection),
     ...sayWrittenAnew(s, next, written.anew),
   });
+}
+
+/** The step just made was putting this on the slide: the document before it, else null. */
+export function justPut(slideId: string, elementId: string): EditDoc | null {
+  const before = useEditor.getState().past.at(-1);
+  const slide = before && !isOutside(before) ? findSlide(before, slideId) : undefined;
+  return before && !isOutside(before) && slide && !slide.elements.some((el) => el.id === elementId)
+    ? before
+    : null;
 }
 
 /** Start a drag: changes until it ends are shown, and are one step for Undo. */
@@ -599,6 +615,14 @@ function runOutside(step: OutsideStep, direction: 'undo' | 'redo', s: EditorView
   }
 }
 
+/** The slide shown once `next` is the document: this one, or where it is gone the nearest before it that is there. */
+function shownIn(next: EditDoc, now: EditDoc, shown: string | null): string | null {
+  if (findSlide(next, shown)) return shown;
+  const all = slidesOf(now);
+  const before = all.slice(0, all.findIndex((s) => s.id === shown) + 1);
+  return (before.findLast((s) => findSlide(next, s.id)) ?? slidesOf(next)[0])?.id ?? null;
+}
+
 export function undo(): void {
   cancelSourceConversion();
   const s = useEditor.getState();
@@ -608,7 +632,7 @@ export function undo(): void {
     runOutside(prev, 'undo', s);
     return;
   }
-  const slideId = findSlide(prev, s.slideId) ? s.slideId : (slidesOf(prev)[0]?.id ?? null);
+  const slideId = shownIn(prev, s.doc, s.slideId);
   useEditor.setState({
     doc: prev,
     previewAt: null,
@@ -629,7 +653,7 @@ export function redo(): void {
     runOutside(next, 'redo', s);
     return;
   }
-  const slideId = findSlide(next, s.slideId) ? s.slideId : (slidesOf(next)[0]?.id ?? null);
+  const slideId = shownIn(next, s.doc, s.slideId);
   useEditor.setState({
     doc: next,
     past: [...s.past, s.doc],

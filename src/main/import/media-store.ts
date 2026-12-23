@@ -17,7 +17,7 @@ import { fileNameOf } from './media-resolver';
 import type { MediaProbe } from './probe';
 import { probeMedia } from './probe';
 import { extOf, mediaKindOf } from './scan';
-import { fileProblem, SaidError } from '../plain-errors';
+import { fileProblem, noRoomTo, SaidError } from '../plain-errors';
 import type { VideoCaptionTrack } from '../../shared/video-captions';
 import { VideoCaptionsRepo } from '../db/video-captions';
 import { discoverVideoCaptions } from './video-captions';
@@ -492,7 +492,7 @@ export class MediaStore {
             issue: {
               severity: 'error',
               code: 'no-space',
-              message: `Not enough free disk space to copy ${name} (${formatBytes(hashed.bytes)}). Drashti keeps ${formatBytes(this.reserve)} free for the show.`,
+              message: noRoomTo(`copy ${name} (${formatBytes(hashed.bytes)})`, this.reserve),
               fix: { kind: 'free-space', neededBytes: this.reserve - free },
             },
           };
@@ -608,7 +608,7 @@ export class MediaStore {
           issue: {
             severity: 'error',
             code: 'no-space',
-            message: `Not enough free disk space to copy ${name} (${formatBytes(hashed.bytes)}). Drashti keeps ${formatBytes(this.reserve)} free for the show.`,
+            message: noRoomTo(`copy ${name} (${formatBytes(hashed.bytes)})`, this.reserve),
             fix: { kind: 'free-space', neededBytes: hashed.bytes + this.reserve - free },
           },
         };

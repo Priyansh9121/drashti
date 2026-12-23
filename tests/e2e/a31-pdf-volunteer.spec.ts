@@ -121,7 +121,7 @@ test('a volunteer finds, takes out, turns, cuts, marks and joins a PDF’s pages
     await expect(dialog('pdf-all').getByRole('status')).toContainText('2 pages deleted');
     await press(button('Done'));
     took['two pages out'] = counted();
-    await button('Undo').first().click();
+    await button('Undo').click();
     await expect(thumbs).toHaveCount(12);
   });
 
@@ -132,7 +132,7 @@ test('a volunteer finds, takes out, turns, cuts, marks and joins a PDF’s pages
     const box = await page.boundingBox();
     expect(box?.width).toBeGreaterThan(box?.height ?? 0);
     took['turn a page'] = counted();
-    await editor.getByTestId('editor-said-undo').click();
+    await button('Undo').click();
   });
 
   await test.step('the white edge off, and all of it back', async () => {
@@ -166,7 +166,7 @@ test('a volunteer finds, takes out, turns, cuts, marks and joins a PDF’s pages
     await expect(editor.getByTestId('pdf-tool-line')).toHaveCount(0);
     await expect(button('Highlight')).toBeVisible();
     took['circle two words'] = counted();
-    await button('Undo').first().click();
+    await button('Undo').click();
     await expect.poll(things).toBe(before + 1);
   });
 

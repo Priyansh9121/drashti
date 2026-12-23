@@ -77,9 +77,9 @@ function belowTheFirstRow(header: Locator): Promise<string[]> {
   });
 }
 
-// At 100% the top is one row wherever its commands fit on one (a22-review-x96 M1): in Pro Mode, a native
-// presentation's top (Undo, Redo, Translate…, Save a PDF copy…, Cancel, Done) fits CI's 1024 × 645 and the window's
-// least (884 inside on Windows, 900 on the Mac) on one row, as on phase1 and in the guides' pictures.
+// At 100% the top's commands stand on one row wherever they fit on one (a22-review-x96 M1), and since alpha.31 the groups'
+// tabs on one row of their own under it, over their tools: at CI's 1024 × 645 and at the window's least (884 inside on
+// Windows, 900 on the Mac), as in the guides' pictures.
 test('at 100% the native editor’s top stays one row in Pro Mode, at CI’s 1024 × 645 and at the window’s least, in every group', async () => {
   test.setTimeout(150_000);
   const { app, ed, editor } = await openEditor('pro', 'native');
@@ -90,7 +90,11 @@ test('at 100% the native editor’s top stays one row in Pro Mode, at CI’s 102
       for (const group of GROUPS) {
         await editorGroup(ed, group);
         await settled(ed);
-        expect.soft(await belowTheFirstRow(header), `${group} at ${size.width} × ${size.height}`).toEqual([]);
+        const at = `${group} at ${size.width} × ${size.height}`;
+        const tabs = header.getByRole('tablist');
+        expect.soft(await belowTheFirstRow(header.locator(':scope > :first-child')), at).toEqual([]);
+        expect.soft(await belowTheFirstRow(tabs), `the tabs, ${at}`).toEqual([]);
+        await expect.soft(tabs.getByRole('tab'), at).toHaveCount(GROUPS.length);
       }
       await expectFits(header, `the top at ${size.width} × ${size.height}`);
     }
@@ -128,7 +132,7 @@ for (const mode of ['pro', 'simple'] as const)
         }
         // Every command of the top is there, Undo and Redo too while nothing can be undone yet (a22-review-x96's nit:
         // the loop below skips a disabled button, and would pass with one gone).
-        for (const name of [/^Undo/u, /^Redo/u, /^Translat/u, /^Cancel/u])
+        for (const name of [/^Undo/u, /^Redo/u, /^All tools/u, /^Save$/u])
           await expect(
             header.getByRole('button', { name }),
             `${format}, ${mode}: ${String(name)}`,

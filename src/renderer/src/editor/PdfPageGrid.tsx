@@ -19,6 +19,7 @@ export function PdfPageGrid({
   one = false,
   here,
   onOpen,
+  onDelete,
 }: {
   /** What the pages are drawn in: its size, and what is behind every page. */
   doc: EditDoc;
@@ -30,6 +31,8 @@ export function PdfPageGrid({
   /** The page shown in the editor. */
   here?: string | null;
   onOpen?: (id: string) => void;
+  /** Delete pressed on a page. */
+  onDelete?: (id: string) => void;
 }) {
   const grid = useRef<HTMLOListElement>(null);
   const last = useRef(0);
@@ -80,7 +83,9 @@ export function PdfPageGrid({
       End: pages.length - 1 - at,
     };
     const step = steps[e.key];
+    const id = pages[at]?.id;
     if (e.key === ' ') tick(at, e.shiftKey);
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && onDelete && id) onDelete(id);
     else if (step === undefined) return;
     else {
       const next = Math.max(0, Math.min(pages.length - 1, at + step));
@@ -102,6 +107,11 @@ export function PdfPageGrid({
         className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3"
         aria-label="Pages"
         onKeyDown={keys}
+        onFocus={(e) => {
+          const on = e.target.closest<HTMLElement>('[data-page]')?.dataset['page'];
+          const index = pages.findIndex((page) => page.id === on);
+          if (index >= 0) setAt(index);
+        }}
       >
         {pages.map((page, index) => (
           <PageTile
@@ -124,6 +134,8 @@ export function PdfPageGrid({
 
 const tile = (grid: HTMLElement | null, id: string | null) =>
   id ? grid?.querySelector<HTMLElement>(`[data-page="${CSS.escape(id)}"]`) : null;
+/** The keyboard on a page of the pages side by side. */
+export const keyboardTo = (id: string) => tile(document.querySelector('[data-pdf-pages]'), id)?.focus();
 const nearing = nearing31('[data-pdf-pages]', 600);
 
 const PageTile = memo(

@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, MouseEvent } from 'react';
 import { drawnGroupColor } from '../../../shared/group-colors';
 import type { RenderSlide } from '../../../shared/model';
@@ -36,6 +36,9 @@ import { finishTextEditing } from './TextBoxEditor';
 const DRAWN_AHEAD_PX = 900;
 /** As many slides either side of the one shown are drawn at once as the window opens. */
 const DRAWN_AT_ONCE = 6;
+
+/** The keyboard on a slide of the list. */
+const keyboardTo = (id: string) => document.querySelector<HTMLElement>(`[data-slide-id="${id}"]`)?.focus();
 
 interface Place {
   groupId: string;
@@ -87,6 +90,17 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
       setMenu(at);
     },
   }));
+  // A slide deleted or moved from the list itself: the keyboard goes on from the slide shown then, not out of the list.
+  const keepsKeyboard = useRef(false);
+  const here = (act: () => void) => {
+    const was = useEditor.getState().doc;
+    act();
+    keepsKeyboard.current = useEditor.getState().doc !== was;
+  };
+  useLayoutEffect(() => {
+    if (keepsKeyboard.current && current) keyboardTo(current);
+    keepsKeyboard.current = false;
+  });
   if (!doc) return null;
   const all = slidesOf(doc);
   const numbers = new Map(all.map((s, i) => [s.id, i]));
@@ -114,12 +128,12 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
     const act = () => {
       if (isMenuKey(e)) hands.menu(thumb.dataset['slideId'] ?? '', menuBelow(thumb));
       else if (isSelectAll(e, platform)) setChosenSlides(all.map((s) => s.id));
-      else if (step && e.altKey) moveChosenSlides(step);
+      else if (step && e.altKey) here(() => moveChosenSlides(step));
       else if (step && !mod) {
         const next = all[(numbers.get(thumb.dataset['slideId'] ?? '') ?? 0) + step];
         if (next) chooseSlide(next.id, e.shiftKey ? 'through' : 'only');
-        if (next) document.querySelector<HTMLElement>(`[data-slide-id="${next.id}"]`)?.focus();
-      } else if (e.key === 'Delete' || e.key === 'Backspace') deleteChosenSlides();
+        if (next) keyboardTo(next.id);
+      } else if (e.key === 'Delete' || e.key === 'Backspace') here(deleteChosenSlides);
       else if (mod && e.key.toLowerCase() === 'd') copyChosenSlides();
       else return false;
       return true;
@@ -335,7 +349,9 @@ export function SlideList({ platform, horizontal = false }: { platform: string; 
               icon: EyeOff,
               onSelect: hideChosenSlides,
             },
-            ...actions.filter((a) => a.danger).map((a) => ({ ...a, separatorBefore: true })),
+            ...actions
+              .filter((a) => a.danger)
+              .map((a) => ({ ...a, separatorBefore: true, onSelect: () => here(a.onSelect) })),
           ]}
           onClose={() => {
             setMenu(null);

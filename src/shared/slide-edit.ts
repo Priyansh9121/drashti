@@ -256,16 +256,16 @@ const slideSchema: z.ZodType<EditSlide> = z.object({
   autoAdvanceMs: autoAdvanceSchema.nullable(),
   // Documents saved before macro cues have none.
   macroId: idSchema.nullable().default(null),
-  // A PDF page's own objects, there to be chosen, are not kept with it.
-  elements: z
-    .array(slideElementSchema)
-    .max(1000)
-    .refine((all) => all.filter((element) => element.ofPage !== 'object').length <= 500),
+  // Up to 500 read from a PDF's page, and what is put on it.
+  elements: z.array(slideElementSchema).max(1000),
   ground: z.array(slideElementSchema).max(2000).refine(isGround).optional(),
   cues: z.array(cueSchema).max(100),
   // A deck's slide (Session 54, C2); documents saved before have none.
   deck: deckSlideSchema.optional(),
 });
+
+/** Whether the library takes a slide as it is: what is saved is checked by the same rules. */
+export const canBeSaved = (slide: EditSlide): boolean => slideSchema.safeParse(slide).success;
 
 export function masterFromJson(text: string | null | undefined): EditSlide | undefined {
   if (!text) return undefined;
