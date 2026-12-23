@@ -1640,6 +1640,8 @@ export function WarmUp({
   const hurried = useRef(false);
   // Whether a frame of it part-way has been drawn: from then on, its cap leaves only its last passes (LAST_PASSES_MS).
   const drewPartWay = useRef(false);
+  // Whether some of its groups have never been drawn part-way (inGroups): its time up then, the rest never was at once.
+  const groupsLeft = useRef(false);
   const lastPasses = useRef(false);
   const finish = useCallback(
     (how: 'drawn' | 'cap' | 'unseen' | 'error' | 'cut', short = false) => {
@@ -1670,7 +1672,7 @@ export function WarmUp({
       ended.current?.(
         how,
         lengthClock() - began.current,
-        how === 'cap' && hurried.current && drewPartWay.current,
+        how === 'cap' && hurried.current && drewPartWay.current && !groupsLeft.current,
         !short && (how === 'drawn' || how === 'cap'),
       );
       const then = how === 'cut' ? () => stopped.current?.() : () => done.current();
@@ -1983,6 +1985,7 @@ export function WarmUp({
       const steadyFrames = () =>
         hurry ? boundedFrames(2) : framesOnTime({ maxMs: MAX_MS, each, live: warming, keep, enough: atCap });
       const inGroups = async (count: number) => {
+        groupsLeft.current = true;
         const images = [...(tree?.querySelectorAll('img') ?? [])];
         await Promise.all(images.map((img) => img.decode().catch(() => undefined)));
         if (!warming()) return;
@@ -2009,6 +2012,7 @@ export function WarmUp({
           hasty: (n) => hurry || atCap() || late(n),
         });
         if (drawn === 'ended') return;
+        groupsLeft.current = false;
         await steadyFrames();
         if (warming()) finish(hurry || atCap() ? 'cap' : 'drawn', drawn === 'once');
       };

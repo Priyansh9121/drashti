@@ -1,5 +1,5 @@
 import type { FrameGrid } from '../../../shared/video-cue';
-import { engineNow } from '../render/clock';
+import { clockHeld, engineNow } from '../render/clock';
 
 /**
  * How often the stream's page tells Main its frame grid while a cue waits (ms): a Go is placed from the newest grid,
@@ -63,6 +63,12 @@ export function watchFrameGrid(tell: (grid: FrameGrid) => void): () => void {
   let told = Number.NEGATIVE_INFINITY;
   let frame = 0;
   const tick = (began: DOMHighResTimeStamp) => {
+    frame = requestAnimationFrame(tick);
+    // The page's clock stands still or ahead while it warms up (render/WarmUp.tsx): no frame begins at what it says.
+    if (clockHeld()) {
+      begins.length = 0;
+      return;
+    }
     // eslint-disable-next-line no-restricted-properties -- a length of time: how long ago this frame began, to put its begin on the engine's clock
     const at = engineNow() - Math.max(0, performance.now() - began);
     begins.push(at);
@@ -74,7 +80,6 @@ export function watchFrameGrid(tell: (grid: FrameGrid) => void): () => void {
         tell(grid);
       }
     }
-    frame = requestAnimationFrame(tick);
   };
   frame = requestAnimationFrame(tick);
   return () => cancelAnimationFrame(frame);

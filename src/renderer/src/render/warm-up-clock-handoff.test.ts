@@ -375,4 +375,38 @@ describe('a page too large for all of its scenes at once (alpha.31)', () => {
     expect(ended).toHaveBeenCalledExactlyOnceWith('cap', expect.any(Number), false, false);
     expect(clockHeld()).toBe(false);
   });
+
+  /** Its cap come before its first frame part-way: the rest of it is hurried (Main hears `atOnce` for it). */
+  function hurried() {
+    const ended = vi.fn<Ended>();
+    hooks.states[IN_SIZE] = SIZE;
+    enterDuring('output', false, ended);
+    frames = [];
+    const cleanup = render('output', false, ended)?.();
+    finishPort()('cap');
+    if (typeof cleanup === 'function') cleanup();
+    frames = [];
+    render('output', false, ended)?.();
+    let t = 0;
+    const next = async () => {
+      for (let n = 0; n < 8; n++) await Promise.resolve();
+      frames.shift()?.((t += 16));
+      for (let n = 0; n < 8; n++) await Promise.resolve();
+    };
+    return { ended, next };
+  }
+
+  it('hurried, each group drawn once: says the rest of it was drawn at once', async () => {
+    const { ended, next } = hurried();
+    for (let n = 0; n < 200 && ended.mock.calls.length === 0; n++) await next();
+    expect(ended).toHaveBeenCalledExactlyOnceWith('cap', expect.any(Number), true, false);
+  });
+
+  it('hurried, its time up with groups left: never says so, or the next screen draws no warm-up of its own', async () => {
+    const { ended, next } = hurried();
+    for (let n = 0; n < 3; n++) await next();
+    expect(ended).not.toHaveBeenCalled();
+    finishPort()('cap', true);
+    expect(ended).toHaveBeenCalledExactlyOnceWith('cap', expect.any(Number), false, false);
+  });
 });

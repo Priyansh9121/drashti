@@ -97,6 +97,8 @@ export async function drawWarmGroups({
       moment('rest');
     }
     if (n + 1 < groups) put({ n: n + 1, turned: false });
+    // A scene that failed as it came in has ended it and let go of the clock, the show's from then: it is not touched.
+    if (!warming()) return 'ended';
     if (!short) {
       await frame();
       if (!warming()) return 'ended';
