@@ -65,6 +65,8 @@ function world(options: { ffmpeg?: boolean } = {}) {
   const logged: string[] = [];
   return {
     stick,
+    /** Every slide's elements as they are kept. */
+    words: () => JSON.stringify(db.prepare('SELECT props FROM elements').all()),
     /** The lines for Drashti's log. */
     logged,
     put(name: string, bytes: string | Buffer): string {
@@ -331,22 +333,40 @@ describe('a file under another kind’s name', () => {
       // Words as Windows’ Notepad saves them as “Unicode”: whole words, though every other byte is nothing.
       w.put('notepad.txt', Buffer.from(`\uFEFF${SONG}`, 'utf16le')),
       w.put('no mark.txt', Buffer.from(SONG, 'utf16le')),
+      // Some old programs end a text file with a zero or a few: the song without them.
+      w.put('ended.txt', `${SONG}\0`),
+      w.put('ended by four.txt', `${SONG}\0\0\0\0`),
+      w.put('ended wide.txt', Buffer.from(`\uFEFF${SONG}\0`, 'utf16le')),
+      w.put('ended by five.txt', `${SONG}\0\0\0\0\0`),
     ]);
     expect(Object.fromEntries(items.map((i) => [i.name, i.outcome]))).toMatchObject({
       'picture.txt': 'failed',
       'filled.txt': 'failed',
       notepad: 'imported',
       'no mark': 'imported',
+      ended: 'imported',
+      'ended by four': 'imported',
+      'ended wide': 'imported',
+      'ended by five.txt': 'failed',
     });
+    expect(w.words()).toContain('Placeholder line');
+    expect(w.words()).not.toContain('u0000');
     expectPlain(items);
   });
 
-  it('a deck with a broken slide says so without the reader’s own words', async () => {
+  it.each([
+    ['broken', '<p:presentation x=1>'],
+    ['nested 20,000 deep', `${'<a>'.repeat(20_000)}${'</a>'.repeat(20_000)}`],
+  ])('a deck with a part %s says so without the reader’s own words', async (_how, data) => {
     const w = world();
+    const slides = ['ppt/presentation.xml', 'ppt/_rels/presentation.xml.rels', 'ppt/slides/slide1.xml'];
     const { items } = await w.bring([
-      w.put('talk.pptx', makeZip([{ name: 'ppt/presentation.xml', data: '<p:presentation x=1>' }])),
+      w.put('talk.pptx', makeZip(slides.map((name) => ({ name, data, deflate: true })))),
+      w.put('song.docx', makeZip([{ name: 'word/document.xml', data, deflate: true }])),
+      w.put('song.pro6', data),
     ]);
-    expect(items[0]?.outcome).toBe('failed');
+    expect(items).toHaveLength(3);
+    expect(items.filter((i) => i.outcome === 'imported')).toEqual([]);
     expectPlain(items);
   });
 

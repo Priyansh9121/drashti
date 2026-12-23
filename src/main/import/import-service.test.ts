@@ -479,6 +479,38 @@ describe('ImportService', () => {
     expect(service.cancel('nope')).toBe(false);
   });
 
+  it('a cancelled run whose file never answers (a stick that hangs) is ended, and the next one starts (alpha.31)', async () => {
+    vi.useFakeTimers();
+    try {
+      const { service, mocks, workers } = setup();
+      const hung = service.start(['/stick']);
+      void service.start(['/b']);
+      const w = workers[0];
+      const progress = { runId: w?.runId ?? '', phase: 'importing' as const, done: 3, total: 9 };
+      w?.emit({ type: 'progress', progress: { ...progress, current: 'Placeholder.txt' } });
+      expect(service.cancel(w?.runId ?? '')).toBe(true);
+      expect(service.cancel(w?.runId ?? '')).toBe(true);
+      await vi.advanceTimersByTimeAsync(14_000);
+      expect(w?.killed).toBe(false);
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(w?.killed).toBe(true);
+      w?.exit(15);
+      const message =
+        'The import was stopped: “Placeholder.txt” did not answer. Check the drive it is on, then import what is missing again.';
+      await expect(hung).resolves.toEqual({ ok: false, message });
+      expect(mocks.failRun).toHaveBeenCalledExactlyOnceWith(w?.runId, ['/stick'], message);
+      expect(workers).toHaveLength(2);
+      // One that ends in time is left alone.
+      const second = workers[1];
+      expect(service.cancel(second?.runId ?? '')).toBe(true);
+      second?.emit({ type: 'finished', run: summary(second.runId) });
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(mocks.failRun).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('stops everything when the app quits', async () => {
     const { service, workers } = setup();
     void service.start(['/a']);
