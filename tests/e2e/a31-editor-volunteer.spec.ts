@@ -10,9 +10,9 @@ import {
   sizeSlideEditor,
   slideEditorClosed,
   slideEditorWindow,
-  slidesOf,
+  type PageGlobals,
 } from './helpers';
-import { engineState } from './placeholder-slides';
+import { engineState, goLive } from './placeholder-slides';
 
 /*
  * The slide editor as somebody opens it who has only ever typed a letter (alpha.31; the owner: "even a laymen should
@@ -30,7 +30,7 @@ async function open(count = 10) {
   const win = await operatorPage(app);
   await operatorReady(win);
   const { file, picture } = await volunteerDeck(win, NAME, count);
-  await importAndGetIds(win, [file]);
+  const [id = ''] = await importAndGetIds(win, [file]);
   await openLibrary(win);
   await win.getByTestId('presentation-list').getByRole('button', { name: NAME }).first().click();
   await win.getByTestId('edit-slides').click();
@@ -47,7 +47,7 @@ async function open(count = 10) {
     presses = 0;
     return was;
   };
-  return { app, win, ed, editor, picture, press, counted };
+  return { app, win, id, ed, editor, picture, press, counted };
 }
 
 /** The computer's own box for choosing a file, answered with this one. */
@@ -172,7 +172,7 @@ test('a volunteer mends, colours, fills, orders and saves a PowerPoint’s slide
     const moving = await heading(4);
     await press(editor.getByTestId('slide-up'));
     await expect.poll(() => heading(3)).toBe(moving);
-    await expect(said(editor)).toContainText('moved');
+    await expect(said(editor)).toHaveText('Slide 5 is now slide 4.');
     took['order'] = counted();
     await press(editor.getByTestId('slide-duplicate'));
     await expect(thumbs(editor)).toHaveCount(10);
@@ -294,15 +294,49 @@ test('Gujarati written with an input method loses no letter, and no way out lose
   await app.close();
 });
 
+test('by the keys alone: slides deleted and moved one after another, and words begun but not written leave nothing', async () => {
+  test.setTimeout(90_000);
+  const { app, ed, editor } = await open(6);
+  const state = editor.getByTestId('editor-saved');
+  const shown = () => thumbs(editor).evaluateAll((all) => all.indexOf(document.activeElement as HTMLElement));
+  const heading = async (at: number) => (await thumbs(editor).nth(at).innerText()).split('\n')[0];
+  await thumbs(editor).nth(1).click();
+  const third = await heading(2);
+  // The keyboard stays in the list, on the slide shown.
+  await ed.keyboard.press('Alt+ArrowDown');
+  await expect.poll(shown).toBe(2);
+  await ed.keyboard.press('Alt+ArrowDown');
+  await expect.poll(shown).toBe(3);
+  await expect.poll(() => heading(1)).toBe(third);
+  await ed.keyboard.press('Delete');
+  await expect(thumbs(editor)).toHaveCount(5);
+  await ed.keyboard.press('Delete');
+  await expect(thumbs(editor)).toHaveCount(4);
+  await expect.poll(shown).toBeGreaterThanOrEqual(0);
+  await expect(editor.locator('[data-testid="editor-slide-thumb"][aria-current="true"]')).toBeFocused();
+  const undo = editor.getByRole('button', { name: 'Undo', exact: true });
+  for (let i = 0; i < 4; i++) await undo.click();
+  await expect(thumbs(editor)).toHaveCount(6);
+  await expect(state).toHaveText('Saved');
+
+  // Words begun and left: no empty box nobody sees, and nothing to save.
+  await editor.getByTestId('quick-words').click();
+  await expect(editor.getByTestId('text-editing')).toBeFocused();
+  await ed.keyboard.press('Escape');
+  await expect(state).toHaveText('Saved');
+  await expect(undo).toBeDisabled();
+  await app.close();
+});
+
 test('Save leaves the window as it stood: the caret, the slide and Undo; and it says first when it changes the screens', async () => {
   test.setTimeout(120_000);
-  const { app, win, ed, editor } = await open(3);
+  const { app, win, id, ed, editor } = await open(3);
   const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
   const state = editor.getByTestId('editor-saved');
   const live = editor.getByTestId('editor-live');
   const typing = editor.getByTestId('text-editing');
   const onScreens = async () => (await engineState(win)).layers.slide?.slide;
-  await slidesOf(win, NAME).nth(2).click();
+  await goLive(win, id, 2);
   await expect.poll(async () => (await onScreens())?.id).toBeTruthy();
   const before = await onScreens();
   await expect(live).toHaveCount(0);
@@ -325,7 +359,12 @@ test('Save leaves the window as it stood: the caret, the slide and Undo; and it 
     await expect(typing).toHaveText('Placeholder words');
     await ed.keyboard.press('Escape');
     // Kept as one new slide, however often it is saved.
-    await expect(slidesOf(win, NAME)).toHaveCount(4);
+    await expect(thumbs(editor)).toHaveCount(4);
+    const kept = await win.evaluate(
+      (id) => (globalThis as PageGlobals).drashti.library.getPresentation(id),
+      id,
+    );
+    expect(kept?.groups.flatMap((group) => group.slides)).toHaveLength(4);
     await editor.getByRole('button', { name: 'Undo', exact: true }).click();
     await expect(slideOf(editor)).not.toContainText('Placeholder words');
     await expect(state).toHaveText('Not saved yet');

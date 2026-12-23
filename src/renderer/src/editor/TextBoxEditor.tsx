@@ -25,6 +25,7 @@ import {
   allowSourceContent,
   commit,
   currentLook,
+  justPut,
   redo as redoStep,
   revokeSourceContent,
   startEditing,
@@ -106,8 +107,10 @@ export function undoAny(): void {
     typing.view.focus();
     return;
   }
+  const steps = useEditor.getState().past.length;
   if (typing) finishTextEditing();
-  undoStep();
+  // A box with nothing typed in it went as the typing ended: that was the change taken back.
+  if (useEditor.getState().past.length >= steps) undoStep();
 }
 
 /** Redo, as Undo: the typing's last undone step while typing, else the editor's (once typing has ended). */
@@ -223,7 +226,11 @@ function listDecorations(doc: PMNode, el: TextElement): DecorationSet {
   return DecorationSet.create(doc, decorations);
 }
 
-/** The words as the document should have them now; an emptied box made here goes away. */
+/**
+ * The words as the document should have them now; an emptied box made here goes away. Words typed in a box just put on
+ * the slide are one step for Undo with putting it there, and a box nothing was typed in was never there: an Undo left an
+ * empty box behind, which nobody sees.
+ */
 function commitWords(view: EditorView, elementId: string, slideId: string): void {
   const s = useEditor.getState();
   if (!s.doc) return;
@@ -231,11 +238,17 @@ function commitWords(view: EditorView, elementId: string, slideId: string): void
   if (el?.kind !== 'text') return;
   const made = s.made.includes(elementId);
   const next = withRuns(el, runsOf(view.state.doc), made ? (currentLook()?.langs ?? {}) : undefined);
+  const before = made && el.text === '' ? justPut(slideId, elementId) : null;
   if (made && next.text.trim() === '') {
-    commit(deleteElements(s.doc, slideId, [elementId]), { select: [] });
+    if (before) useEditor.setState({ doc: before, past: s.past.slice(0, -1), selection: [] });
+    else commit(deleteElements(s.doc, slideId, [elementId]), { select: [] });
     return;
   }
-  if (!sameWords(next, el)) commit(mapElements(s.doc, slideId, [elementId], () => next));
+  if (!sameWords(next, el))
+    commit(
+      mapElements(s.doc, slideId, [elementId], () => next),
+      { withLast: before !== null },
+    );
 }
 
 export function TextBoxEditor({
@@ -379,9 +392,10 @@ export function TextBoxEditor({
       pm.destroy();
       view.current = null;
     };
-    // The editor is made once per box; later changes to the box reach it below.
+    // The editor is made once per box, and once more where typing goes on after a Save (`at`: pauseTyping), as what it had
+    // to undo is in the document then; later changes to the box reach it below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [el.id, slideId]);
+  }, [el.id, slideId, at]);
 
   // A new look for the whole box (the inspector): its words are drawn again in it.
   useEffect(() => {
