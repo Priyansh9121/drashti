@@ -1783,6 +1783,25 @@ let behind: BehindTheLock | null = null;
 /** Not let in, nor a self-test: nothing may act. */
 const accessShut = (): boolean => behind?.shut() ?? false;
 
+/**
+ * The start stopped in the middle (alpha.31): a library damaged past its first page opens, and fails at a later read.
+ * Before its window is there, nobody could tell: Drashti ran on with nothing on the screen, and starting it again only
+ * found that one running. So it says why, and goes. With the window there it goes on, as with any other error.
+ */
+function startFailed(error: unknown): void {
+  log.error('The start stopped in the middle', error);
+  crashJournal.add(errorWords('the start stopped in the middle', error));
+  if (operatorWindow) return;
+  if (error instanceof Error && 'code' in error && String(error.code).startsWith('SQLITE_'))
+    cannotOpenLibrary(error);
+  else
+    dialog.showErrorBox(
+      'Drashti could not start',
+      'Something stopped it as it opened. Start Drashti again; if this shows again, restart the computer, then ask the admin.',
+    );
+  exitNow(1);
+}
+
 async function startMain(selfTest: boolean): Promise<void> {
   let lock: BehindTheLock;
   try {
@@ -1793,7 +1812,13 @@ async function startMain(selfTest: boolean): Promise<void> {
       background: () => appearance.background(),
       fromOperator,
       operatorWindow: () => operatorWindow,
-      open: start,
+      open: () => {
+        try {
+          start();
+        } catch (error) {
+          startFailed(error);
+        }
+      },
       // The performance check (Session 54, E review): only on a computer let in, by the access in its own data folder.
       ...(perfTest
         ? {
