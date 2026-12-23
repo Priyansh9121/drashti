@@ -14,7 +14,7 @@ import { Dialog } from '../../ui/Dialog';
 import { burst31 } from '../../motion/burst31';
 import { Play, Heart } from '../../ui/icons';
 import { usePageReducedMotion } from '../../render/page-reduced-motion';
-import { inSight31 } from '../../ui/in-sight31';
+import { watching31 } from '../../ui/in-sight31';
 import { motionOff } from '../../ui/motion';
 import { FindBox } from './FindBox';
 import { TILE_BACKDROP } from './backdrop';
@@ -109,6 +109,9 @@ function templatesIn(collection: Collection, favourites: readonly string[], rece
   }
 }
 
+/** One watcher for every template's picture. */
+const watching = watching31(null);
+
 /**
  * A template in the gallery. Hovered or focused, it plays once; under Reduce motion (the lead, 10 Dec 2026) it stays
  * on its settled frame, and its small Play preview button plays it on demand.
@@ -149,13 +152,10 @@ export const TemplateTile = memo(function TemplateTile({
   const [presses, setPresses] = useState(0);
   useEffect(() => {
     if (!tile.current || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver((said) => {
-      const onScreen = inSight31(said);
+    return watching(tile.current, (onScreen) => {
       setVisible(onScreen);
       if (!onScreen && active) onStop(id);
     });
-    observer.observe(tile.current);
-    return () => observer.disconnect();
   }, [id, active, onStop]);
   return (
     // The tile is the card: its picture (the button that chooses it), then its name with Favourite beside it, so the
