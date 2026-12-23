@@ -172,15 +172,15 @@ test(`${String(ROUNDS)} kills in restores and their ways back (seed ${String(SEE
     const listed = new Set<string>();
     const there = new Set<string>();
     for (const folder of [dir, ...libraries(backups), ...libraries(join(dir, 'Backups'))]) {
-      const failed = folder.includes('Failed restore');
+      const name = folder.split('/').at(-1) ?? '';
       const note = join(folder, 'backup.json');
-      // One stopped half way has no note, and Drashti offers none of those.
-      const media = folder === dir || (existsSync(note) && /"media": true/u.test(readFileSync(note, 'utf8')));
-      const seen = look(folder, media);
+      for (const file of mediaIn(folder)) there.add(file);
+      // One stopped half way has no note, nor has a restored library given up: Drashti offers neither.
+      if (folder !== dir && !existsSync(note)) continue;
+      const seen = look(folder, folder === dir || /"media": true/u.test(readFileSync(note, 'utf8')));
       for (const song of seen.songs) all.add(song);
       for (const file of seen.files) listed.add(file);
-      for (const file of mediaIn(folder)) there.add(file);
-      if (!failed) for (const what of seen.wrong) say(`${folder.split('/').slice(-1)[0] ?? ''}: ${what}`);
+      for (const what of seen.wrong) say(`${name}: ${what}`);
     }
     for (const song of ever) if (!all.has(song)) say(`${song} is gone from every library`);
     const lost = [...listed].filter((file) => !there.has(file));
