@@ -1568,7 +1568,11 @@ test('the owner’s walk', async () => {
           await press(win, end);
           f.mark();
           await soon('it can be stopped', async () => (await end.innerText()).includes('Stop'));
-          await soon('its end is over by itself', async () => (await end.innerText()).includes('See how'), 20_000);
+          await soon(
+            'its end is over by itself',
+            async () => (await end.innerText()).includes('See how'),
+            20_000,
+          );
         },
         { every: 10 },
       );
