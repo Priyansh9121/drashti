@@ -38,10 +38,17 @@ export interface Shown {
   style: ClockStyle | null | undefined;
 }
 
-/** A clock's hours and minutes alone, however this computer writes them: "7:05" of "7:05 PM". */
+/** A clock's hours and minutes alone, however this computer writes them: "7:05" of "7:05 PM", and of "७:०५ PM". */
 function hoursAndMinutes(text: string): string {
-  const [hours, minutes] = text.match(/\p{Nd}+/gu) ?? [];
+  const [hours, minutes] = text.replace(/\p{Nd}/gu, plainDigit).match(/\d+/gu) ?? [];
   return hours !== undefined && minutes !== undefined ? `${hours}:${minutes}` : text;
+}
+/** A digit of any script as 0 to 9, which the drawings have places and pictures for: each script's ten stand in a row. */
+function plainDigit(digit: string): string {
+  const at = digit.codePointAt(0) ?? 0;
+  let value = 0;
+  while (value < 9 && /\p{Nd}/u.test(String.fromCodePoint(at - value - 1))) value++;
+  return String(value);
 }
 
 /** A colour the operator chose; null for the one every new look has, which leaves an animation its own. */
