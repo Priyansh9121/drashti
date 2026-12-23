@@ -589,12 +589,17 @@ function tall(s: Scene, text: string, alone: boolean): number {
 
 function numbers(ctx: CanvasRenderingContext2D, s: Scene): void {
   const { f } = s;
-  if (f.text === '') return;
   if (f.past !== null) {
+    // The last second goes first, under a message too, and only then does the time stand there again.
+    const goes = f.text === '' ? 150 : 280;
+    if (f.past < goes)
+      numerals(ctx, s, '1', tall(s, '1', true), {
+        alpha: 1 - smooth(f.past / goes),
+        scale: 1 + f.past / 1400,
+      });
+    if (f.text === '') return;
     const h = Math.min(tall(s, f.text, true) * 0.64, f.numbers.h);
-    const p = between(f.past, 250, 900);
-    if (f.past < 420)
-      numerals(ctx, s, '1', tall(s, '1', true), { alpha: 1 - f.past / 420, scale: 1 + f.past / 1400 });
+    const p = between(f.past, 260, 700);
     numerals(ctx, s, f.text, h, { alpha: smooth(p), scale: mix(0.86, 1, settle(p)) });
     return;
   }
@@ -606,15 +611,17 @@ function numbers(ctx: CanvasRenderingContext2D, s: Scene): void {
   const [now, then] = [[...text], [...was]];
   const whole = second !== null || now.length !== then.length;
   const same = (i: number) => !whole && now[i] === then[i];
-  if (p < 0.25)
+  // Hand over hand: the two lie over each other for two frames, never longer.
+  if (f.since < 90)
     numerals(ctx, s, was, tall(s, was, second !== null && second < 10), {
-      alpha: 1 - p * 4,
+      alpha: 1 - smooth(between(f.since, 12, 90)),
       scale: 1 - p * 0.6,
       only: (i) => !same(i),
     });
+  const come = smooth(between(f.since, 5, 80));
   if (!whole) numerals(ctx, s, text, h, { alpha: 1, scale: 1, only: same });
   numerals(ctx, s, text, h, {
-    alpha: smooth(between(p, 0, 0.26)),
+    alpha: come,
     scale: 1 + (second === null ? 0.14 : 0.32) * (1 - settle(p)),
     only: (i) => !same(i),
   });
@@ -629,8 +636,11 @@ function numbers(ctx: CanvasRenderingContext2D, s: Scene): void {
     g.addColorStop(1, 'rgba(255, 255, 255, 0)');
     ctx.fillStyle = g;
     ctx.font = fontOf(f, h);
-    for (const cell of cells({ ...f, text }, { x: s.x - 5 * h, y: s.y - h / 2, w: 10 * h, h }))
+    cells({ ...f, text }, { x: s.x - 5 * h, y: s.y - h / 2, w: 10 * h, h }).forEach((cell, i) => {
+      ctx.globalAlpha = same(i) ? 1 : come;
       put(ctx, cell.ch, cell);
+    });
+    ctx.globalAlpha = 1;
   }
 }
 
@@ -847,6 +857,24 @@ function face(ctx: CanvasRenderingContext2D, s: Scene, p: Placed): void {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
+/** Dark and soft where a label stands over the numbers: rings pass there, and petals stay. */
+function hush(ctx: CanvasRenderingContext2D, f: ShowFrame, a: number): void {
+  const pic = picture('ring hush', 128, 64, (c) => {
+    const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+    [1, 0.94, 0.7, 0.3, 0].forEach((k, i) => {
+      g.addColorStop(i / 4, `rgba(3, 6, 18, ${String(k)})`);
+    });
+    c.setTransform(1, 0, 0, 0.5, 0, 0);
+    c.fillStyle = g;
+    c.fillRect(0, 0, 128, 128);
+  });
+  ctx.globalAlpha = a;
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.drawImage(pic, f.w / 2 - f.h * 0.62, -f.h * 0.035, f.h * 1.24, f.h * 0.28);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+}
+
 /** Ring of light: a jewelled watch's works, falling into line, opening into a rosette. */
 export const ring: DrawShow = (ctx, f) => {
   const s = sceneOf(f);
@@ -889,7 +917,8 @@ export const ring: DrawShow = (ctx, f) => {
       s,
       wave(hot),
       s.lock * mix(1.1, past === null ? 2.2 : 3.4, settle(run)),
-      (1 - run) * (beats ? 0.5 : 1),
+      // It swells for a moment: whole at once, it would only be there.
+      (1 - run) * (beats ? 0.5 : 1) * smooth(unit((past ?? f.since) / 60)),
     );
   ctx.globalCompositeOperation = 'source-over';
   if (past !== null) {
@@ -923,4 +952,5 @@ export const ring: DrawShow = (ctx, f) => {
     const a = 0.45 + 0.4 * Math.sin(f.t / 1300 + i * 2.1) + 0.5 * p.heat;
     glint(ctx, at.x, at.y, (70 + 60 * p.heat) * u, a);
   });
+  hush(ctx, f, 0.3 + 0.42 * open);
 };

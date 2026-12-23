@@ -1,4 +1,4 @@
-import type { Box, DrawShow, ShowFrame } from './frame';
+import { type Box, type DrawShow, END_MS, type ShowFrame } from './frame';
 import {
   between,
   type Cell,
@@ -149,7 +149,8 @@ function glassOf(f: ShowFrame, second: number | null): Glass {
   const ends = f.past !== null && f.past < SINKS;
   const to = ends ? great(1) : second === null ? row(f.text) : great(second);
   const from = second !== null && second < 10 ? great(second + 1) : row(f.was === '' ? f.text : f.was);
-  const p = f.past !== null && f.past < 1000 ? 1 : settle(f.since / 230);
+  // Quick at first: between two numbers it is none, so it is there within a few frames.
+  const p = f.past !== null && f.past < 1000 ? 1 : 1 - (1 - unit(f.since / 190)) ** 4;
   const path = new Path2D();
   const lines: Point[][] = [];
   const more = from.length - to.length;
@@ -695,6 +696,9 @@ export const liquid: DrawShow = (ctx, f) => {
   };
   const parts = stands ? fill(f, metal, glass, level, top) : null;
 
+  // How far it has gone down into the pool at zero, and what comes up has risen: the floor mirrors only what stands.
+  const gone = over ? unit(past / (f.text === '' ? SINKS * 0.6 : SINKS)) ** 2 : 0;
+  const mirrored = !over ? 1 : past < SINKS ? 1 - gone : smooth(between(past, SINKS + 160, SINKS + 780));
   // What stands on it seen in the dark floor, soft and turned over.
   const low = parts && bench('floor', Math.ceil(w / 4), Math.ceil(h / 4));
   if (parts && low) {
@@ -703,7 +707,7 @@ export const liquid: DrawShow = (ctx, f) => {
     low.setTransform(0.25, 0, 0, 0.25, 0, 0);
     low.globalCompositeOperation = 'destination-in';
     const fade = low.createLinearGradient(0, glass.foot + (h - glass.foot) * 0.2, 0, h);
-    fade.addColorStop(0, 'rgba(0, 0, 0, 1)');
+    fade.addColorStop(0, `rgba(0, 0, 0, ${String(mirrored)})`);
     fade.addColorStop(1, 'rgba(0, 0, 0, 0)');
     low.fillStyle = fade;
     low.fillRect(0, 0, w, h);
@@ -719,24 +723,37 @@ export const liquid: DrawShow = (ctx, f) => {
   const picture = bead(metal);
   const rings: Ring[] = [];
   const drips: (readonly [x: number, y: number, r: number])[] = [];
-  for (let k = 0; k < 2 && (!over || past > 3200) && second === null; k++) {
+  const leaks = over ? smooth(between(past, 2400, END_MS)) : 1;
+  for (let k = 0; k < 2 && leaks > 0 && second === null; k++) {
     // One gathers under the glass, lets go, and is a ring in the pool.
     const n = Math.floor(t / DRIP) - k;
     const run = glass.lines[Math.floor(chance(n, 5) * glass.lines.length)] ?? [];
     const [x, y] = run.reduce<Point>((a, b) => (b[1] > a[1] ? b : a), [w / 2, 0]);
     if (Math.abs(x - w / 2) > rx * 0.8) continue;
     const ago = t - n * DRIP - 1100;
-    rings.push({ x: x - w / 2, ago, by: 0.8 });
+    rings.push({ x: x - w / 2, ago, by: 0.8 * leaks });
     const from = y + glass.tube * 0.5;
     if (ago < 0)
-      drips.push([x, mix(from, floor, between(ago, -260, 0) ** 2), tall * 0.02 * between(ago, -1100, -400)]);
+      drips.push([
+        x,
+        mix(from, floor, between(ago, -260, 0) ** 2),
+        tall * 0.02 * leaks * between(ago, -1100, -400),
+      ]);
   }
-  if (second !== null)
+  // The last seconds that threw gold, this one and those whose rings and drops are still on their way.
+  const thrownAt = [0, 1, 2]
+    .map((k) => ({ n: (second ?? 0) + k, ago: (over ? past : since) + 1000 * k }))
+    .filter(({ n }) => (second !== null || over) && n > 0 && n <= 10);
+  for (const { ago } of thrownAt)
     for (let k = 0; k < 3; k++)
-      rings.push({ x: (k - 1) * rx * 0.34, ago: since - 60 - 170 * Math.abs(k - 1), by: k === 1 ? 1 : 0.7 });
+      rings.push({ x: (k - 1) * rx * 0.34, ago: ago - 60 - 170 * Math.abs(k - 1), by: k === 1 ? 1 : 0.7 });
   if (over)
     for (let k = 0; k < 7; k++)
-      rings.push({ x: (chance(k, 9) - 0.5) * rx * 0.24 * k, ago: past * 0.72 - 420 - k * 170, by: 1 });
+      rings.push({
+        x: (chance(k, 9) - 0.5) * rx * 0.24 * k,
+        ago: past * 0.72 - 420 - k * 170,
+        by: 1 - smooth(between(past, 1900, END_MS)),
+      });
   pool(ctx, f, metal, { x: w / 2, y: floor, w: rx, h: ry }, rings, low?.canvas ?? null);
   for (const [x, y, r] of drips) drop(ctx, picture, [x, y], [0, 0.6], r);
 
@@ -744,12 +761,20 @@ export const liquid: DrawShow = (ctx, f) => {
   const kick = second === null ? 0 : (11 - second) / 10;
   const hop = kick * h * mix(0.05, 0.11, kick) * Math.sin(Math.PI * between(since, 20, 620));
   const about = Math.min(glass.w * 0.62, rx * 0.5) * mix(0.8, 1.15, settle(since / 620));
-  if (hop > 1) crown(ctx, metal, [w / 2, floor], about, hop, hop, 0.5, false);
-  if (second !== null && since < 1300)
-    for (let k = 0; k < 16 + 5 * (10 - second); k++) {
-      const n = second * 100 + k;
-      const s = (since - 30 - 110 * chance(n, 32)) / 1000;
-      const run = glass.lines[k % Math.max(1, glass.lines.length)] ?? [];
+  const hopped = (near: boolean): void => {
+    if (hop < 1) return;
+    ctx.globalAlpha = unit(hop / (h * 0.02));
+    crown(ctx, metal, [w / 2, floor], about, hop, hop, 0.5, near);
+    ctx.globalAlpha = 1;
+  };
+  hopped(false);
+  for (const { n: of, ago } of thrownAt) {
+    if (ago > 1700) continue;
+    const lines = cells({ ...f, text: String(of) }, greatBox(f)).map((cell) => lineIn(cell) ?? []);
+    for (let k = 0; k < 16 + 5 * (10 - of); k++) {
+      const n = of * 100 + k;
+      const s = (ago - 30 - 110 * chance(n, 32)) / 1000;
+      const run = lines[k % lines.length] ?? [];
       const [x0, y0] = run[Math.floor(chance(n, 31) * STEPS)] ?? [w / 2, floor];
       const vx = h * (chance(n, 36) < 0.5 ? -1 : 1) * mix(0.2, 0.85, chance(n, 33));
       const vy = -h * mix(0.25, 0.75, chance(n, 34));
@@ -759,6 +784,7 @@ export const liquid: DrawShow = (ctx, f) => {
       const r = tall * mix(0.006, 0.026, chance(n, 35) ** 3);
       drop(ctx, picture, [x0 + vx * s, y], [vx / h, (vy + g * s) / h], r);
     }
+  }
 
   // Zero: the crown, its wall down before its jets; low under a message.
   const lift = f.text === '' ? h * 0.2 : Math.min(h * 0.66, floor - f.numbers.y + h * 0.03);
@@ -766,7 +792,11 @@ export const liquid: DrawShow = (ctx, f) => {
   const jets = over ? lift * settle(past / 520) * (1 - smooth(between(past, 640, 1500))) : 0;
   const wide = Math.min(w * 0.3, h * 0.44) * mix(0.42, 1, settle(past / 1100));
   const crowned = (near: boolean): void => {
-    if (jets > h * 0.01) crown(ctx, metal, [w / 2, floor], wide, up, jets, settle(past / 1000), near);
+    if (jets < h * 0.002) return;
+    // Its last film goes back into the pool.
+    ctx.globalAlpha = smooth(unit(jets / (h * 0.06)));
+    crown(ctx, metal, [w / 2, floor], wide, up, jets, settle(past / 1000), near);
+    ctx.globalAlpha = 1;
   };
   crowned(false);
   if (over && past < 2400) thrown(ctx, f, metal, [w / 2, floor], true);
@@ -778,9 +808,8 @@ export const liquid: DrawShow = (ctx, f) => {
       ctx.rect(0, 0, w, floor);
       ctx.clip();
       ctx.translate(0, floor);
-      const gone = unit(past / (f.text === '' ? SINKS * 0.6 : SINKS)) ** 2;
       if (past < SINKS) ctx.scale(1 + 0.25 * gone, 1 - gone);
-      else ctx.translate(0, glass.h * 1.2 * (1 - land((past - SINKS - 160) / 620)));
+      else ctx.translate(0, (floor - glass.y + h * 0.02) * (1 - land((past - SINKS - 160) / 620)));
       ctx.translate(0, -floor);
     }
     for (const part of parts) ctx.drawImage(part, 0, 0);
@@ -802,7 +831,7 @@ export const liquid: DrawShow = (ctx, f) => {
     ctx.fillStyle = metalFill(ctx, metal, cell.y + cell.h * 0.9 - size, size);
     put(ctx, cell.ch, { x: cell.x, y: cell.y + cell.h * 0.93 - size, w: cell.w, h: size });
   }
-  if (hop > 1) crown(ctx, metal, [w / 2, floor], about, hop, hop, 0.5, true);
+  hopped(true);
   if (over && past < 2400) thrown(ctx, f, metal, [w / 2, floor], false);
   crowned(true);
 
