@@ -103,7 +103,7 @@ export function inTool31({ slot, under, front, count, cards, hall = false }: InT
   return { height, frontFirst: front > 0, folds };
 }
 
-/** The messages that have stood in front in the tool slot, each brought into sight as it comes there. */
+/** The messages that have stood in front in the tool slot, each brought into sight as it came there. */
 const fronted = new WeakSet<Element>();
 /** How many status cards stood at the place's end at the last look; none while a message stood there. */
 let ended = 0;
