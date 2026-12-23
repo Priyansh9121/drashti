@@ -434,17 +434,23 @@ const FADE_500 = 'the 500 ms Fade';
 /**
  * How the motion policy draws a kind on a screen that moves `movement` (render/catalogue-motion.ts;
  * reports/ui29/motion/APPROVED-29.json: "no GPU → fallback"). On Calm a kind that is held is the 500 ms Fade
- * (alpha.31, HELD_FADES31, chosen-plays31.test.ts; the ones that play there as on Bold are warmed once, on Bold); so is a WebGL or 3D
- * one where its page draws without the GPU (`gpu`); a refrain is held only where both kirtan slides share one, else it
- * is a Focus pull (catalogue-motion.test.ts). Every other kind is drawn as itself, for the length it is asked. The five
- * native moments use Fade without a chip; a capable hall must paint each one before its first show.
+ * (alpha.31, HELD_FADES31, chosen-plays31.test.ts; the ones that play there as on Bold are warmed once, on Bold); so is
+ * a WebGL or 3D one where its page draws without the GPU (`gpu`); a refrain is held only where both kirtan slides share
+ * one, else it is a Focus pull (catalogue-motion.test.ts). Every other kind is drawn as itself, for the length it is
+ * asked. The five native moments use Fade without a chip; a capable hall must paint each one before its first show.
  */
-function drawnAs(kind: TransitionKind, movement: Movement, gpu: boolean): TransitionKind | typeof FADE_500 {
+function drawnAs(
+  kind: TransitionKind,
+  movement: Movement,
+  gpu: boolean,
+  chip: boolean,
+): TransitionKind | typeof FADE_500 {
   const item = PHASE2_TRANSITIONS.find((i) => i.kind === kind);
   if (movement === 'calm' && HELD_FADES31.includes(kind)) return FADE_500;
   if (item && ('shader' in item || 'scene' in item || 'nativeEffect' in item) && !gpu) return FADE_500;
-  // Curved reveal (alpha.31) moves and cuts two whole slides at every frame: a weak computer's is a Fade.
-  if (kind === 'curved-reveal' && !gpu) return FADE_500;
+  // Curved reveal (alpha.31) moves and cuts two whole slides at every frame: a weak computer's is a Fade. It needs no
+  // WebGL, so with a chip the LIVE picture draws it as the hall does.
+  if (kind === 'curved-reveal' && !chip) return FADE_500;
   return kind === 'refrain-hold' ? 'focus-pull' : kind;
 }
 
@@ -491,7 +497,8 @@ async function expectNativeWarmPaint(page: Page, scope: string, what: string): P
 
 /**
  * What a page's warm-up draws, part-way, and that all of it is black. `gpu`: whether the page draws alpha.29's WebGL
- * and 3D transitions on the GPU, never the LIVE picture (the operator's) nor a screen without a chip.
+ * and 3D transitions on the GPU, never the LIVE picture (the operator's) nor a screen without a chip. `chip`: whether
+ * its computer has one, which the LIVE picture's may.
  */
 async function expectWarmUp(
   page: Page,
@@ -499,6 +506,7 @@ async function expectWarmUp(
   what: string,
   exact = false,
   gpu = false,
+  chip = gpu,
 ): Promise<void> {
   await expect(page.locator(`${scope} [data-warm-up="during"]`), what).toHaveCount(1, { timeout: 30_000 });
   // Every frame of a transition that runs ten seconds, drawn by its own clock: part-way when looked at.
@@ -518,7 +526,7 @@ async function expectWarmUp(
         expect(s, `${what}: ${kind} on calm is drawn once, on bold`).toBeUndefined();
         continue;
       }
-      const drawn = drawnAs(kind, movement, gpu);
+      const drawn = drawnAs(kind, movement, gpu, chip);
       if (drawn === FADE_500) {
         // Looked at 4 s into the 10 s the warm-up asks (render/WarmUp.tsx: PART 0.4 of MAX_TRANSITION_MS), its 500 ms
         // Fade is over: the slide come in whole, no transition left. What it draws on air, the Fade, is warmed
@@ -837,7 +845,7 @@ test('where Chromium draws with a graphics chip the LIVE picture’s warm-up is 
     // The grounds behind it, and the metal alpha.31 paints on them as a picture.
     for (let at: HTMLElement | null = box; at; at = at.parentElement) at.style.background = '#000';
   });
-  await expectWarmUp(win, '[data-testid="live-preview"]', 'the LIVE picture with a chip', true);
+  await expectWarmUp(win, '[data-testid="live-preview"]', 'the LIVE picture with a chip', true, false, true);
   await app.close();
 });
 
