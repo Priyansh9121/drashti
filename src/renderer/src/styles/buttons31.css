@@ -153,7 +153,7 @@
        (operator/notice-place.ts), and cut the first of them by the rest. */
     & [data-testid='status-cards'] [data-notice-card]:has([data-variant]) {
       height: auto;
-      padding-block-end: 5px;
+      padding-block: 2px 5px;
     }
     /* Simple Mode's Record stands 6 px over the line of the sounds, all that LIVE's block has for it: on the usual foot it
        stood on the line. */

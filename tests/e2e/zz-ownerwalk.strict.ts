@@ -1956,6 +1956,11 @@ test('the owner’s walk', async () => {
         went7.join(' | ') || 'nothing went',
       );
       // A box over two rows, from beside them.
+      // In the middle of the list: at its foot a box scrolls it and takes more, as it should.
+      await row(7).evaluate((el) => {
+        el.scrollIntoView({ block: 'center' });
+      });
+      await filmsOn(win, 200);
       const list = await win.getByTestId('presentation-list').boundingBox();
       const top = await row(7).boundingBox();
       const foot = await row(8).boundingBox();
