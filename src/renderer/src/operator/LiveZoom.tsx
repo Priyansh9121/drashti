@@ -3,14 +3,7 @@ import type { PointerEvent, ReactNode, WheelEvent } from 'react';
 import type { EngineState } from '../../../shared/engine/state';
 import type { Size } from '../../../shared/scaling';
 import type { ScalingMode } from '../../../shared/screens';
-import {
-  backgroundShowing,
-  framed,
-  liveZoomAt,
-  PLAIN,
-  slideShowing,
-  ZOOM,
-} from '../../../shared/picture-look';
+import { framed, liveZoomAt, PLAIN, slideShowing, ZOOM } from '../../../shared/picture-look';
 import { wallAhead } from '../../../shared/wall-clock';
 import { useEngine } from '../engine/engine-store';
 import { engineNow } from '../render/clock';
@@ -19,6 +12,7 @@ import { IconButton } from '../ui/Button';
 import { Bookmark, RotateCcw, ZoomIn, ZoomOut } from '../ui/icons';
 import { useNotice } from './actions';
 import { draggedTo } from './live-drag';
+import { zoomTargetOf } from '../web/viewer/live-zoom';
 import { useMode } from './mode-store';
 import { stillHeld } from '../ui/still-held';
 
@@ -47,21 +41,9 @@ const spanOf = (a: { x: number; y: number }, b: { x: number; y: number }) => ({
   y: (a.y + b.y) / 2,
 });
 
-/** The picture a live zoom would zoom: a slide's own picture, else the background picture (as the engine has it). */
-export function zoomTarget(state: EngineState | null): { mediaId: string; showing: string } | null {
-  const slide = state?.layers.slide;
-  const picture = slide?.slide.elements.find((e) => e.kind === 'image');
-  if (slide && picture?.kind === 'image')
-    return { mediaId: picture.mediaId, showing: slideShowing(slide.shownAt) };
-  const bg = state?.layers.background;
-  if (bg?.kind === 'media' && bg.media === 'image')
-    return { mediaId: bg.mediaId, showing: backgroundShowing(bg.startedAt) };
-  return null;
-}
-
 /** Where the picture on the screens is zoomed to now: its live zoom, else its kept look. */
 function zoomNow(state: EngineState | null): { zoom: number; x: number; y: number } | null {
-  const target = zoomTarget(state);
+  const target = zoomTargetOf(state);
   if (!state || !target) return null;
   const z = state.liveZoom;
   if (z?.mediaId === target.mediaId && z.showing === target.showing) return { zoom: z.zoom, x: z.x, y: z.y };
@@ -122,7 +104,7 @@ export function ZoomablePreview({
       });
   };
   const now = zoomNow(state);
-  const target = zoomTarget(state);
+  const target = zoomTargetOf(state);
   const showing = target?.showing ?? null;
   /*
    * A hand holds the picture it took, and no other (alpha.31). While nothing here can be zoomed this box hears nothing,
@@ -225,7 +207,7 @@ export function ZoomablePreview({
     if (t && nowMs - t.at < DOUBLE_TAP_MS && Math.hypot(e.clientX - t.x, e.clientY - t.y) < DOUBLE_TAP_PX) {
       lastTap.current = null;
       // Only while it is zoomed live: as kept already, nothing changes.
-      const target = zoomTarget(state);
+      const target = zoomTargetOf(state);
       const z = state?.liveZoom;
       if (target && z?.mediaId === target.mediaId && z.showing === target.showing)
         void window.drashti.engine.dispatch({ type: 'resetLiveZoom' }).then((r) => {
@@ -269,7 +251,7 @@ export function LiveZoomControls({ className }: { className?: string } = {}) {
   const state = useEngine((s) => s.state);
   const pro = useMode((s) => s.mode !== 'simple');
   const now = zoomNow(state);
-  const target = zoomTarget(state);
+  const target = zoomTargetOf(state);
   if (!now || !target || !state) return null;
   const z = state.liveZoom;
   const zoomedLive = z?.mediaId === target.mediaId && z.showing === target.showing;

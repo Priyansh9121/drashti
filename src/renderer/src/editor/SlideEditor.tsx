@@ -28,7 +28,6 @@ import {
   keepEditing,
   requestClose,
   revokeSourceContent,
-  saveSlides,
   select,
   showSlide,
   tell,
@@ -40,10 +39,12 @@ import { MediaPicker, naturalSize } from './MediaPicker';
 import type { Point } from './geometry';
 import { addElement, changeSlide, findSlide, newMedia, setSoundCue } from './ops';
 import { ArrangeGroup, DesignGroup, InsertGroup, MotionGroup, SlidesGroup } from './Ribbon';
-import { finishTextEditing, redoAny, undoAny } from './TextBoxEditor';
+import { type Saving, saveSlides } from './save-slides';
+import { finishTextEditing, pauseTyping, redoAny, undoAny } from './TextBoxEditor';
 import { EditorTop } from './EditorTop';
 import { QuickTools } from './QuickTools';
 import { READ_WHEN, SlideList } from './SlideList';
+import { editorHasChanges } from './window/editor-events';
 import { WordsGroup } from './WordsGroup';
 import { TranslationDialog } from './TranslationDialog';
 import { useMode } from '../operator/mode-store';
@@ -225,7 +226,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
   const note = useEditor((s) => s.note);
   const [picking, setPicking] = useState<'picture' | 'sound' | null>(null);
   const [pickingBusy, setPickingBusy] = useState(false);
-  const pendingPick = useRef<{ id: number; busy: boolean; save: boolean | null }>({
+  const pendingPick = useRef<{ id: number; busy: boolean; save: Saving | null }>({
     id: 0,
     busy: false,
     save: null,
@@ -248,11 +249,15 @@ function Editor({ platform, name }: { platform: string; name: string }) {
     setPicking(null);
   }, []);
   const saveWhenReady = useCallback(
-    (force = false) => {
-      if (atWork() || useEditor.getState().sourceConversion || useEditor.getState().pdfDrawing) return;
-      finishTextEditing();
-      if (pendingPick.current.busy) pendingPick.current.save = force;
-      else void saveSlides(force);
+    (how: Saving = {}) => {
+      const s = useEditor.getState();
+      const { busy } = pendingPick.current;
+      if (atWork() || s.sourceConversion || s.pdfDrawing) return;
+      if (how.stay && !busy && !editorHasChanges(s)) return;
+      const typeOn = pauseTyping();
+      if (busy) pendingPick.current.save = how;
+      else void saveSlides(how);
+      if (how.stay) typeOn?.();
     },
     [atWork],
   );
@@ -362,7 +367,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
       }
       if (key === 's' || e.key === 'Enter') {
         e.preventDefault();
-        saveWhenReady();
+        saveWhenReady({ stay: key === 's' });
         return;
       }
       if (key === 'f') {
@@ -436,9 +441,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
         pdf={pdf}
         shown={shown}
         blocked={blocked || !doc || pdf.pending !== null}
-        onSave={() => {
-          saveWhenReady();
-        }}
+        onSave={saveWhenReady}
         {...(ribbonFolded ? { dropped } : {})}
         onGroup={() => {
           // Folded, a group's tab drops its ribbon over the slide.
@@ -872,10 +875,10 @@ function Editor({ platform, name }: { platform: string; name: string }) {
             useEditor.setState({ conflict: null });
           }}
           onConfirm={() => {
-            saveWhenReady(true);
+            saveWhenReady({ force: true, stay: conflict.stay });
           }}
         >
-          <p>{conflict}</p>
+          <p>{conflict.words}</p>
           <p>Saving yours replaces that change. Undo brings it back afterwards.</p>
         </ConfirmDialog>
       )}

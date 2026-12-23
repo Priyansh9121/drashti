@@ -27,6 +27,7 @@ import {
   currentLook,
   redo as redoStep,
   revokeSourceContent,
+  startEditing,
   stopEditing,
   undo as undoStep,
   useEditor,
@@ -76,6 +77,21 @@ export function activeText(): ActiveText | null {
 export function finishTextEditing(): void {
   active?.commit();
   stopEditing();
+}
+
+/**
+ * As finishTextEditing, and how to go on typing where the caret was (a Save in the middle of a word): `name` gives the
+ * box's id by then. Null when nothing was being typed in.
+ */
+export function pauseTyping(): ((name?: (id: string) => string) => void) | null {
+  const typing = useEditor.getState().editing !== null ? active : null;
+  const caret = typing?.view.coordsAtPos(typing.view.state.selection.head);
+  finishTextEditing();
+  return typing && caret
+    ? (name = (id) => id) => {
+        startEditing(name(typing.elementId), { x: caret.left, y: (caret.top + caret.bottom) / 2 });
+      }
+    : null;
 }
 
 /**

@@ -46,16 +46,27 @@ const answer = async (id: string, slides = 5) => {
 };
 const shown = () => Object.keys(useDocs.getState().docs).sort();
 let release: () => void = () => undefined;
+/** How often the presentations known have changed: each time every slide after a new one has another number. */
 let changes = 0;
+/** How many slides' rows came to be drawn in each change of the store. */
+let drawnAt: number[] = [];
+const slidesDrawn = ({ docs, coming }: ReturnType<typeof useDocs.getState>) =>
+  Object.entries(docs).reduce(
+    (n, [id, doc]) =>
+      coming.has(id) ? n : n + (doc?.groups.reduce((all, g) => all + g.slides.length, 0) ?? 0),
+    0,
+  );
 let unsubscribe: () => void = () => undefined;
 
 beforeEach(() => {
   vi.useFakeTimers();
   (globalThis as { window?: unknown }).window = { drashti: fake };
-  useDocs.setState({ docs: {} });
+  useDocs.setState({ docs: {}, coming: new Set() });
   changes = 0;
-  unsubscribe = useDocs.subscribe(() => {
-    changes += 1;
+  drawnAt = [];
+  unsubscribe = useDocs.subscribe((now, was) => {
+    if (now.docs !== was.docs) changes += 1;
+    drawnAt.push(slidesDrawn(now) - slidesDrawn(was));
   });
 });
 afterEach(async () => {
@@ -113,6 +124,31 @@ describe('a playlist’s presentations, shown together as they come', () => {
     await allCome();
     expect(shown()).toHaveLength(300);
     expect(changes, 'the list drawn again as 100 presentations came back').toBeLessThanOrEqual(2);
+  });
+
+  // Their 2,000 slides drawn in that one change held the window for 2.8 s: a press of Next waited for all of them.
+  it('never draws more than about a screenful of slides in one change, however many come', async () => {
+    release = wantDocs(LONG);
+    await allCome();
+    expect(shown()).toHaveLength(300);
+    await vi.runAllTimersAsync();
+    expect(slidesDrawn(useDocs.getState())).toBe(6000);
+    expect(Math.max(...drawnAt), 'slides drawn at once').toBeLessThanOrEqual(40);
+  });
+
+  it('draws the first of them at once, in the list’s order, and one that goes meanwhile is no longer awaited', async () => {
+    release = wantDocs(LONG);
+    await allCome();
+    const { docs, coming } = useDocs.getState();
+    const drawn = Object.keys(docs).filter((id) => !coming.has(id));
+    expect(drawn.slice(0, 3)).toEqual(['D0', 'D1', 'D2']);
+    expect(Math.max(...drawn.map((id) => LONG.indexOf(id)))).toBe(drawn.length - 1);
+    const fewer = wantDocs(LONG.slice(0, 10));
+    release();
+    release = fewer;
+    await vi.runAllTimersAsync();
+    expect(shown()).toHaveLength(10);
+    expect(useDocs.getState().coming.size).toBe(0);
   });
 
   it('never keeps one waiting longer than 100 ms for another', async () => {

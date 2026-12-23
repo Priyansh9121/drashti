@@ -34,7 +34,7 @@ import { InsertTools } from './InsertTools';
 import { ArrangeTools } from './ArrangeTools';
 import { DesignTools } from './DesignTools';
 import { MotionTools } from './MotionTools';
-import { addShape, addTextBox, type Pictures, shownSlide, ShapeTool, TimerTool } from './AddTools';
+import { addShape, addTextBox, type Pictures, shownSlide, AddTool } from './AddTools';
 import { SlideTransition } from './SlideTransition';
 import { SlidesTools } from './SlidesTools';
 import { alignSelected, orderSelected, spaceSelected } from './object-actions';
@@ -61,7 +61,7 @@ export function InsertGroup({ pictures, onSound }: { pictures: Pictures; onSound
         <Tool icon={Type} testId="add-text" disabled={!slide} onClick={addTextBox}>
           Text box
         </Tool>
-        <ShapeTool />
+        <AddTool what="shape" />
         <Tool
           icon={ImagePlus}
           testId="add-media"
@@ -79,7 +79,7 @@ export function InsertGroup({ pictures, onSound }: { pictures: Pictures; onSound
         >
           Picture from computer…
         </Tool>
-        <TimerTool />
+        <AddTool what="timer" />
       </Cluster>
       <Divider />
       <InsertTools key={slide?.id} addShape={addShape} onSound={onSound} />

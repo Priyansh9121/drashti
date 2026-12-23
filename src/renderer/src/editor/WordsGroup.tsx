@@ -34,6 +34,7 @@ import { Toggle } from '../ui/Toggle';
 import { Cluster, Divider, GROUP_ROW, NumberTool } from './RibbonParts';
 import { SystemFontOptions } from './FontOptions';
 import type { TextPatch } from './ops';
+import { withSameAlpha } from './ops';
 import { useWords } from './use-words';
 import { shownLineSpacing } from './line-spacing';
 
@@ -66,12 +67,6 @@ export const LIST_NAMES: Record<ListMark, string> = {
   i: 'i. ii. iii.',
   I: 'I. II. III.',
 };
-
-/** A colour that may see through (#rrggbbaa): the picker changes the colour, and keeps how much it sees through. */
-function withSameAlpha(next: string, was: string | null | undefined): string {
-  const alpha = was?.length === 9 ? was.slice(7) : '';
-  return `${next}${alpha}`;
-}
 
 const round = (n: number) => Math.round(n * 100) / 100;
 

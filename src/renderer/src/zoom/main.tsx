@@ -27,23 +27,29 @@ function ZoomPicture() {
     if (!v || at < 0) return;
     let live = true;
     let stream: MediaStream | null = null;
-    void navigator.mediaDevices
-      .getDisplayMedia({ video: { width, height, frameRate: 30 }, audio: false })
-      .then(
-        (s) => {
-          if (!live) {
-            for (const track of s.getTracks()) track.stop();
-            return;
-          }
-          stream = s;
-          v.srcObject = s;
-          void v.play().catch(() => undefined);
-        },
-        // Not given (the Program went meanwhile): black until it is ready again.
-        () => undefined,
-      );
+    let again = 0;
+    const capture = () =>
+      void navigator.mediaDevices
+        .getDisplayMedia({ video: { width, height, frameRate: 30 }, audio: false })
+        .then(
+          (s) => {
+            if (!live) {
+              for (const track of s.getTracks()) track.stop();
+              return;
+            }
+            stream = s;
+            v.srcObject = s;
+            void v.play().catch(() => undefined);
+          },
+          // Not given: asked for again while the Program is there (gone, it is black until it is ready again).
+          () => {
+            if (live) again = window.setTimeout(capture, 1000);
+          },
+        );
+    capture();
     return () => {
       live = false;
+      clearTimeout(again);
       for (const track of stream?.getTracks() ?? []) track.stop();
       v.srcObject = null;
     };

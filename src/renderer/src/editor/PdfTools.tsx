@@ -19,13 +19,11 @@ import {
   Strikethrough,
   Type,
   Underline,
-  Undo2,
   type Icon,
 } from '../ui/icons';
 import { select, useEditor } from './editor-store';
 import type { PdfCanvasTool } from './pdf-marks';
 import { Cluster, Divider, GROUP_ROW, Tool } from './RibbonParts';
-import { undoAny } from './TextBoxEditor';
 
 /*
  * What can be done with a PDF's page, in words anyone knows (alpha.31): on the page, the marks and words; to the page, or
@@ -256,17 +254,12 @@ function Kind({ name, children }: { name: string; children: ReactNode }) {
 }
 
 /** In the line under the page while one of its tools is on: what was done, what to do, and how to stop. */
-export function PdfToolLine({ tool, said }: { tool: PdfCanvasTool; said: boolean }) {
+export function PdfToolLine({ tool }: { tool: PdfCanvasTool }) {
   return (
     <>
       <p role="status" className="min-w-0 truncate text-fg" data-testid="pdf-tool-line">
         {PAGE_TOOLS[tool].how}
       </p>
-      {said && (
-        <Button size="sm" icon={Undo2} onClick={undoAny}>
-          Undo
-        </Button>
-      )}
       <Button size="sm" data-testid="pdf-tool-stop" onClick={stopPdfTool}>
         Stop
       </Button>

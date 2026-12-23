@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { CSSProperties, PointerEvent, WheelEvent } from 'react';
+import type { PointerEvent, WheelEvent } from 'react';
 import { create } from 'zustand';
 import { mediaUrl } from '../../../shared/media';
 import type { CropShape, PictureLook, PixelSize } from '../../../shared/picture-look';
@@ -22,7 +22,7 @@ import {
 } from '../../../shared/picture-look';
 import { addFileMenuItems } from '../files/file-menu';
 import { useNotice } from '../operator/actions';
-import { frameTransform, lookFilter } from '../render/picture-looks';
+import { frameTransform, lookFilter, placed } from '../render/picture-looks';
 import { useElementSize } from '../render/useElementSize';
 import { Tooltip } from '../ui/Tooltip';
 import { Button } from '../ui/Button';
@@ -130,15 +130,6 @@ function histogram(img: HTMLImageElement): number[] {
 }
 
 const percent = (v: number) => `${v > 0 ? '+' : ''}${String(Math.round(v * 100))}%`;
-
-/** A part of the preview, in percent, as a style. */
-const placed = (b: { left: number; top: number; width: number; height: number }): CSSProperties => ({
-  position: 'absolute',
-  left: `${String(b.left)}%`,
-  top: `${String(b.top)}%`,
-  width: `${String(b.width)}%`,
-  height: `${String(b.height)}%`,
-});
 
 export function EditorForm({
   media,

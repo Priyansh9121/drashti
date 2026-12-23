@@ -17,6 +17,7 @@ import type {
 import { type EditDoc, type EditSlide, type SlideLook, slidesOf } from '../../../shared/slide-edit';
 import { newGroupColor } from '../../../shared/group-colors';
 import { editingCanvas } from '../../../shared/document-page';
+import { readableOn } from '../../../shared/stage-message';
 import { mainLang } from '../../../shared/text-runs';
 import { centerOf, normalizeAngle, type Point, rotatePoint } from './geometry';
 import { freshGroups } from '../../../shared/element-groups';
@@ -402,6 +403,12 @@ const WORD_ONLY = [
 const wordOnly = (k: keyof TextPatch): k is (typeof WORD_ONLY)[number] =>
   (WORD_ONLY as readonly string[]).includes(k);
 
+/** A colour that may see through (#rrggbbaa): the picker changes the colour, and keeps how much it sees through. */
+export function withSameAlpha(next: string, was: string | null | undefined): string {
+  const alpha = was?.length === 9 ? was.slice(7) : '';
+  return `${next}${alpha}`;
+}
+
 /** A run look with a change: set keys, and drop the ones changed to undefined (so they follow the box). */
 export function patchRun(run: TextRun, patch: TextPatch): TextRun {
   const changes = (Object.entries(patch) as [keyof TextPatch, unknown][]).map(
@@ -473,13 +480,33 @@ export function styleBox(el: TextElement, patch: TextPatch, box: BoxPatch = {}):
 
 // ---- slides and groups -----------------------------------------------------------------
 
-/** A blank slide (with the look's background colour). */
-export function newSlide(look: SlideLook | null): EditSlide {
+/** The look for words on a ground: words whose colour would hardly show on it are black or white there. */
+export function lookOn(look: SlideLook, ground: string | null): SlideLook {
+  if (ground === null) return look;
+  const words = (was: string) => {
+    const color = readableOn(was, ground);
+    return color === was ? {} : { color, shadow: false };
+  };
+  return {
+    ...look,
+    style: { ...look.style, ...words(look.style.color) },
+    langs: Object.fromEntries(
+      Object.entries(look.langs).map(([lang, run]) => [
+        lang,
+        { ...run, ...(run.color ? words(run.color) : {}) },
+      ]),
+    ),
+  };
+}
+
+/** A blank slide (with the look's background colour), on the ground of the slide it comes `after`. */
+export function newSlide(look: SlideLook | null, after?: EditSlide): EditSlide {
   return {
     id: newId(),
     label: '',
     notes: '',
-    background: look?.background ?? null,
+    background: after?.background ?? look?.background ?? null,
+    ...(after?.design?.backdrop ? { design: { backdrop: after.design.backdrop } } : {}),
     darken: look?.darken ?? null,
     enabled: true,
     transition: null,

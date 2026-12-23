@@ -43,7 +43,7 @@ export function slideWord(doc: EditDoc | null): 'slide' | 'page' {
 }
 
 /** A slide by its number, or how many: "slide 4", "3 slides". */
-function named(doc: EditDoc, ids: readonly string[]): string {
+export function named(doc: EditDoc, ids: readonly string[]): string {
   const word = slideWord(doc);
   const at = slidesOf(doc).findIndex((s) => s.id === ids[0]);
   return ids.length === 1 ? `${word} ${String(at + 1)}` : plural(ids.length, word);
@@ -52,8 +52,9 @@ function named(doc: EditDoc, ids: readonly string[]): string {
 export function addNewSlide(): void {
   actOnSlides((doc, ids) => {
     const look = currentLook();
-    const made = newSlide(look && doc.master ? { ...look, background: null } : look);
-    const next = addSlideAfter(doc, ids.at(-1) ?? '', made);
+    const last = ids.at(-1) ?? '';
+    const made = newSlide(look && doc.master ? { ...look, background: null } : look, findSlide(doc, last));
+    const next = addSlideAfter(doc, last, made);
     return { doc: next, show: made.id, said: `${named(next, [made.id])} is new.` };
   });
 }

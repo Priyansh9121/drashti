@@ -153,6 +153,7 @@ export const ADD_FILES_WORDS = {
   notTaken:
     'Drashti takes pictures, videos, sounds, PDF, PowerPoint and Keynote files, and this is none of them: each file is checked by what is inside it, not by its name.',
   gone: 'Drashti no longer has this file (it waited too long, or Drashti started again): add it again.',
+  stopped: 'The import was stopped on Drashti’s computer: add it again.',
   oldPowerPoint:
     'Drashti takes a PowerPoint file from a phone as .pptx, not the older .ppt: save it as a PowerPoint Presentation (.pptx), then add it again.',
 } as const;

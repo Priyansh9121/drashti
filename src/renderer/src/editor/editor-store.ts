@@ -1,8 +1,14 @@
 import { create } from 'zustand';
 import { useMemo } from 'react';
-import type { EditDoc, EditSlide, EditSourceUpdate, SlideLook } from '../../../shared/slide-edit';
+import type {
+  EditDoc,
+  EditSlide,
+  EditSlidesResult,
+  EditSourceUpdate,
+  SlideLook,
+} from '../../../shared/slide-edit';
 import { legacyFontOf, slidesOf } from '../../../shared/slide-edit';
-import { findSlide } from './ops';
+import { findSlide, lookOn } from './ops';
 import type { Measured } from '../render/measure';
 import type { Zoom } from './zoom';
 import type { PdfCanvasTool } from './pdf-marks';
@@ -81,8 +87,8 @@ export interface EditorView {
   saving: boolean;
   /** Asking whether to throw the changes away. */
   askDiscard: boolean;
-  /** The presentation changed somewhere else since it was opened: asking whether to save anyway. */
-  conflict: string | null;
+  /** The presentation changed somewhere else since it was opened: asking whether to save anyway, and then stay. */
+  conflict: { words: string; stay: boolean } | null;
   /** Elements made in this editor: words typed in them take the theme's look per language. */
   made: string[];
   /** Goes up as words are typed or the caret moves (the inspector shows the look at the caret). */
@@ -209,11 +215,12 @@ export function revokeSourceContent(slideId: string): void {
   sourceGate.consume([slideId]);
 }
 
+/** How new things look on the slide shown: in the presentation's look, their words read on its ground. */
 export function currentLook(): SlideLook | null {
   const s = useEditor.getState();
-  return s.look && s.doc && s.opened
-    ? sizeLook(s.look, s.opened, slideCanvas(findSlide(s.doc, s.slideId), s.doc))
-    : s.look;
+  const slide = s.doc ? findSlide(s.doc, s.slideId) : undefined;
+  const look = s.look && lookOn(s.look, slide?.background ?? null);
+  return look && s.doc && s.opened ? sizeLook(look, s.opened, slideCanvas(slide, s.doc)) : look;
 }
 
 export function useEditorLook(): SlideLook | null {
@@ -351,13 +358,13 @@ function applySourceUpdate(update: EditSourceUpdate): void {
   });
 }
 
-/** Open the editor on a presentation, at a slide (or its first); `name` until its slides say theirs. */
-export async function openSlideEditor(presentationId: string, name: string, slideId: string | null = null) {
-  cancelSourceConversion();
+/** The slides read from the library, and then its pages still being prepared, each as it is ready. */
+export async function readSlides(
+  presentationId: string,
+  slideId: string | null,
+  take: (read: Extract<EditSlidesResult, { ok: true }>) => void,
+): Promise<void> {
   stopPdfUpdates();
-  // The group along the top stays as it was, as a presentation program keeps it.
-  const group = useEditor.getState().group;
-  useEditor.setState({ ...closed, group, open: { presentationId, name }, loading: true });
   const requestId = crypto.randomUUID();
   let ready = false;
   const buffered: EditSourceUpdate[] = [];
@@ -371,29 +378,40 @@ export async function openSlideEditor(presentationId: string, name: string, slid
   if (unsubscribePdfPages !== stop) return;
   if (!result.ok) {
     stopPdfUpdates();
-    useEditor.setState({ loading: false, problem: result.message });
+    useEditor.setState({ loading: false, saving: false, problem: result.message });
     return;
   }
-  const slides = slidesOf(result.doc);
-  const start = slides.find((s) => s.id === slideId) ?? slides[0];
-  useEditor.setState({
-    loading: false,
-    open: { presentationId, name: result.doc.name },
-    doc: result.doc,
-    opened: result.doc,
-    stamp: result.stamp,
-    look: result.look,
-    unreadable: result.unreadable,
-    sourceIssues: result.sourceIssues ?? [],
-    preparingSource: new Set(result.preparingSource),
-    slideId: start?.id ?? null,
-    // A PDF opens on what is done with its pages.
-    group: isPdfPage(result.doc, start?.id ?? null) ? 'pdf' : group,
-  });
+  take(result);
   if (result.preparingSource) {
     ready = true;
     for (const update of buffered) applySourceUpdate(update);
   } else stopPdfUpdates();
+}
+
+/** Open the editor on a presentation, at a slide (or its first); `name` until its slides say theirs. */
+export async function openSlideEditor(presentationId: string, name: string, slideId: string | null = null) {
+  cancelSourceConversion();
+  // The group along the top stays as it was, as a presentation program keeps it.
+  const group = useEditor.getState().group;
+  useEditor.setState({ ...closed, group, open: { presentationId, name }, loading: true });
+  await readSlides(presentationId, slideId, (result) => {
+    const slides = slidesOf(result.doc);
+    const start = slides.find((s) => s.id === slideId) ?? slides[0];
+    useEditor.setState({
+      loading: false,
+      open: { presentationId, name: result.doc.name },
+      doc: result.doc,
+      opened: result.doc,
+      stamp: result.stamp,
+      look: result.look,
+      unreadable: result.unreadable,
+      sourceIssues: result.sourceIssues ?? [],
+      preparingSource: new Set(result.preparingSource),
+      slideId: start?.id ?? null,
+      // A PDF opens on what is done with its pages.
+      group: isPdfPage(result.doc, start?.id ?? null) ? 'pdf' : group,
+    });
+  });
 }
 
 /** The window the editor is in closes (main closes it: Session 55, Part 17a). */
@@ -695,28 +713,4 @@ export function stopEditing(): void {
 /** Remember that an element was made here (its typed words take the theme's look). */
 export function noteMade(id: string): void {
   useEditor.setState((s) => ({ made: [...s.made, id] }));
-}
-
-/** Save the changes as one change for the operator window's Undo, and close. */
-export async function saveSlides(force = false): Promise<void> {
-  const s = useEditor.getState();
-  if (s.sourceConversion) return;
-  if (!s.open || !s.doc || s.saving) return;
-  if (!isDirty(s)) {
-    closeSlideEditor();
-    return;
-  }
-  useEditor.setState({ saving: true, problem: null, conflict: null });
-  const { presentationId } = s.open;
-  const result = await window.drashti.library.saveSlides(presentationId, s.doc, s.stamp, force);
-  if (!result.ok) {
-    useEditor.setState(
-      result.changedElsewhere
-        ? { saving: false, conflict: result.message }
-        : { saving: false, problem: result.message },
-    );
-    return;
-  }
-  // One change for the operator window's Undo: main tells it (Session 55, Part 17a).
-  closeSlideEditor();
 }

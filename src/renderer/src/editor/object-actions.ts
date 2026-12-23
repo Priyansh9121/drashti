@@ -22,6 +22,13 @@ export function chosenName(elements: readonly SlideElement[]): string {
   return { image: 'The picture', video: 'The video', shape: 'The shape', timer: 'The timer' }[only.kind];
 }
 
+/** The same as they are pointed at: "these words", "this picture", "these 3 things". */
+export const theseNames = (elements: readonly SlideElement[]): string =>
+  chosenName(elements)
+    .replace(/^The words/u, 'these words')
+    .replace(/^The /u, 'this ')
+    .replace(/^\d/u, 'these $&');
+
 function act(
   change: (
     doc: EditDoc,

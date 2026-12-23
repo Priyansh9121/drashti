@@ -20,6 +20,7 @@ import { Truncate } from '../ui/Truncate';
 import type { EditorGroup } from './editor-store';
 import { requestClose, revokeSourceContent, useEditor } from './editor-store';
 import { pdfEditorTabs } from './pdf-context';
+import type { Saving } from './save-slides';
 import { finishTextEditing, redoAny, undoAny } from './TextBoxEditor';
 import type { PdfWork } from './use-pdf-work';
 import { editorHasChanges } from './window/editor-events';
@@ -38,8 +39,9 @@ const GROUPS: readonly TabItem<EditorGroup>[] = [
 const WORDS_WHEN_ROOM = 'hidden @[60rem]/editor-top:inline';
 
 /**
- * The top of the editor's window: whose slides these are and whether they are saved, Undo and Redo, All tools, and one
- * gold button that says what it does: Save and close, or Close while nothing has changed.
+ * The top of the editor's window: whose slides these are and whether they are saved, Undo and Redo, All tools; at the
+ * right, where nothing beside them moves as they change, the ways on: Save, and one gold button that says what it does,
+ * Save and close, or Close while nothing has changed. With All tools the groups stand under it, over their own tools.
  */
 export function EditorTop({
   ref,
@@ -66,7 +68,7 @@ export function EditorTop({
   blocked: boolean;
   /** Where the tools fold in a short window: whether they are down over the slide. */
   dropped?: boolean;
-  onSave: () => void;
+  onSave: (how?: Saving) => void;
   onGroup: () => void;
 }) {
   const ready = useEditor((s) => s.doc !== null);
@@ -86,24 +88,122 @@ export function EditorTop({
     requestClose();
   };
   return (
-    /* Below xl the top wraps whole controls, in their order, only where one row cannot hold them (200% zoom): the title's
-       basis is its least width, so a line breaks only where one row would overflow (a22-review-x96 M1). From xl up it
-       never wraps. */
     <header
       ref={ref}
       data-window-bar=""
-      className="@container/editor-top flex shrink-0 items-center gap-1.5 border-b border-line bg-panel px-3 py-1.5 max-xl:flex-wrap"
+      className="@container/editor-top flex shrink-0 flex-col gap-1.5 border-b border-line bg-panel px-3 py-1.5"
     >
-      <div className="min-w-20 flex-[1_1_5rem]">
-        {/* In Rekha a name the operator typed is set in its words' face (the art director, ART-DIRECTION.md §7). */}
-        <h1 id={titleId} className="font-display text-sm font-bold rekha:font-sans">
-          <Truncate text={`Slides of “${name}”`} />
-        </h1>
-        {ready && (
-          <p role="status" data-testid="editor-saved" className="truncate text-xs text-muted">
-            {saving ? 'Saving…' : dirty ? 'Not saved yet' : 'Saved'}
-          </p>
+      {/* Whole controls go onto a second line, in their order, where one cannot hold them (200% zoom). */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <div className="mr-1 min-w-20 flex-[0_1_20rem]">
+          {/* In Rekha a name the operator typed is set in its words' face (the art director, ART-DIRECTION.md §7). */}
+          <h1 id={titleId} className="font-display text-sm font-bold rekha:font-sans">
+            <Truncate text={`Slides of “${name}”`} />
+          </h1>
+          {ready && (
+            <p role="status" data-testid="editor-saved" className="truncate text-xs text-muted">
+              {saving ? 'Saving…' : dirty ? 'Not saved yet' : 'Saved'}
+            </p>
+          )}
+        </div>
+        <Tooltip content="Undo the last change" kbd={shown('undo')} side="bottom">
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={Undo2}
+            aria-label="Undo"
+            disabled={!canUndo}
+            onClick={undoAny}
+          >
+            <span className={WORDS_WHEN_ROOM}>Undo</span>
+          </Button>
+        </Tooltip>
+        <Tooltip content="Redo the change you undid" kbd={shown('redo')} side="bottom">
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={Redo2}
+            aria-label="Redo"
+            disabled={!canRedo}
+            onClick={redoAny}
+          >
+            <span className={WORDS_WHEN_ROOM}>Redo</span>
+          </Button>
+        </Tooltip>
+        {more && !pdf.rowShown && (
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={Download}
+            data-testid="pdf-save-copy"
+            successKey={pdf.copied}
+            aria-label="Save as PDF…"
+            title="Save as PDF…"
+            disabled={!ready || pdf.busy}
+            onClick={() => {
+              void pdf.saveCopy();
+            }}
+          >
+            <span className={WORDS_WHEN_ROOM}>Save as PDF…</span>
+          </Button>
         )}
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={SlidersHorizontal}
+          aria-pressed={more}
+          aria-label="All tools"
+          title={more ? 'Show only the tools used most' : 'Every tool, and the settings of what is chosen'}
+          data-testid="editor-more"
+          onClick={() => {
+            onMore(!more);
+          }}
+        >
+          <span className={more ? WORDS_WHEN_ROOM : undefined}>All tools</span>
+        </Button>
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
+          {dirty && (
+            <Button
+              size="sm"
+              disabled={pdf.pending !== null}
+              data-testid="editor-close"
+              aria-label="Close without saving…"
+              onClick={close}
+            >
+              Close<span className={WORDS_WHEN_ROOM}> without saving</span>…
+            </Button>
+          )}
+          <Tooltip
+            content={dirty ? 'Save, and go on here' : 'Everything is saved'}
+            kbd={shown('save')}
+            side="bottom"
+          >
+            <Button
+              size="sm"
+              disabled={!dirty || saving || blocked}
+              data-testid="save-stay"
+              onClick={() => {
+                onSave({ stay: true });
+              }}
+            >
+              Save
+            </Button>
+          </Tooltip>
+          <Button
+            variant="primary"
+            size="sm"
+            kbd={shown('saveAndClose')}
+            kbdClassName="ml-1 @max-[75rem]/editor-top:hidden"
+            disabled={saving || blocked}
+            data-testid="save-slides"
+            aria-label={dirty ? 'Save and close' : 'Close'}
+            onClick={() => {
+              onSave();
+            }}
+          >
+            {dirty ? 'Save and close' : 'Close'}
+          </Button>
+        </div>
       </div>
       {more && (
         <Tabs
@@ -112,7 +212,6 @@ export function EditorTop({
           items={tabs}
           value={pdf.shownGroup}
           size="sm"
-          className="max-xl:[&_svg]:hidden xl:gap-1"
           {...(dropped === undefined ? {} : { expanded: dropped })}
           onChange={(next) => {
             const now = useEditor.getState();
@@ -124,89 +223,6 @@ export function EditorTop({
           }}
         />
       )}
-      <Tooltip content="Undo the last change" kbd={shown('undo')} side="bottom">
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={Undo2}
-          aria-label="Undo"
-          disabled={!canUndo}
-          onClick={undoAny}
-        >
-          <span className={WORDS_WHEN_ROOM}>Undo</span>
-        </Button>
-      </Tooltip>
-      <Tooltip content="Redo the change you undid" kbd={shown('redo')} side="bottom">
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={Redo2}
-          aria-label="Redo"
-          disabled={!canRedo}
-          onClick={redoAny}
-        >
-          <span className={WORDS_WHEN_ROOM}>Redo</span>
-        </Button>
-      </Tooltip>
-      {more && !pdf.rowShown && (
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={Download}
-          data-testid="pdf-save-copy"
-          successKey={pdf.copied}
-          aria-label="Save as PDF…"
-          title="Save as PDF…"
-          disabled={!ready || pdf.busy}
-          onClick={() => {
-            void pdf.saveCopy();
-          }}
-        >
-          <span className={WORDS_WHEN_ROOM}>Save as PDF…</span>
-        </Button>
-      )}
-      <Button
-        size="sm"
-        variant="ghost"
-        icon={SlidersHorizontal}
-        aria-pressed={more}
-        aria-label="All tools"
-        title={more ? 'Show only the tools used most' : 'Every tool, and the settings of what is chosen'}
-        data-testid="editor-more"
-        onClick={() => {
-          onMore(!more);
-        }}
-      >
-        <span className={more ? WORDS_WHEN_ROOM : undefined}>All tools</span>
-      </Button>
-      {dirty && (
-        <Button
-          size="sm"
-          disabled={pdf.pending !== null}
-          data-testid="editor-close"
-          aria-label="Close without saving…"
-          onClick={close}
-        >
-          Close<span className={WORDS_WHEN_ROOM}> without saving…</span>
-        </Button>
-      )}
-      <Button
-        variant="primary"
-        size="sm"
-        kbd={shown('save')}
-        disabled={saving || blocked}
-        data-testid="save-slides"
-        aria-label={dirty ? 'Save and close' : 'Close'}
-        onClick={onSave}
-      >
-        {dirty ? (
-          <span>
-            Save<span className={WORDS_WHEN_ROOM}> and close</span>
-          </span>
-        ) : (
-          'Close'
-        )}
-      </Button>
     </header>
   );
 }

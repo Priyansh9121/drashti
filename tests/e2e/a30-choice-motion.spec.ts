@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
+import { holdNext } from './every-frame';
 import { chooseMenuItem, openLibrary, closeLibrary, type PageGlobals } from './helpers';
 import { launchMotionApp, OPERATOR_OWNER, owner } from './ui29-operator-motion-native';
 import { sizeOperatorWindow } from './window-size';
@@ -89,6 +90,7 @@ for (const id of ['s58', 's37'])
       await toggle.hover();
       const target = await toggle.boundingBox(),
         initial = await toggle.getAttribute('aria-checked');
+      await holdNext(win, '[data-testid="keys-single"] [data-toggle-track] > span');
       await toggle.click();
       await expect(toggle).toHaveAttribute('aria-checked', initial === 'true' ? 'false' : 'true');
       expect(await toggle.boundingBox(), 'native switch target does not move or stretch').toEqual(target);
@@ -128,6 +130,7 @@ for (const id of ['s58', 's37'])
       await settledSurface(sheet);
       await media.hover();
       const mediaBox = await media.boundingBox();
+      await holdNext(win, '[data-testid="library-sheet"] [data-console-choice-pill]');
       await media.click();
       await expect(media).toHaveAttribute('aria-selected', 'true');
       await expect(pill).toHaveCount(1);
@@ -142,6 +145,7 @@ for (const id of ['s58', 's37'])
       await settledSurface(sheet);
       await importer.hover();
       const importBox = await importer.boundingBox();
+      await holdNext(win, '[data-console-choice-menu] [data-console-choice-surface30]');
       await importer.click();
       const menu = win.getByRole('menu', { name: 'Import', exact: true });
       await expect(menu).toHaveAttribute('data-console-choice-menu', '');
@@ -176,7 +180,7 @@ for (const id of ['s58', 's37'])
       });
       if (!importBox) throw Error('Missing native Import target');
       for (const side of ['x', 'y', 'width', 'height'] as const)
-        expect(begins[side], `it begins at the button: ${side}`).toBeCloseTo(importBox[side], 0);
+        expect(begins[side], `it begins at the button: ${side}`).toBeCloseTo(importBox[side], 1);
       await menu.press('Escape');
       await expect(menu).toHaveCount(0);
       await expect(importer).toBeFocused();

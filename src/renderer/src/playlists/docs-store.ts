@@ -5,6 +5,7 @@ import { isRepeatId } from '../../../shared/repeat';
 import { isPassageId } from '../../../shared/shastra';
 import { keepSame } from '../library/keep-same';
 import { keepSlides } from '../library/keep-slides';
+import { A_TURN } from '../ui/rows-drawn';
 
 /*
  * The slides of the presentations the open playlist shows as rows (Session 55, Part 4): its presentations and passages,
@@ -17,9 +18,11 @@ import { keepSlides } from '../library/keep-slides';
 
 interface DocsView {
   docs: Record<string, PresentationDoc | null>;
+  /** Of them, those whose slides' rows are still to be drawn: known at once, for the numbers, and drawn in turns. */
+  coming: ReadonlySet<string>;
 }
 
-export const useDocs = create<DocsView>(() => ({ docs: {} }));
+export const useDocs = create<DocsView>(() => ({ docs: {}, coming: new Set() }));
 
 /** Ids asked for and not answered yet: never asked twice at once. */
 const asking = new Set<string>();
@@ -42,12 +45,39 @@ const slidesIn = (docs: Iterable<PresentationDoc | null>): number => {
   return slides;
 };
 
-/** Show what has arrived, in one change. */
+/** Draws the first of these, until about so many of their slides are; those left still wait. */
+function draw(waiting: Iterable<string>, docs: DocsView['docs'], slides: number): ReadonlySet<string> {
+  const left = new Set(waiting);
+  for (const id of left) {
+    if (slides <= 0) break;
+    left.delete(id);
+    slides -= slidesIn([docs[id] ?? null]);
+  }
+  return left;
+}
+
+let turn: ReturnType<typeof setTimeout> | undefined;
+/**
+ * The rest a few a turn, as a long list's rows are (ui/rows-drawn.ts): the 2,000 slides of a hundred rows put back,
+ * drawn in one change, held the window for 2.8 s, a press of Next with it (alpha.31).
+ */
+function drawInTurns(): void {
+  turn ??= setTimeout(() => {
+    turn = undefined;
+    const { docs, coming } = useDocs.getState();
+    if (coming.size === 0) return;
+    useDocs.setState({ coming: draw(coming, docs, A_TURN) });
+    drawInTurns();
+  });
+}
+
+/** Show what has arrived, in one change: a screenful of its slides, and the rest in turns. */
 function show(): void {
   clearTimeout(within);
   within = undefined;
-  const { docs } = useDocs.getState();
+  const { docs, coming } = useDocs.getState();
   const next = { ...docs };
+  const first: string[] = [];
   let changed = false;
   for (const [id, doc] of arrived) {
     // Read again as it was (another presentation changed: every 2 s during an import), it stays the very same, and each
@@ -56,11 +86,17 @@ function show(): void {
     const had = docs[id];
     const kept = had && doc ? keepSlides(had, keepSame(had, doc)) : doc;
     if (Object.hasOwn(docs, id) && kept === had) continue;
+    if (!Object.hasOwn(docs, id)) first.push(id);
     next[id] = kept;
     changed = true;
   }
   arrived.clear();
-  if (changed) useDocs.setState({ docs: next });
+  if (!changed) return;
+  useDocs.setState({
+    docs: next,
+    coming: coming.size > 0 ? new Set([...coming, ...first]) : draw(first, next, SLIDES_AT_ONCE),
+  });
+  drawInTurns();
 }
 
 async function read(id: string): Promise<void> {
@@ -120,9 +156,12 @@ let sweeping = false;
 /** Let go of each doc no list holds, once the lists that changed in this turn have said what they hold now. */
 function sweep(): void {
   sweeping = false;
-  const { docs } = useDocs.getState();
+  const { docs, coming } = useDocs.getState();
   if (Object.keys(docs).every((id) => held.has(id))) return;
-  useDocs.setState({ docs: Object.fromEntries(Object.entries(docs).filter(([id]) => held.has(id))) });
+  useDocs.setState({
+    docs: Object.fromEntries(Object.entries(docs).filter(([id]) => held.has(id))),
+    coming: new Set([...coming].filter((id) => held.has(id))),
+  });
 }
 
 /**
