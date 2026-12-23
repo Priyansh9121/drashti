@@ -195,12 +195,12 @@ test('a menu grows out of its own button, its first row pressed at once, and fol
     await watch(win);
     await win.mouse.click(720, 800);
     await expect(menu).toHaveCount(0);
-    const folds = await on(win, '[data-console-choice-exit]');
-    // Its line, and its ground inside that.
-    expect(folds.map((f) => [f.what, f.ms])).toEqual([
-      [['clipPath'], 130],
-      [['clipPath'], 130],
-      [['opacity'], 130],
+    // Its line, and its ground (its ::after) cut inside that: without the second its line would be gone as it folds.
+    const folds = (await seen(win)).filter((play) => play.on.startsWith('[data-console-choice-exit]'));
+    expect(folds.map((f) => [f.on, ...f.what, f.ms])).toEqual([
+      ['[data-console-choice-exit]', 'clipPath', 130],
+      ['[data-console-choice-exit]::after', 'clipPath', 130],
+      ['[data-console-choice-exit]', 'opacity', 130],
     ]);
     // What its rows say goes back with it, and nobody can read or press it there.
     expect((await on(win, 'in a closed root')).map((f) => [f.what, f.ms])).toEqual([[['opacity'], 90]]);
@@ -231,7 +231,7 @@ test('a menu grows out of its own button, its first row pressed at once, and fol
     await watch(win);
     await win.keyboard.press('Escape');
     await expect(win.getByRole('menu')).toHaveCount(0);
-    expect(await on(win, '[data-console-choice-exit]')).toEqual([]);
+    expect((await seen(win)).filter((play) => play.on.startsWith('[data-console-choice-exit]'))).toEqual([]);
     await nothingLeft(win);
     expect(errors).toEqual([]);
   } finally {
