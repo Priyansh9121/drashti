@@ -141,6 +141,18 @@
     --color-muted: var(--console-quiet-bg);
     --color-faint: var(--console-quiet-bg);
   }
+  /* A menu, a badge and the cued video's card are a raised box of their own: their quiet words are the ones for it. */
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    :is([role='menu'], [data-badge], [data-testid='video-cue']):not([data-header] *) {
+    --color-muted: var(--console-quiet-s2);
+    --color-faint: var(--console-quiet-s2);
+  }
+  html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
+    [role='menu']
+    button:is(:enabled:hover, :focus-visible) {
+    --color-muted: var(--console-tx);
+    --color-faint: var(--console-tx);
+  }
   html[data-arrangement='console'][data-window-look='depth']:not([data-appearance^='own-'])
     :is(
       [data-zone='left'],

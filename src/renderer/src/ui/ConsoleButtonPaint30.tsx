@@ -25,6 +25,7 @@ import {
 import { useWorkLight31, WorkLight31 } from './Answers31';
 import { acceptSuccess30, CONSOLE_MOTION30, CONSOLE_OUT30, workProgress30 } from '../motion/console-motion30';
 import type { SuccessKey30 } from '../motion/console-motion30';
+import { pulseOwn31 } from '../motion/pulse31';
 import type { Icon } from './icons';
 import {
   consoleAnswerMotion30,
@@ -183,7 +184,7 @@ export function ConsoleIcon30({
       incoming.oncancel = clear;
     } else clear();
   }, [old, Shape, enabled]);
-  // A tick that takes the icon's place (Copy, then Copied) draws itself, for the keyboard too.
+  // A tick that takes the icon's place (Copy, then Copied) draws itself.
   const shown = useRef(Shape);
   useLayoutEffect(() => {
     if (shown.current === Shape) return;
@@ -231,17 +232,24 @@ export function useButtonPaint30({ workState, workProgress, workId, successKey }
   const enabled = useConsoleMotion30();
   const [paint, setPaint] = useState<{
     seen: SuccessKey30 | undefined;
-    ring: number;
-    serial: number;
     done: SuccessKey30 | undefined;
     enabled: boolean;
     workId?: string;
     workMoves: boolean;
-  }>({ seen: successKey, ring: 0, serial: 0, done: undefined, enabled, workId, workMoves: false });
-  const request = useRef({ pointer: false, epoch: -1 });
-  const capturePointer = (pointer: boolean) => {
-    request.current = { pointer: pointer && consolePointerMotion30(), epoch: consoleKeyboardEpoch30() };
+  }>({ seen: successKey, done: undefined, enabled, workId, workMoves: false });
+  const request = useRef<{ pointer: boolean; epoch: number; control: HTMLElement | null }>({
+    pointer: false,
+    epoch: -1,
+    control: null,
+  });
+  const capturePointer = (pointer: boolean, control: HTMLElement) => {
+    request.current = {
+      pointer: pointer && consolePointerMotion30(),
+      epoch: consoleKeyboardEpoch30(),
+      control,
+    };
   };
+  const heard = useRef(successKey);
   useEffect(() => {
     const allowed =
       request.current.pointer &&
@@ -252,14 +260,15 @@ export function useButtonPaint30({ workState, workProgress, workId, successKey }
       if (!signal.accepted && current.enabled === enabled && current.workId === workId) return current;
       return {
         seen: signal.last,
-        ring: enabled && allowed ? (signal.accepted ? current.serial + 1 : current.ring) : 0,
-        serial: signal.accepted ? current.serial + 1 : current.serial,
         done: signal.accepted && workState === 'done' ? successKey : current.done,
         enabled,
         workId,
         workMoves: current.workId !== workId ? allowed : current.workMoves,
       };
     });
+    if (acceptSuccess30(heard.current, successKey).accepted && enabled && allowed)
+      pulseOwn31(request.current.control);
+    heard.current = successKey;
     if (successKey !== undefined) request.current.pointer = false;
   }, [successKey, enabled, workId, workState]);
   const [returned, setReturned] = useState<SuccessKey30 | undefined>(undefined);
@@ -269,14 +278,6 @@ export function useButtonPaint30({ workState, workProgress, workId, successKey }
     return () => window.clearTimeout(timer);
   }, [workState, successKey]);
   useEffect(() => {
-    if (!paint.ring) return;
-    const timer = window.setTimeout(
-      () => setPaint((current) => ({ ...current, ring: 0 })),
-      CONSOLE_MOTION30.ring,
-    );
-    return () => window.clearTimeout(timer);
-  }, [paint.ring]);
-  useEffect(() => {
     if (paint.done === undefined) return;
     const timer = window.setTimeout(
       () => setPaint((current) => ({ ...current, done: undefined })),
@@ -284,15 +285,16 @@ export function useButtonPaint30({ workState, workProgress, workId, successKey }
     );
     return () => window.clearTimeout(timer);
   }, [paint.done]);
+  const percent = workPercent30(workState, workProgress);
+  const bar =
+    enabled && paint.workMoves && (workState === 'busy' || (workState === 'done' && returned !== successKey));
   return {
     enabled,
     capturePointer,
-    bar:
-      enabled &&
-      paint.workMoves &&
-      (workState === 'busy' || (workState === 'done' && returned !== successKey)),
-    percent: workPercent30(workState, workProgress),
-    ring: paint.ring,
+    bar,
+    /** How the work shows: the face becomes the bar; or, where nothing may move, a known count is a bar at its foot. */
+    morph: bar ? 'bar' : workState === 'busy' && percent !== null ? 'count' : undefined,
+    percent,
     done:
       workState === 'done' &&
       paint.done !== undefined &&
@@ -303,11 +305,10 @@ export function useButtonPaint30({ workState, workProgress, workId, successKey }
 
 export function ButtonPaint30({
   enabled,
-  ring,
   shine = false,
   workState,
   workProgress,
-}: ButtonWork30 & { enabled: boolean; ring: number; shine?: boolean }) {
+}: ButtonWork30 & { enabled: boolean; shine?: boolean }) {
   const progress = workProgress30(workState, workProgress);
   return (
     <>
@@ -315,15 +316,6 @@ export function ButtonPaint30({
         <span aria-hidden="true" data-console-shine30="">
           <span data-console-motion-paint30="" />
         </span>
-      )}
-      {enabled && ring > 0 && (
-        <span
-          key={ring}
-          aria-hidden="true"
-          data-console-ring30=""
-          data-answer-ring31=""
-          data-console-motion-paint30=""
-        />
       )}
       {workState !== undefined && (enabled || workState === 'busy' || workState === 'done') && (
         <span

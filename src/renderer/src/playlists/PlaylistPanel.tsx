@@ -40,6 +40,7 @@ import { TurningChevron } from '../ui/TurningChevron';
 import { RowDelete, RowRename } from '../ui/RowDelete';
 import { useExtras } from '../library/extras-store';
 import { importWithDialog } from '../library/import-store';
+import { takeOff31 } from '../motion/fly31';
 import { useWhatIsThis } from '../help/WhatIsThis';
 import { plural } from '../ui/text';
 import { BoxOverlay, boxChoice, ChosenBar, isSelectAll, rowsTouching, useBoxSelect } from '../ui/select-many';
@@ -150,12 +151,12 @@ function nodeMenu(node: PlaylistNode, simple: boolean): MenuEntry[] {
     {
       label: 'Import files here…',
       icon: ListPlus,
-      onSelect: () => void importWithDialog('files', libraryFolderDestination(node.id)),
+      onSelect: () => void importWithDialog('files', libraryFolderDestination(node.id, takeOff31())),
     },
     {
       label: 'Import a folder here…',
       icon: FolderPlus,
-      onSelect: () => void importWithDialog('folder', libraryFolderDestination(node.id)),
+      onSelect: () => void importWithDialog('folder', libraryFolderDestination(node.id, takeOff31())),
     },
     { label: 'New playlist here', icon: ListPlus, onSelect: () => void createNode(false, node.id) },
     { label: 'New folder here', icon: FolderPlus, onSelect: () => void createNode(true, node.id) },
@@ -226,9 +227,9 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
     glideHighlight(list ?? null, chosenWas.current, row, rowClass({ selected: true }));
     chosenWas.current = now;
   }, [selectedNodeId]);
-  // A folder pressed open or shut: the rows under it glide to their places, and its own fade in.
+  // A folder pressed open or shut: the rows under it glide to their places, and its own drop out of it one by one.
   useLayoutEffect(() => {
-    playRows30(listRef.current, 'data-select-id');
+    playRows30(listRef.current, 'data-select-id', true);
   }, [closed]);
 
   // The rows to show: everything not inside a shut folder, with how deep it is.
@@ -448,7 +449,7 @@ function PlaylistTree({ platform, simple }: { platform: string; simple: boolean 
               </span>
             );
             const icon = (
-              <span aria-hidden="true" className="shrink-0 text-muted">
+              <span aria-hidden="true" data-row-icon31="" className="shrink-0 text-muted">
                 {node.isFolder ? (
                   <Folder size={16} />
                 ) : node.kind === 'smart' ? (

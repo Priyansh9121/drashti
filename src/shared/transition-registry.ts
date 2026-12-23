@@ -129,6 +129,3 @@ export const BOLD_ONLY_KINDS: readonly TransitionKind[] = [
 
 export const isAddedTransition = (kind: TransitionKind): kind is AddedTransitionKind =>
   (ADDED_TRANSITION_KINDS as readonly TransitionKind[]).includes(kind) || isPhase2Transition(kind);
-
-export const isCatalogueTransition = (kind: TransitionKind): kind is CatalogueTransitionKind =>
-  CATALOGUE_TRANSITIONS.some((entry) => entry.kind === kind);

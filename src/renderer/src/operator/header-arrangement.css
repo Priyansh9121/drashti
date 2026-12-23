@@ -151,9 +151,6 @@
   gap: 2px;
 }
 
-.arrangement-header-status {
-  min-width: 0;
-}
 .arrangement-header-band {
   position: relative;
   height: 0;

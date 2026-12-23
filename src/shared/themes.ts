@@ -62,12 +62,6 @@ export interface Theme {
 
 export type ThemeFields = Omit<Theme, 'id'>;
 
-/** A theme saved, with what it misses of the theme contract (docs/design.md §37), if anything: it warns, never refuses. */
-export type ThemeResult = { ok: true; id: string; warnings?: string[] } | { ok: false; message: string };
-
-export type ApplyThemeResult =
-  { ok: true; revisionId: string; count: number } | { ok: false; message: string };
-
 export const LANG_NAMES: Record<Lang, string> = {
   en: 'English',
   gu: 'Gujarati',

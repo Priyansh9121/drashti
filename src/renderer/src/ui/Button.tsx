@@ -142,6 +142,7 @@ export function Button({
   const paint = useButtonPaint30({ workState, workProgress, workId, successKey });
   const workLabel = useRef<HTMLSpanElement>(null);
   useWorkWords31(workLabel, paint.done);
+  const name = props['aria-label'] ?? (workState && typeof children === 'string' ? children : undefined);
   return (
     <button
       type={type}
@@ -159,13 +160,13 @@ export function Button({
       data-console-button30=""
       data-work-id30={workId}
       data-console-work-state30={workState}
-      data-console-work-morph30={paint.bar ? 'bar' : undefined}
+      data-console-work-morph30={paint.morph}
       data-console-work-face-owner30={paint.enabled && workState !== undefined ? '' : undefined}
       aria-busy={workState === 'busy' || undefined}
-      aria-label={workState && typeof children === 'string' ? children : undefined}
       {...props}
+      aria-label={paint.done && name ? `${name} — Done` : name}
       onClick={(event) => {
-        paint.capturePointer(event.detail > 0);
+        paint.capturePointer(event.detail > 0, event.currentTarget);
         onClick?.(event);
       }}
     >
@@ -283,7 +284,7 @@ export function IconButton({
         aria-busy={workState === 'busy' || undefined}
         data-work-id30={workId}
         data-console-work-state30={workState}
-        data-console-work-morph30={paint.bar ? 'bar' : undefined}
+        data-console-work-morph30={paint.morph}
         data-console-work-face-owner30={paint.enabled && workState !== undefined ? '' : undefined}
         data-variant={variant}
         data-console-button30=""
@@ -300,7 +301,7 @@ export function IconButton({
         )}
         {...props}
         onClick={(event) => {
-          paint.capturePointer(event.detail > 0);
+          paint.capturePointer(event.detail > 0, event.currentTarget);
           onClick?.(event);
         }}
       >

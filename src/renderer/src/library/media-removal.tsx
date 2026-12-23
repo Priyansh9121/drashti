@@ -46,8 +46,9 @@ async function reloadAll(): Promise<void> {
 
 async function confirm(pending: Pending): Promise<void> {
   usePending.setState({ pending: null });
+  const asked = window.drashti.media.remove(pending.ids);
   dustAway31(pending.ids);
-  const result = await window.drashti.media.remove(pending.ids);
+  const result = await asked;
   if (!result.ok) {
     useNotice.setState({ text: result.message });
     return;

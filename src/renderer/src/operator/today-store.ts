@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { TodayFacts } from '../../../shared/today';
 import { useEngine } from '../engine/engine-store';
 import { clickPlaylist, usePlaylists } from '../playlists/playlist-store';
+import { openCard31 } from '../motion/pour31';
 import { holdOpening } from '../ui/motion';
 import { type ContinueCard, todayAtStart } from './today-view';
 
@@ -47,15 +48,19 @@ export function leaveToday(): void {
 
 /** Open the playlist to continue: at its row and slide too when `atSlide` (brought into view, never put up). */
 export async function continueIn(card: ContinueCard, atSlide: boolean): Promise<void> {
-  leaveToday();
-  await clickPlaylist(card.node.id);
+  await openCard31(async () => {
+    leaveToday();
+    await clickPlaylist(card.node.id);
+  });
   if (atSlide && card.itemId !== null) bringIntoView(card.itemId, card.slideIndex);
 }
 
 /** Open a recent playlist. */
 export async function openRecent(playlistId: string): Promise<void> {
-  leaveToday();
-  await clickPlaylist(playlistId);
+  await openCard31(async () => {
+    leaveToday();
+    await clickPlaylist(playlistId);
+  });
 }
 
 /**

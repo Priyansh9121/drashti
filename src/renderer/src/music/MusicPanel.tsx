@@ -103,13 +103,14 @@ const dispatch = (type: 'pauseMusic' | 'resumeMusic' | 'musicNext' | 'musicPrevi
 
 /** A track that cannot play: “Converting…” while Drashti converts it (Session 50), and it plays after. */
 function CannotPlay({ mediaId }: { mediaId: string }) {
-  const busy = useConvert((s) => jobBusy(jobFor(s.jobs, mediaId)));
+  const job = useConvert((s) => jobFor(s.jobs, mediaId));
+  const busy = jobBusy(job);
   useEffect(() => {
     connectConversions();
   }, []);
   return (
     <span data-testid={busy ? 'track-converting' : undefined}>
-      <Words31>{busy ? 'Converting…' : 'Cannot play'}</Words31>
+      <Words31 working={job?.state === 'converting'}>{busy ? 'Converting…' : 'Cannot play'}</Words31>
     </span>
   );
 }

@@ -7,6 +7,7 @@ import { cx } from './cx';
 import type { FoldMove } from './fold';
 import { pressFold, whenArrived } from './fold';
 import type { Icon } from './icons';
+import { usePlace31 } from './notice-arrival31';
 import { openAsks } from './open-asks';
 import type { Keep } from './persist';
 import { usePersistentState } from './persist';
@@ -234,6 +235,7 @@ export function Panel({
   }, [asks, openAsked, setOpen, disclosure]);
   const expanded = disclosure ? disclosure.open : open;
   const shown = disclosure ? prepared : !collapsible || open;
+  usePlace31(insides, shown);
   // In the drawer (a tool's own panel), the header is an action strip: its name is the open button's above (TL1).
   const strip = disclosure !== null && collapsible;
   // The ?'s room held with Help off, so its heading never wraps differently as Help comes and goes (help/WhatIsThis).
@@ -446,6 +448,7 @@ export function PanelGroup({
   );
   const expanded = disclosure ? disclosure.open : open;
   const shown = disclosure ? prepared : open;
+  usePlace31(insides, shown);
   // In the drawer (Audio, a tool), the header is an action strip, as a panel's (TL1).
   const strip = disclosure !== null;
   const help = useWhatIsThis(topic ?? null, { keepRoom: true, active: disclosure ? shown : true });
