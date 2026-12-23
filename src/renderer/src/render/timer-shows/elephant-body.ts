@@ -18,14 +18,13 @@ export function part(
   turn = 0,
   sx = 1,
   sy = sx,
-  made: CanvasImageSource = ART[name],
 ): void {
   const at = PLACES[name];
   ctx.save();
   ctx.translate(at.px + x, at.py + y);
   if (turn !== 0) ctx.rotate(turn);
   if (sx !== 1 || sy !== 1) ctx.scale(sx, sy);
-  ctx.drawImage(made, at.x - at.px, at.y - at.py, at.w, at.h);
+  ctx.drawImage(ART[name], at.x - at.px, at.y - at.py, at.w, at.h);
   ctx.restore();
 }
 
@@ -112,7 +111,6 @@ export function trunk(
     return Math.atan2(b[1] - a[1], b[0] - a[0]);
   };
   const alpha = ctx.globalAlpha;
-  let next = 0.09;
   for (let i = 0; i <= fine; i++) {
     const s = i / fine;
     const [x, y] = at[i] ?? [0, 0];
@@ -125,15 +123,26 @@ export function trunk(
     // Out of his face softly, with no seam.
     ctx.globalAlpha = alpha * unit((i + 1) / 9);
     ctx.drawImage(rows, 0, row * 4 + 1, WIDE, 2, -r, -half, 2 * r, 2 * half);
-    if (s >= next && s < 0.97) {
-      // A fold in the skin, bent round it.
-      next += 0.052;
-      ctx.globalAlpha = alpha * 0.2;
-      ctx.lineWidth = 0.035;
-      ctx.strokeStyle = '#10182a';
+    ctx.restore();
+  }
+  // The folds in its skin, bent round it, over all of it.
+  ctx.lineCap = 'round';
+  for (let s = 0.12; s < 0.95; s += 0.055) {
+    const i = Math.round(s * fine);
+    const [x, y] = at[i] ?? [0, 0];
+    const r = thick(s);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(heading(i) - Math.PI / 2);
+    for (const [ink, wide, down] of [
+      ['rgba(20, 24, 40, 0.3)', 0.05, 0],
+      ['rgba(236, 242, 255, 0.16)', 0.035, 0.045],
+    ] as const) {
+      ctx.lineWidth = wide;
+      ctx.strokeStyle = ink;
       ctx.beginPath();
-      ctx.moveTo(-r * 0.93, -0.02);
-      ctx.quadraticCurveTo(0, r * 0.42, r * 0.93, -0.02);
+      ctx.moveTo(-r * 0.9, down - 0.03);
+      ctx.quadraticCurveTo(0, down + r * 0.36, r * 0.9, down - 0.03);
       ctx.stroke();
     }
     ctx.restore();
@@ -257,7 +266,8 @@ export function face(ctx: CanvasRenderingContext2D, how: Face): void {
       const [rx, ry] = [r * (1 - 0.14 * Math.abs(dx)), r * (1 - 0.14 * Math.abs(dy))];
       ctx.drawImage(iris(), x + dx * 0.18 - rx, y + dy * 0.18 - ry, 2 * rx, 2 * ry);
     });
-  part(ctx, LIDS[how.lids]);
+  // Wide eyes: the lid goes up out of the way.
+  part(ctx, LIDS[how.lids], 0, how.lids === 'open' ? -0.1 - 0.55 * Math.max(0, how.wide - 1) : 0);
   for (const [side, [x, y]] of [
     [-1, MARKS.eyeL],
     [1, MARKS.eyeR],
