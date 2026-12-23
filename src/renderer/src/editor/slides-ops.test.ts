@@ -7,13 +7,24 @@ import {
   addSlideAfter,
   applyLookToAll,
   copySlide,
+  copySlides,
   cueSettings,
-  moveSlideBy,
+  moveSlidesBy,
+  moveSlidesTo,
   newSlide,
   removeSlide,
+  takeOutSlides,
   setBackgroundCue,
   setSoundCue,
 } from './ops';
+import {
+  chooseSlide,
+  chooseSlides,
+  clearChosenSlides,
+  setChosenSlides,
+  slidesToActOn,
+} from './chosen-slides';
+import { commit, redo, undo, useEditor } from './editor-store';
 
 const text = (id: string, words: string, extra: Partial<TextElement> = {}): TextElement => ({
   id,
@@ -66,11 +77,11 @@ describe('slides and groups', () => {
   });
 
   it('moves a slide up and down, on into the group before or after', () => {
-    let d = moveSlideBy(doc(), 'b', 1);
+    let d = moveSlidesBy(doc(), ['b'], 1);
     expect(order(d)).toEqual(['Verse: a', 'Chorus: b c1']);
-    d = moveSlideBy(d, 'b', -1);
+    d = moveSlidesBy(d, ['b'], -1);
     expect(order(d)).toEqual(['Verse: a b', 'Chorus: c1']);
-    d = moveSlideBy(d, 'a', -1);
+    d = moveSlidesBy(d, ['a'], -1);
     expect(order(d)).toEqual(['Verse: a b', 'Chorus: c1']);
   });
 
@@ -216,5 +227,115 @@ describe('one slide’s look for every slide', () => {
     expect(legacy.runs).toEqual([{ text: 'xyz', font: 'Gopika', legacy: true }]);
     // Only the first box has a model: the second box on a slide keeps its place.
     expect(legacy.frame).toEqual({ x: 0, y: 0, width: 100, height: 100 });
+  });
+});
+
+describe('several slides at once (alpha.31)', () => {
+  // Verse: a b, Chorus: c1; a third group to go on into.
+  const long = (): EditDoc => {
+    const d = doc();
+    return {
+      ...d,
+      groups: [
+        { id: 'v', name: 'Verse', color: null, slides: ['a', 'b', 'c', 'd'].map((id) => slide(id)) },
+        { id: 'c', name: 'Chorus', color: null, slides: [slide('e'), slide('f')] },
+      ],
+    };
+  };
+
+  it('moves them together, in their order, wherever they are dropped', () => {
+    expect(order(moveSlidesTo(long(), ['d', 'a'], 'v', 2))).toEqual(['Verse: b a d c', 'Chorus: e f']);
+    expect(order(moveSlidesTo(long(), ['a', 'c'], 'c', 1))).toEqual(['Verse: b d', 'Chorus: e a c f']);
+    const same = long();
+    // Dropped where they are: no change, so no step for Undo.
+    expect(moveSlidesTo(same, ['b', 'c'], 'v', 2)).toBe(same);
+    expect(moveSlidesTo(same, ['gone'], 'v', 2)).toBe(same);
+  });
+
+  it('moves them one place up or down, on into the group before or after, never past the ends', () => {
+    expect(order(moveSlidesBy(long(), ['b', 'c'], -1))).toEqual(['Verse: b c a d', 'Chorus: e f']);
+    expect(order(moveSlidesBy(long(), ['b', 'c'], 1))).toEqual(['Verse: a d b c', 'Chorus: e f']);
+    expect(order(moveSlidesBy(long(), ['c', 'd'], 1))).toEqual(['Verse: a b', 'Chorus: c d e f']);
+    expect(order(moveSlidesBy(long(), ['e'], -1))).toEqual(['Verse: a b c d e', 'Chorus: f']);
+    // Two apart are gathered beside the first one that moves.
+    expect(order(moveSlidesBy(long(), ['b', 'd'], -1))).toEqual(['Verse: b d a c', 'Chorus: e f']);
+    const ends = long();
+    expect(moveSlidesBy(ends, ['a', 'b'], -1)).toBe(ends);
+    expect(moveSlidesBy(ends, ['f'], 1)).toBe(ends);
+  });
+
+  it('copies them together after the last one, and takes them out', () => {
+    const copied = copySlides(long(), ['c', 'a']);
+    expect(copied.ids).toHaveLength(2);
+    expect(slidesOf(copied.doc).map((s) => (copied.ids.includes(s.id) ? 'new' : s.id))).toEqual([
+      'a',
+      'b',
+      'c',
+      'new',
+      'new',
+      'd',
+      'e',
+      'f',
+    ]);
+    const left = takeOutSlides(long(), ['e', 'a']);
+    expect(left && order(left.doc)).toEqual(['Verse: b c d', 'Chorus: f']);
+    // Shown then: the slide after the first of them; at the end, the one before; never all of them gone.
+    expect(left?.show).toBe('b');
+    expect(takeOutSlides(long(), ['e', 'f'])?.show).toBe('d');
+    expect(takeOutSlides(long(), ['a', 'b', 'c', 'd', 'e', 'f'])).toBeNull();
+  });
+});
+
+describe('choosing several slides (alpha.31)', () => {
+  const open = (d = doc()) => {
+    useEditor.setState({
+      doc: d,
+      opened: d,
+      slideId: 'a',
+      chosenSlides: [],
+      choosingSlides: false,
+      past: [],
+      future: [],
+    });
+  };
+  const chosen = () => useEditor.getState().chosenSlides;
+
+  it('Cmd adds and takes away beside the slide shown, Shift chooses through, a plain press begins again', () => {
+    open();
+    expect(slidesToActOn(useEditor.getState())).toEqual(['a']);
+    chooseSlide('c1', 'toggle');
+    expect(chosen()).toEqual(['a', 'c1']);
+    expect(useEditor.getState().slideId).toBe('c1');
+    chooseSlide('a', 'toggle');
+    expect(chosen()).toEqual(['c1']);
+    chooseSlide('a', 'only');
+    expect(chosen()).toEqual([]);
+    chooseSlide('c1', 'through');
+    expect(chosen()).toEqual(['a', 'b', 'c1']);
+    clearChosenSlides();
+    expect(slidesToActOn(useEditor.getState())).toEqual(['c1']);
+  });
+
+  it('while ticking, nothing is chosen until a slide is ticked, so nothing happens to the one shown', () => {
+    open();
+    chooseSlides(true);
+    expect(slidesToActOn(useEditor.getState())).toEqual([]);
+    chooseSlide('b', 'toggle');
+    expect(slidesToActOn(useEditor.getState())).toEqual(['b']);
+  });
+
+  it('keeps them in the presentation’s order, and drops one that is gone, by Undo and Redo too', () => {
+    open();
+    setChosenSlides(['c1', 'nowhere', 'a']);
+    expect(chosen()).toEqual(['a', 'c1']);
+    commit(moveSlidesTo(doc(), ['c1'], 'v', 0));
+    expect(chosen()).toEqual(['c1', 'a']);
+    undo();
+    expect(chosen()).toEqual(['a', 'c1']);
+    commit(removeSlide(useEditor.getState().doc ?? doc(), 'a'));
+    expect(chosen()).toEqual(['c1']);
+    undo();
+    redo();
+    expect(chosen()).toEqual(['c1']);
   });
 });

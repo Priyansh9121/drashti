@@ -14,7 +14,7 @@ import type {
   TimerElement,
   VerticalAlign,
 } from '../../../shared/model';
-import type { EditDoc, EditSlide, SlideLook } from '../../../shared/slide-edit';
+import { type EditDoc, type EditSlide, type SlideLook, slidesOf } from '../../../shared/slide-edit';
 import { newGroupColor } from '../../../shared/group-colors';
 import { editingCanvas } from '../../../shared/document-page';
 import { mainLang } from '../../../shared/text-runs';
@@ -492,15 +492,20 @@ export function placeOf(doc: EditDoc, slideId: string): { group: number; index: 
 }
 
 /** Put a slide in a group at an index (taking it out of wherever it was). */
-export function placeSlide(doc: EditDoc, slide: EditSlide, groupId: string, index: number): EditDoc {
-  const without = doc.groups.map((g) => ({ ...g, slides: g.slides.filter((s) => s.id !== slide.id) }));
+export function placeSlides(
+  doc: EditDoc,
+  slides: readonly EditSlide[],
+  groupId: string,
+  index: number,
+): EditDoc {
+  const ids = slides.map((s) => s.id);
+  const without = removeSlides(doc, ids);
   return {
-    ...doc,
-    groups: without.map((g) => {
+    ...without,
+    groups: without.groups.map((g) => {
       if (g.id !== groupId) return g;
-      const slides = [...g.slides];
-      slides.splice(Math.max(0, Math.min(index, slides.length)), 0, slide);
-      return { ...g, slides };
+      const at = Math.max(0, Math.min(index, g.slides.length));
+      return { ...g, slides: [...g.slides.slice(0, at), ...slides, ...g.slides.slice(at)] };
     }),
   };
 }
@@ -515,7 +520,7 @@ export function addSlideAfter(doc: EditDoc, afterId: string, slide: EditSlide): 
     !slide.pageSize && !slide.documentPage && (selected?.pageSize || selected?.documentPage?.ext === 'pdf')
       ? { ...slide, pageSize: selected.pageSize ?? editingCanvas(selected.documentPage, doc) }
       : slide;
-  return placeSlide(doc, added, group.id, at ? at.index + 1 : group.slides.length);
+  return placeSlides(doc, [added], group.id, at ? at.index + 1 : group.slides.length);
 }
 
 /** A copy of a slide, with new ids for it and everything on it. */
@@ -528,27 +533,64 @@ export function copySlide(slide: EditSlide): EditSlide {
   };
 }
 
-export function removeSlide(doc: EditDoc, slideId: string): EditDoc {
+export function removeSlides(doc: EditDoc, ids: readonly string[]): EditDoc {
   return {
     ...doc,
-    groups: doc.groups.map((g) => ({ ...g, slides: g.slides.filter((s) => s.id !== slideId) })),
+    groups: doc.groups.map((g) => ({ ...g, slides: g.slides.filter((s) => !ids.includes(s.id)) })),
   };
+}
+export const removeSlide = (doc: EditDoc, slideId: string): EditDoc => removeSlides(doc, [slideId]);
+
+/** Slides taken out, and the slide to show then: the one after them, else before. Never every slide there is. */
+export function takeOutSlides(doc: EditDoc, ids: readonly string[]): { doc: EditDoc; show: string } | null {
+  const all = slidesOf(doc);
+  const at = all.findIndex((s) => ids.includes(s.id));
+  const next = [...all.slice(at + 1), ...all.slice(0, Math.max(0, at)).reverse()].find(
+    (s) => !ids.includes(s.id),
+  );
+  return at < 0 || !next ? null : { doc: removeSlides(doc, ids), show: next.id };
+}
+
+/** Slides together, in their order, before the slide now at `index` of a group (at its end: its length). */
+export function moveSlidesTo(doc: EditDoc, ids: readonly string[], groupId: string, index: number): EditDoc {
+  const moving = slidesOf(doc).filter((s) => ids.includes(s.id));
+  const group = doc.groups.find((g) => g.id === groupId);
+  if (!group || moving.length === 0) return doc;
+  // Those before the place no longer count once they are taken up.
+  const at = index - group.slides.slice(0, index).filter((s) => ids.includes(s.id)).length;
+  const next = placeSlides(doc, moving, groupId, at);
+  const same = next.groups.every((g, i) => g.slides.every((s, j) => s === doc.groups[i]?.slides[j]));
+  return same ? doc : next;
 }
 
 /**
- * One place up or down in the order. At the edge of its group it goes into
- * the group before or after (at the end or the start of it).
+ * Slides one place up or down in the order, together. At the edge of its group the first (or last) goes into the group
+ * before or after, at its end or its start, and the others with it.
  */
-export function moveSlideBy(doc: EditDoc, slideId: string, step: -1 | 1): EditDoc {
-  const at = placeOf(doc, slideId);
-  const slide = findSlide(doc, slideId);
-  const group = at ? doc.groups[at.group] : undefined;
-  if (!at || !slide || !group) return doc;
-  const index = at.index + step;
-  if (index >= 0 && index < group.slides.length) return placeSlide(doc, slide, group.id, index);
+export function moveSlidesBy(doc: EditDoc, ids: readonly string[], step: -1 | 1): EditDoc {
+  const moving = slidesOf(doc).filter((s) => ids.includes(s.id));
+  const lead = step < 0 ? moving[0] : moving.at(-1);
+  const at = lead && placeOf(doc, lead.id);
+  const group = at && doc.groups[at.group];
+  if (!group) return doc;
+  const index = at.index + (step < 0 ? -1 : 2);
+  if (index >= 0 && index <= group.slides.length) return moveSlidesTo(doc, ids, group.id, index);
   const next = doc.groups[at.group + step];
-  if (!next) return doc;
-  return placeSlide(doc, slide, next.id, step < 0 ? next.slides.length : 0);
+  return next ? moveSlidesTo(doc, ids, next.id, step < 0 ? next.slides.length : 0) : doc;
+}
+
+/** Copies of slides, together after the last of them; their ids too. */
+export function copySlides(doc: EditDoc, ids: readonly string[]): { doc: EditDoc; ids: string[] } {
+  const originals = slidesOf(doc).filter((s) => ids.includes(s.id));
+  let [next, after] = [doc, originals.at(-1)?.id ?? ''];
+  const made: string[] = [];
+  for (const original of originals) {
+    const copy = copySlide(original);
+    next = addSlideAfter(next, after, copy);
+    after = copy.id;
+    made.push(copy.id);
+  }
+  return { doc: next, ids: made };
 }
 
 /** The colours offered for groups (shared/group-colors.ts): Chorus teal, Verse indigo, no red. */

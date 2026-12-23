@@ -22,7 +22,6 @@ import {
   ArrowUp,
   BringToFront,
   Circle,
-  CopyPlus,
   EyeOff,
   ImagePlus,
   ListPlus,
@@ -33,21 +32,12 @@ import {
   Shapes,
   Square,
   Timer,
-  Trash2,
   Type,
 } from '../ui/icons';
 import type { Icon } from '../ui/icons';
 import type { MenuPlace } from '../ui/Menu';
 import { Menu } from '../ui/Menu';
-import {
-  commit,
-  currentLook,
-  noteMade,
-  showSlide,
-  startEditing,
-  useEditor,
-  useEditorLook,
-} from './editor-store';
+import { commit, currentLook, noteMade, startEditing, useEditor, useEditorLook } from './editor-store';
 import type { Alignment } from './geometry';
 import { arrangementUnits, lineUpElements, spaceElements } from './arrange-ops';
 import type { Arrange, ShapeChoice } from './ops';
@@ -57,14 +47,10 @@ import {
   addSlideAfter,
   arrange,
   changeSlide,
-  copySlide,
   findSlide,
-  moveSlideBy,
   newShape,
-  newSlide,
   newTextBox,
   newTimerElement,
-  removeSlide,
 } from './ops';
 import { NewTimerSlideDialog } from './NewTimerSlide';
 import { finishTextEditing } from './TextBoxEditor';
@@ -77,14 +63,15 @@ import { Dialog } from '../ui/Dialog';
 import { DesignTools } from './DesignTools';
 import { MotionTools } from './MotionTools';
 import { SlidesTools } from './SlidesTools';
+import { actOnSlides, hideChosenSlides } from './slide-actions';
 
 /*
  * The slide editor's groups along its top besides Words (Session 55, Part 17a, run 1), each a row of tools in clusters,
  * named under them. Today's tools moved into them: Insert (a text box, a shape, a picture or video, a timer, from the
  * top of the old editor), Arrange (lining up, spacing out, front and back, from the old inspector), Design (the slide's
  * colour and darkening behind its words, quick; all of a slide's settings stay in the side panel), Motion (how the slide
- * comes on and whether it moves on by itself, quick, as in the side panel) and Slides (new, a timer slide, a group,
- * duplicate, up and down, delete and hide, from the old slide list's top). Run 2 adds Insert's arrows, cropped
+ * comes on and whether it moves on by itself, quick, as in the side panel) and Slides (a timer slide, a section, hidden in
+ * the show; a new slide, copies, the order and deleting are the slide list's own, since alpha.31). Run 2 adds Insert's arrows, cropped
  * pictures, sound, tables and icons, and Arrange's persistent groups, turning, reflection, snapping, guides, rulers
  * and grid. Run 3 grows Design (gradients and pictures, slide size, layouts, a master), Motion (each element's
  * animations and their timing), and Slides (the strip to drag about, notes).
@@ -626,7 +613,7 @@ export function MotionGroup() {
   );
 }
 
-/** Slides: a new one (or a timer slide, or a group), a copy, up and down, deleted, hidden in the show. */
+/** Slides: what the slide list itself has no button for: a timer slide, a new section, hidden in the show, notes. */
 export function SlidesGroup() {
   const doc = useEditor((s) => s.doc);
   const current = useEditor((s) => s.slideId);
@@ -634,144 +621,72 @@ export function SlidesGroup() {
   const master = doc?.master?.id === current;
   const [timerSlide, setTimerSlide] = useState(false);
   const slide = doc && !master ? findSlide(doc, current) : undefined;
-  const all = doc ? slidesOf(doc) : [];
-  const numbers = new Map(all.map((s, i) => [s.id, i + 1]));
-  const act = (
-    fn: (
-      d: NonNullable<typeof doc>,
-      slideId: string,
-    ) => { doc: NonNullable<typeof doc>; show?: string } | null,
-  ) => {
-    finishTextEditing();
-    const s = useEditor.getState();
-    if (!s.doc || !s.slideId || s.doc.master?.id === s.slideId) return;
-    const done = fn(s.doc, s.slideId);
-    if (!done) return;
-    commit(done.doc, { select: [] });
-    if (done.show) showSlide(done.show);
-  };
-  const look = () => {
-    const value = currentLook();
-    return value && useEditor.getState().doc?.master ? { ...value, background: null } : value;
-  };
+  const at = doc ? slidesOf(doc).findIndex((s) => s.id === current) : -1;
   return (
     <div className={GROUP_ROW} data-testid="slides-group">
       <Cluster name="New">
-        <IconButton
-          icon={Plus}
-          size="sm"
-          label="New slide after this one"
-          data-testid="slide-new"
-          disabled={!slide}
-          onClick={() => {
-            act((d, id) => {
-              const made = newSlide(look());
-              return { doc: addSlideAfter(d, id, made), show: made.id };
-            });
-          }}
-        />
-        <IconButton
+        <Button
           icon={Timer}
           size="sm"
-          label="New timer slide after this one…"
+          variant="ghost"
           data-testid="slide-new-timer"
           disabled={!slide}
           onClick={() => {
             finishTextEditing();
             setTimerSlide(true);
           }}
-        />
-        <IconButton
+        >
+          Timer slide…
+        </Button>
+        <Button
           icon={ListPlus}
           size="sm"
-          label="New group"
+          variant="ghost"
+          title="A section: slides kept together under a name, with a colour of their own"
           data-testid="group-new"
           disabled={!doc || master}
           onClick={() => {
-            act((d) => {
-              const made = addGroup(d, 'New group', look());
-              return { doc: made.doc, show: made.slideId };
+            actOnSlides((d) => {
+              const look = currentLook();
+              const made = addGroup(
+                d,
+                'New section',
+                look && d.master ? { ...look, background: null } : look,
+              );
+              return { doc: made.doc, show: made.slideId, said: 'A new section, with one slide in it.' };
             });
           }}
-        />
+        >
+          Section
+        </Button>
       </Cluster>
       <Divider />
       <Cluster name="This slide">
-        <IconButton
-          icon={CopyPlus}
-          size="sm"
-          label="Duplicate this slide"
-          data-testid="slide-duplicate"
-          disabled={!slide}
-          onClick={() => {
-            act((d, id) => {
-              const original = findSlide(d, id);
-              if (!original) return null;
-              const copy = copySlide(original);
-              return { doc: addSlideAfter(d, id, copy), show: copy.id };
-            });
-          }}
-        />
-        <IconButton
-          icon={ArrowUp}
-          size="sm"
-          label="Move this slide up"
-          data-testid="slide-up"
-          disabled={!slide}
-          onClick={() => {
-            act((d, id) => ({ doc: moveSlideBy(d, id, -1) }));
-          }}
-        />
-        <IconButton
-          icon={ArrowDown}
-          size="sm"
-          label="Move this slide down"
-          data-testid="slide-down"
-          disabled={!slide}
-          onClick={() => {
-            act((d, id) => ({ doc: moveSlideBy(d, id, 1) }));
-          }}
-        />
-        <IconButton
+        <Button
           icon={EyeOff}
           size="sm"
-          label="Hidden in the show"
-          aria-pressed={slide ? !slide.enabled : false}
           variant="ghost"
+          title="The show goes past it"
+          aria-pressed={slide ? !slide.enabled : false}
           data-testid="slides-hide"
           disabled={!slide}
-          onClick={() => {
-            act((d, id) => {
-              const s = findSlide(d, id);
-              return s ? { doc: changeSlide(d, id, { enabled: !s.enabled }) } : null;
-            });
-          }}
-        />
-        <IconButton
-          icon={Trash2}
-          size="sm"
-          variant="danger"
-          label="Delete this slide"
-          data-testid="slide-delete"
-          disabled={!slide || all.length < 2}
-          onClick={() => {
-            act((d, id) => {
-              const list = slidesOf(d);
-              const at = list.findIndex((x) => x.id === id);
-              const next = list[at + 1] ?? list[at - 1];
-              return next ? { doc: removeSlide(d, id), show: next.id } : null;
-            });
-          }}
-        />
+          onClick={hideChosenSlides}
+        >
+          Hide in the show
+        </Button>
       </Cluster>
       <SlidesTools />
       {timerSlide && doc && (
         <NewTimerSlideDialog
-          where={`after slide ${String(current ? (numbers.get(current) ?? all.length) : all.length)}`}
+          where={`after slide ${String(at + 1)}`}
           look={theme}
           size={doc}
           onAdd={(made) => {
-            act((d, id) => ({ doc: addSlideAfter(d, id, made), show: made.id }));
+            actOnSlides((d, ids) => ({
+              doc: addSlideAfter(d, ids.at(-1) ?? '', made),
+              show: made.id,
+              said: 'The timer slide is in.',
+            }));
             return null;
           }}
           onClose={() => {

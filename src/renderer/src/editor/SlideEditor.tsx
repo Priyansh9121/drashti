@@ -2,21 +2,17 @@ import { Words31 } from '../ui/Answers31';
 import { slideCanvas } from '../../../shared/document-page';
 import { DECK_MOTION_APPROXIMATION } from '../../../shared/deck-edit-motion';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import type { EditDoc } from '../../../shared/slide-edit';
-import { slidesOf } from '../../../shared/slide-edit';
-import { renderEditedSlide } from '../../../shared/slide-design';
+
 import { keyText, SHOW_F_KEYS } from '../../../shared/keymap';
 import { editorKeys } from '../../../shared/window-keys';
 import { isTyping, shortcutKey } from '../operator/useKeymap';
 import { loadMedia } from '../library/library-store';
-import { PlacedInParent } from '../render/Placed';
-import { SlideView } from '../render/SlideView';
-import { OversetMark, OversetWatch } from '../render/measure';
+
 import { Button, IconButton } from '../ui/Button';
 import { usePersistentState } from '../ui/persist';
 import { Tooltip } from '../ui/Tooltip';
 import { cx } from '../ui/cx';
-import { dragsOver } from '../ui/drags-over';
+
 import { ConfirmDialog, Dialog, useFocusTrap } from '../ui/Dialog';
 import { KeepChangesDialog, SAVES_LIBRARY, savesLive } from '../ui/KeepChanges';
 import { plural } from '../ui/text';
@@ -27,7 +23,6 @@ import { TabPanel, Tabs } from '../ui/Tabs';
 import {
   ArrowLeftRight,
   Download,
-  EyeOff,
   LayoutTemplate,
   Languages,
   ListPlus,
@@ -42,7 +37,6 @@ import {
   Undo2,
   X,
 } from '../ui/icons';
-import '../ui/drop-line.css';
 import { Notice } from '../ui/Notice';
 import { Loading } from '../ui/States';
 import { Truncate } from '../ui/Truncate';
@@ -68,9 +62,10 @@ import { FindPanel } from './FindPanel';
 import { Inspector } from './Inspector';
 import { MediaPicker, naturalSize } from './MediaPicker';
 import type { Point } from './geometry';
-import { addElement, changeSlide, findSlide, newMedia, placeOf, placeSlide, setSoundCue } from './ops';
+import { addElement, changeSlide, findSlide, newMedia, setSoundCue } from './ops';
 import { ArrangeGroup, DesignGroup, InsertGroup, MotionGroup, SlidesGroup } from './Ribbon';
 import { finishTextEditing, redoAny, undoAny } from './TextBoxEditor';
+import { READ_WHEN, SlideList } from './SlideList';
 import { WordsGroup } from './WordsGroup';
 import { TranslationDialog } from './TranslationDialog';
 import { useMode } from '../operator/mode-store';
@@ -103,20 +98,11 @@ const GROUPS: readonly TabItem<EditorGroup>[] = [
 /** Undo's and Redo's words, shown where the top has room for them (alpha.21: a 60rem top). */
 const WORDS_WHEN_ROOM = 'hidden @[60rem]/editor-top:inline';
 
-/**
- * When Drashti reads a page's or slide's words and shapes for editing (Session 58, PD-2): one phrase for the Preparing
- * chip, a slide's name in the list and the operator guide (operator-guide.md's PowerPoint and PDF paragraph).
- */
-const READ_WHEN = 'nothing is up and the stream is neither on air nor recording';
-
 export function SlideEditor({ platform }: { platform: string }) {
   const open = useEditor((s) => s.open);
   if (!open) return <Loading label="Opening the slides…" className="h-screen" />;
   return <Editor key={open.presentationId} platform={platform} name={open.name} />;
 }
-
-/** As the renderer sees a slide being edited. */
-const renderSlide = renderEditedSlide;
 
 function Editor({ platform, name }: { platform: string; name: string }) {
   const translationReadOnly = useMode((state) => state.mode !== 'pro');
@@ -783,7 +769,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
       ) : (
         <main className="flex min-h-0 flex-1 flex-col" aria-label="The slides">
           <div className="relative flex min-h-0 flex-1">
-            {!strip && <SlideList doc={doc} current={slideId} />}
+            {!strip && <SlideList platform={platform} />}
             <div className="relative flex min-w-0 flex-1">
               <Canvas
                 platform={platform}
@@ -928,7 +914,7 @@ function Editor({ platform, name }: { platform: string; name: string }) {
               </div>
             ) : null}
           </div>
-          {strip && <SlideList doc={doc} current={slideId} horizontal />}
+          {strip && <SlideList platform={platform} horizontal />}
         </main>
       )}
       {picking && (
@@ -1049,219 +1035,6 @@ function zoomBy(way: 'in' | 'out'): void {
   const canvas = document.querySelector<HTMLElement>('[data-testid="editor-canvas"]');
   const fit = Number(canvas?.dataset['fit'] ?? '0.5') || 0.5;
   useEditor.setState({ zoom: way === 'in' ? zoomIn(s.zoom, fit) : zoomOut(s.zoom, fit) });
-}
-
-/** The slides, group by group: the one being edited is marked; click another to edit it, drag to move it. */
-function SlideList({
-  doc,
-  current,
-  horizontal = false,
-}: {
-  doc: EditDoc;
-  current: string | null;
-  horizontal?: boolean;
-}) {
-  const numbers = new Map(slidesOf(doc).map((s, i) => [s.id, i + 1]));
-  const preparing = useEditor((s) => s.preparingSource);
-  const [dragging, setDragging] = useState<string | null>(null);
-  // Slides with words past a box (Sessions 31–36, SLD-1), marked on their thumbnails.
-  const [overset, setOverset] = useState<ReadonlySet<string>>(new Set());
-  const [dropAt, setDropAt] = useState<{ groupId: string; index: number } | null>(null);
-  const drop = () => {
-    const s = useEditor.getState();
-    const moving = dragging && s.doc ? findSlide(s.doc, dragging) : undefined;
-    if (moving && dropAt && s.doc) {
-      const from = placeOf(s.doc, moving.id);
-      const group = s.doc.groups.find((g) => g.id === dropAt.groupId);
-      // Later in the same group: the slide itself no longer counts before the place.
-      const index =
-        from && group && s.doc.groups[from.group]?.id === group.id && from.index < dropAt.index
-          ? dropAt.index - 1
-          : dropAt.index;
-      commit(placeSlide(s.doc, moving, dropAt.groupId, index));
-    }
-    setDragging(null);
-    setDropAt(null);
-  };
-  return (
-    <nav
-      aria-label="Slides"
-      className={
-        horizontal
-          ? 'h-40 w-full shrink-0 border-t border-line bg-panel'
-          : 'flex w-44 shrink-0 flex-col border-r border-line bg-panel xl:w-52'
-      }
-      data-testid="editor-slides"
-      data-direction={horizontal ? 'across' : 'down'}
-      // The one drop line stands upright between slides laid across (ui/drop-line.css).
-      data-drop-across={horizontal ? '' : undefined}
-      onDragLeave={(e) => {
-        // Out of the list (over the canvas, say): its drop place goes until the drag comes back (audit middle E4).
-        const into = e.relatedTarget;
-        if (dragging && !(into instanceof Node && e.currentTarget.contains(into))) setDropAt(null);
-      }}
-    >
-      <div
-        className={
-          horizontal ? 'flex h-full gap-4 overflow-x-auto p-2' : 'min-h-0 flex-1 overflow-y-auto p-2'
-        }
-      >
-        {doc.groups.map((g) => (
-          <section
-            key={g.id}
-            className={horizontal ? 'shrink-0' : 'mb-3'}
-            aria-label={g.name || 'Slides without a group name'}
-            data-testid="editor-group"
-            data-group={g.name}
-            {...dragsOver((e) => {
-              if (!dragging) return;
-              e.preventDefault();
-              // Over the group but no slide: at its end.
-              if (e.target === e.currentTarget) setDropAt({ groupId: g.id, index: g.slides.length });
-            })}
-            onDrop={(e) => {
-              e.preventDefault();
-              drop();
-            }}
-          >
-            <h3 className="mb-1 flex items-center gap-2 text-xs font-bold text-fg">
-              <span
-                aria-hidden="true"
-                className="h-3 w-3 shrink-0 rounded-sm border border-line-strong"
-                style={{ background: g.color ?? 'transparent' }}
-              />
-              <Truncate text={g.name || 'No name'} />
-            </h3>
-            <ol className={cx(horizontal ? 'flex gap-2' : 'space-y-2', '[--drop-gap:0.5rem]')}>
-              {g.slides.map((s, index) => {
-                const n = numbers.get(s.id) ?? 0;
-                const label = `Slide ${n}${s.label ? `: ${s.label}` : ''}${s.enabled ? '' : ' (hidden in the show)'}${overset.has(s.id) ? ', words run past a box' : ''}${preparing.has(s.id) ? `, preparing when ${READ_WHEN}` : ''}`;
-                const here = s.id === current;
-                // Where a dragged slide lands: the one drop line, as the operator's (audit middle E3, J5).
-                const marker =
-                  dropAt?.groupId !== g.id
-                    ? undefined
-                    : dropAt.index === index
-                      ? 'before'
-                      : dropAt.index === g.slides.length && index === g.slides.length - 1
-                        ? 'after'
-                        : undefined;
-                return (
-                  <li
-                    key={s.id}
-                    data-editor-slide=""
-                    // The one being edited: its rail (editor-looks.css, audit middle E5).
-                    data-current={here ? '' : undefined}
-                    data-across={horizontal ? '' : undefined}
-                    data-drop={marker}
-                    className={cx('rounded-md', horizontal && 'w-36 shrink-0')}
-                    {...dragsOver((e) => {
-                      if (!dragging) return;
-                      e.preventDefault();
-                      const r = e.currentTarget.getBoundingClientRect();
-                      setDropAt({
-                        groupId: g.id,
-                        index: (
-                          horizontal ? e.clientX > r.left + r.width / 2 : e.clientY > r.top + r.height / 2
-                        )
-                          ? index + 1
-                          : index,
-                      });
-                    })}
-                  >
-                    <button
-                      type="button"
-                      draggable
-                      data-testid="editor-slide-thumb"
-                      data-slide-id={s.id}
-                      data-source-preparing={preparing.has(s.id) || undefined}
-                      aria-current={here ? 'true' : undefined}
-                      aria-label={label}
-                      title={label}
-                      onDragStart={(e) => {
-                        finishTextEditing();
-                        e.dataTransfer.effectAllowed = 'move';
-                        e.dataTransfer.setData('text/plain', s.id);
-                        setDragging(s.id);
-                      }}
-                      onDragEnd={() => {
-                        setDragging(null);
-                        setDropAt(null);
-                      }}
-                      onClick={() => {
-                        finishTextEditing();
-                        showSlide(s.id);
-                      }}
-                      className={cx(
-                        // The black stops at the edge: under it, a light colour's thin line was a black frame on every slide.
-                        'w-full overflow-hidden rounded-md border-2 bg-black bg-clip-padding text-left',
-                        // Chosen in the look's second colour; the accent is the focus ring's alone (audit middle M7).
-                        here
-                          ? 'border-[var(--console-chosen-edge,var(--color-second))]'
-                          : 'border-line hover:border-field',
-                        !s.enabled && 'opacity-50',
-                        dragging === s.id && 'opacity-40',
-                      )}
-                    >
-                      <span
-                        className="pointer-events-none relative block aspect-video w-full bg-black"
-                        data-a11y-picture
-                      >
-                        <PlacedInParent
-                          fractional
-                          content={renderSlide(doc, s)}
-                          mode="fit"
-                          className="absolute inset-0"
-                        >
-                          <OversetWatch
-                            onChange={(over) => {
-                              setOverset((was) => {
-                                if (was.has(s.id) === over) return was;
-                                const next = new Set(was);
-                                if (over) next.add(s.id);
-                                else next.delete(s.id);
-                                return next;
-                              });
-                            }}
-                          >
-                            <SlideView slide={renderSlide(doc, s)} media="still" />
-                          </OversetWatch>
-                        </PlacedInParent>
-                        {overset.has(s.id) && <OversetMark />}
-                      </span>
-                      <span
-                        data-slide-caption
-                        className="flex h-6 items-center gap-1 bg-panel-2 px-1.5 text-2xs text-muted"
-                      >
-                        <span className="font-bold tabular-nums">{n}</span>
-                        {/* Hidden in the show: said by a mark, not by its faded picture alone (audit middle E5). */}
-                        {!s.enabled && (
-                          <EyeOff
-                            size={12}
-                            aria-hidden="true"
-                            className="shrink-0"
-                            data-testid="slide-hidden-mark"
-                          />
-                        )}
-                        {s.label && <Truncate text={s.label} className="min-w-0 flex-1" />}
-                        {s.autoAdvanceMs !== null && (
-                          <span className="ml-auto">{s.autoAdvanceMs / 1000} s</span>
-                        )}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-            {/* A group with no slides: the drop line where its first will go. */}
-            {dropAt?.groupId === g.id && g.slides.length === 0 && (
-              <div aria-hidden="true" data-drop="before" className="mt-2 [--drop-gap:0px]" />
-            )}
-          </section>
-        ))}
-      </div>
-    </nav>
-  );
 }
 
 /** A remembered choice that is yes or no. */

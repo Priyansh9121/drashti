@@ -33,7 +33,7 @@ import {
   findSlide,
   GROUP_COLORS,
   mapSlide,
-  placeSlide,
+  placeSlides,
   removeGroup,
   setBackgroundCue,
   setSoundCue,
@@ -303,7 +303,7 @@ export function SlidePanel({ doc, slide }: { doc: EditDoc; slide: EditSlide }) {
               change((d) => {
                 const s = findSlide(d, slide.id);
                 if (!s) return d;
-                if (v !== 'new') return placeSlide(d, s, v, Number.MAX_SAFE_INTEGER);
+                if (v !== 'new') return placeSlides(d, [s], v, Number.MAX_SAFE_INTEGER);
                 // A new group with this slide in it (the blank slide it comes with is not wanted).
                 const made = addGroup(d, 'New group', null);
                 const last = made.doc.groups.at(-1);
@@ -312,7 +312,7 @@ export function SlidePanel({ doc, slide }: { doc: EditDoc; slide: EditSlide }) {
                   ...made.doc,
                   groups: made.doc.groups.map((g) => (g.id === last.id ? { ...g, slides: [] } : g)),
                 };
-                return placeSlide(emptied, s, last.id, 0);
+                return placeSlides(emptied, [s], last.id, 0);
               });
             }}
           >

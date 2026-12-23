@@ -61,6 +61,10 @@ export interface EditorView {
   sourceIssues: string[];
   preparingSource: ReadonlySet<string>;
   slideId: string | null;
+  /** Slides chosen in the slide list, in the presentation's order; none: the slide shown counts alone (chosen-slides.ts). */
+  chosenSlides: readonly string[];
+  /** "Choose slides": a press on a slide ticks it, for people who know neither Shift nor Cmd. */
+  choosingSlides: boolean;
   /** Selected elements on the slide shown. */
   selection: string[];
   /** The text box being typed in. */
@@ -82,6 +86,8 @@ export interface EditorView {
   made: string[];
   /** Goes up as words are typed or the caret moves (the inspector shows the look at the caret). */
   textTick: number;
+  /** What was just done, said in a line with its Undo for as long as the slides are as it left them (sayDone). */
+  said: { words: string; doc: EditDoc } | null;
   /** Something to tell the operator in the editor (the operator window's notices are underneath it). */
   note: string | null;
   /** Each text box on the slide shown, as measured where it is drawn (its words past it, its fit). */
@@ -119,6 +125,8 @@ const closed: EditorView = {
   sourceIssues: [],
   preparingSource: new Set(),
   slideId: null,
+  chosenSlides: [],
+  choosingSlides: false,
   selection: [],
   editing: null,
   editingAt: null,
@@ -131,6 +139,7 @@ const closed: EditorView = {
   conflict: null,
   made: [],
   textTick: 0,
+  said: null,
   note: null,
   measured: {},
   group: 'words',
@@ -617,6 +626,7 @@ export function showSlide(slideId: string): void {
   cancelSourceConversion();
   useEditor.setState({
     slideId,
+    chosenSlides: [],
     selection: [],
     editing: null,
     editingAt: null,
@@ -658,6 +668,12 @@ export function startEditing(elementId: string, at: Point | null = null): void {
 /** Tell the operator something, in the editor. */
 export function tell(note: string | null): void {
   useEditor.setState({ note });
+}
+
+/** What was just done, in a line: "Slide 4 deleted." It goes by itself with the next change, Undo too. */
+export function sayDone(words: string): void {
+  const { doc } = useEditor.getState();
+  useEditor.setState({ said: doc && { words, doc }, note: null });
 }
 
 export function stopEditing(): void {
