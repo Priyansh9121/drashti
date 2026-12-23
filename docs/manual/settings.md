@@ -62,7 +62,7 @@ The buttons are three-dimensional in every colour. One goes down when it is pres
 
 ## Moving appearances
 
-**What it is.** Since alpha.31 most of the colours have a light that moves, slowly. In **Palace Sunrise**, five lights drift behind the panels, and one runs along the metal under the top bar. In **Extreme master**, a soft light drifts behind the panels. In these, in **Master** and in **Shiny**, a soft light also passes over the top bar now and then. The five black and white colours of **Ultra Pro Max** and the two **Simple** ones are still. The light is always behind the words and the buttons. LIVE, Next, Back, the clears and the slides never move, and nothing of this shows on the hall's screens.
+**What it is.** Since alpha.31 most of the colours have a light that moves, slowly. In **Palace Sunrise**, five lights drift behind the panels, and one runs along the metal under the top bar. In **Extreme master**, a soft light drifts behind the panels. In these, in **Master** and in **Shiny**, a soft light also passes over the top bar now and then. The five black and white colours of **Ultra Pro Max** and the two **Simple** ones are still. The light is always behind the words and the buttons, and it rests while anything is live, on air or recorded. LIVE, Next, Back, the clears and the slides never move, and nothing of this shows on the hall's screens.
 
 **When you would use it.** Leave it on for the look. Turn it off if it draws your eye away from the show.
 
@@ -84,9 +84,18 @@ The buttons are three-dimensional in every colour. One goes down when it is pres
 - **Calm**: dialogs, sheets, menus and notices arrive and leave gently. No big movements.
 - **Reduced**: the window stays still.
 
-Since alpha.31, **Bold** has some big movements. A row you delete goes as gold dust, and **Undo** gathers it back. A new colour spreads from its card, and Pro and Simple turn over like a cube. An import in which nothing failed ends in confetti. Cards lean to the mouse.
+Since alpha.31, **Bold** has some big movements:
 
-They play **only while nothing is live**: no slide, background, picture in picture, lower third, message, sound or timer. (A wallpaper on its own does not count.) They play only for the mouse, never for the keyboard or a finger, and never on a computer without a graphics chip. If something goes live, they stop at once. They never hold up what you pressed, and nothing of them shows on the hall's screens. **Next**, **Back**, **Oops**, **Black-out** and **Clear all** never have one.
+- What you delete goes as gold dust, and **Undo** gathers it back.
+- What you add to a playlist flies to its row.
+- A new colour spreads from its card, and Pro and Simple turn over like a cube.
+- What you open grows out of the button you pressed.
+- An import in which nothing failed ends in confetti.
+- Cards lean toward the mouse, and a light goes once round a search box as you click into it.
+
+They play **only while nothing is live**: no slide, background, picture in picture, lower third, message, sound or timer, no **Black-out**, and nothing on air or recorded. (A wallpaper on its own does not count.) They play only for the mouse, never for the keyboard or a finger, and never on a computer without a graphics chip. A slow computer leaves out the biggest ones. If something goes live, they stop at once. They never hold up what you pressed, and nothing of them shows on the hall's screens. **Next**, **Back**, **Oops**, **Black-out** and **Clear all** never have one.
+
+Small answers are there in **Calm** too, and while something is live: a tick draws itself, a menu grows out of its button, and a box that needs filling in shakes once. **Reduced** has none of them.
 
 A new install starts in **Bold**. A computer that had Drashti before keeps what it had, or **Calm** if nobody chose.
 
@@ -102,7 +111,7 @@ A new install starts in **Bold**. A computer that had Drashti before keeps what 
 
 ## The opening
 
-**What it is.** Two seconds of a photo as Drashti starts, perhaps with a quiet sound, on this computer only, never on the hall's screens. The photo is visible from the first frame, with no black; a lamp-light reveal opens into the window. The computer's setting to reduce motion, or **Motion** set to **Reduced**, keeps the photo still. Any key, click or tap ends it at once.
+**What it is.** Two seconds of a photo as Drashti starts, perhaps with a quiet sound, on this computer only, never on the hall's screens. The photo is visible from the first frame, with no black; a lamp-light reveal opens into the window. Since alpha.31, with **Motion** set to **Bold**, the window puts itself together as the photo clears; you can use it at once. The computer's setting to reduce motion, or **Motion** set to **Reduced**, keeps the photo still. Any key, click or tap ends it at once.
 
 **When you would use it.** To open with the mandir's own photo.
 

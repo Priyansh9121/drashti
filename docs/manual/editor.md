@@ -106,8 +106,10 @@ Simple Mode has **Translation status…** to read the saved checks. It cannot wr
 
 1. Choose a box, then open **Motion**.
 2. Choose **Comes in**, **Draws attention** or **Goes out**, with its start and length in seconds.
-3. Choose the slide's **Comes on with** transition.
+3. Press **Comes on with**: **Slide changes** opens, with a small picture of each change. Point at one to see it move, then click the one you want.
 4. Press **Preview** to see it.
+
+**Slide changes**, since alpha.31, shows **The presentation’s** and **Cut (at once)** at its top, then the **Big moments**, then the others in groups (**Fade**, **Move**, **Reveal**, **Light**, **Depth**, **Words** and **Special**). The line at its foot says what to know about the one you point at. The arrow keys go from one to the next, and **Enter** chooses it. The same window opens from a presentation's **Slides come on with**, a deck slide's transition and a Repeat Slides playlist's **Transition**. With **Motion** set to **Reduced**, its pictures keep still.
 
 **Comes on with** offers 73 transitions, with **Taking** for how long each takes: alpha.28's ten (**Cut**, **Fade**, **Fade through black**, **Slide**, **Slow zoom**, **Wipe**, **Push**, **Zoom**, **Line by line** and **Word by word**), alpha.29's fifty-seven, such as **Iris**, **Doors (Dwaar)**, **Light sweep**, **Push-in**, **Crane up**, **Whip pan**, **Clock wipe**, **Blinds**, **Card flip**, **Letters rise** and **Typewriter**, five **Big moments** and **Curved reveal**, below. Every screen moves calmly unless its Look says Bold, so on the hall's screens **Wipe**, **Push**, **Zoom** and alpha.29's fade in half a second, all but **Light first, then words**, **Cover from below**, **Corner wipe** and **Typewriter**. **Ripple**, **Noise dissolve**, **Curtain**, **Page turn**, **Particles to words**, **Swirl** and **Pixels settle** need a graphics chip, and fade on a computer without one. Pictures always fade, except in **Slide**, the Big moments and **Curved reveal**.
 

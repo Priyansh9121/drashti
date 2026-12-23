@@ -55,7 +55,7 @@
 
 **How:**
 
-1. Press **How it looks for the audience…** to set its look. **Digits** draws the time in **Letters** or in **Dots**.
+1. Press **How it looks for the audience…** to set its look. **Digits** draws the time in **Letters** or in **Dots**, like a board of lamps. With **Dots**, a full-screen countdown's last 10 seconds stand alone and large.
 2. Press **Start**, then **Show for the audience**.
 3. Press **Hide** to take it off. **Clear all** takes it off too.
 
