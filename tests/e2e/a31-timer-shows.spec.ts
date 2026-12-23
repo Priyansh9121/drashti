@@ -561,18 +561,8 @@ test('No show flashes: its last second and its end on the hall, by WCAG 2.3.1 ov
   expect(failures).toEqual([]);
 });
 
-test('Its pictures are made before it goes up, never while a video plays, and nothing is drawn where nobody sees it', async () => {
-  await hallSize(...ALIKE);
-  const dir = mkdtempSync(join(tmpdir(), 'drashti-a31-shows-'));
-  const video = await makeTestVideo(hall, join(dir, 'Placeholder background.mp4'), {
-    seconds: 12,
-    width: 640,
-    height: 360,
-    fps: 30,
-    h264: true,
-  });
-  const [mediaId = ''] = await importAndGetIds(win, [video]);
-  // Every canvas this page makes from now on.
+/** Counts every canvas the hall's page makes from now on. */
+async function countCanvases(): Promise<() => Promise<number>> {
   await hall.evaluate(() => {
     const g = globalThis as { a31Made?: number };
     g.a31Made = 0;
@@ -587,7 +577,21 @@ test('Its pictures are made before it goes up, never while a video plays, and no
     }) as typeof document.createElement;
     /* eslint-enable @typescript-eslint/no-deprecated */
   });
-  const made = () => hall.evaluate(() => (globalThis as { a31Made?: number }).a31Made ?? 0);
+  return () => hall.evaluate(() => (globalThis as { a31Made?: number }).a31Made ?? 0);
+}
+
+test('Its pictures are made before it goes up, never while a video plays, and nothing is drawn where nobody sees it', async () => {
+  await hallSize(...ALIKE);
+  const dir = mkdtempSync(join(tmpdir(), 'drashti-a31-shows-'));
+  const video = await makeTestVideo(hall, join(dir, 'Placeholder background.mp4'), {
+    seconds: 12,
+    width: 640,
+    height: 360,
+    fps: 30,
+    h264: true,
+  });
+  const [mediaId = ''] = await importAndGetIds(win, [video]);
+  const made = await countCanvases();
   await run({
     type: 'setBackground',
     background: { kind: 'media', mediaId, media: 'video', fit: 'fill', loop: true },
@@ -910,7 +914,12 @@ test('Seven shows one after another: two minutes after the last, the hall has ba
   await startAndShow();
   await hall.waitForTimeout(3000);
   await run({ type: 'hideAudienceTimer' });
-  const before = await measure('before');
+  // A page loaded again would have nothing either: it is this one to the end.
+  await hall.evaluate(() => {
+    document.documentElement.dataset['a31Same'] = 'yes';
+  });
+  // What the page drew as it opened may not be collected yet, so this one is only written down.
+  await measure('before');
   let most = 0;
   for (const show of SHOWS.slice(-7)) {
     await dress({ digits: show, over: 'wallpaper', label: 'Placeholder begins in' });
@@ -924,12 +933,32 @@ test('Seven shows one after another: two minutes after the last, the hall has ba
   // The timer's look is the last show's: that one is made ready for when it goes up again.
   await hall.waitForTimeout(120_000);
   const ahead = await measure('two minutes later, the last one ready to go up again');
+  const made = await countCanvases();
+  /** The last show again: how many canvases the page makes for it. */
+  const again = async (when: string): Promise<number> => {
+    const already = await made();
+    await dress({ digits: SHOWS.at(-1) ?? 'sand', over: 'wallpaper', label: 'Placeholder begins in' });
+    await startAndShow();
+    await expect.poll(() => drawn(hall)).not.toBe('nothing');
+    figures[when] = (await made()) - already;
+    await run({ type: 'hideAudienceTimer' });
+    await expect(stage()).toHaveCount(0);
+    return figures[when];
+  };
+  const kept = await again('canvases made as it goes up again');
   await dress({ digits: 'letters', over: 'wallpaper' });
   await hall.waitForTimeout(120_000);
   const after = await measure('two minutes after that, none');
-  expect(most - before, 'the shows took memory at all').toBeGreaterThan(20);
-  expect(ahead - before, JSON.stringify(figures)).toBeLessThan((most - before) / 2);
-  expect(after - before, JSON.stringify(figures)).toBeLessThanOrEqual(16);
+  const anew = await again('canvases made once it was let go');
+  writeFileSync(keptAt('memory.json'), JSON.stringify(figures, null, 2));
+  // One show's drawings on a full HD screen are up to some 100 MB; the page without any has a few screens' canvases.
+  await expect(hall.locator('html')).toHaveAttribute('data-a31-same', 'yes');
+  if (SHOWS.length >= 7) expect(most, JSON.stringify(figures)).toBeGreaterThan(200);
+  expect(ahead, JSON.stringify(figures)).toBeLessThanOrEqual(120);
+  expect(after, JSON.stringify(figures)).toBeLessThanOrEqual(48);
+  // Its own canvas is React's: what was ready is not made again, what was let go is.
+  expect(kept, JSON.stringify(figures)).toBeLessThanOrEqual(2);
+  expect(anew, JSON.stringify(figures)).toBeGreaterThan(5);
 });
 
 test('Over a playing video the hall’s frames stay as smooth with the dearest two as with letters', async () => {
