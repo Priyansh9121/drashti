@@ -10,6 +10,10 @@ uniform vec3 uView;
 uniform float uLight[7];
 const vec3 GOLD = vec3(1., .75, .32);
 const vec3 PALE = vec3(1., .93, .76);
+// In flight a pure red is a warm one: saturated red coming and going is a flash of its own kind.
+vec3 warmed(vec3 c) {
+  return c + vec3(0., .17, .12) * c.r * smoothstep(.6, .8, c.r / max(c.r + c.g + c.b, .001));
+}
 `;
 const PROJECT = `
 vec4 seen(vec3 at) {
@@ -37,8 +41,9 @@ void main() {
   vec4 ground = mix(texture(uOldGround, uv), texture(uNextGround, uv), uLight[1]);
   vec2 at = vAt * vec2(uView.x, 1.) * .5;
   // A dark ground needs little shade for the gold to show; a pale one more.
-  float shade = uLight[5] * mix(.16, .46, max(ground.r, ground.g)) * mix(1., 1.5, smoothstep(.1, 1., length(at)));
+  float shade = uLight[5] * mix(.16, .26, max(ground.r, ground.g)) * mix(1., 1.5, smoothstep(.1, 1., length(at)));
   ground = vec4(ground.rgb * (1. - shade * vec3(.8, 1., 1.22)), ground.a + (1. - ground.a) * shade);
+  ground.rgb = warmed(ground.rgb);
   // The whirlwind's own light, seen as its tiles are, from above: a bright heart and three arms turning with them.
   vec2 lean = vec2(at.x - .09 * at.y, (at.y + .09 * at.x + .1) * 1.75);
   float reach = length(lean), open = uLight[6];
@@ -74,7 +79,7 @@ void main() {
 
   /** A gilded tile: the old slide on its front, the next on its back, gold round every edge. */
   piece: `${HEAD}
-uniform sampler2D uOld, uNext;
+uniform sampler2D uOld, uNext, uOldGround, uNextGround;
 in vec3 vHome, vWorld, vNormal;
 in float vEdge;
 flat in vec4 vState, vHold;
@@ -100,15 +105,27 @@ void main() {
   // The hall's light on a turning tile: a key from above, the whirlwind's own light, and a sheen that slides across it.
   vec3 heart = normalize(vec3(-vWorld.x, .1, -.2 - vWorld.z));
   float lit = .52 + .70 * max(dot(n, normalize(vec3(-.35, .5, .8))), 0.) + .45 * max(dot(n, heart), 0.) * uLight[2];
+  // The tile as a whole, its words and grain left out. A white one stays white paper whichever way it is turned, or it
+  // would flash at the hall as it turns.
+  float lod = -log2(px * 6.);
+  vec3 mean = (side > .5 ? texture(uNext, uv, lod) : mix(texture(uOld, uv, lod), texture(uNext, uv, lod), vState.x)).rgb;
+  float pale = smoothstep(.55, .95, dot(mean, vec3(.3, .5, .2))) * .7;
+  lit = mix(lit, .82, pale);
   vec3 bent = normalize(n + vec3(vHome.xy - vHold.xy, 0.) * 3.2);
   vec3 back = reflect(-eye, bent);
   float sheen = pow(max(dot(back, normalize(vec3(-.4, .5, .75))), 0.), 46.) * .42;
   sheen += (smoothstep(.0, .55, back.y) * (1. - smoothstep(.55, .95, back.y)) + smoothstep(.1, .9, -back.y) * .4) * .13;
   float deep = smoothstep(.15, -1.25, vWorld.z);
-  vec3 flying = face.rgb * lit * mix(vec3(1., .88, .74), vec3(1.), smoothstep(.45, 1., lit)) * mix(vec3(1.), vec3(.60, .47, .38), deep) + mix(GOLD, PALE, .45) * sheen * (1. - .6 * deep) * face.a;
+  vec3 flying = face.rgb * lit * mix(vec3(1., .88, .74), vec3(1.), smoothstep(.45, 1., lit)) * mix(vec3(1.), vec3(.60, .47, .38), deep * (1. - pale)) + mix(GOLD, PALE, .45) * sheen * (1. - .6 * deep) * face.a;
+  // A tile far brighter or darker than the ground it goes past lets some of it through: it never goes by as a flash.
+  vec2 here = vWorld.xy * uView.y / (uView.y - vWorld.z) / vec2(uView.x, -1.) + .5;
+  vec4 behind = mix(texture(uOldGround, here), texture(uNextGround, here), uLight[1]) * vec4(vec3(.85), 1.);
+  float apart = abs(dot(mean * lit - behind.rgb, vec3(.3, .5, .2)));
+  flying = warmed(mix(flying, behind.rgb, .5 * smoothstep(.1, .4, apart) * behind.a));
   vec3 paint = mix(face.rgb, flying, away);
   // Gold round the edge: a bevel in flight, a line of light as it cracks and as it closes.
-  float line = 1. - smoothstep(px * .5, px * 1.9, vEdge), glow = exp(-vEdge / .0055), wide = exp(-vEdge / .02);
+  float line = 1. - smoothstep(px * .5, px * 1.9, vEdge), small = min(1., sqrt(uView.x / 1.78));
+  float glow = exp(-vEdge / (.0055 * small)), wide = exp(-vEdge / (.02 * small));
   vec3 bevel = metal(normalize(bent + vec3(.0, .35, .1)), eye);
   float rim = (1. - smoothstep(.0017, .0028, vEdge)) * away;
   paint = mix(paint, bevel * (1. - .45 * deep), rim);

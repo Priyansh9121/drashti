@@ -126,3 +126,82 @@ export function dipsAndOvershoots(
     overshoots: Math.max(...series) > Math.max(first, last) + by,
   };
 }
+
+/**
+ * One frame's light on a grid, row by row: each cell's mean relative luminance, and its share of saturated red. It is
+ * what a ninth of the screen is judged on (`ninths`), wherever that ninth lies.
+ */
+export interface LightGrid {
+  columns: number;
+  rows: number;
+  light: Float32Array;
+  red: Float32Array;
+}
+
+/** A frame's light on a grid, from its RGBA pixels. `columns` and `rows` divide by three (a ninth is whole cells). */
+export function lightGrid(
+  rgba: ArrayLike<number>,
+  width: number,
+  height: number,
+  columns = 48,
+  rows = 36,
+): LightGrid {
+  const light = new Float32Array(columns * rows);
+  const red = new Float32Array(columns * rows);
+  const n = new Float32Array(columns * rows);
+  for (let y = 0; y < height; y++) {
+    const row = Math.floor((y * rows) / height) * columns;
+    for (let x = 0; x < width; x++) {
+      const o = (y * width + x) * 4;
+      const r = rgba[o] ?? 0;
+      const g = rgba[o + 1] ?? 0;
+      const b = rgba[o + 2] ?? 0;
+      const k = row + Math.floor((x * columns) / width);
+      light[k] = (light[k] ?? 0) + luminance(r, g, b);
+      n[k] = (n[k] ?? 0) + 1;
+      if (saturatedRed(r, g, b)) red[k] = (red[k] ?? 0) + 1;
+    }
+  }
+  for (let k = 0; k < n.length; k++) {
+    light[k] = (light[k] ?? 0) / Math.max(1, n[k] ?? 0);
+    red[k] = (red[k] ?? 0) / Math.max(1, n[k] ?? 0);
+  }
+  return { columns, rows, light, red };
+}
+
+/** The part of the screen that swung most, and how: its top left corner in cells, its swings and its light over time. */
+export interface WorstNinth extends Swings {
+  column: number;
+  row: number;
+  series: number[];
+}
+
+/**
+ * The swings in each ninth of the screen: WCAG 2.3.1's flash area (341 x 256 of 1024 x 768, wherever it lies), a third
+ * of the picture each way, moved over it two cells at a time. The worst for light, and for saturated red (each swing of
+ * red counts, however bright its ends).
+ */
+export function ninths(
+  frames: readonly LightGrid[],
+  perSecond: number,
+): { light: WorstNinth; red: WorstNinth } {
+  const first = frames[0];
+  const none = (): WorstNinth => ({ legs: 0, worst: 0, column: 0, row: 0, series: [] });
+  const worst = { light: none(), red: none() };
+  if (!first) return worst;
+  const wide = first.columns / 3;
+  const high = first.rows / 3;
+  for (const what of ['light', 'red'] as const)
+    for (let row = 0; row + high <= first.rows; row += 2)
+      for (let column = 0; column + wide <= first.columns; column += 2) {
+        const series = frames.map((frame) => {
+          let sum = 0;
+          for (let y = row; y < row + high; y++)
+            for (let x = column; x < column + wide; x++) sum += frame[what][y * frame.columns + x] ?? 0;
+          return sum / (wide * high);
+        });
+        const found = what === 'light' ? swings(series, perSecond) : swings(series, perSecond, 0.1, 2);
+        if (found.worst > worst[what].worst) worst[what] = { ...found, column, row, series };
+      }
+  return worst;
+}
