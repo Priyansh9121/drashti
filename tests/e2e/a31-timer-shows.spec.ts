@@ -478,7 +478,8 @@ test('Its pictures are made before it goes up, never while a video plays, and no
   await dress({ digits: 'sand', over: 'wallpaper', label: 'Placeholder begins in' });
   await holdStill(
     async () => (await made()) === atFirst,
-    2500,
+    // Longer than the three seconds a show stands still before any is made (render/timer-shows/ahead.ts).
+    5000,
     'a video plays in the hall: no picture is made',
   );
 
