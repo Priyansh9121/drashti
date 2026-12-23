@@ -42,7 +42,7 @@ export interface CombineInput {
   packets?: Listed;
   /** What names its pieces (its bytes' sha256), so another file of the same path never takes them. */
   sha256?: string;
-  /** Only this part of it (Trim, Export clip: kept-parts.ts); left out: all of it. */
+  /** Only this part of it (pieced-video.ts); left out: all of it. */
   part?: ClipPart;
 }
 /** One file of the new video, made by one FFmpeg command: a copied stretch, a made one, or some of the sound. */
@@ -216,22 +216,18 @@ const LEAD_S = 1;
 const FRESH = 'filter_units=pass_types=5';
 /**
  * FFmpeg's arguments to read a chosen video: what it holds, its first and last packets (of the part of it that is
- * wanted), and of those the fresh starts (nothing is decoded). Of another codec than H.264 only what it holds is told:
+ * wanted; `endMs` Infinity: to its end), and of those the fresh starts (nothing is decoded). Of another codec than H.264 only what it holds is told:
  * it is never copied.
  */
 export function combineReadArgs(file: string, part?: ClipPart): string[] {
   const read = ['-threads', '1', ...libraryInput('video')];
   const listed = String(LISTED_S);
-  const [start, end] = part
-    ? [
-        ['-ss', (part.startMs / 1000).toFixed(6), '-t', listed],
-        // A little past its end too: up to the file's own, when it ends there.
-        ['-ss', Math.max(0, part.endMs / 1000 - LISTED_S).toFixed(6), '-t', String(LISTED_S + 1)],
-      ]
-    : [
-        ['-t', listed],
-        ['-sseof', `-${listed}`],
-      ];
+  const start = [...(part ? ['-ss', (part.startMs / 1000).toFixed(6)] : []), '-t', listed];
+  const end =
+    part && part.endMs < Infinity
+      ? // A little past its end too: up to the file's own, when it ends there.
+        ['-ss', Math.max(0, part.endMs / 1000 - LISTED_S).toFixed(6), '-t', String(LISTED_S + 1)]
+      : ['-sseof', `-${listed}`];
   return [
     '-hide_banner',
     '-nostdin',

@@ -98,8 +98,8 @@ const steady = (packets: readonly Packet[], fps: number): boolean => {
 };
 
 /**
- * One part or more of ONE video as a video of its own (Trim's cut, Export clip), when all of it is known to be good to
- * copy: a steady H.264 picture in an MP4, with stereo sound and no chapters. Then only the moments from each
+ * One part or more of ONE video as a video of its own (Trim's cut, Export clip, an edit of its start and end alone;
+ * `endMs` Infinity: to its end), when all of it is known to be good to copy: a steady H.264 picture in an MP4, with stereo sound and no chapters. Then only the moments from each
  * part's start to the next fresh start, and from the last one before its end, are encoded; the rest is copied, bit for
  * bit. Everything else, a short part, and whatever does not come out whole or does not pass its proof, is made whole
  * by `whole`, FFmpeg's one command for it, as before.
@@ -117,7 +117,6 @@ export function keptParts(
   const instead = () => {
     video.plan = null;
   };
-  const [first = { startMs: 0, endMs: 0 }, ...more] = parts;
   return {
     inspect: (info, { words, packets, more: others }) => {
       video.plan = null;
@@ -128,7 +127,10 @@ export function keptParts(
       if (!sound?.includes(' Hz, stereo,') || /^ {2}Chapters:/mu.test(words)) return;
       const inputs = [{ info, words, packets }, ...others].map((read, at) => ({
         ...{ ...read, file },
-        part: at === 0 ? first : more[at - 1],
+        part: {
+          startMs: parts[at]?.startMs ?? 0,
+          endMs: Math.min(parts[at]?.endMs ?? 0, info.durationMs ?? 0),
+        },
       }));
       if (
         !inputs.every(({ packets: [start, end] }) => steady(start, top / bottom) && steady(end, top / bottom))
@@ -142,7 +144,7 @@ export function keptParts(
         instead();
       }
     },
-    alsoRead: more.map(() => file),
+    alsoRead: parts.slice(1).map(() => file),
     readArgs: (_file, at) => combineReadArgs(file, parts[at]),
     args: (dest) => (video.plan ? video.join(dest, { of: file, tags }) : whole(dest)),
     stdout: video.stdout,
@@ -166,4 +168,4 @@ export const worthKeeping = (info: MediaInfo, parts: readonly ClipPart[]): boole
   info.container === 'mov,mp4,m4a,3gp,3g2,mj2' &&
   info.video?.codec === 'h264' &&
   info.audio !== null &&
-  parts.some(({ startMs, endMs }) => endMs - startMs > PIECE_S * 1000);
+  parts.some(({ startMs, endMs }) => Math.min(endMs, info.durationMs ?? 0) - startMs > PIECE_S * 1000);

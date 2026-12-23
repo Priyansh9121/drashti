@@ -136,23 +136,31 @@ describe('a part known to be good to copy', () => {
     expect(existsSync(work()) ? readdirSync(work()) : []).toEqual([]);
   }, 60_000);
 
-  it('Export clip’s parts, joined: the same, whole at each cut', async () => {
-    const path = video('parts.mp4');
-    const parts = [
-      { startMs: 1000, endMs: 22_600 },
-      // From a keyframe on.
-      { startMs: 24_000, endMs: 31_000 },
-    ];
-    const whole = vi.fn(() => []);
-    const kept = keptParts(path, parts, join(work(), 'clip'), whole);
-    const copy: CopyOptions = { ...kept, lengthMs: 28_600, waitForPlaying: true, strictPriority: true };
-    const made = await fixture.conversions.saveCopy(
-      ...([path, join(fixture.dir, 'clip.mp4'), fixture.info, copy] as const),
-    ).done;
-    if (!made.ok || !made.copy) throw new Error('The clip was not saved.');
-    expect(whole).not.toHaveBeenCalled();
-    expectParts(made.copy, path, parts);
-  }, 60_000);
+  it.each([
+    // From a keyframe on, the second.
+    ['Export clip’s parts, joined', 'parts', [1000, 22_600], [24_000, 31_000]],
+    ['An edit of its start alone, to its end', 'start', [3400, Infinity]],
+  ])(
+    '%s: the same, whole at each cut',
+    async (_what, name, ...times) => {
+      const path = video(`${name}.mp4`);
+      const parts = times.map(([startMs = 0, endMs = 0]) => ({ startMs, endMs }));
+      const whole = vi.fn(() => []);
+      const kept = keptParts(path, parts, join(work(), 'clip'), whole);
+      const copy: CopyOptions = { ...kept, lengthMs: 28_600, waitForPlaying: true, strictPriority: true };
+      const made = await fixture.conversions.saveCopy(
+        ...([path, join(fixture.dir, `${name} clip.mp4`), fixture.info, copy] as const),
+      ).done;
+      if (!made.ok || !made.copy) throw new Error('The clip was not saved.');
+      expect(whole).not.toHaveBeenCalled();
+      expectParts(
+        made.copy,
+        path,
+        parts.map((one) => ({ ...one, endMs: Math.min(one.endMs, 32_000) })),
+      );
+    },
+    60_000,
+  );
 });
 
 describe('any other is made whole, by the one command as before', () => {
