@@ -16,7 +16,7 @@
  * A test's hold comes first.
  */
 
-import { setWallAhead, wallAhead } from '../../../shared/wall-clock';
+import { setWallAhead, SurelyOff, wallAhead } from '../../../shared/wall-clock';
 
 let offset = 0;
 /** Whether the offset was learned from another computer; on the engine's own it only takes off what was set. */
@@ -56,6 +56,7 @@ const SHOWN_LATE =
 const LATE_WORD_WITHIN_MS = 70_000;
 /** What Main, or the node, has said this computer's clock was set by and this page's own does not show yet (ms): not taken off until it does. */
 let unshown = 0;
+const surely = new SurelyOff();
 
 /**
  * This computer's clock, as far as the show is drawn by it. Set to another time while the show runs (alpha.31), it goes
@@ -168,11 +169,26 @@ export function hearClock(sentAt: number, clockSet: number): boolean {
       unshown = notShown(clockSet + offset, Date.now() - sentAt);
       offset = unshown - clockSet;
     }
-    if (Math.abs(set) < CLOCK_SET_MS) return;
-    // This computer's clock was set, or it slept: followed as soon as the engine has seen it too.
-    // eslint-disable-next-line no-restricted-properties -- told from the time the engine wrote, never drawn
-    const late = Date.now() + offset - (sentAt - clockSet);
-    if (Math.abs(late) > Math.abs(late - set)) return;
+    const at = sentAt - clockSet;
+    if (Math.abs(set) >= CLOCK_SET_MS) {
+      // This computer's clock was set, or it slept: followed as soon as the engine has seen it too.
+      // eslint-disable-next-line no-restricted-properties -- told from the time the engine wrote, never drawn
+      const late = Date.now() + offset - at;
+      if (Math.abs(late) <= Math.abs(late - set)) {
+        takeComputersClock();
+        redraw = true;
+      }
+    }
+    if (!waits || !SHOWN_LATE) return;
+    // A word held up on its way can make those choices wrong ones: the next ones put them right.
+    const shown = computerNow() + offset;
+    const by = surely.told(shown - at, at, unshown !== 0);
+    if (by === 0) return;
+    const clean = offset - unshown;
+    // eslint-disable-next-line no-restricted-properties -- told from the time drawn here, so that only `by` moves it
+    const left = shown - by - Date.now() - clean;
+    unshown = Math.abs(left) < CLOCK_SET_MS ? 0 : left;
+    offset = clean + unshown;
     takeComputersClock();
     redraw = true;
   });

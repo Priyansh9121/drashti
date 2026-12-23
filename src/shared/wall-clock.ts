@@ -18,3 +18,32 @@ export const fileStartedAt = (startedAt: number): number => startedAt - ahead;
 export function setWallAhead(ms: number): void {
   ahead = ms;
 }
+
+/** Off by this much or more (ms), a clock may be wrong and not only its word late: a step is no smaller (clock-step.ts). */
+const OFF_MS = 1000;
+/** Put right for now already, it is known better: a word that came sooner than the one it was told by says by how much. */
+const FINER_MS = 60;
+/** Two words sent this far apart (ms) and late by the same to SAME_MS were not late: the clock is off. */
+const APART_MS = 5000;
+const SAME_MS = 200;
+
+/**
+ * On Windows, how far a clock kept by the engine's words is off for certain, whatever those before made of it: 0 while a
+ * word may only have come late.
+ */
+export class SurelyOff {
+  private first: { off: number; at: number } | null = null;
+
+  /** A word sent at `at`, `off` ms late by the clock asked about; `put`: that clock is put right for now already. */
+  told(off: number, at: number, put: boolean): number {
+    const first = this.first;
+    this.first = null;
+    // No word comes before it was sent.
+    if (off <= -(put ? FINER_MS : OFF_MS)) return off;
+    if (off < OFF_MS) return 0;
+    if (first === null || Math.abs(off - first.off) >= SAME_MS) this.first = { off, at };
+    else if (at - first.at < APART_MS) this.first = first;
+    else return Math.min(off, first.off);
+    return 0;
+  }
+}

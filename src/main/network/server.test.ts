@@ -829,6 +829,18 @@ describe('the network server', () => {
     });
     await until(() => messages.length === 3);
     expect(messages[2]).toMatchObject({ type: 'engine', message: { kind: 'patch', rev: 6 } });
+    // The engine's word of the time alone, at no new revision: sent on too, and not taken for one missed.
+    s.engine({
+      kind: 'patch',
+      version: ENGINE_STATE_VERSION,
+      baseRev: 6,
+      rev: 6,
+      ops: [],
+      sentAt: Date.now(),
+    });
+    await until(() => messages.length === 4);
+    expect(messages[3]).toMatchObject({ type: 'engine', message: { kind: 'patch', rev: 6, ops: [] } });
+    expect(host.resyncs).toBe(0);
     // A patch that does not follow on asks the main process for a fresh snapshot.
     s.engine({
       kind: 'patch',

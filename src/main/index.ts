@@ -122,7 +122,7 @@ import type { SimplePhoneScope } from './simple-mode-phones';
 import { groupLookIn, type Movement, NO_LOOK } from '../shared/looks';
 import { hallPicture, type StageLayout } from '../shared/stage-layouts';
 import { DEFAULT_THEME } from '../shared/themes';
-import { CLOCK_LOOK_MS, ClockSteps } from './engine/clock-step';
+import { CLOCK_LOOK_MS, CLOCK_WORD_MS, ClockSteps } from './engine/clock-step';
 import type { SlideSource } from './engine/slide-source';
 import type { Db } from './db/database';
 import { LATEST_VERSION, leaveCopyingToImports, LIBRARY_BUSY_TIMEOUT_MS, openDatabase } from './db/database';
@@ -2667,7 +2667,14 @@ function start(): void {
   );
   const clockLook = setInterval(() => engine.lookAtClock(), CLOCK_LOOK_MS);
   clockLook.unref();
-  stops.add('clock steps', () => clearInterval(clockLook));
+  const clockWord = setInterval(() => {
+    if (process.platform === 'win32' || nodeService?.linked) engine.sayClock();
+  }, CLOCK_WORD_MS);
+  clockWord.unref();
+  stops.add('clock steps', () => {
+    clearInterval(clockLook);
+    clearInterval(clockWord);
+  });
   cueNowId = () => engine.current.videoCue?.id;
   // Quitting: a slide moving on by itself, or an audio playlist's next track, never fires once the library
   // has closed (seen on CI Windows: "The database connection is not open" from an auto-advance at quit).

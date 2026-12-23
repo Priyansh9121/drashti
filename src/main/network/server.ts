@@ -823,7 +823,7 @@ export class NetworkServer {
       this.host.resync();
       return;
     }
-    if (result !== 'applied') return;
+    if (result !== 'applied' && result !== 'word') return;
     const state = this.mirror.state;
     // The video on the screens taken off (or another put up): what is still being sent of it stops now.
     const live = liveVideoOf(state);

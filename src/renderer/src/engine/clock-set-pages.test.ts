@@ -20,6 +20,8 @@ import type { Playback } from '../render/playback';
 
 const START = Date.UTC(2026, 11, 23, 10, 0);
 const HOUR = 3_600_000;
+/** How often Main says the time by itself (ms): main/engine/clock-step.ts, CLOCK_WORD_MS. */
+const CLOCK_WORD_MS = 8000;
 /** How long Main takes to see its clock was set (ms; at most CLOCK_LOOK_MS, 200, and the message's way). */
 const SEEN_AFTER = 180;
 const LENGTHS: Record<string, number> = { behind: 47, own: 61, box: 31, music: 180 };
@@ -499,6 +501,57 @@ describe('the clock put right while a slide comes in, as every page reads it', (
         );
     }
   }, 120_000);
+
+  /** `steps`: what the clock was set by, and when Main and the page see it; the word sent at `late` comes 3 s late. */
+  it.each([
+    ['set once, and the word of it late', [{ by: 5000, main: 20_000, page: 60_000 }], 20_000],
+    ['set back once, the word before it late', [{ by: -5000, main: 60_000, page: 25_000 }], 24_000],
+    [
+      'set twice within 2 s, the second word late',
+      [
+        { by: 5000, main: 20_000, page: 60_000 },
+        { by: -1500, main: 22_000, page: 60_000 },
+      ],
+      22_000,
+    ],
+    ['never set, and one word late', [], 40_000],
+  ])(
+    'Windows, %s, in a quiet show: a hall screen is never off for more than 20 s',
+    async (_, steps, late) => {
+      vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/152.0.0.0' });
+      vi.resetModules();
+      vi.setSystemTime(START);
+      const from = performance.now();
+      const page = await import('../render/clock');
+      page.waitForClockWord();
+      let clockSet = 0;
+      let there = 0;
+      const say = (at: number) => {
+        const word = [START + at + clockSet, clockSet] as const;
+        // One held up holds up those behind it.
+        there = Math.max(there, at + (at === late ? 3000 : 3));
+        setTimeout(() => page.hearClock(...word), there - at);
+      };
+      say(0);
+      let off = 0;
+      let longest = 0;
+      for (let at = 10; at <= 300_000; at += 10) {
+        vi.advanceTimersByTime(10);
+        for (const { by, main, page: here } of steps) {
+          if (at === here) vi.setSystemTime(Date.now() + by);
+          if (at !== main) continue;
+          clockSet += by;
+          say(at);
+        }
+        if (at % CLOCK_WORD_MS === 0) say(at);
+        if (at % 50 !== 0) continue;
+        off = Math.abs(page.engineNow() - (START + performance.now() - from)) > 60 ? off + 50 : 0;
+        longest = Math.max(longest, off);
+      }
+      expect(longest).toBeLessThan(20_000);
+      expect(off, 'at the end').toBe(0);
+    },
+  );
 
   it('a node’s own clock put right moves nothing on its screens either', async () => {
     const node = READERS[2];

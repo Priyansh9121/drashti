@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ClockSteps } from '../engine/clock-step';
+import { CLOCK_WORD_MS, ClockSteps } from '../engine/clock-step';
 import { ClockAnswers, ENGINE_WORD_MS } from './clock-answers';
 
 /*
@@ -151,6 +151,65 @@ describe('on Windows, where the engine and this worker see the clock was set at 
 
   it('what the clock was set by before this run (a show put back after a crash) is no step of it now', () => {
     expect(play(0, 20_000, 60_000, 3_600_000).off).toBeLessThan(5);
+  });
+
+  /**
+   * A quiet show, where only the engine's word of the time comes, every CLOCK_WORD_MS, and the one sent at `late` 3 s
+   * late: how long (ms) in one go a device stood off, and whether it did at the end. `steps`: what the clock was set by,
+   * and when the engine and the worker see it.
+   */
+  function quiet(steps: { by: number; engine: number; worker: number }[], late: number) {
+    vi.setSystemTime(START);
+    const from = performance.now();
+    const time = () => performance.now() - from;
+    const answers = new ClockAnswers(new ClockSteps(Date.now, () => performance.now()), true);
+    let clockSet = 0;
+    let said = 0;
+    let there = 0;
+    const say = (at: number) => {
+      const word = { sentAt: START + at + clockSet, ...(clockSet ? { clockSet } : {}) };
+      // One held up holds up those behind it.
+      there = Math.max(there, at + (at === late ? 3000 : 3));
+      setTimeout(() => {
+        said = word.clockSet ?? 0;
+        answers.engineSaid(word);
+      }, there - at);
+    };
+    say(0);
+    let off = 0;
+    let longest = 0;
+    for (let at = 10; at <= 300_000; at += 10) {
+      vi.advanceTimersByTime(10);
+      for (const { by, engine, worker } of steps) {
+        if (at === worker) vi.setSystemTime(Date.now() + by);
+        if (at !== engine) continue;
+        clockSet += by;
+        say(at);
+      }
+      if (at % CLOCK_WORD_MS === 0) say(at);
+      if (at % 50 !== 0) continue;
+      off = Math.abs(answers.now() - said - (START + time())) > 60 ? off + 50 : 0;
+      longest = Math.max(longest, off);
+    }
+    return { longest, atTheEnd: off > 0 };
+  }
+
+  it.each([
+    ['set once, and the word of it late', [{ by: 5000, engine: 20_000, worker: 60_000 }], 20_000],
+    ['set back once, the word before it late', [{ by: -5000, engine: 60_000, worker: 25_000 }], 24_000],
+    [
+      'set twice within 2 s, the second word late',
+      [
+        { by: 5000, engine: 20_000, worker: 60_000 },
+        { by: -1500, engine: 22_000, worker: 60_000 },
+      ],
+      22_000,
+    ],
+    ['never set, and one word late', [], 40_000],
+  ])('%s, in a quiet show: a device is never off for more than 20 s', (_, steps, late) => {
+    const { longest, atTheEnd } = quiet(steps, late);
+    expect(longest).toBeLessThan(20_000);
+    expect(atTheEnd, 'at the end').toBe(false);
   });
 
   it('two clocks that drift 1.2 s apart over twelve quiet hours were not set', () => {
