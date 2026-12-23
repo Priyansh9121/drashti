@@ -37,6 +37,14 @@ describe('Main’s seen revision while controller actions are on', () => {
     seen.remember(snapshot(3));
     expect(seen.current).toEqual({ session: 'placeholder-run', rev: 3 });
   });
+  it('is no older for the engine’s word of the time, which has no revision of its own', () => {
+    const seen = new EngineViewStamp();
+    seen.remember(snapshot(1));
+    seen.remember(patch(1, 1), true);
+    expect(seen.current).toEqual({ session: 'placeholder-run', rev: 1 });
+    seen.remember(patch(1, 2), true);
+    expect(seen.current).toEqual({ session: 'placeholder-run', rev: 2 });
+  });
   it('takes a new run from the feed, and ignores a late ask from the former run', () => {
     const seen = new EngineViewStamp();
     seen.remember(snapshot(20));

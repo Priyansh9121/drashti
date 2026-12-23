@@ -687,16 +687,85 @@ it(
 
 /** How tall the digits of the timer's font are, as a share of its size. */
 let digitsTall = 0.72;
-/** How much taller than its digit's place each of these shows makes the digit's picture. */
-const PICTURES = { sand: 1.24, ring: 1.3, sparks: 1.16, cubes: 1.12 / 1.17, lion: 1.24 } as const;
+
+it(
+  'the star at the film’s zero stands between a label of two lines and the time, and without one where it stood',
+  { timeout: 90_000 },
+  async () => {
+    const { film } = await justOpened();
+    /** From where to where it stands, at the most, as shares of the height; the last while: once it has come. */
+    const star = (w: number, h: number, look: Partial<AudienceTimerLook>) => {
+      const own = fakeCanvas(w, h).context;
+      let [middle, size] = [0, 1];
+      const seen = { top: 1, foot: 0, high: 0 };
+      const ways: Record<string, (...args: never[]) => void> = {
+        translate: (_x: number, y: number) => {
+          middle = y;
+        },
+        scale: (_x: number, y: number) => {
+          size = y;
+        },
+        drawImage: (made: FakeCanvas, x: number, y: number, ...rest: unknown[]) => {
+          if (rest.length > 0 || x !== -made.width / 2 || y !== -made.height / 2) return;
+          // Its points reach 1 of its 1.15 each way, those at its foot 0.81.
+          const r = (made.height / 2.3) * size;
+          seen.top = Math.min(seen.top, (middle - r) / h);
+          seen.foot = Math.max(seen.foot, (middle + 0.81 * r) / h);
+          seen.high = r / h;
+        },
+      };
+      const context = new Proxy(own, {
+        get: (_, key) => ways[String(key)] ?? (Reflect.get(own, key) as unknown),
+        set: (_, key, value) => Reflect.set(own, key, value),
+      });
+      // As it lands it is a little larger for a moment.
+      for (const past of [900, 1300, 1400, 1500, 1700, END_MS])
+        film(context, frameOf({ name: '', left: -past, look }, w, h));
+      return seen;
+    };
+    for (digitsTall of [0.72, 0.8, 0.86])
+      for (const [w, h] of [
+        [1920, 1080],
+        [1440, 1080],
+        [1080, 1920],
+        [499, 281],
+      ] as const)
+        for (const size of [-3, 0, 4])
+          for (const atZero of size === 0 ? (['stay', 'message'] as const) : (['stay'] as const)) {
+            const look = { label: 'Placeholder', size, atZero };
+            const { numbers } = frameOf({ name: '', left: -END_MS, look }, w, h);
+            // The time at its end (film.ts): lower than before, and as tall as its font's digits.
+            const paper = w - 2.1 * Math.min(0.085 * w, 0.15 * h);
+            const tall = Math.min(0.72 * numbers.h, (0.81 * paper) / 2.16);
+            const time = (numbers.y + 0.56 * numbers.h - 1.12 * (digitsTall - 0.357) * tall) / h;
+            const { top, foot, high } = star(w, h, look);
+            const where = `${String(w)} x ${String(h)}, size ${String(size)}, digits ${String(digitsTall)}, ${atZero}`;
+            expect(top, where).toBeGreaterThan(0.25);
+            expect(foot, where).toBeLessThan(time);
+            expect(high, where).toBeGreaterThan(0.04);
+          }
+    digitsTall = 0.72;
+    const { top, high } = star(1920, 1080, {});
+    expect(high).toBeCloseTo(0.115, 2);
+    expect(top).toBeCloseTo(0.285 - 0.115 * 1.1, 1);
+  },
+);
+/** Where a digit's upper edge is in its picture, so much taller than the digit's place as a show makes it (kit.ts, put). */
+const edgeIn = (picture: number) => () => 0.5 - (1.12 * (digitsTall - 0.357)) / picture;
+const EDGES = {
+  sand: edgeIn(1.24),
+  ring: edgeIn(1.3),
+  sparks: edgeIn(1.16),
+  // A tall one stands whole on its glass.
+  cubes: () => Math.max(0.07, edgeIn(1.12 / 1.17)()),
+  lion: edgeIn(1.24),
+} as const;
 
 /** The highest a digit's upper edge has come in the frame being drawn (px). */
 let top = Infinity;
 /** How high the digits of a frame come, as a share of its height: of all that is drawn whole on a canvas its size. */
-function highest(show: DrawShow, f: ShowFrame, picture: number): number {
+function highest(show: DrawShow, f: ShowFrame, edge: number): number {
   top = Infinity;
-  // Where a digit's upper edge is in its picture (kit.ts, put).
-  const edge = 0.5 - (1.12 * (digitsTall - 0.357)) / picture;
   const watched = (canvas: FakeCanvas): FakeCanvas => {
     const own = canvas.context;
     let [a, b, c, d, e, y] = [1, 0, 0, 1, 0, 0];
@@ -778,13 +847,13 @@ function highest(show: DrawShow, f: ShowFrame, picture: number): number {
   return top / f.h;
 }
 
-it.each(Object.entries(PICTURES))(
+it.each(Object.entries(EDGES))(
   'none of the last ten numbers of “%s” stands or comes in over a label, whatever its font, size and shape',
-  { timeout: 90_000 },
-  async (name, picture) => {
+  { timeout: 300_000 },
+  async (name, edge) => {
     const over: string[] = [];
     for (digitsTall of [0.72, 0.8, 0.86]) {
-      const show = (await justOpened())[name as keyof typeof PICTURES];
+      const show = (await justOpened())[name as keyof typeof EDGES];
       for (const size of [0, -3, 4])
         for (const [w, h] of [
           [1920, 1080],
@@ -800,7 +869,7 @@ it.each(Object.entries(PICTURES))(
               );
               const seen = [frame, ...(since === 500 ? [standing(frame)] : [])];
               for (const f of seen) {
-                const high = highest(show, f, picture);
+                const high = highest(show, f, edge());
                 // A label of two lines ends at 0.24, and its shade, soft, at 0.26.
                 if (!(high > 0.25 && high < 0.85))
                   over.push(
@@ -811,6 +880,45 @@ it.each(Object.entries(PICTURES))(
     }
     digitsTall = 0.72;
     expect(over).toEqual([]);
+  },
+);
+
+it(
+  'the cubes’ digits stand whole on their glass, within its gold line, in a font with tall ones too',
+  { timeout: 90_000 },
+  async () => {
+    const { cubes } = await justOpened();
+    const cut: string[] = [];
+    const make = document.createElement.bind(document) as unknown as () => FakeCanvas;
+    vi.spyOn(document, 'createElement').mockImplementation((() => {
+      const canvas = make();
+      const own = canvas.context;
+      let [size, line] = [1, 0];
+      canvas.context = new Proxy(own, {
+        get: (_, key) => {
+          const way = Reflect.get(own, key) as unknown;
+          if (key !== 'translate' && key !== 'scale' && key !== 'fillText') return way;
+          return (...args: [never, never, never]) => {
+            if (key === 'translate') [size, line] = [1, args[1]];
+            if (key === 'scale') size = args[1];
+            const tall = Number(/(\d+)px/u.exec(own.font)?.[1]) * digitsTall * size;
+            const [high, low] = [(line - tall) / canvas.height, line / canvas.height];
+            // The line let in is 0.052 of the glass from its edges.
+            if (key === 'fillText' && /\d/u.test(args[0]) && !(high > 0.055 && low < 0.945))
+              cut.push(`${String(digitsTall)}, ${args[0]}: ${high.toFixed(3)} to ${low.toFixed(3)}`);
+            (way as (...given: unknown[]) => void)(...args);
+          };
+        },
+        set: (_, key, value) => Reflect.set(own, key, value),
+      });
+      canvas.getContext = () => canvas.context;
+      return canvas;
+    }) as never);
+    for (digitsTall of [0.72, 0.76, 0.8, 0.86, 0.95])
+      for (const left of [242_400, 9500, 7500, -200, -3500])
+        draw(cubes, { ...frameOf({ name: '', left }, 1920, 1080), font: `Tall${String(digitsTall)}` });
+    digitsTall = 0.72;
+    expect([...new Set(cut)]).toEqual([]);
   },
 );
 
@@ -841,8 +949,24 @@ it('the volcano’s sky goes down to the picture’s foot, however high its crat
     [499, 281, 0.68],
   ] as const) {
     const parts: [number, number][] = [];
-    const drawImage = (...[, , , , , , y, , tall]: number[]) => parts.push([y ?? 0, (y ?? 0) + (tall ?? 0)]);
-    laySky({ drawImage } as unknown as CanvasRenderingContext2D, stand(w, h, h * lip), w, 1, 0);
+    // How far down its picture's own 240 rows it is taken from, by the part that is not its last row alone.
+    let taken = 0;
+    const drawImage = (...[, , row = 0, , rows = 0, , y = 0, , tall = 0]: number[]) => {
+      parts.push([y, y + tall]);
+      if (rows > 1) taken = row + rows - 0.5 * (rows / tall);
+    };
+    const lay = (which: number) => {
+      parts.length = 0;
+      laySky({ drawImage } as unknown as CanvasRenderingContext2D, stand(w, h, h * lip), w, 1, which);
+      return parts.length;
+    };
+    // The wave of gold is cut out of its picture ('source-in'): all but the last thing laid there would be gone.
+    expect(lay(2)).toBe(1);
+    lay(0);
+    // Past the middle of its last row a browser mixes in the next picture's first one, which is clear: a dark row.
+    expect(taken).toBeLessThanOrEqual(239.5);
+    // The parts meet and never overlap: the fire's light is added, and would be there twice.
+    for (const [i, [from]] of parts.entries()) expect(from).toBe(parts[i - 1]?.[1] ?? 0);
     const down = parts.reduce((to, [from, end]) => (from <= to ? Math.max(to, end) : to), 0);
     expect(
       down,

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type {
   DeviceChoice,
   StreamDestination,
@@ -286,7 +287,17 @@ function DeviceSelect({
   );
 }
 
-function ProfileForm({ profile, active }: { profile: StreamProfile; active: boolean }) {
+function ProfileForm({
+  profile,
+  active,
+  foot,
+}: {
+  profile: StreamProfile;
+  active: boolean;
+  /** The dialog's foot, where Save profile stands: in sight however long the form is. */
+  foot: HTMLElement | null;
+}) {
+  const formId = useId();
   const status = useStream((s) => s.status);
   const saved = inputOf(profile);
   const [draft, setDraft] = useState<StreamProfileInput>(saved);
@@ -310,7 +321,31 @@ function ProfileForm({ profile, active }: { profile: StreamProfile; active: bool
   const changed = JSON.stringify(draft) !== JSON.stringify(saved);
   return (
     <div className="space-y-4" data-testid="stream-profile-form">
+      {/* First: the one thing every new mandir has to put in (it lay under the whole form, out of sight). */}
+      <section className="space-y-2" aria-label={profile.more.length > 0 ? 'Stream keys' : 'Stream key'}>
+        <KeyField
+          key={profile.id}
+          profile={profile}
+          offered={moved['']}
+          onTaken={() => {
+            forget('');
+          }}
+        />
+        {profile.more.map((d, i) => (
+          <KeyField
+            key={d.id}
+            profile={profile}
+            place={d}
+            index={i + 1}
+            offered={moved[d.id]}
+            onTaken={() => {
+              forget(d.id);
+            }}
+          />
+        ))}
+      </section>
       <form
+        id={formId}
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
@@ -432,49 +467,39 @@ function ProfileForm({ profile, active }: { profile: StreamProfile; active: bool
           </p>
         </div>
         {error && <Notice tone="danger">{error}</Notice>}
-        <div className="flex gap-2">
-          <Button type="submit" variant="primary" disabled={!changed} data-testid="save-stream-profile">
-            Save profile
-          </Button>
-          {!active && (
-            <Button
-              onClick={() =>
-                void streamAction(
-                  () => window.drashti.stream.useProfile(profile.id),
-                  STREAM_FAILED.useProfile,
-                ).then((r) => {
-                  setError(r.ok ? null : r.message);
-                })
-              }
-            >
-              Use this profile
-            </Button>
-          )}
-        </div>
       </form>
-      <section className="space-y-2">
-        <SectionTitle>{profile.more.length > 0 ? 'Stream keys' : 'Stream key'}</SectionTitle>
-        <KeyField
-          key={profile.id}
-          profile={profile}
-          offered={moved['']}
-          onTaken={() => {
-            forget('');
-          }}
-        />
-        {profile.more.map((d, i) => (
-          <KeyField
-            key={d.id}
-            profile={profile}
-            place={d}
-            index={i + 1}
-            offered={moved[d.id]}
-            onTaken={() => {
-              forget(d.id);
-            }}
-          />
-        ))}
-      </section>
+      {foot &&
+        createPortal(
+          <>
+            <p className="mr-auto text-sm text-muted">
+              {changed ? 'Not saved yet.' : 'Everything here is saved.'}
+            </p>
+            {!active && (
+              <Button
+                onClick={() =>
+                  void streamAction(
+                    () => window.drashti.stream.useProfile(profile.id),
+                    STREAM_FAILED.useProfile,
+                  ).then((r) => {
+                    setError(r.ok ? null : r.message);
+                  })
+                }
+              >
+                Use this profile
+              </Button>
+            )}
+            <Button
+              type="submit"
+              form={formId}
+              variant="primary"
+              disabled={!changed}
+              data-testid="save-stream-profile"
+            >
+              Save profile
+            </Button>
+          </>,
+          foot,
+        )}
     </div>
   );
 }
@@ -573,6 +598,7 @@ export function StreamSettings() {
 export function SettingsDialog() {
   const profiles = useStream((s) => s.profiles);
   const [shown, setShown] = useState<string | null>(null);
+  const [foot, setFoot] = useState<HTMLElement | null>(null);
   useEffect(() => {
     void loadProfiles();
     // The device lists come from the stream's page: keep it running while the settings are open.
@@ -588,6 +614,7 @@ export function SettingsDialog() {
       onClose={() => useStream.setState({ settingsOpen: false })}
       closeLabel="Close stream settings"
       testId="stream-settings"
+      footer={<div ref={setFoot} className="flex min-w-0 flex-1 items-center justify-end gap-[10px]" />}
       bodyClassName="space-y-4"
     >
       {!profiles || !profile ? (
@@ -644,7 +671,12 @@ export function SettingsDialog() {
               Remove profile
             </Button>
           </div>
-          <ProfileForm key={profile.id} profile={profile} active={profile.id === profiles.activeId} />
+          <ProfileForm
+            key={profile.id}
+            profile={profile}
+            active={profile.id === profiles.activeId}
+            foot={foot}
+          />
           <YouTubeSettings key={`youtube-${profile.id}`} profile={profile} />
           <section className="space-y-2" aria-label="Recording folder">
             <SectionTitle>Recording folder</SectionTitle>

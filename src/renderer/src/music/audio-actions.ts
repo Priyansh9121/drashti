@@ -8,7 +8,7 @@ import { dragKind, droppedIds, droppedPaths, hasFiles } from '../playlists/drag'
 import { musicAction, useMusic } from './music-store';
 
 /*
- * Bringing sounds into Audio (Session 44; Priyansh: "I can add by drag and drop, in audio and import audio via
+ * Bringing sounds into Audio (Session 44; the owner: "I can add by drag and drop, in audio and import audio via
  * a small plus sign which says create playlist and import, only 2 options"). Audio's + makes an audio
  * playlist or imports sounds into the one shown; sound files dragged from the Finder or Explorer, or sounds
  * dragged from the library's sheet, go into the audio playlist they are dropped on. Only sounds go into an

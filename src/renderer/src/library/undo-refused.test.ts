@@ -192,7 +192,7 @@ describe('any Undo the library refuses says why, is not called undone, and can b
     expect(await u.undoRemoval()).toBe(false);
     expect(u.said()).toEqual(before);
     expect(u.notice()).toBe('That audio playlist is no longer there.');
-    expect(u.texts()).toEqual(['Deleted music “Placeholder A”']);
+    expect(u.texts()).toEqual(['Deleted the audio playlist “Placeholder A”']);
   });
 
   it('several at once, refused half way: pressed again, it goes on from there and does none twice', async () => {

@@ -378,6 +378,9 @@ describe('the timed copy', () => {
     ).toBe('<p:presentationPr><p:showPr loop="1" showNarration="1"/></p:presentationPr>');
     const using = '<p:showPr useTimings="1"><p:present/></p:showPr>';
     expect(usingTimings(using)).toBe(using);
+    const from = performance.now();
+    usingTimings(`<p:showPr${' '.repeat(100_000)}loop="1"/>`);
+    expect(performance.now() - from).toBeLessThan(1000);
   });
 
   it('keeps each slide’s words and shapes byte for byte: only its timing and transition change', async () => {

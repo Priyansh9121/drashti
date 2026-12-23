@@ -116,8 +116,7 @@ export function SoundPictureWindow({ id, name, video }: { id: string; name: stri
     >
       <div className="space-y-4">
         <p className="text-sm text-muted">
-          Kept with this file wherever it plays, heard alike in the hall and on the stream; never on the
-          stream’s microphones.
+          Kept with this file wherever it plays, in the hall and on the stream.
         </p>
         {slider('bassDb', 'Bass', { ...TONE_DB, step: 1 }, dbWords(s.bassDb))}
         {slider('trebleDb', 'Treble', { ...TONE_DB, step: 1 }, dbWords(s.trebleDb))}
@@ -138,7 +137,7 @@ export function SoundPictureWindow({ id, name, video }: { id: string; name: stri
         {video && (
           <Field
             label="Shape"
-            hint="For a video drawn the wrong shape (a 4:3 video marked wide, an old wide video drawn narrow): stretched to the shape chosen, fitted to or filling the screen as before."
+            hint="For a video that looks squashed or stretched: choose the shape it should have."
           >
             <Select
               value={s.shape}

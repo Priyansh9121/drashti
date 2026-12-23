@@ -472,6 +472,7 @@ const bridge: DrashtiBridge = {
     onCalendar: (listener) => on(IPC.tools.openCalendar, () => listener()),
     onMessageChanged: (listener) => on(IPC.tools.messageChanged, listener),
     onTimerRemoved: (listener) => on(IPC.tools.timerRemoved, listener),
+    onByKeyboard: (listener) => on(IPC.tools.byKeyboard, () => listener()),
     open: (kind, edit, byKeyboard) => invoke(IPC.tools.open, kind, edit, byKeyboard),
     command: (command) => invoke(IPC.tools.command, command, engineSeen.current),
     close: () => invoke(IPC.tools.close),

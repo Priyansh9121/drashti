@@ -415,7 +415,7 @@ export async function undoStage(): Promise<boolean> {
     return true;
   }
   const back = await step.undo();
-  if (back.again === true)
+  if (back.again === true && useStageLayouts.getState().open)
     useStageLayouts.setState((x) => ({ steps: [...x.steps.slice(0, at), step, ...x.steps.slice(at)] }));
   return back.ok;
 }

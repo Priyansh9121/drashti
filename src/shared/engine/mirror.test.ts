@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EngineMirror } from './mirror';
-import type { EnginePatchMessage, EngineSnapshotMessage } from './protocol';
+import type { EngineMessage, EnginePatchMessage, EngineSnapshotMessage } from './protocol';
 import { ENGINE_STATE_VERSION, initialEngineState } from './state';
 
 const snapshot = (rev: number, blackout = false): EngineSnapshotMessage => ({
@@ -49,6 +49,20 @@ describe('EngineMirror', () => {
     expect(m.apply(patch(4, 5, true))).toBe('stale');
     expect(m.apply(snapshot(2, true))).toBe('stale');
     expect(m.state?.blackout).toBe(false);
+  });
+
+  it('knows the engine’s word of the time alone, which changes nothing', () => {
+    const m = new EngineMirror();
+    const word = (rev: number): EngineMessage => ({ ...patch(rev, rev, true), ops: [] });
+    expect(m.apply(word(0)), 'with no copy yet').toBe('resync');
+    m.apply(snapshot(5));
+    const { state } = m;
+    expect(m.apply(word(5))).toBe('word');
+    expect(m.apply(word(4)), 'said before the last change').toBe('stale');
+    expect(m.apply(word(6)), 'after one that never came').toBe('resync');
+    expect([m.rev, m.state]).toEqual([5, state]);
+    expect(m.state).toBe(state);
+    expect(m.apply(patch(5, 6, true))).toBe('applied');
   });
 
   it('accepts a newer snapshot at any time', () => {

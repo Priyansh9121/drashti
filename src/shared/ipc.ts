@@ -289,6 +289,8 @@ export const IPC = {
     timerRemoved: 'tools:timer-removed',
     /** The operator window closes the Messages and Timers windows as the practice show begins (they work the hall). */
     close: 'tools:close',
+    /** main -> Picture in Picture's window, open already: the keyboard brings it forward (alpha.31). */
+    byKeyboard: 'tools:by-keyboard',
   },
   app: {
     getInfo: 'app:get-info',
@@ -2451,6 +2453,7 @@ export interface EventContract {
   [IPC.tools.openCalendar]: null;
   [IPC.tools.messageChanged]: MessageTemplate;
   [IPC.tools.timerRemoved]: TimerDefinition;
+  [IPC.tools.byKeyboard]: null;
   [IPC.osc.changed]: OscStatus;
   [IPC.appearance.changed]: AppearanceNow;
   [IPC.appearance.open]: { at: number };

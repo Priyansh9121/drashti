@@ -815,6 +815,8 @@ export interface DrashtiBridge {
     onMessageChanged(listener: (before: MessageTemplate) => void): () => void;
     /** A timer deleted in its own small window (alpha.31), as it was: the operator window's Undo. */
     onTimerRemoved(listener: (before: TimerDefinition) => void): () => void;
+    /** Picture in Picture's window, open already, is brought forward by the keyboard (alpha.31). */
+    onByKeyboard(listener: () => void): () => void;
     /**
      * Open a tool's window, or bring it forward: Picture in Picture's (edit null), or a small window to write a new
      * message or timer in (edit null) or to change the one with this id. `byKeyboard`: asked for with the keyboard, which

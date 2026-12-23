@@ -131,3 +131,58 @@ test('an output turned off while its page is still loading never brings Drashti 
   await expect(win.locator('span[hidden][data-testid="app-info"]')).toContainText(/Electron \d/u);
   await app.close();
 });
+
+test('a screen, and a group with one, ask before the hall goes dark; an empty group goes at once', async () => {
+  const { app } = await launchApp({ DRASHTI_WINDOWED_OUTPUTS: '1' });
+  try {
+    const win = await operatorPage(app);
+    await operatorReady(win);
+    await win.keyboard.press('b');
+    await expect(win.getByTestId('blackout-button')).toHaveAccessibleName(/^Black-out is on/u);
+    await win.getByRole('button', { name: 'Screens', exact: true }).click();
+    const groups = win.getByTestId('screen-group');
+    const add = async (name: string, count: number) => {
+      await win.getByLabel('New group name').fill(name);
+      await win.getByRole('button', { name: 'Add group' }).click();
+      await expect(groups).toHaveCount(count);
+    };
+    await add('Placeholder Hall', 1);
+    await useDisplay(win, win.getByTestId('display-row').first());
+    await expect(win.getByTestId('screen-row')).toHaveCount(1);
+
+    // The group: Cancel has the keyboard and keeps all of it.
+    await groups.first().getByRole('button', { name: 'Delete group' }).click();
+    const ask = win.getByTestId('group-delete-confirm');
+    await expect(ask).toContainText('Delete “Placeholder Hall”?');
+    await expect(ask).toContainText(/“[^”]+” goes dark at once\./u);
+    await expect(ask.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    await win.keyboard.press('Enter');
+    await expect(ask).toHaveCount(0);
+    await expect(win.getByTestId('screen-row')).toHaveCount(1);
+
+    // Its screen: the same question the screens dashboard asks.
+    await win
+      .getByTestId('screen-row')
+      .getByRole('button', { name: /^Remove/u })
+      .click();
+    const gone = win.getByTestId('screen-remove-confirm');
+    await expect(gone).toContainText(/“[^”]+” goes dark at once\./u);
+    // The show is on (Black-out): it stands beside LIVE, never over it.
+    const liveSlot = win.locator('[data-arrangement-slot="live"]');
+    await expect
+      .poll(async () => {
+        const [ask, live] = [await gone.boundingBox(), await liveSlot.boundingBox()];
+        return ask && live ? live.x - (ask.x + ask.width) : null;
+      })
+      .toBeGreaterThanOrEqual(0);
+    await gone.getByRole('button', { name: 'Remove' }).click();
+    await expect(win.getByTestId('screen-row')).toHaveCount(0);
+
+    // Nothing to lose: no question.
+    await groups.first().getByRole('button', { name: 'Delete group' }).click();
+    await expect(groups).toHaveCount(0);
+    await expect(ask).toHaveCount(0);
+  } finally {
+    await app.close();
+  }
+});

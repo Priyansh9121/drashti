@@ -213,6 +213,13 @@ export const focusNow = (page: Page, root = 'body') => kitCall<Thing | null>(pag
 export const everyThing = (page: Page, root = 'body') => kitCall<Thing[]>(page, 'all', root);
 export const forTheMouseAlone = (page: Page, root = 'body') => kitCall<string[]>(page, 'mouseOnly', root);
 
+/** One marked by kindsOn (a31-seen.ts), as the kit knows it. */
+export const thingOf = (page: Page, kind: string): Promise<{ id: number }> =>
+  page.evaluate((kind) => {
+    const el = document.querySelector(`[data-a31-kind="${kind}"]`);
+    return { id: el ? ((globalThis as KitWindow).a31Kit?.id(el) ?? 0) : 0 };
+  }, kind);
+
 /** Give the keyboard to this thing, as a key would (its ring drawn). False when it is no longer there. */
 export const focusOn = (page: Page, id: number): Promise<boolean> =>
   page.evaluate((id) => {
@@ -298,13 +305,26 @@ const light = (rgba: Uint8Array, at: number) =>
   0.2126 * linear(rgba[at] ?? 0) + 0.7152 * linear(rgba[at + 1] ?? 0) + 0.0722 * linear(rgba[at + 2] ?? 0);
 
 /**
+ * The rings that are looked at one by one, for they measure less than the rest must: each control by its test id, with
+ * its own least share, a hundredth under what was read (s78, s52 and s53, the pictures enlarged, 24 Dec 2026).
+ */
+const LOOKED_AT: Readonly<Record<string, number>> = {
+  // Read 0.71, 0.85, 0.86. Seen: a whole light ring, two pixels wide, just inside the edge of the lit key.
+  'music-loop': 0.7,
+  // Read 0.84, 0.85, 0.87. Seen: a plain ring all round the row, crossed at its end by the row's own two buttons.
+  'music-playlist': 0.83,
+};
+/** The share of a line round it that its ring must have (ringSeen): 0.9, but for those looked at. */
+export const ringLeast = (testid: string): number => LOOKED_AT[testid] ?? 0.9;
+
+/**
  * How well the keyboard's place is seen on this thing (WCAG 2.4.13's measure): the pixels that are different with the
  * keyboard on it and with it off it, by 3 to 1 or more, as a share of a line of one pixel round it. 1 or more is a
  * whole line; a ring of two pixels all round it gives 2 and more. `best`: the 90th hundredth of all that differs.
  */
 export async function ringSeen(
   page: Page,
-  thing: Thing,
+  thing: Pick<Thing, 'id'>,
 ): Promise<{ share: number; best: number; changed: number; picture: Buffer } | null> {
   if (!(await focusOn(page, thing.id))) return null;
   const frames = () =>

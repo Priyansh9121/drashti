@@ -132,6 +132,30 @@ describe.each(['dark', 'light'] as const)('a colour of one’s own, %s', (base) 
     }
     expect(seen).toEqual([]);
   });
+  it('has no deep gold that reads as mustard: a key is copper brown, and a bar and a line the approved golds’ brown', () => {
+    const seen: string[] = [];
+    for (const a of all) {
+      const { t } = on(a);
+      const deep = [
+        ...(['k1', 'k2', 'k3'] as const).map((job) => [job, t[job], 62] as const),
+        ...(['h2', 'ch'] as const).map((job) => [job, t[job], 77] as const),
+        ['header', a.decoration.header, 77] as const,
+        ['accent', a.colours.accent, 77] as const,
+      ];
+      for (const [job, paint, from] of deep) {
+        const { l, c, h } = hexToOklch(paint);
+        if (l < 0.58 && c > 0.05 && h > from && h < 115) seen.push(`${a.name}: ${job} ${paint}`);
+      }
+    }
+    expect(seen).toEqual([]);
+  });
+  it('tells a switch that is on from Next', () => {
+    const alike = all
+      .filter(({ name }) => /^#[0-9a-f]{6}$/u.test(name) && !ownFamily31(name))
+      .map((a) => [a.name, deltaE00(on(a).t.tg, on(a).t.acb)] as const)
+      .filter(([, apart]) => apart < 7);
+    expect(alike).toEqual([]);
+  });
   it('gives each job a paint of its own, never red, and sets its keys in a metal', () => {
     for (const a of all) {
       const { t } = on(a);

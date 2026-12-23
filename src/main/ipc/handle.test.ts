@@ -60,6 +60,7 @@ afterEach(() => {
   gateChannels(null);
   tellRequests(null);
   sayUnsaved(null);
+  setGiveWay(null);
   lockChannels(() => false, new Map());
 });
 
@@ -243,6 +244,30 @@ describe('a change the library refused', () => {
     handle(IPC.library.listPresentations, () => Promise.resolve().then(full));
     await expect(handlers.get(IPC.library.listPresentations)?.(page)).rejects.toThrow('full');
     expect(said).toEqual(['Placeholder: the drive is full.']);
+  });
+
+  it('tells the operator of one whose window closed while it waited for the library', async () => {
+    const { said } = ready();
+    let turn: () => void = () => undefined;
+    setGiveWay(
+      () =>
+        new Promise((go) => {
+          turn = () => {
+            go(() => undefined);
+          };
+        }),
+    );
+    const ran = vi.fn(() => ({ ok: true }) as never);
+    handle(IPC.library.saveSlides, ran);
+    const closing = from('index.html');
+    const answer = handlers.get(IPC.library.saveSlides)?.(closing, 'p-1');
+    Object.assign(closing.sender, { isDestroyed: () => true });
+    turn();
+    await expect(answer).rejects.toThrow('Refused');
+    expect(ran).not.toHaveBeenCalled();
+    expect(said).toEqual([
+      'A change was not saved: its window closed while the library was busy. Make it again.',
+    ]);
   });
 
   it('leaves a fault of Drashti’s own thrown, unsaid', async () => {

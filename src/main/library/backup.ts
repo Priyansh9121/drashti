@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3';
+import { randomUUID } from 'node:crypto';
 import {
   chmodSync,
   closeSync,
@@ -40,7 +41,7 @@ import {
   retainedOriginals,
   type OriginalDescriptor,
 } from '../import/originals-store';
-import { errorCode } from '../plain-errors';
+import { errorCode, isFull } from '../plain-errors';
 import { isDamage, mendLibrary, type Pages, readPages } from './pages';
 import {
   copyOriginalSet,
@@ -75,6 +76,8 @@ export const LIBRARY_FILE = 'drashti.sqlite';
 const JOURNALS = ['-wal', '-shm', '-journal'];
 export const MEDIA = 'Media';
 const REQUEST = 'restore-request.json';
+/** The words of a request already done, while something holds it so that it cannot be taken away (alpha.31). */
+const REQUEST_DONE = 'restore-request-done.json';
 export const NOTE = 'backup.json';
 /** A scheduled backup's list of the media files it needs from the shared pool (Session 14). */
 export const MANIFEST = 'media.json';
@@ -541,14 +544,47 @@ export function checkBackup(folder: string, latestSchema: number): BackupCheck {
 }
 
 const requestSchema = z.object({ from: z.string().min(1), anyway: z.boolean().optional() });
-/** Ask for a restore from `from` at the next start. */
+/** Ask for a restore from `from` at the next start. Each request has words of its own: `id` tells it from one done. */
 export function requestRestore(userData: string, from: string, anyway = false): void {
-  writeFileSync(join(userData, REQUEST), JSON.stringify({ from, ...(anyway ? { anyway } : {}) }));
+  writeFileSync(
+    join(userData, REQUEST),
+    JSON.stringify({ from, ...(anyway ? { anyway } : {}), id: randomUUID() }),
+  );
+}
+
+/**
+ * The request to restore, taken away for good: its words ('' when they cannot be read), or null with none and with one
+ * done already. One held so that it cannot be taken away (a virus checker reads a file seconds old) is noted as done, and
+ * every later start passes it over (alpha.31).
+ */
+function takeRequest(userData: string): string | null {
+  const request = join(userData, REQUEST);
+  const doneFile = join(userData, REQUEST_DONE);
+  if (!existsSync(request)) return null;
+  let words = '';
+  let done = false;
+  try {
+    throughLock(() => {
+      words = readFileSync(request, 'utf8');
+    });
+    done = existsSync(doneFile) && readFileSync(doneFile, 'utf8') === words;
+  } catch {
+    // Not to be read: taken away all the same.
+  }
+  try {
+    throughLock(() => {
+      rmSync(request, { force: true });
+    });
+    if (existsSync(doneFile)) removeNote(userData, REQUEST_DONE);
+  } catch {
+    if (!done) writeFileSync(doneFile, words);
+  }
+  return done ? null : words;
 }
 
 /** The restart for it was refused (alpha.31): never at some later start, over what was changed since. */
 export function withdrawRestore(userData: string): void {
-  rmSync(join(userData, REQUEST), { force: true });
+  takeRequest(userData);
 }
 
 type CheckFailure = Extract<BackupCheck, { ok: false }>['code'];
@@ -593,7 +629,7 @@ class PoolRefused extends Error {
 const reason = (error: unknown) => {
   if (error instanceof PoolRefused && error.words) return error.words;
   const code = errorCode(error);
-  if (code === 'ENOSPC') return 'the disk is full';
+  if (isFull(error)) return 'this computer’s drive is full';
   if (code === 'EACCES' || code === 'EPERM') return 'a file could not be written (no permission, or in use)';
   if (code === 'ENOENT') return 'a file of the backup is missing';
   if (code === ORIGINAL_DAMAGED)
@@ -1062,10 +1098,10 @@ function stoppedRestore(userData: string): RestoreOutcome | null {
   return null;
 }
 
-/** One that cannot be removed (held on Windows) is taken up at the next start. */
-function removeCopying(userData: string): void {
+/** A note of the restore's, done with. One that cannot be removed (held on Windows) is taken up at the next start. */
+function removeNote(userData: string, name: string): void {
   try {
-    rmSync(join(userData, RESTORE_COPYING), { force: true });
+    rmSync(join(userData, name), { force: true });
   } catch {
     // As said.
   }
@@ -1088,7 +1124,7 @@ function stoppedCopying(userData: string): RestoreOutcome | null {
     const whole = existsSync(join(p.keptIn, NOTE));
     // The copying was over: only this file could not be removed then (held on Windows). Nothing to tell of.
     if (whole && !existsSync(p.incomingDb)) {
-      removeCopying(userData);
+      removeNote(userData, RESTORE_COPYING);
       return null;
     }
     cleanUp(p);
@@ -1099,7 +1135,7 @@ function stoppedCopying(userData: string): RestoreOutcome | null {
   } catch {
     // Held (Windows) or not readable: tidying only.
   }
-  removeCopying(userData);
+  removeNote(userData, RESTORE_COPYING);
   return {
     restored: false,
     code: 'copy-failed',
@@ -1108,6 +1144,14 @@ function stoppedCopying(userData: string): RestoreOutcome | null {
 }
 
 class BackupDamaged extends Error {}
+
+/** A copy comes as the stick has it: read-only from a disc, which Drashti could not open, or for all to read. */
+function copyOwn(from: string, to: string): void {
+  copyFileSync(from, to);
+  throughLock(() => {
+    chmodSync(to, 0o600);
+  });
+}
 
 /**
  * The backup's library copied in beside the one in use, and read whole as it stands here: what was read is what is put in
@@ -1120,9 +1164,7 @@ function copyLibraryIn(from: string, incoming: string, anyway: boolean): Pages {
     const file = join(from, `${LIBRARY_FILE}${journal}`);
     // A journal that is a plain file only, never a link's target.
     if (journal && !itself(file)?.isFile()) continue;
-    copyFileSync(file, `${incoming}${journal}`);
-    // A copy comes as the stick has it: read-only from a disc, which Drashti could not open, or for all to read.
-    chmodSync(`${incoming}${journal}`, 0o600);
+    copyOwn(file, `${incoming}${journal}`);
   }
   const db = new Database(incoming, { fileMustExist: true });
   try {
@@ -1152,6 +1194,11 @@ function copyLibraryIn(from: string, incoming: string, anyway: boolean): Pages {
   return pages;
 }
 
+/** Whether a start has a restore, or a way back from one, to do or to finish: before that, nothing opens the library. */
+export const restoreWaits = (userData: string): boolean =>
+  [REQUEST, RESTORE_JOURNAL, RESTORE_COPYING].some((name) => existsSync(join(userData, name))) ||
+  readFromBefore(userData) !== null;
+
 /**
  * At start, before the library opens: carry out a restore that was asked
  * for. The current library (and its media, when the backup brings its own)
@@ -1170,23 +1217,16 @@ export function applyPendingRestore(
   const copying = stoppedCopying(userData);
   const before = stopped ?? copying;
   if (before) return before;
-  const requestFile = join(userData, REQUEST);
-  if (!existsSync(requestFile)) return { restored: false, code: null, message: null };
+  // Asked once: a problem below must not repeat at every start, nor a restore come back that was said not to be done.
+  const words = takeRequest(userData);
+  // null as words: how one that could not be taken away was marked before.
+  if (words === null || words === 'null') return { restored: false, code: null, message: null };
   let request: unknown;
   try {
-    request = JSON.parse(readFileSync(requestFile, 'utf8'));
+    request = JSON.parse(words);
   } catch {
     // Handled below.
   }
-  // Asked once: a problem below must not repeat at every start, nor a restore come back that was said not to be done.
-  try {
-    throughLock(() => {
-      rmSync(requestFile, { force: true });
-    });
-  } catch {
-    writeFileSync(requestFile, 'null');
-  }
-  if (request === null) return { restored: false, code: null, message: null };
   const asked = requestSchema.safeParse(request);
   if (!asked.success)
     return {
@@ -1321,7 +1361,7 @@ export function applyPendingRestore(
       // Tidying too (reviewer27's SHOULD-1): left without its note, as a stop in step 1 leaves it, it is never
       // offered as a backup, and the answer keeps its own reason.
     }
-    removeCopying(userData);
+    removeNote(userData, RESTORE_COPYING);
     if (error instanceof BackupDamaged)
       return {
         restored: false,
@@ -1339,7 +1379,7 @@ export function applyPendingRestore(
     };
   }
 
-  removeCopying(userData);
+  removeNote(userData, RESTORE_COPYING);
   return putInPlace(p, journal, true);
 }
 
@@ -1500,8 +1540,7 @@ export function rollBackRestore(userData: string, keptIn: string, options: { now
     for (const suffix of [...JOURNALS, '']) {
       const file = join(kept, `${LIBRARY_FILE}${suffix}`);
       if (!existsSync(file)) continue;
-      copyFileSync(file, `${current}${BESIDE}${suffix}`);
-      chmodSync(`${current}${BESIDE}${suffix}`, 0o600);
+      copyOwn(file, `${current}${BESIDE}${suffix}`);
       flush(`${current}${BESIDE}${suffix}`);
     }
     writeJournal(join(userData, FROM_BEFORE), { ...before, keptIn, back });

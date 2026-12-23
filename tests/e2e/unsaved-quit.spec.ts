@@ -18,6 +18,7 @@ import {
   setUpScreen,
   slideEditorWindow,
   windowShowing,
+  type PageGlobals,
 } from './helpers';
 import { alive } from './processes';
 
@@ -66,7 +67,7 @@ async function typed({ app, win }: Open): Promise<Page> {
 }
 /** The Lower Thirds studio open, with a name typed and not saved. */
 async function typedName({ app, win }: Open): Promise<Page> {
-  await win.evaluate(() => window.drashti.lowerThirds.studio({ make: true }));
+  await win.evaluate(() => (globalThis as PageGlobals).drashti.lowerThirds.studio({ make: true }));
   const studio = await windowShowing(app, (page) => page.url().includes('lower-thirds.html'), 'the studio');
   await studio.getByTestId('lower-third-line').first().fill('Placeholder name');
   return studio;
@@ -159,6 +160,44 @@ test('slides and a lower third changed and not saved: one quit asks about each i
     await closes(studio, 'Throw them away');
     await gone(d.pid);
     expect(notesSaved(d.library)).toBe(0);
+  } finally {
+    if (alive(d.pid)) await killApp(d.app);
+  }
+});
+
+test('a show begun while the question stands: once answered, the quit from before the show is over', async () => {
+  const d = await open();
+  try {
+    const ed = await typed(d);
+    await quit(d.app);
+    await expect(ed.getByTestId('keep-changes'), 'the quit asks').toBeVisible();
+    await setUpScreen(d.win);
+    await outputReady(await outputPage(d.app));
+    const asked = join(mkdtempSync(join(tmpdir(), 'drashti-unsaved-')), 'asked.txt');
+    await d.app.evaluate(({ dialog }, asked) => {
+      dialog.showMessageBoxSync = () => {
+        process.getBuiltinModule('node:fs').writeFileSync(asked, 'asked');
+        return 0;
+      };
+    }, asked);
+    await closes(ed, 'Throw them away');
+    // Main has heard that its window closed, and has done what it does after that.
+    await expect
+      .poll(() =>
+        d.app.evaluate(
+          ({ BrowserWindow }) =>
+            new Promise<boolean>((resolve) => {
+              const open = BrowserWindow.getAllWindows().some((w) =>
+                w.webContents.getURL().includes('slide-editor.html'),
+              );
+              setImmediate(() => setImmediate(() => resolve(open)));
+            }),
+        ),
+      )
+      .toBe(false);
+    expect(existsSync(asked), 'no "Quit Drashti?" over the running show').toBe(false);
+    expect(alive(d.pid), 'Drashti stays').toBe(true);
+    await outputReady(await outputPage(d.app));
   } finally {
     if (alive(d.pid)) await killApp(d.app);
   }

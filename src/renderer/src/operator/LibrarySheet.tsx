@@ -19,7 +19,7 @@ import { TodayCalendar } from './StatusBar';
 import { PresentationList } from './PresentationList';
 
 /*
- * The library as a sheet (Session 44; Priyansh: "playlists become the whole left side", the library from a
+ * The library as a sheet (Session 44; the owner: "playlists become the whole left side", the library from a
  * Library button at the top of the left column). It opens over the playlists, in the left column, never over
  * the open playlist in the middle, so its rows drag into the playlist; Add to playlist works as before. It is not a modal: the
  * show's keys still work, and nothing else in the window is held back. Esc (or Close) shuts it and gives the

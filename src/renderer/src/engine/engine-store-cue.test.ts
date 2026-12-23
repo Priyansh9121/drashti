@@ -56,6 +56,37 @@ it('holds only the operator’s Go cleanup redraw, without losing revisions or a
   unsubscribe();
 });
 
+it('the engine’s word of the time ends no such hold, and is no change of the show (alpha.31)', async () => {
+  vi.useFakeTimers();
+  vi.resetModules();
+  const { connectEngineSource, useEngine } = await import('./engine-store');
+  const { onShowChanged } = await import('./show-changed');
+  const clock = await import('../render/clock');
+  const hearClock = vi.spyOn(clock, 'hearClock');
+  let send: (message: EngineMessage) => void = () => undefined;
+  const state = initialEngineState();
+  state.videoStart = { id: 'placeholder-cue', at: Date.now(), mediaIds: [], soundIds: [] };
+  const resync = vi.fn();
+  connectEngineSource({ onMessage: (listener) => (send = listener), resync }, { deferCueCleanup: true });
+  send({ kind: 'snapshot', version: ENGINE_STATE_VERSION, rev: 1, state, sentAt: Date.now() });
+  const patch = (baseRev: number, rev: number, ops: { path: string[]; value: unknown }[]) =>
+    send({ kind: 'patch', version: ENGINE_STATE_VERSION, baseRev, rev, ops, sentAt: Date.now() });
+  patch(1, 2, [{ path: ['videoStart'], value: null }]);
+  const held = useEngine.getState();
+  expect(held.drawnRev, 'held').toBe(1);
+  const changed = vi.fn();
+  const off = onShowChanged(changed);
+  hearClock.mockClear();
+  patch(2, 2, []);
+  expect(hearClock).toHaveBeenCalledTimes(1);
+  expect(useEngine.getState()).toBe(held);
+  expect(changed).not.toHaveBeenCalled();
+  expect(resync).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(250);
+  expect(useEngine.getState()).toMatchObject({ rev: 2, drawnRev: 2 });
+  off();
+});
+
 it('publishes the held cleanup once at Go + 250 ms even without another message', async () => {
   vi.useFakeTimers();
   vi.resetModules();

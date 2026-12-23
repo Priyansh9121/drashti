@@ -480,7 +480,7 @@ function floatLook(behaviours: readonly XmlNode[], entering: boolean): NativeLoo
     if (rest !== origin || !away.startsWith(origin)) return null;
     if (away === origin) continue;
     const offset = away.slice(origin.length);
-    if (!/^[+-](?:\d+\.?\d*|\.\d+)$/u.test(offset)) return null;
+    if (!/^[+-](?:\d+(?:\.\d*)?|\.\d+)$/u.test(offset)) return null;
     const displacement = Number(offset) * (entering ? -1 : 1);
     const distance = Math.abs(displacement);
     if (distance === 0) continue;
@@ -637,7 +637,7 @@ function filterLook(filter: string | undefined): NativeLook | null {
 }
 
 /** A number as a motion path writes one. */
-const PATH_NUMBER = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/iu;
+const PATH_NUMBER = /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?$/iu;
 
 /**
  * A motion path's way as PowerPoint writes it (ECMA-376 §19.5.4, p:animMotion's path): M (where it starts), then L
