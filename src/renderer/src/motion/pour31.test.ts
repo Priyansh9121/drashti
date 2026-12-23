@@ -320,9 +320,17 @@ describe('a press while a dialog opens', () => {
   };
   let stands: object = standing;
   let heard: Heard = new Map();
+  let resized: () => void = () => undefined;
   beforeEach(() => {
     heard = new Map();
     stands = standing;
+    vi.stubGlobal(
+      'ResizeObserver',
+      vi.fn(function (this: object, tell: () => void) {
+        resized = tell;
+        Object.assign(this, { observe: vi.fn(), disconnect: vi.fn() });
+      }),
+    );
     vi.stubGlobal('document', {
       createElement: () => part(heard),
       // The last one put there that takes a press, else what stands under them all.
@@ -355,6 +363,18 @@ describe('a press while a dialog opens', () => {
     expect(pourIn31(panel as unknown as HTMLElement)).toBe(true);
     expect(panel.style.pointerEvents).toBe('none');
     heard.get('pointerdown')?.({ button: 0 });
+    expect(panel.style.pointerEvents).not.toBe('none');
+  });
+  it('finds a panel in its place as soon as its rows have come: what grew is not under the cover', () => {
+    const panel: { style: { pointerEvents?: string }; offsetHeight: number } = {
+      ...part(),
+      offsetHeight: 80,
+    };
+    expect(pourIn31(panel as unknown as HTMLElement)).toBe(true);
+    resized();
+    expect(panel.style.pointerEvents).toBe('none');
+    panel.offsetHeight = 300;
+    resized();
     expect(panel.style.pointerEvents).not.toBe('none');
   });
   it('finds what stands there under what a tool closed while it opened, and opened again, left over it too', () => {

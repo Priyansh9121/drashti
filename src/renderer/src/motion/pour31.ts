@@ -213,6 +213,12 @@ function catchPresses31(node: HTMLElement, end: () => void): () => void {
   node.style.pointerEvents = 'none';
   // No farther than the panel is seen: a tool longer than its room would lie over the levels and the bar under it.
   standOver31(cover, seenOf(node));
+  // Its rows came a moment later (Messages): it is there at once with them, or a press on them would fall between.
+  const tall = node.offsetHeight;
+  const grows = new ResizeObserver(() => {
+    if (node.offsetHeight !== tall) end();
+  });
+  grows.observe(node);
   let held = false;
   let meant: Element | null = null;
   const under = (event: MouseEvent) => {
@@ -262,6 +268,7 @@ function catchPresses31(node: HTMLElement, end: () => void): () => void {
     cover.addEventListener(gone, () => held && cover.remove());
   doc.body.append(cover);
   return () => {
+    grows.disconnect();
     node.style.pointerEvents = took;
     if (!held) cover.remove();
   };
