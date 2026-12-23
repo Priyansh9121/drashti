@@ -1834,22 +1834,57 @@ export class ShowEngine {
   }
 
   /** What `live` is in as it is now, with what is gone from it (`was`) still where it was. */
-  private seeing(live: LiveCursor, was: Seen | undefined): Seen {
+  private seeing(
+    live: LiveCursor,
+    was: Seen | undefined,
+    items = live.playlist && this.playlists.items(live.playlist.playlistId),
+  ): Seen {
     const { presentationId, slideIndex, goneAt, playlist } = live;
     const slides =
       presentationId === null ? null : this.source.order(presentationId, live.arrangementId)?.slides;
     let slide = was?.slide ?? null;
     if (slides && goneAt === undefined) slide = { in: slides, at: slideIndex ?? 0 };
     else if (slides && slide && goneAt !== undefined) slide = withGone(slide, slides, goneAt);
-    const items = playlist && this.playlists.items(playlist.playlistId);
     let row = was?.row ?? null;
-    if (items) {
+    if (items && playlist) {
       const at = items.findIndex((i) => i.id === playlist.itemId);
       const now = at < 0 && row ? placeNow(row, items) : null;
       if (at >= 0) row = { in: items, at };
       else if (row && now && 'goneAt' in now) row = withGone(row, items, now.goneAt);
     }
     return { slide, row };
+  }
+
+  /** `live` with the library as it is now: at its place in an order changed since, and with what is round it there. */
+  private follow(live: LiveCursor, items?: readonly PlayItem[] | null): LiveCursor {
+    const { presentationId, playlist } = live;
+    const order = presentationId === null ? null : this.source.order(presentationId, live.arrangementId);
+    const now = order ? { presentationId, playlist, ...this.placeIn(live, order) } : live;
+    const seen = this.seeing(now, this.seen.get(live), items);
+    const followed = sameData(now, live) ? live : now;
+    this.seen.set(followed, seen);
+    return followed;
+  }
+
+  /**
+   * What Oops and Back can bring back follows every change as it comes, as what is live does: looked for only once it
+   * comes back, after several, nobody could tell on which side of it one put in beside it was.
+   */
+  private followSteps(): void {
+    const lists = new Map<string | undefined, readonly PlayItem[] | null>();
+    const now = new Map([[this.state.live, this.state.live]]);
+    const follow = (live: LiveCursor): LiveCursor => {
+      const id = live.playlist?.playlistId;
+      if (!lists.has(id)) lists.set(id, id === undefined ? null : this.playlists.items(id));
+      const followed = now.get(live) ?? this.follow(live, lists.get(id));
+      now.set(live, followed);
+      return followed;
+    };
+    for (const step of this.oopsSteps) step.live = follow(step.live);
+    for (const step of this.steps) {
+      step.live = follow(step.live);
+      step.toLive = follow(step.toLive);
+    }
   }
 
   private seeLive(): void {
@@ -1862,18 +1897,7 @@ export class ShowEngine {
    * since, and its slide with the words mended since. A slide deleted since comes back as it was.
    */
   private asNow(live: LiveCursor, layers: Layers): { live: LiveCursor; layers: Layers } {
-    const order =
-      live.presentationId === null ? null : this.source.order(live.presentationId, live.arrangementId);
-    if (order) {
-      const now = {
-        presentationId: live.presentationId,
-        playlist: live.playlist,
-        ...this.placeIn(live, order),
-      };
-      const seen = this.seeing(now, this.seen.get(live));
-      if (!sameData(now, live)) live = now;
-      this.seen.set(live, seen);
-    }
+    live = this.follow(live);
     const slide = layers.slide && this.slideNow(layers.slide, live);
     return { live, layers: slide === layers.slide ? layers : { ...layers, slide } };
   }
@@ -2175,6 +2199,7 @@ export class ShowEngine {
   refreshNext(): CommandResult {
     const seen = this.seen.get(this.state.live);
     if (seen) seen.row = this.seeing(this.state.live, seen).row;
+    this.followSteps();
     return this.apply([
       { type: 'next/set', next: this.upNext(this.state.live) },
       { type: 'upcoming/set', upcoming: this.upcoming(this.state.live) },

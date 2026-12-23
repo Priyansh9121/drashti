@@ -304,6 +304,10 @@ export class Model {
       if (pres === null || [next.at.pres, this.at.pres].some((at) => at !== null && presOf(at) === pres))
         next.changed = true;
     if (this.at.pres !== null) this.at = { ...this.at, among: this.living(this.at.pres) };
+    // What Oops and Back bring back was there too: put in beside it while it was, a slide has its side of it for good.
+    for (const was of [...this.oops, ...this.nexts])
+      if (was.at.pres !== null && was.at.slide && !isGone(was.at.slide))
+        was.at = { ...was.at, among: this.living(was.at.pres) };
   }
 
   /** The slide whose row is LIVE, and which row: the one up, while it is still in the order it is played in. */
@@ -349,8 +353,13 @@ export class Model {
         this.forget();
         return;
       }
+      // Both gone: at the place the slide left.
+      const from = this.up.slide.pres;
+      const left = row ? undefined : this.pres.get(from)?.find((s) => s.id === this.up.slide?.id);
       this.up = there ? this.fresh(this.up) : { ...this.up, slide: null };
-      this.at = { row, pres, slide: null, step: there ? step : undefined };
+      this.at = left
+        ? { row: null, pres: from, slide: left, among: this.living(from) }
+        : { row, pres, slide: null, step: there ? step : undefined };
       this.forget();
       return;
     }

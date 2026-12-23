@@ -279,6 +279,45 @@ describe('what comes back as it is now', () => {
   });
 });
 
+it('a slide put in just after the one cleared, that then deleted: Oops knows which side of it that is, and Next never passes it over', () => {
+  for (const [from, all, rest] of [
+    ['AB', 'ABC', 'C'],
+    ['ABD', 'ABCD', 'CD'],
+  ] as const) {
+    const s = show();
+    s.edit(from);
+    s.press(PRESS_ROW(1), 'clearAll');
+    // C put in after B; B deleted, then A.
+    s.edit(all);
+    s.edit(all.replace('B', ''));
+    s.edit(rest);
+    expect(s.promised()).toBe('C');
+    s.press('oops');
+    expect([s.hall(), s.promised()], 'after Oops').toEqual(['B', 'C']);
+    // A back, by Undo: on the other side of it.
+    s.edit(`A${rest}`);
+    expect([s.hall(), s.promised()], 'A back').toEqual(['B', 'C']);
+    s.press('next');
+    expect(s.hall()).toBe('C');
+  }
+});
+
+it('a row put in just after the live one, that then taken out: Oops knows which side of it that is', () => {
+  const [first, live, after] = [picture('i-1'), deck('i-p', 'p'), picture('i-2')];
+  const s = show([first, live]);
+  s.edit('A');
+  s.press(PRESS_ROW(0), 'clearAll');
+  s.edit('A', 'other');
+  s.edit('AB');
+  s.edit('A');
+  s.rows([first, live, after]);
+  s.rows([first, after]);
+  s.rows([after]);
+  expect(s.promised()).toBe('m-i-2');
+  s.press('oops');
+  expect([s.hall(), s.promised()], 'after Oops').toEqual(['A', 'm-i-2']);
+});
+
 describe('a row pressed in a list a moment old', () => {
   it('puts up its own slide, not the one now at its number', () => {
     const s = show();

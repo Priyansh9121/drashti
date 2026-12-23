@@ -56,7 +56,7 @@ export function placeNow(
   const its = at !== undefined && (anew || !fewer) ? { at } : null;
   // Two long lists much unlike (thousands of pictures shuffled) would hold the show up: the nearest of its places, or
   // after the last one before it that is there still.
-  if (a.length * b.length > 1_000_000) {
+  if (a.length * b.length > 250_000) {
     const still = new Set<string | undefined>(b);
     const before = near(old.slice(head, was.at).findLast((r) => still.has(r)));
     return its ?? { goneAt: before === undefined ? head : before + 1 };
