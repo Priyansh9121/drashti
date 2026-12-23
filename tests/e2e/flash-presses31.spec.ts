@@ -330,6 +330,7 @@ async function framesWhilePressed(u: Up, kind: TransitionKind, ms: number): Prom
       const answers: Promise<unknown>[] = [];
       for (const [i, slideIndex] of [1, 0, 1, 0].entries()) {
         const left = from + i * everyMs - performance.now();
+        // eslint-disable-next-line no-restricted-syntax -- the presses' own pace, four in a second, is what is tried
         if (left > 0) await new Promise((done) => setTimeout(done, left));
         at.push(performance.timeOrigin + performance.now());
         answers.push(d.engine.dispatch({ type: 'goLive', presentationId: id, slideIndex }));

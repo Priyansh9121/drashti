@@ -8,7 +8,7 @@ import { ClockStyleContext } from '../clock-style';
 import { drawsWithoutChip } from '../chipless';
 import { framesAhead, showStands } from './ahead';
 import type { ShowFrame } from './frame';
-import { canvasSize, drawShow, hidden, showFont } from './paint';
+import { canvasSize, drawShow, hidden, showReady } from './paint';
 
 /*
  * The pictures of the library's animated timers, made before one goes up (alpha.31, ahead.ts), at the very size this
@@ -111,7 +111,7 @@ export function ShowsAhead({
         const { w, h } = canvasSize((seen * width) / canvas.width, width, height, drawsWithoutChip());
         frames = framesAhead({ look, timer, style: now.current.style }, engineNow(), w, h);
         ready = false;
-        void showFont(frames[0]?.font ?? '').then(() => {
+        void showReady(show, frames[0]?.font ?? '').then(() => {
           ready = true;
         });
         return true;

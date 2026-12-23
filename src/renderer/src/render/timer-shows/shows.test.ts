@@ -6,7 +6,7 @@ import { showMoment, standing } from './moment';
 import type * as Shows from './shows';
 
 /*
- * The fourteen animated timers, each held to what every one must be (alpha.31): the same picture for the same moment on
+ * The animated timers, each held to what every one must be (alpha.31): the same picture for the same moment on
  * every screen, whatever that screen drew before; no chance and no clock of its own; nothing dear in a frame; and right
  * at every size, with every time and in every state a hall can meet.
  */

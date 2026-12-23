@@ -18,6 +18,7 @@ import {
   metalFor,
   mix,
   numberAlone,
+  picture,
   put,
   quiet,
   quietLabel,
@@ -334,6 +335,8 @@ function wayFor(f: ShowFrame): Way {
         else strand(ctx, way, s, r, gap, LIT, 1);
         ctx.restore();
       }
+    // The lights of the bursts too: each would be made as its burst opens.
+    for (const b of BURSTS) light(b.hex);
     const over = x.map((_, i) => {
       for (let j = 0; j < i - 7; j++)
         if (Math.hypot((x[i] ?? 0) - (x[j] ?? 0), (y[i] ?? 0) - (y[j] ?? 0)) < 3.4 * r) return true;
@@ -718,6 +721,17 @@ function ropeOf(way: Way, from: number, to: number): HTMLCanvasElement {
   return way.laid;
 }
 
+/** The warmth the numbers stand in: a picture of the canvas's own size, for a new gradient in every frame is dear. */
+const warmth = (f: ShowFrame, x: number, y: number): HTMLCanvasElement =>
+  picture(`fuse ${[f.w, f.h, x, y, f.numbers.w].map(String).join(' ')}`, f.w, f.h, (ctx) => {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, f.numbers.w * 0.56);
+    g.addColorStop(0, clear('#b4520f', 0.6));
+    g.addColorStop(0.5, clear('#8a3a0a', 0.216));
+    g.addColorStop(1, clear('#8a3a0a', 0));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, f.w, f.h);
+  });
+
 export const fuse: DrawShow = (ctx, f) => {
   const { t, left, past } = f;
   const whole = left === null || f.share <= 0 ? 0 : left / f.share;
@@ -741,12 +755,9 @@ export const fuse: DrawShow = (ctx, f) => {
   const mid = box.y + box.h / 2;
   const lit = past === null ? 1 : 1 - unit(past / 700);
   if (lit > 0) {
-    const warm = ctx.createRadialGradient(cx, mid, 0, cx, mid, box.w * 0.56);
-    warm.addColorStop(0, clear('#b4520f', lit * (0.34 + 0.04 * Math.sin(t / 1900) + 0.2 * beat)));
-    warm.addColorStop(0.5, clear('#8a3a0a', lit * (0.12 + 0.08 * beat)));
-    warm.addColorStop(1, clear('#8a3a0a', 0));
-    ctx.fillStyle = warm;
-    ctx.fillRect(0, 0, f.w, f.h);
+    ctx.globalAlpha = (lit * (0.34 + 0.04 * Math.sin(t / 1900) + 0.2 * beat)) / 0.6;
+    ctx.drawImage(warmth(f, cx, mid), 0, 0);
+    ctx.globalAlpha = 1;
   }
   if (past === null) {
     for (let i = 0; i < 2; i++) {

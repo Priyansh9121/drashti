@@ -5,7 +5,7 @@ import { getCurrentEngineState } from '../engine/engine-store';
 import { somethingLive } from '../engine/something-live';
 import { END_MS } from '../render/timer-shows/frame';
 import { showMoment } from '../render/timer-shows/moment';
-import { drawShow, showFont } from '../render/timer-shows/paint';
+import { drawShow, showReady } from '../render/timer-shows/paint';
 import { whenFree } from '../ui/when-free';
 
 /*
@@ -92,7 +92,7 @@ export function TimerShowPicture({
         frame = requestAnimationFrame(step);
       });
     };
-    void showFont(showMoment(shown, 0, 2, 2).font).then(playing ? play : rest);
+    void showReady(show, showMoment(shown, 0, 2, 2).font).then(playing ? play : rest);
     return () => {
       here = false;
       cancel();
