@@ -155,7 +155,7 @@ function PracticeSlides() {
                   runPractice({ goTo: i });
                 }}
                 className={cx(
-                  'w-full overflow-hidden rounded-lg border-2 bg-black text-left',
+                  'w-full overflow-hidden rounded-lg border-2 bg-black bg-clip-padding text-left',
                   on ? 'border-live-edge shadow-live-thumb' : 'border-line shadow-thumb hover:border-field',
                 )}
               >

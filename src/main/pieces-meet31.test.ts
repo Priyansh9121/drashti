@@ -125,3 +125,20 @@ it('the keys of LIVE’s own rows stand inside their row, and the last row stand
   );
   expect(Number(/padding-bottom: (\d+)px;/u.exec(last?.body ?? '')?.[1])).toBeGreaterThanOrEqual(8);
 });
+
+it('a slide’s small picture has a thin line round it, not a black frame: its black stops at its edge', () => {
+  // A light colour's line lets what is under it through: over the picture's own black it was black, on every slide alike.
+  const pictures = ['editor/SlideEditor.tsx', 'editor/MediaPicker.tsx', 'practice/PracticeShow.tsx'].flatMap(
+    (file) =>
+      (
+        readFileSync(join(import.meta.dirname, '../renderer/src', file), 'utf8').match(
+          /(?<=['"])[^'"\n]*\bborder-2 [^'"\n]*\bbg-black\b[^'"\n]*/gu,
+        ) ?? []
+      ).map((classes) => ({ file, classes })),
+  );
+  expect(pictures).toHaveLength(4);
+  for (const { file, classes } of pictures) expect(classes, file).toMatch(/\bbg-clip-padding\b/u);
+  // The slide open in the editor wears its keys' metal, as every chosen row does, not black beside gold.
+  const rail = RULES.filter((r) => r.selectors.includes('[data-editor-slide][data-current]::before'));
+  expect(rail.some((r) => r.body.includes('background-color: var(--console-chosen-edge,'))).toBe(true);
+});
