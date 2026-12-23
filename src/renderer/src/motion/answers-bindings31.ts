@@ -192,12 +192,14 @@ export function installAnswers31(doc: Document): () => void {
 
   const quiet = { capture: true, passive: true };
   win.addEventListener('pointerdown', pointerDown, quiet);
+  win.addEventListener('keydown', keyDown, quiet);
   win.addEventListener('click', click, quiet);
   doc.addEventListener('change', changed, quiet);
   doc.addEventListener('invalid', invalid, quiet);
   return () => {
     watching?.();
     win.removeEventListener('pointerdown', pointerDown, true);
+    win.removeEventListener('keydown', keyDown, true);
     win.removeEventListener('click', click, true);
     doc.removeEventListener('change', changed, true);
     doc.removeEventListener('invalid', invalid, true);

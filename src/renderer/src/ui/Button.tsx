@@ -160,7 +160,7 @@ export function Button({
       data-console-button30=""
       data-work-id30={workId}
       data-console-work-state30={workState}
-      data-console-work-morph30={paint.bar ? 'bar' : undefined}
+      data-console-work-morph30={paint.morph}
       data-console-work-face-owner30={paint.enabled && workState !== undefined ? '' : undefined}
       aria-busy={workState === 'busy' || undefined}
       {...props}
@@ -284,7 +284,7 @@ export function IconButton({
         aria-busy={workState === 'busy' || undefined}
         data-work-id30={workId}
         data-console-work-state30={workState}
-        data-console-work-morph30={paint.bar ? 'bar' : undefined}
+        data-console-work-morph30={paint.morph}
         data-console-work-face-owner30={paint.enabled && workState !== undefined ? '' : undefined}
         data-variant={variant}
         data-console-button30=""
