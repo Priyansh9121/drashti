@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { APPROVED_COLOURS_30 } from '../shared/appearance/approved-look30';
-import { contrastRatio, over } from '../shared/contrast';
+import { contrastRatio } from '../shared/contrast';
 import { glass31, parts31, said31 } from './testing/glass31';
 
 /* The switches' beads and the Pro / Simple knob (styles/buttons31.css, 9 and 10): glass over the switch's colour. */
