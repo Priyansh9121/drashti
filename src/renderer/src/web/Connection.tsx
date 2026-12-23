@@ -1,20 +1,6 @@
-import { useEffect, useState } from 'react';
 import { cx } from '../ui/cx';
+import { useDeviceNow } from '../ui/device-now';
 import { useFeed } from './feed';
-
-/** This device's own time, redrawn every second (the wait before trying again is on its clock). */
-function useDeviceSecond(): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => {
-      setNow(Date.now());
-    }, 1000);
-    return () => {
-      clearInterval(t);
-    };
-  }, []);
-  return now;
-}
 
 /**
  * Whether this device is connected to Drashti, always in sight: Connected,
@@ -24,7 +10,7 @@ export function ConnectionChip({ className }: { className?: string }) {
   const state = useFeed((s) => s.state);
   const retryAt = useFeed((s) => s.retryAt);
   const reason = useFeed((s) => s.reason);
-  const now = useDeviceSecond();
+  const now = useDeviceNow();
   const wait = retryAt ? Math.max(0, Math.ceil((retryAt - now) / 1000)) : 0;
   return (
     <span

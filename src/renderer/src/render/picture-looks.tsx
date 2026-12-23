@@ -10,7 +10,7 @@ import {
   displayUrl,
   mediaUrl,
 } from '../../../shared/media';
-import type { EditLayout, LiveZoom, PictureLook, PixelSize } from '../../../shared/picture-look';
+import type { LiveZoom, PercentBox, PictureLook, PixelSize } from '../../../shared/picture-look';
 import type { ShapeOverride } from '../../../shared/video-shape';
 import {
   copyStep,
@@ -264,7 +264,7 @@ const fitOf = (style: CSSProperties): 'contain' | 'cover' | 'fill' =>
   style.objectFit === 'cover' ? 'cover' : style.objectFit === 'fill' ? 'fill' : 'contain';
 
 /** A part of a box, in percent, as a style. */
-const placed = (b: EditLayout['frame']): CSSProperties => ({
+export const placed = (b: PercentBox): CSSProperties => ({
   position: 'absolute',
   left: `${String(b.left)}%`,
   top: `${String(b.top)}%`,
