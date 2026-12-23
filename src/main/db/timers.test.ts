@@ -255,4 +255,24 @@ describe('timers in the library', () => {
     repo.update(id, startCountdownFields('19:45'));
     expect(now()?.look).toEqual(START_COUNTDOWN_LOOK);
   });
+
+  it('a removed timer comes back where it stood in the list; its place taken since, at the end (alpha.31)', () => {
+    const repo = new TimerRepo(openDatabase(':memory:'));
+    const names = () => repo.list().map((t) => t.name);
+    const make = (name: string) => repo.create({ ...startCountdownFields('19:30'), name });
+    const back = (id: string, meanwhile: () => void = () => undefined) => {
+      const was = repo.list().find((t) => t.id === id);
+      repo.remove(id);
+      meanwhile();
+      if (was) repo.put(was);
+    };
+    const [, b = '', c = ''] = ['A', 'B', 'C'].map(make);
+    back(b);
+    expect(names()).toEqual(['A', 'B', 'C']);
+    back(c);
+    expect(names()).toEqual(['A', 'B', 'C']);
+    // The last one's place goes to the next one made: neither is lost.
+    back(c, () => make('D'));
+    expect(names()).toEqual(['A', 'B', 'D', 'C']);
+  });
 });
