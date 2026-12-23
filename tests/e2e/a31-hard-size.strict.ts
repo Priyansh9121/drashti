@@ -552,7 +552,11 @@ test('a playlist of 30, 100 and 300 rows: opened, a row moved, a third taken out
       );
       const say = async (what: string, action: () => Promise<void>) =>
         told.push(`  ${what}, ${String(length)} rows: ${await drawnAgain(action)}`);
-      await say('opened', () => open(i));
+      const TIMES = Number(process.env['A31_TIMES'] ?? '1');
+      for (let n = 0; n < TIMES; n++) {
+        if (n > 0) await open(0);
+        await say('opened', () => open(i));
+      }
       if (process.env['A31_PROFILE'] && length > 30) {
         await open(0);
         told.push(await profiled(`opened ${String(length)}`, () => open(i)));
@@ -571,7 +575,7 @@ test('a playlist of 30, 100 and 300 rows: opened, a row moved, a third taken out
         await shows(length, true);
       };
       note('a row moved', await cost(2, move));
-      await say('a row moved', move);
+      for (let n = 0; n < TIMES; n++) await say('a row moved', move);
       if (process.env['A31_PROFILE'] && length > 30)
         told.push(await profiled(`moved ${String(length)}`, move));
       const third = rows.slice(5, 5 + Math.round(length / 3));
@@ -585,8 +589,14 @@ test('a playlist of 30, 100 and 300 rows: opened, a row moved, a third taken out
       };
       note('a third taken out', await cost(1, out));
       note('a third put back', await cost(1, back));
-      await say('a third taken out', out);
-      await say('a third put back', back);
+      if (process.env['A31_PROFILE'] && length > 30) {
+        told.push(await profiled(`taken out ${String(length)}`, out));
+        await back();
+      }
+      for (let n = 0; n < TIMES; n++) {
+        await say('a third taken out', out);
+        await say('a third put back', back);
+      }
       if (process.env['A31_PROFILE'] && length > 30) {
         await out();
         told.push(await profiled(`put back ${String(length)}`, back));
@@ -744,6 +754,242 @@ test('a row moved in a playlist of 30 styles the numbers under it, not the whole
     });
     expect(slides).toBeGreaterThan(400);
     expect(moved, `styled as a row moved over ${String(slides)} slides`).toBeLessThan(slides * 3);
+  } finally {
+    await app.close();
+  }
+});
+
+/** What is seen of a long list at each frame: where the row under watch is drawn, how far it is wound, what has the keys. */
+interface Seen {
+  readonly at: number;
+  readonly top: number | null;
+  readonly under: string;
+  readonly keys: string;
+  readonly picture: boolean;
+}
+
+/*
+ * While the hand is on a long list and many rows come back into it: the row that is live does not move under the mouse,
+ * the keyboard stays where it was, and Next is answered between two turns of drawing.
+ */
+test('rows put back above the live one: nothing moves under the hand, and Next is answered meanwhile', async () => {
+  test.setTimeout(900_000);
+  try {
+    await start(Math.min(...SHARES));
+    const COUNT = Number(process.env['A31_ROWS'] ?? '300');
+    const list = await win.evaluate(async (count) => {
+      const { playlists } = (globalThis as PageGlobals).drashti;
+      const [first] = (await playlists.tree()) as unknown as { id: string; name: string }[];
+      if (!first) throw new Error('no playlist');
+      const all = await playlists.items(first.id);
+      if (all.length > count) {
+        const done = await playlists.removeItems(all.slice(count).map((item) => item.id));
+        if (!done.ok) throw new Error(done.message);
+      }
+      const rows = all.slice(0, count).map(({ id, kind }) => ({ id, kind }));
+      return { id: first.id, name: first.name, rows };
+    }, COUNT);
+    const ask = (what: 'moveItems' | 'removeItems' | 'restoreItems', asked: string[]) =>
+      win.evaluate(
+        async ({ what, id, asked }) => {
+          const { playlists } = (globalThis as PageGlobals).drashti;
+          const done = await (what === 'moveItems'
+            ? playlists.moveItems(id, asked, 0)
+            : playlists[what](asked));
+          if (!done.ok) throw new Error(done.message);
+        },
+        { what, id: list.id, asked },
+      );
+    await win
+      .getByTestId('playlist-tree')
+      .getByTestId('playlist-node')
+      .filter({ hasText: list.name })
+      .click();
+    await shows(COUNT, true, list.name);
+    const told: string[] = [];
+    const tell = (line: string) => {
+      told.push(line);
+      writeFileSync(join(OUT, 'under-the-hand.txt'), `${told.join('\n')}\n`);
+    };
+
+    // A slide in the middle of the list goes live by a click, and the mouse stays on it.
+    const middle = list.rows.findIndex(({ kind }, i) => i > COUNT / 2 && kind === 'presentation');
+    const watched = list.rows[middle]?.id ?? '';
+    const slide = win.locator(`[data-item-row="${watched}"] [data-testid="slide-thumb"]`).nth(3);
+    await slide.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const box = await slide.boundingBox();
+    if (!box) throw new Error('the slide is not in sight');
+    await win.mouse.move(box.x + 60, box.y + box.height / 2);
+    await win.mouse.click(box.x + 60, box.y + box.height / 2);
+    await win.waitForFunction(
+      (id) =>
+        document
+          .querySelector(`[data-item-row="${id}"] [data-testid="slide-thumb"][aria-current]`)
+          ?.getAttribute('data-index') === '3',
+      watched,
+    );
+    /** Looks at the row at each frame until told to stop; what is under the mouse, too. */
+    const watch = (selector: string) =>
+      win.evaluate(
+        ({ selector, x, y }) => {
+          const kept = globalThis as unknown as { seen31?: Seen[]; stop31?: boolean };
+          const seen: Seen[] = (kept.seen31 = []);
+          kept.stop31 = false;
+          const look = () => {
+            const row = document.querySelector<HTMLElement>(selector);
+            const under = document.elementFromPoint(x, y);
+            const keys = document.activeElement;
+            seen.push({
+              at: performance.now(),
+              top: row ? row.getBoundingClientRect().top : null,
+              under: `${under?.closest('[data-item-row]')?.getAttribute('data-item-row') ?? ''} ${under?.closest('[data-index]')?.getAttribute('data-index') ?? ''}`,
+              keys: `${keys?.closest('[data-item-row]')?.getAttribute('data-item-row') ?? keys?.tagName ?? ''} ${keys?.getAttribute('data-testid') ?? ''}`,
+              picture: (row?.querySelector('[data-slide-preview], [data-label]')?.childElementCount ?? 0) > 0,
+            });
+            if (!kept.stop31) requestAnimationFrame(look);
+          };
+          requestAnimationFrame(look);
+        },
+        { selector, x: box.x + 60, y: box.y + box.height / 2 },
+      );
+    const seen = () =>
+      win.evaluate(() => {
+        const kept = globalThis as unknown as { seen31?: Seen[]; stop31?: boolean };
+        kept.stop31 = true;
+        return kept.seen31 ?? [];
+      });
+    const summary = (all: Seen[]) => {
+      const places = [...new Set(all.map((s) => (s.top === null ? 'gone' : s.top.toFixed(0))))];
+      const last = all.at(-1);
+      const gaps = all
+        .slice(1)
+        .map((s, i) => s.at - (all[i]?.at ?? 0))
+        .sort((a, b) => b - a);
+      return (
+        `${String(all.length)} frames, the longest wait for one ${(gaps[0] ?? 0).toFixed(0)} ms; ` +
+        `its top ${places.slice(0, 12).join(' ')}; under the mouse ${[...new Set(all.map((s) => s.under))].slice(0, 6).join(', ')}; ` +
+        `the keys at ${[...new Set(all.map((s) => s.keys))].slice(0, 6).join(', ')}; ends at ${String(last?.top?.toFixed(0))}`
+      );
+    };
+
+    const above = list.rows.slice(5, 5 + Math.round(COUNT / 3)).map(({ id }) => id);
+    const onLive = `[data-item-row="${watched}"] [data-testid="slide-thumb"][data-index="3"]`;
+    await watch(onLive);
+    await ask('removeItems', above);
+    await shows(COUNT - above.length, true);
+    tell(`${String(above.length)} rows above the live one taken out: ${summary(await seen())}`);
+    await watch(onLive);
+    await ask('restoreItems', above);
+    await shows(COUNT, true);
+    const still = await seen();
+    tell(`put back: ${summary(still)}`);
+
+    // Next, again and again, while they come back once more: how long each press waited for the page.
+    await ask('removeItems', above);
+    await shows(COUNT - above.length, true);
+    await win.evaluate(() => {
+      const kept = globalThis as unknown as { waited31?: number[] };
+      const waited = (kept.waited31 = [] as number[]);
+      document.addEventListener(
+        'keydown',
+        (e) => {
+          const from = e.timeStamp;
+          requestAnimationFrame(() => waited.push(performance.now() - from));
+        },
+        true,
+      );
+    });
+    let coming = true;
+    const all = (async () => {
+      await ask('restoreItems', above);
+      await shows(COUNT, true);
+      coming = false;
+    })();
+    // Written by the loop above: eslint cannot see it change.
+    const going = () => coming;
+    while (going()) await win.keyboard.press('ArrowRight');
+    await all;
+    const waited = await win.evaluate(
+      () => (globalThis as unknown as { waited31?: number[] }).waited31 ?? [],
+    );
+    waited.sort((a, b) => b - a);
+    tell(
+      `Next pressed ${String(waited.length)} times meanwhile: from the press to the next frame at most ${waited
+        .slice(0, 5)
+        .map((t) => t.toFixed(0))
+        .join(', ')} ms`,
+    );
+
+    // The keyboard, on a row the mouse is not on: up a place by Alt and the arrow, and brought from the end by Undo.
+    await win.mouse.move(2, 2);
+    const near = list.rows[middle + 3]?.id ?? '';
+    const name = (id: string) => win.locator(`[data-item-row="${id}"] [data-testid="playlist-item"]`);
+    await name(near).evaluate((el) => {
+      el.scrollIntoView({ block: 'center', behavior: 'instant' });
+      el.focus();
+    });
+    await watch(`[data-item-row="${near}"] [data-testid="playlist-item"]`);
+    await win.keyboard.press('Alt+ArrowUp');
+    await win.waitForFunction(
+      ({ near, was }) =>
+        document.querySelector(`[data-item-row="${near}"]`)?.getAttribute('data-item-index') ===
+        String(was - 1),
+      { near, was: middle + 3 },
+    );
+    await painted();
+    tell(`Alt+Up: ${summary(await seen())}`);
+    const keysAt = () =>
+      win.evaluate(
+        () => document.activeElement?.closest('[data-item-row]')?.getAttribute('data-item-row') ?? '',
+      );
+    expect(await keysAt(), 'the keyboard after Alt+Up').toBe(near);
+
+    const last = list.rows.at(-1)?.id ?? '';
+    await name(last).evaluate((el) => {
+      el.scrollIntoView({ block: 'center', behavior: 'instant' });
+      el.focus();
+    });
+    await watch(`[data-item-row="${last}"] [data-testid="playlist-item"]`);
+    await ask('moveItems', [last]);
+    await win.waitForFunction(
+      (last) => document.querySelector('[data-item-row]')?.getAttribute('data-item-row') === last,
+      last,
+    );
+    await painted();
+    tell(`the last row, with the keyboard on it, brought to the start: ${summary(await seen())}`);
+    expect(await keysAt(), 'the keyboard on a row brought to the start').toBe(last);
+
+    // From the end to the start by the mouse: the list is wound to its start with the row in the hand.
+    const dragged = list.rows.at(-2)?.id ?? '';
+    await name(dragged).evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const from = await name(dragged).boundingBox();
+    if (!from) throw new Error('the row to drag is not in sight');
+    const [x, y] = [from.x + from.width / 2, from.y + from.height / 2];
+    await win.mouse.move(x, y);
+    await win.mouse.down();
+    await win.mouse.move(x + 6, y + 6, { steps: 3 });
+    await win.mouse.move(x + 14, y + 14, { steps: 3 });
+    await win.getByTestId('playlist-items').evaluate((el) => el.scrollTo({ top: 0, behavior: 'instant' }));
+    const first = await name(last).boundingBox();
+    if (!first) throw new Error('the first row is not in sight');
+    await win.mouse.move(first.x + first.width / 2, first.y + 4, { steps: 8 });
+    await watch(`[data-item-row="${dragged}"]`);
+    await win.screenshot({ path: join(OUT, 'drag 0 in the hand.png') });
+    await win.mouse.up();
+    for (let i = 1; i <= 6; i++) await win.screenshot({ path: join(OUT, `drag ${String(i)}.png`) });
+    await win.waitForFunction(
+      (dragged) => document.querySelector('[data-item-row]')?.getAttribute('data-item-row') === dragged,
+      dragged,
+    );
+    await win.screenshot({ path: join(OUT, 'drag 7 there.png') });
+    const drag = await seen();
+    tell(`dragged from the end to the start: ${summary(drag)}`);
+    tell(`its picture was missing in ${String(drag.filter((s) => !s.picture).length)} frames`);
+
+    const tops = still.flatMap((s) => (s.top === null ? [] : [s.top]));
+    expect(Math.max(...tops) - Math.min(...tops), 'the live row moved under the mouse (px)').toBeLessThan(2);
+    expect(waited.length).toBeGreaterThan(3);
+    expect(drag.filter((s) => !s.picture)).toEqual([]);
   } finally {
     await app.close();
   }
