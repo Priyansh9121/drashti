@@ -1,0 +1,631 @@
+import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { chooseMenuItem, closeLibrary, importAndGetIds, openLibrary, type PageGlobals } from './helpers';
+import { makeTestVideo } from './test-media';
+import { launchMotionApp } from './ui29-operator-motion-native';
+import { sizeOperatorWindow } from './window-size';
+
+/*
+ * alpha.31's small answers (the owner's twenty small movements; src/renderer/src/motion/answers31.ts): each plays on the
+ * right part right after its press, what is pressed works at once, nothing is left behind, and with reduced motion, or for
+ * a press made on the keyboard, none of them plays while everything still works.
+ */
+
+interface Play {
+  on: string;
+  what: string[];
+  ms: number;
+  first: Record<string, unknown>;
+}
+type Watch = typeof globalThis & { plays31?: { seen: Play[]; hold: boolean; held: Animation[] } };
+
+/** Every movement a script starts in the page from now on, by the part it is on. */
+async function watch(page: Page, hold = false): Promise<void> {
+  await page.evaluate((hold) => {
+    const w = globalThis as Watch;
+    if (w.plays31) {
+      Object.assign(w.plays31, { seen: [], hold, held: [] });
+      return;
+    }
+    const plays = { seen: [] as Play[], hold, held: [] as Animation[] };
+    w.plays31 = plays;
+    const own = Object.getOwnPropertyDescriptor(Element.prototype, 'animate')?.value as Element['animate'];
+    const parts = [
+      '[data-answer-old31]',
+      '[data-answer-face31]',
+      '[data-answer-layer31="words"] *',
+      '[data-answer-layer31="notice"]',
+      '[data-answer-layer31="edge"]',
+      '[data-console-choice-surface30]',
+      '[data-console-choice-exit]',
+      '[data-console-label30]',
+      '[role="menuitem"]',
+      'circle, path, polyline',
+      '[role="dialog"]',
+      'input',
+    ];
+    Element.prototype.animate = function (this: Element, frames, options) {
+      const animation = own.call(this, frames, options);
+      const effect = animation.effect;
+      if (!(effect instanceof KeyframeEffect)) return animation;
+      const keys = effect.getKeyframes();
+      const { delay, duration } = effect.getComputedTiming();
+      // A tick box's parts, and a folding menu's words, are in a closed root of their own.
+      const host = this.getRootNode() instanceof ShadowRoot ? 'in a closed root' : null;
+      plays.seen.push({
+        on: host ?? parts.find((part) => this.matches(part)) ?? this.localName,
+        what: Object.keys(keys[0] ?? {})
+          .filter((key) => !['offset', 'computedOffset', 'easing', 'composite'].includes(key))
+          .sort(),
+        ms: Math.round(Number(delay) + Number(duration)),
+        first: { ...keys[0] },
+      });
+      if (plays.hold) {
+        animation.pause();
+        plays.held.push(animation);
+      }
+      return animation;
+    };
+  }, hold);
+}
+const seen = (page: Page): Promise<Play[]> => page.evaluate(() => (globalThis as Watch).plays31?.seen ?? []);
+const on = async (page: Page, part: string): Promise<Play[]> =>
+  (await seen(page)).filter((play) => play.on === part);
+/** What was held goes on to its end. */
+const letGo = (page: Page) =>
+  page.evaluate(() => {
+    const plays = (globalThis as Watch).plays31;
+    if (!plays) return;
+    plays.hold = false;
+    for (const animation of plays.held) if (animation.playState === 'paused') animation.play();
+  });
+
+/** Nothing plays any more but a light on words, and nothing that was painted for an answer is in the page. */
+async function nothingLeft(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(() => ({
+        playing: document
+          .getAnimations()
+          .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity && a.playState !== 'finished')
+          .length,
+        paint: document.querySelectorAll(
+          '[data-answer-old31], [data-answer-face31], [data-answer-layer31], [data-console-choice-exit], [data-dissolving31]',
+        ).length,
+        held: [...document.querySelectorAll<HTMLElement>('[style*="will-change"]')].length,
+      })),
+    )
+    .toEqual({ playing: 0, paint: 0, held: 0 });
+}
+const boxOf = async (part: Locator) => {
+  const box = await part.boundingBox();
+  if (!box) throw new Error('not on screen');
+  return box;
+};
+/** Where the part of a menu's face that is drawn stands now, by its cut. */
+const drawnOf = (face: Locator) =>
+  face.evaluate((node) => {
+    const box = node.getBoundingClientRect();
+    const [cut = ''] = getComputedStyle(node).clipPath.split('round');
+    const sides = [...cut.matchAll(/-?[\d.]+(?=px)/gu)].map(Number);
+    const [top = 0, right = top, bottom = top, left = right] = sides;
+    return {
+      x: box.left + left,
+      y: box.top + top,
+      width: box.width - left - right,
+      height: box.height - top - bottom,
+    };
+  });
+/** The ✕ the browser draws at the end of a search box. */
+async function pressItsCross(page: Page, search: Locator): Promise<void> {
+  const box = await boxOf(search);
+  const inside = await search.evaluate((node) => parseFloat(getComputedStyle(node).paddingRight));
+  await page.mouse.click(box.x + box.width - inside - 6, box.y + box.height / 2);
+}
+const sendNotice = (app: ElectronApplication, text: string) =>
+  app.evaluate(({ BrowserWindow }, said) => {
+    for (const w of BrowserWindow.getAllWindows())
+      if (w.webContents.getURL().includes('index.html')) w.webContents.send('app:notice', { text: said });
+  }, text);
+
+async function start() {
+  const { app, win } = await launchMotionApp({
+    DRASHTI_TEST_MOTION_AT_START: 'lively',
+    DRASHTI_TEST_SEED_PLACEHOLDERS: '',
+  });
+  const errors: string[] = [];
+  win.on('pageerror', (e) => errors.push(e.message));
+  await sizeOperatorWindow(app, win, { width: 1440, height: 860 });
+  await win.evaluate(async () => {
+    const d = (globalThis as PageGlobals).drashti;
+    for (const name of ['Placeholder aarti', 'Placeholder kirtan'])
+      await d.library.newFromWords(name, 'Placeholder words one\n\nPlaceholder words two');
+  });
+  return { app, win, errors };
+}
+const motion = (win: Page) => expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'on');
+
+test('a menu grows out of its own button, its first row pressed at once, and folds back; a right-click’s grows from the pointer', async () => {
+  const { app, win, errors } = await start();
+  try {
+    const sheet = await openLibrary(win);
+    await motion(win);
+    await nothingLeft(win);
+    const importer = sheet.getByRole('button', { name: 'Import…', exact: true });
+    const button = await boxOf(importer);
+    await watch(win, true);
+    await importer.click();
+    const menu = win.getByRole('menu', { name: 'Import', exact: true });
+    await expect(menu).toBeVisible();
+    const [grows] = await on(win, '[data-console-choice-surface30]');
+    expect([grows?.what, grows?.ms]).toEqual([['clipPath'], 220]);
+    // Its first frame is the button's own rectangle.
+    const first = await drawnOf(menu.locator('[data-console-choice-surface30]'));
+    for (const side of ['x', 'y', 'width', 'height'] as const)
+      expect(first[side], `the face's ${side}`).toBeCloseTo(button[side], 0);
+    // Its rows follow 18 ms apart, and are all there in 240 ms.
+    const rows = await on(win, '[role="menuitem"]');
+    expect(rows.map((r) => r.ms - (rows[0]?.ms ?? 0))).toEqual(rows.map((_, i) => i * 18));
+    for (const play of await seen(win)) expect(play.ms).toBeLessThanOrEqual(240);
+    // Held at its first frame, what is pressed is under the pointer already: the row's own top edge.
+    const item = menu.getByRole('menuitem').last();
+    const row = await boxOf(item);
+    expect(
+      await item.evaluate((node, at) => node.contains(document.elementFromPoint(at.x, at.y)), {
+        x: row.x + 4,
+        y: row.y + 2,
+      }),
+    ).toBe(true);
+    await letGo(win);
+    await nothingLeft(win);
+    expect(await boxOf(item), 'a row never moved').toEqual(row);
+    expect(await boxOf(importer), 'nor did the button').toEqual(button);
+
+    await watch(win);
+    await win.mouse.click(720, 800);
+    await expect(menu).toHaveCount(0);
+    const folds = await on(win, '[data-console-choice-exit]');
+    // Its line, and its ground inside that.
+    expect(folds.map((f) => [f.what, f.ms])).toEqual([
+      [['clipPath'], 130],
+      [['clipPath'], 130],
+      [['opacity'], 130],
+    ]);
+    // What its rows say goes back with it, and nobody can read or press it there.
+    expect((await on(win, 'in a closed root')).map((f) => [f.what, f.ms])).toEqual([[['opacity'], 90]]);
+    await nothingLeft(win);
+
+    // A second press on its own button only closes it.
+    await importer.click();
+    await expect(menu).toBeVisible();
+    await nothingLeft(win);
+    await importer.click();
+    await nothingLeft(win);
+    await expect(menu).toHaveCount(0);
+    await importer.click();
+    await expect(menu).toBeVisible();
+    await win.mouse.click(720, 800);
+    await nothingLeft(win);
+
+    // A right-click's menu, from the pointer's own place.
+    const at = await boxOf(win.getByTestId('presentation-row').first());
+    await watch(win, true);
+    await win.mouse.click(at.x + 90, at.y + 12, { button: 'right' });
+    await expect(win.getByRole('menu')).toBeVisible();
+    const from = await drawnOf(win.locator('[data-console-choice-surface30]'));
+    expect(from.x + from.width / 2).toBeCloseTo(at.x + 90, 0);
+    expect(from.y + from.height / 2).toBeCloseTo(at.y + 12, 0);
+    await letGo(win);
+    // By the keyboard nothing moves.
+    await watch(win);
+    await win.keyboard.press('Escape');
+    await expect(win.getByRole('menu')).toHaveCount(0);
+    expect(await on(win, '[data-console-choice-exit]')).toEqual([]);
+    await nothingLeft(win);
+    expect(errors).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a search box’s words dissolve as it is cleared, over a box that takes typing at once', async () => {
+  const { app, win, errors } = await start();
+  try {
+    await openLibrary(win);
+    await motion(win);
+    const search = win.getByTestId('library-search');
+    await search.click();
+    await search.fill('Placeholder kirtan');
+    // Taken out by the person's own hand, letter by letter or all at once, they are simply gone.
+    await watch(win, true);
+    await search.press('ControlOrMeta+a');
+    await search.press('Backspace');
+    await expect(search).toHaveValue('');
+    expect(await on(win, '[data-answer-layer31="words"] *')).toEqual([]);
+    // Nor for Escape: nothing moves for a key.
+    await search.fill('Placeholder kirtan');
+    await watch(win, true);
+    await search.press('Escape');
+    await expect(search).toHaveValue('');
+    await nothingLeft(win);
+    expect(await on(win, '[data-answer-layer31="words"] *')).toEqual([]);
+    await search.fill('Placeholder kirtan');
+    await watch(win, true);
+    await pressItsCross(win, search);
+    await expect(search).toHaveValue('');
+    await expect.poll(async () => (await on(win, '[data-answer-layer31="words"] *')).length).toBe(18);
+    for (const piece of await on(win, '[data-answer-layer31="words"] *')) {
+      expect(piece.what).toEqual(['filter', 'opacity', 'transform']);
+      expect(piece.ms).toBeLessThanOrEqual(280);
+    }
+    const layer = win.locator('[data-answer-layer31="words"]');
+    expect(
+      await layer.evaluate((node) => ({
+        hidden: node.getAttribute('aria-hidden'),
+        inert: (node as HTMLElement).inert,
+        words: node.textContent,
+        takes: getComputedStyle(node).pointerEvents,
+      })),
+    ).toEqual({ hidden: 'true', inert: true, words: '', takes: 'none' });
+    // Typed over the words still going: every letter is in the box.
+    await win.keyboard.type('aarti');
+    await expect(search).toHaveValue('aarti');
+    await letGo(win);
+    await nothingLeft(win);
+    expect(errors).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a dialog refused by a press shakes once in its red edge, again if it is pressed again, and never for typing', async () => {
+  const { app, win, errors } = await start();
+  try {
+    const sheet = await openLibrary(win);
+    await motion(win);
+    await sheet.getByRole('button', { name: 'New…' }).click();
+    const editor = win.getByTestId('words-editor');
+    await expect(editor).toBeVisible();
+    await nothingLeft(win);
+    const place = await boxOf(editor);
+    const make = editor.getByRole('button', { name: /^Make slides/ });
+    const shakes = async () =>
+      (await on(win, '[role="dialog"]')).filter((play) => play.what.includes('translate'));
+
+    await watch(win);
+    await make.click();
+    await expect(editor.getByText('Give the presentation a name.')).toBeVisible();
+    await expect.poll(async () => (await shakes()).map((play) => play.ms)).toEqual([320]);
+    expect((await on(win, '[data-answer-layer31="edge"]')).length).toBe(2);
+    await nothingLeft(win);
+    const after = await boxOf(editor);
+    expect([after.x, after.width]).toEqual([place.x, place.width]);
+
+    // The same press again, refused in the same words.
+    await watch(win);
+    await make.click();
+    await expect.poll(async () => (await shakes()).length).toBe(1);
+    await nothingLeft(win);
+
+    // Nor, refused all the same, for a press made on the keyboard.
+    await watch(win);
+    await make.press('Enter');
+    await expect(editor.getByText('Give the presentation a name.')).toBeVisible();
+    await nothingLeft(win);
+    expect(await seen(win)).toEqual([]);
+
+    // Words typed, one of them wrong or not, never shake it.
+    await watch(win);
+    const name = editor.getByRole('textbox').first();
+    await name.click();
+    await win.keyboard.type('Placeholder');
+    await expect(name).toHaveValue('Placeholder');
+    await nothingLeft(win);
+    expect(await shakes()).toEqual([]);
+    expect(errors).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Copy becomes Copied: its words, its icon and its tick, in a button that is its new size at once', async () => {
+  test.setTimeout(120_000);
+  const { app, win, errors } = await start();
+  try {
+    const file = await makeTestVideo(
+      win,
+      join(mkdtempSync(join(tmpdir(), 'drashti-a31-')), 'Placeholder.webm'),
+      {
+        seconds: 3,
+        hue: 200,
+        tone: 440,
+      },
+    );
+    await importAndGetIds(win, [file]);
+    // The person's own clipboard is left alone.
+    await app.evaluate(({ ipcMain }) => {
+      ipcMain.removeHandler('media:copy-details');
+      ipcMain.handle('media:copy-details', () => true);
+    });
+    const library = await openLibrary(win);
+    await motion(win);
+    const open = async () => {
+      await library.getByRole('tab', { name: 'Media', exact: true }).click();
+      await win.getByTestId('media-row').first().click({ button: 'right' });
+      await win.getByRole('menuitem', { name: 'Media information…' }).click();
+      const info = win.getByTestId('media-info');
+      await expect(info.getByRole('button', { name: 'Copy', exact: true })).toBeEnabled();
+      await nothingLeft(win);
+      return info;
+    };
+    const info = await open();
+    await watch(win, true);
+    await info.getByRole('button', { name: 'Copy', exact: true }).click();
+    const copied = info.getByRole('button', { name: 'Copied', exact: true });
+    await expect(copied).toBeVisible();
+    const [words, old, face] = [
+      await on(win, '[data-console-label30]'),
+      await on(win, '[data-answer-old31]'),
+      await on(win, '[data-answer-face31]'),
+    ];
+    expect(words.map((p) => [p.what, p.ms])).toEqual([[['filter', 'opacity', 'translate'], 200]]);
+    expect(old.map((p) => [p.what, p.ms])).toEqual([[['filter', 'opacity', 'translate'], 200]]);
+    expect(face.map((p) => [p.what, p.ms])).toEqual([[['clipPath'], 200]]);
+    const ticks = (await on(win, 'circle, path, polyline')).filter((p) =>
+      p.what.includes('strokeDashoffset'),
+    );
+    expect(ticks).toHaveLength(1);
+    expect(ticks[0]?.ms).toBeLessThanOrEqual(260);
+    // Held at the first frame, the button is its final size, reads as it says, and is pressed to its very edge.
+    const held = await boxOf(copied);
+    expect(
+      await copied.evaluate((node, at) => node.contains(document.elementFromPoint(at.x, at.y)), {
+        x: held.x + held.width - 3,
+        y: held.y + held.height / 2,
+      }),
+    ).toBe(true);
+    expect(await copied.textContent()).toBe('Copied');
+    await letGo(win);
+    await nothingLeft(win);
+    expect(await boxOf(copied)).toEqual(held);
+    expect(await copied.evaluate((node) => (node as HTMLElement).style.cssText), 'nothing held on it').toBe(
+      '',
+    );
+
+    // By the keyboard they are changed at once: nothing moves for a key.
+    await win.keyboard.press('Escape');
+    await expect(info).toHaveCount(0);
+    const again = await open();
+    await again.getByRole('button', { name: 'Copy', exact: true }).focus();
+    await watch(win);
+    await win.keyboard.press('Enter');
+    await expect(again.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
+    await expect(again.locator('button .lucide-check')).toBeVisible();
+    expect(await seen(win)).toEqual([]);
+    await nothingLeft(win);
+    expect(errors).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('words that say work is running have a light until the work ends, 7:1 at every moment', async () => {
+  const { app, win, errors } = await start();
+  try {
+    await motion(win);
+    // The check ends when the test says so.
+    await app.evaluate(({ ipcMain }) => {
+      const w = globalThis as typeof globalThis & { answer31?: (report: unknown) => void };
+      ipcMain.removeHandler('ready:check');
+      ipcMain.handle('ready:check', () => new Promise((answer) => (w.answer31 = answer)));
+    });
+    await chooseMenuItem(app, 'tools-ready');
+    const ready = win.getByRole('dialog', { name: 'Ready?' });
+    const working = ready.locator('header [data-working31]');
+    await expect(working).toHaveText('Checking…');
+    // One light, over the words' own box and no further, by moving alone.
+    const light = working.locator('[data-work-light31]');
+    expect(
+      await light.evaluate((node) => {
+        const playing = node.getAnimations({ subtree: true });
+        const [own, words] = [node, node.previousElementSibling].map((part) => part?.getBoundingClientRect());
+        return {
+          loops: playing.map((a) => a.effect?.getComputedTiming().iterations),
+          moves: [
+            ...new Set(
+              playing.flatMap((a) =>
+                a.effect instanceof KeyframeEffect
+                  ? a.effect.getKeyframes().flatMap((k) => Object.keys(k))
+                  : [],
+              ),
+            ),
+          ].filter((key) => !['offset', 'computedOffset', 'easing', 'composite'].includes(key)),
+          wider: Math.round((own?.width ?? 0) - (words?.width ?? 0)),
+          higher: Math.round((own?.height ?? 0) - (words?.height ?? 0)) <= 4,
+        };
+      }),
+    ).toEqual({ loops: [3, 3], moves: ['transform'], wider: 0, higher: true });
+    // Both its colours against what the words stand on.
+    const contrast = await working.evaluate((node) => {
+      const pen = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
+      const light = (colour: string) => {
+        if (!pen) return 0;
+        pen.clearRect(0, 0, 1, 1);
+        pen.fillStyle = colour;
+        pen.fillRect(0, 0, 1, 1);
+        const [r = 0, g = 0, b = 0] = [...pen.getImageData(0, 0, 1, 1).data].map((v) => {
+          const c = v / 255;
+          return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const ground = light(getComputedStyle(node.closest('[role="dialog"]') ?? node).backgroundColor);
+      return [node.firstElementChild, node.querySelector('[data-work-light31] > i')].map((part) => {
+        const [hi = 0, lo = 0] = [light(getComputedStyle(part ?? node).color), ground].sort((a, b) => b - a);
+        return (hi + 0.05) / (lo + 0.05);
+      });
+    });
+    expect(Math.min(...contrast)).toBeGreaterThanOrEqual(7);
+    expect(contrast[1], 'the light is seen on the words').toBeGreaterThan((contrast[0] ?? 0) * 1.2);
+
+    // Over: no light, in the same moment.
+    await app.evaluate(() => {
+      (globalThis as typeof globalThis & { answer31?: (report: unknown) => void }).answer31?.({ lines: [] });
+    });
+    await expect(win.locator('[data-work-light31]')).toHaveCount(0);
+    await expect(win.locator('[data-working31]')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('a notice opens out of the pill round its icon and folds back into it; its frame and its buttons hold still', async () => {
+  const { app, win, errors } = await start();
+  try {
+    await motion(win);
+    await win.mouse.move(700, 400);
+    await nothingLeft(win);
+    await watch(win, true);
+    await sendNotice(app, 'Saved the picture as “Placeholder.png”.');
+    const card = win.getByTestId('operator-notice');
+    await expect(card).toBeVisible();
+    const face = (await on(win, '[data-answer-face31]')).find((p) => p.what.includes('clipPath'));
+    expect(face?.ms).toBe(280);
+    // Work that ended well: the tick in its ring draws itself.
+    const drawn = (await on(win, 'circle, path, polyline')).filter((p) =>
+      p.what.includes('strokeDashoffset'),
+    );
+    expect(drawn).toHaveLength(2);
+    for (const line of drawn) expect(line.ms).toBeLessThanOrEqual(260);
+    const [frame, dismiss] = [await boxOf(card), card.getByRole('button', { name: 'Dismiss' })];
+    const at = await boxOf(dismiss);
+    expect(
+      await dismiss.evaluate((node, at) => node.contains(document.elementFromPoint(at.x, at.y)), {
+        x: at.x + at.width - 2,
+        y: at.y + 2,
+      }),
+    ).toBe(true);
+    await letGo(win);
+    await nothingLeft(win);
+    expect([await boxOf(card), await boxOf(dismiss)]).toEqual([frame, at]);
+    expect(await card.evaluate((node) => node.style.cssText), 'its own ground is back').toBe('');
+
+    await watch(win);
+    await dismiss.click();
+    await expect(card).toHaveCount(0);
+    expect((await on(win, '[data-answer-layer31="notice"]')).map((p) => [p.what, p.ms])).toEqual([
+      [['opacity'], 170],
+    ]);
+    await nothingLeft(win);
+    expect(errors).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+/** The first group's languages in Screens: two radios, and a tick box for each language. */
+async function languages(win: Page) {
+  await win.getByRole('button', { name: 'Screens', exact: true }).click();
+  const picker = win.getByTestId('language-picker').first();
+  await picker.scrollIntoViewIfNeeded();
+  return picker;
+}
+
+test('a tick box fills and its tick draws itself, unticking wipes it back, a radio’s dot grows; for a key each is at once', async () => {
+  const { app, win, errors } = await start();
+  try {
+    await motion(win);
+    const picker = await languages(win);
+    await nothingLeft(win);
+    const some = picker.getByTestId('languages-some');
+    await watch(win);
+    await some.click();
+    await expect(some).toBeChecked();
+    // The dot that comes, and the one that goes.
+    await expect
+      .poll(async () => (await on(win, 'in a closed root')).map((p) => p.what))
+      .toEqual([['clipPath'], ['clipPath']]);
+    await nothingLeft(win);
+
+    const row = picker.getByTestId('language-row').first();
+    const box = row.getByRole('checkbox');
+    const words = row.locator('label > span').first();
+    await expect(box).toBeChecked();
+    for (const [on31, by] of [
+      [false, 'pointer'],
+      [true, 'pointer'],
+      [false, 'key'],
+    ] as const) {
+      const target = picker.getByRole('checkbox', { name: 'Gujarati' });
+      const place = await boxOf(target);
+      await watch(win);
+      if (by === 'pointer') await target.click();
+      else {
+        await target.focus();
+        await win.keyboard.press('Space');
+      }
+      await expect(target).toBeChecked({ checked: on31 });
+      await expect
+        .poll(async () => (await on(win, 'in a closed root')).map((p) => p.what), `${by}: ${String(on31)}`)
+        .toEqual(by === 'key' ? [] : [['clipPath'], ['strokeDasharray', 'strokeDashoffset']]);
+      for (const play of await on(win, 'in a closed root')) expect(play.ms).toBeLessThanOrEqual(280);
+      await nothingLeft(win);
+      const now = await boxOf(target);
+      expect([now.width, now.height]).toEqual([place.width, place.height]);
+    }
+    expect(await words.evaluate((node) => node.getAnimations().length)).toBe(0);
+    expect(errors).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('with reduced motion none of them plays, and everything works', async () => {
+  const { app, win, errors } = await start();
+  try {
+    await motion(win);
+    await win.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(win.locator('html')).toHaveAttribute('data-console-motion30', 'off');
+    await app.evaluate(({ ipcMain }) => {
+      ipcMain.removeHandler('ready:check');
+      ipcMain.handle('ready:check', () => new Promise(() => undefined));
+    });
+    await watch(win);
+    const sheet = await openLibrary(win);
+    await sheet.getByRole('button', { name: 'Import…', exact: true }).click();
+    await expect(win.getByRole('menu')).toBeVisible();
+    await win.mouse.click(720, 800);
+    await expect(win.getByRole('menu')).toHaveCount(0);
+    const search = win.getByTestId('library-search');
+    await search.fill('Placeholder');
+    await pressItsCross(win, search);
+    await expect(search).toHaveValue('');
+    await sheet.getByRole('button', { name: 'New…' }).click();
+    const editor = win.getByTestId('words-editor');
+    await editor.getByRole('button', { name: /^Make slides/ }).click();
+    await expect(editor.getByText('Give the presentation a name.')).toBeVisible();
+    await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await closeLibrary(win);
+    await sendNotice(app, 'Saved the picture as “Placeholder.png”.');
+    const card = win.getByTestId('operator-notice');
+    await card.getByRole('button', { name: 'Dismiss' }).click();
+    await expect(card).toHaveCount(0);
+    const picker = await languages(win);
+    await picker.getByTestId('languages-some').click();
+    await picker.getByRole('checkbox', { name: 'Gujarati' }).click();
+    await expect(picker.getByRole('checkbox', { name: 'Gujarati' })).not.toBeChecked();
+    await win.keyboard.press('Escape');
+    await chooseMenuItem(app, 'tools-ready');
+    const ready = win.getByRole('dialog', { name: 'Ready?' });
+    await expect(ready.locator('header')).toContainText('Checking…');
+    await expect(win.locator('[data-work-light31]')).toHaveCount(0);
+    expect(await seen(win)).toEqual([]);
+    await nothingLeft(win);
+    expect(errors).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
