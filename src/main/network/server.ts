@@ -852,7 +852,7 @@ export class NetworkServer {
       }
       this.sendText(client, projected);
     }
-    this.clockAnswers.engineSaid();
+    this.clockAnswers.engineSaid(message);
   }
 
   /**
@@ -1649,7 +1649,12 @@ export class NetworkServer {
       const { t0 } = message;
       this.clockAnswers.ask(() => {
         const { clockSet } = this.mirror;
-        this.send(client, { type: 'clock', t0, server: Date.now(), ...(clockSet && { clockSet }) });
+        this.send(client, {
+          type: 'clock',
+          t0,
+          server: this.clockAnswers.now(),
+          ...(clockSet && { clockSet }),
+        });
       });
       return;
     }
@@ -1664,7 +1669,7 @@ export class NetworkServer {
       version: ENGINE_STATE_VERSION,
       rev: this.mirror.rev,
       state,
-      sentAt: Date.now(),
+      sentAt: this.clockAnswers.now(),
       // The run it is from (Session 53), as the engine's own pages and a node's link have it: a page left open
       // while Drashti restarted takes the new run's state at once, though its revisions started again from 0.
       session: this.mirror.session,
