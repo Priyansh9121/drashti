@@ -173,8 +173,11 @@ function drawCard(
     const [y0] = at(i / slices);
     const [y1, near] = at((i + 1) / slices);
     const [x, w] = [b.x - (b.w * (near - 1)) / 2, b.w * near];
-    if (front) ctx.drawImage(from, 0, H - (i + 1) * tall, W, tall, x, y1, w, y0 - y1 + 0.6);
-    else ctx.drawImage(to, 0, H + i * tall, W, tall, x, y0, w, y1 - y0 + 0.6);
+    // A little of the next slice too, so no seam shows, at the same scale, so no edge steps.
+    const high = Math.max(0.05, Math.abs(y1 - y0));
+    const deep = tall * (1 + 0.6 / high);
+    if (front) ctx.drawImage(from, 0, H - (i + 1) * tall, W, deep, x, y1, w, high + 0.6);
+    else ctx.drawImage(to, 0, H + i * tall, W, deep, x, y0, w, high + 0.6);
   }
   // It darkens as it turns from the light, and gleams as its back comes up into it.
   const [near, end] = front ? [black(0.6 * sin), black(0.85 * sin)] : [warm(0), warm(0.5 * sin)];
