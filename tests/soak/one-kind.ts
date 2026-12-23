@@ -21,7 +21,7 @@ import { freePort, streamPage, streamSoundPage, TEST_KEY, testFfmpeg } from '../
 import { audioPage } from '../e2e/time-bar-helpers';
 import { sizeOperatorWindow } from '../e2e/window-size';
 import { SONGS, songWords } from './evening';
-import { colour, cube, dust, hands, STANDING, youtube } from './long-evening';
+import { colour, cube, dust, hands, PLAIN, STANDING, youtube } from './long-evening';
 import { forgetLoads, installMeter, type PageReading, readPage, readProcesses } from './meters';
 
 /*
@@ -134,7 +134,7 @@ export async function smallHall(media: string, stream: boolean): Promise<Hall> {
       videos: ids.slice(0, 6),
       pictures: ids.slice(12),
       standing: STANDING,
-      look: { ...DEFAULT_TIMER_LOOK, digits: 'flaps' as const },
+      look: { ...DEFAULT_TIMER_LOOK, ...(PLAIN ? {} : { digits: 'flaps' as const }) },
     },
   );
   await win.getByTestId('playlist-node').filter({ hasText: 'Placeholder evening' }).click();
