@@ -321,11 +321,12 @@
     &
       [data-variant]:not(
         [data-variant='primary'],
-        [data-variant='live'],
+        [data-variant='live']:enabled,
         [data-variant='warning'],
         [data-header] *
       )[aria-pressed='true'] {
       border-color: transparent;
+      background-color: var(--k3-face-b);
       background-image: linear-gradient(var(--console-acs), var(--console-acs));
       box-shadow:
         inset 0 0 0 2px var(--console-rail-ring),
@@ -381,7 +382,7 @@
         [data-console-work-state30='busy'],
         [data-console-work-state30='done']
       ):disabled {
-      opacity: 0.68;
+      opacity: 0.74;
       &:not([data-header] *) {
         color: var(--console-tx);
       }

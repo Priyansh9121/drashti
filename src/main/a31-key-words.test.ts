@@ -307,12 +307,25 @@ function every({ id, t, dark }: ApprovedColour30): Record<string, number> {
       ),
     );
   }
-  // Off: its words, thinned, on whatever it lies.
-  for (const ground of [t.bg, t.s1, t.s2, t.wbg, t.w1])
-    out['off'] = Math.min(
-      out['off'] ?? Infinity,
-      contrastRatio(over(t.tx, Number(OFF['opacity']), ground), ground),
+  // Off: its words, thinned, on whatever it lies; one that is chosen keeps its face, thinned as much.
+  const thin = Number(OFF['opacity']);
+  for (const ground of [t.bg, t.s1, t.s2, t.wbg, t.w1]) {
+    const words = over(t.tx, thin, ground);
+    out['off'] = Math.min(out['off'] ?? Infinity, contrastRatio(words, ground));
+    const chosen = (value: string) => plain(value, { ...base, ...CHOSEN }, dark);
+    out['chosen, off'] = Math.min(
+      out['chosen, off'] ?? Infinity,
+      least(
+        {
+          words,
+          ground: chosen('var(--k3-face-b)'),
+          image: chosen(CHOSEN['background-image'] ?? ''),
+          washes: [`rgb(from ${ground} r g b / ${String(100 - thin * 100)}%)`],
+        },
+        ANYWHERE,
+      ),
     );
+  }
   return out;
 }
 
